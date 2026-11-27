@@ -20,17 +20,25 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 `unsigned long` seed to bytes in little-endian order. The Rust RNG tests use
 vectors generated directly from the pinned C `src/isaac64.c`.
 
-## Initial reference build profile
+## Reference build profiles
 
-The first reference builds will use:
+The reference builds use:
 
 - `sys/unix/hints/macos.500` on macOS;
 - `sys/unix/hints/linux.500` on Linux;
 - the tty window port and the configuration supplied by those hints;
-- the pinned Lua 5.4.8 submodule.
+- the pinned Lua 5.4.8 submodule through `GITSUBMODULES=1`.
 
-Build commands and resulting feature flags will be recorded here when the
-reference build lane is added. No build is implied by the checkout task alone.
+Run `just reference-build` on macOS. It creates a separate worktree under
+`target/build/macos-NetHack-5.0.0/`, leaving the pinned source checkout
+pristine, and builds the game, recovery tool, and runtime data. `USE_MANDOC=1`
+uses the host's existing `mandoc`; the optional Guidebook target is not built.
+
+The verified macOS binary is `target/build/macos-NetHack-5.0.0/src/nethack`.
+It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
+color, data-file compression, and the data librarian (DLB).
+
+The Linux build lane has not been added yet.
 
 ## Platform scope
 

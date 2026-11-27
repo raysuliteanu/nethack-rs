@@ -10,3 +10,7 @@ check:
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
     ./scripts/prepare-reference.sh
+
+# Build the pinned C reference natively on macOS in a separate worktree.
+reference-build:
+    ./scripts/build-reference-macos.sh
