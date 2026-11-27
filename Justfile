@@ -1,0 +1,12 @@
+default: check
+
+# Run the Rust and shell checks used for each increment.
+check:
+    cargo fmt --all -- --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test --all-targets
+    shellcheck scripts/*.sh
+
+# Fetch and verify the pinned C reference source and Lua submodule.
+reference:
+    ./scripts/prepare-reference.sh

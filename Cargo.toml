@@ -1,0 +1,16 @@
+[package]
+name = "nethack-rs"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "A compatibility-first Rust port of NetHack 5.0.0"
+
+[lib]
+name = "nethack_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nethack"
+path = "src/main.rs"
+
+[dependencies]
