@@ -168,6 +168,11 @@ impl GameRng {
         (self.core.next_u64() % u64::from(bound)) as u32
     }
 
+    /// Returns `base + rn2(range)`, equivalent to the C `rn1()` macro.
+    pub fn rn1(&mut self, range: u32, base: i32) -> i32 {
+        base + self.rn2(range) as i32
+    }
+
     /// Returns a value in `1..=bound`, equivalent to C `rnd()`.
     pub fn rnd(&mut self, bound: u32) -> u32 {
         self.rn2(bound) + 1

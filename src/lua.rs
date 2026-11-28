@@ -96,7 +96,9 @@ mod ffi {
 
 const LUA_OK: i32 = 0;
 const LUA_MULTRET: i32 = -1;
+const LUA_TNIL: i32 = 0;
 const LUA_TTABLE: i32 = 5;
+const LUA_TSTRING: i32 = 4;
 const LUA_REGISTRYINDEX: i32 = -1_001_000;
 const LUA_UPVALUE_1: i32 = LUA_REGISTRYINDEX - 1;
 
@@ -225,10 +227,12 @@ impl LuaState {
             let mut length = 0;
             let pointer = ffi::lua_tolstring(self.pointer, -1, &mut length);
             if pointer.is_null() {
+                let actual = ffi::lua_type(self.pointer, -1);
+                self.reset();
                 return Err(LuaError::Type {
                     name: format!("{table}[{index}].{field}"),
                     expected: "string",
-                    actual: ffi::lua_type(self.pointer, -1),
+                    actual,
                 });
             }
             let bytes = std::slice::from_raw_parts(pointer.cast::<u8>(), length);
@@ -268,6 +272,233 @@ impl LuaState {
         unsafe { ffi::lua_rawgeti(self.pointer, -1, index) };
         unsafe { ffi::lua_getfield(self.pointer, -1, field_c.as_ptr()) };
         Ok(())
+    }
+
+    fn table_len_at(&mut self, table: &str, index: i64, field: &str) -> Result<usize, LuaError> {
+        self.push_table_field(table, index, field)?;
+        if unsafe { ffi::lua_type(self.pointer, -1) } == LUA_TNIL {
+            self.reset();
+            return Ok(0);
+        }
+        self.expect_table(&format!("{table}[{index}].{field}"))?;
+        let length = unsafe { ffi::lua_rawlen(self.pointer, -1) as usize };
+        self.reset();
+        Ok(length)
+    }
+
+    fn optional_string_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Option<String>, LuaError> {
+        self.push_table_field(table, index, field)?;
+        self.read_optional_string(&format!("{table}[{index}].{field}"))
+    }
+
+    fn optional_integer_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Option<i64>, LuaError> {
+        self.push_table_field(table, index, field)?;
+        self.read_optional_integer(&format!("{table}[{index}].{field}"))
+    }
+
+    fn string_list_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Vec<String>, LuaError> {
+        self.push_table_field(table, index, field)?;
+        self.read_string_list(&format!("{table}[{index}].{field}"))
+    }
+
+    fn nested_table_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+    ) -> Result<(), LuaError> {
+        self.push_table_field(table, parent_index, array_field)?;
+        self.expect_table(&format!("{table}[{parent_index}].{array_field}"))?;
+        unsafe { ffi::lua_rawgeti(self.pointer, -1, entry_index) };
+        self.expect_table(&format!(
+            "{table}[{parent_index}].{array_field}[{entry_index}]"
+        ))
+    }
+
+    fn nested_optional_string_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Option<String>, LuaError> {
+        self.nested_table_at(table, array_field, parent_index, entry_index)?;
+        let field_c = c_string(field)?;
+        unsafe { ffi::lua_getfield(self.pointer, -1, field_c.as_ptr()) };
+        self.read_optional_string(&format!(
+            "{table}[{parent_index}].{array_field}[{entry_index}].{field}"
+        ))
+    }
+
+    fn nested_string_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<String, LuaError> {
+        self.nested_optional_string_at(table, array_field, parent_index, entry_index, field)?
+            .ok_or_else(|| LuaError::Type {
+                name: format!("{table}[{parent_index}].{array_field}[{entry_index}].{field}"),
+                expected: "string",
+                actual: LUA_TNIL,
+            })
+    }
+
+    fn nested_optional_integer_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Option<i64>, LuaError> {
+        self.nested_table_at(table, array_field, parent_index, entry_index)?;
+        let field_c = c_string(field)?;
+        unsafe { ffi::lua_getfield(self.pointer, -1, field_c.as_ptr()) };
+        self.read_optional_integer(&format!(
+            "{table}[{parent_index}].{array_field}[{entry_index}].{field}"
+        ))
+    }
+
+    fn nested_integer_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<i64, LuaError> {
+        self.nested_optional_integer_at(table, array_field, parent_index, entry_index, field)?
+            .ok_or_else(|| LuaError::Type {
+                name: format!("{table}[{parent_index}].{array_field}[{entry_index}].{field}"),
+                expected: "integer",
+                actual: LUA_TNIL,
+            })
+    }
+
+    fn nested_string_list_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Vec<String>, LuaError> {
+        self.nested_table_at(table, array_field, parent_index, entry_index)?;
+        let field_c = c_string(field)?;
+        unsafe { ffi::lua_getfield(self.pointer, -1, field_c.as_ptr()) };
+        self.read_string_list(&format!(
+            "{table}[{parent_index}].{array_field}[{entry_index}].{field}"
+        ))
+    }
+
+    fn read_optional_string(&mut self, name: &str) -> Result<Option<String>, LuaError> {
+        let actual = unsafe { ffi::lua_type(self.pointer, -1) };
+        if actual == LUA_TNIL {
+            self.reset();
+            return Ok(None);
+        }
+        if actual != LUA_TSTRING {
+            self.reset();
+            return Err(LuaError::Type {
+                name: name.to_owned(),
+                expected: "string or nil",
+                actual,
+            });
+        }
+        let text = unsafe {
+            let mut length = 0;
+            let pointer = ffi::lua_tolstring(self.pointer, -1, &mut length);
+            let bytes = std::slice::from_raw_parts(pointer.cast::<u8>(), length);
+            String::from_utf8_lossy(bytes).into_owned()
+        };
+        self.reset();
+        Ok(Some(text))
+    }
+
+    fn read_optional_integer(&mut self, name: &str) -> Result<Option<i64>, LuaError> {
+        let actual = unsafe { ffi::lua_type(self.pointer, -1) };
+        if actual == LUA_TNIL {
+            self.reset();
+            return Ok(None);
+        }
+        let mut is_number = 0;
+        let value = unsafe { ffi::lua_tointegerx(self.pointer, -1, &mut is_number) };
+        if is_number == 0 {
+            self.reset();
+            return Err(LuaError::Type {
+                name: name.to_owned(),
+                expected: "integer or nil",
+                actual,
+            });
+        }
+        self.reset();
+        Ok(Some(value))
+    }
+
+    fn read_string_list(&mut self, name: &str) -> Result<Vec<String>, LuaError> {
+        let actual = unsafe { ffi::lua_type(self.pointer, -1) };
+        if actual == LUA_TNIL {
+            self.reset();
+            return Ok(Vec::new());
+        }
+        if actual == LUA_TSTRING {
+            let mut length = 0;
+            let pointer = unsafe { ffi::lua_tolstring(self.pointer, -1, &mut length) };
+            let bytes = unsafe { std::slice::from_raw_parts(pointer.cast::<u8>(), length) };
+            let value = String::from_utf8_lossy(bytes).into_owned();
+            self.reset();
+            return Ok(vec![value]);
+        }
+        if actual != LUA_TTABLE {
+            self.reset();
+            return Err(LuaError::Type {
+                name: name.to_owned(),
+                expected: "string, table, or nil",
+                actual,
+            });
+        }
+
+        let count = unsafe { ffi::lua_rawlen(self.pointer, -1) as usize };
+        let mut values = Vec::with_capacity(count);
+        for index in 1..=count {
+            unsafe { ffi::lua_rawgeti(self.pointer, -1, index as i64) };
+            let item_type = unsafe { ffi::lua_type(self.pointer, -1) };
+            if item_type != LUA_TSTRING {
+                self.reset();
+                return Err(LuaError::Type {
+                    name: format!("{name}[{index}]"),
+                    expected: "string",
+                    actual: item_type,
+                });
+            }
+            let mut length = 0;
+            let pointer = unsafe { ffi::lua_tolstring(self.pointer, -1, &mut length) };
+            let bytes = unsafe { std::slice::from_raw_parts(pointer.cast::<u8>(), length) };
+            values.push(String::from_utf8_lossy(bytes).into_owned());
+            unsafe { ffi::lua_settop(self.pointer, -2) };
+        }
+        self.reset();
+        Ok(values)
     }
 
     fn expect_table(&mut self, name: &str) -> Result<(), LuaError> {
@@ -329,7 +560,7 @@ impl Drop for LuaState {
 /// remain valid for the state's entire lifetime.
 pub struct LuaEngine {
     state: LuaState,
-    _rng: Box<GameRng>,
+    rng: Box<GameRng>,
 }
 
 impl LuaEngine {
@@ -338,7 +569,11 @@ impl LuaEngine {
         let mut rng = Box::new(GameRng::new(core_seed, display_seed));
         state.register_nh(&mut *rng)?;
         state.initialize_u()?;
-        Ok(Self { state, _rng: rng })
+        Ok(Self { state, rng })
+    }
+
+    pub fn rng_mut(&mut self) -> &mut GameRng {
+        &mut self.rng
     }
 
     pub fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
@@ -364,6 +599,102 @@ impl LuaEngine {
 
     pub fn global_integer(&mut self, name: &str) -> Result<i64, LuaError> {
         self.state.global_integer(name)
+    }
+
+    pub fn table_len_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<usize, LuaError> {
+        self.state.table_len_at(table, index, field)
+    }
+
+    pub fn optional_string_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Option<String>, LuaError> {
+        self.state.optional_string_at(table, index, field)
+    }
+
+    pub fn optional_integer_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Option<i64>, LuaError> {
+        self.state.optional_integer_at(table, index, field)
+    }
+
+    pub fn string_list_at(
+        &mut self,
+        table: &str,
+        index: i64,
+        field: &str,
+    ) -> Result<Vec<String>, LuaError> {
+        self.state.string_list_at(table, index, field)
+    }
+
+    pub fn nested_string_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<String, LuaError> {
+        self.state
+            .nested_string_at(table, array_field, parent_index, entry_index, field)
+    }
+
+    pub fn nested_optional_string_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Option<String>, LuaError> {
+        self.state
+            .nested_optional_string_at(table, array_field, parent_index, entry_index, field)
+    }
+
+    pub fn nested_integer_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<i64, LuaError> {
+        self.state
+            .nested_integer_at(table, array_field, parent_index, entry_index, field)
+    }
+
+    pub fn nested_optional_integer_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Option<i64>, LuaError> {
+        self.state
+            .nested_optional_integer_at(table, array_field, parent_index, entry_index, field)
+    }
+
+    pub fn nested_string_list_at(
+        &mut self,
+        table: &str,
+        array_field: &str,
+        parent_index: i64,
+        entry_index: i64,
+        field: &str,
+    ) -> Result<Vec<String>, LuaError> {
+        self.state
+            .nested_string_list_at(table, array_field, parent_index, entry_index, field)
     }
 
     pub fn table_string_field(

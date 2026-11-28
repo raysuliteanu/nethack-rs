@@ -28,6 +28,13 @@ the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`
 and `nh.random` callbacks, and verifies their results against C-generated
 values. The full NetHack Lua API and sandbox are later work.
 
+`DungeonTopology` now transfers the Lua description into Rust dungeon, level,
+and branch definitions and applies the first C initialization stage. It makes
+inclusion and `rn1()` level-count rolls in C order, computes entry levels and
+ledger offsets, and leaves special-level placement and branch-depth resolution
+for the next stage. Tests validate nine dungeons, 37 level definitions, seven
+branches, and the seed-1 counts and ledger offsets.
+
 ## Reference build profiles
 
 The reference builds use:

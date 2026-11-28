@@ -1,0 +1,507 @@
+//! Dungeon descriptions and the first stage of `init_dungeons()`.
+//!
+//! This transfers Lua data and applies dungeon inclusion and level-count
+//! rolls. Special-level placement and branch-depth resolution are later stages.
+
+use crate::lua::{LuaEngine, LuaError};
+use crate::rng::GameRng;
+
+const MAX_DUNGEONS: usize = 16;
+const MAX_LEVEL: i16 = 32;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DungeonError {
+    #[error(transparent)]
+    Lua(#[from] LuaError),
+    #[error("too many dungeons: {0} (maximum is {MAX_DUNGEONS})")]
+    TooManyDungeons(usize),
+    #[error("invalid {field} value: {value}")]
+    InvalidValue { field: &'static str, value: String },
+}
+
+/// Basic dungeon level address; the original C type is `d_level`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LevelAddress {
+    pub dungeon: i16,
+    pub level: i16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Alignment {
+    Unaligned,
+    Lawful,
+    Neutral,
+    Chaotic,
+}
+
+impl Alignment {
+    fn from_lua(value: Option<String>) -> Result<Self, DungeonError> {
+        match value.as_deref().unwrap_or("unaligned") {
+            "unaligned" | "noalign" => Ok(Self::Unaligned),
+            "lawful" => Ok(Self::Lawful),
+            "neutral" => Ok(Self::Neutral),
+            "chaotic" => Ok(Self::Chaotic),
+            value => Err(DungeonError::InvalidValue {
+                field: "alignment",
+                value: value.to_owned(),
+            }),
+        }
+    }
+}
+
+/// Flags shared by `dungeon` and `s_level`; the original C type is `d_flags`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct LevelFlags {
+    pub town: bool,
+    pub hellish: bool,
+    pub maze_like: bool,
+    pub rogue_like: bool,
+    pub unconnected: bool,
+    pub alignment: Option<Alignment>,
+}
+
+impl LevelFlags {
+    fn from_lua(values: Vec<String>, alignment: Option<String>) -> Result<Self, DungeonError> {
+        let alignment = match Alignment::from_lua(alignment)? {
+            Alignment::Unaligned => None,
+            alignment => Some(alignment),
+        };
+        let mut flags = Self {
+            alignment,
+            ..Self::default()
+        };
+        for value in values {
+            match value.as_str() {
+                "town" => flags.town = true,
+                "hellish" => flags.hellish = true,
+                "mazelike" => flags.maze_like = true,
+                "roguelike" => flags.rogue_like = true,
+                "unconnected" => flags.unconnected = true,
+                value => {
+                    return Err(DungeonError::InvalidValue {
+                        field: "flags",
+                        value: value.to_owned(),
+                    });
+                }
+            }
+        }
+        Ok(flags)
+    }
+}
+
+/// Lua definition for a special level, corresponding to C's `tmplevel` data.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LevelDefinition {
+    pub dungeon: i16,
+    pub name: String,
+    pub bone_id: Option<char>,
+    pub chain_level: Option<String>,
+    pub base: i32,
+    pub range: i32,
+    pub random_variants: i32,
+    pub chance: i32,
+    pub flags: LevelFlags,
+}
+
+impl LevelDefinition {
+    fn from_lua(
+        engine: &mut LuaEngine,
+        dungeon: i16,
+        lua_dungeon: i64,
+        lua_level: i64,
+    ) -> Result<Self, DungeonError> {
+        let name = engine.nested_string_at("dungeon", "levels", lua_dungeon, lua_level, "name")?;
+        let bone_tag = engine.nested_optional_string_at(
+            "dungeon",
+            "levels",
+            lua_dungeon,
+            lua_level,
+            "bonetag",
+        )?;
+        let chain_level = engine.nested_optional_string_at(
+            "dungeon",
+            "levels",
+            lua_dungeon,
+            lua_level,
+            "chainlevel",
+        )?;
+        let base = engine.nested_integer_at("dungeon", "levels", lua_dungeon, lua_level, "base")?;
+        let range = engine
+            .nested_optional_integer_at("dungeon", "levels", lua_dungeon, lua_level, "range")?
+            .unwrap_or(0);
+        let random_variants = engine
+            .nested_optional_integer_at("dungeon", "levels", lua_dungeon, lua_level, "nlevels")?
+            .unwrap_or(0);
+        let chance = engine
+            .nested_optional_integer_at("dungeon", "levels", lua_dungeon, lua_level, "chance")?
+            .unwrap_or(100);
+        let alignment = engine.nested_optional_string_at(
+            "dungeon",
+            "levels",
+            lua_dungeon,
+            lua_level,
+            "alignment",
+        )?;
+        let flags =
+            engine.nested_string_list_at("dungeon", "levels", lua_dungeon, lua_level, "flags")?;
+
+        Ok(Self {
+            dungeon,
+            name,
+            bone_id: bone_tag.as_deref().and_then(|value| value.chars().next()),
+            chain_level,
+            base: base as i32,
+            range: range as i32,
+            random_variants: random_variants as i32,
+            chance: chance as i32,
+            flags: LevelFlags::from_lua(flags, alignment)?,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BranchKind {
+    Stair,
+    Portal,
+    NoDown,
+    NoUp,
+}
+
+/// Lua definition for a branch connection, corresponding to C's `tmpbranch`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BranchDefinition {
+    pub parent_dungeon: i16,
+    pub name: String,
+    pub chain_level: Option<String>,
+    pub base: i32,
+    pub range: i32,
+    pub kind: BranchKind,
+    pub up: bool,
+}
+
+impl BranchDefinition {
+    fn from_lua(
+        engine: &mut LuaEngine,
+        parent_dungeon: i16,
+        lua_dungeon: i64,
+        lua_branch: i64,
+    ) -> Result<Self, DungeonError> {
+        let name =
+            engine.nested_string_at("dungeon", "branches", lua_dungeon, lua_branch, "name")?;
+        let chain_level = engine.nested_optional_string_at(
+            "dungeon",
+            "branches",
+            lua_dungeon,
+            lua_branch,
+            "chainlevel",
+        )?;
+        let base =
+            engine.nested_integer_at("dungeon", "branches", lua_dungeon, lua_branch, "base")?;
+        let range = engine
+            .nested_optional_integer_at("dungeon", "branches", lua_dungeon, lua_branch, "range")?
+            .unwrap_or(0);
+        let kind = match engine
+            .nested_optional_string_at(
+                "dungeon",
+                "branches",
+                lua_dungeon,
+                lua_branch,
+                "branchtype",
+            )?
+            .as_deref()
+            .unwrap_or("stair")
+        {
+            "stair" => BranchKind::Stair,
+            "portal" => BranchKind::Portal,
+            "no_down" => BranchKind::NoDown,
+            "no_up" => BranchKind::NoUp,
+            value => {
+                return Err(DungeonError::InvalidValue {
+                    field: "branchtype",
+                    value: value.to_owned(),
+                });
+            }
+        };
+        let direction = engine
+            .nested_optional_string_at("dungeon", "branches", lua_dungeon, lua_branch, "direction")?
+            .unwrap_or_else(|| "down".to_owned());
+
+        Ok(Self {
+            parent_dungeon,
+            name,
+            chain_level,
+            base: base as i32,
+            range: range as i32,
+            kind,
+            up: match direction.as_str() {
+                "up" => true,
+                "down" => false,
+                value => {
+                    return Err(DungeonError::InvalidValue {
+                        field: "direction",
+                        value: value.to_owned(),
+                    });
+                }
+            },
+        })
+    }
+}
+
+/// Dungeon fields transferred directly from Lua.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DungeonDefinition {
+    pub name: String,
+    pub bone_id: Option<char>,
+    pub proto_file: Option<String>,
+    pub fill_level: Option<String>,
+    pub theme_rooms: Option<String>,
+    pub base: i32,
+    pub range: i32,
+    pub entry: i32,
+    pub chance: i32,
+    pub flags: LevelFlags,
+}
+
+impl DungeonDefinition {
+    fn from_lua(engine: &mut LuaEngine, index: i64) -> Result<Self, DungeonError> {
+        let name = engine.table_string_field("dungeon", index, "name")?;
+        let bone_tag = engine.optional_string_at("dungeon", index, "bonetag")?;
+        let proto_file = nonempty(engine.optional_string_at("dungeon", index, "protofile")?);
+        let fill_level = nonempty(engine.optional_string_at("dungeon", index, "lvlfill")?);
+        let theme_rooms = nonempty(engine.optional_string_at("dungeon", index, "themerooms")?);
+        let base = engine.table_integer_field("dungeon", index, "base")?;
+        let range = engine
+            .optional_integer_at("dungeon", index, "range")?
+            .unwrap_or(0);
+        let entry = engine
+            .optional_integer_at("dungeon", index, "entry")?
+            .unwrap_or(0);
+        let chance = engine
+            .optional_integer_at("dungeon", index, "chance")?
+            .unwrap_or(100);
+        let alignment = engine.optional_string_at("dungeon", index, "alignment")?;
+        let flags = engine.string_list_at("dungeon", index, "flags")?;
+
+        Ok(Self {
+            name,
+            bone_id: bone_tag.as_deref().and_then(|value| value.chars().next()),
+            proto_file,
+            fill_level,
+            theme_rooms,
+            base: base as i32,
+            range: range as i32,
+            entry: entry as i32,
+            chance: chance as i32,
+            flags: LevelFlags::from_lua(flags, alignment)?,
+        })
+    }
+}
+
+/// Initialized dungeon state corresponding to C `struct dungeon`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Dungeon {
+    pub index: i16,
+    pub definition: DungeonDefinition,
+    pub entry_level: i16,
+    pub num_levels: i16,
+    pub deepest_reached: i16,
+    pub ledger_start: i32,
+    pub depth_start: Option<i32>,
+}
+
+impl Dungeon {
+    fn initialize(
+        index: i16,
+        definition: DungeonDefinition,
+        ledger_start: i32,
+        rng: &mut GameRng,
+    ) -> (Self, i16) {
+        let count = if definition.range != 0 {
+            rng.rn1(definition.range as u32, definition.base)
+        } else {
+            definition.base
+        } as i16;
+
+        let entry_level = if definition.entry < 0 {
+            let entry = count + definition.entry as i16 + 1;
+            if entry <= 0 { 1 } else { entry }
+        } else if definition.entry > 0 {
+            (definition.entry as i16).min(count)
+        } else {
+            1
+        };
+        let depth_start = if index == 0 || definition.flags.unconnected {
+            Some(1)
+        } else {
+            None
+        };
+
+        (
+            Self {
+                index,
+                entry_level,
+                num_levels: count.min(MAX_LEVEL),
+                deepest_reached: if index == 0 { 1 } else { 0 },
+                ledger_start,
+                depth_start,
+                definition,
+            },
+            count,
+        )
+    }
+}
+
+/// Lua definitions and initialized dungeons in C initialization order.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DungeonTopology {
+    pub dungeons: Vec<Dungeon>,
+    pub levels: Vec<LevelDefinition>,
+    pub branches: Vec<BranchDefinition>,
+}
+
+impl DungeonTopology {
+    pub fn from_lua(engine: &mut LuaEngine, wizard: bool) -> Result<Self, DungeonError> {
+        let count = engine.global_table_len("dungeon")?;
+        if count >= MAX_DUNGEONS {
+            return Err(DungeonError::TooManyDungeons(count));
+        }
+
+        let mut topology = Self::default();
+        let mut ledger_start = 0;
+        for lua_dungeon in 1..=count as i64 {
+            let definition = DungeonDefinition::from_lua(engine, lua_dungeon)?;
+            if !wizard
+                && definition.chance != 0
+                && definition.chance <= engine.rng_mut().rn2(100) as i32
+            {
+                continue;
+            }
+
+            let dungeon_index = topology.dungeons.len() as i16;
+            let level_count = engine.table_len_at("dungeon", lua_dungeon, "levels")?;
+            for lua_level in 1..=level_count as i64 {
+                topology.levels.push(LevelDefinition::from_lua(
+                    engine,
+                    dungeon_index,
+                    lua_dungeon,
+                    lua_level,
+                )?);
+            }
+            let branch_count = engine.table_len_at("dungeon", lua_dungeon, "branches")?;
+            for lua_branch in 1..=branch_count as i64 {
+                topology.branches.push(BranchDefinition::from_lua(
+                    engine,
+                    dungeon_index,
+                    lua_dungeon,
+                    lua_branch,
+                )?);
+            }
+
+            let (dungeon, ledger_count) =
+                Dungeon::initialize(dungeon_index, definition, ledger_start, engine.rng_mut());
+            ledger_start += i32::from(ledger_count);
+            topology.dungeons.push(dungeon);
+        }
+        Ok(topology)
+    }
+}
+
+fn nonempty(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn initialized() -> DungeonTopology {
+        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        engine
+            .load_baseline_data(Path::new("target/reference/NetHack-5.0.0/dat"))
+            .expect("load baseline Lua data");
+        DungeonTopology::from_lua(&mut engine, false).expect("initialize dungeon topology")
+    }
+
+    #[test]
+    fn dungeon_counts_and_ledgers_match_c_rng() {
+        let topology = initialized();
+        let expected = [
+            ("The Dungeons of Doom", 29, 0, 1),
+            ("Gehennom", 24, 29, 1),
+            ("The Gnomish Mines", 8, 53, 1),
+            ("The Quest", 5, 61, 1),
+            ("Sokoban", 4, 66, 4),
+            ("Fort Ludios", 1, 70, 1),
+            ("Vlad's Tower", 3, 71, 3),
+            ("The Elemental Planes", 6, 74, 5),
+            ("The Tutorial", 2, 80, 1),
+        ];
+        assert_eq!(topology.dungeons.len(), expected.len());
+        for (dungeon, (name, count, ledger, entry)) in topology.dungeons.iter().zip(expected) {
+            assert_eq!(dungeon.definition.name, name);
+            assert_eq!(dungeon.num_levels, count);
+            assert_eq!(dungeon.ledger_start, ledger);
+            assert_eq!(dungeon.entry_level, entry);
+        }
+        assert_eq!(topology.dungeons[0].depth_start, Some(1));
+        assert_eq!(topology.dungeons[0].deepest_reached, 1);
+        assert_eq!(topology.dungeons[8].depth_start, Some(1));
+        assert!(topology.dungeons[8].definition.flags.unconnected);
+        assert!(
+            topology.dungeons[1..8]
+                .iter()
+                .all(|dungeon| dungeon.depth_start.is_none())
+        );
+    }
+
+    #[test]
+    fn level_and_branch_definitions_match_baseline_data() {
+        let topology = initialized();
+        assert_eq!(topology.levels.len(), 37);
+        assert_eq!(topology.branches.len(), 7);
+
+        let rogue = &topology.levels[0];
+        assert_eq!(rogue.name, "rogue");
+        assert_eq!(rogue.bone_id, Some('R'));
+        assert_eq!(rogue.base, 15);
+        assert_eq!(rogue.range, 4);
+        assert_eq!(rogue.random_variants, 0);
+        assert_eq!(rogue.chance, 100);
+        assert!(rogue.flags.rogue_like);
+
+        let bigroom = &topology.levels[2];
+        assert_eq!(bigroom.name, "bigrm");
+        assert_eq!(bigroom.random_variants, 13);
+        assert_eq!(bigroom.chance, 40);
+        assert_eq!(bigroom.base, 10);
+        assert_eq!(bigroom.range, 3);
+
+        let minend = &topology.levels[17];
+        assert_eq!(minend.name, "minend");
+        assert_eq!(minend.bone_id, None);
+        assert_eq!(minend.base, -1);
+        assert_eq!(minend.random_variants, 3);
+        assert_eq!(minend.dungeon, 2);
+
+        let sokoban = &topology.branches[1];
+        assert_eq!(sokoban.name, "Sokoban");
+        assert_eq!(sokoban.chain_level.as_deref(), Some("oracle"));
+        assert_eq!(sokoban.base, 1);
+        assert_eq!(sokoban.kind, BranchKind::Stair);
+        assert!(sokoban.up);
+        assert_eq!(sokoban.parent_dungeon, 0);
+
+        let quest = &topology.branches[2];
+        assert_eq!(quest.name, "The Quest");
+        assert_eq!(quest.kind, BranchKind::Portal);
+        assert!(!quest.up);
+
+        assert!(topology.dungeons[1].definition.flags.hellish);
+        assert!(topology.dungeons[1].definition.flags.maze_like);
+        assert_eq!(
+            topology.dungeons[6].definition.flags.alignment,
+            Some(Alignment::Chaotic)
+        );
+    }
+}
