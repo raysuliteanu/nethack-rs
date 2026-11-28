@@ -1,0 +1,618 @@
+//! Special-level placement, branch construction, and dungeon fixups.
+
+use std::fmt::Write as _;
+
+use crate::dungeon::{
+    Alignment, BranchDefinition, BranchKind, DungeonDefinition, DungeonError, DungeonTopology,
+    LevelAddress, LevelDefinition, LevelFlags,
+};
+use crate::rng::GameRng;
+
+const MAX_LEVEL: i32 = 32;
+const MAX_DUNGEONS: i64 = 16;
+const LEVEL_NAMES: [&str; 26] = [
+    "air", "asmodeus", "astral", "baalz", "bigrm", "castle", "earth", "fakewiz1", "fire",
+    "juiblex", "knox", "medusa", "oracle", "orcus", "rogue", "sanctum", "valley", "water",
+    "wizard1", "wizard2", "wizard3", "minend", "soko1", "x-strt", "x-loca", "x-goal",
+];
+
+/// A special level with its assigned address and inherited flags.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlacedLevel {
+    pub definition: LevelDefinition,
+    pub address: LevelAddress,
+    pub flags: LevelFlags,
+}
+
+/// Final C `BR_*` branch type.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BranchType {
+    Stair,
+    NoEnd1,
+    NoEnd2,
+    Portal,
+}
+
+impl BranchType {
+    fn code(self) -> u8 {
+        match self {
+            Self::Stair => 0,
+            Self::NoEnd1 => 1,
+            Self::NoEnd2 => 2,
+            Self::Portal => 3,
+        }
+    }
+}
+
+/// A constructed branch; the original C type is `branch`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Branch {
+    pub id: u32,
+    pub kind: BranchType,
+    pub end1: LevelAddress,
+    pub end2: LevelAddress,
+    pub end1_up: bool,
+}
+
+/// Frequently used dungeon indices fixed up after initialization.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SpecialDungeons {
+    pub quest: i16,
+    pub sokoban: i16,
+    pub mines: i16,
+    pub tower: i16,
+    pub tutorial: i16,
+}
+
+impl DungeonTopology {
+    pub(crate) fn resolve_current_branch(&mut self, rng: &mut GameRng) -> Result<(), DungeonError> {
+        let index = self.dungeons.len() - 1;
+        if index == 0 || self.dungeons[index].definition.flags.unconnected {
+            return Ok(());
+        }
+
+        let name = self.dungeons[index].definition.name.clone();
+        let definition = self.branch_definition(&name)?;
+        let parent = self.parent_dungeon(&name)?;
+        let parent_level = self.parent_level(&name, rng)?;
+        let end1 = LevelAddress {
+            dungeon: parent,
+            level: parent_level,
+        };
+        let end2 = LevelAddress {
+            dungeon: index as i16,
+            level: self.dungeons[index].entry_level,
+        };
+        let kind = match definition.kind {
+            BranchKind::Stair => BranchType::Stair,
+            BranchKind::NoUp => {
+                if definition.up {
+                    BranchType::NoEnd1
+                } else {
+                    BranchType::NoEnd2
+                }
+            }
+            BranchKind::NoDown => {
+                if definition.up {
+                    BranchType::NoEnd2
+                } else {
+                    BranchType::NoEnd1
+                }
+            }
+            BranchKind::Portal => BranchType::Portal,
+        };
+        let branch = Branch {
+            id: self.connections.len() as u32,
+            kind,
+            end1,
+            end2,
+            end1_up: definition.up,
+        };
+        self.insert_connection(branch.clone());
+
+        let (from_depth, from_up) = if end1.dungeon == end2.dungeon {
+            (self.depth(end2)?, !branch.end1_up)
+        } else {
+            (self.depth(end1)?, branch.end1_up)
+        };
+        let adjustment = if kind == BranchType::Portal {
+            0
+        } else if from_up {
+            -1
+        } else {
+            1
+        };
+        self.dungeons[index].depth_start = Some(from_depth + adjustment - (end2.level as i32 - 1));
+        Ok(())
+    }
+
+    pub(crate) fn place_special_levels(
+        &mut self,
+        start: usize,
+        wizard: bool,
+        rng: &mut GameRng,
+    ) -> Result<(), DungeonError> {
+        for index in start..self.levels.len() {
+            let definition = &self.levels[index];
+            if !wizard && definition.chance <= rng.rn2(100) as i32 {
+                continue;
+            }
+            let mut flags = definition.flags;
+            if flags.alignment.is_none() {
+                flags.alignment = dungeon_alignment_fallback(
+                    &self.dungeons[definition.dungeon as usize].definition,
+                );
+            }
+            self.placed_levels[index] = Some(PlacedLevel {
+                definition: definition.clone(),
+                address: LevelAddress {
+                    dungeon: definition.dungeon,
+                    level: 0,
+                },
+                flags,
+            });
+        }
+
+        if !self.place_level(start, start, rng)? {
+            return Err(DungeonError::InvalidTopology(
+                "could not place special levels".to_owned(),
+            ));
+        }
+
+        for index in start..self.placed_levels.len() {
+            if let Some(level) = self.placed_levels[index].clone() {
+                self.insert_special(level);
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish_initialization(
+        &mut self,
+        role_filecode: &str,
+        rng: &mut GameRng,
+    ) -> Result<(), DungeonError> {
+        for _ in 0..5 {
+            self.castle_tune.push((b'A' + rng.rn2(7) as u8) as char);
+        }
+
+        for level in self.placed_levels.iter_mut().flatten() {
+            if let Some(suffix) = level.definition.name.strip_prefix("x-") {
+                level.definition.name = format!("{role_filecode}-{suffix}");
+            }
+        }
+        self.special_levels = self.placed_levels.iter().flatten().cloned().collect();
+        self.special_levels
+            .sort_by_key(|level| (level.address.dungeon, level.address.level));
+
+        self.named_levels.clear();
+        for name in LEVEL_NAMES {
+            let transformed = if let Some(suffix) = name.strip_prefix("x-") {
+                format!("{role_filecode}-{suffix}")
+            } else {
+                name.to_owned()
+            };
+            if let Some(level) = self
+                .special_levels
+                .iter()
+                .find(|level| level.definition.name == transformed)
+            {
+                self.named_levels.insert(name.to_owned(), level.address);
+            }
+        }
+
+        self.special_dungeons = SpecialDungeons {
+            quest: self.dungeon_index("The Quest")?,
+            sokoban: self.dungeon_index("Sokoban")?,
+            mines: self.dungeon_index("The Gnomish Mines")?,
+            tower: self.dungeon_index("Vlad's Tower")?,
+            tutorial: self.dungeon_index("The Tutorial")?,
+        };
+
+        let knox = self.required_named_level("knox")?;
+        if let Some(index) = self
+            .connections
+            .iter()
+            .position(|branch| branch.end2 == knox)
+        {
+            self.connections[index].end1.dungeon = self.dungeons.len() as i16;
+            let branch = self.connections.remove(index);
+            self.insert_connection(branch);
+        }
+
+        let dummy = self.required_named_level("dummy")?;
+        let dungeon = &mut self.dungeons[dummy.dungeon as usize];
+        let depth_start = dungeon.depth_start.ok_or_else(|| {
+            DungeonError::InvalidTopology("missing Elemental Planes depth".to_owned())
+        })?;
+        if i32::from(dungeon.num_levels) > 1 - depth_start {
+            dungeon.depth_start = Some(depth_start - 1);
+        }
+        Ok(())
+    }
+
+    /// Stable text representation used by the C/Rust differential test.
+    pub fn render(&self) -> String {
+        let mut output = String::new();
+        for dungeon in &self.dungeons {
+            writeln!(
+                output,
+                "D {} {} {} {} {} {}",
+                dungeon.index,
+                dungeon.num_levels,
+                dungeon.entry_level,
+                dungeon
+                    .depth_start
+                    .expect("all dungeon depths are resolved"),
+                dungeon.ledger_start,
+                dungeon.deepest_reached
+            )
+            .expect("writing to a string cannot fail");
+        }
+        for level in &self.special_levels {
+            writeln!(
+                output,
+                "L {} {} {} {} {} {} {} {} {} {} {} {}",
+                level.definition.name,
+                level.address.dungeon,
+                level.address.level,
+                level.definition.bone_id.map_or(0, |bone| bone as u32),
+                alignment_code(level.flags.alignment),
+                level.definition.random_variants,
+                u8::from(level.flags.town),
+                u8::from(level.flags.hellish),
+                u8::from(level.flags.maze_like),
+                u8::from(level.flags.rogue_like),
+                u8::from(level.flags.unconnected),
+                0
+            )
+            .expect("writing to a string cannot fail");
+        }
+        for branch in &self.connections {
+            writeln!(
+                output,
+                "B {} {} {} {} {} {} {}",
+                branch.id,
+                branch.kind.code(),
+                branch.end1.dungeon,
+                branch.end1.level,
+                branch.end2.dungeon,
+                branch.end2.level,
+                u8::from(branch.end1_up)
+            )
+            .expect("writing to a string cannot fail");
+        }
+        writeln!(output, "T {}", self.castle_tune).expect("writing to a string cannot fail");
+        writeln!(
+            output,
+            "Q {} {} {} {} {}",
+            self.special_dungeons.quest,
+            self.special_dungeons.sokoban,
+            self.special_dungeons.mines,
+            self.special_dungeons.tower,
+            self.special_dungeons.tutorial
+        )
+        .expect("writing to a string cannot fail");
+        for name in LEVEL_NAMES {
+            if let Some(address) = self.named_levels.get(name) {
+                writeln!(output, "N {name} {} {}", address.dungeon, address.level)
+                    .expect("writing to a string cannot fail");
+            }
+        }
+        output
+    }
+
+    fn place_level(
+        &mut self,
+        start: usize,
+        index: usize,
+        rng: &mut GameRng,
+    ) -> Result<bool, DungeonError> {
+        if index == self.placed_levels.len() {
+            return Ok(true);
+        }
+        if self.placed_levels[index].is_none() {
+            return self.place_level(start, index + 1, rng);
+        }
+
+        let (mut map, mut possible) = self.possible_places(start, index)?;
+        while possible > 0 {
+            let selected = pick_level(&map, rng.rn2(possible as u32) as i32)?;
+            self.placed_levels[index]
+                .as_mut()
+                .expect("level exists")
+                .address
+                .level = selected;
+            if self.place_level(start, index + 1, rng)? {
+                return Ok(true);
+            }
+            map[selected as usize] = false;
+            possible -= 1;
+        }
+        Ok(false)
+    }
+
+    fn possible_places(
+        &self,
+        start: usize,
+        index: usize,
+    ) -> Result<([bool; (MAX_LEVEL + 1) as usize], i32), DungeonError> {
+        let mut map = [false; (MAX_LEVEL + 1) as usize];
+        let definition = &self.levels[index];
+        let chain = self.chain_level_index(definition)?;
+        let (base, mut count) =
+            self.level_range(definition.dungeon, definition.base, definition.range, chain)?;
+        for level in base..base + count {
+            map[level as usize] = true;
+        }
+        for level in self.placed_levels.iter().take(index).skip(start).flatten() {
+            let position = level.address.level as usize;
+            if map[position] {
+                map[position] = false;
+                count -= 1;
+            }
+        }
+        Ok((map, count))
+    }
+
+    fn level_range(
+        &self,
+        dungeon: i16,
+        mut base: i32,
+        random: i32,
+        chain: Option<usize>,
+    ) -> Result<(i32, i32), DungeonError> {
+        let maximum = i32::from(self.dungeons[dungeon as usize].num_levels);
+        if let Some(chain) = chain {
+            let level = self.placed_levels[chain]
+                .as_ref()
+                .ok_or_else(|| DungeonError::InvalidTopology("empty chain level".to_owned()))?;
+            base += i32::from(level.address.level);
+        } else if base < 0 {
+            base = maximum + base + 1;
+        }
+        if base < 1 || base > maximum {
+            return Err(DungeonError::InvalidTopology(format!(
+                "level base {base} outside 1..={maximum}"
+            )));
+        }
+        let count = if random == -1 {
+            maximum - base + 1
+        } else if random != 0 {
+            if base + random - 1 > maximum {
+                maximum - base + 1
+            } else {
+                random
+            }
+        } else {
+            1
+        };
+        Ok((base, count))
+    }
+
+    fn chain_level_index(
+        &self,
+        definition: &LevelDefinition,
+    ) -> Result<Option<usize>, DungeonError> {
+        definition
+            .chain_level
+            .as_deref()
+            .map(|name| {
+                self.levels
+                    .iter()
+                    .position(|level| level.name == name)
+                    .ok_or_else(|| {
+                        DungeonError::InvalidTopology(format!("unknown chain level {name}"))
+                    })
+            })
+            .transpose()
+    }
+
+    fn branch_definition(&self, name: &str) -> Result<BranchDefinition, DungeonError> {
+        self.branches
+            .iter()
+            .find(|branch| branch.name == name)
+            .cloned()
+            .ok_or_else(|| DungeonError::InvalidTopology(format!("unknown branch {name}")))
+    }
+
+    fn parent_dungeon(&self, name: &str) -> Result<i16, DungeonError> {
+        let mut remaining = self
+            .branches
+            .iter()
+            .position(|branch| branch.name == name)
+            .ok_or_else(|| DungeonError::InvalidTopology(format!("unknown branch {name}")))?;
+        for dungeon in 0..self.dungeons.len() {
+            let count = self
+                .branches
+                .iter()
+                .filter(|branch| branch.parent_dungeon == dungeon as i16)
+                .count();
+            if remaining < count {
+                return Ok(dungeon as i16);
+            }
+            remaining -= count;
+        }
+        Err(DungeonError::InvalidTopology(format!(
+            "could not resolve parent for {name}"
+        )))
+    }
+
+    fn parent_level(&self, name: &str, rng: &mut GameRng) -> Result<i16, DungeonError> {
+        let parent = self.parent_dungeon(name)?;
+        let definition = self.branch_definition(name)?;
+        let chain = definition
+            .chain_level
+            .as_deref()
+            .map(|level_name| {
+                self.levels
+                    .iter()
+                    .position(|level| level.name == level_name)
+                    .ok_or_else(|| {
+                        DungeonError::InvalidTopology(format!("unknown chain level {level_name}"))
+                    })
+            })
+            .transpose()?;
+        let (base, count) = self.level_range(parent, definition.base, definition.range, chain)?;
+        let initial = rng.rn2(count as u32) as i32;
+        let mut candidate = initial;
+        loop {
+            candidate += 1;
+            if candidate >= count {
+                candidate = 0;
+            }
+            let level = base + candidate;
+            let collision = self.connections.iter().any(|branch| {
+                (branch.end1.dungeon == parent && branch.end1.level == level as i16)
+                    || (branch.end2.dungeon == parent && branch.end2.level == level as i16)
+            });
+            if !collision || candidate == initial {
+                return Ok(level as i16);
+            }
+        }
+    }
+
+    fn depth(&self, address: LevelAddress) -> Result<i32, DungeonError> {
+        let dungeon = &self.dungeons[address.dungeon as usize];
+        dungeon
+            .depth_start
+            .map(|start| start + i32::from(address.level) - 1)
+            .ok_or_else(|| {
+                DungeonError::InvalidTopology(format!(
+                    "unresolved depth for {}.{}",
+                    address.dungeon, address.level
+                ))
+            })
+    }
+
+    fn insert_connection(&mut self, branch: Branch) {
+        let key = branch_key(&branch);
+        let index = self
+            .connections
+            .iter()
+            .position(|current| key <= branch_key(current))
+            .unwrap_or(self.connections.len());
+        self.connections.insert(index, branch);
+    }
+
+    fn insert_special(&mut self, level: PlacedLevel) {
+        let key = (level.address.dungeon, level.address.level);
+        let index = self
+            .special_levels
+            .iter()
+            .position(|current| key <= (current.address.dungeon, current.address.level))
+            .unwrap_or(self.special_levels.len());
+        self.special_levels.insert(index, level);
+    }
+
+    fn dungeon_index(&self, name: &str) -> Result<i16, DungeonError> {
+        self.dungeons
+            .iter()
+            .position(|dungeon| dungeon.definition.name == name)
+            .map(|index| index as i16)
+            .ok_or_else(|| DungeonError::InvalidTopology(format!("unknown dungeon {name}")))
+    }
+
+    fn required_named_level(&self, name: &str) -> Result<LevelAddress, DungeonError> {
+        self.named_levels
+            .get(name)
+            .copied()
+            .or_else(|| {
+                self.special_levels
+                    .iter()
+                    .find(|level| level.definition.name == name)
+                    .map(|level| level.address)
+            })
+            .ok_or_else(|| DungeonError::InvalidTopology(format!("missing named level {name}")))
+    }
+}
+
+fn dungeon_alignment_fallback(definition: &DungeonDefinition) -> Option<Alignment> {
+    // C checks the dungeon's bitfield, not its separate alignment field.
+    // In particular, UNCONNECTED (0x10) maps to AM_CHAOTIC here.
+    let flags = &definition.flags;
+    let bits = u8::from(flags.town)
+        | (u8::from(flags.hellish) << 1)
+        | (u8::from(flags.maze_like) << 2)
+        | (u8::from(flags.rogue_like) << 3)
+        | (u8::from(flags.unconnected) << 4);
+    match (bits & 0x70) >> 4 {
+        0 => None,
+        1 => Some(Alignment::Chaotic),
+        2 => Some(Alignment::Neutral),
+        4 => Some(Alignment::Lawful),
+        _ => unreachable!("alignment is a three-bit value"),
+    }
+}
+
+fn pick_level(map: &[bool; (MAX_LEVEL + 1) as usize], nth: i32) -> Result<i16, DungeonError> {
+    let mut remaining = nth;
+    for (index, present) in map.iter().enumerate().skip(1) {
+        if *present {
+            if remaining == 0 {
+                return Ok(index as i16);
+            }
+            remaining -= 1;
+        }
+    }
+    Err(DungeonError::InvalidTopology(
+        "ran out of levels to place".to_owned(),
+    ))
+}
+
+fn branch_key(branch: &Branch) -> i64 {
+    ((i64::from(branch.end1.dungeon) * (MAX_LEVEL as i64 + 1) + i64::from(branch.end1.level))
+        * (MAX_DUNGEONS + 1)
+        * (MAX_LEVEL as i64 + 1))
+        + i64::from(branch.end2.dungeon) * (MAX_LEVEL as i64 + 1)
+        + i64::from(branch.end2.level)
+}
+
+fn alignment_code(alignment: Option<Alignment>) -> u8 {
+    match alignment.unwrap_or(Alignment::Unaligned) {
+        Alignment::Unaligned => 0,
+        Alignment::Chaotic => 1,
+        Alignment::Neutral => 2,
+        Alignment::Lawful => 4,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lua::LuaEngine;
+    use std::path::Path;
+
+    #[test]
+    fn full_initialization_produces_a_stable_topology() {
+        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        engine
+            .load_baseline_data(Path::new("target/reference/NetHack-5.0.0/dat"))
+            .expect("load baseline data");
+        let topology = DungeonTopology::from_lua(&mut engine, false, "Arc")
+            .expect("complete dungeon initialization");
+
+        assert_eq!(topology.special_levels.len(), 36);
+        assert_eq!(topology.connections.len(), 7);
+        assert_eq!(topology.castle_tune.len(), 5);
+        assert_eq!(topology.special_dungeons.quest, 3);
+        assert_eq!(topology.special_dungeons.sokoban, 4);
+        assert_eq!(topology.special_dungeons.mines, 2);
+        assert_eq!(topology.special_dungeons.tower, 6);
+        assert_eq!(topology.special_dungeons.tutorial, 8);
+        assert_eq!(topology.named_levels["oracle"].dungeon, 0);
+        assert!(
+            topology
+                .special_levels
+                .iter()
+                .any(|level| level.definition.name == "dummy" && level.address.dungeon == 7)
+        );
+        assert!(
+            topology
+                .placed_levels
+                .iter()
+                .flatten()
+                .any(|level| level.definition.name == "Arc-strt")
+        );
+    }
+}

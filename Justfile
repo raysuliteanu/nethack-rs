@@ -22,3 +22,7 @@ reference-build:
 # Build the shim oracle and verify repeatable startup window traces.
 oracle-smoke:
     ./scripts/smoke-shim-oracle.sh
+
+# Compare C and Rust dungeon initialization after a new game.
+dungeon-compare:
+    ./scripts/compare-dungeon.sh

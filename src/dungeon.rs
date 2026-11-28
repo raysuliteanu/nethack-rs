@@ -3,6 +3,9 @@
 //! This transfers Lua data and applies dungeon inclusion and level-count
 //! rolls. Special-level placement and branch-depth resolution are later stages.
 
+use std::collections::BTreeMap;
+
+use crate::dungeon_init::{Branch, PlacedLevel, SpecialDungeons};
 use crate::lua::{LuaEngine, LuaError};
 use crate::rng::GameRng;
 
@@ -17,6 +20,8 @@ pub enum DungeonError {
     TooManyDungeons(usize),
     #[error("invalid {field} value: {value}")]
     InvalidValue { field: &'static str, value: String },
+    #[error("invalid dungeon topology: {0}")]
+    InvalidTopology(String),
 }
 
 /// Basic dungeon level address; the original C type is `d_level`.
@@ -357,10 +362,20 @@ pub struct DungeonTopology {
     pub dungeons: Vec<Dungeon>,
     pub levels: Vec<LevelDefinition>,
     pub branches: Vec<BranchDefinition>,
+    pub placed_levels: Vec<Option<PlacedLevel>>,
+    pub special_levels: Vec<PlacedLevel>,
+    pub connections: Vec<Branch>,
+    pub castle_tune: String,
+    pub named_levels: BTreeMap<String, LevelAddress>,
+    pub special_dungeons: SpecialDungeons,
 }
 
 impl DungeonTopology {
-    pub fn from_lua(engine: &mut LuaEngine, wizard: bool) -> Result<Self, DungeonError> {
+    pub fn from_lua(
+        engine: &mut LuaEngine,
+        wizard: bool,
+        role_filecode: &str,
+    ) -> Result<Self, DungeonError> {
         let count = engine.global_table_len("dungeon")?;
         if count >= MAX_DUNGEONS {
             return Err(DungeonError::TooManyDungeons(count));
@@ -378,6 +393,7 @@ impl DungeonTopology {
             }
 
             let dungeon_index = topology.dungeons.len() as i16;
+            let level_start = topology.levels.len();
             let level_count = engine.table_len_at("dungeon", lua_dungeon, "levels")?;
             for lua_level in 1..=level_count as i64 {
                 topology.levels.push(LevelDefinition::from_lua(
@@ -386,6 +402,7 @@ impl DungeonTopology {
                     lua_dungeon,
                     lua_level,
                 )?);
+                topology.placed_levels.push(None);
             }
             let branch_count = engine.table_len_at("dungeon", lua_dungeon, "branches")?;
             for lua_branch in 1..=branch_count as i64 {
@@ -401,7 +418,10 @@ impl DungeonTopology {
                 Dungeon::initialize(dungeon_index, definition, ledger_start, engine.rng_mut());
             ledger_start += i32::from(ledger_count);
             topology.dungeons.push(dungeon);
+            topology.resolve_current_branch(engine.rng_mut())?;
+            topology.place_special_levels(level_start, wizard, engine.rng_mut())?;
         }
+        topology.finish_initialization(role_filecode, engine.rng_mut())?;
         Ok(topology)
     }
 }
@@ -420,7 +440,7 @@ mod tests {
         engine
             .load_baseline_data(Path::new("target/reference/NetHack-5.0.0/dat"))
             .expect("load baseline Lua data");
-        DungeonTopology::from_lua(&mut engine, false).expect("initialize dungeon topology")
+        DungeonTopology::from_lua(&mut engine, false, "Arc").expect("initialize dungeon topology")
     }
 
     #[test]
@@ -430,12 +450,12 @@ mod tests {
             ("The Dungeons of Doom", 29, 0, 1),
             ("Gehennom", 24, 29, 1),
             ("The Gnomish Mines", 8, 53, 1),
-            ("The Quest", 5, 61, 1),
-            ("Sokoban", 4, 66, 4),
-            ("Fort Ludios", 1, 70, 1),
-            ("Vlad's Tower", 3, 71, 3),
-            ("The Elemental Planes", 6, 74, 5),
-            ("The Tutorial", 2, 80, 1),
+            ("The Quest", 6, 61, 1),
+            ("Sokoban", 4, 67, 4),
+            ("Fort Ludios", 1, 71, 1),
+            ("Vlad's Tower", 3, 72, 3),
+            ("The Elemental Planes", 6, 75, 5),
+            ("The Tutorial", 2, 81, 1),
         ];
         assert_eq!(topology.dungeons.len(), expected.len());
         for (dungeon, (name, count, ledger, entry)) in topology.dungeons.iter().zip(expected) {
@@ -451,7 +471,7 @@ mod tests {
         assert!(
             topology.dungeons[1..8]
                 .iter()
-                .all(|dungeon| dungeon.depth_start.is_none())
+                .all(|dungeon| dungeon.depth_start.is_some())
         );
     }
 

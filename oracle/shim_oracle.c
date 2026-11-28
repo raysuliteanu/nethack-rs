@@ -80,12 +80,87 @@ event_simple(const char *name)
     event_end();
 }
 
+static void
+dump_topology(void)
+{
+    static const struct {
+        const char *name;
+        d_level *address;
+    } names[] = {
+        { "air", &air_level },
+        { "asmodeus", &asmodeus_level },
+        { "astral", &astral_level },
+        { "baalz", &baalzebub_level },
+        { "bigrm", &bigroom_level },
+        { "castle", &stronghold_level },
+        { "earth", &earth_level },
+        { "fakewiz1", &portal_level },
+        { "fire", &fire_level },
+        { "juiblex", &juiblex_level },
+        { "knox", &knox_level },
+        { "medusa", &medusa_level },
+        { "oracle", &oracle_level },
+        { "orcus", &orcus_level },
+        { "rogue", &rogue_level },
+        { "sanctum", &sanctum_level },
+        { "valley", &valley_level },
+        { "water", &water_level },
+        { "wizard1", &wiz1_level },
+        { "wizard2", &wiz2_level },
+        { "wizard3", &wiz3_level },
+        { "minend", &mineend_level },
+        { "soko1", &sokoend_level },
+        { "x-strt", &qstart_level },
+        { "x-loca", &qlocate_level },
+        { "x-goal", &nemesis_level },
+    };
+    FILE *output = fopen("topology.txt", "w");
+    s_level *level;
+    branch *connection;
+    int i;
+
+    if (!output) {
+        perror("topology.txt");
+        return;
+    }
+    for (i = 0; i < svn.n_dgns; i++) {
+        fprintf(output, "D %d %d %d %d %d %d\n", i,
+                svd.dungeons[i].num_dunlevs, svd.dungeons[i].entry_lev,
+                svd.dungeons[i].depth_start, svd.dungeons[i].ledger_start,
+                svd.dungeons[i].dunlev_ureached);
+    }
+    for (level = svs.sp_levchn; level; level = level->next) {
+        fprintf(output, "L %s %d %d %d %d %d %d %d %d %d %d %d\n",
+                level->proto, level->dlevel.dnum, level->dlevel.dlevel,
+                level->boneid, level->flags.align, level->rndlevs,
+                level->flags.town, level->flags.hellish,
+                level->flags.maze_like, level->flags.rogue_like,
+                level->flags.unconnected, 0);
+    }
+    for (connection = svb.branches; connection; connection = connection->next) {
+        fprintf(output, "B %d %d %d %d %d %d %d\n", connection->id,
+                connection->type, connection->end1.dnum,
+                connection->end1.dlevel, connection->end2.dnum,
+                connection->end2.dlevel, connection->end1_up);
+    }
+    fprintf(output, "T %s\n", svt.tune);
+    fprintf(output, "Q %d %d %d %d %d\n", quest_dnum, sokoban_dnum,
+            mines_dnum, tower_dnum, tutorial_dnum);
+    for (i = 0; i < SIZE(names); i++) {
+        if (Lassigned(names[i].address))
+            fprintf(output, "N %s %d %d\n", names[i].name,
+                    names[i].address->dnum, names[i].address->dlevel);
+    }
+    fclose(output);
+}
+
 static int
 next_input(const char *event_name)
 {
     int value;
 
     if (input_offset >= sizeof scripted_input) {
+        dump_topology();
         event_simple("script_end");
         fclose(trace_file);
         exit(EXIT_SUCCESS);

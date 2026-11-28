@@ -1,3 +1,18 @@
+diff --git i/src/dungeon.c w/src/dungeon.c
+index 89afa00..06b2ac4 100644
+--- i/src/dungeon.c
++++ w/src/dungeon.c
+@@ -1204,6 +1204,10 @@ free_proto_dungeon(struct proto_dungeon *pd)
+ void
+ init_dungeons(void)
+ {
++    /* Test-only boundary: match nethack-rs's fresh LuaEngine RNG state. */
++    init_isaac64(1, rn2);
++    init_isaac64(1, rn2_on_display_rng);
++
+     lua_State *L;
+     int i, cl = 0;
+     struct proto_dungeon pd;
 diff --git i/sys/libnh/libnhmain.c w/sys/libnh/libnhmain.c
 index f974bc4..b132b11 100644
 --- i/sys/libnh/libnhmain.c

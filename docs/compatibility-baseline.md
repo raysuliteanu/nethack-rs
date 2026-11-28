@@ -28,12 +28,19 @@ the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`
 and `nh.random` callbacks, and verifies their results against C-generated
 values. The full NetHack Lua API and sandbox are later work.
 
-`DungeonTopology` now transfers the Lua description into Rust dungeon, level,
-and branch definitions and applies the first C initialization stage. It makes
-inclusion and `rn1()` level-count rolls in C order, computes entry levels and
-ledger offsets, and leaves special-level placement and branch-depth resolution
-for the next stage. Tests validate nine dungeons, 37 level definitions, seven
-branches, and the seed-1 counts and ledger offsets.
+`DungeonTopology` transfers the Lua description into Rust dungeon, level,
+and branch definitions and now completes C initialization. It makes inclusion
+and `rn1()` level-count rolls in C order, places special levels with
+backtracking, constructs ordered branches and depths, applies named-location
+fixups, and generates the castle tune. Unit tests validate nine dungeons, 37
+level definitions, seven branches, and the seed-1 counts and ledger offsets.
+
+Run `just dungeon-compare` to build the C oracle and compare its complete
+topology dump with `dump_dungeon` from Rust. The comparison covers 36 included
+special levels, seven constructed branches, dungeon depths, named locations,
+and the tune. The oracle resets both RNG streams at the start of
+`init_dungeons` so the comparison begins at the same subsystem boundary as the
+Rust test rather than depending on earlier character-initialization RNG calls.
 
 ## Reference build profiles
 
