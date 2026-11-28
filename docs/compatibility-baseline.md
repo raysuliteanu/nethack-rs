@@ -20,6 +20,14 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 `unsigned long` seed to bytes in little-endian order. The Rust RNG tests use
 vectors generated directly from the pinned C `src/isaac64.c`.
 
+Run `just reference-lua` to build the exact Lua 5.4.8 submodule in a separate
+worktree under `target/build/lua-5.4.8/`. Rust links this library directly;
+it does not substitute a system Lua or another Lua version. `just check`
+performs this step before running Rust checks. The initial `LuaEngine` loads
+the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`
+and `nh.random` callbacks, and verifies their results against C-generated
+values. The full NetHack Lua API and sandbox are later work.
+
 ## Reference build profiles
 
 The reference builds use:
