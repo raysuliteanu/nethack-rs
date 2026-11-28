@@ -1,0 +1,40 @@
+diff --git i/sys/libnh/libnhmain.c w/sys/libnh/libnhmain.c
+index f974bc4..b132b11 100644
+--- i/sys/libnh/libnhmain.c
++++ w/sys/libnh/libnhmain.c
+@@ -741,6 +741,14 @@ unsigned long
+ sys_random_seed(void)
+ {
+     unsigned long seed = 0L;
++    const char *oracle_seed = nh_getenv("NETHACK_ORACLE_SEED");
++
++    /* Test-only override used by nethack-rs's differential oracle. */
++    if (oracle_seed && *oracle_seed) {
++        has_strong_rngseed = TRUE;
++        return (unsigned long) strtoul(oracle_seed, (char **) 0, 0);
++    }
++
+     unsigned long pid = (unsigned long) getpid();
+     boolean no_seed = TRUE;
+ #ifdef DEV_RANDOM
+@@ -781,20 +789,6 @@ opt_terminate(void)
+     /*NOTREACHED*/
+ }
+ 
+-/* show the sysconf file name, playground directory, run-time configuration
+-   file name, dumplog file name if applicable, and some other things */
+-ATTRNORETURN void
+-after_opt_showpaths(const char *dir)
+-{
+-#ifdef CHDIR
+-    chdirx(dir, FALSE);
+-#else
+-    nhUse(dir);
+-#endif
+-    opt_terminate();
+-    /*NOTREACHED*/
+-}
+-
+ #ifdef __EMSCRIPTEN__
+ /***
+  * Helpers

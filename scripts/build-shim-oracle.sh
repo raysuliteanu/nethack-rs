@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly root
+readonly source_dir="$root/target/reference/NetHack-5.0.0"
+readonly build_dir="$root/target/build/macos-libnh-5.0.0"
+readonly seed_patch="$root/oracle/patches/0001-oracle-libnh-compat.patch"
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+    printf 'error: the shim oracle build currently requires macOS\n' >&2
+    exit 1
+fi
+
+"$root/scripts/prepare-reference.sh"
+
+if [[ -e "$build_dir" && ! -f "$build_dir/.git" ]]; then
+    printf 'error: %s exists but is not a Git worktree\n' "$build_dir" >&2
+    exit 1
+fi
+
+if [[ ! -f "$build_dir/.git" ]]; then
+    mkdir -p "$(dirname -- "$build_dir")"
+    git -C "$source_dir" worktree add --detach "$build_dir" "$nethack_commit"
+fi
+
+actual_commit="$(git -C "$build_dir" rev-parse HEAD)"
+if [[ "$actual_commit" != "$nethack_commit" ]]; then
+    printf 'error: oracle worktree is at %s, expected %s\n' \
+        "$actual_commit" "$nethack_commit" >&2
+    exit 1
+fi
+
+git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
+
+if ! rg -q 'NETHACK_ORACLE_SEED' "$build_dir/sys/libnh/libnhmain.c"; then
+    git -C "$build_dir" apply --check "$seed_patch"
+    git -C "$build_dir" apply "$seed_patch"
+fi
+
+(
+    cd "$build_dir/sys/unix"
+    GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
+        HACKDIR="$root/target/oracle" sh setup.sh hints/macos.500
+)
+
+make -C "$build_dir/src" clean
+make -C "$build_dir/util" clean
+rm -f "$build_dir/include/nhlua.h"
+# Multiple top-level targets race while generating nhlua.h, so keep this serial.
+make -C "$build_dir" \
+    GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
+    HACKDIR="$root/target/oracle" \
+    lua_support recover bogusmon data engrave epitaph oracles options quest.lua \
+    rumors spec_levs check-dlb
+make -C "$build_dir/src" \
+    GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
+    HACKDIR="$root/target/oracle" libnh.a date.o
+
+test -f "$build_dir/src/libnh.a"
+# The stable target also includes the executable's unixmain.o by mistake.
+ar d "$build_dir/src/libnh.a" unixmain.o
+ranlib "$build_dir/src/libnh.a"
+mkdir -p "$build_dir/oracle"
+cc -std=c99 -Wall -Wextra -Werror \
+    -I"$build_dir/include" -I"$build_dir/submodules/lua" \
+    "$root/oracle/shim_oracle.c" "$build_dir/src/libnh.a" \
+    "$build_dir/src/hacklib.a" "$build_dir/src/date.o" \
+    "$build_dir/lib/lua/liblua-5.4.8.a" \
+    -lncurses -framework Foundation -lm \
+    -o "$build_dir/oracle/shim-oracle"
+
+printf 'Shim oracle: %s\n' "$build_dir/oracle/shim-oracle"

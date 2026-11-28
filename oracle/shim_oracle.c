@@ -1,0 +1,330 @@
+#include "hack.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+extern int nhmain(int, char **);
+extern void shim_graphics_set_callback(
+    void (*)(const char *, void *, const char *, ...));
+#if defined(MACOS) && defined(NHUUID)
+extern void get_macos_uuid(char *);
+#endif
+
+static FILE *trace_file;
+static unsigned long event_sequence;
+static int next_window_id;
+static size_t input_offset;
+static const unsigned char scripted_input[] = { '.', 'h', 'j', '.' };
+
+static void
+json_string(const char *text)
+{
+    const unsigned char *p = (const unsigned char *) text;
+
+    fputc('"', trace_file);
+    while (p && *p) {
+        switch (*p) {
+        case '"':
+        case '\\':
+            fputc('\\', trace_file);
+            fputc(*p, trace_file);
+            break;
+        case '\b':
+            fputs("\\b", trace_file);
+            break;
+        case '\f':
+            fputs("\\f", trace_file);
+            break;
+        case '\n':
+            fputs("\\n", trace_file);
+            break;
+        case '\r':
+            fputs("\\r", trace_file);
+            break;
+        case '\t':
+            fputs("\\t", trace_file);
+            break;
+        default:
+            if (*p < 0x20 || *p == 0x7f)
+                fprintf(trace_file, "\\u%04x", (unsigned) *p);
+            else
+                fputc(*p, trace_file);
+            break;
+        }
+        ++p;
+    }
+    fputc('"', trace_file);
+}
+
+static void
+event_start(const char *name)
+{
+    fprintf(trace_file, "{\"seq\":%lu,\"event\":", event_sequence++);
+    json_string(name);
+}
+
+static void
+event_end(void)
+{
+    fputs("}\n", trace_file);
+    fflush(trace_file);
+}
+
+static void
+event_simple(const char *name)
+{
+    event_start(name);
+    event_end();
+}
+
+static int
+next_input(const char *event_name)
+{
+    int value;
+
+    if (input_offset >= sizeof scripted_input) {
+        event_simple("script_end");
+        fclose(trace_file);
+        exit(EXIT_SUCCESS);
+    }
+    value = scripted_input[input_offset++];
+    event_start(event_name);
+    fprintf(trace_file, ",\"value\":%d", value);
+    event_end();
+    return value;
+}
+
+static void
+window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
+{
+    va_list args;
+
+    (void) fmt;
+    va_start(args, fmt);
+
+    if (!strcmp(name, "shim_init_nhwindows")) {
+        iflags.window_inited = TRUE;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_create_nhwindow")) {
+        int type = va_arg(args, int);
+        int id = next_window_id++;
+        *((winid *) ret_ptr) = id;
+        event_start(name);
+        fprintf(trace_file, ",\"window_type\":%d,\"id\":%d", type, id);
+        event_end();
+    } else if (!strcmp(name, "shim_putstr")) {
+        int id = va_arg(args, int);
+        int attr = va_arg(args, int);
+        const char *text = va_arg(args, const char *);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"attr\":%d,\"text\":", id, attr);
+        json_string(text);
+        event_end();
+    } else if (!strcmp(name, "shim_raw_print")
+               || !strcmp(name, "shim_raw_print_bold")) {
+        const char *text = va_arg(args, const char *);
+        event_start(name);
+        fputs(",\"text\":", trace_file);
+        json_string(text);
+        event_end();
+    } else if (!strcmp(name, "shim_display_nhwindow")) {
+        int id = va_arg(args, int);
+        int blocking = va_arg(args, int);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"blocking\":%d", id, blocking);
+        event_end();
+    } else if (!strcmp(name, "shim_print_glyph")) {
+        int id = va_arg(args, int);
+        int x = va_arg(args, int);
+        int y = va_arg(args, int);
+        const glyph_info *info = va_arg(args, const glyph_info *);
+        (void) va_arg(args, const glyph_info *);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"x\":%d,\"y\":%d", id, x, y);
+        if (info) {
+            fprintf(trace_file, ",\"glyph\":%d,\"ttychar\":%d", info->glyph,
+                    info->ttychar);
+        } else {
+            fputs(",\"glyph\":null,\"ttychar\":null", trace_file);
+        }
+        event_end();
+    } else if (!strcmp(name, "shim_status_update")) {
+        int field = va_arg(args, int);
+        int changed;
+        int percent;
+        int color;
+        (void) va_arg(args, genericptr_t);
+        changed = va_arg(args, int);
+        percent = va_arg(args, int);
+        color = va_arg(args, int);
+        (void) va_arg(args, unsigned long *);
+        event_start(name);
+        fprintf(trace_file,
+                ",\"field\":%d,\"changed\":%d,\"percent\":%d,\"color\":%d",
+                field, changed, percent, color);
+        event_end();
+    } else if (!strcmp(name, "shim_nhgetch")) {
+        *((int *) ret_ptr) = next_input(name);
+    } else if (!strcmp(name, "shim_nh_poskey")) {
+        (void) va_arg(args, coordxy *);
+        (void) va_arg(args, coordxy *);
+        (void) va_arg(args, int *);
+        *((int *) ret_ptr) = next_input(name);
+    } else if (!strcmp(name, "shim_yn_function")) {
+        const char *query = va_arg(args, const char *);
+        const char *choices = va_arg(args, const char *);
+        char answer = (char) va_arg(args, int);
+        event_start(name);
+        fputs(",\"query\":", trace_file);
+        json_string(query);
+        fputs(",\"choices\":", trace_file);
+        json_string(choices);
+        fprintf(trace_file, ",\"answer\":%d", (int) answer);
+        event_end();
+        *((char *) ret_ptr) = answer;
+    } else if (!strcmp(name, "shim_getlin")) {
+        char *buffer;
+        (void) va_arg(args, const char *);
+        buffer = va_arg(args, char *);
+        buffer[0] = '\0';
+        event_simple(name);
+    } else if (!strcmp(name, "shim_select_menu")) {
+        (void) va_arg(args, int);
+        (void) va_arg(args, int);
+        (void) va_arg(args, MENU_ITEM_P **);
+        *((int *) ret_ptr) = -1;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_get_ext_cmd")) {
+        *((int *) ret_ptr) = -1;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_doprev_message")) {
+        *((int *) ret_ptr) = 0;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_getmsghistory")) {
+        *((char **) ret_ptr) = (char *) 0;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_get_color_string")) {
+        *((char **) ret_ptr) = (char *) 0;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_ctrl_nhwindow")) {
+        *((win_request_info **) ret_ptr) = (win_request_info *) 0;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_message_menu")) {
+        char let = (char) va_arg(args, int);
+        (void) va_arg(args, int);
+        (void) va_arg(args, const char *);
+        *((char *) ret_ptr) = let;
+        event_simple(name);
+    } else if (!strcmp(name, "shim_player_selection_or_tty")) {
+        *((boolean *) ret_ptr) = FALSE;
+        event_simple(name);
+    } else {
+        event_simple(name);
+    }
+
+    va_end(args);
+}
+
+/* Stable libnhmain.c omits these externally visible Unix services. */
+boolean
+whoami(void)
+{
+    if (!*svp.plname) {
+        const char *s = nh_getenv("USER");
+
+        if (!s || !*s)
+            s = nh_getenv("LOGNAME");
+        if (!s || !*s)
+            s = getlogin();
+        if (s && *s) {
+            (void) strncpy(svp.plname, s, sizeof svp.plname - 1);
+            if (strchr(svp.plname, '-'))
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+void
+get_nhuuid(void)
+{
+#if defined(NHUUID)
+    char struuid[NHUUIDSZ] = { 0 };
+
+    if (svn.nhuuid[0])
+        return;
+#if defined(MACOS)
+    get_macos_uuid(struuid);
+#elif defined(LINUX)
+    uuid_t binuuid;
+    uuid_generate_random(binuuid);
+    uuid_unparse(binuuid, struuid);
+#endif
+    if (struuid[0])
+        Snprintf(svn.nhuuid, sizeof svn.nhuuid, "%s", struuid);
+#endif
+}
+
+void
+free_nhuuid(void)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof svn.nhuuid; i++)
+        svn.nhuuid[i] = 0;
+}
+
+int
+main(int argc, char **argv)
+{
+    char playground[4096];
+    char trace_path[4096];
+    char *nhargv[5];
+    int result;
+
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s PLAYGROUND\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    if (!realpath(argv[1], playground)) {
+        perror(argv[1]);
+        return EXIT_FAILURE;
+    }
+    if (snprintf(trace_path, sizeof trace_path, "%s/startup.jsonl", playground)
+            >= (int) sizeof trace_path) {
+        fprintf(stderr, "playground path is too long\n");
+        return EXIT_FAILURE;
+    }
+
+    trace_file = fopen(trace_path, "w");
+    if (!trace_file) {
+        perror(trace_path);
+        return EXIT_FAILURE;
+    }
+
+    if (chdir(playground) < 0) {
+        perror(playground);
+        fclose(trace_file);
+        return EXIT_FAILURE;
+    }
+    setenv("HOME", playground, 1);
+    setenv("USER", "oracle", 1);
+    setenv("LOGNAME", "oracle", 1);
+    setenv("NETHACKOPTIONS", "gender:male,align:lawful,!tutorial", 1);
+
+    nhargv[0] = (char *) "nethack-shim-oracle";
+    nhargv[1] = (char *) "-uOracle";
+    nhargv[2] = (char *) "-pArc";
+    nhargv[3] = (char *) "-rHuman";
+    nhargv[4] = (char *) 0;
+
+    shim_graphics_set_callback(window_callback);
+    result = nhmain(4, nhargv);
+
+    event_simple("unexpected_nhmain_return");
+    fclose(trace_file);
+    return result == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

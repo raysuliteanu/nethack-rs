@@ -14,3 +14,7 @@ reference:
 # Build the pinned C reference natively on macOS in a separate worktree.
 reference-build:
     ./scripts/build-reference-macos.sh
+
+# Build the shim oracle and verify repeatable startup window traces.
+oracle-smoke:
+    ./scripts/smoke-shim-oracle.sh

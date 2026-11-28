@@ -40,6 +40,33 @@ color, data-file compression, and the data librarian (DLB).
 
 The Linux build lane has not been added yet.
 
+## Shim oracle smoke scenario
+
+Run `just oracle-smoke` on macOS. It builds the stable `WANT_LIBNH=1` variant
+and a small C driver in `target/build/macos-libnh-5.0.0/`, then executes the
+same new-game scenario twice and requires byte-identical JSON-lines traces.
+
+The scenario uses:
+
+- an Archeologist, human, male, lawful character named Oracle;
+- `NETHACK_ORACLE_SEED=1` by default;
+- an isolated home and playground, an empty system configuration, and no
+  tutorial;
+- the inputs `.`, `h`, `j`, `.`, followed by `script_end` when the driver asks
+  for another character.
+
+Each trace currently contains 196 events, including window lifecycle, text,
+glyphs, status updates, and scripted input. Validation requires the lifecycle,
+text, glyph, and completion event types and compares the complete traces
+without normalization. Artifacts are written under `target/oracle/`.
+
+`oracle/patches/0001-oracle-libnh-compat.patch` is applied only to the shim
+worktree. It adds the test-only seed override and removes a duplicate
+`after_opt_showpaths` definition. The driver changes into the playground itself
+because `SHIM_GRAPHICS` disables upstream `CHDIR`. Additional driver/build
+workarounds cover the stable libnh archive's missing Unix services and link
+inputs; none modifies the pristine reference checkout.
+
 ## Platform scope
 
 - Native macOS on the development host.
