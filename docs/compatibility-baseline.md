@@ -35,6 +35,13 @@ backtracking, constructs ordered branches and depths, applies named-location
 fixups, and generates the castle tune. Unit tests validate nine dungeons, 37
 level definitions, seven branches, and the seed-1 counts and ledger offsets.
 
+`Level` and `GameState` now own the active 80x21 terrain grid, rooms,
+stairs, and hero position. The initial implementation covers C's
+`generate_stairs` room selection, branch-aware upstairs fallback, and random
+accessible-position fallback. Ordinary upstairs are used when present; level
+1's random-position path is also covered. Full ordinary room and corridor
+generation remains the next stage.
+
 Run `just dungeon-compare` to build the C oracle and compare its complete
 topology dump with `dump_dungeon` from Rust. The comparison covers 36 included
 special levels, seven constructed branches, dungeon depths, named locations,

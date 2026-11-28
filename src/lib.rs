@@ -2,6 +2,7 @@
 
 pub mod dungeon;
 pub mod dungeon_init;
+pub mod level;
 pub mod lua;
 pub mod rng;
 pub mod window;
