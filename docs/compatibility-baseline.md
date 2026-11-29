@@ -41,8 +41,10 @@ stairs, and hero position. The initial implementation covers C's
 accessible-position fallback. Ordinary upstairs are used when present; level
 1's random-position path is also covered. The `roomgen` module now also
 handles free rectangles, random room creation, wall geometry, and room-number
-topology. Full `make_rooms` produces sorted, topologized rooms. Themed-room,
-vault, and corridor generation remain the next stages.
+topology. Full `make_rooms` produces sorted, topologized rooms. The `corridor`
+module adds door placement, masks, connectivity labels, and `dig_corridor`
+path carving. Three-room output matches all six C door positions and masks.
+Themed-room and vault generation remain the next stages.
 
 Run `just dungeon-compare` to build the C oracle and compare its complete
 topology dump with `dump_dungeon` from Rust. The comparison covers 36 included

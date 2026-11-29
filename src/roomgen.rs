@@ -287,7 +287,14 @@ impl Level {
         true
     }
 
-    fn add_generated_room(&mut self, lowx: i16, lowy: i16, hix: i16, hiy: i16, lit: bool) {
+    pub(crate) fn add_generated_room(
+        &mut self,
+        lowx: i16,
+        lowy: i16,
+        hix: i16,
+        hiy: i16,
+        lit: bool,
+    ) {
         let roomnoidx = self.rooms.len();
         for x in lowx - 1..=hix + 1 {
             for y in lowy - 1..=hiy + 1 {
@@ -353,6 +360,7 @@ impl Level {
                 .expect("room corner in bounds")
                 .terrain = terrain;
         }
+        self.smeq.push(self.rooms.len());
         self.rooms.push(Room {
             lx: lowx,
             hx: hix,
@@ -363,11 +371,13 @@ impl Level {
             irregular: false,
             roomnoidx,
             rlit: lit,
+            doorct: 0,
+            fdoor: 0,
             subrooms: Vec::new(),
         });
     }
 
-    fn topologize(&mut self) {
+    pub(crate) fn topologize(&mut self) {
         for room_index in 0..self.rooms.len() {
             let room = self.rooms[room_index].clone();
             let room_no = room_index as u8 + ROOM_OFFSET;

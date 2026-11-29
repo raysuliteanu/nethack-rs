@@ -24,6 +24,9 @@ pub enum Terrain {
     TopRightCorner,
     BottomLeftCorner,
     BottomRightCorner,
+    Door,
+    SecretDoor,
+    SecretCorridor,
     Room,
     Corridor,
     Ice,
@@ -45,6 +48,7 @@ pub struct Cell {
     pub occupied: bool,
     pub horizontal: bool,
     pub lit: bool,
+    pub doormask: u8,
 }
 
 impl Default for Cell {
@@ -56,6 +60,7 @@ impl Default for Cell {
             occupied: false,
             horizontal: false,
             lit: false,
+            doormask: 0,
         }
     }
 }
@@ -79,6 +84,8 @@ pub struct Room {
     pub irregular: bool,
     pub roomnoidx: usize,
     pub rlit: bool,
+    pub doorct: usize,
+    pub fdoor: usize,
     pub subrooms: Vec<Room>,
 }
 
@@ -94,6 +101,8 @@ impl Room {
             irregular: false,
             roomnoidx: 0,
             rlit: false,
+            doorct: 0,
+            fdoor: 0,
             subrooms: Vec::new(),
         }
     }
@@ -113,6 +122,19 @@ pub struct Stairway {
     pub traversed: bool,
 }
 
+/// An object on the active level.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LevelObject {
+    pub kind: ObjectKind,
+    pub position: Coord,
+}
+
+/// Object types needed by corridor generation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObjectKind {
+    Boulder,
+}
+
 /// Active-level state corresponding to the relevant parts of `dlevel_t`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Level {
@@ -120,6 +142,9 @@ pub struct Level {
     pub(crate) rects: crate::roomgen::RectList,
     pub rooms: Vec<Room>,
     pub stairs: Vec<Stairway>,
+    pub doors: Vec<Coord>,
+    pub objects: Vec<LevelObject>,
+    pub smeq: Vec<usize>,
 }
 
 impl Default for Level {
@@ -129,6 +154,9 @@ impl Default for Level {
             rects: crate::roomgen::RectList::default(),
             rooms: Vec::new(),
             stairs: Vec::new(),
+            doors: Vec::new(),
+            objects: Vec::new(),
+            smeq: Vec::new(),
         }
     }
 }
