@@ -5,10 +5,11 @@
 //! Lua API or sandbox.
 
 use std::ffi::CString;
-use std::mem::ManuallyDrop;
+use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 
+use crate::game::Game;
 use crate::rng::GameRng;
 
 #[derive(Debug, thiserror::Error)]
@@ -609,7 +610,7 @@ impl LuaState {
         Ok(())
     }
 
-    fn register_nh(&mut self, rng: *mut GameRng) -> Result<(), LuaError> {
+    fn register_nh(&mut self, game: *mut Game) -> Result<(), LuaError> {
         let nh = c_string("nh")?;
         let rn2 = c_string("rn2")?;
         let random = c_string("random")?;
@@ -620,7 +621,7 @@ impl LuaState {
                 (random.as_ptr(), Some(random_callback)),
             ];
             for (name, callback) in callbacks {
-                ffi::lua_pushlightuserdata(self.pointer, rng.cast());
+                ffi::lua_pushlightuserdata(self.pointer, game.cast());
                 ffi::lua_pushcclosure(self.pointer, callback, 1);
                 ffi::lua_setfield(self.pointer, -2, name);
             }
@@ -650,47 +651,43 @@ impl Drop for LuaState {
     }
 }
 
-/// A Lua state and the gameplay RNG referenced by its native callbacks.
+/// A Lua state whose native callbacks act on a borrowed [`Game`], like the
+/// temporary states C creates for `dungeon.lua` and level scripts.
 ///
-/// Callbacks reach engine state through raw pointers stored as upvalues, so
-/// the rule is: no Rust reference into that state may be live across a call
+/// Callbacks reach the game through a raw pointer stored as an upvalue, so
+/// the rule is: no Rust reference into the game may be live across a call
 /// into Lua. Every method that runs Lua takes `&mut self`, which ends any
-/// borrow handed out by [`LuaEngine::rng_mut`] first.
-pub struct LuaEngine {
-    state: ManuallyDrop<LuaState>,
-    /// Owned allocation from `Box::into_raw`. The callbacks hold copies of
-    /// this pointer, so it is never turned back into a `Box` (which asserts
-    /// unique access) until the state is closed.
-    rng: NonNull<GameRng>,
+/// borrow handed out by [`LuaEngine::game_mut`] first, and the engine holds
+/// the game's exclusive borrow for its whole life.
+pub struct LuaEngine<'g> {
+    state: LuaState,
+    game: NonNull<Game>,
+    _game: PhantomData<&'g mut Game>,
 }
 
-impl Drop for LuaEngine {
-    fn drop(&mut self) {
-        // Close the state first so no callback can see a freed RNG.
-        // SAFETY: `state` is not used again, and `rng` came from `Box::leak`.
-        unsafe {
-            ManuallyDrop::drop(&mut self.state);
-            drop(Box::from_raw(self.rng.as_ptr()));
-        }
-    }
-}
-
-impl LuaEngine {
+impl<'g> LuaEngine<'g> {
     /// C: nhlua.c:nhl_init()
-    pub fn new(core_seed: u64, display_seed: u64) -> Result<Self, LuaError> {
-        // Create the state first: once `rng` is leaked, only `Drop` frees it.
-        let state = ManuallyDrop::new(LuaState::new()?);
-        let rng = NonNull::from(Box::leak(Box::new(GameRng::new(core_seed, display_seed))));
-        let mut engine = Self { state, rng };
-        engine.state.register_nh(rng.as_ptr())?;
-        engine.state.initialize_u()?;
-        Ok(engine)
+    pub fn new(game: &'g mut Game) -> Result<Self, LuaError> {
+        let game = NonNull::from(game);
+        let mut state = LuaState::new()?;
+        state.register_nh(game.as_ptr())?;
+        state.initialize_u()?;
+        Ok(Self {
+            state,
+            game,
+            _game: PhantomData,
+        })
+    }
+
+    pub fn game_mut(&mut self) -> &mut Game {
+        // SAFETY: `game` comes from the `&'g mut Game` this engine holds, and
+        // the returned borrow holds `&mut self`, so no callback runs while it
+        // is live.
+        unsafe { self.game.as_mut() }
     }
 
     pub fn rng_mut(&mut self) -> &mut GameRng {
-        // SAFETY: the allocation lives until `drop`, and the returned borrow
-        // holds `&mut self`, so no Lua callback can run while it is live.
-        unsafe { self.rng.as_mut() }
+        &mut self.game_mut().rng
     }
 
     pub fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
@@ -857,8 +854,8 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
         if bound <= 0 || bound > i64::from(i32::MAX) {
             return nhl_error(state, "rn2 requires a positive 32-bit bound");
         }
-        let rng = rng_from_upvalue(state);
-        ffi::lua_pushinteger(state, i64::from((*rng).rn2(bound as u32)));
+        let game = game_from_upvalue(state);
+        ffi::lua_pushinteger(state, i64::from((*game).rng.rn2(bound as u32)));
         1
     }
 }
@@ -880,8 +877,8 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
         if bound <= 0 || bound > i64::from(i32::MAX) {
             return nhl_error(state, "random requires a positive 32-bit bound");
         }
-        let rng = rng_from_upvalue(state);
-        let value = lower + i64::from((*rng).rn2(bound as u32));
+        let game = game_from_upvalue(state);
+        let value = lower + i64::from((*game).rng.rn2(bound as u32));
         ffi::lua_pushinteger(state, value);
         1
     }
@@ -909,7 +906,7 @@ unsafe fn nhl_error(state: *mut ffi::lua_State, message: &str) -> i32 {
     unsafe { ffi::lua_error(state) }
 }
 
-unsafe fn rng_from_upvalue(state: *mut ffi::lua_State) -> *mut GameRng {
+unsafe fn game_from_upvalue(state: *mut ffi::lua_State) -> *mut Game {
     unsafe { ffi::lua_touserdata(state, LUA_UPVALUE_1).cast() }
 }
 
@@ -923,7 +920,8 @@ mod tests {
 
     #[test]
     fn baseline_data_loads_and_alignment_matches_c_rng() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
         engine
             .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
             .expect("load baseline Lua data");
@@ -971,7 +969,8 @@ mod tests {
 
     #[test]
     fn sandbox_exposes_only_the_nhl_sb_safe_libraries() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
         engine
             .execute(
                 "sandbox-test",
@@ -998,8 +997,10 @@ mod tests {
     fn math_random_draws_from_the_game_rng_after_nhlib_loads() {
         // Lua's own math.random is xoshiro seeded from time and addresses;
         // determinism depends on nhlib.lua replacing it with nh.rn2.
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
-        let mut expected = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut game = Game::new(1, 1);
+        let mut expected_game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        let mut expected = LuaEngine::new(&mut expected_game).expect("create Lua engine");
         for engine in [&mut engine, &mut expected] {
             engine
                 .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
@@ -1016,7 +1017,8 @@ mod tests {
 
     #[test]
     fn callback_errors_match_c_text_and_leave_the_state_usable() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
 
         // C nhl_error(): "<msg> (line <n> <short_src>)" for the Lua caller.
         let error = engine
@@ -1045,7 +1047,8 @@ mod tests {
 
     #[test]
     fn random_callbacks_match_c_semantics() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
         engine
             .execute(
                 "rng-test",

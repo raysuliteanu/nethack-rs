@@ -1,6 +1,6 @@
 //! Active-level terrain, rooms, and stair placement.
 
-use crate::dungeon::{DungeonTopology, LevelAddress};
+use crate::dungeon::LevelAddress;
 use crate::rng::GameRng;
 
 pub const COLNO: usize = 80;
@@ -13,7 +13,7 @@ pub(crate) const MAX_ROOMS: usize = 40;
 /// has C room index `SUBROOM_BASE + i`.
 const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Coord {
     pub x: i16,
     pub y: i16,
@@ -484,41 +484,10 @@ impl Level {
     }
 }
 
-/// Mutable game state with topology and the active level.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct GameState {
-    pub topology: DungeonTopology,
-    pub current_address: LevelAddress,
-    pub level: Level,
-    pub hero_position: Coord,
-}
-
-impl GameState {
-    pub fn new(
-        topology: DungeonTopology,
-        mut level: Level,
-        rng: &mut GameRng,
-    ) -> Result<Self, LevelError> {
-        let current_address = LevelAddress {
-            dungeon: 0,
-            level: 1,
-        };
-        level.generate_stairs(current_address, topology.dungeons[0].num_levels, rng)?;
-        let hero_position = level.place_hero_upstairs(current_address, rng)?;
-        Ok(Self {
-            topology,
-            current_address,
-            level,
-            hero_position,
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dungeon::DungeonTopology;
-    use crate::lua::LuaEngine;
+    use crate::game::Game;
     use std::path::Path;
 
     #[test]
@@ -690,40 +659,40 @@ mod tests {
 
     #[test]
     fn stairs_and_hero_match_c_sequence() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
-        engine
-            .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
-            .expect("load baseline data");
-        let topology = DungeonTopology::from_lua(&mut engine, false, "Arc")
+        // Level 1 of the Dungeons of Doom, from a fresh RNG stream at the
+        // start of stair generation.
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
             .expect("initialize dungeon topology");
+        let address = LevelAddress {
+            dungeon: 0,
+            level: 1,
+        };
         let mut level = Level::default();
         level.add_room(Room::ordinary(2, 7, 2, 7));
         level.add_room(Room::ordinary(10, 15, 3, 8));
+        let mut rng = GameRng::new(1, 1);
 
-        let state = GameState::new(topology, level, &mut GameRng::new(1, 1))
-            .expect("create initial game state");
+        level
+            .generate_stairs(address, game.topology.dungeons[0].num_levels, &mut rng)
+            .expect("generate stairs");
+        let hero = level
+            .place_hero_upstairs(address, &mut rng)
+            .expect("place hero");
 
-        assert_eq!(state.level.stairs.len(), 1);
-        assert_eq!(state.level.stairs[0].position, Coord { x: 12, y: 3 });
-        assert!(!state.level.stairs[0].up);
+        assert_eq!(level.stairs.len(), 1);
+        assert_eq!(level.stairs[0].position, Coord { x: 12, y: 3 });
+        assert!(!level.stairs[0].up);
         assert_eq!(
-            state.level.stairs[0].destination,
+            level.stairs[0].destination,
             LevelAddress {
                 dungeon: 0,
                 level: 2
             }
         );
-        assert_eq!(state.hero_position, Coord { x: 5, y: 3 });
+        assert_eq!(hero, Coord { x: 5, y: 3 });
         assert_eq!(
-            state.current_address,
-            LevelAddress {
-                dungeon: 0,
-                level: 1
-            }
-        );
-        assert_eq!(
-            state
-                .level
+            level
                 .cell(Coord { x: 12, y: 3 })
                 .expect("downstairs cell")
                 .terrain,

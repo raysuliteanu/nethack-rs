@@ -25,7 +25,7 @@ pub enum DungeonError {
 }
 
 /// Basic dungeon level address; the original C type is `d_level`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct LevelAddress {
     pub dungeon: i16,
     pub level: i16,
@@ -441,14 +441,14 @@ fn nonempty(value: Option<String>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::Game;
     use std::path::Path;
 
     fn initialized() -> DungeonTopology {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
-        engine
-            .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
-            .expect("load baseline Lua data");
-        DungeonTopology::from_lua(&mut engine, false, "Arc").expect("initialize dungeon topology")
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
+            .expect("initialize dungeon topology");
+        game.topology
     }
 
     #[test]

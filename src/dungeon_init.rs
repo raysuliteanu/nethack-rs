@@ -596,18 +596,15 @@ fn alignment_code(alignment: Option<Alignment>) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::lua::LuaEngine;
+    use crate::game::Game;
     use std::path::Path;
 
     #[test]
     fn full_initialization_produces_a_stable_topology() {
-        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
-        engine
-            .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
-            .expect("load baseline data");
-        let topology = DungeonTopology::from_lua(&mut engine, false, "Arc")
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
             .expect("complete dungeon initialization");
+        let topology = game.topology;
 
         assert_eq!(topology.special_levels.len(), 36);
         assert_eq!(topology.connections.len(), 7);

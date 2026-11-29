@@ -38,8 +38,10 @@ backtracking, constructs ordered branches and depths, applies named-location
 fixups, and generates the castle tune. Unit tests validate nine dungeons, 37
 level definitions, seven branches, and the seed-1 counts and ledger offsets.
 
-`Level` and `GameState` now own the active 80x21 terrain grid, rooms,
-stairs, and hero position. The initial implementation covers C's
+`Game` ([ADR 0004](adr/0004-game-state-model.md)) owns the RNG, the dungeon
+topology, the active `Level` (80x21 terrain grid, rooms, stairs) and the
+hero. Temporary Lua states such as the `dungeon.lua` one borrow the `Game`
+and draw from its RNG, as C's draw from the global stream. The initial implementation covers C's
 `generate_stairs` room selection, branch-aware upstairs fallback, and random
 accessible-position fallback. Ordinary upstairs are used when present; level
 1's random-position path is also covered. The `roomgen` module now also

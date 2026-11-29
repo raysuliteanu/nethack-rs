@@ -3,6 +3,7 @@
 pub mod corridor;
 pub mod dungeon;
 pub mod dungeon_init;
+pub mod game;
 pub mod level;
 pub mod lua;
 pub mod rng;
