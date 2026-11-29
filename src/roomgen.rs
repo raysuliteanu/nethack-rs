@@ -1,12 +1,12 @@
 //! Ordinary room generation and free-rectangle management.
 
-use crate::level::{COLNO, Coord, Level, LevelError, ROWNO, Room, RoomKind, Terrain};
+use crate::level::{
+    COLNO, Coord, Level, LevelError, MAX_ROOMS, ROOM_OFFSET, ROWNO, Room, RoomKind, Terrain,
+};
 use crate::rng::GameRng;
 
 const XLIM: i16 = 4;
 const YLIM: i16 = 3;
-const MAX_ROOMS: usize = 40;
-const ROOM_OFFSET: u8 = 3;
 
 /// A free rectangle; the original C type is `NhRect`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -5,7 +5,13 @@ use crate::rng::GameRng;
 
 pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
-const ROOM_OFFSET: u8 = 3;
+/// C `ROOMOFFSET`: `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
+pub(crate) const ROOM_OFFSET: u8 = 3;
+/// C `MAXNROFROOMS`.
+pub(crate) const MAX_ROOMS: usize = 40;
+/// C `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]`, so subroom `i`
+/// has C room index `SUBROOM_BASE + i`.
+const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Coord {
@@ -77,6 +83,7 @@ impl Terrain {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Cell {
     pub terrain: Terrain,
+    /// C stores this in a 6-bit bitfield, so values of 64 and above wrap.
     pub room_no: u8,
     pub edge: bool,
     pub occupied: bool,
@@ -120,7 +127,8 @@ pub struct Room {
     pub rlit: bool,
     pub doorct: usize,
     pub fdoor: usize,
-    pub subrooms: Vec<Room>,
+    /// C `sbrooms`: indices into [`Level::subrooms`].
+    pub subrooms: Vec<usize>,
 }
 
 impl Room {
@@ -175,6 +183,8 @@ pub struct Level {
     pub(crate) cells: Vec<Cell>,
     pub(crate) rects: crate::roomgen::RectList,
     pub rooms: Vec<Room>,
+    /// C `gs.subrooms`: every subroom on the level, in creation order.
+    pub subrooms: Vec<Room>,
     pub stairs: Vec<Stairway>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
@@ -187,6 +197,7 @@ impl Default for Level {
             cells: vec![Cell::default(); COLNO * ROWNO],
             rects: crate::roomgen::RectList::default(),
             rooms: Vec::new(),
+            subrooms: Vec::new(),
             stairs: Vec::new(),
             doors: Vec::new(),
             objects: Vec::new(),
@@ -363,26 +374,28 @@ impl Level {
         debug_assert!(dungeon_levels >= 1);
     }
 
+    /// C `somexyspace()`.
     fn some_xy_space(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
-        let mut attempts = 0;
-        loop {
-            let position = self.some_xy(room, rng)?;
-            let cell = self.cell(position).ok()?;
-            if !cell.occupied
-                && matches!(
-                    cell.terrain,
-                    Terrain::Room | Terrain::Corridor | Terrain::Ice
-                )
-            {
-                return Some(position);
-            }
-            attempts += 1;
-            if attempts >= 100 {
-                return None;
+        // C `do { ... } while (trycnt++ < 100 && !okay)` makes up to 101
+        // attempts and keeps going when somexy() itself fails.
+        for _ in 0..=100 {
+            let found = self.some_xy(room, rng).filter(|&position| {
+                self.cell(position).is_ok_and(|cell| {
+                    !cell.occupied
+                        && matches!(
+                            cell.terrain,
+                            Terrain::Room | Terrain::Corridor | Terrain::Ice
+                        )
+                })
+            });
+            if found.is_some() {
+                return found;
             }
         }
+        None
     }
 
+    /// C `somexy()`.
     fn some_xy(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
         let room_index = room;
         let room = &self.rooms[room];
@@ -406,7 +419,7 @@ impl Level {
         if room.subrooms.is_empty() {
             return Some(self.random_room_position(room, rng));
         }
-        for _ in 0..100 {
+        for attempt in 1..=100 {
             let position = self.random_room_position(room, rng);
             if self.cell(position).ok()?.terrain.is_wall() {
                 continue;
@@ -414,9 +427,11 @@ impl Level {
             if !room
                 .subrooms
                 .iter()
-                .any(|subroom| subroom.contains(position.x, position.y))
+                .any(|&subroom| self.inside_subroom(subroom, position))
             {
-                return Some(position);
+                // C checks `try_cnt >= 100` after the loop, so a spot found
+                // on the last try still fails.
+                return (attempt < 100).then_some(position);
             }
         }
         None
@@ -430,11 +445,19 @@ impl Level {
     }
 
     fn inside_room(&self, room: usize, position: Coord) -> bool {
-        let room_index = room;
-        let room = &self.rooms[room_index];
+        self.inside(&self.rooms[room], room, position)
+    }
+
+    fn inside_subroom(&self, subroom: usize, position: Coord) -> bool {
+        self.inside(&self.subrooms[subroom], SUBROOM_BASE + subroom, position)
+    }
+
+    /// C `inside_room()`; `c_index` is the room's index in C `svr.rooms`.
+    fn inside(&self, room: &Room, c_index: usize, position: Coord) -> bool {
         if room.irregular {
-            self.cell(position)
-                .is_ok_and(|cell| !cell.edge && cell.room_no == (room_index as u8) + ROOM_OFFSET)
+            self.cell(position).is_ok_and(|cell| {
+                !cell.edge && usize::from(cell.room_no) == c_index + usize::from(ROOM_OFFSET)
+            })
         } else {
             room.contains(position.x, position.y)
         }
@@ -568,6 +591,67 @@ mod tests {
         ] {
             assert!(!open.is_obstructed(), "{open:?}");
         }
+    }
+
+    /// A 10x10 room that is all wall except (5, 5), with one subroom
+    /// elsewhere so `somexy` takes its subroom-avoiding path.
+    fn walled_room_with_subroom() -> Level {
+        let mut level = Level::default();
+        level.add_room(Room::ordinary(1, 10, 1, 10));
+        for x in 1..=10 {
+            for y in 1..=10 {
+                if (x, y) != (5, 5) {
+                    level.cell_mut(Coord { x, y }).expect("room cell").terrain =
+                        Terrain::VerticalWall;
+                }
+            }
+        }
+        level.subrooms.push(Room::ordinary(30, 32, 10, 12));
+        level.rooms[0].subrooms.push(0);
+        level
+    }
+
+    /// Asserts that `rng` has consumed exactly `calls` core RNG values.
+    fn assert_rng_calls(seed: u64, mut rng: GameRng, calls: usize) {
+        let mut expected = GameRng::new(seed, 0);
+        for _ in 0..calls {
+            expected.rn2(2);
+        }
+        assert_eq!(rng.rn2(1_000_000), expected.rn2(1_000_000));
+    }
+
+    #[test]
+    fn somexy_rejects_a_spot_found_on_the_hundredth_try() {
+        // C somexy() tests `try_cnt >= 100` after its loop, so a spot found
+        // on the 100th and last try still reports failure.
+        const SEED: u64 = 1113;
+        let mut probe = GameRng::new(SEED, 0);
+        let first_hit = (1..=100).find(|_| (probe.rn1(10, 1), probe.rn1(10, 1)) == (5, 5));
+        assert_eq!(
+            first_hit,
+            Some(100),
+            "seed must first hit (5, 5) on try 100"
+        );
+
+        let mut level = walled_room_with_subroom();
+        assert_eq!(level.some_xy(0, &mut GameRng::new(SEED, 0)), None);
+    }
+
+    #[test]
+    fn somexyspace_retries_101_times_like_c() {
+        // C loops `do { ... } while (trycnt++ < 100 && !okay)`, which is up
+        // to 101 somexy() calls, and keeps going when somexy() fails. Each
+        // failing somexy() here makes 100 tries of two RNG calls each.
+        const SEED: u64 = 7;
+        let mut level = walled_room_with_subroom();
+        level
+            .cell_mut(Coord { x: 5, y: 5 })
+            .expect("room cell")
+            .terrain = Terrain::VerticalWall;
+        let mut rng = GameRng::new(SEED, 0);
+
+        assert_eq!(level.some_xy_space(0, &mut rng), None);
+        assert_rng_calls(SEED, rng, 101 * 100 * 2);
     }
 
     #[test]

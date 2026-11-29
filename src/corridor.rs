@@ -1,6 +1,6 @@
 //! Corridor and door generation.
 
-use crate::level::{COLNO, Coord, Level, ObjectKind, ROWNO, Room, Terrain};
+use crate::level::{COLNO, Coord, Level, ObjectKind, ROOM_OFFSET, ROWNO, Room, Terrain};
 use crate::rng::GameRng;
 
 const D_NODOOR: u8 = 0;
@@ -8,7 +8,6 @@ const D_ISOPEN: u8 = 2;
 const D_LOCKED: u8 = 8;
 const D_CLOSED: u8 = 4;
 const D_TRAPPED: u8 = 16;
-const ROOM_OFFSET: u8 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Direction {
