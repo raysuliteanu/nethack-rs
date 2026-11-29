@@ -8,7 +8,7 @@
 ## Context
 
 The port aims to be a drop-in replacement for NetHack 5.0.0
-([0002](0002-compatibility-scope.md)). Given the same seed and input, it must
+([0003](0003-compatibility-surfaces.md)). Given the same seed and input, it must
 make the same RNG calls in the same order and produce the same state, output
 and files as the pinned C build. The engine is about 250,000 lines of C with
 heavily shared mutable state, and its behaviour depends on evaluation and
@@ -78,5 +78,5 @@ with `extern "C"` Rust code that works on the C globals.
 - The game stays unplayable until startup, level generation, display, the
   command loop and a window port are all ported; this late integration is the
   main schedule risk.
-- Save compatibility must be designed in ([0002](0002-compatibility-scope.md)),
+- Save compatibility must be designed in ([0003](0003-compatibility-surfaces.md)),
   because the Rust structs are not the C structs.

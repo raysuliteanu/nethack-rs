@@ -1,9 +1,10 @@
 # 0002. Compatibility scope, with saves and bones exchangeable with C
 
-- Status: accepted
+- Status: superseded
 - Date: 2026-11-29
 - Deciders: project maintainer
 - Supersedes: none
+- Superseded by: [0003](0003-compatibility-surfaces.md)
 
 ## Context
 
