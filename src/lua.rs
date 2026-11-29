@@ -5,7 +5,9 @@
 //! Lua API or sandbox.
 
 use std::ffi::CString;
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
+use std::ptr::NonNull;
 
 use crate::rng::GameRng;
 
@@ -37,9 +39,44 @@ mod ffi {
     pub type lua_KFunction =
         Option<unsafe extern "C" fn(*mut lua_State, c_int, lua_KContext) -> c_int>;
 
+    /// Lua 5.4.8 `struct lua_Debug`; layout checked against the pinned lua.h.
+    #[repr(C)]
+    pub struct lua_Debug {
+        pub event: c_int,
+        pub name: *const c_char,
+        pub namewhat: *const c_char,
+        pub what: *const c_char,
+        pub source: *const c_char,
+        pub srclen: usize,
+        pub currentline: c_int,
+        pub linedefined: c_int,
+        pub lastlinedefined: c_int,
+        pub nups: u8,
+        pub nparams: u8,
+        pub isvararg: c_char,
+        pub istailcall: c_char,
+        pub ftransfer: u16,
+        pub ntransfer: u16,
+        pub short_src: [c_char; LUA_IDSIZE],
+        i_ci: *mut c_void,
+    }
+
+    pub const LUA_IDSIZE: usize = 60;
+
     unsafe extern "C" {
         pub fn luaL_newstate() -> *mut lua_State;
-        pub fn luaL_openlibs(state: *mut lua_State);
+        pub fn luaL_requiref(
+            state: *mut lua_State,
+            name: *const c_char,
+            open: lua_CFunction,
+            global: c_int,
+        );
+        pub fn luaopen_base(state: *mut lua_State) -> c_int;
+        pub fn luaopen_coroutine(state: *mut lua_State) -> c_int;
+        pub fn luaopen_table(state: *mut lua_State) -> c_int;
+        pub fn luaopen_string(state: *mut lua_State) -> c_int;
+        pub fn luaopen_math(state: *mut lua_State) -> c_int;
+        pub fn luaopen_utf8(state: *mut lua_State) -> c_int;
         pub fn lua_close(state: *mut lua_State);
         pub fn luaL_loadfilex(
             state: *mut lua_State,
@@ -61,8 +98,11 @@ mod ffi {
             ctx: lua_KContext,
             k: lua_KFunction,
         ) -> c_int;
-        pub fn luaL_error(state: *mut lua_State, format: *const c_char, ...) -> c_int;
         pub fn luaL_checkinteger(state: *mut lua_State, arg: c_int) -> lua_Integer;
+        pub fn lua_error(state: *mut lua_State) -> c_int;
+        pub fn lua_getstack(state: *mut lua_State, level: c_int, ar: *mut lua_Debug) -> c_int;
+        pub fn lua_getinfo(state: *mut lua_State, what: *const c_char, ar: *mut lua_Debug)
+        -> c_int;
 
         pub fn lua_gettop(state: *mut lua_State) -> c_int;
         pub fn lua_settop(state: *mut lua_State, index: c_int);
@@ -89,6 +129,12 @@ mod ffi {
 
         pub fn lua_pushinteger(state: *mut lua_State, value: lua_Integer);
         pub fn lua_pushstring(state: *mut lua_State, value: *const c_char) -> *const c_char;
+        pub fn lua_pushlstring(
+            state: *mut lua_State,
+            value: *const c_char,
+            length: usize,
+        ) -> *const c_char;
+        pub fn lua_pushnil(state: *mut lua_State);
         pub fn lua_pushlightuserdata(state: *mut lua_State, value: *mut c_void);
         pub fn lua_pushcclosure(state: *mut lua_State, function: lua_CFunction, upvalues: c_int);
     }
@@ -112,8 +158,55 @@ impl LuaState {
         if pointer.is_null() {
             return Err(LuaError::StateCreation);
         }
-        unsafe { ffi::luaL_openlibs(pointer) };
-        Ok(Self { pointer })
+        let mut state = Self { pointer };
+        state.open_safe_libs();
+        Ok(state)
+    }
+
+    /// C `nhlL_openlibs()` with `NHL_SB_SAFE`, the flags `init_dungeons()`
+    /// and the other gameplay states use. Only the base library's
+    /// `NHL_SB_BASE_BASE` group survives, and io, os, debug and package are
+    /// never opened.
+    fn open_safe_libs(&mut self) {
+        const DROPPED_BASE: [&std::ffi::CStr; 14] = [
+            // NHL_SB_BASE_ERROR
+            c"assert",
+            c"error",
+            c"print",
+            c"warn",
+            // NHL_SB_BASE_META
+            c"getmetatable",
+            c"rawequal",
+            c"rawget",
+            c"rawlen",
+            c"rawset",
+            c"setmetatable",
+            // NHL_SB_BASE_GC
+            c"collectgarbage",
+            // NHL_SB_BASE_UNSAFE
+            c"dofile",
+            c"loadfile",
+            c"load",
+        ];
+        type Opener = unsafe extern "C" fn(*mut ffi::lua_State) -> i32;
+        let libraries: [(&std::ffi::CStr, Opener); 5] = [
+            (c"coroutine", ffi::luaopen_coroutine),
+            (c"table", ffi::luaopen_table),
+            (c"string", ffi::luaopen_string),
+            (c"math", ffi::luaopen_math),
+            (c"utf8", ffi::luaopen_utf8),
+        ];
+        unsafe {
+            ffi::luaL_requiref(self.pointer, c"_G".as_ptr(), Some(ffi::luaopen_base), 1);
+            for name in DROPPED_BASE {
+                ffi::lua_pushnil(self.pointer);
+                ffi::lua_setfield(self.pointer, -2, name.as_ptr());
+            }
+            for (name, open) in libraries {
+                ffi::luaL_requiref(self.pointer, name.as_ptr(), Some(open), 1);
+            }
+        }
+        self.reset();
     }
 
     fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
@@ -556,24 +649,44 @@ impl Drop for LuaState {
 
 /// A Lua state and the gameplay RNG referenced by its native callbacks.
 ///
-/// The state field is dropped before the RNG allocation, so callback pointers
-/// remain valid for the state's entire lifetime.
+/// Callbacks reach engine state through raw pointers stored as upvalues, so
+/// the rule is: no Rust reference into that state may be live across a call
+/// into Lua. Every method that runs Lua takes `&mut self`, which ends any
+/// borrow handed out by [`LuaEngine::rng_mut`] first.
 pub struct LuaEngine {
-    state: LuaState,
-    rng: Box<GameRng>,
+    state: ManuallyDrop<LuaState>,
+    /// Owned allocation from `Box::into_raw`. The callbacks hold copies of
+    /// this pointer, so it is never turned back into a `Box` (which asserts
+    /// unique access) until the state is closed.
+    rng: NonNull<GameRng>,
+}
+
+impl Drop for LuaEngine {
+    fn drop(&mut self) {
+        // Close the state first so no callback can see a freed RNG.
+        // SAFETY: `state` is not used again, and `rng` came from `Box::leak`.
+        unsafe {
+            ManuallyDrop::drop(&mut self.state);
+            drop(Box::from_raw(self.rng.as_ptr()));
+        }
+    }
 }
 
 impl LuaEngine {
     pub fn new(core_seed: u64, display_seed: u64) -> Result<Self, LuaError> {
-        let mut state = LuaState::new()?;
-        let mut rng = Box::new(GameRng::new(core_seed, display_seed));
-        state.register_nh(&mut *rng)?;
-        state.initialize_u()?;
-        Ok(Self { state, rng })
+        // Create the state first: once `rng` is leaked, only `Drop` frees it.
+        let state = ManuallyDrop::new(LuaState::new()?);
+        let rng = NonNull::from(Box::leak(Box::new(GameRng::new(core_seed, display_seed))));
+        let mut engine = Self { state, rng };
+        engine.state.register_nh(rng.as_ptr())?;
+        engine.state.initialize_u()?;
+        Ok(engine)
     }
 
     pub fn rng_mut(&mut self) -> &mut GameRng {
-        &mut self.rng
+        // SAFETY: the allocation lives until `drop`, and the returned borrow
+        // holds `&mut self`, so no Lua callback can run while it is live.
+        unsafe { self.rng.as_mut() }
     }
 
     pub fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
@@ -716,14 +829,29 @@ impl LuaEngine {
     }
 }
 
+// Native callbacks and Lua errors
+//
+// Lua reports errors by longjmp, which skips Rust destructors in every frame
+// it unwinds. Callbacks therefore follow two rules:
+//
+// 1. Lua API calls that can raise (`luaL_check*`, allocating pushes) happen
+//    only while the callback holds nothing but `Copy` values, as in C.
+// 2. Errors whose text Rust builds are raised only through [`nhl_error`],
+//    which drops its `String` before calling `lua_error`.
+//
+// A Rust panic cannot unwind out of an `extern "C"` function; it aborts the
+// process, which is the intended outcome for an engine invariant violation.
+
+/// C `nhl_rn2()`.
 unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return ffi::luaL_error(state, c"Wrong args".as_ptr());
+            return nhl_error(state, "Wrong args");
         }
         let bound = ffi::luaL_checkinteger(state, 1);
-        if bound <= 0 || bound > i32::MAX as i64 {
-            return ffi::luaL_error(state, c"rn2 requires a positive 32-bit bound".as_ptr());
+        // C would divide by zero or misbehave here; Rust rejects the call.
+        if bound <= 0 || bound > i64::from(i32::MAX) {
+            return nhl_error(state, "rn2 requires a positive 32-bit bound");
         }
         let rng = rng_from_upvalue(state);
         ffi::lua_pushinteger(state, i64::from((*rng).rn2(bound as u32)));
@@ -731,26 +859,49 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
     }
 }
 
+/// C `nhl_random()`.
 unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let argc = ffi::lua_gettop(state);
         if argc != 1 && argc != 2 {
-            return ffi::luaL_error(state, c"Wrong args".as_ptr());
+            return nhl_error(state, "Wrong args");
         }
-        let bound = ffi::luaL_checkinteger(state, argc);
-        if bound <= 0 || bound > i32::MAX as i64 {
-            return ffi::luaL_error(state, c"random requires a positive 32-bit bound".as_ptr());
-        }
+        // C's `+` leaves its operand order unspecified; check left to right.
         let lower = if argc == 2 {
             ffi::luaL_checkinteger(state, 1)
         } else {
             0
         };
+        let bound = ffi::luaL_checkinteger(state, argc);
+        if bound <= 0 || bound > i64::from(i32::MAX) {
+            return nhl_error(state, "random requires a positive 32-bit bound");
+        }
         let rng = rng_from_upvalue(state);
         let value = lower + i64::from((*rng).rn2(bound as u32));
         ffi::lua_pushinteger(state, value);
         1
     }
+}
+
+/// C `nhl_error()`: raises `"<message> (line <n> <short_src>)"` for the Lua
+/// code that called the current native function. Never returns.
+unsafe fn nhl_error(state: *mut ffi::lua_State, message: &str) -> i32 {
+    // SAFETY: lua_Debug is plain data; zeroed is a valid initial value.
+    let mut ar: ffi::lua_Debug = unsafe { std::mem::zeroed() };
+    unsafe {
+        if ffi::lua_getstack(state, 1, &mut ar) != 0 {
+            ffi::lua_getinfo(state, c"lS".as_ptr(), &mut ar);
+        }
+    }
+    let source = unsafe { std::ffi::CStr::from_ptr(ar.short_src.as_ptr()) };
+    let text = format!(
+        "{message} (line {} {})",
+        ar.currentline,
+        source.to_string_lossy()
+    );
+    unsafe { ffi::lua_pushlstring(state, text.as_ptr().cast(), text.len()) };
+    drop(text);
+    unsafe { ffi::lua_error(state) }
 }
 
 unsafe fn rng_from_upvalue(state: *mut ffi::lua_State) -> *mut GameRng {
@@ -811,6 +962,80 @@ mod tests {
                 .expect("last dungeon name"),
             "The Tutorial"
         );
+    }
+
+    #[test]
+    fn sandbox_exposes_only_the_nhl_sb_safe_libraries() {
+        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        engine
+            .execute(
+                "sandbox-test",
+                "present = 0
+                 for _, v in ipairs({ pairs, pcall, tostring, xpcall, coroutine,
+                                      table, string, math, utf8 }) do
+                     if v ~= nil then present = present + 1 end
+                 end
+                 absent = 0
+                 for _, name in ipairs({ 'assert', 'error', 'print', 'warn',
+                                         'getmetatable', 'setmetatable', 'rawget',
+                                         'collectgarbage', 'dofile', 'loadfile',
+                                         'load', 'require', 'io', 'os', 'debug',
+                                         'package' }) do
+                     if _G[name] == nil then absent = absent + 1 end
+                 end",
+            )
+            .expect("inspect sandbox globals");
+        assert_eq!(engine.global_integer("present").expect("present"), 9);
+        assert_eq!(engine.global_integer("absent").expect("absent"), 16);
+    }
+
+    #[test]
+    fn math_random_draws_from_the_game_rng_after_nhlib_loads() {
+        // Lua's own math.random is xoshiro seeded from time and addresses;
+        // determinism depends on nhlib.lua replacing it with nh.rn2.
+        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+        let mut expected = LuaEngine::new(1, 1).expect("create Lua engine");
+        for engine in [&mut engine, &mut expected] {
+            engine
+                .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
+                .expect("load baseline Lua data");
+        }
+        engine
+            .execute("math-random", "value = math.random(1000)")
+            .expect("call math.random");
+        assert_eq!(
+            engine.global_integer("value").expect("math.random result"),
+            1 + i64::from(expected.rng_mut().rn2(1000))
+        );
+    }
+
+    #[test]
+    fn callback_errors_match_c_text_and_leave_the_state_usable() {
+        let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
+
+        // C nhl_error(): "<msg> (line <n> <short_src>)" for the Lua caller.
+        let error = engine
+            .execute("rng-test", "x = 1\nnh.rn2()")
+            .expect_err("rn2 without arguments fails");
+        assert_eq!(
+            error.to_string(),
+            "Lua operation failed: calling Lua chunk: Wrong args (line 2 [string \"rng-test\"])"
+        );
+
+        // C luaL_checkinteger(): the standard luaL_argerror text.
+        let error = engine
+            .execute("rng-test", "nh.random(1, 'x')")
+            .expect_err("non-numeric bound fails");
+        assert_eq!(
+            error.to_string(),
+            "Lua operation failed: calling Lua chunk: [string \"rng-test\"]:1: \
+             bad argument #2 to 'random' (number expected, got string)"
+        );
+
+        engine
+            .execute("rng-test", "after = nh.rn2(100)")
+            .expect("state still works after Lua errors");
+        assert_eq!(engine.global_integer("after").expect("rn2 result"), 45);
     }
 
     #[test]
