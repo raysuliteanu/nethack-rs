@@ -13,29 +13,63 @@ pub struct Coord {
     pub y: i16,
 }
 
-/// Terrain values needed by the initial room/stair implementation.
-/// Original C constants are in `enum levl_typ_types` in `rm.h`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Location types; the original C type is `enum levl_typ_types` in `rm.h`.
+///
+/// Discriminants are the exact C values: upstream predicates compare them
+/// with `<`/`>=`, and saves and oracle dumps store them numerically. The
+/// derived ordering follows the discriminants.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u8)]
 pub enum Terrain {
-    Stone,
-    VerticalWall,
-    HorizontalWall,
-    TopLeftCorner,
-    TopRightCorner,
-    BottomLeftCorner,
-    BottomRightCorner,
-    Door,
-    SecretDoor,
-    SecretCorridor,
-    Room,
-    Corridor,
-    Ice,
-    Stairs,
+    Stone = 0,
+    VerticalWall = 1,
+    HorizontalWall = 2,
+    TopLeftCorner = 3,
+    TopRightCorner = 4,
+    BottomLeftCorner = 5,
+    BottomRightCorner = 6,
+    CrossWall = 7,
+    TUpWall = 8,
+    TDownWall = 9,
+    TLeftWall = 10,
+    TRightWall = 11,
+    DrawbridgeWall = 12,
+    Tree = 13,
+    SecretDoor = 14,
+    SecretCorridor = 15,
+    Pool = 16,
+    Moat = 17,
+    Water = 18,
+    DrawbridgeUp = 19,
+    LavaPool = 20,
+    LavaWall = 21,
+    IronBars = 22,
+    Door = 23,
+    Corridor = 24,
+    Room = 25,
+    Stairs = 26,
+    Ladder = 27,
+    Fountain = 28,
+    Throne = 29,
+    Sink = 30,
+    Grave = 31,
+    Altar = 32,
+    Ice = 33,
+    DrawbridgeDown = 34,
+    Air = 35,
+    Cloud = 36,
 }
 
 impl Terrain {
-    fn is_wall(self) -> bool {
-        matches!(self, Self::VerticalWall | Self::HorizontalWall)
+    /// C `IS_WALL`: every wall shape, corner and T-wall, but not stone.
+    pub fn is_wall(self) -> bool {
+        self != Self::Stone && self <= Self::DrawbridgeWall
+    }
+
+    /// C `IS_OBSTRUCTED`: everything ordered before `POOL`, which includes
+    /// trees, secret doors and secret corridors.
+    pub fn is_obstructed(self) -> bool {
+        self < Self::Pool
     }
 }
 
@@ -454,6 +488,87 @@ mod tests {
     use crate::dungeon::DungeonTopology;
     use crate::lua::LuaEngine;
     use std::path::Path;
+
+    #[test]
+    fn terrain_values_match_c_levl_typ_types() {
+        // Values from `enum levl_typ_types` in the pinned rm.h.
+        let expected = [
+            (Terrain::Stone, 0),
+            (Terrain::VerticalWall, 1),
+            (Terrain::HorizontalWall, 2),
+            (Terrain::TopLeftCorner, 3),
+            (Terrain::TopRightCorner, 4),
+            (Terrain::BottomLeftCorner, 5),
+            (Terrain::BottomRightCorner, 6),
+            (Terrain::CrossWall, 7),
+            (Terrain::TUpWall, 8),
+            (Terrain::TDownWall, 9),
+            (Terrain::TLeftWall, 10),
+            (Terrain::TRightWall, 11),
+            (Terrain::DrawbridgeWall, 12),
+            (Terrain::Tree, 13),
+            (Terrain::SecretDoor, 14),
+            (Terrain::SecretCorridor, 15),
+            (Terrain::Pool, 16),
+            (Terrain::Moat, 17),
+            (Terrain::Water, 18),
+            (Terrain::DrawbridgeUp, 19),
+            (Terrain::LavaPool, 20),
+            (Terrain::LavaWall, 21),
+            (Terrain::IronBars, 22),
+            (Terrain::Door, 23),
+            (Terrain::Corridor, 24),
+            (Terrain::Room, 25),
+            (Terrain::Stairs, 26),
+            (Terrain::Ladder, 27),
+            (Terrain::Fountain, 28),
+            (Terrain::Throne, 29),
+            (Terrain::Sink, 30),
+            (Terrain::Grave, 31),
+            (Terrain::Altar, 32),
+            (Terrain::Ice, 33),
+            (Terrain::DrawbridgeDown, 34),
+            (Terrain::Air, 35),
+            (Terrain::Cloud, 36),
+        ];
+        for (terrain, value) in expected {
+            assert_eq!(terrain as u8, value, "{terrain:?}");
+        }
+    }
+
+    #[test]
+    fn wall_predicates_match_c_rm_h() {
+        for wall in [
+            Terrain::VerticalWall,
+            Terrain::TopLeftCorner,
+            Terrain::BottomRightCorner,
+            Terrain::CrossWall,
+            Terrain::TRightWall,
+            Terrain::DrawbridgeWall,
+        ] {
+            assert!(wall.is_wall(), "{wall:?} is IS_WALL");
+            assert!(wall.is_obstructed(), "{wall:?} is IS_OBSTRUCTED");
+        }
+        assert!(!Terrain::Stone.is_wall());
+        assert!(!Terrain::Tree.is_wall());
+
+        for obstructed in [
+            Terrain::Stone,
+            Terrain::Tree,
+            Terrain::SecretDoor,
+            Terrain::SecretCorridor,
+        ] {
+            assert!(obstructed.is_obstructed(), "{obstructed:?}");
+        }
+        for open in [
+            Terrain::Pool,
+            Terrain::Door,
+            Terrain::Corridor,
+            Terrain::Room,
+        ] {
+            assert!(!open.is_obstructed(), "{open:?}");
+        }
+    }
 
     #[test]
     fn ordinary_upstairs_is_used_when_present() {

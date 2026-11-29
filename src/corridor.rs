@@ -381,7 +381,7 @@ impl Level {
         let Ok(next_cell) = self.cell(next) else {
             return false;
         };
-        if Self::is_obstructed(next_cell.terrain) {
+        if next_cell.terrain.is_obstructed() {
             return false;
         }
         cell.room_no == room_index as u8 + ROOM_OFFSET
@@ -445,21 +445,8 @@ impl Level {
         .into_iter()
         .any(|position| {
             self.cell(position)
-                .is_ok_and(|cell| !Self::is_obstructed(cell.terrain))
+                .is_ok_and(|cell| !cell.terrain.is_obstructed())
         })
-    }
-
-    fn is_obstructed(terrain: Terrain) -> bool {
-        matches!(
-            terrain,
-            Terrain::Stone
-                | Terrain::VerticalWall
-                | Terrain::HorizontalWall
-                | Terrain::TopLeftCorner
-                | Terrain::TopRightCorner
-                | Terrain::BottomLeftCorner
-                | Terrain::BottomRightCorner
-        )
     }
 
     fn maybe_sdoor(&self, chance: u32, depth: i16, rng: &mut GameRng) -> bool {
@@ -474,15 +461,8 @@ impl Level {
             Terrain::Door
         };
         let cell = self.cell_mut(position).expect("door position in bounds");
-        if !matches!(
-            cell.terrain,
-            Terrain::VerticalWall
-                | Terrain::HorizontalWall
-                | Terrain::TopLeftCorner
-                | Terrain::TopRightCorner
-                | Terrain::BottomLeftCorner
-                | Terrain::BottomRightCorner
-        ) {
+        // C dosdoor(): avoid secret doors on already made doors.
+        if !cell.terrain.is_wall() {
             door_type = Terrain::Door;
         }
         cell.terrain = door_type;
@@ -527,6 +507,27 @@ impl Level {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn okdoor_treats_secret_corridor_as_obstructed() {
+        let mut level = Level::default();
+        let wall = Coord { x: 10, y: 10 };
+        level.cell_mut(wall).expect("wall in bounds").terrain = Terrain::HorizontalWall;
+        level
+            .cell_mut(Coord { x: 10, y: 9 })
+            .expect("neighbor in bounds")
+            .terrain = Terrain::SecretCorridor;
+
+        // C IS_OBSTRUCTED is `typ < POOL`, which includes SCORR, so the
+        // only non-stone neighbor does not make this a usable door spot.
+        assert!(!level.okdoor(wall));
+
+        level
+            .cell_mut(Coord { x: 10, y: 9 })
+            .expect("neighbor in bounds")
+            .terrain = Terrain::Corridor;
+        assert!(level.okdoor(wall));
+    }
 
     #[test]
     fn makecorridors_produces_corridor_cells_and_doors() {
