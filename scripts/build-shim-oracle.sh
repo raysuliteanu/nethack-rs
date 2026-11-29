@@ -6,7 +6,6 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly source_dir="$root/reference/NetHack-5.0.0"
 readonly build_dir="$root/reference/build/macos-libnh-5.0.0"
-readonly seed_patch="$root/oracle/patches/0001-oracle-libnh-compat.patch"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
     printf 'error: the shim oracle build currently requires macOS\n' >&2
@@ -34,10 +33,13 @@ fi
 
 git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
-if ! rg -q 'NETHACK_ORACLE_SEED' "$build_dir/sys/libnh/libnhmain.c"; then
-    git -C "$build_dir" apply --check "$seed_patch"
-    git -C "$build_dir" apply "$seed_patch"
-fi
+# Apply each oracle patch once, in order. A patch that reverse-applies is
+# already in place, which only works while patches touch disjoint files.
+for patch in "$root"/oracle/patches/*.patch; do
+    if ! git -C "$build_dir" apply --reverse --check "$patch" 2>/dev/null; then
+        git -C "$build_dir" apply "$patch"
+    fi
+done
 
 (
     cd "$build_dir/sys/unix"

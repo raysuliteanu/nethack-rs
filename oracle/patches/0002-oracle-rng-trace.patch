@@ -1,0 +1,155 @@
+diff --git a/include/extern.h b/include/extern.h
+index ec5173c..2e90ffe 100644
+--- a/include/extern.h
++++ b/include/extern.h
+@@ -2760,6 +2760,22 @@ extern int rnd(int);
+ extern int d(int, int);
+ extern int rne(int);
+ extern int rnz(int);
++/* nethack-rs oracle: name the C function behind each core RNG draw.
++   The caller is recorded inside a function call, not in the expression,
++   so `rn2(a) + rn2(b)` stays free of unsequenced side effects. */
++extern void nhrs_rng_trace_mark(const char *);
++extern int nhrs_rn2(const char *, int);
++extern int nhrs_rnl(const char *, int);
++extern int nhrs_rnd(const char *, int);
++extern int nhrs_d(const char *, int, int);
++extern int nhrs_rne(const char *, int);
++extern int nhrs_rnz(const char *, int);
++#define rn2(x) nhrs_rn2(__func__, x)
++#define rnl(x) nhrs_rnl(__func__, x)
++#define rnd(x) nhrs_rnd(__func__, x)
++#define d(n, x) nhrs_d(__func__, n, x)
++#define rne(x) nhrs_rne(__func__, x)
++#define rnz(x) nhrs_rnz(__func__, x)
+ extern void init_random(int(*fn)(int));
+ extern void reseed_random(int(*fn)(int));
+ extern void shuffle_int_array(int *, int) NONNULLARG1;
+diff --git a/src/rnd.c b/src/rnd.c
+index 1994120..b29de7e 100644
+--- a/src/rnd.c
++++ b/src/rnd.c
+@@ -4,6 +4,43 @@
+ 
+ #include "hack.h"
+ 
++/* nethack-rs oracle: the definitions in this file must not see the tracing
++   macros, and calls between them keep the outer caller's name. */
++#undef rn2
++#undef rnl
++#undef rnd
++#undef d
++#undef rne
++#undef rnz
++
++static const char *nhrs_rng_caller;
++static FILE *nhrs_rng_trace;
++static boolean nhrs_rng_trace_opened;
++
++/* Writes trace lines to $NETHACK_ORACLE_RNG_TRACE, if it is set. */
++staticfn FILE *
++nhrs_rng_trace_file(void)
++{
++    if (!nhrs_rng_trace_opened) {
++        const char *path = nh_getenv("NETHACK_ORACLE_RNG_TRACE");
++
++        nhrs_rng_trace_opened = TRUE;
++        if (path && *path)
++            nhrs_rng_trace = fopen(path, "w");
++    }
++    return nhrs_rng_trace;
++}
++
++/* Marks a scenario boundary, such as "begin init_dungeons". */
++void
++nhrs_rng_trace_mark(const char *label)
++{
++    FILE *trace = nhrs_rng_trace_file();
++
++    if (trace)
++        fprintf(trace, "# %s\n", label);
++}
++
+ #ifdef USE_ISAAC64
+ #include "isaac64.h"
+ 
+@@ -60,7 +97,14 @@ init_isaac64(unsigned long seed, int (*fn)(int))
+ staticfn int
+ RND(int x)
+ {
+-    return (isaac64_next_uint64(&rnglist[CORE].rng_state) % x);
++    int result = (isaac64_next_uint64(&rnglist[CORE].rng_state) % x);
++    FILE *trace = nhrs_rng_trace_file();
++
++    /* One line per core draw: bound, result, calling C function. */
++    if (trace)
++        fprintf(trace, "%d %d %s\n", x, result,
++                nhrs_rng_caller ? nhrs_rng_caller : "?");
++    return result;
+ }
+ 
+ /* 0 <= rn2(x) < x, but on a different sequence from the "main" rn2;
+@@ -310,3 +354,46 @@ shuffle_int_array(int *indices, int count)
+ }
+ 
+ /*rnd.c*/
++
++/* nethack-rs oracle: entry points behind the tracing macros in extern.h. */
++int
++nhrs_rn2(const char *caller, int x)
++{
++    nhrs_rng_caller = caller;
++    return rn2(x);
++}
++
++int
++nhrs_rnl(const char *caller, int x)
++{
++    nhrs_rng_caller = caller;
++    return rnl(x);
++}
++
++int
++nhrs_rnd(const char *caller, int x)
++{
++    nhrs_rng_caller = caller;
++    return rnd(x);
++}
++
++int
++nhrs_d(const char *caller, int n, int x)
++{
++    nhrs_rng_caller = caller;
++    return d(n, x);
++}
++
++int
++nhrs_rne(const char *caller, int x)
++{
++    nhrs_rng_caller = caller;
++    return rne(x);
++}
++
++int
++nhrs_rnz(const char *caller, int x)
++{
++    nhrs_rng_caller = caller;
++    return rnz(x);
++}
+diff --git a/src/allmain.c b/src/allmain.c
+index 280beb3..a1b8574 100644
+--- a/src/allmain.c
++++ b/src/allmain.c
+@@ -786,9 +786,12 @@ newgame(void)
+     role_init();         /* must be before init_dungeons(), u_init(),
+                           * and init_artifacts() */
+ 
++    /* nethack-rs oracle: init_dungeons() resets the RNG on entry. */
++    nhrs_rng_trace_mark("begin init_dungeons");
+     init_dungeons();  /* must be before u_init() to avoid rndmonst()
+                        * creating odd monsters for any tins and eggs
+                        * in hero's initial inventory */
++    nhrs_rng_trace_mark("end init_dungeons");
+     init_artifacts(); /* before u_init() in case $WIZKIT specifies
+                        * any artifacts */
+     u_init_misc();

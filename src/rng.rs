@@ -4,6 +4,8 @@
 //! `src/rnd.c` from NetHack 5.0.0. All arithmetic intentionally wraps at 64
 //! bits, as it does in the C implementation.
 
+use std::panic::Location;
+
 const SIZE_LOG: u32 = 8;
 const SIZE: usize = 1 << SIZE_LOG;
 const MAX_SEED_SIZE: usize = SIZE << 3;
@@ -144,10 +146,20 @@ impl Isaac64 {
     }
 }
 
+/// One core RNG draw, recorded for comparison with the C oracle's trace.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RngDraw {
+    pub bound: u32,
+    pub result: u32,
+    /// The Rust call site; the C trace records the calling function instead.
+    pub caller: &'static Location<'static>,
+}
+
 /// The separate gameplay and display generators used by `src/rnd.c`.
 pub struct GameRng {
     core: Isaac64,
     display: Isaac64,
+    trace: Option<Vec<RngDraw>>,
 }
 
 impl GameRng {
@@ -159,26 +171,53 @@ impl GameRng {
         Self {
             core: Isaac64::new(&core_seed.to_le_bytes()),
             display: Isaac64::new(&display_seed.to_le_bytes()),
+            trace: None,
         }
     }
 
+    /// Records every later core draw, like the C oracle's `RND()` trace.
+    /// The display stream is not recorded, as in C.
+    pub fn start_trace(&mut self) {
+        self.trace = Some(Vec::new());
+    }
+
+    /// Stops recording and returns the draws made since
+    /// [`GameRng::start_trace`].
+    pub fn take_trace(&mut self) -> Vec<RngDraw> {
+        self.trace.take().unwrap_or_default()
+    }
+
     /// Returns a value in `0..bound`, equivalent to C `rn2()`.
+    ///
+    /// Every core draw goes through here, so this is where tracing happens.
+    #[track_caller]
     pub fn rn2(&mut self, bound: u32) -> u32 {
         assert!(bound > 0, "rn2 requires a positive bound");
-        (self.core.next_u64() % u64::from(bound)) as u32
+        let result = (self.core.next_u64() % u64::from(bound)) as u32;
+        if let Some(trace) = &mut self.trace {
+            trace.push(RngDraw {
+                bound,
+                result,
+                caller: Location::caller(),
+            });
+        }
+        result
     }
 
     /// Returns `base + rn2(range)`, equivalent to the C `rn1()` macro.
+    #[track_caller]
     pub fn rn1(&mut self, range: u32, base: i32) -> i32 {
         base + self.rn2(range) as i32
     }
 
     /// Returns a value in `1..=bound`, equivalent to C `rnd()`.
+    #[track_caller]
     pub fn rnd(&mut self, bound: u32) -> u32 {
         self.rn2(bound) + 1
     }
 
     /// Rolls `count` dice with `sides` sides, equivalent to C `d()`.
+    #[track_caller]
     pub fn d(&mut self, count: u32, sides: u32) -> u32 {
         assert!(sides > 0, "dice require a positive side count");
         let mut result = count;
@@ -255,6 +294,31 @@ mod tests {
             assert_eq!(rng.display.next_u64(), expected);
         }
         assert_eq!(rng.rn2_on_display_rng(100), 8);
+    }
+
+    #[test]
+    fn trace_records_core_draws_at_their_call_sites() {
+        let mut rng = GameRng::new(0, 0);
+        rng.rn2(100);
+        rng.start_trace();
+        let line = line!() + 1;
+        let first = rng.rnd(100);
+        rng.d(2, 6);
+        rng.rn2_on_display_rng(100);
+        let trace = rng.take_trace();
+
+        let draws: Vec<(u32, u32)> = trace.iter().map(|draw| (draw.bound, draw.result)).collect();
+        assert_eq!(draws[0], (100, first - 1), "rnd records the rn2 draw");
+        assert_eq!(
+            draws.iter().map(|draw| draw.0).collect::<Vec<_>>(),
+            [100, 6, 6]
+        );
+        assert_eq!(trace[0].caller.file(), file!());
+        assert_eq!(trace[0].caller.line(), line);
+        assert_eq!(trace[1].caller.line(), line + 1);
+
+        rng.rn2(10);
+        assert!(rng.take_trace().is_empty(), "take_trace stops recording");
     }
 
     #[test]

@@ -56,6 +56,25 @@ and the tune. The oracle resets both RNG streams at the start of
 `init_dungeons` so the comparison begins at the same subsystem boundary as the
 Rust test rather than depending on earlier character-initialization RNG calls.
 
+The same run also compares RNG call traces, before the topology diff. With
+`NETHACK_ORACLE_RNG_TRACE=PATH`, the oracle writes one `bound result caller`
+line per core draw from C `RND()`, naming the calling C function, and marks
+scenario windows with `# begin NAME` / `# end NAME` lines. `dump_dungeon
+OUTPUT TRACE` writes the matching Rust trace from `GameRng::start_trace`, with
+the Rust call site as the caller. `scripts/compare-rng-trace.py --window
+init_dungeons` compares bound and result draw by draw and prints the first
+divergence with both callers. Seed 1 currently gives 100 identical draws.
+
+### RNG reset boundaries
+
+Each reset that lines up a comparison hides every draw before it, so each one
+is debt to remove once the code before it is ported
+([ADR 0001](adr/0001-porting-strategy.md)):
+
+| Boundary | Patch | Hides | Remove when |
+| --- | --- | --- | --- |
+| Start of `init_dungeons()` | `0001-oracle-libnh-compat.patch` | Draws before dungeon init, such as `role_init()` and seed setup | The new-game sequence before `init_dungeons()` is ported |
+
 ## Reference build profiles
 
 The reference builds use:
@@ -102,6 +121,14 @@ worktree. It adds the test-only seed override and removes a duplicate
 because `SHIM_GRAPHICS` disables upstream `CHDIR`. Additional driver/build
 workarounds cover the stable libnh archive's missing Unix services and link
 inputs; none modifies the pristine reference checkout.
+
+`oracle/patches/0002-oracle-rng-trace.patch` adds the RNG trace. Macros in
+`extern.h` route `rn2`, `rnl`, `rnd`, `d`, `rne` and `rnz` through wrapper
+functions that record `__func__`, so each argument is still evaluated once
+and the caller is recorded without unsequenced side effects. The build
+applies every patch in `oracle/patches/` in order, skipping a patch that
+already reverse-applies. That check only works while patches touch disjoint
+files.
 
 ## Platform scope
 
