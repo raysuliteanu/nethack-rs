@@ -6,11 +6,21 @@ feel free! If you like it, submit PRs and/or issues, though at this stage I am
 not in a point to support an official contribution process. If and when I am, I
 will create a CONTRIBUTING.md doc.
 
-The port is based on the Nethack-5.0 branch.
+The port is based on the released NetHack 5.0.0 source, tag
+`NetHack-5.0.0_Release` at commit
+[`16ff591`](https://github.com/NetHack/NetHack/tree/16ff59115315917b93185d026aeefea06db9b0f4),
+with its pinned Lua 5.4.8. It is not based on the `NetHack-5.0` branch, which
+is 5.0.1 work in progress. See
+[docs/compatibility-baseline.md](docs/compatibility-baseline.md).
 
-The port is meant as a drop-in replacement. If you have an existing nethack 5
-binary, you should be able to replace it with this port without _any_
-differences noted. If there are any, it is a bug in the port.
+The port is meant as a drop-in replacement. If you have an existing NetHack
+5.0.0 binary, you should be able to replace it with this port without _any_
+differences noted. If there are any, it is a bug in the port. What "drop-in"
+covers, including save and bones files, is defined in
+[docs/adr/0002-compatibility-scope.md](docs/adr/0002-compatibility-scope.md).
+
+The approach is a clean-room Rust rewrite, checked against the pinned C
+engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).
 
 ## LICENSE
 
