@@ -5,13 +5,19 @@ use nethack_rs::dungeon::DungeonTopology;
 use nethack_rs::lua::LuaEngine;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
-    let output = args
-        .next()
-        .ok_or("usage: dump_dungeon OUTPUT [RNG_TRACE]")?;
+    const USAGE: &str = "usage: dump_dungeon [--seed N] OUTPUT [RNG_TRACE]";
+    let mut args = std::env::args().skip(1).peekable();
+    // The seed both RNG streams start from, like the oracle's reset at the
+    // start of init_dungeons().
+    let mut seed = 1;
+    if args.peek().is_some_and(|arg| arg == "--seed") {
+        args.next();
+        seed = args.next().ok_or(USAGE)?.parse()?;
+    }
+    let output = args.next().ok_or(USAGE)?;
     let rng_trace = args.next();
 
-    let mut engine = LuaEngine::new(1, 1)?;
+    let mut engine = LuaEngine::new(seed, seed)?;
     if rng_trace.is_some() {
         engine.rng_mut().start_trace();
     }

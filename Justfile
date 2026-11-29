@@ -23,9 +23,13 @@ reference-build:
 oracle-smoke:
     ./scripts/smoke-shim-oracle.sh
 
-# Compare C and Rust dungeon initialization after a new game.
-dungeon-compare:
-    ./scripts/compare-dungeon.sh
+# Compare C and Rust dungeon init (RNG trace, topology) for seeds, default 1.
+dungeon-compare *seeds:
+    ./scripts/compare-dungeon.sh {{seeds}}
+
+# Compare dungeon initialization for seeds 1 through `count`.
+dungeon-sweep count="200":
+    ./scripts/compare-dungeon.sh $(seq 1 {{count}})
 
 # Run a recipe in the pinned Linux lane (Docker, arm64), e.g. `just linux check`.
 linux +recipe:

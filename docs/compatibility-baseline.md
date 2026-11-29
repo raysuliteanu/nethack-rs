@@ -56,6 +56,13 @@ and the tune. The oracle resets both RNG streams at the start of
 `init_dungeons` so the comparison begins at the same subsystem boundary as the
 Rust test rather than depending on earlier character-initialization RNG calls.
 
+The reset seed is `NETHACK_ORACLE_DUNGEON_SEED` (default 1) on the C side and
+`dump_dungeon --seed` on the Rust side. `just dungeon-compare 3 7` compares
+the listed seeds, and `just dungeon-sweep 200` compares seeds 1 through 200;
+the first differing seed is reported with its RNG divergence. The sweep covers
+dungeon topology only. Level generation gets its own sweep once `mklev()` is
+complete.
+
 The same run also compares RNG call traces, before the topology diff. With
 `NETHACK_ORACLE_RNG_TRACE=PATH`, the oracle writes one `bound result caller`
 line per core draw from C `RND()`, naming the calling C function, and marks
