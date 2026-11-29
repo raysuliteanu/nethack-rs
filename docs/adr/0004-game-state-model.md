@@ -1,6 +1,6 @@
 # 0004. One game context with ID-linked objects and monsters
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
 - Deciders: project maintainer
 - Supersedes: none
@@ -72,9 +72,16 @@ callbacks reach back into the same state mid-operation
 ## Consequences
 
 - `GameState` and `LuaEngine`'s RNG ownership move into `Game` before
-  objects and monsters are ported. Until this ADR is accepted, no code
-  changes.
+  objects and monsters are ported.
 - Save codecs walk the same id links that gameplay uses, so the list order
   written to files matches C.
 - Helper functions that need two mutable pieces at once copy values out or
   take ids, instead of holding two borrows of `Game`.
+- Leaf helpers that touch only a few subsystems, such as most level
+  generation, may take those fields as separate `&mut` parameters, which
+  Rust already allows for disjoint fields. Partial-borrow crates (`borrow`,
+  `partial-borrow`) are not adopted; they only tidy these signatures and do
+  not help the reentrant paths. Language-level view types or partial borrows
+  are worth revisiting if they are accepted. Field projections, the separate
+  project goal for projecting through pointer types such as `Pin`, do not
+  address this.

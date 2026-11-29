@@ -351,7 +351,7 @@ Updated 2026-11-29, after the follow-up work.
 | 3 | Strategy ADR | Done: [ADR 0001](adr/0001-porting-strategy.md), clean-room plus an in-process C oracle; the in-process harness itself is not built yet |
 | 4 | Compatibility-matrix ADR | Done: [ADR 0003](adr/0003-compatibility-surfaces.md), superseding 0002. Saves and bones are exchangeable both ways; the 5.0.0 format and header are recorded in [compatibility-baseline.md](compatibility-baseline.md#save-and-bones-files) |
 | 5 | RNG call-trace oracle | Done: oracle patch 0002, `GameRng` tracing, `scripts/compare-rng-trace.py` |
-| 6 | Game-state ADR | Proposed: [ADR 0004](adr/0004-game-state-model.md), awaiting acceptance; no code changes yet |
+| 6 | Game-state ADR | Done: [ADR 0004](adr/0004-game-state-model.md), accepted; the code moves to `Game` before objects and monsters are ported |
 | 7 | Flatten subrooms | Done |
 | 8 | Lua trampoline and sandbox | Done: `NHL_SB_SAFE` library set, longjmp-safe callbacks, C error text. Memory and instruction limits are not ported |
 | 9 | Reference outside `target/` | Done: `reference/`, paths anchored at `CARGO_MANIFEST_DIR` |

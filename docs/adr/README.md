@@ -5,4 +5,4 @@
 | [0001](0001-porting-strategy.md) | Clean-room rewrite verified against an in-process C oracle | accepted |
 | [0002](0002-compatibility-scope.md) | Compatibility scope, with saves and bones exchangeable with C | superseded by 0003 |
 | [0003](0003-compatibility-surfaces.md) | Compatibility surfaces, with saves and bones exchangeable with C | accepted |
-| [0004](0004-game-state-model.md) | One game context with ID-linked objects and monsters | proposed |
+| [0004](0004-game-state-model.md) | One game context with ID-linked objects and monsters | accepted |
