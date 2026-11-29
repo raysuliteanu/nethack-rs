@@ -339,3 +339,24 @@ while the C code is grouped by file. Either is fine if the markers exist.
 | 9 | Move the reference and Lua build out of `target/`; make `cargo build` work after `just reference` without relying on relative paths | Small | Robustness |
 | 10 | Seed-sweep `level-compare`; Linux lane | Medium | Once `mklev` is complete |
 | 11 | Function-level `// C:` markers and a coverage script | Ongoing | Progress tracking and review |
+
+## 7. Status
+
+Updated 2026-11-29, after the follow-up work.
+
+| # | Recommendation | Status |
+| --- | --- | --- |
+| 1 | README baseline | Done: names the 5.0.0 tag and links the ADRs |
+| 2 | Terrain values, `rm.h` predicates, `is_wall`, `somexy` | Done, with regression tests. The same pass also fixed `is_obstructed` (secret doors and corridors treated as passable) and `somexyspace` (100 instead of 101 attempts, giving up early) |
+| 3 | Strategy ADR | Done: [ADR 0001](adr/0001-porting-strategy.md), clean-room plus an in-process C oracle; the in-process harness itself is not built yet |
+| 4 | Compatibility-matrix ADR | Done: [ADR 0003](adr/0003-compatibility-surfaces.md), superseding 0002. Saves and bones are exchangeable both ways; the 5.0.0 format and header are recorded in [compatibility-baseline.md](compatibility-baseline.md#save-and-bones-files) |
+| 5 | RNG call-trace oracle | Done: oracle patch 0002, `GameRng` tracing, `scripts/compare-rng-trace.py` |
+| 6 | Game-state ADR | Proposed: [ADR 0004](adr/0004-game-state-model.md), awaiting acceptance; no code changes yet |
+| 7 | Flatten subrooms | Done |
+| 8 | Lua trampoline and sandbox | Done: `NHL_SB_SAFE` library set, longjmp-safe callbacks, C error text. Memory and instruction limits are not ported |
+| 9 | Reference outside `target/` | Done: `reference/`, paths anchored at `CARGO_MANIFEST_DIR` |
+| 10 | Seed sweep; Linux lane | Linux arm64 lane done (`just linux <recipe>`). The seed sweep covers dungeon topology (`just dungeon-sweep`); the level-generation sweep waits for `mklev()` |
+| 11 | `// C:` markers and coverage | Done: `/// C: file.c:function()` markers and `just port-coverage` |
+
+Not in the numbered list and still open: §4.5 (`rn2` taking C `int`, a
+`coordxy` alias), and removing the `init_dungeons()` RNG reset boundary.
