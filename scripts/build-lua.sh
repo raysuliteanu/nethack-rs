@@ -4,8 +4,8 @@ set -euo pipefail
 readonly lua_commit="6e22fedb74cf0c9b6656e9fce8b7331db847c605"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly lua_source="$root/target/reference/NetHack-5.0.0/submodules/lua"
-readonly build_dir="$root/target/build/lua-5.4.8"
+readonly lua_source="$root/reference/NetHack-5.0.0/submodules/lua"
+readonly build_dir="$root/reference/build/lua-5.4.8"
 
 "$root/scripts/prepare-reference.sh"
 

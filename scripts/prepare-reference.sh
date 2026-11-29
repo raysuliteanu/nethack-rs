@@ -6,7 +6,7 @@ readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
 readonly lua_commit="6e22fedb74cf0c9b6656e9fce8b7331db847c605"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly destination="$root/target/reference/NetHack-5.0.0"
+readonly destination="$root/reference/NetHack-5.0.0"
 
 if [[ -e "$destination" && ! -d "$destination/.git" ]]; then
     printf 'error: %s exists but is not a Git checkout\n' "$destination" >&2

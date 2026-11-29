@@ -587,7 +587,7 @@ mod tests {
     fn full_initialization_produces_a_stable_topology() {
         let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
         engine
-            .load_baseline_data(Path::new("target/reference/NetHack-5.0.0/dat"))
+            .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
             .expect("load baseline data");
         let topology = DungeonTopology::from_lua(&mut engine, false, "Arc")
             .expect("complete dungeon initialization");

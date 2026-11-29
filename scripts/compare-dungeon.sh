@@ -3,19 +3,20 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly build_dir="$root/target/build/macos-libnh-5.0.0"
+readonly build_dir="$root/reference/build/macos-libnh-5.0.0"
 
 "$root/scripts/build-lua.sh"
 "$root/scripts/build-shim-oracle.sh"
 
-playground="$(mktemp -d "$root/target/oracle/dungeon.XXXXXX")"
-printf '# Empty oracle system configuration\n' >"$root/target/oracle/sysconf"
+mkdir -p "$root/reference/oracle"
+playground="$(mktemp -d "$root/reference/oracle/dungeon.XXXXXX")"
+printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
 cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
-    "$root/target/oracle/sysconf" "$playground/"
+    "$root/reference/oracle/sysconf" "$playground/"
 cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
-    "$root/target/oracle/"
+    "$root/reference/oracle/"
 : >"$playground/perm"
-: >"$root/target/oracle/perm"
+: >"$root/reference/oracle/perm"
 
 NETHACK_ORACLE_SEED=1 "$build_dir/oracle/shim-oracle" "$playground" \
     >"$playground/stdout.log"

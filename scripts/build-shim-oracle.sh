@@ -4,8 +4,8 @@ set -euo pipefail
 readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly source_dir="$root/target/reference/NetHack-5.0.0"
-readonly build_dir="$root/target/build/macos-libnh-5.0.0"
+readonly source_dir="$root/reference/NetHack-5.0.0"
+readonly build_dir="$root/reference/build/macos-libnh-5.0.0"
 readonly seed_patch="$root/oracle/patches/0001-oracle-libnh-compat.patch"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -42,7 +42,7 @@ fi
 (
     cd "$build_dir/sys/unix"
     GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
-        HACKDIR="$root/target/oracle" sh setup.sh hints/macos.500
+        HACKDIR="$root/reference/oracle" sh setup.sh hints/macos.500
 )
 
 make -C "$build_dir/src" clean
@@ -51,12 +51,12 @@ rm -f "$build_dir/include/nhlua.h"
 # Multiple top-level targets race while generating nhlua.h, so keep this serial.
 make -C "$build_dir" \
     GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
-    HACKDIR="$root/target/oracle" \
+    HACKDIR="$root/reference/oracle" \
     lua_support recover bogusmon data engrave epitaph oracles options quest.lua \
     rumors spec_levs check-dlb
 make -C "$build_dir/src" \
     GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
-    HACKDIR="$root/target/oracle" libnh.a date.o
+    HACKDIR="$root/reference/oracle" libnh.a date.o
 
 test -f "$build_dir/src/libnh.a"
 # The stable target also includes the executable's unixmain.o by mistake.

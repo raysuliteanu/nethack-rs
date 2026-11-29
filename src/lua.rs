@@ -769,7 +769,7 @@ mod tests {
     fn baseline_data_loads_and_alignment_matches_c_rng() {
         let mut engine = LuaEngine::new(1, 1).expect("create Lua engine");
         engine
-            .load_baseline_data(Path::new("target/reference/NetHack-5.0.0/dat"))
+            .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
             .expect("load baseline Lua data");
 
         assert_eq!(engine.global_table_len("align").expect("align length"), 3);

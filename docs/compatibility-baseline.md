@@ -11,9 +11,12 @@ The initial port targets the released NetHack 5.0.0 source, not the moving
 | Lua | 5.4.8 | `6e22fedb74cf0c9b6656e9fce8b7331db847c605` |
 
 Run `just reference` to create or verify a shallow checkout under
-`target/reference/NetHack-5.0.0/`. The task is idempotent and fails rather than
+`reference/NetHack-5.0.0/`. The task is idempotent and fails rather than
 changing an existing checkout that has local edits or an unexpected commit.
-The reference directory is ignored through `target/`.
+`reference/` is ignored by Git and lives outside `target/`, so `cargo clean`
+leaves the checkout, the builds and the oracle playground in place. The build
+directories are Git worktrees of the checkout; if they are ever moved, run
+`git worktree repair` in the checkout and in its `submodules/lua`.
 
 NetHack's `USE_ISAAC64` configuration selects its cross-platform ISAAC64 RNG.
 On the supported 64-bit Unix targets, `init_isaac64()` converts an
@@ -21,7 +24,7 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 vectors generated directly from the pinned C `src/isaac64.c`.
 
 Run `just reference-lua` to build the exact Lua 5.4.8 submodule in a separate
-worktree under `target/build/lua-5.4.8/`. Rust links this library directly;
+worktree under `reference/build/lua-5.4.8/`. Rust links this library directly;
 it does not substitute a system Lua or another Lua version. `just check`
 performs this step before running Rust checks. The initial `LuaEngine` loads
 the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`
@@ -63,11 +66,11 @@ The reference builds use:
 - the pinned Lua 5.4.8 submodule through `GITSUBMODULES=1`.
 
 Run `just reference-build` on macOS. It creates a separate worktree under
-`target/build/macos-NetHack-5.0.0/`, leaving the pinned source checkout
+`reference/build/macos-NetHack-5.0.0/`, leaving the pinned source checkout
 pristine, and builds the game, recovery tool, and runtime data. `USE_MANDOC=1`
 uses the host's existing `mandoc`; the optional Guidebook target is not built.
 
-The verified macOS binary is `target/build/macos-NetHack-5.0.0/src/nethack`.
+The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
 It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
 color, data-file compression, and the data librarian (DLB).
 
@@ -76,7 +79,7 @@ The Linux build lane has not been added yet.
 ## Shim oracle smoke scenario
 
 Run `just oracle-smoke` on macOS. It builds the stable `WANT_LIBNH=1` variant
-and a small C driver in `target/build/macos-libnh-5.0.0/`, then executes the
+and a small C driver in `reference/build/macos-libnh-5.0.0/`, then executes the
 same new-game scenario twice and requires byte-identical JSON-lines traces.
 
 The scenario uses:
@@ -91,7 +94,7 @@ The scenario uses:
 Each trace currently contains 196 events, including window lifecycle, text,
 glyphs, status updates, and scripted input. Validation requires the lifecycle,
 text, glyph, and completion event types and compares the complete traces
-without normalization. Artifacts are written under `target/oracle/`.
+without normalization. Artifacts are written under `reference/oracle/`.
 
 `oracle/patches/0001-oracle-libnh-compat.patch` is applied only to the shim
 worktree. It adds the test-only seed override and removes a duplicate

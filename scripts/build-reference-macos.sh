@@ -4,8 +4,8 @@ set -euo pipefail
 readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly source_dir="$root/target/reference/NetHack-5.0.0"
-readonly build_dir="$root/target/build/macos-NetHack-5.0.0"
+readonly source_dir="$root/reference/NetHack-5.0.0"
+readonly build_dir="$root/reference/build/macos-NetHack-5.0.0"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
     printf 'error: this reference build task requires macOS\n' >&2
