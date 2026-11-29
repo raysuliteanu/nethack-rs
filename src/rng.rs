@@ -23,6 +23,7 @@ pub struct Isaac64 {
 
 impl Isaac64 {
     /// Creates a freshly initialized generator from the supplied seed bytes.
+    /// C: isaac64.c:isaac64_init()
     pub fn new(seed: &[u8]) -> Self {
         let mut context = Self {
             n: 0,
@@ -37,6 +38,7 @@ impl Isaac64 {
     }
 
     /// Mixes additional entropy into this generator without resetting it.
+    /// C: isaac64.c:isaac64_reseed()
     pub fn reseed(&mut self, seed: &[u8]) {
         let seed = &seed[..seed.len().min(MAX_SEED_SIZE)];
         let (chunks, remainder) = seed.as_chunks::<8>();
@@ -81,6 +83,7 @@ impl Isaac64 {
     }
 
     /// Returns the next random 64-bit value.
+    /// C: isaac64.c:isaac64_next_uint64()
     pub fn next_u64(&mut self) -> u64 {
         if self.n == 0 {
             self.update();
@@ -89,14 +92,17 @@ impl Isaac64 {
         self.r[self.n]
     }
 
+    /// C: isaac64.c:lower_bits()
     fn lower_bits(x: u64) -> usize {
         ((x & (((SIZE as u64) - 1) << 3)) >> 3) as usize
     }
 
+    /// C: isaac64.c:upper_bits()
     fn upper_bits(y: u64) -> usize {
         ((y >> (SIZE_LOG + 3)) & ((SIZE as u64) - 1)) as usize
     }
 
+    /// C: isaac64.c:isaac64_update()
     fn update(&mut self) {
         self.c = self.c.wrapping_add(1);
         self.b = self.b.wrapping_add(self.c);
@@ -130,6 +136,7 @@ impl Isaac64 {
         self.r[index] = self.b;
     }
 
+    /// C: isaac64.c:isaac64_mix()
     fn mix(x: &mut [u64; 8]) {
         const SHIFTS: [u32; 8] = [9, 9, 23, 15, 14, 20, 17, 14];
 
@@ -167,6 +174,7 @@ impl GameRng {
     ///
     /// NetHack serializes `unsigned long` little-endian on the supported
     /// 64-bit Unix platforms.
+    /// C: rnd.c:init_isaac64()
     pub fn new(core_seed: u64, display_seed: u64) -> Self {
         Self {
             core: Isaac64::new(&core_seed.to_le_bytes()),
@@ -190,6 +198,8 @@ impl GameRng {
     /// Returns a value in `0..bound`, equivalent to C `rn2()`.
     ///
     /// Every core draw goes through here, so this is where tracing happens.
+    /// C: rnd.c:rn2()
+    /// C: rnd.c:RND()
     #[track_caller]
     pub fn rn2(&mut self, bound: u32) -> u32 {
         assert!(bound > 0, "rn2 requires a positive bound");
@@ -211,12 +221,14 @@ impl GameRng {
     }
 
     /// Returns a value in `1..=bound`, equivalent to C `rnd()`.
+    /// C: rnd.c:rnd()
     #[track_caller]
     pub fn rnd(&mut self, bound: u32) -> u32 {
         self.rn2(bound) + 1
     }
 
     /// Rolls `count` dice with `sides` sides, equivalent to C `d()`.
+    /// C: rnd.c:d()
     #[track_caller]
     pub fn d(&mut self, count: u32, sides: u32) -> u32 {
         assert!(sides > 0, "dice require a positive side count");
@@ -229,6 +241,7 @@ impl GameRng {
 
     /// Uses the independent display-only stream, equivalent to
     /// `rn2_on_display_rng()`.
+    /// C: rnd.c:rn2_on_display_rng()
     pub fn rn2_on_display_rng(&mut self, bound: u32) -> u32 {
         assert!(bound > 0, "display rn2 requires a positive bound");
         (self.display.next_u64() % u64::from(bound)) as u32

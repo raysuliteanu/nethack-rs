@@ -30,3 +30,7 @@ dungeon-compare:
 # Run a recipe in the pinned Linux lane (Docker, arm64), e.g. `just linux check`.
 linux +recipe:
     ./scripts/linux-lane.sh {{recipe}}
+
+# Count C engine functions with a Rust counterpart and validate the markers.
+port-coverage:
+    ./scripts/port-coverage.sh

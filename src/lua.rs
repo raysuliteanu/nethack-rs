@@ -163,10 +163,11 @@ impl LuaState {
         Ok(state)
     }
 
-    /// C `nhlL_openlibs()` with `NHL_SB_SAFE`, the flags `init_dungeons()`
+    /// Opens the libraries of C `NHL_SB_SAFE`, the flags `init_dungeons()`
     /// and the other gameplay states use. Only the base library's
     /// `NHL_SB_BASE_BASE` group survives, and io, os, debug and package are
     /// never opened.
+    /// C: nhlua.c:nhlL_openlibs()
     fn open_safe_libs(&mut self) {
         const DROPPED_BASE: [&std::ffi::CStr; 14] = [
             // NHL_SB_BASE_ERROR
@@ -209,6 +210,7 @@ impl LuaState {
         self.reset();
     }
 
+    /// C: nhlua.c:nhl_loadlua()
     fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
         let path_text = path
             .to_str()
@@ -627,6 +629,7 @@ impl LuaState {
         Ok(())
     }
 
+    /// C: nhlua.c:init_u_data()
     fn initialize_u(&mut self) -> Result<(), LuaError> {
         let u = c_string("u")?;
         let role = c_string("role")?;
@@ -673,6 +676,7 @@ impl Drop for LuaEngine {
 }
 
 impl LuaEngine {
+    /// C: nhlua.c:nhl_init()
     pub fn new(core_seed: u64, display_seed: u64) -> Result<Self, LuaError> {
         // Create the state first: once `rng` is leaked, only `Drop` frees it.
         let state = ManuallyDrop::new(LuaState::new()?);
@@ -842,7 +846,7 @@ impl LuaEngine {
 // A Rust panic cannot unwind out of an `extern "C"` function; it aborts the
 // process, which is the intended outcome for an engine invariant violation.
 
-/// C `nhl_rn2()`.
+/// C: nhlua.c:nhl_rn2()
 unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
@@ -859,7 +863,7 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
     }
 }
 
-/// C `nhl_random()`.
+/// C: nhlua.c:nhl_random()
 unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let argc = ffi::lua_gettop(state);
@@ -883,8 +887,9 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     }
 }
 
-/// C `nhl_error()`: raises `"<message> (line <n> <short_src>)"` for the Lua
+/// Raises `"<message> (line <n> <short_src>)"` for the Lua
 /// code that called the current native function. Never returns.
+/// C: nhlua.c:nhl_error()
 unsafe fn nhl_error(state: *mut ffi::lua_State, message: &str) -> i32 {
     // SAFETY: lua_Debug is plain data; zeroed is a valid initial value.
     let mut ar: ffi::lua_Debug = unsafe { std::mem::zeroed() };

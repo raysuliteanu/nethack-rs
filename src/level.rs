@@ -237,6 +237,7 @@ impl Level {
         self.index(position).map(|index| &mut self.cells[index])
     }
 
+    /// C: mklev.c:generate_stairs()
     pub fn generate_stairs(
         &mut self,
         address: LevelAddress,
@@ -262,6 +263,7 @@ impl Level {
         Ok(())
     }
 
+    /// C: stairs.c:u_on_upstairs()
     pub fn place_hero_upstairs(
         &self,
         address: LevelAddress,
@@ -286,6 +288,7 @@ impl Level {
         self.random_spot(rng)
     }
 
+    /// C: mkmaze.c:place_lregion()
     fn random_spot(&self, rng: &mut GameRng) -> Result<Coord, LevelError> {
         for _ in 0..200 {
             let position = Coord {
@@ -309,6 +312,7 @@ impl Level {
         Err(LevelError::NoUpstairs)
     }
 
+    /// C: mklev.c:generate_stairs_find_room()
     fn find_stairs_room(&mut self, rng: &mut GameRng) -> Result<usize, LevelError> {
         if self.rooms.is_empty() {
             return Err(LevelError::NoRoom);
@@ -328,24 +332,28 @@ impl Level {
         Ok(rng.rn2(self.rooms.len() as u32) as usize)
     }
 
+    /// C: mklev.c:generate_stairs_room_good()
     fn stairs_room_good(&self, index: usize, room: &Room, phase: i32) -> bool {
         (room.needjoining || phase < 0)
             && ((!self.has_downstairs(index) && !self.has_upstairs(index)) || phase < 1)
             && (room.kind == RoomKind::Ordinary || (phase < 2 && room.kind == RoomKind::Themed))
     }
 
+    /// C: mkroom.c:has_upstairs()
     fn has_upstairs(&self, room: usize) -> bool {
         self.stairs
             .iter()
             .any(|stairway| stairway.up && self.inside_room(room, stairway.position))
     }
 
+    /// C: mkroom.c:has_dnstairs()
     fn has_downstairs(&self, room: usize) -> bool {
         self.stairs
             .iter()
             .any(|stairway| !stairway.up && self.inside_room(room, stairway.position))
     }
 
+    /// C: mklev.c:mkstairs()
     fn make_stairs(
         &mut self,
         address: LevelAddress,
@@ -374,7 +382,7 @@ impl Level {
         debug_assert!(dungeon_levels >= 1);
     }
 
-    /// C `somexyspace()`.
+    /// C: mkroom.c:somexyspace()
     fn some_xy_space(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
         // C `do { ... } while (trycnt++ < 100 && !okay)` makes up to 101
         // attempts and keeps going when somexy() itself fails.
@@ -395,7 +403,7 @@ impl Level {
         None
     }
 
-    /// C `somexy()`.
+    /// C: mkroom.c:somexy()
     fn some_xy(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
         let room_index = room;
         let room = &self.rooms[room];
@@ -452,7 +460,8 @@ impl Level {
         self.inside(&self.subrooms[subroom], SUBROOM_BASE + subroom, position)
     }
 
-    /// C `inside_room()`; `c_index` is the room's index in C `svr.rooms`.
+    /// `c_index` is the room's index in C `svr.rooms`.
+    /// C: mkroom.c:inside_room()
     fn inside(&self, room: &Room, c_index: usize, position: Coord) -> bool {
         if room.irregular {
             self.cell(position).is_ok_and(|cell| {

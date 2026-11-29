@@ -46,6 +46,7 @@ impl Direction {
 
 impl Level {
     /// Create random corridors between ordinary rooms.
+    /// C: mklev.c:makecorridors()
     pub fn makecorridors(&mut self, rng: &mut GameRng) {
         for a in 0..self.rooms.len().saturating_sub(1) {
             self.join(a, a + 1, false, rng);
@@ -80,6 +81,7 @@ impl Level {
         }
     }
 
+    /// C: mklev.c:join()
     fn join(&mut self, a: usize, b: usize, nxcor: bool, rng: &mut GameRng) -> bool {
         let croom = self.rooms[a].clone();
         let troom = self.rooms[b].clone();
@@ -139,6 +141,7 @@ impl Level {
         true
     }
 
+    /// C: sp_lev.c:dig_corridor()
     fn dig_corridor(
         &mut self,
         origin: Coord,
@@ -278,6 +281,7 @@ impl Level {
         (true, npoints)
     }
 
+    /// C: mklev.c:finddpos()
     fn finddpos(
         &self,
         room_index: usize,
@@ -316,6 +320,7 @@ impl Level {
         None
     }
 
+    /// C: mklev.c:finddpos_shift()
     fn finddpos_shift(
         &self,
         room_index: usize,
@@ -351,6 +356,7 @@ impl Level {
         }
     }
 
+    /// C: mklev.c:good_rm_wall_doorpos()
     fn good_rm_wall_doorpos(
         &self,
         room_index: usize,
@@ -386,6 +392,7 @@ impl Level {
         cell.room_no == room_index as u8 + ROOM_OFFSET
     }
 
+    /// C: mklev.c:bydoor()
     fn bydoor(&self, position: Coord) -> bool {
         [
             Coord {
@@ -412,6 +419,7 @@ impl Level {
         })
     }
 
+    /// C: mklev.c:okdoor()
     fn okdoor(&self, position: Coord) -> bool {
         let Ok(cell) = self.cell(position) else {
             return false;
@@ -448,10 +456,13 @@ impl Level {
         })
     }
 
+    /// C: mklev.c:maybe_sdoor()
     fn maybe_sdoor(&self, chance: u32, depth: i16, rng: &mut GameRng) -> bool {
         depth > 2 && rng.rn2(chance.max(2)) == 0
     }
 
+    /// C: mklev.c:dodoor()
+    /// C: mklev.c:dosdoor()
     fn dodoor(&mut self, room_index: usize, position: Coord, depth: i16, rng: &mut GameRng) {
         let secret = self.maybe_sdoor(8, depth, rng);
         let mut door_type = if secret {
@@ -484,6 +495,7 @@ impl Level {
         self.add_door_record(room_index, position);
     }
 
+    /// C: mklev.c:add_door()
     fn add_door_record(&mut self, room_index: usize, position: Coord) {
         let room = &mut self.rooms[room_index];
         if (0..room.doorct).any(|index| self.doors[room.fdoor + index] == position) {

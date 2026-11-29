@@ -65,6 +65,8 @@ pub struct SpecialDungeons {
 }
 
 impl DungeonTopology {
+    /// C: dungeon.c:add_branch()
+    /// C: dungeon.c:init_dungeon_set_depth()
     pub(crate) fn resolve_current_branch(&mut self, rng: &mut GameRng) -> Result<(), DungeonError> {
         let index = self.dungeons.len() - 1;
         if index == 0 || self.dungeons[index].definition.flags.unconnected {
@@ -126,6 +128,8 @@ impl DungeonTopology {
         Ok(())
     }
 
+    /// C: dungeon.c:init_level()
+    /// C: dungeon.c:add_level()
     pub(crate) fn place_special_levels(
         &mut self,
         start: usize,
@@ -167,6 +171,8 @@ impl DungeonTopology {
         Ok(())
     }
 
+    /// C: dungeon.c:init_castle_tune()
+    /// C: dungeon.c:fixup_level_locations()
     pub(crate) fn finish_initialization(
         &mut self,
         role_filecode: &str,
@@ -302,6 +308,7 @@ impl DungeonTopology {
         output
     }
 
+    /// C: dungeon.c:place_level()
     fn place_level(
         &mut self,
         start: usize,
@@ -332,6 +339,7 @@ impl DungeonTopology {
         Ok(false)
     }
 
+    /// C: dungeon.c:possible_places()
     fn possible_places(
         &self,
         start: usize,
@@ -355,6 +363,7 @@ impl DungeonTopology {
         Ok((map, count))
     }
 
+    /// C: dungeon.c:level_range()
     fn level_range(
         &self,
         dungeon: i16,
@@ -408,6 +417,7 @@ impl DungeonTopology {
             .transpose()
     }
 
+    /// C: dungeon.c:find_branch()
     fn branch_definition(&self, name: &str) -> Result<BranchDefinition, DungeonError> {
         self.branches
             .iter()
@@ -416,6 +426,7 @@ impl DungeonTopology {
             .ok_or_else(|| DungeonError::InvalidTopology(format!("unknown branch {name}")))
     }
 
+    /// C: dungeon.c:parent_dnum()
     fn parent_dungeon(&self, name: &str) -> Result<i16, DungeonError> {
         let mut remaining = self
             .branches
@@ -438,6 +449,7 @@ impl DungeonTopology {
         )))
     }
 
+    /// C: dungeon.c:parent_dlevel()
     fn parent_level(&self, name: &str, rng: &mut GameRng) -> Result<i16, DungeonError> {
         let parent = self.parent_dungeon(name)?;
         let definition = self.branch_definition(name)?;
@@ -472,6 +484,7 @@ impl DungeonTopology {
         }
     }
 
+    /// C: dungeon.c:depth()
     fn depth(&self, address: LevelAddress) -> Result<i32, DungeonError> {
         let dungeon = &self.dungeons[address.dungeon as usize];
         dungeon
@@ -485,6 +498,7 @@ impl DungeonTopology {
             })
     }
 
+    /// C: dungeon.c:insert_branch()
     fn insert_connection(&mut self, branch: Branch) {
         let key = branch_key(&branch);
         let index = self
@@ -495,6 +509,7 @@ impl DungeonTopology {
         self.connections.insert(index, branch);
     }
 
+    /// C: dungeon.c:add_level()
     fn insert_special(&mut self, level: PlacedLevel) {
         let key = (level.address.dungeon, level.address.level);
         let index = self
@@ -505,6 +520,7 @@ impl DungeonTopology {
         self.special_levels.insert(index, level);
     }
 
+    /// C: dungeon.c:dname_to_dnum()
     fn dungeon_index(&self, name: &str) -> Result<i16, DungeonError> {
         self.dungeons
             .iter()
@@ -545,6 +561,7 @@ fn dungeon_alignment_fallback(definition: &DungeonDefinition) -> Option<Alignmen
     }
 }
 
+/// C: dungeon.c:pick_level()
 fn pick_level(map: &[bool; (MAX_LEVEL + 1) as usize], nth: i32) -> Result<i16, DungeonError> {
     let mut remaining = nth;
     for (index, present) in map.iter().enumerate().skip(1) {

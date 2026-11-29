@@ -24,6 +24,7 @@ pub struct RectList {
 }
 
 impl Default for RectList {
+    /// C: rect.c:init_rect()
     fn default() -> Self {
         Self {
             rects: vec![Rect {
@@ -37,6 +38,7 @@ impl Default for RectList {
 }
 
 impl RectList {
+    /// C: rect.c:rnd_rect()
     fn random(&mut self, rng: &mut GameRng) -> Option<Rect> {
         if self.rects.is_empty() {
             return None;
@@ -44,28 +46,33 @@ impl RectList {
         Some(self.rects[rng.rn2(self.rects.len() as u32) as usize])
     }
 
+    /// C: rect.c:get_rect()
     fn get_rect(&self, other: &Rect) -> Option<Rect> {
         self.rects.iter().copied().find(|rect| {
             other.lx >= rect.lx && other.ly >= rect.ly && other.hx <= rect.hx && other.hy <= rect.hy
         })
     }
 
+    /// C: rect.c:get_rect_ind()
     fn get_rect_ind(&self, other: &Rect) -> Option<usize> {
         self.rects.iter().position(|rect| rect == other)
     }
 
+    /// C: rect.c:remove_rect()
     fn remove_rect(&mut self, other: &Rect) {
         if let Some(index) = self.get_rect_ind(other) {
             self.rects.swap_remove(index);
         }
     }
 
+    /// C: rect.c:add_rect()
     fn add_rect(&mut self, other: Rect) {
         if self.get_rect(&other).is_none() {
             self.rects.push(other);
         }
     }
 
+    /// C: rect.c:split_rects()
     fn split_rects(&mut self, first: &Rect, second: &Rect) {
         let old = *first;
         self.remove_rect(first);
@@ -110,6 +117,7 @@ impl RectList {
     }
 }
 
+/// C: rect.c:intersect()
 fn intersect(first: Rect, second: Rect) -> Option<Rect> {
     if second.lx > first.hx || second.ly > first.hy || second.hx < first.lx || second.hy < first.ly
     {
@@ -127,6 +135,7 @@ fn intersect(first: Rect, second: Rect) -> Option<Rect> {
 impl Level {
     /// Generate ordinary rooms, corresponding to the non-themed `makerooms`
     /// and `create_room` paths in `mklev.c` and `sp_lev.c`.
+    /// C: mklev.c:makerooms()
     pub fn make_rooms(&mut self, rng: &mut GameRng) -> Result<(), LevelError> {
         while self.rooms.len() < MAX_ROOMS - 1 {
             if self.rects.random(rng).is_none() {
@@ -141,6 +150,7 @@ impl Level {
         Ok(())
     }
 
+    /// C: sp_lev.c:create_room()
     fn create_room(&mut self, rng: &mut GameRng) -> Result<bool, LevelError> {
         let lit = rng.rnd(2) < 11 && rng.rn2(77) != 0;
         let mut attempts = 0;
@@ -214,6 +224,7 @@ impl Level {
         Ok(true)
     }
 
+    /// C: sp_lev.c:check_room()
     fn check_room(
         &self,
         lowx: &mut i16,
@@ -287,6 +298,8 @@ impl Level {
         true
     }
 
+    /// C: mklev.c:add_room()
+    /// C: mklev.c:do_room_or_subroom()
     pub(crate) fn add_generated_room(
         &mut self,
         lowx: i16,
@@ -377,6 +390,7 @@ impl Level {
         });
     }
 
+    /// C: mklev.c:topologize()
     pub(crate) fn topologize(&mut self) {
         for room_index in 0..self.rooms.len() {
             let room = self.rooms[room_index].clone();
@@ -414,6 +428,7 @@ impl Level {
         }
     }
 
+    /// C: mklev.c:sort_rooms()
     fn sort_rooms(&mut self) {
         self.rooms.sort_by_key(|room| room.lx);
         let remap: Vec<usize> = self.rooms.iter().map(|room| room.roomnoidx).collect();

@@ -40,6 +40,7 @@ pub enum Alignment {
 }
 
 impl Alignment {
+    /// C: dungeon.c:get_dgn_align()
     fn from_lua(value: Option<String>) -> Result<Self, DungeonError> {
         match value.as_deref().unwrap_or("unaligned") {
             "unaligned" | "noalign" => Ok(Self::Unaligned),
@@ -66,6 +67,7 @@ pub struct LevelFlags {
 }
 
 impl LevelFlags {
+    /// C: dungeon.c:get_dgn_flags()
     fn from_lua(values: Vec<String>, alignment: Option<String>) -> Result<Self, DungeonError> {
         let alignment = match Alignment::from_lua(alignment)? {
             Alignment::Unaligned => None,
@@ -109,6 +111,7 @@ pub struct LevelDefinition {
 }
 
 impl LevelDefinition {
+    /// C: dungeon.c:init_dungeon_levels()
     fn from_lua(
         engine: &mut LuaEngine,
         dungeon: i16,
@@ -185,6 +188,7 @@ pub struct BranchDefinition {
 }
 
 impl BranchDefinition {
+    /// C: dungeon.c:init_dungeon_branches()
     fn from_lua(
         engine: &mut LuaEngine,
         parent_dungeon: i16,
@@ -268,6 +272,7 @@ pub struct DungeonDefinition {
 }
 
 impl DungeonDefinition {
+    /// C: dungeon.c:init_dungeon_dungeons()
     fn from_lua(engine: &mut LuaEngine, index: i64) -> Result<Self, DungeonError> {
         let name = engine.table_string_field("dungeon", index, "name")?;
         let bone_tag = engine.optional_string_at("dungeon", index, "bonetag")?;
@@ -315,6 +320,8 @@ pub struct Dungeon {
 }
 
 impl Dungeon {
+    /// C: dungeon.c:init_dungeon_dungeons()
+    /// C: dungeon.c:init_dungeon_set_entry()
     fn initialize(
         index: i16,
         definition: DungeonDefinition,
@@ -371,6 +378,7 @@ pub struct DungeonTopology {
 }
 
 impl DungeonTopology {
+    /// C: dungeon.c:init_dungeons()
     pub fn from_lua(
         engine: &mut LuaEngine,
         wizard: bool,
