@@ -26,10 +26,10 @@ index ec5173c..2e90ffe 100644
  extern void reseed_random(int(*fn)(int));
  extern void shuffle_int_array(int *, int) NONNULLARG1;
 diff --git a/src/rnd.c b/src/rnd.c
-index 1994120..b29de7e 100644
+index 1994120..6f8ba82 100644
 --- a/src/rnd.c
 +++ b/src/rnd.c
-@@ -4,6 +4,43 @@
+@@ -4,6 +4,45 @@
  
  #include "hack.h"
  
@@ -45,6 +45,8 @@ index 1994120..b29de7e 100644
 +static const char *nhrs_rng_caller;
 +static FILE *nhrs_rng_trace;
 +static boolean nhrs_rng_trace_opened;
++
++staticfn FILE *nhrs_rng_trace_file(void);
 +
 +/* Writes trace lines to $NETHACK_ORACLE_RNG_TRACE, if it is set. */
 +staticfn FILE *
@@ -73,7 +75,7 @@ index 1994120..b29de7e 100644
  #ifdef USE_ISAAC64
  #include "isaac64.h"
  
-@@ -60,7 +97,14 @@ init_isaac64(unsigned long seed, int (*fn)(int))
+@@ -60,7 +99,14 @@ init_isaac64(unsigned long seed, int (*fn)(int))
  staticfn int
  RND(int x)
  {
@@ -89,7 +91,7 @@ index 1994120..b29de7e 100644
  }
  
  /* 0 <= rn2(x) < x, but on a different sequence from the "main" rn2;
-@@ -310,3 +354,46 @@ shuffle_int_array(int *indices, int count)
+@@ -310,3 +356,46 @@ shuffle_int_array(int *indices, int count)
  }
  
  /*rnd.c*/

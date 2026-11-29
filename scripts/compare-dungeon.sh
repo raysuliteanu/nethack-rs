@@ -3,7 +3,9 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly build_dir="$root/reference/build/macos-libnh-5.0.0"
+# shellcheck source=scripts/lane.sh
+source "$root/scripts/lane.sh"
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 
 "$root/scripts/build-lua.sh"
 "$root/scripts/build-shim-oracle.sh"

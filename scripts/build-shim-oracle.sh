@@ -4,13 +4,10 @@ set -euo pipefail
 readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
+# shellcheck source=scripts/lane.sh
+source "$root/scripts/lane.sh"
 readonly source_dir="$root/reference/NetHack-5.0.0"
-readonly build_dir="$root/reference/build/macos-libnh-5.0.0"
-
-if [[ "$(uname -s)" != "Darwin" ]]; then
-    printf 'error: the shim oracle build currently requires macOS\n' >&2
-    exit 1
-fi
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 
 "$root/scripts/prepare-reference.sh"
 
@@ -33,18 +30,21 @@ fi
 
 git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
-# Apply each oracle patch once, in order. A patch that reverse-applies is
-# already in place, which only works while patches touch disjoint files.
+# Restore the files the oracle patches touch, then apply every patch in
+# order, so an edited patch replaces its previous version.
+patched_files=()
+while IFS=$'\t' read -r _ _ path; do
+    patched_files+=("$path")
+done < <(git -C "$build_dir" apply --numstat "$root"/oracle/patches/*.patch)
+git -C "$build_dir" checkout --quiet -- "${patched_files[@]}"
 for patch in "$root"/oracle/patches/*.patch; do
-    if ! git -C "$build_dir" apply --reverse --check "$patch" 2>/dev/null; then
-        git -C "$build_dir" apply "$patch"
-    fi
+    git -C "$build_dir" apply "$patch"
 done
 
 (
     cd "$build_dir/sys/unix"
     GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
-        HACKDIR="$root/reference/oracle" sh setup.sh hints/macos.500
+        HACKDIR="$root/reference/oracle" sh setup.sh "$hints"
 )
 
 make -C "$build_dir/src" clean
@@ -61,16 +61,18 @@ make -C "$build_dir/src" \
     HACKDIR="$root/reference/oracle" libnh.a date.o
 
 test -f "$build_dir/src/libnh.a"
-# The stable target also includes the executable's unixmain.o by mistake.
-ar d "$build_dir/src/libnh.a" unixmain.o
+# The stable macOS target also includes the executable's unixmain.o by mistake.
+if ar t "$build_dir/src/libnh.a" | rg -qx 'unixmain\.o'; then
+    ar d "$build_dir/src/libnh.a" unixmain.o
+fi
 ranlib "$build_dir/src/libnh.a"
 mkdir -p "$build_dir/oracle"
 cc -std=c99 -Wall -Wextra -Werror \
     -I"$build_dir/include" -I"$build_dir/submodules/lua" \
     "$root/oracle/shim_oracle.c" "$build_dir/src/libnh.a" \
-    "$build_dir/src/hacklib.a" "$build_dir/src/date.o" \
+    "$build_dir/src/hacklib.a" "${oracle_objects[@]/#/$build_dir/src/}" \
     "$build_dir/lib/lua/liblua-5.4.8.a" \
-    -lncurses -framework Foundation -lm \
+    "${oracle_link[@]}" \
     -o "$build_dir/oracle/shim-oracle"
 
 printf 'Shim oracle: %s\n' "$build_dir/oracle/shim-oracle"

@@ -4,13 +4,10 @@ set -euo pipefail
 readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
+# shellcheck source=scripts/lane.sh
+source "$root/scripts/lane.sh"
 readonly source_dir="$root/reference/NetHack-5.0.0"
-readonly build_dir="$root/reference/build/macos-NetHack-5.0.0"
-
-if [[ "$(uname -s)" != "Darwin" ]]; then
-    printf 'error: this reference build task requires macOS\n' >&2
-    exit 1
-fi
+readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
 
 "$root/scripts/prepare-reference.sh"
 
@@ -35,7 +32,7 @@ git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
 (
     cd "$build_dir/sys/unix"
-    GITSUBMODULES=1 USE_MANDOC=1 sh setup.sh hints/macos.500
+    GITSUBMODULES=1 USE_MANDOC=1 sh setup.sh "$hints"
 )
 
 jobs="$(getconf _NPROCESSORS_ONLN)"

@@ -5,7 +5,7 @@ check: reference-lua
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets
-    shellcheck scripts/*.sh
+    shellcheck -x scripts/*.sh
 
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
@@ -15,9 +15,9 @@ reference:
 reference-lua:
     ./scripts/build-lua.sh
 
-# Build the pinned C reference natively on macOS in a separate worktree.
+# Build the pinned C reference tty game in a separate worktree.
 reference-build:
-    ./scripts/build-reference-macos.sh
+    ./scripts/build-reference.sh
 
 # Build the shim oracle and verify repeatable startup window traces.
 oracle-smoke:
@@ -26,3 +26,7 @@ oracle-smoke:
 # Compare C and Rust dungeon initialization after a new game.
 dungeon-compare:
     ./scripts/compare-dungeon.sh
+
+# Run a recipe in the pinned Linux lane (Docker, arm64), e.g. `just linux check`.
+linux +recipe:
+    ./scripts/linux-lane.sh {{recipe}}

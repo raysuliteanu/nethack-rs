@@ -84,8 +84,8 @@ The reference builds use:
 - the tty window port and the configuration supplied by those hints;
 - the pinned Lua 5.4.8 submodule through `GITSUBMODULES=1`.
 
-Run `just reference-build` on macOS. It creates a separate worktree under
-`reference/build/macos-NetHack-5.0.0/`, leaving the pinned source checkout
+Run `just reference-build`. It creates a separate worktree under
+`reference/build/<lane>-NetHack-5.0.0/`, leaving the pinned source checkout
 pristine, and builds the game, recovery tool, and runtime data. `USE_MANDOC=1`
 uses the host's existing `mandoc`; the optional Guidebook target is not built.
 
@@ -93,12 +93,25 @@ The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
 It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
 color, data-file compression, and the data librarian (DLB).
 
-The Linux build lane has not been added yet.
+### Linux lane
+
+`just linux <recipe>` runs any recipe in the pinned Linux lane:
+`scripts/linux-lane.Dockerfile`, Debian trixie-slim pinned by digest, native
+arm64, with Rust from `rust-toolchain.toml`. The repository is bind-mounted;
+named Docker volumes hold the lane's own `reference/`, `target/` and cargo
+registry, so Linux worktrees and builds never touch the macOS ones.
+`scripts/lane.sh` selects the hints file, oracle link flags and build
+directory names per platform.
+
+On Linux arm64, `just linux check`, `dungeon-compare`, `oracle-smoke` and
+`reference-build` all pass. The dungeon RNG trace and topology match the
+Rust port, and the shim startup trace is byte-identical to the macOS lane's.
+x86-64 is not covered.
 
 ## Shim oracle smoke scenario
 
-Run `just oracle-smoke` on macOS. It builds the stable `WANT_LIBNH=1` variant
-and a small C driver in `reference/build/macos-libnh-5.0.0/`, then executes the
+Run `just oracle-smoke`. It builds the stable `WANT_LIBNH=1` variant
+and a small C driver in `reference/build/<lane>-libnh-5.0.0/`, then executes the
 same new-game scenario twice and requires byte-identical JSON-lines traces.
 
 The scenario uses:
@@ -125,15 +138,47 @@ inputs; none modifies the pristine reference checkout.
 `oracle/patches/0002-oracle-rng-trace.patch` adds the RNG trace. Macros in
 `extern.h` route `rn2`, `rnl`, `rnd`, `d`, `rne` and `rnz` through wrapper
 functions that record `__func__`, so each argument is still evaluated once
-and the caller is recorded without unsequenced side effects. The build
-applies every patch in `oracle/patches/` in order, skipping a patch that
-already reverse-applies. That check only works while patches touch disjoint
-files.
+and the caller is recorded without unsequenced side effects. Each oracle
+build restores the files the patches touch to the pinned commit, then applies
+every patch in `oracle/patches/` in order.
+
+## Save and bones files
+
+Save and bones files must be exchangeable with the pinned C build in both
+directions ([ADR 0003](adr/0003-compatibility-surfaces.md)). In 5.0.0:
+
+- Saves and level files always use the `historical` backend: the struct-level
+  binary writer (`create_savefile()` in `files.c` forces `do_historical`).
+- Bones use `sysopt.bonesformat[0]`. `sys.c` sets it to `historical`, and
+  nothing in sysconf or option parsing changes it, so bones are historical
+  too. The field-level `exportascii` backend is only reachable through the
+  `sfctool` conversion utility.
+- Every file starts with a header that `uptodate()` checks before anything
+  else is read: a one-byte format indicator, then a count and list of one-byte
+  "critical sizes" (`critical_sizes[]` in `version.c`: `sizeof` of `short`,
+  `int`, `long`, pointers and every saved struct), then `struct
+  version_info`.
+- `check_version()` requires:
+  - `incarnation` equal to the build's version number, which includes
+    `EDITLEVEL` (`VERSION_COMPATIBILITY` is commented out in 5.0.0);
+  - an equal `feature_set` outside `SCORE_ON_BOTL` (bit 19) and the `sfctool`
+    bit. The other bits are `MAIL_STRUCTURES` (6), colour (17, always set) and
+    `INSURANCE` (18);
+  - an equal `entity_count`, which packs the artifact, object and monster
+    counts as `(artifacts << 24) | (objects << 12) | monsters`.
+- Saves converted by `sfctool` carry `SFCTOOL_BIT` and are accepted, with
+  `gc.converted_savefile_loaded` set.
+
+The Rust writer must therefore reproduce, per lane, the critical sizes,
+`feature_set` and `entity_count` of that lane's **tty reference build**,
+which is the drop-in target. Save and bones fixtures come from
+`just reference-build`, not from the libnh oracle, which is a patched test
+build.
 
 ## Platform scope
 
-- Native macOS on the development host.
-- Linux through a pinned Docker container or `sbx` snapshot.
+- Native macOS arm64 on the development host.
+- Linux arm64 through the pinned Docker container (`just linux`).
 - Windows only through WSL using the Linux target; native Windows is excluded.
 
 The C reference and Rust implementation must use the same source, data,
