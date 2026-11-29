@@ -20,6 +20,10 @@ pub enum Terrain {
     Stone,
     VerticalWall,
     HorizontalWall,
+    TopLeftCorner,
+    TopRightCorner,
+    BottomLeftCorner,
+    BottomRightCorner,
     Room,
     Corridor,
     Ice,
@@ -39,6 +43,8 @@ pub struct Cell {
     pub room_no: u8,
     pub edge: bool,
     pub occupied: bool,
+    pub horizontal: bool,
+    pub lit: bool,
 }
 
 impl Default for Cell {
@@ -48,6 +54,8 @@ impl Default for Cell {
             room_no: 0,
             edge: false,
             occupied: false,
+            horizontal: false,
+            lit: false,
         }
     }
 }
@@ -69,6 +77,8 @@ pub struct Room {
     pub kind: RoomKind,
     pub needjoining: bool,
     pub irregular: bool,
+    pub roomnoidx: usize,
+    pub rlit: bool,
     pub subrooms: Vec<Room>,
 }
 
@@ -82,6 +92,8 @@ impl Room {
             kind: RoomKind::Ordinary,
             needjoining: true,
             irregular: false,
+            roomnoidx: 0,
+            rlit: false,
             subrooms: Vec::new(),
         }
     }
@@ -104,7 +116,8 @@ pub struct Stairway {
 /// Active-level state corresponding to the relevant parts of `dlevel_t`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Level {
-    cells: Vec<Cell>,
+    pub(crate) cells: Vec<Cell>,
+    pub(crate) rects: crate::roomgen::RectList,
     pub rooms: Vec<Room>,
     pub stairs: Vec<Stairway>,
 }
@@ -113,6 +126,7 @@ impl Default for Level {
     fn default() -> Self {
         Self {
             cells: vec![Cell::default(); COLNO * ROWNO],
+            rects: crate::roomgen::RectList::default(),
             rooms: Vec::new(),
             stairs: Vec::new(),
         }

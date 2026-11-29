@@ -39,8 +39,10 @@ level definitions, seven branches, and the seed-1 counts and ledger offsets.
 stairs, and hero position. The initial implementation covers C's
 `generate_stairs` room selection, branch-aware upstairs fallback, and random
 accessible-position fallback. Ordinary upstairs are used when present; level
-1's random-position path is also covered. Full ordinary room and corridor
-generation remains the next stage.
+1's random-position path is also covered. The `roomgen` module now also
+handles free rectangles, random room creation, wall geometry, and room-number
+topology. Full `make_rooms` produces sorted, topologized rooms. Themed-room,
+vault, and corridor generation remain the next stages.
 
 Run `just dungeon-compare` to build the C oracle and compare its complete
 topology dump with `dump_dungeon` from Rust. The comparison covers 36 included
