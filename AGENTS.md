@@ -10,6 +10,12 @@ found by the RNG trace can be traced back. `just port-coverage` checks that
 each marker names a real function in the pinned C source and reports
 coverage.
 
+Porting work follows `docs/porting-plan.md` and is tracked in
+`docs/porting-checklist.md`. Before starting, pick an open item from the
+checklist and read its phase in the plan. Mark it in progress, tick it in the
+same commit that completes it, and follow the rules at the top of the
+checklist. Do not tick an item whose verification has not passed.
+
 Use `just` and a Justfile for convenient target execution particularly for
 non-trivial commands. For example, no need to add a `just run` for `cargo run`
 but if there were multiple commands to run in addition to `cargo run` then a

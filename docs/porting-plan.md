@@ -7,6 +7,11 @@ against the pinned C engine that must pass on every lane (macOS arm64, Linux
 arm64 and Linux x86-64; [ADR 0005](adr/0005-platform-lanes.md)) before the
 next phase depends on it.
 
+Progress is tracked in [porting-checklist.md](porting-checklist.md). Its item
+IDs follow the numbered lists here (`3.4` is Phase 3, item 4), so new items
+are appended at the end of a list, never inserted, and nothing is
+renumbered.
+
 Related documents:
 
 - [ADR 0001](adr/0001-porting-strategy.md): clean-room rewrite with a C
@@ -95,7 +100,7 @@ state, in one process, and can compare whole levels and whole games.
    seed and keystroke script, and compare the window-port event trace, the RNG
    trace and periodic state dumps. Extend `oracle/shim_oracle.c` to accept a
    script file, and add a Rust driver that uses `HeadlessWindowPort`.
-4. **Quality tooling** (from `TODO.md`). Miri and ASAN are slow and need a
+4. **Quality tooling**. Miri and ASAN are slow and need a
    nightly toolchain, so they are separate recipes that `just check` does not
    run:
    1. `just check-miri`: Miri over the pure-Rust modules (rng, level,
@@ -450,12 +455,12 @@ under the same seed shows the same screens.
 2. **Long-run differential soak**: nightly random-bot replays across seeds,
    roles and difficulty levels, with the first divergence reported by the
    RNG trace.
-3. **Benchmarks** (from `TODO.md`): turn throughput, level generation and
+3. **Benchmarks**: turn throughput, level generation and
    save/restore time against the C build, with Criterion benchmarks and a
    `just bench-compare` recipe.
 4. **tty byte stream** (ADR 0005, "later"): compare raw terminal output with
    the C tty under a fixed terminal type.
-5. **Documentation** (from `TODO.md`): an architecture guide for the Rust
+5. **Documentation**: an architecture guide for the Rust
    crate, a build and install guide, and the oracle workflow guide.
 6. **Unsafe audit**: review every `unsafe` block, which should all be in
    the Lua FFI. Confirm that `check-miri` and `check-asan` cover every
