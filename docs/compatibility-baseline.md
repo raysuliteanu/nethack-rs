@@ -201,6 +201,14 @@ directions ([ADR 0005](adr/0005-platform-lanes.md)). In 5.0.0:
 - Saves converted by `sfctool` carry `SFCTOOL_BIT` and are accepted, with
   `gc.converted_savefile_loaded` set.
 
+Saves write `svn.nhuuid` and bones write it as `ancestor-nhuuid`. In the
+libnh oracle the UUID is always empty: `oracle/libnh_services.c` provides
+`get_nhuuid()` but is compiled without libnh's `-DNHUUID`, so it does
+nothing. The tty reference build fills in a random UUID (Foundation on
+macOS, libuuid on Linux when the hints find it), which differs every game.
+Phase 10 save and bones comparisons must therefore mask the field or have
+the oracle set it to a fixed value.
+
 The Rust writer must therefore reproduce, per lane, the critical sizes,
 `feature_set` and `entity_count` of that lane's **tty reference build**,
 which is the drop-in target. Save and bones fixtures come from

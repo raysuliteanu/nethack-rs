@@ -1,6 +1,11 @@
 /* Unix services that the stable libnhmain.c omits. The oracle build adds
    this object to libnh.a, so every libnh user (the shim and the Rust oracle
-   tests) links the same definitions. */
+   tests) links the same definitions.
+
+   This file is compiled without libnh's Makefile CFLAGS, so NHUUID is
+   undefined here even where libnh defines it (macOS): get_nhuuid() leaves
+   svn.nhuuid empty. Oracle saves and bones therefore carry an empty UUID,
+   unlike the tty reference build; see compatibility-baseline.md. */
 
 #include "hack.h"
 
