@@ -1,0 +1,503 @@
+# Porting plan
+
+This plan covers the work left after the initial groundwork: dungeon
+topology, part of `mklev()`, the RNG, the Lua engine core and the `Game`
+context. It follows the C dependency order. Each phase ends with a comparison
+against the pinned C engine that must pass on every lane (macOS arm64, Linux
+arm64 and Linux x86-64; [ADR 0005](adr/0005-platform-lanes.md)) before the
+next phase depends on it.
+
+Related documents:
+
+- [ADR 0001](adr/0001-porting-strategy.md): clean-room rewrite with a C
+  oracle.
+- [ADR 0005](adr/0005-platform-lanes.md): what "drop-in" covers, and the
+  platform lanes.
+- [ADR 0004](adr/0004-game-state-model.md): the `Game` context and
+  id-linked stores.
+- [compatibility-baseline.md](compatibility-baseline.md): pins, oracle
+  recipes and RNG reset boundaries.
+- [upstream-architecture.md](upstream-architecture.md): the C engine
+  layout this plan follows.
+
+## Where the port stands
+
+| Area | State |
+| --- | --- |
+| ISAAC64 RNG, `rn2`/`rnd`/`rn1`/`d`, call tracing | Done; matches C vectors |
+| Dungeon topology (`init_dungeons`) | Done; identical RNG trace and topology for 200 seeds |
+| Lua engine | Sandbox, `nh.rn2`/`nh.random`, safe callbacks; no `des.*`, `nh.*` game API or limits |
+| Level generation | `makerooms` (random rooms), `makecorridors`, doors, `generate_stairs`, hero placement; no themed rooms, vaults, niches, objects, monsters or traps |
+| Game state | `Game { rng, topology, level, hero }` |
+| Window port | Minimal `WindowPort` trait plus a headless capture |
+| Oracle | Process-level libnh shim oracle, RNG trace patch, dungeon compare and sweep, Linux arm64 and x86-64 lanes |
+| Coverage | 81 of 5,177 C functions have markers (`just port-coverage`) |
+
+About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
+and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
+must run unchanged.
+
+## Rules that apply to every phase
+
+- **Order is behaviour.** Port functions in C evaluation order, including
+  argument evaluation, list walks and early returns. Every ported function
+  gets a `/// C: file.c:function()` marker.
+- **A comparison passes only when both the state and the RNG trace match**
+  (ADR 0001). A new comparison scenario gets a `just` recipe and a seed sweep.
+- **The reset table shrinks and never grows silently.** Any new RNG reset
+  boundary in an oracle patch is added to the table in
+  `compatibility-baseline.md` together with its removal condition.
+- **Save layout is designed when a struct is ported, not later.** When a
+  struct that C saves (`struct obj`, `struct monst`, `struct rm`,
+  `struct you`, `struct flag`, and so on) is first ported, record its C layout
+  (size, field offsets, padding) and add an in-process test that checks it
+  against the C `sizeof`. The codecs themselves come in Phase 10.
+- **Data stays C-shaped.** Fixed capacities (`MAXNROFROOMS`, `ROWNO`,
+  `COLNO`, `BUFSZ`, inventory letters) and integer widths follow C (review
+  §4.5 and §4.6).
+- **Text is not cleaned up.** Messages, pluralization and prompts are ported
+  byte for byte.
+- **New architecturally significant choices get an ADR.** Those expected are
+  listed in the phase that needs them.
+- **Every lane stays green.** Run the phase's comparisons natively and with
+  `just linux`, and add them to the x86-64 CI workflow, before marking a phase
+  done.
+
+## Phase 0: Verification infrastructure
+
+Goal: every later phase can compare a C function and its port from the same
+state, in one process, and can compare whole levels and whole games.
+
+1. **In-process oracle harness** (ADR 0001, item 2):
+   1. Build the patched libnh as a static library for tests only (a
+      `nethack-oracle-sys` crate or a test-only feature). It must never be a
+      dependency of the shipped binary.
+   2. Generate bindings for the C headers the tests need (`bindgen` over
+      `include/hack.h`). The generated layouts also give the struct sizes
+      and offsets that the save rule above checks.
+   3. Isolate C global state per test. libnh cannot be re-initialized safely,
+      so run each oracle test in its own process. `cargo nextest`'s
+      process-per-test model is the simplest option.
+   4. Add helpers that seed both RNGs, set up C state (`svl.level`, `u`,
+      `svr.rooms`) from a Rust `Game`, call one C function, then compare state
+      and the RNG trace with the Rust port.
+   5. Port the existing unit tests that hard-code C-generated vectors (stairs,
+      `create_room` bounds, door masks) to draw their expected values from the
+      harness, so the expected values have a recorded source.
+2. **Level comparison** (review item 10):
+   1. Add a `dump_level` oracle hook (patch 0003) that writes `svl.level`
+      terrain, flags, rooms, doors, stairs, and later objects, monsters and
+      traps, in a stable text format.
+   2. Add a matching Rust `dump_level` binary, plus `just level-compare` and
+      `just level-sweep` recipes that compare the RNG trace first and the
+      dump second.
+3. **Replay comparison** for later phases: drive both engines with the same
+   seed and keystroke script, and compare the window-port event trace, the RNG
+   trace and periodic state dumps. Extend `oracle/shim_oracle.c` to accept a
+   script file, and add a Rust driver that uses `HeadlessWindowPort`.
+4. **Quality tooling** (from `TODO.md`):
+   1. Run Miri over the pure-Rust modules (rng, level, roomgen, corridor).
+      Miri cannot run code that calls into Lua.
+   2. Run AddressSanitizer on the Lua FFI tests (`-Zsanitizer=address` on
+      nightly, in a separate `just` recipe).
+   3. Add `proptest` for invariants that do not need the oracle: rectangle
+      splitting, `somexy` bounds, terrain predicates.
+5. **CI-equivalent recipe**: `just verify` runs `check`, `dungeon-sweep`,
+   `level-sweep` (once it exists), `oracle-smoke` and `port-coverage`.
+   `just linux verify` runs the same set in the Linux arm64 lane, and the
+   x86-64 CI workflow switches to `verify`.
+
+Exit: the harness reproduces one existing Rust test (`generate_stairs`) from C
+state on every lane, and `just verify` passes.
+
+## Phase 1: Core primitives and static data
+
+Goal: the base layer that everything else uses is exact.
+
+1. **Integer semantics** (review §4.5): decide on `rn2(i32)` with C's
+   non-positive behaviour, and add type aliases `XChar`/`Coordxy` for
+   `coordxy`/`xchar`. Record the decision as an inline Y-statement, or as an
+   ADR if it changes many signatures.
+2. **Remaining `rnd.c`**: `rnl` (luck-adjusted), `rne`, `rnz`, the display
+   RNG helpers (`rn2_on_display_rng`), and `shuffle_int_array`.
+3. **Static tables**:
+   1. `objects[]` (`objects.h` and `objclass.h`): about 450 entries with
+      names, descriptions, classes, probabilities, weights, materials and
+      oc_* flags.
+   2. `mons[]` (`monst.h` and `permonst.h`): about 380 entries with
+      attacks, resistances and M1/M2/M3 flags.
+   3. Artifacts (`artilist.h`), roles, races, genders and alignments
+      (`role.c` tables), and the `drawing.c` and `symbols.c` default symbol
+      sets.
+
+   **ADR 0006: how static tables are produced.** The options are to
+   hand-transcribe the tables, or to generate them at build time from the
+   pinned headers. Either way, an oracle test compares every field of every
+   entry with the C tables through the bindings.
+4. **`hacklib.c` and `strutil.c`**: string helpers (`an`, `s_suffix`,
+   `upstart`, `makeplural` belongs to `objnam.c` but is often needed early),
+   `dist2`, `distmin`, `sgn`, `isok`, and the calendar helpers in
+   `calendar.c` (phase of the moon, Friday the 13th, night). The calendar
+   helpers take an injectable clock so tests are deterministic.
+5. **`decl.c` state**: fill out `Game` with the `flags`, `iflags`,
+   `context` (`svc.context`) and `gm.moves` groups. Leave their defaults as
+   `options.c` sets them, and leave the parsing to Phase 11.
+6. **Id allocation**: `next_ident()` (`context.ident`), which objects and
+   monsters share.
+
+Exit: table comparisons pass for every entry, and `rnd.c` coverage is 15 of
+15.
+
+## Phase 2: New-game prelude
+
+Goal: remove the `init_dungeons()` RNG reset, so the C and Rust traces match
+from the first draw of `newgame()`.
+
+1. `o_init.c:init_objects()`: description shuffling, gem and probability
+   setup, and `oc_name_known` defaults. Most early RNG draws are here.
+2. `role.c`: `role_init()`, `rigid_role_checks()`, the alignment and race
+   constraints, and quest leader and nemesis selection.
+3. The pieces of `newgame()` before `init_dungeons()`: `init_mvitals`,
+   `init_objects`, `role_init`, and the context id setup, in C order.
+4. The oracle seed path: drive both engines from `NETHACK_ORACLE_SEED`
+   (`init_random`/`reseed_random`) instead of the dungeon-only seed.
+5. Delete the init_dungeons reset from patch 0001 and the reset table.
+   `dump_dungeon` becomes a `newgame` prelude driver.
+
+Exit: `dungeon-sweep` passes with no reset for all 13 roles × 200 seeds.
+
+## Phase 3: Object and monster model
+
+Goal: the stores and lists from ADR 0004, plus creation of objects and
+monsters.
+
+1. **Stores**: `ObjectId`/`MonsterId`, an id-keyed store for each, and
+   intrusive links that mirror `nobj`, `nexthere`, `cobj` and `nmon`.
+   Floor object chains per location (`level.objects[x][y]`), `fobj`, `fmon`,
+   the migrating lists, `invent`, and deferred removal of dead monsters
+   (`dmonsfree`).
+2. **`struct obj` and `struct monst`**: every field, with C widths. Record
+   their layouts for Phase 10.
+3. **`mondata.c`**: monster predicates and data accessors, which are mostly
+   pure.
+4. **`mkobj.c`**: `mkobj`, `mksobj`, `mksobj_init`, corpse and statue
+   creation, container contents, `weight()`, splitting and merging, and the
+   object-placement helpers (`place_object`, `remove_object`, `obj_extract_self`).
+5. **`makemon.c`**: `makemon` (with `NO_MM_FLAGS` paths first), `m_initweap`,
+   `m_initinv`, group generation, `rndmonst`, and `adj_lev`.
+6. **`worn.c`**: what monsters wear, as far as `m_dowear` needs it at
+   creation.
+7. **Lua object references** (`nhlobj.c`): `obj` userdata with ids
+   rather than pointers, gc behaviour, and the `obj.*` API that level scripts
+   use.
+
+Exit: in-process tests compare `mksobj`, `mkobj`, and `makemon` output
+(including inventory and list order) with C for random seeds and every object
+class and monster index.
+
+## Phase 4: Complete level generation
+
+Goal: every level the game can generate is identical to C. This is the
+largest self-contained block (about 19,000 lines of C plus every `dat/*.lua`
+level script).
+
+1. **Ordinary levels** (`mklev.c`, `mkroom.c`):
+   1. `makelevel()` path selection, themed rooms through `themerms.lua`, and
+      `makerooms()` with the Lua `themerooms` callbacks.
+   2. Vaults, niches (`makeniche`, trapdoor niches), `make_ironbarwalls`.
+   3. Special rooms (`mkroom`): shops (`mkshop`, which needs `shknam.c`
+      for stocking), zoos, temples, beehives, barracks, graveyards, swamps,
+      morgues, leprechaun halls and cockatrice nests.
+   4. Fill: `mktrap` (the creation part of `trap.c`), `mkfount`, `mksink`,
+      `mkaltar`, `mkgrave`, gold, boulders, random objects and monsters.
+2. **Mazes and maps** (`mkmaze.c`, `mkmap.c`): `makemaz`, `walkfrom`,
+   `wallification`, `fixup_special`, `place_lregion`, bubbles and clouds for
+   the Planes, and `mkmap` cave generation for the Mines filler.
+3. **Special levels** (`sp_lev.c`, `nhlsel.c`, `selvar.c`):
+   1. Port the `des.*` API function by function, in the order the level
+      scripts use them. Make one script pass at a time: `minefill`,
+      `oracle`, `bigrm-*`, `soko*`, `minetn-*`, `castle`, `medusa-*`,
+      `valley`, the quest levels, the Gehennom levels, the Planes, and the
+      tutorial.
+   2. Selections (`selection.*`), including flood fill, `grow`, `filter`,
+      `gradient` and `iterate`, which must keep C's iteration order.
+   3. Post-processing: `link_doors_rooms`, `remove_boundary_syms`,
+      `fill_rooms`, random flips (`flip_level_rnd`), `check_ransacked`,
+      and `count_features`.
+4. **`level_finalize_topology()`**: `bound_digging`, `mineralize`, wall
+   state, and room topology.
+5. **Lua limits**: port the memory and instruction limits from `nhl_init()`
+   (review item 8). Scripts that exceed them must fail the same way C fails.
+6. **Level transitions without play**: `goto_level` far enough to build every
+   level in the dungeon with `savelev` stubbed out, so the sweep can generate
+   a full dungeon.
+
+Exit: `just level-sweep` passes for every special level and for ordinary
+levels at every depth, for 200 seeds, on every lane. `mklev.c`, `mkroom.c`,
+`mkmaze.c`, `mkmap.c` and `sp_lev.c` reach full marker coverage.
+
+## Phase 5: A complete new game
+
+Goal: the full `newgame()` sequence matches C, and the port shows the first
+screen through a window port.
+
+1. `u_init.c`: hero attributes, starting inventory per role (with
+   `ini_inv` knowledge rules), skills, spells and starting intrinsics.
+2. `attrib.c` and `exper.c`: attribute init, `rnd_attr` and experience
+   levels.
+3. `artifact.c` init: `init_artifacts`, artifact naming and the existence
+   bookkeeping.
+4. The persistent Lua state: `l_nhcore_init()`, `nhcore.lua` callbacks and
+   the `nh_lua_variables` storage. This adds a long-lived `LuaEngine` to
+   `Game`.
+
+   **ADR 0007: persistent Lua state ownership.** ADR 0004's `LuaEngine<'g>`
+   borrows `&mut Game`, so it cannot be a field of `Game`. Decide whether
+   the persistent state is stored outside `Game`, or as a raw `lua_State`
+   that each call wraps in a short-lived borrowing engine.
+5. Starting pet (`dog.c:makedog`), the welcome messages, `u_on_upstairs`,
+   and the vision and display initialization calls, in order.
+6. Window port: grow `WindowPort` to every `window_procs` entry that
+   `newgame()` and `moveloop` startup call. Then compare the Rust headless
+   trace with the oracle-smoke trace up to the first input request.
+
+Exit: for every role, race and alignment combination, the replay comparison
+from Phase 0 matches up to the first keystroke: RNG trace, window trace and
+state dump.
+
+## Phase 6: Display, vision and messages
+
+Goal: what the player sees is identical, at the window-port boundary.
+
+1. `vision.c`: `vision_recalc` and the clear and could-see tables. Vision
+   feeds monster AI, so it must be exact before Phase 7.
+2. `display.c` and `glyphs.c`: `newsym`, `map_background`, remembered
+   glyphs (`levl[x][y].glyph`), hallucination via the display RNG, and the
+   `glyph` to symbol mapping. Terrain stays separate from the display
+   (upstream-architecture §13.10).
+3. `pline.c`: `pline`, `You`, `Norep`, message history, and `verbalize`.
+4. `botl.c`: status fields, the `status_update` calls, and highlight
+   options at their defaults.
+5. `windows.c`: shared wrappers, `getlin`/`yn_function` fallbacks, and the
+   menu helpers. `getpos.c` for positional input.
+6. `objnam.c` text: `xname`, `doname`, `makeplural`, `makesingular`, and
+   `an`/`the`, which messages need from here on.
+
+Exit: the window trace matches for scripted sessions that move, look (`:`,
+`;`) and open the inventory, on every lane.
+
+## Phase 7: The move loop and the hero's actions
+
+Goal: the hero can play a monster-free game identically to C. This phase is
+large (about 68,000 lines of C), so it is split into milestones, each with its
+own replay scenarios.
+
+1. **Loop and movement**: `allmain.c:moveloop` and `moveloop_core`
+   (movement points, `gm.moves`, regeneration, hunger ticks, `encumber_msg`),
+   `cmd.c` dispatch and the key bindings, `hack.c` (`domove`, `test_move`,
+   `spoteffects`, running and travel), and `do.c` (stairs, `goto_level` with
+   level caching in memory).
+2. **Time**: `timeout.c` (timers, `nh_timeout`, eggs, figurines, burning
+   lights), `light.c` (light sources), `region.c` (gas clouds) and
+   `track.c`.
+3. **Inventory and objects**: `invent.c` (inventory letters, `getobj`,
+   menus, `ddoinv`), `pickup.c` (pickup, containers, `#loot`), `do_name.c`
+   (naming and `#call`), and `engrave.c`.
+4. **Using items**:
+   1. `do_wear.c`, `wield.c` and `worn.c`.
+   2. `eat.c` and `potion.c`.
+   3. `read.c`, `write.c` and `spell.c`.
+   4. `zap.c` (wands and rays, which need monsters, so damage to monsters is
+      done in Phase 8).
+   5. `apply.c` (tools) and `weapon.c` (skills).
+5. **Hero state**: `attrib.c` (exercise and abuse), `exper.c`
+   (level gain), and luck and alignment updates.
+
+Exit: replay scenarios per milestone. They run on fixed seeds on a
+monster-free level created through wizard-mode setup, and both C and Rust
+must accept them.
+
+## Phase 8: Monsters and combat
+
+Goal: monster turns and every fight match C. Monster order (`fmon`
+walks with deferred removal) and `mcalcmove` speed randomization are the main
+risk.
+
+1. `mon.c`: `movemon`, `mcalcmove`, `m_detach`, death, corpses,
+   `dmonsfree`, and `mon_regen`.
+2. `monmove.c`: `dochug`, `m_move`, `m_digweapon_check`, door and boulder
+   handling, and fleeing.
+3. Combat: `uhitm.c` (hero attacks), `mhitu.c` (monster attacks on the
+   hero), `mhitm.c` (monster on monster), and `mthrowu.c` (ranged attacks).
+4. Monster item use and spells: `muse.c`, `mcastu.c`, and `steal.c`.
+5. Pets: `dog.c` and `dogmove.c` (taming, eating, following across levels).
+6. Special monsters: `shk.c` (shopkeepers, billing, which is large and
+   text-heavy), `priest.c`, `vault.c` (guards), `minion.c`, `wizard.c`
+   (the Wizard's tactics), `worm.c` (long worms and their segments),
+   `were.c`, and `mplayer.c`.
+7. Generation over time: random spawns in `moveloop`, and `makemon` paths
+   with `MM_*` flags not covered in Phase 3.
+
+Exit: long replays (thousands of turns, with fixed keystroke scripts and a
+random-input bot that produces the same keys for both engines) match on RNG,
+window trace and state for 200 seeds × every role.
+
+## Phase 9: Everything else in the game
+
+Goal: every C file in `src/` that is part of gameplay is ported.
+
+1. Traps and terrain: `trap.c` (triggering and escape), `dig.c`,
+   `lock.c`, `dbridge.c` (drawbridges), `fountain.c` and `sit.c`.
+2. Physical actions: `dokick.c`, `dothrow.c`, `ball.c` (punishment),
+   `steed.c` (riding), `teleport.c`, and `explode.c`.
+3. Self and divine: `polyself.c`, `pray.c`, `artifact.c` (invoke and
+   special attacks), and the `music.c` and `sounds.c` (speech) modules.
+4. Information: `detect.c`, `pager.c` (`/`, `;` and the database lookup),
+   `insight.c` (enlightenment and conduct), `rumors.c` (rumors and oracles
+   read through DLB), `quest.c` and `questpgr.c` (quest text from
+   `quest.lua`).
+5. Wizard mode: `wizcmds.c`, which the replay scenarios already rely on for
+   setup.
+
+Exit: `just port-coverage` lists no gameplay file below full coverage, and
+the long-replay sweeps also cover the Gehennom, quest and endgame levels
+through wizard-mode level teleports.
+
+## Phase 10: Persistence and end of game
+
+Goal: saves, bones and score files are exchangeable with the C 5.0.0 tty
+build in both directions (ADR 0005).
+
+1. **ADR 0008: codec design.** The historical format is the C struct memory
+   image, so the codecs serialize each struct field by field to the
+   per-lane layout recorded as each struct was ported. They do not use `repr(C)`
+   transmutes, and the layouts are checked against the oracle's bindings.
+2. **Header**: the format byte, the critical sizes, and `version_info`
+   with `incarnation`, `feature_set` and `entity_count` as described in
+   `compatibility-baseline.md`. Port `uptodate()` and `check_version()`,
+   including the `SFCTOOL_BIT` and `SCORE_ON_BOTL` exceptions.
+3. **Save and restore**:
+   1. `sfstruct.c` and `sfbase.c` (the struct writer and reader).
+   2. `save.c` and `restore.c`: game state, levels, objects and monsters
+      (with id fixups), timers, light sources, regions, the Lua state
+      (`save_luadata`), message history and the level chain.
+   3. `files.c`: lock files, the per-level temporary files, and save file
+      names.
+4. **Bones**: `bones.c`, covering `can_make_bones`, `savebones`,
+   `getbones`, object and monster cleanup, and the bones file name and
+   format from `sysopt.bonesformat`.
+5. **Fixtures**: generate saves and bones with the tty reference build
+   (`just reference-build`) for each lane, and test four directions: C→Rust
+   restore, Rust→C restore, Rust save → Rust restore, and a C save that is
+   restored and saved by Rust and must match the original byte for byte
+   where C would also write it identically.
+6. **End of game**: `end.c` (`done`, `really_done`, disclosure),
+   `rip.c`, `topten.c` (`record` and `xlogfile` formats and locking),
+   livelog, and dumplog. Score files are appended alongside C binaries on
+   the same playground.
+
+Exit: all four fixture directions pass on every lane, and a game moved
+back and forth between the C and Rust binaries every few hundred turns
+during a long replay still matches the C-only replay.
+
+## Phase 11: The drop-in binary
+
+Goal: the Rust binary replaces the C `nethack` in an existing 5.0.0
+installation with no visible difference (ADR 0005).
+
+1. **Startup**: `sys/unix/unixmain.c` order: `early_init`,
+   `choose_windows`, early arguments (`earlyarg.c`), options, player
+   identity, locking (`getlock`), signal handling, DLB, restore or
+   `newgame`, then `moveloop`.
+2. **Configuration**: `options.c` (about 10,000 lines: every option, its
+   default, parser, `O` menu and error text), `cfgfiles.c` (`.nethackrc`,
+   `NETHACKOPTIONS`, include files), and `sys.c` and `sysconf` parsing.
+3. **Data files**: the DLB reader for `nhdat`, `HACKDIR` resolution, and
+   reading the installed 5.0.0 data in place.
+4. **tty window port** (`win/tty`, `sys/unix/unixtty.c`): terminal
+   setup, the termcap and terminfo paths, the message line, `--More--`,
+   menus, and the status lines. The tty byte stream is a later surface in
+   ADR 0005. Until then, the tty port only needs to match the window-port
+   trace.
+
+   **ADR 0009: terminal library.** Decide whether to link `ncurses` as C
+   does, or use a Rust terminal crate. Byte-for-byte output later favours
+   using the same terminfo database as C.
+5. **Mail**: `mail.c` is compiled out with `NOMAIL` in the reference
+   build. Record that, and port it only if the lane enables it.
+6. **Install**: a `just install` recipe that drops the binary into a C
+   playground, with documentation for playground permissions.
+
+Exit: an installed C 5.0.0 playground runs the Rust binary with the user's
+existing options file, saves, bones and score files. A side-by-side session
+under the same seed shows the same screens.
+
+## Phase 12: Hardening and release
+
+1. **Fuzzing**: `cargo fuzz` targets for the option parser, the save and
+   bones readers (malformed files must fail cleanly, not panic), and the Lua
+   API with hostile scripts.
+2. **Long-run differential soak**: nightly random-bot replays across seeds,
+   roles and difficulty levels, with the first divergence reported by the
+   RNG trace.
+3. **Benchmarks** (from `TODO.md`): turn throughput, level generation and
+   save/restore time against the C build, with Criterion benchmarks and a
+   `just bench-compare` recipe.
+4. **tty byte stream** (ADR 0005, "later"): compare raw terminal output with
+   the C tty under a fixed terminal type.
+5. **Documentation** (from `TODO.md`): an architecture guide for the Rust
+   crate, a build and install guide, and the oracle workflow guide.
+6. **Unsafe audit**: review every `unsafe` block, which should all be in
+   the Lua FFI. Run Miri and ASAN with the full test suite.
+7. **Release**: tag a version, write release notes listing any known
+   divergence as a bug, and update the README.
+
+## Phase dependencies
+
+```text
+0 ─► 1 ─► 2 ─► 3 ─► 4 ─► 5 ─► 6 ─► 7 ─► 8 ─► 9 ─► 10 ─► 11 ─► 12
+                     │              └──── 8 needs 6 (vision) ─┘
+                     └─ 4 can start its non-object parts (themed-room shapes,
+                        mazes, selections) before 3 finishes
+```
+
+Some work can run in parallel:
+
+- Phase 6 items 3, 4 and 6 (messages, status, object names) do not depend
+  on Phase 5 and can start after Phase 3.
+- Parsing in Phase 11 item 2 is independent of gameplay. It can start any
+  time after Phase 1, as long as its option defaults stay exactly those from
+  Phase 1.
+- Phase 10 header and codec work can start as soon as Phase 3 records the
+  `obj` and `monst` layouts.
+
+## Size by phase
+
+These counts are lines of C in the pinned `src/` and give a rough
+weighting, not a schedule.
+
+| Phase | Main C files | C lines |
+| --- | --- | ---: |
+| 1 | `objects`, `monst`, `decl`, `drawing`, `hacklib`, `strutil`, `calendar`, `rnd` | ~4,500 |
+| 2 | `o_init`, `role` | ~4,200 |
+| 3 | `mkobj`, `makemon`, `mondata`, `worn` | ~9,600 |
+| 4 | `mklev`, `mkroom`, `mkmaze`, `mkmap`, `sp_lev`, `nhlsel`, `selvar` (plus 131 Lua scripts) | ~19,000 |
+| 5 | `u_init`, `allmain`, `nhlua`, `nhlobj`, `artifact` | ~9,100 |
+| 6 | `display`, `vision`, `glyphs`, `botl`, `pline`, `windows`, `symbols`, `getpos` | ~18,200 |
+| 7 | `cmd`, `hack`, `do`, `pickup`, `invent`, `objnam`, `timeout`, item use | ~68,600 |
+| 8 | `mon`, `monmove`, combat, pets, shopkeepers, special monsters | ~41,200 |
+| 9 | traps, digging, physical actions, prayer, information | ~46,200 |
+| 10 | `save`, `restore`, `bones`, `sfstruct`, `sfbase`, `files`, `topten`, `end` | ~14,500 |
+| 11 | `options`, `cfgfiles`, `earlyarg`, `sys`, `dlb`, `sys/unix`, `win/tty` | ~24,200 |
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| C global state blocks in-process tests that run in one process | Process-per-test (Phase 0); keep the process-level oracle for whole-game replays |
+| A divergence shows up thousands of draws after its cause | Compare the RNG trace before state, and keep in-process tests per function |
+| `LuaEngine<'g>` cannot live in `Game` for the persistent state | ADR 0007 in Phase 5, before `nhcore.lua` is wired up |
+| Save layout drifts from C, which is found only in Phase 10 | Record and check layouts against the bindings when each struct is ported |
+| Phase 7 and 8 are too large to land in one piece | Milestones with their own replay scenarios; wizard-mode setup to isolate features |
+| `options.c` text and parsing differences | Port the parser and error text verbatim, and compare option dumps (`#optionsfull`) with C |
+| Scope creep into ports that are out of scope | ADR 0005 excludes curses, X11, Qt and native Windows; code for those is not ported |
