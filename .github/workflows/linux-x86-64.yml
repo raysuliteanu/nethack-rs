@@ -30,5 +30,7 @@ jobs:
         run: ./scripts/linux-lane.sh amd64 dungeon-sweep
       - name: oracle-smoke
         run: ./scripts/linux-lane.sh amd64 oracle-smoke
+      - name: oracle-test
+        run: ./scripts/linux-lane.sh amd64 oracle-test
       - name: reference-build
         run: ./scripts/linux-lane.sh amd64 reference-build

@@ -9,9 +9,6 @@
 extern int nhmain(int, char **);
 extern void shim_graphics_set_callback(
     void (*)(const char *, void *, const char *, ...));
-#if defined(MACOS) && defined(NHUUID)
-extern void get_macos_uuid(char *);
-#endif
 
 static FILE *trace_file;
 static unsigned long event_sequence;
@@ -301,55 +298,6 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
     }
 
     va_end(args);
-}
-
-/* Stable libnhmain.c omits these externally visible Unix services. */
-boolean
-whoami(void)
-{
-    if (!*svp.plname) {
-        const char *s = nh_getenv("USER");
-
-        if (!s || !*s)
-            s = nh_getenv("LOGNAME");
-        if (!s || !*s)
-            s = getlogin();
-        if (s && *s) {
-            (void) strncpy(svp.plname, s, sizeof svp.plname - 1);
-            if (strchr(svp.plname, '-'))
-                return TRUE;
-        }
-    }
-    return FALSE;
-}
-
-void
-get_nhuuid(void)
-{
-#if defined(NHUUID)
-    char struuid[NHUUIDSZ] = { 0 };
-
-    if (svn.nhuuid[0])
-        return;
-#if defined(MACOS)
-    get_macos_uuid(struuid);
-#elif defined(LINUX)
-    uuid_t binuuid;
-    uuid_generate_random(binuuid);
-    uuid_unparse(binuuid, struuid);
-#endif
-    if (struuid[0])
-        Snprintf(svn.nhuuid, sizeof svn.nhuuid, "%s", struuid);
-#endif
-}
-
-void
-free_nhuuid(void)
-{
-    size_t i;
-
-    for (i = 0; i < sizeof svn.nhuuid; i++)
-        svn.nhuuid[i] = 0;
 }
 
 int

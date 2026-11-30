@@ -26,7 +26,7 @@ the linked phase before starting an item.
 ## [Phase 0: Verification infrastructure](porting-plan.md#phase-0-verification-infrastructure)
 
 - [ ] 0.1 In-process oracle harness
-  - [ ] 0.1.1 Patched libnh as a test-only static library
+  - [x] 0.1.1 Patched libnh as a test-only static library
   - [ ] 0.1.2 `bindgen` bindings for the needed C headers
   - [ ] 0.1.3 One process per oracle test (`cargo nextest`)
   - [ ] 0.1.4 Helpers to set up C state from `Game`, call C, compare state and RNG trace

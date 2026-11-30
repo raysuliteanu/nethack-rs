@@ -8,7 +8,8 @@ case "$(uname -s)" in
     Darwin)
         lane=macos
         hints=hints/macos.500
-        # macos.500 leaves date.o out of libnh.a; NHUUID uses Foundation.
+        # macos.500 leaves date.o out of libnh.a, so the oracle build adds it.
+        # NHUUID uses Foundation.
         oracle_objects=(date.o)
         oracle_link=(-lncurses -framework Foundation -lm)
         ;;

@@ -1,0 +1,13 @@
+[package]
+name = "nethack-oracle-sys"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "Test-only link to the patched NetHack 5.0.0 libnh oracle"
+publish = false
+links = "nh"
+
+[dependencies]
+
+[dev-dependencies]
+nethack-rs = { path = "../.." }

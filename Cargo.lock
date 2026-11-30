@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "nethack-oracle-sys"
+version = "0.1.0"
+dependencies = [
+ "nethack-rs",
+]
+
+[[package]]
 name = "nethack-rs"
 version = "0.1.0"
 dependencies = [

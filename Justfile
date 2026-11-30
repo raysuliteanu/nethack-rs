@@ -23,6 +23,15 @@ reference-build:
 oracle-smoke:
     ./scripts/smoke-shim-oracle.sh
 
+# Build the patched libnh archive that the oracle tests link.
+oracle-lib: reference-lua
+    ./scripts/build-shim-oracle.sh
+
+# Lint and run the in-process oracle tests (crates/nethack-oracle-sys).
+oracle-test: oracle-lib
+    cargo clippy -p nethack-oracle-sys --all-targets -- -D warnings
+    cargo test -p nethack-oracle-sys --all-targets
+
 # Compare C and Rust dungeon init (RNG trace, topology) for seeds, default 1.
 dungeon-compare *seeds:
     ./scripts/compare-dungeon.sh {{seeds}}

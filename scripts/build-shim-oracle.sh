@@ -65,12 +65,19 @@ test -f "$build_dir/src/libnh.a"
 if ar t "$build_dir/src/libnh.a" | rg -qx 'unixmain\.o'; then
     ar d "$build_dir/src/libnh.a" unixmain.o
 fi
-ranlib "$build_dir/src/libnh.a"
 mkdir -p "$build_dir/oracle"
 cc -std=c99 -Wall -Wextra -Werror \
     -I"$build_dir/include" -I"$build_dir/submodules/lua" \
+    -c "$root/oracle/libnh_services.c" -o "$build_dir/oracle/libnh_services.o"
+# Complete the archive so the shim and the Rust oracle tests
+# (crates/nethack-oracle-sys) link the same objects.
+ar r "$build_dir/src/libnh.a" "$build_dir/oracle/libnh_services.o" \
+    "${oracle_objects[@]/#/$build_dir/src/}"
+ranlib "$build_dir/src/libnh.a"
+cc -std=c99 -Wall -Wextra -Werror \
+    -I"$build_dir/include" -I"$build_dir/submodules/lua" \
     "$root/oracle/shim_oracle.c" "$build_dir/src/libnh.a" \
-    "$build_dir/src/hacklib.a" "${oracle_objects[@]/#/$build_dir/src/}" \
+    "$build_dir/src/hacklib.a" \
     "$build_dir/lib/lua/liblua-5.4.8.a" \
     "${oracle_link[@]}" \
     -o "$build_dir/oracle/shim-oracle"

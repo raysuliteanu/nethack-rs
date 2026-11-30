@@ -157,6 +157,23 @@ and the caller is recorded without unsequenced side effects. Each oracle
 build restores the files the patches touch to the pinned commit, then applies
 every patch in `oracle/patches/` in order.
 
+## In-process oracle
+
+`crates/nethack-oracle-sys` links the patched `libnh.a` into Rust tests
+([ADR 0001](adr/0001-porting-strategy.md), option B). It is a workspace
+member that nothing in the `nethack-rs` package depends on, so `just check`
+and the shipped binary never build or link the C engine. Run
+`just oracle-test`: it builds the archive with `just oracle-lib`
+(`scripts/build-shim-oracle.sh`), then lints and runs the crate's tests.
+
+The build script completes the archive so that it links without the shim:
+it adds `oracle/libnh_services.c` (the Unix services that the stable
+`libnhmain.c` omits) and, on macOS, `date.o`. The crate links the same
+Lua 5.4.8 archive as `nethack-rs`; its objects are identical to libnh's own
+Lua build. `NETHACK_LIBNH_DIR` and `NETHACK_LUA_DIR` override the archive
+locations. The C engine keeps its state in globals that cannot be reset, so
+each test that drives C needs a process to itself.
+
 ## Save and bones files
 
 Save and bones files must be exchangeable with the pinned C build in both
