@@ -95,20 +95,30 @@ state, in one process, and can compare whole levels and whole games.
    seed and keystroke script, and compare the window-port event trace, the RNG
    trace and periodic state dumps. Extend `oracle/shim_oracle.c` to accept a
    script file, and add a Rust driver that uses `HeadlessWindowPort`.
-4. **Quality tooling** (from `TODO.md`):
-   1. Run Miri over the pure-Rust modules (rng, level, roomgen, corridor).
-      Miri cannot run code that calls into Lua.
-   2. Run AddressSanitizer on the Lua FFI tests (`-Zsanitizer=address` on
-      nightly, in a separate `just` recipe).
-   3. Add `proptest` for invariants that do not need the oracle: rectangle
-      splitting, `somexy` bounds, terrain predicates.
-5. **CI-equivalent recipe**: `just verify` runs `check`, `dungeon-sweep`,
-   `level-sweep` (once it exists), `oracle-smoke` and `port-coverage`.
-   `just linux verify` runs the same set in the Linux arm64 lane, and the
-   x86-64 CI workflow switches to `verify`.
+4. **Quality tooling** (from `TODO.md`). Miri and ASAN are slow and need a
+   nightly toolchain, so they are separate recipes that `just check` does not
+   run:
+   1. `just check-miri`: Miri over the pure-Rust modules (rng, level,
+      roomgen, corridor). Miri cannot run code that calls into Lua, so those
+      tests are skipped under `cfg(miri)`.
+   2. `just check-asan`: AddressSanitizer over the Lua FFI tests
+      (`-Zsanitizer=address`, which also needs `-Zbuild-std`).
+   3. Both use a nightly pinned by date (for example `nightly-2026-11-15`)
+      with the `miri` and `rust-src` components, named in the recipes, so
+      `rust-toolchain.toml` keeps pinning the stable toolchain that
+      `just check` uses.
+   4. Add `proptest` for invariants that do not need the oracle: rectangle
+      splitting, `somexy` bounds, terrain predicates. These run in
+      `just check`.
+5. **CI-equivalent recipe**: `just verify` runs `check`, `check-miri`,
+   `check-asan`, then the comparisons: `dungeon-sweep`, `level-sweep` (once it
+   exists), `oracle-smoke` and `port-coverage`. The x86-64 CI workflow
+   switches to `verify`, and its image adds the pinned nightly. Locally,
+   `just check` stays the fast loop; `just verify` and `just linux verify` run
+   the full set before a phase is marked done.
 
 Exit: the harness reproduces one existing Rust test (`generate_stairs`) from C
-state on every lane, and `just verify` passes.
+state on every lane, and `just verify` passes on every lane.
 
 ## Phase 1: Core primitives and static data
 
@@ -448,7 +458,8 @@ under the same seed shows the same screens.
 5. **Documentation** (from `TODO.md`): an architecture guide for the Rust
    crate, a build and install guide, and the oracle workflow guide.
 6. **Unsafe audit**: review every `unsafe` block, which should all be in
-   the Lua FFI. Run Miri and ASAN with the full test suite.
+   the Lua FFI. Confirm that `check-miri` and `check-asan` cover every
+   module with `unsafe` code.
 7. **Release**: tag a version, write release notes listing any known
    divergence as a bug, and update the README.
 
