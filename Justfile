@@ -31,9 +31,10 @@ dungeon-compare *seeds:
 dungeon-sweep count="200":
     ./scripts/compare-dungeon.sh $(seq 1 {{count}})
 
-# Run a recipe in the pinned Linux lane (Docker, arm64), e.g. `just linux check`.
+# The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
+# Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:
-    ./scripts/linux-lane.sh {{recipe}}
+    ./scripts/linux-lane.sh arm64 {{recipe}}
 
 # Count C engine functions with a Rust counterpart and validate the markers.
 port-coverage:

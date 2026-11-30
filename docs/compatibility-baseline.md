@@ -102,20 +102,26 @@ The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
 It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
 color, data-file compression, and the data librarian (DLB).
 
-### Linux lane
+### Linux lanes
 
-`just linux <recipe>` runs any recipe in the pinned Linux lane:
-`scripts/linux-lane.Dockerfile`, Debian trixie-slim pinned by digest, native
-arm64, with Rust from `rust-toolchain.toml`. The repository is bind-mounted;
-named Docker volumes hold the lane's own `reference/`, `target/` and cargo
-registry, so Linux worktrees and builds never touch the macOS ones.
+`scripts/linux-lane.sh ARCH RECIPE...` runs recipes in a pinned Linux lane:
+`scripts/linux-lane.Dockerfile`, Debian trixie-slim pinned by the digest of its
+multi-platform index, with Rust from `rust-toolchain.toml`. The repository is
+bind-mounted; named Docker volumes per architecture
+(`nethack-rs-linux-<arch>-*`) hold the lane's own `reference/`, `target/` and
+cargo registry, so Linux worktrees and builds never touch the macOS ones.
 `scripts/lane.sh` selects the hints file, oracle link flags and build
 directory names per platform.
 
-On Linux arm64, `just linux check`, `dungeon-compare`, `oracle-smoke` and
-`reference-build` all pass. The dungeon RNG trace and topology match the
-Rust port, and the shim startup trace is byte-identical to the macOS lane's.
-x86-64 is not covered.
+- **arm64** runs natively on the development host through
+  `just linux <recipe>`. `check`, `dungeon-compare`, `oracle-smoke` and
+  `reference-build` all pass. The dungeon RNG trace and topology match the
+  Rust port, and the shim startup trace is byte-identical to the macOS lane's.
+- **x86-64** runs only in GitHub Actions
+  (`.github/workflows/linux-x86-64.yml`), natively on an x86-64 runner, with
+  `check`, `dungeon-sweep`, `oracle-smoke` and `reference-build`. It is not
+  run locally: under Docker Desktop's QEMU emulation on Apple silicon the
+  pinned `rustc` segfaults ([ADR 0005](adr/0005-platform-lanes.md)).
 
 ## Shim oracle smoke scenario
 
@@ -154,7 +160,7 @@ every patch in `oracle/patches/` in order.
 ## Save and bones files
 
 Save and bones files must be exchangeable with the pinned C build in both
-directions ([ADR 0003](adr/0003-compatibility-surfaces.md)). In 5.0.0:
+directions ([ADR 0005](adr/0005-platform-lanes.md)). In 5.0.0:
 
 - Saves and level files always use the `historical` backend: the struct-level
   binary writer (`create_savefile()` in `files.c` forces `do_historical`).
@@ -188,6 +194,7 @@ build.
 
 - Native macOS arm64 on the development host.
 - Linux arm64 through the pinned Docker container (`just linux`).
+- Linux x86-64 through the same container on a GitHub Actions runner.
 - Windows only through WSL using the Linux target; native Windows is excluded.
 
 The C reference and Rust implementation must use the same source, data,

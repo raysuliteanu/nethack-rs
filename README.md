@@ -17,7 +17,7 @@ The port is meant as a drop-in replacement. If you have an existing NetHack
 5.0.0 binary, you should be able to replace it with this port without _any_
 differences noted. If there are any, it is a bug in the port. What "drop-in"
 covers, including save and bones files, is defined in
-[docs/adr/0003-compatibility-surfaces.md](docs/adr/0003-compatibility-surfaces.md).
+[docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md).
 
 The approach is a clean-room Rust rewrite, checked against the pinned C
 engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).

@@ -1,5 +1,6 @@
-# The pinned Linux lane: builds the C reference and oracle with linux.500 and
-# runs the Rust checks. Run it through `just linux <recipe>`.
+# The pinned Linux lanes: build the C reference and oracle with linux.500 and
+# run the Rust checks. Run them through `just linux <recipe>`. The digest is
+# the multi-platform index, so arm64 and amd64 use the same Debian release.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 RUN apt-get update \
