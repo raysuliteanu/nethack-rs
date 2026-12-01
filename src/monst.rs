@@ -1,0 +1,270 @@
+//! Monsters: C `struct monst` with every field at its C width, its
+//! extensions, and the id-keyed store that holds them
+//! ([ADR 0004](../docs/adr/0004-game-state-model.md)).
+
+use std::collections::HashMap;
+
+use crate::Coordxy;
+use crate::game::{MonsterId, ObjectId};
+use crate::level::Coord;
+
+/// C `sizeof(struct monst)` on the 64-bit lanes; the oracle tests record
+/// every field's offset for the save codecs (Phase 10).
+pub const MONST_C_SIZE: usize = 192;
+
+/// C `MTSZ`: the length of a monster's track.
+pub const MTSZ: usize = 4;
+
+/// C `mstate` values (`MON_*`): where a monster is.
+pub const MON_FLOOR: i64 = 0x00;
+pub const MON_OFFMAP: i64 = 0x01;
+pub const MON_DETACH: i64 = 0x02;
+pub const MON_MIGRATING: i64 = 0x04;
+pub const MON_LIMBO: i64 = 0x08;
+
+/// A minion's extension; the original C type is `struct emin`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EMin {
+    pub parentmid: u32,
+    /// C `aligntyp`.
+    pub min_align: i8,
+    pub renegade: bool,
+}
+
+/// A monster's extensions; the original C type is `struct mextra`. The
+/// guard, priest, shopkeeper, pet and bones extensions (`egd`, `epri`,
+/// `eshk`, `edog`, `ebones`) come with the code that creates them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MExtra {
+    /// C `mgivenname`.
+    pub mgivenname: Option<String>,
+    pub emin: Option<EMin>,
+    /// C `mcorpsenm`: what a mimic poses as (`NON_PM` when unset).
+    pub mcorpsenm: i32,
+}
+
+impl Default for MExtra {
+    /// C `init_mextra()`.
+    fn default() -> Self {
+        Self {
+            mgivenname: None,
+            emin: None,
+            mcorpsenm: -1,
+        }
+    }
+}
+
+/// One monster; the original C type is `struct monst`. Field names are
+/// C's. C's `data` pointer is the index `mnum` names after `set_mon_data()`,
+/// kept here as `data` (an index into `Game::monsters`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Monst {
+    pub nmon: Option<MonsterId>,
+    /// C `data`: the current form, an index into `mons[]`.
+    pub data: i16,
+    pub m_id: u32,
+    /// The permanent monster index.
+    pub mnum: i16,
+    pub cham: i16,
+    pub movement: i16,
+    pub m_lev: u8,
+    /// C `aligntyp`.
+    pub malign: i8,
+    pub mx: Coordxy,
+    pub my: Coordxy,
+    pub mux: Coordxy,
+    pub muy: Coordxy,
+    pub mtrack: [Coord; MTSZ],
+    pub mhp: i32,
+    pub mhpmax: i32,
+    pub mappearance: u32,
+    pub m_ap_type: u8,
+    pub mtame: i8,
+    pub mintrinsics: u16,
+    pub mextrinsics: u16,
+    /// C `unsigned long`.
+    pub seen_resistance: u64,
+    pub mspec_used: i32,
+    pub female: bool,
+    pub minvis: bool,
+    pub invis_blkd: bool,
+    pub perminvis: bool,
+    pub mcan: bool,
+    pub mburied: bool,
+    pub mundetected: bool,
+    pub mcansee: bool,
+    /// 2-bit fields.
+    pub mspeed: u8,
+    pub permspeed: u8,
+    pub mrevived: bool,
+    pub mcloned: bool,
+    pub mavenge: bool,
+    pub mflee: bool,
+    /// A 7-bit field.
+    pub mfleetim: u8,
+    pub msleeping: bool,
+    /// A 7-bit field.
+    pub mblinded: u8,
+    pub mstun: bool,
+    /// A 7-bit field.
+    pub mfrozen: u8,
+    pub mcanmove: bool,
+    pub mconf: bool,
+    pub mpeaceful: bool,
+    pub mtrapped: bool,
+    pub mleashed: bool,
+    pub isshk: bool,
+    pub isminion: bool,
+    pub isgd: bool,
+    pub ispriest: bool,
+    pub iswiz: bool,
+    /// A 5-bit field.
+    pub wormno: u8,
+    pub mtemplit: bool,
+    pub meverseen: bool,
+    pub mspotted: bool,
+    pub mwandexp: bool,
+    pub mgenmklev: bool,
+    /// C `unsigned long`.
+    pub mstrategy: u64,
+    pub mgoal: Coord,
+    /// C `long` fields.
+    pub mtrapseen: i64,
+    pub mlstmv: i64,
+    pub mstate: i64,
+    pub migflags: i64,
+    pub mspare1: i64,
+    /// C `minvent`: the first object carried.
+    pub minvent: Option<ObjectId>,
+    /// C `mw`: the wielded weapon.
+    pub mw: Option<ObjectId>,
+    /// C `long`.
+    pub misc_worn_check: i64,
+    pub weapon_check: i16,
+    pub meating: i32,
+    pub mextra: Option<Box<MExtra>>,
+}
+
+impl Monst {
+    /// The monster's id.
+    pub fn id(&self) -> MonsterId {
+        MonsterId(self.m_id)
+    }
+
+    /// C `DEADMONSTER()`.
+    pub fn is_dead(&self) -> bool {
+        self.mhp < 1
+    }
+}
+
+/// Every monster of the game, by id; looked up by id, never iterated for
+/// game logic. Lists are kept by `nmon` and the list heads.
+#[derive(Clone, Debug, Default)]
+pub struct MonsterStore {
+    monsters: HashMap<MonsterId, Monst>,
+}
+
+impl MonsterStore {
+    /// Adds `mon`, which must have an id not in use.
+    pub fn insert(&mut self, mon: Monst) -> MonsterId {
+        let id = mon.id();
+        let previous = self.monsters.insert(id, mon);
+        assert!(previous.is_none(), "monster id {} is already in use", id.0);
+        id
+    }
+
+    /// Removes and returns the monster `id`.
+    pub fn remove(&mut self, id: MonsterId) -> Monst {
+        self.monsters
+            .remove(&id)
+            .unwrap_or_else(|| panic!("no monster {}", id.0))
+    }
+
+    pub fn get(&self, id: MonsterId) -> &Monst {
+        self.monsters
+            .get(&id)
+            .unwrap_or_else(|| panic!("no monster {}", id.0))
+    }
+
+    pub fn get_mut(&mut self, id: MonsterId) -> &mut Monst {
+        self.monsters
+            .get_mut(&id)
+            .unwrap_or_else(|| panic!("no monster {}", id.0))
+    }
+
+    pub fn contains(&self, id: MonsterId) -> bool {
+        self.monsters.contains_key(&id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.monsters.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.monsters.is_empty()
+    }
+
+    /// The ids of an `nmon` chain from `head`, in list order.
+    pub fn nmon_chain(&self, head: Option<MonsterId>) -> Vec<MonsterId> {
+        std::iter::successors(head, |&id| self.get(id).nmon).collect()
+    }
+}
+
+impl crate::game::Game {
+    /// Removes the dead monsters (other than vault guards, which C keeps
+    /// until they leave) from the level's monster list and frees them.
+    ///
+    /// C reports a count that differs from `iflags.purge_monsters` with
+    /// impossible(), which the port does not have yet.
+    /// C: mon.c:dmonsfree()
+    pub fn dmonsfree(&mut self) {
+        let mut previous: Option<MonsterId> = None;
+        let mut next = self.level.monlist;
+        while let Some(id) = next {
+            let mon = self.monsts.get(id);
+            next = mon.nmon;
+            if mon.is_dead() && !mon.isgd {
+                match previous {
+                    None => self.level.monlist = next,
+                    Some(previous) => self.monsts.get_mut(previous).nmon = next,
+                }
+                self.monsts.remove(id);
+            } else {
+                previous = Some(id);
+            }
+        }
+        self.iflags.purge_monsters = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Game;
+
+    #[test]
+    fn dmonsfree_unlinks_only_dead_monsters_other_than_guards() {
+        let mut game = Game::new(1, 1);
+        // fmon: 5 (dead) -> 4 (alive) -> 3 (dead guard) -> 2 (dead)
+        let mut next = None;
+        for (m_id, mhp, isgd) in [(2, 0, false), (3, -1, true), (4, 7, false), (5, 0, false)] {
+            game.monsts.insert(Monst {
+                m_id,
+                mhp,
+                isgd,
+                nmon: next,
+                ..Monst::default()
+            });
+            next = Some(MonsterId(m_id));
+        }
+        game.level.monlist = next;
+        game.iflags.purge_monsters = 2;
+        game.dmonsfree();
+        assert_eq!(
+            game.monsts.nmon_chain(game.level.monlist),
+            [MonsterId(4), MonsterId(3)]
+        );
+        assert_eq!(game.monsts.len(), 2);
+        assert_eq!(game.iflags.purge_monsters, 0);
+    }
+}

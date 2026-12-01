@@ -11,6 +11,8 @@ pub mod game;
 pub mod hacklib;
 pub mod level;
 pub mod lua;
+pub mod monst;
+pub mod obj;
 pub mod objects;
 pub mod rng;
 pub mod role;

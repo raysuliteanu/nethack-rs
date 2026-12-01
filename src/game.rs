@@ -10,6 +10,8 @@ use std::path::Path;
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
+use crate::monst::MonsterStore;
+use crate::obj::ObjectStore;
 use crate::objects::ObjectTypes;
 use crate::rng::GameRng;
 use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
@@ -90,6 +92,20 @@ pub struct Game {
     pub pl_character: String,
     /// C `gr.rfilter`.
     pub rfilter: RoleFilter,
+    /// Every object and monster, by id; the lists below and in `Level`
+    /// link them.
+    pub objs: ObjectStore,
+    pub monsts: MonsterStore,
+    /// C `gi.invent`: the hero's inventory.
+    pub invent: Option<ObjectId>,
+    /// C `gm.migrating_objs`, `gb.billobjs`: objects moving to another
+    /// level, and used-up objects on a shop bill.
+    pub migrating_objs: Option<ObjectId>,
+    pub billobjs: Option<ObjectId>,
+    /// C `gm.migrating_mons`, `gm.mydogs`: monsters moving to another level,
+    /// and those following the hero there.
+    pub migrating_mons: Option<MonsterId>,
+    pub mydogs: Option<MonsterId>,
 }
 
 impl Game {
@@ -115,6 +131,13 @@ impl Game {
             plname: String::new(),
             pl_character: String::new(),
             rfilter: RoleFilter::default(),
+            objs: ObjectStore::default(),
+            monsts: MonsterStore::default(),
+            invent: None,
+            migrating_objs: None,
+            billobjs: None,
+            migrating_mons: None,
+            mydogs: None,
         }
     }
 

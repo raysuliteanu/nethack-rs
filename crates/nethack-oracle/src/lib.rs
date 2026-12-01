@@ -13,6 +13,7 @@
 
 pub mod state;
 pub mod tables;
+pub mod things;
 
 use std::ffi::{CStr, c_char, c_int};
 use std::sync::Mutex;

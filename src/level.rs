@@ -2,6 +2,7 @@
 
 use crate::Coordxy;
 use crate::dungeon::LevelAddress;
+use crate::game::{MonsterId, ObjectId};
 use crate::rng::GameRng;
 
 pub const COLNO: usize = 80;
@@ -239,6 +240,18 @@ pub struct Level {
     pub stairs: Vec<Stairway>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
+    /// C `svl.level.objects[x][y]`: the first object at each location,
+    /// linked by `nexthere`, indexed like `cells`.
+    pub obj_at: Vec<Option<ObjectId>>,
+    /// C `svl.level.monsters[x][y]`: the monster at each location.
+    pub mon_at: Vec<Option<MonsterId>>,
+    /// C `fobj` (`svl.level.objlist`): the floor objects, linked by `nobj`.
+    pub objlist: Option<ObjectId>,
+    /// C `svl.level.buriedobjlist`.
+    pub buriedobjlist: Option<ObjectId>,
+    /// C `fmon` (`svl.level.monlist`): the monsters, linked by `nmon`. Dead
+    /// monsters stay on it until C `dmonsfree()` removes them.
+    pub monlist: Option<MonsterId>,
     /// C `gs.smeq`: for each room, the lowest room it is known to connect to.
     pub smeq: [usize; MAX_ROOMS + 1],
 }
@@ -253,6 +266,11 @@ impl Default for Level {
             stairs: Vec::new(),
             doors: Vec::new(),
             objects: Vec::new(),
+            obj_at: vec![None; COLNO * ROWNO],
+            mon_at: vec![None; COLNO * ROWNO],
+            objlist: None,
+            buriedobjlist: None,
+            monlist: None,
             smeq: [0; MAX_ROOMS + 1],
         }
     }

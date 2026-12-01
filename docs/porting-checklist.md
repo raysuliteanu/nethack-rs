@@ -68,8 +68,8 @@ the linked phase before starting an item.
 
 ## [Phase 3: Object and monster model](porting-plan.md#phase-3-object-and-monster-model)
 
-- [ ] 3.1 Id-keyed stores and intrusive lists (`nobj`, `nexthere`, `cobj`, `nmon`)
-- [ ] 3.2 `struct obj` and `struct monst`, with recorded C layouts
+- [x] 3.1 Id-keyed stores and intrusive lists (`nobj`, `nexthere`, `cobj`, `nmon`)
+- [x] 3.2 `struct obj` and `struct monst`, with recorded C layouts
 - [ ] 3.3 `mondata.c`
 - [ ] 3.4 `mkobj.c`
 - [ ] 3.5 `makemon.c`

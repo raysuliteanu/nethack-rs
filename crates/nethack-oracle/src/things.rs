@@ -1,0 +1,273 @@
+//! C objects and monsters as the port's [`Obj`] and [`Monst`], with C's
+//! pointers turned into ids, and the C lists they are on.
+
+use std::ffi::{CStr, c_char};
+
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
+use nethack_rs::game::{MonsterId, ObjectId};
+use nethack_rs::level::Coord;
+use nethack_rs::monst::{EMin, MExtra, Monst};
+use nethack_rs::obj::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, OExtra, Obj};
+
+use crate::tables::c_char_value;
+
+/// The id of the object `obj` points to.
+fn obj_id(obj: *const c::obj) -> Option<ObjectId> {
+    // SAFETY: C object pointers are null or point to a live object.
+    (!obj.is_null()).then(|| ObjectId(unsafe { (*obj).o_id }))
+}
+
+/// The id of the monster `mon` points to.
+fn mon_id(mon: *const c::monst) -> Option<MonsterId> {
+    // SAFETY: C monster pointers are null or point to a live monster.
+    (!mon.is_null()).then(|| MonsterId(unsafe { (*mon).m_id }))
+}
+
+fn c_text(text: *const c_char) -> Option<String> {
+    // SAFETY: C names are null or NUL-terminated.
+    (!text.is_null()).then(|| {
+        unsafe { CStr::from_ptr(text) }
+            .to_string_lossy()
+            .into_owned()
+    })
+}
+
+fn coord(c: c::coord) -> Coord {
+    Coord { x: c.x, y: c.y }
+}
+
+/// C object `o` as an [`Obj`].
+pub fn c_obj(o: &c::obj) -> Obj {
+    let where_ = o.where_;
+    // SAFETY: the union member that `where` names is the one C set.
+    let (nexthere, ocontainer, ocarry) = unsafe {
+        match where_ {
+            OBJ_FLOOR => (obj_id(o.v.v_nexthere), None, None),
+            OBJ_CONTAINED => (None, obj_id(o.v.v_ocontainer), None),
+            OBJ_MINVENT => (None, None, mon_id(o.v.v_ocarry)),
+            _ => (None, None, None),
+        }
+    };
+    let oextra = (!o.oextra.is_null()).then(|| {
+        // SAFETY: a non-null oextra points to C's extension record.
+        let x = unsafe { &*o.oextra };
+        Box::new(OExtra {
+            oname: c_text(x.oname),
+            // SAFETY: as above.
+            omonst: (!x.omonst.is_null()).then(|| Box::new(c_monst(unsafe { &*x.omonst }))),
+            omailcmd: c_text(x.omailcmd),
+            omid: x.omid,
+        })
+    });
+    Obj {
+        nobj: obj_id(o.nobj),
+        nexthere,
+        ocontainer,
+        ocarry,
+        cobj: obj_id(o.cobj),
+        o_id: o.o_id,
+        ox: o.ox,
+        oy: o.oy,
+        otyp: o.otyp,
+        owt: o.owt,
+        quan: o.quan,
+        spe: o.spe,
+        oclass: c_char_value(o.oclass),
+        invlet: c_char_value(o.invlet),
+        oartifact: c_char_value(o.oartifact),
+        where_,
+        timed: o.timed,
+        cursed: o.cursed() != 0,
+        blessed: o.blessed() != 0,
+        unpaid: o.unpaid() != 0,
+        no_charge: o.no_charge() != 0,
+        recharged: o.recharged() as u8,
+        lamplit: o.lamplit() != 0,
+        known: o.known() != 0,
+        dknown: o.dknown() != 0,
+        bknown: o.bknown() != 0,
+        rknown: o.rknown() != 0,
+        cknown: o.cknown() != 0,
+        lknown: o.lknown() != 0,
+        tknown: o.tknown() != 0,
+        nomerge: o.nomerge() != 0,
+        oeroded: o.oeroded() as u8,
+        oeroded2: o.oeroded2() as u8,
+        oerodeproof: o.oerodeproof() != 0,
+        olocked: o.olocked() != 0,
+        obroken: o.obroken() != 0,
+        otrapped: o.otrapped() != 0,
+        globby: o.globby() != 0,
+        greased: o.greased() != 0,
+        in_use: o.in_use() != 0,
+        bypass: o.bypass() != 0,
+        pickup_prev: o.pickup_prev() != 0,
+        ghostly: o.ghostly() != 0,
+        how_lost: o.how_lost() as u8,
+        named_how: o.named_how() != 0,
+        corpsenm: o.corpsenm,
+        usecount: o.usecount,
+        oeaten: o.oeaten,
+        age: o.age,
+        owornmask: o.owornmask,
+        lua_ref_cnt: o.lua_ref_cnt,
+        omigr_from_dnum: o.omigr_from_dnum,
+        omigr_from_dlevel: o.omigr_from_dlevel,
+        oextra,
+    }
+}
+
+/// C monster `m` as a [`Monst`].
+pub fn c_monst(m: &c::monst) -> Monst {
+    let data = if m.data.is_null() {
+        -1
+    } else {
+        // SAFETY: `data` points into `mons[]`.
+        unsafe {
+            m.data
+                .offset_from((&raw const g::mons).cast::<c::permonst>()) as i16
+        }
+    };
+    let mextra = (!m.mextra.is_null()).then(|| {
+        // SAFETY: a non-null mextra points to C's extension record.
+        let x = unsafe { &*m.mextra };
+        assert!(
+            x.egd.is_null()
+                && x.epri.is_null()
+                && x.eshk.is_null()
+                && x.edog.is_null()
+                && x.ebones.is_null(),
+            "monster {} has an extension the port does not model yet",
+            m.m_id
+        );
+        Box::new(MExtra {
+            mgivenname: c_text(x.mgivenname),
+            // SAFETY: as above.
+            emin: (!x.emin.is_null()).then(|| {
+                let e = unsafe { &*x.emin };
+                EMin {
+                    parentmid: e.parentmid,
+                    min_align: e.min_align,
+                    renegade: e.renegade != 0,
+                }
+            }),
+            mcorpsenm: x.mcorpsenm,
+        })
+    });
+    Monst {
+        nmon: mon_id(m.nmon),
+        data,
+        m_id: m.m_id,
+        mnum: m.mnum,
+        cham: m.cham,
+        movement: m.movement,
+        m_lev: m.m_lev,
+        malign: m.malign,
+        mx: m.mx,
+        my: m.my,
+        mux: m.mux,
+        muy: m.muy,
+        mtrack: m.mtrack.map(coord),
+        mhp: m.mhp,
+        mhpmax: m.mhpmax,
+        mappearance: m.mappearance,
+        m_ap_type: m.m_ap_type,
+        mtame: m.mtame,
+        mintrinsics: m.mintrinsics,
+        mextrinsics: m.mextrinsics,
+        seen_resistance: m.seen_resistance,
+        mspec_used: m.mspec_used,
+        female: m.female() != 0,
+        minvis: m.minvis() != 0,
+        invis_blkd: m.invis_blkd() != 0,
+        perminvis: m.perminvis() != 0,
+        mcan: m.mcan() != 0,
+        mburied: m.mburied() != 0,
+        mundetected: m.mundetected() != 0,
+        mcansee: m.mcansee() != 0,
+        mspeed: m.mspeed() as u8,
+        permspeed: m.permspeed() as u8,
+        mrevived: m.mrevived() != 0,
+        mcloned: m.mcloned() != 0,
+        mavenge: m.mavenge() != 0,
+        mflee: m.mflee() != 0,
+        mfleetim: m.mfleetim() as u8,
+        msleeping: m.msleeping() != 0,
+        mblinded: m.mblinded() as u8,
+        mstun: m.mstun() != 0,
+        mfrozen: m.mfrozen() as u8,
+        mcanmove: m.mcanmove() != 0,
+        mconf: m.mconf() != 0,
+        mpeaceful: m.mpeaceful() != 0,
+        mtrapped: m.mtrapped() != 0,
+        mleashed: m.mleashed() != 0,
+        isshk: m.isshk() != 0,
+        isminion: m.isminion() != 0,
+        isgd: m.isgd() != 0,
+        ispriest: m.ispriest() != 0,
+        iswiz: m.iswiz() != 0,
+        wormno: m.wormno() as u8,
+        mtemplit: m.mtemplit() != 0,
+        meverseen: m.meverseen() != 0,
+        mspotted: m.mspotted() != 0,
+        mwandexp: m.mwandexp() != 0,
+        mgenmklev: m.mgenmklev() != 0,
+        mstrategy: m.mstrategy,
+        mgoal: coord(m.mgoal),
+        mtrapseen: m.mtrapseen,
+        mlstmv: m.mlstmv,
+        mstate: m.mstate,
+        migflags: m.migflags,
+        mspare1: m.mspare1,
+        minvent: obj_id(m.minvent),
+        mw: obj_id(m.mw),
+        misc_worn_check: m.misc_worn_check,
+        weapon_check: m.weapon_check,
+        meating: m.meating,
+        mextra,
+    }
+}
+
+/// The objects of the C `nobj` chain from `head`, in list order, with the
+/// contents of containers following each container (as [`c_obj_tree`]).
+///
+/// # Safety
+///
+/// `head` is null or the first object of a C list of live objects.
+pub unsafe fn c_nobj_chain(head: *const c::obj) -> Vec<Obj> {
+    let mut objects = Vec::new();
+    let mut next = head;
+    while !next.is_null() {
+        // SAFETY: the chain links live objects.
+        let o = unsafe { &*next };
+        objects.extend(c_obj_tree(o));
+        next = o.nobj;
+    }
+    objects
+}
+
+/// `o` followed by everything inside it, depth first in `cobj` order.
+pub fn c_obj_tree(o: &c::obj) -> Vec<Obj> {
+    let mut objects = vec![c_obj(o)];
+    // SAFETY: a container's contents are a list of live objects.
+    objects.extend(unsafe { c_nobj_chain(o.cobj) });
+    objects
+}
+
+/// The monsters of the C `nmon` chain from `head`, in list order.
+///
+/// # Safety
+///
+/// `head` is null or the first monster of a C list of live monsters.
+pub unsafe fn c_nmon_chain(head: *const c::monst) -> Vec<Monst> {
+    let mut monsters = Vec::new();
+    let mut next = head;
+    while !next.is_null() {
+        // SAFETY: the chain links live monsters.
+        let m = unsafe { &*next };
+        monsters.push(c_monst(m));
+        next = m.nmon;
+    }
+    monsters
+}
