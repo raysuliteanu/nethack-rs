@@ -999,6 +999,48 @@ pub const MS_SPELL: u8 = 42;
 pub const MS_BOAST: u8 = 43;
 pub const MS_GROAN: u8 = 44;
 
+// trap_types_*
+pub const ALL_TRAPS: i32 = -1;
+pub const NO_TRAP: i32 = 0;
+pub const ARROW_TRAP: i32 = 1;
+pub const DART_TRAP: i32 = 2;
+pub const ROCKTRAP: i32 = 3;
+pub const SQKY_BOARD: i32 = 4;
+pub const BEAR_TRAP: i32 = 5;
+pub const LANDMINE: i32 = 6;
+pub const ROLLING_BOULDER_TRAP: i32 = 7;
+pub const SLP_GAS_TRAP: i32 = 8;
+pub const RUST_TRAP: i32 = 9;
+pub const FIRE_TRAP: i32 = 10;
+pub const PIT: i32 = 11;
+pub const SPIKED_PIT: i32 = 12;
+pub const HOLE: i32 = 13;
+pub const TRAPDOOR: i32 = 14;
+pub const TELEP_TRAP: i32 = 15;
+pub const LEVEL_TELEP: i32 = 16;
+pub const MAGIC_PORTAL: i32 = 17;
+pub const WEB: i32 = 18;
+pub const STATUE_TRAP: i32 = 19;
+pub const MAGIC_TRAP: i32 = 20;
+pub const ANTI_MAGIC: i32 = 21;
+pub const POLY_TRAP: i32 = 22;
+pub const VIBRATING_SQUARE: i32 = 23;
+pub const TRAPPED_DOOR: i32 = 24;
+pub const TRAPPED_CHEST: i32 = 25;
+pub const TRAPNUM: i32 = 26;
+
+// m_seen_resistance_*
+pub const M_SEEN_NOTHING: u64 = 0;
+pub const M_SEEN_MAGR: u64 = 1;
+pub const M_SEEN_FIRE: u64 = 2;
+pub const M_SEEN_COLD: u64 = 4;
+pub const M_SEEN_SLEEP: u64 = 8;
+pub const M_SEEN_DISINT: u64 = 16;
+pub const M_SEEN_ELEC: u64 = 32;
+pub const M_SEEN_POISON: u64 = 64;
+pub const M_SEEN_ACID: u64 = 128;
+pub const M_SEEN_REFL: u64 = 256;
+
 // M1_*
 pub const M1_FLY: u64 = 1;
 pub const M1_SWIM: u64 = 2;

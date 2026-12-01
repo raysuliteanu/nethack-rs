@@ -91,9 +91,15 @@ mkdir -p "$build_dir/oracle"
 cc -std=c99 -Wall -Wextra -Werror \
     -I"$build_dir/include" -I"$build_dir/submodules/lua" \
     -c "$root/oracle/libnh_services.c" -o "$build_dir/oracle/libnh_services.o"
+# The mondata.h macros read struct layouts, so this one gets libnh's defines.
+# shellcheck disable=SC2046 # one -D flag per word
+cc -std=c99 -Wall -Wextra -Werror $(cat "$build_dir/src/nhrs-cflags.txt") \
+    -I"$build_dir/include" -I"$build_dir/submodules/lua" \
+    -c "$root/oracle/mondata_macros.c" -o "$build_dir/oracle/mondata_macros.o"
 # Complete the archive so the shim and the Rust oracle tests
 # (crates/nethack-oracle-sys) link the same objects.
 ar r "$build_dir/src/libnh.a" "$build_dir/oracle/libnh_services.o" \
+    "$build_dir/oracle/mondata_macros.o" \
     "${oracle_objects[@]/#/$build_dir/src/}"
 ranlib "$build_dir/src/libnh.a"
 cc -std=c99 -Wall -Wextra -Werror \

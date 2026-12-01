@@ -11,6 +11,7 @@ pub mod game;
 pub mod hacklib;
 pub mod level;
 pub mod lua;
+pub mod mondata;
 pub mod monst;
 pub mod obj;
 pub mod objects;
