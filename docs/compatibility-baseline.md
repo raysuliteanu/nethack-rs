@@ -119,9 +119,34 @@ directory names per platform.
   Rust port, and the shim startup trace is byte-identical to the macOS lane's.
 - **x86-64** runs only in GitHub Actions
   (`.github/workflows/linux-x86-64.yml`), natively on an x86-64 runner, with
-  `check`, `dungeon-sweep`, `oracle-smoke` and `reference-build`. It is not
+  `verify` and `reference-build`. It is not
   run locally: under Docker Desktop's QEMU emulation on Apple silicon the
   pinned `rustc` segfaults ([ADR 0005](adr/0005-platform-lanes.md)).
+
+## Quality tooling and `just verify`
+
+`just check` is the fast loop: formatting, clippy, the unit tests (with
+`proptest` invariants for rectangle splitting and room spots) and
+shellcheck. The slower checks use a nightly pinned by date
+(`nightly-2026-11-15`, the `nightly` variable in the Justfile and
+`RUST_NIGHTLY` in the Linux lane image) with the `miri` and `rust-src`
+components, so `rust-toolchain.toml` keeps pinning stable:
+
+- `just check-miri` runs the library tests under Miri. Test modules that
+  call into Lua are compiled out under `cfg(miri)`, because Miri cannot run
+  C, and proptest runs two cases instead of 256.
+- `just check-asan` runs the library tests, including the Lua FFI ones,
+  with `-Zsanitizer=address`. It does not use `-Zbuild-std`: with this
+  nightly, any `-Zbuild-std` ASAN binary segfaults at startup on aarch64
+  Linux, so the standard library itself is not instrumented. On macOS
+  inside a sandbox that blocks `atos`, an ASAN report hangs while
+  symbolizing.
+
+`just verify` runs `check`, `check-miri`, `check-asan`, `oracle-test`,
+`dungeon-sweep`, `oracle-smoke` and `port-coverage`: everything that
+passes today. The x86-64 CI workflow runs it, and a phase is marked done
+only after `just verify` and `just linux verify` pass. `level-sweep` and
+`replay-compare` join it once the port can pass them.
 
 ## Shim oracle smoke scenario
 

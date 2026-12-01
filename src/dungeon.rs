@@ -438,7 +438,8 @@ fn nonempty(value: Option<String>) -> Option<String> {
     value.filter(|value| !value.is_empty())
 }
 
-#[cfg(test)]
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
     use crate::game::Game;

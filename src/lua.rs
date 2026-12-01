@@ -914,7 +914,8 @@ fn c_string(text: &str) -> Result<CString, LuaError> {
     CString::new(text).map_err(|_| LuaError::Runtime("string contains NUL".to_owned()))
 }
 
-#[cfg(test)]
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
 

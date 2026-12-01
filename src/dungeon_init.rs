@@ -594,7 +594,8 @@ fn alignment_code(alignment: Option<Alignment>) -> u8 {
     }
 }
 
-#[cfg(test)]
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
 mod tests {
     use crate::game::Game;
     use std::path::Path;

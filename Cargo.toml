@@ -16,6 +16,9 @@ path = "src/main.rs"
 [dependencies]
 thiserror = "2.0.21"
 
+[dev-dependencies]
+proptest = "1.12.0"
+
 # The root package stays the default member, so `just check` and the shipped
 # binary never build the test-only oracle crate.
 [workspace]

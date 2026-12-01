@@ -14,7 +14,7 @@ if ! ctags --version 2>/dev/null | rg -q 'Universal Ctags'; then
 fi
 "$root/scripts/prepare-reference.sh" >/dev/null
 
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/port-coverage.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
 # One "file.c:function" line per C function definition.

@@ -469,6 +469,27 @@ impl Level {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(crate::proptest_config())]
+
+        /// After room generation every free rectangle is on the map and well
+        /// formed. They are not all clear of rooms: upstream bug UB-003 can
+        /// leave a free rectangle over a room, in C as here (seed
+        /// 9047000814714325194).
+        #[test]
+        fn free_rectangles_stay_on_the_map(seed in any::<u64>()) {
+            let mut level = Level::default();
+            level.make_rooms(&mut GameRng::new(seed, 0)).expect("make rooms");
+            let rects = &level.rects;
+            prop_assert!(rects.count <= N_RECTS);
+            for rect in &rects.rects[..rects.count] {
+                prop_assert!(0 <= rect.lx && rect.lx <= rect.hx && rect.hx < COLNO as i16);
+                prop_assert!(0 <= rect.ly && rect.ly <= rect.hy && rect.hy < ROWNO as i16);
+            }
+        }
+    }
 
     #[test]
     fn make_rooms_produces_sorted_topology() {

@@ -711,6 +711,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn terrain_predicates_hold_for_every_byte() {
+        for value in 0..=u8::MAX {
+            let terrain = Terrain::from_c(value);
+            assert_eq!(terrain.is_some(), value <= Terrain::Cloud as u8, "{value}");
+            if let Some(terrain) = terrain {
+                assert_eq!(terrain as u8, value);
+                // rm.h: IS_WALL is STONE < typ <= DBWALL; IS_OBSTRUCTED is typ < POOL.
+                assert_eq!(terrain.is_wall(), (1..=12).contains(&value), "{terrain:?}");
+                assert_eq!(terrain.is_obstructed(), value < 16, "{terrain:?}");
+            }
+        }
+    }
+
+    proptest::proptest! {
+        #![proptest_config(crate::proptest_config())]
+
+        /// somexy() and somexyspace() pick a spot inside the room.
+        #[test]
+        fn random_room_spots_are_inside_the_room(
+            lx in 1_i16..70,
+            ly in 1_i16..15,
+            width in 0_i16..8,
+            height in 0_i16..4,
+            seed in proptest::prelude::any::<u64>(),
+        ) {
+            let mut level = Level::default();
+            level.add_room(Room::ordinary(lx, lx + width, ly, ly + height));
+            let inside = |p: Coord| {
+                (lx..=lx + width).contains(&p.x) && (ly..=ly + height).contains(&p.y)
+            };
+            let mut rng = GameRng::new(seed, 0);
+            let spot = level.some_xy(0, &mut rng).expect("an ordinary room always has a spot");
+            proptest::prop_assert!(inside(spot), "{spot:?}");
+            if let Some(spot) = level.some_xy_space(0, &mut rng) {
+                proptest::prop_assert!(inside(spot), "{spot:?}");
+            }
+        }
+    }
+
     /// A 10x10 room that is all wall except (5, 5), with one subroom
     /// elsewhere so `somexy` takes its subroom-avoiding path.
     fn walled_room_with_subroom() -> Level {

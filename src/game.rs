@@ -82,7 +82,8 @@ impl Game {
     }
 }
 
-#[cfg(test)]
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
     use crate::level::{Room, Terrain};

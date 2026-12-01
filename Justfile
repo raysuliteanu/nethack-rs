@@ -7,6 +7,28 @@ check: reference-lua
     cargo test --all-targets
     shellcheck -x scripts/*.sh
 
+# The nightly for Miri and ASAN, pinned by date (also in
+# scripts/linux-lane.Dockerfile). rust-toolchain.toml keeps pinning the stable
+# toolchain that `just check` uses. Install it with
+# `rustup toolchain install <nightly> --profile minimal --component miri,rust-src`.
+nightly := "nightly-2026-11-15"
+host := `rustc -vV | sed -n 's/^host: //p'`
+
+# Run the library tests under Miri; tests that call into Lua are compiled out.
+check-miri:
+    cargo +{{nightly}} miri test --lib
+
+# Run the library tests, including the Lua FFI ones, under AddressSanitizer.
+# Without -Zbuild-std: with it, every binary (even hello world) segfaults at
+# startup on aarch64 Linux with this nightly. std itself is not instrumented.
+# --target keeps build scripts and proc macros uninstrumented.
+check-asan: reference-lua
+    RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
+        cargo +{{nightly}} test --target {{host}} --lib
+
+# Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
+verify: check check-miri check-asan oracle-test dungeon-sweep oracle-smoke port-coverage
+
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
     ./scripts/prepare-reference.sh

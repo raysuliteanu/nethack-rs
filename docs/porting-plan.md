@@ -107,7 +107,8 @@ state, in one process, and can compare whole levels and whole games.
       roomgen, corridor). Miri cannot run code that calls into Lua, so those
       tests are skipped under `cfg(miri)`.
    2. `just check-asan`: AddressSanitizer over the Lua FFI tests
-      (`-Zsanitizer=address`, which also needs `-Zbuild-std`).
+      (`-Zsanitizer=address`; without `-Zbuild-std`, whose ASAN binaries
+      crash on aarch64 Linux with the pinned nightly).
    3. Both use a nightly pinned by date (for example `nightly-2026-11-15`)
       with the `miri` and `rust-src` components, named in the recipes, so
       `rust-toolchain.toml` keeps pinning the stable toolchain that

@@ -64,7 +64,15 @@ spot, naming the ID, for example:
   `i >= rect_cnt`: slots that `remove_rect()` vacated by copying the last
   rectangle down, which still hold their old contents.
 - **Symptom:** no crash, because `rect[]` is a fixed allocation, but room
-  generation splits rectangles that are no longer in the list.
+  generation splits rectangles that are no longer in the list. The same
+  loop also misses live ones: `remove_rect()` moves the last rectangle into
+  the removed slot, and if the loop has already passed that slot the moved
+  rectangle is never split against the new room. Free rectangles can then
+  overlap rooms. A proptest found it: with seed 9047000814714325194 (core
+  stream, display seed 0) C and the port both keep the free rectangle
+  (51,10)-(64,20) over the room (49,13)-(55,16). `check_room()` rejects
+  rooms placed there, so the cost is wasted attempts, which still change the
+  RNG stream.
 - **Fix:** restart the scan, or bound it by the current `rect_cnt`.
 - **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
   entries with a count, and `remove_rect` leaves the vacated slot as C does.
