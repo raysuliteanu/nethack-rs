@@ -34,7 +34,7 @@ the linked phase before starting an item.
 - [x] 0.2 Level comparison
   - [x] 0.2.1 `dump_level` oracle hook (patch 0003)
   - [x] 0.2.2 Rust `dump_level`, `just level-compare`, `just level-sweep`
-- [ ] 0.3 Replay comparison (keystroke scripts, window and RNG traces, state dumps)
+- [x] 0.3 Replay comparison (keystroke scripts, window and RNG traces, state dumps)
 - [ ] 0.4 Quality tooling
   - [ ] 0.4.1 `just check-miri`
   - [ ] 0.4.2 `just check-asan`

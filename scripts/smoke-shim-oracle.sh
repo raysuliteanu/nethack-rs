@@ -24,6 +24,7 @@ run_once() {
 
     NETHACK_ORACLE_SEED="${NETHACK_ORACLE_SEED:-1}" \
         "$build_dir/oracle/shim-oracle" "$playground" \
+        "$root/oracle/scripts/smoke.keys" \
         >"$playground/stdout.log"
 
     if ! python3 - "$playground/startup.jsonl" <<'PY'

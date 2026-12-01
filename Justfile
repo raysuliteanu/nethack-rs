@@ -49,6 +49,10 @@ level-compare *seeds:
 level-sweep count="200":
     ./scripts/compare-level.sh $(seq 1 {{count}})
 
+# Replay a keystroke script in C and Rust and compare RNG, window and state.
+replay-compare script="oracle/scripts/smoke.keys" *seeds:
+    ./scripts/compare-replay.sh {{script}} {{seeds}}
+
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:

@@ -33,7 +33,8 @@ for seed in "${seeds[@]}"; do
 
     NETHACK_ORACLE_SEED=1 NETHACK_ORACLE_DUNGEON_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
-        "$build_dir/oracle/shim-oracle" "$playground" >"$playground/stdout.log"
+        "$build_dir/oracle/shim-oracle" "$playground" \
+        "$root/oracle/scripts/smoke.keys" >"$playground/stdout.log"
     test -f "$playground/topology.txt"
     cargo run --quiet --bin dump_dungeon -- --seed "$seed" \
         "$playground/rust-topology.txt" "$playground/rust-rng.txt"

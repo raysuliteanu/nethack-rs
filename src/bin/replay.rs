@@ -1,0 +1,154 @@
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+use nethack_rs::game::Game;
+use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
+
+/// Plays a keystroke script as far as the port can run a game, and writes
+/// the window trace (`trace.jsonl`), the RNG trace (`rng.txt`) and the state
+/// lines (`state.jsonl`) in the C shim oracle's formats, for
+/// `just replay-compare`.
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    const USAGE: &str = "usage: replay [--seed N] SCRIPT OUTPUT_DIR";
+    let mut args = std::env::args().skip(1).peekable();
+    let mut seed = 1;
+    if args.peek().is_some_and(|arg| arg == "--seed") {
+        args.next();
+        seed = args.next().ok_or(USAGE)?.parse()?;
+    }
+    let script = std::fs::read(args.next().ok_or(USAGE)?)?;
+    let output = PathBuf::from(args.next().ok_or(USAGE)?);
+
+    let mut port = HeadlessWindowPort::new();
+    port.push_input(&script);
+    let mut game = Game::new(seed, seed);
+    game.rng.start_trace();
+
+    // A new game is not ported yet (Phase 5), so nothing runs: the game
+    // never asks for input and the traces stay empty.
+
+    let mut trace = String::new();
+    for (seq, event) in port.take_events().iter().enumerate() {
+        writeln!(trace, "{}", shim_event(seq, event))?;
+    }
+    std::fs::write(output.join("trace.jsonl"), trace)?;
+
+    let mut rng = String::new();
+    for draw in game.rng.take_trace() {
+        writeln!(
+            rng,
+            "{} {} {}:{}",
+            draw.bound,
+            draw.result,
+            draw.caller.file(),
+            draw.caller.line()
+        )?;
+    }
+    std::fs::write(output.join("rng.txt"), rng)?;
+    std::fs::write(output.join("state.jsonl"), "")?;
+    Ok(())
+}
+
+/// One event in the shim oracle's JSON-lines format (`window_callback()` in
+/// `oracle/shim_oracle.c`).
+fn shim_event(seq: usize, event: &WindowEvent) -> String {
+    let fields = match event {
+        WindowEvent::Create { id, kind } => format!(
+            "\"shim_create_nhwindow\",\"window_type\":{},\"id\":{}",
+            *kind as i32,
+            id.as_raw()
+        ),
+        WindowEvent::Display { id, blocking } => format!(
+            "\"shim_display_nhwindow\",\"id\":{},\"blocking\":{}",
+            id.as_raw(),
+            u8::from(*blocking)
+        ),
+        // The shim records destroy_nhwindow without arguments.
+        WindowEvent::Destroy { .. } => "\"shim_destroy_nhwindow\"".to_owned(),
+        WindowEvent::PutString {
+            id,
+            attribute,
+            text,
+        } => format!(
+            "\"shim_putstr\",\"id\":{},\"attr\":{},\"text\":{}",
+            id.as_raw(),
+            *attribute as i32,
+            json_string(text)
+        ),
+    };
+    format!("{{\"seq\":{seq},\"event\":{fields}}}")
+}
+
+/// A JSON string escaped like the shim's `json_string()`.
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c < ' ' || c == '\u{7f}' => {
+                write!(out, "\\u{:04x}", c as u32).expect("writing to a String");
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_rs::window::{TextAttribute, WindowKind, WindowPort};
+
+    #[test]
+    fn events_match_shim_trace_lines() {
+        // Lines from a shim oracle trace of a new game.
+        let mut port = HeadlessWindowPort::new();
+        let message = port.create_window(WindowKind::Message);
+        port.display_window(message, false);
+        port.destroy_window(message);
+        for kind in [WindowKind::Status, WindowKind::Map] {
+            port.create_window(kind);
+        }
+        let text = port.create_window(WindowKind::Text);
+        port.put_string(
+            text,
+            TextAttribute::None,
+            "It is written in the Book of Quetzalcoatl:",
+        );
+        let events = port.take_events();
+
+        assert_eq!(
+            shim_event(1, &events[0]),
+            r#"{"seq":1,"event":"shim_create_nhwindow","window_type":1,"id":0}"#
+        );
+        assert_eq!(
+            shim_event(8, &events[1]),
+            r#"{"seq":8,"event":"shim_display_nhwindow","id":0,"blocking":0}"#
+        );
+        assert_eq!(
+            shim_event(136, &events[2]),
+            r#"{"seq":136,"event":"shim_destroy_nhwindow"}"#
+        );
+        assert_eq!(
+            shim_event(118, &events[6]),
+            r#"{"seq":118,"event":"shim_putstr","id":3,"attr":0,"text":"It is written in the Book of Quetzalcoatl:"}"#
+        );
+    }
+
+    #[test]
+    fn strings_are_escaped_like_the_shim() {
+        assert_eq!(
+            json_string("a\"b\\c\u{8}\u{c}\n\r\t\u{1}\u{7f}é"),
+            r#""a\"b\\c\b\f\n\r\t\u0001\u007fé""#
+        );
+    }
+}

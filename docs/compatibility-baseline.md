@@ -135,8 +135,8 @@ The scenario uses:
 - `NETHACK_ORACLE_SEED=1` by default;
 - an isolated home and playground, an empty system configuration, and no
   tutorial;
-- the inputs `.`, `h`, `j`, `.`, followed by `script_end` when the driver asks
-  for another character.
+- the keystrokes in `oracle/scripts/smoke.keys` (`.`, `h`, `j`, `.`),
+  followed by `script_end` when the driver asks for another character.
 
 Each trace currently contains 196 events, including window lifecycle, text,
 glyphs, status updates, and scripted input. Validation requires the lifecycle,
@@ -161,6 +161,22 @@ tests set `nhrs_rng_trace_hook` to receive the same draws as calls instead of
 file lines. Each oracle
 build restores the files the patches touch to the pinned commit, then applies
 every patch in `oracle/patches/` in order.
+
+## Replay comparison
+
+The shim oracle takes a keystroke script: `shim-oracle PLAYGROUND SCRIPT`,
+where SCRIPT holds raw bytes used exactly as written (so a file must not end
+in a stray newline). Besides the window trace (`startup.jsonl`), it writes
+`state.jsonl`: one line each time the game asks for input, with the input
+index, `svm.moves`, the hero's position and level, and hit points.
+`just replay-compare [SCRIPT] [SEEDS...]` plays the script (default
+`oracle/scripts/smoke.keys`) in the shim and in the Rust `replay` driver,
+which feeds it to `HeadlessWindowPort` and writes the same three files in
+the same formats. It compares the whole RNG trace first, then the window
+trace, then the state lines.
+
+A new game is not ported yet (Phase 5), so the driver runs nothing and the
+comparison stops at C's first draw, in `init_objects()`.
 
 ## Level comparison
 

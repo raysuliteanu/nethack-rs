@@ -34,7 +34,8 @@ for seed in "${seeds[@]}"; do
     NETHACK_ORACLE_SEED="$seed" NETHACK_ORACLE_DUNGEON_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         NETHACK_ORACLE_LEVEL_DUMP="$playground/c-levels.txt" \
-        "$build_dir/oracle/shim-oracle" "$playground" >"$playground/stdout.log"
+        "$build_dir/oracle/shim-oracle" "$playground" \
+        "$root/oracle/scripts/smoke.keys" >"$playground/stdout.log"
     # The dump has one block per level made; level 1 is the first.
     awk 'NR > 1 && /^level / { exit } { print }' "$playground/c-levels.txt" \
         >"$playground/level.txt"

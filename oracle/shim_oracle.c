@@ -11,10 +11,13 @@ extern void shim_graphics_set_callback(
     void (*)(const char *, void *, const char *, ...));
 
 static FILE *trace_file;
+static FILE *state_file;
 static unsigned long event_sequence;
 static int next_window_id;
+/* Keystrokes read from the script file, used in order. */
+static unsigned char *scripted_input;
+static size_t scripted_input_len;
 static size_t input_offset;
-static const unsigned char scripted_input[] = { '.', 'h', 'j', '.' };
 
 static void
 json_string(const char *text)
@@ -151,15 +154,29 @@ dump_topology(void)
     fclose(output);
 }
 
+/* One line of hero state each time the game asks for input. */
+static void
+dump_state(void)
+{
+    fprintf(state_file,
+            "{\"input\":%lu,\"moves\":%ld,\"ux\":%d,\"uy\":%d,"
+            "\"uz\":[%d,%d],\"uhp\":%d,\"uhpmax\":%d}\n",
+            (unsigned long) input_offset, svm.moves, u.ux, u.uy, u.uz.dnum,
+            u.uz.dlevel, u.uhp, u.uhpmax);
+    fflush(state_file);
+}
+
 static int
 next_input(const char *event_name)
 {
     int value;
 
-    if (input_offset >= sizeof scripted_input) {
+    dump_state();
+    if (input_offset >= scripted_input_len) {
         dump_topology();
         event_simple("script_end");
         fclose(trace_file);
+        fclose(state_file);
         exit(EXIT_SUCCESS);
     }
     value = scripted_input[input_offset++];
@@ -300,24 +317,60 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
     va_end(args);
 }
 
+/* Reads the whole keystroke script: raw bytes, used exactly as written. */
+static int
+read_script(const char *path)
+{
+    FILE *script = fopen(path, "rb");
+    size_t capacity = 0;
+    int c;
+
+    if (!script) {
+        perror(path);
+        return 0;
+    }
+    while ((c = fgetc(script)) != EOF) {
+        if (scripted_input_len == capacity) {
+            unsigned char *grown;
+
+            capacity = capacity ? 2 * capacity : 256;
+            grown = realloc(scripted_input, capacity);
+            if (!grown) {
+                perror("realloc");
+                fclose(script);
+                return 0;
+            }
+            scripted_input = grown;
+        }
+        scripted_input[scripted_input_len++] = (unsigned char) c;
+    }
+    fclose(script);
+    return 1;
+}
+
 int
 main(int argc, char **argv)
 {
     char playground[4096];
     char trace_path[4096];
+    char state_path[4096];
     char *nhargv[5];
     int result;
 
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s PLAYGROUND\n", argv[0]);
+    if (argc != 3) {
+        fprintf(stderr, "usage: %s PLAYGROUND SCRIPT\n", argv[0]);
         return EXIT_FAILURE;
     }
+    if (!read_script(argv[2]))
+        return EXIT_FAILURE;
     if (!realpath(argv[1], playground)) {
         perror(argv[1]);
         return EXIT_FAILURE;
     }
     if (snprintf(trace_path, sizeof trace_path, "%s/startup.jsonl", playground)
-            >= (int) sizeof trace_path) {
+            >= (int) sizeof trace_path
+        || snprintf(state_path, sizeof state_path, "%s/state.jsonl",
+                    playground) >= (int) sizeof state_path) {
         fprintf(stderr, "playground path is too long\n");
         return EXIT_FAILURE;
     }
@@ -325,6 +378,12 @@ main(int argc, char **argv)
     trace_file = fopen(trace_path, "w");
     if (!trace_file) {
         perror(trace_path);
+        return EXIT_FAILURE;
+    }
+    state_file = fopen(state_path, "w");
+    if (!state_file) {
+        perror(state_path);
+        fclose(trace_file);
         return EXIT_FAILURE;
     }
 
