@@ -103,6 +103,23 @@ fn assert_same_state(game: &mut Game, context: &str) {
             assert_eq!(c_id, rust_id, "{context}: monster at ({x}, {y})");
         }
     }
+    // SAFETY: as above.
+    unsafe {
+        let svd = &*(&raw const g::svd);
+        assert_eq!(
+            svd.disco[..],
+            game.objects.disco[..],
+            "{context}: discoveries"
+        );
+        let objects = &*(&raw const g::objects);
+        for (i, o) in objects.iter().enumerate() {
+            assert_eq!(
+                o.oc_encountered() != 0,
+                game.objects.encountered[i],
+                "{context}: encountered {i}"
+            );
+        }
+    }
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
     assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
@@ -132,8 +149,10 @@ fn assert_same_state(game: &mut Game, context: &str) {
     }
 }
 
-/// Makes `types` at random places, starting a fresh game every 20 types.
-fn makemon_types(role: &str, types: &[i16]) {
+/// Makes `types` at random places, starting a fresh game every 20 types;
+/// returns how many monsters came with a saddle.
+fn makemon_types(role: &str, types: &[i16]) -> usize {
+    let mut saddled = 0;
     let mut oracle = Oracle::new();
     let mons = (&raw mut g::mons).cast::<c::permonst>();
     for (batch, chunk) in types.chunks(20).enumerate() {
@@ -156,7 +175,16 @@ fn makemon_types(role: &str, types: &[i16]) {
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
             assert_same_state(&mut game, &context);
         }
+        saddled += game
+            .monsts
+            .nmon_chain(game.level.monlist)
+            .into_iter()
+            .filter(|&m| {
+                game.monsts.get(m).misc_worn_check & nethack_rs::tables::ids::W_SADDLE != 0
+            })
+            .count();
     }
+    saddled
 }
 
 /// The monster types `makemon()` can make with what is ported so far.
@@ -194,4 +222,92 @@ fn makemon_matches_c_for_shapechangers() {
 #[test]
 fn makemon_matches_c_for_long_worms() {
     makemon_types("Arc", &[PM_LONG_WORM; 20]);
+}
+
+/// Random monsters for the level (C `makemon(NULL, ...)`), with groups, for
+/// every role with random race and alignment, and a mix of flags.
+#[test]
+fn makemon_matches_c_for_random_monsters_every_role() {
+    use nethack_rs::tables::ids::{MM_ANGRY, MM_ASLEEP, MM_NOGRP, NO_MINVENT};
+
+    let mut oracle = Oracle::new();
+    let roles = [
+        "Arc", "Bar", "Cav", "Hea", "Kni", "Mon", "Pri", "Rog", "Ran", "Sam", "Tou", "Val", "Wiz",
+    ];
+    let flag_sets = [NO_MM_FLAGS, MM_NOGRP, MM_ANGRY, MM_ASLEEP, NO_MINVENT];
+    for (i, role) in roles.iter().enumerate() {
+        let options = StartupOptions {
+            seed: 40 + i as u64,
+            role: (*role).to_owned(),
+            race: String::new(),
+            gender: String::new(),
+            align: String::new(),
+            ..StartupOptions::default()
+        };
+        let mut game = start(&mut oracle, &options, 300 + i as u64);
+        for round in 0..15 {
+            let flags = flag_sets[round % flag_sets.len()];
+            let context = format!("{role} round {round}, makemon(random, flags {flags:#x})");
+            // SAFETY: as above.
+            let (_, c_draws) =
+                oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags) });
+            game.rng.start_trace();
+            game.makemon(None, 0, 0, flags);
+            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_state(&mut game, &context);
+        }
+    }
+}
+
+/// Domestic animals, which sometimes come saddled.
+#[test]
+fn makemon_matches_c_for_saddles() {
+    use nethack_rs::tables::ids::{PM_HORSE, PM_LITTLE_DOG, PM_PONY, PM_WARHORSE};
+
+    let animals: Vec<i16> = [PM_PONY, PM_HORSE, PM_WARHORSE, PM_LITTLE_DOG]
+        .iter()
+        .cycle()
+        .take(400)
+        .copied()
+        .collect();
+    assert!(makemon_types("Arc", &animals) > 0, "no saddle was made");
+}
+
+/// Gnomes in the Gnomish Mines, which sometimes carry a candle, lit where
+/// it is dark.
+#[test]
+fn makemon_matches_c_for_candles() {
+    use nethack_rs::tables::ids::PM_GNOME;
+
+    let mut oracle = Oracle::new();
+    let mons = (&raw mut g::mons).cast::<c::permonst>();
+    let mut lit_candles = 0;
+    for batch in 0..20 {
+        let options = StartupOptions {
+            seed: 60 + batch,
+            ..StartupOptions::default()
+        };
+        let mut game = start(&mut oracle, &options, 500 + batch);
+        game.hero.level = nethack_rs::dungeon::LevelAddress {
+            dungeon: game.topology.special_dungeons.mines,
+            level: 2,
+        };
+        oracle.load_hero(&game.hero);
+        for round in 0..20 {
+            let context = format!("batch {batch} round {round}, makemon(gnome) in the Mines");
+            lit_candles += usize::from(
+                game.timers
+                    .iter()
+                    .any(|t| t.func_index == nethack_rs::timeout::BURN_OBJECT),
+            );
+            // SAFETY: as above.
+            let (_, c_draws) = oracle
+                .call(|| unsafe { c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS) });
+            game.rng.start_trace();
+            game.makemon(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
+            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_state(&mut game, &context);
+        }
+    }
+    assert!(lit_candles > 0, "no candle was lit");
 }

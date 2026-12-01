@@ -60,6 +60,11 @@ pub struct ObjectTypes {
     pub bases: [i32; MAXOCLASSES + 2],
     /// C `go.oclass_prob_totals`: each class's total probability.
     pub oclass_prob_totals: [i16; MAXOCLASSES],
+    /// C `oc_encountered` of each entry: the hero has seen or felt one.
+    pub encountered: Vec<bool>,
+    /// C `svd.disco[]`: the object types discovered, grouped by class from
+    /// `bases[]`, in discovery order within a class.
+    pub disco: Vec<i16>,
 }
 
 impl Default for ObjectTypes {
@@ -70,6 +75,8 @@ impl Default for ObjectTypes {
             descr_idx: vec![0; OBJECTS.len()],
             bases: [0; MAXOCLASSES + 2],
             oclass_prob_totals: [0; MAXOCLASSES],
+            encountered: vec![false; OBJECTS.len()],
+            disco: vec![0; NUM_OBJECTS],
         }
     }
 }
@@ -308,6 +315,82 @@ impl ObjectTypes {
                 self.classes[j].material = self.classes[i].material;
                 self.classes[i].material = material;
             }
+        }
+    }
+}
+
+/// C `Japanese_items[]` (`objnam.c`): the types a Samurai knows by another
+/// name.
+const JAPANESE_ITEMS: [i16; 13] = [
+    ids::SHORT_SWORD,
+    ids::BROADSWORD,
+    ids::FLAIL,
+    ids::GLAIVE,
+    ids::LOCK_PICK,
+    ids::WOODEN_HARP,
+    ids::MAGIC_HARP,
+    ids::KNIFE,
+    ids::PLATE_MAIL,
+    ids::HELMET,
+    ids::LEATHER_GLOVES,
+    ids::FOOD_RATION,
+    ids::POT_BOOZE,
+];
+
+impl crate::game::Game {
+    /// Records that the hero knows object type `oindx` (with
+    /// `mark_as_known`) or has met one (with `mark_as_encountered`).
+    ///
+    /// C also exercises wisdom with `credit_hero` and updates the inventory
+    /// window during play; the hero's attributes and the window are not
+    /// ported yet.
+    /// C: o_init.c:discover_object()
+    pub fn discover_object(
+        &mut self,
+        oindx: i16,
+        mark_as_known: bool,
+        mark_as_encountered: bool,
+        credit_hero: bool,
+    ) {
+        if oindx < ids::FIRST_OBJECT {
+            return;
+        }
+        let i = oindx as usize;
+        let japanese = self.urole.mnum == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
+        let types = &mut self.objects;
+        let known = types.classes[i].name_known;
+        if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {
+            let acls = types.classes[i].class as usize;
+            let mut dindx = types.bases[acls] as usize;
+            while types.disco[dindx] != 0 && types.disco[dindx] != oindx {
+                dindx += 1;
+            }
+            types.disco[dindx] = oindx;
+            if mark_as_encountered {
+                types.encountered[i] = true;
+            }
+            if !known && mark_as_known {
+                types.classes[i].name_known = true;
+                assert!(!credit_hero, "exercise() is not ported yet");
+            }
+        }
+    }
+
+    /// C `makeknown()`.
+    pub fn makeknown(&mut self, otyp: i16) {
+        self.discover_object(otyp, true, true, true);
+    }
+
+    /// The hero sees object `obj` up close.
+    ///
+    /// C skips this while the hero hallucinates; the hero's intrinsics are
+    /// not ported yet.
+    /// C: o_init.c:observe_object()
+    pub fn observe_object(&mut self, obj: crate::game::ObjectId) {
+        let otyp = self.objs.get(obj).otyp;
+        if otyp >= ids::FIRST_OBJECT {
+            self.objs.get_mut(obj).dknown = true;
+            self.discover_object(otyp, false, true, false);
         }
     }
 }

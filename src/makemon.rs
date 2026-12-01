@@ -1819,7 +1819,7 @@ impl Game {
                         .cell(crate::level::Coord { x: m.mx, y: m.my })
                         .is_ok_and(|c| c.lit);
                     if !self.mpickobj(mon, otmp) && !lit {
-                        panic!("begin_burn() is not ported yet");
+                        self.begin_burn(otmp);
                     }
                 }
             }
@@ -2567,8 +2567,12 @@ impl Game {
             }
             self.m_initinv(mon);
             self.m_dowear(mon, true);
-            if self.rng.rn2(100) == 0 && pm.is_domestic() {
-                panic!("saddles (put_saddle_on_mon) are not ported yet");
+            if self.rng.rn2(100) == 0
+                && pm.is_domestic()
+                && self.can_saddle(mon)
+                && self.which_armor(mon, W_SADDLE).is_none()
+            {
+                self.put_saddle_on_mon(mon);
             }
         } else {
             assert!(
@@ -2594,5 +2598,148 @@ impl Game {
             "deliver_obj_to_mon() is not ported yet"
         );
         Some(mon)
+    }
+}
+
+/// C `steeds[]` (`steed.c`): the classes a saddle fits.
+const STEEDS: [i8; 6] = [
+    S_QUADRUPED,
+    S_UNICORN,
+    S_ANGEL,
+    S_CENTAUR,
+    S_DRAGON,
+    S_JABBERWOCK,
+];
+
+impl Game {
+    /// Whether monster `mon` can wear a saddle.
+    /// C: steed.c:can_saddle()
+    pub fn can_saddle(&self, mon: MonId) -> bool {
+        let ptr = self.mon_data(mon);
+        STEEDS.contains(&ptr.symbol)
+            && ptr.size >= MZ_MEDIUM
+            && (!ptr.humanoid() || ptr.symbol == S_CENTAUR)
+            && !ptr.amorphous()
+            && !ptr.noncorporeal()
+            && !ptr.is_whirly()
+            && !ptr.unsolid()
+    }
+
+    /// Puts a new, fully identified saddle on monster `mon`, if it can
+    /// wear one and has none.
+    ///
+    /// C also accepts an existing saddle; that comes with riding.
+    /// C: steed.c:put_saddle_on_mon()
+    pub fn put_saddle_on_mon(&mut self, mon: MonId) {
+        if !self.can_saddle(mon) || self.which_armor(mon, W_SADDLE).is_some() {
+            return;
+        }
+        let saddle = self.mksobj(SADDLE, true, false);
+        self.fully_identify_obj(saddle);
+        assert!(!self.mpickobj(mon, saddle), "merged saddle?");
+        let m_id = self.mon(mon).m_id;
+        self.mon_mut(mon).misc_worn_check |= W_SADDLE;
+        let o = self.objs.get_mut(saddle);
+        o.owornmask = W_SADDLE;
+        o.corpsenm = m_id as i32; // C `leashmon`
+        self.update_mon_extrinsics(mon, saddle, true);
+    }
+
+    /// The hero learns everything about object `obj`.
+    ///
+    /// C also discovers an artifact and an egg's type; neither reaches this
+    /// yet.
+    /// C: invent.c:fully_identify_obj()
+    /// C: invent.c:set_cknown_lknown()
+    pub fn fully_identify_obj(&mut self, obj: crate::game::ObjectId) {
+        let otyp = self.objs.get(obj).otyp;
+        self.makeknown(otyp);
+        let o = self.objs.get(obj);
+        assert!(
+            o.oartifact == 0 && !(o.otyp == EGG && o.corpsenm != i32::from(NON_PM)),
+            "discovering artifacts and egg types is not ported yet"
+        );
+        self.observe_object(obj);
+        let o = self.objs.get_mut(obj);
+        o.known = true;
+        o.bknown = true;
+        o.rknown = true;
+        // C set_cknown_lknown().
+        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.otyp) || o.otyp == STATUE {
+            o.cknown = true;
+            o.lknown = true;
+        } else if o.otyp == TIN {
+            o.cknown = true;
+        }
+    }
+
+    /// The light radius of lit candles `obj`.
+    /// C: light.c:candle_light_range()
+    fn candle_light_range(&self, obj: crate::game::ObjectId) -> i16 {
+        let o = self.objs.get(obj);
+        if o.otyp == CANDELABRUM_OF_INVOCATION {
+            if o.spe < 4 {
+                2
+            } else if o.spe < 7 {
+                3
+            } else {
+                4
+            }
+        } else if o.otyp == TALLOW_CANDLE || o.otyp == WAX_CANDLE {
+            let n = o.quan;
+            let mut radius: i16 = 1;
+            while i64::from(radius) * i64::from(radius) <= n && radius < crate::light::MAX_RADIUS {
+                radius += 1;
+            }
+            radius
+        } else {
+            3
+        }
+    }
+
+    /// Lights candles `obj`, carried by a monster, burning down by timer.
+    ///
+    /// C also lights lamps, oil and artifacts, and objects elsewhere; only a
+    /// gnome's candle is lit during creation.
+    /// C: timeout.c:begin_burn()
+    pub fn begin_burn(&mut self, obj: crate::game::ObjectId) {
+        let o = self.objs.get(obj);
+        assert!(
+            matches!(o.otyp, TALLOW_CANDLE | WAX_CANDLE) && o.where_ == crate::obj::OBJ_MINVENT,
+            "begin_burn() of other objects is not ported yet"
+        );
+        if o.age == 0 {
+            return;
+        }
+        let turns = if o.age > 75 {
+            o.age - 75
+        } else if o.age > 15 {
+            o.age - 15
+        } else {
+            o.age
+        };
+        let radius = self.candle_light_range(obj);
+        let carrier = o.ocarry.expect("carried");
+        if self.start_timer(
+            turns,
+            crate::timeout::TIMER_OBJECT,
+            crate::timeout::BURN_OBJECT,
+            crate::timeout::TimerArg::Object(obj),
+        ) {
+            let o = self.objs.get_mut(obj);
+            o.lamplit = true;
+            o.age -= turns;
+            let m = self.mon(carrier);
+            let (x, y) = (m.mx, m.my);
+            self.new_light_source(
+                x,
+                y,
+                radius,
+                crate::light::LS_OBJECT,
+                crate::light::LightId::Object(obj),
+            );
+        } else {
+            self.objs.get_mut(obj).lamplit = false;
+        }
     }
 }
