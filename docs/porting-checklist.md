@@ -35,13 +35,13 @@ the linked phase before starting an item.
   - [x] 0.2.1 `dump_level` oracle hook (patch 0003)
   - [x] 0.2.2 Rust `dump_level`, `just level-compare`, `just level-sweep`
 - [x] 0.3 Replay comparison (keystroke scripts, window and RNG traces, state dumps)
-- [ ] 0.4 Quality tooling (in progress: svpppsls)
-  - [ ] 0.4.1 `just check-miri`
-  - [ ] 0.4.2 `just check-asan`
-  - [ ] 0.4.3 Pinned nightly for Miri and ASAN
+- [x] 0.4 Quality tooling
+  - [x] 0.4.1 `just check-miri`
+  - [x] 0.4.2 `just check-asan`
+  - [x] 0.4.3 Pinned nightly for Miri and ASAN
   - [x] 0.4.4 `proptest` invariants in `just check`
-- [ ] 0.5 `just verify`, and the x86-64 CI workflow runs it (in progress: svpppsls)
-- [ ] 0.exit Harness reproduces `generate_stairs` from C state; `just verify` passes on every lane
+- [x] 0.5 `just verify`, and the x86-64 CI workflow runs it
+- [ ] 0.exit Harness reproduces `generate_stairs` from C state; `just verify` passes on every lane (awaiting x86-64 CI)
 
 ## [Phase 1: Core primitives and static data](porting-plan.md#phase-1-core-primitives-and-static-data)
 
