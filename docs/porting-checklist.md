@@ -47,7 +47,7 @@ the linked phase before starting an item.
 
 - [x] 1.1 Integer semantics: `rn2(i32)`, `Coordxy`/`XInt8`/`XInt16` aliases
 - [x] 1.2 Remaining `rnd.c`: `rnl`, `rne`, `rnz`, display RNG helpers, `shuffle_int_array`
-- [ ] 1.3 Static tables (ADR 0006 first)
+- [ ] 1.3 Static tables (ADR 0006 first) (in progress: yowulrzn)
   - [ ] 1.3.1 `objects[]`
   - [ ] 1.3.2 `mons[]`
   - [ ] 1.3.3 Artifacts, roles, races, genders, alignments, symbol sets

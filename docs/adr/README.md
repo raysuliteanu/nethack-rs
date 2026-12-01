@@ -7,3 +7,4 @@
 | [0003](0003-compatibility-surfaces.md) | Compatibility surfaces, with saves and bones exchangeable with C | superseded by 0005 |
 | [0004](0004-game-state-model.md) | One game context with ID-linked objects and monsters | accepted |
 | [0005](0005-platform-lanes.md) | Platform lanes: add Linux x86-64 in CI | accepted |
+| [0006](0006-static-tables.md) | Static tables generated from the compiled C tables | accepted |
