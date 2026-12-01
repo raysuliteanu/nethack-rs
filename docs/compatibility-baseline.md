@@ -282,9 +282,9 @@ The comparisons, each over many seeds: the RNG streams (`rng.rs`);
 second and bottom levels (`generate_stairs.rs`); `create_room()`,
 `add_room()`, `sort_rooms()` and random-room generation (`rooms.rs`); and
 `join()` and `makecorridors()` (`corridors.rs`). They replace the unit tests
-that used to hard-code values produced by C. Random-room generation skips
-the level comparison for layouts that differ only through rooms with equal
-`lx` (upstream bug UB-002, checklist 1.7).
+that used to hard-code values produced by C. Random-room generation
+includes layouts with rooms of equal `lx`, whose order comes from the
+platform's `qsort()` (UB-002, ADR 0007).
 
 ## Static tables
 
@@ -368,6 +368,10 @@ build.
 - Linux arm64 through the pinned Docker container (`just linux`).
 - Linux x86-64 through the same container on a GitHub Actions runner.
 - Windows only through WSL using the Linux target; native Windows is excluded.
+
+Where C sorts with `qsort()`, the order of elements that compare equal
+comes from the platform's C library, and the port calls that same
+`qsort()` ([ADR 0007](adr/0007-libc-qsort-order.md)).
 
 C `char` is signed on macOS arm64 and Linux x86-64 but unsigned on Linux
 arm64, so C code that compares or widens `char` values can behave

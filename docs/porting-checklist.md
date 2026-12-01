@@ -54,7 +54,7 @@ the linked phase before starting an item.
 - [x] 1.4 `hacklib.c`, `strutil.c`, `calendar.c` helpers
 - [x] 1.5 `decl.c` state groups in `Game`: `flags`, `iflags`, `context`, `moves`
 - [x] 1.6 Id allocation: `next_ident()`
-- [ ] 1.7 Reproduce each lane's `qsort()` order for tied comparisons (UB-002, ADR first)
+- [x] 1.7 Reproduce each lane's `qsort()` order for tied comparisons (UB-002, ADR first)
 - [ ] 1.exit Every table entry matches C; `rnd.c` fully covered
 
 ## [Phase 2: New-game prelude](porting-plan.md#phase-2-new-game-prelude)
@@ -111,7 +111,7 @@ the linked phase before starting an item.
 - [ ] 5.1 `u_init.c`
 - [ ] 5.2 `attrib.c` and `exper.c` init
 - [ ] 5.3 `artifact.c` init
-- [ ] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0007 first)
+- [ ] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0008 first)
 - [ ] 5.5 Starting pet, welcome messages, vision and display init
 - [ ] 5.6 `WindowPort` covers every call up to the first input
 - [ ] 5.exit Replay matches to the first keystroke for every role, race and alignment
@@ -162,7 +162,7 @@ the linked phase before starting an item.
 
 ## [Phase 10: Persistence and end of game](porting-plan.md#phase-10-persistence-and-end-of-game)
 
-- [ ] 10.1 ADR 0008: codec design
+- [ ] 10.1 ADR 0009: codec design
 - [ ] 10.2 Save file header and version checks
 - [ ] 10.3 Save and restore
   - [ ] 10.3.1 `sfstruct.c`, `sfbase.c`
@@ -178,7 +178,7 @@ the linked phase before starting an item.
 - [ ] 11.1 Unix startup sequence
 - [ ] 11.2 Configuration: `options.c`, `cfgfiles.c`, `sys.c`
 - [ ] 11.3 DLB data files and `HACKDIR`
-- [ ] 11.4 tty window port (ADR 0009 first)
+- [ ] 11.4 tty window port (ADR 0010 first)
 - [ ] 11.5 Mail: record the `NOMAIL` decision
 - [ ] 11.6 `just install`
 - [ ] 11.exit Rust binary runs in a C 5.0.0 playground with no visible difference

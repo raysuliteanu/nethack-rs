@@ -50,10 +50,11 @@ spot, naming the ID, for example:
   different order from their creation order; seed 11, for example, puts the
   room made fifth before the room made first, both at `lx` 51.
 - **Fix:** break ties in `mkroom_cmp()`, for example on `roomnoidx`.
-- **Port:** not reproduced yet. `Level::sort_rooms` uses a stable sort;
-  checklist item 1.7 decides how to match each lane's `qsort()`.
-  `make_rooms_matches_c` skips the level comparison for layouts that differ
-  only through such ties and reports how many there were.
+- **Port:** bug-compatible ([ADR 0007](adr/0007-libc-qsort-order.md)).
+  `Level::sort_rooms` sorts with the platform's own `qsort()`, through
+  `c_qsort`, so tied rooms come out in the order the C binary gives them on
+  that machine. `make_rooms_matches_c` compares all 200 layouts on each
+  lane.
 
 ### UB-003: `split_rects()` reads removed rectangles
 

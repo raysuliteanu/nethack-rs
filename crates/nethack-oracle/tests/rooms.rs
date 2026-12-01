@@ -131,7 +131,6 @@ fn sort_rooms_renumbers_like_c() {
 fn make_rooms_matches_c() {
     let mut oracle = Oracle::new();
     let mut game = level_one_game();
-    let mut ties = 0;
     for seed in 1..=200 {
         let context = format!("seed {seed}");
         game.level = Level::default();
@@ -163,18 +162,16 @@ fn make_rooms_matches_c() {
         rust.make_rooms(&mut rng).expect("make rooms");
 
         assert_same_draws(&c_draws, &rng.take_trace(), &context);
-        // Upstream bug UB-002: C qsort()s rooms by lx alone, so rooms with
-        // equal lx come out in the C library's order, which the port does
-        // not reproduce yet (checklist 1.7). Sorting draws nothing, so the
-        // draws above are still compared.
-        let c_level = oracle.level(&rust);
-        let mut lx: Vec<i16> = rust.rooms.iter().map(|room| room.lx).collect();
-        lx.sort_unstable();
-        if c_level != rust && lx.windows(2).any(|pair| pair[0] == pair[1]) {
-            ties += 1;
-            continue;
-        }
-        assert_same_level(&c_level, &rust, &context);
+        assert_same_level(&oracle.level(&rust), &rust, &context);
     }
-    eprintln!("{ties} of 200 layouts differ only through rooms with equal lx (UB-002)");
+}
+
+#[test]
+fn mkroom_size_matches_c() {
+    nethack_oracle_sys::claim_process();
+    assert_eq!(
+        nethack_rs::roomgen::MKROOM_C_SIZE,
+        size_of::<c::mkroom>(),
+        "sizeof(struct mkroom)"
+    );
 }

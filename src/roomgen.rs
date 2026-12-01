@@ -6,6 +6,20 @@ use crate::level::{
 use crate::rng::GameRng;
 
 const XLIM: i16 = 4;
+
+/// C `sizeof(struct mkroom)`, the same on every lane; an oracle test checks
+/// it against C.
+pub const MKROOM_C_SIZE: usize = 224;
+
+/// Orders rooms by `lx` alone, as C does.
+/// C: mklev.c:mkroom_cmp()
+fn mkroom_cmp(a: &Room, b: &Room) -> i32 {
+    if a.lx < b.lx {
+        -1
+    } else {
+        i32::from(a.lx > b.lx)
+    }
+}
 const YLIM: i16 = 3;
 
 /// A free rectangle; the original C type is `NhRect`.
@@ -449,9 +463,10 @@ impl Level {
 
     /// C: mklev.c:sort_rooms()
     pub fn sort_rooms(&mut self) {
-        // C qsort()s by lx alone, so the order of rooms with equal lx is up
-        // to the C library (upstream bug UB-002); this sort is stable.
-        self.rooms.sort_by_key(|room| room.lx);
+        // Upstream bug UB-002 (docs/upstream-bugs.md): bug-compatible with
+        // C, which qsort()s by lx alone, so rooms with equal lx come out in
+        // the platform's qsort() order (ADR 0007).
+        crate::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, mkroom_cmp);
         // ri[old index] = new index, as C builds it.
         let mut ri = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {

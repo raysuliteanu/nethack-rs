@@ -275,7 +275,7 @@ screen through a window port.
    the `nh_lua_variables` storage. This adds a long-lived `LuaEngine` to
    `Game`.
 
-   **ADR 0007: persistent Lua state ownership.** ADR 0004's `LuaEngine<'g>`
+   **ADR 0008: persistent Lua state ownership.** ADR 0004's `LuaEngine<'g>`
    borrows `&mut Game`, so it cannot be a field of `Game`. Decide whether
    the persistent state is stored outside `Game`, or as a raw `lua_State`
    that each call wraps in a short-lived borrowing engine.
@@ -392,7 +392,7 @@ through wizard-mode level teleports.
 Goal: saves, bones and score files are exchangeable with the C 5.0.0 tty
 build in both directions (ADR 0005).
 
-1. **ADR 0008: codec design.** The historical format is the C struct memory
+1. **ADR 0009: codec design.** The historical format is the C struct memory
    image, so the codecs serialize each struct field by field to the
    per-lane layout recorded as each struct was ported. They do not use `repr(C)`
    transmutes, and the layouts are checked against the oracle's bindings.
@@ -444,7 +444,7 @@ installation with no visible difference (ADR 0005).
    ADR 0005. Until then, the tty port only needs to match the window-port
    trace.
 
-   **ADR 0009: terminal library.** Decide whether to link `ncurses` as C
+   **ADR 0010: terminal library.** Decide whether to link `ncurses` as C
    does, or use a Rust terminal crate. Byte-for-byte output later favours
    using the same terminfo database as C.
 5. **Mail**: `mail.c` is compiled out with `NOMAIL` in the reference
@@ -521,7 +521,7 @@ weighting, not a schedule.
 | --- | --- |
 | C global state blocks in-process tests that run in one process | Process-per-test (Phase 0); keep the process-level oracle for whole-game replays |
 | A divergence shows up thousands of draws after its cause | Compare the RNG trace before state, and keep in-process tests per function |
-| `LuaEngine<'g>` cannot live in `Game` for the persistent state | ADR 0007 in Phase 5, before `nhcore.lua` is wired up |
+| `LuaEngine<'g>` cannot live in `Game` for the persistent state | ADR 0008 in Phase 5, before `nhcore.lua` is wired up |
 | Save layout drifts from C, which is found only in Phase 10 | Record and check layouts against the bindings when each struct is ported |
 | Phase 7 and 8 are too large to land in one piece | Milestones with their own replay scenarios; wizard-mode setup to isolate features |
 | `options.c` text and parsing differences | Port the parser and error text verbatim, and compare option dumps (`#optionsfull`) with C |
