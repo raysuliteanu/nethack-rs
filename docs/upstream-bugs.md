@@ -139,6 +139,22 @@ spot, naming the ID, for example:
   overflowing write. The oracle test does not call C with an empty `orig`
   on long strings.
 
+### UB-008: `align_shift()` keeps the previous level's alignment within a turn
+
+- **Where:** `src/makemon.c`, `align_shift()`.
+- **Bug:** it caches `Is_special(&u.uz)` in statics keyed only by
+  `svm.moves`, not by the level. When the hero changes level and monsters
+  are generated on the new level in the same turn (falling through a trap
+  door, level teleport, a new level made on arrival), the cached special
+  level, or its absence, is the old level's.
+- **Symptom:** monster weights in `rndmonst()` use the wrong level's
+  alignment for the rest of that turn, so a different monster mix can be
+  generated on arrival.
+- **Fix:** also cache `u.uz` and refresh when it changes.
+- **Port:** bug-compatible; `Game::align_shift_cache` keeps the same
+  turn-only key. The oracle tests give each game distinct turns, since the C
+  statics also outlive a game in one process.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

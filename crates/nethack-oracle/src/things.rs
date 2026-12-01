@@ -271,3 +271,36 @@ pub unsafe fn c_nmon_chain(head: *const c::monst) -> Vec<Monst> {
     }
     monsters
 }
+
+/// C's timer queue (`gt.timer_base`) and next timer id (`svt.timer_id`).
+pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
+    use nethack_rs::timeout::{
+        TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg,
+    };
+
+    let mut timers = Vec::new();
+    // SAFETY: the oracle owns the C globals; the queue links live timers,
+    // whose argument the timer kind names.
+    unsafe {
+        let mut next = (*(&raw const g::gt)).timer_base;
+        while !next.is_null() {
+            let t = &*next;
+            let arg = match t.kind {
+                TIMER_OBJECT => TimerArg::Object(obj_id(t.arg.a_obj).expect("object timer")),
+                TIMER_MONSTER => TimerArg::Monster(mon_id(t.arg.a_monst).expect("monster timer")),
+                TIMER_LEVEL | TIMER_GLOBAL => TimerArg::Global(t.arg.a_long),
+                kind => panic!("timer kind {kind}"),
+            };
+            timers.push(Timer {
+                timeout: t.timeout,
+                tid: t.tid,
+                kind: t.kind,
+                func_index: t.func_index,
+                arg,
+                needs_fixup: t.needs_fixup() != 0,
+            });
+            next = t.next;
+        }
+        (timers, (*(&raw const g::svt)).timer_id)
+    }
+}

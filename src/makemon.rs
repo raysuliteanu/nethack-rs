@@ -150,7 +150,8 @@ impl Game {
 
     /// How much the level's alignment favors monster type `ptr` (0-5).
     /// C caches the special-level lookup by turn in statics, which the port
-    /// keeps in `align_shift_cache`.
+    /// keeps in `align_shift_cache`. The cache ignores the level, which is
+    /// upstream bug UB-008; this is bug-compatible with C.
     /// C: makemon.c:align_shift()
     fn align_shift(&mut self, ptr: &MonsterType) -> i32 {
         let uz = self.hero.level;

@@ -156,6 +156,14 @@ impl ObjectStore {
             .unwrap_or_else(|| panic!("no object {}", id.0))
     }
 
+    /// Moves object `old` to id `new` (which must be free), as C does when
+    /// it changes an object's `o_id`; links to it are the caller's to fix.
+    pub fn rekey(&mut self, old: ObjectId, new: ObjectId) {
+        let mut obj = self.remove(old);
+        obj.o_id = new.0;
+        self.insert(obj);
+    }
+
     pub fn get(&self, id: ObjectId) -> &Obj {
         self.objects
             .get(&id)

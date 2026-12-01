@@ -1,5 +1,5 @@
 diff --git a/src/artifact.c b/src/artifact.c
-index 8abe196..e037679 100644
+index 8abe196..66fb77c 100644
 --- a/src/artifact.c
 +++ b/src/artifact.c
 @@ -7,6 +7,16 @@
@@ -19,3 +19,19 @@ index 8abe196..e037679 100644
  #ifndef SFCTOOL
  
  /*
+@@ -77,6 +87,15 @@ static xint16 artidisco[NROFARTIFACTS];
+  * and restored but that is done through this file so they can be local.
+  */
+ 
++/* nethack-rs oracle: artiexist[] is static; tests read it through this. */
++const struct arti_info *nhrs_artiexist(void);
++
++const struct arti_info *
++nhrs_artiexist(void)
++{
++    return artiexist;
++}
++
+ #ifndef SFCTOOL
+ static const struct arti_info zero_artiexist = {0}; /* all bits zero */
+ 

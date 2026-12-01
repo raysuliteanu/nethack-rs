@@ -17,6 +17,7 @@ use nethack_rs::tables::{
 unsafe extern "C" {
     // Added by oracle/patches/0004-oracle-artifact-table.patch.
     fn nhrs_artilist(count: *mut std::ffi::c_int) -> *const c::artifact;
+    fn nhrs_artiexist() -> *const c::arti_info;
     static loadsyms: [c::symparse; 0];
     static def_r_oc_syms: [c::uchar; c::objclass_classes_MAXOCLASSES as usize];
 }
@@ -303,6 +304,27 @@ pub fn c_artifacts() -> Vec<Artifact> {
             gift_value: a.gift_value,
             cost: a.cost,
             acolor: c_char_value(a.acolor),
+        })
+        .collect()
+}
+
+/// C `artiexist[]`, indexed by artifact number.
+pub fn c_artiexist() -> Vec<nethack_rs::artifact::ArtiInfo> {
+    let count = c::misc_arti_nums_NROFARTIFACTS as usize + 1;
+    // SAFETY: the accessor returns artiexist, which has NROFARTIFACTS + 1
+    // entries.
+    c_array(unsafe { nhrs_artiexist() }, count)
+        .iter()
+        .map(|a| nethack_rs::artifact::ArtiInfo {
+            exists: a.exists() != 0,
+            found: a.found() != 0,
+            gift: a.gift() != 0,
+            wish: a.wish() != 0,
+            named: a.named() != 0,
+            viadip: a.viadip() != 0,
+            lvldef: a.lvldef() != 0,
+            bones: a.bones() != 0,
+            rndm: a.rndm() != 0,
         })
         .collect()
 }

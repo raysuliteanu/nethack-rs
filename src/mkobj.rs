@@ -121,7 +121,7 @@ const HELL_PROBS: [ClassProbability; 10] = [
 ];
 
 /// C `SPBOOK_no_NOVEL`: a spellbook class request that excludes the novel.
-pub const SPBOOK_NO_NOVEL: i8 = MAXOCLASSES + 1;
+pub const SPBOOK_NO_NOVEL: i8 = -SPBOOK_CLASS;
 /// C `RANDOM_CLASS`.
 pub const RANDOM_CLASS: i8 = 0;
 
@@ -1783,21 +1783,115 @@ impl Game {
         if b.bypass {
             a.bypass = true;
         }
-        self.obfree(obj);
+        let otmp = self
+            .obfree(obj, Some(otmp))
+            .expect("the merged stack survives");
         Some(otmp)
     }
 
-    /// Frees object `obj`, which is on no list.
+    /// Frees object `obj`, which is on no list. When it was merged into
+    /// stack `merge` and its id gives a higher shop price, the stack takes
+    /// its id; returns `merge`'s id after that.
     ///
     /// C also settles a shop bill and frees contents, which creation never
     /// reaches.
     /// C: shk.c:obfree()
-    pub fn obfree(&mut self, obj: ObjectId) {
+    pub fn obfree(&mut self, obj: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
         let o = self.objs.remove(obj);
         assert!(
             o.where_ == OBJ_FREE && !o.unpaid && o.cobj.is_none() && o.timed == 0,
             "freeing an object on a list, on a bill or with contents is not ported yet"
         );
+        let merge = merge?;
+        if self.oid_price_adjustment(&o, o.o_id)
+            > self.oid_price_adjustment(self.obj(merge), self.obj(merge).o_id)
+        {
+            self.change_o_id(merge, obj);
+            return Some(obj);
+        }
+        Some(merge)
+    }
+
+    /// 1 if a shop charges more for unidentified `obj` given id `oid`.
+    /// C: shk.c:oid_price_adjustment()
+    pub fn oid_price_adjustment(&self, obj: &Obj, oid: u32) -> i32 {
+        let class = self.otyp_class(obj.otyp);
+        if !(obj.dknown && class.name_known) && (obj.oclass != GEM_CLASS || class.material != GLASS)
+        {
+            i32::from(oid.is_multiple_of(4))
+        } else {
+            0
+        }
+    }
+
+    /// Gives object `old` the id `new`, as C does by assigning `o_id`,
+    /// and repoints every link to it: its list, its contents' back-links,
+    /// its carrier's weapon and its timers.
+    pub fn change_o_id(&mut self, old: ObjectId, new: ObjectId) {
+        let repoint = |link: &mut Option<ObjectId>| {
+            if *link == Some(old) {
+                *link = Some(new);
+            }
+        };
+        let o = self.obj(old).clone();
+        // The list head or predecessor that points at the object.
+        let head: Option<ObjectId> = match o.where_ {
+            OBJ_FLOOR => self.level.objlist,
+            OBJ_CONTAINED => self.obj(o.ocontainer.expect("contained")).cobj,
+            OBJ_MINVENT => self.monsts.get(o.ocarry.expect("carried")).minvent,
+            OBJ_MIGRATING => self.migrating_objs,
+            OBJ_BURIED => self.level.buriedobjlist,
+            OBJ_ONBILL => self.billobjs,
+            OBJ_INVENT => self.invent,
+            _ => None,
+        };
+        if let Some(prev) = self
+            .objs
+            .nobj_chain(head)
+            .into_iter()
+            .find(|&p| self.obj(p).nobj == Some(old))
+        {
+            repoint(&mut self.obj_mut(prev).nobj);
+        }
+        match o.where_ {
+            OBJ_FLOOR => {
+                repoint(&mut self.level.objlist);
+                let index = o.ox as usize * crate::level::ROWNO + o.oy as usize;
+                let pile = self.level.obj_at[index];
+                if let Some(prev) = self
+                    .objs
+                    .nexthere_chain(pile)
+                    .into_iter()
+                    .find(|&p| self.obj(p).nexthere == Some(old))
+                {
+                    repoint(&mut self.obj_mut(prev).nexthere);
+                }
+                repoint(&mut self.level.obj_at[index]);
+            }
+            OBJ_CONTAINED => {
+                let container = o.ocontainer.expect("contained");
+                repoint(&mut self.obj_mut(container).cobj);
+            }
+            OBJ_MINVENT => {
+                let mon = self.monsts.get_mut(o.ocarry.expect("carried"));
+                repoint(&mut mon.minvent);
+                repoint(&mut mon.mw);
+            }
+            OBJ_MIGRATING => repoint(&mut self.migrating_objs),
+            OBJ_BURIED => repoint(&mut self.level.buriedobjlist),
+            OBJ_ONBILL => repoint(&mut self.billobjs),
+            OBJ_INVENT => repoint(&mut self.invent),
+            _ => {}
+        }
+        for content in self.objs.nobj_chain(o.cobj) {
+            self.obj_mut(content).ocontainer = Some(new);
+        }
+        for timer in &mut self.timers {
+            if timer.arg == TimerArg::Object(old) {
+                timer.arg = TimerArg::Object(new);
+            }
+        }
+        self.objs.rekey(old, new);
     }
 
     /// Gold at (`x`, `y`): `amount` pieces, or a random amount for the

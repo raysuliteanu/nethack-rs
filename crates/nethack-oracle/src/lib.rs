@@ -94,6 +94,66 @@ impl Oracle {
         Self(())
     }
 
+    /// Starts a C game as `nethack_rs::game::Game::newgame` does, then
+    /// runs `init_artifacts()`: the steps of C `newgame()` before the first
+    /// level, from `game`'s seed state and options. Call it on a `game`
+    /// fresh from `StartupOptions::game()`, before its own `newgame()`.
+    ///
+    /// C reads `dungeon.lua` from libnh's `nhdat`, so this changes the
+    /// process's directory to libnh's `dat/`.
+    pub fn newgame(&mut self, options: &nethack_rs::startup::StartupOptions) {
+        unsafe extern "C" {
+            fn dlb_init() -> c::boolean;
+        }
+        let game = options.game();
+        std::env::set_current_dir(c::DAT_DIR).expect("libnh dat directory");
+        self.seed(options.seed, options.seed);
+        // SAFETY: the oracle owns the C globals; these are the steps of C
+        // newgame() up to init_dungeons(), then init_artifacts().
+        unsafe {
+            assert!(dlb_init() != 0, "dlb_init");
+            // A new process starts with no timers; an earlier game in this
+            // one may have left some (leaked here, as tests end soon).
+            (*(&raw mut g::gt)).timer_base = std::ptr::null_mut();
+            (*(&raw mut g::svt)).timer_id = 1;
+            // init_dungeons() keeps the branch list and the named special
+            // levels it does not place; a new process has neither.
+            c::save_dungeon(std::ptr::null_mut(), 0, 1);
+            let svd = &mut *(&raw mut g::svd);
+            svd.dungeon_topology = std::mem::zeroed();
+            svd.dungeons = std::mem::zeroed();
+            c::objects_globals_init();
+            c::monst_globals_init();
+            let flags = &mut *(&raw mut g::flags);
+            flags.initrole = game.flags.initrole;
+            flags.initrace = game.flags.initrace;
+            flags.initgend = game.flags.initgend;
+            flags.initalign = game.flags.initalign;
+            flags.female = game.flags.female.into();
+            let svp = &mut *(&raw mut g::svp);
+            svp.plname = [0; g::PL_NSIZ as usize];
+            for (to, &from) in svp.plname.iter_mut().zip(game.plname.as_bytes()) {
+                *to = from as std::ffi::c_char;
+            }
+            let context = &mut (*(&raw mut g::svc)).context;
+            context.ident = 2;
+            context.warnlevel = 1;
+            context.next_attrib_check = 600;
+            context.tribute.enabled = 1;
+            context.tribute.tributesz = size_of::<c::tribute_info>();
+            let svm = &mut *(&raw mut g::svm);
+            let mons = &*(&raw const g::mons);
+            for (vitals, mon) in svm.mvitals.iter_mut().zip(mons) {
+                vitals.mvflags = (u32::from(mon.geno) & g::G_NOCORPSE) as u8;
+            }
+            c::init_objects();
+            flags.pantheon = -1;
+            c::role_init();
+            c::init_dungeons();
+            c::init_artifacts();
+        }
+    }
+
     /// Seeds the C core and display RNG streams.
     /// C: rnd.c:init_isaac64()
     pub fn seed(&mut self, core: u64, display: u64) {
