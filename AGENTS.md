@@ -16,6 +16,11 @@ checklist and read its phase in the plan. Mark it in progress, tick it in the
 same commit that completes it, and follow the rules at the top of the
 checklist. Do not tick an item whose verification has not passed.
 
+When the port turns up a bug in upstream NetHack (code, build, data, or docs
+that disagree with the code), add it to `docs/upstream-bugs.md` in the same
+change, with its location, a reproduction, and how the port handles it. Port
+gameplay bugs faithfully; do not fix them in the Rust code.
+
 Use `just` and a Justfile for convenient target execution particularly for
 non-trivial commands. For example, no need to add a `just run` for `cargo run`
 but if there were multiple commands to run in addition to `cargo run` then a
