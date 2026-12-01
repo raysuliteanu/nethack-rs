@@ -209,6 +209,43 @@ impl GameRng {
         }
     }
 
+    /// The generator behind `stream`; C finds it by function pointer.
+    /// C: rnd.c:whichrng()
+    fn stream_mut(&mut self, stream: RngStream) -> &mut Isaac64 {
+        match stream {
+            RngStream::Core => &mut self.core,
+            RngStream::Display => &mut self.display,
+        }
+    }
+
+    /// Restarts `stream` from `seed`.
+    /// C: rnd.c:set_random()
+    /// C: rnd.c:init_isaac64()
+    pub fn set_random(&mut self, seed: u64, stream: RngStream) {
+        *self.stream_mut(stream) = Isaac64::new(&seed.to_le_bytes());
+    }
+
+    /// Seeds `stream` from the platform's seed source (C
+    /// `sys_random_seed()`).
+    /// C: rnd.c:init_random()
+    pub fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
+        self.set_random(sys_random_seed(), stream);
+    }
+
+    /// Reseeds `stream` only when the platform's seeds are unguessable
+    /// (C `has_strong_rngseed`); otherwise the seed source is not called.
+    /// C: rnd.c:reseed_random()
+    pub fn reseed_random(
+        &mut self,
+        stream: RngStream,
+        has_strong_rngseed: bool,
+        sys_random_seed: impl FnOnce() -> u64,
+    ) {
+        if has_strong_rngseed {
+            self.init_random(stream, sys_random_seed);
+        }
+    }
+
     /// Records every later core draw, like the C oracle's `RND()` trace.
     /// The display stream is not recorded, as in C.
     pub fn start_trace(&mut self) {
@@ -274,11 +311,93 @@ impl GameRng {
         total
     }
 
+    /// `0 <= rnl(x) < x`, adjusted by `luck` (C `Luck`, `u.uluck +
+    /// u.moreluck`): good luck pulls the result towards 0, bad luck towards
+    /// `x - 1`.
+    /// C: rnd.c:rnl()
+    #[track_caller]
+    pub fn rnl(&mut self, bound: i32, luck: i32) -> i32 {
+        let mut adjustment = luck;
+        if bound <= 15 {
+            // Luck / 3, rounded away from 0.
+            adjustment = (adjustment.abs() + 1) / 3 * adjustment.signum();
+        }
+        let mut result = self.core_draw(bound);
+        if adjustment != 0 && self.rn2(37 + adjustment.abs()) != 0 {
+            result -= adjustment;
+            if result < 0 {
+                result = 0;
+            } else if result >= bound {
+                result = bound - 1;
+            }
+        }
+        result
+    }
+
+    /// `1 <= rne(x) <= max(ulevel / 3, 5)`: counts consecutive `rn2(x)`
+    /// zeros. `ulevel` is the hero's experience level (C `u.ulevel`).
+    /// C: rnd.c:rne()
+    #[track_caller]
+    pub fn rne(&mut self, bound: i32, ulevel: i32) -> i32 {
+        let limit = if ulevel < 15 { 5 } else { ulevel / 3 };
+        let mut result = 1;
+        while result < limit && self.rn2(bound) == 0 {
+            result += 1;
+        }
+        result
+    }
+
+    /// Scales `i` up or down by a random factor that is usually near 1.
+    /// `ulevel` is the hero's experience level, for `rne()`.
+    /// C: rnd.c:rnz()
+    #[track_caller]
+    pub fn rnz(&mut self, i: i32, ulevel: i32) -> i32 {
+        // C computes in long, which is 64-bit on every lane.
+        let mut x = i64::from(i);
+        let mut tmp: i64 = 1000;
+        tmp += i64::from(self.rn2(1000));
+        tmp *= i64::from(self.rne(4, ulevel));
+        if self.rn2(2) != 0 {
+            x *= tmp;
+            x /= 1000;
+        } else {
+            x *= 1000;
+            x /= tmp;
+        }
+        x as i32
+    }
+
+    /// Shuffles `indices` in place (a Fisher-Yates shuffle from the end).
+    /// C: rnd.c:shuffle_int_array()
+    #[track_caller]
+    pub fn shuffle_int_array(&mut self, indices: &mut [i32]) {
+        for i in (1..indices.len()).rev() {
+            let swap = self.rn2(i as i32 + 1) as usize;
+            if swap != i {
+                indices.swap(i, swap);
+            }
+        }
+    }
+
     /// The display-only stream, which gameplay never reads.
     /// C: rnd.c:rn2_on_display_rng()
     pub fn rn2_on_display_rng(&mut self, bound: i32) -> i32 {
         modulo(self.display.next_u64(), bound)
     }
+
+    /// `1 <= rnd_on_display_rng(x) <= x` on the display-only stream.
+    /// C: rnd.c:rnd_on_display_rng()
+    pub fn rnd_on_display_rng(&mut self, bound: i32) -> i32 {
+        self.rn2_on_display_rng(bound) + 1
+    }
+}
+
+/// The two generators of `rnd.c`; C names one by passing `rn2` or
+/// `rn2_on_display_rng` to the seeding functions.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RngStream {
+    Core,
+    Display,
 }
 
 #[cfg(test)]

@@ -46,7 +46,7 @@ the linked phase before starting an item.
 ## [Phase 1: Core primitives and static data](porting-plan.md#phase-1-core-primitives-and-static-data)
 
 - [x] 1.1 Integer semantics: `rn2(i32)`, `Coordxy`/`XInt8`/`XInt16` aliases
-- [ ] 1.2 Remaining `rnd.c`: `rnl`, `rne`, `rnz`, display RNG helpers, `shuffle_int_array`
+- [x] 1.2 Remaining `rnd.c`: `rnl`, `rne`, `rnz`, display RNG helpers, `shuffle_int_array`
 - [ ] 1.3 Static tables (ADR 0006 first)
   - [ ] 1.3.1 `objects[]`
   - [ ] 1.3.2 `mons[]`

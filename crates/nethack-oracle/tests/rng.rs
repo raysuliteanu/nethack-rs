@@ -1,9 +1,9 @@
 //! `GameRng` matches C `rnd.c` (ISAAC64 seeded by `init_isaac64()`) for the
 //! core and display streams.
 
-use nethack_oracle::Oracle;
+use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::rng::GameRng;
+use nethack_rs::rng::{GameRng, RngStream};
 
 #[test]
 fn core_and_display_streams_match_c() {
@@ -39,5 +39,99 @@ fn core_and_display_streams_match_c() {
                 "{context}: display rn2"
             );
         }
+    }
+}
+
+// C `set_random()` is `staticfn`; the oracle build exports it.
+unsafe extern "C" {
+    fn set_random(seed: std::ffi::c_ulong, rng: Option<unsafe extern "C" fn(i32) -> i32>);
+}
+
+/// Sets C `Luck` (`u.uluck + u.moreluck`) and `u.ulevel`.
+fn set_hero(luck: i32, ulevel: i32) {
+    // SAFETY: the oracle owns the C globals.
+    unsafe {
+        let u = &mut *(&raw mut nethack_oracle_sys::globals::u);
+        u.uluck = luck.clamp(-10, 10) as i8;
+        u.moreluck = (luck - luck.clamp(-10, 10)) as i8;
+        u.ulevel = ulevel;
+    }
+}
+
+#[test]
+fn luck_and_exponential_rolls_match_c() {
+    let mut oracle = Oracle::new();
+    for seed in 0..20 {
+        oracle.seed(seed, seed);
+        let mut rust = GameRng::new(seed, seed);
+        rust.start_trace();
+        let (outputs, c_draws) = oracle.call(|| {
+            let mut c_out = Vec::new();
+            let mut rust_out = Vec::new();
+            for luck in -13..=13 {
+                set_hero(luck, 1);
+                for bound in (1..=40).chain([100, 1000]) {
+                    // SAFETY: the oracle owns the C RNG and globals.
+                    c_out.push(unsafe { c::rnl(bound) });
+                    rust_out.push(rust.rnl(bound, luck));
+                }
+            }
+            for ulevel in [1, 5, 14, 15, 16, 20, 29, 30] {
+                set_hero(0, ulevel);
+                for bound in 1..=6 {
+                    // SAFETY: as above.
+                    c_out.push(unsafe { c::rne(bound) });
+                    rust_out.push(rust.rne(bound, ulevel));
+                }
+                for i in [-100, 0, 1, 7, 350, 1000, 2_000_000] {
+                    // SAFETY: as above.
+                    c_out.push(unsafe { c::rnz(i) });
+                    rust_out.push(rust.rnz(i, ulevel));
+                }
+            }
+            (c_out, rust_out)
+        });
+        let (c_out, rust_out) = outputs;
+        let context = format!("seed {seed}");
+        assert_eq!(c_out, rust_out, "{context}: results");
+        assert_same_draws(&c_draws, &rust.take_trace(), &context);
+    }
+}
+
+#[test]
+fn shuffle_and_display_rolls_match_c() {
+    let mut oracle = Oracle::new();
+    for seed in 0..20 {
+        oracle.seed(seed, seed);
+        let mut rust = GameRng::new(seed, seed);
+        for count in 0..=20 {
+            let mut c_array: Vec<i32> = (0..count).collect();
+            let mut rust_array = c_array.clone();
+            // SAFETY: the array has `count` elements.
+            unsafe { c::shuffle_int_array(c_array.as_mut_ptr(), count) };
+            rust.shuffle_int_array(&mut rust_array);
+            assert_eq!(c_array, rust_array, "seed {seed}, count {count}");
+        }
+        for bound in 1..=100 {
+            // SAFETY: the oracle owns the C RNG.
+            let c_roll = unsafe { c::rnd_on_display_rng(bound) };
+            assert_eq!(c_roll, rust.rnd_on_display_rng(bound), "seed {seed}");
+        }
+    }
+}
+
+#[test]
+fn set_random_reseeds_one_stream_like_c() {
+    let mut oracle = Oracle::new();
+    oracle.seed(1, 2);
+    let mut rust = GameRng::new(1, 2);
+    // SAFETY: the oracle owns the C RNG; both are valid streams.
+    unsafe { set_random(77, Some(c::rn2_on_display_rng)) };
+    rust.set_random(77, RngStream::Display);
+    for bound in 1..=100 {
+        // SAFETY: as above.
+        let (core, display) = unsafe { (c::rn2(bound), c::rn2_on_display_rng(bound)) };
+        assert_eq!(core, rust.rn2(bound), "core stream left alone");
+        assert_eq!(display, rust.rn2_on_display_rng(bound), "display reseeded");
     }
 }
