@@ -15,15 +15,11 @@ fn new_game_state_matches_c_defaults() {
     assert_eq!(c_moves(), game.moves, "moves");
 }
 
-/// The C values that `Game::newgame` writes as constants.
+/// The C size that `Game::newgame` writes as a constant.
 #[test]
 fn newgame_constants_match_c() {
     assert_eq!(
         nethack_rs::game::TRIBUTE_INFO_C_SIZE,
         size_of::<nethack_oracle_sys::tribute_info>()
-    );
-    assert_eq!(
-        u32::from(nethack_rs::game::G_NOCORPSE),
-        nethack_oracle_sys::globals::G_NOCORPSE
     );
 }

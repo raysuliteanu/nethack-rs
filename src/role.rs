@@ -4,6 +4,10 @@
 use crate::game::Game;
 use crate::hacklib::strncmpi;
 use crate::rng::GameRng;
+use crate::tables::ids::{
+    M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
+    M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, PM_CLERIC, SPE_LIGHT,
+};
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
 
 /// No choice made (C `ROLE_NONE`).
@@ -20,22 +24,6 @@ pub const ROLE_ALIGNS: i32 = 3;
 /// The number of roles, without C's terminating entry.
 pub const NUM_ROLES: usize = 13;
 
-/// C `PM_CLERIC`.
-pub const PM_CLERIC: i16 = 337;
-/// C `msound` values (`MS_*`).
-pub const MS_LEADER: u8 = 36;
-pub const MS_NEMESIS: u8 = 37;
-/// C `mflags2` and `mflags3` bits (`monflag.h`).
-pub const M2_MALE: u64 = 0x0001_0000;
-pub const M2_FEMALE: u64 = 0x0002_0000;
-pub const M2_NEUTER: u64 = 0x0004_0000;
-pub const M2_HOSTILE: u64 = 0x0010_0000;
-pub const M2_PEACEFUL: u64 = 0x0020_0000;
-pub const M2_STALK: u64 = 0x0100_0000;
-pub const M2_NASTY: u64 = 0x0200_0000;
-pub const M3_WANTSARTI: u16 = 0x0010;
-pub const M3_WAITFORU: u16 = 0x0040;
-pub const M3_CLOSE: u16 = 0x0080;
 /// C `P_CLERIC_SPELL`: the clerical spell skill.
 pub const P_CLERIC_SPELL: i8 = 32;
 
@@ -682,7 +670,7 @@ impl Game {
         self.quest_status.godgend = u8::from(align_gtitle(&self.urole, alignment) == "goddess");
 
         if self.urole.mnum == PM_CLERIC {
-            self.objects.classes[crate::objects::SPE_LIGHT].subtyp = P_CLERIC_SPELL;
+            self.objects.classes[SPE_LIGHT as usize].subtyp = P_CLERIC_SPELL;
         }
     }
 }

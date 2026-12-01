@@ -38,3 +38,12 @@ fn tables_match_c() {
     assert_same_table("def_r_oc_syms", &c_def_r_oc_syms(), &DEF_R_OC_SYMS);
     assert_same_table("loadsyms", &c_loadsyms(), &LOADSYMS);
 }
+
+/// `src/tables/ids.rs` holds the constants of the current bindings.
+#[test]
+fn ids_match_c() {
+    assert!(
+        include_str!("../../../src/tables/ids.rs") == nethack_oracle::tables::ids_source(),
+        "src/tables/ids.rs is stale: run `just gen-tables`"
+    );
+}

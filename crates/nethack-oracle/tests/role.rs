@@ -23,33 +23,10 @@ fn role_constants_match_c() {
     assert_eq!(r::ROLE_ALIGNS as u32, g::ROLE_ALIGNS);
     assert_eq!(NUM_ROLES as u32, g::NUM_ROLES);
     // C enum types are signed or unsigned depending on the lane.
-    assert_eq!(i64::from(r::PM_CLERIC), i64::from(c::monnums_PM_CLERIC));
-    assert_eq!(i64::from(r::MS_LEADER), i64::from(c::ms_sounds_MS_LEADER));
-    assert_eq!(i64::from(r::MS_NEMESIS), i64::from(c::ms_sounds_MS_NEMESIS));
     assert_eq!(
         i64::from(r::P_CLERIC_SPELL),
         i64::from(c::p_skills_P_CLERIC_SPELL)
     );
-    let m2 = [
-        (r::M2_MALE, g::M2_MALE),
-        (r::M2_FEMALE, g::M2_FEMALE),
-        (r::M2_NEUTER, g::M2_NEUTER),
-        (r::M2_HOSTILE, g::M2_HOSTILE),
-        (r::M2_PEACEFUL, g::M2_PEACEFUL),
-        (r::M2_STALK, g::M2_STALK),
-        (r::M2_NASTY, g::M2_NASTY),
-    ];
-    for (rust, c) in m2 {
-        assert_eq!(rust, u64::from(c));
-    }
-    let m3 = [
-        (r::M3_WANTSARTI, g::M3_WANTSARTI),
-        (r::M3_WAITFORU, g::M3_WAITFORU),
-        (r::M3_CLOSE, g::M3_CLOSE),
-    ];
-    for (rust, c) in m3 {
-        assert_eq!(u32::from(rust), c);
-    }
 }
 
 /// The role options of one case.

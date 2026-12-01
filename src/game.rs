@@ -15,6 +15,7 @@ use crate::obj::ObjectStore;
 use crate::objects::ObjectTypes;
 use crate::rng::GameRng;
 use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
+use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
 /// An object's identity: C `o_id`. Objects refer to each other by id
@@ -38,9 +39,6 @@ pub struct Hero {
 /// C `sizeof(struct tribute_info)`, which C saves in the context as
 /// `tributesz` so that later versions can skip the tribute data.
 pub const TRIBUTE_INFO_C_SIZE: usize = 16;
-
-/// C `G_NOCORPSE` (`monflag.h`): the monster type leaves no corpse.
-pub const G_NOCORPSE: u16 = 0x0010;
 
 /// What the game has recorded about one monster type; the original C type
 /// is `struct mvitals`.

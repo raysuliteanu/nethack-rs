@@ -4,6 +4,10 @@
 //! edited.
 
 mod artifacts;
+/// The C enum and `#define` constants the port names (`PM_*`, object
+/// types, `M1_*`, ...), with C's names.
+#[rustfmt::skip]
+pub mod ids;
 mod monsters;
 mod objects;
 mod roles;

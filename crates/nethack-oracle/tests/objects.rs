@@ -27,36 +27,6 @@ fn object_constants_match_c() {
     for (rust, c) in classes {
         assert_eq!(rust, c as usize);
     }
-    let types = [
-        (o::HELMET, c::objects_nums_HELMET),
-        (o::HELM_OF_TELEPATHY, c::objects_nums_HELM_OF_TELEPATHY),
-        (o::CLOAK_OF_PROTECTION, c::objects_nums_CLOAK_OF_PROTECTION),
-        (
-            o::CLOAK_OF_DISPLACEMENT,
-            c::objects_nums_CLOAK_OF_DISPLACEMENT,
-        ),
-        (o::LEATHER_GLOVES, c::objects_nums_LEATHER_GLOVES),
-        (
-            o::GAUNTLETS_OF_DEXTERITY,
-            c::objects_nums_GAUNTLETS_OF_DEXTERITY,
-        ),
-        (o::SPEED_BOOTS, c::objects_nums_SPEED_BOOTS),
-        (o::LEVITATION_BOOTS, c::objects_nums_LEVITATION_BOOTS),
-        (o::POT_WATER, c::objects_nums_POT_WATER),
-        (o::SPE_LIGHT, c::objects_nums_SPE_LIGHT),
-        (o::WAN_NOTHING, c::objects_nums_WAN_NOTHING),
-        (o::DIAMOND, c::objects_nums_DIAMOND),
-        (o::SAPPHIRE, c::objects_nums_SAPPHIRE),
-        (o::EMERALD, c::objects_nums_EMERALD),
-        (o::TURQUOISE, c::objects_nums_TURQUOISE),
-        (o::AQUAMARINE, c::objects_nums_AQUAMARINE),
-        (o::FLUORITE, c::objects_nums_FLUORITE),
-        (o::LAST_REAL_GEM, c::objects_nums_LAST_REAL_GEM),
-        (o::NUM_OBJECTS, c::objects_nums_NUM_OBJECTS),
-    ];
-    for (rust, c) in types {
-        assert_eq!(rust, c as usize);
-    }
     assert_eq!(u32::from(o::NODIR), g::NODIR);
     assert_eq!(u32::from(o::IMMEDIATE), g::IMMEDIATE);
 }
@@ -94,7 +64,7 @@ fn init_objects_matches_c() {
         let c_descr_idx: Vec<i16> = objects.iter().map(|o| o.oc_descr_idx).collect();
         assert_eq!(c_descr_idx, types.descr_idx, "{context}: oc_descr_idx");
         assert!(
-            objects[..o::NUM_OBJECTS]
+            objects[..nethack_rs::tables::ids::NUM_OBJECTS as usize]
                 .iter()
                 .enumerate()
                 .all(|(otyp, o)| o.oc_name_idx as usize == otyp),

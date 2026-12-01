@@ -3,6 +3,7 @@
 //! object creation reads.
 
 use crate::rng::GameRng;
+use crate::tables::ids;
 use crate::tables::{OBJECTS, ObjectClass};
 
 /// C `enum objclass_classes` values the port uses.
@@ -19,26 +20,25 @@ pub const VENOM_CLASS: usize = 17;
 /// The number of object classes.
 pub const MAXOCLASSES: usize = 18;
 
-/// C `enum objects_nums` values the port uses.
-pub const HELMET: usize = 97;
-pub const HELM_OF_TELEPATHY: usize = 100;
-pub const CLOAK_OF_PROTECTION: usize = 146;
-pub const CLOAK_OF_DISPLACEMENT: usize = 149;
-pub const LEATHER_GLOVES: usize = 159;
-pub const GAUNTLETS_OF_DEXTERITY: usize = 162;
-pub const SPEED_BOOTS: usize = 166;
-pub const LEVITATION_BOOTS: usize = 172;
-pub const POT_WATER: usize = 322;
-pub const SPE_LIGHT: usize = 372;
-pub const WAN_NOTHING: usize = 416;
-pub const DIAMOND: usize = 440;
-pub const SAPPHIRE: usize = 443;
-pub const EMERALD: usize = 445;
-pub const TURQUOISE: usize = 446;
-pub const AQUAMARINE: usize = 448;
-pub const FLUORITE: usize = 457;
-pub const LAST_REAL_GEM: usize = 460;
-pub const NUM_OBJECTS: usize = 481;
+/// The object types this file names, as indexes into `objects[]`.
+const NUM_OBJECTS: usize = ids::NUM_OBJECTS as usize;
+const AQUAMARINE: usize = ids::AQUAMARINE as usize;
+const CLOAK_OF_DISPLACEMENT: usize = ids::CLOAK_OF_DISPLACEMENT as usize;
+const CLOAK_OF_PROTECTION: usize = ids::CLOAK_OF_PROTECTION as usize;
+const DIAMOND: usize = ids::DIAMOND as usize;
+const EMERALD: usize = ids::EMERALD as usize;
+const FLUORITE: usize = ids::FLUORITE as usize;
+const GAUNTLETS_OF_DEXTERITY: usize = ids::GAUNTLETS_OF_DEXTERITY as usize;
+const HELM_OF_TELEPATHY: usize = ids::HELM_OF_TELEPATHY as usize;
+const HELMET: usize = ids::HELMET as usize;
+const LAST_REAL_GEM: usize = ids::LAST_REAL_GEM as usize;
+const LEATHER_GLOVES: usize = ids::LEATHER_GLOVES as usize;
+const LEVITATION_BOOTS: usize = ids::LEVITATION_BOOTS as usize;
+const POT_WATER: usize = ids::POT_WATER as usize;
+const SAPPHIRE: usize = ids::SAPPHIRE as usize;
+const SPEED_BOOTS: usize = ids::SPEED_BOOTS as usize;
+const TURQUOISE: usize = ids::TURQUOISE as usize;
+const WAN_NOTHING: usize = ids::WAN_NOTHING as usize;
 
 /// C `oc_dir` values (`objclass.h`).
 pub const NODIR: u8 = 1;

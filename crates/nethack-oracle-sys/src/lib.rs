@@ -26,6 +26,11 @@
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
+/// The generated source of the bindings and of [`globals`], which
+/// `just gen-tables` reads the C enum and `#define` constants from.
+pub const BINDINGS_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+pub const GLOBALS_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/globals.rs"));
+
 /// Claims the C engine for the calling test.
 ///
 /// # Panics
