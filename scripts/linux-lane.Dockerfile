@@ -17,6 +17,23 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     && cd /tmp && rustup toolchain install && rustup show active-toolchain \
     && rm /tmp/rust-toolchain.toml
 
+# cargo-nextest runs each oracle test in its own process. Pinned release
+# binaries, checked against the digests GitHub publishes for them.
+ARG NEXTEST_VERSION=0.9.133
+RUN set -eu; \
+    case "$(uname -m)" in \
+        aarch64) sha=8e4d241c78f9cbf5ca8597b13004f0441c18af484ea105b8f83b44a716c82d3d ;; \
+        x86_64) sha=a9f992321e8759818400d93abb9477b4b11422d18d216e8d208505bd73454103 ;; \
+        *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    archive="cargo-nextest-${NEXTEST_VERSION}-$(uname -m)-unknown-linux-gnu.tar.gz"; \
+    curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/$archive" \
+        "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/$archive"; \
+    echo "$sha  /tmp/$archive" | sha256sum -c -; \
+    tar -xzf "/tmp/$archive" -C "$CARGO_HOME/bin"; \
+    rm "/tmp/$archive"; \
+    "$CARGO_HOME/bin/cargo-nextest" nextest --version
+
 # The repository is bind-mounted; the reference checkout and builds live in
 # their own volume so Linux worktrees never touch the host's.
 RUN git config --global --add safe.directory '*'

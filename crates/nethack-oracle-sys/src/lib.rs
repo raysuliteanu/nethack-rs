@@ -3,7 +3,9 @@
 //! shipped binary must never link the C engine (ADR 0001).
 //!
 //! libnh keeps its state in C globals and cannot be re-initialized, so a test
-//! that drives C must have its process to itself.
+//! that drives C must have its process to itself: it calls [`claim_process`]
+//! first, and the tests run under `cargo nextest`, which gives each test its
+//! own process (`just oracle-test`).
 //!
 //! The bindings cover every item declared in NetHack's `include/` headers,
 //! generated with the `-D` flags libnh was compiled with, so their struct
@@ -22,6 +24,23 @@
 )]
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+
+/// Claims the C engine for the calling test.
+///
+/// # Panics
+///
+/// If another test in this process has claimed it, as happens when several
+/// oracle tests run as threads under `cargo test`: they would share and
+/// corrupt one set of C globals.
+pub fn claim_process() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static CLAIMED: AtomicBool = AtomicBool::new(false);
+    assert!(
+        !CLAIMED.swap(true, Ordering::SeqCst),
+        "two oracle tests share one process; run them with `just oracle-test` (cargo nextest)"
+    );
+}
 
 /// C global variables. They are kept apart from the types and functions
 /// because generated struct helpers have parameters named like some globals.

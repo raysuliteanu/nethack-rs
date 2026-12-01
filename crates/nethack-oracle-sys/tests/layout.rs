@@ -102,6 +102,7 @@ fn rust_size(name: &str) -> Option<u8> {
 
 #[test]
 fn bindings_match_libnh_critical_sizes() {
+    nethack_oracle_sys::claim_process();
     // SAFETY: get_critical_size_count() returns the length of the C array
     // critical_sizes[], which is initialized at load time and never written.
     let entries = unsafe {

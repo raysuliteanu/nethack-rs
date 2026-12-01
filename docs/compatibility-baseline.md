@@ -172,7 +172,12 @@ it adds `oracle/libnh_services.c` (the Unix services that the stable
 Lua 5.4.8 archive as `nethack-rs`; its objects are identical to libnh's own
 Lua build. `NETHACK_LIBNH_DIR` and `NETHACK_LUA_DIR` override the archive
 locations. The C engine keeps its state in globals that cannot be reset, so
-each test that drives C needs a process to itself.
+each test that drives C needs a process to itself. `just oracle-test` runs
+the tests with `cargo nextest`, which starts one process per test, and every
+oracle test calls `claim_process()` first, which panics if a second test
+reaches C in the same process (as under plain `cargo test`). nextest must be
+installed on the host (`cargo install --locked cargo-nextest`); the Linux lane
+image pins a release binary and checks its published SHA-256.
 
 The crate's bindings come from bindgen over `hack.h` at build time and cover
 every item declared in NetHack's `include/` headers, with C names. C globals
