@@ -55,7 +55,7 @@ the linked phase before starting an item.
 - [x] 1.5 `decl.c` state groups in `Game`: `flags`, `iflags`, `context`, `moves`
 - [x] 1.6 Id allocation: `next_ident()`
 - [x] 1.7 Reproduce each lane's `qsort()` order for tied comparisons (UB-002, ADR first)
-- [ ] 1.exit Every table entry matches C; `rnd.c` fully covered (awaiting x86-64 CI)
+- [x] 1.exit Every table entry matches C; `rnd.c` fully covered
 
 ## [Phase 2: New-game prelude](porting-plan.md#phase-2-new-game-prelude)
 
