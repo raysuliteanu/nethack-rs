@@ -81,9 +81,10 @@ fn generate_bindings(libnh_dir: &Path, cflags: &Path, out_dir: &Path) {
             regex_escape(&include_dir.display().to_string())
         ));
 
-    // C globals go in a module of their own: Rust forbids a parameter named
-    // like a static in scope, and generated helpers have parameters such as
-    // `flags` (struct rm) that collide with globals such as `flags`.
+    // C globals go in a module of their own, with the `#define` constants
+    // (bindgen treats those as variables too): Rust forbids a parameter named
+    // like a static or const in scope, and generated helpers have parameters
+    // such as `flags` (struct rm) that collide with globals such as `flags`.
     builder
         .clone()
         .blocklist_var(".*")

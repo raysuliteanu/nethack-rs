@@ -1,3 +1,19 @@
+diff --git a/include/config.h b/include/config.h
+index e266ad0..d099376 100644
+--- a/include/config.h
++++ b/include/config.h
+@@ -286,6 +286,11 @@
+ # endif
+ #endif
+ 
++/* nethack-rs oracle: tests call file-local functions in-process. */
++#if defined(LIBNH) && !defined(NONOSTATICFN) && !defined(NOSTATICFN)
++# define NOSTATICFN
++#endif
++
+ #ifdef NONOSTATICFN
+ # define staticfn static
+ #else
 diff --git a/src/dungeon.c b/src/dungeon.c
 index 89afa00..71ea6bb 100644
 --- a/src/dungeon.c

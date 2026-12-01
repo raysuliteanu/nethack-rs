@@ -7,6 +7,10 @@ pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
 /// C `ROOMOFFSET`: `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
 pub(crate) const ROOM_OFFSET: u8 = 3;
+/// C `LA_UP` and `LA_DOWN`: a stairway's direction, which C stores in the
+/// location's flags (`rm.ladder`, the same bits as `rm.doormask`).
+const LA_UP: u8 = 1;
+const LA_DOWN: u8 = 2;
 /// C `MAXNROFROOMS`.
 pub(crate) const MAX_ROOMS: usize = 40;
 /// C `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]`, so subroom `i`
@@ -67,6 +71,52 @@ pub enum Terrain {
 }
 
 impl Terrain {
+    /// Every location type, in C value order.
+    const ALL: [Self; 37] = [
+        Self::Stone,
+        Self::VerticalWall,
+        Self::HorizontalWall,
+        Self::TopLeftCorner,
+        Self::TopRightCorner,
+        Self::BottomLeftCorner,
+        Self::BottomRightCorner,
+        Self::CrossWall,
+        Self::TUpWall,
+        Self::TDownWall,
+        Self::TLeftWall,
+        Self::TRightWall,
+        Self::DrawbridgeWall,
+        Self::Tree,
+        Self::SecretDoor,
+        Self::SecretCorridor,
+        Self::Pool,
+        Self::Moat,
+        Self::Water,
+        Self::DrawbridgeUp,
+        Self::LavaPool,
+        Self::LavaWall,
+        Self::IronBars,
+        Self::Door,
+        Self::Corridor,
+        Self::Room,
+        Self::Stairs,
+        Self::Ladder,
+        Self::Fountain,
+        Self::Throne,
+        Self::Sink,
+        Self::Grave,
+        Self::Altar,
+        Self::Ice,
+        Self::DrawbridgeDown,
+        Self::Air,
+        Self::Cloud,
+    ];
+
+    /// The location type with C value `value`, if there is one.
+    pub fn from_c(value: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(value)).copied()
+    }
+
     /// C `IS_WALL`: every wall shape, corner and T-wall, but not stone.
     pub fn is_wall(self) -> bool {
         self != Self::Stone && self <= Self::DrawbridgeWall
@@ -379,6 +429,7 @@ impl Level {
             .cell_mut(position)
             .expect("stair position is in bounds");
         cell.terrain = Terrain::Stairs;
+        cell.doormask = if up { LA_UP } else { LA_DOWN };
         debug_assert!(dungeon_levels >= 1);
     }
 
@@ -534,7 +585,9 @@ mod tests {
         ];
         for (terrain, value) in expected {
             assert_eq!(terrain as u8, value, "{terrain:?}");
+            assert_eq!(Terrain::from_c(value), Some(terrain));
         }
+        assert_eq!(Terrain::from_c(expected.len() as u8), None);
     }
 
     #[test]

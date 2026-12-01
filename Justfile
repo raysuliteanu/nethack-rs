@@ -27,11 +27,11 @@ oracle-smoke:
 oracle-lib: reference-lua
     ./scripts/build-shim-oracle.sh
 
-# Lint and run the in-process oracle tests, one process per test
-# (cargo-nextest; C globals cannot be reset between tests).
+# Lint and run the in-process oracle tests (crates/nethack-oracle*), one
+# process per test (cargo-nextest; C globals cannot be reset between tests).
 oracle-test: oracle-lib
-    cargo clippy -p nethack-oracle-sys --all-targets -- -D warnings
-    cargo nextest run -p nethack-oracle-sys --all-targets
+    cargo clippy -p nethack-oracle-sys -p nethack-oracle --all-targets -- -D warnings
+    cargo nextest run -p nethack-oracle-sys -p nethack-oracle --all-targets
 
 # Compare C and Rust dungeon init (RNG trace, topology) for seeds, default 1.
 dungeon-compare *seeds:

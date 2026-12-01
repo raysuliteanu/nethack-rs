@@ -144,8 +144,11 @@ text, glyph, and completion event types and compares the complete traces
 without normalization. Artifacts are written under `reference/oracle/`.
 
 `oracle/patches/0001-oracle-libnh-compat.patch` is applied only to the shim
-worktree. It adds the test-only seed override and removes a duplicate
-`after_opt_showpaths` definition. The driver changes into the playground itself
+worktree. It adds the test-only seed override, removes a duplicate
+`after_opt_showpaths` definition, and defines `NOSTATICFN` in libnh builds
+so that `staticfn` functions are external and in-process tests can call
+them. The Linux hints already define it (`CRASHREPORT` turns it on), so this
+changes only macOS, and only symbol visibility. The driver changes into the playground itself
 because `SHIM_GRAPHICS` disables upstream `CHDIR`. Additional driver/build
 workarounds cover the stable libnh archive's missing Unix services and link
 inputs; none modifies the pristine reference checkout.
@@ -153,7 +156,9 @@ inputs; none modifies the pristine reference checkout.
 `oracle/patches/0002-oracle-rng-trace.patch` adds the RNG trace. Macros in
 `extern.h` route `rn2`, `rnl`, `rnd`, `d`, `rne` and `rnz` through wrapper
 functions that record `__func__`, so each argument is still evaluated once
-and the caller is recorded without unsequenced side effects. Each oracle
+and the caller is recorded without unsequenced side effects. In-process
+tests set `nhrs_rng_trace_hook` to receive the same draws as calls instead of
+file lines. Each oracle
 build restores the files the patches touch to the pinned commit, then applies
 every patch in `oracle/patches/` in order.
 
@@ -193,6 +198,24 @@ A test compares the generated sizes with libnh's own `critical_sizes[]`
 (`version.c`), the `sizeof` values a save file header records, truncated to
 one byte as C stores them. That table covers saved structs only; the shared
 flags file is what keeps unsaved ones such as `iflags` in step.
+
+`crates/nethack-oracle` is the test harness on top of the bindings. A test
+copies a Rust `Game` into the C globals (`Oracle::load_game`: dungeon level
+counts, `svl.level.locations`, `svr.rooms`, `gs.subrooms`, `gs.stairs` and
+`u`), seeds both C RNG streams, runs one C function under `Oracle::call`,
+which collects its draws through the trace hook, runs the Rust port from the
+same state, and compares with `assert_same_draws` and `assert_same_level`.
+They report the first differing draw, with the C function and the Rust call
+site, and the first differing cell, room or stairway. Only state the port
+models is mapped; the rest of a Rust `Level` (rectangles, doors, objects,
+`smeq`) is not compared yet. `Cell::occupied` is not compared either: C
+computes `occupied()` from traps and terrain instead of storing it.
+Functions that C declares `staticfn` have hand-written declarations in
+`nethack_oracle::staticfn`.
+
+`generate_stairs_matches_c` compares C `generate_stairs()` with the port
+for three room layouts, the first, second and bottom levels of the Dungeons
+of Doom, and 50 seeds each.
 
 ## Save and bones files
 

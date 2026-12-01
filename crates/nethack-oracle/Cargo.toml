@@ -1,0 +1,11 @@
+[package]
+name = "nethack-oracle"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "Test-only harness comparing nethack-rs with the C engine in-process"
+publish = false
+
+[dependencies]
+nethack-oracle-sys = { path = "../nethack-oracle-sys" }
+nethack-rs = { path = "../.." }

@@ -29,7 +29,7 @@ the linked phase before starting an item.
   - [x] 0.1.1 Patched libnh as a test-only static library
   - [x] 0.1.2 `bindgen` bindings for the needed C headers
   - [x] 0.1.3 One process per oracle test (`cargo nextest`)
-  - [ ] 0.1.4 Helpers to set up C state from `Game`, call C, compare state and RNG trace
+  - [x] 0.1.4 Helpers to set up C state from `Game`, call C, compare state and RNG trace
   - [ ] 0.1.5 Existing hard-coded C vectors come from the harness
 - [ ] 0.2 Level comparison
   - [ ] 0.2.1 `dump_level` oracle hook (patch 0003)

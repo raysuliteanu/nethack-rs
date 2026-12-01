@@ -10,7 +10,8 @@
 //! The bindings cover every item declared in NetHack's `include/` headers,
 //! generated with the `-D` flags libnh was compiled with, so their struct
 //! layouts are libnh's. C names are kept as they are. C global variables
-//! (`u`, `flags`, `svl`, ...) are in [`globals`].
+//! (`u`, `flags`, `svl`, ...) and `#define` constants (`COLNO`, ...) are in
+//! [`globals`].
 //!
 //! A call from Rust to a traced RNG function (`rn2`, `rnd`, ...) bypasses the
 //! trace macro, so the oracle RNG trace names the previous traced caller, or
@@ -42,8 +43,9 @@ pub fn claim_process() {
     );
 }
 
-/// C global variables. They are kept apart from the types and functions
-/// because generated struct helpers have parameters named like some globals.
+/// C global variables and `#define` constants. They are kept apart from the
+/// types and functions because generated struct helpers have parameters
+/// named like some of them.
 pub mod globals {
     use super::*;
 

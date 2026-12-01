@@ -19,4 +19,4 @@ thiserror = "2.0.21"
 # The root package stays the default member, so `just check` and the shipped
 # binary never build the test-only oracle crate.
 [workspace]
-members = ["crates/nethack-oracle-sys"]
+members = ["crates/nethack-oracle", "crates/nethack-oracle-sys"]
