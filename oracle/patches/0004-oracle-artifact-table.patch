@@ -1,0 +1,21 @@
+diff --git a/src/artifact.c b/src/artifact.c
+index 8abe196..e037679 100644
+--- a/src/artifact.c
++++ b/src/artifact.c
+@@ -7,6 +7,16 @@
+ #include "artifact.h"
+ #include "artilist.h"
+ 
++/* nethack-rs oracle: artilist[] is static; tests read it through this. */
++const struct artifact *nhrs_artilist(int *);
++
++const struct artifact *
++nhrs_artilist(int *count)
++{
++    *count = (int) SIZE(artilist);
++    return artilist;
++}
++
+ #ifndef SFCTOOL
+ 
+ /*

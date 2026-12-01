@@ -2,8 +2,15 @@
 //! (ADR 0006). A failure means `src/tables/` is stale or was edited: run
 //! `just gen-tables`.
 
-use nethack_oracle::tables::{c_monsters, c_objects, load_compiled_tables};
-use nethack_rs::tables::{MONSTERS, OBJECTS};
+use nethack_oracle::tables::{
+    c_aligns, c_artifacts, c_def_monsyms, c_def_oc_syms, c_def_r_oc_syms, c_def_warnsyms,
+    c_defsyms, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles,
+    load_compiled_tables,
+};
+use nethack_rs::tables::{
+    ALIGNS, ARTIFACTS, DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, GENDERS,
+    LOADSYMS, MONSTERS, OBJECTS, RACES, ROLES,
+};
 
 /// Compares one table entry by entry, naming the first entry that differs.
 fn assert_same_table<T: PartialEq + std::fmt::Debug>(name: &str, c: &[T], rust: &[T]) {
@@ -19,4 +26,15 @@ fn tables_match_c() {
     load_compiled_tables();
     assert_same_table("objects", &c_objects(), &OBJECTS);
     assert_same_table("mons", &c_monsters(), &MONSTERS);
+    assert_same_table("artilist", &c_artifacts(), &ARTIFACTS);
+    assert_same_table("roles", &c_roles(), &ROLES);
+    assert_same_table("races", &c_races(), &RACES);
+    assert_same_table("genders", &c_genders(), &GENDERS);
+    assert_same_table("aligns", &c_aligns(), &ALIGNS);
+    assert_same_table("defsyms", &c_defsyms(), &DEFSYMS);
+    assert_same_table("def_oc_syms", &c_def_oc_syms(), &DEF_OC_SYMS);
+    assert_same_table("def_monsyms", &c_def_monsyms(), &DEF_MONSYMS);
+    assert_same_table("def_warnsyms", &c_def_warnsyms(), &DEF_WARNSYMS);
+    assert_same_table("def_r_oc_syms", &c_def_r_oc_syms(), &DEF_R_OC_SYMS);
+    assert_same_table("loadsyms", &c_loadsyms(), &LOADSYMS);
 }

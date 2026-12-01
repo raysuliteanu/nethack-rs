@@ -8,7 +8,25 @@ use std::ffi::{CStr, c_char};
 
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::tables::{Attack, MonsterType, ObjectClass};
+use nethack_rs::tables::{
+    Align, Artifact, Attack, ClassSymbol, Gender, MonsterType, ObjectClass, Race, Role,
+    RoleAdvance, RoleName, SymbolDef, SymbolParse,
+};
+
+// Tables that no header declares, or declares without a size.
+unsafe extern "C" {
+    // Added by oracle/patches/0004-oracle-artifact-table.patch.
+    fn nhrs_artilist(count: *mut std::ffi::c_int) -> *const c::artifact;
+    static loadsyms: [c::symparse; 0];
+    static def_r_oc_syms: [c::uchar; c::objclass_classes_MAXOCLASSES as usize];
+}
+
+/// `count` entries of a C array declared with no size.
+fn c_array<T>(first: *const T, count: usize) -> &'static [T] {
+    // SAFETY: each caller passes an array that C defines with `count`
+    // initialized entries and never frees.
+    unsafe { std::slice::from_raw_parts(first, count) }
+}
 
 /// Claims the C engine and fills its tables as C startup does, with the
 /// global-state steps of `early_init()` and nothing after them, so the
@@ -107,12 +125,7 @@ pub fn c_monsters() -> Vec<MonsterType> {
             mr: m.mr,
             alignment: m.maligntyp,
             geno: m.geno,
-            attacks: m.mattk.map(|a| Attack {
-                aatyp: a.aatyp,
-                adtyp: a.adtyp,
-                damn: a.damn,
-                damd: a.damd,
-            }),
+            attacks: m.mattk.each_ref().map(attack),
             corpse_weight: m.cwt,
             corpse_nutrition: m.cnutrit,
             sound: m.msound,
@@ -124,6 +137,238 @@ pub fn c_monsters() -> Vec<MonsterType> {
             flags3: m.mflags3,
             difficulty: m.difficulty,
             color: m.mcolor,
+        })
+        .collect()
+}
+
+fn attack(a: &c::attack) -> Attack {
+    Attack {
+        aatyp: a.aatyp,
+        adtyp: a.adtyp,
+        damn: a.damn,
+        damd: a.damd,
+    }
+}
+
+fn role_name(name: &c::RoleName) -> RoleName {
+    RoleName {
+        male: c_string(name.m),
+        female: c_string(name.f),
+    }
+}
+
+fn advance(a: &c::RoleAdvance) -> RoleAdvance {
+    RoleAdvance {
+        infix: a.infix,
+        inrnd: a.inrnd,
+        lofix: a.lofix,
+        lornd: a.lornd,
+        hifix: a.hifix,
+        hirnd: a.hirnd,
+    }
+}
+
+/// C `roles[]`: `NUM_ROLES` roles and the empty terminator.
+pub fn c_roles() -> Vec<Role> {
+    // role.c defines roles[NUM_ROLES + 1].
+    let roles = c_array(
+        (&raw const g::roles).cast::<c::Role>(),
+        g::NUM_ROLES as usize + 1,
+    );
+    roles
+        .iter()
+        .map(|r| Role {
+            name: role_name(&r.name),
+            rank: r.rank.each_ref().map(role_name),
+            lgod: c_string(r.lgod),
+            ngod: c_string(r.ngod),
+            cgod: c_string(r.cgod),
+            filecode: c_string(r.filecode),
+            homebase: c_string(r.homebase),
+            intermed: c_string(r.intermed),
+            mnum: r.mnum,
+            petnum: r.petnum,
+            ldrnum: r.ldrnum,
+            guardnum: r.guardnum,
+            neminum: r.neminum,
+            enemy1num: r.enemy1num,
+            enemy2num: r.enemy2num,
+            enemy1sym: c_char_value(r.enemy1sym),
+            enemy2sym: c_char_value(r.enemy2sym),
+            questarti: r.questarti,
+            allow: r.allow,
+            attrbase: r.attrbase,
+            attrdist: r.attrdist,
+            hpadv: advance(&r.hpadv),
+            enadv: advance(&r.enadv),
+            xlev: r.xlev,
+            initrecord: r.initrecord,
+            spelbase: r.spelbase,
+            spelheal: r.spelheal,
+            spelshld: r.spelshld,
+            spelarmr: r.spelarmr,
+            spelstat: r.spelstat,
+            spelspec: r.spelspec,
+            spelsbon: r.spelsbon,
+        })
+        .collect()
+}
+
+/// C `races[]`: `NUM_RACES` races and the empty terminator.
+pub fn c_races() -> Vec<Race> {
+    // role.c defines races[NUM_RACES + 1].
+    let races = c_array(
+        (&raw const g::races).cast::<c::Race>(),
+        g::NUM_RACES as usize + 1,
+    );
+    races
+        .iter()
+        .map(|r| Race {
+            noun: c_string(r.noun),
+            adj: c_string(r.adj),
+            coll: c_string(r.coll),
+            filecode: c_string(r.filecode),
+            individual: role_name(&r.individual),
+            mnum: r.mnum,
+            mummynum: r.mummynum,
+            zombienum: r.zombienum,
+            allow: r.allow,
+            selfmask: r.selfmask,
+            lovemask: r.lovemask,
+            hatemask: r.hatemask,
+            attrmin: r.attrmin,
+            attrmax: r.attrmax,
+            hpadv: advance(&r.hpadv),
+            enadv: advance(&r.enadv),
+        })
+        .collect()
+}
+
+/// C `genders[]`: role.c defines four, the last for pronouns only.
+pub fn c_genders() -> Vec<Gender> {
+    let genders = c_array((&raw const g::genders).cast::<c::Gender>(), 4);
+    genders
+        .iter()
+        .map(|gender| Gender {
+            adj: c_string(gender.adj),
+            he: c_string(gender.he),
+            him: c_string(gender.him),
+            his: c_string(gender.his),
+            filecode: c_string(gender.filecode),
+            allow: gender.allow,
+        })
+        .collect()
+}
+
+/// C `aligns[]`: role.c defines four, the last unaligned.
+pub fn c_aligns() -> Vec<Align> {
+    let aligns = c_array((&raw const g::aligns).cast::<c::Align>(), 4);
+    aligns
+        .iter()
+        .map(|align| Align {
+            noun: c_string(align.noun),
+            adj: c_string(align.adj),
+            filecode: c_string(align.filecode),
+            allow: align.allow,
+            value: align.value,
+        })
+        .collect()
+}
+
+/// C `artilist[]` as compiled, before `init_artifacts()` changes it.
+pub fn c_artifacts() -> Vec<Artifact> {
+    let mut count = 0;
+    // SAFETY: the accessor returns artilist and its length.
+    let artifacts = c_array(unsafe { nhrs_artilist(&mut count) }, count as usize);
+    artifacts
+        .iter()
+        .map(|a| Artifact {
+            otyp: a.otyp,
+            name: c_string(a.name),
+            spfx: a.spfx,
+            cspfx: a.cspfx,
+            mtype: a.mtype,
+            attk: attack(&a.attk),
+            defn: attack(&a.defn),
+            cary: attack(&a.cary),
+            inv_prop: a.inv_prop,
+            alignment: a.alignment,
+            role: a.role,
+            race: a.race,
+            gen_spe: a.gen_spe,
+            gift_value: a.gift_value,
+            cost: a.cost,
+            acolor: c_char_value(a.acolor),
+        })
+        .collect()
+}
+
+fn class_symbols(table: &[c::class_sym]) -> Vec<ClassSymbol> {
+    table
+        .iter()
+        .map(|s| ClassSymbol {
+            sym: c_char_value(s.sym),
+            name: c_string(s.name),
+            explain: c_string(s.explain),
+        })
+        .collect()
+}
+
+fn symbol_defs(table: &[c::symdef]) -> Vec<SymbolDef> {
+    table
+        .iter()
+        .map(|s| SymbolDef {
+            sym: s.sym,
+            explanation: c_string(s.explanation),
+            color: s.color,
+        })
+        .collect()
+}
+
+/// C `defsyms[]`.
+pub fn c_defsyms() -> Vec<SymbolDef> {
+    // SAFETY: a constant table.
+    symbol_defs(unsafe { &*(&raw const g::defsyms) })
+}
+
+/// C `def_warnsyms[]`.
+pub fn c_def_warnsyms() -> Vec<SymbolDef> {
+    // SAFETY: a constant table.
+    symbol_defs(unsafe { &*(&raw const g::def_warnsyms) })
+}
+
+/// C `def_oc_syms[]`.
+pub fn c_def_oc_syms() -> Vec<ClassSymbol> {
+    // SAFETY: a constant table.
+    class_symbols(unsafe { &*(&raw const g::def_oc_syms) })
+}
+
+/// C `def_monsyms[]`.
+pub fn c_def_monsyms() -> Vec<ClassSymbol> {
+    // SAFETY: a constant table.
+    class_symbols(unsafe { &*(&raw const g::def_monsyms) })
+}
+
+/// C `def_r_oc_syms[]`: the Rogue level's object class symbols.
+pub fn c_def_r_oc_syms() -> Vec<u8> {
+    // SAFETY: a constant table.
+    unsafe { (*(&raw const def_r_oc_syms)).to_vec() }
+}
+
+/// C `loadsyms[]`, up to and including its null-named fence post.
+pub fn c_loadsyms() -> Vec<SymbolParse> {
+    let first = (&raw const loadsyms).cast::<c::symparse>();
+    let mut count = 0;
+    // SAFETY: the table ends with an entry whose name is null.
+    while !unsafe { (*first.add(count)).name }.is_null() {
+        count += 1;
+    }
+    c_array(first, count + 1)
+        .iter()
+        .map(|s| SymbolParse {
+            range: s.range as i32,
+            idx: s.idx,
+            name: c_string(s.name),
         })
         .collect()
 }

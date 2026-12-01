@@ -3,11 +3,17 @@
 //! by hand; the data modules are written by `just gen-tables` and must not be
 //! edited.
 
+mod artifacts;
 mod monsters;
 mod objects;
+mod roles;
+mod symbols;
 
+pub use artifacts::ARTIFACTS;
 pub use monsters::MONSTERS;
 pub use objects::OBJECTS;
+pub use roles::{ALIGNS, GENDERS, RACES, ROLES};
+pub use symbols::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, LOADSYMS};
 
 /// One object type's compiled-in properties: an entry of C `objects[]` as
 /// `objects_globals_init()` sets it, with its names from `obj_descr[]`. The
@@ -131,4 +137,178 @@ pub struct MonsterType {
     pub difficulty: u8,
     /// C `mcolor`.
     pub color: u8,
+}
+
+/// A name with an optional female form; the original C type is
+/// `struct RoleName`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RoleName {
+    /// C `m`: the name for a male character.
+    pub male: Option<&'static str>,
+    /// C `f`: the name for a female character, if different.
+    pub female: Option<&'static str>,
+}
+
+/// Hit point or energy advancement; the original C type is
+/// `struct RoleAdvance`. Each pair is a fixed amount and a random amount.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RoleAdvance {
+    /// C `infix`, `inrnd`: at character creation.
+    pub infix: i16,
+    pub inrnd: i16,
+    /// C `lofix`, `lornd`: per level below the role's `xlev`.
+    pub lofix: i16,
+    pub lornd: i16,
+    /// C `hifix`, `hirnd`: per level from `xlev` on.
+    pub hifix: i16,
+    pub hirnd: i16,
+}
+
+/// A role (class); an entry of C `roles[]`, the original C type
+/// `struct Role`. The last entry is C's empty terminator.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Role {
+    pub name: RoleName,
+    /// Titles for each band of experience levels.
+    pub rank: [RoleName; 9],
+    /// C `lgod`, `ngod`, `cgod`: the lawful, neutral and chaotic gods.
+    pub lgod: Option<&'static str>,
+    pub ngod: Option<&'static str>,
+    pub cgod: Option<&'static str>,
+    pub filecode: Option<&'static str>,
+    /// The quest leader's home.
+    pub homebase: Option<&'static str>,
+    /// The quest's intermediate goal.
+    pub intermed: Option<&'static str>,
+    /// C `mnum`, `petnum`, `ldrnum`, `guardnum`, `neminum`, `enemy1num`,
+    /// `enemy2num`: monster indices (`PM_*`, or `NON_PM`).
+    pub mnum: i16,
+    pub petnum: i16,
+    pub ldrnum: i16,
+    pub guardnum: i16,
+    pub neminum: i16,
+    pub enemy1num: i16,
+    pub enemy2num: i16,
+    /// C `enemy1sym`, `enemy2sym`: quest enemy classes (`S_*`).
+    pub enemy1sym: i8,
+    pub enemy2sym: i8,
+    /// C `questarti`: the quest artifact (`ART_*`).
+    pub questarti: i16,
+    /// C `allow`: the allowed races, genders and alignments (`ROLE_*`).
+    pub allow: i16,
+    pub attrbase: [i16; 6],
+    pub attrdist: [i16; 6],
+    pub hpadv: RoleAdvance,
+    pub enadv: RoleAdvance,
+    pub xlev: i16,
+    pub initrecord: i16,
+    pub spelbase: i32,
+    pub spelheal: i32,
+    pub spelshld: i32,
+    pub spelarmr: i32,
+    pub spelstat: i32,
+    pub spelspec: i32,
+    pub spelsbon: i32,
+}
+
+/// A race; an entry of C `races[]`, the original C type `struct Race`. The
+/// last entry is C's empty terminator.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Race {
+    pub noun: Option<&'static str>,
+    pub adj: Option<&'static str>,
+    /// C `coll`: the collective noun.
+    pub coll: Option<&'static str>,
+    pub filecode: Option<&'static str>,
+    pub individual: RoleName,
+    pub mnum: i16,
+    pub mummynum: i16,
+    pub zombienum: i16,
+    pub allow: i16,
+    pub selfmask: i16,
+    pub lovemask: i16,
+    pub hatemask: i16,
+    pub attrmin: [i16; 6],
+    pub attrmax: [i16; 6],
+    pub hpadv: RoleAdvance,
+    pub enadv: RoleAdvance,
+}
+
+/// A gender; an entry of C `genders[]`, the original C type
+/// `struct Gender`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Gender {
+    pub adj: Option<&'static str>,
+    pub he: Option<&'static str>,
+    pub him: Option<&'static str>,
+    pub his: Option<&'static str>,
+    pub filecode: Option<&'static str>,
+    pub allow: i16,
+}
+
+/// An alignment; an entry of C `aligns[]`, the original C type
+/// `struct Align`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Align {
+    pub noun: Option<&'static str>,
+    pub adj: Option<&'static str>,
+    pub filecode: Option<&'static str>,
+    pub allow: i16,
+    /// C `value`: the `A_*` alignment value.
+    pub value: i8,
+}
+
+/// An artifact as compiled in C `artilist[]`; the original C type is
+/// `struct artifact`. Entry 0 and the last entry are C's dummy entries.
+/// `init_artifacts()` changes a few entries for each game.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Artifact {
+    pub otyp: i16,
+    pub name: Option<&'static str>,
+    /// C `spfx`, `cspfx`: special effects when wielded or worn, and when
+    /// carried (`SPFX_*`); C `unsigned long`, 64-bit on every lane.
+    pub spfx: u64,
+    pub cspfx: u64,
+    /// C `mtype`: the monster type, class or flag it targets.
+    pub mtype: u64,
+    /// C `attk`, `defn`, `cary`: attack, defense when wielded, defense when
+    /// carried.
+    pub attk: Attack,
+    pub defn: Attack,
+    pub cary: Attack,
+    pub inv_prop: u8,
+    pub alignment: i8,
+    pub role: i16,
+    pub race: i16,
+    pub gen_spe: i8,
+    pub gift_value: u8,
+    /// C `long`, 64-bit on every lane.
+    pub cost: i64,
+    pub acolor: i8,
+}
+
+/// A class symbol; the original C type is `struct class_sym`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ClassSymbol {
+    pub sym: i8,
+    pub name: Option<&'static str>,
+    pub explain: Option<&'static str>,
+}
+
+/// A map symbol; the original C type is `struct symdef`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SymbolDef {
+    pub sym: u8,
+    pub explanation: Option<&'static str>,
+    pub color: u8,
+}
+
+/// A symbol name that symbol files may set; the original C type is
+/// `struct symparse`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SymbolParse {
+    /// C `range` (`enum symparse_range`).
+    pub range: i32,
+    pub idx: i32,
+    pub name: Option<&'static str>,
 }

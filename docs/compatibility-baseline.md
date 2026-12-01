@@ -286,6 +286,23 @@ that used to hard-code values produced by C. Random-room generation skips
 the level comparison for layouts that differ only through rooms with equal
 `lx` (upstream bug UB-002, checklist 1.7).
 
+## Static tables
+
+The constant C tables are Rust data in `src/tables/`, generated from the
+compiled C tables ([ADR 0006](adr/0006-static-tables.md)): `objects[]`
+with the names from `obj_descr[]`, `mons[]`, `artilist[]`, `roles[]`,
+`races[]`, `genders[]`, `aligns[]`, and the `drawing.c` and `symbols.c`
+symbol tables (`defsyms[]`, `def_oc_syms[]`, `def_monsyms[]`,
+`def_warnsyms[]`, `def_r_oc_syms[]`, `loadsyms[]`). Each keeps C's length,
+including terminator and dummy entries, so indices match. `just gen-tables`
+reads them from `libnh` after the global-state steps of `early_init()` and
+before anything that changes them for a game (`init_objects()`,
+`init_artifacts()`), and writes one entry per line. The oracle test
+`tables_match_c` compares every field of every entry on each lane.
+`artilist[]` is `static`, so `oracle/patches/0004-oracle-artifact-table.patch`
+adds an accessor for it. The named symbol sets in `dat/symbols` are data
+files, loaded at run time, and are not part of these tables.
+
 ## Save and bones files
 
 Save and bones files must be exchangeable with the pinned C build in both
