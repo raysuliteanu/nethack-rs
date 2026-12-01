@@ -174,6 +174,21 @@ Lua build. `NETHACK_LIBNH_DIR` and `NETHACK_LUA_DIR` override the archive
 locations. The C engine keeps its state in globals that cannot be reset, so
 each test that drives C needs a process to itself.
 
+The crate's bindings come from bindgen over `hack.h` at build time and cover
+every item declared in NetHack's `include/` headers, with C names. C globals
+(`u`, `flags`, `svl`, ...) are in a separate `globals` module, because
+generated struct helpers have parameters named like some of them. Layouts
+depend on the compile flags: libnh's `-DNOTTYGRAPHICS`, for example, removes
+a field from `iflags`. So the oracle build records libnh's `-D` flags in
+`nhrs-cflags.txt` next to `libnh.a`, and bindgen uses exactly those. bindgen
+needs libclang: the Xcode command line tools provide it on macOS, and the
+Linux lane image installs `libclang-dev`.
+
+A test compares the generated sizes with libnh's own `critical_sizes[]`
+(`version.c`), the `sizeof` values a save file header records, truncated to
+one byte as C stores them. That table covers saved structs only; the shared
+flags file is what keeps unsaved ones such as `iflags` in step.
+
 ## Save and bones files
 
 Save and bones files must be exchangeable with the pinned C build in both

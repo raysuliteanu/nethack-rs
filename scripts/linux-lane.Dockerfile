@@ -5,8 +5,8 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential ca-certificates curl git groff-base just libncurses-dev \
-        mandoc pkg-config python3 ripgrep shellcheck uuid-dev \
+        build-essential ca-certificates curl git groff-base just libclang-dev \
+        libncurses-dev mandoc pkg-config python3 ripgrep shellcheck uuid-dev \
     && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH

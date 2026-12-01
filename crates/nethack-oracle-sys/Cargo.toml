@@ -11,3 +11,6 @@ links = "nh"
 
 [dev-dependencies]
 nethack-rs = { path = "../.." }
+
+[build-dependencies]
+bindgen = "0.73.2"

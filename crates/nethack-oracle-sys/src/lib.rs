@@ -4,18 +4,29 @@
 //!
 //! libnh keeps its state in C globals and cannot be re-initialized, so a test
 //! that drives C must have its process to itself.
+//!
+//! The bindings cover every item declared in NetHack's `include/` headers,
+//! generated with the `-D` flags libnh was compiled with, so their struct
+//! layouts are libnh's. C names are kept as they are. C global variables
+//! (`u`, `flags`, `svl`, ...) are in [`globals`].
+//!
+//! A call from Rust to a traced RNG function (`rn2`, `rnd`, ...) bypasses the
+//! trace macro, so the oracle RNG trace names the previous traced caller, or
+//! `?` if there was none.
 
-use std::ffi::{c_int, c_ulong};
+#![allow(
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals,
+    clippy::all
+)]
 
-/// A C RNG function, as `init_isaac64()` takes it to select a stream.
-pub type RngFn = unsafe extern "C" fn(c_int) -> c_int;
+include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
-// Declared by hand until the bindgen bindings exist (checklist 0.1.2).
-unsafe extern "C" {
-    /// Seeds the stream that `rng` draws from (`rn2` or `rn2_on_display_rng`).
-    pub fn init_isaac64(seed: c_ulong, rng: RngFn);
-    /// The core RNG. A call from Rust bypasses the trace macro, so the RNG
-    /// trace names the previous traced caller, or `?` if there was none.
-    pub fn rn2(bound: c_int) -> c_int;
-    pub fn rn2_on_display_rng(bound: c_int) -> c_int;
+/// C global variables. They are kept apart from the types and functions
+/// because generated struct helpers have parameters named like some globals.
+pub mod globals {
+    use super::*;
+
+    include!(concat!(env!("OUT_DIR"), "/globals.rs"));
 }

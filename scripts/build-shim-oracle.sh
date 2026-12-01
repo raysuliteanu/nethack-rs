@@ -62,6 +62,15 @@ make -C "$build_dir/src" \
     HACKDIR="$root/reference/oracle" libnh.a date.o
 
 test -f "$build_dir/src/libnh.a"
+# Record the -D flags libnh was compiled with. The oracle crate's bindgen run
+# needs the same ones, or the generated struct layouts can differ from libnh's.
+# $(CFLAGS) is for make to expand, not the shell.
+# shellcheck disable=SC2016
+make -C "$build_dir/src" -s --no-print-directory -f Makefile \
+    -f <(printf 'nhrs-cflags:\n\t@printf "%%s\\n" $(CFLAGS)\n') \
+    GITSUBMODULES=1 USE_MANDOC=1 WANT_LIBNH=1 \
+    HACKDIR="$root/reference/oracle" nhrs-cflags \
+    | rg '^-D' >"$build_dir/src/nhrs-cflags.txt"
 # The stable macOS target also includes the executable's unixmain.o by mistake.
 if ar t "$build_dir/src/libnh.a" | rg -qx 'unixmain\.o'; then
     ar d "$build_dir/src/libnh.a" unixmain.o
