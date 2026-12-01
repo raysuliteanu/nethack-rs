@@ -12,7 +12,7 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 
 # Compares level 1 from C mklev() with the Rust dump_level for each seed
 # given (default 1). The seed is the game seed (NETHACK_ORACLE_SEED), which
-# mklev() reseeds from, and the init_dungeons() reset seed.
+# mklev() reseeds from.
 seeds=("$@")
 if [[ ${#seeds[@]} -eq 0 ]]; then
     seeds=(1)
@@ -31,7 +31,7 @@ for seed in "${seeds[@]}"; do
         "$root/reference/oracle/sysconf" "$playground/"
     : >"$playground/perm"
 
-    NETHACK_ORACLE_SEED="$seed" NETHACK_ORACLE_DUNGEON_SEED="$seed" \
+    NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         NETHACK_ORACLE_LEVEL_DUMP="$playground/c-levels.txt" \
         "$build_dir/oracle/shim-oracle" "$playground" \

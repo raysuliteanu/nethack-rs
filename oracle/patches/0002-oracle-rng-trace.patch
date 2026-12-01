@@ -30,11 +30,19 @@ diff --git a/src/allmain.c b/src/allmain.c
 index 280beb3..a1b8574 100644
 --- a/src/allmain.c
 +++ b/src/allmain.c
-@@ -786,9 +786,12 @@ newgame(void)
+@@ -767,6 +767,8 @@ newgame(void)
+ {
+     int i;
+ 
++    /* nethack-rs oracle: the new-game draws start here. */
++    nhrs_rng_trace_mark("begin newgame");
+     /* make sure welcome messages are given before noticing monsters */
+     notice_mon_off();
+     disp.botlx = TRUE;
+@@ -786,9 +788,11 @@ newgame(void)
      role_init();         /* must be before init_dungeons(), u_init(),
                            * and init_artifacts() */
  
-+    /* nethack-rs oracle: init_dungeons() resets the RNG on entry. */
 +    nhrs_rng_trace_mark("begin init_dungeons");
      init_dungeons();  /* must be before u_init() to avoid rndmonst()
                         * creating odd monsters for any tins and eggs

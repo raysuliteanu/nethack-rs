@@ -139,12 +139,12 @@ fn rust_game(seed: u64, choices: Choices, rfilter: &RoleFilter, plname: &str) ->
 }
 
 fn c_text(text: &[c_char]) -> String {
-    let bytes: Vec<u8> = text
-        .iter()
-        .take_while(|&&c| c != 0)
-        .map(|&c| c as u8)
-        .collect();
-    String::from_utf8(bytes).expect("names are UTF-8")
+    assert!(text.contains(&0), "C names are NUL-terminated");
+    // SAFETY: the array holds a NUL, so the string ends inside it.
+    unsafe { std::ffi::CStr::from_ptr(text.as_ptr()) }
+        .to_str()
+        .expect("names are UTF-8")
+        .to_owned()
 }
 
 /// Compares the role options in C `flags` with `game`'s.

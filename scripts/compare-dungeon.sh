@@ -10,9 +10,21 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 "$root/scripts/build-lua.sh"
 "$root/scripts/build-shim-oracle.sh"
 
-# Compares C and Rust dungeon initialization for each seed given (default 1).
-# The seed is the RNG state both sides reset to at the start of
-# init_dungeons(); the game seed before that stays at 1.
+# Compares C and Rust new-game setup up to the end of init_dungeons(): every
+# RNG draw from the start of newgame(), then the dungeon topology, for each
+# seed given (default 1). The seed is the game seed (NETHACK_ORACLE_SEED).
+# With --role R, the hero is that role and role_init() picks the race,
+# gender and alignment; otherwise both sides use the oracle's default
+# lawful male human Archeologist.
+role_options=()
+c_role_env=()
+if [[ ${1:-} == --role ]]; then
+    role="${2:?--role needs a role}"
+    shift 2
+    role_options=(--role "$role" --race "" --gender "" --align "")
+    c_role_env=(NETHACK_ORACLE_ROLE="$role" NETHACK_ORACLE_RACE=
+        NETHACK_ORACLE_GENDER= NETHACK_ORACLE_ALIGN=)
+fi
 seeds=("$@")
 if [[ ${#seeds[@]} -eq 0 ]]; then
     seeds=(1)
@@ -31,19 +43,21 @@ for seed in "${seeds[@]}"; do
         "$root/reference/oracle/sysconf" "$playground/"
     : >"$playground/perm"
 
-    NETHACK_ORACLE_SEED=1 NETHACK_ORACLE_DUNGEON_SEED="$seed" \
+    env "${c_role_env[@]}" NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
-        "$build_dir/oracle/shim-oracle" "$playground" \
-        "$root/oracle/scripts/smoke.keys" >"$playground/stdout.log"
+        "$build_dir/oracle/shim-oracle" "$playground" /dev/null \
+        >"$playground/stdout.log"
+    # With no keystrokes, the shim writes topology.txt at the first input
+    # request, before the hero can move (and, say, fall to level 2).
     test -f "$playground/topology.txt"
-    cargo run --quiet --bin dump_dungeon -- --seed "$seed" \
+    "$root/target/debug/dump_dungeon" --seed "$seed" "${role_options[@]}" \
         "$playground/rust-topology.txt" "$playground/rust-rng.txt"
     # The RNG trace goes first: when the topology differs, it shows where.
-    if ! "$root/scripts/compare-rng-trace.py" --window init_dungeons \
+    if ! "$root/scripts/compare-rng-trace.py" --span newgame init_dungeons \
         "$playground/c-rng.txt" "$playground/rust-rng.txt" >"$playground/rng.log" \
         || ! diff -u "$playground/topology.txt" "$playground/rust-topology.txt" \
             >>"$playground/rng.log"; then
-        printf 'Seed %s differs:\n' "$seed" >&2
+        printf 'Seed %s%s differs (%s):\n' "$seed" "${role:+ ($role)}" "$playground" >&2
         cat "$playground/rng.log" >&2
         exit 1
     fi
@@ -55,5 +69,6 @@ for seed in "${seeds[@]}"; do
     fi
 done
 if [[ ${#seeds[@]} -gt 1 ]]; then
-    printf 'Identical RNG traces and dungeon topology for %d seeds\n' "${#seeds[@]}"
+    printf 'Identical RNG traces and dungeon topology for %d seeds%s\n' \
+        "${#seeds[@]}" "${role:+ ($role)}"
 fi

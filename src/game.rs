@@ -33,6 +33,13 @@ pub struct Hero {
     pub position: Coord,
 }
 
+/// C `sizeof(struct tribute_info)`, which C saves in the context as
+/// `tributesz` so that later versions can skip the tribute data.
+pub const TRIBUTE_INFO_C_SIZE: usize = 16;
+
+/// C `G_NOCORPSE` (`monflag.h`): the monster type leaves no corpse.
+pub const G_NOCORPSE: u16 = 0x0010;
+
 /// What the game has recorded about one monster type; the original C type
 /// is `struct mvitals`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -122,6 +129,33 @@ impl Game {
             self.context.ident = self.rng.rnd(2) as u32 + 1;
         }
         id
+    }
+
+    /// Starts a new game, up to the first level: resets the counters and
+    /// monster records, shuffles the object descriptions, settles the
+    /// hero's role and builds the dungeon. C goes on to the artifacts, the
+    /// hero's inventory and level 1, which are not ported yet.
+    ///
+    /// C also turns off monster noticing and redraws the status line
+    /// (display, not ported yet), and reads the game's UUID, which the
+    /// oracle build leaves empty (see the compatibility baseline).
+    /// C: allmain.c:newgame()
+    pub fn newgame(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
+        self.context.ident = 2; // id 1 is the hero's (C gy.youmonst)
+        self.context.warnlevel = 1;
+        self.context.next_attrib_check = 600;
+        self.context.tribute.enabled = true;
+        self.context.tribute.tributesz = TRIBUTE_INFO_C_SIZE;
+
+        for (vitals, monster) in self.mvitals.iter_mut().zip(&self.monsters) {
+            vitals.mvflags = (monster.geno & G_NOCORPSE) as u8;
+        }
+        self.objects.init_objects(&mut self.rng);
+        self.flags.pantheon = -1; // role_init() sets it
+        self.role_init();
+
+        let filecode = self.urole.filecode.expect("role_init() chose a role");
+        self.init_dungeons(data_dir, wizard, filecode)
     }
 
     /// Loads `dungeon.lua` from `data_dir` in a temporary Lua state, as C

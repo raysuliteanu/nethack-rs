@@ -2,28 +2,29 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
-use nethack_rs::game::Game;
 use nethack_rs::level::Level;
-use nethack_rs::rng::GameRng;
+use nethack_rs::rng::RngStream;
+use nethack_rs::startup::StartupOptions;
 
 /// Generates level 1 with the level-generation steps ported so far and
 /// writes it in the C oracle's level dump format, for `just level-compare`.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    const USAGE: &str = "usage: dump_level [--seed N] OUTPUT [RNG_TRACE]";
+    const USAGE: &str = "usage: dump_level [--seed N] [--role R] [--race R] [--gender G] \
+                         [--align A] OUTPUT [RNG_TRACE]";
     let mut args = std::env::args().skip(1).peekable();
-    let mut seed = 1;
-    if args.peek().is_some_and(|arg| arg == "--seed") {
-        args.next();
-        seed = args.next().ok_or(USAGE)?.parse()?;
-    }
+    // The same seed and role options as the C oracle's.
+    let options = StartupOptions::from_args(&mut args)?;
     let output = args.next().ok_or(USAGE)?;
     let rng_trace = args.next();
 
-    // The oracle resets both streams to `seed` at the start of
-    // init_dungeons(), and mklev() reseeds them from the game seed.
-    let mut game = Game::new(seed, seed);
-    game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")?;
-    game.rng = GameRng::new(seed, seed);
+    // C newgame() as far as it is ported. C runs more of it before
+    // mklev(), which starts by reseeding both streams from the game seed.
+    let mut game = options.game();
+    game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
+    game.rng
+        .reseed_random(RngStream::Core, true, || options.seed);
+    game.rng
+        .reseed_random(RngStream::Display, true, || options.seed);
     if rng_trace.is_some() {
         game.rng.start_trace();
     }

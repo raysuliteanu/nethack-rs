@@ -5,7 +5,8 @@ Both traces have one line per core RNG draw: "BOUND RESULT CALLER". The C
 caller is a function name and the Rust caller is a file:line, so only bound
 and result are compared; callers are printed to locate a divergence. The C
 trace can contain "# begin NAME" / "# end NAME" lines; --window NAME
-compares only the draws between them.
+compares only the draws between them, and --span BEGIN END the draws from
+"# begin BEGIN" to "# end END".
 """
 
 import argparse
@@ -14,25 +15,27 @@ import sys
 CONTEXT = 3
 
 
-def read_trace(path, window=None):
+def read_trace(path, begin=None, end=None):
+    """The draws of the trace at `path`, or only those from the
+    "# begin BEGIN" marker to the "# end END" marker."""
     draws = []
-    inside = window is None
+    inside = begin is None
     with open(path, encoding="utf-8") as stream:
         for line in stream:
             line = line.rstrip("\n")
             if line.startswith("# "):
-                if window is not None and line == f"# begin {window}":
+                if begin is not None and line == f"# begin {begin}":
                     inside = True
-                elif window is not None and line == f"# end {window}":
+                elif inside and end is not None and line == f"# end {end}":
                     return draws
                 continue
             if inside and line:
                 bound, result, caller = line.split(" ", 2)
                 draws.append((int(bound), int(result), caller))
-    if window is not None and not inside:
-        sys.exit(f"error: {path} has no '# begin {window}' marker")
-    if window is not None:
-        sys.exit(f"error: {path} has no '# end {window}' marker")
+    if begin is not None and not inside:
+        sys.exit(f"error: {path} has no '# begin {begin}' marker")
+    if end is not None:
+        sys.exit(f"error: {path} has no '# end {end}' marker")
     return draws
 
 
@@ -47,10 +50,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("c_trace")
     parser.add_argument("rust_trace")
-    parser.add_argument("--window", help="compare only this marked C window")
+    windows = parser.add_mutually_exclusive_group()
+    windows.add_argument("--window", help="compare only this marked C window")
+    windows.add_argument(
+        "--span",
+        nargs=2,
+        metavar=("BEGIN", "END"),
+        help="compare the C draws from '# begin BEGIN' to '# end END'",
+    )
     args = parser.parse_args()
 
-    c_draws = read_trace(args.c_trace, args.window)
+    begin, end = args.span or (args.window, args.window)
+    c_draws = read_trace(args.c_trace, begin, end)
     rust_draws = read_trace(args.rust_trace)
 
     for index, (c_draw, rust_draw) in enumerate(zip(c_draws, rust_draws)):

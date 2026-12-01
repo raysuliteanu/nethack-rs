@@ -40,7 +40,7 @@ for seed in "${seeds[@]}"; do
     : >"$playground/perm"
     mkdir "$playground/rust"
 
-    NETHACK_ORACLE_SEED="$seed" NETHACK_ORACLE_DUNGEON_SEED="$seed" \
+    NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         "$build_dir/oracle/shim-oracle" "$playground" "$script" \
         >"$playground/stdout.log"

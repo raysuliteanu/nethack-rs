@@ -317,6 +317,16 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
     va_end(args);
 }
 
+/* The value of environment variable `name`, or `fallback` if it is unset.
+   An empty value stays empty. */
+static const char *
+option_env(const char *name, const char *fallback)
+{
+    const char *value = getenv(name);
+
+    return value ? value : fallback;
+}
+
 /* Reads the whole keystroke script: raw bytes, used exactly as written. */
 static int
 read_script(const char *path)
@@ -355,6 +365,12 @@ main(int argc, char **argv)
     char trace_path[4096];
     char state_path[4096];
     char *nhargv[5];
+    int nhargc = 0;
+    char role_arg[64], race_arg[64], options[256];
+    const char *role = option_env("NETHACK_ORACLE_ROLE", "Arc");
+    const char *race = option_env("NETHACK_ORACLE_RACE", "Human");
+    const char *gender = option_env("NETHACK_ORACLE_GENDER", "male");
+    const char *align = option_env("NETHACK_ORACLE_ALIGN", "lawful");
     int result;
 
     if (argc != 3) {
@@ -395,16 +411,31 @@ main(int argc, char **argv)
     setenv("HOME", playground, 1);
     setenv("USER", "oracle", 1);
     setenv("LOGNAME", "oracle", 1);
-    setenv("NETHACKOPTIONS", "gender:male,align:lawful,!tutorial", 1);
+    /* An empty role, race, gender or alignment is left to role_init(). */
+    options[0] = '\0';
+    if (*gender)
+        snprintf(options, sizeof options, "gender:%s,", gender);
+    if (*align)
+        snprintf(options + strlen(options), sizeof options - strlen(options),
+                 "align:%s,", align);
+    snprintf(options + strlen(options), sizeof options - strlen(options),
+             "!tutorial");
+    setenv("NETHACKOPTIONS", options, 1);
 
-    nhargv[0] = (char *) "nethack-shim-oracle";
-    nhargv[1] = (char *) "-uOracle";
-    nhargv[2] = (char *) "-pArc";
-    nhargv[3] = (char *) "-rHuman";
-    nhargv[4] = (char *) 0;
+    nhargv[nhargc++] = (char *) "nethack-shim-oracle";
+    nhargv[nhargc++] = (char *) "-uOracle";
+    if (*role) {
+        snprintf(role_arg, sizeof role_arg, "-p%s", role);
+        nhargv[nhargc++] = role_arg;
+    }
+    if (*race) {
+        snprintf(race_arg, sizeof race_arg, "-r%s", race);
+        nhargv[nhargc++] = race_arg;
+    }
+    nhargv[nhargc] = (char *) 0;
 
     shim_graphics_set_callback(window_callback);
-    result = nhmain(4, nhargv);
+    result = nhmain(nhargc, nhargv);
 
     event_simple("unexpected_nhmain_return");
     fclose(trace_file);

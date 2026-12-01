@@ -1,26 +1,23 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use nethack_rs::game::Game;
+use nethack_rs::startup::StartupOptions;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    const USAGE: &str = "usage: dump_dungeon [--seed N] OUTPUT [RNG_TRACE]";
+    const USAGE: &str = "usage: dump_dungeon [--seed N] [--role R] [--race R] [--gender G] \
+                         [--align A] OUTPUT [RNG_TRACE]";
     let mut args = std::env::args().skip(1).peekable();
-    // The seed both RNG streams start from, like the oracle's reset at the
-    // start of init_dungeons().
-    let mut seed = 1;
-    if args.peek().is_some_and(|arg| arg == "--seed") {
-        args.next();
-        seed = args.next().ok_or(USAGE)?.parse()?;
-    }
+    // The same seed and role options as the C oracle's.
+    let options = StartupOptions::from_args(&mut args)?;
     let output = args.next().ok_or(USAGE)?;
     let rng_trace = args.next();
 
-    let mut game = Game::new(seed, seed);
+    // The new game up to the end of init_dungeons(), as C newgame() runs it.
+    let mut game = options.game();
     if rng_trace.is_some() {
         game.rng.start_trace();
     }
-    game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")?;
+    game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
     std::fs::write(output, game.topology.render())?;
 
     if let Some(path) = rng_trace {

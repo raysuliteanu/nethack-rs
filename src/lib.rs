@@ -15,6 +15,7 @@ pub mod objects;
 pub mod rng;
 pub mod role;
 pub mod roomgen;
+pub mod startup;
 mod state_defaults;
 pub mod strutil;
 pub mod tables;

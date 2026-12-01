@@ -60,13 +60,17 @@ gen-tables: oracle-lib
     cargo run --quiet -p nethack-oracle --bin gen_tables
     cargo fmt --all
 
-# Compare C and Rust dungeon init (RNG trace, topology) for seeds, default 1.
-dungeon-compare *seeds:
-    ./scripts/compare-dungeon.sh {{seeds}}
+# RNG trace from the start of newgame(), then the dungeon topology. With
+# `--role R` first, race, gender and alignment are left random.
+# Compare C and Rust new games through init_dungeons() for seeds, default 1.
+dungeon-compare *args:
+    ./scripts/compare-dungeon.sh {{args}}
 
-# Compare dungeon initialization for seeds 1 through `count`.
+# Compare new games through init_dungeons() for all 13 roles, seeds 1..count.
 dungeon-sweep count="200":
-    ./scripts/compare-dungeon.sh $(seq 1 {{count}})
+    for role in Arc Bar Cav Hea Kni Mon Pri Rog Ran Sam Tou Val Wiz; do \
+        ./scripts/compare-dungeon.sh --role "$role" $(seq 1 {{count}}) || exit 1; \
+    done
 
 # Compare C and Rust level 1 (RNG trace, then level dump) for seeds, default 1.
 level-compare *seeds:

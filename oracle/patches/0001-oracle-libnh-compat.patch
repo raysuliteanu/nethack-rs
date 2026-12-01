@@ -14,28 +14,6 @@ index e266ad0..d099376 100644
  #ifdef NONOSTATICFN
  # define staticfn static
  #else
-diff --git a/src/dungeon.c b/src/dungeon.c
-index 89afa00..71ea6bb 100644
---- a/src/dungeon.c
-+++ b/src/dungeon.c
-@@ -1204,6 +1204,17 @@ free_proto_dungeon(struct proto_dungeon *pd)
- void
- init_dungeons(void)
- {
-+    /* Test-only boundary: match nethack-rs's fresh LuaEngine RNG state,
-+       seeded from $NETHACK_ORACLE_DUNGEON_SEED (default 1). */
-+    {
-+        const char *reset = nh_getenv("NETHACK_ORACLE_DUNGEON_SEED");
-+        unsigned long seed = (reset && *reset)
-+                                 ? strtoul(reset, (char **) 0, 0) : 1UL;
-+
-+        init_isaac64(seed, rn2);
-+        init_isaac64(seed, rn2_on_display_rng);
-+    }
-+
-     lua_State *L;
-     int i, cl = 0;
-     struct proto_dungeon pd;
 diff --git a/sys/libnh/libnhmain.c b/sys/libnh/libnhmain.c
 index f974bc4..b132b11 100644
 --- a/sys/libnh/libnhmain.c

@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use nethack_rs::game::Game;
+use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 
 /// Plays a keystroke script as far as the port can run a game, and writes
@@ -9,19 +9,17 @@ use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 /// lines (`state.jsonl`) in the C shim oracle's formats, for
 /// `just replay-compare`.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    const USAGE: &str = "usage: replay [--seed N] SCRIPT OUTPUT_DIR";
+    const USAGE: &str =
+        "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
-    let mut seed = 1;
-    if args.peek().is_some_and(|arg| arg == "--seed") {
-        args.next();
-        seed = args.next().ok_or(USAGE)?.parse()?;
-    }
+    // The same seed and role options as the C oracle's.
+    let options = StartupOptions::from_args(&mut args)?;
     let script = std::fs::read(args.next().ok_or(USAGE)?)?;
     let output = PathBuf::from(args.next().ok_or(USAGE)?);
 
     let mut port = HeadlessWindowPort::new();
     port.push_input(&script);
-    let mut game = Game::new(seed, seed);
+    let mut game = options.game();
     game.rng.start_trace();
 
     // A new game is not ported yet (Phase 5), so nothing runs: the game

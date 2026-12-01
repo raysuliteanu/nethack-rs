@@ -51,38 +51,47 @@ module adds door placement, masks, connectivity labels, and `dig_corridor`
 path carving. Three-room output matches all six C door positions and masks.
 Themed-room and vault generation remain the next stages.
 
-Run `just dungeon-compare` to build the C oracle and compare its complete
-topology dump with `dump_dungeon` from Rust. The comparison covers 36 included
+Run `just dungeon-compare` to build the C oracle and compare a new game,
+from the start of `newgame()` to the end of `init_dungeons()`, with
+`dump_dungeon` from Rust. The comparison covers the object description
+shuffle, `role_init()`, and the complete dungeon topology: 36 included
 special levels, seven constructed branches, dungeon depths, named locations,
-and the tune. The oracle resets both RNG streams at the start of
-`init_dungeons` so the comparison begins at the same subsystem boundary as the
-Rust test rather than depending on earlier character-initialization RNG calls.
+and the tune. Both sides seed both RNG streams from the game seed,
+`NETHACK_ORACLE_SEED` on the C side and `dump_dungeon --seed` on the Rust
+side, as C `init_random()` does, with no reset in between.
 
-The reset seed is `NETHACK_ORACLE_DUNGEON_SEED` (default 1) on the C side and
-`dump_dungeon --seed` on the Rust side. `just dungeon-compare 3 7` compares
-the listed seeds, and `just dungeon-sweep 200` compares seeds 1 through 200;
-the first differing seed is reported with its RNG divergence. The sweep covers
-dungeon topology only. Level generation gets its own sweep once `mklev()` is
-complete.
+`just dungeon-compare 3 7` compares the listed seeds for the oracle's
+default lawful male human Archeologist; `just dungeon-compare --role Val 3 7`
+makes the hero a Valkyrie and leaves race, gender and alignment to
+`role_init()`. The shim oracle takes the options from
+`NETHACK_ORACLE_ROLE`, `NETHACK_ORACLE_RACE`, `NETHACK_ORACLE_GENDER` and
+`NETHACK_ORACLE_ALIGN` (unset: the defaults; empty: left random), and the
+Rust drivers from `--role`, `--race`, `--gender` and `--align`. `just
+dungeon-sweep 200` compares seeds 1 through 200 for each of the 13 roles; the
+first differing seed is reported with its RNG divergence. Level generation
+gets its own sweep once `mklev()` is complete.
 
 The same run also compares RNG call traces, before the topology diff. With
 `NETHACK_ORACLE_RNG_TRACE=PATH`, the oracle writes one `bound result caller`
 line per core draw from C `RND()`, naming the calling C function, and marks
 scenario windows with `# begin NAME` / `# end NAME` lines. `dump_dungeon
 OUTPUT TRACE` writes the matching Rust trace from `GameRng::start_trace`, with
-the Rust call site as the caller. `scripts/compare-rng-trace.py --window
-init_dungeons` compares bound and result draw by draw and prints the first
-divergence with both callers. Seed 1 currently gives 100 identical draws.
+the Rust call site as the caller. `scripts/compare-rng-trace.py --span newgame
+init_dungeons` compares bound and result draw by draw from `# begin newgame`
+to `# end init_dungeons` and prints the first divergence with both callers
+(`--window NAME` compares one marked window). Seed 1 currently gives 315
+identical draws.
 
 ### RNG reset boundaries
 
 Each reset that lines up a comparison hides every draw before it, so each one
 is debt to remove once the code before it is ported
-([ADR 0001](adr/0001-porting-strategy.md)):
+([ADR 0001](adr/0001-porting-strategy.md)). There are none: the reset at the
+start of `init_dungeons()` was removed once the new-game steps before it were
+ported (Phase 2). A new reset needs a row here:
 
 | Boundary | Patch | Hides | Remove when |
 | --- | --- | --- | --- |
-| Start of `init_dungeons()` | `0001-oracle-libnh-compat.patch` | Draws before dungeon init, such as `role_init()` and seed setup | The new-game sequence before `init_dungeons()` is ported |
 
 ## Reference build profiles
 

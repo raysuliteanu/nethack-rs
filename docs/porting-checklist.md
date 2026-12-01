@@ -61,10 +61,10 @@ the linked phase before starting an item.
 
 - [x] 2.1 `o_init.c:init_objects()`
 - [x] 2.2 `role.c`: `role_init()` and its checks
-- [ ] 2.3 `newgame()` steps before `init_dungeons()`, in C order
-- [ ] 2.4 Oracle and Rust driven from `NETHACK_ORACLE_SEED`
-- [ ] 2.5 Remove the `init_dungeons` RNG reset (patch 0001, reset table)
-- [ ] 2.exit `dungeon-sweep` with no reset: 13 roles × 200 seeds
+- [x] 2.3 `newgame()` steps before `init_dungeons()`, in C order
+- [x] 2.4 Oracle and Rust driven from `NETHACK_ORACLE_SEED`
+- [x] 2.5 Remove the `init_dungeons` RNG reset (patch 0001, reset table)
+- [ ] 2.exit `dungeon-sweep` with no reset: 13 roles × 200 seeds (awaiting x86-64 CI)
 
 ## [Phase 3: Object and monster model](porting-plan.md#phase-3-object-and-monster-model)
 

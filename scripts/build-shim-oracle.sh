@@ -45,13 +45,10 @@ fi
 
 git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
-# Restore the files the oracle patches touch, then apply every patch in
-# order, so an edited patch replaces its previous version.
-patched_files=()
-while IFS=$'\t' read -r _ _ path; do
-    patched_files+=("$path")
-done < <(git -C "$build_dir" apply --numstat "$root"/oracle/patches/*.patch)
-git -C "$build_dir" checkout --quiet -- "${patched_files[@]}"
+# Restore every tracked file (only the patches change them), then apply every
+# patch in order, so an edited patch replaces its previous version and a hunk
+# or file dropped from a patch is undone.
+git -C "$build_dir" checkout --quiet -- .
 for patch in "$root"/oracle/patches/*.patch; do
     git -C "$build_dir" apply "$patch"
 done

@@ -1,0 +1,141 @@
+//! The process startup before `newgame()`, as far as the oracle drivers
+//! need it: the RNG seed and the player name and role options that the C
+//! oracle (`oracle/shim_oracle.c`) passes on its command line and in
+//! `NETHACKOPTIONS`. Option parsing proper is ported in Phase 11.
+
+use crate::game::Game;
+use crate::rng::RngStream;
+use crate::role::{str2align, str2gend, str2race, str2role};
+
+/// The C oracle's game options. An empty role, race, gender or alignment
+/// leaves that choice to `role_init()`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StartupOptions {
+    /// C `sys_random_seed()`, which the oracle takes from
+    /// `NETHACK_ORACLE_SEED`.
+    pub seed: u64,
+    /// `-u`.
+    pub plname: String,
+    /// `-p`, `-r`, and the `gender` and `align` options.
+    pub role: String,
+    pub race: String,
+    pub gender: String,
+    pub align: String,
+}
+
+impl Default for StartupOptions {
+    /// The oracle's defaults: seed 1, a lawful male human Archeologist.
+    fn default() -> Self {
+        Self {
+            seed: 1,
+            plname: "Oracle".to_owned(),
+            role: "Arc".to_owned(),
+            race: "Human".to_owned(),
+            gender: "male".to_owned(),
+            align: "lawful".to_owned(),
+        }
+    }
+}
+
+impl StartupOptions {
+    /// Takes `--seed N`, `--role R`, `--race R`, `--gender G` and
+    /// `--align A` from the front of `args`, in any order; the rest are
+    /// left for the caller.
+    pub fn from_args(
+        args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
+    ) -> Result<Self, String> {
+        let mut options = Self::default();
+        while let Some(flag) = args.next_if(|arg| arg.starts_with("--")) {
+            let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
+            match flag.as_str() {
+                "--seed" => {
+                    options.seed = value
+                        .parse()
+                        .map_err(|error| format!("--seed {value}: {error}"))?;
+                }
+                "--role" => options.role = value,
+                "--race" => options.race = value,
+                "--gender" => options.gender = value,
+                "--align" => options.align = value,
+                _ => return Err(format!("unknown option {flag}")),
+            }
+        }
+        Ok(options)
+    }
+
+    /// The game state when C calls `newgame()`: both RNG streams seeded
+    /// from the seed (C `init_random()`) and the options applied as C's
+    /// command line and option parsing set them.
+    pub fn game(&self) -> Game {
+        let mut game = Game::new(0, 0);
+        game.rng.init_random(RngStream::Core, || self.seed);
+        game.rng.init_random(RngStream::Display, || self.seed);
+        game.plname.clone_from(&self.plname);
+        // `-p` and `-r` ignore a name that matches nothing or "random".
+        let role = str2role(&self.role);
+        if role >= 0 {
+            game.flags.initrole = role;
+        }
+        let race = str2race(&self.race);
+        if race >= 0 {
+            game.flags.initrace = race;
+        }
+        // The `gender` and `align` options take any match; `gender` also
+        // sets `female`.
+        if !self.gender.is_empty() {
+            game.flags.initgend = str2gend(&self.gender);
+            game.flags.female = game.flags.initgend != 0;
+        }
+        if !self.align.is_empty() {
+            game.flags.initalign = str2align(&self.align);
+        }
+        game
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::role::ROLE_NONE;
+
+    fn parse(args: &[&str]) -> Result<(StartupOptions, Vec<String>), String> {
+        let mut args = args.iter().map(|&arg| arg.to_owned()).peekable();
+        let options = StartupOptions::from_args(&mut args)?;
+        Ok((options, args.collect()))
+    }
+
+    #[test]
+    fn options_come_before_the_other_arguments() {
+        let (options, rest) =
+            parse(&["--role", "Val", "--seed", "7", "--race", "", "out.txt"]).expect("valid");
+        assert_eq!(options.seed, 7);
+        assert_eq!(options.role, "Val");
+        assert_eq!(options.race, "");
+        assert_eq!(options.gender, "male");
+        assert_eq!(rest, ["out.txt"]);
+        assert!(parse(&["--seed"]).is_err());
+        assert!(parse(&["--colour", "red"]).is_err());
+    }
+
+    #[test]
+    fn empty_options_are_left_to_role_init() {
+        let options = StartupOptions {
+            role: "Val".to_owned(),
+            race: String::new(),
+            gender: String::new(),
+            align: String::new(),
+            ..StartupOptions::default()
+        };
+        let game = options.game();
+        assert_eq!(game.flags.initrole, str2role("Valkyrie"));
+        assert_eq!(game.flags.initrace, ROLE_NONE);
+        assert_eq!(game.flags.initgend, ROLE_NONE);
+        assert_eq!(game.flags.initalign, ROLE_NONE);
+
+        let game = StartupOptions::default().game();
+        assert_eq!(game.plname, "Oracle");
+        assert_eq!(game.flags.initrace, str2race("human"));
+        assert_eq!((game.flags.initgend, game.flags.female), (0, false));
+        assert_eq!(game.flags.initalign, str2align("lawful"));
+    }
+}
