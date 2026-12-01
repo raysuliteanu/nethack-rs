@@ -1,0 +1,335 @@
+//! The object types of one game: C `objects[]` after `init_objects()` has
+//! shuffled the descriptions, with the class ranges and probabilities that
+//! object creation reads.
+
+use crate::rng::GameRng;
+use crate::tables::{OBJECTS, ObjectClass};
+
+/// C `enum objclass_classes` values the port uses.
+pub const ILLOBJ_CLASS: usize = 1;
+pub const ARMOR_CLASS: usize = 3;
+pub const RING_CLASS: usize = 4;
+pub const AMULET_CLASS: usize = 5;
+pub const POTION_CLASS: usize = 8;
+pub const SCROLL_CLASS: usize = 9;
+pub const SPBOOK_CLASS: usize = 10;
+pub const WAND_CLASS: usize = 11;
+pub const GEM_CLASS: usize = 13;
+pub const VENOM_CLASS: usize = 17;
+/// The number of object classes.
+pub const MAXOCLASSES: usize = 18;
+
+/// C `enum objects_nums` values the port uses.
+pub const HELMET: usize = 97;
+pub const HELM_OF_TELEPATHY: usize = 100;
+pub const CLOAK_OF_PROTECTION: usize = 146;
+pub const CLOAK_OF_DISPLACEMENT: usize = 149;
+pub const LEATHER_GLOVES: usize = 159;
+pub const GAUNTLETS_OF_DEXTERITY: usize = 162;
+pub const SPEED_BOOTS: usize = 166;
+pub const LEVITATION_BOOTS: usize = 172;
+pub const POT_WATER: usize = 322;
+pub const SPE_LIGHT: usize = 372;
+pub const WAN_NOTHING: usize = 416;
+pub const DIAMOND: usize = 440;
+pub const SAPPHIRE: usize = 443;
+pub const EMERALD: usize = 445;
+pub const TURQUOISE: usize = 446;
+pub const AQUAMARINE: usize = 448;
+pub const FLUORITE: usize = 457;
+pub const LAST_REAL_GEM: usize = 460;
+pub const NUM_OBJECTS: usize = 481;
+
+/// C `oc_dir` values (`objclass.h`).
+pub const NODIR: u8 = 1;
+pub const IMMEDIATE: u8 = 2;
+
+/// The object types as one game sees them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObjectTypes {
+    /// C `objects[]`. The `name` and `description` of each entry stay the
+    /// strings of its own `obj_descr[]` entry; [`ObjectTypes::description`]
+    /// gives the shuffled description.
+    pub classes: Vec<ObjectClass>,
+    /// C `oc_descr_idx` of each entry: the `obj_descr[]` entry whose
+    /// description it shows. C `oc_name_idx` is always the entry's own
+    /// index once `init_objects()` has run, so it is not kept.
+    pub descr_idx: Vec<i16>,
+    /// C `svb.bases`: the first entry of each class; `[MAXOCLASSES]` and
+    /// `[MAXOCLASSES + 1]` are `NUM_OBJECTS`.
+    pub bases: [i32; MAXOCLASSES + 2],
+    /// C `go.oclass_prob_totals`: each class's total probability.
+    pub oclass_prob_totals: [i16; MAXOCLASSES],
+}
+
+impl Default for ObjectTypes {
+    /// The table as C `objects_globals_init()` leaves it.
+    fn default() -> Self {
+        Self {
+            classes: OBJECTS.to_vec(),
+            descr_idx: vec![0; OBJECTS.len()],
+            bases: [0; MAXOCLASSES + 2],
+            oclass_prob_totals: [0; MAXOCLASSES],
+        }
+    }
+}
+
+impl ObjectTypes {
+    /// C `OBJ_DESCR(objects[otyp])`: the description `otyp` shows while
+    /// its name is unknown.
+    pub fn description(&self, otyp: usize) -> Option<&'static str> {
+        OBJECTS[self.descr_idx[otyp] as usize].description
+    }
+
+    /// Sets up the class ranges and probabilities, randomizes the gem
+    /// colors and shuffles the descriptions, as at the start of a game.
+    /// Like C, it must run on a table fresh from [`ObjectTypes::default`]:
+    /// it does not undo an earlier shuffle of colors and materials.
+    /// C: o_init.c:init_objects()
+    pub fn init_objects(&mut self, rng: &mut GameRng) {
+        for (class, base) in self.bases.iter_mut().enumerate() {
+            *base = 0;
+            if class > 0 && class < MAXOCLASSES {
+                assert_eq!(
+                    self.classes[class].class as usize, class,
+                    "init_objects: class for generic object #{class} doesn't match"
+                );
+            }
+        }
+        // Not the terminating entry past NUM_OBJECTS.
+        for (index, descr_idx) in self.descr_idx[..NUM_OBJECTS].iter_mut().enumerate() {
+            *descr_idx = index as i16;
+        }
+        let mut first = MAXOCLASSES;
+        let mut prevoclass = -1;
+        while first < NUM_OBJECTS {
+            let oclass = self.classes[first].class;
+            assert!(
+                i32::from(oclass) >= prevoclass,
+                "objects[{first}] class #{oclass} not in order!"
+            );
+            let mut last = first + 1;
+            while last < NUM_OBJECTS && self.classes[last].class == oclass {
+                last += 1;
+            }
+            self.bases[oclass as usize] = first as i32;
+            if oclass as usize == GEM_CLASS {
+                self.setgemprobs(0);
+                self.randomize_gem_colors(rng);
+            }
+            first = last;
+            prevoclass = i32::from(oclass);
+        }
+        self.bases[MAXOCLASSES] = NUM_OBJECTS as i32;
+        self.bases[MAXOCLASSES + 1] = NUM_OBJECTS as i32;
+        for last in (0..MAXOCLASSES).rev() {
+            if self.bases[last] == 0 {
+                self.bases[last] = self.bases[last + 1];
+            }
+        }
+
+        // An entry without a description must have its name known, and
+        // one with a description must not; C repairs a mismatch.
+        for otyp in MAXOCLASSES..NUM_OBJECTS {
+            let known = self.classes[otyp].name_known;
+            if self.description(otyp).is_none() != known {
+                // C also reports this with impossible() when
+                // iflags.sanity_check is on; the compiled table has no
+                // such entry.
+                self.classes[otyp].name_known = !known;
+            }
+        }
+        self.init_oclass_probs();
+        self.shuffle_all(rng);
+        self.classes[WAN_NOTHING].dir = if rng.rn2(2) != 0 { NODIR } else { IMMEDIATE };
+    }
+
+    /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
+    /// the start of a game): the cheapest gems only appear deeper.
+    /// C: o_init.c:setgemprobs()
+    fn setgemprobs(&mut self, lev: i32) {
+        let gems = self.bases[GEM_CLASS] as usize;
+        let mut j = 0;
+        while (j as i32) < 9 - lev / 3 {
+            self.classes[gems + j].prob = 0;
+            j += 1;
+        }
+        let first = gems + j;
+        // C prints "Not enough gems?" if `first` is past the real gems,
+        // which cannot happen at the start of a game.
+        let real_gems = LAST_REAL_GEM + 1 - first;
+        for (offset, gem) in self.classes[first..=LAST_REAL_GEM].iter_mut().enumerate() {
+            gem.prob = ((171 + offset) / real_gems) as i16;
+        }
+        let sum: i32 = (gems..self.bases[GEM_CLASS + 1] as usize)
+            .map(|otyp| i32::from(self.classes[otyp].prob))
+            .sum();
+        self.oclass_prob_totals[GEM_CLASS] = sum as i16;
+    }
+
+    /// Makes some gems a different color for this game.
+    /// C: o_init.c:randomize_gem_colors()
+    fn randomize_gem_colors(&mut self, rng: &mut GameRng) {
+        if rng.rn2(2) != 0 {
+            self.copy_description(TURQUOISE, SAPPHIRE);
+        }
+        if rng.rn2(2) != 0 {
+            self.copy_description(AQUAMARINE, SAPPHIRE);
+        }
+        match rng.rn2(4) {
+            1 => self.copy_description(FLUORITE, SAPPHIRE),
+            2 => self.copy_description(FLUORITE, DIAMOND),
+            3 => self.copy_description(FLUORITE, EMERALD),
+            _ => {}
+        }
+    }
+
+    /// C `COPY_OBJ_DESCR()`.
+    fn copy_description(&mut self, to: usize, from: usize) {
+        self.descr_idx[to] = self.descr_idx[from];
+        self.classes[to].color = self.classes[from].color;
+    }
+
+    /// Sums each class's probabilities, giving each member of a class
+    /// whose total is not positive probability 1.
+    /// C: o_init.c:init_oclass_probs()
+    pub fn init_oclass_probs(&mut self) {
+        for oclass in 0..MAXOCLASSES {
+            let members = self.bases[oclass] as usize..self.bases[oclass + 1] as usize;
+            // C sums into a short.
+            let mut sum: i16 = 0;
+            for otyp in members.clone() {
+                sum = sum.wrapping_add(self.classes[otyp].prob);
+            }
+            if sum <= 0 && oclass != ILLOBJ_CLASS && !members.is_empty() {
+                // C also reports this with impossible().
+                for otyp in members {
+                    self.classes[otyp].prob = 1;
+                    sum = sum.wrapping_add(1);
+                }
+            }
+            self.oclass_prob_totals[oclass] = sum;
+        }
+    }
+
+    /// The range of object types whose descriptions are shuffled with
+    /// `otyp`'s, as `(low, high)`; just `otyp` if it is not shuffled.
+    /// C: o_init.c:obj_shuffle_range()
+    pub fn obj_shuffle_range(&self, otyp: usize) -> (usize, usize) {
+        let class = self.classes[otyp].class as usize;
+        let (low, high) = match class {
+            ARMOR_CLASS => [
+                (HELMET, HELM_OF_TELEPATHY),
+                (LEATHER_GLOVES, GAUNTLETS_OF_DEXTERITY),
+                (CLOAK_OF_PROTECTION, CLOAK_OF_DISPLACEMENT),
+                (SPEED_BOOTS, LEVITATION_BOOTS),
+            ]
+            .into_iter()
+            .find(|&(low, high)| (low..=high).contains(&otyp))
+            .unwrap_or((otyp, otyp)),
+            POTION_CLASS => (self.bases[POTION_CLASS] as usize, POT_WATER - 1),
+            AMULET_CLASS | SCROLL_CLASS | SPBOOK_CLASS => {
+                // Non-magic and unique types keep their descriptions.
+                let low = self.bases[class] as usize;
+                let mut i = low;
+                while self.classes[i].class as usize == class
+                    && !(self.classes[i].unique || !self.classes[i].magic)
+                {
+                    i += 1;
+                }
+                (low, i - 1)
+            }
+            RING_CLASS | WAND_CLASS | VENOM_CLASS => (
+                self.bases[class] as usize,
+                self.bases[class + 1] as usize - 1,
+            ),
+            _ => (otyp, otyp),
+        };
+        if otyp < low || otyp > high {
+            (otyp, otyp)
+        } else {
+            (low, high)
+        }
+    }
+
+    /// Shuffles the descriptions of every shuffled range.
+    /// C: o_init.c:shuffle_all()
+    fn shuffle_all(&mut self, rng: &mut GameRng) {
+        const SHUFFLE_CLASSES: [usize; 7] = [
+            AMULET_CLASS,
+            POTION_CLASS,
+            RING_CLASS,
+            SCROLL_CLASS,
+            SPBOOK_CLASS,
+            WAND_CLASS,
+            VENOM_CLASS,
+        ];
+        const SHUFFLE_TYPES: [usize; 4] =
+            [HELMET, LEATHER_GLOVES, CLOAK_OF_PROTECTION, SPEED_BOOTS];
+        for class in SHUFFLE_CLASSES {
+            let (low, high) = self.obj_shuffle_range(self.bases[class] as usize);
+            self.shuffle(rng, low, high, true);
+        }
+        for otyp in SHUFFLE_TYPES {
+            let (low, high) = self.obj_shuffle_range(otyp);
+            self.shuffle(rng, low, high, false);
+        }
+    }
+
+    /// Shuffles the descriptions (with toughness, color and, if
+    /// `domaterial`, material) among the types `o_low..=o_high` whose
+    /// names are not known in advance.
+    /// C: o_init.c:shuffle()
+    fn shuffle(&mut self, rng: &mut GameRng, o_low: usize, o_high: usize, domaterial: bool) {
+        let unknown = (o_low..=o_high)
+            .filter(|&j| !self.classes[j].name_known)
+            .count();
+        if unknown < 2 {
+            return;
+        }
+        for j in o_low..=o_high {
+            if self.classes[j].name_known {
+                continue;
+            }
+            let i = loop {
+                let i = j + rng.rn2((o_high - j + 1) as i32) as usize;
+                if !self.classes[i].name_known {
+                    break i;
+                }
+            };
+            self.descr_idx.swap(j, i);
+            let (tough, color) = (self.classes[j].tough, self.classes[j].color);
+            self.classes[j].tough = self.classes[i].tough;
+            self.classes[j].color = self.classes[i].color;
+            self.classes[i].tough = tough;
+            self.classes[i].color = color;
+            if domaterial {
+                let material = self.classes[j].material;
+                self.classes[j].material = self.classes[i].material;
+                self.classes[i].material = material;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shuffled_ranges_keep_their_descriptions() {
+        let mut types = ObjectTypes::default();
+        let mut rng = GameRng::new(7, 7);
+        types.init_objects(&mut rng);
+        for class in [AMULET_CLASS, POTION_CLASS, RING_CLASS, WAND_CLASS] {
+            let (low, high) = types.obj_shuffle_range(types.bases[class] as usize);
+            let mut before: Vec<_> = (low..=high).map(|o| OBJECTS[o].description).collect();
+            let mut after: Vec<_> = (low..=high).map(|o| types.description(o)).collect();
+            before.sort();
+            after.sort();
+            assert_eq!(before, after, "class {class}");
+        }
+        assert_eq!(types.bases[MAXOCLASSES], NUM_OBJECTS as i32);
+        assert_eq!(types.description(POT_WATER), OBJECTS[POT_WATER].description);
+    }
+}

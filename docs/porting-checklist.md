@@ -59,7 +59,7 @@ the linked phase before starting an item.
 
 ## [Phase 2: New-game prelude](porting-plan.md#phase-2-new-game-prelude)
 
-- [ ] 2.1 `o_init.c:init_objects()`
+- [x] 2.1 `o_init.c:init_objects()`
 - [ ] 2.2 `role.c`: `role_init()` and its checks
 - [ ] 2.3 `newgame()` steps before `init_dungeons()`, in C order
 - [ ] 2.4 Oracle and Rust driven from `NETHACK_ORACLE_SEED`

@@ -11,6 +11,7 @@ pub mod game;
 pub mod hacklib;
 pub mod level;
 pub mod lua;
+pub mod objects;
 pub mod rng;
 pub mod roomgen;
 mod state_defaults;
