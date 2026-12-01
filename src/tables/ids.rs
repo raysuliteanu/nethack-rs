@@ -1167,6 +1167,15 @@ pub const P_TWO_WEAPON_COMBAT: i8 = 36;
 pub const P_RIDING: i8 = 37;
 pub const P_NUM_SKILLS: i8 = 38;
 
+// obj_armor_types_*
+pub const ARM_SUIT: i8 = 0;
+pub const ARM_SHIELD: i8 = 1;
+pub const ARM_HELM: i8 = 2;
+pub const ARM_GLOVES: i8 = 3;
+pub const ARM_BOOTS: i8 = 4;
+pub const ARM_CLOAK: i8 = 5;
+pub const ARM_SHIRT: i8 = 6;
+
 // prop_types_*
 pub const FIRE_RES: u8 = 1;
 pub const COLD_RES: u8 = 2;
@@ -1237,6 +1246,142 @@ pub const FREE_ACTION: u8 = 66;
 pub const FIXED_ABIL: u8 = 67;
 pub const LIFESAVED: u8 = 68;
 pub const LAST_PROP: u8 = 68;
+
+// cmap_symbols_*
+pub const S_stone: u32 = 0;
+pub const S_vwall: u32 = 1;
+pub const S_hwall: u32 = 2;
+pub const S_tlcorn: u32 = 3;
+pub const S_trcorn: u32 = 4;
+pub const S_blcorn: u32 = 5;
+pub const S_brcorn: u32 = 6;
+pub const S_crwall: u32 = 7;
+pub const S_tuwall: u32 = 8;
+pub const S_tdwall: u32 = 9;
+pub const S_tlwall: u32 = 10;
+pub const S_trwall: u32 = 11;
+pub const S_ndoor: u32 = 12;
+pub const S_vodoor: u32 = 13;
+pub const S_hodoor: u32 = 14;
+pub const S_vcdoor: u32 = 15;
+pub const S_hcdoor: u32 = 16;
+pub const S_bars: u32 = 17;
+pub const S_tree: u32 = 18;
+pub const S_room: u32 = 19;
+pub const S_darkroom: u32 = 20;
+pub const S_engroom: u32 = 21;
+pub const S_corr: u32 = 22;
+pub const S_litcorr: u32 = 23;
+pub const S_engrcorr: u32 = 24;
+pub const S_upstair: u32 = 25;
+pub const S_dnstair: u32 = 26;
+pub const S_upladder: u32 = 27;
+pub const S_dnladder: u32 = 28;
+pub const S_brupstair: u32 = 29;
+pub const S_brdnstair: u32 = 30;
+pub const S_brupladder: u32 = 31;
+pub const S_brdnladder: u32 = 32;
+pub const S_altar: u32 = 33;
+pub const S_grave: u32 = 34;
+pub const S_throne: u32 = 35;
+pub const S_sink: u32 = 36;
+pub const S_fountain: u32 = 37;
+pub const S_pool: u32 = 38;
+pub const S_ice: u32 = 39;
+pub const S_lava: u32 = 40;
+pub const S_lavawall: u32 = 41;
+pub const S_vodbridge: u32 = 42;
+pub const S_hodbridge: u32 = 43;
+pub const S_vcdbridge: u32 = 44;
+pub const S_hcdbridge: u32 = 45;
+pub const S_air: u32 = 46;
+pub const S_cloud: u32 = 47;
+pub const S_water: u32 = 48;
+pub const S_arrow_trap: u32 = 49;
+pub const S_dart_trap: u32 = 50;
+pub const S_falling_rock_trap: u32 = 51;
+pub const S_squeaky_board: u32 = 52;
+pub const S_bear_trap: u32 = 53;
+pub const S_land_mine: u32 = 54;
+pub const S_rolling_boulder_trap: u32 = 55;
+pub const S_sleeping_gas_trap: u32 = 56;
+pub const S_rust_trap: u32 = 57;
+pub const S_fire_trap: u32 = 58;
+pub const S_pit: u32 = 59;
+pub const S_spiked_pit: u32 = 60;
+pub const S_hole: u32 = 61;
+pub const S_trap_door: u32 = 62;
+pub const S_teleportation_trap: u32 = 63;
+pub const S_level_teleporter: u32 = 64;
+pub const S_magic_portal: u32 = 65;
+pub const S_web: u32 = 66;
+pub const S_statue_trap: u32 = 67;
+pub const S_magic_trap: u32 = 68;
+pub const S_anti_magic_trap: u32 = 69;
+pub const S_polymorph_trap: u32 = 70;
+pub const S_vibrating_square: u32 = 71;
+pub const S_trapped_door: u32 = 72;
+pub const S_trapped_chest: u32 = 73;
+pub const S_vbeam: u32 = 74;
+pub const S_hbeam: u32 = 75;
+pub const S_lslant: u32 = 76;
+pub const S_rslant: u32 = 77;
+pub const S_digbeam: u32 = 78;
+pub const S_flashbeam: u32 = 79;
+pub const S_boomleft: u32 = 80;
+pub const S_boomright: u32 = 81;
+pub const S_ss1: u32 = 82;
+pub const S_ss2: u32 = 83;
+pub const S_ss3: u32 = 84;
+pub const S_ss4: u32 = 85;
+pub const S_poisoncloud: u32 = 86;
+pub const S_goodpos: u32 = 87;
+pub const S_sw_tl: u32 = 88;
+pub const S_sw_tc: u32 = 89;
+pub const S_sw_tr: u32 = 90;
+pub const S_sw_ml: u32 = 91;
+pub const S_sw_mr: u32 = 92;
+pub const S_sw_bl: u32 = 93;
+pub const S_sw_bc: u32 = 94;
+pub const S_sw_br: u32 = 95;
+pub const S_expl_tl: u32 = 96;
+pub const S_expl_tc: u32 = 97;
+pub const S_expl_tr: u32 = 98;
+pub const S_expl_ml: u32 = 99;
+pub const S_expl_mc: u32 = 100;
+pub const S_expl_mr: u32 = 101;
+pub const S_expl_bl: u32 = 102;
+pub const S_expl_bc: u32 = 103;
+pub const S_expl_br: u32 = 104;
+pub const MAXPCHARS: u32 = 105;
+
+// roomtype_types_*
+pub const OROOM: i32 = 0;
+pub const THEMEROOM: i32 = 1;
+pub const COURT: i32 = 2;
+pub const SWAMP: i32 = 3;
+pub const VAULT: i32 = 4;
+pub const BEEHIVE: i32 = 5;
+pub const MORGUE: i32 = 6;
+pub const BARRACKS: i32 = 7;
+pub const ZOO: i32 = 8;
+pub const DELPHI: i32 = 9;
+pub const TEMPLE: i32 = 10;
+pub const LEPREHALL: i32 = 11;
+pub const COCKNEST: i32 = 12;
+pub const ANTHOLE: i32 = 13;
+pub const SHOPBASE: i32 = 14;
+pub const ARMORSHOP: i32 = 15;
+pub const SCROLLSHOP: i32 = 16;
+pub const POTIONSHOP: i32 = 17;
+pub const WEAPONSHOP: i32 = 18;
+pub const FOODSHOP: i32 = 19;
+pub const RINGSHOP: i32 = 20;
+pub const WANDSHOP: i32 = 21;
+pub const TOOLSHOP: i32 = 22;
+pub const BOOKSHOP: i32 = 23;
+pub const FODDERSHOP: i32 = 24;
+pub const CANDLESHOP: i32 = 25;
 
 // M1_*
 pub const M1_FLY: u64 = 1;
@@ -1492,3 +1637,86 @@ pub const CORPSTAT_RANDOM: i8 = 0;
 pub const CORPSTAT_FEMALE: i8 = 1;
 pub const CORPSTAT_MALE: i8 = 2;
 pub const CORPSTAT_NEUTER: i8 = 3;
+
+// MM_*
+pub const MM_NOWAIT: u32 = 2;
+pub const MM_NOCOUNTBIRTH: u32 = 4;
+pub const MM_IGNOREWATER: u32 = 8;
+pub const MM_ADJACENTOK: u32 = 16;
+pub const MM_ANGRY: u32 = 32;
+pub const MM_NONAME: u32 = 64;
+pub const MM_EGD: u32 = 128;
+pub const MM_EPRI: u32 = 256;
+pub const MM_ESHK: u32 = 512;
+pub const MM_EMIN: u32 = 1024;
+pub const MM_EDOG: u32 = 2048;
+pub const MM_ASLEEP: u32 = 4096;
+pub const MM_NOGRP: u32 = 8192;
+pub const MM_NOTAIL: u32 = 16384;
+pub const MM_MALE: u32 = 32768;
+pub const MM_FEMALE: u32 = 65536;
+pub const MM_NOMSG: u32 = 131072;
+pub const MM_NOEXCLAM: u32 = 262144;
+pub const MM_IGNORELAVA: u32 = 524288;
+pub const MM_MINVIS: u32 = 1048576;
+
+// GP_*
+pub const GP_ALLOW_XY: u32 = 2097152;
+pub const GP_ALLOW_U: u32 = 4194304;
+pub const GP_CHECKSCARY: u32 = 8388608;
+pub const GP_AVOID_MONPOS: u32 = 16777216;
+
+// NO_MM_FLAGS*
+pub const NO_MM_FLAGS: u32 = 0;
+
+// NO_MINVENT*
+pub const NO_MINVENT: u32 = 1;
+
+// CC_*
+pub const CC_NO_FLAGS: u32 = 0;
+pub const CC_INCL_CENTER: u32 = 1;
+pub const CC_UNSHUFFLED: u32 = 2;
+pub const CC_RING_PAIRS: u32 = 4;
+pub const CC_SKIP_MONS: u32 = 8;
+pub const CC_SKIP_INACCS: u32 = 16;
+
+// W_*
+pub const W_ARM: i64 = 1;
+pub const W_ARMC: i64 = 2;
+pub const W_ARMH: i64 = 4;
+pub const W_ARMS: i64 = 8;
+pub const W_ARMG: i64 = 16;
+pub const W_ARMF: i64 = 32;
+pub const W_ARMU: i64 = 64;
+pub const W_ARMOR: i64 = 127;
+pub const W_WEP: i64 = 256;
+pub const W_QUIVER: i64 = 512;
+pub const W_SWAPWEP: i64 = 1024;
+pub const W_WEAPONS: i64 = 1792;
+pub const W_ART: i64 = 4096;
+pub const W_ARTI: i64 = 8192;
+pub const W_AMUL: i64 = 65536;
+pub const W_RINGL: i64 = 131072;
+pub const W_RINGR: i64 = 262144;
+pub const W_RING: i64 = 393216;
+pub const W_TOOL: i64 = 524288;
+pub const W_ACCESSORY: i64 = 983040;
+pub const W_SADDLE: i64 = 1048576;
+pub const W_BALL: i64 = 2097152;
+pub const W_CHAIN: i64 = 4194304;
+pub const W_NONDIGGABLE: i64 = 8;
+pub const W_NONPASSWALL: i64 = 16;
+
+// STRAT_*
+pub const STRAT_APPEARMSG: u64 = 2147483648;
+pub const STRAT_ARRIVE: u64 = 1073741824;
+pub const STRAT_WAITFORU: u64 = 536870912;
+pub const STRAT_CLOSE: u64 = 268435456;
+pub const STRAT_WAITMASK: u64 = 805306368;
+pub const STRAT_HEAL: u64 = 134217728;
+pub const STRAT_GROUND: u64 = 67108864;
+pub const STRAT_MONSTR: u64 = 33554432;
+pub const STRAT_PLAYER: u64 = 16777216;
+pub const STRAT_NONE: u64 = 0;
+pub const STRAT_STRATMASK: u64 = 251658240;
+pub const STRAT_GOAL: u64 = 255;

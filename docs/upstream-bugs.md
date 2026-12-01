@@ -155,6 +155,18 @@ spot, naming the ID, for example:
   turn-only key. The oracle tests give each game distinct turns, since the C
   statics also outlive a game in one process.
 
+### UB-009: `makemon()` gives an `MM_EMIN` minion a `parentmid` of 0
+
+- **Where:** `src/makemon.c`, `makemon()`, and `src/minion.c`, `newemin()`.
+- **Bug:** with `MM_EMIN`, `makemon()` calls `newemin()` before it assigns
+  `mtmp->m_id`, and `newemin()` copies `m_id` into `emin->parentmid`, so the
+  field is 0. Aligned clerics and Angels made without `MM_EMIN` get their
+  extension after the id, with the right value.
+- **Symptom:** `parentmid`, meant to detect a minion record clobbered by
+  another monster's, is useless for minions summoned with `MM_EMIN`.
+- **Fix:** assign `m_id` before creating the extensions.
+- **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

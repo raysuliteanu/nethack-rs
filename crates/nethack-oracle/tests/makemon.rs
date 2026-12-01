@@ -1,0 +1,165 @@
+//! `Game::makemon` matches C `makemon()` for every monster type: the
+//! monster list (with groups), each monster's inventory and worn armor,
+//! the RNG draws, the timers, light sources, artifacts and counters.
+
+use std::path::Path;
+
+use nethack_oracle::tables::c_artiexist;
+use nethack_oracle::things::{c_lights, c_nmon_chain, c_nobj_chain, c_timers};
+use nethack_oracle::{Oracle, assert_same_draws};
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
+use nethack_rs::game::Game;
+use nethack_rs::level::Level;
+use nethack_rs::rng::GameRng;
+use nethack_rs::startup::StartupOptions;
+use nethack_rs::tables::MONSTERS;
+use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
+
+/// Starts the same game in C and Rust, with the same level 1 made by the
+/// ported room and corridor code, while that level is being made.
+fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game {
+    oracle.newgame(options);
+    let mut game = options.game();
+    game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        .expect("Rust newgame");
+    game.init_artifacts();
+    game.hero.level = nethack_rs::dungeon::LevelAddress {
+        dungeon: 0,
+        level: 1,
+    };
+    game.in_mklev = true;
+    // C's u_init_misc() sets the turn to 1 right after init_artifacts().
+    game.moves = 1;
+    let mut rng = GameRng::new(level_seed, level_seed);
+    let mut level = Level::default();
+    level.make_rooms(&mut rng).expect("rooms");
+    level.makecorridors(&mut rng);
+    level.rndmongen = true;
+    // Corridor boulders are not real objects in the Rust level yet
+    // (Phase 4); leave them out of both.
+    level.objects.clear();
+    game.level = level;
+    oracle.load_level(&game.level);
+    oracle.load_hero(&game.hero);
+    // SAFETY: the oracle owns the C globals.
+    unsafe {
+        (*(&raw mut g::gi)).in_mklev = 1;
+        (*(&raw mut g::svl)).level.flags.set_rndmongen(1);
+        (*(&raw mut g::svm)).moves = 1;
+    }
+    // Loading the level into C can draw; start both streams afresh.
+    oracle.seed(level_seed, level_seed);
+    game.rng = GameRng::new(level_seed, level_seed);
+    game
+}
+
+/// Compares everything a monster creation leaves, C first.
+fn assert_same_state(game: &mut Game, context: &str) {
+    // SAFETY: the oracle owns the C globals.
+    let c_mons = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) };
+    let rust_mons: Vec<_> = game
+        .monsts
+        .nmon_chain(game.level.monlist)
+        .into_iter()
+        .map(|id| game.monsts.get(id).clone())
+        .collect();
+    assert_eq!(c_mons.len(), rust_mons.len(), "{context}: monsters");
+    for (c_mon, rust_mon) in c_mons.iter().zip(&rust_mons) {
+        assert_eq!(
+            c_mon, rust_mon,
+            "{context}: monster {} (C left)",
+            c_mon.m_id
+        );
+    }
+    // SAFETY: as above; each monster's inventory is a live list.
+    let mut c_lists = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) }
+        .into_iter()
+        .map(|m| m.m_id)
+        .collect::<Vec<_>>()
+        .into_iter();
+    let mut cmon = unsafe { (*(&raw const g::svl)).level.monlist };
+    while !cmon.is_null() {
+        // SAFETY: as above.
+        let (m_id, minvent, next) = unsafe { ((*cmon).m_id, (*cmon).minvent, (*cmon).nmon) };
+        assert_eq!(c_lists.next(), Some(m_id));
+        let rust_minvent = game.monsts.get(nethack_rs::game::MonsterId(m_id)).minvent;
+        // SAFETY: as above.
+        let c_inv = unsafe { c_nobj_chain(minvent) };
+        assert_eq!(
+            c_inv,
+            game.objs.nobj_trees(rust_minvent),
+            "{context}: inventory of {m_id}"
+        );
+        cmon = next;
+    }
+    let (c_timers, c_timer_id) = c_timers();
+    assert_eq!(c_timers, game.timers, "{context}: timers");
+    assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
+    assert_eq!(c_lights(), game.lights, "{context}: light sources");
+    assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
+    // SAFETY: as above.
+    unsafe {
+        let svc = &(*(&raw const g::svc)).context;
+        assert_eq!(svc.ident, game.context.ident, "{context}: ident");
+        assert_eq!(
+            svc.no_of_wizards, game.context.no_of_wizards,
+            "{context}: wizards"
+        );
+        let svm = &*(&raw const g::svm);
+        for (i, v) in game.mvitals.iter().enumerate() {
+            assert_eq!(
+                (svm.mvitals[i].born, svm.mvitals[i].mvflags),
+                (v.born, v.mvflags),
+                "{context}: mvitals[{i}]"
+            );
+        }
+        let q = &(*(&raw const g::svq)).quest_status;
+        assert_eq!(
+            q.leader_m_id, game.quest_status.leader_m_id,
+            "{context}: leader"
+        );
+    }
+}
+
+/// Makes `types` at random places, starting a fresh game every 20 types.
+fn makemon_types(role: &str, types: &[i16]) {
+    let mut oracle = Oracle::new();
+    let mons = (&raw mut g::mons).cast::<c::permonst>();
+    for (batch, chunk) in types.chunks(20).enumerate() {
+        let options = StartupOptions {
+            seed: 1 + batch as u64,
+            role: role.to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut game = start(&mut oracle, &options, 100 + batch as u64);
+        for &mndx in chunk {
+            let context = format!(
+                "{role} batch {batch}, makemon({mndx} {:?})",
+                MONSTERS[mndx as usize].names[2]
+            );
+            // SAFETY: the level and hero are loaded as for level creation.
+            let (_, c_draws) =
+                oracle.call(|| unsafe { c::makemon(mons.add(mndx as usize), 0, 0, NO_MM_FLAGS) });
+            game.rng.start_trace();
+            game.makemon(Some(mndx), 0, 0, NO_MM_FLAGS);
+            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_state(&mut game, &context);
+        }
+    }
+}
+
+/// The monster types `makemon()` can make with what is ported so far.
+fn ported_types() -> Vec<i16> {
+    (0..NUMMONS)
+        .filter(|&m| {
+            let ptr = &MONSTERS[m as usize];
+            !ptr.is_shapeshifter() && m != PM_LONG_WORM
+        })
+        .collect()
+}
+
+#[test]
+fn makemon_matches_c_for_every_type_archeologist() {
+    makemon_types("Arc", &ported_types());
+}

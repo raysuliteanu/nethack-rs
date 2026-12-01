@@ -254,6 +254,16 @@ pub struct Level {
     pub monlist: Option<MonsterId>,
     /// C `svl.level.flags.temperature`: +1 hot, -1 cold, 0 neither.
     pub temperature: i8,
+    /// C `svl.level.flags.noteleport`: teleporting is blocked.
+    pub noteleport: bool,
+    /// C `svl.level.flags.stasis_until`: a wand of stasis blocks teleports
+    /// until this turn.
+    pub stasis_until: i64,
+    /// C `svl.level.flags.is_maze_lev`: the level is a maze.
+    pub is_maze_lev: bool,
+    /// C `svl.level.flags.rndmongen`: random monsters may be made; C sets
+    /// it when it starts making a level (`clear_level_structures()`).
+    pub rndmongen: bool,
     /// C `gs.smeq`: for each room, the lowest room it is known to connect to.
     pub smeq: [usize; MAX_ROOMS + 1],
 }
@@ -274,6 +284,10 @@ impl Default for Level {
             buriedobjlist: None,
             monlist: None,
             temperature: 0,
+            noteleport: false,
+            stasis_until: 0,
+            is_maze_lev: false,
+            rndmongen: false,
             smeq: [0; MAX_ROOMS + 1],
         }
     }

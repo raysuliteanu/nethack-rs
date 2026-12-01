@@ -304,3 +304,33 @@ pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
         (timers, (*(&raw const g::svt)).timer_id)
     }
 }
+
+/// C's light sources (`gl.light_base`), first first.
+pub fn c_lights() -> Vec<nethack_rs::light::LightSource> {
+    use nethack_rs::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
+
+    let mut lights = Vec::new();
+    // SAFETY: the oracle owns the C globals; the list links live sources,
+    // whose id the source type names.
+    unsafe {
+        let mut next = (*(&raw const g::gl)).light_base;
+        while !next.is_null() {
+            let l = &*next;
+            let id = match l.type_ {
+                LS_OBJECT => LightId::Object(obj_id(l.id.a_obj).expect("object light")),
+                LS_MONSTER => LightId::Monster(mon_id(l.id.a_monst).expect("monster light")),
+                kind => panic!("light source type {kind}"),
+            };
+            lights.push(LightSource {
+                x: l.x,
+                y: l.y,
+                range: l.range,
+                flags: l.flags,
+                type_: l.type_,
+                id,
+            });
+            next = l.next;
+        }
+    }
+    lights
+}

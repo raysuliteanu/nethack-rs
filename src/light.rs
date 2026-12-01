@@ -1,0 +1,54 @@
+//! Light sources (`light.c`): objects and monsters that light the map
+//! around them. Vision, which reads them, is ported later.
+
+use crate::game::{Game, MonsterId, ObjectId};
+
+/// C `MAX_RADIUS`: the largest light radius.
+pub const MAX_RADIUS: i16 = 16;
+/// C `LS_OBJECT`, `LS_MONSTER` (`vision.h`): what a light source is
+/// attached to.
+pub const LS_OBJECT: i16 = 1;
+pub const LS_MONSTER: i16 = 2;
+
+/// What a light source belongs to (C keeps it in an `anything`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LightId {
+    Object(ObjectId),
+    Monster(MonsterId),
+}
+
+/// One light source; the original C type is `light_source`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LightSource {
+    pub x: i16,
+    pub y: i16,
+    pub range: i16,
+    pub flags: i16,
+    pub type_: i16,
+    pub id: LightId,
+}
+
+impl Game {
+    /// Adds a light of `range` at (`x`, `y`) to the front of the list.
+    ///
+    /// C reports an illegal range with impossible() and adds nothing; it
+    /// also asks vision for a full recalculation, which is not ported yet.
+    /// C: light.c:new_light_source()
+    /// C: light.c:new_light_core()
+    pub fn new_light_source(&mut self, x: i16, y: i16, range: i16, type_: i16, id: LightId) {
+        if !(0..=MAX_RADIUS).contains(&range) || range == 0 {
+            return;
+        }
+        self.lights.insert(
+            0,
+            LightSource {
+                x,
+                y,
+                range,
+                flags: 0,
+                type_,
+                id,
+            },
+        );
+    }
+}

@@ -129,6 +129,8 @@ impl Oracle {
             level.objlist = std::ptr::null_mut();
             level.buriedobjlist = std::ptr::null_mut();
             level.monlist = std::ptr::null_mut();
+            (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
+            (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
             c::monst_globals_init();
             let flags = &mut *(&raw mut g::flags);
@@ -143,6 +145,8 @@ impl Oracle {
                 *to = from as std::ffi::c_char;
             }
             let context = &mut (*(&raw mut g::svc)).context;
+            // C startup leaves the context zeroed (see state_defaults.rs).
+            *context = std::mem::zeroed();
             context.ident = 2;
             context.warnlevel = 1;
             context.next_attrib_check = 600;
@@ -150,6 +154,7 @@ impl Oracle {
             context.tribute.tributesz = size_of::<c::tribute_info>();
             let svm = &mut *(&raw mut g::svm);
             let mons = &*(&raw const g::mons);
+            svm.mvitals = std::mem::zeroed();
             for (vitals, mon) in svm.mvitals.iter_mut().zip(mons) {
                 vitals.mvflags = (u32::from(mon.geno) & g::G_NOCORPSE) as u8;
             }
@@ -217,6 +222,7 @@ impl Oracle {
         u.ulevel = hero.ulevel;
         u.ualign.type_ = hero.ualign.type_;
         u.ualign.record = hero.ualign.record;
+        u.ualign.abuse = hero.ualign.abuse;
         let have = &hero.uhave;
         u.uhave.set_amulet(have.amulet.into());
         u.uhave.set_bell(have.bell.into());
@@ -238,6 +244,7 @@ impl Oracle {
             ualign: nethack_rs::game::UAlign {
                 type_: u.ualign.type_,
                 record: u.ualign.record,
+                abuse: u.ualign.abuse,
             },
             uhave: nethack_rs::game::UHave {
                 amulet: u.uhave.amulet() != 0,

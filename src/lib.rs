@@ -11,6 +11,7 @@ pub mod flags;
 pub mod game;
 pub mod hacklib;
 pub mod level;
+pub mod light;
 pub mod lua;
 pub mod makemon;
 pub mod mkobj;
@@ -25,8 +26,10 @@ pub mod startup;
 mod state_defaults;
 pub mod strutil;
 pub mod tables;
+pub mod teleport;
 pub mod timeout;
 pub mod window;
+pub mod worn;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
 pub type Coordxy = i16;

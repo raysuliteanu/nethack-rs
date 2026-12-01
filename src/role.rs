@@ -55,6 +55,8 @@ pub struct QuestStatus {
     pub ldrgend: u8,
     pub nemgend: u8,
     pub godgend: u8,
+    /// C `leader_m_id`: the quest leader's monster id.
+    pub leader_m_id: u32,
 }
 
 /// C `IndexOkT()`: `index` names an entry of `table` other than its

@@ -50,6 +50,8 @@ pub struct UAlign {
     pub type_: i8,
     /// C `record`: the alignment record.
     pub record: i32,
+    /// C `abuse`: how often the hero has abused the alignment.
+    pub abuse: u32,
 }
 
 /// The special items the hero carries; the original C type is
@@ -143,6 +145,8 @@ pub struct Game {
     pub zombify: bool,
     /// C `gm.mkcorpstat_norevive`: corpses made now never revive.
     pub mkcorpstat_norevive: bool,
+    /// C `gl.light_base`: the light sources, first first.
+    pub lights: Vec<crate::light::LightSource>,
     /// C `align_shift()`'s statics: the turn it last looked up whether the
     /// hero's level is special, and the special level it found. Like C, it
     /// is not refreshed when the hero changes level within a turn.
@@ -185,6 +189,7 @@ impl Game {
             in_mklev: false,
             zombify: false,
             mkcorpstat_norevive: false,
+            lights: Vec::new(),
             align_shift_cache: None,
         }
     }
