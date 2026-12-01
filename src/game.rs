@@ -66,6 +66,19 @@ impl Game {
         }
     }
 
+    /// Returns the next object or monster id and advances the counter by 1
+    /// or 2, so that a player cannot predict the low bit of the next id.
+    /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
+    /// C: mkobj.c:next_ident()
+    pub fn next_ident(&mut self) -> u32 {
+        let id = self.context.ident;
+        self.context.ident = id.wrapping_add(self.rng.rnd(2) as u32);
+        if self.context.ident == 0 {
+            self.context.ident = self.rng.rnd(2) as u32 + 1;
+        }
+        id
+    }
+
     /// Loads `dungeon.lua` from `data_dir` in a temporary Lua state, as C
     /// does, and builds the dungeon topology from the game RNG.
     /// C: dungeon.c:init_dungeons()

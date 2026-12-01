@@ -206,8 +206,9 @@ impl Level {
                         .terrain = Terrain::Corridor;
                     if nxcor && rng.rn2(50) == 0 {
                         // C mksobj_at(BOULDER) draws for the new object's id
-                        // (mkobj.c:next_ident()). Ids are not stored until
-                        // objects are ported, but the draw keeps the stream
+                        // (Game::next_ident()). Level generation cannot
+                        // reach the game's id counter until objects are
+                        // ported (Phase 3), but the draw keeps the stream
                         // in step.
                         rng.rnd(2);
                         self.objects.push(crate::level::LevelObject {
