@@ -1,0 +1,87 @@
+diff --git a/src/mklev.c b/src/mklev.c
+index f11c2b1..7ad2e06 100644
+--- a/src/mklev.c
++++ b/src/mklev.c
+@@ -1573,12 +1573,16 @@ level_finalize_topology(void)
+         svr.rooms[ridx].orig_rtype = svr.rooms[ridx].rtype;
+ }
+ 
++staticfn void nhrs_dump_level(void);
++
+ void
+ mklev(void)
+ {
+     reseed_random(rn2);
+     reseed_random(rn2_on_display_rng);
+ 
++    /* nethack-rs oracle: the level comparison's RNG window. */
++    nhrs_rng_trace_mark("begin mklev");
+     init_mapseen(&u.uz);
+     if (getbones())
+         return;
+@@ -1587,11 +1591,65 @@ mklev(void)
+     makelevel();
+ 
+     level_finalize_topology();
++    nhrs_rng_trace_mark("end mklev");
++    nhrs_dump_level();
+ 
+     reseed_random(rn2);
+     reseed_random(rn2_on_display_rng);
+ }
+ 
++/* nethack-rs oracle: append the new level to $NETHACK_ORACLE_LEVEL_DUMP in
++   the format of nethack-rs's Level::dump(). */
++staticfn void
++nhrs_dump_level(void)
++{
++    const char *path = nh_getenv("NETHACK_ORACLE_LEVEL_DUMP");
++    FILE *fp;
++    struct mkroom *croom;
++    stairway *stway;
++    struct obj *otmp;
++    int x, y, i;
++
++    if (!path || !*path || !(fp = fopen(path, "a")))
++        return;
++    fprintf(fp, "level %d %d\n", u.uz.dnum, u.uz.dlevel);
++    for (y = 0; y < ROWNO; y++)
++        for (x = 0; x < COLNO; x++) {
++            struct rm *lev = &levl[x][y];
++
++            if (lev->typ == STONE && !lev->roomno && !lev->flags && !lev->lit
++                && !lev->horizontal && !lev->edge)
++                continue;
++            fprintf(fp,
++                    "cell %d %d typ=%d roomno=%d flags=%d lit=%d"
++                    " horizontal=%d edge=%d\n",
++                    x, y, lev->typ, lev->roomno, lev->flags, lev->lit,
++                    lev->horizontal, lev->edge);
++        }
++    for (i = 0; i < svn.nroom + gn.nsubroom; i++) {
++        croom = i < svn.nroom ? &svr.rooms[i] : &gs.subrooms[i - svn.nroom];
++        fprintf(fp,
++                "%s %d lx=%d ly=%d hx=%d hy=%d rtype=%d rlit=%d"
++                " needjoining=%d doorct=%d fdoor=%d irregular=%d"
++                " roomnoidx=%d nsubrooms=%d\n",
++                i < svn.nroom ? "room" : "subroom",
++                i < svn.nroom ? i : i - svn.nroom, croom->lx, croom->ly,
++                croom->hx, croom->hy, croom->rtype, croom->rlit,
++                croom->needjoining, croom->doorct, croom->fdoor,
++                croom->irregular, croom->roomnoidx, croom->nsubrooms);
++    }
++    for (i = 0; i < gd.doorindex; i++)
++        fprintf(fp, "door %d %d %d\n", i, svd.doors[i].x, svd.doors[i].y);
++    for (stway = gs.stairs; stway; stway = stway->next)
++        fprintf(fp, "stairs %d %d up=%d ladder=%d to=%d,%d\n", stway->sx,
++                stway->sy, stway->up, stway->isladder, stway->tolev.dnum,
++                stway->tolev.dlevel);
++    for (otmp = fobj; otmp; otmp = otmp->nobj)
++        fprintf(fp, "object %s %d %d\n", OBJ_NAME(objects[otmp->otyp]),
++                otmp->ox, otmp->oy);
++    fclose(fp);
++}
++
+ void
+ #ifdef SPECIALIZATION
+ topologize(struct mkroom *croom, boolean do_ordinary)

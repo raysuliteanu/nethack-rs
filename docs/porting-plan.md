@@ -116,8 +116,10 @@ state, in one process, and can compare whole levels and whole games.
       splitting, `somexy` bounds, terrain predicates. These run in
       `just check`.
 5. **CI-equivalent recipe**: `just verify` runs `check`, `check-miri`,
-   `check-asan`, then the comparisons: `dungeon-sweep`, `level-sweep` (once it
-   exists), `oracle-smoke` and `port-coverage`. The x86-64 CI workflow
+   `check-asan`, then the comparisons: `dungeon-sweep`, `oracle-test`,
+   `oracle-smoke` and `port-coverage`. `level-sweep` joins them once it
+   passes, which needs the rest of `makelevel()` (Phase 4); until then
+   `just level-compare` reports the first divergence. The x86-64 CI workflow
    switches to `verify`, and its image adds the pinned nightly. Locally,
    `just check` stays the fast loop; `just verify` and `just linux verify` run
    the full set before a phase is marked done.

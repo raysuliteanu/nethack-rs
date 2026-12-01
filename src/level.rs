@@ -284,6 +284,94 @@ impl Level {
         self.index(position).map(|index| &self.cells[index])
     }
 
+    /// The level in the text format of the C oracle's level dump
+    /// (`oracle/patches/0003-oracle-dump-level.patch`), for comparison.
+    pub fn dump(&self, address: LevelAddress) -> String {
+        use std::fmt::Write as _;
+
+        let mut text = String::new();
+        let mut line = |args: std::fmt::Arguments| {
+            text.write_fmt(args).expect("writing to a String");
+            text.push('\n');
+        };
+        line(format_args!("level {} {}", address.dungeon, address.level));
+        for y in 0..ROWNO {
+            for x in 0..COLNO {
+                let cell = &self.cells[x * ROWNO + y];
+                if cell.terrain == Terrain::Stone
+                    && cell.room_no == 0
+                    && cell.doormask == 0
+                    && !cell.lit
+                    && !cell.horizontal
+                    && !cell.edge
+                {
+                    continue;
+                }
+                line(format_args!(
+                    "cell {x} {y} typ={} roomno={} flags={} lit={} horizontal={} edge={}",
+                    cell.terrain as u8,
+                    cell.room_no,
+                    cell.doormask,
+                    u8::from(cell.lit),
+                    u8::from(cell.horizontal),
+                    u8::from(cell.edge)
+                ));
+            }
+        }
+        let rooms = self.rooms.iter().enumerate().map(|room| ("room", room));
+        let subrooms = self
+            .subrooms
+            .iter()
+            .enumerate()
+            .map(|room| ("subroom", room));
+        for (label, (index, room)) in rooms.chain(subrooms) {
+            let rtype = match room.kind {
+                RoomKind::Ordinary => 0,
+                RoomKind::Themed => 1,
+            };
+            line(format_args!(
+                "{label} {index} lx={} ly={} hx={} hy={} rtype={rtype} rlit={} \
+                 needjoining={} doorct={} fdoor={} irregular={} roomnoidx={} nsubrooms={}",
+                room.lx,
+                room.ly,
+                room.hx,
+                room.hy,
+                u8::from(room.rlit),
+                u8::from(room.needjoining),
+                room.doorct,
+                room.fdoor,
+                u8::from(room.irregular),
+                room.roomnoidx,
+                room.subrooms.len()
+            ));
+        }
+        for (index, door) in self.doors.iter().enumerate() {
+            line(format_args!("door {index} {} {}", door.x, door.y));
+        }
+        for stairway in &self.stairs {
+            line(format_args!(
+                "stairs {} {} up={} ladder={} to={},{}",
+                stairway.position.x,
+                stairway.position.y,
+                u8::from(stairway.up),
+                u8::from(stairway.is_ladder),
+                stairway.destination.dungeon,
+                stairway.destination.level
+            ));
+        }
+        // C walks fobj, newest object first.
+        for object in self.objects.iter().rev() {
+            let name = match object.kind {
+                ObjectKind::Boulder => "boulder",
+            };
+            line(format_args!(
+                "object {name} {} {}",
+                object.position.x, object.position.y
+            ));
+        }
+        text
+    }
+
     pub fn cell_mut(&mut self, position: Coord) -> Result<&mut Cell, LevelError> {
         self.index(position).map(|index| &mut self.cells[index])
     }

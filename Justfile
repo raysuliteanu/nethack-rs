@@ -41,6 +41,14 @@ dungeon-compare *seeds:
 dungeon-sweep count="200":
     ./scripts/compare-dungeon.sh $(seq 1 {{count}})
 
+# Compare C and Rust level 1 (RNG trace, then level dump) for seeds, default 1.
+level-compare *seeds:
+    ./scripts/compare-level.sh {{seeds}}
+
+# Compare level 1 generation for seeds 1 through `count`.
+level-sweep count="200":
+    ./scripts/compare-level.sh $(seq 1 {{count}})
+
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:

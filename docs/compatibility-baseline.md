@@ -162,6 +162,24 @@ file lines. Each oracle
 build restores the files the patches touch to the pinned commit, then applies
 every patch in `oracle/patches/` in order.
 
+## Level comparison
+
+`just level-compare [SEEDS...]` compares level 1 of a new game.
+`oracle/patches/0003-oracle-dump-level.patch` marks `mklev()` as the RNG
+window `mklev` and appends each new level to `$NETHACK_ORACLE_LEVEL_DUMP`:
+the non-empty cells (`typ`, `roomno`, `flags`, `lit`, `horizontal`,
+`edge`), rooms and subrooms, doors, stairs and floor objects, one per line.
+The `dump_level` binary writes the same format with `Level::dump` after the
+level-generation steps the port has. Both engines start level generation
+from the game seed: `mklev()` reseeds from `NETHACK_ORACLE_SEED`, which
+patch 0001 treats as a strong seed, so this needs no new reset boundary. The
+RNG trace is compared first, then the dump. `just level-sweep [COUNT]` runs
+seeds 1 to `COUNT`.
+
+Until `makelevel()` is ported (Phase 4) the traces differ from the first
+draw: C draws in `getbones()` and `makelevel()` and then runs the themed
+room Lua before any room exists.
+
 ## In-process oracle
 
 `crates/nethack-oracle-sys` links the patched `libnh.a` into Rust tests

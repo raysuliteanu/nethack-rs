@@ -8,6 +8,21 @@ readonly root
 source "$root/scripts/lane.sh"
 readonly source_dir="$root/reference/NetHack-5.0.0"
 readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
+readonly log="$build_dir.log"
+
+# The build prints thousands of lines; keep them in a log and show its end
+# only if the build fails, so the caller's own output stays readable.
+mkdir -p "$(dirname -- "$build_dir")"
+exec 3>&1 4>&2 >"$log" 2>&1
+on_exit() {
+    local status=$?
+    exec 1>&3 2>&4
+    if [[ $status -ne 0 ]]; then
+        printf 'error: oracle build failed; end of %s:\n' "$log" >&2
+        tail -40 "$log" >&2
+    fi
+}
+trap on_exit EXIT
 
 "$root/scripts/prepare-reference.sh"
 
@@ -92,4 +107,4 @@ cc -std=c99 -Wall -Wextra -Werror \
     "${oracle_link[@]}" \
     -o "$build_dir/oracle/shim-oracle"
 
-printf 'Shim oracle: %s\n' "$build_dir/oracle/shim-oracle"
+printf 'Shim oracle: %s (build log %s)\n' "$build_dir/oracle/shim-oracle" "$log" >&3
