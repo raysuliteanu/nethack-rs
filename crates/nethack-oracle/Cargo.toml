@@ -14,3 +14,7 @@ nethack-rs = { path = "../.." }
 # `&mut *(&raw mut STATIC)` is how edition 2024 borrows a C global without
 # the denied `static_mut_refs`; clippy's suggested `STATIC` would be one.
 deref_addrof = "allow"
+
+[dev-dependencies]
+libc = "0.2.191"
+proptest = "1.12.0"

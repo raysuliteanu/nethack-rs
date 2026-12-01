@@ -99,6 +99,45 @@ spot, naming the ID, for example:
   C does. The in-process RNG oracle compares negative bounds on every lane
   and zero on aarch64.
 
+### UB-005: `pmatchz()` is declared but not defined
+
+- **Where:** `include/extern.h` declares `pmatchz()`; `src/strutil.c`
+  mentions it in a comment but no longer defines it.
+- **Bug:** a stale declaration. The skip-set branch of `pmatch_internal()`
+  that it would use is unreachable, and it is also wrong: with `s == '\0'`,
+  `strchr(sk, s)` finds the terminator of `sk`, so the loop reads past the
+  end of the string.
+- **Symptom:** none today; a caller would link-fail, and with a definition,
+  read out of bounds.
+- **Fix:** drop the declaration and the branch, or stop the skip loops at
+  the end of the string.
+- **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
+
+### UB-006: `s_suffix("")` reads before its buffer
+
+- **Where:** `src/hacklib.c`, `s_suffix()`.
+- **Bug:** `*(eos(buf) - 1) == 's'` reads the byte before the static
+  buffer when the name is empty.
+- **Symptom:** undefined behaviour; the result depends on memory before the
+  buffer.
+- **Fix:** check for an empty string first.
+- **Port:** an empty name gets "'s". The oracle test skips the empty name.
+
+### UB-007: `strNsubst()` can write one byte past its work buffer
+
+- **Where:** `src/hacklib.c`, `strNsubst()`.
+- **Bug:** with an empty `orig`, each match inserts the replacement and then
+  copies the current character without checking the `BUFSZ - 1` limit, so
+  the result can reach `BUFSZ` characters and the terminator lands at
+  `workbuf[BUFSZ]`.
+- **Symptom:** `strNsubst(s, "", "x", 0)` on a 200-character string
+  aborts with the stack protector on macOS; without one it corrupts the
+  stack.
+- **Fix:** check the limit before copying the character.
+- **Port:** returns the `BUFSZ`-character result C computes before the
+  overflowing write. The oracle test does not call C with an empty `orig`
+  on long strings.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

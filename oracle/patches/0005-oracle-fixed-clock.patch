@@ -1,0 +1,23 @@
+diff --git a/src/calendar.c b/src/calendar.c
+index deea28d..0ef831e 100644
+--- a/src/calendar.c
++++ b/src/calendar.c
+@@ -28,11 +28,18 @@
+ 
+ staticfn struct tm *getlt(void);
+ 
++/* nethack-rs oracle: when nonzero, getnow() returns this instead of the
++   real time, so tests control the clock. */
++time_t nhrs_fixed_now;
++
+ time_t
+ getnow(void)
+ {
+     time_t datetime = 0;
+ 
++    if (nhrs_fixed_now)
++        return nhrs_fixed_now;
++
+     (void) time((TIME_type) &datetime);
+     return datetime;
+ }

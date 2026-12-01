@@ -300,7 +300,9 @@ before anything that changes them for a game (`init_objects()`,
 `init_artifacts()`), and writes one entry per line. The oracle test
 `tables_match_c` compares every field of every entry on each lane.
 `artilist[]` is `static`, so `oracle/patches/0004-oracle-artifact-table.patch`
-adds an accessor for it. The named symbol sets in `dat/symbols` are data
+adds an accessor for it, and `0005-oracle-fixed-clock.patch` lets a test
+set the time `getnow()` returns, so the calendar helpers can be compared
+for any date. The named symbol sets in `dat/symbols` are data
 files, loaded at run time, and are not part of these tables.
 
 ## Save and bones files
