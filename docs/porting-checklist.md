@@ -41,7 +41,7 @@ the linked phase before starting an item.
   - [x] 0.4.3 Pinned nightly for Miri and ASAN
   - [x] 0.4.4 `proptest` invariants in `just check`
 - [x] 0.5 `just verify`, and the x86-64 CI workflow runs it
-- [ ] 0.exit Harness reproduces `generate_stairs` from C state; `just verify` passes on every lane (awaiting x86-64 CI)
+- [x] 0.exit Harness reproduces `generate_stairs` from C state; `just verify` passes on every lane
 
 ## [Phase 1: Core primitives and static data](porting-plan.md#phase-1-core-primitives-and-static-data)
 
