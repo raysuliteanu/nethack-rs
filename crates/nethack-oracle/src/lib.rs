@@ -11,6 +11,7 @@
 //! Only the state that the Rust port models is mapped; see [`Oracle::level`]
 //! for what is compared.
 
+pub mod state;
 pub mod tables;
 
 use std::ffi::{CStr, c_char, c_int};

@@ -1,15 +1,18 @@
 //! Compatibility-first building blocks for the NetHack 5.0.0 port.
 
 pub mod calendar;
+pub mod context;
 pub mod corridor;
 pub mod dungeon;
 pub mod dungeon_init;
+pub mod flags;
 pub mod game;
 pub mod hacklib;
 pub mod level;
 pub mod lua;
 pub mod rng;
 pub mod roomgen;
+mod state_defaults;
 pub mod strutil;
 pub mod tables;
 pub mod window;

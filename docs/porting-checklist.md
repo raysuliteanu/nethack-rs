@@ -52,7 +52,7 @@ the linked phase before starting an item.
   - [x] 1.3.2 `mons[]`
   - [x] 1.3.3 Artifacts, roles, races, genders, alignments, symbol sets
 - [x] 1.4 `hacklib.c`, `strutil.c`, `calendar.c` helpers
-- [ ] 1.5 `decl.c` state groups in `Game`: `flags`, `iflags`, `context`, `moves`
+- [x] 1.5 `decl.c` state groups in `Game`: `flags`, `iflags`, `context`, `moves`
 - [ ] 1.6 Id allocation: `next_ident()`
 - [ ] 1.7 Reproduce each lane's `qsort()` order for tied comparisons (UB-002, ADR first)
 - [ ] 1.exit Every table entry matches C; `rnd.c` fully covered

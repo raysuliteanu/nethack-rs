@@ -44,7 +44,7 @@ pub fn load_compiled_tables() {
 /// A C `char` as the port stores it. `char` is signed on macOS arm64 and
 /// unsigned on Linux arm64, so the cast is a no-op on one lane only.
 #[allow(clippy::unnecessary_cast)]
-fn c_char_value(value: c_char) -> i8 {
+pub(crate) fn c_char_value(value: c_char) -> i8 {
     value as i8
 }
 

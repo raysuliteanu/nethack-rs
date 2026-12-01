@@ -12,6 +12,15 @@ use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
 use crate::rng::GameRng;
 
+/// An object's identity: C `o_id`. Objects refer to each other by id
+/// rather than by pointer ([ADR 0004](../docs/adr/0004-game-state-model.md)).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct ObjectId(pub u32);
+
+/// A monster's identity: C `m_id` (ADR 0004).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct MonsterId(pub u32);
+
 /// The hero; the original C type is `struct you`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Hero {
@@ -31,17 +40,29 @@ pub struct Game {
     pub level: Level,
     /// C `u`.
     pub hero: Hero,
+    /// C `flags`: the options saved with the game.
+    pub flags: crate::flags::Flags,
+    /// C `iflags`: the options of this session only.
+    pub iflags: crate::flags::InstanceFlags,
+    /// C `svc.context`.
+    pub context: crate::context::ContextInfo,
+    /// C `svm.moves`: the turn counter.
+    pub moves: i64,
 }
 
 impl Game {
-    /// Creates the state before `newgame()`: seeded RNG streams and empty,
-    /// zeroed globals.
+    /// Creates the state before `newgame()`: seeded RNG streams, the
+    /// built-in option defaults and otherwise empty globals.
     pub fn new(core_seed: u64, display_seed: u64) -> Self {
         Self {
             rng: GameRng::new(core_seed, display_seed),
             topology: DungeonTopology::default(),
             level: Level::default(),
             hero: Hero::default(),
+            flags: crate::state_defaults::flags(),
+            iflags: crate::state_defaults::iflags(),
+            context: crate::state_defaults::context(),
+            moves: crate::state_defaults::moves(),
         }
     }
 
