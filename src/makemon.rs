@@ -2457,8 +2457,14 @@ impl Game {
             mitem = CANDELABRUM_OF_INVOCATION;
         }
         self.mon_mut(mon).cham = NON_PM;
-        if pm.is_shapeshifter() {
-            panic!("shapechangers (newcham) are not ported yet");
+        // C also checks the hero's Protection_from_shape_changers; the
+        // hero's intrinsics are not ported yet, so the hero has none.
+        let mcham = crate::newcham::pm_to_cham(mndx);
+        if mcham != NON_PM {
+            self.mon_mut(mon).cham = mcham;
+            if mndx != PM_VLAD_THE_IMPALER && self.newcham(mon) {
+                allow_minvent = false;
+            }
         } else if mndx == PM_WIZARD_OF_YENDOR {
             self.mon_mut(mon).iswiz = true;
             self.context.no_of_wizards += 1;
@@ -2493,7 +2499,21 @@ impl Game {
             m.perminvis = true;
             m.mavenge = false;
         }
-        assert!(mndx != PM_LONG_WORM, "long worms are not ported yet");
+        if mndx == PM_LONG_WORM {
+            let wormno = self.get_wormno();
+            self.mon_mut(mon).wormno = wormno;
+            if wormno != 0 {
+                let segs = if mmflags & MM_NOTAIL == 0 {
+                    self.rng.rn2(5)
+                } else {
+                    0
+                };
+                self.initworm(mon, segs);
+                if self.count_wsegs(mon) != 0 {
+                    self.place_worm_tail_randomly(mon, x, y);
+                }
+            }
+        }
         let make_emin = if mndx == PM_ALIGNED_CLERIC || mndx == PM_HIGH_CLERIC {
             mmflags & (MM_EPRI | MM_EMIN) == 0
         } else {

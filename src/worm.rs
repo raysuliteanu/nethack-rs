@@ -1,0 +1,140 @@
+//! Long worm tails (`worm.c`): each long worm on a level has a number
+//! (`wormno`) and a chain of segments behind its head.
+
+use crate::game::{Game, MonsterId};
+use crate::level::{COLNO, Coord, ROWNO};
+
+/// C `MAX_NUM_WORMS`: the most long worms a level can hold, plus one.
+pub const MAX_NUM_WORMS: usize = 32;
+
+/// C `xdir[]`, `ydir[]` (`decl.c`) for the eight compass directions.
+const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
+const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
+
+/// The worm tails of a level; C keeps them in the file-local arrays
+/// `wheads[]`, `wtails[]` and `wgrowtime[]` and saves them with the level.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Worms {
+    /// For each worm number, its segments from the tail end to the head
+    /// (C's `nseg` chain from `wtails[]` to `wheads[]`); (0, 0) is a segment
+    /// off the map. `None` is a free number.
+    pub segments: Vec<Option<Vec<Coord>>>,
+    /// C `wgrowtime[]`: when each worm next grows.
+    pub growtime: [i64; MAX_NUM_WORMS],
+}
+
+impl Default for Worms {
+    fn default() -> Self {
+        Self {
+            segments: vec![None; MAX_NUM_WORMS],
+            growtime: [0; MAX_NUM_WORMS],
+        }
+    }
+}
+
+impl Game {
+    /// A free worm number, or 0 if the level has the most it can hold.
+    /// C: worm.c:get_wormno()
+    pub fn get_wormno(&self) -> u8 {
+        (1..MAX_NUM_WORMS)
+            .find(|&n| self.level.worms.segments[n].is_none())
+            .map_or(0, |n| n as u8)
+    }
+
+    /// Gives long worm `worm` a tail of `wseg_count` segments, off the map,
+    /// behind a head segment at the worm.
+    /// C: worm.c:initworm()
+    /// C: worm.c:create_worm_tail()
+    pub fn initworm(&mut self, worm: MonsterId, wseg_count: i32) {
+        let m = self.monsts.get(worm);
+        let wnum = m.wormno as usize;
+        let len = if wseg_count > 0 {
+            wseg_count as usize + 1
+        } else {
+            1
+        };
+        let mut segs = vec![Coord::default(); len];
+        segs[len - 1] = Coord { x: m.mx, y: m.my };
+        self.level.worms.segments[wnum] = Some(segs);
+        self.level.worms.growtime[wnum] = 0;
+    }
+
+    /// The number of segments behind the head of long worm `mon`.
+    /// C: worm.c:count_wsegs()
+    pub fn count_wsegs(&self, mon: MonsterId) -> i32 {
+        let wnum = self.monsts.get(mon).wormno as usize;
+        if wnum == 0 {
+            return 0;
+        }
+        self.level.worms.segments[wnum]
+            .as_ref()
+            .map_or(0, |s| s.len() as i32 - 1)
+    }
+
+    /// A random good position next to (`x`, `y`) for monster `mon`.
+    /// C: trap.c:rnd_nextto_goodpos()
+    pub fn rnd_nextto_goodpos(&mut self, x: i16, y: i16, mon: MonsterId) -> Option<Coord> {
+        let mut dirs: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+        for i in (1..=8).rev() {
+            let j = self.rng.rn2(i as i32) as usize;
+            dirs.swap(j, i - 1);
+        }
+        let m = self.monsts.get(mon).clone();
+        for dir in dirs {
+            let (nx, ny) = (x + XDIR[dir], y + YDIR[dir]);
+            if self.goodpos(nx, ny, Some(&m), 0) {
+                return Some(Coord { x: nx, y: ny });
+            }
+        }
+        None
+    }
+
+    /// Lays long worm `worm`'s tail out from (`x`, `y`) in random
+    /// directions, dropping the segments there is no room for.
+    ///
+    /// C reports a worm number without a tail with impossible().
+    /// C: worm.c:place_worm_tail_randomly()
+    /// C: worm.c:toss_wsegs()
+    pub fn place_worm_tail_randomly(&mut self, worm: MonsterId, x: i16, y: i16) {
+        let m = self.monsts.get(worm);
+        let wnum = m.wormno as usize;
+        let (mx, my) = (m.mx, m.my);
+        let Some(old) = self.level.worms.segments[wnum].clone() else {
+            return;
+        };
+        if old.len() == 1 {
+            self.level.worms.segments[wnum] = Some(vec![Coord { x: mx, y: my }]);
+            return;
+        }
+        // The old tail end becomes the head at (x, y); the old head (the
+        // last segment) leaves the map; the rest follow in order.
+        let mut rest: Vec<Coord> = old[1..].to_vec();
+        let last = rest.len() - 1;
+        rest[last] = Coord::default();
+        let mut placed: Vec<Coord> = Vec::new();
+        let (mut ox, mut oy) = (x, y);
+        let mut tossed = Vec::new();
+        for i in 0..rest.len() {
+            match self.rnd_nextto_goodpos(ox, oy, worm) {
+                Some(pos) => {
+                    self.level.mon_at[pos.x as usize * ROWNO + pos.y as usize] = Some(worm);
+                    ox = pos.x;
+                    oy = pos.y;
+                    placed.push(pos);
+                }
+                None => {
+                    tossed.extend_from_slice(&rest[i..]);
+                    break;
+                }
+            }
+        }
+        for seg in tossed {
+            if seg.x != 0 && (seg.x as usize) < COLNO {
+                self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+            }
+        }
+        let mut segs: Vec<Coord> = placed.into_iter().rev().collect();
+        segs.push(Coord { x, y });
+        self.level.worms.segments[wnum] = Some(segs);
+    }
+}

@@ -17,6 +17,7 @@ pub mod makemon;
 pub mod mkobj;
 pub mod mondata;
 pub mod monst;
+pub mod newcham;
 pub mod obj;
 pub mod objects;
 pub mod rng;
@@ -29,6 +30,7 @@ pub mod tables;
 pub mod teleport;
 pub mod timeout;
 pub mod window;
+pub mod worm;
 pub mod worn;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.

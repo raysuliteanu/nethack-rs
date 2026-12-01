@@ -252,6 +252,8 @@ pub struct Level {
     /// C `fmon` (`svl.level.monlist`): the monsters, linked by `nmon`. Dead
     /// monsters stay on it until C `dmonsfree()` removes them.
     pub monlist: Option<MonsterId>,
+    /// The level's long worm tails.
+    pub worms: crate::worm::Worms,
     /// C `svl.level.flags.temperature`: +1 hot, -1 cold, 0 neither.
     pub temperature: i8,
     /// C `svl.level.flags.noteleport`: teleporting is blocked.
@@ -283,6 +285,7 @@ impl Default for Level {
             objlist: None,
             buriedobjlist: None,
             monlist: None,
+            worms: crate::worm::Worms::default(),
             temperature: 0,
             noteleport: false,
             stasis_until: 0,

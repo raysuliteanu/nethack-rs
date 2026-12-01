@@ -93,6 +93,16 @@ fn assert_same_state(game: &mut Game, context: &str) {
         );
         cmon = next;
     }
+    // Every map position's monster, which shows where worm tails lie.
+    for x in 0..nethack_rs::level::COLNO {
+        for y in 0..nethack_rs::level::ROWNO {
+            // SAFETY: as above.
+            let c_at = unsafe { (*(&raw const g::svl)).level.monsters[x][y] };
+            let c_id = (!c_at.is_null()).then(|| unsafe { (*c_at).m_id });
+            let rust_id = game.level.mon_at[x * nethack_rs::level::ROWNO + y].map(|m| m.0);
+            assert_eq!(c_id, rust_id, "{context}: monster at ({x}, {y})");
+        }
+    }
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
     assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
@@ -154,7 +164,7 @@ fn ported_types() -> Vec<i16> {
     (0..NUMMONS)
         .filter(|&m| {
             let ptr = &MONSTERS[m as usize];
-            !ptr.is_shapeshifter() && m != PM_LONG_WORM
+            !ptr.is_shapeshifter()
         })
         .collect()
 }
@@ -162,4 +172,26 @@ fn ported_types() -> Vec<i16> {
 #[test]
 fn makemon_matches_c_for_every_type_archeologist() {
     makemon_types("Arc", &ported_types());
+}
+
+#[test]
+fn makemon_matches_c_for_shapechangers() {
+    let shapechangers: Vec<i16> = (0..NUMMONS)
+        .filter(|&m| MONSTERS[m as usize].is_shapeshifter())
+        .collect();
+    // Each one several times, for its various first shapes.
+    let types: Vec<i16> = shapechangers
+        .iter()
+        .cycle()
+        .take(shapechangers.len() * 12)
+        .copied()
+        .collect();
+    makemon_types("Arc", &types);
+}
+
+/// One game only: C keeps worm tails in file-local arrays that a second
+/// game in the same process would inherit.
+#[test]
+fn makemon_matches_c_for_long_worms() {
+    makemon_types("Arc", &[PM_LONG_WORM; 20]);
 }
