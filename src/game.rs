@@ -141,6 +141,8 @@ pub struct Game {
     pub in_mklev: bool,
     /// C `gz.zombify`: a corpse being made may rise as a zombie.
     pub zombify: bool,
+    /// C `gm.mkcorpstat_norevive`: corpses made now never revive.
+    pub mkcorpstat_norevive: bool,
     /// C `align_shift()`'s statics: the turn it last looked up whether the
     /// hero's level is special, and the special level it found. Like C, it
     /// is not refreshed when the hero changes level within a turn.
@@ -182,6 +184,7 @@ impl Game {
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
             zombify: false,
+            mkcorpstat_norevive: false,
             align_shift_cache: None,
         }
     }

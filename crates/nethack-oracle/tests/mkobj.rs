@@ -14,7 +14,9 @@ use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::obj::Obj;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::OBJECTS;
-use nethack_rs::tables::ids::{MAXOCLASSES, NUM_OBJECTS};
+use nethack_rs::tables::ids::{
+    ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
+};
 
 /// Starts the same game in C and Rust, with the hero on level 1 while it
 /// is being made (so objects can start eroded).
@@ -173,4 +175,111 @@ fn mkobj_matches_c_on_many_levels() {
             }
         }
     }
+}
+
+/// The floor objects (C `fobj`) in list order, each followed by its
+/// contents.
+fn c_floor() -> Vec<Obj> {
+    // SAFETY: the oracle owns the C globals; fobj links live objects.
+    unsafe { nethack_oracle::things::c_nobj_chain((*(&raw const g::svl)).level.objlist) }
+}
+
+#[test]
+fn splitobj_matches_c() {
+    let mut oracle = Oracle::new();
+    for seed in 1..=4 {
+        let options = StartupOptions {
+            seed,
+            ..StartupOptions::default()
+        };
+        let mut game = start(&mut oracle, &options);
+        // Stacks of weapons, gems, food, potions (merged by C's own rules)
+        // on the floor, split at random points.
+        let mut stacks = Vec::new();
+        for (i, otyp) in [ARROW, DART, ROCK, FOOD_RATION, GOLD_PIECE, CORPSE, EGG]
+            .into_iter()
+            .enumerate()
+        {
+            let (x, y) = (10 + i as i16, 5);
+            let context = format!("seed {seed}, stack {otyp}");
+            // SAFETY: as above.
+            let (c_obj, c_draws) = oracle.call(|| unsafe {
+                let obj = c::mksobj_at(otyp.into(), x, y, 1, 0);
+                (*obj).quan = 20;
+                (*obj).owt = c::weight(obj) as u32;
+                obj
+            });
+            game.rng.start_trace();
+            let obj = game.mksobj_at(otyp, x, y, true, false);
+            game.objs.get_mut(obj).quan = 20;
+            game.objs.get_mut(obj).owt = game.weight(obj) as u32;
+            assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
+            stacks.push((c_obj, obj));
+        }
+        for round in 0..3 {
+            for &(c_obj, obj) in &stacks {
+                let context = format!("seed {seed}, round {round}, split {obj:?}");
+                let num = 1 + (round as i64 * 3) % 5;
+                // SAFETY: as above.
+                let ((), c_draws) = oracle.call(|| unsafe {
+                    c::splitobj(c_obj, num);
+                });
+                game.rng.start_trace();
+                game.splitobj(obj, num);
+                assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+                assert_eq!(
+                    c_floor(),
+                    game.objs.nobj_trees(game.level.objlist),
+                    "{context}: fobj"
+                );
+                let (c_timers, c_timer_id) = c_timers();
+                assert_eq!(c_timers, game.timers, "{context}: timers");
+                assert_eq!(c_timer_id, game.timer_id, "{context}");
+                // SAFETY: as above.
+                let ctx = unsafe { &(*(&raw const g::svc)).context };
+                assert_eq!(ctx.ident, game.context.ident, "{context}: ident");
+                assert_eq!(
+                    (ctx.objsplit.parent_oid, ctx.objsplit.child_oid),
+                    (
+                        game.context.objsplit.parent_oid,
+                        game.context.objsplit.child_oid
+                    ),
+                    "{context}: objsplit"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn mkcorpstat_matches_c_for_every_monster() {
+    let mut oracle = Oracle::new();
+    let options = StartupOptions::default();
+    let mut game = start(&mut oracle, &options);
+    let mons = (&raw mut g::mons).cast::<c::permonst>();
+    for mndx in 0..nethack_rs::tables::ids::NUMMONS {
+        for (objtype, flags) in [
+            (CORPSE, 0),
+            (STATUE, 0),
+            (CORPSE, 8 | 2),
+            (STATUE, 8 | 4 | 1),
+        ] {
+            let context = format!("mkcorpstat({objtype}, {mndx}, flags {flags})");
+            // SAFETY: as above; mons has NUMMONS entries.
+            let (c_obj, c_draws) = oracle.call(|| unsafe {
+                c::mkcorpstat(
+                    objtype.into(),
+                    std::ptr::null_mut(),
+                    mons.add(mndx as usize),
+                    7,
+                    7,
+                    flags,
+                )
+            });
+            game.rng.start_trace();
+            let obj = game.mkcorpstat(objtype, Some(mndx), 7, 7, flags as i8);
+            assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
+        }
+    }
+    assert_eq!(c_floor(), game.objs.nobj_trees(game.level.objlist), "fobj");
 }

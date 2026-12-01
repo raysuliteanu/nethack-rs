@@ -12,6 +12,14 @@ use crate::timeout::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg
 const ROT_AGE: i64 = 250;
 const TAINT_AGE: i64 = 50;
 const TROLL_REVIVE_CHANCE: i32 = 37;
+/// C `LARGEST_INT` (`global.h`): kept at 16-bit `int`'s maximum, which
+/// caps a corpse stack's weight.
+const LARGEST_INT: i64 = 32767;
+/// C `ROT_ICE_ADJUSTMENT`: corpses rot this many times slower on ice.
+const ROT_ICE_ADJUSTMENT: i64 = 2;
+/// C `DB_UNDER`, `DB_ICE` (`rm.h`): what is under a raised drawbridge.
+const DB_UNDER: u8 = 28;
+const DB_ICE: u8 = 8;
 /// C `MAX_OIL_IN_FLASK`.
 const MAX_OIL_IN_FLASK: i64 = 400;
 /// C `LOST_NONE`, `LOST_EXPLODING` (`how_lost`).
@@ -1349,7 +1357,7 @@ impl Game {
         );
         if o.otyp == CORPSE && ismnum {
             let long_wt = o.quan * i64::from(self.monsters[o.corpsenm as usize].corpse_weight);
-            return long_wt.min(i64::from(i32::MAX)) as i32;
+            return long_wt.min(LARGEST_INT) as i32;
         } else if o.oclass == COIN_CLASS {
             return (((o.quan + 50) / 100) as i32).max(1);
         } else if o.otyp == HEAVY_IRON_BALL && o.owt != 0 {
@@ -1401,11 +1409,68 @@ impl Game {
         assert!(!o.no_charge, "shops are not ported yet");
         o.nobj = fobj;
         self.level.objlist = Some(obj);
-        assert_eq!(
-            self.obj(obj).timed,
-            0,
-            "obj_timer_checks() is not ported yet"
-        );
+        if self.obj(obj).timed != 0 {
+            self.obj_timer_checks(obj, x, y, 0);
+        }
+    }
+
+    /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
+    /// C: dbridge.c:is_ice()
+    pub fn is_ice(&self, x: i16, y: i16) -> bool {
+        let Ok(cell) = self.level.cell(crate::level::Coord { x, y }) else {
+            return false;
+        };
+        cell.terrain == crate::level::Terrain::Ice
+            || (cell.terrain == crate::level::Terrain::DrawbridgeUp
+                && cell.doormask & DB_UNDER == DB_ICE)
+    }
+
+    /// Slows a corpse's rot or revival while it lies on ice, and undoes
+    /// that when it leaves (or when `force` is negative).
+    /// C: mkobj.c:obj_timer_checks()
+    pub fn obj_timer_checks(&mut self, obj: ObjectId, x: i16, y: i16, force: i32) {
+        let o = self.obj(obj);
+        let on_floor = o.where_ == OBJ_FLOOR;
+        let buried = o.where_ == OBJ_BURIED;
+        let arg = TimerArg::Object(obj);
+        let mut action = ROT_CORPSE;
+        let mut tleft = 0;
+        let mut restart_timer = false;
+        let on_ice_here = (on_floor || buried) && self.is_ice(x, y);
+        if o.otyp == CORPSE && on_ice_here {
+            tleft = self.stop_timer(action, arg);
+            if tleft == 0 {
+                action = REVIVE_MON;
+                tleft = self.stop_timer(action, arg);
+            }
+            if tleft != 0 {
+                let moves = self.moves;
+                let o = self.obj_mut(obj);
+                o.recharged = 1; // C `on_ice`
+                tleft *= ROT_ICE_ADJUSTMENT;
+                restart_timer = true;
+                let age = moves - o.age;
+                o.age = moves - age * ROT_ICE_ADJUSTMENT;
+            }
+        } else if force < 0 || (o.otyp == CORPSE && o.recharged != 0 && !on_ice_here) {
+            tleft = self.stop_timer(action, arg);
+            if tleft == 0 {
+                action = REVIVE_MON;
+                tleft = self.stop_timer(action, arg);
+            }
+            if tleft != 0 {
+                let moves = self.moves;
+                let o = self.obj_mut(obj);
+                o.recharged = 0;
+                tleft /= ROT_ICE_ADJUSTMENT;
+                restart_timer = true;
+                let age = moves - o.age;
+                o.age += age * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
+            }
+        }
+        if restart_timer {
+            self.start_timer(tleft, TIMER_OBJECT, action, arg);
+        }
     }
 
     /// Reverts a crysknife that nobody holds to a worm tooth, usually.
@@ -1440,11 +1505,10 @@ impl Game {
         let mut fobj = self.level.objlist;
         self.extract_nobj(obj, &mut fobj);
         self.level.objlist = fobj;
-        assert_eq!(
-            self.obj(obj).timed,
-            0,
-            "obj_timer_checks() is not ported yet"
-        );
+        if self.obj(obj).timed != 0 {
+            let (x, y) = (self.obj(obj).ox, self.obj(obj).oy);
+            self.obj_timer_checks(obj, x, y, 0);
+        }
     }
 
     /// Takes `obj` off whatever list it is on.
@@ -1892,6 +1956,146 @@ impl Game {
             }
         }
         self.objs.rekey(old, new);
+    }
+
+    /// Copies `obj1`'s name, monster, mail command and monster id to
+    /// `obj2`.
+    /// C: mkobj.c:copy_oextra()
+    pub fn copy_oextra(&mut self, obj2: ObjectId, obj1: ObjectId) {
+        let Some(x1) = self.obj(obj1).oextra.as_deref().cloned() else {
+            return;
+        };
+        self.obj_mut(obj2)
+            .oextra
+            .get_or_insert_with(Default::default);
+        if let Some(name) = &x1.oname {
+            self.oname(obj2, name, ONAME_SKIP_INVUPD);
+        }
+        let x2 = self.obj_mut(obj2).oextra.as_mut().expect("just made");
+        if let Some(omonst) = x1.omonst {
+            let mut copy = omonst.clone();
+            copy.nmon = None;
+            // C copies the mextra through copy_mextra().
+            x2.omonst = Some(copy);
+        }
+        if x1.omailcmd.is_some() {
+            x2.omailcmd = x1.omailcmd;
+        }
+        if x1.omid != 0 {
+            x2.omid = x1.omid;
+        }
+    }
+
+    /// Splits `num` objects off stack `obj` into a new stack right after it
+    /// on its list, which is returned.
+    /// C: mkobj.c:splitobj()
+    pub fn splitobj(&mut self, obj: ObjectId, num: i64) -> ObjectId {
+        let o = self.obj(obj).clone();
+        assert!(
+            o.cobj.is_none() && num > 0 && o.quan > num,
+            "splitobj [num={num} quan={}]",
+            o.quan
+        );
+        let mut new = o.clone();
+        new.oextra = None;
+        let oid = self.nextoid(obj, &new);
+        new.o_id = oid;
+        new.timed = 0;
+        new.lamplit = false;
+        new.owornmask = 0;
+        new.quan = num;
+        new.lua_ref_cnt = 0;
+        new.pickup_prev = false;
+        if new.where_ == OBJ_LUAFREE {
+            new.where_ = OBJ_FREE;
+        }
+        let otmp = self.objs.insert(new);
+        self.obj_mut(obj).quan -= num;
+        self.obj_mut(obj).owt = self.weight(obj) as u32;
+        self.obj_mut(otmp).owt = self.weight(otmp) as u32;
+        self.context.objsplit.parent_oid = o.o_id;
+        self.context.objsplit.child_oid = oid;
+        self.obj_mut(obj).nobj = Some(otmp);
+        if o.where_ == OBJ_FLOOR {
+            self.obj_mut(obj).nexthere = Some(otmp);
+        }
+        assert!(!o.unpaid, "splitbill() is not ported yet");
+        self.copy_oextra(otmp, obj);
+        if let Some(x) = self.obj_mut(otmp).oextra.as_mut() {
+            x.omid = 0;
+        }
+        if o.timed != 0 {
+            self.obj_split_timers(obj, otmp);
+        }
+        assert!(!o.lamplit, "light sources are not ported yet");
+        otmp
+    }
+
+    /// The id for a stack split off `oldobj` that keeps its shop price,
+    /// advancing the id counter past it.
+    /// C: mkobj.c:nextoid()
+    fn nextoid(&mut self, oldobj: ObjectId, newobj: &Obj) -> u32 {
+        let mut trylimit = 256;
+        let mut oid = self.context.ident.wrapping_sub(1);
+        let old = self.obj(oldobj);
+        let olddif = self.oid_price_adjustment(old, old.o_id);
+        loop {
+            oid = oid.wrapping_add(1);
+            if oid == 0 {
+                oid += 1;
+            }
+            let newdif = self.oid_price_adjustment(newobj, oid);
+            trylimit -= 1;
+            if newdif == olddif || trylimit < 0 {
+                break;
+            }
+        }
+        self.context.ident = oid;
+        self.next_ident();
+        oid
+    }
+
+    /// Makes a corpse or statue (`objtype`) at (`x`, `y`), of monster type
+    /// `ptr` if given, with the gender and historic bits of
+    /// `corpstatflags` (C `CORPSTAT_*`).
+    ///
+    /// C also places it at random for (0, 0) and records a dead monster's
+    /// traits; those come with level and monster death code.
+    /// C: mkobj.c:mkcorpstat()
+    pub fn mkcorpstat(
+        &mut self,
+        objtype: i16,
+        ptr: Option<i16>,
+        x: i16,
+        y: i16,
+        corpstatflags: i8,
+    ) -> ObjectId {
+        assert!(x != 0 || y != 0, "rloco() is not ported yet");
+        let init = corpstatflags & CORPSTAT_INIT != 0;
+        let otmp = self.mksobj_at(objtype, x, y, init, false);
+        let norevive = self.mkcorpstat_norevive;
+        let o = self.obj_mut(otmp);
+        o.spe = corpstatflags & CORPSTAT_SPE_VAL;
+        o.oeroded2 = u8::from(norevive);
+        if let Some(ptr) = ptr {
+            let old_corpsenm = self.obj(otmp).corpsenm;
+            self.obj_mut(otmp).corpsenm = i32::from(ptr);
+            self.obj_mut(otmp).owt = self.weight(otmp) as u32;
+            let special = |game: &Self, num: i32| {
+                num >= 0
+                    && (num == i32::from(PM_LIZARD)
+                        || num == i32::from(PM_LICHEN)
+                        || game.monsters[num as usize].symbol == S_TROLL
+                        || game.monsters[num as usize].is_rider())
+            };
+            if self.obj(otmp).otyp == CORPSE
+                && (self.zombify || special(self, old_corpsenm) || special(self, i32::from(ptr)))
+            {
+                self.obj_stop_timers(otmp);
+                self.start_corpse_timeout(otmp);
+            }
+        }
+        otmp
     }
 
     /// Gold at (`x`, `y`): `amount` pieces, or a random amount for the

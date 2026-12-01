@@ -168,4 +168,23 @@ impl Game {
             self.start_timer(when, TIMER_OBJECT, HATCH_EGG, arg);
         }
     }
+
+    /// Gives object `dest` a copy of each timer of object `src`.
+    /// C: timeout.c:obj_split_timers()
+    pub fn obj_split_timers(&mut self, src: ObjectId, dest: ObjectId) {
+        let copies: Vec<Timer> = self
+            .timers
+            .iter()
+            .filter(|t| t.kind == TIMER_OBJECT && t.arg == TimerArg::Object(src))
+            .copied()
+            .collect();
+        for t in copies {
+            self.start_timer(
+                t.timeout - self.moves,
+                TIMER_OBJECT,
+                t.func_index,
+                TimerArg::Object(dest),
+            );
+        }
+    }
 }

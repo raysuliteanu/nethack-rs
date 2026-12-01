@@ -122,6 +122,13 @@ impl Oracle {
             let svd = &mut *(&raw mut g::svd);
             svd.dungeon_topology = std::mem::zeroed();
             svd.dungeons = std::mem::zeroed();
+            // Nor objects or monsters on the level (leaked here).
+            let level = &mut (*(&raw mut g::svl)).level;
+            level.objects = std::mem::zeroed();
+            level.monsters = std::mem::zeroed();
+            level.objlist = std::ptr::null_mut();
+            level.buriedobjlist = std::ptr::null_mut();
+            level.monlist = std::ptr::null_mut();
             c::objects_globals_init();
             c::monst_globals_init();
             let flags = &mut *(&raw mut g::flags);
