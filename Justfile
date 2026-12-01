@@ -55,6 +55,11 @@ oracle-test: oracle-lib
     cargo clippy -p nethack-oracle-sys -p nethack-oracle --all-targets -- -D warnings
     cargo nextest run -p nethack-oracle-sys -p nethack-oracle --all-targets
 
+# Regenerate the static tables in src/tables/ from the compiled C tables.
+gen-tables: oracle-lib
+    cargo run --quiet -p nethack-oracle --bin gen_tables
+    cargo fmt --all
+
 # Compare C and Rust dungeon init (RNG trace, topology) for seeds, default 1.
 dungeon-compare *seeds:
     ./scripts/compare-dungeon.sh {{seeds}}

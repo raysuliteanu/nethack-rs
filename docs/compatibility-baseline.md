@@ -334,6 +334,10 @@ build.
 - Linux x86-64 through the same container on a GitHub Actions runner.
 - Windows only through WSL using the Linux target; native Windows is excluded.
 
+C `char` is signed on macOS arm64 and Linux x86-64 but unsigned on Linux
+arm64, so C code that compares or widens `char` values can behave
+differently per lane; the port follows each lane's C where that happens.
+
 The C reference and Rust implementation must use the same source, data,
 configuration, seed, and scripted input for each differential scenario.
 CPU architecture and save-format feature flags are part of each test lane's

@@ -8,6 +8,7 @@ pub mod level;
 pub mod lua;
 pub mod rng;
 pub mod roomgen;
+pub mod tables;
 pub mod window;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
