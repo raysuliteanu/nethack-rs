@@ -252,63 +252,6 @@ impl GameRng {
 mod tests {
     use super::*;
 
-    // Generated with the pinned NetHack 5.0.0 src/isaac64.c.
-    const ZERO_SEED_VALUES: [u64; 8] = [
-        0x9d39_247e_3377_6d41,
-        0x2af7_3980_05aa_a5c7,
-        0x44db_0150_2462_3547,
-        0x9c15_f73e_62a7_6ae2,
-        0x7583_4465_489c_0c89,
-        0x3290_ac3a_2030_01bf,
-        0x0fbb_ad1f_6104_2279,
-        0xe83a_908f_f2fb_60ca,
-    ];
-    const BYTE_SEED_VALUES: [u64; 8] = [
-        0x6ec0_5a2b_97ac_8fe1,
-        0xa4c9_f7c4_f52a_b388,
-        0xbcdc_bb2a_f871_9f92,
-        0x808c_3838_4df7_803a,
-        0x0183_9bc8_c983_007a,
-        0x0ad7_e125_25b8_322c,
-        0x33bf_2061_822d_351e,
-        0xc574_7de2_fcf5_2f44,
-    ];
-
-    #[test]
-    fn isaac64_matches_c_with_zero_seed() {
-        let mut rng = Isaac64::new(&0_u64.to_le_bytes());
-        for expected in ZERO_SEED_VALUES {
-            assert_eq!(rng.next_u64(), expected);
-        }
-    }
-
-    #[test]
-    fn isaac64_matches_c_with_little_endian_seed() {
-        let mut rng = Isaac64::new(&0x0102_0304_0506_0708_u64.to_le_bytes());
-        for expected in BYTE_SEED_VALUES {
-            assert_eq!(rng.next_u64(), expected);
-        }
-    }
-
-    #[test]
-    fn modulo_stream_matches_c_and_display_stream_is_independent() {
-        let mut rng = GameRng::new(0, 0);
-        for expected in ZERO_SEED_VALUES {
-            assert_eq!(rng.core.next_u64(), expected);
-        }
-
-        let expected_modulo = [8, 89, 4, 69, 50, 17, 5, 76];
-        for expected in expected_modulo {
-            assert_eq!(rng.rn2(100), expected);
-        }
-        assert_eq!(rng.rnd(100), 18);
-
-        for expected in ZERO_SEED_VALUES {
-            assert_eq!(rng.display.next_u64(), expected);
-        }
-        assert_eq!(rng.rn2_on_display_rng(100), 8);
-    }
-
     #[test]
     fn trace_records_core_draws_at_their_call_sites() {
         let mut rng = GameRng::new(0, 0);
@@ -340,6 +283,10 @@ mod tests {
         let mut direct = GameRng::new(0, 2);
         let expected = 3 + direct.rn2(6) + direct.rn2(6) + direct.rn2(6);
         assert_eq!(rng.d(3, 6), expected);
-        assert_eq!(rng.rn2_on_display_rng(100), 45);
+        assert_eq!(
+            rng.rn2_on_display_rng(100),
+            GameRng::new(0, 1).rn2_on_display_rng(100),
+            "dice leave the display stream alone"
+        );
     }
 }

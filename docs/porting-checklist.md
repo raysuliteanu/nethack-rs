@@ -25,12 +25,12 @@ the linked phase before starting an item.
 
 ## [Phase 0: Verification infrastructure](porting-plan.md#phase-0-verification-infrastructure)
 
-- [ ] 0.1 In-process oracle harness
+- [x] 0.1 In-process oracle harness
   - [x] 0.1.1 Patched libnh as a test-only static library
   - [x] 0.1.2 `bindgen` bindings for the needed C headers
   - [x] 0.1.3 One process per oracle test (`cargo nextest`)
   - [x] 0.1.4 Helpers to set up C state from `Game`, call C, compare state and RNG trace
-  - [ ] 0.1.5 Existing hard-coded C vectors come from the harness
+  - [x] 0.1.5 Existing hard-coded C vectors come from the harness
 - [ ] 0.2 Level comparison
   - [ ] 0.2.1 `dump_level` oracle hook (patch 0003)
   - [ ] 0.2.2 Rust `dump_level`, `just level-compare`, `just level-sweep`
@@ -54,6 +54,7 @@ the linked phase before starting an item.
 - [ ] 1.4 `hacklib.c`, `strutil.c`, `calendar.c` helpers
 - [ ] 1.5 `decl.c` state groups in `Game`: `flags`, `iflags`, `context`, `moves`
 - [ ] 1.6 Id allocation: `next_ident()`
+- [ ] 1.7 Reproduce each lane's `qsort()` order for tied comparisons (UB-002, ADR first)
 - [ ] 1.exit Every table entry matches C; `rnd.c` fully covered
 
 ## [Phase 2: New-game prelude](porting-plan.md#phase-2-new-game-prelude)

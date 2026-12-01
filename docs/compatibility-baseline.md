@@ -20,8 +20,8 @@ directories are Git worktrees of the checkout; if they are ever moved, run
 
 NetHack's `USE_ISAAC64` configuration selects its cross-platform ISAAC64 RNG.
 On the supported 64-bit Unix targets, `init_isaac64()` converts an
-`unsigned long` seed to bytes in little-endian order. The Rust RNG tests use
-vectors generated directly from the pinned C `src/isaac64.c`.
+`unsigned long` seed to bytes in little-endian order. The in-process oracle
+compares `GameRng` with the C streams draw by draw (see below).
 
 Run `just reference-lua` to build the exact Lua 5.4.8 submodule in a separate
 worktree under `reference/build/lua-5.4.8/`. Rust links this library directly;
@@ -199,23 +199,33 @@ A test compares the generated sizes with libnh's own `critical_sizes[]`
 one byte as C stores them. That table covers saved structs only; the shared
 flags file is what keeps unsaved ones such as `iflags` in step.
 
-`crates/nethack-oracle` is the test harness on top of the bindings. A test
-copies a Rust `Game` into the C globals (`Oracle::load_game`: dungeon level
-counts, `svl.level.locations`, `svr.rooms`, `gs.subrooms`, `gs.stairs` and
-`u`), seeds both C RNG streams, runs one C function under `Oracle::call`,
-which collects its draws through the trace hook, runs the Rust port from the
-same state, and compares with `assert_same_draws` and `assert_same_level`.
-They report the first differing draw, with the C function and the Rust call
-site, and the first differing cell, room or stairway. Only state the port
-models is mapped; the rest of a Rust `Level` (rectangles, doors, objects,
-`smeq`) is not compared yet. `Cell::occupied` is not compared either: C
-computes `occupied()` from traps and terrain instead of storing it.
-Functions that C declares `staticfn` have hand-written declarations in
-`nethack_oracle::staticfn`.
+`crates/nethack-oracle` is the test harness on top of the bindings.
+`Oracle::new` runs the global-state steps of C `early_init()`, then
+`init_objects()` and `vision_init()`, which object creation needs, and
+selects the shim window port without a callback, so window calls are no-ops.
+A test copies a Rust `Game` into the C globals (`Oracle::load_game`: the
+dungeons' level counts, `svl.level.locations`, `svr.rooms`, `gs.subrooms`,
+`gs.smeq`, `svd.doors`, `gs.stairs`, floor boulders and `u`), seeds both C
+RNG streams, runs C under `Oracle::call`, which collects its draws through
+the trace hook, runs the Rust port from the same state, and compares with
+`assert_same_draws` and `assert_same_level`. They report the first differing
+draw, with the C function and the Rust call site, and the first differing
+cell, room, door, object or stairway. Only state the port models is mapped.
+The free-rectangle list is not: C keeps it in `static` variables of
+`rect.c`, so tests reset it with `init_rect()` and start from a new `Level`.
+`Cell::occupied` is not compared either: C computes `occupied()` from traps
+and terrain instead of storing it. Functions that C declares `staticfn`
+have hand-written declarations in `nethack_oracle::staticfn`, and Rust
+functions that a test compares are `pub`.
 
-`generate_stairs_matches_c` compares C `generate_stairs()` with the port
-for three room layouts, the first, second and bottom levels of the Dungeons
-of Doom, and 50 seeds each.
+The comparisons, each over many seeds: the RNG streams (`rng.rs`);
+`generate_stairs()` and hero placement with `u_on_upstairs()` on the first,
+second and bottom levels (`generate_stairs.rs`); `create_room()`,
+`add_room()`, `sort_rooms()` and random-room generation (`rooms.rs`); and
+`join()` and `makecorridors()` (`corridors.rs`). They replace the unit tests
+that used to hard-code values produced by C. Random-room generation skips
+the level comparison for layouts that differ only through rooms with equal
+`lx` (upstream bug UB-002, checklist 1.7).
 
 ## Save and bones files
 

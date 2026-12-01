@@ -159,6 +159,11 @@ Goal: the base layer that everything else uses is exact.
    `options.c` sets them, and leave the parsing to Phase 11.
 6. **Id allocation**: `next_ident()` (`context.ident`), which objects and
    monsters share.
+7. **C library `qsort()` order** (upstream bug UB-002): comparators such as
+   `mkroom_cmp()` can tie, and C leaves the order of equal elements to each
+   lane's `qsort()`. Decide in an ADR how the port reproduces it per lane
+   (for example by porting each libc's algorithm), list every `qsort()`
+   call that can tie, and remove the tie skip from `make_rooms_matches_c`.
 
 Exit: table comparisons pass for every entry, and `rnd.c` coverage is 15 of
 15.

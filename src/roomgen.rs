@@ -17,58 +17,80 @@ pub struct Rect {
     pub hy: i16,
 }
 
-/// The list of rectangles not yet consumed by room generation.
+/// C `n_rects`: the capacity rect.c allocates.
+const N_RECTS: usize = COLNO * ROWNO / 30;
+
+/// The list of rectangles not yet consumed by room generation: C's `rect`
+/// array and `rect_cnt`. Slots at and past `count` keep whatever they last
+/// held, because C reads them (upstream bug UB-003).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RectList {
-    rects: Vec<Rect>,
+    rects: [Rect; N_RECTS],
+    count: usize,
 }
 
 impl Default for RectList {
     /// C: rect.c:init_rect()
     fn default() -> Self {
-        Self {
-            rects: vec![Rect {
-                lx: 0,
-                ly: 0,
-                hx: (COLNO - 1) as i16,
-                hy: (ROWNO - 1) as i16,
-            }],
-        }
+        let empty = Rect {
+            lx: 0,
+            ly: 0,
+            hx: 0,
+            hy: 0,
+        };
+        let mut rects = [empty; N_RECTS];
+        rects[0] = Rect {
+            lx: 0,
+            ly: 0,
+            hx: (COLNO - 1) as i16,
+            hy: (ROWNO - 1) as i16,
+        };
+        Self { rects, count: 1 }
     }
 }
 
 impl RectList {
     /// C: rect.c:rnd_rect()
     fn random(&mut self, rng: &mut GameRng) -> Option<Rect> {
-        if self.rects.is_empty() {
+        if self.count == 0 {
             return None;
         }
-        Some(self.rects[rng.rn2(self.rects.len() as u32) as usize])
+        Some(self.rects[rng.rn2(self.count as u32) as usize])
     }
 
     /// C: rect.c:get_rect()
     fn get_rect(&self, other: &Rect) -> Option<Rect> {
-        self.rects.iter().copied().find(|rect| {
+        self.rects[..self.count].iter().copied().find(|rect| {
             other.lx >= rect.lx && other.ly >= rect.ly && other.hx <= rect.hx && other.hy <= rect.hy
         })
     }
 
     /// C: rect.c:get_rect_ind()
     fn get_rect_ind(&self, other: &Rect) -> Option<usize> {
-        self.rects.iter().position(|rect| rect == other)
+        self.rects[..self.count]
+            .iter()
+            .position(|rect| rect == other)
     }
 
     /// C: rect.c:remove_rect()
     fn remove_rect(&mut self, other: &Rect) {
         if let Some(index) = self.get_rect_ind(other) {
-            self.rects.swap_remove(index);
+            // C leaves the moved rectangle in its old slot too.
+            self.count -= 1;
+            self.rects[index] = self.rects[self.count];
         }
     }
 
     /// C: rect.c:add_rect()
     fn add_rect(&mut self, other: Rect) {
+        // C reports "n_rects may be too small" with impossible() and drops
+        // the rectangle.
+        if self.count >= N_RECTS {
+            return;
+        }
         if self.get_rect(&other).is_none() {
-            self.rects.push(other);
+            self.rects[self.count] = other;
+            self.count += 1;
         }
     }
 
@@ -76,7 +98,10 @@ impl RectList {
     fn split_rects(&mut self, first: &Rect, second: &Rect) {
         let old = *first;
         self.remove_rect(first);
-        for index in (0..self.rects.len()).rev() {
+        // Upstream bug UB-003 (docs/upstream-bugs.md): bug-compatible with C,
+        // whose loop index is fixed before the recursive calls shrink the
+        // list, so it can read slots past `count`.
+        for index in (0..self.count).rev() {
             if let Some(intersection) = intersect(self.rects[index], *second) {
                 self.split_rects(&self.rects[index].clone(), &intersection);
             }
@@ -151,12 +176,13 @@ impl Level {
     }
 
     /// C: sp_lev.c:create_room()
-    fn create_room(&mut self, rng: &mut GameRng) -> Result<bool, LevelError> {
+    pub fn create_room(&mut self, rng: &mut GameRng) -> Result<bool, LevelError> {
         let lit = rng.rnd(2) < 11 && rng.rn2(77) != 0;
         let mut attempts = 0;
         let mut candidate = None;
 
-        while attempts < 100 {
+        // C `do { ... } while (++trycnt <= 100 && !r1)` makes 101 attempts.
+        while attempts <= 100 {
             attempts += 1;
             let rect = match self.rects.random(rng) {
                 Some(rect) => rect,
@@ -220,6 +246,7 @@ impl Level {
             hy: yabs + height,
         };
         self.rects.split_rects(&first, &second);
+        self.smeq[self.rooms.len()] = self.rooms.len();
         self.add_generated_room(xabs, yabs, xabs + width - 1, yabs + height - 1, lit);
         Ok(true)
     }
@@ -300,14 +327,7 @@ impl Level {
 
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
-    pub(crate) fn add_generated_room(
-        &mut self,
-        lowx: i16,
-        lowy: i16,
-        hix: i16,
-        hiy: i16,
-        lit: bool,
-    ) {
+    pub fn add_generated_room(&mut self, lowx: i16, lowy: i16, hix: i16, hiy: i16, lit: bool) {
         let roomnoidx = self.rooms.len();
         for x in lowx - 1..=hix + 1 {
             for y in lowy - 1..=hiy + 1 {
@@ -373,7 +393,6 @@ impl Level {
                 .expect("room corner in bounds")
                 .terrain = terrain;
         }
-        self.smeq.push(self.rooms.len());
         self.rooms.push(Room {
             lx: lowx,
             hx: hix,
@@ -391,7 +410,7 @@ impl Level {
     }
 
     /// C: mklev.c:topologize()
-    pub(crate) fn topologize(&mut self) {
+    pub fn topologize(&mut self) {
         for room_index in 0..self.rooms.len() {
             let room = self.rooms[room_index].clone();
             let room_no = room_index as u8 + ROOM_OFFSET;
@@ -429,12 +448,19 @@ impl Level {
     }
 
     /// C: mklev.c:sort_rooms()
-    fn sort_rooms(&mut self) {
+    pub fn sort_rooms(&mut self) {
+        // C qsort()s by lx alone, so the order of rooms with equal lx is up
+        // to the C library (upstream bug UB-002); this sort is stable.
         self.rooms.sort_by_key(|room| room.lx);
-        let remap: Vec<usize> = self.rooms.iter().map(|room| room.roomnoidx).collect();
-        for cell in &mut self.cells {
+        // ri[old index] = new index, as C builds it.
+        let mut ri = [0_usize; MAX_ROOMS + 1];
+        for (index, room) in self.rooms.iter().enumerate() {
+            ri[room.roomnoidx] = index;
+        }
+        // C starts at x = 1; column 0 is never part of a room.
+        for cell in &mut self.cells[ROWNO..] {
             if cell.room_no >= ROOM_OFFSET && (cell.room_no as usize) < MAX_ROOMS + 1 {
-                cell.room_no = remap[(cell.room_no - ROOM_OFFSET) as usize] as u8 + ROOM_OFFSET;
+                cell.room_no = ri[(cell.room_no - ROOM_OFFSET) as usize] as u8 + ROOM_OFFSET;
             }
         }
     }
@@ -457,63 +483,5 @@ mod tests {
                 cell.room_no == index as u8 + ROOM_OFFSET && cell.terrain == Terrain::Room
             })
         }));
-    }
-
-    #[test]
-    fn create_rooms_matches_c_bounds_and_lighting() {
-        let mut level = Level::default();
-        let mut rng = GameRng::new(1, 1);
-        for _ in 0..3 {
-            assert!(level.create_room(&mut rng).expect("create room"));
-        }
-        level.sort_rooms();
-        level.topologize();
-
-        let expected = [
-            (5, 7, 2, 3, true),
-            (15, 23, 4, 8, true),
-            (49, 58, 3, 7, true),
-        ];
-        assert_eq!(level.rooms.len(), expected.len());
-        for (index, (lx, hx, ly, hy, rlit)) in expected.into_iter().enumerate() {
-            let room = &level.rooms[index];
-            assert_eq!((room.lx, room.hx, room.ly, room.hy), (lx, hx, ly, hy));
-            assert_eq!(room.rlit, rlit);
-            assert_eq!(room.roomnoidx, [2, 1, 0][index]);
-        }
-
-        assert_eq!(
-            level
-                .cell(Coord { x: 5, y: 2 })
-                .expect("first room")
-                .room_no,
-            3
-        );
-        assert_eq!(
-            level
-                .cell(Coord { x: 15, y: 4 })
-                .expect("second room")
-                .room_no,
-            4
-        );
-        assert_eq!(
-            level
-                .cell(Coord { x: 49, y: 3 })
-                .expect("third room")
-                .room_no,
-            5
-        );
-        assert_eq!(
-            level.cell(Coord { x: 5, y: 1 }).expect("room edge").room_no,
-            3
-        );
-        assert!(level.cell(Coord { x: 5, y: 1 }).expect("room edge").edge);
-        assert_eq!(
-            level
-                .cell(Coord { x: 5, y: 2 })
-                .expect("room interior")
-                .terrain,
-            Terrain::Room
-        );
     }
 }

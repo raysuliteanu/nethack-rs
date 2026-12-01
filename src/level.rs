@@ -238,7 +238,8 @@ pub struct Level {
     pub stairs: Vec<Stairway>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
-    pub smeq: Vec<usize>,
+    /// C `gs.smeq`: for each room, the lowest room it is known to connect to.
+    pub smeq: [usize; MAX_ROOMS + 1],
 }
 
 impl Default for Level {
@@ -251,7 +252,7 @@ impl Default for Level {
             stairs: Vec::new(),
             doors: Vec::new(),
             objects: Vec::new(),
-            smeq: Vec::new(),
+            smeq: [0; MAX_ROOMS + 1],
         }
     }
 }
@@ -538,8 +539,6 @@ impl Level {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::Game;
-    use std::path::Path;
 
     #[test]
     fn terrain_values_match_c_levl_typ_types() {
@@ -683,73 +682,5 @@ mod tests {
 
         assert_eq!(level.some_xy_space(0, &mut rng), None);
         assert_rng_calls(SEED, rng, 101 * 100 * 2);
-    }
-
-    #[test]
-    fn ordinary_upstairs_is_used_when_present() {
-        let mut level = Level::default();
-        level.add_room(Room::ordinary(2, 7, 2, 7));
-        level.add_room(Room::ordinary(10, 15, 3, 8));
-        let address = LevelAddress {
-            dungeon: 0,
-            level: 2,
-        };
-        level
-            .generate_stairs(address, 29, &mut GameRng::new(1, 1))
-            .expect("generate both stairs");
-
-        assert_eq!(level.stairs[0].position, Coord { x: 7, y: 3 });
-        assert!(level.stairs[0].up);
-        assert_eq!(
-            level
-                .place_hero_upstairs(address, &mut GameRng::new(1, 1))
-                .expect("place hero on upstairs"),
-            Coord { x: 7, y: 3 }
-        );
-        assert_eq!(level.stairs[1].position, Coord { x: 12, y: 3 });
-        assert!(!level.stairs[1].up);
-    }
-
-    #[test]
-    fn stairs_and_hero_match_c_sequence() {
-        // Level 1 of the Dungeons of Doom, from a fresh RNG stream at the
-        // start of stair generation.
-        let mut game = Game::new(1, 1);
-        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
-            .expect("initialize dungeon topology");
-        let address = LevelAddress {
-            dungeon: 0,
-            level: 1,
-        };
-        let mut level = Level::default();
-        level.add_room(Room::ordinary(2, 7, 2, 7));
-        level.add_room(Room::ordinary(10, 15, 3, 8));
-        let mut rng = GameRng::new(1, 1);
-
-        level
-            .generate_stairs(address, game.topology.dungeons[0].num_levels, &mut rng)
-            .expect("generate stairs");
-        let hero = level
-            .place_hero_upstairs(address, &mut rng)
-            .expect("place hero");
-
-        assert_eq!(level.stairs.len(), 1);
-        assert_eq!(level.stairs[0].position, Coord { x: 12, y: 3 });
-        assert!(!level.stairs[0].up);
-        assert_eq!(
-            level.stairs[0].destination,
-            LevelAddress {
-                dungeon: 0,
-                level: 2
-            }
-        );
-        assert_eq!(hero, Coord { x: 5, y: 3 });
-        assert_eq!(
-            level
-                .cell(Coord { x: 12, y: 3 })
-                .expect("downstairs cell")
-                .terrain,
-            Terrain::Stairs
-        );
     }
 }

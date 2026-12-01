@@ -11,25 +11,31 @@
 //! Only the state that the Rust port models is mapped; see [`Oracle::level`]
 //! for what is compared.
 
-// `&mut *(&raw mut STATIC)` is how edition 2024 borrows a C global without
-// the denied `static_mut_refs`; clippy's suggested `STATIC` would be one.
-#![allow(clippy::deref_addrof)]
-
 use std::ffi::{CStr, c_char, c_int};
 use std::sync::Mutex;
 
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals::{self as g, MAX_SUBROOMS, MAXNROFROOMS};
 use nethack_rs::game::{Game, Hero};
-use nethack_rs::level::{COLNO, Cell, Coord, Level, ROWNO, Room, RoomKind, Stairway, Terrain};
+use nethack_rs::level::{
+    COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
+};
 use nethack_rs::rng::RngDraw;
 
 /// C functions declared `staticfn` in their source file, so missing from the
 /// headers. The oracle build defines `NOSTATICFN`, which makes them external.
 pub mod staticfn {
+    use std::ffi::c_int;
+
+    use nethack_oracle_sys::boolean;
+
     unsafe extern "C" {
+        /// C: mklev.c:alloc_doors()
+        pub fn alloc_doors();
         /// C: mklev.c:generate_stairs()
         pub fn generate_stairs();
+        /// C: mklev.c:join()
+        pub fn join(a: c_int, b: c_int, nxcor: boolean);
     }
 }
 
@@ -67,8 +73,20 @@ impl Oracle {
     pub fn new() -> Self {
         c::claim_process();
         // SAFETY: the engine was just claimed, so nothing else uses the C
-        // globals; decl_globals_init() is the first step of C startup.
-        unsafe { c::decl_globals_init() };
+        // globals. These are the global-state steps of C early_init(), then
+        // from newgame() init_objects(), which object creation needs, and
+        // vision_init(), which placing a boulder needs. Their draws come
+        // before any test seeds the RNG. The shim window port with no
+        // callback makes every window call a no-op, so display code that C
+        // runs along the way (such as cliparound()) does nothing.
+        unsafe {
+            c::decl_globals_init();
+            c::objects_globals_init();
+            c::monst_globals_init();
+            c::choose_windows(c"shim".as_ptr());
+            c::init_objects();
+            c::vision_init();
+        }
         Self(())
     }
 
@@ -140,7 +158,8 @@ impl Oracle {
     }
 
     /// Copies `level` into C `svl.level.locations`, `svr.rooms`,
-    /// `gs.subrooms` and `gs.stairs`.
+    /// `gs.subrooms`, `gs.smeq`, `svd.doors`, `gs.stairs` and the floor
+    /// objects (`fobj`).
     pub fn load_level(&mut self, level: &Level) {
         // SAFETY: the oracle owns the C globals; `stairway_free_all` and
         // `stairway_add` manage the C stairway list.
@@ -190,6 +209,44 @@ impl Oracle {
         unsafe { (*subrooms.add(level.subrooms.len())).hx = -1 };
         gn.nsubroom = level.subrooms.len() as c_int;
 
+        for (c_smeq, &smeq) in gs.smeq.iter_mut().zip(&level.smeq) {
+            *c_smeq = smeq as c_int;
+        }
+
+        // SAFETY: the oracle owns the C globals; alloc_doors() grows
+        // svd.doors whenever gd.doorindex reaches its allocation.
+        unsafe {
+            let svd = &mut *(&raw mut g::svd);
+            let gd = &mut *(&raw mut g::gd);
+            gd.doorindex = 0;
+            for door in &level.doors {
+                staticfn::alloc_doors();
+                *svd.doors.add(gd.doorindex as usize) = c::coord {
+                    x: door.x,
+                    y: door.y,
+                };
+                gd.doorindex += 1;
+            }
+        }
+
+        // SAFETY: the oracle owns the C globals. Each floor object is taken
+        // off its lists before it is freed; mksobj_at() makes and places a
+        // new one, as C level generation does.
+        unsafe {
+            let svl = &mut *(&raw mut g::svl);
+            while !svl.level.objlist.is_null() {
+                let object = svl.level.objlist;
+                c::obj_extract_self(object);
+                c::dealloc_obj(object);
+            }
+            for object in &level.objects {
+                let otyp = match object.kind {
+                    ObjectKind::Boulder => c::objects_nums_BOULDER,
+                };
+                c::mksobj_at(otyp as c_int, object.position.x, object.position.y, 0, 0);
+            }
+        }
+
         // SAFETY: frees the C list, then rebuilds it with C's own allocator.
         // stairway_add() pushes on the head, so add the tail first.
         unsafe {
@@ -213,10 +270,10 @@ impl Oracle {
 
     /// Reads the C level back into a copy of `expected`, overwriting what
     /// the oracle maps: every cell except `occupied`, which C computes
-    /// rather than stores, the rooms and subrooms, and the stairs. Fields it
-    /// does not map yet (`rects`, `doors`, `objects`, `smeq`) keep
-    /// `expected`'s values, so a comparison with `expected` checks only the
-    /// mapped state.
+    /// rather than stores, the rooms and subrooms, the doors, `smeq`, the
+    /// stairs and the floor objects (oldest first, the reverse of `fobj`).
+    /// `rects` is not mapped yet and keeps `expected`'s value: C keeps it in
+    /// `static` variables of rect.c.
     pub fn level(&self, expected: &Level) -> Level {
         // SAFETY: the oracle owns the C globals.
         let (svl, svr, svn, gs, gn) = unsafe {
@@ -256,6 +313,42 @@ impl Oracle {
             .map(|index| read_room(unsafe { &*subrooms.add(index) }, subrooms))
             .collect();
 
+        for (smeq, &c_smeq) in level.smeq.iter_mut().zip(&gs.smeq) {
+            *smeq = c_smeq as usize;
+        }
+        // SAFETY: the oracle owns the C globals, and svd.doors has
+        // gd.doorindex entries.
+        level.doors = unsafe {
+            let svd = &*(&raw const g::svd);
+            let gd = &*(&raw const g::gd);
+            (0..gd.doorindex as usize)
+                .map(|index| {
+                    let door = *svd.doors.add(index);
+                    Coord {
+                        x: door.x,
+                        y: door.y,
+                    }
+                })
+                .collect()
+        };
+
+        level.objects.clear();
+        let mut object = svl.level.objlist;
+        while !object.is_null() {
+            // SAFETY: the C floor list is well formed.
+            let o = unsafe { &*object };
+            let kind = match u32::try_from(o.otyp).ok() {
+                Some(c::objects_nums_BOULDER) => ObjectKind::Boulder,
+                _ => panic!("object type {} is not modeled yet", o.otyp),
+            };
+            level.objects.push(LevelObject {
+                kind,
+                position: Coord { x: o.ox, y: o.oy },
+            });
+            object = o.nobj;
+        }
+        level.objects.reverse();
+
         level.stairs.clear();
         let mut stairway = gs.stairs;
         while !stairway.is_null() {
@@ -286,23 +379,34 @@ impl Default for Oracle {
 /// Asserts that C and Rust made the same core draws, and reports the first
 /// difference with both callers.
 #[track_caller]
-pub fn assert_same_draws(c_draws: &[Draw], rust_draws: &[RngDraw]) {
+pub fn assert_same_draws(c_draws: &[Draw], rust_draws: &[RngDraw], context: &str) {
     for (index, (c, rust)) in c_draws.iter().zip(rust_draws).enumerate() {
         let same = i64::from(c.bound) == i64::from(rust.bound)
             && i64::from(c.result) == i64::from(rust.result);
         assert!(
             same,
-            "draw {index} differs: C rn2({}) = {} in {}, Rust rn2({}) = {} at {}",
+            "{context}: draw {index} differs: C rn2({}) = {} in {}, Rust rn2({}) = {} at {}",
             c.bound, c.result, c.caller, rust.bound, rust.result, rust.caller
         );
     }
+    let common = c_draws.len().min(rust_draws.len());
+    let c_extra: Vec<String> = c_draws[common..]
+        .iter()
+        .take(5)
+        .map(|d| format!("rn2({}) = {} in {}", d.bound, d.result, d.caller))
+        .collect();
+    let rust_extra: Vec<String> = rust_draws[common..]
+        .iter()
+        .take(5)
+        .map(|d| format!("rn2({}) = {} at {}", d.bound, d.result, d.caller))
+        .collect();
     assert_eq!(
         c_draws.len(),
         rust_draws.len(),
-        "C made {} draws, Rust {}; the first {} agree",
+        "{context}: C made {} draws, Rust {}; the first {common} agree. \
+         Next C draws: {c_extra:?}; next Rust draws: {rust_extra:?}",
         c_draws.len(),
         rust_draws.len(),
-        c_draws.len().min(rust_draws.len())
     );
 }
 
@@ -328,6 +432,18 @@ pub fn assert_same_level(c_level: &Level, rust: &Level, context: &str) {
     assert_eq!(
         c_level.subrooms, rust.subrooms,
         "{context}: subrooms: C left, Rust right"
+    );
+    assert_eq!(
+        c_level.doors, rust.doors,
+        "{context}: doors: C left, Rust right"
+    );
+    assert_eq!(
+        c_level.objects, rust.objects,
+        "{context}: objects: C left, Rust right"
+    );
+    assert_eq!(
+        c_level.smeq, rust.smeq,
+        "{context}: smeq: C left, Rust right"
     );
     assert_eq!(
         c_level.stairs, rust.stairs,

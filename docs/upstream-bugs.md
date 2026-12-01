@@ -37,6 +37,38 @@ spot, naming the ID, for example:
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` passes
   `USE_MANDOC=1` to every make step, which avoids the probe.
 
+### UB-002: room order for equal `lx` depends on the C library
+
+- **Where:** `src/mklev.c`, `sort_rooms()` and `mkroom_cmp()`.
+- **Bug:** `sort_rooms()` `qsort()`s `svr.rooms` with `mkroom_cmp()`, which
+  compares `lx` only. The C standard does not fix the order of elements that
+  compare equal, so rooms with the same `lx` come out in whatever order the
+  platform's `qsort()` produces, and room numbers, and everything that
+  depends on them, can differ between platforms for the same seed.
+- **Symptom:** on macOS, 26 of 200 random-room layouts
+  (`make_rooms_matches_c`, seeds 1 to 200 on level 1) put tied rooms in a
+  different order from their creation order; seed 11, for example, puts the
+  room made fifth before the room made first, both at `lx` 51.
+- **Fix:** break ties in `mkroom_cmp()`, for example on `roomnoidx`.
+- **Port:** not reproduced yet. `Level::sort_rooms` uses a stable sort;
+  checklist item 1.7 decides how to match each lane's `qsort()`.
+  `make_rooms_matches_c` skips the level comparison for layouts that differ
+  only through such ties and reports how many there were.
+
+### UB-003: `split_rects()` reads removed rectangles
+
+- **Where:** `src/rect.c`, `split_rects()`.
+- **Bug:** the loop `for (i = rect_cnt - 1; i >= 0; i--)` fixes its start
+  before the recursive `split_rects()` calls, which remove rectangles and
+  lower `rect_cnt`. Later iterations can then read `rect[i]` with
+  `i >= rect_cnt`: slots that `remove_rect()` vacated by copying the last
+  rectangle down, which still hold their old contents.
+- **Symptom:** no crash, because `rect[]` is a fixed allocation, but room
+  generation splits rectangles that are no longer in the list.
+- **Fix:** restart the scan, or bound it by the current `rect_cnt`.
+- **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
+  entries with a count, and `remove_rect` leaves the vacated slot as C does.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.
