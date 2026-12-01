@@ -47,8 +47,9 @@ done
         HACKDIR="$root/reference/oracle" sh setup.sh "$hints"
 )
 
-make -C "$build_dir/src" clean
-make -C "$build_dir/util" clean
+# USE_MANDOC=1 here too, or the hints probe for groff via a missing nroff.
+make -C "$build_dir/src" USE_MANDOC=1 clean
+make -C "$build_dir/util" USE_MANDOC=1 clean
 rm -f "$build_dir/include/nhlua.h"
 # Multiple top-level targets race while generating nhlua.h, so keep this serial.
 make -C "$build_dir" \
