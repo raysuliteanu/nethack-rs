@@ -26,6 +26,10 @@
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
+/// libnh's `dat/` directory, holding the `nhdat` archive that C reads Lua
+/// files from.
+pub const DAT_DIR: &str = env!("NHRS_LIBNH_DAT_DIR");
+
 /// The generated source of the bindings and of [`globals`], which
 /// `just gen-tables` reads the C enum and `#define` constants from.
 pub const BINDINGS_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/bindings.rs"));

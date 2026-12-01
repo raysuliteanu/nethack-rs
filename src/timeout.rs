@@ -1,0 +1,171 @@
+//! The timer queue of `timeout.c`: events due on a later turn, attached to
+//! an object, a monster, a location or the game, kept in C's order.
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::Coord;
+
+/// C `enum timeout_types`: what a timer does when it goes off.
+pub const ROT_ORGANIC: i16 = 0;
+pub const ROT_CORPSE: i16 = 1;
+pub const REVIVE_MON: i16 = 2;
+pub const ZOMBIFY_MON: i16 = 3;
+pub const BURN_OBJECT: i16 = 4;
+pub const HATCH_EGG: i16 = 5;
+pub const FIG_TRANSFORM: i16 = 6;
+pub const SHRINK_GLOB: i16 = 7;
+pub const MELT_ICE_AWAY: i16 = 8;
+pub const NUM_TIME_FUNCS: i16 = 9;
+
+/// C timer kinds (`TIMER_*`).
+pub const TIMER_LEVEL: i16 = 1;
+pub const TIMER_GLOBAL: i16 = 2;
+pub const TIMER_OBJECT: i16 = 3;
+pub const TIMER_MONSTER: i16 = 4;
+
+/// C `MAX_EGG_HATCH_TIME`: the longest an egg stays unhatched.
+pub const MAX_EGG_HATCH_TIME: i32 = 200;
+
+/// What a timer is attached to; C keeps it in an `anything` union, chosen
+/// by the timer's kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TimerArg {
+    Object(ObjectId),
+    Monster(MonsterId),
+    /// A location, for level timers (C packs it into a long).
+    Location(Coord),
+    Global(i64),
+}
+
+/// One pending timer; the original C type is `timer_element`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Timer {
+    /// The turn it goes off on.
+    pub timeout: i64,
+    /// C `unsigned long`.
+    pub tid: u64,
+    pub kind: i16,
+    pub func_index: i16,
+    pub arg: TimerArg,
+    pub needs_fixup: bool,
+}
+
+impl Game {
+    /// Starts timer `func_index` of `kind` for `arg`, going off `when`
+    /// turns from now, unless `arg` already has that timer. The queue is
+    /// kept in timeout order, a new timer going before others due on the
+    /// same turn.
+    ///
+    /// C reports a duplicate with impossible() and panics on a bad kind or
+    /// function.
+    /// C: timeout.c:start_timer()
+    pub fn start_timer(&mut self, when: i64, kind: i16, func_index: i16, arg: TimerArg) -> bool {
+        assert!(
+            (TIMER_LEVEL..=TIMER_MONSTER).contains(&kind)
+                && (0..NUM_TIME_FUNCS).contains(&func_index),
+            "start_timer ({kind}: {func_index})"
+        );
+        if self
+            .timers
+            .iter()
+            .any(|t| t.kind == kind && t.func_index == func_index && t.arg == arg)
+        {
+            return false;
+        }
+        let timer = Timer {
+            timeout: self.moves + when,
+            tid: self.timer_id,
+            kind,
+            func_index,
+            arg,
+            needs_fixup: false,
+        };
+        self.timer_id = self.timer_id.wrapping_add(1);
+        self.insert_timer(timer);
+        if let (TIMER_OBJECT, TimerArg::Object(obj)) = (kind, arg) {
+            self.objs.get_mut(obj).timed += 1;
+        }
+        true
+    }
+
+    /// C: timeout.c:insert_timer()
+    fn insert_timer(&mut self, timer: Timer) {
+        let at = self
+            .timers
+            .iter()
+            .position(|t| t.timeout >= timer.timeout)
+            .unwrap_or(self.timers.len());
+        self.timers.insert(at, timer);
+    }
+
+    /// Removes the first timer `func_index` for `arg`.
+    /// C: timeout.c:remove_timer()
+    fn remove_timer(&mut self, func_index: i16, arg: TimerArg) -> Option<Timer> {
+        let at = self
+            .timers
+            .iter()
+            .position(|t| t.func_index == func_index && t.arg == arg)?;
+        Some(self.timers.remove(at))
+    }
+
+    /// Stops timer `func_index` for `arg`, returning the turns it had left,
+    /// or 0 if there was none.
+    /// C: timeout.c:stop_timer()
+    pub fn stop_timer(&mut self, func_index: i16, arg: TimerArg) -> i64 {
+        let Some(doomed) = self.remove_timer(func_index, arg) else {
+            return 0;
+        };
+        if let (TIMER_OBJECT, TimerArg::Object(obj)) = (doomed.kind, arg) {
+            self.objs.get_mut(obj).timed -= 1;
+        }
+        assert_ne!(
+            doomed.func_index, BURN_OBJECT,
+            "burn timers need cleanup_burn(), which is not ported yet"
+        );
+        doomed.timeout - self.moves
+    }
+
+    /// The turn timer `func_index` for `arg` goes off, or 0 if none.
+    /// C: timeout.c:peek_timer()
+    pub fn peek_timer(&self, func_index: i16, arg: TimerArg) -> i64 {
+        self.timers
+            .iter()
+            .find(|t| t.func_index == func_index && t.arg == arg)
+            .map_or(0, |t| t.timeout)
+    }
+
+    /// Stops every timer of object `obj`.
+    /// C: timeout.c:obj_stop_timers()
+    pub fn obj_stop_timers(&mut self, obj: ObjectId) {
+        let arg = TimerArg::Object(obj);
+        assert!(
+            !self
+                .timers
+                .iter()
+                .any(|t| t.arg == arg && t.func_index == BURN_OBJECT),
+            "burn timers need cleanup_burn(), which is not ported yet"
+        );
+        self.timers
+            .retain(|t| !(t.kind == TIMER_OBJECT && t.arg == arg));
+        self.objs.get_mut(obj).timed = 0;
+    }
+
+    /// Decides whether and when egg `egg` hatches, replacing any hatch
+    /// timer it has; `when` 0 picks a random time.
+    /// C: timeout.c:attach_egg_hatch_timeout()
+    pub fn attach_egg_hatch_timeout(&mut self, egg: ObjectId, when: i64) {
+        let arg = TimerArg::Object(egg);
+        self.stop_timer(HATCH_EGG, arg);
+        let mut when = when;
+        if when == 0 {
+            for i in (MAX_EGG_HATCH_TIME - 50 + 1)..=MAX_EGG_HATCH_TIME {
+                if self.rng.rnd(i) > 150 {
+                    when = i64::from(i);
+                    break;
+                }
+            }
+        }
+        if when != 0 {
+            self.start_timer(when, TIMER_OBJECT, HATCH_EGG, arg);
+        }
+    }
+}

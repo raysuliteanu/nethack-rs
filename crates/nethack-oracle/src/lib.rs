@@ -139,7 +139,7 @@ impl Oracle {
         self.load_hero(&game.hero);
     }
 
-    /// C `u.ux`, `u.uy`, `u.uz`.
+    /// The fields of C `u` that [`Hero`] models.
     pub fn load_hero(&mut self, hero: &Hero) {
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &mut *(&raw mut g::u) };
@@ -147,6 +147,15 @@ impl Oracle {
         u.uy = hero.position.y;
         u.uz.dnum = hero.level.dungeon;
         u.uz.dlevel = hero.level.level;
+        u.ulevel = hero.ulevel;
+        u.ualign.type_ = hero.ualign.type_;
+        u.ualign.record = hero.ualign.record;
+        let have = &hero.uhave;
+        u.uhave.set_amulet(have.amulet.into());
+        u.uhave.set_bell(have.bell.into());
+        u.uhave.set_book(have.book.into());
+        u.uhave.set_menorah(have.menorah.into());
+        u.uhave.set_questart(have.questart.into());
     }
 
     pub fn hero(&self) -> Hero {
@@ -158,6 +167,18 @@ impl Oracle {
                 level: u.uz.dlevel,
             },
             position: Coord { x: u.ux, y: u.uy },
+            ulevel: u.ulevel,
+            ualign: nethack_rs::game::UAlign {
+                type_: u.ualign.type_,
+                record: u.ualign.record,
+            },
+            uhave: nethack_rs::game::UHave {
+                amulet: u.uhave.amulet() != 0,
+                bell: u.uhave.bell() != 0,
+                book: u.uhave.book() != 0,
+                menorah: u.uhave.menorah() != 0,
+                questart: u.uhave.questart() != 0,
+            },
         }
     }
 

@@ -1,5 +1,6 @@
 //! Compatibility-first building blocks for the NetHack 5.0.0 port.
 
+pub mod artifact;
 pub mod c_qsort;
 pub mod calendar;
 pub mod context;
@@ -11,6 +12,8 @@ pub mod game;
 pub mod hacklib;
 pub mod level;
 pub mod lua;
+pub mod makemon;
+pub mod mkobj;
 pub mod mondata;
 pub mod monst;
 pub mod obj;
@@ -22,6 +25,7 @@ pub mod startup;
 mod state_defaults;
 pub mod strutil;
 pub mod tables;
+pub mod timeout;
 pub mod window;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.

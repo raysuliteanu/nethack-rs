@@ -1,0 +1,270 @@
+//! Artifacts as one game sees them: C `artilist[]` after `hack_artifacts()`,
+//! which artifacts exist, and creating one from an ordinary object.
+
+use crate::game::{Game, ObjectId};
+use crate::tables::ids::{
+    NROFARTIFACTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF, ONAME_RANDOM,
+    ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT, SPFX_NOGEN,
+};
+use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
+
+/// C `A_NONE`: no alignment (an `aligntyp`).
+pub const A_NONE: i8 = -128;
+/// C `PL_PSIZ`: the longest object or monster name, with its NUL.
+pub const PL_PSIZ: usize = 63;
+const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR as usize;
+
+/// What the game knows of one artifact; the original C type is
+/// `struct arti_info`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ArtiInfo {
+    pub exists: bool,
+    pub found: bool,
+    pub gift: bool,
+    pub wish: bool,
+    pub named: bool,
+    pub viadip: bool,
+    pub lvldef: bool,
+    pub bones: bool,
+    pub rndm: bool,
+}
+
+/// The artifact state of a game: C `artilist[]` (which `hack_artifacts()`
+/// changes for the hero's role), `artiexist[]` and `artidisco[]`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Artifacts {
+    /// C `artilist[]`, entry 0 and the terminator included.
+    pub list: Vec<Artifact>,
+    /// C `artiexist[]`, indexed by artifact number (entry 0 unused).
+    pub exist: Vec<ArtiInfo>,
+    /// C `artidisco[]`: the artifacts discovered, in discovery order.
+    pub disco: Vec<i16>,
+}
+
+impl Default for Artifacts {
+    /// C's tables before `init_artifacts()`.
+    fn default() -> Self {
+        Self {
+            list: ARTIFACTS.to_vec(),
+            exist: vec![ArtiInfo::default(); NROFARTIFACTS as usize + 1],
+            disco: vec![0; NROFARTIFACTS as usize],
+        }
+    }
+}
+
+impl Game {
+    /// Adjusts the artifacts for the hero's role: gift artifacts and the
+    /// quest artifact take the hero's alignment, and Excalibur is for
+    /// anyone lawful unless the hero is a Knight.
+    /// C: artifact.c:hack_artifacts()
+    fn hack_artifacts(&mut self) {
+        let alignment = ALIGNS[self.flags.initalign as usize].value;
+        let role = self.urole.mnum;
+        let list = &mut self.artifacts.list;
+        for art in list[1..].iter_mut().take_while(|art| art.otyp != 0) {
+            if art.role == role && art.alignment != A_NONE {
+                art.alignment = alignment;
+            }
+        }
+        if role != PM_KNIGHT {
+            list[ART_EXCALIBUR].role = crate::tables::ids::NON_PM;
+        }
+        let questarti = self.urole.questarti as usize;
+        if questarti != 0 {
+            list[questarti].alignment = alignment;
+            list[questarti].role = role;
+        }
+    }
+
+    /// Forgets every artifact, then adjusts them for the hero's role.
+    /// C: artifact.c:init_artifacts()
+    pub fn init_artifacts(&mut self) {
+        self.artifacts.exist.fill(ArtiInfo::default());
+        self.artifacts.disco.fill(0);
+        self.hack_artifacts();
+    }
+
+    /// How many artifacts exist.
+    /// C: artifact.c:nartifact_exist()
+    pub fn nartifact_exist(&self) -> i32 {
+        self.artifacts.exist[1..]
+            .iter()
+            .filter(|info| info.exists)
+            .count() as i32
+    }
+
+    /// Whether the artifact of type `otyp` named `name` exists.
+    /// C: artifact.c:exist_artifact()
+    pub fn exist_artifact(&self, otyp: i16, name: &str) -> bool {
+        if otyp == 0 || name.is_empty() {
+            return false;
+        }
+        self.artifacts
+            .list
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take_while(|(_, a)| a.otyp != 0)
+            .find(|(_, a)| a.otyp == otyp && a.name == Some(name))
+            .is_some_and(|(m, _)| self.artifacts.exist[m].exists)
+    }
+
+    /// Records that object `obj` named `name` became (`made`) or stopped
+    /// being an artifact, with the origin in `flgs` (C `ONAME_*`).
+    /// C: artifact.c:artifact_exists()
+    pub fn artifact_exists(&mut self, obj: ObjectId, name: &str, made: bool, flgs: u32) {
+        if name.is_empty() {
+            return;
+        }
+        let otyp = self.objs.get(obj).otyp;
+        let Some(m) = self
+            .artifacts
+            .list
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take_while(|(_, a)| a.otyp != 0)
+            .find(|(_, a)| a.otyp == otyp && a.name == Some(name))
+            .map(|(m, _)| m)
+        else {
+            return;
+        };
+        let o = self.objs.get_mut(obj);
+        o.oartifact = if made { m as i8 } else { 0 };
+        o.age = 0;
+        if o.otyp == crate::tables::ids::RIN_INCREASE_DAMAGE {
+            o.spe = 0;
+        }
+        if made {
+            let mut flgs = flgs;
+            if flgs
+                & (ONAME_VIA_NAMING
+                    | ONAME_WISH
+                    | ONAME_GIFT
+                    | ONAME_VIA_DIP
+                    | ONAME_LEVEL_DEF
+                    | ONAME_BONES
+                    | ONAME_RANDOM)
+                == 0
+            {
+                flgs |= ONAME_RANDOM;
+            }
+            self.artifact_origin(obj, flgs);
+        } else {
+            self.artifacts.exist[m] = ArtiInfo::default();
+        }
+    }
+
+    /// Marks the artifact that object `obj` is as existing, with the
+    /// origin in `aflags` (C `ONAME_*`).
+    ///
+    /// C reports an origin other than exactly one with impossible().
+    /// C: artifact.c:artifact_origin()
+    pub fn artifact_origin(&mut self, obj: ObjectId, aflags: u32) {
+        let a = self.objs.get(obj).oartifact;
+        if a == 0 {
+            return;
+        }
+        let has = |flag: u32| aflags & flag != 0;
+        self.artifacts.exist[a as usize] = ArtiInfo {
+            exists: true,
+            found: has(ONAME_KNOW_ARTI),
+            wish: has(ONAME_WISH),
+            gift: has(ONAME_GIFT),
+            viadip: has(ONAME_VIA_DIP),
+            named: has(ONAME_VIA_NAMING),
+            lvldef: has(ONAME_LEVEL_DEF),
+            bones: has(ONAME_BONES),
+            rndm: has(ONAME_RANDOM),
+        };
+    }
+
+    /// Makes object `obj` a random artifact of its type that does not exist
+    /// yet, if there is one, raising its enchantment with `adjust_spe`; a
+    /// unique type never becomes one this way.
+    ///
+    /// C also makes divine gifts when given an alignment; that comes with
+    /// prayer (Phase 7), so `alignment` must be `A_NONE`.
+    /// C: artifact.c:mk_artifact()
+    pub fn mk_artifact(
+        &mut self,
+        obj: ObjectId,
+        alignment: i8,
+        max_giftvalue: u8,
+        adjust_spe: bool,
+    ) -> ObjectId {
+        assert_eq!(alignment, A_NONE, "divine gifts are not ported yet");
+        let otyp = self.objs.get(obj).otyp;
+        let unique = self.objects.classes[otyp as usize].unique;
+        let role = self.urole.mnum;
+        let eligible: Vec<usize> = self
+            .artifacts
+            .list
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take_while(|(_, a)| a.otyp != 0)
+            .filter(|&(m, a)| {
+                !self.artifacts.exist[m].exists
+                    && a.spfx & SPFX_NOGEN == 0
+                    && !unique
+                    && !(a.gift_value > max_giftvalue && a.role != role)
+                    && a.otyp == otyp
+            })
+            .map(|(m, _)| m)
+            .collect();
+        if !eligible.is_empty() {
+            let m = eligible[self.rng.rn2(eligible.len() as i32) as usize];
+            let art = self.artifacts.list[m];
+            let o = self.objs.get_mut(obj);
+            o.oeroded = 0;
+            o.oeroded2 = 0;
+            self.oname(
+                obj,
+                art.name.unwrap_or_default(),
+                crate::tables::ids::ONAME_NO_FLAGS,
+            );
+            let o = self.objs.get_mut(obj);
+            o.oartifact = m as i8;
+            self.artifact_origin(obj, ONAME_RANDOM);
+            if adjust_spe {
+                let o = self.objs.get_mut(obj);
+                let new_spe = i32::from(o.spe) + i32::from(art.gen_spe);
+                if (-10..10).contains(&new_spe) {
+                    o.spe = new_spe as i8;
+                }
+            }
+        }
+        if self.permapoisoned(obj) {
+            self.objs.get_mut(obj).otrapped = true;
+        }
+        obj
+    }
+
+    /// Gives object `obj` the name `name` (cut to `PL_PSIZ - 1` bytes), and
+    /// makes it the artifact of that name if there is one that does not
+    /// exist yet. An artifact keeps its name.
+    ///
+    /// C then also updates the hero's weapon slots, a shop bill, the
+    /// literacy conduct and the inventory window for a carried object; the
+    /// port has none of those yet, and creation never needs them.
+    /// C: do_name.c:oname()
+    pub fn oname(&mut self, obj: ObjectId, name: &str, oflgs: u32) -> ObjectId {
+        let name = if name.len() + 1 > PL_PSIZ {
+            &name[..PL_PSIZ - 1]
+        } else {
+            name
+        };
+        let o = self.objs.get(obj);
+        if o.oartifact != 0 || (!name.is_empty() && self.exist_artifact(o.otyp, name)) {
+            return obj;
+        }
+        let o = self.objs.get_mut(obj);
+        let oextra = o.oextra.get_or_insert_with(Default::default);
+        oextra.oname = (!name.is_empty()).then(|| name.to_owned());
+        if !name.is_empty() {
+            self.artifact_exists(obj, name, true, oflgs);
+        }
+        obj
+    }
+}

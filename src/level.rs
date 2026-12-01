@@ -252,6 +252,8 @@ pub struct Level {
     /// C `fmon` (`svl.level.monlist`): the monsters, linked by `nmon`. Dead
     /// monsters stay on it until C `dmonsfree()` removes them.
     pub monlist: Option<MonsterId>,
+    /// C `svl.level.flags.temperature`: +1 hot, -1 cold, 0 neither.
+    pub temperature: i8,
     /// C `gs.smeq`: for each room, the lowest room it is known to connect to.
     pub smeq: [usize; MAX_ROOMS + 1],
 }
@@ -271,6 +273,7 @@ impl Default for Level {
             objlist: None,
             buriedobjlist: None,
             monlist: None,
+            temperature: 0,
             smeq: [0; MAX_ROOMS + 1],
         }
     }

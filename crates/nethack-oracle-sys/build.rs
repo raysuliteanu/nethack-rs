@@ -40,6 +40,11 @@ fn main() {
     std::fs::copy(libnh_dir.join("hacklib.a"), out_dir.join("libhacklib.a"))
         .expect("copy hacklib.a into OUT_DIR");
 
+    // The game data (nhdat and the Lua files) that libnh reads at run time.
+    println!(
+        "cargo:rustc-env=NHRS_LIBNH_DAT_DIR={}",
+        libnh_dir.join("../dat").display()
+    );
     println!("cargo:rustc-link-search=native={}", libnh_dir.display());
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-search=native={}", lua_dir.display());

@@ -3,8 +3,8 @@
 use std::fmt::Write as _;
 
 use crate::dungeon::{
-    Alignment, BranchDefinition, BranchKind, DungeonDefinition, DungeonError, DungeonTopology,
-    LevelAddress, LevelDefinition, LevelFlags,
+    Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
+    DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
 };
 use crate::rng::GameRng;
 
@@ -113,9 +113,9 @@ impl DungeonTopology {
         self.insert_connection(branch.clone());
 
         let (from_depth, from_up) = if end1.dungeon == end2.dungeon {
-            (self.depth(end2)?, !branch.end1_up)
+            (self.checked_depth(end2)?, !branch.end1_up)
         } else {
-            (self.depth(end1)?, branch.end1_up)
+            (self.checked_depth(end1)?, branch.end1_up)
         };
         let adjustment = if kind == BranchType::Portal {
             0
@@ -484,8 +484,10 @@ impl DungeonTopology {
         }
     }
 
+    /// `depth()` during initialization, when a dungeon's depth may not be
+    /// resolved yet.
     /// C: dungeon.c:depth()
-    fn depth(&self, address: LevelAddress) -> Result<i32, DungeonError> {
+    fn checked_depth(&self, address: LevelAddress) -> Result<i32, DungeonError> {
         let dungeon = &self.dungeons[address.dungeon as usize];
         dungeon
             .depth_start
@@ -629,5 +631,160 @@ mod tests {
                 .flatten()
                 .any(|level| level.definition.name == "Arc-strt")
         );
+    }
+}
+
+/// C `AM_*`: an alignment as the dungeon and level flags store it.
+pub fn alignment_mask(alignment: Option<Alignment>) -> i32 {
+    match alignment {
+        None | Some(Alignment::Unaligned) => 0,
+        Some(Alignment::Chaotic) => 1,
+        Some(Alignment::Neutral) => 2,
+        Some(Alignment::Lawful) => 4,
+    }
+}
+
+/// Where a level is in the dungeon: the `dungeon.c` queries on a
+/// `d_level`.
+impl DungeonTopology {
+    fn dungeon(&self, lev: LevelAddress) -> &Dungeon {
+        &self.dungeons[lev.dungeon as usize]
+    }
+
+    /// The level's depth below the surface.
+    /// C: dungeon.c:depth()
+    pub fn depth(&self, lev: LevelAddress) -> i32 {
+        let dungeon = self.dungeon(lev);
+        // C returns schar.
+        i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(lev.level) - 1) as i8)
+    }
+
+    /// C: dungeon.c:ledger_no()
+    pub fn ledger_no(&self, lev: LevelAddress) -> i32 {
+        i32::from((i32::from(lev.level) + self.dungeon(lev).ledger_start) as i16)
+    }
+
+    /// Whether the level's dungeon is entered from below.
+    /// C: dungeon.c:builds_up()
+    pub fn builds_up(&self, lev: LevelAddress) -> bool {
+        let dungeon = self.dungeon(lev);
+        if dungeon.num_levels > 1 {
+            return dungeon.entry_level == dungeon.num_levels;
+        }
+        // C reports a missing branch with impossible() and says no.
+        self.connections
+            .iter()
+            .find(|branch| branch.end2 == lev)
+            .is_some_and(|branch| branch.end1_up)
+    }
+
+    /// The depth of the deepest level reached, leaving out the Quest with
+    /// `noquest`.
+    /// C: dungeon.c:deepest_lev_reached()
+    pub fn deepest_lev_reached(&self, noquest: bool) -> i32 {
+        let mut deepest = 0;
+        for (i, dungeon) in self.dungeons.iter().enumerate() {
+            if noquest && i as i16 == self.special_dungeons.quest {
+                continue;
+            }
+            if dungeon.deepest_reached == 0 {
+                continue;
+            }
+            let depth = self.depth(LevelAddress {
+                dungeon: i as i16,
+                level: dungeon.deepest_reached,
+            });
+            deepest = deepest.max(depth);
+        }
+        // C returns xint16.
+        i32::from(deepest as i16)
+    }
+
+    /// The special level at `lev`, if any.
+    /// C: dungeon.c:Is_special()
+    pub fn is_special(&self, lev: LevelAddress) -> Option<&PlacedLevel> {
+        self.special_levels
+            .iter()
+            .find(|level| level.address == lev)
+    }
+
+    /// Whether `lev` is the named special level (C `Lcheck()` on, for
+    /// example, `castle` for `stronghold_level`).
+    pub fn is_named(&self, lev: LevelAddress, name: &str) -> bool {
+        self.named_levels
+            .get(name)
+            .is_some_and(|named| named.level != 0 && *named == lev)
+    }
+
+    /// C: dungeon.c:In_quest()
+    pub fn in_quest(&self, lev: LevelAddress) -> bool {
+        lev.dungeon == self.special_dungeons.quest
+    }
+
+    /// C: dungeon.c:In_mines()
+    pub fn in_mines(&self, lev: LevelAddress) -> bool {
+        lev.dungeon == self.special_dungeons.mines
+    }
+
+    /// C: dungeon.c:In_V_tower()
+    pub fn in_v_tower(&self, lev: LevelAddress) -> bool {
+        lev.dungeon == self.special_dungeons.tower
+    }
+
+    /// C macro: dungeon.h:In_sokoban()
+    pub fn in_sokoban(&self, lev: LevelAddress) -> bool {
+        lev.dungeon == self.special_dungeons.sokoban
+    }
+
+    /// C: dungeon.c:In_hell()
+    pub fn in_hell(&self, lev: LevelAddress) -> bool {
+        self.dungeon(lev).definition.flags.hellish
+    }
+
+    /// C macro: dungeon.h:In_endgame()
+    pub fn in_endgame(&self, lev: LevelAddress) -> bool {
+        self.named_levels
+            .get("astral")
+            .is_some_and(|astral| astral.dungeon == lev.dungeon)
+    }
+
+    /// The level's alignment for monster generation: the special level's,
+    /// or else the dungeon's (C `AM_*`).
+    pub fn generation_alignment(&self, lev: LevelAddress) -> i32 {
+        match self.is_special(lev) {
+            Some(level) => alignment_mask(level.flags.alignment),
+            None => alignment_mask(self.dungeon(lev).definition.flags.alignment),
+        }
+    }
+}
+
+impl crate::game::Game {
+    /// How hard the hero's current level is, for monster and object
+    /// generation.
+    /// C: dungeon.c:level_difficulty()
+    pub fn level_difficulty(&self) -> i32 {
+        let topology = &self.topology;
+        let uz = self.hero.level;
+        let res = if topology.in_endgame(uz) {
+            let sanctum = topology
+                .named_levels
+                .get("sanctum")
+                .copied()
+                .unwrap_or_default();
+            topology.depth(sanctum) + self.hero.ulevel / 2
+        } else if self.hero.uhave.amulet {
+            topology.deepest_lev_reached(false)
+        } else {
+            let mut res = topology.depth(uz);
+            if topology.builds_up(uz) {
+                res += 2
+                    * (i32::from(topology.dungeons[uz.dungeon as usize].entry_level)
+                        - i32::from(uz.level)
+                        + 1);
+            }
+            res
+        };
+        // C keeps it in an xint16.
+        i32::from(res as i16)
     }
 }

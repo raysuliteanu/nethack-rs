@@ -11,22 +11,6 @@ use nethack_rs::rng::GameRng;
 
 #[test]
 fn object_constants_match_c() {
-    let classes = [
-        (o::ILLOBJ_CLASS, c::objclass_classes_ILLOBJ_CLASS),
-        (o::ARMOR_CLASS, c::objclass_classes_ARMOR_CLASS),
-        (o::RING_CLASS, c::objclass_classes_RING_CLASS),
-        (o::AMULET_CLASS, c::objclass_classes_AMULET_CLASS),
-        (o::POTION_CLASS, c::objclass_classes_POTION_CLASS),
-        (o::SCROLL_CLASS, c::objclass_classes_SCROLL_CLASS),
-        (o::SPBOOK_CLASS, c::objclass_classes_SPBOOK_CLASS),
-        (o::WAND_CLASS, c::objclass_classes_WAND_CLASS),
-        (o::GEM_CLASS, c::objclass_classes_GEM_CLASS),
-        (o::VENOM_CLASS, c::objclass_classes_VENOM_CLASS),
-        (o::MAXOCLASSES, c::objclass_classes_MAXOCLASSES),
-    ];
-    for (rust, c) in classes {
-        assert_eq!(rust, c as usize);
-    }
     assert_eq!(u32::from(o::NODIR), g::NODIR);
     assert_eq!(u32::from(o::IMMEDIATE), g::IMMEDIATE);
 }

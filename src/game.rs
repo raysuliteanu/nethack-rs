@@ -27,13 +27,40 @@ pub struct ObjectId(pub u32);
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MonsterId(pub u32);
 
-/// The hero; the original C type is `struct you`.
+/// The hero; the original C type is `struct you`. Fields are added as the
+/// code that reads them is ported. The default is C's zeroed `u`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Hero {
     /// C `u.uz`: the level the hero is on.
     pub level: LevelAddress,
     /// C `u.ux`, `u.uy`.
     pub position: Coord,
+    /// C `u.ulevel`: the experience level.
+    pub ulevel: i32,
+    /// C `u.ualign`.
+    pub ualign: UAlign,
+    /// C `u.uhave`.
+    pub uhave: UHave,
+}
+
+/// The hero's alignment; the original C type is `struct align`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UAlign {
+    /// C `type`: `A_CHAOTIC` (-1), `A_NEUTRAL` (0) or `A_LAWFUL` (1).
+    pub type_: i8,
+    /// C `record`: the alignment record.
+    pub record: i32,
+}
+
+/// The special items the hero carries; the original C type is
+/// `struct u_have`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UHave {
+    pub amulet: bool,
+    pub bell: bool,
+    pub book: bool,
+    pub menorah: bool,
+    pub questart: bool,
 }
 
 /// C `sizeof(struct tribute_info)`, which C saves in the context as
@@ -104,6 +131,20 @@ pub struct Game {
     /// and those following the hero there.
     pub migrating_mons: Option<MonsterId>,
     pub mydogs: Option<MonsterId>,
+    /// C `gt.timer_base` (in timeout order) and `svt.timer_id`, the next
+    /// timer's id.
+    pub timers: Vec<crate::timeout::Timer>,
+    pub timer_id: u64,
+    /// The artifacts of this game.
+    pub artifacts: crate::artifact::Artifacts,
+    /// C `gi.in_mklev`: a level is being made.
+    pub in_mklev: bool,
+    /// C `gz.zombify`: a corpse being made may rise as a zombie.
+    pub zombify: bool,
+    /// C `align_shift()`'s statics: the turn it last looked up whether the
+    /// hero's level is special, and the special level it found. Like C, it
+    /// is not refreshed when the hero changes level within a turn.
+    pub align_shift_cache: Option<(i64, Option<LevelAddress>)>,
 }
 
 impl Game {
@@ -136,6 +177,12 @@ impl Game {
             billobjs: None,
             migrating_mons: None,
             mydogs: None,
+            timers: Vec::new(),
+            timer_id: 1,
+            artifacts: crate::artifact::Artifacts::default(),
+            in_mklev: false,
+            zombify: false,
+            align_shift_cache: None,
         }
     }
 
@@ -207,10 +254,8 @@ impl Game {
         };
         let mut level = level;
         level.generate_stairs(address, self.topology.dungeons[0].num_levels, &mut self.rng)?;
-        self.hero = Hero {
-            level: address,
-            position: level.place_hero_upstairs(address, &mut self.rng)?,
-        };
+        self.hero.level = address;
+        self.hero.position = level.place_hero_upstairs(address, &mut self.rng)?;
         self.level = level;
         Ok(())
     }

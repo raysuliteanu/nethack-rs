@@ -6,19 +6,19 @@ use crate::rng::GameRng;
 use crate::tables::ids;
 use crate::tables::{OBJECTS, ObjectClass};
 
-/// C `enum objclass_classes` values the port uses.
-pub const ILLOBJ_CLASS: usize = 1;
-pub const ARMOR_CLASS: usize = 3;
-pub const RING_CLASS: usize = 4;
-pub const AMULET_CLASS: usize = 5;
-pub const POTION_CLASS: usize = 8;
-pub const SCROLL_CLASS: usize = 9;
-pub const SPBOOK_CLASS: usize = 10;
-pub const WAND_CLASS: usize = 11;
-pub const GEM_CLASS: usize = 13;
-pub const VENOM_CLASS: usize = 17;
+/// The object classes this file names, as indexes.
+const ILLOBJ_CLASS: usize = ids::ILLOBJ_CLASS as usize;
+const ARMOR_CLASS: usize = ids::ARMOR_CLASS as usize;
+const RING_CLASS: usize = ids::RING_CLASS as usize;
+const AMULET_CLASS: usize = ids::AMULET_CLASS as usize;
+const POTION_CLASS: usize = ids::POTION_CLASS as usize;
+const SCROLL_CLASS: usize = ids::SCROLL_CLASS as usize;
+const SPBOOK_CLASS: usize = ids::SPBOOK_CLASS as usize;
+const WAND_CLASS: usize = ids::WAND_CLASS as usize;
+const GEM_CLASS: usize = ids::GEM_CLASS as usize;
+const VENOM_CLASS: usize = ids::VENOM_CLASS as usize;
 /// The number of object classes.
-pub const MAXOCLASSES: usize = 18;
+pub const MAXOCLASSES: usize = ids::MAXOCLASSES as usize;
 
 /// The object types this file names, as indexes into `objects[]`.
 const NUM_OBJECTS: usize = ids::NUM_OBJECTS as usize;
