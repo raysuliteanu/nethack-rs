@@ -10,7 +10,10 @@ use std::path::Path;
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
+use crate::objects::ObjectTypes;
 use crate::rng::GameRng;
+use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
+use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
 /// An object's identity: C `o_id`. Objects refer to each other by id
 /// rather than by pointer ([ADR 0004](../docs/adr/0004-game-state-model.md)).
@@ -28,6 +31,19 @@ pub struct Hero {
     pub level: LevelAddress,
     /// C `u.ux`, `u.uy`.
     pub position: Coord,
+}
+
+/// What the game has recorded about one monster type; the original C type
+/// is `struct mvitals`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MonsterVitals {
+    /// C `born`, `died`: how many were created and killed (at most 255).
+    pub born: u8,
+    pub died: u8,
+    /// C `mvflags`: `G_GENOD`, `G_EXTINCT` and `G_NOCORPSE` (`G_*`).
+    pub mvflags: u8,
+    pub seen_close: bool,
+    pub photographed: bool,
 }
 
 /// All engine state. Fields are added as the C state they hold is ported.
@@ -48,6 +64,25 @@ pub struct Game {
     pub context: crate::context::ContextInfo,
     /// C `svm.moves`: the turn counter.
     pub moves: i64,
+    /// C `objects[]` with `svb.bases` and `go.oclass_prob_totals`.
+    pub objects: ObjectTypes,
+    /// C `mons[]`: the monster types; `role_init()` changes the quest
+    /// monsters for each game.
+    pub monsters: Vec<MonsterType>,
+    /// C `svm.mvitals`, one per monster type.
+    pub mvitals: Vec<MonsterVitals>,
+    /// C `gu.urole`, `gu.urace`: the hero's role and race, which
+    /// `role_init()` copies from the tables and adjusts.
+    pub urole: Role,
+    pub urace: Race,
+    /// C `svq.quest_status`.
+    pub quest_status: QuestStatus,
+    /// C `svp.plname`: the player's name.
+    pub plname: String,
+    /// C `svp.pl_character`: the role name, or what the player gave for it.
+    pub pl_character: String,
+    /// C `gr.rfilter`.
+    pub rfilter: RoleFilter,
 }
 
 impl Game {
@@ -63,6 +98,16 @@ impl Game {
             iflags: crate::state_defaults::iflags(),
             context: crate::state_defaults::context(),
             moves: crate::state_defaults::moves(),
+            objects: ObjectTypes::default(),
+            monsters: MONSTERS.to_vec(),
+            mvitals: vec![MonsterVitals::default(); MONSTERS.len() - 1],
+            // C's zeroed globals; the tables' terminators are all zero.
+            urole: ROLES[NUM_ROLES],
+            urace: RACES[RACES.len() - 1],
+            quest_status: QuestStatus::default(),
+            plname: String::new(),
+            pl_character: String::new(),
+            rfilter: RoleFilter::default(),
         }
     }
 

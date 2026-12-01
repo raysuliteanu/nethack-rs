@@ -175,43 +175,7 @@ pub fn c_roles() -> Vec<Role> {
         (&raw const g::roles).cast::<c::Role>(),
         g::NUM_ROLES as usize + 1,
     );
-    roles
-        .iter()
-        .map(|r| Role {
-            name: role_name(&r.name),
-            rank: r.rank.each_ref().map(role_name),
-            lgod: c_string(r.lgod),
-            ngod: c_string(r.ngod),
-            cgod: c_string(r.cgod),
-            filecode: c_string(r.filecode),
-            homebase: c_string(r.homebase),
-            intermed: c_string(r.intermed),
-            mnum: r.mnum,
-            petnum: r.petnum,
-            ldrnum: r.ldrnum,
-            guardnum: r.guardnum,
-            neminum: r.neminum,
-            enemy1num: r.enemy1num,
-            enemy2num: r.enemy2num,
-            enemy1sym: c_char_value(r.enemy1sym),
-            enemy2sym: c_char_value(r.enemy2sym),
-            questarti: r.questarti,
-            allow: r.allow,
-            attrbase: r.attrbase,
-            attrdist: r.attrdist,
-            hpadv: advance(&r.hpadv),
-            enadv: advance(&r.enadv),
-            xlev: r.xlev,
-            initrecord: r.initrecord,
-            spelbase: r.spelbase,
-            spelheal: r.spelheal,
-            spelshld: r.spelshld,
-            spelarmr: r.spelarmr,
-            spelstat: r.spelstat,
-            spelspec: r.spelspec,
-            spelsbon: r.spelsbon,
-        })
-        .collect()
+    roles.iter().map(c_role).collect()
 }
 
 /// C `races[]`: `NUM_RACES` races and the empty terminator.
@@ -221,27 +185,67 @@ pub fn c_races() -> Vec<Race> {
         (&raw const g::races).cast::<c::Race>(),
         g::NUM_RACES as usize + 1,
     );
-    races
-        .iter()
-        .map(|r| Race {
-            noun: c_string(r.noun),
-            adj: c_string(r.adj),
-            coll: c_string(r.coll),
-            filecode: c_string(r.filecode),
-            individual: role_name(&r.individual),
-            mnum: r.mnum,
-            mummynum: r.mummynum,
-            zombienum: r.zombienum,
-            allow: r.allow,
-            selfmask: r.selfmask,
-            lovemask: r.lovemask,
-            hatemask: r.hatemask,
-            attrmin: r.attrmin,
-            attrmax: r.attrmax,
-            hpadv: advance(&r.hpadv),
-            enadv: advance(&r.enadv),
-        })
-        .collect()
+    races.iter().map(c_race).collect()
+}
+
+/// A C `struct Role`, such as `gu.urole`, as a Rust [`Role`].
+pub fn c_role(r: &c::Role) -> Role {
+    Role {
+        name: role_name(&r.name),
+        rank: r.rank.each_ref().map(role_name),
+        lgod: c_string(r.lgod),
+        ngod: c_string(r.ngod),
+        cgod: c_string(r.cgod),
+        filecode: c_string(r.filecode),
+        homebase: c_string(r.homebase),
+        intermed: c_string(r.intermed),
+        mnum: r.mnum,
+        petnum: r.petnum,
+        ldrnum: r.ldrnum,
+        guardnum: r.guardnum,
+        neminum: r.neminum,
+        enemy1num: r.enemy1num,
+        enemy2num: r.enemy2num,
+        enemy1sym: c_char_value(r.enemy1sym),
+        enemy2sym: c_char_value(r.enemy2sym),
+        questarti: r.questarti,
+        allow: r.allow,
+        attrbase: r.attrbase,
+        attrdist: r.attrdist,
+        hpadv: advance(&r.hpadv),
+        enadv: advance(&r.enadv),
+        xlev: r.xlev,
+        initrecord: r.initrecord,
+        spelbase: r.spelbase,
+        spelheal: r.spelheal,
+        spelshld: r.spelshld,
+        spelarmr: r.spelarmr,
+        spelstat: r.spelstat,
+        spelspec: r.spelspec,
+        spelsbon: r.spelsbon,
+    }
+}
+
+/// A C `struct Race`, such as `gu.urace`, as a Rust [`Race`].
+pub fn c_race(r: &c::Race) -> Race {
+    Race {
+        noun: c_string(r.noun),
+        adj: c_string(r.adj),
+        coll: c_string(r.coll),
+        filecode: c_string(r.filecode),
+        individual: role_name(&r.individual),
+        mnum: r.mnum,
+        mummynum: r.mummynum,
+        zombienum: r.zombienum,
+        allow: r.allow,
+        selfmask: r.selfmask,
+        lovemask: r.lovemask,
+        hatemask: r.hatemask,
+        attrmin: r.attrmin,
+        attrmax: r.attrmax,
+        hpadv: advance(&r.hpadv),
+        enadv: advance(&r.enadv),
+    }
 }
 
 /// C `genders[]`: role.c defines four, the last for pronouns only.

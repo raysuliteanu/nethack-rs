@@ -13,6 +13,7 @@ pub mod level;
 pub mod lua;
 pub mod objects;
 pub mod rng;
+pub mod role;
 pub mod roomgen;
 mod state_defaults;
 pub mod strutil;
