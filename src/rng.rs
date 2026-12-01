@@ -156,13 +156,39 @@ impl Isaac64 {
 /// One core RNG draw, recorded for comparison with the C oracle's trace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RngDraw {
-    pub bound: u32,
-    pub result: u32,
+    pub bound: i32,
+    pub result: i32,
     /// The Rust call site; the C trace records the calling function instead.
     pub caller: &'static Location<'static>,
 }
 
+/// C `RND(x)` for a raw draw `r`: `r % x` with `x` converted to the
+/// unsigned 64-bit type, then truncated to `int`.
+///
+/// 5.0.0 is a released build, so `rn2()` and friends do not reject `x <= 0`
+/// (upstream bug UB-004). A negative `x` wraps to a huge divisor and returns
+/// the draw itself, truncated. `x == 0` divides by zero: aarch64 `udiv`
+/// gives 0, so the remainder is the draw itself, while x86-64 traps.
+fn modulo(r: u64, x: i32) -> i32 {
+    let divisor = i64::from(x) as u64;
+    let remainder = if divisor != 0 {
+        r % divisor
+    } else if cfg!(target_arch = "aarch64") {
+        r
+    } else {
+        panic!("RND(0): the C build divides by zero here (UB-004)");
+    };
+    remainder as i32
+}
+
 /// The separate gameplay and display generators used by `src/rnd.c`.
+///
+/// In the context of porting `rnd.c`, facing callers that can pass C a zero
+/// or negative bound (UB-004), we decided for `i32` bounds and results with
+/// C's `RND()` arithmetic (see [`modulo`]) and neglected a `u32` API that
+/// rejects such bounds, to make the same draws with the same results as C
+/// in every case, accepting `as` conversions where a result indexes a Rust
+/// collection.
 pub struct GameRng {
     core: Isaac64,
     display: Isaac64,
@@ -195,15 +221,12 @@ impl GameRng {
         self.trace.take().unwrap_or_default()
     }
 
-    /// Returns a value in `0..bound`, equivalent to C `rn2()`.
-    ///
-    /// Every core draw goes through here, so this is where tracing happens.
-    /// C: rnd.c:rn2()
+    /// One core draw reduced by `bound`. Every core draw goes through here,
+    /// so this is where tracing happens.
     /// C: rnd.c:RND()
     #[track_caller]
-    pub fn rn2(&mut self, bound: u32) -> u32 {
-        assert!(bound > 0, "rn2 requires a positive bound");
-        let result = (self.core.next_u64() % u64::from(bound)) as u32;
+    fn core_draw(&mut self, bound: i32) -> i32 {
+        let result = modulo(self.core.next_u64(), bound);
         if let Some(trace) = &mut self.trace {
             trace.push(RngDraw {
                 bound,
@@ -214,37 +237,47 @@ impl GameRng {
         result
     }
 
-    /// Returns `base + rn2(range)`, equivalent to the C `rn1()` macro.
+    /// `0 <= rn2(x) < x` for positive `x`.
+    /// C: rnd.c:rn2()
     #[track_caller]
-    pub fn rn1(&mut self, range: u32, base: i32) -> i32 {
-        base + self.rn2(range) as i32
+    pub fn rn2(&mut self, bound: i32) -> i32 {
+        self.core_draw(bound)
     }
 
-    /// Returns a value in `1..=bound`, equivalent to C `rnd()`.
+    /// `base + rn2(range)`, the C `rn1()` macro.
+    #[track_caller]
+    pub fn rn1(&mut self, range: i32, base: i32) -> i32 {
+        self.rn2(range) + base
+    }
+
+    /// `1 <= rnd(x) <= x` for positive `x`.
     /// C: rnd.c:rnd()
     #[track_caller]
-    pub fn rnd(&mut self, bound: u32) -> u32 {
-        self.rn2(bound) + 1
+    pub fn rnd(&mut self, bound: i32) -> i32 {
+        self.core_draw(bound) + 1
     }
 
-    /// Rolls `count` dice with `sides` sides, equivalent to C `d()`.
+    /// Rolls `count` dice with `sides` sides: `count <= d() <= count * sides`.
     /// C: rnd.c:d()
     #[track_caller]
-    pub fn d(&mut self, count: u32, sides: u32) -> u32 {
-        assert!(sides > 0, "dice require a positive side count");
-        let mut result = count;
+    pub fn d(&mut self, count: i32, sides: i32) -> i32 {
+        // C loops `while (n--)`, which for a negative count runs until
+        // signed overflow, undefined behaviour (UB-004).
+        assert!(
+            count >= 0,
+            "d({count}, {sides}): negative dice count (UB-004)"
+        );
+        let mut total = count;
         for _ in 0..count {
-            result += self.rn2(sides);
+            total += self.core_draw(sides);
         }
-        result
+        total
     }
 
-    /// Uses the independent display-only stream, equivalent to
-    /// `rn2_on_display_rng()`.
+    /// The display-only stream, which gameplay never reads.
     /// C: rnd.c:rn2_on_display_rng()
-    pub fn rn2_on_display_rng(&mut self, bound: u32) -> u32 {
-        assert!(bound > 0, "display rn2 requires a positive bound");
-        (self.display.next_u64() % u64::from(bound)) as u32
+    pub fn rn2_on_display_rng(&mut self, bound: i32) -> i32 {
+        modulo(self.display.next_u64(), bound)
     }
 }
 
@@ -263,7 +296,7 @@ mod tests {
         rng.rn2_on_display_rng(100);
         let trace = rng.take_trace();
 
-        let draws: Vec<(u32, u32)> = trace.iter().map(|draw| (draw.bound, draw.result)).collect();
+        let draws: Vec<(i32, i32)> = trace.iter().map(|draw| (draw.bound, draw.result)).collect();
         assert_eq!(draws[0], (100, first - 1), "rnd records the rn2 draw");
         assert_eq!(
             draws.iter().map(|draw| draw.0).collect::<Vec<_>>(),

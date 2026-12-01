@@ -15,8 +15,6 @@ fn c_rn2_matches_game_rng() {
     for bound in 1..=200 {
         // SAFETY: as above; every bound is positive.
         let c = unsafe { rn2(bound) };
-        let c = u32::try_from(c).expect("rn2 is never negative");
-        let bound = u32::try_from(bound).expect("bounds are positive");
         assert_eq!(c, rust.rn2(bound), "rn2({bound})");
     }
 }

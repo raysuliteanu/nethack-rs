@@ -1,5 +1,6 @@
 //! Active-level terrain, rooms, and stair placement.
 
+use crate::Coordxy;
 use crate::dungeon::LevelAddress;
 use crate::rng::GameRng;
 
@@ -19,8 +20,8 @@ const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Coord {
-    pub x: i16,
-    pub y: i16,
+    pub x: Coordxy,
+    pub y: Coordxy,
 }
 
 /// Location types; the original C type is `enum levl_typ_types` in `rm.h`.
@@ -166,10 +167,10 @@ pub enum RoomKind {
 /// Rectangular room data corresponding to C `struct mkroom`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Room {
-    pub lx: i16,
-    pub hx: i16,
-    pub ly: i16,
-    pub hy: i16,
+    pub lx: Coordxy,
+    pub hx: Coordxy,
+    pub ly: Coordxy,
+    pub hy: Coordxy,
     pub kind: RoomKind,
     pub needjoining: bool,
     pub irregular: bool,
@@ -182,7 +183,7 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn ordinary(lx: i16, hx: i16, ly: i16, hy: i16) -> Self {
+    pub fn ordinary(lx: Coordxy, hx: Coordxy, ly: Coordxy, hy: Coordxy) -> Self {
         Self {
             lx,
             hx,
@@ -431,8 +432,8 @@ impl Level {
     fn random_spot(&self, rng: &mut GameRng) -> Result<Coord, LevelError> {
         for _ in 0..200 {
             let position = Coord {
-                x: rng.rn1((COLNO - 1) as u32, 1) as i16,
-                y: rng.rn1(ROWNO as u32, 0) as i16,
+                x: rng.rn1((COLNO - 1) as i32, 1) as i16,
+                y: rng.rn1(ROWNO as i32, 0) as i16,
             };
             let cell = self.cell(position)?;
             if !cell.occupied && cell.terrain == Terrain::Room {
@@ -465,10 +466,10 @@ impl Level {
                 .map(|(index, _)| index)
                 .collect();
             if !candidates.is_empty() {
-                return Ok(candidates[rng.rn2(candidates.len() as u32) as usize]);
+                return Ok(candidates[rng.rn2(candidates.len() as i32) as usize]);
             }
         }
-        Ok(rng.rn2(self.rooms.len() as u32) as usize)
+        Ok(rng.rn2(self.rooms.len() as i32) as usize)
     }
 
     /// C: mklev.c:generate_stairs_room_good()
@@ -587,8 +588,8 @@ impl Level {
 
     fn random_room_position(&self, room: &Room, rng: &mut GameRng) -> Coord {
         Coord {
-            x: rng.rn1((room.hx - room.lx + 1) as u32, i32::from(room.lx)) as i16,
-            y: rng.rn1((room.hy - room.ly + 1) as u32, i32::from(room.ly)) as i16,
+            x: rng.rn1((room.hx - room.lx + 1) as i32, i32::from(room.lx)) as i16,
+            y: rng.rn1((room.hy - room.ly + 1) as i32, i32::from(room.ly)) as i16,
         }
     }
 

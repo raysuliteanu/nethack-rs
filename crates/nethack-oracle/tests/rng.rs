@@ -15,17 +15,27 @@ fn core_and_display_streams_match_c() {
         let display_seed = seed ^ 0x5555;
         oracle.seed(seed, display_seed);
         let mut rust = GameRng::new(seed, display_seed);
-        for bound in (1..=1000).chain([i32::MAX]) {
-            let rust_bound = u32::try_from(bound).expect("positive");
-            // SAFETY: the oracle owns the C RNG; every bound is positive.
+        // Non-positive bounds too: the released C build does not reject
+        // them (UB-004), and zero divides by zero, which only aarch64
+        // survives.
+        let zero: &[i32] = if cfg!(target_arch = "aarch64") {
+            &[0]
+        } else {
+            &[]
+        };
+        let bounds = (1..=1000)
+            .chain([i32::MAX, -1, -2, -1000, i32::MIN])
+            .chain(zero.iter().copied());
+        for bound in bounds {
+            // SAFETY: the oracle owns the C RNG.
             let (c_rn2, c_rnd, c_display) =
                 unsafe { (c::rn2(bound), c::rnd(bound), c::rn2_on_display_rng(bound)) };
             let context = format!("seed {seed:#x}, bound {bound}");
-            assert_eq!(c_rn2 as u32, rust.rn2(rust_bound), "{context}: rn2");
-            assert_eq!(c_rnd as u32, rust.rnd(rust_bound), "{context}: rnd");
+            assert_eq!(c_rn2, rust.rn2(bound), "{context}: rn2");
+            assert_eq!(c_rnd, rust.rnd(bound), "{context}: rnd");
             assert_eq!(
-                c_display as u32,
-                rust.rn2_on_display_rng(rust_bound),
+                c_display,
+                rust.rn2_on_display_rng(bound),
                 "{context}: display rn2"
             );
         }

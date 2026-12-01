@@ -133,8 +133,9 @@ state on every lane, and `just verify` passes on every lane.
 Goal: the base layer that everything else uses is exact.
 
 1. **Integer semantics** (review §4.5): decide on `rn2(i32)` with C's
-   non-positive behaviour, and add type aliases `XChar`/`Coordxy` for
-   `coordxy`/`xchar`. Record the decision as an inline Y-statement, or as an
+   non-positive behaviour, and add type aliases `Coordxy`, `XInt8` and
+   `XInt16` for `coordxy`, `xint8` and `xint16` (5.0.0 has no `xchar`).
+   Record the decision as an inline Y-statement, or as an
    ADR if it changes many signatures.
 2. **Remaining `rnd.c`**: `rnl` (luck-adjusted), `rne`, `rnz`, the display
    RNG helpers (`rn2_on_display_rng`), and `shuffle_int_array`.

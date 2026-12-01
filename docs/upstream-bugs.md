@@ -77,6 +77,28 @@ spot, naming the ID, for example:
 - **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
   entries with a count, and `remove_rect` leaves the vacated slot as C does.
 
+### UB-004: the RNG functions accept non-positive bounds in a release build
+
+- **Where:** `src/rnd.c`, `rn2()`, `rnl()`, `rnd()` and `d()`; the checks
+  are compiled only when `NH_DEVEL_STATUS != NH_STATUS_RELEASED`, and 5.0.0
+  is released.
+- **Bug:** `RND(x)` is `isaac64_next_uint64() % x` with `x` converted to
+  64-bit unsigned. A negative `x` wraps to a divisor near 2^64, so the result
+  is the raw draw truncated to `int`, which can be negative or past `x`.
+  `x == 0` divides by zero, which is undefined: x86-64 traps (SIGFPE) and
+  aarch64's `udiv` yields 0, so the result is again the raw draw. `d(n, x)`
+  with a negative `n` loops `while (n--)` until signed overflow.
+- **Symptom:** a caller that passes a computed bound of zero or less gets a
+  wild value on aarch64 and a crash on x86-64, instead of the
+  `impossible()` the development build reports.
+- **Fix:** keep the checks in release builds.
+- **Port:** bug-compatible. `GameRng` takes `i32` bounds and computes
+  `RND()` the same way, per lane: a zero bound returns the raw draw on
+  aarch64 and panics elsewhere, and a negative dice count panics. The Lua
+  `nh.rn2` and `nh.random` callbacks cast their bound to `int` and draw as
+  C does. The in-process RNG oracle compares negative bounds on every lane
+  and zero on aarch64.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

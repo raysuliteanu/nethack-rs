@@ -10,6 +10,14 @@ pub mod rng;
 pub mod roomgen;
 pub mod window;
 
+/// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
+pub type Coordxy = i16;
+/// C `xint8` (`global.h`): a small signed value, `int8_t`. 5.0.0 replaced
+/// the old `xchar` with this and `coordxy`.
+pub type XInt8 = i8;
+/// C `xint16` (`global.h`): a signed value, `int16_t`.
+pub type XInt16 = i16;
+
 /// The pinned upstream `dat/` directory that `just reference` prepares.
 pub const REFERENCE_DAT_DIR: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/reference/NetHack-5.0.0/dat");

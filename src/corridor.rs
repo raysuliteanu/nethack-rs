@@ -70,9 +70,9 @@ impl Level {
             let _ = any;
         }
         if self.rooms.len() > 2 {
-            for _ in 0..(rng.rn2(self.rooms.len() as u32) + 4) {
-                let a = rng.rn2(self.rooms.len() as u32) as usize;
-                let mut b = rng.rn2((self.rooms.len() - 2) as u32) as usize;
+            for _ in 0..(rng.rn2(self.rooms.len() as i32) + 4) {
+                let a = rng.rn2(self.rooms.len() as i32) as usize;
+                let mut b = rng.rn2((self.rooms.len() - 2) as i32) as usize;
                 if b >= a {
                     b += 2;
                 }
@@ -222,9 +222,9 @@ impl Level {
 
             let mut dix = (xx - tx).abs();
             let mut diy = (yy - ty).abs();
-            if dix > diy && diy != 0 && rng.rn2((dix - diy + 1) as u32) == 0 {
+            if dix > diy && diy != 0 && rng.rn2((dix - diy + 1) as i32) == 0 {
                 dix = 0;
-            } else if diy > dix && dix != 0 && rng.rn2((diy - dix + 1) as u32) == 0 {
+            } else if diy > dix && dix != 0 && rng.rn2((diy - dix + 1) as i32) == 0 {
                 diy = 0;
             }
 
@@ -309,12 +309,12 @@ impl Level {
         };
         for _ in 0..20 {
             let x = if x2 > x1 {
-                rng.rn1((x2 - x1 + 1) as u32, i32::from(x1)) as i16
+                rng.rn1((x2 - x1 + 1) as i32, i32::from(x1)) as i16
             } else {
                 x1
             };
             let y = if y2 > y1 {
-                rng.rn1((y2 - y1 + 1) as u32, i32::from(y1)) as i16
+                rng.rn1((y2 - y1 + 1) as i32, i32::from(y1)) as i16
             } else {
                 y1
             };
@@ -469,7 +469,7 @@ impl Level {
     }
 
     /// C: mklev.c:maybe_sdoor()
-    fn maybe_sdoor(&self, chance: u32, depth: i16, rng: &mut GameRng) -> bool {
+    fn maybe_sdoor(&self, chance: i32, depth: i16, rng: &mut GameRng) -> bool {
         depth > 2 && rng.rn2(chance.max(2)) == 0
     }
 

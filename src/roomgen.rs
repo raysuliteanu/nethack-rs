@@ -55,7 +55,7 @@ impl RectList {
         if self.count == 0 {
             return None;
         }
-        Some(self.rects[rng.rn2(self.count as u32) as usize])
+        Some(self.rects[rng.rn2(self.count as i32) as usize])
     }
 
     /// C: rect.c:get_rect()
@@ -211,17 +211,17 @@ impl Level {
             let xbase = rect.lx + if rect.lx > 0 { XLIM } else { 3 };
             let xabs = xbase
                 + rng.rn2(
-                    (rect.hx - if rect.lx > 0 { rect.lx } else { 3 } - width - xborder + 1) as u32,
+                    (rect.hx - if rect.lx > 0 { rect.lx } else { 3 } - width - xborder + 1) as i32,
                 ) as i16;
             let ybase = rect.ly + if rect.ly > 0 { YLIM } else { 2 };
             let yabs = ybase
                 + rng.rn2(
-                    (rect.hy - if rect.ly > 0 { rect.ly } else { 2 } - height - yborder + 1) as u32,
+                    (rect.hy - if rect.ly > 0 { rect.ly } else { 2 } - height - yborder + 1) as i32,
                 ) as i16;
             let (mut xabs, mut width, mut yabs, mut height) = (xabs, width, yabs, height);
             if rect.ly == 0
                 && rect.hy >= ROWNO as i16 - 1
-                && (self.rooms.is_empty() || rng.rn2(self.rooms.len() as u32) == 0)
+                && (self.rooms.is_empty() || rng.rn2(self.rooms.len() as i32) == 0)
                 && yabs + height > ROWNO as i16 / 2
             {
                 yabs = rng.rn1(3, 2) as i16;

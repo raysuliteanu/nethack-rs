@@ -849,13 +849,10 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
         if ffi::lua_gettop(state) != 1 {
             return nhl_error(state, "Wrong args");
         }
-        let bound = ffi::luaL_checkinteger(state, 1);
-        // C would divide by zero or misbehave here; Rust rejects the call.
-        if bound <= 0 || bound > i64::from(i32::MAX) {
-            return nhl_error(state, "rn2 requires a positive 32-bit bound");
-        }
+        // C casts to int and draws whatever the bound (UB-004).
+        let bound = ffi::luaL_checkinteger(state, 1) as i32;
         let game = game_from_upvalue(state);
-        ffi::lua_pushinteger(state, i64::from((*game).rng.rn2(bound as u32)));
+        ffi::lua_pushinteger(state, i64::from((*game).rng.rn2(bound)));
         1
     }
 }
@@ -873,12 +870,10 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
         } else {
             0
         };
-        let bound = ffi::luaL_checkinteger(state, argc);
-        if bound <= 0 || bound > i64::from(i32::MAX) {
-            return nhl_error(state, "random requires a positive 32-bit bound");
-        }
+        // C casts to int and draws whatever the bound (UB-004).
+        let bound = ffi::luaL_checkinteger(state, argc) as i32;
         let game = game_from_upvalue(state);
-        let value = lower + i64::from((*game).rng.rn2(bound as u32));
+        let value = lower.wrapping_add(i64::from((*game).rng.rn2(bound)));
         ffi::lua_pushinteger(state, value);
         1
     }

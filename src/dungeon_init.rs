@@ -138,7 +138,7 @@ impl DungeonTopology {
     ) -> Result<(), DungeonError> {
         for index in start..self.levels.len() {
             let definition = &self.levels[index];
-            if !wizard && definition.chance <= rng.rn2(100) as i32 {
+            if !wizard && definition.chance <= rng.rn2(100) {
                 continue;
             }
             let mut flags = definition.flags;
@@ -324,7 +324,7 @@ impl DungeonTopology {
 
         let (mut map, mut possible) = self.possible_places(start, index)?;
         while possible > 0 {
-            let selected = pick_level(&map, rng.rn2(possible as u32) as i32)?;
+            let selected = pick_level(&map, rng.rn2(possible))?;
             self.placed_levels[index]
                 .as_mut()
                 .expect("level exists")
@@ -466,7 +466,7 @@ impl DungeonTopology {
             })
             .transpose()?;
         let (base, count) = self.level_range(parent, definition.base, definition.range, chain)?;
-        let initial = rng.rn2(count as u32) as i32;
+        let initial = rng.rn2(count);
         let mut candidate = initial;
         loop {
             candidate += 1;
