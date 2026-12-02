@@ -167,6 +167,30 @@ spot, naming the ID, for example:
 - **Fix:** assign `m_id` before creating the extensions.
 - **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
 
+### UB-010: `des.object()` returns an object that was merged away
+
+- **Where:** `src/sp_lev.c`, `create_object()` and `lspo_object()`.
+- **Bug:** `create_object()` calls `stackobj()` on the new object, which can
+  merge it into a pile on the same square and free it. `create_object()`
+  still returns the pointer, and `lspo_object()` pushes it to Lua. The
+  object is only staged on `go.objs_deleted`, so the pointer stays readable
+  until `dobjsfree()` runs at the end of the turn; after that, the Lua
+  userdata (and its garbage collector, which decrements `lua_ref_cnt`) points
+  at freed memory.
+- **Reproduction:** the "Buried zombies" themed-room fill makes corpses with
+  `des.object()` and then calls `o:stop_timer()` and `o:start_timer()` on
+  each result. When two corpses of the same monster land on the same square,
+  the second merges into the first before it is buried, and the timer calls
+  act on the deleted object (seed 30, level 1, in the oracle's themed-rooms
+  sweep).
+- **Fix:** have `create_object()` return the pile the object merged into.
+- **Port:** bug-compatible in effect; `lspo_object()` pushes the merged
+  object as one freed while the script held it (C `OBJ_LUAFREE`), so script
+  methods on it see no object. C instead starts the zombify timer on the
+  deleted object, which `dobjsfree()` later frees with the timer still
+  queued. Buried objects are not ported yet; when they are, the timer must
+  be modelled for the timer queue to match C.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

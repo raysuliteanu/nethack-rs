@@ -40,6 +40,8 @@ pub mod staticfn {
         pub fn generate_stairs();
         /// C: mklev.c:join()
         pub fn join(a: c_int, b: c_int, nxcor: boolean);
+        /// C: mklev.c:makerooms()
+        pub fn makerooms();
     }
 }
 
@@ -123,13 +125,14 @@ impl Oracle {
             svd.dungeon_topology = std::mem::zeroed();
             svd.dungeons = std::mem::zeroed();
             svd.disco = std::mem::zeroed();
-            // Nor objects or monsters on the level (leaked here).
+            // Nor objects, monsters or traps on the level (leaked here).
             let level = &mut (*(&raw mut g::svl)).level;
             level.objects = std::mem::zeroed();
             level.monsters = std::mem::zeroed();
             level.objlist = std::ptr::null_mut();
             level.buriedobjlist = std::ptr::null_mut();
             level.monlist = std::ptr::null_mut();
+            (*(&raw mut g::gf)).ftrap = std::ptr::null_mut();
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
             (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
@@ -275,10 +278,6 @@ impl Oracle {
         for (x, column) in svl.level.locations.iter_mut().enumerate() {
             for (y, rm) in column.iter_mut().enumerate() {
                 let cell = level.cell(coord(x, y)).expect("in bounds");
-                assert!(
-                    !cell.occupied,
-                    "the oracle cannot model occupied cells yet ({x}, {y})"
-                );
                 // SAFETY: struct rm is plain data; all zeroes is C's empty
                 // location (STONE).
                 *rm = unsafe { std::mem::zeroed() };
@@ -288,8 +287,12 @@ impl Oracle {
                 rm.set_horizontal(cell.horizontal.into());
                 rm.set_lit(cell.lit.into());
                 rm.set_flags(cell.doormask.into());
+                rm.set_candig(cell.candig.into());
             }
         }
+
+        svl.level.flags.nfountains = level.nfountains;
+        svl.level.flags.nsinks = level.nsinks;
 
         let max_rooms = MAXNROFROOMS as usize;
         assert!(level.rooms.len() <= max_rooms, "too many rooms");
@@ -369,9 +372,8 @@ impl Oracle {
     }
 
     /// Reads the C level back into a copy of `expected`, overwriting what
-    /// the oracle maps: every cell except `occupied`, which C computes
-    /// rather than stores, the rooms and subrooms, the doors, `smeq`, the
-    /// stairs and the floor objects (oldest first, the reverse of `fobj`).
+    /// the oracle maps: every cell, the rooms and subrooms, the doors,
+    /// `smeq`, the stairs, the traps and the floor objects (oldest first, the reverse of `fobj`).
     /// `rects` is not mapped yet and keeps `expected`'s value: C keeps it in
     /// `static` variables of rect.c.
     pub fn level(&self, expected: &Level) -> Level {
@@ -393,15 +395,16 @@ impl Oracle {
                     terrain: terrain(rm.typ),
                     room_no: rm.roomno() as u8,
                     edge: rm.edge() != 0,
-                    // Not C state: C computes occupied() from traps and
-                    // terrain, and the Rust flag has no C field to read.
-                    occupied: cell.occupied,
                     horizontal: rm.horizontal() != 0,
                     lit: rm.lit() != 0,
                     doormask: rm.flags() as u8,
+                    candig: rm.candig() != 0,
                 };
             }
         }
+
+        level.nfountains = svl.level.flags.nfountains;
+        level.nsinks = svl.level.flags.nsinks;
 
         let subrooms = gs.subrooms;
         level.rooms = svr.rooms[..svn.nroom as usize]
@@ -437,17 +440,48 @@ impl Oracle {
         while !object.is_null() {
             // SAFETY: the C floor list is well formed.
             let o = unsafe { &*object };
-            let kind = match u32::try_from(o.otyp).ok() {
-                Some(c::objects_nums_BOULDER) => ObjectKind::Boulder,
-                _ => panic!("object type {} is not modeled yet", o.otyp),
-            };
-            level.objects.push(LevelObject {
-                kind,
-                position: Coord { x: o.ox, y: o.oy },
-            });
+            // Level::objects is the legacy corridor-only boulder list.
+            // Full floor objects are compared through ObjectStore instead.
+            if u32::try_from(o.otyp).ok() == Some(c::objects_nums_BOULDER) {
+                level.objects.push(LevelObject {
+                    kind: ObjectKind::Boulder,
+                    position: Coord { x: o.ox, y: o.oy },
+                });
+            }
             object = o.nobj;
         }
         level.objects.reverse();
+
+        level.traps.clear();
+        let mut c_trap = unsafe { (*(&raw const g::gf)).ftrap };
+        while !c_trap.is_null() {
+            // SAFETY: the C trap list is well formed.
+            let trap = unsafe { &*c_trap };
+            let launch_info =
+                unsafe { std::slice::from_raw_parts((&raw const trap.vl).cast::<u8>(), 4) }
+                    .try_into()
+                    .expect("vlaunchinfo is four bytes");
+            level.traps.push(nethack_rs::trap::Trap {
+                position: Coord {
+                    x: trap.tx,
+                    y: trap.ty,
+                },
+                destination: nethack_rs::dungeon::LevelAddress {
+                    dungeon: trap.dst.dnum,
+                    level: trap.dst.dlevel,
+                },
+                launch: Coord {
+                    x: trap.launch.x,
+                    y: trap.launch.y,
+                },
+                ttyp: trap.ttyp() as u8,
+                seen: trap.tseen() != 0,
+                once: trap.once() != 0,
+                made_by_hero: trap.madeby_u() != 0,
+                launch_info,
+            });
+            c_trap = trap.ntrap;
+        }
 
         level.stairs.clear();
         let mut stairway = gs.stairs;
@@ -549,6 +583,10 @@ pub fn assert_same_level(c_level: &Level, rust: &Level, context: &str) {
         c_level.stairs, rust.stairs,
         "{context}: stairs: C left, Rust right"
     );
+    assert_eq!(
+        c_level.traps, rust.traps,
+        "{context}: traps: C left, Rust right"
+    );
     assert!(
         c_level == rust,
         "{context}: levels differ outside the mapped state"
@@ -574,12 +612,10 @@ fn load_room(c_room: &mut c::mkroom, room: &Room, subrooms: *mut c::mkroom) {
     c_room.hx = room.hx;
     c_room.ly = room.ly;
     c_room.hy = room.hy;
-    c_room.rtype = match room.kind {
-        RoomKind::Ordinary => c::roomtype_types_OROOM as c::schar,
-        RoomKind::Themed => c::roomtype_types_THEMEROOM as c::schar,
-    };
+    c_room.rtype = room.kind as u8 as c::schar;
     c_room.orig_rtype = c_room.rtype;
     c_room.rlit = room.rlit.into();
+    c_room.needfill = room.needfill;
     c_room.needjoining = room.needjoining.into();
     c_room.doorct = room.doorct as c::schar;
     c_room.fdoor = room.fdoor as c_int;
@@ -593,17 +629,15 @@ fn load_room(c_room: &mut c::mkroom, room: &Room, subrooms: *mut c::mkroom) {
 }
 
 fn read_room(c_room: &c::mkroom, subrooms: *mut c::mkroom) -> Room {
-    let kind = match u32::try_from(c_room.rtype).ok() {
-        Some(c::roomtype_types_OROOM) => RoomKind::Ordinary,
-        Some(c::roomtype_types_THEMEROOM) => RoomKind::Themed,
-        _ => panic!("room type {} is not modeled yet", c_room.rtype),
-    };
+    let kind = RoomKind::from_c(c_room.rtype as u8)
+        .unwrap_or_else(|| panic!("unknown C room type {}", c_room.rtype));
     Room {
         lx: c_room.lx,
         hx: c_room.hx,
         ly: c_room.ly,
         hy: c_room.hy,
         kind,
+        needfill: c_room.needfill,
         needjoining: c_room.needjoining != 0,
         irregular: c_room.irregular != 0,
         roomnoidx: c_room.roomnoidx as usize,

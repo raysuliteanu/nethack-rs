@@ -251,6 +251,13 @@ level script).
       morgues, leprechaun halls and cockatrice nests.
    4. Fill: `mktrap` (the creation part of `trap.c`), `mkfount`, `mksink`,
       `mkaltar`, `mkgrave`, gold, boulders, random objects and monsters.
+   5. Themed rooms that need other subsystems, split from item 1: buried
+      objects (`bury_an_obj`, `dig.c`) and `des.object` containers for
+      Buried treasure and Buried zombies, gas clouds (`region.c`) for the
+      Cloud room, and `obj.new()` by name (`readobjnam`, `objnam.c`) for
+      the water-surrounded vault. Item 1's sweep
+      (`themed_make_rooms_matches_c`) skips games that reach them; this
+      item removes that skip.
 2. **Mazes and maps** (`mkmaze.c`, `mkmap.c`): `makemaz`, `walkfrom`,
    `wallification`, `fixup_special`, `place_lregion`, bubbles and clouds for
    the Planes, and `mkmap` cave generation for the Mines filler.

@@ -664,6 +664,12 @@ impl DungeonTopology {
         i32::from((i32::from(lev.level) + self.dungeon(lev).ledger_start) as i16)
     }
 
+    /// C: dungeon.c:maxledgerno()
+    pub fn maxledgerno(&self) -> i32 {
+        let last = self.dungeons.last().expect("init_dungeons() made dungeons");
+        i32::from((last.ledger_start + i32::from(last.num_levels)) as i16)
+    }
+
     /// Whether the level's dungeon is entered from below.
     /// C: dungeon.c:builds_up()
     pub fn builds_up(&self, lev: LevelAddress) -> bool {
@@ -759,6 +765,25 @@ impl DungeonTopology {
 }
 
 impl crate::game::Game {
+    /// C: dungeon.c:induced_align()
+    pub fn induced_align(&mut self, percent: i32) -> i32 {
+        if let Some(level) = self.topology.is_special(self.hero.level)
+            && level.flags.alignment.is_some()
+            && self.rng.rn2(100) < percent
+        {
+            return alignment_mask(level.flags.alignment);
+        }
+        let dungeon = &self.topology.dungeons[self.hero.level.dungeon as usize];
+        if dungeon.definition.flags.alignment.is_some() && self.rng.rn2(100) < percent {
+            return alignment_mask(dungeon.definition.flags.alignment);
+        }
+        alignment_mask(match self.rng.rn2(3) - 1 {
+            -1 => Some(Alignment::Chaotic),
+            0 => Some(Alignment::Neutral),
+            _ => Some(Alignment::Lawful),
+        })
+    }
+
     /// How hard the hero's current level is, for monster and object
     /// generation.
     /// C: dungeon.c:level_difficulty()

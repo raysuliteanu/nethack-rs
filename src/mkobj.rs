@@ -1294,6 +1294,27 @@ impl Game {
         }
     }
 
+    /// C: mkobj.c:unbless()
+    pub fn unbless(&mut self, obj: ObjectId) {
+        self.assert_bless_curse_ported(obj);
+        self.obj_mut(obj).blessed = false;
+        if self.obj(obj).otyp == BAG_OF_HOLDING {
+            self.obj_mut(obj).owt = self.weight(obj) as u32;
+        }
+    }
+
+    /// C: mkobj.c:uncurse()
+    pub fn uncurse(&mut self, obj: ObjectId) {
+        self.assert_bless_curse_ported(obj);
+        self.obj_mut(obj).cursed = false;
+        let o = self.obj(obj);
+        if o.otyp == BAG_OF_HOLDING {
+            self.obj_mut(obj).owt = self.weight(obj) as u32;
+        } else if o.otyp == FIGURINE && o.timed != 0 {
+            self.stop_timer(crate::timeout::FIG_TRANSFORM, TimerArg::Object(obj));
+        }
+    }
+
     /// Randomly blesses or curses an uncursed object, with chance
     /// 1/`chance`.
     /// C: mkobj.c:blessorcurse()
@@ -1412,6 +1433,36 @@ impl Game {
         if self.obj(obj).timed != 0 {
             self.obj_timer_checks(obj, x, y, 0);
         }
+    }
+
+    /// Places a corridor boulder in `level` while the active `Game::level`
+    /// is temporarily moved out to drive corridor generation.
+    pub(crate) fn place_corridor_boulder(
+        &mut self,
+        level: &mut crate::level::Level,
+        obj: ObjectId,
+        x: i16,
+        y: i16,
+    ) {
+        assert_eq!(self.obj(obj).where_, OBJ_FREE, "place_object: obj not free");
+        assert_eq!(self.obj(obj).otyp, BOULDER);
+        assert_eq!(self.obj(obj).timed, 0);
+        let index = x as usize * crate::level::ROWNO + y as usize;
+        let top = level.obj_at[index];
+        self.obj_no_longer_held(obj);
+        self.obj_mut(obj).nexthere = top;
+        level.obj_at[index] = Some(obj);
+        let fobj = level.objlist;
+        let o = self.obj_mut(obj);
+        o.ox = x;
+        o.oy = y;
+        o.where_ = OBJ_FLOOR;
+        o.nobj = fobj;
+        level.objlist = Some(obj);
+        level.objects.push(crate::level::LevelObject {
+            kind: crate::level::ObjectKind::Boulder,
+            position: crate::level::Coord { x, y },
+        });
     }
 
     /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
@@ -1851,6 +1902,18 @@ impl Game {
             .obfree(obj, Some(otmp))
             .expect("the merged stack survives");
         Some(otmp)
+    }
+
+    /// Merges a floor object into a compatible stack at the same location.
+    /// C: invent.c:stackobj()
+    pub fn stackobj(&mut self, object: ObjectId) {
+        let position = self.obj(object);
+        let index = position.ox as usize * crate::level::ROWNO + position.oy as usize;
+        for other in self.objs.nexthere_chain(self.level.obj_at[index]) {
+            if other != object && self.merged(object, other).is_some() {
+                break;
+            }
+        }
     }
 
     /// Frees object `obj`, which is on no list. When it was merged into

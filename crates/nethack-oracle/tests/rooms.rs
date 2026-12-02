@@ -2,13 +2,15 @@
 
 use std::path::Path;
 
-use nethack_oracle::{Oracle, assert_same_draws, assert_same_level};
+use nethack_oracle::things::{c_lights, c_nmon_chain, c_obj_tree, c_timers};
+use nethack_oracle::{Oracle, assert_same_draws, assert_same_level, staticfn};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::level::{Level, Room};
-use nethack_rs::rng::GameRng;
+use nethack_rs::rng::{GameRng, RngStream};
+use nethack_rs::startup::StartupOptions;
 
 /// A game on level 1 of the Dungeons of Doom, whose depth C reads for room
 /// lighting, with an empty level.
@@ -21,6 +23,68 @@ fn level_one_game() -> Game {
         level: 1,
     };
     game
+}
+
+fn themed_join(oracle: &mut Oracle, rust: &mut Game, a: usize, b: usize, nxcor: bool, step: usize) {
+    let ((), c_draws) = oracle.call(|| unsafe {
+        staticfn::join(a as _, b as _, nxcor.into());
+    });
+    rust.rng.start_trace();
+    rust.join(a, b, nxcor);
+    let context = format!("themed corridor join {step}: {a} -> {b}, nxcor={nxcor}");
+    assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+}
+
+fn themed_random(oracle: &mut Oracle, rust: &mut Game, bound: i32) -> i32 {
+    let (c_result, c_draws) = oracle.call(|| unsafe { c::rn2(bound) });
+    rust.rng.start_trace();
+    let result = rust.rng.rn2(bound);
+    assert_same_draws(&c_draws, &rust.rng.take_trace(), "corridor loop control");
+    assert_eq!(c_result, result);
+    result
+}
+
+fn themed_make_corridors(oracle: &mut Oracle, rust: &mut Game) {
+    let mut step = 0;
+    for a in 0..rust.level.rooms.len().saturating_sub(1) {
+        themed_join(oracle, rust, a, a + 1, false, step);
+        step += 1;
+        if themed_random(oracle, rust, 50) == 0 {
+            break;
+        }
+    }
+    for a in 0..rust.level.rooms.len().saturating_sub(2) {
+        if rust.level.smeq[a] != rust.level.smeq[a + 2] {
+            themed_join(oracle, rust, a, a + 2, false, step);
+            step += 1;
+        }
+    }
+    let mut any = true;
+    for a in 0..rust.level.rooms.len() {
+        if !any {
+            break;
+        }
+        any = false;
+        for b in 0..rust.level.rooms.len() {
+            if rust.level.smeq[a] != rust.level.smeq[b] {
+                themed_join(oracle, rust, a, b, false, step);
+                step += 1;
+                any = true;
+            }
+        }
+    }
+    if rust.level.rooms.len() > 2 {
+        for _ in 0..themed_random(oracle, rust, rust.level.rooms.len() as i32) + 4 {
+            let a = themed_random(oracle, rust, rust.level.rooms.len() as i32) as usize;
+            let mut b = themed_random(oracle, rust, rust.level.rooms.len() as i32 - 2) as usize;
+            if b >= a {
+                b += 2;
+            }
+            themed_join(oracle, rust, a, b, true, step);
+            step += 1;
+        }
+    }
 }
 
 /// C `topologize()` takes one room; the port does every room.
@@ -164,6 +228,144 @@ fn make_rooms_matches_c() {
         assert_same_draws(&c_draws, &rng.take_trace(), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);
     }
+}
+
+/// Themes that need code a later checklist item ports fail with an error
+/// naming it.
+const DEFERRED_THEMES: &str = "(checklist 4.1.5)";
+
+/// Makes the rooms of Dungeons of Doom level `level` in both engines, then
+/// its stairs and corridors, and compares them. Returns false, comparing
+/// nothing, if a theme needs code that [`DEFERRED_THEMES`] covers. `oracle`
+/// may have made earlier games; their cached theme Lua state is dropped
+/// first, as a new C process would not have it.
+fn assert_themed_make_rooms_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> bool {
+    let context = format!("themed makerooms seed {seed} level {level}");
+    let options = StartupOptions {
+        seed,
+        ..StartupOptions::default()
+    };
+    // SAFETY: the oracle owns the C globals; no Lua state is in use.
+    unsafe { c::free_luathemes(c::lua_theme_group_all_themes) };
+    oracle.newgame(&options);
+    let mut rust = options.game();
+    rust.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        .expect("initialize new game");
+    rust.hero.level = LevelAddress { dungeon: 0, level };
+    rust.level = Level::default();
+    rust.hero.ulevel = 1;
+    rust.hero.ualign.type_ = 1;
+    rust.in_mklev = true;
+    rust.level.rndmongen = true;
+    oracle.load_game(&rust);
+    // SAFETY: match makelevel()'s cleared level and object-creation context.
+    unsafe {
+        c::clear_level_structures();
+        (*(&raw mut g::gi)).in_mklev = 1;
+    }
+    oracle.seed(seed, seed);
+    let ((), c_room_draws) = oracle.call(|| unsafe {
+        c::rn2(3); // getbones()
+        c::rn2(5); // makelevel() path selection
+        staticfn::makerooms();
+        c::sort_rooms();
+    });
+
+    rust.rng.reseed_random(RngStream::Core, true, || seed);
+    rust.rng.reseed_random(RngStream::Display, true, || seed);
+    rust.rng.start_trace();
+    rust.rng.rn2(3);
+    rust.rng.rn2(5);
+    let mut themes = match rust.make_rooms(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
+        Ok(themes) => themes,
+        Err(error) if error.to_string().contains(DEFERRED_THEMES) => return false,
+        Err(error) => panic!("{context}: generate themed rooms: {error}"),
+    };
+    let rust = themes.game_mut();
+    rust.level.sort_rooms();
+    assert_same_draws(&c_room_draws, &rust.rng.take_trace(), &context);
+    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+
+    let ((), c_stair_draws) = oracle.call(|| unsafe { staticfn::generate_stairs() });
+    rust.rng.start_trace();
+    rust.level
+        .generate_stairs(
+            rust.hero.level,
+            rust.topology.dungeons[0].num_levels,
+            &mut rust.rng,
+        )
+        .expect("generate stairs");
+    assert_same_draws(&c_stair_draws, &rust.rng.take_trace(), &context);
+    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+    themed_make_corridors(oracle, rust);
+    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+
+    // When the themed Lua state collects the objects scripts no longer
+    // reach depends on its allocation history, which differs between the
+    // engines; makelevel() collects it fully at its end, so compare the
+    // objects' Lua reference counts after that.
+    const LUA_GCCOLLECT: i32 = 2;
+    // SAFETY: makerooms() left the Dungeons of Doom's themed Lua state.
+    unsafe {
+        let themes = (*(&raw const g::gl)).luathemes[0].cast::<c::lua_State>();
+        c::lua_gc(themes, LUA_GCCOLLECT);
+    }
+    themes.collect_garbage();
+    let rust = themes.game_mut();
+    let mut c_objects = Vec::new();
+    let mut c_object = unsafe { (*(&raw const g::svl)).level.objlist };
+    while !c_object.is_null() {
+        // SAFETY: the C floor list is well formed.
+        c_objects.extend(c_obj_tree(unsafe { &*c_object }));
+        c_object = unsafe { (*c_object).nobj };
+    }
+    assert_eq!(
+        c_objects,
+        rust.objs.nobj_trees(rust.level.objlist),
+        "{context}: floor objects"
+    );
+    let (c_timers, c_timer_id) = c_timers();
+    assert_eq!(c_timers, rust.timers, "{context}: timers");
+    assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");
+    let c_monsters = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) };
+    let rust_monsters = rust
+        .monsts
+        .nmon_chain(rust.level.monlist)
+        .into_iter()
+        .map(|id| rust.monsts.get(id).clone())
+        .collect::<Vec<_>>();
+    assert_eq!(c_monsters, rust_monsters, "{context}: monsters");
+    assert_eq!(c_lights(), rust.lights, "{context}: lights");
+    let c_vault = unsafe { ((*(&raw const g::gv)).vault_x, (*(&raw const g::gv)).vault_y) };
+    let c_vault = (c_vault.0 >= 0).then_some(c_vault);
+    assert_eq!(
+        rust.level.vault_position.map(|p| (p.x, p.y)),
+        c_vault,
+        "reserved vault position"
+    );
+    true
+}
+
+/// The 4.1.1 verification: every theme at several depths.
+#[test]
+fn themed_make_rooms_matches_c() {
+    let mut oracle = Oracle::new();
+    // Deeper levels raise the level difficulty, which unlocks themes with a
+    // `mindiff` and changes lighting and door generation.
+    let mut deferred = 0;
+    for level in [1, 2, 4, 8, 12] {
+        for seed in 1..=200 {
+            if !assert_themed_make_rooms_matches_c(&mut oracle, seed, level) {
+                deferred += 1;
+            }
+        }
+    }
+    // Buried treasure and zombies, Cloud room and the water-surrounded
+    // vault; a jump means a theme now stops early for some other reason.
+    assert!(
+        deferred <= 30,
+        "{deferred} games stopped at deferred themes"
+    );
 }
 
 #[test]

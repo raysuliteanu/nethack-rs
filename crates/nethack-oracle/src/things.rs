@@ -288,7 +288,11 @@ pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
             let arg = match t.kind {
                 TIMER_OBJECT => TimerArg::Object(obj_id(t.arg.a_obj).expect("object timer")),
                 TIMER_MONSTER => TimerArg::Monster(mon_id(t.arg.a_monst).expect("monster timer")),
-                TIMER_LEVEL | TIMER_GLOBAL => TimerArg::Global(t.arg.a_long),
+                TIMER_LEVEL => TimerArg::Location(Coord {
+                    x: (t.arg.a_long >> 16) as i16,
+                    y: t.arg.a_long as i16,
+                }),
+                TIMER_GLOBAL => TimerArg::Global(t.arg.a_long),
                 kind => panic!("timer kind {kind}"),
             };
             timers.push(Timer {

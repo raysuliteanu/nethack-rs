@@ -1906,10 +1906,7 @@ impl Game {
         let typ = cell.terrain;
         let roomno = i32::from(cell.room_no) - i32::from(crate::level::ROOM_OFFSET);
         let rt = if roomno >= 0 {
-            match self.level.rooms[roomno as usize].kind {
-                crate::level::RoomKind::Ordinary => OROOM,
-                crate::level::RoomKind::Themed => THEMEROOM,
-            }
+            i32::from(self.level.rooms[roomno as usize].kind as u8)
         } else {
             0
         };
@@ -2060,15 +2057,21 @@ impl Game {
     /// can; true if hidden.
     ///
     /// C also lets the hero hide this way and reports a monster seen
-    /// hiding; neither happens during level creation. Traps, which stop
-    /// hiding, are not ported yet.
+    /// hiding; neither happens during level creation.
     /// C: mon.c:hideunder()
     pub fn hideunder(&mut self, mon: MonId) -> bool {
         let m = self.mon(mon).clone();
         let ptr = self.monsters[m.data as usize];
         let (x, y) = (m.mx, m.my);
         let mut undetected = false;
-        if m.mtrapped {
+        // No hiding while trapped, or on any trap but a pit.
+        let on_trap = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
+            !matches!(
+                i32::from(self.level.traps[t].ttyp),
+                crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
+            )
+        });
+        if m.mtrapped || on_trap {
         } else if ptr.symbol == S_EEL {
             undetected = self.is_pool(x, y) && !self.topology.is_named(self.hero.level, "water");
         } else if ptr.hides_under() {
@@ -2462,7 +2465,7 @@ impl Game {
         let mcham = crate::newcham::pm_to_cham(mndx);
         if mcham != NON_PM {
             self.mon_mut(mon).cham = mcham;
-            if mndx != PM_VLAD_THE_IMPALER && self.newcham(mon) {
+            if mndx != PM_VLAD_THE_IMPALER && self.newcham(mon, None) {
                 allow_minvent = false;
             }
         } else if mndx == PM_WIZARD_OF_YENDOR {
@@ -2697,29 +2700,45 @@ impl Game {
         }
     }
 
-    /// Lights candles `obj`, carried by a monster, burning down by timer.
+    /// Lights a candle carried by a monster or left on the floor.
     ///
-    /// C also lights lamps, oil and artifacts, and objects elsewhere; only a
-    /// gnome's candle is lit during creation.
+    /// C also lights lamps, oil and artifacts; only candles are needed during
+    /// creation so far.
     /// C: timeout.c:begin_burn()
     pub fn begin_burn(&mut self, obj: crate::game::ObjectId) {
         let o = self.objs.get(obj);
         assert!(
-            matches!(o.otyp, TALLOW_CANDLE | WAX_CANDLE) && o.where_ == crate::obj::OBJ_MINVENT,
+            matches!(o.otyp, TALLOW_CANDLE | WAX_CANDLE | OIL_LAMP)
+                && matches!(o.where_, crate::obj::OBJ_MINVENT | crate::obj::OBJ_FLOOR),
             "begin_burn() of other objects is not ported yet"
         );
         if o.age == 0 {
             return;
         }
-        let turns = if o.age > 75 {
-            o.age - 75
-        } else if o.age > 15 {
-            o.age - 15
+        let (turns, radius) = if o.otyp == OIL_LAMP {
+            let turns = if o.age > 150 {
+                o.age - 150
+            } else if o.age > 100 {
+                o.age - 100
+            } else if o.age > 50 {
+                o.age - 50
+            } else if o.age > 25 {
+                o.age - 25
+            } else {
+                o.age
+            };
+            (turns, 3)
         } else {
-            o.age
+            let turns = if o.age > 75 {
+                o.age - 75
+            } else if o.age > 15 {
+                o.age - 15
+            } else {
+                o.age
+            };
+            (turns, self.candle_light_range(obj))
         };
-        let radius = self.candle_light_range(obj);
-        let carrier = o.ocarry.expect("carried");
+        let (where_, carrier, ox, oy) = (o.where_, o.ocarry, o.ox, o.oy);
         if self.start_timer(
             turns,
             crate::timeout::TIMER_OBJECT,
@@ -2729,8 +2748,12 @@ impl Game {
             let o = self.objs.get_mut(obj);
             o.lamplit = true;
             o.age -= turns;
-            let m = self.mon(carrier);
-            let (x, y) = (m.mx, m.my);
+            let (x, y) = if where_ == crate::obj::OBJ_MINVENT {
+                let m = self.mon(carrier.expect("carried"));
+                (m.mx, m.my)
+            } else {
+                (ox, oy)
+            };
             self.new_light_source(
                 x,
                 y,

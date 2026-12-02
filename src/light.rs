@@ -29,6 +29,20 @@ pub struct LightSource {
 }
 
 impl Game {
+    /// Removes the light source of type `type_` for `id`.
+    ///
+    /// C reports a missing light with impossible().
+    /// C: light.c:del_light_source()
+    pub fn del_light_source(&mut self, type_: i16, id: LightId) {
+        if let Some(index) = self
+            .lights
+            .iter()
+            .position(|light| light.type_ == type_ && light.id == id)
+        {
+            self.lights.remove(index);
+        }
+    }
+
     /// Adds a light of `range` at (`x`, `y`) to the front of the list.
     ///
     /// C reports an illegal range with impossible() and adds nothing; it

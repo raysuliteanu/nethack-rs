@@ -100,6 +100,12 @@ mod ffi {
             k: lua_KFunction,
         ) -> c_int;
         pub fn luaL_checkinteger(state: *mut lua_State, arg: c_int) -> lua_Integer;
+        pub fn luaL_checktype(state: *mut lua_State, arg: c_int, t: c_int);
+        pub fn luaL_checklstring(
+            state: *mut lua_State,
+            arg: c_int,
+            length: *mut usize,
+        ) -> *const c_char;
         pub fn lua_error(state: *mut lua_State) -> c_int;
         pub fn lua_getstack(state: *mut lua_State, level: c_int, ar: *mut lua_Debug) -> c_int;
         pub fn lua_getinfo(state: *mut lua_State, what: *const c_char, ar: *mut lua_Debug)
@@ -169,13 +175,16 @@ mod ffi {
     }
 }
 
+mod des;
 mod obj;
+pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;
 const LUA_MULTRET: i32 = -1;
 const LUA_TNIL: i32 = 0;
 const LUA_TTABLE: i32 = 5;
 const LUA_TSTRING: i32 = 4;
+const LUA_TFUNCTION: i32 = 6;
 const LUA_REGISTRYINDEX: i32 = -1_001_000;
 const LUA_UPVALUE_1: i32 = LUA_REGISTRYINDEX - 1;
 
@@ -254,6 +263,18 @@ impl LuaState {
             return Err(self.runtime_error(format!("loading {}", path.display())));
         }
         self.call()
+    }
+
+    fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
+        let name_c = c_string(name)?;
+        self.reset();
+        unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
+        let status = unsafe { ffi::lua_pcallk(self.pointer, 0, 0, 0, 0, None) };
+        if status != LUA_OK {
+            return Err(self.runtime_error(format!("calling Lua global {name}")));
+        }
+        self.reset();
+        Ok(())
     }
 
     fn execute(&mut self, name: &str, source: &str) -> Result<(), LuaError> {
@@ -665,11 +686,17 @@ impl LuaState {
         let nh = c_string("nh")?;
         let rn2 = c_string("rn2")?;
         let random = c_string("random")?;
+        let level_difficulty = c_string("level_difficulty")?;
+        let debug_themerm = c_string("debug_themerm")?;
+        let start_timer_at = c_string("start_timer_at")?;
         unsafe {
-            ffi::lua_createtable(self.pointer, 0, 2);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 2] = [
+            ffi::lua_createtable(self.pointer, 0, 5);
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 5] = [
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
+                (level_difficulty.as_ptr(), Some(level_difficulty_callback)),
+                (debug_themerm.as_ptr(), Some(debug_themerm_callback)),
+                (start_timer_at.as_ptr(), Some(start_timer_at_callback)),
             ];
             for (name, callback) in callbacks {
                 ffi::lua_pushlightuserdata(self.pointer, game.cast());
@@ -724,7 +751,11 @@ impl<'g> LuaEngine<'g> {
         state.register_nh(game.as_ptr())?;
         state.initialize_u()?;
         // SAFETY: the state is new and the game outlives it.
-        unsafe { obj::l_obj_register(state.pointer, game.as_ptr()) };
+        unsafe {
+            des::l_register_des(state.pointer, game.as_ptr());
+            selection::register(state.pointer, game.as_ptr());
+            obj::l_obj_register(state.pointer, game.as_ptr());
+        }
         Ok(Self {
             state,
             game,
@@ -747,9 +778,17 @@ impl<'g> LuaEngine<'g> {
         self.state.load_file(path)
     }
 
+    pub fn load_nhlib(&mut self, data_dir: &Path) -> Result<(), LuaError> {
+        self.load_file(&data_dir.join("nhlib.lua"))
+    }
+
     pub fn load_baseline_data(&mut self, data_dir: &Path) -> Result<(), LuaError> {
-        self.load_file(&data_dir.join("nhlib.lua"))?;
+        self.load_nhlib(data_dir)?;
         self.load_file(&data_dir.join("dungeon.lua"))
+    }
+
+    pub fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
+        self.state.call_global(name)
     }
 
     pub fn execute(&mut self, name: &str, source: &str) -> Result<(), LuaError> {
@@ -942,6 +981,70 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
         ffi::lua_pushinteger(state, value);
         1
     }
+}
+
+/// C: nhlua.c:nhl_timer_start_at()
+unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 4 {
+            return nhl_error(state, "nhl_timer_start_at: Wrong args");
+        }
+        let x = ffi::luaL_checkinteger(state, 1) as i16;
+        let y = ffi::luaL_checkinteger(state, 2) as i16;
+        let timer_name = ffi::luaL_checklstring(state, 3, std::ptr::null_mut());
+        if std::ffi::CStr::from_ptr(timer_name).to_bytes() != b"melt-ice" {
+            return nhl_error(state, "Unknown timer type");
+        }
+        let when = ffi::luaL_checkinteger(state, 4);
+        let game = game_from_upvalue(state);
+        let position = des::absolute_coord(&*game, x, y);
+        if crate::teleport::isok(position.x, position.y) {
+            let arg = crate::timeout::TimerArg::Location(position);
+            (*game).stop_timer(crate::timeout::MELT_ICE_AWAY, arg);
+            (*game).start_timer(
+                when,
+                crate::timeout::TIMER_LEVEL,
+                crate::timeout::MELT_ICE_AWAY,
+                arg,
+            );
+        }
+    }
+    0
+}
+
+/// C: nhlua.c:nhl_level_difficulty()
+unsafe extern "C" fn level_difficulty_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 0 {
+            return nhl_error(state, "level_difficulty should not have any args");
+        }
+        let game = game_from_upvalue(state);
+        let difficulty = (*game).level_difficulty();
+        ffi::lua_pushinteger(state, i64::from(difficulty));
+    }
+    1
+}
+
+/// C: nhlua.c:nhl_get_debug_themerm_name()
+unsafe extern "C" fn debug_themerm_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 1 {
+            return nhl_error(state, "debug_themerm should have 1 boolean arg");
+        }
+        let is_fill = ffi::lua_toboolean(state, 1) != 0;
+        ffi::lua_settop(state, -2);
+        let game = game_from_upvalue(state);
+        let value = (*game).wizard.then(|| {
+            std::env::var(if is_fill { "THEMERMFILL" } else { "THEMERM" }).unwrap_or_default()
+        });
+        match value.filter(|value| !value.is_empty()) {
+            Some(value) => {
+                ffi::lua_pushlstring(state, value.as_ptr().cast(), value.len());
+            }
+            None => ffi::lua_pushnil(state),
+        }
+    }
+    1
 }
 
 /// Raises `"<message> (line <n> <short_src>)"` for the Lua

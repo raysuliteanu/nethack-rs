@@ -211,6 +211,60 @@ impl MonsterStore {
 }
 
 impl crate::game::Game {
+    /// Removes a monster from the active level and frees it. The temporary
+    /// monsters used for statue traps have no inventory or special extensions
+    /// left when this is called.
+    /// C: mon.c:mongone()
+    pub fn mongone(&mut self, id: crate::game::MonsterId) {
+        let monster = self.monsts.get(id);
+        let (next, x, y) = (monster.nmon, monster.mx, monster.my);
+        // C: mon.c:m_detach()
+        if x > 0 && self.monsters[monster.data as usize].emits_light() != 0 {
+            self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Monster(id));
+        }
+        // C: mon.c:mon_leaving_level()
+        self.monsts.get_mut(id).mtrapped = false;
+        let index = x as usize * crate::level::ROWNO + y as usize;
+        let onmap = crate::teleport::isok(x, y) && self.level.mon_at[index] == Some(id);
+        if onmap {
+            assert_eq!(
+                self.monsts.get(id).wormno,
+                0,
+                "remove_worm() is not ported yet"
+            );
+            self.level.mon_at[index] = None;
+            let monster = self.monsts.get_mut(id);
+            monster.mundetected = false;
+            // C: display.c:seemimic(); vision is not ported.
+            const M_AP_NOTHING: u8 = 0;
+            const M_AP_MONSTER: u8 = 3;
+            if monster.m_ap_type != M_AP_NOTHING && monster.m_ap_type != M_AP_MONSTER {
+                monster.m_ap_type = M_AP_NOTHING;
+                monster.mappearance = 0;
+            }
+            // C's fill_pit() drops a boulder into a pit the monster held up.
+            let pit = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
+                matches!(
+                    i32::from(self.level.traps[t].ttyp),
+                    crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
+                )
+            });
+            assert!(
+                !(pit && self.sobj_at(crate::tables::ids::BOULDER, x, y)),
+                "fill_pit() is not ported yet"
+            );
+        }
+        if self.migrating_mons == Some(id) {
+            self.migrating_mons = next;
+        }
+        if self.mydogs == Some(id) {
+            self.mydogs = next;
+        }
+        let monster = self.monsts.get_mut(id);
+        monster.mhp = 0;
+        monster.mstate = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
+    }
+
     /// Removes the dead monsters (other than vault guards, which C keeps
     /// until they leave) from the level's monster list and frees them.
     ///

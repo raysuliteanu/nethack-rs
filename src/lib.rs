@@ -29,6 +29,7 @@ pub mod strutil;
 pub mod tables;
 pub mod teleport;
 pub mod timeout;
+pub mod trap;
 pub mod window;
 pub mod worm;
 pub mod worn;

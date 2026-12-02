@@ -1,0 +1,521 @@
+//! Trap creation state. Triggering traps is a later phase.
+
+use crate::dungeon::LevelAddress;
+use crate::game::Game;
+use crate::level::{Coord, Terrain};
+use crate::tables::ids::{
+    ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BELL_OF_OPENING, BLINDING_VENOM,
+    BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE, CREAM_PIE, DART,
+    DART_TRAP, EGG, EXPENSIVE_CAMERA, FOOD_CLASS, GEM_CLASS, HOLE, LANDMINE, LEVEL_TELEP,
+    MAGIC_PORTAL, MAGIC_TRAP, MELON, MM_NOCOUNTBIRTH, MM_NOMSG, NO_MM_FLAGS, NO_TRAP, PIT,
+    PM_ARCHEOLOGIST, PM_DWARF, PM_ELF, PM_GIANT_SPIDER, PM_GNOME, PM_HUMAN, PM_ORC, PM_WIZARD,
+    POT_WATER, POTION_CLASS, ROCK, ROCKTRAP, ROLLING_BOULDER_TRAP, RUST_TRAP, SLP_GAS_TRAP,
+    SPE_BOOK_OF_THE_DEAD, SPIKED_PIT, SQKY_BOARD, STATUE, STATUE_TRAP, TALLOW_CANDLE, TELEP_TRAP,
+    TOOL_CLASS, TRAPDOOR, TRAPNUM, TRAPPED_CHEST, TRAPPED_DOOR, VIBRATING_SQUARE, WAX_CANDLE,
+    WEAPON_CLASS, WEB,
+};
+
+/// C `sizeof(struct trap)` on the 64-bit lanes. The C layout is recorded for
+/// Phase 10: ntrap 0, tx 8, ty 10, dst 12, launch 16, flags 20, one byte of
+/// padding at 21, vl 22..26, then six bytes of trailing padding to 32.
+pub const TRAP_C_SIZE: usize = 32;
+
+/// A map trap; the original C type is `struct trap`. `Level::traps` holds the
+/// intrusive `ntrap` chain in newest-first order rather than storing pointers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Trap {
+    pub position: Coord,
+    pub destination: LevelAddress,
+    pub launch: Coord,
+    pub ttyp: u8,
+    pub seen: bool,
+    pub once: bool,
+    pub made_by_hero: bool,
+    /// C `union vlaunchinfo`, kept as its four bytes for the Phase 10 codec.
+    pub launch_info: [u8; 4],
+}
+
+impl Trap {
+    fn new(position: Coord, ttyp: u8) -> Self {
+        Self {
+            position,
+            destination: LevelAddress {
+                dungeon: -1,
+                level: -1,
+            },
+            launch: Coord { x: -1, y: -1 },
+            ttyp,
+            seen: false,
+            once: false,
+            made_by_hero: false,
+            launch_info: [0; 4],
+        }
+    }
+}
+
+/// C `MKTRAP_*` flags for `mktrap()`.
+pub const MKTRAP_NOFLAGS: u32 = 0x0;
+pub const MKTRAP_SEEN: u32 = 0x1;
+pub const MKTRAP_MAZEFLAG: u32 = 0x2;
+pub const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
+pub const MKTRAP_NOVICTIM: u32 = 0x8;
+
+/// C `is_pit()`.
+fn is_pit(ttyp: i32) -> bool {
+    ttyp == PIT || ttyp == SPIKED_PIT
+}
+
+/// C `is_hole()`.
+fn is_hole(ttyp: i32) -> bool {
+    ttyp == HOLE || ttyp == TRAPDOOR
+}
+
+impl Game {
+    /// The trap at `position`, as an index into `Level::traps`.
+    /// C: trap.c:t_at()
+    pub fn t_at(&self, position: Coord) -> Option<usize> {
+        self.level
+            .traps
+            .iter()
+            .position(|trap| trap.position == position)
+    }
+
+    /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a
+    /// random spot in `croom` or the maze, then perhaps a victim on it.
+    /// C: mklev.c:mktrap()
+    pub fn mktrap(&mut self, num: i32, mktrapflags: u32, croom: Option<usize>, tm: Option<Coord>) {
+        let lvl = self.level_difficulty();
+        if tm.is_none() && croom.is_none() && mktrapflags & MKTRAP_MAZEFLAG == 0 {
+            // C logs the invalid arguments with paniclog() once.
+            return;
+        }
+        // No traps in pools.
+        if let Some(tm) = tm
+            && (self.is_pool(tm.x, tm.y) || self.is_lava(tm.x, tm.y))
+        {
+            return;
+        }
+        assert!(
+            num > NO_TRAP && num < TRAPNUM,
+            "random trap types (traptype_rnd()) are not ported yet"
+        );
+        let kind = num;
+        assert!(
+            !is_hole(kind),
+            "holes need Can_fall_thru() and hole_destination(), not ported yet"
+        );
+        let m = match tm {
+            Some(tm) => tm,
+            None => {
+                let avoid_boulder = is_pit(kind) || is_hole(kind);
+                let mut tryct = 0;
+                loop {
+                    tryct += 1;
+                    if tryct > 200 {
+                        return;
+                    }
+                    assert!(
+                        mktrapflags & MKTRAP_MAZEFLAG == 0,
+                        "mazexy() is not ported yet"
+                    );
+                    let room = croom.expect("checked above");
+                    let Some(m) = self.level.some_xy_space(room, &mut self.rng) else {
+                        return;
+                    };
+                    if !self.level.occupied(m)
+                        && !(avoid_boulder && self.sobj_at(BOULDER, m.x, m.y))
+                    {
+                        break m;
+                    }
+                }
+            }
+        };
+
+        let trap = self.maketrap(m, kind);
+        let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].ttyp));
+        if kind == WEB && mktrapflags & MKTRAP_NOSPIDERONWEB == 0 {
+            self.makemon(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
+        }
+        if let Some(index) = trap
+            && mktrapflags & MKTRAP_SEEN != 0
+        {
+            self.level.traps[index].seen = true;
+        }
+        assert!(
+            kind != MAGIC_PORTAL,
+            "magic portals (u.ucamefrom) are not ported yet"
+        );
+
+        // On the shallowest levels a trap may already have killed someone;
+        // see C for why these trap types are excluded.
+        let trap = trap.map(|index| self.level.traps[index].clone());
+        if self.in_mklev
+            && kind != NO_TRAP
+            && mktrapflags & MKTRAP_NOVICTIM == 0
+            && lvl <= self.rng.rnd(4)
+            && kind != SQKY_BOARD
+            && kind != RUST_TRAP
+            && !(kind == ROLLING_BOULDER_TRAP
+                && trap.as_ref().is_some_and(|t| t.launch == t.position))
+            && !is_pit(kind)
+            && (kind < HOLE || kind == MAGIC_TRAP)
+        {
+            let index = self.t_at(m).expect("trap made above");
+            if kind == LANDMINE {
+                // A victim killed by a land mine leaves an unconcealed pit.
+                self.level.traps[index].ttyp = PIT as u8;
+                self.level.traps[index].seen = true;
+            }
+            self.mktrap_victim(index);
+        }
+    }
+
+    /// Makes a trap at `position`, or turns the trap already there into one
+    /// of type `typ`. Returns its index in `Level::traps`.
+    /// C: trap.c:maketrap()
+    pub fn maketrap(&mut self, position: Coord, typ: i32) -> Option<usize> {
+        let (x, y) = (position.x, position.y);
+        if typ == TRAPPED_DOOR || typ == TRAPPED_CHEST {
+            return None;
+        }
+        let lev = *self.level.cell(position).expect("trap on the map");
+        let existing = self.t_at(position);
+        if let Some(index) = existing {
+            let ttyp = i32::from(self.level.traps[index].ttyp);
+            if ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE {
+                return None;
+            }
+            // C also releases the hero from a trap of another kind here; the
+            // hero is not on a level being made.
+        } else if matches!(lev.terrain, Terrain::Stairs | Terrain::Ladder)
+            || self.is_pool(x, y)
+            || self.is_lava(x, y)
+            || ((Terrain::Stairs..=Terrain::Altar).contains(&lev.terrain)
+                && typ != PIT
+                && typ != HOLE)
+            || (lev.terrain == Terrain::DrawbridgeUp && typ == MAGIC_PORTAL)
+            || (matches!(lev.terrain, Terrain::Air | Terrain::Cloud) && typ != MAGIC_PORTAL)
+        {
+            return None;
+        }
+        assert!(
+            typ != LEVEL_TELEP,
+            "level teleporters need single_level_branch(), not ported yet"
+        );
+        let mut trap = Trap::new(position, typ as u8);
+        trap.seen = typ == HOLE;
+        match typ {
+            SQKY_BOARD => {
+                let tnote = self.choose_trapnote(existing) as i16;
+                trap.launch_info[..2].copy_from_slice(&tnote.to_le_bytes());
+            }
+            STATUE_TRAP => self.mk_trap_statue(position),
+            ROLLING_BOULDER_TRAP => {
+                let (launch, launch2) = self.mkroll_launch(position);
+                trap.launch = launch;
+                trap.launch_info[..2].copy_from_slice(&launch2.x.to_le_bytes());
+                trap.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
+            }
+            PIT | SPIKED_PIT | HOLE | TRAPDOOR => {
+                assert!(!is_hole(typ), "hole_destination() is not ported yet");
+                assert!(
+                    !self
+                        .level
+                        .rooms
+                        .iter()
+                        .any(|room| room.kind >= crate::level::RoomKind::Shop),
+                    "shop damage (add_damage()) is not ported yet"
+                );
+                if lev.terrain == Terrain::DrawbridgeUp {
+                    panic!("pits on drawbridge spans are not ported yet");
+                } else if lev.terrain >= Terrain::Room {
+                    self.set_levltyp(x, y, Terrain::Room as i8);
+                } else if matches!(lev.terrain, Terrain::Stone | Terrain::SecretCorridor) {
+                    self.set_levltyp(x, y, Terrain::Corridor as i8);
+                } else if lev.terrain.is_wall() || lev.terrain == Terrain::SecretDoor {
+                    let typ = if self.level.is_maze_lev {
+                        Terrain::Room
+                    } else {
+                        Terrain::Door
+                    };
+                    self.set_levltyp(x, y, typ as i8);
+                }
+                self.level.cell_mut(position).expect("on the map").doormask = 0;
+                assert!(
+                    self.level.buriedobjlist.is_none(),
+                    "unearth_objs() is not ported yet"
+                );
+                // C also recalculates vision here; vision is not ported.
+            }
+            TELEP_TRAP if crate::teleport::isok(self.launchplace.x, self.launchplace.y) => {
+                let dest_x = self.xstart + self.launchplace.x;
+                let dest_y = self.ystart + self.launchplace.y;
+                trap.launch_info[..2].copy_from_slice(&dest_x.to_le_bytes());
+                trap.launch_info[2..].copy_from_slice(&dest_y.to_le_bytes());
+            }
+            _ => {}
+        }
+        match existing {
+            Some(index) => {
+                // C keeps the old trap's position in the list.
+                self.level.traps[index] = trap;
+                Some(index)
+            }
+            None => {
+                self.level.traps.insert(0, trap);
+                Some(0)
+            }
+        }
+    }
+
+    /// An unused squeaky-board note, or a random one if all are in use.
+    /// C: trap.c:choose_trapnote()
+    fn choose_trapnote(&mut self, this: Option<usize>) -> i32 {
+        let mut tavail = [false; 12];
+        for (index, trap) in self.level.traps.iter().enumerate() {
+            if i32::from(trap.ttyp) == SQKY_BOARD && Some(index) != this {
+                let tnote = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
+                tavail[tnote as usize] = true;
+            }
+        }
+        let tpick: Vec<i32> = (0..12).filter(|&k| !tavail[k as usize]).collect();
+        if tpick.is_empty() {
+            self.rng.rn2(12)
+        } else {
+            tpick[self.rng.rn2(tpick.len() as i32) as usize]
+        }
+    }
+
+    /// C: trap.c:find_random_launch_coord()
+    /// C: trap.c:mkroll_launch()
+    fn mkroll_launch(&mut self, position: Coord) -> (Coord, Coord) {
+        const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
+        const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
+        let mut distance = self.rng.rn1(5, 4);
+        let mut direction = self.rng.rn2(8) as usize;
+        let mut trycount = 0;
+        let mut launch = position;
+        let mut success = false;
+        while distance >= 2 {
+            let dx = XDIR[direction];
+            let dy = YDIR[direction];
+            let target = Coord {
+                x: position.x + distance as i16 * dx,
+                y: position.y + distance as i16 * dy,
+            };
+            let target_is_water = self.level.cell(target).is_ok_and(|cell| {
+                matches!(
+                    cell.terrain,
+                    crate::level::Terrain::Pool
+                        | crate::level::Terrain::Moat
+                        | crate::level::Terrain::Water
+                        | crate::level::Terrain::LavaPool
+                        | crate::level::Terrain::LavaWall
+                )
+            });
+            let forward = !target_is_water && self.is_clear_path(position, distance, dx, dy);
+            let backward = self.is_clear_path(position, distance, -dx, -dy);
+            if forward && backward {
+                launch = self.path_end(position, distance, dx, dy);
+                success = true;
+                break;
+            }
+            direction = (direction + 1) % 8;
+            trycount += 1;
+            if trycount % 8 == 0 {
+                distance -= 1;
+            }
+        }
+        if success {
+            let boulder = self.mksobj(BOULDER, true, false);
+            self.objs.get_mut(boulder).quan = 1;
+            let weight = self.weight(boulder) as u32;
+            self.objs.get_mut(boulder).owt = weight;
+            self.place_object(boulder, launch.x, launch.y);
+            self.stackobj(boulder);
+        } else {
+            launch = position;
+        }
+        let launch2 = Coord {
+            x: 2 * position.x - launch.x,
+            y: 2 * position.y - launch.y,
+        };
+        (launch, launch2)
+    }
+
+    /// C: trap.c:isclearpath()
+    fn is_clear_path(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> bool {
+        let mut position = start;
+        for _ in 0..distance {
+            position.x += dx;
+            position.y += dy;
+            let Ok(cell) = self.level.cell(position) else {
+                return false;
+            };
+            if cell.terrain < crate::level::Terrain::Pool
+                || (cell.terrain == crate::level::Terrain::Door && cell.doormask & 0x0c != 0)
+            {
+                return false;
+            }
+            if self
+                .level
+                .traps
+                .iter()
+                .any(|trap| trap.position == position && (11..=17).contains(&trap.ttyp))
+            {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn path_end(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> Coord {
+        Coord {
+            x: start.x + distance as i16 * dx,
+            y: start.y + distance as i16 * dy,
+        }
+    }
+
+    /// C: mklev.c:mktrap_victim()
+    fn mktrap_victim(&mut self, trap_index: usize) {
+        let kind = self.level.traps[trap_index].ttyp;
+        let position = self.level.traps[trap_index].position;
+        let trap_object = match kind {
+            t if t == ARROW_TRAP as u8 => Some(self.mksobj(ARROW, true, false)),
+            t if t == DART_TRAP as u8 => Some(self.mksobj(DART, true, false)),
+            t if t == ROCKTRAP as u8 => Some(self.mksobj(ROCK, true, false)),
+            _ => None,
+        };
+        if let Some(object) = trap_object {
+            self.place_object(object, position.x, position.y);
+        }
+        loop {
+            let class = match self.rng.rn2(4) {
+                0 => WEAPON_CLASS,
+                1 => TOOL_CLASS,
+                2 => FOOD_CLASS,
+                _ => GEM_CLASS,
+            };
+            let object = self.mkobj(class, false);
+            self.curse(object);
+            if kind == PIT as u8 && self.breaktest(object) {
+                self.dealloc_obj(object);
+            } else {
+                self.place_object(object, position.x, position.y);
+            }
+            if self.rng.rn2(5) != 0 {
+                break;
+            }
+        }
+        let difficulty = self.level_difficulty();
+        let mut victim = match self.rng.rn2(15) {
+            0 => {
+                let mut victim = PM_ELF;
+                if kind == SLP_GAS_TRAP as u8 && !(difficulty <= 2 && self.rng.rn2(2) != 0) {
+                    victim = PM_HUMAN;
+                }
+                victim
+            }
+            1 | 2 => PM_DWARF,
+            3..=5 => PM_ORC,
+            6..=9 => {
+                if self.rng.rn2(10) == 0 {
+                    let candle = if self.rng.rn2(4) != 0 {
+                        TALLOW_CANDLE
+                    } else {
+                        WAX_CANDLE
+                    };
+                    let candle = self.mksobj(candle, true, false);
+                    self.objs.get_mut(candle).quan = 1;
+                    let weight = self.weight(candle) as u32;
+                    self.objs.get_mut(candle).owt = weight;
+                    self.curse(candle);
+                    self.place_object(candle, position.x, position.y);
+                    if !self.level.cell(position).expect("trap cell").lit {
+                        self.begin_burn(candle);
+                    }
+                }
+                PM_GNOME
+            }
+            _ => PM_HUMAN,
+        };
+        if victim == PM_HUMAN && self.rng.rn2(25) != 0 {
+            victim = self.rng.rn1(
+                i32::from(PM_WIZARD - PM_ARCHEOLOGIST),
+                i32::from(PM_ARCHEOLOGIST),
+            ) as i16;
+        }
+        let corpse = self.mkcorpstat(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
+        self.objs.get_mut(corpse).age -= 51; // TAINT_AGE + 1
+    }
+
+    /// C: dothrow.c:breaktest()
+    fn breaktest(&mut self, object: crate::game::ObjectId) -> bool {
+        let o = self.objs.get(object);
+        let special = o.otyp == AMULET_OF_YENDOR
+            || o.otyp == SPE_BOOK_OF_THE_DEAD
+            || o.otyp == CANDELABRUM_OF_INVOCATION
+            || o.otyp == BELL_OF_OPENING
+            || (o.otyp == CORPSE && self.monsters[o.corpsenm as usize].is_rider());
+        if special {
+            return false;
+        }
+        let glass_armor =
+            o.oclass == ARMOR_CLASS && self.objects.classes[o.otyp as usize].material == 19;
+        let resistance_chance = if glass_armor { 90 } else { 1 };
+        if self.rng.rn2(100) < resistance_chance {
+            return false;
+        }
+        if self.objects.classes[o.otyp as usize].material == 19
+            && o.oartifact == 0
+            && o.oclass != GEM_CLASS
+        {
+            return true;
+        }
+        o.oclass == POTION_CLASS
+            || matches!(
+                o.otyp,
+                EXPENSIVE_CAMERA
+                    | POT_WATER
+                    | EGG
+                    | CREAM_PIE
+                    | MELON
+                    | ACID_VENOM
+                    | BLINDING_VENOM
+            )
+    }
+
+    /// C: trap.c:mk_trap_statue()
+    fn mk_trap_statue(&mut self, position: Coord) {
+        let mut tries = 10;
+        let monster = loop {
+            let monster = self.rndmonnum_adj(3, 6);
+            let data = self.monsters[monster as usize];
+            tries -= 1;
+            if !(tries > 0
+                && data.is_unicorn()
+                && self.hero.ualign.type_.signum() == data.alignment.signum())
+            {
+                break monster;
+            }
+        };
+        let statue = self.mkcorpstat(
+            STATUE,
+            Some(monster as i16),
+            position.x,
+            position.y,
+            CORPSTAT_NONE,
+        );
+        let temporary = self
+            .makemon(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
+            .expect("statue trap's monster can be created");
+        while let Some(object) = self.monsts.get(temporary).minvent {
+            self.objs.get_mut(object).owornmask = 0;
+            self.obj_extract_self(object);
+            self.add_to_container(statue, object);
+        }
+        let weight = self.weight(statue) as u32;
+        self.objs.get_mut(statue).owt = weight;
+        self.mongone(temporary);
+    }
+}

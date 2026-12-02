@@ -71,7 +71,11 @@ fn lobj(game: &Game, lo: &LuaObj) -> Option<ObjectId> {
 
 /// Pushes a new reference to `obj` (possibly none).
 /// C: nhlobj.c:l_obj_push()
-unsafe fn l_obj_push(state: *mut ffi::lua_State, game: &mut Game, obj: Option<ObjectId>) {
+pub(super) unsafe fn l_obj_push(
+    state: *mut ffi::lua_State,
+    game: &mut Game,
+    obj: Option<ObjectId>,
+) {
     let slot = match game.lua_obj_slots.iter().position(Option::is_none) {
         Some(free) => {
             game.lua_obj_slots[free] = Some(obj);
@@ -341,7 +345,7 @@ unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
 
 /// A string field of the table at the top of the stack (C
 /// `get_table_str_opt()`).
-unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String> {
+pub(super) unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String> {
     unsafe {
         ffi::lua_getfield(state, -1, name.as_ptr());
         let value = if ffi::lua_type(state, -1) == LUA_TSTRING {
@@ -357,7 +361,7 @@ unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String
 
 /// The class whose symbol is `ch`, or `MAXOCLASSES`.
 /// C: drawing.c:def_char_to_objclass()
-fn def_char_to_objclass(ch: i8) -> i8 {
+pub(super) fn def_char_to_objclass(ch: i8) -> i8 {
     (1..MAXOCLASSES)
         .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].sym == ch)
         .unwrap_or(MAXOCLASSES)
@@ -366,7 +370,7 @@ fn def_char_to_objclass(ch: i8) -> i8 {
 /// The object type named `s` (by name, or failing that by its current
 /// description), within class `oclass` (a symbol) if given.
 /// C: sp_lev.c:find_objtype()
-unsafe fn find_objtype(
+pub(super) unsafe fn find_objtype(
     state: *mut ffi::lua_State,
     game: &Game,
     s: Option<&str>,
@@ -420,7 +424,10 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
         let argc = ffi::lua_gettop(state);
         let game = game(state);
         if argc == 1 && ffi::lua_type(state, 1) == LUA_TSTRING {
-            return nhl_error(state, "obj.new(name) needs readobjnam(), not ported yet");
+            return nhl_error(
+                state,
+                "obj.new(name) needs readobjnam(), not ported yet (checklist 4.1.5)",
+            );
         }
         if argc != 1 || ffi::lua_type(state, 1) != LUA_TTABLE {
             return nhl_error(state, "l_obj_new_readobjname: Wrong args");

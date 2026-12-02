@@ -341,35 +341,52 @@ impl Game {
         }
     }
 
-    /// Gives shapechanger `mon` a new random form; true if it changed.
+    /// Gives shapechanger `mon` form `mdat`, or a new random form for
+    /// `None`; true if it changed.
     ///
-    /// C also turns an existing monster into a given form, with messages
-    /// and the effects on its gear and on the hero; this is the part a new
+    /// C also handles monsters that are not shapechangers, with messages
+    /// and the effects on gear and on the hero; this is the part a new
     /// monster, without gear, needs.
     /// C: mon.c:newcham()
-    pub fn newcham(&mut self, mon: MonsterId) -> bool {
+    pub fn newcham(&mut self, mon: MonsterId, mdat: Option<i16>) -> bool {
         let m = self.monsts.get(mon);
         assert!(
             m.minvent.is_none() && m.wormno == 0 && m.m_ap_type == 0 && !m.mleashed,
             "changing the form of a monster with gear, a tail or a disguise is not ported yet"
         );
+        assert!(
+            m.cham != NON_PM,
+            "polymorphing non-shapechangers is not ported yet"
+        );
         let olddata = m.data;
-        let mut mdat = None;
-        let rogue = self.rogue_level();
-        for tryct in (1..=20).rev() {
-            let mndx = self.select_newcham_form(mon);
-            mdat = self.accept_newcham_form(mon, mndx);
-            if tryct > 15
-                && rogue
-                && mdat.is_some_and(|d| !monsym_upper(&self.monsters[d as usize]))
-            {
-                mdat = None;
+        let mdat = match mdat {
+            None => {
+                let mut mdat = None;
+                let rogue = self.rogue_level();
+                for tryct in (1..=20).rev() {
+                    let mndx = self.select_newcham_form(mon);
+                    mdat = self.accept_newcham_form(mon, mndx);
+                    if tryct > 15
+                        && rogue
+                        && mdat.is_some_and(|d| !monsym_upper(&self.monsters[d as usize]))
+                    {
+                        mdat = None;
+                    }
+                    if mdat.is_some() {
+                        break;
+                    }
+                }
+                let Some(mdat) = mdat else { return false };
+                mdat
             }
-            if mdat.is_some() {
-                break;
+            Some(mdat) => {
+                if u16::from(self.mvitals[mdat as usize].mvflags) & crate::tables::ids::G_GENOD != 0
+                {
+                    return false;
+                }
+                mdat
             }
-        }
-        let Some(mdat) = mdat else { return false };
+        };
         if mdat == olddata {
             return false;
         }

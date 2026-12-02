@@ -2,7 +2,6 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
-use nethack_rs::level::Level;
 use nethack_rs::rng::RngStream;
 use nethack_rs::startup::StartupOptions;
 
@@ -34,11 +33,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         dungeon: 0,
         level: 1,
     };
-    let mut level = Level::default();
-    level.make_rooms(&mut game.rng)?;
-    level.generate_stairs(address, game.topology.dungeons[0].num_levels, &mut game.rng)?;
-    level.makecorridors(&mut game.rng);
-    std::fs::write(output, level.dump(address))?;
+    game.hero.level = address;
+    game.hero.ulevel = 1;
+    game.hero.ualign.type_ = 1;
+    game.getbones_from_empty_playground();
+    let result = game.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR));
 
     if let Some(path) = rng_trace {
         let mut text = String::new();
@@ -54,5 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         std::fs::write(path, text)?;
     }
+    result?;
+    std::fs::write(output, game.level.dump(address))?;
     Ok(())
 }

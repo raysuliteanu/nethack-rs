@@ -154,7 +154,7 @@ impl ObjectTypes {
     /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
     /// the start of a game): the cheapest gems only appear deeper.
     /// C: o_init.c:setgemprobs()
-    fn setgemprobs(&mut self, lev: i32) {
+    pub(crate) fn setgemprobs(&mut self, lev: i32) {
         let gems = self.bases[GEM_CLASS] as usize;
         let mut j = 0;
         while (j as i32) < 9 - lev / 3 {
