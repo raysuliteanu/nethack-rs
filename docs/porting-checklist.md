@@ -75,7 +75,7 @@ the linked phase before starting an item.
 - [x] 3.5 `makemon.c`
 - [x] 3.6 `worn.c` (creation-time needs)
 - [x] 3.7 Lua object references (`nhlobj.c`)
-- [ ] 3.exit `mksobj`, `mkobj`, `makemon` match C for every object class and monster (awaiting x86-64 CI)
+- [x] 3.exit `mksobj`, `mkobj`, `makemon` match C for every object class and monster
 
 ## [Phase 4: Complete level generation](porting-plan.md#phase-4-complete-level-generation)
 
