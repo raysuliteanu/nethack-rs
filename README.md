@@ -22,6 +22,24 @@ covers, including save and bones files, is defined in
 The approach is a clean-room Rust rewrite, checked against the pinned C
 engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).
 
+## Porting status
+
+The port is not yet playable. Phases 0 through 3 of 12 are complete:
+
+- verification infrastructure: an in-process C oracle, level and replay
+  comparison, and `just verify` in CI
+- core primitives and static data: the RNG and every static table match C
+- the new-game prelude up to and including dungeon topology
+- the object and monster model: `mksobj`, `mkobj` and `makemon` match C for
+  every object class and monster
+
+Next is Phase 4, complete level generation. As of December 2026, 422 of the
+5,177 C functions are ported; run `just port-coverage` for the current count.
+
+The phases and their exit criteria are described in
+[docs/porting-plan.md](docs/porting-plan.md), and progress is tracked item
+by item in [docs/porting-checklist.md](docs/porting-checklist.md).
+
 ## LICENSE
 
 This project adopts the NetHack General Public License as described in

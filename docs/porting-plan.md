@@ -29,14 +29,20 @@ Related documents:
 
 | Area | State |
 | --- | --- |
-| ISAAC64 RNG, `rn2`/`rnd`/`rn1`/`d`, call tracing | Done; matches C vectors |
-| Dungeon topology (`init_dungeons`) | Done; identical RNG trace and topology for 200 seeds |
-| Lua engine | Sandbox, `nh.rn2`/`nh.random`, safe callbacks; no `des.*`, `nh.*` game API or limits |
-| Level generation | `makerooms` (random rooms), `makecorridors`, doors, `generate_stairs`, hero placement; no themed rooms, vaults, niches, objects, monsters or traps |
-| Game state | `Game { rng, topology, level, hero }` |
+Phases 0 to 3 are complete; Phase 4 is next.
+
+| Area | State |
+| --- | --- |
+| RNG (`rnd.c`) | Done; both streams, call tracing, matches C |
+| Static tables and helpers | Done; `objects[]`, `mons[]`, roles and races, `hacklib.c`, `strutil.c`, `calendar.c`; each lane's `qsort()` order |
+| New-game prelude | Done; `init_objects()`, `role_init()` and dungeon topology, no RNG reset, 13 roles × 200 seeds |
+| Objects and monsters | Done; id-keyed stores, `mksobj`, `mkobj`, `makemon` with inventories and worn armor, `mondata.c` |
+| Lua engine | Sandbox, `nh.rn2`/`nh.random`, the `obj` API (`nhlobj.c`); no `des.*`, other `nh.*` game API or limits |
+| Level generation | `makerooms` (random rooms), `makecorridors`, doors, `generate_stairs`, hero placement; no themed rooms, vaults, niches, special rooms, fill or special levels |
+| Game state | `Game` with the RNG, topology, level, hero, options, object and monster types and stores, timers and artifacts |
 | Window port | Minimal `WindowPort` trait plus a headless capture |
-| Oracle | Process-level libnh shim oracle, RNG trace patch, dungeon compare and sweep, Linux arm64 and x86-64 lanes |
-| Coverage | 81 of 5,177 C functions have markers (`just port-coverage`) |
+| Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
+| Coverage | 422 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
