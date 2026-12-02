@@ -398,3 +398,144 @@ fn mondata_pairs_and_growth_match_c() {
         );
     }
 }
+
+/// C string results compare as Rust strings.
+unsafe fn c_text(p: *const std::ffi::c_char) -> String {
+    // SAFETY: the caller passes a C string.
+    unsafe { std::ffi::CStr::from_ptr(p) }
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[test]
+fn mondata_strength_and_verbs_match_c() {
+    load_compiled_tables();
+    let mons = (&raw mut nethack_oracle_sys::globals::mons).cast::<c::permonst>();
+    for mndx in 0..NUMMONS {
+        let rust = &MONSTERS[mndx as usize];
+        let context = format!("mons[{mndx}]");
+        // SAFETY: these functions only read the loaded tables.
+        unsafe {
+            let ptr = mons.add(mndx as usize);
+            assert_eq!(c::mstrength(ptr), rust.mstrength(), "{context} mstrength");
+            for def in ["walk", "Walk", "run", "Run"] {
+                let cdef = std::ffi::CString::new(def).expect("no NUL");
+                assert_eq!(
+                    c_text(c::locomotion(ptr, cdef.as_ptr())),
+                    rust.locomotion(def),
+                    "{context} locomotion {def}"
+                );
+                assert_eq!(
+                    c_text(c::stagger(ptr, cdef.as_ptr())),
+                    rust.stagger(def),
+                    "{context} stagger {def}"
+                );
+            }
+            for i in 0..rust.attacks.len() {
+                let attack = (&raw mut (*ptr).mattk).cast::<c::attack>().add(i);
+                assert_eq!(
+                    c_text(c::on_fire(ptr, attack)),
+                    rust.on_fire(&rust.attacks[i]),
+                    "{context} on_fire attack {i}"
+                );
+            }
+            let mut cloud = std::ptr::null();
+            let what = c_text(c::msummon_environ(ptr, &mut cloud));
+            assert_eq!(
+                (what.as_str(), c_text(cloud).as_str()),
+                rust.msummon_environ(),
+                "{context} msummon_environ"
+            );
+        }
+    }
+    for prop in 0..=255u8 {
+        // SAFETY: a pure conversion.
+        assert_eq!(
+            unsafe { c::cvt_prop_to_mseenres(prop) },
+            nethack_rs::mondata::cvt_prop_to_mseenres(prop),
+            "cvt_prop_to_mseenres({prop})"
+        );
+    }
+}
+
+/// `name_to_monplus` gives C's type, rest of input and gender for every
+/// monster name in many forms, the alternate spellings and rank titles.
+#[test]
+fn name_to_monplus_matches_c() {
+    load_compiled_tables();
+    let mut names: Vec<String> = Vec::new();
+    for m in MONSTERS.iter().take(NUMMONS as usize) {
+        for name in m.names.into_iter().flatten() {
+            for form in [
+                name.to_owned(),
+                name.to_uppercase(),
+                format!("{name} corpse"),
+                format!("{name}s"),
+                format!("{name}es figurine"),
+                format!("{name}'s"),
+                format!("a {name}"),
+                format!("the {name} statue"),
+                format!("{}ies", name.trim_end_matches('y')),
+                format!("{}ves", name.trim_end_matches('f')),
+                name[..name.len() / 2].to_owned(),
+            ] {
+                names.push(form);
+            }
+        }
+    }
+    for role in nethack_rs::tables::ROLES.iter() {
+        for rank in role.rank {
+            names.extend(rank.male.map(|t| format!("{t} of Foo")));
+            names.extend(rank.female.map(str::to_owned));
+        }
+    }
+    names.extend(
+        [
+            "grey dragon",
+            "master mindflayers",
+            "high priestess",
+            "elf lady's",
+            "incubi",
+            "succubi corpse",
+            "fire vortices",
+            "energy vortices x",
+            "zombies",
+            "ettin zombie corpse",
+            "ettin",
+            "werewolf",
+            "human werewolf",
+            "wolf werewolf",
+            "invisible stalker",
+            "genie",
+            "ki rin",
+            "Erinyes",
+            "masterlich",
+            "master of thieves",
+            "an elf",
+            "",
+            "x",
+            "the",
+            "a ",
+        ]
+        .map(str::to_owned),
+    );
+    for name in names {
+        for initial in [-1, 0, 2] {
+            let cname = std::ffi::CString::new(name.as_str()).expect("no NUL");
+            let mut c_rest: *const std::ffi::c_char = std::ptr::null();
+            let mut c_gender = initial;
+            // SAFETY: a lookup in the loaded tables; the rest points into
+            // `cname`.
+            let c_pm = unsafe { c::name_to_monplus(cname.as_ptr(), &mut c_rest, &mut c_gender) };
+            let c_offset =
+                (!c_rest.is_null()).then(|| unsafe { c_rest.offset_from(cname.as_ptr()) } as usize);
+            let mut gender = initial;
+            let (pm, offset) = nethack_rs::mondata::name_to_monplus(&name, Some(&mut gender));
+            assert_eq!(
+                (c_pm, c_offset, c_gender),
+                (i32::from(pm), offset, gender),
+                "name_to_monplus({name:?}), gender from {initial}"
+            );
+        }
+    }
+}

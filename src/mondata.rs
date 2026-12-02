@@ -1031,3 +1031,390 @@ impl crate::monst::Monst {
         }
     }
 }
+
+impl crate::monst::Monst {
+    /// A vampire in another shape.
+    /// C macro: mondata.h:is_vampshifter()
+    pub fn is_vampshifter(&self) -> bool {
+        matches!(
+            self.cham,
+            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
+        )
+    }
+
+    /// C: mondata.c:mon_hates_silver()
+    pub fn mon_hates_silver(&self) -> bool {
+        self.is_vampshifter() || MONSTERS[self.data as usize].hates_silver()
+    }
+
+    /// C: mondata.c:mon_hates_blessings()
+    pub fn mon_hates_blessings(&self) -> bool {
+        self.is_vampshifter() || MONSTERS[self.data as usize].hates_blessings()
+    }
+
+    /// C: mondata.c:mon_hates_light()
+    pub fn mon_hates_light(&self) -> bool {
+        MONSTERS[self.data as usize].hates_light()
+    }
+}
+
+/// C `enum mgender` (`monst.h`): indices into a monster type's names.
+pub const MALE: i32 = 0;
+pub const FEMALE: i32 = 1;
+pub const NEUTRAL: i32 = 2;
+const NUM_MGENDERS: i32 = 3;
+
+/// The verbs for how a monster type moves: normal and capitalized, then
+/// staggering and capitalized (C's `locoverbs` tables).
+const LEVITATE: [&str; 4] = ["float", "Float", "wobble", "Wobble"];
+const FLYS: [&str; 4] = ["fly", "Fly", "flutter", "Flutter"];
+const FLYL: [&str; 4] = ["fly", "Fly", "stagger", "Stagger"];
+const SLITHER: [&str; 4] = ["slither", "Slither", "falter", "Falter"];
+const OOZE: [&str; 4] = ["ooze", "Ooze", "tremble", "Tremble"];
+const IMMOBILE: [&str; 4] = ["wiggle", "Wiggle", "pulsate", "Pulsate"];
+const CRAWL: [&str; 4] = ["crawl", "Crawl", "falter", "Falter"];
+
+impl MonsterType {
+    /// The difficulty of this type, from its level, attacks and speed.
+    /// C: mondata.c:mstrength()
+    pub fn mstrength(&self) -> i32 {
+        let mut tmp = i32::from(self.level);
+        if tmp > 49 {
+            tmp = 2 * (tmp - 6) / 4;
+        }
+        let mut n = i32::from(self.geno & G_SGROUP != 0);
+        n += i32::from(self.geno & G_LGROUP != 0) << 1;
+        if self.mstrength_ranged_attk() {
+            n += 1;
+        }
+        n += i32::from(self.ac < 4);
+        n += i32::from(self.ac < 0);
+        n += i32::from(self.speed >= 18);
+        for a in &self.attacks {
+            let at = i32::from(a.aatyp);
+            n += i32::from(at > 0);
+            n += i32::from(at == AT_MAGC);
+            n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
+            if at == AT_EXPL {
+                let ad = i32::from(a.adtyp);
+                n += if ad == AD_COLD || ad == AD_FIRE {
+                    3
+                } else if ad == AD_ELEC {
+                    5
+                } else {
+                    0
+                };
+            }
+        }
+        let neuter = self.names[NEUTRAL as usize].unwrap_or_default();
+        for a in &self.attacks {
+            let ad = i32::from(a.adtyp);
+            if matches!(
+                ad,
+                AD_DRLI | AD_STON | AD_DRST | AD_DRDX | AD_DRCO | AD_WERE
+            ) {
+                n += 2;
+            } else if neuter != "grid bug" {
+                n += i32::from(ad != AD_PHYS);
+            }
+            n += i32::from(i32::from(a.damd) * i32::from(a.damn) > 23);
+        }
+        if neuter == "leprechaun" {
+            n -= 2;
+        }
+        if neuter == "killer bee" || neuter == "soldier ant" {
+            n += 2;
+        }
+        if n == 0 {
+            tmp -= 1;
+        } else if n < 6 {
+            tmp += n / 3 + 1;
+        } else {
+            tmp += n / 2;
+        }
+        tmp.max(0)
+    }
+
+    /// Whether this type has an attack that reaches beyond melee.
+    /// C: mondata.c:mstrength_ranged_attk()
+    pub fn mstrength_ranged_attk(&self) -> bool {
+        let atk_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
+        self.attacks.iter().any(|a| {
+            let j = i32::from(a.aatyp);
+            j >= AT_WEAP || (j < 32 && atk_mask & (1 << j) != 0)
+        })
+    }
+
+    fn locoverb(&self, verbs_index: usize, def: &'static str) -> &'static str {
+        if self.is_floater() {
+            LEVITATE[verbs_index]
+        } else if self.is_flyer() && self.size <= MZ_SMALL {
+            FLYS[verbs_index]
+        } else if self.is_flyer() && self.size > MZ_SMALL {
+            FLYL[verbs_index]
+        } else if self.slithy() {
+            SLITHER[verbs_index]
+        } else if self.amorphous() {
+            OOZE[verbs_index]
+        } else if self.speed == 0 {
+            IMMOBILE[verbs_index]
+        } else if self.nolimbs() {
+            CRAWL[verbs_index]
+        } else {
+            def
+        }
+    }
+
+    /// How this type moves, in place of the verb `def` and capitalized
+    /// like it.
+    /// C: mondata.c:locomotion()
+    pub fn locomotion(&self, def: &'static str) -> &'static str {
+        let first = def.bytes().next().unwrap_or(0);
+        let index = usize::from(first == crate::hacklib::highc(first));
+        self.locoverb(index, def)
+    }
+
+    /// How this type staggers, in place of the verb `def` and capitalized
+    /// like it.
+    /// C: mondata.c:stagger()
+    pub fn stagger(&self, def: &'static str) -> &'static str {
+        let first = def.bytes().next().unwrap_or(0);
+        let index = 2 + usize::from(first == crate::hacklib::highc(first));
+        self.locoverb(index, def)
+    }
+
+    /// What happens to this type when it is set on fire by attack `mattk`.
+    /// C: mondata.c:on_fire()
+    pub fn on_fire(&self, mattk: &Attack) -> &'static str {
+        match self.monsndx() {
+            PM_FLAMING_SPHERE | PM_FIRE_VORTEX | PM_FIRE_ELEMENTAL | PM_SALAMANDER => {
+                "already on fire"
+            }
+            PM_WATER_ELEMENTAL | PM_FOG_CLOUD | PM_STEAM_VORTEX => "boiling",
+            PM_ICE_VORTEX | PM_GLASS_GOLEM => "melting",
+            PM_STONE_GOLEM | PM_CLAY_GOLEM | PM_GOLD_GOLEM | PM_AIR_ELEMENTAL
+            | PM_EARTH_ELEMENTAL | PM_DUST_VORTEX | PM_ENERGY_VORTEX => "heating up",
+            _ if i32::from(mattk.aatyp) == AT_HUGS => "being roasted",
+            _ => "on fire",
+        }
+    }
+
+    /// What this type appears in when summoned, as (what, cloud): "cloud"
+    /// of "smoke" and so on.
+    /// C: mondata.c:msummon_environ()
+    pub fn msummon_environ(&self) -> (&'static str, &'static str) {
+        let mndx = if self.symbol == S_ANGEL {
+            PM_ANGEL
+        } else if self.symbol == S_LIGHT {
+            PM_YELLOW_LIGHT
+        } else {
+            self.monsndx()
+        };
+        match mndx {
+            PM_WATER_DEMON | PM_AIR_ELEMENTAL | PM_WATER_ELEMENTAL | PM_FOG_CLOUD
+            | PM_ICE_VORTEX | PM_FREEZING_SPHERE => ("vapor", "cloud"),
+            PM_STEAM_VORTEX => ("steam", "cloud"),
+            PM_ENERGY_VORTEX | PM_SHOCKING_SPHERE => ("sparks", "shower"),
+            PM_EARTH_ELEMENTAL | PM_DUST_VORTEX => ("dust", "cloud"),
+            PM_FIRE_ELEMENTAL | PM_FIRE_VORTEX | PM_FLAMING_SPHERE => ("flame", "ball"),
+            PM_ANGEL | PM_YELLOW_LIGHT => ("light", "flash"),
+            _ => ("smoke", "cloud"),
+        }
+    }
+}
+
+/// The `M_SEEN_*` bit for resistance property `prop`.
+/// C: mondata.c:cvt_prop_to_mseenres()
+pub fn cvt_prop_to_mseenres(prop: u8) -> u64 {
+    match prop {
+        ANTIMAGIC => M_SEEN_MAGR,
+        FIRE_RES => M_SEEN_FIRE,
+        COLD_RES => M_SEEN_COLD,
+        SLEEP_RES => M_SEEN_SLEEP,
+        DISINT_RES => M_SEEN_DISINT,
+        POISON_RES => M_SEEN_POISON,
+        SHOCK_RES => M_SEEN_ELEC,
+        ACID_RES => M_SEEN_ACID,
+        REFLECTING => M_SEEN_REFL,
+        _ => M_SEEN_NOTHING,
+    }
+}
+
+/// C `alt_spl` names that `name_to_monplus()` takes before the monster
+/// names: alternate spellings, old names and irregular plurals.
+const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
+    ("grey dragon", PM_GRAY_DRAGON, NEUTRAL),
+    ("baby grey dragon", PM_BABY_GRAY_DRAGON, NEUTRAL),
+    ("grey unicorn", PM_GRAY_UNICORN, NEUTRAL),
+    ("grey ooze", PM_GRAY_OOZE, NEUTRAL),
+    ("gray-elf", PM_GREY_ELF, NEUTRAL),
+    ("mindflayer", PM_MIND_FLAYER, NEUTRAL),
+    ("master mindflayer", PM_MASTER_MIND_FLAYER, NEUTRAL),
+    ("aligned priest", PM_ALIGNED_CLERIC, MALE),
+    ("aligned priestess", PM_ALIGNED_CLERIC, FEMALE),
+    ("high priest", PM_HIGH_CLERIC, MALE),
+    ("high priestess", PM_HIGH_CLERIC, FEMALE),
+    ("master of thief", PM_MASTER_OF_THIEVES, NEUTRAL),
+    ("master thief", PM_MASTER_OF_THIEVES, NEUTRAL),
+    ("master of assassin", PM_MASTER_ASSASSIN, NEUTRAL),
+    ("master-lich", PM_MASTER_LICH, NEUTRAL),
+    ("masterlich", PM_MASTER_LICH, NEUTRAL),
+    ("invisible stalker", PM_STALKER, NEUTRAL),
+    ("high-elf", PM_ELVEN_MONARCH, NEUTRAL),
+    ("wood-elf", PM_WOODLAND_ELF, NEUTRAL),
+    ("wood elf", PM_WOODLAND_ELF, NEUTRAL),
+    ("woodland nymph", PM_WOOD_NYMPH, NEUTRAL),
+    ("halfling", PM_HOBBIT, NEUTRAL),
+    ("genie", PM_DJINNI, NEUTRAL),
+    ("human wererat", PM_HUMAN_WERERAT, NEUTRAL),
+    ("human werejackal", PM_HUMAN_WEREJACKAL, NEUTRAL),
+    ("human werewolf", PM_HUMAN_WEREWOLF, NEUTRAL),
+    ("rat wererat", PM_WERERAT, NEUTRAL),
+    ("jackal werejackal", PM_WEREJACKAL, NEUTRAL),
+    ("wolf werewolf", PM_WEREWOLF, NEUTRAL),
+    ("ki rin", PM_KI_RIN, NEUTRAL),
+    ("kirin", PM_KI_RIN, NEUTRAL),
+    ("uruk hai", PM_URUK_HAI, NEUTRAL),
+    ("orc captain", PM_ORC_CAPTAIN, NEUTRAL),
+    ("woodland elf", PM_WOODLAND_ELF, NEUTRAL),
+    ("green elf", PM_GREEN_ELF, NEUTRAL),
+    ("grey elf", PM_GREY_ELF, NEUTRAL),
+    ("gray elf", PM_GREY_ELF, NEUTRAL),
+    ("elf lady", PM_ELF_NOBLE, FEMALE),
+    ("elf lord", PM_ELF_NOBLE, MALE),
+    ("elf noble", PM_ELF_NOBLE, NEUTRAL),
+    ("olog hai", PM_OLOG_HAI, NEUTRAL),
+    ("arch lich", PM_ARCH_LICH, NEUTRAL),
+    ("archlich", PM_ARCH_LICH, NEUTRAL),
+    ("incubi", PM_AMOROUS_DEMON, MALE),
+    ("succubi", PM_AMOROUS_DEMON, FEMALE),
+    ("violet fungi", PM_VIOLET_FUNGUS, NEUTRAL),
+    ("homunculi", PM_HOMUNCULUS, NEUTRAL),
+    ("baluchitheria", PM_BALUCHITHERIUM, NEUTRAL),
+    ("lurkers above", PM_LURKER_ABOVE, NEUTRAL),
+    ("cavemen", PM_CAVE_DWELLER, MALE),
+    ("cavewomen", PM_CAVE_DWELLER, FEMALE),
+    ("watchmen", PM_WATCHMAN, NEUTRAL),
+    ("djinn", PM_DJINNI, NEUTRAL),
+    ("mumakil", PM_MUMAK, NEUTRAL),
+    ("erinyes", PM_ERINYS, NEUTRAL),
+];
+
+/// The monster type whose rank title `s` starts with, and the title's
+/// length.
+/// C: botl.c:title_to_mon()
+pub fn title_to_mon(s: &[u8]) -> (i16, usize) {
+    for role in crate::tables::ROLES
+        .iter()
+        .take_while(|r| r.name.male.is_some())
+    {
+        for rank in &role.rank {
+            for title in [rank.male, rank.female].into_iter().flatten() {
+                if crate::hacklib::str_start_is(s, title.as_bytes(), true) {
+                    return (role.mnum, title.len());
+                }
+            }
+        }
+    }
+    (NON_PM, 0)
+}
+
+/// The monster type named at the start of `in_str`, which may go on with
+/// other words ("ettin zombie corpse") or be plural. Returns the type
+/// and, if a name matched, where the rest of `in_str` starts; sets
+/// `gender_name_var` to the gender of the name that matched.
+/// C: mondata.c:name_to_monplus()
+pub fn name_to_monplus(in_str: &str, gender_name_var: Option<&mut i32>) -> (i16, Option<usize>) {
+    use crate::hacklib::{strcmpi, strncmpi, strstri};
+    let mut buf: Vec<u8> = in_str.as_bytes().to_vec();
+    let start = if buf.starts_with(b"a ") {
+        2
+    } else if buf.starts_with(b"an ") {
+        3
+    } else if buf.starts_with(b"the ") {
+        4
+    } else {
+        0
+    };
+    let slen = buf.len() - start;
+    if let Some(s) = strstri(&buf[start..], b"vortices") {
+        buf.truncate(start + s + 4);
+        buf.extend_from_slice(b"ex");
+    } else if slen > 3
+        && strcmpi(&buf[buf.len() - 3..], b"ies") == 0
+        && (slen < 7 || strcmpi(&buf[buf.len() - 7..], b"zombies") != 0)
+    {
+        buf.truncate(buf.len() - 3);
+        buf.push(b'y');
+    } else if slen > 3 && strcmpi(&buf[buf.len() - 3..], b"ves") == 0 {
+        buf.truncate(buf.len() - 3);
+        buf.push(b'f');
+    }
+    let s = &buf[start..];
+    let slen = s.len();
+
+    for (name, pm, gender) in ALT_SPELLINGS {
+        let len = name.len();
+        if strncmpi(s, name.as_bytes(), len as i32) == 0
+            && matches!(s.get(len), None | Some(b' ' | b'\''))
+        {
+            if let Some(g) = gender_name_var {
+                *g = gender;
+            }
+            return (pm, Some(start + len));
+        }
+    }
+
+    let mut mntmp = NON_PM;
+    let mut len = 0;
+    let mut matchgend = -1;
+    // C compares the rest of the input as a string, so its end is a NUL.
+    let rest_is = |at: usize, word: &[u8]| strcmpi(&s[at..], word) == 0;
+    let rest_starts = |at: usize, word: &[u8]| strncmpi(&s[at..], word, word.len() as i32) == 0;
+    'types: for i in LOW_PM..NUMMONS {
+        for mgend in MALE..NUM_MGENDERS {
+            let Some(name) = MONSTERS[i as usize].names[mgend as usize] else {
+                continue;
+            };
+            let m_i_len = name.len();
+            if m_i_len > len && strncmpi(name.as_bytes(), s, m_i_len as i32) == 0 {
+                if m_i_len == slen {
+                    mntmp = i;
+                    len = m_i_len;
+                    matchgend = mgend;
+                    break 'types;
+                } else if slen > m_i_len
+                    && (s[m_i_len] == b' '
+                        || rest_is(m_i_len, b"s")
+                        || rest_starts(m_i_len, b"s ")
+                        || rest_is(m_i_len, b"'")
+                        || rest_starts(m_i_len, b"' ")
+                        || rest_is(m_i_len, b"'s")
+                        || rest_starts(m_i_len, b"'s ")
+                        || rest_is(m_i_len, b"es")
+                        || rest_starts(m_i_len, b"es "))
+                {
+                    mntmp = i;
+                    len = m_i_len;
+                    matchgend = mgend;
+                }
+            }
+        }
+    }
+    if mntmp == NON_PM {
+        (mntmp, len) = title_to_mon(s);
+    }
+    let remainder = (len != 0).then_some(start + len);
+    if let Some(g) = gender_name_var
+        && matchgend != -1
+        && (*g == -1 || matchgend != NEUTRAL)
+    {
+        *g = matchgend;
+    }
+    (mntmp, remainder)
+}
+
+/// C: mondata.c:name_to_mon()
+pub fn name_to_mon(in_str: &str, gender_name_var: Option<&mut i32>) -> i16 {
+    name_to_monplus(in_str, gender_name_var).0
+}

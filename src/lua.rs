@@ -1,8 +1,8 @@
 //! Minimal ownership wrapper around the pinned Lua 5.4.8 C API.
 //!
 //! This currently implements the native callbacks needed while loading
-//! `dat/nhlib.lua` and `dat/dungeon.lua`. It is not yet the complete NetHack
-//! Lua API or sandbox.
+//! `dat/nhlib.lua` and `dat/dungeon.lua`, and the `obj` API (`lua/obj.rs`).
+//! It is not yet the complete NetHack Lua API or sandbox.
 
 use std::ffi::CString;
 use std::marker::PhantomData;
@@ -138,8 +138,38 @@ mod ffi {
         pub fn lua_pushnil(state: *mut lua_State);
         pub fn lua_pushlightuserdata(state: *mut lua_State, value: *mut c_void);
         pub fn lua_pushcclosure(state: *mut lua_State, function: lua_CFunction, upvalues: c_int);
+        pub fn lua_newuserdatauv(state: *mut lua_State, size: usize, uvalues: c_int)
+        -> *mut c_void;
+        pub fn luaL_newmetatable(state: *mut lua_State, name: *const c_char) -> c_int;
+        pub fn luaL_setmetatable(state: *mut lua_State, name: *const c_char);
+        pub fn luaL_checkudata(
+            state: *mut lua_State,
+            arg: c_int,
+            name: *const c_char,
+        ) -> *mut c_void;
+        pub fn luaL_setfuncs(state: *mut lua_State, functions: *const luaL_Reg, upvalues: c_int);
+        pub fn luaL_checkoption(
+            state: *mut lua_State,
+            arg: c_int,
+            default: *const c_char,
+            list: *const *const c_char,
+        ) -> c_int;
+        pub fn lua_pushboolean(state: *mut lua_State, value: c_int);
+        pub fn lua_toboolean(state: *mut lua_State, index: c_int) -> c_int;
+        pub fn lua_pushvalue(state: *mut lua_State, index: c_int);
+        pub fn lua_rawset(state: *mut lua_State, index: c_int);
+        pub fn lua_gc(state: *mut lua_State, what: c_int, ...) -> c_int;
+    }
+
+    /// Lua 5.4.8 `luaL_Reg`.
+    #[repr(C)]
+    pub struct luaL_Reg {
+        pub name: *const c_char,
+        pub func: lua_CFunction,
     }
 }
+
+mod obj;
 
 const LUA_OK: i32 = 0;
 const LUA_MULTRET: i32 = -1;
@@ -310,6 +340,27 @@ impl LuaState {
         let value = unsafe { ffi::lua_tointegerx(self.pointer, -1, std::ptr::null_mut()) };
         self.reset();
         Ok(value)
+    }
+
+    fn global_string(&mut self, name: &str) -> Result<String, LuaError> {
+        let name_c = c_string(name)?;
+        unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
+        let mut length = 0;
+        let pointer = unsafe { ffi::lua_tolstring(self.pointer, -1, &mut length) };
+        if pointer.is_null() {
+            let actual = unsafe { ffi::lua_type(self.pointer, -1) };
+            self.reset();
+            return Err(LuaError::Type {
+                name: name.to_owned(),
+                expected: "string",
+                actual,
+            });
+        }
+        // Lua strings may hold NUL bytes.
+        let bytes = unsafe { std::slice::from_raw_parts(pointer.cast::<u8>(), length) };
+        let text = String::from_utf8_lossy(bytes).into_owned();
+        self.reset();
+        Ok(text)
     }
 
     fn table_string_field(
@@ -672,6 +723,8 @@ impl<'g> LuaEngine<'g> {
         let mut state = LuaState::new()?;
         state.register_nh(game.as_ptr())?;
         state.initialize_u()?;
+        // SAFETY: the state is new and the game outlives it.
+        unsafe { obj::l_obj_register(state.pointer, game.as_ptr()) };
         Ok(Self {
             state,
             game,
@@ -713,6 +766,18 @@ impl<'g> LuaEngine<'g> {
 
     pub fn global_integer(&mut self, name: &str) -> Result<i64, LuaError> {
         self.state.global_integer(name)
+    }
+
+    pub fn global_string(&mut self, name: &str) -> Result<String, LuaError> {
+        self.state.global_string(name)
+    }
+
+    /// Runs a full garbage collection, which drops the script's object
+    /// references that are no longer reachable, as C `mklev.c` does after
+    /// themed rooms.
+    pub fn collect_garbage(&mut self) {
+        const LUA_GCCOLLECT: i32 = 2;
+        unsafe { ffi::lua_gc(self.state.pointer, LUA_GCCOLLECT) };
     }
 
     pub fn table_len_at(

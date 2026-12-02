@@ -70,12 +70,12 @@ the linked phase before starting an item.
 
 - [x] 3.1 Id-keyed stores and intrusive lists (`nobj`, `nexthere`, `cobj`, `nmon`)
 - [x] 3.2 `struct obj` and `struct monst`, with recorded C layouts
-- [ ] 3.3 `mondata.c`
-- [ ] 3.4 `mkobj.c`
-- [ ] 3.5 `makemon.c`
-- [ ] 3.6 `worn.c` (creation-time needs)
-- [ ] 3.7 Lua object references (`nhlobj.c`)
-- [ ] 3.exit `mksobj`, `mkobj`, `makemon` match C for every object class and monster
+- [x] 3.3 `mondata.c`
+- [x] 3.4 `mkobj.c`
+- [x] 3.5 `makemon.c`
+- [x] 3.6 `worn.c` (creation-time needs)
+- [x] 3.7 Lua object references (`nhlobj.c`)
+- [ ] 3.exit `mksobj`, `mkobj`, `makemon` match C for every object class and monster (awaiting x86-64 CI)
 
 ## [Phase 4: Complete level generation](porting-plan.md#phase-4-complete-level-generation)
 

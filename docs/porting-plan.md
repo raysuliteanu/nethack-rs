@@ -203,7 +203,18 @@ monsters.
 2. **`struct obj` and `struct monst`**: every field, with C widths. Record
    their layouts for Phase 10.
 3. **`mondata.c`**: monster predicates and data accessors, which are mostly
-   pure.
+   pure. The functions that need parts of the game ported later wait for
+   them:
+   - The hero, vision or combat: `can_blnd`, `can_blow`, `can_chant`,
+     `can_track`, `levl_follower`, `pronoun_gender`, `raceptr`,
+     `resist_conflict`, `give_u_to_m_resistances`, `monstseesu`,
+     `monstunseesu`, `max_passive_dmg` (Phases 5 to 8).
+   - Worn items and artifact powers: `can_be_strangled`, `defended`,
+     `resists_blnd`, `resists_blnd_by_arti`, `resists_drli`,
+     `resists_magm` (Phases 7 and 8).
+   - Traps: `mons_see_trap` (Phase 4).
+   - Plurals from `objnam.c`'s `makesingular()`: `name_to_monclass` (with
+     the wish parser).
 4. **`mkobj.c`**: `mkobj`, `mksobj`, `mksobj_init`, corpse and statue
    creation, container contents, `weight()`, splitting and merging, and the
    object-placement helpers (`place_object`, `remove_object`, `obj_extract_self`).

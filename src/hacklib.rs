@@ -204,7 +204,7 @@ pub fn strcasecpy(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
 }
 
 /// C `strcmpi()`: `strncmpi()` with no length limit.
-fn strcmpi(s1: &[u8], s2: &[u8]) -> i32 {
+pub fn strcmpi(s1: &[u8], s2: &[u8]) -> i32 {
     strncmpi(s1, s2, -1)
 }
 

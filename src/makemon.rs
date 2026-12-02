@@ -2102,7 +2102,7 @@ impl Game {
         undetected
     }
 
-    /// C: mon.c:can_hide_under_obj()
+    /// C: monmove.c:can_hide_under_obj()
     fn can_hide_under_obj(&self, obj: crate::game::ObjectId) -> bool {
         let o = self.objs.get(obj);
         if o.where_ != crate::obj::OBJ_FLOOR {
@@ -2130,7 +2130,7 @@ impl Game {
         true
     }
 
-    /// C: mon.c:cursed_object_at()
+    /// C: dogmove.c:cursed_object_at()
     fn cursed_object_at(&self, x: i16, y: i16) -> bool {
         let head = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
         self.objs

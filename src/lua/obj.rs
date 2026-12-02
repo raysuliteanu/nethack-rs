@@ -1,0 +1,742 @@
+//! The `obj` Lua API (`nhlobj.c`): level scripts make, inspect and place
+//! objects through `obj` userdata.
+//!
+//! A C userdata holds an object pointer. Here it holds an index into
+//! `Game::lua_obj_slots`, which names the object by id (C changes an
+//! object's `o_id` when a merge hands it over, and that slot follows), or
+//! records that the object was freed while the script held it (C's
+//! `OBJ_LUAFREE`). As in C, each reference counts in the object's
+//! `lua_ref_cnt`, and collecting the last reference to a free object frees
+//! it.
+
+use std::ffi::{CStr, c_char, c_int};
+
+use super::ffi;
+use super::{LUA_TSTRING, LUA_TTABLE, LUA_UPVALUE_1, nhl_error};
+use crate::game::{Game, ObjectId};
+use crate::obj::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
+use crate::tables::ids::*;
+
+const LUA_TNUMBER: c_int = 3;
+const LUA_TUSERDATA: c_int = 7;
+const OBJ_META: &CStr = c"obj";
+
+/// C `materialnm[]` (`decl.c`).
+const MATERIALNM: [&str; 22] = [
+    "mysterious",
+    "liquid",
+    "wax",
+    "organic",
+    "flesh",
+    "paper",
+    "cloth",
+    "leather",
+    "wooden",
+    "bone",
+    "dragonhide",
+    "iron",
+    "metal",
+    "copper",
+    "silver",
+    "gold",
+    "platinum",
+    "mithril",
+    "plastic",
+    "glass",
+    "gemstone",
+    "stone",
+];
+
+/// C `struct _lua_obj`, with a slot index for the object pointer.
+#[repr(C)]
+struct LuaObj {
+    state: c_int,
+    slot: usize,
+}
+
+unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
+    // SAFETY: every function here is registered with the game as upvalue.
+    unsafe { &mut *ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<Game>() }
+}
+
+/// C: nhlobj.c:l_obj_check()
+unsafe fn l_obj_check<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut LuaObj {
+    unsafe { &mut *ffi::luaL_checkudata(state, index, OBJ_META.as_ptr()).cast::<LuaObj>() }
+}
+
+/// The object `lo` refers to, if it is live (C `lobj_is_ok()`).
+fn lobj(game: &Game, lo: &LuaObj) -> Option<ObjectId> {
+    game.lua_obj_slots[lo.slot].flatten()
+}
+
+/// Pushes a new reference to `obj` (possibly none).
+/// C: nhlobj.c:l_obj_push()
+unsafe fn l_obj_push(state: *mut ffi::lua_State, game: &mut Game, obj: Option<ObjectId>) {
+    let slot = match game.lua_obj_slots.iter().position(Option::is_none) {
+        Some(free) => {
+            game.lua_obj_slots[free] = Some(obj);
+            free
+        }
+        None => {
+            game.lua_obj_slots.push(Some(obj));
+            game.lua_obj_slots.len() - 1
+        }
+    };
+    if let Some(obj) = obj {
+        game.objs.get_mut(obj).lua_ref_cnt += 1;
+    }
+    unsafe {
+        let lo = ffi::lua_newuserdatauv(state, size_of::<LuaObj>(), 1).cast::<LuaObj>();
+        lo.write(LuaObj { state: 0, slot });
+        ffi::luaL_setmetatable(state, OBJ_META.as_ptr());
+    }
+}
+
+/// C: nhlobj.c:l_obj_gc()
+unsafe extern "C" fn l_obj_gc(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        if let Some(obj) = lobj(game, lo) {
+            let o = game.objs.get_mut(obj);
+            if o.lua_ref_cnt > 0 {
+                o.lua_ref_cnt -= 1;
+            }
+            if o.lua_ref_cnt == 0 && o.where_ == OBJ_FREE {
+                while let Some(content) = game.objs.get(obj).cobj {
+                    game.obj_extract_self(content);
+                    game.dealloc_obj(content);
+                }
+                game.dealloc_obj(obj);
+            }
+        }
+        game.lua_obj_slots[lo.slot] = None;
+    }
+    0
+}
+
+/// C: nhlobj.c:l_obj_getcontents()
+unsafe extern "C" fn l_obj_getcontents(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        let Some(obj) = lobj(game, lo) else {
+            return nhl_error(state, "l_obj_getcontents: no obj");
+        };
+        let cobj = game.objs.get(obj).cobj;
+        l_obj_push(state, game, cobj);
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_add_to_container()
+unsafe extern "C" fn l_obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lobox = l_obj_check(state, 1);
+        let lo = l_obj_check(state, 2);
+        let game = game(state);
+        let (Some(boxobj), Some(obj)) = (lobj(game, lobox), lobj(game, lo)) else {
+            return 0;
+        };
+        let refs = game.objs.get(obj).lua_ref_cnt;
+        game.obj_extract_self(obj);
+        let otmp = game.add_to_container(boxobj, obj);
+        if otmp != obj {
+            game.lua_obj_slots[lo.slot] = Some(Some(otmp));
+            game.objs.get_mut(otmp).lua_ref_cnt += refs;
+        }
+        let owt = game.weight(boxobj) as u32;
+        game.objs.get_mut(boxobj).owt = owt;
+    }
+    0
+}
+
+unsafe fn set_int(state: *mut ffi::lua_State, name: &CStr, value: i64) {
+    unsafe {
+        ffi::lua_pushstring(state, name.as_ptr());
+        ffi::lua_pushinteger(state, value);
+        ffi::lua_rawset(state, -3);
+    }
+}
+
+unsafe fn set_str(state: *mut ffi::lua_State, name: &CStr, value: &str) {
+    unsafe {
+        ffi::lua_pushstring(state, name.as_ptr());
+        ffi::lua_pushlstring(state, value.as_ptr().cast(), value.len());
+        ffi::lua_rawset(state, -3);
+    }
+}
+
+/// Sets `name` to the one-character string `value`; a NUL gives "".
+/// C: nhlua.c:nhl_add_table_entry_char()
+unsafe fn set_char(state: *mut ffi::lua_State, name: &CStr, value: u8) {
+    let text = [value];
+    unsafe {
+        ffi::lua_pushstring(state, name.as_ptr());
+        ffi::lua_pushlstring(state, text.as_ptr().cast(), usize::from(value != 0));
+        ffi::lua_rawset(state, -3);
+    }
+}
+
+/// C: nhlobj.c:l_obj_objects_to_table()
+unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        if ffi::lua_gettop(state) != 1 {
+            return nhl_error(state, "l_obj_objects_to_table: Wrong args");
+        }
+        let game = game(state);
+        let mut otyp: i64 = -1;
+        match ffi::lua_type(state, 1) {
+            LUA_TNUMBER => otyp = ffi::luaL_checkinteger(state, 1),
+            LUA_TUSERDATA => {
+                let lo = l_obj_check(state, 1);
+                if let Some(obj) = game.lua_obj_slots[lo.slot].flatten() {
+                    otyp = i64::from(game.objs.get(obj).otyp);
+                }
+            }
+            _ => {}
+        }
+        ffi::lua_settop(state, -2);
+        if otyp == -1 {
+            return nhl_error(state, "l_obj_objects_to_table: Wrong args");
+        }
+        let otyp = otyp as usize;
+        let o = game.objects.classes[otyp];
+        ffi::lua_createtable(state, 0, 0);
+        if let Some(name) = o.name {
+            set_str(state, c"name", name);
+        }
+        if let Some(descr) = game.objects.description(otyp) {
+            set_str(state, c"descr", descr);
+        }
+        set_int(state, c"name_known", i64::from(o.name_known));
+        set_int(state, c"merge", i64::from(o.merge));
+        set_int(state, c"uses_known", i64::from(o.uses_known));
+        set_int(
+            state,
+            c"encountered",
+            i64::from(game.objects.encountered[otyp]),
+        );
+        set_int(state, c"magic", i64::from(o.magic));
+        set_int(state, c"charged", i64::from(o.charged));
+        set_int(state, c"unique", i64::from(o.unique));
+        set_int(state, c"nowish", i64::from(o.nowish));
+        set_int(state, c"big", i64::from(o.big));
+        set_int(state, c"tough", i64::from(o.tough));
+        set_int(state, c"dir", i64::from(o.dir));
+        set_str(state, c"material", MATERIALNM[o.material as usize]);
+        set_int(state, c"oprop", i64::from(o.oprop));
+        let class = crate::tables::DEF_OC_SYMS[o.class as usize].sym as u8;
+        set_char(state, c"class", class);
+        set_int(state, c"delay", i64::from(o.delay));
+        set_int(state, c"color", i64::from(o.color));
+        set_int(state, c"prob", i64::from(o.prob));
+        set_int(state, c"weight", i64::from(o.weight));
+        set_int(state, c"cost", i64::from(o.cost));
+        set_int(state, c"damage_small", i64::from(o.wsdam));
+        set_int(state, c"damage_large", i64::from(o.wldam));
+        set_int(state, c"nutrition", i64::from(o.nutrition));
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_to_table()
+unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        ffi::lua_createtable(state, 0, 0);
+        let Some(id) = lobj(game, lo) else {
+            set_int(state, c"NO_OBJ", 1);
+            return 1;
+        };
+        let o = game.objs.get(id).clone();
+        let otyp = o.otyp as usize;
+        set_int(state, c"has_contents", i64::from(o.cobj.is_some()));
+        set_int(
+            state,
+            c"is_container",
+            i64::from((LARGE_BOX..=BAG_OF_TRICKS).contains(&o.otyp)),
+        );
+        set_int(state, c"o_id", i64::from(o.o_id));
+        set_int(state, c"ox", i64::from(o.ox));
+        set_int(state, c"oy", i64::from(o.oy));
+        set_int(state, c"otyp", i64::from(o.otyp));
+        if let Some(name) = game.objects.classes[otyp].name {
+            set_str(state, c"otyp_name", name);
+        }
+        if let Some(descr) = game.objects.description(otyp) {
+            set_str(state, c"otyp_descr", descr);
+        }
+        set_int(state, c"owt", i64::from(o.owt));
+        set_int(state, c"quan", o.quan);
+        set_int(state, c"spe", i64::from(o.spe));
+        if o.otyp == STATUE {
+            set_int(
+                state,
+                c"historic",
+                i64::from(o.spe & CORPSTAT_HISTORIC != 0),
+            );
+        }
+        if o.otyp == CORPSE || o.otyp == STATUE {
+            set_int(state, c"male", i64::from(o.spe & CORPSTAT_MALE != 0));
+            set_int(state, c"female", i64::from(o.spe & CORPSTAT_FEMALE != 0));
+        }
+        let class = crate::tables::DEF_OC_SYMS[o.oclass as usize].sym as u8;
+        set_char(state, c"oclass", class);
+        set_char(state, c"invlet", o.invlet as u8);
+        set_int(state, c"where", i64::from(o.where_));
+        set_int(state, c"cursed", i64::from(o.cursed));
+        set_int(state, c"blessed", i64::from(o.blessed));
+        set_int(state, c"unpaid", i64::from(o.unpaid));
+        set_int(state, c"no_charge", i64::from(o.no_charge));
+        set_int(state, c"known", i64::from(o.known));
+        set_int(state, c"dknown", i64::from(o.dknown));
+        set_int(state, c"bknown", i64::from(o.bknown));
+        set_int(state, c"rknown", i64::from(o.rknown));
+        set_int(state, c"tknown", i64::from(o.tknown));
+        if o.oclass == POTION_CLASS {
+            set_int(state, c"odiluted", i64::from(o.oeroded));
+        } else {
+            set_int(state, c"oeroded", i64::from(o.oeroded));
+        }
+        set_int(state, c"oeroded2", i64::from(o.oeroded2));
+        set_int(state, c"oerodeproof", i64::from(o.oerodeproof));
+        set_int(state, c"olocked", i64::from(o.olocked));
+        set_int(state, c"obroken", i64::from(o.obroken));
+        if game.is_poisonable(id) {
+            set_int(state, c"opoisoned", i64::from(o.otrapped));
+        } else {
+            set_int(state, c"otrapped", i64::from(o.otrapped));
+        }
+        set_int(state, c"recharged", i64::from(o.recharged));
+        set_int(state, c"lamplit", i64::from(o.lamplit));
+        set_int(state, c"globby", i64::from(o.globby));
+        set_int(state, c"greased", i64::from(o.greased));
+        set_int(state, c"nomerge", i64::from(o.nomerge));
+        set_int(state, c"how_lost", i64::from(o.how_lost));
+        set_int(state, c"in_use", i64::from(o.in_use));
+        set_int(state, c"bypass", i64::from(o.bypass));
+        set_int(state, c"cknown", i64::from(o.cknown));
+        set_int(state, c"lknown", i64::from(o.lknown));
+        set_int(state, c"corpsenm", i64::from(o.corpsenm));
+        if o.corpsenm != i32::from(NON_PM)
+            && matches!(o.otyp, TIN | CORPSE | EGG | FIGURINE | STATUE)
+        {
+            let name = game.monsters[o.corpsenm as usize].names[2].unwrap_or_default();
+            set_str(state, c"corpsenm_name", name);
+        }
+        set_int(state, c"usecount", i64::from(o.usecount));
+        set_int(state, c"oeaten", i64::from(o.oeaten));
+        set_int(state, c"age", o.age);
+        set_int(state, c"owornmask", o.owornmask);
+        let oname = o.oextra.as_ref().and_then(|x| x.oname.clone());
+        set_int(state, c"has_oname", i64::from(oname.is_some()));
+        if let Some(name) = oname {
+            set_str(state, c"oname", &name);
+        }
+    }
+    1
+}
+
+/// A string field of the table at the top of the stack (C
+/// `get_table_str_opt()`).
+unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String> {
+    unsafe {
+        ffi::lua_getfield(state, -1, name.as_ptr());
+        let value = if ffi::lua_type(state, -1) == LUA_TSTRING {
+            let text = ffi::lua_tolstring(state, -1, std::ptr::null_mut());
+            Some(CStr::from_ptr(text).to_string_lossy().into_owned())
+        } else {
+            None
+        };
+        ffi::lua_settop(state, -2);
+        value
+    }
+}
+
+/// The class whose symbol is `ch`, or `MAXOCLASSES`.
+/// C: drawing.c:def_char_to_objclass()
+fn def_char_to_objclass(ch: i8) -> i8 {
+    (1..MAXOCLASSES)
+        .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].sym == ch)
+        .unwrap_or(MAXOCLASSES)
+}
+
+/// The object type named `s` (by name, or failing that by its current
+/// description), within class `oclass` (a symbol) if given.
+/// C: sp_lev.c:find_objtype()
+unsafe fn find_objtype(
+    state: *mut ffi::lua_State,
+    game: &Game,
+    s: Option<&str>,
+    oclass: i8,
+) -> i16 {
+    let Some(s) = s.filter(|s| !s.is_empty()) else {
+        return STRANGE_OBJECT;
+    };
+    const PREFIXES: [(&str, i8); 5] = [
+        ("ring of ", RING_CLASS),
+        ("potion of ", POTION_CLASS),
+        ("scroll of ", SCROLL_CLASS),
+        ("spellbook of ", SPBOOK_CLASS),
+        ("wand of ", WAND_CLASS),
+    ];
+    let mut class = def_char_to_objclass(oclass);
+    if class == MAXOCLASSES {
+        class = 0;
+    }
+    let eq = |a: &str, b: &str| crate::hacklib::strncmpi(a.as_bytes(), b.as_bytes(), -1) == 0;
+    let mut s = s;
+    if crate::hacklib::strstri(s.as_bytes(), b" of ").is_some() {
+        for (prefix, pclass) in PREFIXES {
+            if crate::hacklib::strncmpi(s.as_bytes(), prefix.as_bytes(), prefix.len() as i32) == 0 {
+                class = pclass;
+                s = &s[prefix.len()..];
+                break;
+            }
+        }
+    }
+    let num = NUM_OBJECTS as usize;
+    for (i, o) in game.objects.classes[..num].iter().enumerate() {
+        if (class == 0 || class == o.class) && o.name.is_some_and(|n| eq(s, n)) {
+            return i as i16;
+        }
+    }
+    for i in 0..num {
+        if game.objects.description(i).is_some_and(|d| eq(s, d)) {
+            return i as i16;
+        }
+    }
+    unsafe { nhl_error(state, "Unknown object id") };
+    STRANGE_OBJECT
+}
+
+/// `obj.new({ id = ..., class = ... })`; a name string needs the wish
+/// parser, `readobjnam()`, which is not ported yet.
+/// C: nhlobj.c:l_obj_new_readobjnam()
+unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let game = game(state);
+        if argc == 1 && ffi::lua_type(state, 1) == LUA_TSTRING {
+            return nhl_error(state, "obj.new(name) needs readobjnam(), not ported yet");
+        }
+        if argc != 1 || ffi::lua_type(state, 1) != LUA_TTABLE {
+            return nhl_error(state, "l_obj_new_readobjname: Wrong args");
+        }
+        let id_name = table_string(state, c"id");
+        let class_name = table_string(state, c"class");
+        // C get_table_objclass(): a one-character class, else -1.
+        let oclass = match class_name.as_deref().map(str::as_bytes) {
+            Some([c]) => *c as i8,
+            _ => -1,
+        };
+        let id = find_objtype(state, game, id_name.as_deref(), oclass);
+        let otmp = if id >= FIRST_OBJECT {
+            game.mksobj(id, true, false)
+        } else {
+            let mut class = def_char_to_objclass(oclass);
+            if class >= MAXOCLASSES {
+                class = crate::mkobj::RANDOM_CLASS;
+            }
+            game.mkobj(class, false)
+        };
+        ffi::lua_settop(state, -2);
+        l_obj_push(state, game, Some(otmp));
+    }
+    1
+}
+
+/// Converts script coordinates to map ones; there is no level script's
+/// room (C `gc.coder`) yet.
+/// C: sp_lev.c:cvt_to_abscoord()
+fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
+    (x + game.xstart, y + game.ystart)
+}
+
+/// C: nhlobj.c:l_obj_at()
+unsafe extern "C" fn l_obj_at(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        if ffi::lua_gettop(state) != 2 {
+            return nhl_error(state, "l_obj_at: Wrong args");
+        }
+        let game = game(state);
+        let x = ffi::luaL_checkinteger(state, 1) as i16;
+        let y = ffi::luaL_checkinteger(state, 2) as i16;
+        let (x, y) = cvt_to_abscoord(game, x, y);
+        ffi::lua_settop(state, -3);
+        let top = game.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        l_obj_push(state, game, top);
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_placeobj()
+unsafe extern "C" fn l_obj_placeobj(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let lo = l_obj_check(state, 1);
+        if argc != 3 {
+            return nhl_error(state, "l_obj_placeobj: Wrong args");
+        }
+        let game = game(state);
+        let x = ffi::luaL_checkinteger(state, 2) as i16;
+        let y = ffi::luaL_checkinteger(state, 3) as i16;
+        let (x, y) = cvt_to_abscoord(game, x, y);
+        ffi::lua_settop(state, -4);
+        if let Some(obj) = lobj(game, lo) {
+            game.obj_extract_self(obj);
+            game.place_object(obj, x, y);
+        }
+    }
+    0
+}
+
+/// C: nhlobj.c:l_obj_nextobj()
+unsafe extern "C" fn l_obj_nextobj(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let game = game(state);
+        if argc == 0 {
+            let fobj = game.level.objlist;
+            l_obj_push(state, game, fobj);
+        } else {
+            let lo = l_obj_check(state, 1);
+            let use_nexthere = argc == 2 && ffi::lua_toboolean(state, 2) != 0;
+            if let Some(obj) = lobj(game, lo) {
+                let o = game.objs.get(obj);
+                let next = if use_nexthere && o.where_ == OBJ_FLOOR {
+                    o.nexthere
+                } else {
+                    o.nobj
+                };
+                l_obj_push(state, game, next);
+            }
+        }
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_container()
+unsafe extern "C" fn l_obj_container(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        let container = lobj(game, lo).and_then(|obj| {
+            let o = game.objs.get(obj);
+            (o.where_ == OBJ_CONTAINED)
+                .then_some(o.ocontainer)
+                .flatten()
+        });
+        l_obj_push(state, game, container);
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_isnull()
+unsafe extern "C" fn l_obj_isnull(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        ffi::lua_pushboolean(state, c_int::from(lobj(game, lo).is_none()));
+    }
+    1
+}
+
+/// The timer type named by argument `index`.
+/// C: nhlua.c:nhl_get_timertype()
+unsafe fn timertype(state: *mut ffi::lua_State, index: c_int) -> i16 {
+    const NAMES: [&CStr; 9] = [
+        c"rot-organic",
+        c"rot-corpse",
+        c"revive-mon",
+        c"zombify-mon",
+        c"burn-obj",
+        c"hatch-egg",
+        c"fig-transform",
+        c"shrink-glob",
+        c"melt-ice",
+    ];
+    let list: [*const c_char; 10] = [
+        NAMES[0].as_ptr(),
+        NAMES[1].as_ptr(),
+        NAMES[2].as_ptr(),
+        NAMES[3].as_ptr(),
+        NAMES[4].as_ptr(),
+        NAMES[5].as_ptr(),
+        NAMES[6].as_ptr(),
+        NAMES[7].as_ptr(),
+        NAMES[8].as_ptr(),
+        std::ptr::null(),
+    ];
+    unsafe { ffi::luaL_checkoption(state, index, std::ptr::null(), list.as_ptr()) as i16 }
+}
+
+/// C `timer_is_obj()` (`timeout.h`).
+fn timer_is_obj(t: i16) -> bool {
+    (crate::timeout::ROT_ORGANIC..=crate::timeout::SHRINK_GLOB).contains(&t)
+}
+
+/// C: nhlobj.c:l_obj_timer_has()
+unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        if ffi::lua_gettop(state) != 2 {
+            return nhl_error(state, "l_obj_timer_has: Wrong args");
+        }
+        let lo = l_obj_check(state, 1);
+        let t = timertype(state, 2);
+        let game = game(state);
+        let has = match lobj(game, lo) {
+            Some(obj) if timer_is_obj(t) => {
+                game.peek_timer(t, crate::timeout::TimerArg::Object(obj)) != 0
+            }
+            _ => false,
+        };
+        ffi::lua_pushboolean(state, c_int::from(has));
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_timer_peek()
+unsafe extern "C" fn l_obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        if ffi::lua_gettop(state) != 2 {
+            return nhl_error(state, "l_obj_timer_peek: Wrong args");
+        }
+        let lo = l_obj_check(state, 1);
+        let t = timertype(state, 2);
+        let game = game(state);
+        let when = match lobj(game, lo) {
+            Some(obj) if timer_is_obj(t) => {
+                game.peek_timer(t, crate::timeout::TimerArg::Object(obj))
+            }
+            _ => 0,
+        };
+        ffi::lua_pushinteger(state, when);
+    }
+    1
+}
+
+/// C: nhlobj.c:l_obj_timer_stop()
+unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let lo = l_obj_check(state, 1);
+        let game = game(state);
+        match argc {
+            1 => {
+                if let Some(obj) = lobj(game, lo) {
+                    game.obj_stop_timers(obj);
+                }
+                0
+            }
+            2 => {
+                let t = timertype(state, 2);
+                let left = match lobj(game, lo) {
+                    Some(obj) if timer_is_obj(t) => {
+                        game.stop_timer(t, crate::timeout::TimerArg::Object(obj))
+                    }
+                    _ => 0,
+                };
+                ffi::lua_pushinteger(state, left);
+                1
+            }
+            _ => nhl_error(state, "l_obj_timer_stop: Wrong args"),
+        }
+    }
+}
+
+/// C: nhlobj.c:l_obj_timer_start()
+unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        if ffi::lua_gettop(state) != 3 {
+            return nhl_error(state, "l_obj_timer_start: Wrong args");
+        }
+        let lo = l_obj_check(state, 1);
+        let t = timertype(state, 2);
+        let when = ffi::luaL_checkinteger(state, 3);
+        let game = game(state);
+        if let Some(obj) = lobj(game, lo)
+            && timer_is_obj(t)
+            && when > 0
+        {
+            let arg = crate::timeout::TimerArg::Object(obj);
+            if game.peek_timer(t, arg) != 0 {
+                game.stop_timer(t, arg);
+            }
+            game.start_timer(when, crate::timeout::TIMER_OBJECT, t, arg);
+        }
+    }
+    0
+}
+
+/// `o:bury()` needs `bury_an_obj()` (`dig.c`), not ported yet.
+/// C: nhlobj.c:l_obj_bury()
+unsafe extern "C" fn l_obj_bury(state: *mut ffi::lua_State) -> c_int {
+    unsafe { nhl_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }
+}
+
+/// Registers the global `obj` table and the `obj` userdata metatable.
+/// C passes no upvalue; the port passes the game.
+/// C: nhlobj.c:l_obj_register()
+pub(super) unsafe fn l_obj_register(state: *mut ffi::lua_State, game: *mut Game) {
+    type F = unsafe extern "C" fn(*mut ffi::lua_State) -> c_int;
+    let methods: [(&CStr, F); 15] = [
+        (c"new", l_obj_new_readobjnam),
+        (c"isnull", l_obj_isnull),
+        (c"at", l_obj_at),
+        (c"next", l_obj_nextobj),
+        (c"totable", l_obj_to_table),
+        (c"class", l_obj_objects_to_table),
+        (c"placeobj", l_obj_placeobj),
+        (c"container", l_obj_container),
+        (c"contents", l_obj_getcontents),
+        (c"addcontent", l_obj_add_to_container),
+        (c"has_timer", l_obj_timer_has),
+        (c"peek_timer", l_obj_timer_peek),
+        (c"stop_timer", l_obj_timer_stop),
+        (c"start_timer", l_obj_timer_start),
+        (c"bury", l_obj_bury),
+    ];
+    let mut regs: Vec<ffi::luaL_Reg> = methods
+        .iter()
+        .map(|(name, f)| ffi::luaL_Reg {
+            name: name.as_ptr(),
+            func: Some(*f),
+        })
+        .collect();
+    regs.push(ffi::luaL_Reg {
+        name: std::ptr::null(),
+        func: None,
+    });
+    let meta = [
+        ffi::luaL_Reg {
+            name: c"__gc".as_ptr(),
+            func: Some(l_obj_gc as F),
+        },
+        ffi::luaL_Reg {
+            name: std::ptr::null(),
+            func: None,
+        },
+    ];
+    unsafe {
+        // The method table (C luaL_newlib()).
+        ffi::lua_createtable(state, 0, methods.len() as c_int);
+        ffi::lua_pushlightuserdata(state, game.cast());
+        ffi::luaL_setfuncs(state, regs.as_ptr(), 1);
+        // metatable = { __name = "obj", __gc = l_obj_gc, __index = methods }
+        ffi::luaL_newmetatable(state, OBJ_META.as_ptr());
+        ffi::lua_pushlightuserdata(state, game.cast());
+        ffi::luaL_setfuncs(state, meta.as_ptr(), 1);
+        ffi::lua_pushvalue(state, -2);
+        ffi::lua_setfield(state, -2, c"__index".as_ptr());
+        // A fake metatable holding only __gc for scripts to see.
+        ffi::lua_createtable(state, 0, 1);
+        ffi::lua_pushlightuserdata(state, game.cast());
+        ffi::luaL_setfuncs(state, meta.as_ptr(), 1);
+        ffi::lua_setfield(state, -2, c"__metatable".as_ptr());
+        ffi::lua_settop(state, -2);
+        ffi::lua_setglobal(state, c"obj".as_ptr());
+    }
+}

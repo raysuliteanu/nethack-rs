@@ -147,6 +147,14 @@ pub struct Game {
     pub mkcorpstat_norevive: bool,
     /// C `gl.light_base`: the light sources, first first.
     pub lights: Vec<crate::light::LightSource>,
+    /// The objects Lua scripts refer to: each `obj` userdata holds an index
+    /// here. `Some(id)` names a live object; `None` one freed while the
+    /// script held it (C's `OBJ_LUAFREE`) or no object.
+    pub lua_obj_slots: Vec<Option<Option<ObjectId>>>,
+    /// C `gx.xstart`, `gy.ystart`: the origin of the map part a level
+    /// script is placing, which script coordinates are relative to.
+    pub xstart: i16,
+    pub ystart: i16,
     /// C `align_shift()`'s statics: the turn it last looked up whether the
     /// hero's level is special, and the special level it found. Like C, it
     /// is not refreshed when the hero changes level within a turn.
@@ -190,6 +198,9 @@ impl Game {
             zombify: false,
             mkcorpstat_norevive: false,
             lights: Vec::new(),
+            lua_obj_slots: Vec::new(),
+            xstart: 0,
+            ystart: 0,
             align_shift_cache: None,
         }
     }

@@ -1861,10 +1861,10 @@ impl Game {
     /// reaches.
     /// C: shk.c:obfree()
     pub fn obfree(&mut self, obj: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
-        let o = self.objs.remove(obj);
+        let o = self.dealloc_obj(obj);
         assert!(
-            o.where_ == OBJ_FREE && !o.unpaid && o.cobj.is_none() && o.timed == 0,
-            "freeing an object on a list, on a bill or with contents is not ported yet"
+            !o.unpaid && o.cobj.is_none(),
+            "freeing an object on a bill or with contents is not ported yet"
         );
         let merge = merge?;
         if self.oid_price_adjustment(&o, o.o_id)
@@ -1874,6 +1874,52 @@ impl Game {
             return Some(obj);
         }
         Some(merge)
+    }
+
+    /// Frees object `obj`, which is on no list, removes it from the store
+    /// and returns it. A Lua script that still refers to it then sees no
+    /// object, as C's `OBJ_LUAFREE` makes it.
+    ///
+    /// C also forgets an object thrown, kicked, being eaten or just split;
+    /// none of those exist yet. C stages the memory on a deletion list,
+    /// which has no visible effect.
+    /// C: mkobj.c:dealloc_obj()
+    pub fn dealloc_obj(&mut self, obj: ObjectId) -> Obj {
+        let o = self.obj(obj);
+        assert!(
+            (o.where_ == OBJ_FREE || o.where_ == OBJ_LUAFREE)
+                && o.nobj.is_none()
+                && o.cobj.is_none(),
+            "dealloc_obj: obj not free"
+        );
+        if o.timed != 0 {
+            self.obj_stop_timers(obj);
+        }
+        assert!(
+            !self.obj(obj).lamplit,
+            "light sources on objects are not ported yet"
+        );
+        let o = self.obj_mut(obj);
+        if o.otyp == BOULDER {
+            o.corpsenm = 0; // C `next_boulder`
+        }
+        let oid = o.o_id;
+        let split = &mut self.context.objsplit;
+        if oid == split.parent_oid || oid == split.child_oid {
+            split.parent_oid = 0;
+            split.child_oid = 0;
+        }
+        if self.obj(obj).lua_ref_cnt != 0 {
+            // C keeps it as OBJ_LUAFREE for the script's references, which
+            // then see no object; the port marks those references instead.
+            for slot in self.lua_obj_slots.iter_mut().flatten() {
+                if *slot == Some(obj) {
+                    *slot = None;
+                }
+            }
+            self.obj_mut(obj).where_ = OBJ_LUAFREE;
+        }
+        self.objs.remove(obj)
     }
 
     /// 1 if a shop charges more for unidentified `obj` given id `oid`.
@@ -1953,6 +1999,11 @@ impl Game {
         for timer in &mut self.timers {
             if timer.arg == TimerArg::Object(old) {
                 timer.arg = TimerArg::Object(new);
+            }
+        }
+        for slot in self.lua_obj_slots.iter_mut().flatten() {
+            if *slot == Some(old) {
+                *slot = Some(new);
             }
         }
         self.objs.rekey(old, new);
