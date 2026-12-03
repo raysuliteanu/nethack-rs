@@ -406,6 +406,8 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `gr.regions`: gas clouds and other areas with effects.
+    pub regions: Vec<crate::region::Region>,
     /// C `svl.level.flags.arboreal`: the level is outdoors, among trees.
     pub arboreal: bool,
     /// C `svl.level.flags.hardfloor`: the floor cannot be dug through.
@@ -454,6 +456,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            regions: Vec::new(),
             arboreal: false,
             hardfloor: false,
             nfountains: 0,

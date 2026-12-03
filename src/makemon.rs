@@ -2103,9 +2103,18 @@ impl Game {
         x
     }
 
+    /// Frees everything in container `obj`.
+    /// C: shk.c:delete_contents()
+    pub fn delete_contents(&mut self, obj: crate::game::ObjectId) {
+        while let Some(content) = self.objs.get(obj).cobj {
+            self.obj_extract_self(content);
+            self.obfree_tree(content);
+        }
+    }
+
     /// Frees free object `obj` and everything in it (C `obfree()` with
     /// `delete_contents()`).
-    fn obfree_tree(&mut self, obj: crate::game::ObjectId) {
+    pub(crate) fn obfree_tree(&mut self, obj: crate::game::ObjectId) {
         while let Some(content) = self.objs.get(obj).cobj {
             self.obj_extract_self(content);
             self.obfree_tree(content);

@@ -1181,8 +1181,16 @@ struct SpObject {
     greased: bool,
     broken: bool,
     achievement: bool,
-    container: bool,
+    /// C `containment`: [`SP_OBJ_CONTENT`] and [`SP_OBJ_CONTAINER`].
+    containment: u8,
 }
+
+/// C `SP_OBJ_CONTENT`: the object goes in the container being filled.
+const SP_OBJ_CONTENT: u8 = 0x1;
+/// C `SP_OBJ_CONTAINER`: the object is a container with a contents function.
+const SP_OBJ_CONTAINER: u8 = 0x2;
+/// C `MAX_CONTAINMENT`: how deeply containers can nest.
+const MAX_CONTAINMENT: usize = 10;
 
 /// C: sp_lev.c:get_table_int_or_random()
 unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i32) -> i32 {
@@ -1236,7 +1244,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             greased: false,
             broken: false,
             achievement: false,
-            container: false,
+            containment: 0,
         };
         let (mut ox, mut oy) = (-1, -1);
         let mut maybe_contents = false;
@@ -1370,10 +1378,13 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
 
         let merges = |game: &Game, id: i16| game.objects.classes[id as usize].merge;
         let mut quancnt = if o.id > STRANGE_OBJECT { o.quan } else { 0 };
+        if !game.container_obj.is_empty() {
+            o.containment |= SP_OBJ_CONTENT;
+        }
         if maybe_contents {
             ffi::lua_getfield(state, 1, c"contents".as_ptr());
             if ffi::lua_type(state, -1) != super::LUA_TNIL {
-                o.container = true;
+                o.containment |= SP_OBJ_CONTAINER;
             }
         }
         let mut otmp;
@@ -1388,12 +1399,18 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             }
         }
         if ffi::lua_type(state, -1) == LUA_TFUNCTION {
-            return nhl_error(
-                state,
-                "des.object contents are not ported yet (checklist 4.1.5)",
-            );
+            super::obj::l_obj_push(state, game, otmp);
+            if ffi::lua_pcallk(state, 1, 0, 0, 0, None) != super::LUA_OK {
+                return ffi::lua_error(state);
+            }
+        } else {
+            ffi::lua_settop(state, -2);
         }
-        ffi::lua_settop(state, -2);
+        let game = self::game(state);
+        // C: sp_lev.c:spo_pop_container()
+        if o.containment & SP_OBJ_CONTAINER != 0 {
+            game.container_obj.pop();
+        }
         // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
         // which returns an object that stackobj() merged away; it is pushed
         // as one freed while the script held it.
@@ -1498,10 +1515,33 @@ fn create_object(
         game.objs.get_mut(otmp).quan = o.quan;
         game.objs.get_mut(otmp).owt = game.weight(otmp) as u32;
     }
-    // C also puts the object in an open container or a monster's custom
-    // inventory, neither of which is ported (no container is ever open).
-    if o.container {
-        return Err("des.object containers are not ported yet (checklist 4.1.5)");
+    // C also puts the object in a monster's custom inventory, which
+    // des.monster does not port yet.
+    if o.containment & SP_OBJ_CONTENT != 0
+        && let Some(&cobj) = game.container_obj.last()
+    {
+        game.remove_object(otmp);
+        match cobj {
+            Some(cobj) => {
+                otmp = game.add_to_container(cobj, otmp);
+                game.objs.get_mut(cobj).owt = game.weight(cobj) as u32;
+            }
+            None => {
+                // The container was freed.
+                if game.objs.get(otmp).oartifact != 0 {
+                    return Err("uncreating artifacts is not ported yet");
+                }
+                game.obfree_tree(otmp);
+                return Ok(None);
+            }
+        }
+    }
+    if o.containment & SP_OBJ_CONTAINER != 0 {
+        game.delete_contents(otmp);
+        // C reports deeper nesting with impossible().
+        if game.container_obj.len() < MAX_CONTAINMENT {
+            game.container_obj.push(Some(otmp));
+        }
     }
     if o.id == STATUE
         && game.topology.is_named(game.hero.level, "medusa")
@@ -1512,12 +1552,17 @@ fn create_object(
     if o.achievement {
         return Err("achievement prizes are not ported yet");
     }
-    game.stackobj(otmp);
-    if o.lit {
-        game.begin_burn(otmp);
-    }
-    if o.buried {
-        return Err("buried objects (bury_an_obj()) are not ported yet (checklist 4.1.5)");
+    if o.containment & SP_OBJ_CONTENT == 0 {
+        game.stackobj(otmp);
+        if o.lit {
+            game.begin_burn(otmp);
+        }
+        if o.buried && game.bury_an_obj(otmp) {
+            if let Some(top) = game.container_obj.last_mut() {
+                *top = None;
+            }
+            return Ok(None);
+        }
     }
     Ok(Some(otmp))
 }
@@ -2303,6 +2348,60 @@ fn create_altar(
     Err("temple priests (priestini()) are not ported yet")
 }
 
+/// C: sp_lev.c:lspo_engraving()
+unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
+    use crate::engrave::{BURN, DUST, ENGR_BLOOD, ENGRAVE, MARK};
+    const ENGRTYPES: [*const std::ffi::c_char; 6] = [
+        c"dust".as_ptr(),
+        c"engrave".as_ptr(),
+        c"burn".as_ptr(),
+        c"mark".as_ptr(),
+        c"blood".as_ptr(),
+        std::ptr::null(),
+    ];
+    const ENGRTYPES2I: [i8; 5] = [DUST, ENGRAVE, BURN, MARK, ENGR_BLOOD];
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let checkstring = |index| {
+            String::from_utf8_lossy(
+                CStr::from_ptr(ffi::luaL_checklstring(state, index, std::ptr::null_mut()))
+                    .to_bytes(),
+            )
+            .into_owned()
+        };
+        let (x, y, etyp, txt, wipeout, guardobjs);
+        if argc == 1 {
+            lcheck_param_table(state);
+            (x, y) = table_xy_or_coord(state);
+            etyp = ENGRTYPES2I[table_option(state, c"type", c"engrave", &ENGRTYPES) as usize];
+            // C: nhlua.c:get_table_str()
+            ffi::lua_getfield(state, -1, c"text".as_ptr());
+            txt = checkstring(-1);
+            ffi::lua_settop(state, -2);
+            wipeout = table_boolean(state, c"degrade", true);
+            guardobjs = table_boolean(state, c"guardobjects", false);
+        } else if argc == 3 {
+            (x, y) = table_coord_at(state, 1).unwrap_or((-1, -1));
+            etyp = ENGRTYPES2I
+                [ffi::luaL_checkoption(state, 2, c"engrave".as_ptr(), ENGRTYPES.as_ptr()) as usize];
+            txt = checkstring(3);
+            (wipeout, guardobjs) = (true, false);
+        } else {
+            return nhl_error(state, "Wrong parameters");
+        }
+        let game = game(state);
+        let croom = coder_croom(game);
+        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        game.make_engr_at(x, y, &txt, None, 0, etyp);
+        if let Some(ep) = game.engr_at(x, y) {
+            let ep = &mut game.level.engravings[ep];
+            ep.guardobjects = guardobjs;
+            ep.nowipeout = !wipeout;
+        }
+    }
+    0
+}
+
 /// C: sp_lev.c:lspo_feature()
 unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
     const FEATURES: [*const std::ffi::c_char; 6] = [
@@ -2687,7 +2786,36 @@ fn get_room_loc(
 /// Gas clouds need the region code (`region.c`).
 /// C: sp_lev.c:lspo_gas_cloud()
 unsafe extern "C" fn lspo_gas_cloud(state: *mut ffi::lua_State) -> c_int {
-    unsafe { nhl_error(state, "des.gas_cloud is not ported yet (checklist 4.1.5)") }
+    unsafe {
+        if !(ffi::lua_gettop(state) == 1 && ffi::lua_type(state, 1) == LUA_TTABLE) {
+            return nhl_error(state, "wrong parameters");
+        }
+        lcheck_param_table(state);
+        let (x, y) = table_xy_or_coord(state);
+        let mut sel = None;
+        if x == -1 && y == -1 {
+            ffi::lua_getfield(state, 1, c"selection".as_ptr());
+            sel = Some(super::selection::check(state, -1));
+            ffi::lua_settop(state, -2);
+        }
+        let damage = i32::from(table_int(state, c"damage", 0));
+        let ttl = i64::from(table_int(state, c"ttl", -2));
+        let game = game(state);
+        let Some(slot) = sel else {
+            return nhl_error(
+                state,
+                "gas clouds at a point (create_gas_cloud()) are not ported yet",
+            );
+        };
+        let sel = game.lua_selection_slots[slot]
+            .clone()
+            .expect("a live selection");
+        let reg = game.create_gas_cloud_selection(&sel, damage);
+        if ttl > -2 {
+            game.level.regions[reg].ttl = ttl;
+        }
+    }
+    0
 }
 
 /// C: sp_lev.c:l_register_des()
@@ -2732,6 +2860,10 @@ pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game)
         ffi::luaL_Reg {
             name: c"gas_cloud".as_ptr(),
             func: Some(lspo_gas_cloud),
+        },
+        ffi::luaL_Reg {
+            name: c"engraving".as_ptr(),
+            func: Some(lspo_engraving),
         },
         ffi::luaL_Reg {
             name: c"monster".as_ptr(),

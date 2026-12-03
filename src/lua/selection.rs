@@ -26,7 +26,7 @@ impl Default for Selection {
 
 impl Selection {
     /// C: selvar.c:selection_getpoint()
-    pub(super) fn get(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn get(&self, x: i16, y: i16) -> bool {
         (0 <= x && x < COLNO as i16 && 0 <= y && y < ROWNO as i16)
             && self.map[x as usize + y as usize * COLNO]
     }
@@ -46,7 +46,7 @@ impl Selection {
 
     /// The bounds of the set points, or the whole map when none is set.
     /// C: selvar.c:selection_getbounds()
-    pub(super) fn getbounds(&self) -> Rect {
+    pub(crate) fn getbounds(&self) -> Rect {
         self.bounds().unwrap_or(Rect {
             lx: 0,
             ly: 0,

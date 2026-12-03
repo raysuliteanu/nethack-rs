@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use nethack_oracle::things::{c_lights, c_nmon_chain, c_obj_tree, c_timers};
+use nethack_oracle::things::{c_lights, c_nmon_chain, c_obj_tree, c_regions, c_timers};
 use nethack_oracle::{Oracle, assert_same_draws, assert_same_level, staticfn};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
@@ -81,7 +81,10 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     rust.rng.start_trace();
     match rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
         Ok(()) => {}
-        Err(error) if error.to_string().contains(DEFERRED_THEMES) => return Outcome::Deferred,
+        Err(error) if error.to_string().contains(DEFERRED_THEMES) => {
+            eprintln!("{context}: {error}");
+            return Outcome::Deferred;
+        }
         Err(LevelGenerationError::Unsupported(what)) if !what.contains("not ported") => {
             return Outcome::NotOrdinary;
         }
@@ -121,6 +124,7 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     assert_eq!(c_timers, rust.timers, "{context}: timers");
     assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");
     assert_eq!(c_lights(), rust.lights, "{context}: lights");
+    assert_eq!(c_regions(), rust.level.regions, "{context}: regions");
     Outcome::Matched
 }
 

@@ -353,6 +353,54 @@ pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
     }
 }
 
+/// C's regions (`gr.regions`), in order.
+pub fn c_regions() -> Vec<nethack_rs::region::Region> {
+    use nethack_rs::roomgen::Rect;
+    let rect = |r: &c::NhRect| Rect {
+        lx: r.lx,
+        ly: r.ly,
+        hx: r.hx,
+        hy: r.hy,
+    };
+    // SAFETY: the oracle owns the C globals; the first n_regions entries
+    // point to live regions, with nrects rectangles and n_monst monsters.
+    unsafe {
+        let n = (*(&raw const g::svn)).n_regions as usize;
+        let regions = (*(&raw const g::gr)).regions;
+        (0..n)
+            .map(|i| {
+                let r = &**regions.add(i);
+                assert!(
+                    r.enter_msg.is_null() && r.leave_msg.is_null(),
+                    "regions with messages are not ported"
+                );
+                nethack_rs::region::Region {
+                    bounding_box: rect(&r.bounding_box),
+                    rects: (0..r.nrects as usize)
+                        .map(|j| rect(&*r.rects.add(j)))
+                        .collect(),
+                    attach_2_u: r.attach_2_u != 0,
+                    attach_2_m: r.attach_2_m,
+                    ttl: r.ttl,
+                    expire_f: r.expire_f,
+                    can_enter_f: r.can_enter_f,
+                    enter_f: r.enter_f,
+                    can_leave_f: r.can_leave_f,
+                    leave_f: r.leave_f,
+                    inside_f: r.inside_f,
+                    player_flags: r.player_flags,
+                    monsters: (0..r.n_monst as usize)
+                        .map(|j| *r.monsters.add(j))
+                        .collect(),
+                    visible: r.visible != 0,
+                    glyph: r.glyph,
+                    arg: r.arg.a_int,
+                }
+            })
+            .collect()
+    }
+}
+
 /// C's light sources (`gl.light_base`), first first.
 pub fn c_lights() -> Vec<nethack_rs::light::LightSource> {
     use nethack_rs::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};

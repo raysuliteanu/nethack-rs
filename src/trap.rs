@@ -289,6 +289,71 @@ impl Game {
         }
     }
 
+    /// Whether `obj` resists destruction: never for the invocation items
+    /// and Rider corpses, otherwise with `ochance` percent (`achance` for
+    /// an artifact).
+    /// C: zap.c:obj_resists()
+    pub fn obj_resists(&mut self, obj: crate::game::ObjectId, ochance: i32, achance: i32) -> bool {
+        let o = self.objs.get(obj);
+        if o.otyp == AMULET_OF_YENDOR
+            || o.otyp == SPE_BOOK_OF_THE_DEAD
+            || o.otyp == CANDELABRUM_OF_INVOCATION
+            || o.otyp == BELL_OF_OPENING
+            || (o.otyp == CORPSE && self.monsters[o.corpsenm as usize].is_rider())
+        {
+            return true;
+        }
+        let chance = if o.oartifact != 0 { achance } else { ochance };
+        self.rng.rn2(100) < chance
+    }
+
+    /// Buries object `otmp` where it is: rocks and boulders merge into the
+    /// ground and are freed (the result is then true), organic objects
+    /// start to rot. C also handles the hero's ball and chain and leashes,
+    /// which a level being made has none of.
+    /// C: dig.c:bury_an_obj()
+    pub fn bury_an_obj(&mut self, otmp: crate::game::ObjectId) -> bool {
+        use crate::tables::ids::{BOULDER, POT_OIL, POTION_CLASS, ROCK};
+        if self.obj_resists(otmp, 0, 0) {
+            return false;
+        }
+        let o = self.objs.get(otmp);
+        assert!(
+            !(o.lamplit && o.otyp != POT_OIL),
+            "end_burn() is not ported yet"
+        );
+        self.obj_extract_self(otmp);
+        let o = self.objs.get(otmp);
+        let under_ice = self.is_ice(o.ox, o.oy);
+        if (o.otyp == ROCK && !under_ice) || o.otyp == BOULDER {
+            // Merges into the burying material.
+            self.obfree_tree(otmp);
+            return true;
+        }
+        let o = self.objs.get(otmp);
+        // Corpses already rot.
+        if o.otyp != CORPSE {
+            // C is_organic()
+            const WOOD: u8 = 8;
+            let rots = if under_ice {
+                o.oclass == POTION_CLASS
+            } else {
+                self.objects.classes[o.otyp as usize].material <= WOOD
+            };
+            if rots && !self.obj_resists(otmp, 5, 95) {
+                let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
+                self.start_timer(
+                    when,
+                    crate::timeout::TIMER_OBJECT,
+                    crate::timeout::ROT_ORGANIC,
+                    crate::timeout::TimerArg::Object(otmp),
+                );
+            }
+        }
+        self.add_to_buried(otmp);
+        false
+    }
+
     /// Brings the objects buried at (`x`, `y`) to the surface and removes
     /// any engraving there. C also restores a buried ball and chain to a
     /// hero trapped by it, which cannot happen while a level is made.

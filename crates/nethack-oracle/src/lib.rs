@@ -158,6 +158,8 @@ impl Oracle {
             (*(&raw mut g::gf)).ftrap = std::ptr::null_mut();
             g::head_engr = std::ptr::null_mut();
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
+            // Nor regions (leaked here).
+            (*(&raw mut g::svn)).n_regions = 0;
             (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
             rename_fruit();
