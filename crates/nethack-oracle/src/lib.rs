@@ -42,6 +42,8 @@ pub mod staticfn {
         pub fn join(a: c_int, b: c_int, nxcor: boolean);
         /// C: mklev.c:makerooms()
         pub fn makerooms();
+        /// C: mklev.c:makelevel()
+        pub fn makelevel();
         /// C: mklev.c:make_niches()
         pub fn make_niches();
         /// C: mklev.c:mk_knox_portal()

@@ -59,6 +59,47 @@ impl Game {
         self.level.worms.growtime[wnum] = 0;
     }
 
+    /// Takes long worm `worm`'s segments, the head's included, off the map;
+    /// they stay in its tail, off the map.
+    /// C: worm.c:remove_worm()
+    pub fn remove_worm(&mut self, worm: MonsterId) {
+        let wnum = self.monsts.get(worm).wormno as usize;
+        let Some(segs) = self.level.worms.segments[wnum].as_mut() else {
+            return;
+        };
+        for seg in segs.iter_mut() {
+            if seg.x != 0 {
+                self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                seg.x = 0;
+            }
+        }
+    }
+
+    /// Ends long worm `worm`'s tail: it stays a long worm, but no longer
+    /// grows or shrinks.
+    /// C: worm.c:wormgone()
+    /// C: worm.c:toss_wsegs()
+    pub fn wormgone(&mut self, worm: MonsterId) {
+        let wnum = self.monsts.get(worm).wormno as usize;
+        // C reports a worm number of 0 with impossible().
+        self.monsts.get_mut(worm).wormno = 0;
+        if let Some(segs) = self.level.worms.segments[wnum].take() {
+            for seg in segs {
+                if seg.x != 0 {
+                    self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                }
+            }
+        }
+        self.level.worms.growtime[wnum] = 0;
+        // A long worm made by polymorph is polymorph-proof until now.
+        let m = self.monsts.get_mut(worm);
+        if m.data == crate::tables::ids::PM_LONG_WORM
+            && let Some(x) = m.mextra.as_mut()
+        {
+            x.mcorpsenm = i32::from(crate::tables::ids::NON_PM);
+        }
+    }
+
     /// The number of segments behind the head of long worm `mon`.
     /// C: worm.c:count_wsegs()
     pub fn count_wsegs(&self, mon: MonsterId) -> i32 {

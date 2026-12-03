@@ -234,6 +234,20 @@ spot, naming the ID, for example:
 - **Fix:** test `can_be_hatched(mndx) == NON_PM`.
 - **Port:** bug-compatible; the port tests for a result of 0.
 
+### UB-014: vaults are filled with gold twice
+
+- **Where:** `src/mklev.c`, `makelevel()`.
+- **Bug:** the vault step calls `fill_special_room()` on the new vault,
+  and the end of `makelevel()` calls it on every room again ("Fill all
+  special rooms now"). Nothing marks the vault as filled, so it gets a
+  second `mkgold()` on every square, which merges into the first.
+- **Reproduction:** any ordinary level with a vault; the RNG trace shows
+  two runs of `rn1(abs(depth) * 100, 51)` per vault square.
+- **Symptom:** vaults hold about twice the gold intended.
+- **Fix:** set the vault's `needfill` to `FILL_NONE` after the first fill,
+  or drop the first call.
+- **Port:** bug-compatible; `fill_rooms()` fills the vault again.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

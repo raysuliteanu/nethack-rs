@@ -213,6 +213,53 @@ impl Game {
         if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != prevstairs {
             game.level.stairs[0].traversed = true;
         }
+        game.fill_rooms()?;
+
+        if game.topology.dungeons[address.dungeon as usize]
+            .definition
+            .theme_rooms
+            .is_some()
+        {
+            themerooms_post_level_generate(&mut themes)?;
+        }
+        // C then runs any level-entry callbacks Lua code registered, which
+        // the game's own scripts do not.
+        Ok(())
+    }
+
+    /// Fills the ordinary rooms, one of them with the level's bonus items,
+    /// then every special room.
+    /// C: mklev.c:makelevel()
+    pub fn fill_rooms(&mut self) -> Result<(), LevelGenerationError> {
+        use crate::level::RoomKind;
+        let fillable = |room: &crate::level::Room| {
+            matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed)
+                && room.needfill == FILL_NORMAL
+        };
+        let fillable_room_count = self.level.rooms.iter().filter(|r| fillable(r)).count() as i32;
+        // The room for the bonus items, if there are any.
+        let mut bonus_item_room_countdown = if fillable_room_count > 0 {
+            self.rng.rn2(fillable_room_count)
+        } else {
+            -1
+        };
+        for index in 0..self.level.rooms.len() {
+            let is_fillable = fillable(&self.level.rooms[index]);
+            self.fill_ordinary_room(
+                crate::level::RoomRef::Room(index),
+                is_fillable && bonus_item_room_countdown == 0,
+            );
+            if is_fillable {
+                bonus_item_room_countdown -= 1;
+            }
+        }
+        // Then every special room, whatever kind of level this is.
+        for index in 0..self.level.rooms.len() {
+            // Upstream bug UB-014 (docs/upstream-bugs.md): bug-compatible
+            // with C, which fills a vault here a second time.
+            self.fill_special_room(crate::level::RoomRef::Room(index))
+                .map_err(LevelGenerationError::Unsupported)?;
+        }
         Ok(())
     }
 
@@ -282,6 +329,27 @@ impl Game {
         self.made_branch = false;
         self.reset_xystart_size();
     }
+}
+
+/// Runs the themed rooms' end-of-level hook (their postprocessing: garden
+/// walls, teleportation hub traps and the like), then wallifies the map.
+/// C: mklev.c:themerooms_post_level_generate()
+fn themerooms_post_level_generate(themes: &mut LuaEngine<'_>) -> Result<(), LevelGenerationError> {
+    let game = themes.game_mut();
+    game.reset_xystart_size();
+    game.in_mk_themerooms = true;
+    game.themeroom_failed = false;
+    themes.call_global("post_level_generate")?;
+    let game = themes.game_mut();
+    game.in_mk_themerooms = false;
+    game.level.wallification(
+        1,
+        0,
+        crate::level::COLNO as i16 - 1,
+        crate::level::ROWNO as i16 - 1,
+    );
+    themes.collect_garbage();
+    Ok(())
 }
 
 /// C `FILL_NONE` and `FILL_NORMAL`: whether a room gets its contents.
@@ -527,6 +595,379 @@ impl Game {
         if let Some(index) = self.maketrap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = dest;
         }
+    }
+}
+
+impl Game {
+    /// A free spot in `croom` away from doors and features, if one turns up
+    /// in 200 tries.
+    /// C: mklev.c:find_okay_roompos()
+    fn find_okay_roompos(&mut self, croom: crate::level::RoomRef) -> Option<Coord> {
+        for _ in 0..200 {
+            let (found, crd) = self.level.somexyspace(croom, &mut self.rng);
+            if !found {
+                return None;
+            }
+            if !self.level.occupied(crd) && !self.level.bydoor(crd) {
+                return Some(crd);
+            }
+        }
+        None
+    }
+
+    /// C: mklev.c:mkfount()
+    fn mkfount(&mut self, croom: crate::level::RoomRef) {
+        let Some(m) = self.find_okay_roompos(croom) else {
+            return;
+        };
+        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Fountain as i8) {
+            return;
+        }
+        // A "blessed" fountain, which affects drinking from it (C
+        // `blessedftn`, which shares `horizontal`).
+        if self.rng.rn2(7) == 0 {
+            self.level.cell_mut(m).expect("in the room").horizontal = true;
+        }
+        self.level.nfountains = self.level.nfountains.wrapping_add(1);
+    }
+
+    /// C: mklev.c:mksink()
+    fn mksink(&mut self, croom: crate::level::RoomRef) {
+        let Some(m) = self.find_okay_roompos(croom) else {
+            return;
+        };
+        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Sink as i8) {
+            return;
+        }
+        self.level.nsinks = self.level.nsinks.wrapping_add(1);
+    }
+
+    /// C: mklev.c:mkaltar()
+    fn mkaltar(&mut self, croom: crate::level::RoomRef) {
+        if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
+            return;
+        }
+        let Some(m) = self.find_okay_roompos(croom) else {
+            return;
+        };
+        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Altar as i8) {
+            return;
+        }
+        // -1 chaotic, 0 neutral, 1 lawful (C Align2amask()).
+        let al = self.rng.rn2(3) - 1;
+        let amask: u8 = match al {
+            -1 => 1,
+            0 => 2,
+            _ => 4,
+        };
+        self.level.cell_mut(m).expect("in the room").doormask = amask;
+    }
+
+    /// A grave with an epitaph, perhaps with buried treasure and a bell.
+    /// C: mklev.c:mkgrave()
+    fn mkgrave(&mut self, croom: crate::level::RoomRef) {
+        use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
+        let dobell = self.rng.rn2(10) == 0;
+        if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
+            return;
+        }
+        let Some(m) = self.find_okay_roompos(croom) else {
+            return;
+        };
+        self.make_grave(m.x, m.y, dobell.then_some("Saved by the bell!"));
+        // Possibly fill it with objects.
+        if self.rng.rn2(3) == 0 {
+            // A loose stack, easily buried, not mkgold()'s amount.
+            let gold = self.mksobj(GOLD_PIECE, true, false);
+            let quan = self.rng.rnd(20) + self.level_difficulty() * self.rng.rnd(5);
+            self.objs.get_mut(gold).quan = i64::from(quan);
+            let owt = self.weight(gold) as u32;
+            let o = self.objs.get_mut(gold);
+            o.owt = owt;
+            (o.ox, o.oy) = (m.x, m.y);
+            self.add_to_buried(gold);
+        }
+        for _ in 0..self.rng.rn2(5) {
+            let otmp = self.mkobj(RANDOM_CLASS, true);
+            self.curse(otmp);
+            let o = self.objs.get_mut(otmp);
+            (o.ox, o.oy) = (m.x, m.y);
+            self.add_to_buried(otmp);
+        }
+        // A bell, in case someone was buried alive.
+        if dobell {
+            self.mksobj_at(BELL, m.x, m.y, true, false);
+        }
+    }
+
+    /// Puts monsters, traps, gold, features and objects in an ordinary or
+    /// themed room (and its subrooms) that is due its contents.
+    /// `bonus_items` makes it the level's room for bonus items.
+    /// C: mklev.c:fill_ordinary_room()
+    pub fn fill_ordinary_room(&mut self, croom: crate::level::RoomRef, bonus_items: bool) {
+        use crate::level::RoomKind;
+        use crate::tables::ids::{
+            CHEST, LARGE_BOX, MM_NOGRP, PM_GIANT_SPIDER, RANDOM_CLASS, STATUE, WEB,
+        };
+        let room = self.level.room(croom).clone();
+        if !matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) {
+            return;
+        }
+        // Subrooms first, so an unfilled outer room cannot block a filled
+        // inner one.
+        for subroom in room.subrooms.clone() {
+            self.fill_ordinary_room(crate::level::RoomRef::Subroom(subroom), false);
+        }
+        if room.needfill != FILL_NORMAL {
+            return;
+        }
+        // A sleeping monster, which may be on the stairs.
+        if self.hero.uhave.amulet || self.rng.rn2(3) == 0 {
+            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            if found
+                && let Some(tmonst) = self.makemon(None, pos.x, pos.y, MM_NOGRP)
+                && self.monsts.get(tmonst).data == PM_GIANT_SPIDER
+                && !self.level.occupied(pos)
+            {
+                // Always put a web with a spider.
+                self.maketrap(pos, WEB);
+            }
+        }
+        // Traps and mimics.
+        let x = (8 - self.level_difficulty() / 6).max(2);
+        let mut trycnt = 0;
+        while self.rng.rn2(x) == 0 {
+            trycnt += 1;
+            if trycnt >= 1000 {
+                break;
+            }
+            self.mktrap(0, crate::trap::MKTRAP_NOFLAGS, Some(croom), None);
+        }
+        if self.rng.rn2(3) == 0 {
+            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            if found {
+                self.mkgold(0, pos.x, pos.y);
+            }
+        }
+        let rogue = self.topology.is_named(self.hero.level, "rogue");
+        if !rogue {
+            if self.rng.rn2(10) == 0 {
+                self.mkfount(croom);
+            }
+            if self.rng.rn2(60) == 0 {
+                self.mksink(croom);
+            }
+            if self.rng.rn2(60) == 0 {
+                self.mkaltar(croom);
+            }
+            let x = (80 - self.topology.depth(self.hero.level) * 2).max(2);
+            if self.rng.rn2(x) == 0 {
+                self.mkgrave(croom);
+            }
+            // Statues.
+            if self.rng.rn2(20) == 0 {
+                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                if found {
+                    self.mkcorpstat(
+                        STATUE,
+                        None,
+                        pos.x,
+                        pos.y,
+                        crate::tables::ids::CORPSTAT_INIT,
+                    );
+                }
+            }
+            let mut skip_chests = false;
+            if bonus_items {
+                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                if found {
+                    skip_chests = self.make_bonus_items(pos);
+                }
+            }
+            // A box or chest: at least one in 40% of levels, two in 5 to
+            // 7.5%, more almost never.
+            let nroom = self.level.rooms.len() as i32;
+            if !skip_chests && self.rng.rn2(nroom * 5 / 2) == 0 {
+                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                if found {
+                    let box_ = if self.rng.rn2(3) != 0 {
+                        LARGE_BOX
+                    } else {
+                        CHEST
+                    };
+                    self.mksobj_at(box_, pos.x, pos.y, true, false);
+                }
+            }
+            // Maybe some graffiti.
+            if self
+                .rng
+                .rn2(27 + 3 * self.topology.depth(self.hero.level).abs())
+                == 0
+            {
+                let (mesg, pristine) = self.random_engraving();
+                if !mesg.is_empty() {
+                    let mut pos;
+                    loop {
+                        (_, pos) = self.level.somexyspace(croom, &mut self.rng);
+                        let terrain = self.level.cell(pos).expect("in the room").terrain;
+                        if !(terrain != crate::level::Terrain::Room && self.rng.rn2(40) == 0) {
+                            break;
+                        }
+                    }
+                    if self.level.cell(pos).expect("in the room").terrain
+                        == crate::level::Terrain::Room
+                    {
+                        self.make_engr_at(
+                            pos.x,
+                            pos.y,
+                            &mesg,
+                            Some(&pristine),
+                            0,
+                            crate::engrave::MARK,
+                        );
+                    }
+                }
+            }
+        }
+        // skip_nonrogue:
+        if self.rng.rn2(3) == 0 {
+            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            if found {
+                self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
+                let mut trycnt = 0;
+                while self.rng.rn2(5) == 0 {
+                    trycnt += 1;
+                    if trycnt > 100 {
+                        // C reports this with impossible().
+                        break;
+                    }
+                    let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                    if found {
+                        self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The level's bonus items at `pos`: food on the level with the Mines
+    /// branch, or above the Oracle a supply chest; true for a chest.
+    /// C: mklev.c:fill_ordinary_room()
+    fn make_bonus_items(&mut self, pos: Coord) -> bool {
+        use crate::mkobj::SPBOOK_NO_NOVEL;
+        use crate::tables::ids::{
+            ARMOR_CLASS, CHEST, CRAM_RATION, FOOD_CLASS, FOOD_RATION, GEM_CLASS, LARGE_BOX,
+            LEMBAS_WAFER, POT_EXTRA_HEALING, POT_GAIN_ENERGY, POT_HEALING, POT_SPEED, POTION_CLASS,
+            RING_CLASS, SCR_CONFUSE_MONSTER, SCR_ENCHANT_ARMOR, SCR_ENCHANT_WEAPON,
+            SCR_SCARE_MONSTER, SCROLL_CLASS, SPE_HEALING, WAN_DIGGING, WEAPON_CLASS,
+        };
+        let uz = self.hero.level;
+        let mines = self.topology.special_dungeons.mines;
+        let oracle = self.topology.named_levels["oracle"];
+        let uz_branch = self
+            .topology
+            .is_branchlev(uz)
+            .map(|i| &self.topology.connections[i]);
+        if let Some(branch) = uz_branch
+            && uz.dungeon != mines
+            && (branch.end1.dungeon == mines || branch.end2.dungeon == mines)
+        {
+            let otyp = if self.rng.rn2(5) < 3 {
+                FOOD_RATION
+            } else if self.rng.rn2(2) != 0 {
+                CRAM_RATION
+            } else {
+                LEMBAS_WAFER
+            };
+            self.mksobj_at(otyp, pos.x, pos.y, true, false);
+            return false;
+        }
+        if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.rn2(3) != 0) {
+            return false;
+        }
+        // Twice as likely to be chests as large boxes, unlike other boxes.
+        let box_ = if self.rng.rn2(3) != 0 {
+            CHEST
+        } else {
+            LARGE_BOX
+        };
+        let supply_chest = self.mksobj_at(box_, pos.x, pos.y, false, false);
+        let locked = self.rng.rn2(6) != 0;
+        self.objs.get_mut(supply_chest).olocked = locked;
+        const SUPPLY_ITEMS: [i16; 9] = [
+            POT_EXTRA_HEALING,
+            POT_SPEED,
+            POT_GAIN_ENERGY,
+            SCR_ENCHANT_WEAPON,
+            SCR_ENCHANT_ARMOR,
+            SCR_CONFUSE_MONSTER,
+            SCR_SCARE_MONSTER,
+            WAN_DIGGING,
+            SPE_HEALING,
+        ];
+        let mut tryct = 0;
+        loop {
+            // Half the time a potion of healing.
+            let otyp = if self.rng.rn2(2) != 0 {
+                POT_HEALING
+            } else {
+                SUPPLY_ITEMS[self.rng.rn2(SUPPLY_ITEMS.len() as i32) as usize]
+            };
+            let otmp = self.mksobj(otyp, true, false);
+            if otyp == POT_HEALING && self.rng.rn2(2) != 0 {
+                self.objs.get_mut(otmp).quan = 2;
+                self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+            }
+            let cursed = self.objs.get(otmp).cursed;
+            self.add_to_container(supply_chest, otmp);
+            tryct += 1;
+            if tryct == 50 {
+                // C reports this with impossible().
+                break;
+            }
+            // At least one noncursed item, sometimes more.
+            if !(cursed || self.rng.rn2(5) == 0) {
+                break;
+            }
+        }
+        // Maybe a random item too, leaning to low-level spellbooks; no
+        // tools, since chests don't fit in chests.
+        if self.rng.rn2(3) != 0 {
+            const EXTRA_CLASSES: [i8; 10] = [
+                FOOD_CLASS,
+                WEAPON_CLASS,
+                ARMOR_CLASS,
+                GEM_CLASS,
+                SCROLL_CLASS,
+                POTION_CLASS,
+                RING_CLASS,
+                SPBOOK_NO_NOVEL,
+                SPBOOK_NO_NOVEL,
+                SPBOOK_NO_NOVEL,
+            ];
+            let oclass = EXTRA_CLASSES[self.rng.rn2(EXTRA_CLASSES.len() as i32) as usize];
+            let mut otmp = self.mkobj(oclass, false);
+            if oclass == SPBOOK_NO_NOVEL {
+                // Keep the lower-level of several books.
+                let maxpass = if self.topology.depth(uz) > 2 { 2 } else { 3 };
+                for _ in 0..maxpass {
+                    let otmp2 = self.mkobj(oclass, false);
+                    let level =
+                        |game: &Game, o| game.objects.classes[game.objs.get(o).otyp as usize].oc2;
+                    if level(self, otmp) <= level(self, otmp2) {
+                        self.dealloc_obj(otmp2);
+                    } else {
+                        self.dealloc_obj(otmp);
+                        otmp = otmp2;
+                    }
+                }
+            }
+            self.add_to_container(supply_chest, otmp);
+        }
+        // add_to_container() leaves the container's weight alone.
+        self.objs.get_mut(supply_chest).owt = self.weight(supply_chest) as u32;
+        // No second chest in this room.
+        true
     }
 }
 

@@ -466,7 +466,7 @@ impl Level {
     }
 
     /// C: mklev.c:bydoor()
-    fn bydoor(&self, position: Coord) -> bool {
+    pub(crate) fn bydoor(&self, position: Coord) -> bool {
         [
             Coord {
                 x: position.x - 1,

@@ -334,12 +334,11 @@ impl crate::game::Game {
         let index = x as usize * crate::level::ROWNO + y as usize;
         let onmap = crate::teleport::isok(x, y) && self.level.mon_at[index] == Some(id);
         if onmap {
-            assert_eq!(
-                self.monsts.get(id).wormno,
-                0,
-                "remove_worm() is not ported yet"
-            );
-            self.level.mon_at[index] = None;
+            if self.monsts.get(id).wormno != 0 {
+                self.remove_worm(id);
+            } else {
+                self.level.mon_at[index] = None;
+            }
             let monster = self.monsts.get_mut(id);
             monster.mundetected = false;
             // C: display.c:seemimic(); vision is not ported.
@@ -370,6 +369,10 @@ impl crate::game::Game {
         }
         if self.mydogs == Some(id) {
             self.mydogs = next;
+        }
+        // C: mon.c:m_detach()
+        if self.monsts.get(id).wormno != 0 {
+            self.wormgone(id);
         }
         let monster = self.monsts.get_mut(id);
         monster.mhp = 0;

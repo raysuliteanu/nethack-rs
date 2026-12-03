@@ -4,15 +4,15 @@ use crate::dungeon::LevelAddress;
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::tables::ids::{
-    ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BELL_OF_OPENING, BLINDING_VENOM,
-    BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE, CREAM_PIE, DART,
-    DART_TRAP, EGG, EXPENSIVE_CAMERA, FOOD_CLASS, GEM_CLASS, HOLE, LANDMINE, LEVEL_TELEP,
-    MAGIC_PORTAL, MAGIC_TRAP, MELON, MM_NOCOUNTBIRTH, MM_NOMSG, NO_MM_FLAGS, NO_TRAP, PIT,
-    PM_ARCHEOLOGIST, PM_DWARF, PM_ELF, PM_GIANT_SPIDER, PM_GNOME, PM_HUMAN, PM_ORC, PM_WIZARD,
-    POT_WATER, POTION_CLASS, ROCK, ROCKTRAP, ROLLING_BOULDER_TRAP, RUST_TRAP, SLP_GAS_TRAP,
-    SPE_BOOK_OF_THE_DEAD, SPIKED_PIT, SQKY_BOARD, STATUE, STATUE_TRAP, TALLOW_CANDLE, TELEP_TRAP,
-    TOOL_CLASS, TRAPDOOR, TRAPNUM, TRAPPED_CHEST, TRAPPED_DOOR, VIBRATING_SQUARE, WAX_CANDLE,
-    WEAPON_CLASS, WEB,
+    ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BEAR_TRAP, BELL_OF_OPENING,
+    BLINDING_VENOM, BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE,
+    CREAM_PIE, DART, DART_TRAP, EGG, EXPENSIVE_CAMERA, FIRE_TRAP, FOOD_CLASS, GEM_CLASS, HOLE,
+    LANDMINE, LEVEL_TELEP, MAGIC_PORTAL, MAGIC_TRAP, MELON, MM_NOCOUNTBIRTH, MM_NOMSG, NO_MM_FLAGS,
+    NO_TRAP, PIT, PM_ARCHEOLOGIST, PM_DWARF, PM_ELF, PM_GIANT_SPIDER, PM_GNOME, PM_HUMAN, PM_ORC,
+    PM_WIZARD, POT_WATER, POTION_CLASS, ROCK, ROCKTRAP, ROLLING_BOULDER_TRAP, RUST_TRAP,
+    SLP_GAS_TRAP, SPE_BOOK_OF_THE_DEAD, SPIKED_PIT, SQKY_BOARD, STATUE, STATUE_TRAP, TALLOW_CANDLE,
+    TELEP_TRAP, TOOL_CLASS, TRAPDOOR, TRAPNUM, TRAPPED_CHEST, TRAPPED_DOOR, VIBRATING_SQUARE,
+    WAX_CANDLE, WEAPON_CLASS, WEB,
 };
 
 /// C `sizeof(struct trap)` on the 64-bit lanes. The C layout is recorded for
@@ -83,7 +83,13 @@ impl Game {
     /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a
     /// random spot in `croom` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
-    pub fn mktrap(&mut self, num: i32, mktrapflags: u32, croom: Option<usize>, tm: Option<Coord>) {
+    pub fn mktrap(
+        &mut self,
+        num: i32,
+        mktrapflags: u32,
+        croom: Option<crate::level::RoomRef>,
+        tm: Option<Coord>,
+    ) {
         let lvl = self.level_difficulty();
         if tm.is_none() && croom.is_none() && mktrapflags & MKTRAP_MAZEFLAG == 0 {
             // C logs the invalid arguments with paniclog() once.
@@ -95,11 +101,21 @@ impl Game {
         {
             return;
         }
-        assert!(
-            num > NO_TRAP && num < TRAPNUM,
-            "random trap types (traptype_rnd()) are not ported yet"
-        );
-        let kind = num;
+        let kind = if num > NO_TRAP && num < TRAPNUM {
+            num
+        } else if self.topology.is_named(self.hero.level, "rogue") {
+            self.traptype_roguelvl()
+        } else if self.topology.in_hell(self.hero.level) && self.rng.rn2(5) == 0 {
+            // Bias the frequency of fire traps in Gehennom.
+            FIRE_TRAP
+        } else {
+            loop {
+                let kind = self.traptype_rnd(mktrapflags);
+                if kind != NO_TRAP {
+                    break kind;
+                }
+            }
+        };
         let kind = if is_hole(kind) && !self.can_fall_thru(self.hero.level) {
             ROCKTRAP
         } else {
@@ -120,9 +136,10 @@ impl Game {
                         "mazexy() is not ported yet"
                     );
                     let room = croom.expect("checked above");
-                    let Some(m) = self.level.some_xy_space(room, &mut self.rng) else {
+                    let (found, m) = self.level.somexyspace(room, &mut self.rng);
+                    if !found {
                         return;
-                    };
+                    }
                     if !self.level.occupied(m)
                         && !(avoid_boulder && self.sobj_at(BOULDER, m.x, m.y))
                     {
@@ -226,11 +243,10 @@ impl Game {
                     trap.destination = self.hole_destination();
                 }
                 assert!(
-                    !self
-                        .level
-                        .rooms
-                        .iter()
-                        .any(|room| room.kind >= crate::level::RoomKind::Shop),
+                    self.level
+                        .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                        .is_empty()
+                        || !(is_hole(typ) || lev.terrain == Terrain::Door || lev.terrain.is_wall()),
                     "shop damage (add_damage()) is not ported yet"
                 );
                 if lev.terrain == Terrain::DrawbridgeUp {
@@ -248,17 +264,15 @@ impl Game {
                     self.set_levltyp(x, y, typ as i8);
                 }
                 self.level.cell_mut(position).expect("on the map").doormask = 0;
-                assert!(
-                    self.level.buriedobjlist.is_none(),
-                    "unearth_objs() is not ported yet"
-                );
+                self.unearth_objs(x, y);
                 // C also recalculates vision here; vision is not ported.
             }
             TELEP_TRAP if crate::teleport::isok(self.launchplace.x, self.launchplace.y) => {
-                let dest_x = self.xstart + self.launchplace.x;
-                let dest_y = self.ystart + self.launchplace.y;
-                trap.launch_info[..2].copy_from_slice(&dest_x.to_le_bytes());
-                trap.launch_info[2..].copy_from_slice(&dest_y.to_le_bytes());
+                // C `teledest` is `launch`.
+                trap.launch = crate::level::Coord {
+                    x: self.xstart + self.launchplace.x,
+                    y: self.ystart + self.launchplace.y,
+                };
             }
             _ => {}
         }
@@ -272,6 +286,76 @@ impl Game {
                 self.level.traps.insert(0, trap);
                 Some(0)
             }
+        }
+    }
+
+    /// Brings the objects buried at (`x`, `y`) to the surface and removes
+    /// any engraving there. C also restores a buried ball and chain to a
+    /// hero trapped by it, which cannot happen while a level is made.
+    /// C: dig.c:unearth_objs()
+    pub fn unearth_objs(&mut self, x: i16, y: i16) {
+        let mut next = self.level.buriedobjlist;
+        while let Some(otmp) = next {
+            let o = self.objs.get(otmp);
+            next = o.nobj;
+            if (o.ox, o.oy) == (x, y) {
+                self.obj_extract_self(otmp);
+                if self.objs.get(otmp).timed != 0 {
+                    self.stop_timer(
+                        crate::timeout::ROT_ORGANIC,
+                        crate::timeout::TimerArg::Object(otmp),
+                    );
+                }
+                self.place_object(otmp, x, y);
+                self.stackobj(otmp);
+            }
+        }
+        self.del_engr_at(x, y);
+    }
+
+    /// A random trap type for the level, or `NO_TRAP` for one it may not
+    /// have.
+    /// C: mklev.c:traptype_rnd()
+    fn traptype_rnd(&mut self, mktrapflags: u32) -> i32 {
+        use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
+        let lvl = self.level_difficulty();
+        let kind = self.rng.rnd(TRAPNUM - 1);
+        let ok = match kind {
+            // Controlled by the feature or object they guard.
+            TRAPPED_DOOR | TRAPPED_CHEST => false,
+            // These can be placed at random but not chosen at random.
+            MAGIC_PORTAL | VIBRATING_SQUARE => false,
+            ROLLING_BOULDER_TRAP | SLP_GAS_TRAP => lvl >= 2,
+            LEVEL_TELEP => {
+                // C: dungeon.c:single_level_branch()
+                lvl >= 5
+                    && !self.level.noteleport
+                    && !self.topology.is_named(self.hero.level, "knox")
+            }
+            SPIKED_PIT => lvl >= 5,
+            LANDMINE => lvl >= 6,
+            WEB => lvl >= 7 || mktrapflags & MKTRAP_NOSPIDERONWEB != 0,
+            STATUE_TRAP | POLY_TRAP => lvl >= 8,
+            FIRE_TRAP => self.topology.in_hell(self.hero.level),
+            TELEP_TRAP => !self.level.noteleport,
+            // Much less often than other traps.
+            HOLE => self.rng.rn2(7) == 0,
+            _ => true,
+        };
+        if ok { kind } else { NO_TRAP }
+    }
+
+    /// A trap type for the Rogue level.
+    /// C: mklev.c:traptype_roguelvl()
+    fn traptype_roguelvl(&mut self) -> i32 {
+        match self.rng.rn2(7) {
+            1 => ARROW_TRAP,
+            2 => DART_TRAP,
+            3 => TRAPDOOR,
+            4 => PIT,
+            5 => crate::tables::ids::SLP_GAS_TRAP,
+            6 => RUST_TRAP,
+            _ => BEAR_TRAP,
         }
     }
 
@@ -436,7 +520,12 @@ impl Game {
         let kind = self.level.traps[trap_index].ttyp;
         let position = self.level.traps[trap_index].position;
         let trap_object = match kind {
-            t if t == ARROW_TRAP as u8 => Some(self.mksobj(ARROW, true, false)),
+            t if t == ARROW_TRAP as u8 => {
+                let arrow = self.mksobj(ARROW, true, false);
+                // C `opoisoned`, which shares `otrapped`.
+                self.objs.get_mut(arrow).otrapped = false;
+                Some(arrow)
+            }
             t if t == DART_TRAP as u8 => Some(self.mksobj(DART, true, false)),
             t if t == ROCKTRAP as u8 => Some(self.mksobj(ROCK, true, false)),
             _ => None,

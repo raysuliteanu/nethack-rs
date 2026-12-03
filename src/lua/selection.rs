@@ -238,6 +238,91 @@ unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_i
     1
 }
 
+/// A copy of the selection with every point flipped, or with no argument
+/// every point set.
+/// C: nhlsel.c:l_selection_not()
+/// C: selvar.c:selection_not()
+unsafe extern "C" fn selection_negate(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let game = game(state);
+        let mut result = Selection::default();
+        if argc == 0 {
+            result.clear(true);
+        } else {
+            let slot = check(state, 1);
+            let source = game.lua_selection_slots[slot]
+                .as_ref()
+                .expect("live selection");
+            for (set, &old) in result.map.iter_mut().zip(&source.map) {
+                *set = !old;
+            }
+        }
+        push(state, game, result);
+    }
+    1
+}
+
+/// A copy of the selection grown by one square in the given directions.
+/// C: nhlsel.c:l_selection_grow()
+/// C: selvar.c:selection_do_grow()
+unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
+    const W_NORTH: i32 = 1;
+    const W_SOUTH: i32 = 2;
+    const W_EAST: i32 = 4;
+    const W_WEST: i32 = 8;
+    const W_ANY: i32 = W_NORTH | W_SOUTH | W_EAST | W_WEST;
+    const W_RANDOM: i32 = -1;
+    const GROWDIRS: [*const std::ffi::c_char; 7] = [
+        c"all".as_ptr(),
+        c"random".as_ptr(),
+        c"north".as_ptr(),
+        c"west".as_ptr(),
+        c"east".as_ptr(),
+        c"south".as_ptr(),
+        std::ptr::null(),
+    ];
+    const GROWDIRS2I: [i32; 6] = [W_ANY, W_RANDOM, W_NORTH, W_WEST, W_EAST, W_SOUTH];
+    unsafe {
+        let slot = check(state, 1);
+        let mut dir = GROWDIRS2I
+            [ffi::luaL_checkoption(state, 2, c"all".as_ptr(), GROWDIRS.as_ptr()) as usize];
+        let game = game(state);
+        let mut ov = game.lua_selection_slots[slot]
+            .as_ref()
+            .expect("live selection")
+            .clone();
+        if dir == W_RANDOM {
+            // C: sp_lev.c:random_wdir()
+            dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.rn2(4) as usize];
+        }
+        let mut tmp = Selection::default();
+        let rect = ov.getbounds();
+        let has = |dirs: i32| dir & dirs == dirs;
+        for x in (rect.lx - 1).max(0)..=(rect.hx + 1).min(COLNO as i16 - 1) {
+            for y in (rect.ly - 1).max(0)..=(rect.hy + 1).min(ROWNO as i16 - 1) {
+                // Diagonals grow only when both neighbouring directions do.
+                if (has(W_WEST) && ov.get(x + 1, y))
+                    || (has(W_WEST | W_NORTH) && ov.get(x + 1, y + 1))
+                    || (has(W_NORTH) && ov.get(x, y + 1))
+                    || (has(W_NORTH | W_EAST) && ov.get(x - 1, y + 1))
+                    || (has(W_EAST) && ov.get(x - 1, y))
+                    || (has(W_EAST | W_SOUTH) && ov.get(x - 1, y - 1))
+                    || (has(W_SOUTH) && ov.get(x, y - 1))
+                    || (has(W_SOUTH | W_WEST) && ov.get(x + 1, y - 1))
+                {
+                    tmp.set(x, y, true);
+                }
+            }
+        }
+        for (set, &grown) in ov.map.iter_mut().zip(&tmp.map) {
+            *set |= grown;
+        }
+        push(state, game, ov);
+    }
+    1
+}
+
 /// C: nhlsel.c:l_selection_numpoints()
 unsafe extern "C" fn selection_numpoints(state: *mut ffi::lua_State) -> c_int {
     unsafe {
@@ -371,8 +456,10 @@ unsafe extern "C" fn selection_gc(state: *mut ffi::lua_State) -> c_int {
 /// C: nhlsel.c:l_selection_register()
 pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut Game) {
     type F = unsafe extern "C" fn(*mut ffi::lua_State) -> c_int;
-    let methods: [(&CStr, F); 6] = [
+    let methods: [(&CStr, F); 8] = [
         (c"room", selection_room),
+        (c"negate", selection_negate),
+        (c"grow", selection_grow),
         (c"numpoints", selection_numpoints),
         (c"percentage", selection_percentage),
         (c"filter_mapchar", selection_filter_mapchar),
