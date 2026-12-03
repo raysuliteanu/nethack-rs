@@ -125,9 +125,7 @@ impl Game {
         }
         self.fixup_special()?;
         if self.des_coder().premapped {
-            return Err(LevelGenerationError::Unsupported(
-                "premap_detect() is not ported yet",
-            ));
+            self.premap_detect();
         }
         self.sp_coder = None;
         Ok(())
@@ -375,6 +373,33 @@ impl Game {
                     self.del_engr_at(x, y);
                 }
             }
+        }
+    }
+
+    /// Maps the level for the hero, as on Sokoban levels.
+    ///
+    /// C also marks every location seen from all sides, lit before, and
+    /// remembered with its background and boulders; the port keeps no
+    /// map memory yet.
+    /// C: detect.c:premap_detect()
+    /// C: detect.c:skip_premap_detect()
+    fn premap_detect(&mut self) {
+        use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        for x in 1..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                if cell.terrain == Terrain::Stone
+                    && cell.doormask & (W_NONDIGGABLE | W_NONPASSWALL) != 0
+                {
+                    continue;
+                }
+                if cell.terrain == Terrain::SecretDoor {
+                    cell.doormask = 0;
+                }
+            }
+        }
+        for t in &mut self.level.traps {
+            t.seen = true;
         }
     }
 

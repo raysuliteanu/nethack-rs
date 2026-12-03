@@ -289,6 +289,22 @@ spot, naming the ID, for example:
 - **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
   C's bitfield holds.
 
+### UB-017: mimic boulders are never moved off traps
+
+- **Where:** `src/sp_lev.c`, `create_monster()`.
+- **Bug:** for a mimic appearing as a boulder at a random spot, C retries
+  the spot when `m_bad_boulder_spot()` finds a trap, a boulder or a closed
+  door there, but only `if (m->x < 0)`. A few lines earlier the function
+  has already set `m->x = mtmp->mx`, the mimic's position on the map,
+  which is never negative, so the retry never runs.
+- **Reproduction:** Sokoban's top level (`soko1-2.lua`) places two giant
+  mimics as boulders at random; with the oracle, seed 2 puts one on a
+  hole, and C leaves it there without drawing for a new spot.
+- **Symptom:** mimic boulders can sit on Sokoban holes and other traps.
+- **Fix:** test the script's coordinate (`m->coord` is random) instead of
+  `m->x`, or save it before overwriting `m->x`.
+- **Port:** bug-compatible; the port does not retry.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

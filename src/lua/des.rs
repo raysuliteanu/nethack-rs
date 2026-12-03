@@ -9,7 +9,7 @@ use super::{LUA_TSTRING, LUA_TTABLE, LUA_UPVALUE_1, nhl_error};
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::roomgen::RoomSpec;
-use crate::tables::ids::{BOULDER, CORPSE, LOW_PM, NO_MM_FLAGS, NUMMONS, STATUE, STRAT_WAITFORU};
+use crate::tables::ids::{CORPSE, LOW_PM, NO_MM_FLAGS, NUMMONS, STATUE, STRAT_WAITFORU};
 
 const LUA_TBOOLEAN: c_int = 1;
 const LUA_TNUMBER: c_int = 3;
@@ -1648,7 +1648,22 @@ fn create_object(
         return Err("Medusa's statues are not ported yet");
     }
     if o.achievement {
-        return Err("achievement prizes are not ported yet");
+        let uz = game.hero.level;
+        let (o_id, otyp) = (game.objs.get(otmp).o_id, game.objs.get(otmp).otyp);
+        let achieveo = &mut game.context.achieveo;
+        // C reports a second prize, or one elsewhere, with impossible().
+        if game.topology.is_named(uz, "minend") {
+            if achieveo.mines_prize_oid == 0 {
+                achieveo.mines_prize_oid = o_id;
+                achieveo.mines_prize_otyp = otyp;
+                // Prevent stacking; reset when picked up.
+                game.objs.get_mut(otmp).nomerge = true;
+            }
+        } else if game.topology.is_named(uz, "soko1") && achieveo.soko_prize_oid == 0 {
+            achieveo.soko_prize_oid = o_id;
+            achieveo.soko_prize_otyp = otyp;
+            game.objs.get_mut(otmp).nomerge = true;
+        }
     }
     if o.containment & SP_OBJ_CONTENT == 0 {
         game.stackobj(otmp);
@@ -2278,6 +2293,17 @@ fn create_monster(
         let shapechanger = mon.cham != crate::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appear == M_AP_MONSTER) {
             match m.appear {
+                M_AP_FURNITURE => {
+                    let found = crate::tables::DEFSYMS
+                        .iter()
+                        .position(|d| d.explanation == Some(appear_as.as_str()));
+                    // C reports an unknown feature with impossible().
+                    if let Some(i) = found {
+                        let mon = game.monsts.get_mut(mtmp);
+                        mon.m_ap_type = M_AP_FURNITURE;
+                        mon.mappearance = i as u32;
+                    }
+                }
                 M_AP_OBJECT => {
                     let found = (0..crate::tables::ids::NUM_OBJECTS as usize)
                         .find(|&i| game.objects.classes[i].name == Some(appear_as.as_str()));
@@ -2286,12 +2312,17 @@ fn create_monster(
                         let mon = game.monsts.get_mut(mtmp);
                         mon.m_ap_type = M_AP_OBJECT;
                         mon.mappearance = i as u32;
-                        if i == BOULDER as usize && m.coord_is_random() {
-                            return Err("mimic boulders (m_bad_boulder_spot()) are not ported yet");
-                        }
+                        // Upstream bug UB-017 (docs/upstream-bugs.md):
+                        // bug-compatible with C, whose retry to keep a mimic
+                        // boulder off traps never runs.
                     }
                 }
-                _ => return Err("monster and furniture appearances are not ported yet"),
+                M_AP_MONSTER => {
+                    return Err(
+                        "monster appearances (Wizard clones, shapechangers) are not ported yet",
+                    );
+                }
+                _ => {}
             }
             // C also blocks vision at the mimic's spot; vision is not ported.
         }
@@ -3341,12 +3372,6 @@ unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
         }
         0
     })
-}
-
-impl SpMonster {
-    fn coord_is_random(&self) -> bool {
-        matches!(self.coord, SpCoord::Random(_))
-    }
 }
 
 /// Changes all selected locations to one terrain type.

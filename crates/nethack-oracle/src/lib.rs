@@ -671,7 +671,7 @@ pub fn assert_same_draws(c_draws: &[Draw], rust_draws: &[RngDraw], context: &str
             && i64::from(c.result) == i64::from(rust.result);
         if !same {
             // The draws before it, which usually show where the paths split.
-            let before: String = (index.saturating_sub(8)..index)
+            let before: String = (index.saturating_sub(24)..index)
                 .map(|i| {
                     format!(
                         "\n  #{i}: rn2({}) = {} in {} | {}",

@@ -26,7 +26,8 @@ if [[ "$actual_commit" != "$nethack_commit" ]]; then
     exit 1
 fi
 
-if [[ -n "$(git -C "$destination" status --porcelain)" ]]; then
+# Untracked files (such as editor settings) do not change the build.
+if [[ -n "$(git -C "$destination" status --porcelain --untracked-files=no)" ]]; then
     printf 'error: reference checkout has local changes: %s\n' "$destination" >&2
     exit 1
 fi

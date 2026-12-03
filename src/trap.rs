@@ -524,6 +524,21 @@ impl Game {
     fn mkroll_launch(&mut self, position: Coord) -> (Coord, Coord) {
         const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
         const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
+        // No random launch point in Sokoban: the trap has no boulder.
+        if self.level.sokoban_rules {
+            return (position, position);
+        }
+        // A launch point the level script gave. C's linedup() needs line
+        // of sight, which the port has no vision for; with no launch
+        // point given it fails at once.
+        let bcc = Coord {
+            x: position.x + self.launchplace.x,
+            y: position.y + self.launchplace.y,
+        };
+        assert!(
+            !(crate::teleport::isok(bcc.x, bcc.y) && bcc != position),
+            "rolling boulder launch points (linedup()) are not ported yet"
+        );
         let mut distance = self.rng.rn1(5, 4);
         let mut direction = self.rng.rn2(8) as usize;
         let mut trycount = 0;
