@@ -655,7 +655,7 @@ impl Level {
 
     /// C: sp_lev.c:check_room()
     #[allow(clippy::too_many_arguments)]
-    fn check_room(
+    pub(crate) fn check_room(
         &self,
         lowx: &mut i16,
         ddx: &mut i16,
@@ -733,7 +733,7 @@ impl Level {
 
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
-    fn add_generated_room_of_kind(
+    pub(crate) fn add_generated_room_of_kind(
         &mut self,
         lowx: i16,
         lowy: i16,

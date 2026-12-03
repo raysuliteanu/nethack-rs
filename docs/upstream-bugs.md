@@ -191,6 +191,19 @@ spot, naming the ID, for example:
   queued. Buried objects are not ported yet; when they are, the timer must
   be modelled for the timer queue to match C.
 
+### UB-011: niche corpses are made female and uninitialized
+
+- **Where:** `src/mklev.c`, `makeniche()`.
+- **Bug:** the corpse behind iron bars in an inaccessible niche is made with
+  `mkcorpstat(CORPSE, (struct monst *) 0, mkclass(S_HUMAN, 0), xx, yy + dy,
+  TRUE)`. The last argument is a set of `CORPSTAT_*` flags, not a boolean;
+  `TRUE` is 1, `CORPSTAT_FEMALE`, where `CORPSTAT_INIT` (8) was evidently
+  meant.
+- **Symptom:** the corpse skips `mksobj()`'s initialization (its weight is
+  fixed up afterwards by `mkcorpstat()`) and is always female.
+- **Fix:** pass `CORPSTAT_INIT`.
+- **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

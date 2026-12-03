@@ -552,7 +552,7 @@ impl Level {
     }
 
     /// C: mklev.c:dosdoor()
-    fn dosdoor(
+    pub(crate) fn dosdoor(
         &mut self,
         room_index: usize,
         position: Coord,
@@ -699,6 +699,194 @@ impl Level {
         }
         for subroom in room.subrooms {
             self.add_doors_to_room(crate::level::RoomRef::Subroom(subroom));
+        }
+    }
+}
+
+impl Level {
+    /// Whether a room square (not its edge) of room `room_index` is beside
+    /// (`x`, `y`).
+    /// C: mklev.c:cardinal_nextto_room()
+    fn cardinal_nextto_room(&self, room_index: usize, x: i16, y: i16) -> bool {
+        let rmno = room_index as u8 + ROOM_OFFSET;
+        [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+            .into_iter()
+            .any(|(x, y)| {
+                crate::teleport::isok(x, y)
+                    && self
+                        .cell(Coord { x, y })
+                        .is_ok_and(|cell| !cell.edge && cell.room_no == rmno)
+            })
+    }
+
+    /// A spot for a niche in the top or bottom wall of room `room_index`:
+    /// the wall position and the direction away from the room.
+    /// C: mklev.c:place_niche()
+    fn place_niche(&self, room_index: usize, rng: &mut GameRng) -> Option<(i16, Coord)> {
+        let room = self.rooms[room_index].clone();
+        let (dy, direction) = if rng.rn2(2) != 0 {
+            (1, Direction::South)
+        } else {
+            (-1, Direction::North)
+        };
+        let dd = self.finddpos(room_index, &room, direction, rng)?;
+        let (xx, yy) = (dd.x, dd.y);
+        let terrain = |y: i16| {
+            crate::teleport::isok(xx, y)
+                .then(|| self.cell(Coord { x: xx, y }).expect("isok").terrain)
+        };
+        let ok = terrain(yy + dy) == Some(Terrain::Stone)
+            && terrain(yy - dy).is_some_and(|t| {
+                // IS_POOL() and IS_FURNITURE()
+                !matches!(t, Terrain::Pool | Terrain::Moat | Terrain::Water)
+                    && !(Terrain::Stairs..=Terrain::Altar).contains(&t)
+            })
+            && self.cardinal_nextto_room(room_index, xx, yy);
+        ok.then_some((dy, dd))
+    }
+}
+
+/// C `trap_engravings[]`: what is written in front of a trapped niche.
+fn trap_engraving(trap_type: i32) -> Option<&'static str> {
+    match trap_type {
+        crate::tables::ids::TRAPDOOR => Some("Vlad was here"),
+        crate::tables::ids::TELEP_TRAP | crate::tables::ids::LEVEL_TELEP => Some("ad aerarium"),
+        _ => None,
+    }
+}
+
+impl crate::game::Game {
+    /// Runs `f` on the level and RNG taken out of the game, with the game as
+    /// the corridor hooks.
+    fn with_corridor_hooks<R>(
+        &mut self,
+        f: impl FnOnce(&mut Level, &mut GameRng, &mut Self) -> R,
+    ) -> R {
+        let mut level = std::mem::take(&mut self.level);
+        let mut rng = std::mem::replace(&mut self.rng, GameRng::new(0, 0));
+        let result = f(&mut level, &mut rng, self);
+        self.level = level;
+        self.rng = rng;
+        result
+    }
+
+    /// C: mklev.c:dosdoor()
+    fn dosdoor_in_game(&mut self, room_index: usize, position: Coord, door_type: Terrain) {
+        self.with_corridor_hooks(|level, rng, game| {
+            let context = game.door_context();
+            level.dosdoor(room_index, position, door_type, &context, rng, game);
+        });
+    }
+
+    /// C: mklev.c:make_niches()
+    pub fn make_niches(&mut self) {
+        let ct = self.rng.rnd((self.level.rooms.len() as i32 >> 1) + 1);
+        let dep = self.topology.depth(self.hero.level);
+        let mut ltptr = !self.level.noteleport && dep > 15;
+        let mut vamp = dep > 5 && dep < 25;
+        for _ in 0..ct {
+            if ltptr && self.rng.rn2(6) == 0 {
+                ltptr = false;
+                self.makeniche(crate::tables::ids::LEVEL_TELEP);
+            } else if vamp && self.rng.rn2(6) == 0 {
+                vamp = false;
+                self.makeniche(crate::tables::ids::TRAPDOOR);
+            } else {
+                self.makeniche(crate::tables::ids::NO_TRAP);
+            }
+        }
+    }
+
+    /// A vault teleporter: a niche with a teleport trap.
+    /// C: mklev.c:makevtele()
+    pub fn makevtele(&mut self) {
+        self.makeniche(crate::tables::ids::TELEP_TRAP);
+    }
+
+    /// Makes a niche off an ordinary room, with a trap of `trap_type` (or
+    /// none for `NO_TRAP`).
+    /// C: mklev.c:makeniche()
+    pub fn makeniche(&mut self, mut trap_type: i32) {
+        use crate::tables::ids::{
+            CORPSTAT_FEMALE, NO_TRAP, RANDOM_CLASS, ROCKTRAP, S_HUMAN, SCR_TELEPORTATION,
+        };
+        for _ in 0..8 {
+            let aroom = self.rng.rn2(self.level.rooms.len() as i32) as usize;
+            let room = &self.level.rooms[aroom];
+            if room.kind != crate::level::RoomKind::Ordinary {
+                continue;
+            }
+            if room.doorct == 1 && self.rng.rn2(5) != 0 {
+                continue;
+            }
+            let Some((dy, Coord { x: xx, y: yy })) = self.level.place_niche(aroom, &mut self.rng)
+            else {
+                continue;
+            };
+            let niche = Coord { x: xx, y: yy + dy };
+            if trap_type != NO_TRAP || self.rng.rn2(4) == 0 {
+                self.level.cell_mut(niche).expect("isok").terrain = Terrain::SecretCorridor;
+                if trap_type != NO_TRAP {
+                    if matches!(
+                        trap_type,
+                        crate::tables::ids::HOLE | crate::tables::ids::TRAPDOOR
+                    ) && !self.can_fall_thru(self.hero.level)
+                    {
+                        trap_type = ROCKTRAP;
+                    }
+                    if let Some(index) = self.maketrap(niche, trap_type) {
+                        if trap_type != ROCKTRAP {
+                            self.level.traps[index].once = true;
+                        }
+                        if let Some(text) = trap_engraving(trap_type) {
+                            self.make_engr_at(xx, yy - dy, text, None, 0, crate::engrave::DUST);
+                            // Age it a little.
+                            self.wipe_engr_at(xx, yy - dy, 5, false);
+                        }
+                    }
+                }
+                self.dosdoor_in_game(aroom, Coord { x: xx, y: yy }, Terrain::SecretDoor);
+            } else {
+                self.level.cell_mut(niche).expect("isok").terrain = Terrain::Corridor;
+                if self.rng.rn2(7) != 0 {
+                    let door = if self.rng.rn2(5) != 0 {
+                        Terrain::SecretDoor
+                    } else {
+                        Terrain::Door
+                    };
+                    self.dosdoor_in_game(aroom, Coord { x: xx, y: yy }, door);
+                } else {
+                    // Inaccessible niches occasionally have iron bars.
+                    if self.rng.rn2(5) == 0
+                        && self
+                            .level
+                            .cell(Coord { x: xx, y: yy })
+                            .is_ok_and(|cell| cell.terrain.is_wall())
+                    {
+                        self.set_levltyp(xx, yy, Terrain::IronBars as i8);
+                        if self.rng.rn2(3) != 0 {
+                            let ptr = self.mkclass(S_HUMAN, 0);
+                            // Upstream bug UB-011 (docs/upstream-bugs.md):
+                            // bug-compatible with C, which passes TRUE, that
+                            // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.
+                            self.mkcorpstat(
+                                crate::tables::ids::CORPSE,
+                                ptr,
+                                xx,
+                                yy + dy,
+                                CORPSTAT_FEMALE,
+                            );
+                        }
+                    }
+                    if !self.level.noteleport {
+                        self.mksobj_at(SCR_TELEPORTATION, xx, yy + dy, true, false);
+                    }
+                    if self.rng.rn2(3) == 0 {
+                        self.mkobj_at(RANDOM_CLASS, xx, yy + dy, true);
+                    }
+                }
+            }
+            return;
         }
     }
 }

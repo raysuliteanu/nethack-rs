@@ -81,7 +81,7 @@ the linked phase before starting an item.
 
 - [ ] 4.1 Ordinary levels
   - [x] 4.1.1 `makelevel()` paths, themed rooms, `makerooms()` with Lua callbacks
-  - [ ] 4.1.2 Vaults, niches, iron-bar walls
+  - [x] 4.1.2 Vaults, niches, iron-bar walls
   - [ ] 4.1.3 Special rooms (shops, zoos, temples, and the rest)
   - [ ] 4.1.4 Fill: traps, fountains, sinks, altars, graves, gold, boulders, objects, monsters
   - [ ] 4.1.5 Themed rooms that need other subsystems: buried objects and containers (Buried treasure, Buried zombies), gas clouds (Cloud room), `obj.new()` by name (Water-surrounded vault)

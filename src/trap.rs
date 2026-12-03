@@ -100,10 +100,11 @@ impl Game {
             "random trap types (traptype_rnd()) are not ported yet"
         );
         let kind = num;
-        assert!(
-            !is_hole(kind),
-            "holes need Can_fall_thru() and hole_destination(), not ported yet"
-        );
+        let kind = if is_hole(kind) && !self.can_fall_thru(self.hero.level) {
+            ROCKTRAP
+        } else {
+            kind
+        };
         let m = match tm {
             Some(tm) => tm,
             None => {
@@ -198,10 +199,14 @@ impl Game {
         {
             return None;
         }
-        assert!(
-            typ != LEVEL_TELEP,
-            "level teleporters need single_level_branch(), not ported yet"
-        );
+        // C: dungeon.c:single_level_branch(), which assumes Fort Ludios is
+        // the only single-level branch.
+        if existing.is_none()
+            && typ == LEVEL_TELEP
+            && self.topology.is_named(self.hero.level, "knox")
+        {
+            return None;
+        }
         let mut trap = Trap::new(position, typ as u8);
         trap.seen = typ == HOLE;
         match typ {
@@ -217,7 +222,9 @@ impl Game {
                 trap.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
             }
             PIT | SPIKED_PIT | HOLE | TRAPDOOR => {
-                assert!(!is_hole(typ), "hole_destination() is not ported yet");
+                if is_hole(typ) {
+                    trap.destination = self.hole_destination();
+                }
                 assert!(
                     !self
                         .level
@@ -266,6 +273,54 @@ impl Game {
                 Some(0)
             }
         }
+    }
+
+    /// Whether one can dig down from, or fall through, level `lev`.
+    /// C: dungeon.c:Can_fall_thru()
+    /// C: dungeon.c:Can_dig_down()
+    pub fn can_fall_thru(&self, lev: crate::dungeon::LevelAddress) -> bool {
+        let topology = &self.topology;
+        let num_levels = topology.dungeons[lev.dungeon as usize].num_levels;
+        // C: dungeon.c:Is_botlevel() and Invocation_lev()
+        let botlevel = lev.level == num_levels;
+        let invocation = topology.in_hell(lev) && lev.level == num_levels - 1;
+        let can_dig_down = !self.level.hardfloor && !botlevel && !invocation;
+        can_dig_down || topology.is_named(lev, "castle")
+    }
+
+    /// The level a hole or trap door on the hero's level leads to.
+    /// C: trap.c:hole_destination()
+    /// C: trap.c:dng_bottom()
+    pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
+        let uz = self.hero.level;
+        let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+        let mut bottom = dungeon.num_levels;
+        if self.topology.in_quest(uz) {
+            // In the upper half of the quest, don't fall past the quest
+            // locate level before the hero has been there.
+            let qlocate = self
+                .topology
+                .named_levels
+                .get("x-loca")
+                .expect("init_dungeons() places the quest locate level")
+                .level;
+            if dungeon.deepest_reached < qlocate {
+                bottom = qlocate;
+            }
+        } else if self.topology.in_hell(uz) {
+            // Until the invocation, the vibrating square level is the
+            // bottom of Gehennom; C reads u.uevent.invoked, which cannot be
+            // set yet.
+            bottom -= 1;
+        }
+        let mut dst = uz;
+        while dst.level < bottom {
+            dst.level += 1;
+            if self.rng.rn2(4) != 0 {
+                break;
+            }
+        }
+        dst
     }
 
     /// An unused squeaky-board note, or a random one if all are in use.

@@ -33,7 +33,7 @@ fn themed_join(oracle: &mut Oracle, rust: &mut Game, a: usize, b: usize, nxcor: 
     rust.join(a, b, nxcor);
     let context = format!("themed corridor join {step}: {a} -> {b}, nxcor={nxcor}");
     assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
-    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 }
 
 fn themed_random(oracle: &mut Oracle, rust: &mut Game, bound: i32) -> i32 {
@@ -230,6 +230,50 @@ fn make_rooms_matches_c() {
     }
 }
 
+/// The vault step that C makelevel() runs inline after make_niches().
+///
+/// # Safety
+///
+/// The oracle owns the C globals and a level is being made.
+unsafe fn c_vault_step() {
+    const VAULT: i32 = c::roomtype_types_VAULT as i32;
+    unsafe {
+        let gv = &mut *(&raw mut g::gv);
+        let svn = &*(&raw const g::svn);
+        let svr = &mut *(&raw mut g::svr);
+        let svl = &mut *(&raw mut g::svl);
+        if gv.vault_x == -1 {
+            return;
+        }
+        let (mut w, mut h): (c::coordxy, c::coordxy) = (1, 1);
+        let mut fill = c::check_room(&mut gv.vault_x, &mut w, &mut gv.vault_y, &mut h, 1) != 0;
+        if !fill
+            && !c::rnd_rect().is_null()
+            && c::create_room(-1, -1, 2, 2, -1, -1, VAULT as _, 1) != 0
+        {
+            let nroom = svn.nroom as usize;
+            gv.vault_x = svr.rooms[nroom].lx;
+            gv.vault_y = svr.rooms[nroom].ly;
+            fill = c::check_room(&mut gv.vault_x, &mut w, &mut gv.vault_y, &mut h, 1) != 0;
+            if !fill {
+                svr.rooms[nroom].hx = -1;
+            }
+        }
+        if fill {
+            let (x, y) = (gv.vault_x, gv.vault_y);
+            c::add_room(x, y, x + w, y + h, 1, VAULT as _, 0);
+            svl.level.flags.set_has_vault(1);
+            let vault = &mut svr.rooms[svn.nroom as usize - 1];
+            vault.needfill = 1; // FILL_NORMAL
+            c::fill_special_room(vault);
+            staticfn::mk_knox_portal(x + w, y + h);
+            if svl.level.flags.noteleport() == 0 && c::rn2(3) == 0 {
+                staticfn::makevtele();
+            }
+        }
+    }
+}
+
 /// Themes that need code a later checklist item ports fail with an error
 /// naming it.
 const DEFERRED_THEMES: &str = "(checklist 4.1.5)";
@@ -284,7 +328,7 @@ fn assert_themed_make_rooms_matches_c(oracle: &mut Oracle, seed: u64, level: i16
     let rust = themes.game_mut();
     rust.level.sort_rooms();
     assert_same_draws(&c_room_draws, &rust.rng.take_trace(), &context);
-    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 
     let ((), c_stair_draws) = oracle.call(|| unsafe { staticfn::generate_stairs() });
     rust.rng.start_trace();
@@ -296,9 +340,20 @@ fn assert_themed_make_rooms_matches_c(oracle: &mut Oracle, seed: u64, level: i16
         )
         .expect("generate stairs");
     assert_same_draws(&c_stair_draws, &rust.rng.take_trace(), &context);
-    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
     themed_make_corridors(oracle, rust);
-    assert_same_level(&oracle.level(&rust.level), &rust.level, &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
+
+    // make_niches() and makelevel()'s vault step.
+    let ((), c_draws) = oracle.call(|| unsafe {
+        staticfn::make_niches();
+        c_vault_step();
+    });
+    rust.rng.start_trace();
+    rust.make_niches();
+    rust.make_vault(&mut 3);
+    assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 
     // When the themed Lua state collects the objects scripts no longer
     // reach depends on its allocation history, which differs between the
@@ -353,7 +408,7 @@ fn themed_make_rooms_matches_c() {
     // Deeper levels raise the level difficulty, which unlocks themes with a
     // `mindiff` and changes lighting and door generation.
     let mut deferred = 0;
-    for level in [1, 2, 4, 8, 12] {
+    for level in [1, 2, 4, 8, 12, 16, 18] {
         for seed in 1..=200 {
             if !assert_themed_make_rooms_matches_c(&mut oracle, seed, level) {
                 deferred += 1;
@@ -363,7 +418,7 @@ fn themed_make_rooms_matches_c() {
     // Buried treasure and zombies, Cloud room and the water-surrounded
     // vault; a jump means a theme now stops early for some other reason.
     assert!(
-        deferred <= 30,
+        deferred <= 40,
         "{deferred} games stopped at deferred themes"
     );
 }

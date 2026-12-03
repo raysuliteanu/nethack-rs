@@ -42,6 +42,12 @@ pub mod staticfn {
         pub fn join(a: c_int, b: c_int, nxcor: boolean);
         /// C: mklev.c:makerooms()
         pub fn makerooms();
+        /// C: mklev.c:make_niches()
+        pub fn make_niches();
+        /// C: mklev.c:mk_knox_portal()
+        pub fn mk_knox_portal(x: nethack_oracle_sys::coordxy, y: nethack_oracle_sys::coordxy);
+        /// C: mklev.c:makevtele()
+        pub fn makevtele();
     }
 }
 
@@ -133,6 +139,7 @@ impl Oracle {
             level.buriedobjlist = std::ptr::null_mut();
             level.monlist = std::ptr::null_mut();
             (*(&raw mut g::gf)).ftrap = std::ptr::null_mut();
+            g::head_engr = std::ptr::null_mut();
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
             (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
@@ -293,6 +300,15 @@ impl Oracle {
 
         svl.level.flags.nfountains = level.nfountains;
         svl.level.flags.nsinks = level.nsinks;
+        svl.level.flags.set_has_vault(level.has_vault.into());
+        svl.level.flags.set_hardfloor(level.hardfloor.into());
+        assert!(
+            level.engravings.is_empty(),
+            "the oracle cannot load engravings yet"
+        );
+        // SAFETY: the oracle owns the C globals; any earlier engravings are
+        // leaked, as a new level would not have them.
+        unsafe { g::head_engr = std::ptr::null_mut() };
 
         let max_rooms = MAXNROFROOMS as usize;
         assert!(level.rooms.len() <= max_rooms, "too many rooms");
@@ -376,6 +392,15 @@ impl Oracle {
     /// `smeq`, the stairs, the traps and the floor objects (oldest first, the reverse of `fobj`).
     /// `rects` is not mapped yet and keeps `expected`'s value: C keeps it in
     /// `static` variables of rect.c.
+    /// Like [`Oracle::level`], for a level whose objects live in a game's
+    /// object store, which callers compare separately: the legacy boulder
+    /// list `Level::objects` keeps `expected`'s value.
+    pub fn game_level(&self, expected: &Level) -> Level {
+        let mut level = self.level(expected);
+        level.objects = expected.objects.clone();
+        level
+    }
+
     pub fn level(&self, expected: &Level) -> Level {
         // SAFETY: the oracle owns the C globals.
         let (svl, svr, svn, gs, gn) = unsafe {
@@ -405,6 +430,35 @@ impl Oracle {
 
         level.nfountains = svl.level.flags.nfountains;
         level.nsinks = svl.level.flags.nsinks;
+        level.has_vault = svl.level.flags.has_vault() != 0;
+        level.hardfloor = svl.level.flags.hardfloor() != 0;
+
+        level.engravings.clear();
+        // SAFETY: the C engraving list is well formed and its texts are
+        // NUL-terminated.
+        let mut ep = unsafe { g::head_engr };
+        while !ep.is_null() {
+            let e = unsafe { &*ep };
+            let text = |i: usize| {
+                unsafe { std::ffi::CStr::from_ptr(e.engr_txt[i]) }
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            level.engravings.push(nethack_rs::engrave::Engraving {
+                x: e.engr_x,
+                y: e.engr_y,
+                actual: text(0),
+                remembered: text(1),
+                pristine: text(2),
+                time: e.engr_time,
+                kind: e.engr_type,
+                guardobjects: e.guardobjects() != 0,
+                nowipeout: e.nowipeout() != 0,
+                eread: e.eread() != 0,
+                erevealed: e.erevealed() != 0,
+            });
+            ep = e.nxt_engr;
+        }
 
         let subrooms = gs.subrooms;
         level.rooms = svr.rooms[..svn.nroom as usize]
@@ -437,11 +491,11 @@ impl Oracle {
 
         level.objects.clear();
         let mut object = svl.level.objlist;
+        // Level::objects is the legacy boulder list of the Level-only
+        // corridor API; see `game_level` for levels with an object store.
         while !object.is_null() {
             // SAFETY: the C floor list is well formed.
             let o = unsafe { &*object };
-            // Level::objects is the legacy corridor-only boulder list.
-            // Full floor objects are compared through ObjectStore instead.
             if u32::try_from(o.otyp).ok() == Some(c::objects_nums_BOULDER) {
                 level.objects.push(LevelObject {
                     kind: ObjectKind::Boulder,
@@ -586,6 +640,10 @@ pub fn assert_same_level(c_level: &Level, rust: &Level, context: &str) {
     assert_eq!(
         c_level.traps, rust.traps,
         "{context}: traps: C left, Rust right"
+    );
+    assert_eq!(
+        c_level.engravings, rust.engravings,
+        "{context}: engravings: C left, Rust right"
     );
     assert!(
         c_level == rust,

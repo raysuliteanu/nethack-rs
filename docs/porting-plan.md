@@ -245,7 +245,10 @@ level script).
 1. **Ordinary levels** (`mklev.c`, `mkroom.c`):
    1. `makelevel()` path selection, themed rooms through `themerms.lua`, and
       `makerooms()` with the Lua `themerooms` callbacks.
-   2. Vaults, niches (`makeniche`, trapdoor niches), `make_ironbarwalls`.
+   2. Vaults, niches (`makeniche`, trapdoor niches) and the iron bars of
+      inaccessible niches (5.0.0 has no separate `make_ironbarwalls`), with
+      what they need: engravings, the Fort Ludios portal and branch
+      placement (`place_branch`).
    3. Special rooms (`mkroom`): shops (`mkshop`, which needs `shknam.c`
       for stocking), zoos, temples, beehives, barracks, graveyards, swamps,
       morgues, leprechaun halls and cockatrice nests.

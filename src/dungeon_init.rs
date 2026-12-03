@@ -501,7 +501,7 @@ impl DungeonTopology {
     }
 
     /// C: dungeon.c:insert_branch()
-    fn insert_connection(&mut self, branch: Branch) {
+    pub(crate) fn insert_connection(&mut self, branch: Branch) {
         let key = branch_key(&branch);
         let index = self
             .connections
@@ -662,6 +662,29 @@ impl DungeonTopology {
     /// C: dungeon.c:ledger_no()
     pub fn ledger_no(&self, lev: LevelAddress) -> i32 {
         i32::from((i32::from(lev.level) + self.dungeon(lev).ledger_start) as i16)
+    }
+
+    /// The index in `connections` of the branch into dungeon `name`.
+    /// C: dungeon.c:dungeon_branch()
+    /// C: dungeon.c:dname_to_dnum()
+    pub fn dungeon_branch(&self, name: &str) -> usize {
+        let dnum = self
+            .dungeons
+            .iter()
+            .position(|dungeon| dungeon.definition.name == name)
+            .unwrap_or_else(|| panic!("Couldn't resolve dungeon number for name \"{name}\"."));
+        self.connections
+            .iter()
+            .position(|branch| branch.end2.dungeon == dnum as i16)
+            .unwrap_or_else(|| panic!("dgn_entrance: can't find entrance to {name}"))
+    }
+
+    /// The index in `connections` of the branch with an end on `lev`.
+    /// C: dungeon.c:Is_branchlev()
+    pub fn is_branchlev(&self, lev: LevelAddress) -> Option<usize> {
+        self.connections
+            .iter()
+            .position(|branch| branch.end1 == lev || branch.end2 == lev)
     }
 
     /// C: dungeon.c:maxledgerno()

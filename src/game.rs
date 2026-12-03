@@ -82,16 +82,6 @@ pub struct MonsterVitals {
     pub photographed: bool,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum LevelGenerationError {
-    #[error(transparent)]
-    Lua(#[from] crate::lua::LuaError),
-    #[error(transparent)]
-    Level(#[from] LevelError),
-    #[error("level generation path is not ported yet: {0}")]
-    Unsupported(&'static str),
-}
-
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -177,6 +167,8 @@ pub struct Game {
     /// C `gx.xsize`, `gy.ysize`: dimensions of the map part being placed.
     pub xsize: i16,
     pub ysize: i16,
+    /// C `gm.made_branch`: the level's branch stairs or portal exist.
+    pub made_branch: bool,
     /// C `gl.launchplace`: a teleport trap destination a level script gave,
     /// relative to the map being placed.
     pub launchplace: crate::level::Coord,
@@ -236,6 +228,7 @@ impl Game {
             ystart: 0,
             xsize: 0,
             ysize: 0,
+            made_branch: false,
             launchplace: crate::level::Coord { x: 0, y: 0 },
             x_maze_max: (crate::level::COLNO as i16 - 1) & !1,
             y_maze_max: (crate::level::ROWNO as i16 - 1) & !1,
@@ -300,207 +293,6 @@ impl Game {
         };
         self.topology = topology;
         Ok(())
-    }
-
-    /// C: sp_lev.c:reset_xystart_size()
-    pub fn reset_xystart_size(&mut self) {
-        self.xstart = 1;
-        self.ystart = 0;
-        self.xsize = crate::level::COLNO as i16 - 1;
-        self.ysize = crate::level::ROWNO as i16;
-    }
-
-    /// Generates the rooms of an ordinary level, including the Lua-driven
-    /// themed-room selection used by the Dungeons of Doom. The caller performs
-    /// `makelevel()`'s subsequent sort, stairs and corridor steps.
-    ///
-    /// Only top-level `des.room` calls without contents callbacks are supported
-    /// so far; other themes fail explicitly rather than silently diverging.
-    /// C: mklev.c:makerooms()
-    pub fn make_rooms<'g>(
-        &'g mut self,
-        data_dir: &Path,
-    ) -> Result<LuaEngine<'g>, LevelGenerationError> {
-        let theme_file = self.topology.dungeons[self.hero.level.dungeon as usize]
-            .definition
-            .theme_rooms
-            .clone();
-        let Some(theme_file) = theme_file else {
-            let depth = self.topology.depth(self.hero.level);
-            while self.level.rooms.len() < crate::level::MAX_ROOMS - 1 {
-                if self.level.rects.random(&mut self.rng).is_none() {
-                    break;
-                }
-                if !self
-                    .level
-                    .create_room_at_depth(&mut self.rng, depth)
-                    .expect("room creation keeps coordinates in bounds")
-                {
-                    break;
-                }
-            }
-            return Ok(LuaEngine::new(self)?);
-        };
-
-        let mut engine = LuaEngine::new(self)?;
-        engine.load_nhlib(data_dir)?;
-        engine.load_file(&data_dir.join(theme_file))?;
-        engine.game_mut().reset_xystart_size();
-        engine.game_mut().in_mk_themerooms = true;
-        engine.game_mut().themeroom_failed = false;
-        engine.call_global("pre_themerooms_generate")?;
-        engine.game_mut().in_mk_themerooms = false;
-
-        let mut tried_vault = false;
-        let mut themeroom_tries = 0;
-        loop {
-            let game = engine.game_mut();
-            if game.level.rooms.len() >= crate::level::MAX_ROOMS - 1
-                || game.level.rects.random(&mut game.rng).is_none()
-            {
-                break;
-            }
-            let depth = game.topology.depth(game.hero.level);
-            if game.level.rooms.len() >= crate::level::MAX_ROOMS / 6
-                && game.rng.rn2(2) != 0
-                && !tried_vault
-            {
-                tried_vault = true;
-                if let Some(position) = game
-                    .level
-                    .create_vault(&mut game.rng, depth)
-                    .expect("vault reservation keeps coordinates in bounds")
-                {
-                    game.level.vault_position = Some(position);
-                }
-                continue;
-            }
-
-            game.in_mk_themerooms = true;
-            game.themeroom_failed = false;
-            engine.call_global("themerooms_generate")?;
-            let game = engine.game_mut();
-            game.in_mk_themerooms = false;
-            if game.themeroom_failed {
-                let previous_tries = themeroom_tries;
-                themeroom_tries += 1;
-                if previous_tries > 10 || game.level.rooms.len() >= crate::level::MAX_ROOMS / 6 {
-                    break;
-                }
-            }
-        }
-
-        let game = engine.game_mut();
-        game.reset_xystart_size();
-        game.in_mk_themerooms = true;
-        game.themeroom_failed = false;
-        engine.call_global("post_themerooms_generate")?;
-        engine.game_mut().in_mk_themerooms = false;
-        Ok(engine)
-    }
-
-    /// C: mklev.c:join()
-    pub fn join(&mut self, a: usize, b: usize, nxcor: bool) -> bool {
-        let mut level = std::mem::take(&mut self.level);
-        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        let result = level.join_with(a, b, nxcor, &mut rng, self);
-        self.level = level;
-        self.rng = rng;
-        result
-    }
-
-    /// Runs `f` with `level` and `rng`, which corridor generation has taken
-    /// out of the game, back in place.
-    fn with_level_and_rng<R>(
-        &mut self,
-        level: &mut Level,
-        rng: &mut crate::rng::GameRng,
-        f: impl FnOnce(&mut Self) -> R,
-    ) -> R {
-        std::mem::swap(&mut self.level, level);
-        std::mem::swap(&mut self.rng, rng);
-        let result = f(self);
-        std::mem::swap(&mut self.level, level);
-        std::mem::swap(&mut self.rng, rng);
-        result
-    }
-
-    /// Generates corridors and creates their boulders and door mimics
-    /// through the real object and monster models, at the same point in the
-    /// RNG stream as C.
-    /// C: mklev.c:makecorridors()
-    pub fn makecorridors(&mut self) {
-        let mut level = std::mem::take(&mut self.level);
-        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        level.makecorridors_with(&mut rng, self);
-        self.level = level;
-        self.rng = rng;
-    }
-
-    /// Selects and generates an ordinary level through corridor creation.
-    /// Special levels, mazes and the post-corridor steps remain separate
-    /// Phase 4 items.
-    /// C: mklev.c:makelevel()
-    pub fn makelevel(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
-        let address = self.hero.level;
-        self.oinit();
-        self.clear_level_structures();
-        let rogue_level = self.topology.is_named(address, "rogue");
-        if self.topology.is_special(address).is_some() && !rogue_level {
-            return Err(LevelGenerationError::Unsupported("special levels"));
-        }
-        let definition = &self.topology.dungeons[address.dungeon as usize].definition;
-        if definition.proto_file.is_some() || definition.fill_level.is_some() {
-            return Err(LevelGenerationError::Unsupported("dungeon maze levels"));
-        }
-        if self.topology.in_quest(address) {
-            return Err(LevelGenerationError::Unsupported("quest filler levels"));
-        }
-        let medusa = self
-            .topology
-            .named_levels
-            .get("medusa")
-            .expect("init_dungeons() places Medusa");
-        let below_medusa = address.dungeon == medusa.dungeon
-            && self.topology.depth(address) > self.topology.depth(*medusa);
-        if self.topology.in_hell(address) || (self.rng.rn2(5) != 0 && below_medusa) {
-            return Err(LevelGenerationError::Unsupported("random mazes"));
-        }
-        if rogue_level {
-            return Err(LevelGenerationError::Unsupported("Rogue level"));
-        }
-
-        self.in_mklev = true;
-        let mut themes = self.make_rooms(data_dir)?;
-        let game = themes.game_mut();
-        game.level.sort_rooms();
-        game.level.generate_stairs(
-            address,
-            game.topology.dungeons[address.dungeon as usize].num_levels,
-            &mut game.rng,
-        )?;
-        game.makecorridors();
-        Ok(())
-    }
-
-    /// C: o_init.c:oinit()
-    pub fn oinit(&mut self) {
-        let lev = self
-            .topology
-            .ledger_no(self.hero.level)
-            .min(self.topology.maxledgerno());
-        self.objects.setgemprobs(lev);
-    }
-
-    /// Starts a new, empty level. The level's object and monster records
-    /// are dropped with it; C leaves freeing them to whoever saved or
-    /// discarded the previous level.
-    /// C: mklev.c:clear_level_structures()
-    pub fn clear_level_structures(&mut self) {
-        self.level = Level::default();
-        self.level.rndmongen = true;
-        self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
-        self.reset_xystart_size();
     }
 
     /// Checks for bones in an empty playground. Reading an existing bones
@@ -576,35 +368,5 @@ mod tests {
         assert!(!game.level.stairs[0].up);
         let hero_cell = game.level.cell(game.hero.position).expect("hero in bounds");
         assert_eq!(hero_cell.terrain, Terrain::Room);
-    }
-}
-
-impl crate::corridor::CorridorHooks for Game {
-    fn boulder(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
-        std::mem::swap(&mut self.rng, rng);
-        let boulder = self.mksobj(crate::tables::ids::BOULDER, true, false);
-        std::mem::swap(&mut self.rng, rng);
-        self.place_corridor_boulder(level, boulder, position.x, position.y);
-    }
-
-    fn door_context(&self) -> crate::corridor::DoorContext {
-        use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
-        let gone = |pm: i16| u16::from(self.mvitals[pm as usize].mvflags) & G_GONE != 0;
-        crate::corridor::DoorContext {
-            depth: self.topology.depth(self.hero.level),
-            difficulty: self.level_difficulty(),
-            rogue_level: self.topology.is_named(self.hero.level, "rogue"),
-            mimics_gone: gone(PM_SMALL_MIMIC) && gone(PM_LARGE_MIMIC) && gone(PM_GIANT_MIMIC),
-        }
-    }
-
-    fn door_mimic(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
-        self.with_level_and_rng(level, rng, |game| {
-            let ptr = game.mkclass(crate::tables::ids::S_MIMIC, 0);
-            let mimic = game.makemon(ptr, position.x, position.y, crate::tables::ids::NO_MM_FLAGS);
-            if let Some(mimic) = mimic {
-                game.set_mimic_sym(mimic);
-            }
-        });
     }
 }

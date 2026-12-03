@@ -11,8 +11,8 @@ pub const ROWNO: usize = 21;
 pub(crate) const ROOM_OFFSET: u8 = 3;
 /// C `LA_UP` and `LA_DOWN`: a stairway's direction, which C stores in the
 /// location's flags (`rm.ladder`, the same bits as `rm.doormask`).
-const LA_UP: u8 = 1;
-const LA_DOWN: u8 = 2;
+pub(crate) const LA_UP: u8 = 1;
+pub(crate) const LA_DOWN: u8 = 2;
 /// C `MAXNROFROOMS`.
 pub(crate) const MAX_ROOMS: usize = 40;
 /// C `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]`, so subroom `i`
@@ -366,6 +366,8 @@ pub struct Level {
     pub stairs: Vec<Stairway>,
     /// C `gf.ftrap`, in newest-first `ntrap` order.
     pub traps: Vec<crate::trap::Trap>,
+    /// C `head_engr`: the level's engravings, newest first.
+    pub engravings: Vec<crate::engrave::Engraving>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
     /// C `svl.level.objects[x][y]`: the first object at each location,
@@ -389,6 +391,10 @@ pub struct Level {
     /// C `svl.level.flags.stasis_until`: a wand of stasis blocks teleports
     /// until this turn.
     pub stasis_until: i64,
+    /// C `svl.level.flags.has_vault`.
+    pub has_vault: bool,
+    /// C `svl.level.flags.hardfloor`: the floor cannot be dug through.
+    pub hardfloor: bool,
     /// C `svl.level.flags.nfountains`, `nsinks`.
     pub nfountains: u8,
     pub nsinks: u8,
@@ -411,6 +417,7 @@ impl Default for Level {
             subrooms: Vec::new(),
             stairs: Vec::new(),
             traps: Vec::new(),
+            engravings: Vec::new(),
             doors: Vec::new(),
             objects: Vec::new(),
             obj_at: vec![None; COLNO * ROWNO],
@@ -422,6 +429,8 @@ impl Default for Level {
             temperature: 0,
             noteleport: false,
             stasis_until: 0,
+            has_vault: false,
+            hardfloor: false,
             nfountains: 0,
             nsinks: 0,
             is_maze_lev: false,
@@ -681,7 +690,7 @@ impl Level {
     }
 
     /// C: mklev.c:generate_stairs_find_room()
-    fn find_stairs_room(&mut self, rng: &mut GameRng) -> Result<usize, LevelError> {
+    pub(crate) fn find_stairs_room(&mut self, rng: &mut GameRng) -> Result<usize, LevelError> {
         if self.rooms.is_empty() {
             return Err(LevelError::NoRoom);
         }
@@ -722,6 +731,27 @@ impl Level {
     }
 
     /// C: mklev.c:mkstairs()
+    /// Adds a stairway (or ladder) to the front of the list.
+    /// C: stairs.c:stairway_add()
+    pub(crate) fn stairway_add(
+        &mut self,
+        position: Coord,
+        up: bool,
+        is_ladder: bool,
+        destination: LevelAddress,
+    ) {
+        self.stairs.insert(
+            0,
+            Stairway {
+                position,
+                destination,
+                up,
+                is_ladder,
+                traversed: false,
+            },
+        );
+    }
+
     fn make_stairs(
         &mut self,
         address: LevelAddress,
