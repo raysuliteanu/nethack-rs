@@ -1,0 +1,2111 @@
+//! Object names (`objnam.c`): singular forms and reading a wished-for
+//! object's name.
+
+use crate::game::{Game, ObjectId};
+use crate::hacklib::{digit, fuzzymatch, lowc, strcasecpy, strcmpi, strncmpi, strstri};
+use crate::mondata::{FEMALE, MALE, NEUTRAL};
+use crate::tables::ids::*;
+
+/// C `BSTRCMPI(base, ptr, str)`: true unless `s[at..]` exists and equals
+/// `word`, ignoring case.
+fn bstrcmpi(s: &[u8], at: isize, word: &[u8]) -> bool {
+    at < 0 || strcmpi(&s[at as usize..], word) != 0
+}
+
+/// C `BSTRNCMPI(base, ptr, str, num)`.
+fn bstrncmpi(s: &[u8], at: isize, word: &[u8], n: usize) -> bool {
+    at < 0 || strncmpi(&s[at as usize..], word, n as i32) != 0
+}
+
+/// C `special_subjs[]`: words `makesingular()` leaves alone.
+const SPECIAL_SUBJS: [&[u8]; 11] = [
+    b"erinys",
+    b"manes",
+    b"Cyclops",
+    b"Hippocrates",
+    b"Pelias",
+    b"aklys",
+    b"amnesia",
+    b"detect monsters",
+    b"paralysis",
+    b"shape changers",
+    b"nemesis",
+];
+
+/// C `one_off[]`: word pairs that don't fit the formulas.
+const ONE_OFF: [(&[u8], &[u8]); 22] = [
+    (b"child", b"children"),
+    (b"cubus", b"cubi"),
+    (b"culus", b"culi"),
+    (b"Cyclops", b"Cyclopes"),
+    (b"djinni", b"djinn"),
+    (b"erinys", b"erinyes"),
+    (b"foot", b"feet"),
+    (b"fungus", b"fungi"),
+    (b"goose", b"geese"),
+    (b"knife", b"knives"),
+    (b"labrum", b"labra"),
+    (b"louse", b"lice"),
+    (b"mouse", b"mice"),
+    (b"mumak", b"mumakil"),
+    (b"nemesis", b"nemeses"),
+    (b"ovum", b"ova"),
+    (b"ox", b"oxen"),
+    (b"passerby", b"passersby"),
+    (b"rtex", b"rtices"),
+    (b"serum", b"sera"),
+    (b"staff", b"staves"),
+    (b"tooth", b"teeth"),
+];
+
+/// C `as_is[]`: words spelled the same in singular and plural, or left
+/// plural.
+const AS_IS: [&[u8]; 33] = [
+    b"boots",
+    b"shoes",
+    b"gloves",
+    b"lenses",
+    b"scales",
+    b"eyes",
+    b"gauntlets",
+    b"iron bars",
+    b"bison",
+    b"deer",
+    b"elk",
+    b"fish",
+    b"fowl",
+    b"tuna",
+    b"yaki",
+    b"-hai",
+    b"krill",
+    b"manes",
+    b"moose",
+    b"ninja",
+    b"sheep",
+    b"ronin",
+    b"roshi",
+    b"shito",
+    b"tengu",
+    b"ki-rin",
+    b"Nazgul",
+    b"gunyoki",
+    b"piranha",
+    b"samurai",
+    b"shuriken",
+    b"haggis",
+    b"Bordeaux",
+];
+
+/// Whether `basestr` ends in a "man" or "men" word that does not change
+/// between singular and plural.
+/// C: objnam.c:badman()
+fn badman(basestr: &[u8], to_plural: bool) -> bool {
+    const NO_MEN: [&[u8]; 36] = [
+        b"albu",
+        b"antihu",
+        b"anti",
+        b"ata",
+        b"auto",
+        b"bildungsro",
+        b"cai",
+        b"cay",
+        b"ceru",
+        b"corner",
+        b"decu",
+        b"des",
+        b"dura",
+        b"fir",
+        b"hanu",
+        b"het",
+        b"infrahu",
+        b"inhu",
+        b"nonhu",
+        b"otto",
+        b"out",
+        b"prehu",
+        b"protohu",
+        b"subhu",
+        b"superhu",
+        b"talis",
+        b"unhu",
+        b"sha",
+        b"hu",
+        b"un",
+        b"le",
+        b"re",
+        b"so",
+        b"to",
+        b"at",
+        b"a",
+    ];
+    const NO_MAN: [&[u8]; 31] = [
+        b"abdo", b"acu", b"agno", b"ceru", b"cogno", b"cycla", b"fleh", b"grava", b"hegu",
+        b"preno", b"sonar", b"speci", b"dai", b"exa", b"fla", b"sta", b"teg", b"tegu", b"vela",
+        b"da", b"hy", b"lu", b"no", b"nu", b"ra", b"ru", b"se", b"vi", b"ya", b"o", b"a",
+    ];
+    if basestr.len() < 4 {
+        return false;
+    }
+    let list: &[&[u8]] = if to_plural { &NO_MEN } else { &NO_MAN };
+    list.iter().any(|word| {
+        let spot = basestr.len() as isize - (word.len() as isize + 3);
+        !bstrncmpi(basestr, spot, word, word.len())
+            && (spot == 0 || basestr[spot as usize - 1] == b' ')
+    })
+}
+
+/// Singular or plural forms that the formulas get wrong; may change `s`,
+/// which ends at the end of the word being changed. True if decided.
+/// C: objnam.c:singplur_lookup()
+fn singplur_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[&[u8]]>) -> bool {
+    let end = s.len() as isize;
+    let baselen = s.len();
+    let ends = |s: &[u8], word: &[u8]| !bstrcmpi(s, end - word.len() as isize, word);
+    if AS_IS.iter().any(|w| ends(s, w)) || alt_as_is.is_some_and(|l| l.iter().any(|w| ends(s, w))) {
+        return true;
+    }
+    if baselen > 5 && ends(s, b"craft") {
+        return true;
+    }
+    if strcmpi(s, b"slice") == 0 || strcmpi(s, b"mongoose") == 0 {
+        if to_plural {
+            strcasecpy(s, baselen, b"s");
+        }
+        return true;
+    }
+    if to_plural
+        && baselen > 2
+        && strcmpi(&s[baselen - 2..], b"ox") == 0
+        && !(baselen > 5 && strcmpi(&s[baselen - 6..], b"muskox") == 0)
+    {
+        strcasecpy(s, baselen, b"es");
+        return true;
+    }
+    if to_plural {
+        if baselen > 2 && strcmpi(&s[baselen - 3..], b"man") == 0 && badman(s, true) {
+            strcasecpy(s, baselen, b"s");
+            return true;
+        }
+    } else if baselen > 2 && strcmpi(&s[baselen - 3..], b"men") == 0 && badman(s, false) {
+        return true;
+    }
+    for &(sing, plur) in &ONE_OFF {
+        let (same, other) = if to_plural {
+            (plur, sing)
+        } else {
+            (sing, plur)
+        };
+        if ends(s, same) {
+            return true;
+        }
+        if ends(s, other) {
+            strcasecpy(s, baselen - other.len(), same);
+            return true;
+        }
+    }
+    false
+}
+
+/// Where a compound phrase such as " of " starts in `s`.
+/// C: objnam.c:singplur_compound()
+fn singplur_compound(s: &[u8]) -> Option<usize> {
+    const COMPOUNDS: [&[u8]; 18] = [
+        b" of ",
+        b" labeled ",
+        b" called ",
+        b" named ",
+        b" above",
+        b" versus ",
+        b" from ",
+        b" in ",
+        b" on ",
+        b" a la ",
+        b" with",
+        b" de ",
+        b" d'",
+        b" du ",
+        b" au ",
+        b"-in-",
+        b"-at-",
+        b"",
+    ];
+    (0..s.len()).find(|&p| {
+        matches!(s[p], b' ' | b'-')
+            && COMPOUNDS[..17]
+                .iter()
+                .any(|c| strncmpi(&s[p..], c, c.len() as i32) == 0)
+    })
+}
+
+/// The singular of `oldstr`; for "foo of bar", only "foo" changes.
+/// C: objnam.c:makesingular()
+pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
+    let start = oldstr.iter().take_while(|&&c| c == b' ').count();
+    let oldstr = &oldstr[start..];
+    // C reports an empty string with impossible().
+    if oldstr.is_empty() {
+        return Vec::new();
+    }
+    // makeplural() of pronouns isn't reversible; force a singular one.
+    let pronoun: Option<&[u8]> = if strcmpi(b"they", oldstr) == 0 || strcmpi(b"them", oldstr) == 0 {
+        Some(b"it")
+    } else if strcmpi(b"their", oldstr) == 0 {
+        Some(b"its")
+    } else {
+        None
+    };
+    if let Some(pronoun) = pronoun {
+        let mut s = pronoun.to_vec();
+        if oldstr[0] == crate::hacklib::highc(oldstr[0]) {
+            s[0] = crate::hacklib::highc(s[0]);
+        }
+        return s;
+    }
+    let mut bp = oldstr.to_vec();
+    let excess = singplur_compound(&bp).map(|p| {
+        let excess = oldstr[p..].to_vec();
+        bp.truncate(p);
+        excess
+    });
+    'bottom: {
+        if singplur_lookup(&mut bp, false, Some(&SPECIAL_SUBJS)) {
+            break 'bottom;
+        }
+        let p = bp.len() as isize;
+        let at = |i: isize| lowc(bp[(p - i) as usize]);
+        if p >= 1 && at(1) == b's' {
+            if p >= 2 && at(2) == b'e' {
+                if p >= 3 && at(3) == b'i' {
+                    // "ies"
+                    let mins = !bstrcmpi(&bp, p - 7, b"cookies")
+                        || (!bstrcmpi(&bp, p - 4, b"pies")
+                            && (p - 4 == 0 || bp[(p - 5) as usize] == b' '))
+                        || (!bstrcmpi(&bp, p - 6, b"genies")
+                            && (p - 6 == 0 || bp[(p - 7) as usize] == b' '))
+                        || !bstrcmpi(&bp, p - 5, b"mbies")
+                        || !bstrcmpi(&bp, p - 5, b"yries");
+                    if !mins {
+                        strcasecpy(&mut bp, (p - 3) as usize, b"y");
+                        break 'bottom;
+                    }
+                } else {
+                    // Wolves, but f to ves isn't fully reversible.
+                    if p - 4 >= 0 && b"lraeiou".contains(&at(4)) && !bstrcmpi(&bp, p - 3, b"ves") {
+                        if bstrcmpi(&bp, p - 6, b"cloves") && bstrcmpi(&bp, p - 6, b"nerves") {
+                            strcasecpy(&mut bp, (p - 3) as usize, b"f");
+                            break 'bottom;
+                        }
+                    } else if [
+                        (4, &b"eses"[..]),
+                        (4, b"oxes"),
+                        (4, b"nxes"),
+                        (4, b"ches"),
+                        (4, b"uses"),
+                        (4, b"shes"),
+                        (4, b"sses"),
+                        (5, b"atoes"),
+                        (7, b"dingoes"),
+                        (7, b"Aleaxes"),
+                    ]
+                    .iter()
+                    .any(|&(n, w)| !bstrcmpi(&bp, p - n, w))
+                    {
+                        // Drop "es".
+                        bp.truncate((p - 2) as usize);
+                        break 'bottom;
+                    }
+                }
+            } else if !bstrcmpi(&bp, p - 2, b"us") {
+                // Lotus, fungus, but not tengus or hezrous.
+                if bstrcmpi(&bp, p - 6, b"tengus") && bstrcmpi(&bp, p - 7, b"hezrous") {
+                    break 'bottom;
+                }
+            } else if !bstrcmpi(&bp, p - 2, b"ss")
+                || !bstrcmpi(&bp, p - 5, b" lens")
+                || (p - 4 == 0 && strcmpi(&bp, b"lens") == 0)
+            {
+                break 'bottom;
+            }
+            // mins: drop "s".
+            bp.truncate((p - 1) as usize);
+        } else {
+            if !bstrcmpi(&bp, p - 3, b"men") && !badman(&bp, false) {
+                strcasecpy(&mut bp, (p - 2) as usize, b"an");
+                break 'bottom;
+            }
+            // matzot -> matzo, algae -> alga
+            if !bstrcmpi(&bp, p - 6, b"matzot")
+                || !bstrcmpi(&bp, p - 2, b"ae")
+                || !bstrcmpi(&bp, p - 4, b"eaux")
+            {
+                bp.truncate((p - 1) as usize);
+                break 'bottom;
+            }
+            // balactheria -> balactherium
+            if p - 4 >= 0
+                && strcmpi(&bp[(p - 2) as usize..], b"ia") == 0
+                && b"lr".contains(&at(3))
+                && at(4) == b'e'
+            {
+                strcasecpy(&mut bp, (p - 1) as usize, b"um");
+            }
+        }
+    }
+    if let Some(excess) = excess {
+        bp.extend_from_slice(&excess);
+    }
+    bp
+}
+
+/// Whether `basestr` ends in a "ch" word said with a k-sound, which takes
+/// "s" rather than "es".
+/// C: objnam.c:ch_ksound()
+fn ch_ksound(basestr: &[u8]) -> bool {
+    const CH_K: [&[u8]; 19] = [
+        b"monarch",
+        b"poch",
+        b"tech",
+        b"mech",
+        b"stomach",
+        b"psych",
+        b"amphibrach",
+        b"anarch",
+        b"atriarch",
+        b"azedarach",
+        b"broch",
+        b"gastrotrich",
+        b"isopach",
+        b"loch",
+        b"oligarch",
+        b"peritrich",
+        b"sandarach",
+        b"sumach",
+        b"symposiarch",
+    ];
+    basestr.len() >= 4
+        && CH_K
+            .iter()
+            .any(|w| !bstrcmpi(basestr, basestr.len() as isize - w.len() as isize, w))
+}
+
+/// The plural of `oldstr`; for "foo of bar", only "foo" changes.
+/// C: objnam.c:makeplural()
+pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
+    const VOWELS: &[u8] = b"aeiouAEIOU";
+    let start = oldstr.iter().take_while(|&&c| c == b' ').count();
+    let oldstr = &oldstr[start..];
+    // C reports an empty string with impossible().
+    if oldstr.is_empty() {
+        return b"s".to_vec();
+    }
+    // Pronouns; "her" and "it" are ambiguous.
+    const GENDERS: [(&[u8], &[u8], &[u8]); 3] = [
+        (b"he", b"him", b"his"),
+        (b"she", b"her", b"her"),
+        (b"it", b"it", b"its"),
+    ];
+    for (he, him, his) in GENDERS {
+        let plural: Option<&[u8]> = if strcmpi(he, oldstr) == 0 {
+            Some(b"they")
+        } else if strcmpi(him, oldstr) == 0 {
+            Some(b"them")
+        } else if strcmpi(his, oldstr) == 0 {
+            Some(b"their")
+        } else {
+            None
+        };
+        if let Some(plural) = plural {
+            let mut s = plural.to_vec();
+            if oldstr[0] == crate::hacklib::highc(oldstr[0]) {
+                s[0] = crate::hacklib::highc(s[0]);
+            }
+            return s;
+        }
+    }
+    let mut s = oldstr.to_vec();
+    // "pair of" stays.
+    if starts_with_ci(&s, b"pair of ") {
+        return s;
+    }
+    let excess = singplur_compound(&s).map(|spot| {
+        let excess = oldstr[spot..].to_vec();
+        s.truncate(spot);
+        excess
+    });
+    // Strip blanks from the end; spot is the last character.
+    while s.len() > 1 && s.last() == Some(&b' ') {
+        s.pop();
+    }
+    'bottom: {
+        let len = s.len();
+        let spot = len as isize - 1;
+        let ends = |s: &[u8], back: isize, word: &[u8]| {
+            spot - back >= 0 && strcmpi(&s[(spot - back) as usize..], word) == 0
+        };
+        // Single letters.
+        if len == 1 || !crate::hacklib::letter(s[spot as usize]) {
+            s.extend_from_slice(b"'s");
+            break 'bottom;
+        }
+        // Words that need no change.
+        const ALREADY_PLURAL: [&[u8]; 3] = [b"ae", b"eaux", b"matzot"];
+        if singplur_lookup(&mut s, true, Some(&ALREADY_PLURAL)) {
+            break 'bottom;
+        }
+        if (len == 2 && strcmpi(&s, b"ya") == 0) || (len >= 3 && ends(&s, 2, b" ya")) {
+            break 'bottom;
+        }
+        // man/men ("Wiped out all cavemen."), but not shamans or humans.
+        if len >= 3 && ends(&s, 2, b"man") && !badman(&s, true) {
+            strcasecpy(&mut s, len - 2, b"en");
+            break 'bottom;
+        }
+        if lowc(s[spot as usize]) == b'f' {
+            let lo_c = lowc(s[spot as usize - 1]);
+            if len >= 3 && ends(&s, 2, b"erf") {
+                // "nerf" and "serf" just take "s".
+            } else if b"lr".contains(&lo_c) || VOWELS.contains(&lo_c) {
+                strcasecpy(&mut s, len - 1, b"ves");
+                break 'bottom;
+            }
+        }
+        // ium/ia (mycelia, baluchitheria)
+        if len >= 3 && ends(&s, 2, b"ium") {
+            strcasecpy(&mut s, len - 3, b"ia");
+            break 'bottom;
+        }
+        // algae, larvae, hyphae
+        if (len >= 4 && ends(&s, 3, b"alga"))
+            || (len >= 5 && (ends(&s, 4, b"hypha") || ends(&s, 4, b"larva")))
+            || (len >= 6 && ends(&s, 5, b"amoeba"))
+            || (len >= 8 && ends(&s, 7, b"vertebra"))
+        {
+            strcasecpy(&mut s, len, b"e");
+            break 'bottom;
+        }
+        // fungus/fungi, but buses, lotuses, wumpuses
+        if len > 3
+            && ends(&s, 1, b"us")
+            && !((len >= 5 && ends(&s, 4, b"lotus")) || (len >= 6 && ends(&s, 5, b"wumpus")))
+        {
+            strcasecpy(&mut s, len - 2, b"i");
+            break 'bottom;
+        }
+        // sis/ses (nemesis)
+        if len >= 3 && ends(&s, 2, b"sis") {
+            strcasecpy(&mut s, len - 2, b"es");
+            break 'bottom;
+        }
+        // -eau/-eaux, but bureaus
+        if len >= 3 && ends(&s, 2, b"eau") && bstrcmpi(&s, spot - 5, b"bureau") {
+            strcasecpy(&mut s, len, b"x");
+            break 'bottom;
+        }
+        // matzoh/matzot
+        if len >= 6 && (ends(&s, 5, b"matzoh") || ends(&s, 5, b"matzah")) {
+            strcasecpy(&mut s, len - 2, b"ot");
+            break 'bottom;
+        }
+        if len >= 5 && (ends(&s, 4, b"matzo") || ends(&s, 4, b"matza")) {
+            strcasecpy(&mut s, len - 1, b"ot");
+            break 'bottom;
+        }
+        let lo_c = lowc(s[spot as usize]);
+        // codex/spadix/neocortex, but indexes
+        if len >= 5
+            && (ends(&s, 2, b"dex") || ends(&s, 2, b"dix") || ends(&s, 2, b"tex"))
+            && !ends(&s, 4, b"index")
+        {
+            strcasecpy(&mut s, len - 2, b"ices");
+            break 'bottom;
+        }
+        // Ends in z, x, s, ch, sh: add "es".
+        if b"zxs".contains(&lo_c)
+            || (len >= 2
+                && lo_c == b'h'
+                && b"cs".contains(&lowc(s[spot as usize - 1]))
+                && !(len >= 4 && lowc(s[spot as usize - 1]) == b'c' && ch_ksound(&s)))
+            || (len >= 4 && ends(&s, 2, b"ato"))
+            || (len >= 5 && ends(&s, 4, b"dingo"))
+        {
+            strcasecpy(&mut s, len, b"es");
+            break 'bottom;
+        }
+        // y after a consonant: "ies".
+        if lo_c == b'y' && !VOWELS.contains(&lowc(s[spot as usize - 1])) {
+            strcasecpy(&mut s, len - 1, b"ies");
+            break 'bottom;
+        }
+        strcasecpy(&mut s, len, b"s");
+    }
+    if let Some(excess) = excess {
+        s.extend_from_slice(&excess);
+    }
+    s
+}
+
+/// C `struct fruit`: a name the player or a bones file gave slime molds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Fruit {
+    pub fname: Vec<u8>,
+    /// C `fid`, kept in a slime mold's `spe`.
+    pub fid: i32,
+}
+
+/// Whether `u_str`, from the player, names `o_str`, from `objects[]`:
+/// ignoring case, spaces and hyphens, with some variant spellings and,
+/// with `retry_inverted`, "foo of bar" against "bar foo".
+/// C: objnam.c:wishymatch()
+pub fn wishymatch(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
+    const DETECT_SP: &[u8] = b"detect ";
+    const SP_DETECTION: &[u8] = b" detection";
+    let fuzzy = |a: &[u8], b: &[u8]| fuzzymatch(a, b, b" -", true);
+    if fuzzy(u_str, o_str) {
+        return true;
+    }
+    if retry_inverted {
+        let inverted = |s: &[u8], of: usize| {
+            let mut buf = s[of + 4..].to_vec();
+            buf.push(b' ');
+            buf.extend_from_slice(&s[..of]);
+            buf
+        };
+        match (strstri(u_str, b" of "), strstri(o_str, b" of ")) {
+            (Some(u_of), None) if fuzzy(&inverted(u_str, u_of), o_str) => return true,
+            (None, Some(o_of)) if fuzzy(u_str, &inverted(o_str, o_of)) => return true,
+            _ => {}
+        }
+    }
+    if o_str.starts_with(b"dwarvish ") {
+        if strncmpi(u_str, b"dwarven ", 8) == 0 {
+            return fuzzy(&u_str[8..], &o_str[9..]);
+        }
+    } else if o_str.starts_with(b"elven ") {
+        if strncmpi(u_str, b"elvish ", 7) == 0 {
+            return fuzzy(&u_str[7..], &o_str[6..]);
+        } else if strncmpi(u_str, b"elfin ", 6) == 0 {
+            return fuzzy(&u_str[6..], &o_str[6..]);
+        }
+    } else if strstri(o_str, b"helm").is_some() && strstri(u_str, b"helmet").is_some() {
+        let buf = crate::hacklib::strsubst(u_str, b"helmet", b"helm");
+        return wishymatch(&buf, o_str, true);
+    } else if strstri(o_str, b"gauntlets").is_some() && strstri(u_str, b"gloves").is_some() {
+        let buf = crate::hacklib::strsubst(u_str, b"gloves", b"gauntlets");
+        return wishymatch(&buf, o_str, true);
+    } else if o_str.starts_with(DETECT_SP) {
+        // "<foo> detection" against "detect <foo>"
+        if let Some(p) = strstri(u_str, SP_DETECTION)
+            && p + SP_DETECTION.len() == u_str.len()
+        {
+            let mut buf = DETECT_SP.to_vec();
+            buf.extend_from_slice(&u_str[..p]);
+            // "detect monster" -> "detect monsters"
+            if strcmpi(&u_str[..p], b"monster") == 0 {
+                buf.push(b's');
+            }
+            return fuzzy(&buf, o_str);
+        }
+    } else if strstri(o_str, SP_DETECTION).is_some() {
+        // "detect <foo>s" against "<foo> detection"
+        if strncmpi(u_str, DETECT_SP, DETECT_SP.len() as i32) == 0 {
+            let mut buf = makesingular(&u_str[DETECT_SP.len()..]);
+            buf.extend_from_slice(SP_DETECTION);
+            return fuzzy(&buf, o_str);
+        }
+    } else if strstri(o_str, b"ability").is_some() {
+        // "{potion(s),ring} of {gain,restore,sustain} abilities"
+        if let Some(p) = strstri(u_str, b"abilities")
+            && p + b"abilities".len() == u_str.len()
+        {
+            let mut buf = u_str[..p].to_vec();
+            buf.extend_from_slice(b"ability");
+            return fuzzy(&buf, o_str);
+        }
+    } else if o_str == b"aluminum" && strcmpi(u_str, b"aluminium") == 0 {
+        return fuzzy(&u_str[9..], &o_str[8..]);
+    }
+    false
+}
+
+/// C `BUFSZ`.
+const BUFSZ: usize = 256;
+/// Where C's three buffers sit in [`ReadObjNam::mem`]: the player's text,
+/// `globbuf` and `fruitbuf`.
+const BP_BUF: usize = 0;
+const GLOBBUF: usize = BUFSZ;
+const FRUITBUF: usize = 2 * BUFSZ;
+/// C `RANDOM_TIN` and the `contents` values.
+const RANDOM_TIN: i32 = -2;
+const TIN_UNDEFINED: i32 = 0;
+const TIN_EMPTY: i32 = 1;
+const TIN_SPINACH: i32 = 2;
+/// C `SPE_LIM`.
+const SPE_LIM: i32 = 99;
+/// C `WT_IRON_BALL_INCR`.
+const WT_IRON_BALL_INCR: u32 = 160;
+
+/// C `wrp[]` and `wrpsym[]`: class names and their classes.
+const WRP: [(&[u8], i8); 13] = [
+    (b"wand", WAND_CLASS),
+    (b"ring", RING_CLASS),
+    (b"potion", POTION_CLASS),
+    (b"scroll", SCROLL_CLASS),
+    (b"gem", GEM_CLASS),
+    (b"amulet", AMULET_CLASS),
+    (b"spellbook", SPBOOK_CLASS),
+    (b"spell book", SPBOOK_CLASS),
+    (b"weapon", WEAPON_CLASS),
+    (b"armor", ARMOR_CLASS),
+    (b"tool", TOOL_CLASS),
+    (b"food", FOOD_CLASS),
+    (b"comestible", FOOD_CLASS),
+];
+
+/// C `o_ranges[]`: wishable subranges of objects.
+const O_RANGES: [(&[u8], i8, i16, i16); 19] = [
+    (b"bag", TOOL_CLASS, SACK, BAG_OF_TRICKS),
+    (b"lamp", TOOL_CLASS, OIL_LAMP, MAGIC_LAMP),
+    (b"candle", TOOL_CLASS, TALLOW_CANDLE, WAX_CANDLE),
+    (b"horn", TOOL_CLASS, TOOLED_HORN, HORN_OF_PLENTY),
+    (b"shield", ARMOR_CLASS, SMALL_SHIELD, SHIELD_OF_REFLECTION),
+    (b"hat", ARMOR_CLASS, FEDORA, DUNCE_CAP),
+    (b"helm", ARMOR_CLASS, ELVEN_LEATHER_HELM, HELM_OF_TELEPATHY),
+    (
+        b"gloves",
+        ARMOR_CLASS,
+        LEATHER_GLOVES,
+        GAUNTLETS_OF_DEXTERITY,
+    ),
+    (
+        b"gauntlets",
+        ARMOR_CLASS,
+        LEATHER_GLOVES,
+        GAUNTLETS_OF_DEXTERITY,
+    ),
+    (b"boots", ARMOR_CLASS, LOW_BOOTS, LEVITATION_BOOTS),
+    (b"shoes", ARMOR_CLASS, LOW_BOOTS, IRON_SHOES),
+    (b"cloak", ARMOR_CLASS, MUMMY_WRAPPING, CLOAK_OF_DISPLACEMENT),
+    (b"shirt", ARMOR_CLASS, HAWAIIAN_SHIRT, T_SHIRT),
+    (
+        b"dragon scales",
+        ARMOR_CLASS,
+        GRAY_DRAGON_SCALES,
+        YELLOW_DRAGON_SCALES,
+    ),
+    (
+        b"dragon scale mail",
+        ARMOR_CLASS,
+        GRAY_DRAGON_SCALE_MAIL,
+        YELLOW_DRAGON_SCALE_MAIL,
+    ),
+    (b"sword", WEAPON_CLASS, SHORT_SWORD, KATANA),
+    (b"venom", VENOM_CLASS, BLINDING_VENOM, ACID_VENOM),
+    (b"gray stone", GEM_CLASS, LUCKSTONE, FLINT),
+    (b"grey stone", GEM_CLASS, LUCKSTONE, FLINT),
+];
+
+/// C `spellings[]`: alternate spellings.
+const SPELLINGS: [(&[u8], i16); 46] = [
+    (b"pickax", PICK_AXE),
+    (b"whip", BULLWHIP),
+    (b"saber", SILVER_SABER),
+    (b"silver sabre", SILVER_SABER),
+    (b"smooth shield", SHIELD_OF_REFLECTION),
+    (b"grey dragon scale mail", GRAY_DRAGON_SCALE_MAIL),
+    (b"grey dragon scales", GRAY_DRAGON_SCALES),
+    (b"iron ball", HEAVY_IRON_BALL),
+    (b"lantern", BRASS_LANTERN),
+    (b"mattock", DWARVISH_MATTOCK),
+    (b"amulet of poison resistance", AMULET_VERSUS_POISON),
+    (b"amulet of protection", AMULET_OF_GUARDING),
+    (b"amulet of telepathy", AMULET_OF_ESP),
+    (b"helm of esp", HELM_OF_TELEPATHY),
+    (b"gauntlets of ogre power", GAUNTLETS_OF_POWER),
+    (b"gauntlets of giant strength", GAUNTLETS_OF_POWER),
+    (b"elven chain mail", ELVEN_MITHRIL_COAT),
+    (b"silver shield", SHIELD_OF_REFLECTION),
+    (b"potion of sleep", POT_SLEEPING),
+    (b"scroll of recharging", SCR_CHARGING),
+    (b"recharging", SCR_CHARGING),
+    (b"stone", ROCK),
+    (b"camera", EXPENSIVE_CAMERA),
+    (b"tee shirt", T_SHIRT),
+    (b"can", TIN),
+    (b"can opener", TIN_OPENER),
+    (b"kelp", KELP_FROND),
+    (b"eucalyptus", EUCALYPTUS_LEAF),
+    (b"lembas", LEMBAS_WAFER),
+    (b"tripe", TRIPE_RATION),
+    (b"cookie", FORTUNE_COOKIE),
+    (b"pie", CREAM_PIE),
+    (b"huge meatball", ENORMOUS_MEATBALL),
+    (b"huge chunk of meat", ENORMOUS_MEATBALL),
+    (b"marker", MAGIC_MARKER),
+    (b"hook", GRAPPLING_HOOK),
+    (b"grappling iron", GRAPPLING_HOOK),
+    (b"grapnel", GRAPPLING_HOOK),
+    (b"grapple", GRAPPLING_HOOK),
+    (
+        b"protection from shape shifters",
+        RIN_PROTECTION_FROM_SHAPE_CHAN,
+    ),
+    (b"accuracy", RIN_INCREASE_ACCURACY),
+    (b"box", LARGE_BOX),
+    (b"luck stone", LUCKSTONE),
+    (b"load stone", LOADSTONE),
+    (b"touch stone", TOUCHSTONE),
+    (b"flintstone", FLINT),
+];
+
+/// C `Japanese_items[]`.
+const JAPANESE_ITEMS: [(i16, &[u8]); 13] = [
+    (SHORT_SWORD, b"wakizashi"),
+    (BROADSWORD, b"ninja-to"),
+    (FLAIL, b"nunchaku"),
+    (GLAIVE, b"naginata"),
+    (LOCK_PICK, b"osaku"),
+    (WOODEN_HARP, b"koto"),
+    (MAGIC_HARP, b"magic koto"),
+    (KNIFE, b"shito"),
+    (PLATE_MAIL, b"tanko"),
+    (HELMET, b"kabuto"),
+    (LEATHER_GLOVES, b"yugake"),
+    (FOOD_RATION, b"gunyoki"),
+    (POT_BOOZE, b"sake"),
+];
+
+/// What [`Game::readobjnam`] read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Wish {
+    /// An object.
+    Object(ObjectId),
+    /// No object matched (C null).
+    Nothing,
+    /// "nothing", "nil" or "none" (C `no_wish`).
+    NoWish,
+}
+
+/// How a parse step continues (C's `goto` targets).
+enum Next {
+    Fallthrough,
+    Srch,
+    Typfnd,
+    Return(Wish),
+    Any,
+    Wiztrap,
+    Retry,
+}
+
+/// C `struct _readobjnam_data`. C's `char *` fields are indices into
+/// [`ReadObjNam::mem`], which holds C's three buffers, so C's pointer
+/// comparisons and in-place edits carry over.
+struct ReadObjNam {
+    mem: Vec<u8>,
+    bp: usize,
+    origbp: usize,
+    oclass: i8,
+    un: Option<usize>,
+    dn: Option<usize>,
+    actualn: Option<usize>,
+    name: Option<usize>,
+    p: Option<usize>,
+    cnt: i32,
+    spe: i32,
+    spesgn: i32,
+    typ: i16,
+    very: i32,
+    rechrg: i32,
+    blessed: bool,
+    uncursed: bool,
+    iscursed: bool,
+    ispoisoned: bool,
+    isgreased: bool,
+    eroded: i32,
+    eroded2: i32,
+    erodeproof: bool,
+    locked: bool,
+    unlocked: bool,
+    broken: bool,
+    real: bool,
+    fake: bool,
+    halfeaten: bool,
+    mntmp: i16,
+    contents: i32,
+    islit: bool,
+    unlabeled: bool,
+    ishistoric: bool,
+    isdiluted: bool,
+    trapped: i32,
+    tvariety: i32,
+    mgend: i32,
+    wetness: i32,
+    gsize: i32,
+    ftype: i32,
+}
+
+impl ReadObjNam {
+    /// The C string at `at`.
+    fn s(&self, at: usize) -> &[u8] {
+        let end = self.mem[at..]
+            .iter()
+            .position(|&c| c == 0)
+            .expect("NUL-terminated");
+        &self.mem[at..at + end]
+    }
+
+    /// C `eos()` of the string at `at`.
+    fn eos(&self, at: usize) -> usize {
+        at + self.s(at).len()
+    }
+
+    fn strstri(&self, at: usize, sub: &[u8]) -> Option<usize> {
+        strstri(self.s(at), sub).map(|i| at + i)
+    }
+
+    /// C `BSTRCMPI(bp, ptr, word)` for a `ptr` given as an index.
+    fn bstrcmpi(&self, ptr: isize, word: &[u8]) -> bool {
+        ptr < self.bp as isize || strcmpi(self.s(ptr as usize), word) != 0
+    }
+
+    /// Writes `src` and a NUL at `at`.
+    fn strcpy(&mut self, at: usize, src: &[u8]) {
+        self.mem[at..at + src.len()].copy_from_slice(src);
+        self.mem[at + src.len()] = 0;
+    }
+
+    /// C `atoi()` at `at`.
+    fn atoi(&self, at: usize) -> i32 {
+        let s = self.s(at);
+        let (neg, digits) = match s.first() {
+            Some(b'-') => (true, &s[1..]),
+            Some(b'+') => (false, &s[1..]),
+            _ => (false, s),
+        };
+        let n = digits
+            .iter()
+            .take_while(|c| digit(**c))
+            .fold(0i32, |n, &c| {
+                n.wrapping_mul(10).wrapping_add(i32::from(c - b'0'))
+            });
+        if neg { -n } else { n }
+    }
+}
+
+/// C `strncmpi(s, word, strlen(word))`, as `!strncmpi(...)`.
+fn starts_with_ci(s: &[u8], word: &[u8]) -> bool {
+    strncmpi(s, word, word.len() as i32) == 0
+}
+
+impl Game {
+    /// The object type named `name` in class `oclass` (any class if 0),
+    /// chosen by probability among the matches; `xtra_prob` is added to
+    /// each one's chance. `STRANGE_OBJECT` if none.
+    ///
+    /// C also matches names the hero has called object types, which the
+    /// port does not keep yet.
+    /// C: objnam.c:rnd_otyp_by_namedesc()
+    pub fn rnd_otyp_by_namedesc(&mut self, name: &[u8], oclass: i8, xtra_prob: i32) -> i16 {
+        if name.is_empty() {
+            return STRANGE_OBJECT;
+        }
+        let check_of = strstri(name, b" of ").is_none();
+        let (lo, hi) = if oclass != 0 {
+            (
+                self.objects.bases[oclass as usize],
+                self.objects.bases[oclass as usize + 1] - 1,
+            )
+        } else {
+            (MAXOCLASSES as i32, NUM_OBJECTS as i32 - 1)
+        };
+        let partial = |zn: &str| {
+            check_of
+                && strstri(zn.as_bytes(), b" of ")
+                    .is_some_and(|of| wishymatch(name, &zn.as_bytes()[of + 4..], false))
+        };
+        let mut validobjs = Vec::new();
+        let mut maxprob = 0;
+        for i in lo..=hi {
+            let Some(zn) = self.objects.classes[i as usize].name else {
+                continue;
+            };
+            let descr = self.objects.description(i as usize);
+            let i16_ = i as i16;
+            if wishymatch(name, zn.as_bytes(), true)
+                || (i16_ != BELL_OF_OPENING
+                    && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&i16_)
+                    && partial(zn))
+                || descr.is_some_and(|d| wishymatch(name, d.as_bytes(), false))
+                || descr.is_some_and(partial)
+            {
+                validobjs.push(i16_);
+                maxprob += i32::from(self.objects.classes[i as usize].prob) + xtra_prob;
+            }
+        }
+        if !validobjs.is_empty() && maxprob != 0 {
+            let mut prob = self.rng.rn2(maxprob);
+            let mut i = 0;
+            while i < validobjs.len() - 1 {
+                prob -= i32::from(self.objects.classes[validobjs[i] as usize].prob) + xtra_prob;
+                if prob < 0 {
+                    break;
+                }
+                i += 1;
+            }
+            return validobjs[i];
+        }
+        STRANGE_OBJECT
+    }
+
+    /// The object a player names, as when wishing; `None` text makes a
+    /// random object. Errors name C paths that are not ported yet.
+    ///
+    /// C reads the hero's luck (`Luck`), which the port does not keep yet:
+    /// it is 0 until play changes it.
+    /// C: objnam.c:readobjnam()
+    /// C: objnam.c:readobjnam_init()
+    pub fn readobjnam(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {
+        let mut d = ReadObjNam {
+            mem: vec![0; 3 * BUFSZ],
+            bp: BP_BUF,
+            origbp: BP_BUF,
+            oclass: 0,
+            un: None,
+            dn: None,
+            actualn: None,
+            name: None,
+            p: None,
+            cnt: 0,
+            spe: 0,
+            spesgn: 0,
+            typ: 0,
+            very: 0,
+            rechrg: 0,
+            blessed: false,
+            uncursed: false,
+            iscursed: false,
+            ispoisoned: false,
+            isgreased: false,
+            eroded: 0,
+            eroded2: 0,
+            erodeproof: false,
+            locked: false,
+            unlocked: false,
+            broken: false,
+            real: false,
+            fake: false,
+            halfeaten: false,
+            mntmp: NON_PM,
+            contents: TIN_UNDEFINED,
+            islit: false,
+            unlabeled: false,
+            ishistoric: false,
+            isdiluted: false,
+            trapped: 0,
+            tvariety: RANDOM_TIN,
+            mgend: -1,
+            wetness: 0,
+            gsize: 0,
+            ftype: self.context.current_fruit,
+        };
+        let mut next = match text {
+            None => Next::Any,
+            Some(text) => {
+                let text = crate::hacklib::mungspaces(text);
+                let text = &text[..text.len().min(BUFSZ - 1)];
+                if [&b"nothing"[..], b"nil", b"none"]
+                    .iter()
+                    .any(|w| strcmpi(text, w) == 0)
+                {
+                    return Ok(Wish::NoWish);
+                }
+                d.strcpy(BP_BUF, text);
+                d.strcpy(FRUITBUF, text);
+                if self.readobjnam_preparse(&mut d) {
+                    Next::Any
+                } else {
+                    if d.cnt == 0 {
+                        // 2 if makesingular() changes the string.
+                        d.cnt = 1;
+                    }
+                    readobjnam_parse_charges(&mut d);
+                    self.readobjnam_postparse1(&mut d)?
+                }
+            }
+        };
+        loop {
+            next = match next {
+                Next::Fallthrough | Next::Retry => match self.readobjnam_postparse2(&mut d) {
+                    Next::Fallthrough => Next::Srch,
+                    other => other,
+                },
+                Next::Srch => match self.readobjnam_postparse3(&mut d)? {
+                    Next::Fallthrough => Next::Wiztrap,
+                    other => other,
+                },
+                Next::Wiztrap => {
+                    if self.wizard && d.oclass == 0 {
+                        return Err("wizard-mode terrain wishes are not ported yet");
+                    }
+                    if d.oclass == 0 && d.typ == 0 {
+                        let bp = d.s(d.bp);
+                        if starts_with_ci(bp, b"polearm") || starts_with_ci(bp, b"hammer") {
+                            return Err("rnd_otyp_by_wpnskill() is not ported yet");
+                        }
+                    }
+                    if d.oclass == 0 {
+                        return Ok(Wish::Nothing);
+                    }
+                    Next::Any
+                }
+                Next::Any => {
+                    if d.oclass == 0 {
+                        d.oclass = WRP[self.rng.rn2(WRP.len() as i32) as usize].1;
+                    }
+                    break;
+                }
+                Next::Typfnd => break,
+                Next::Return(wish) => return Ok(wish),
+            };
+        }
+        self.readobjnam_typfnd(&mut d)
+    }
+
+    /// C: objnam.c:readobjnam_preparse()
+    fn readobjnam_preparse(&mut self, d: &mut ReadObjNam) -> bool {
+        let mut save_bp = None;
+        let mut res = true;
+        loop {
+            let bp = d.s(d.bp).to_vec();
+            if bp.is_empty() {
+                break;
+            }
+            res = false;
+            let is = |w: &[u8]| starts_with_ci(&bp, w);
+            // C sets `l` to the length of the word it matched.
+            let l = std::cell::Cell::new(0);
+            let pick = |words: &[&[u8]]| {
+                words
+                    .iter()
+                    .find(|w| is(w))
+                    .map(|w| l.set(w.len()))
+                    .is_some()
+            };
+            if pick(&[b"an ", b"a "]) {
+                d.cnt = 1;
+            } else if pick(&[b"the "]) {
+            } else if d.cnt == 0 && digit(bp[0]) && bp != b"0" {
+                d.cnt = d.atoi(d.bp);
+                while digit(d.mem[d.bp]) {
+                    d.bp += 1;
+                }
+                while d.mem[d.bp] == b' ' {
+                    d.bp += 1;
+                }
+                l.set(0);
+            } else if bp[0] == b'+' || bp[0] == b'-' {
+                d.spesgn = if bp[0] == b'+' { 1 } else { -1 };
+                d.bp += 1;
+                d.spe = d.atoi(d.bp);
+                while digit(d.mem[d.bp]) {
+                    d.bp += 1;
+                }
+                while d.mem[d.bp] == b' ' {
+                    d.bp += 1;
+                }
+                l.set(0);
+            } else if pick(&[b"blessed ", b"holy "]) {
+                (d.blessed, d.uncursed, d.iscursed) = (true, false, false);
+            } else if pick(&[b"cursed ", b"unholy "]) {
+                (d.iscursed, d.blessed, d.uncursed) = (true, false, false);
+            } else if pick(&[b"uncursed "]) {
+                (d.uncursed, d.blessed, d.iscursed) = (true, false, false);
+            } else if pick(&[
+                b"rustproof ",
+                b"erodeproof ",
+                b"corrodeproof ",
+                b"fixed ",
+                b"fireproof ",
+                b"rotproof ",
+                b"tempered ",
+                b"crackproof ",
+            ]) {
+                d.erodeproof = true;
+            } else if pick(&[b"lit ", b"burning "]) {
+                d.islit = true;
+            } else if pick(&[b"unlit ", b"extinguished "]) {
+                d.islit = false;
+            } else if pick(&[b"moist ", b"wet "]) {
+                // Only towels can be wet.
+                d.wetness = if is(b"wet ") {
+                    3 + self.rng.rn2(3)
+                } else {
+                    self.rng.rnd(2)
+                };
+            } else if pick(&[b"unlabeled ", b"unlabelled ", b"blank "]) {
+                d.unlabeled = true;
+            } else if pick(&[b"poisoned "]) {
+                d.ispoisoned = true;
+            } else if pick(&[b"trapped "]) {
+                // Honored only in wizard mode.
+                d.trapped = i32::from(self.wizard);
+            } else if pick(&[b"untrapped "]) {
+                d.trapped = 2;
+            } else if pick(&[b"locked "]) {
+                (d.locked, d.unlocked, d.broken) = (true, false, false);
+            } else if pick(&[b"unlocked "]) {
+                (d.unlocked, d.locked, d.broken) = (true, false, false);
+            } else if pick(&[b"broken "]) {
+                (d.broken, d.locked, d.unlocked) = (true, false, false);
+            } else if pick(&[b"open ", b"closed "]) {
+                // Wizard-mode door states; both clear the lock states.
+                (d.locked, d.broken) = (false, false);
+            } else if pick(&[b"doorless "]) {
+                (d.locked, d.unlocked, d.broken) = (false, false, false);
+            } else if pick(&[b"looted ", b"disturbed "]) {
+                // Wizard-mode furniture only.
+            } else if pick(&[b"greased "]) {
+                d.isgreased = true;
+            } else if pick(&[b"zombifying "]) {
+                // Only for corpses, which need a monster type.
+            } else if pick(&[b"very "]) {
+                d.very = 1;
+            } else if pick(&[b"thoroughly "]) {
+                d.very = 2;
+            } else if pick(&[b"rusty ", b"rusted ", b"burnt ", b"burned ", b"cracked "]) {
+                d.eroded = 1 + d.very;
+                d.very = 0;
+            } else if pick(&[b"corroded ", b"rotted "]) {
+                d.eroded2 = 1 + d.very;
+                d.very = 0;
+            } else if pick(&[b"partly eaten ", b"partially eaten "]) {
+                d.halfeaten = true;
+            } else if pick(&[b"historic "]) {
+                d.ishistoric = true;
+            } else if pick(&[b"diluted "]) {
+                d.isdiluted = true;
+            } else if pick(&[b"empty "]) {
+                d.contents = TIN_EMPTY;
+            } else if pick(&[b"small "]) {
+                // Part of a monster name unless it is about a glob.
+                if !starts_with_ci(&bp[l.get()..], b"glob")
+                    && strstri(&bp[l.get()..], b" glob").is_none()
+                {
+                    break;
+                }
+                d.gsize = 1;
+            } else if pick(&[b"medium "]) {
+                d.gsize = 2;
+            } else if pick(&[b"large "]) {
+                if !starts_with_ci(&bp[l.get()..], b"glob")
+                    && strstri(&bp[l.get()..], b" glob").is_none()
+                {
+                    break;
+                }
+                d.gsize = if d.very != 1 { 3 } else { 4 };
+            } else if pick(&[b"real "]) {
+                d.real = true;
+            } else if pick(&[b"fake "]) {
+                (d.fake, d.real) = (true, false);
+            } else if pick(&[b"female ", b"male ", b"neuter "]) {
+                d.mgend = if is(b"female ") {
+                    FEMALE
+                } else if is(b"male ") {
+                    MALE
+                } else {
+                    NEUTRAL
+                };
+                if save_bp.is_some() {
+                    // Remove it from after "corpse/statue/figurine of".
+                    let word = &bp[..l.get()];
+                    let rest = crate::hacklib::strsubst(&bp, word, b"");
+                    d.strcpy(d.bp, &rest);
+                    l.set(0);
+                }
+            } else if (pick(&[b"corpse ", b"statue "]) || pick(&[b"figurine "]))
+                && starts_with_ci(&bp[l.get()..], b"of ")
+            {
+                // Skip "statue of [a ]" to read gender words after it.
+                save_bp = Some(d.bp);
+                l.set(l.get() + 3);
+                for article in [&b"a "[..], b"an ", b"the "] {
+                    if starts_with_ci(&bp[l.get()..], article) {
+                        l.set(l.get() + article.len());
+                        break;
+                    }
+                }
+            } else {
+                break;
+            }
+            d.bp += l.get();
+        }
+        if let Some(save_bp) = save_bp {
+            d.bp = save_bp;
+        }
+        res
+    }
+
+    /// C: objnam.c:readobjnam_postparse1()
+    fn readobjnam_postparse1(&mut self, d: &mut ReadObjNam) -> Result<Next, &'static str> {
+        d.p = d.strstri(d.bp, b" named ");
+        if let Some(p) = d.p {
+            d.mem[p] = 0;
+            d.name = Some(p + 7);
+        }
+        d.p = d.strstri(d.bp, b" called ");
+        if let Some(p) = d.p {
+            d.mem[p] = 0;
+            d.un = Some(p + 8);
+            // "helmet called telepathy" is not "helmet" (a specific type)
+            if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.bp), r.0) == 0) {
+                d.oclass = r.1;
+                return Ok(Next::Srch);
+            }
+        }
+        d.p = d.strstri(d.bp, b" labeled ");
+        if let Some(p) = d.p {
+            d.mem[p] = 0;
+            d.dn = Some(p + 9);
+        } else {
+            d.p = d.strstri(d.bp, b" labelled ");
+            if let Some(p) = d.p {
+                d.mem[p] = 0;
+                d.dn = Some(p + 10);
+            }
+        }
+        d.p = d.strstri(d.bp, b" of spinach");
+        if let Some(p) = d.p {
+            d.mem[p] = 0;
+            d.contents = TIN_SPINACH;
+        }
+        let yendor = self
+            .objects
+            .description(AMULET_OF_YENDOR as usize)
+            .expect("the Amulet has a description");
+        d.p = d.strstri(d.bp, yendor.as_bytes());
+        if let Some(p) = d.p
+            && (p == d.bp || d.mem[p - 1] == b' ')
+        {
+            let mut s = d.bp;
+            for prefix in [&b"cheap "[..], b"plastic ", b"imitation "] {
+                if starts_with_ci(d.s(s), prefix) {
+                    d.fake = true;
+                    s += prefix.len();
+                }
+            }
+            d.real = !d.fake;
+            d.typ = if d.real {
+                AMULET_OF_YENDOR
+            } else {
+                FAKE_AMULET_OF_YENDOR
+            };
+            return Ok(Next::Typfnd);
+        }
+        // Skip "pair of", "pairs of", "set of" and "sets of".
+        if starts_with_ci(d.s(d.bp), b"pair of ") {
+            d.bp += 8;
+            d.cnt *= 2;
+        } else if starts_with_ci(d.s(d.bp), b"pairs of ") {
+            d.bp += 9;
+            if d.cnt > 1 {
+                d.cnt *= 2;
+            }
+        } else if starts_with_ci(d.s(d.bp), b"set of ") {
+            d.bp += 7;
+        } else if starts_with_ci(d.s(d.bp), b"sets of ") {
+            d.bp += 8;
+        }
+        // Pudding globs, which must not be read as corpses.
+        let i = d.s(d.bp).len() as isize;
+        let bp = d.bp as isize;
+        d.p = None;
+        let mut globs = strcmpi(d.s(d.bp), b"glob") == 0
+            || !d.bstrcmpi(bp + i - 5, b" glob")
+            || strcmpi(d.s(d.bp), b"globs") == 0
+            || !d.bstrcmpi(bp + i - 6, b" globs");
+        if !globs {
+            d.p = d
+                .strstri(d.bp, b"glob of ")
+                .or_else(|| d.strstri(d.bp, b"globs of "));
+            globs = d.p.is_some();
+        }
+        if globs {
+            let monster = match d.p {
+                None => d.s(d.bp).to_vec(),
+                Some(p) => {
+                    let of = d.strstri(p, b" of ").expect("found above");
+                    d.s(of + 4).to_vec()
+                }
+            };
+            d.mntmp = crate::mondata::name_to_mon(&String::from_utf8_lossy(&monster), None);
+            if d.mntmp == NON_PM {
+                d.mntmp = self.rng.rn1(
+                    i32::from(PM_BLACK_PUDDING - PM_GRAY_OOZE),
+                    i32::from(PM_GRAY_OOZE),
+                ) as i16;
+            }
+            if d.cnt < 2 && d.strstri(d.bp, b"globs").is_some() {
+                d.cnt = 2;
+            }
+            let name = self.monsters[d.mntmp as usize].names[NEUTRAL as usize]
+                .expect("every monster has a neuter name");
+            let glob = format!("glob of {name}");
+            d.strcpy(GLOBBUF, glob.as_bytes());
+            d.bp = GLOBBUF;
+            d.mntmp = NON_PM;
+            d.oclass = FOOD_CLASS;
+            d.actualn = Some(d.bp);
+            d.dn = None;
+            return Ok(Next::Srch);
+        }
+        // Find a monster type using "of" (figurine of an orc, tin of orc
+        // meat), but not in wands, spellbooks, gauntlets and fingers.
+        if [
+            &b"wand "[..],
+            b"spellbook ",
+            b"gauntlets ",
+            b"gloves ",
+            b"finger ",
+        ]
+        .iter()
+        .all(|w| d.strstri(d.bp, w).is_none())
+        {
+            d.p = d.strstri(d.bp, b"tin of ");
+            if let Some(p) = d.p {
+                if strcmpi(d.s(p + 7), b"spinach") == 0 {
+                    d.contents = TIN_SPINACH;
+                    d.mntmp = NON_PM;
+                } else {
+                    return Err("tins of a monster (tin_variety_txt()) are not ported yet");
+                }
+                d.typ = TIN;
+                return Ok(Next::Typfnd);
+            } else if let Some(p) = {
+                d.p = d.strstri(d.bp, b" of ");
+                d.p
+            } {
+                let name = String::from_utf8_lossy(d.s(p + 4)).into_owned();
+                d.mntmp = crate::mondata::name_to_mon(&name, Some(&mut d.mgend));
+                if d.mntmp >= LOW_PM {
+                    d.mem[p] = 0;
+                }
+            }
+        }
+        // Find a monster type without "of" (red dragon scale mail, yeti corpse).
+        let bp = d.s(d.bp);
+        if ![
+            &b"samurai sword"[..],
+            b"wizard lock",
+            b"death wand",
+            b"master key",
+            b"ninja-to",
+            b"magenta",
+        ]
+        .iter()
+        .any(|w| starts_with_ci(bp, w))
+            && d.mntmp < LOW_PM
+            && bp.len() > 2
+        {
+            let name = String::from_utf8_lossy(bp).into_owned();
+            let (mntmp, rest) = crate::mondata::name_to_monplus(&name, Some(&mut d.mgend));
+            d.mntmp = mntmp;
+            if mntmp >= LOW_PM {
+                let obp = d.bp;
+                d.bp += rest.unwrap_or(0);
+                let rest = d.s(d.bp);
+                if rest.first() == Some(&b' ') {
+                    d.bp += 1;
+                } else if starts_with_ci(rest, b"s ")
+                    || (d.bp > d.origbp && starts_with_ci(d.s(d.bp - 1), b"s' "))
+                {
+                    d.bp += 2;
+                } else if starts_with_ci(rest, b"es ") || starts_with_ci(rest, b"'s ") {
+                    d.bp += 3;
+                } else if rest.is_empty()
+                    && d.actualn.is_none()
+                    && d.dn.is_none()
+                    && d.un.is_none()
+                    && d.oclass == 0
+                {
+                    // No referent; they don't really mean a monster type.
+                    d.bp = obp;
+                    d.mntmp = NON_PM;
+                }
+            }
+        }
+        // First change to singular if necessary.
+        let bp = d.s(d.bp).to_vec();
+        if !bp.is_empty() && strcmpi(&bp, b"tricks") != 0 && strcmpi(&bp, b"clothes") != 0 {
+            let sng = makesingular(&bp);
+            if bp != sng {
+                if d.cnt == 1 {
+                    d.cnt = 2;
+                }
+                d.strcpy(d.bp, &sng);
+            }
+        }
+        // Alternate spellings (pick-ax, silver sabre, &c).
+        if let Some(&(_, ob)) = SPELLINGS
+            .iter()
+            .find(|(sp, _)| wishymatch(d.s(d.bp), sp, true))
+        {
+            d.typ = ob;
+            return Ok(Next::Typfnd);
+        }
+        if starts_with_ci(d.s(d.bp), b"grey spell") {
+            d.mem[d.bp + 2] = b'a';
+        }
+        d.p = d.strstri(d.bp, b"armour");
+        if let Some(p) = d.p {
+            // Drop the "u"; C leaves `p` at the new end.
+            let rest = d.s(p + 5).to_vec();
+            d.strcpy(p + 4, &rest);
+            d.p = Some(d.eos(p));
+        }
+        // Dragon scales; assumes the order of dragons.
+        if strcmpi(d.s(d.bp), b"scales") == 0
+            && (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&d.mntmp)
+        {
+            d.typ = GRAY_DRAGON_SCALES + d.mntmp - PM_GRAY_DRAGON;
+            d.mntmp = NON_PM;
+            return Ok(Next::Typfnd);
+        }
+        let p = d.eos(d.bp);
+        d.p = Some(p);
+        let p = p as isize;
+        if !d.bstrcmpi(p - 10, b"holy water") {
+            if p - 12 >= d.bp as isize && starts_with_ci(d.s((p - 12) as usize), b"un") {
+                (d.iscursed, d.blessed, d.uncursed) = (true, false, false);
+            } else {
+                (d.blessed, d.iscursed, d.uncursed) = (true, false, false);
+            }
+            d.typ = POT_WATER;
+            return Ok(Next::Typfnd);
+        }
+        // "paperback" or "paperback book", but not "paperback spellbook".
+        if starts_with_ci(d.s(d.bp), b"paperback") {
+            let rest = d.s(d.bp + 9);
+            if rest.is_empty() || starts_with_ci(rest, b" book") {
+                d.typ = SPE_NOVEL;
+                return Ok(Next::Typfnd);
+            }
+            return Ok(Next::Return(Wish::Nothing));
+        }
+        if d.unlabeled && !d.bstrcmpi(p - 6, b"scroll") {
+            d.typ = SCR_BLANK_PAPER;
+            return Ok(Next::Typfnd);
+        }
+        if d.unlabeled && !d.bstrcmpi(p - 9, b"spellbook") {
+            d.typ = SPE_BLANK_PAPER;
+            return Ok(Next::Typfnd);
+        }
+        // Food rather than the color of a gem, potion or spellbook.
+        if !d.bstrcmpi(p - 6, b"orange") && d.mntmp == NON_PM {
+            d.typ = ORANGE;
+            return Ok(Next::Typfnd);
+        }
+        let bp = d.s(d.bp);
+        if !d.bstrcmpi(p - 10, b"gold piece")
+            || !d.bstrcmpi(p - 7, b"zorkmid")
+            || strcmpi(bp, b"gold") == 0
+            || strcmpi(bp, b"money") == 0
+            || strcmpi(bp, b"coin") == 0
+            || bp.first() == Some(&b'$')
+        {
+            if d.cnt > 5000 && !self.wizard {
+                d.cnt = 5000;
+            } else if d.cnt < 1 {
+                d.cnt = 1;
+            }
+            let otmp = self.mksobj(GOLD_PIECE, false, false);
+            self.objs.get_mut(otmp).quan = i64::from(d.cnt);
+            self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+            return Ok(Next::Return(Wish::Object(otmp)));
+        }
+        // A single-character class ("/" for wand, &c).
+        if bp.len() == 1 {
+            let i = crate::lua::obj::def_char_to_objclass(bp[0] as i8);
+            if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.wizard) {
+                d.oclass = i;
+                return Ok(Next::Any);
+            }
+        }
+        // Class names: "XXXXX potion", "scroll of XXXXX"; avoid false hits
+        // such as rings for "ring mail".
+        if ![
+            &b"enchant "[..],
+            b"destroy ",
+            b"detect food",
+            b"food detection",
+            b"ring mail",
+            b"studded leather armor",
+            b"leather armor",
+            b"tooled horn",
+            b"food ration",
+            b"meat ring",
+        ]
+        .iter()
+        .any(|w| starts_with_ci(bp, w))
+        {
+            for &(wrp, sym) in &WRP {
+                let j = wrp.len();
+                // "<class> [ of ] something"
+                if starts_with_ci(d.s(d.bp), wrp) {
+                    d.oclass = sym;
+                    if sym != AMULET_CLASS {
+                        d.bp += j;
+                        if starts_with_ci(d.s(d.bp), b" of ") {
+                            d.actualn = Some(d.bp + 4);
+                        }
+                    } else {
+                        d.actualn = Some(d.bp);
+                    }
+                    return Ok(Next::Srch);
+                }
+                // "something <class>"
+                let p = d.p.expect("set above");
+                if !d.bstrcmpi(p as isize - j as isize, wrp) {
+                    d.oclass = sym;
+                    if sym != AMULET_CLASS {
+                        let p = p - j;
+                        d.p = Some(p);
+                        d.mem[p] = 0;
+                        if p > d.bp && d.mem[p - 1] == b' ' {
+                            d.mem[p - 1] = 0;
+                        }
+                    } else {
+                        if starts_with_ci(d.s(d.bp), b"versus poison ") {
+                            d.typ = AMULET_VERSUS_POISON;
+                            return Ok(Next::Typfnd);
+                        }
+                        // "<shape> amulet"
+                        let bp = d.s(d.bp);
+                        let mut l = bp.len() as isize - j as isize;
+                        if l > 0 && bp[(l - 1) as usize] == b' ' {
+                            l -= 1;
+                        }
+                        let amubuf =
+                            crate::hacklib::copynchars(bp, l.min(BUFSZ as isize - 1) as i32);
+                        let k = self.rnd_otyp_by_namedesc(&amubuf, AMULET_CLASS, 0);
+                        if k != STRANGE_OBJECT {
+                            d.typ = k;
+                            return Ok(Next::Typfnd);
+                        }
+                    }
+                    d.actualn = Some(d.bp);
+                    d.dn = Some(d.bp);
+                    return Ok(Next::Srch);
+                }
+            }
+        }
+        if self.wizard && (starts_with_ci(d.s(d.bp), b"bear") || starts_with_ci(d.s(d.bp), b"land"))
+        {
+            return Err("wizard-mode trap wishes are not ported yet");
+        }
+        Ok(Next::Fallthrough)
+    }
+
+    /// C: objnam.c:readobjnam_postparse2()
+    fn readobjnam_postparse2(&mut self, d: &mut ReadObjNam) -> Next {
+        // "grey stone" must come before general "stone".
+        if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.bp), r.0) == 0) {
+            d.typ = self.rnd_class(r.2, r.3);
+            return Next::Typfnd;
+        }
+        let p = d.p.expect("set by postparse1") as isize;
+        if !d.bstrcmpi(p - 6, b" stone") || !d.bstrcmpi(p - 4, b" gem") {
+            let cut = if strcmpi(d.s((p - 4) as usize), b" gem") == 0 {
+                4
+            } else {
+                6
+            };
+            d.mem[(p - cut) as usize] = 0;
+            d.oclass = GEM_CLASS;
+            d.dn = Some(d.bp);
+            d.actualn = Some(d.bp);
+            return Next::Srch;
+        } else if strcmpi(d.s(d.bp), b"looking glass") == 0 {
+            // Avoid a false hit on "* glass".
+        } else if !d.bstrcmpi(p - 6, b" glass") || strcmpi(d.s(d.bp), b"glass") == 0 {
+            let mut s = d.bp;
+            // "broken glass" doesn't exist.
+            if d.broken || d.strstri(s, b"broken").is_some() {
+                return Next::Return(Wish::Nothing);
+            }
+            for prefix in [&b"worthless "[..], b"piece of "] {
+                if starts_with_ci(d.s(s), prefix) {
+                    s += prefix.len();
+                }
+            }
+            if starts_with_ci(d.s(s), b"colored ") {
+                s += 8;
+            } else if starts_with_ci(d.s(s), b"coloured ") {
+                s += 9;
+            }
+            if strcmpi(d.s(s), b"glass") == 0 {
+                // A random color, of 9.
+                d.typ = FIRST_GLASS_GEM
+                    + self
+                        .rng
+                        .rn2(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1))
+                        as i16;
+                if self.objects.classes[d.typ as usize].class == GEM_CLASS {
+                    return Next::Typfnd;
+                }
+                d.typ = 0;
+            } else {
+                let mut tbuf = b"worthless piece of ".to_vec();
+                tbuf.extend_from_slice(d.s(s));
+                d.strcpy(d.bp, &tbuf);
+            }
+        }
+        d.actualn = Some(d.bp);
+        if d.dn.is_none() {
+            d.dn = d.actualn;
+        }
+        Next::Fallthrough
+    }
+
+    /// C: objnam.c:readobjnam_postparse3()
+    fn readobjnam_postparse3(&mut self, d: &mut ReadObjNam) -> Result<Next, &'static str> {
+        // Real names of gems first.
+        if d.oclass == 0
+            && let Some(actualn) = d.actualn
+        {
+            let actual = d.s(actualn);
+            for i in self.objects.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM) {
+                if self.objects.classes[i as usize]
+                    .name
+                    .is_some_and(|zn| strcmpi(actual, zn.as_bytes()) == 0)
+                {
+                    d.typ = i as i16;
+                    return Ok(Next::Typfnd);
+                }
+            }
+            // Plain "tin" could otherwise yield a "tin wand".
+            if strcmpi(actual, b"tin") == 0 {
+                d.typ = TIN;
+                return Ok(Next::Typfnd);
+            }
+        }
+        // A null name matches nothing, without a draw.
+        let name =
+            |d: &ReadObjNam, at: Option<usize>| at.map(|at| d.s(at).to_vec()).unwrap_or_default();
+        let oclass = d.oclass;
+        d.typ = self.rnd_otyp_by_namedesc(&name(d, d.actualn), oclass, 1);
+        if d.typ == STRANGE_OBJECT && d.dn != d.actualn {
+            d.typ = self.rnd_otyp_by_namedesc(&name(d, d.dn), oclass, 1);
+        }
+        if d.typ == STRANGE_OBJECT {
+            d.typ = self.rnd_otyp_by_namedesc(&name(d, d.un), oclass, 1);
+        }
+        if d.typ == STRANGE_OBJECT && Some(d.origbp) != d.actualn {
+            d.typ = self.rnd_otyp_by_namedesc(&name(d, Some(d.origbp)), oclass, 1);
+        }
+        if d.typ != STRANGE_OBJECT {
+            return Ok(Next::Typfnd);
+        }
+        d.typ = 0;
+        if let Some(actualn) = d.actualn
+            && let Some(&(item, _)) = JAPANESE_ITEMS
+                .iter()
+                .find(|(_, name)| strcmpi(d.s(actualn), name) == 0)
+        {
+            d.typ = item;
+            return Ok(Next::Typfnd);
+        }
+        // "plate armor" with "armor" stripped: try "plate mail".
+        if d.oclass == ARMOR_CLASS && d.strstri(d.bp, b"mail").is_none() {
+            let end = d.eos(d.bp);
+            d.strcpy(end, b" mail");
+            return Ok(Next::Retry);
+        }
+        if strcmpi(d.s(d.bp), b"spinach") == 0 {
+            d.contents = TIN_SPINACH;
+            d.typ = TIN;
+            return Ok(Next::Typfnd);
+        }
+        // Fruits come last, so that they can't shadow real objects; strip
+        // the prefixes that food can have from the whole text again.
+        let mut fp = FRUITBUF;
+        let (mut cntf, mut blessedf, mut iscursedf, mut uncursedf, mut halfeatenf) =
+            (0, false, false, false, false);
+        loop {
+            let f = d.s(fp);
+            if f.is_empty() {
+                break;
+            }
+            let l;
+            if starts_with_ci(f, b"an ") {
+                (cntf, l) = (1, 3);
+            } else if starts_with_ci(f, b"a ") {
+                (cntf, l) = (1, 2);
+            } else if cntf == 0 && digit(f[0]) {
+                cntf = d.atoi(fp);
+                while digit(d.mem[fp]) {
+                    fp += 1;
+                }
+                while d.mem[fp] == b' ' {
+                    fp += 1;
+                }
+                l = 0;
+            } else if starts_with_ci(f, b"blessed ") {
+                (blessedf, l) = (true, 8);
+            } else if starts_with_ci(f, b"cursed ") {
+                (iscursedf, l) = (true, 7);
+            } else if starts_with_ci(f, b"uncursed ") {
+                (uncursedf, l) = (true, 9);
+            } else if starts_with_ci(f, b"partly eaten ") {
+                (halfeatenf, l) = (true, 13);
+            } else if starts_with_ci(f, b"partially eaten ") {
+                (halfeatenf, l) = (true, 16);
+            } else {
+                break;
+            }
+            fp += l;
+        }
+        let fp = d.s(fp).to_vec();
+        for fruit in &self.ffruit {
+            // 1 exact, 2 singular, 3 plural; case matters.
+            let ftyp = if fp == fruit.fname {
+                1
+            } else if fp == makesingular(&fruit.fname) {
+                2
+            } else if fp == makeplural(&fruit.fname) {
+                3
+            } else {
+                continue;
+            };
+            d.typ = SLIME_MOLD;
+            d.blessed = blessedf;
+            d.iscursed = iscursedf;
+            d.uncursed = uncursedf;
+            d.halfeaten = halfeatenf;
+            if ftyp == 2 && cntf == 0 {
+                cntf = 1;
+            } else if ftyp == 3 && cntf == 0 {
+                cntf = 2;
+            }
+            d.cnt = cntf;
+            d.ftype = fruit.fid;
+            return Ok(Next::Typfnd);
+        }
+        if d.oclass == 0 && d.actualn.is_some() {
+            return Err("artifact names (artifact_name()) are not ported yet");
+        }
+        // A class but no type: alternate spellings in that class.
+        if d.oclass != 0 && d.typ == 0 {
+            let oclass = d.oclass;
+            if let Some(&(_, ob)) = SPELLINGS.iter().find(|(sp, ob)| {
+                self.objects.classes[*ob as usize].class == oclass
+                    && wishymatch(d.s(d.bp), sp, true)
+            }) {
+                d.typ = ob;
+                return Ok(Next::Typfnd);
+            }
+        }
+        Ok(Next::Fallthrough)
+    }
+
+    /// Makes and adjusts the object `d` names (C's `any` and `typfnd`).
+    fn readobjnam_typfnd(&mut self, d: &mut ReadObjNam) -> Result<Wish, &'static str> {
+        if d.typ != 0 {
+            d.oclass = self.objects.classes[d.typ as usize].class;
+        }
+        if d.typ != 0 && !self.wizard {
+            match d.typ {
+                AMULET_OF_YENDOR => d.typ = FAKE_AMULET_OF_YENDOR,
+                CANDELABRUM_OF_INVOCATION => d.typ = self.rnd_class(TALLOW_CANDLE, WAX_CANDLE),
+                BELL_OF_OPENING => d.typ = BELL,
+                SPE_BOOK_OF_THE_DEAD => d.typ = SPE_BLANK_PAPER,
+                MAGIC_LAMP => d.typ = OIL_LAMP,
+                _ if self.objects.classes[d.typ as usize].nowish => return Ok(Wish::Nothing),
+                _ => {}
+            }
+        }
+        if d.typ == CORPSE
+            && d.mntmp >= LOW_PM
+            && self.monsters[d.mntmp as usize].symbol == S_PUDDING
+        {
+            d.typ = GLOB_OF_GRAY_OOZE + (d.mntmp - PM_GRAY_OOZE);
+            d.mntmp = NON_PM;
+        }
+        let otmp = if d.typ != 0 {
+            self.mksobj(d.typ, true, false)
+        } else {
+            self.mkobj(d.oclass, false)
+        };
+        let o = self.objs.get(otmp);
+        (d.typ, d.oclass) = (o.otyp, o.oclass);
+        let class = &self.objects.classes[d.typ as usize];
+        if o.globby {
+            return Err("wishing for globs is not ported yet");
+        } else if d.cnt > 0 {
+            // C's is_missile() and is_ammo(), by oc_skill.
+            let skill = class.subtyp;
+            let is_missile = (o.oclass == WEAPON_CLASS || o.oclass == TOOL_CLASS)
+                && (-P_BOOMERANG..=-P_DART).contains(&skill);
+            let is_ammo = (o.oclass == WEAPON_CLASS || o.oclass == GEM_CLASS)
+                && (-P_CROSSBOW..=-P_BOW).contains(&skill);
+            if class.merge
+                && (self.wizard
+                    || d.cnt < self.rng.rnd(6)
+                    || (d.cnt <= 7 && matches!(d.typ, TALLOW_CANDLE | WAX_CANDLE))
+                    || (d.cnt <= 20
+                        && (d.typ == ROCK
+                            || d.typ == FLINT
+                            || is_missile
+                            || (d.oclass == WEAPON_CLASS && is_ammo))))
+            {
+                self.objs.get_mut(otmp).quan = i64::from(d.cnt);
+            }
+        }
+        if d.islit
+            && (matches!(d.typ, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL)
+                || matches!(d.typ, TALLOW_CANDLE | WAX_CANDLE))
+        {
+            return Err("wishing for lit light sources is not ported yet");
+        }
+        let o = self.objs.get(otmp);
+        let class = &self.objects.classes[d.typ as usize];
+        // C Luck; see above.
+        let luck = 0;
+        if d.spesgn == 0 {
+            d.spe = i32::from(o.spe);
+        } else if self.wizard {
+        } else if d.oclass == ARMOR_CLASS
+            || d.oclass == WEAPON_CLASS
+            || (o.oclass == TOOL_CLASS && class.subtyp != P_NONE)
+            || (d.oclass == RING_CLASS && class.charged)
+        {
+            if d.spe > self.rng.rnd(5) && d.spe > i32::from(o.spe) {
+                d.spe = 0;
+            }
+            if d.spe > 2 && luck < 0 {
+                d.spesgn = -1;
+            }
+        } else {
+            if d.oclass == WAND_CLASS || d.typ == CRYSTAL_BALL {
+                if d.spe > 1 && d.spesgn == -1 {
+                    d.spe = 1;
+                }
+            } else if d.spe > 0 && d.spesgn == -1 {
+                d.spe = 0;
+            }
+            let ospe = i32::from(self.objs.get(otmp).spe);
+            if d.spe > ospe {
+                d.spe = ospe;
+            }
+        }
+        if d.spesgn == -1 {
+            d.spe = -d.spe;
+        }
+        match d.typ {
+            TIN => {
+                let o = self.objs.get_mut(otmp);
+                o.spe = 0;
+                if d.contents == TIN_EMPTY {
+                    o.corpsenm = i32::from(NON_PM);
+                } else if d.contents == TIN_SPINACH {
+                    o.corpsenm = i32::from(NON_PM);
+                    o.spe = 1;
+                }
+            }
+            TOWEL => {
+                if d.wetness != 0 {
+                    self.objs.get_mut(otmp).spe = d.wetness as i8;
+                }
+            }
+            SLIME_MOLD => {
+                self.objs.get_mut(otmp).spe = d.ftype as i8;
+            }
+            SKELETON_KEY | CHEST | LARGE_BOX | HEAVY_IRON_BALL | IRON_CHAIN => {}
+            STATUE | FIGURINE | CORPSE => {
+                if d.mntmp >= LOW_PM {
+                    return Err("wishing for a monster type is not ported yet");
+                }
+                self.objs.get_mut(otmp).spe = CORPSTAT_RANDOM;
+                if d.ishistoric && d.typ == STATUE {
+                    self.objs.get_mut(otmp).spe |= CORPSTAT_HISTORIC;
+                }
+            }
+            ACID_VENOM | BLINDING_VENOM => self.objs.get_mut(otmp).spe = 1,
+            WAN_WISHING if !self.wizard => {
+                self.objs.get_mut(otmp).spe = if self.rng.rn2(10) != 0 { -1 } else { 0 };
+            }
+            _ => self.objs.get_mut(otmp).spe = d.spe as i8,
+        }
+        if d.mntmp >= LOW_PM {
+            return Err("wishing for a monster type is not ported yet");
+        }
+        if d.iscursed {
+            self.curse(otmp);
+        } else if d.uncursed {
+            let o = self.objs.get_mut(otmp);
+            o.blessed = false;
+            o.cursed = luck < 0 && !self.wizard;
+        } else if d.blessed {
+            let wizard = self.wizard;
+            let o = self.objs.get_mut(otmp);
+            o.blessed = luck >= 0 || wizard;
+            o.cursed = luck < 0 && !wizard;
+        } else if d.spesgn < 0 {
+            self.curse(otmp);
+        }
+        if self.erosion_matters(otmp) {
+            let flammable_etc =
+                self.is_flammable(otmp) || self.is_rustprone(otmp) || self.is_crackable(otmp);
+            let corrodeable_etc = self.is_corrodeable(otmp) || self.is_rottable(otmp);
+            let damageable = self.is_damageable(otmp) || self.objs.get(otmp).otyp == CRYSKNIFE;
+            let wizard = self.wizard;
+            let o = self.objs.get_mut(otmp);
+            o.oeroded = 0;
+            o.oeroded2 = 0;
+            if d.eroded != 0 && flammable_etc {
+                o.oeroded = d.eroded as u8;
+            }
+            if d.eroded2 != 0 && corrodeable_etc {
+                o.oeroded2 = d.eroded2 as u8;
+            }
+            if d.erodeproof && damageable {
+                o.oerodeproof = luck >= 0 || wizard;
+            }
+        }
+        if d.oclass == WAND_CLASS {
+            // Prevent wishing abuse.
+            if self.objs.get(otmp).otyp == WAN_WISHING && !self.wizard {
+                d.rechrg = 1;
+            }
+            self.objs.get_mut(otmp).recharged = d.rechrg as u8;
+        }
+        if d.ispoisoned {
+            if self.is_poisonable(otmp) {
+                // C `opoisoned`, which shares `otrapped`.
+                self.objs.get_mut(otmp).otrapped = luck >= 0;
+            } else if d.oclass == FOOD_CLASS {
+                // As old as possible.
+                self.objs.get_mut(otmp).age = 1;
+            }
+        }
+        let is_box = matches!(self.objs.get(otmp).otyp, LARGE_BOX | CHEST);
+        if d.trapped != 0 && (is_box || d.typ == TIN) {
+            self.objs.get_mut(otmp).otrapped = d.trapped == 1;
+        }
+        if d.contents == TIN_EMPTY {
+            let o = self.objs.get(otmp);
+            if matches!(o.otyp, BAG_OF_TRICKS | HORN_OF_PLENTY) {
+                if o.spe > 0 {
+                    self.objs.get_mut(otmp).spe = 0;
+                }
+            } else if o.cobj.is_some() {
+                self.delete_contents(otmp);
+                self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+            }
+        }
+        if is_box {
+            let o = self.objs.get_mut(otmp);
+            if d.locked {
+                (o.olocked, o.obroken) = (true, false);
+            } else if d.unlocked {
+                (o.olocked, o.obroken) = (false, false);
+            } else if d.broken {
+                (o.olocked, o.obroken) = (false, true);
+            }
+            if o.obroken {
+                o.otrapped = false;
+            }
+        }
+        if d.isgreased {
+            self.objs.get_mut(otmp).greased = true;
+        }
+        if d.isdiluted && self.objs.get(otmp).oclass == POTION_CLASS {
+            // C `odiluted`, which is `oeroded`.
+            let o = self.objs.get_mut(otmp);
+            o.oeroded = u8::from(o.otyp != POT_WATER);
+        }
+        if self.objs.get(otmp).otyp == TIN
+            && d.tvariety >= 0
+            && (self.rng.rn2(4) != 0 || self.wizard)
+        {
+            return Err("wishing for a tin variety is not ported yet");
+        }
+        if d.name.is_some() {
+            return Err("naming wished-for objects (artifact_name()) is not ported yet");
+        }
+        if self.permapoisoned(otmp) {
+            self.objs.get_mut(otmp).otrapped = true;
+        }
+        // mksobj() without artif never makes an artifact, and only a name
+        // above could: C's quest artifact check has nothing to do.
+        assert_eq!(self.objs.get(otmp).oartifact, 0);
+        if d.halfeaten && self.objs.get(otmp).oclass == FOOD_CLASS {
+            return Err("partly eaten wishes (consume_oeaten()) are not ported yet");
+        }
+        let owt = self.weight(otmp) as u32;
+        let o = self.objs.get_mut(otmp);
+        o.owt = owt;
+        if d.very != 0 && o.otyp == HEAVY_IRON_BALL {
+            o.owt += WT_IRON_BALL_INCR;
+        }
+        Ok(Wish::Object(otmp))
+    }
+}
+
+/// C: objnam.c:readobjnam_parse_charges()
+fn readobjnam_parse_charges(d: &mut ReadObjNam) {
+    let bp = d.s(d.bp);
+    if bp.len() > 1
+        && let Some(paren) = bp.iter().rposition(|&c| c == b'(')
+    {
+        let mut p = d.bp + paren;
+        let mut keeptrailingchars = true;
+        let idx = if p > d.bp && d.mem[p - 1] == b' ' {
+            p - 1
+        } else {
+            p
+        };
+        d.mem[idx] = 0;
+        p += 1;
+        if starts_with_ci(d.s(p), b"lit)") {
+            d.islit = true;
+            p += 3;
+        } else {
+            d.spe = d.atoi(p);
+            while digit(d.mem[p]) {
+                p += 1;
+            }
+            if d.mem[p] == b':' {
+                p += 1;
+                d.rechrg = d.spe;
+                d.spe = d.atoi(p);
+                while digit(d.mem[p]) {
+                    p += 1;
+                }
+            }
+            if d.mem[p] != b')' {
+                d.spe = 0;
+                d.rechrg = 0;
+                keeptrailingchars = false;
+            } else {
+                d.spesgn = 1;
+            }
+        }
+        if keeptrailingchars {
+            // Move what follows ')' to the end of bp.
+            let rest = d.s(p + 1).to_vec();
+            let end = d.eos(d.bp);
+            d.strcpy(end, &rest);
+        }
+        d.p = Some(p);
+    }
+    if d.spe < 0 {
+        // Cheaters get what they deserve.
+        d.spesgn = -1;
+        d.spe = d.spe.abs();
+    }
+    if d.spe > SPE_LIM {
+        d.spe = SPE_LIM;
+    }
+    if d.rechrg < 0 || d.rechrg > 7 {
+        d.rechrg = 7;
+    }
+}

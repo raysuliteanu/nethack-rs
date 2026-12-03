@@ -176,7 +176,7 @@ mod ffi {
 }
 
 pub(crate) mod des;
-mod obj;
+pub(crate) mod obj;
 pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;

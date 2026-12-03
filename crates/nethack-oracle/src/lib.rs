@@ -181,6 +181,13 @@ impl Oracle {
             context.ident = 2;
             context.warnlevel = 1;
             context.next_attrib_check = 600;
+            // C's initoptions_finish() adds the player's fruit (leaking any
+            // from an earlier game here).
+            (*(&raw mut g::gf)).ffruit = std::ptr::null_mut();
+            for (to, &from) in svp.pl_fruit.iter_mut().zip(b"slime mold\0") {
+                *to = from as std::ffi::c_char;
+            }
+            c::fruitadd(svp.pl_fruit.as_mut_ptr(), std::ptr::null_mut());
             context.tribute.enabled = 1;
             context.tribute.tributesz = size_of::<c::tribute_info>();
             let svm = &mut *(&raw mut g::svm);

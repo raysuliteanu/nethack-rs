@@ -23,6 +23,7 @@ pub mod monst;
 pub mod newcham;
 pub mod obj;
 pub mod objects;
+pub mod objnam;
 pub mod region;
 pub mod rng;
 pub mod role;

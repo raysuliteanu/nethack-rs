@@ -361,7 +361,7 @@ pub(super) unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Op
 
 /// The class whose symbol is `ch`, or `MAXOCLASSES`.
 /// C: drawing.c:def_char_to_objclass()
-pub(super) fn def_char_to_objclass(ch: i8) -> i8 {
+pub(crate) fn def_char_to_objclass(ch: i8) -> i8 {
     (1..MAXOCLASSES)
         .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].sym == ch)
         .unwrap_or(MAXOCLASSES)
@@ -424,10 +424,18 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
         let argc = ffi::lua_gettop(state);
         let game = game(state);
         if argc == 1 && ffi::lua_type(state, 1) == LUA_TSTRING {
-            return nhl_error(
-                state,
-                "obj.new(name) needs readobjnam(), not ported yet (checklist 4.1.5)",
-            );
+            let name =
+                std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+                    .to_bytes()
+                    .to_vec();
+            ffi::lua_settop(state, -2);
+            let otmp = match game.readobjnam(Some(&name)) {
+                Ok(crate::objnam::Wish::Object(otmp)) => Some(otmp),
+                Ok(_) => None,
+                Err(message) => return nhl_error(state, message),
+            };
+            l_obj_push(state, game, otmp);
+            return 1;
         }
         if argc != 1 || ffi::lua_type(state, 1) != LUA_TTABLE {
             return nhl_error(state, "l_obj_new_readobjname: Wrong args");

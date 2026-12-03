@@ -77,8 +77,16 @@ impl StartupOptions {
         let mut game = Game::new(0, 0);
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
-        // C's initoptions_init() renames the slime mold, so that wishing
-        // for "fruit" gives the player's fruit.
+        // C's initoptions_finish() adds the player's fruit, "slime mold"
+        // until the port reads the fruit option, which becomes the current
+        // fruit. Its check against food names does nothing then (UB-015).
+        game.ffruit = vec![crate::objnam::Fruit {
+            fname: b"slime mold".to_vec(),
+            fid: 1,
+        }];
+        game.context.current_fruit = 1;
+        // Then it renames the slime mold, so that wishing for "fruit" gives
+        // the player's fruit.
         game.objects.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
         game.plname.clone_from(&self.plname);
         game.ubirthday = self.birthday;

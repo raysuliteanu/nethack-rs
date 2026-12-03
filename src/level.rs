@@ -285,6 +285,19 @@ pub enum RoomRef {
     Subroom(usize),
 }
 
+/// C `struct exclusion_zone`: an area a level script keeps teleports or
+/// monster generation out of. C saves it field by field
+/// (`save_exclusions()`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExclusionZone {
+    /// C `zonetype`: one of the `LR_*` level region types.
+    pub zonetype: i16,
+    pub lx: Coordxy,
+    pub ly: Coordxy,
+    pub hx: Coordxy,
+    pub hy: Coordxy,
+}
+
 /// Rectangular room data corresponding to C `struct mkroom`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Room {
@@ -406,6 +419,8 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `sve.exclusion_zones`, newest first.
+    pub exclusion_zones: Vec<ExclusionZone>,
     /// C `gr.regions`: gas clouds and other areas with effects.
     pub regions: Vec<crate::region::Region>,
     /// C `svl.level.flags.arboreal`: the level is outdoors, among trees.
@@ -456,6 +471,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            exclusion_zones: Vec::new(),
             regions: Vec::new(),
             arboreal: false,
             hardfloor: false,

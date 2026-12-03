@@ -248,6 +248,26 @@ spot, naming the ID, for example:
   or drop the first call.
 - **Port:** bug-compatible; `fill_rooms()` fills the vault again.
 
+### UB-015: the fruit option can name the fruit after a real food
+
+- **Where:** `src/options.c`, `fruitadd()`, called from
+  `initoptions_finish()`.
+- **Bug:** for the player's fruit, `fruitadd()` looks for a food object
+  with the same name, starting at `svb.bases[FOOD_CLASS]`, to prefix such
+  names with "candied ". At startup `init_objects()` has not run yet
+  (`unixmain.c` calls `initoptions()` before `newgame()`), so
+  `svb.bases[FOOD_CLASS]` is 0, `objects[0]` is not food, and the loop
+  checks nothing.
+- **Reproduction:** start a game with `OPTIONS=fruit:apple`; the fruit is
+  named "apple", not "candied apple", and its slime molds look like real
+  apples. The oracle shows it: after `initoptions_init()`,
+  `fruitadd("apple")` keeps the name while the food base is 0.
+- **Fix:** do the food-name check after `init_objects()`, or search the
+  food objects by class rather than from `svb.bases[]`.
+- **Port:** the port does not read the fruit option yet and starts with
+  the default fruit, "slime mold", which the check would not change
+  either. Reading the option must keep the name as is.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

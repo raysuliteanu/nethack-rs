@@ -2348,6 +2348,41 @@ fn create_altar(
     Err("temple priests (priestini()) are not ported yet")
 }
 
+/// C: sp_lev.c:lspo_exclusion()
+unsafe extern "C" fn lspo_exclusion(state: *mut ffi::lua_State) -> c_int {
+    // C `LR_TELE`, `LR_UPTELE`, `LR_DOWNTELE`, `LR_MONGEN` (`dungeon.h`).
+    const EZ_TYPES: [*const std::ffi::c_char; 5] = [
+        c"teleport".as_ptr(),
+        c"teleport-up".as_ptr(),
+        c"teleport-down".as_ptr(),
+        c"monster-generation".as_ptr(),
+        std::ptr::null(),
+    ];
+    const EZ_TYPES2I: [i16; 4] = [4, 5, 6, 7];
+    unsafe {
+        lcheck_param_table(state);
+        let zonetype = EZ_TYPES2I[table_option(state, c"type", c"teleport", &EZ_TYPES) as usize];
+        let [x1, y1, x2, y2] = table_region(state, c"region", false).expect("not optional");
+        let game = game(state);
+        let croom = coder_croom(game);
+        let (lx, ly) =
+            get_location_coord(game, ANY_LOC | NO_LOC_WARN, croom, SpCoord::pack(x1, y1));
+        let (hx, hy) =
+            get_location_coord(game, ANY_LOC | NO_LOC_WARN, croom, SpCoord::pack(x2, y2));
+        game.level.exclusion_zones.insert(
+            0,
+            crate::level::ExclusionZone {
+                zonetype,
+                lx,
+                ly,
+                hx,
+                hy,
+            },
+        );
+    }
+    0
+}
+
 /// C: sp_lev.c:lspo_engraving()
 unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
     use crate::engrave::{BURN, DUST, ENGR_BLOOD, ENGRAVE, MARK};
@@ -2864,6 +2899,10 @@ pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game)
         ffi::luaL_Reg {
             name: c"engraving".as_ptr(),
             func: Some(lspo_engraving),
+        },
+        ffi::luaL_Reg {
+            name: c"exclusion".as_ptr(),
+            func: Some(lspo_exclusion),
         },
         ffi::luaL_Reg {
             name: c"monster".as_ptr(),

@@ -353,6 +353,27 @@ pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
     }
 }
 
+/// C's exclusion zones (`sve.exclusion_zones`), newest first.
+pub fn c_exclusion_zones() -> Vec<nethack_rs::level::ExclusionZone> {
+    let mut zones = Vec::new();
+    // SAFETY: the oracle owns the C globals; the list links live zones.
+    unsafe {
+        let mut ez = (*(&raw const g::sve)).exclusion_zones;
+        while !ez.is_null() {
+            let z = &*ez;
+            zones.push(nethack_rs::level::ExclusionZone {
+                zonetype: z.zonetype,
+                lx: z.lx,
+                ly: z.ly,
+                hx: z.hx,
+                hy: z.hy,
+            });
+            ez = z.next;
+        }
+    }
+    zones
+}
+
 /// C's regions (`gr.regions`), in order.
 pub fn c_regions() -> Vec<nethack_rs::region::Region> {
     use nethack_rs::roomgen::Rect;

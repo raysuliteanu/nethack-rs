@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use nethack_oracle::things::{c_lights, c_nmon_chain, c_obj_tree, c_regions, c_timers};
+use nethack_oracle::things::{
+    c_exclusion_zones, c_lights, c_nmon_chain, c_obj_tree, c_regions, c_timers,
+};
 use nethack_oracle::{Oracle, assert_same_draws, assert_same_level, staticfn};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
@@ -13,15 +15,9 @@ use nethack_rs::mklev::LevelGenerationError;
 use nethack_rs::obj::Obj;
 use nethack_rs::startup::StartupOptions;
 
-/// Themes that need code a later checklist item ports fail with an error
-/// naming it.
-const DEFERRED_THEMES: &str = "(checklist 4.1.5)";
-
 /// How a game ended.
 enum Outcome {
     Matched,
-    /// A theme needs code that [`DEFERRED_THEMES`] covers.
-    Deferred,
     /// The level is not an ordinary one (a special level, maze, ...).
     NotOrdinary,
 }
@@ -81,10 +77,6 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     rust.rng.start_trace();
     match rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
         Ok(()) => {}
-        Err(error) if error.to_string().contains(DEFERRED_THEMES) => {
-            eprintln!("{context}: {error}");
-            return Outcome::Deferred;
-        }
         Err(LevelGenerationError::Unsupported(what)) if !what.contains("not ported") => {
             return Outcome::NotOrdinary;
         }
@@ -125,6 +117,11 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");
     assert_eq!(c_lights(), rust.lights, "{context}: lights");
     assert_eq!(c_regions(), rust.level.regions, "{context}: regions");
+    assert_eq!(
+        c_exclusion_zones(),
+        rust.level.exclusion_zones,
+        "{context}: exclusion zones"
+    );
     Outcome::Matched
 }
 
@@ -133,22 +130,17 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
 #[test]
 fn makelevel_matches_c() {
     let mut oracle = Oracle::new();
-    let (mut matched, mut deferred, mut not_ordinary) = (0, 0, 0);
+    let (mut matched, mut not_ordinary) = (0, 0);
     for level in [1, 2, 4, 8, 12, 16, 18] {
         for seed in 1..=200 {
             match assert_makelevel_matches_c(&mut oracle, seed, level) {
                 Outcome::Matched => matched += 1,
-                Outcome::Deferred => deferred += 1,
                 Outcome::NotOrdinary => not_ordinary += 1,
             }
         }
     }
-    eprintln!("{matched} levels matched, {deferred} deferred, {not_ordinary} not ordinary");
-    // Buried treasure and zombies, Cloud room and the water-surrounded
-    // vault; a jump means a theme now stops early for some other reason.
-    assert!(
-        deferred <= 40,
-        "{deferred} games stopped at deferred themes"
-    );
-    assert!(matched >= 1000, "only {matched} ordinary levels compared");
+    eprintln!("{matched} levels matched, {not_ordinary} not ordinary");
+    // The rest are special levels (Phase 4.3); fewer matches would mean
+    // ordinary levels are being skipped.
+    assert!(matched >= 1200, "only {matched} ordinary levels compared");
 }

@@ -164,6 +164,8 @@ pub struct Game {
     /// contents functions are filling, innermost last; `None` is one that
     /// was freed. Its length is C `container_idx`.
     pub container_obj: Vec<Option<ObjectId>>,
+    /// C `gf.ffruit`: the names given to slime molds, newest first.
+    pub ffruit: Vec<crate::objnam::Fruit>,
     /// C `gx.xstart`, `gy.ystart`: the origin of the map part a level
     /// script is placing, which script coordinates are relative to.
     pub xstart: i16,
@@ -236,6 +238,7 @@ impl Game {
             lua_obj_slots: Vec::new(),
             lua_selection_slots: Vec::new(),
             container_obj: Vec::new(),
+            ffruit: Vec::new(),
             xstart: 0,
             ystart: 0,
             xsize: 0,
