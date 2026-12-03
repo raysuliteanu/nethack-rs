@@ -41,6 +41,19 @@ reference-lua:
 reference-build:
     ./scripts/build-reference.sh
 
+# Generate the C reference clangd database (requires Bear with parse-sh).
+generate-compiledb:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source ./scripts/lane.sh
+    build="$PWD/reference/build/${lane}-NetHack-5.0.0"
+    if [[ ! -f "$build/Makefile" || ! -f "$build/include/nhlua.h" ]]; then
+        printf 'error: C reference build is not ready; run just reference-build first\n' >&2
+        exit 1
+    fi
+    make -C "$build" -nBw GITSUBMODULES=1 USE_MANDOC=1 WANT_WIN_TTY=1 nethack \
+        | bear parse-sh -C "$build" -o "$build/compile_commands.json"
+
 # Build the shim oracle and verify repeatable startup window traces.
 oracle-smoke:
     ./scripts/smoke-shim-oracle.sh
