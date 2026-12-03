@@ -561,9 +561,9 @@ impl Level {
         rng: &mut GameRng,
         hooks: &mut dyn CorridorHooks,
     ) {
-        // C in_rooms(x, y, SHOPBASE); no room is a shop until shops are
-        // ported.
-        let shdoor = false;
+        let shdoor = !self
+            .in_rooms(position.x, position.y, Some(crate::level::RoomKind::Shop))
+            .is_empty();
         let cell = self.cell_mut(position).expect("door position in bounds");
         // Avoid secret doors on already made doors.
         if !cell.terrain.is_wall() {

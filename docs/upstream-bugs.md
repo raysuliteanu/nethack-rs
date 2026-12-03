@@ -166,6 +166,9 @@ spot, naming the ID, for example:
   another monster's, is useless for minions summoned with `MM_EMIN`.
 - **Fix:** assign `m_id` before creating the extensions.
 - **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
+  `MM_EPRI` and `MM_ESHK` have the same bug (`newepri()` and `neweshk()`
+  also run before the id is assigned), so temple priests and shopkeepers
+  get a `parentmid` of 0 too.
 
 ### UB-010: `des.object()` returns an object that was merged away
 
@@ -203,6 +206,33 @@ spot, naming the ID, for example:
   fixed up afterwards by `mkcorpstat()`) and is always female.
 - **Fix:** pass `CORPSTAT_INIT`.
 - **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
+
+### UB-012: health food stores can stock meat corpses
+
+- **Where:** `src/shknam.c`, `veggy_item()`, `shkveg()` and `mkveggy_at()`.
+- **Bug:** asked about an object type rather than an object, `veggy_item()`
+  treats tins and corpses as vegetarian, saying "caller will have to handle
+  tins and corpses". `mkveggy_at()` makes the tin vegetarian with
+  `set_tin_variety(obj, HEALTHY_TIN)` but does nothing for a corpse, whose
+  monster type `mksobj()` picked at random.
+- **Symptom:** a health food store can stock the corpse of a
+  non-vegetarian monster.
+- **Fix:** give corpses a vegetarian monster type in `mkveggy_at()`, or
+  leave corpses out of `shkveg()`.
+- **Port:** bug-compatible; `mkveggy_at()` only fixes up tins.
+
+### UB-013: mimics posing as eggs keep unhatchable monster types
+
+- **Where:** `src/makemon.c`, `set_mimic_sym()`.
+- **Bug:** for an egg appearance it tests `!can_be_hatched(mndx)`, but
+  `can_be_hatched()` returns `NON_PM` (-1, which is true) for a type that
+  cannot hatch and the type itself otherwise. The test is only true for
+  monster 0, the giant ant.
+- **Symptom:** a mimic posing as an egg keeps a random monster type that
+  usually cannot hatch, where a generic egg was meant; only the egg's
+  description shows it.
+- **Fix:** test `can_be_hatched(mndx) == NON_PM`.
+- **Port:** bug-compatible; the port tests for a result of 0.
 
 ## Reported
 

@@ -642,11 +642,19 @@ impl Game {
         let m = self.mon(mon);
         let ptr = self.monsters[m.data as usize];
         let mut mal = i32::from(ptr.alignment);
-        assert!(!m.ispriest, "priests are not ported yet");
-        if m.isminion
-            && let Some(emin) = m.mextra.as_ref().and_then(|x| x.emin)
-        {
-            mal = i32::from(emin.min_align);
+        if m.ispriest || m.isminion {
+            // Some monsters have individual alignments.
+            let extra = m.mextra.as_ref();
+            if m.ispriest
+                && let Some(epri) = extra.and_then(|x| x.epri)
+            {
+                mal = i32::from(epri.shralign);
+            } else if m.isminion
+                && let Some(emin) = extra.and_then(|x| x.emin)
+            {
+                mal = i32::from(emin.min_align);
+            }
+            // Unless the alignment is none, -5, 0 or 5.
             if mal != i32::from(crate::artifact::A_NONE) {
                 mal *= 5;
             }
@@ -787,13 +795,20 @@ impl Game {
     /// it is one.
     pub fn mon_aligntyp(&self, mon: crate::game::MonsterId) -> i8 {
         let m = self.mon(mon);
-        assert!(!m.ispriest, "priests are not ported yet");
-        if m.isminion
-            && let Some(emin) = m.mextra.as_ref().and_then(|x| x.emin)
-        {
-            return emin.min_align;
-        }
-        let algn = self.monsters[m.data as usize].alignment;
+        let extra = m.mextra.as_ref();
+        let algn = if m.ispriest {
+            extra
+                .and_then(|x| x.epri)
+                .expect("a priest has EPRI")
+                .shralign
+        } else if m.isminion {
+            extra
+                .and_then(|x| x.emin)
+                .expect("a minion has EMIN")
+                .min_align
+        } else {
+            self.monsters[m.data as usize].alignment
+        };
         if algn == crate::artifact::A_NONE {
             crate::artifact::A_NONE
         } else {
@@ -1906,7 +1921,9 @@ impl Game {
         let typ = cell.terrain;
         let roomno = i32::from(cell.room_no) - i32::from(crate::level::ROOM_OFFSET);
         let rt = if roomno >= 0 {
-            i32::from(self.level.rooms[roomno as usize].kind as u8)
+            self.level
+                .room_by_c_index(roomno as usize)
+                .map_or(0, |room| i32::from(room.kind as u8))
         } else {
             0
         };
@@ -1954,15 +1971,52 @@ impl Game {
         {
             ap_type = M_AP_OBJECT;
             appear = STATUE as u32;
-        } else if roomno < 0 {
-            // C also requires no trap here; traps are not ported yet.
+        } else if roomno < 0 && self.t_at(crate::level::Coord { x: mx, y: my }).is_none() {
             ap_type = M_AP_OBJECT;
             appear = BOULDER as u32;
+        } else if rt == crate::tables::ids::ZOO || rt == crate::tables::ids::VAULT {
+            ap_type = M_AP_OBJECT;
+            appear = GOLD_PIECE as u32;
+        } else if rt == crate::tables::ids::DELPHI {
+            if self.rng.rn2(2) != 0 {
+                ap_type = M_AP_OBJECT;
+                appear = STATUE as u32;
+            } else {
+                ap_type = M_AP_FURNITURE;
+                appear = crate::tables::ids::S_fountain;
+            }
+        } else if rt == crate::tables::ids::TEMPLE {
+            ap_type = M_AP_FURNITURE;
+            appear = crate::tables::ids::S_altar;
+        // Not for beehives, morgues, barracks or throne rooms, which should
+        // not hold many mimics.
+        } else if rt >= crate::tables::ids::SHOPBASE {
+            ap_type = 0;
+            appear = 0;
+            if self.rng.rn2(10) >= self.topology.depth(self.hero.level) {
+                s_sym = Some(S_MIMIC_DEF);
+            } else {
+                let item = self.get_shop_item((rt - crate::tables::ids::SHOPBASE) as usize);
+                if item < 0 {
+                    return self.finish_mimic_sym(mon, M_AP_OBJECT, (-item) as u32);
+                } else if rt == crate::tables::ids::FODDERSHOP && item > i32::from(MAXOCLASSES) {
+                    // A health food store's VEGETARIAN_CLASS: not worth
+                    // choosing among every vegetarian food.
+                    let appear = if self.rng.rn2(2) != 0 {
+                        crate::tables::ids::LUMP_OF_ROYAL_JELLY
+                    } else {
+                        crate::tables::ids::SLIME_MOLD
+                    };
+                    return self.finish_mimic_sym(mon, M_AP_OBJECT, appear as u32);
+                } else {
+                    let mut sym = item as i8;
+                    if item == i32::from(RANDOM_CLASS) || item >= i32::from(MAXOCLASSES) {
+                        sym = MIMIC_SYMS[self.rng.rn2(MIMIC_SYMS.len() as i32 - 2) as usize + 2];
+                    }
+                    s_sym = Some(sym);
+                }
+            }
         } else {
-            assert!(
-                rt == OROOM || rt == THEMEROOM,
-                "special rooms are not ported yet"
-            );
             s_sym = Some(MIMIC_SYMS[self.rng.rn2(MIMIC_SYMS.len() as i32) as usize]);
             ap_type = 0;
             appear = 0;
@@ -1984,6 +2038,13 @@ impl Game {
                 (M_AP_OBJECT, otyp as u32)
             }
         };
+        self.finish_mimic_sym(mon, ap_type, appear);
+    }
+
+    /// The end of `set_mimic_sym()`: sets the disguise, and for one based
+    /// on a monster type or the fruit, which one.
+    /// C: makemon.c:set_mimic_sym()
+    fn finish_mimic_sym(&mut self, mon: MonId, ap_type: u8, appear: u32) {
         let m = self.mon_mut(mon);
         m.m_ap_type = ap_type;
         m.mappearance = appear;
@@ -1996,7 +2057,9 @@ impl Game {
                     i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
                     i32::from(PM_ARCHEOLOGIST),
                 );
-            } else if (appear16 == EGG && self.can_be_hatched(mndx) == i32::from(NON_PM))
+            // Upstream bug UB-013 (docs/upstream-bugs.md): bug-compatible
+            // with C, whose !can_be_hatched() is only true for monster 0.
+            } else if (appear16 == EGG && self.can_be_hatched(mndx) == 0)
                 || (appear16 == TIN && nocorpse)
             {
                 mndx = i32::from(NON_PM);
@@ -2244,8 +2307,8 @@ impl Game {
         let countbirth = mmflags & MM_NOCOUNTBIRTH == 0;
         let gpflags = (mmflags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
         assert!(
-            mmflags & (MM_EGD | MM_EPRI | MM_ESHK | MM_EDOG) == 0,
-            "guard, priest, shopkeeper and pet extensions are not ported yet"
+            mmflags & (MM_EGD | MM_EDOG) == 0,
+            "guard and pet extensions are not ported yet"
         );
         if self.iflags.debug_mongen || (!self.level.rndmongen && ptr.is_none()) {
             return None;
@@ -2318,11 +2381,14 @@ impl Game {
             nmon: self.level.monlist,
             ..Default::default()
         };
-        // C calls newemin() before the monster has its id, so parentmid
-        // stays 0: upstream bug UB-009, kept bug-compatible.
-        if mmflags & MM_EMIN != 0 {
+        // C calls newepri(), neweshk() and newemin() before the monster has
+        // its id, so parentmid stays 0: upstream bug UB-009, kept
+        // bug-compatible.
+        if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN) != 0 {
             monst.mextra = Some(Box::new(crate::monst::MExtra {
-                emin: Some(crate::monst::EMin::default()),
+                epri: (mmflags & MM_EPRI != 0).then(crate::monst::EPri::default),
+                eshk: (mmflags & MM_ESHK != 0).then(crate::monst::EShk::default),
+                emin: (mmflags & MM_EMIN != 0).then(crate::monst::EMin::default),
                 ..Default::default()
             }));
         }

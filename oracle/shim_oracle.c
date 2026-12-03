@@ -7,6 +7,10 @@
 #include <unistd.h>
 
 extern int nhmain(int, char **);
+/* oracle patch 0005: the clock getnow() and u_init() use when nonzero. */
+extern time_t nhrs_fixed_now;
+/* Keep in sync with nethack_rs::startup::DEFAULT_BIRTHDAY. */
+#define NHRS_DEFAULT_TIME "1709294400"
 extern void shim_graphics_set_callback(
     void (*)(const char *, void *, const char *, ...));
 
@@ -408,6 +412,12 @@ main(int argc, char **argv)
         fclose(trace_file);
         return EXIT_FAILURE;
     }
+    /* A fixed clock, so the game's birthday (which names shopkeepers) and
+       date-dependent messages repeat; NETHACK_ORACLE_TIME overrides it.
+       The default, 2024-03-01 12:00 UTC, is no special moon phase or
+       Friday the 13th in any time zone. */
+    nhrs_fixed_now = (time_t) strtoll(
+        option_env("NETHACK_ORACLE_TIME", NHRS_DEFAULT_TIME), (char **) 0, 10);
     setenv("HOME", playground, 1);
     setenv("USER", "oracle", 1);
     setenv("LOGNAME", "oracle", 1);

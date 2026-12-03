@@ -132,7 +132,7 @@ fn coder_croom(game: &Game) -> Option<crate::level::RoomRef> {
 }
 
 /// C: sp_lev.c:is_ok_location()
-fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
+pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
     let typ = game
         .level
         .cell(crate::level::Coord { x, y })
@@ -2016,7 +2016,7 @@ fn def_char_to_monclass(ch: u8) -> i8 {
 }
 
 /// C: sp_lev.c:pm_to_humidity()
-fn pm_to_humidity(game: &Game, pm: Option<i16>) -> i32 {
+pub(crate) fn pm_to_humidity(game: &Game, pm: Option<i16>) -> i32 {
     let Some(pm) = pm else {
         return DRY;
     };

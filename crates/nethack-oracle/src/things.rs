@@ -133,11 +133,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
         // SAFETY: a non-null mextra points to C's extension record.
         let x = unsafe { &*m.mextra };
         assert!(
-            x.egd.is_null()
-                && x.epri.is_null()
-                && x.eshk.is_null()
-                && x.edog.is_null()
-                && x.ebones.is_null(),
+            x.egd.is_null() && x.edog.is_null() && x.ebones.is_null(),
             "monster {} has an extension the port does not model yet",
             m.m_id
         );
@@ -150,6 +146,54 @@ pub fn c_monst(m: &c::monst) -> Monst {
                     parentmid: e.parentmid,
                     min_align: e.min_align,
                     renegade: e.renegade != 0,
+                }
+            }),
+            // SAFETY: as above.
+            epri: (!x.epri.is_null()).then(|| {
+                let e = unsafe { &*x.epri };
+                nethack_rs::monst::EPri {
+                    parentmid: e.parentmid,
+                    shralign: e.shralign,
+                    shroom: e.shroom,
+                    shrpos: coord(e.shrpos),
+                    shrlevel: level_address(e.shrlevel),
+                    cheapskate_count: e.cheapskate_count,
+                    intone_time: e.intone_time,
+                    enter_time: e.enter_time,
+                    hostile_time: e.hostile_time,
+                    peaceful_time: e.peaceful_time,
+                }
+            }),
+            // SAFETY: as above; bill_p points at bill or is null.
+            eshk: (!x.eshk.is_null()).then(|| {
+                let e = unsafe { &*x.eshk };
+                nethack_rs::monst::EShk {
+                    parentmid: e.parentmid,
+                    robbed: e.robbed,
+                    credit: e.credit,
+                    debit: e.debit,
+                    loan: e.loan,
+                    shoptype: e.shoptype,
+                    shoproom: e.shoproom,
+                    following: e.following != 0,
+                    surcharge: e.surcharge != 0,
+                    dismiss_kops: e.dismiss_kops != 0,
+                    shk: coord(e.shk),
+                    shd: coord(e.shd),
+                    shoplevel: level_address(e.shoplevel),
+                    billct: e.billct,
+                    bill: Box::new(e.bill.map(|b| nethack_rs::monst::BillX {
+                        bo_id: b.bo_id,
+                        useup: b.useup != 0,
+                        price: b.price,
+                        bquan: b.bquan,
+                    })),
+                    bill_active: !e.bill_p.is_null(),
+                    break_seq: e.break_seq,
+                    seq_peaceful: e.seq_peaceful != 0,
+                    visitct: e.visitct,
+                    customer: c_chars(&e.customer),
+                    shknam: c_chars(&e.shknam),
                 }
             }),
             mcorpsenm: x.mcorpsenm,
@@ -337,4 +381,21 @@ pub fn c_lights() -> Vec<nethack_rs::light::LightSource> {
         }
     }
     lights
+}
+
+fn level_address(l: c::d_level) -> nethack_rs::dungeon::LevelAddress {
+    nethack_rs::dungeon::LevelAddress {
+        dungeon: l.dnum,
+        level: l.dlevel,
+    }
+}
+
+/// A NUL-terminated C `char` array as a string.
+fn c_chars(chars: &[std::ffi::c_char]) -> String {
+    let bytes: Vec<u8> = chars
+        .iter()
+        .map(|&c| c as u8)
+        .take_while(|&c| c != 0)
+        .collect();
+    String::from_utf8_lossy(&bytes).into_owned()
 }

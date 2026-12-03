@@ -220,6 +220,8 @@ impl Oracle {
         }
         self.load_level(&game.level);
         self.load_hero(&game.hero);
+        // SAFETY: the oracle owns the C globals.
+        unsafe { g::ubirthday = game.ubirthday as _ };
     }
 
     /// The fields of C `u` that [`Hero`] models.
@@ -301,6 +303,15 @@ impl Oracle {
         svl.level.flags.nfountains = level.nfountains;
         svl.level.flags.nsinks = level.nsinks;
         svl.level.flags.set_has_vault(level.has_vault.into());
+        svl.level.flags.set_has_shop(level.has_shop.into());
+        svl.level.flags.set_has_zoo(level.has_zoo.into());
+        svl.level.flags.set_has_court(level.has_court.into());
+        svl.level.flags.set_has_morgue(level.has_morgue.into());
+        svl.level.flags.set_graveyard(level.graveyard.into());
+        svl.level.flags.set_has_beehive(level.has_beehive.into());
+        svl.level.flags.set_has_barracks(level.has_barracks.into());
+        svl.level.flags.set_has_temple(level.has_temple.into());
+        svl.level.flags.set_has_swamp(level.has_swamp.into());
         svl.level.flags.set_hardfloor(level.hardfloor.into());
         assert!(
             level.engravings.is_empty(),
@@ -431,6 +442,15 @@ impl Oracle {
         level.nfountains = svl.level.flags.nfountains;
         level.nsinks = svl.level.flags.nsinks;
         level.has_vault = svl.level.flags.has_vault() != 0;
+        level.has_shop = svl.level.flags.has_shop() != 0;
+        level.has_zoo = svl.level.flags.has_zoo() != 0;
+        level.has_court = svl.level.flags.has_court() != 0;
+        level.has_morgue = svl.level.flags.has_morgue() != 0;
+        level.graveyard = svl.level.flags.graveyard() != 0;
+        level.has_beehive = svl.level.flags.has_beehive() != 0;
+        level.has_barracks = svl.level.flags.has_barracks() != 0;
+        level.has_temple = svl.level.flags.has_temple() != 0;
+        level.has_swamp = svl.level.flags.has_swamp() != 0;
         level.hardfloor = svl.level.flags.hardfloor() != 0;
 
         level.engravings.clear();
@@ -571,11 +591,25 @@ pub fn assert_same_draws(c_draws: &[Draw], rust_draws: &[RngDraw], context: &str
     for (index, (c, rust)) in c_draws.iter().zip(rust_draws).enumerate() {
         let same = i64::from(c.bound) == i64::from(rust.bound)
             && i64::from(c.result) == i64::from(rust.result);
-        assert!(
-            same,
-            "{context}: draw {index} differs: C rn2({}) = {} in {}, Rust rn2({}) = {} at {}",
-            c.bound, c.result, c.caller, rust.bound, rust.result, rust.caller
-        );
+        if !same {
+            // The draws before it, which usually show where the paths split.
+            let before: String = (index.saturating_sub(8)..index)
+                .map(|i| {
+                    format!(
+                        "\n  #{i}: rn2({}) = {} in {} | {}",
+                        c_draws[i].bound,
+                        c_draws[i].result,
+                        c_draws[i].caller,
+                        rust_draws[i].caller
+                    )
+                })
+                .collect();
+            panic!(
+                "{context}: draw {index} differs: C rn2({}) = {} in {}, Rust rn2({}) = {} at {}\n\
+                 previous draws (C caller | Rust caller):{before}",
+                c.bound, c.result, c.caller, rust.bound, rust.result, rust.caller
+            );
+        }
     }
     let common = c_draws.len().min(rust_draws.len());
     let c_extra: Vec<String> = c_draws[common..]

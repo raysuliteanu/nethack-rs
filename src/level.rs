@@ -391,8 +391,17 @@ pub struct Level {
     /// C `svl.level.flags.stasis_until`: a wand of stasis blocks teleports
     /// until this turn.
     pub stasis_until: i64,
-    /// C `svl.level.flags.has_vault`.
+    /// C `svl.level.flags.has_vault` and the other special-room flags.
     pub has_vault: bool,
+    pub has_shop: bool,
+    pub has_zoo: bool,
+    pub has_court: bool,
+    pub has_morgue: bool,
+    pub graveyard: bool,
+    pub has_beehive: bool,
+    pub has_barracks: bool,
+    pub has_temple: bool,
+    pub has_swamp: bool,
     /// C `svl.level.flags.hardfloor`: the floor cannot be dug through.
     pub hardfloor: bool,
     /// C `svl.level.flags.nfountains`, `nsinks`.
@@ -430,6 +439,15 @@ impl Default for Level {
             noteleport: false,
             stasis_until: 0,
             has_vault: false,
+            has_shop: false,
+            has_zoo: false,
+            has_court: false,
+            has_morgue: false,
+            graveyard: false,
+            has_beehive: false,
+            has_barracks: false,
+            has_temple: false,
+            has_swamp: false,
             hardfloor: false,
             nfountains: 0,
             nsinks: 0,
@@ -465,6 +483,16 @@ impl Level {
         }
     }
 
+    /// The room C's `svr.rooms[index]` holds: a room, or a subroom from
+    /// `SUBROOM_BASE` on.
+    pub(crate) fn room_by_c_index(&self, index: usize) -> Option<&Room> {
+        if index >= SUBROOM_BASE {
+            self.subrooms.get(index - SUBROOM_BASE)
+        } else {
+            self.rooms.get(index)
+        }
+    }
+
     pub fn room_no(&self, reference: RoomRef) -> u8 {
         let index = match reference {
             RoomRef::Room(index) => index,
@@ -473,10 +501,24 @@ impl Level {
         index as u8 + ROOM_OFFSET
     }
 
+    /// Sets the room numbers of a room, its walls and its subrooms, unless
+    /// it is irregular or already done.
     /// C: mklev.c:topologize()
     pub(crate) fn topologize_ref(&mut self, reference: RoomRef) {
         let room = self.room(reference).clone();
         let room_no = self.room_no(reference);
+        // Skip a room already done (a shop handled out of order) or one that
+        // is not rectangular (it must be done already).
+        if room.irregular
+            || self
+                .cell(Coord {
+                    x: room.lx,
+                    y: room.ly,
+                })
+                .is_ok_and(|cell| cell.room_no == room_no)
+        {
+            return;
+        }
         for x in room.lx..=room.hx {
             for y in room.ly..=room.hy {
                 let cell = self
@@ -506,6 +548,9 @@ impl Level {
                     cell.room_no = room_no;
                 }
             }
+        }
+        for subroom in room.subrooms {
+            self.topologize_ref(RoomRef::Subroom(subroom));
         }
     }
 
@@ -717,14 +762,14 @@ impl Level {
     }
 
     /// C: mkroom.c:has_upstairs()
-    fn has_upstairs(&self, room: usize) -> bool {
+    pub(crate) fn has_upstairs(&self, room: usize) -> bool {
         self.stairs
             .iter()
             .any(|stairway| stairway.up && self.inside_room(room, stairway.position))
     }
 
     /// C: mkroom.c:has_dnstairs()
-    fn has_downstairs(&self, room: usize) -> bool {
+    pub(crate) fn has_downstairs(&self, room: usize) -> bool {
         self.stairs
             .iter()
             .any(|stairway| !stairway.up && self.inside_room(room, stairway.position))
@@ -800,6 +845,30 @@ impl Level {
             || under == Some(DB_LAVA)
             || matches!(cell.terrain, Terrain::Pool | Terrain::Moat | Terrain::Water)
             || under == Some(DB_MOAT)
+    }
+
+    /// A random free floor spot in a room or subroom; on failure, the last
+    /// spot tried, which C callers go on to use.
+    /// C: mkroom.c:somexyspace()
+    pub(crate) fn somexyspace(&self, reference: RoomRef, rng: &mut GameRng) -> (bool, Coord) {
+        let mut last = Coord::default();
+        for _ in 0..=100 {
+            let (found, position) = self.somexy(reference, rng);
+            last = position;
+            let okay = found
+                && crate::teleport::isok(position.x, position.y)
+                && !self.occupied(position)
+                && self.cell(position).is_ok_and(|cell| {
+                    matches!(
+                        cell.terrain,
+                        Terrain::Room | Terrain::Corridor | Terrain::Ice
+                    )
+                });
+            if okay {
+                return (true, position);
+            }
+        }
+        (false, last)
     }
 
     /// C: mkroom.c:somexyspace()

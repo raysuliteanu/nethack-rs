@@ -203,7 +203,63 @@ impl Game {
         // C's mklev_sanity_check() only reports problems, and only with
         // sanity checking or the fuzzer on.
         game.make_vault(&mut room_threshold);
+        game.make_special_room(room_threshold);
+
+        // skip0: the dungeon branch, if this level has one.
+        let prevstairs = game.level.stairs.len();
+        game.place_branch(branchp, 0, 0);
+        // Level 1's up stairs are branch stairs; mark them traversed, as if
+        // the hero had just come down them.
+        if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != prevstairs {
+            game.level.stairs[0].traversed = true;
+        }
         Ok(())
+    }
+
+    /// Makes up to one special room, of a type that depends on depth. Only
+    /// the room's type is set; it is stocked at the end of `makelevel()`.
+    /// C: mklev.c:makelevel()
+    pub fn make_special_room(&mut self, room_threshold: i32) {
+        use crate::level::RoomKind;
+        use crate::tables::ids::{G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER};
+        let u_depth = self.topology.depth(self.hero.level);
+        let medusa = self.topology.named_levels["medusa"];
+        let gone =
+            |game: &Game, pm: i16| u16::from(game.mvitals[pm as usize].mvflags) & G_GONE != 0;
+        let nroom = self.level.rooms.len() as i32;
+        let kind = if (self.wizard && std::env::var_os("SHOPTYPE").is_some())
+            || (u_depth > 1
+                && u_depth < self.topology.depth(medusa)
+                && nroom >= room_threshold
+                && self.rng.rn2(u_depth) < 3)
+        {
+            Some(RoomKind::Shop)
+        } else if u_depth > 4 && self.rng.rn2(6) == 0 {
+            Some(RoomKind::Court)
+        } else if u_depth > 5 && self.rng.rn2(8) == 0 && !gone(self, PM_LEPRECHAUN) {
+            Some(RoomKind::Leprehall)
+        } else if u_depth > 6 && self.rng.rn2(7) == 0 {
+            Some(RoomKind::Zoo)
+        } else if u_depth > 8 && self.rng.rn2(5) == 0 {
+            Some(RoomKind::Temple)
+        } else if u_depth > 9 && self.rng.rn2(5) == 0 && !gone(self, PM_KILLER_BEE) {
+            Some(RoomKind::Beehive)
+        } else if u_depth > 11 && self.rng.rn2(6) == 0 {
+            Some(RoomKind::Morgue)
+        } else if u_depth > 12 && self.rng.rn2(8) == 0 && self.antholemon().is_some() {
+            Some(RoomKind::Anthole)
+        } else if u_depth > 14 && self.rng.rn2(4) == 0 && !gone(self, PM_SOLDIER) {
+            Some(RoomKind::Barracks)
+        } else if u_depth > 15 && self.rng.rn2(6) == 0 {
+            Some(RoomKind::Swamp)
+        } else if u_depth > 16 && self.rng.rn2(8) == 0 && !gone(self, PM_COCKATRICE) {
+            Some(RoomKind::Cocknest)
+        } else {
+            None
+        };
+        if let Some(kind) = kind {
+            self.do_mkroom(kind);
+        }
     }
 
     /// C: o_init.c:oinit()
@@ -317,7 +373,12 @@ impl Game {
         }
         if room.needfill == FILL_NORMAL {
             if room.kind >= RoomKind::Shop {
-                return Err("shops (stock_room()) are not ported yet");
+                self.stock_room(
+                    usize::from(room.kind as u8 - RoomKind::Shop as u8),
+                    reference,
+                );
+                self.level.has_shop = true;
+                return Ok(());
             }
             match room.kind {
                 RoomKind::Vault => {
@@ -336,21 +397,19 @@ impl Game {
                 | RoomKind::Cocknest
                 | RoomKind::Leprehall
                 | RoomKind::Morgue
-                | RoomKind::Barracks => {
-                    return Err("special room fills (fill_zoo()) are not ported yet");
-                }
+                | RoomKind::Barracks => self.fill_zoo(reference),
                 _ => {}
             }
         }
         match room.kind {
             RoomKind::Vault => self.level.has_vault = true,
-            RoomKind::Zoo
-            | RoomKind::Court
-            | RoomKind::Morgue
-            | RoomKind::Beehive
-            | RoomKind::Barracks
-            | RoomKind::Temple
-            | RoomKind::Swamp => return Err("special room level flags are not ported yet"),
+            RoomKind::Zoo => self.level.has_zoo = true,
+            RoomKind::Court => self.level.has_court = true,
+            RoomKind::Morgue => self.level.has_morgue = true,
+            RoomKind::Beehive => self.level.has_beehive = true,
+            RoomKind::Barracks => self.level.has_barracks = true,
+            RoomKind::Temple => self.level.has_temple = true,
+            RoomKind::Swamp => self.level.has_swamp = true,
             _ => {}
         }
         Ok(())

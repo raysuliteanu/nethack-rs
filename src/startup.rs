@@ -21,7 +21,13 @@ pub struct StartupOptions {
     pub race: String,
     pub gender: String,
     pub align: String,
+    /// When the game starts (C `ubirthday`), from the oracle's fixed clock.
+    pub birthday: i64,
 }
+
+/// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
+/// UTC); the shim oracle's `NHRS_DEFAULT_TIME`.
+pub const DEFAULT_BIRTHDAY: i64 = 1_709_294_400;
 
 impl Default for StartupOptions {
     /// The oracle's defaults: seed 1, a lawful male human Archeologist.
@@ -33,6 +39,7 @@ impl Default for StartupOptions {
             race: "Human".to_owned(),
             gender: "male".to_owned(),
             align: "lawful".to_owned(),
+            birthday: DEFAULT_BIRTHDAY,
         }
     }
 }
@@ -71,6 +78,7 @@ impl StartupOptions {
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
         game.plname.clone_from(&self.plname);
+        game.ubirthday = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".
         let role = str2role(&self.role);
         if role >= 0 {

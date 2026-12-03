@@ -52,3 +52,31 @@ fn monst_layout_matches_the_record() {
         weapon_check = 176, meating = 180, mextra = 184,
     );
 }
+
+#[test]
+fn epri_layout_matches_the_record() {
+    assert_layout!(c::epri, nethack_rs::monst::EPRI_C_SIZE;
+        parentmid = 0, shralign = 4, shroom = 5, shrpos = 6, shrlevel = 10,
+        cheapskate_count = 16, intone_time = 24, enter_time = 32,
+        hostile_time = 40, peaceful_time = 48,
+    );
+}
+
+#[test]
+fn eshk_layout_matches_the_record() {
+    assert_layout!(c::bill_x, nethack_rs::monst::BILL_X_C_SIZE;
+        bo_id = 0, useup = 4, price = 8, bquan = 16,
+    );
+    assert_layout!(c::eshk, nethack_rs::monst::ESHK_C_SIZE;
+        parentmid = 0, robbed = 8, credit = 16, debit = 24, loan = 32,
+        shoptype = 40, shoproom = 44, unused = 45, following = 46,
+        surcharge = 47, dismiss_kops = 48, shk = 50, shd = 54, shoplevel = 58,
+        billct = 64, bill = 72, bill_p = 4872, break_seq = 4880,
+        seq_peaceful = 4888, visitct = 4892, customer = 4896, shknam = 4928,
+    );
+    // C BILLSZ: `bill` runs up to `bill_p`.
+    assert_eq!(
+        nethack_rs::monst::BILLSZ * size_of::<c::bill_x>(),
+        offset_of!(c::eshk, bill_p) - offset_of!(c::eshk, bill)
+    );
+}

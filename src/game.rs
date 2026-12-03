@@ -167,6 +167,8 @@ pub struct Game {
     /// C `gx.xsize`, `gy.ysize`: dimensions of the map part being placed.
     pub xsize: i16,
     pub ysize: i16,
+    /// C `ubirthday`: when the game started, in seconds since the epoch.
+    pub ubirthday: i64,
     /// Where the game's data files (`dat/`) are.
     pub data_dir: std::path::PathBuf,
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
@@ -233,6 +235,7 @@ impl Game {
             ystart: 0,
             xsize: 0,
             ysize: 0,
+            ubirthday: 0,
             data_dir: std::path::PathBuf::from(crate::REFERENCE_DAT_DIR),
             data_files: std::collections::HashMap::new(),
             made_branch: false,

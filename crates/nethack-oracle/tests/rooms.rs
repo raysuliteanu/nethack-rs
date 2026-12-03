@@ -274,6 +274,55 @@ unsafe fn c_vault_step() {
     }
 }
 
+/// The special room choice that C makelevel() runs inline after the vault.
+///
+/// # Safety
+///
+/// The oracle owns the C globals and a level is being made.
+unsafe fn c_special_room_step(room_threshold: i32) {
+    unsafe {
+        let svn = &*(&raw const g::svn);
+        let svm = &*(&raw const g::svm);
+        let u = &mut *(&raw mut g::u);
+        let u_depth = i32::from(c::depth(&raw mut u.uz));
+        let medusa = i32::from(c::depth(
+            &raw mut (*(&raw mut g::svd)).dungeon_topology.d_medusa_level,
+        ));
+        // G_GONE: genocided or extinct.
+        let gone = |pm: i32| svm.mvitals[pm as usize].mvflags & 0x03 != 0;
+        let kind = if u_depth > 1
+            && u_depth < medusa
+            && svn.nroom >= room_threshold
+            && c::rn2(u_depth) < 3
+        {
+            c::roomtype_types_SHOPBASE
+        } else if u_depth > 4 && c::rn2(6) == 0 {
+            c::roomtype_types_COURT
+        } else if u_depth > 5 && c::rn2(8) == 0 && !gone(c::monnums_PM_LEPRECHAUN) {
+            c::roomtype_types_LEPREHALL
+        } else if u_depth > 6 && c::rn2(7) == 0 {
+            c::roomtype_types_ZOO
+        } else if u_depth > 8 && c::rn2(5) == 0 {
+            c::roomtype_types_TEMPLE
+        } else if u_depth > 9 && c::rn2(5) == 0 && !gone(c::monnums_PM_KILLER_BEE) {
+            c::roomtype_types_BEEHIVE
+        } else if u_depth > 11 && c::rn2(6) == 0 {
+            c::roomtype_types_MORGUE
+        } else if u_depth > 12 && c::rn2(8) == 0 && !c::antholemon().is_null() {
+            c::roomtype_types_ANTHOLE
+        } else if u_depth > 14 && c::rn2(4) == 0 && !gone(c::monnums_PM_SOLDIER) {
+            c::roomtype_types_BARRACKS
+        } else if u_depth > 15 && c::rn2(6) == 0 {
+            c::roomtype_types_SWAMP
+        } else if u_depth > 16 && c::rn2(8) == 0 && !gone(c::monnums_PM_COCKATRICE) {
+            c::roomtype_types_COCKNEST
+        } else {
+            return;
+        };
+        c::do_mkroom(kind as _);
+    }
+}
+
 /// Themes that need code a later checklist item ports fail with an error
 /// naming it.
 const DEFERRED_THEMES: &str = "(checklist 4.1.5)";
@@ -301,7 +350,12 @@ fn assert_themed_make_rooms_matches_c(oracle: &mut Oracle, seed: u64, level: i16
     rust.hero.ualign.type_ = 1;
     rust.in_mklev = true;
     rust.level.rndmongen = true;
+    // Distinct turns in every game: C's align_shift() caches the
+    // special-level lookup by turn in statics that outlive a game (UB-008).
+    rust.moves = 1 + seed as i64 * 100 + i64::from(level);
     oracle.load_game(&rust);
+    // SAFETY: the oracle owns the C globals.
+    unsafe { (*(&raw mut g::svm)).moves = rust.moves };
     // SAFETY: match makelevel()'s cleared level and object-creation context.
     unsafe {
         c::clear_level_structures();
@@ -351,7 +405,30 @@ fn assert_themed_make_rooms_matches_c(oracle: &mut Oracle, seed: u64, level: i16
     });
     rust.rng.start_trace();
     rust.make_niches();
-    rust.make_vault(&mut 3);
+    let branchp = rust.topology.is_branchlev(rust.hero.level);
+    let mut room_threshold = if branchp.is_some() { 4 } else { 3 };
+    rust.make_vault(&mut room_threshold);
+    assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+    assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
+
+    // makelevel()'s special room choice and branch, then (without the
+    // ordinary room fill of 4.1.4) every special room's fill.
+    let ((), c_draws) = oracle.call(|| unsafe {
+        c_special_room_step(room_threshold);
+        c::place_branch(c::Is_branchlev(&raw mut (*(&raw mut g::u)).uz), 0, 0);
+        let svn = &*(&raw const g::svn);
+        let svr = &mut *(&raw mut g::svr);
+        for room in svr.rooms.iter_mut().take(svn.nroom as usize) {
+            c::fill_special_room(room);
+        }
+    });
+    rust.rng.start_trace();
+    rust.make_special_room(room_threshold);
+    rust.place_branch(branchp, 0, 0);
+    for i in 0..rust.level.rooms.len() {
+        rust.fill_special_room(nethack_rs::level::RoomRef::Room(i))
+            .unwrap_or_else(|error| panic!("{context}: {error}"));
+    }
     assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
     assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 

@@ -31,14 +31,119 @@ pub struct EMin {
     pub renegade: bool,
 }
 
+/// C `sizeof(struct epri)` on the 64-bit lanes. The C layout is recorded
+/// for Phase 10: parentmid 0, shralign 4, shroom 5, shrpos 6, shrlevel 10,
+/// cheapskate_count 16, then four longs from 24 (14..16 and 20..24 are
+/// padding).
+pub const EPRI_C_SIZE: usize = 56;
+
+/// A temple priest's extension; the original C type is `struct epri`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EPri {
+    pub parentmid: u32,
+    /// C `aligntyp`: the shrine's alignment.
+    pub shralign: i8,
+    /// The shrine's room, as a C `roomno`.
+    pub shroom: i8,
+    pub shrpos: Coord,
+    pub shrlevel: crate::dungeon::LevelAddress,
+    pub cheapskate_count: u32,
+    pub intone_time: i64,
+    pub enter_time: i64,
+    pub hostile_time: i64,
+    pub peaceful_time: i64,
+}
+
+/// C `BILLSZ`: the most unpaid items a shopkeeper tracks.
+pub const BILLSZ: usize = 200;
+/// C `sizeof(struct bill_x)`: bo_id 0, useup 4, price 8, bquan 16.
+pub const BILL_X_C_SIZE: usize = 24;
+/// C `sizeof(struct eshk)` on the 64-bit lanes. The C layout is recorded for
+/// Phase 10: parentmid 0, robbed 8, credit 16, debit 24, loan 32,
+/// shoptype 40, shoproom 44, unused 45, following 46, surcharge 47,
+/// dismiss_kops 48, shk 50, shd 54, shoplevel 58, billct 64, bill 72,
+/// bill_p 4872, break_seq 4880, seq_peaceful 4888, visitct 4892,
+/// customer 4896, shknam 4928.
+pub const ESHK_C_SIZE: usize = 4960;
+
+/// One entry of a shopkeeper's bill; the original C type is `struct bill_x`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BillX {
+    pub bo_id: u32,
+    pub useup: bool,
+    pub price: i64,
+    pub bquan: i64,
+}
+
+/// A shopkeeper's extension; the original C type is `struct eshk`. C's
+/// `bill_p` points at `bill` or is null; `bill_active` says which.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EShk {
+    pub parentmid: u32,
+    pub robbed: i64,
+    pub credit: i64,
+    pub debit: i64,
+    pub loan: i64,
+    pub shoptype: i32,
+    /// The shop's room, as a C `roomno`.
+    pub shoproom: i8,
+    pub following: bool,
+    pub surcharge: bool,
+    pub dismiss_kops: bool,
+    /// Where the shopkeeper usually stands.
+    pub shk: Coord,
+    /// The shop door.
+    pub shd: Coord,
+    pub shoplevel: crate::dungeon::LevelAddress,
+    pub billct: i32,
+    pub bill: Box<[BillX; BILLSZ]>,
+    pub bill_active: bool,
+    pub break_seq: i64,
+    pub seq_peaceful: bool,
+    pub visitct: i32,
+    pub customer: String,
+    pub shknam: String,
+}
+
+impl Default for EShk {
+    /// C `neweshk()`: all zero.
+    fn default() -> Self {
+        Self {
+            parentmid: 0,
+            robbed: 0,
+            credit: 0,
+            debit: 0,
+            loan: 0,
+            shoptype: 0,
+            shoproom: 0,
+            following: false,
+            surcharge: false,
+            dismiss_kops: false,
+            shk: Coord::default(),
+            shd: Coord::default(),
+            shoplevel: crate::dungeon::LevelAddress::default(),
+            billct: 0,
+            bill: Box::new([BillX::default(); BILLSZ]),
+            bill_active: false,
+            break_seq: 0,
+            seq_peaceful: false,
+            visitct: 0,
+            customer: String::new(),
+            shknam: String::new(),
+        }
+    }
+}
+
 /// A monster's extensions; the original C type is `struct mextra`. The
-/// guard, priest, shopkeeper, pet and bones extensions (`egd`, `epri`,
-/// `eshk`, `edog`, `ebones`) come with the code that creates them.
+/// guard, pet and bones extensions (`egd`, `edog`, `ebones`) come with the
+/// code that creates them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MExtra {
     /// C `mgivenname`.
     pub mgivenname: Option<String>,
     pub emin: Option<EMin>,
+    pub epri: Option<EPri>,
+    pub eshk: Option<EShk>,
     /// C `mcorpsenm`: what a mimic poses as (`NON_PM` when unset).
     pub mcorpsenm: i32,
 }
@@ -49,6 +154,8 @@ impl Default for MExtra {
         Self {
             mgivenname: None,
             emin: None,
+            epri: None,
+            eshk: None,
             mcorpsenm: -1,
         }
     }
@@ -239,6 +346,10 @@ impl crate::game::Game {
             const M_AP_NOTHING: u8 = 0;
             const M_AP_MONSTER: u8 = 3;
             if monster.m_ap_type != M_AP_NOTHING && monster.m_ap_type != M_AP_MONSTER {
+                // C: mon.c:freemcorpsenm()
+                if let Some(x) = monster.mextra.as_mut() {
+                    x.mcorpsenm = i32::from(crate::tables::ids::NON_PM);
+                }
                 monster.m_ap_type = M_AP_NOTHING;
                 monster.mappearance = 0;
             }

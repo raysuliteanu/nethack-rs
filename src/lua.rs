@@ -175,7 +175,7 @@ mod ffi {
     }
 }
 
-mod des;
+pub(crate) mod des;
 mod obj;
 pub(crate) mod selection;
 

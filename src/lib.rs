@@ -17,6 +17,7 @@ pub mod lua;
 pub mod makemon;
 pub mod mklev;
 pub mod mkobj;
+pub mod mkroom;
 pub mod mondata;
 pub mod monst;
 pub mod newcham;

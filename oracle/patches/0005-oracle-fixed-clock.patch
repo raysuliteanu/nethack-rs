@@ -21,3 +21,22 @@ index deea28d..0ef831e 100644
      (void) time((TIME_type) &datetime);
      return datetime;
  }
+diff --git a/src/u_init.c b/src/u_init.c
+index ac41da9..66c44ad 100644
+--- a/src/u_init.c
++++ b/src/u_init.c
+@@ -1011,6 +1011,14 @@ u_init_misc(void)
+ #else
+     (void) time(&ubirthday);
+ #endif
++    /* nethack-rs oracle: a fixed clock fixes the birthday too, which
++       names shopkeepers and picks anthill ants. */
++    {
++        extern time_t nhrs_fixed_now;
++
++        if (nhrs_fixed_now)
++            ubirthday = nhrs_fixed_now;
++    }
+ 
+     /*
+      *  For now, everyone starts out with a night vision range of 1 and

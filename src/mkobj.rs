@@ -30,6 +30,12 @@ const ROTTEN_TIN: i32 = 0;
 const HOMEMADE_TIN: i32 = 1;
 const SPINACH_TIN: i32 = -1;
 const RANDOM_TIN: i32 = -2;
+pub(crate) const HEALTHY_TIN: i32 = -3;
+/// Which tin types (C `tintxts[].fodder`) health food shops stock.
+const TIN_FODDER: [bool; 16] = [
+    false, true, true, false, true, true, true, true, false, true, false, false, false, true, true,
+    false,
+];
 const TTSZ: i32 = 16;
 /// C `SIZE(candy_wrappers)`.
 const CANDY_WRAPPERS: i32 = 13;
@@ -1188,27 +1194,62 @@ impl Game {
     }
 
     /// Sets how tin `obj` was prepared (C `spe`), or makes it spinach.
-    /// `HEALTHY_TIN` comes with the code that asks for it.
     /// C: eat.c:set_tin_variety()
     pub fn set_tin_variety(&mut self, obj: ObjectId, forcetype: i32) {
         let mnum = self.obj(obj).corpsenm;
-        let r = if forcetype == SPINACH_TIN {
+        let is_mnum = (0..i32::from(NUMMONS)).contains(&mnum);
+        let r = if forcetype == SPINACH_TIN
+            || (forcetype == HEALTHY_TIN
+                // Empty or already spinach, or replace meat.
+                && (mnum == i32::from(NON_PM)
+                    || !self.monsters[mnum as usize].vegetarian()))
+        {
             let o = self.obj_mut(obj);
             o.corpsenm = i32::from(NON_PM);
             o.spe = 1;
             return;
+        } else if forcetype == HEALTHY_TIN {
+            let mut r = self.tin_variety(obj, false);
+            if !(0..TTSZ).contains(&r) {
+                r = ROTTEN_TIN; // shouldn't happen
+            }
+            while (r == ROTTEN_TIN && !self.obj(obj).cursed) || !TIN_FODDER[r as usize] {
+                r = self.rng.rn2(TTSZ - 1);
+            }
+            r
         } else if (0..TTSZ - 1).contains(&forcetype) {
             forcetype
         } else {
-            assert_eq!(forcetype, RANDOM_TIN, "healthy tins are not ported yet");
             let mut r = self.rng.rn2(TTSZ - 1);
-            if r == ROTTEN_TIN && (0..i32::from(NUMMONS)).contains(&mnum) && nonrotting_corpse(mnum)
-            {
+            if r == ROTTEN_TIN && is_mnum && nonrotting_corpse(mnum) {
                 r = HOMEMADE_TIN;
             }
             r
         };
         self.obj_mut(obj).spe = -(r + 1) as i8;
+    }
+
+    /// How tin `obj` was prepared, perhaps rolling one; `displ` only looks.
+    /// C: eat.c:tin_variety()
+    pub fn tin_variety(&mut self, obj: ObjectId, displ: bool) -> i32 {
+        let o = self.obj(obj);
+        let (mnum, spe, cursed, blessed) = (o.corpsenm, o.spe, o.cursed, o.blessed);
+        let mut r = if spe == 1 {
+            SPINACH_TIN
+        } else if cursed {
+            ROTTEN_TIN // always rotten if cursed
+        } else if spe < 0 {
+            -i32::from(spe) - 1 // remove the offset
+        } else {
+            self.rng.rn2(TTSZ - 1)
+        };
+        if !displ && r == HOMEMADE_TIN && !blessed && self.rng.rn2(7) == 0 {
+            r = ROTTEN_TIN; // some homemade tins go bad
+        }
+        if r == ROTTEN_TIN && (0..i32::from(NUMMONS)).contains(&mnum) && nonrotting_corpse(mnum) {
+            r = HOMEMADE_TIN; // lizards don't rot
+        }
+        r
     }
 
     /// Picks candy bar `obj`'s wrapper.
