@@ -405,11 +405,304 @@ impl Game {
             c |= 2;
         }
         if c != 0 {
-            return Err(LevelGenerationError::Unsupported(
-                "flip_level() is not ported yet",
-            ));
+            self.flip_level(c);
         }
         Ok(())
+    }
+
+    /// Transposes the level top to bottom (`flp` bit 1) and left to right
+    /// (bit 2) within its extent, as when a new special level is made. C's
+    /// extra work for #wizfliplevel on a level in play is not ported.
+    /// C: sp_lev.c:flip_level()
+    /// C: sp_lev.c:flip_dbridge_horizontal()
+    /// C: sp_lev.c:flip_dbridge_vertical()
+    /// C: sp_lev.c:flip_encoded_dir_bits()
+    /// C: worm.c:flip_worm_segs_vertical()
+    /// C: worm.c:flip_worm_segs_horizontal()
+    fn flip_level(&mut self, flp: i32) {
+        use crate::hacklib::swapbits;
+        if flp & 3 == 0 {
+            return;
+        }
+        let (minx, miny, maxx, maxy) = self.level.get_level_extends();
+        let (minx, miny) = (minx.max(1), miny.max(0));
+        let (maxx, maxy) = (maxx.min(COLNO as i16 - 1), maxy.min(ROWNO as i16 - 1));
+        let (fy, fx) = (flp & 1 != 0, flp & 2 != 0);
+        let flip_x = |v: i16| maxx - v + minx;
+        let flip_y = |v: i16| maxy - v + miny;
+        let in_area = |x: i16, y: i16| x >= minx && x <= maxx && y >= miny && y <= maxy;
+        // C Flip_coord()
+        let flip_coord = |c: &mut Coord| {
+            if c.x != 0 && in_area(c.x, c.y) {
+                if fy {
+                    c.y = flip_y(c.y);
+                }
+                if fx {
+                    c.x = flip_x(c.x);
+                }
+            }
+        };
+        let flip_pair = |lo: &mut i16, hi: &mut i16, f: &dyn Fn(i16) -> i16| {
+            *lo = f(*lo);
+            *hi = f(*hi);
+            if *lo > *hi {
+                std::mem::swap(lo, hi);
+            }
+        };
+        let flip_encoded_dir_bits = |mut val: i32| {
+            if fy {
+                val = swapbits(val, 1, 7);
+                val = swapbits(val, 2, 6);
+                val = swapbits(val, 3, 5);
+            }
+            if fx {
+                val = swapbits(val, 1, 3);
+                val = swapbits(val, 0, 4);
+                val = swapbits(val, 7, 5);
+            }
+            val
+        };
+        // Stairs and ladders.
+        for st in &mut self.level.stairs {
+            if fy {
+                st.position.y = flip_y(st.position.y);
+            }
+            if fx {
+                st.position.x = flip_x(st.position.x);
+            }
+        }
+        // Traps.
+        for t in &mut self.level.traps {
+            if !in_area(t.position.x, t.position.y) {
+                continue;
+            }
+            let rolling = i32::from(t.ttyp) == crate::tables::ids::ROLLING_BOULDER_TRAP;
+            let conjoined_pit = crate::trap::is_pit(i32::from(t.ttyp)) && t.launch_info[0] != 0;
+            let mut launch2 = Coord {
+                x: i16::from_le_bytes([t.launch_info[0], t.launch_info[1]]),
+                y: i16::from_le_bytes([t.launch_info[2], t.launch_info[3]]),
+            };
+            for (on, vertical) in [(fy, true), (fx, false)] {
+                if !on {
+                    continue;
+                }
+                if vertical {
+                    t.position.y = flip_y(t.position.y);
+                } else {
+                    t.position.x = flip_x(t.position.x);
+                }
+                if rolling {
+                    if vertical {
+                        t.launch.y = flip_y(t.launch.y);
+                        launch2.y = flip_y(launch2.y);
+                    } else {
+                        t.launch.x = flip_x(t.launch.x);
+                        launch2.x = flip_x(launch2.x);
+                    }
+                    t.launch_info[..2].copy_from_slice(&launch2.x.to_le_bytes());
+                    t.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
+                } else if conjoined_pit {
+                    // C flips the bits for both directions each time.
+                    t.launch_info[0] = flip_encoded_dir_bits(i32::from(t.launch_info[0])) as u8;
+                }
+            }
+        }
+        // Objects on the floor and buried.
+        for list in [self.level.objlist, self.level.buriedobjlist] {
+            for o in self.objs.nobj_chain(list) {
+                let o = self.objs.get_mut(o);
+                if !in_area(o.ox, o.oy) {
+                    continue;
+                }
+                if fy {
+                    o.oy = flip_y(o.oy);
+                }
+                if fx {
+                    o.ox = flip_x(o.ox);
+                }
+            }
+        }
+        for o in &mut self.level.objects {
+            if in_area(o.position.x, o.position.y) {
+                if fy {
+                    o.position.y = flip_y(o.position.y);
+                }
+                if fx {
+                    o.position.x = flip_x(o.position.x);
+                }
+            }
+        }
+        // Monsters.
+        for id in self.monsts.nmon_chain(self.level.monlist) {
+            let m = self.monsts.get_mut(id);
+            if m.isgd && m.mx == 0 {
+                continue;
+            }
+            // The occasional earth elemental outside the area stays.
+            if !in_area(m.mx, m.my) {
+                continue;
+            }
+            if fy {
+                m.my = flip_y(m.my);
+            }
+            if fx {
+                m.mx = flip_x(m.mx);
+            }
+            flip_coord(&mut m.mgoal);
+            let wormno = m.wormno as usize;
+            let (ispriest, isshk) = (m.ispriest, m.isshk);
+            if let Some(x) = m.mextra.as_mut() {
+                if ispriest {
+                    if let Some(epri) = x.epri.as_mut() {
+                        flip_coord(&mut epri.shrpos);
+                    }
+                } else if isshk && let Some(eshk) = x.eshk.as_mut() {
+                    flip_coord(&mut eshk.shk);
+                    flip_coord(&mut eshk.shd);
+                }
+            }
+            if !ispriest
+                && !isshk
+                && wormno != 0
+                && let Some(segs) = self.level.worms.segments[wormno].as_mut()
+            {
+                for seg in segs {
+                    if fy {
+                        seg.y = maxy - seg.y + miny;
+                    }
+                    if fx {
+                        seg.x = maxx - seg.x + minx;
+                    }
+                }
+            }
+        }
+        // Engravings.
+        for e in &mut self.level.engravings {
+            if fy {
+                e.y = flip_y(e.y);
+            }
+            if fx {
+                e.x = flip_x(e.x);
+            }
+        }
+        // Level (teleport) regions.
+        for r in &mut self.lregions {
+            for area in [&mut r.inarea, &mut r.delarea] {
+                let [x1, y1, x2, y2] = area;
+                if fy {
+                    flip_pair(y1, y2, &flip_y);
+                }
+                if fx {
+                    flip_pair(x1, x2, &flip_x);
+                }
+            }
+        }
+        // Regions (gas clouds and the like).
+        for reg in &mut self.level.regions {
+            for rect in std::iter::once(&mut reg.bounding_box).chain(reg.rects.iter_mut()) {
+                if fy {
+                    let (a, b) = (flip_y(rect.ly), flip_y(rect.hy));
+                    (rect.ly, rect.hy) = (a.min(b), a.max(b));
+                }
+                if fx {
+                    let (a, b) = (flip_x(rect.lx), flip_x(rect.hx));
+                    (rect.lx, rect.hx) = (a.min(b), a.max(b));
+                }
+            }
+        }
+        // Rooms and subrooms.
+        for room in self
+            .level
+            .rooms
+            .iter_mut()
+            .chain(self.level.subrooms.iter_mut())
+        {
+            if fy {
+                flip_pair(&mut room.ly, &mut room.hy, &flip_y);
+            }
+            if fx {
+                flip_pair(&mut room.lx, &mut room.hx, &flip_x);
+            }
+        }
+        // Doors.
+        for d in &mut self.level.doors {
+            flip_coord(d);
+        }
+        // The map, with what is on each spot.
+        let flip_dbridge = |cell: &mut crate::level::Cell, vertical: bool| {
+            const DB_DIR: u8 = 3;
+            const DB_NORTH: u8 = 0;
+            const DB_SOUTH: u8 = 1;
+            const DB_EAST: u8 = 2;
+            const DB_WEST: u8 = 3;
+            if !matches!(
+                cell.terrain,
+                Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+            ) {
+                return;
+            }
+            let (a, b) = if vertical {
+                (DB_NORTH, DB_SOUTH)
+            } else {
+                (DB_WEST, DB_EAST)
+            };
+            let dir = cell.doormask & DB_DIR;
+            if dir == a {
+                cell.doormask = (cell.doormask & !a) | b;
+            } else if dir == b {
+                cell.doormask = (cell.doormask & !b) | a;
+            }
+        };
+        let swap = |level: &mut crate::level::Level,
+                    (x, y): (i16, i16),
+                    (nx, ny): (i16, i16),
+                    vertical: bool| {
+            let (i, j) = (cell_index(x, y), cell_index(nx, ny));
+            flip_dbridge(&mut level.cells[i], vertical);
+            flip_dbridge(&mut level.cells[j], vertical);
+            level.cells.swap(i, j);
+            level.obj_at.swap(i, j);
+            level.mon_at.swap(i, j);
+        };
+        if fy {
+            for x in minx..=maxx {
+                for y in miny..miny + (maxy - miny + 1) / 2 {
+                    swap(&mut self.level, (x, y), (x, flip_y(y)), true);
+                }
+            }
+        }
+        if fx {
+            for x in minx..minx + (maxx - minx + 1) / 2 {
+                for y in miny..=maxy {
+                    swap(&mut self.level, (x, y), (flip_x(x), y), false);
+                }
+            }
+        }
+        // Timed effects.
+        for t in &mut self.timers {
+            if t.func_index == crate::timeout::MELT_ICE_AWAY
+                && let crate::timeout::TimerArg::Location(c) = &mut t.arg
+            {
+                if fy {
+                    c.y = flip_y(c.y);
+                }
+                if fx {
+                    c.x = flip_x(c.x);
+                }
+            }
+        }
+        // Exclusion zones.
+        for ez in &mut self.level.exclusion_zones {
+            if fy {
+                flip_pair(&mut ez.ly, &mut ez.hy, &flip_y);
+            }
+            if fx {
+                flip_pair(&mut ez.lx, &mut ez.hx, &flip_x);
+            }
+        }
+        self.level
+            .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
+        // C's vision_reset(): the port has no vision state yet.
     }
 
     /// Whether a level region of type `rtype` may not go at (`x`, `y`).

@@ -1117,7 +1117,7 @@ impl Level {
 
     /// C: mkmaze.c:fix_wall_spines()
     /// C: mkmaze.c:extend_spine()
-    fn fix_wall_spines(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
+    pub(crate) fn fix_wall_spines(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         const SPINES: [Terrain; 16] = [
             Terrain::VerticalWall,
             Terrain::HorizontalWall,
