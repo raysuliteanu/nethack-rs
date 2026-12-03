@@ -678,7 +678,7 @@ impl Level {
     }
 
     /// C: sp_lev.c:maybe_add_door()
-    fn maybe_add_door(&mut self, position: Coord, reference: crate::level::RoomRef) {
+    pub(crate) fn maybe_add_door(&mut self, position: Coord, reference: crate::level::RoomRef) {
         let room_no = self.room_no(reference);
         let room = self.room(reference);
         let inside = !room.irregular && room.contains(position.x, position.y);

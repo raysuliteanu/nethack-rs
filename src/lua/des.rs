@@ -141,8 +141,10 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     if game.topology.is_named(game.hero.level, "water") {
         return true;
     }
-    // C's is_ok_location_func is only set while placing special-level
-    // stairs.
+    // C's is_ok_location_func, good_stair_loc(), while placing stairs.
+    if game.sp_coder.as_ref().is_some_and(|c| c.stair_locations) {
+        return matches!(typ, Terrain::Room | Terrain::Corridor | Terrain::Ice);
+    }
     if humidity & ANY_LOC != 0 {
         return true;
     }
@@ -456,6 +458,8 @@ unsafe fn call_room_contents(
 /// Creates one top-level room and invokes its contents callback.
 /// C: sp_lev.c:lspo_room()
 unsafe extern "C" fn lspo_room(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         let game = game(state);
         if game.in_mk_themerooms && game.themeroom_failed {
@@ -646,10 +650,10 @@ impl MapFragment {
 /// nothing, loads its terrain and runs its contents callback. Returns the
 /// selection of the locations it set.
 ///
-/// C also marks the locations in `SpLev_Map`, which only special-level
-/// post-processing reads.
 /// C: sp_lev.c:lspo_map()
 unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     const LEFT_OR_RIGHT: [*const std::ffi::c_char; 7] = [
         c"left".as_ptr(),
         c"half-left".as_ptr(),
@@ -762,7 +766,31 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                     game.ystart = y;
                 }
             } else {
-                return nhl_error(state, "aligned maps need x_maze_max, not ported yet");
+                // Place the map at halign, valign.
+                let (xmax, ymax) = (game.x_maze_max, game.y_maze_max);
+                match lr {
+                    SPLEV_LEFT => {
+                        let init_present = game.sp_coder.as_ref().is_some_and(|c| c.init_present);
+                        game.xstart = if init_present { 1 } else { 3 };
+                    }
+                    SPLEV_H_LEFT => game.xstart = 2 + (xmax - 2 - game.xsize) / 4,
+                    SPLEV_CENTER => game.xstart = 2 + (xmax - 2 - game.xsize) / 2,
+                    SPLEV_H_RIGHT => game.xstart = 2 + (xmax - 2 - game.xsize) * 3 / 4,
+                    SPLEV_RIGHT => game.xstart = xmax - game.xsize - 1,
+                    _ => {}
+                }
+                match tb {
+                    TOP => game.ystart = 3,
+                    SPLEV_CENTER => game.ystart = 2 + (ymax - 2 - game.ysize) / 2,
+                    BOTTOM => game.ystart = ymax - game.ysize - 1,
+                    _ => {}
+                }
+                if game.xstart % 2 == 0 {
+                    game.xstart += 1;
+                }
+                if game.ystart % 2 == 0 {
+                    game.ystart += 1;
+                }
             }
 
             if game.ystart < 0 || game.ystart + game.ysize > ROWNO as i16 {
@@ -841,6 +869,7 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                     cell.horizontal = false;
                     cell.room_no = 0;
                     cell.edge = false;
+                    game.des_coder().splev_map[crate::level::cell_index(xx, yy)] = true;
                     sel.set(xx, yy, true);
                     game.sel_set_ter(xx, yy, mptyp, i8::from(lit));
                 }
@@ -878,6 +907,8 @@ unsafe fn lcheck_param_table(state: *mut ffi::lua_State) {
 /// C: sp_lev.c:lspo_replace_terrain()
 /// C: sp_lev.c:mapfrag_match()
 unsafe extern "C" fn lspo_replace_terrain(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         lcheck_param_table(state);
         let totyp = table_mapchr(state, c"toterrain");
@@ -1003,6 +1034,8 @@ pub(super) fn match_maptyps(typ: i8, levltyp: Terrain) -> bool {
 
 /// C: sp_lev.c:lspo_region()
 unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         let argc = ffi::lua_gettop(state);
         if argc > 1 {
@@ -1220,6 +1253,8 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i
 
 /// C: sp_lev.c:lspo_object()
 unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     use crate::tables::ids::{
         CORPSTAT_FEMALE, CORPSTAT_HISTORIC, CORPSTAT_MALE, EGG, FIGURINE, G_IGNORE, G_NOGEN,
         NON_PM, STRANGE_OBJECT, TIN,
@@ -1583,6 +1618,8 @@ const W_ANY: i32 = W_NORTH | W_SOUTH | W_EAST | W_WEST;
 
 /// C: sp_lev.c:lspo_door()
 unsafe extern "C" fn lspo_door(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     const DOORSTATES: [*const std::ffi::c_char; 8] = [
         c"random".as_ptr(),
         c"open".as_ptr(),
@@ -1795,7 +1832,7 @@ fn sel_set_door(game: &mut Game, x: i16, y: i16, mut typ: i32) {
 
 /// Makes a door horizontal if a wall or door is beside it.
 /// C: sp_lev.c:set_door_orientation()
-fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
+pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
     let terrain = |x: i16, y: i16| {
         crate::teleport::isok(x, y).then(|| {
             game.level
@@ -1896,6 +1933,8 @@ fn find_montype(game: &mut Game, s: &str) -> (i16, i32) {
 
 /// C: sp_lev.c:lspo_monster()
 unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     const NEUTRAL: i32 = 2;
     unsafe {
         let argc = ffi::lua_gettop(state);
@@ -2288,6 +2327,8 @@ fn sp_amask_to_amask(game: &mut Game, sp_amask: i32) -> Result<i32, &'static str
 
 /// C: sp_lev.c:lspo_altar()
 unsafe extern "C" fn lspo_altar(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     const SHRINES: [*const std::ffi::c_char; 4] = [
         c"altar".as_ptr(),
         c"shrine".as_ptr(),
@@ -2349,8 +2390,257 @@ fn create_altar(
     Err("temple priests (priestini()) are not ported yet")
 }
 
+/// C: sp_lev.c:lspo_level_init()
+/// C: sp_lev.c:splev_initlev()
+unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
+    const INITSTYLES: [*const std::ffi::c_char; 7] = [
+        c"solidfill".as_ptr(),
+        c"mazegrid".as_ptr(),
+        c"maze".as_ptr(),
+        c"rogue".as_ptr(),
+        c"mines".as_ptr(),
+        c"swamp".as_ptr(),
+        std::ptr::null(),
+    ];
+    const BOOL_RANDOM: i32 = -1;
+    unsafe {
+        game(state).des_coder();
+        lcheck_param_table(state);
+        let style = table_option(state, c"style", c"solidfill", &INITSTYLES);
+        let fg = table_mapchr_opt(state, c"fg", Terrain::Room as i8);
+        let mut bg = table_mapchr_opt(state, c"bg", INVALID_TYPE);
+        let smoothed = table_boolean_opt(state, c"smoothed", 0) != 0;
+        let joined = table_boolean_opt(state, c"joined", 0) != 0;
+        let mut lit = table_boolean_opt(state, c"lit", BOOL_RANDOM);
+        let walled = table_boolean_opt(state, c"walled", 0) != 0;
+        let filling = table_mapchr_opt(state, c"filling", fg);
+        let corrwid = i32::from(table_int(state, c"corrwid", -1));
+        let wallthick = i32::from(table_int(state, c"wallthick", -1));
+        let rm_deadends = table_boolean_opt(state, c"deadends", 1) == 0;
+        let game = game(state);
+        let coder = game.des_coder();
+        coder.init_present = true;
+        coder.lvl_is_joined = joined;
+        if bg == INVALID_TYPE {
+            bg = if style == 5 {
+                Terrain::Moat
+            } else {
+                Terrain::Stone
+            } as i8;
+        }
+        let terrain = |t: i8| u8::try_from(t).ok().and_then(Terrain::from_c);
+        match style {
+            0 => {
+                if lit == BOOL_RANDOM {
+                    lit = game.rng.rn2(2);
+                }
+                game.lvlfill_solid(filling, lit as i8);
+            }
+            1 => {
+                let (x2, y2) = (game.x_maze_max, game.y_maze_max);
+                game.lvlfill_maze_grid(2, 0, x2, y2, terrain(bg).expect("a map character"));
+            }
+            2 => game.create_maze(corrwid, wallthick, rm_deadends),
+            3 => {
+                return nhl_error(
+                    state,
+                    "the Rogue level (makeroguerooms()) is not ported yet",
+                );
+            }
+            4 => {
+                if lit == BOOL_RANDOM {
+                    lit = game.rng.rn2(2);
+                }
+                if filling > -1 {
+                    game.lvlfill_solid(filling, 0);
+                }
+                let icedpools = game.des_coder().icedpools;
+                game.mkmap(&crate::mkmap::LevInit {
+                    fg: terrain(fg).expect("a map character"),
+                    bg: terrain(bg).expect("a map character"),
+                    smoothed,
+                    joined,
+                    lit: lit as i16,
+                    walled,
+                    icedpools,
+                });
+            }
+            _ => {
+                if lit == BOOL_RANDOM {
+                    lit = game.rng.rn2(2);
+                }
+                game.lvlfill_swamp(fg, bg, lit as i8);
+            }
+        }
+    }
+    0
+}
+
+/// C: sp_lev.c:lspo_level_flags()
+unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let game = game(state);
+        game.des_coder();
+        if argc < 1 {
+            return nhl_error(state, "expected string params");
+        }
+        for i in 1..=argc {
+            let s = CStr::from_ptr(ffi::luaL_checklstring(state, i, std::ptr::null_mut()));
+            let s = s.to_bytes();
+            let is = |w: &[u8]| crate::hacklib::strcmpi(s, w) == 0;
+            let game = self::game(state);
+            let level = &mut game.level;
+            let coder = game.sp_coder.as_mut().expect("made above");
+            if is(b"noteleport") {
+                level.noteleport = true;
+            } else if is(b"hardfloor") {
+                level.hardfloor = true;
+            } else if is(b"nommap") {
+                level.nommap = true;
+            } else if is(b"shortsighted") {
+                level.shortsighted = true;
+            } else if is(b"arboreal") {
+                level.arboreal = true;
+            } else if is(b"mazelevel") {
+                level.is_maze_lev = true;
+            } else if is(b"shroud") {
+                level.hero_memory = true;
+            } else if is(b"graveyard") {
+                level.graveyard = true;
+            } else if is(b"icedpools") {
+                coder.icedpools = true;
+            } else if is(b"corrmaze") {
+                level.corrmaze = true;
+            } else if is(b"premapped") {
+                coder.premapped = true;
+            } else if is(b"solidify") {
+                coder.solidify = true;
+            } else if is(b"sokoban") {
+                level.sokoban_rules = true;
+            } else if is(b"inaccessibles") {
+                coder.check_inaccessibles = true;
+            } else if is(b"noflipx") {
+                coder.allow_flips &= !2;
+            } else if is(b"noflipy") {
+                coder.allow_flips &= !1;
+            } else if is(b"noflip") {
+                coder.allow_flips = 0;
+            } else if is(b"temperate") {
+                level.temperature = 0;
+            } else if is(b"hot") {
+                level.temperature = 1;
+            } else if is(b"cold") {
+                level.temperature = -1;
+            } else if is(b"nomongen") {
+                level.rndmongen = false;
+            } else if is(b"nodeathdrops") {
+                level.deathdrops = false;
+            } else if is(b"noautosearch") {
+                level.noautosearch = true;
+            } else if is(b"fumaroles") {
+                level.fumaroles = true;
+            } else if is(b"stormy") {
+                level.stormy = true;
+            } else {
+                let message = format!("Unknown level flag {}", String::from_utf8_lossy(s));
+                return nhl_error(state, &message);
+            }
+        }
+    }
+    0
+}
+
+/// C: sp_lev.c:lspo_stair()
+unsafe extern "C" fn lspo_stair(state: *mut ffi::lua_State) -> c_int {
+    unsafe { l_create_stairway(state, false) }
+}
+
+/// C: sp_lev.c:lspo_ladder()
+unsafe extern "C" fn lspo_ladder(state: *mut ffi::lua_State) -> c_int {
+    unsafe { l_create_stairway(state, true) }
+}
+
+/// C: sp_lev.c:l_create_stairway()
+unsafe fn l_create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_int {
+    const STAIRDIRS: [*const std::ffi::c_char; 3] =
+        [c"down".as_ptr(), c"up".as_ptr(), std::ptr::null()];
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let ltype = ffi::lua_type(state, 1);
+        game(state).des_coder();
+        let (x, y, up);
+        if argc == 1 && ltype == LUA_TTABLE {
+            lcheck_param_table(state);
+            (x, y) = table_xy_or_coord(state);
+            up = table_option(state, c"dir", c"down", &STAIRDIRS) == 1;
+        } else {
+            let mut is_up = false;
+            if argc > 0 && ltype == LUA_TSTRING {
+                is_up = ffi::luaL_checkoption(state, 1, c"down".as_ptr(), STAIRDIRS.as_ptr()) == 1;
+                // C lua_remove(L, 1)
+                ffi::lua_rotate(state, 1, -1);
+                ffi::lua_settop(state, -2);
+            }
+            up = is_up;
+            // C: nhlua.c:nhl_get_xy_params()
+            (x, y) = match ffi::lua_gettop(state) {
+                2 => (
+                    ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16,
+                    ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16,
+                ),
+                1 if ffi::lua_type(state, 1) == LUA_TTABLE => {
+                    table_coord_at(state, 1).unwrap_or((-1, -1))
+                }
+                _ => (-1, -1),
+            };
+        }
+        let game = game(state);
+        let random = x == -1 && y == -1;
+        if random {
+            game.des_coder().stair_locations = true;
+        }
+        let croom = coder_croom(game);
+        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        game.des_coder().stair_locations = false;
+        if let Some(t) = game.t_at(crate::level::Coord { x, y }) {
+            game.level.traps.remove(t);
+        }
+        game.des_coder().splev_map[crate::level::cell_index(x, y)] = true;
+        if using_ladder {
+            let uz = game.hero.level;
+            let dest = crate::dungeon::LevelAddress {
+                level: uz.level + if up { -1 } else { 1 },
+                ..uz
+            };
+            let position = crate::level::Coord { x, y };
+            game.level.cell_mut(position).expect("isok").terrain = crate::level::Terrain::Ladder;
+            game.level.stairway_add(position, up, true, dest);
+            game.level.cell_mut(position).expect("isok").doormask = if up {
+                crate::level::LA_UP
+            } else {
+                crate::level::LA_DOWN
+            };
+        } else {
+            game.mkstairs(x, y, up, !random);
+        }
+    }
+    0
+}
+
+/// C: sp_lev.c:lspo_random_corridors()
+/// C: sp_lev.c:create_corridor()
+unsafe extern "C" fn lspo_random_corridors(state: *mut ffi::lua_State) -> c_int {
+    let game = unsafe { game(state) };
+    game.des_coder();
+    game.makecorridors();
+    0
+}
+
 /// C: sp_lev.c:lspo_exclusion()
 unsafe extern "C" fn lspo_exclusion(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     // C `LR_TELE`, `LR_UPTELE`, `LR_DOWNTELE`, `LR_MONGEN` (`dungeon.h`).
     const EZ_TYPES: [*const std::ffi::c_char; 5] = [
         c"teleport".as_ptr(),
@@ -2386,6 +2676,8 @@ unsafe extern "C" fn lspo_exclusion(state: *mut ffi::lua_State) -> c_int {
 
 /// C: sp_lev.c:lspo_engraving()
 unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     use crate::engrave::{BURN, DUST, ENGR_BLOOD, ENGRAVE, MARK};
     const ENGRTYPES: [*const std::ffi::c_char; 6] = [
         c"dust".as_ptr(),
@@ -2440,6 +2732,8 @@ unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
 
 /// C: sp_lev.c:lspo_feature()
 unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     const FEATURES: [*const std::ffi::c_char; 6] = [
         c"fountain".as_ptr(),
         c"sink".as_ptr(),
@@ -2554,6 +2848,8 @@ impl SpMonster {
 /// Changes all selected locations to one terrain type.
 /// C: sp_lev.c:lspo_terrain()
 unsafe extern "C" fn lspo_terrain(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         let argc = ffi::lua_gettop(state);
         let mut sel = None;
@@ -2654,6 +2950,8 @@ fn traptype_byname(name: &[u8]) -> Option<i32> {
 
 /// C: sp_lev.c:lspo_trap()
 unsafe extern "C" fn lspo_trap(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         let argc = ffi::lua_gettop(state);
         let mut spider_on_web = true;
@@ -2701,12 +2999,6 @@ unsafe extern "C" fn lspo_trap(state: *mut ffi::lua_State) -> c_int {
         let Some(ttyp) = ttyp.filter(|&ttyp| ttyp != crate::tables::ids::NO_TRAP) else {
             return nhl_error(state, "Unknown trap type");
         };
-        if ttyp == -1 {
-            return nhl_error(
-                state,
-                "random trap types (traptype_rnd()) are not ported yet",
-            );
-        }
         let game = game(state);
         let croom = coder_croom(game);
         create_trap(
@@ -2822,6 +3114,8 @@ fn get_room_loc(
 /// Gas clouds need the region code (`region.c`).
 /// C: sp_lev.c:lspo_gas_cloud()
 unsafe extern "C" fn lspo_gas_cloud(state: *mut ffi::lua_State) -> c_int {
+    // C create_des_coder()
+    unsafe { game(state) }.des_coder();
     unsafe {
         if !(ffi::lua_gettop(state) == 1 && ffi::lua_type(state, 1) == LUA_TTABLE) {
             return nhl_error(state, "wrong parameters");
@@ -2904,6 +3198,26 @@ pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game)
         ffi::luaL_Reg {
             name: c"exclusion".as_ptr(),
             func: Some(lspo_exclusion),
+        },
+        ffi::luaL_Reg {
+            name: c"level_init".as_ptr(),
+            func: Some(lspo_level_init),
+        },
+        ffi::luaL_Reg {
+            name: c"level_flags".as_ptr(),
+            func: Some(lspo_level_flags),
+        },
+        ffi::luaL_Reg {
+            name: c"stair".as_ptr(),
+            func: Some(lspo_stair),
+        },
+        ffi::luaL_Reg {
+            name: c"ladder".as_ptr(),
+            func: Some(lspo_ladder),
+        },
+        ffi::luaL_Reg {
+            name: c"random_corridors".as_ptr(),
+            func: Some(lspo_random_corridors),
         },
         ffi::luaL_Reg {
             name: c"monster".as_ptr(),

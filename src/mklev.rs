@@ -162,8 +162,14 @@ impl Game {
         self.oinit();
         self.clear_level_structures();
         let rogue_level = self.topology.is_named(address, "rogue");
-        if self.topology.is_special(address).is_some() && !rogue_level {
-            return Err(LevelGenerationError::Unsupported("special levels"));
+        if let Some(slev) = self.topology.is_special(address)
+            && !rogue_level
+        {
+            let (name, rndlevs) = (
+                slev.definition.name.clone(),
+                slev.definition.random_variants,
+            );
+            return self.makemaz_special(data_dir, &name, rndlevs);
         }
         let definition = &self.topology.dungeons[address.dungeon as usize].definition;
         if definition.proto_file.is_some() || definition.fill_level.is_some() {
@@ -332,7 +338,9 @@ impl Game {
     /// C: mklev.c:clear_level_structures()
     pub fn clear_level_structures(&mut self) {
         self.level = Level::default();
+        self.level.hero_memory = true;
         self.level.rndmongen = true;
+        self.level.deathdrops = true;
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.made_branch = false;
         self.reset_xystart_size();
@@ -350,6 +358,7 @@ fn themerooms_post_level_generate(themes: &mut LuaEngine<'_>) -> Result<(), Leve
     themes.call_global("post_level_generate")?;
     let game = themes.game_mut();
     game.in_mk_themerooms = false;
+    game.sp_coder = None;
     game.level.wallification(
         1,
         0,
@@ -1025,6 +1034,39 @@ impl Game {
             writeln!(text, "object {name} {} {}", o.ox, o.oy).expect("writing to a String");
         }
         text
+    }
+
+    /// Makes special level `s` from its level file, picking one of its
+    /// `rndlevs` variants, then fills its special rooms as `makelevel()`
+    /// does for every level. C's SPLEVTYPE override applies only in
+    /// wizard mode.
+    /// C: mkmaze.c:makemaz()
+    /// C: mkmaze.c:check_ransacked()
+    fn makemaz_special(
+        &mut self,
+        data_dir: &Path,
+        s: &str,
+        rndlevs: i32,
+    ) -> Result<(), LevelGenerationError> {
+        let protofile = if rndlevs > 0 {
+            format!("{s}-{}", self.rng.rnd(rndlevs))
+        } else {
+            s.to_owned()
+        };
+        // This kludge only works as long as Orcish Town is minetn-1.
+        self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines
+            && protofile == "minetn-1";
+        self.in_mk_themerooms = false;
+        self.in_mklev = true;
+        self.load_special(data_dir, &format!("{protofile}.lua"))?;
+        // Some levels can end up with dead monsters.
+        self.dmonsfree();
+        // C: mklev.c:makelevel(), after makemaz().
+        for index in 0..self.level.rooms.len() {
+            self.fill_special_room(crate::level::RoomRef::Room(index))
+                .map_err(LevelGenerationError::Unsupported)?;
+        }
+        Ok(())
     }
 
     /// Makes up (`up`) or down stairs at (`x`, `y`), unless the level is at

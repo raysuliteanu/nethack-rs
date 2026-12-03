@@ -437,6 +437,24 @@ pub struct Level {
     pub corrmaze: bool,
     /// C `svl.level.flags.is_cavernous_lev`: a walled, joined cave map.
     pub is_cavernous_lev: bool,
+    /// C `svl.level.flags.nommap`: magic mapping fails.
+    pub nommap: bool,
+    /// C `svl.level.flags.hero_memory`: the hero remembers what was seen.
+    pub hero_memory: bool,
+    /// C `svl.level.flags.shortsighted`: monsters can't see far.
+    pub shortsighted: bool,
+    /// C `svl.level.flags.sokoban_rules`.
+    pub sokoban_rules: bool,
+    /// C `svl.level.flags.has_town`.
+    pub has_town: bool,
+    /// C `svl.level.flags.deathdrops`: dying monsters leave objects.
+    pub deathdrops: bool,
+    /// C `svl.level.flags.noautosearch`.
+    pub noautosearch: bool,
+    /// C `svl.level.flags.fumaroles`.
+    pub fumaroles: bool,
+    /// C `svl.level.flags.stormy`.
+    pub stormy: bool,
     /// C `svl.level.flags.rndmongen`: random monsters may be made; C sets
     /// it when it starts making a level (`clear_level_structures()`).
     pub rndmongen: bool,
@@ -485,6 +503,15 @@ impl Default for Level {
             is_maze_lev: false,
             corrmaze: false,
             is_cavernous_lev: false,
+            nommap: false,
+            hero_memory: false,
+            shortsighted: false,
+            sokoban_rules: false,
+            has_town: false,
+            deathdrops: false,
+            noautosearch: false,
+            fumaroles: false,
+            stormy: false,
             rndmongen: false,
             smeq: [0; MAX_ROOMS + 1],
         }
@@ -1294,6 +1321,12 @@ impl Level {
         }
         Ok(position.x as usize * ROWNO + position.y as usize)
     }
+}
+
+/// The index of (`x`, `y`) in a column-major map array like C's
+/// `[COLNO][ROWNO]` ones.
+pub(crate) fn cell_index(x: i16, y: i16) -> usize {
+    x as usize * ROWNO + y as usize
 }
 
 /// C `SET_LIT_RANDOM` and `SET_LIT_NOCHANGE` for `set_levltyp_lit()`.

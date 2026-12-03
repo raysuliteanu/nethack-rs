@@ -41,6 +41,9 @@ pub struct Hero {
     pub ualign: UAlign,
     /// C `u.uhave`.
     pub uhave: UHave,
+    /// C `u.umonster`: the hero's original monster type, which `u_init()`
+    /// sets from the role.
+    pub umonster: i16,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -164,6 +167,17 @@ pub struct Game {
     /// contents functions are filling, innermost last; `None` is one that
     /// was freed. Its length is C `container_idx`.
     pub container_obj: Vec<Option<ObjectId>>,
+    /// C `gc.coder` and its file-level companions while a level script
+    /// runs; `None` otherwise.
+    pub sp_coder: Option<crate::sp_lev::SpCoder>,
+    /// C `gl.lregions`: the level regions a level script asked for.
+    pub lregions: Vec<crate::sp_lev::LevRegion>,
+    /// C `gr.ransacked`: this Minetown is Orcish Town.
+    pub ransacked: bool,
+    /// C `svu.updest`, `svd.dndest`: where arrivals from below and above
+    /// land on this level.
+    pub updest: crate::sp_lev::DestArea,
+    pub dndest: crate::sp_lev::DestArea,
     /// C `gf.ffruit`: the names given to slime molds, newest first.
     pub ffruit: Vec<crate::objnam::Fruit>,
     /// C `gx.xstart`, `gy.ystart`: the origin of the map part a level
@@ -239,6 +253,11 @@ impl Game {
             lua_selection_slots: Vec::new(),
             container_obj: Vec::new(),
             ffruit: Vec::new(),
+            sp_coder: None,
+            lregions: Vec::new(),
+            ransacked: false,
+            updest: Default::default(),
+            dndest: Default::default(),
             xstart: 0,
             ystart: 0,
             xsize: 0,

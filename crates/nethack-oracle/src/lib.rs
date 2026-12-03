@@ -270,6 +270,7 @@ impl Oracle {
         u.uz.dlevel = hero.level.level;
         u.ulevel = hero.ulevel;
         u.ualign.type_ = hero.ualign.type_;
+        u.umonster = hero.umonster.into();
         u.ualign.record = hero.ualign.record;
         u.ualign.abuse = hero.ualign.abuse;
         let have = &hero.uhave;
@@ -302,6 +303,7 @@ impl Oracle {
                 menorah: u.uhave.menorah() != 0,
                 questart: u.uhave.questart() != 0,
             },
+            umonster: u.umonster as i16,
         }
     }
 
@@ -355,6 +357,20 @@ impl Oracle {
             .flags
             .set_is_cavernous_lev(level.is_cavernous_lev.into());
         svl.level.flags.set_arboreal(level.arboreal.into());
+        svl.level.flags.set_noteleport(level.noteleport.into());
+        svl.level.flags.set_nommap(level.nommap.into());
+        svl.level.flags.set_hero_memory(level.hero_memory.into());
+        svl.level.flags.set_shortsighted(level.shortsighted.into());
+        svl.level
+            .flags
+            .set_sokoban_rules(level.sokoban_rules.into());
+        svl.level.flags.set_has_town(level.has_town.into());
+        svl.level.flags.set_rndmongen(level.rndmongen.into());
+        svl.level.flags.set_deathdrops(level.deathdrops.into());
+        svl.level.flags.set_noautosearch(level.noautosearch.into());
+        svl.level.flags.set_fumaroles(level.fumaroles.into());
+        svl.level.flags.set_stormy(level.stormy.into());
+        svl.level.flags.temperature = level.temperature;
         assert!(
             level.engravings.is_empty(),
             "the oracle cannot load engravings yet"
@@ -498,6 +514,18 @@ impl Oracle {
         level.corrmaze = svl.level.flags.corrmaze() != 0;
         level.is_cavernous_lev = svl.level.flags.is_cavernous_lev() != 0;
         level.arboreal = svl.level.flags.arboreal() != 0;
+        level.noteleport = svl.level.flags.noteleport() != 0;
+        level.nommap = svl.level.flags.nommap() != 0;
+        level.hero_memory = svl.level.flags.hero_memory() != 0;
+        level.shortsighted = svl.level.flags.shortsighted() != 0;
+        level.sokoban_rules = svl.level.flags.sokoban_rules() != 0;
+        level.has_town = svl.level.flags.has_town() != 0;
+        level.rndmongen = svl.level.flags.rndmongen() != 0;
+        level.deathdrops = svl.level.flags.deathdrops() != 0;
+        level.noautosearch = svl.level.flags.noautosearch() != 0;
+        level.fumaroles = svl.level.flags.fumaroles() != 0;
+        level.stormy = svl.level.flags.stormy() != 0;
+        level.temperature = svl.level.flags.temperature;
 
         level.engravings.clear();
         // SAFETY: the C engraving list is well formed and its texts are

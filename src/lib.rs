@@ -31,6 +31,7 @@ pub mod rng;
 pub mod role;
 pub mod roomgen;
 pub mod rumors;
+pub mod sp_lev;
 pub mod startup;
 mod state_defaults;
 pub mod strutil;

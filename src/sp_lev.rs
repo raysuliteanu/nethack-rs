@@ -1,0 +1,529 @@
+//! Special levels (`sp_lev.c`): loading a level file and finishing the
+//! level it describes.
+
+use std::path::Path;
+
+use crate::game::Game;
+use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
+use crate::lua::LuaEngine;
+use crate::mklev::LevelGenerationError;
+
+/// C `struct sp_coder` and the file-level state `sp_lev.c` keeps with it
+/// while a level script runs.
+#[derive(Clone, Debug)]
+pub struct SpCoder {
+    pub premapped: bool,
+    pub solidify: bool,
+    pub check_inaccessibles: bool,
+    /// Bit 1: may flip top to bottom; bit 2: left to right.
+    pub allow_flips: i32,
+    pub lvl_is_joined: bool,
+    /// C `icedpools`: ice in the level is frozen pools, not moat.
+    pub icedpools: bool,
+    /// C `splev_init_present`.
+    pub init_present: bool,
+    /// C `SpLev_Map`: the locations the script set explicitly.
+    pub splev_map: Vec<bool>,
+    /// C `is_ok_location_func` set to `good_stair_loc()`.
+    pub stair_locations: bool,
+}
+
+/// C `LR_*` level region types (`dungeon.h`).
+pub const LR_DOWNSTAIR: i16 = 0;
+pub const LR_UPSTAIR: i16 = 1;
+pub const LR_PORTAL: i16 = 2;
+pub const LR_BRANCH: i16 = 3;
+pub const LR_TELE: i16 = 4;
+pub const LR_UPTELE: i16 = 5;
+pub const LR_DOWNTELE: i16 = 6;
+
+/// C `lev_region`: an area of a special level where stairs, a branch, a
+/// portal or arrivals go, avoiding an inner area.
+#[derive(Clone, Debug)]
+pub struct LevRegion {
+    pub inarea: [i16; 4],
+    pub delarea: [i16; 4],
+    pub rtype: i16,
+    /// C `rname`: a portal's destination level, by name or number.
+    pub rname: Option<String>,
+}
+
+/// C `dest_area`: where arrivals from above or below land.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DestArea {
+    pub lx: i16,
+    pub ly: i16,
+    pub hx: i16,
+    pub hy: i16,
+    pub nlx: i16,
+    pub nly: i16,
+    pub nhx: i16,
+    pub nhy: i16,
+}
+
+impl Game {
+    /// The level script's coder, made on first use.
+    /// C: sp_lev.c:create_des_coder()
+    /// C: sp_lev.c:sp_level_coder_init()
+    pub(crate) fn des_coder(&mut self) -> &mut SpCoder {
+        if self.sp_coder.is_none() {
+            self.current_room = None;
+            self.container_obj.clear();
+            self.level.is_maze_lev = false;
+            self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
+            self.level.rndmongen = true;
+            self.level.deathdrops = true;
+            self.reset_xystart_size();
+            self.sp_coder = Some(SpCoder {
+                premapped: false,
+                solidify: false,
+                check_inaccessibles: false,
+                allow_flips: 3,
+                lvl_is_joined: false,
+                icedpools: false,
+                init_present: false,
+                splev_map: vec![false; COLNO * ROWNO],
+                stair_locations: false,
+            });
+        }
+        self.sp_coder.as_mut().expect("just made")
+    }
+
+    /// Loads and runs level file `name` and finishes its level. C reports
+    /// a file that fails to load and makes a maze instead; the port's
+    /// errors name what is not ported.
+    /// C: sp_lev.c:load_special()
+    /// C: nhlua.c:load_lua()
+    pub fn load_special(
+        &mut self,
+        data_dir: &Path,
+        name: &str,
+    ) -> Result<(), LevelGenerationError> {
+        self.des_coder();
+        {
+            let mut engine = LuaEngine::new(self)?;
+            engine.load_nhlib(data_dir)?;
+            engine.load_file(&data_dir.join(name))?;
+        }
+        self.link_doors_rooms();
+        self.remove_boundary_syms();
+        if self.des_coder().check_inaccessibles {
+            return Err(LevelGenerationError::Unsupported(
+                "ensure_way_out() is not ported yet",
+            ));
+        }
+        self.map_cleanup();
+        if !self.level.corrmaze {
+            self.level
+                .wallification(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
+        }
+        let flips = self.des_coder().allow_flips;
+        self.flip_level_rnd(flips)?;
+        self.count_level_features();
+        if self.des_coder().solidify {
+            self.solidify_map();
+        }
+        self.fixup_special()?;
+        if self.des_coder().premapped {
+            return Err(LevelGenerationError::Unsupported(
+                "premap_detect() is not ported yet",
+            ));
+        }
+        self.sp_coder = None;
+        Ok(())
+    }
+
+    /// Fills the level with `filling`, lit or not.
+    /// C: sp_lev.c:lvlfill_solid()
+    pub(crate) fn lvlfill_solid(&mut self, filling: i8, lit: i8) {
+        for x in 2..=self.x_maze_max {
+            for y in 0..=self.y_maze_max {
+                if !self.set_levltyp_lit(x, y, filling, lit) {
+                    continue;
+                }
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                cell.doormask = 0;
+                cell.horizontal = false;
+                cell.room_no = 0;
+                cell.edge = false;
+            }
+        }
+    }
+
+    /// The grid a maze is carved from: `filling` walls between stone
+    /// cells.
+    /// C: sp_lev.c:lvlfill_maze_grid()
+    pub(crate) fn lvlfill_maze_grid(
+        &mut self,
+        x1: i16,
+        y1: i16,
+        x2: i16,
+        y2: i16,
+        filling: Terrain,
+    ) {
+        for x in x1..=x2 {
+            for y in y1..=y2 {
+                let typ = if self.level.corrmaze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
+                    Terrain::Stone
+                } else {
+                    filling
+                };
+                self.level
+                    .cell_mut(Coord { x, y })
+                    .expect("on the map")
+                    .terrain = typ;
+            }
+        }
+    }
+
+    /// A swamp: a "relaxed blockwise maze" of `fg` in `bg`.
+    /// C: sp_lev.c:lvlfill_swamp()
+    pub(crate) fn lvlfill_swamp(&mut self, fg: i8, bg: i8, lit: i8) {
+        self.lvlfill_solid(bg, lit);
+        let typ = |game: &Game, x: i16, y: i16| {
+            game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
+        };
+        let mut x = 2;
+        while x <= self.x_maze_max.min(COLNO as i16 - 2) {
+            let mut y = 0;
+            while y <= self.y_maze_max.min(ROWNO as i16 - 2) {
+                self.set_levltyp_lit(x, y, fg, lit);
+                let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
+                    .iter()
+                    .filter(|&&(cx, cy)| typ(self, cx, cy) == bg)
+                    .count();
+                if c == 3 {
+                    match self.rng.rn2(3) {
+                        0 => self.set_levltyp_lit(x + 1, y, fg, lit),
+                        1 => self.set_levltyp_lit(x, y + 1, fg, lit),
+                        _ => self.set_levltyp_lit(x + 1, y + 1, fg, lit),
+                    };
+                }
+                y += 2;
+            }
+            x += 2;
+        }
+    }
+
+    /// Sets the orientation of every door and adds it to the rooms it is
+    /// in the walls of.
+    /// C: sp_lev.c:link_doors_rooms()
+    fn link_doors_rooms(&mut self) {
+        for y in 0..ROWNO as i16 {
+            for x in 0..COLNO as i16 {
+                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+                if t != Terrain::Door && t != Terrain::SecretDoor {
+                    continue;
+                }
+                crate::lua::des::set_door_orientation(self, x, y);
+                for i in 0..self.level.rooms.len() {
+                    self.level
+                        .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Room(i));
+                    for m in 0..self.level.rooms[i].subrooms.len() {
+                        let sub = self.level.rooms[i].subrooms[m];
+                        self.level
+                            .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Subroom(sub));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Turns the invisible boundaries (cross walls) the script set into
+    /// floor.
+    /// C: sp_lev.c:remove_boundary_syms()
+    fn remove_boundary_syms(&mut self) {
+        let has_bounds = (0..COLNO as i16 - 1).any(|x| {
+            (0..ROWNO as i16 - 1).any(|y| {
+                self.level.cell(Coord { x, y }).expect("on the map").terrain == Terrain::CrossWall
+            })
+        });
+        if !has_bounds {
+            return;
+        }
+        for x in 0..self.x_maze_max {
+            for y in 0..self.y_maze_max {
+                let marked = self.des_coder().splev_map[cell_index(x, y)];
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                if cell.terrain == Terrain::CrossWall && marked {
+                    cell.terrain = Terrain::Room;
+                }
+            }
+        }
+    }
+
+    /// Removes boulders, traps and engravings from water and lava.
+    /// C: sp_lev.c:map_cleanup()
+    fn map_cleanup(&mut self) {
+        use crate::tables::ids::{BOULDER, MAGIC_PORTAL, VIBRATING_SQUARE};
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+                // C IS_LAVA() and IS_POOL()
+                if !matches!(
+                    t,
+                    Terrain::LavaPool
+                        | Terrain::LavaWall
+                        | Terrain::Pool
+                        | Terrain::Moat
+                        | Terrain::Water
+                ) {
+                    continue;
+                }
+                while let Some(otmp) = self
+                    .objs
+                    .nexthere_chain(self.level.obj_at[cell_index(x, y)])
+                    .into_iter()
+                    .find(|&o| self.objs.get(o).otyp == BOULDER)
+                {
+                    self.obj_extract_self(otmp);
+                    self.obfree_tree(otmp);
+                }
+                if let Some(t) = self.t_at(Coord { x, y }) {
+                    // C undestroyable_trap()
+                    let ttyp = i32::from(self.level.traps[t].ttyp);
+                    if ttyp != MAGIC_PORTAL && ttyp != VIBRATING_SQUARE {
+                        self.level.traps.remove(t);
+                    }
+                }
+                if self.engr_at(x, y).is_some() {
+                    self.del_engr_at(x, y);
+                }
+            }
+        }
+    }
+
+    /// Makes the walls the script did not set undiggable and impassable.
+    /// C: sp_lev.c:solidify_map()
+    fn solidify_map(&mut self) {
+        use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let marked = self.des_coder().splev_map[cell_index(x, y)];
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                if cell.terrain <= Terrain::DrawbridgeWall && !marked {
+                    cell.doormask |= W_NONDIGGABLE | W_NONPASSWALL;
+                }
+            }
+        }
+    }
+
+    /// Flips the level top to bottom and left to right at random, as far
+    /// as `flp` allows.
+    /// C: sp_lev.c:flip_level_rnd()
+    fn flip_level_rnd(&mut self, flp: i32) -> Result<(), LevelGenerationError> {
+        let mut c = 0;
+        if flp & 1 != 0 && self.rng.rn2(2) != 0 {
+            c |= 1;
+        }
+        if flp & 2 != 0 && self.rng.rn2(2) != 0 {
+            c |= 2;
+        }
+        if c != 0 {
+            return Err(LevelGenerationError::Unsupported(
+                "flip_level() is not ported yet",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Whether a level region of type `rtype` may not go at (`x`, `y`).
+    /// C: mkmaze.c:is_exclusion_zone()
+    fn is_exclusion_zone(&self, rtype: i16, x: i16, y: i16) -> bool {
+        self.level.exclusion_zones.iter().any(|ez| {
+            ((rtype == LR_DOWNTELE && (ez.zonetype == LR_DOWNTELE || ez.zonetype == LR_TELE))
+                || (rtype == LR_UPTELE && (ez.zonetype == LR_UPTELE || ez.zonetype == LR_TELE))
+                || rtype == ez.zonetype)
+                && x >= ez.lx
+                && x <= ez.hx
+                && y >= ez.ly
+                && y <= ez.hy
+        })
+    }
+
+    /// C: mkmaze.c:bad_location()
+    fn bad_location(&self, x: i16, y: i16, del: [i16; 4]) -> bool {
+        let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        self.level.occupied(Coord { x, y })
+            || (x >= del[0] && x <= del[2] && y >= del[1] && y <= del[3])
+            || !((t == Terrain::Corridor && self.level.is_maze_lev)
+                || t == Terrain::Room
+                || t == Terrain::Air)
+    }
+
+    /// Puts what a level region of type `rtype` holds somewhere in `area`
+    /// but not in `del`; an `area` starting at x 0 means the whole level.
+    /// C: mkmaze.c:place_lregion()
+    pub(crate) fn place_lregion(
+        &mut self,
+        area: [i16; 4],
+        del: [i16; 4],
+        rtype: i16,
+        lev: Option<crate::dungeon::LevelAddress>,
+    ) -> Result<(), LevelGenerationError> {
+        let [mut lx, mut ly, mut hx, mut hy] = area;
+        if lx == 0 {
+            // Let place_branch() keep branches out of corridors.
+            if rtype == LR_BRANCH && !self.level.rooms.is_empty() {
+                let br = self.topology.is_branchlev(self.hero.level);
+                self.place_branch(br, 0, 0);
+                return Ok(());
+            }
+            (lx, hx, ly, hy) = (1, COLNO as i16 - 1, 0, ROWNO as i16 - 1);
+        }
+        lx = lx.max(1);
+        hx = hx.min(COLNO as i16 - 1);
+        ly = ly.max(0);
+        hy = hy.min(ROWNO as i16 - 1);
+        let oneshot = lx == hx && ly == hy;
+        for _ in 0..200 {
+            let x = self.rng.rn1(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
+            let y = self.rng.rn1(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
+            if self.put_lregion_here(x, y, del, rtype, oneshot, lev)? {
+                return Ok(());
+            }
+        }
+        for x in lx..=hx {
+            for y in ly..=hy {
+                if self.put_lregion_here(x, y, del, rtype, true, lev)? {
+                    return Ok(());
+                }
+            }
+        }
+        // C reports the failure with impossible().
+        Ok(())
+    }
+
+    /// C: mkmaze.c:put_lregion_here()
+    fn put_lregion_here(
+        &mut self,
+        x: i16,
+        y: i16,
+        del: [i16; 4],
+        rtype: i16,
+        oneshot: bool,
+        lev: Option<crate::dungeon::LevelAddress>,
+    ) -> Result<bool, LevelGenerationError> {
+        if self.bad_location(x, y, del) || self.is_exclusion_zone(rtype, x, y) {
+            if !oneshot {
+                return Ok(false);
+            }
+            // Make do with the only spot; a misplaced trap goes.
+            if let Some(t) = self.t_at(Coord { x, y }) {
+                let ttyp = i32::from(self.level.traps[t].ttyp);
+                if ttyp != crate::tables::ids::MAGIC_PORTAL
+                    && ttyp != crate::tables::ids::VIBRATING_SQUARE
+                {
+                    if let Some(m) = self.level.mon_at[cell_index(x, y)] {
+                        self.monsts.get_mut(m).mtrapped = false;
+                    }
+                    self.level.traps.remove(t);
+                }
+            }
+            if self.bad_location(x, y, del) || self.is_exclusion_zone(rtype, x, y) {
+                return Ok(false);
+            }
+        }
+        match rtype {
+            LR_TELE | LR_UPTELE | LR_DOWNTELE => {
+                return Err(LevelGenerationError::Unsupported(
+                    "placing the hero (u_on_newpos()) is not ported yet",
+                ));
+            }
+            LR_PORTAL => self.mkportal(x, y, lev.expect("a portal has a destination")),
+            LR_DOWNSTAIR | LR_UPSTAIR => self.mkstairs(x, y, rtype == LR_UPSTAIR, false),
+            LR_BRANCH => {
+                let br = self.topology.is_branchlev(self.hero.level);
+                self.place_branch(br, x, y);
+            }
+            _ => {}
+        }
+        Ok(true)
+    }
+
+    /// Places the level regions the script asked for and does what some
+    /// special levels need beyond their script.
+    /// C: mkmaze.c:fixup_special()
+    fn fixup_special(&mut self) -> Result<(), LevelGenerationError> {
+        let uz = self.hero.level;
+        if self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air") {
+            return Err(LevelGenerationError::Unsupported(
+                "the Planes of Air and Water (setup_waterlevel()) are not ported yet",
+            ));
+        }
+        let mut added_branch = false;
+        for r in std::mem::take(&mut self.lregions) {
+            match r.rtype {
+                LR_BRANCH => {
+                    added_branch = true;
+                    self.place_lregion(r.inarea, r.delarea, r.rtype, None)?;
+                }
+                LR_PORTAL => {
+                    let name = r.rname.as_deref().expect("a portal names its level");
+                    let lev = if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                        // "Chutes and ladders".
+                        crate::dungeon::LevelAddress {
+                            level: name.parse().unwrap_or(0),
+                            ..uz
+                        }
+                    } else {
+                        self.topology
+                            .named_levels
+                            .get(name)
+                            .copied()
+                            .expect("a portal goes to a known level")
+                    };
+                    self.place_lregion(r.inarea, r.delarea, r.rtype, Some(lev))?;
+                }
+                LR_UPSTAIR | LR_DOWNSTAIR => {
+                    self.place_lregion(r.inarea, r.delarea, r.rtype, None)?;
+                }
+                LR_TELE | LR_UPTELE | LR_DOWNTELE => {
+                    // Saved for goto_level().
+                    let area = DestArea {
+                        lx: r.inarea[0],
+                        ly: r.inarea[1],
+                        hx: r.inarea[2],
+                        hy: r.inarea[3],
+                        nlx: r.delarea[0],
+                        nly: r.delarea[1],
+                        nhx: r.delarea[2],
+                        nhy: r.delarea[3],
+                    };
+                    if r.rtype == LR_TELE || r.rtype == LR_UPTELE {
+                        self.updest = area;
+                    }
+                    if r.rtype == LR_TELE || r.rtype == LR_DOWNTELE {
+                        self.dndest = area;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !added_branch && self.topology.is_branchlev(uz).is_some() {
+            self.place_lregion([0; 4], [0; 4], LR_BRANCH, None)?;
+        }
+        if self.topology.is_named(uz, "medusa") {
+            return Err(LevelGenerationError::Unsupported(
+                "Medusa's statues are not ported yet",
+            ));
+        } else if self.topology.in_quest(uz) && self.urole.mnum == crate::tables::ids::PM_CLERIC {
+            // Fewer undead corpses lured from lower morgues.
+            self.level.graveyard = true;
+        } else if self.topology.is_named(uz, "castle") {
+            self.level.graveyard = true;
+        } else if self.topology.is_named(uz, "baalz") {
+            return Err(LevelGenerationError::Unsupported(
+                "Baalzebub's lair (baalz_fixup()) is not ported yet",
+            ));
+        } else if uz.dungeon == self.topology.special_dungeons.mines && self.ransacked {
+            return Err(LevelGenerationError::Unsupported(
+                "Orcish Town's loot (stolen_booty()) is not ported yet",
+            ));
+        }
+        if self.topology.is_special(uz).is_some_and(|sp| sp.flags.town) {
+            self.level.has_town = true;
+        }
+        Ok(())
+    }
+}

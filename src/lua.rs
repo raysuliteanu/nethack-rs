@@ -113,6 +113,7 @@ mod ffi {
 
         pub fn lua_gettop(state: *mut lua_State) -> c_int;
         pub fn lua_settop(state: *mut lua_State, index: c_int);
+        pub fn lua_rotate(state: *mut lua_State, index: c_int, n: c_int);
         pub fn lua_type(state: *mut lua_State, index: c_int) -> c_int;
         pub fn lua_tolstring(
             state: *mut lua_State,

@@ -87,7 +87,7 @@ the linked phase before starting an item.
   - [x] 4.1.5 Themed rooms that need other subsystems: buried objects and containers (Buried treasure, Buried zombies), gas clouds (Cloud room), `obj.new()` by name (Water-surrounded vault)
 - [ ] 4.2 Mazes and maps (`mkmaze.c`, `mkmap.c`) (in progress: fixup_special, place_lregion, bubbles)
 - [ ] 4.3 Special levels
-  - [ ] 4.3.1 `des.*` API, one script group at a time:
+  - [ ] 4.3.1 `des.*` API, one script group at a time: (in progress: loader and oracle done)
     - [ ] `minefill`
     - [ ] `oracle`
     - [ ] `bigrm-*`

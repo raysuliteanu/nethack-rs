@@ -18,8 +18,34 @@ use nethack_rs::startup::StartupOptions;
 /// How a game ended.
 enum Outcome {
     Matched,
-    /// The level is not an ordinary one (a special level, maze, ...).
-    NotOrdinary,
+    /// The level needs code that is not ported yet; the message names it.
+    Unported(String),
+}
+
+/// Whether `error` means code that is not ported yet: an explicit error,
+/// or a level script calling a `des` function the port lacks.
+fn unported(error: &LevelGenerationError) -> Option<String> {
+    let text = error.to_string();
+    let missing = text.find("attempt to call a nil value (field '").map(|at| {
+        format!(
+            "Lua function {}()",
+            text[at + 36..].split('\'').next().unwrap_or("")
+        )
+    });
+    match error {
+        LevelGenerationError::Unsupported(what) => Some((*what).to_owned()),
+        _ if missing.is_some() => missing,
+        _ if text.contains("not ported") => Some(
+            text.split(" (line")
+                .next()
+                .unwrap_or(&text)
+                .rsplit(": ")
+                .next()
+                .unwrap_or(&text)
+                .to_owned(),
+        ),
+        _ => None,
+    }
 }
 
 /// The objects of a C object list, with their contents.
@@ -37,12 +63,17 @@ fn rust_object_list(rust: &Game, head: Option<ObjectId>) -> Vec<Obj> {
     rust.objs.nobj_trees(head)
 }
 
-/// Makes and finalizes Dungeons of Doom level `level` in both engines from the same
+/// Makes and finalizes level `level` of dungeon `dungeon` in both engines from the same
 /// state and compares the RNG draws and everything the level holds.
 /// `oracle` may have made earlier games; their cached theme Lua state is
 /// dropped first, as a new C process would not have it.
 fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Outcome {
-    let context = format!("makelevel seed {seed} level {level}");
+    assert_level_matches_c(oracle, seed, LevelAddress { dungeon: 0, level })
+}
+
+fn assert_level_matches_c(oracle: &mut Oracle, seed: u64, address: LevelAddress) -> Outcome {
+    let level = address.level;
+    let context = format!("makelevel seed {seed} level {address:?}");
     let options = StartupOptions {
         seed,
         ..StartupOptions::default()
@@ -53,7 +84,7 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     let mut rust = options.game();
     rust.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
-    rust.hero.level = LevelAddress { dungeon: 0, level };
+    rust.hero.level = address;
     rust.hero.ulevel = 1;
     rust.hero.ualign.type_ = 1;
     rust.in_mklev = true;
@@ -77,10 +108,10 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     rust.rng.start_trace();
     match rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
         Ok(()) => {}
-        Err(LevelGenerationError::Unsupported(what)) if !what.contains("not ported") => {
-            return Outcome::NotOrdinary;
-        }
-        Err(error) => panic!("{context}: {error}"),
+        Err(error) => match unported(&error) {
+            Some(what) => return Outcome::Unported(what),
+            None => panic!("{context}: {error}"),
+        },
     }
     rust.level_finalize_topology();
     assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
@@ -131,15 +162,20 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
 fn makelevel_matches_c() {
     let mut oracle = Oracle::new();
     let (mut matched, mut not_ordinary) = (0, 0);
+    let mut unported = std::collections::BTreeMap::<String, usize>::new();
     for level in [1, 2, 4, 8, 12, 16, 18] {
         for seed in 1..=200 {
             match assert_makelevel_matches_c(&mut oracle, seed, level) {
                 Outcome::Matched => matched += 1,
-                Outcome::NotOrdinary => not_ordinary += 1,
+                Outcome::Unported(what) => {
+                    not_ordinary += 1;
+                    *unported.entry(what).or_default() += 1;
+                }
             }
         }
     }
-    eprintln!("{matched} levels matched, {not_ordinary} not ordinary");
+    eprintln!("not ported: {unported:#?}");
+    eprintln!("{matched} levels matched, {not_ordinary} not ported yet");
     // The rest are special levels (Phase 4.3); fewer matches would mean
     // ordinary levels are being skipped.
     assert!(matched >= 1200, "only {matched} ordinary levels compared");
@@ -163,10 +199,46 @@ fn mazes_match_c() {
         for level in level("medusa") + 1..level("castle") {
             match assert_makelevel_matches_c(&mut oracle, seed, level) {
                 Outcome::Matched => matched += 1,
-                Outcome::NotOrdinary => panic!("seed {seed} level {level} is special"),
+                Outcome::Unported(what) => panic!("seed {seed} level {level}: {what}"),
             }
         }
     }
     eprintln!("{matched} levels matched");
     assert!(matched >= 200, "only {matched} levels compared");
+}
+
+/// Every special level the dungeon places, for 200 seeds.
+#[test]
+fn special_levels_match_c() {
+    let mut oracle = Oracle::new();
+    let mut matched = std::collections::BTreeMap::<String, usize>::new();
+    let mut unported = std::collections::BTreeMap::<String, usize>::new();
+    for seed in 1..=200 {
+        let options = StartupOptions {
+            seed,
+            ..StartupOptions::default()
+        };
+        let mut game = options.game();
+        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("initialize new game");
+        let levels: Vec<_> = game
+            .topology
+            .special_levels
+            .iter()
+            .map(|l| (l.definition.name.clone(), l.address))
+            // The Planes' placeholder has no level file; C reports that
+            // with impossible() and never goes there.
+            .filter(|(name, _)| name != "dummy")
+            .collect();
+        for (name, address) in levels {
+            match assert_level_matches_c(&mut oracle, seed, address) {
+                Outcome::Matched => *matched.entry(name).or_default() += 1,
+                Outcome::Unported(what) => {
+                    *unported.entry(format!("{name}: {what}")).or_default() += 1
+                }
+            }
+        }
+    }
+    eprintln!("matched: {matched:#?}");
+    eprintln!("not ported: {unported:#?}");
 }

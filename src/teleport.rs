@@ -316,6 +316,8 @@ impl Game {
             data: -1,
             ..Monst::default()
         };
+        // No type: the hero's original one.
+        let mdat = if mdat < 0 { self.hero.umonster } else { mdat };
         fakemon.set_mon_data(&self.monsters, mdat);
         let near = self.collect_coords(xx, yy, 3, CC_NO_FLAGS);
         for cc in &near {
