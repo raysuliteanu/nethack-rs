@@ -5,8 +5,8 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::rng::RngStream;
 use nethack_rs::startup::StartupOptions;
 
-/// Generates level 1 with the level-generation steps ported so far and
-/// writes it in the C oracle's level dump format, for `just level-compare`.
+/// Generates level 1 as C `mklev()` does and writes it in the C oracle's
+/// level dump format, for `just level-compare`.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: dump_level [--seed N] [--role R] [--race R] [--gender G] \
                          [--align A] OUTPUT [RNG_TRACE]";
@@ -38,6 +38,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     game.hero.ualign.type_ = 1;
     game.getbones_from_empty_playground();
     let result = game.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR));
+    if result.is_ok() {
+        game.level_finalize_topology();
+    }
 
     if let Some(path) = rng_trace {
         let mut text = String::new();
@@ -54,6 +57,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(path, text)?;
     }
     result?;
-    std::fs::write(output, game.level.dump(address))?;
+    std::fs::write(output, game.dump_level(address))?;
     Ok(())
 }

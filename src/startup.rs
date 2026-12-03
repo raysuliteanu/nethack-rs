@@ -77,6 +77,9 @@ impl StartupOptions {
         let mut game = Game::new(0, 0);
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
+        // C's initoptions_init() renames the slime mold, so that wishing
+        // for "fruit" gives the player's fruit.
+        game.objects.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
         game.plname.clone_from(&self.plname);
         game.ubirthday = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".

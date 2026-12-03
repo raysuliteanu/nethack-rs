@@ -102,7 +102,7 @@ the linked phase before starting an item.
     - [ ] Tutorial
   - [ ] 4.3.2 Selections (`nhlsel.c`, `selvar.c`)
   - [ ] 4.3.3 Special-level post-processing
-- [ ] 4.4 `level_finalize_topology()`
+- [x] 4.4 `level_finalize_topology()`
 - [ ] 4.5 Lua memory and instruction limits
 - [ ] 4.6 `goto_level` without play, to build a full dungeon
 - [ ] 4.exit `level-sweep` passes for every special level and depth, 200 seeds

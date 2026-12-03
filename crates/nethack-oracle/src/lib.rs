@@ -82,6 +82,20 @@ extern "C" fn record_draw(bound: c_int, result: c_int, caller: *const c_char) {
 /// ([`nethack_oracle_sys::claim_process`]).
 pub struct Oracle(());
 
+/// What C `initoptions_init()` does to the object names: the slime mold is
+/// named "fruit", so that wishing for "fruit" gives the player's fruit.
+///
+/// # Safety
+///
+/// The caller owns the C globals.
+unsafe fn rename_fruit() {
+    // SAFETY: the caller owns the C globals.
+    unsafe {
+        (*(&raw mut g::obj_descr))[nethack_rs::tables::ids::SLIME_MOLD as usize].oc_name =
+            c"fruit".as_ptr();
+    }
+}
+
 impl Oracle {
     /// Claims the C engine and initializes its globals as C startup does.
     pub fn new() -> Self {
@@ -98,6 +112,7 @@ impl Oracle {
             c::objects_globals_init();
             c::monst_globals_init();
             c::choose_windows(c"shim".as_ptr());
+            rename_fruit();
             c::init_objects();
             c::vision_init();
         }
@@ -145,6 +160,7 @@ impl Oracle {
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
             (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
+            rename_fruit();
             c::monst_globals_init();
             let flags = &mut *(&raw mut g::flags);
             flags.initrole = game.flags.initrole;
@@ -707,7 +723,7 @@ fn load_room(c_room: &mut c::mkroom, room: &Room, subrooms: *mut c::mkroom) {
     c_room.ly = room.ly;
     c_room.hy = room.hy;
     c_room.rtype = room.kind as u8 as c::schar;
-    c_room.orig_rtype = c_room.rtype;
+    c_room.orig_rtype = room.orig_kind as u8 as c::schar;
     c_room.rlit = room.rlit.into();
     c_room.needfill = room.needfill;
     c_room.needjoining = room.needjoining.into();
@@ -731,6 +747,8 @@ fn read_room(c_room: &c::mkroom, subrooms: *mut c::mkroom) -> Room {
         ly: c_room.ly,
         hy: c_room.hy,
         kind,
+        orig_kind: RoomKind::from_c(c_room.orig_rtype as u8)
+            .unwrap_or_else(|| panic!("unknown C room type {}", c_room.orig_rtype)),
         needfill: c_room.needfill,
         needjoining: c_room.needjoining != 0,
         irregular: c_room.irregular != 0,

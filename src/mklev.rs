@@ -971,6 +971,210 @@ impl Game {
     }
 }
 
+impl Game {
+    /// The last steps of making a level: undiggable edges, buried gold and
+    /// gems, room numbers and wall display modes.
+    /// C: mklev.c:level_finalize_topology()
+    pub fn level_finalize_topology(&mut self) {
+        self.bound_digging();
+        self.mineralize(-1, -1, -1, -1, false);
+        self.in_mklev = false;
+        // xstart and ystart aren't saved with the level.
+        self.xstart = 0;
+        self.ystart = 0;
+        // has_morgue is cleared once the morgue is entered; graveyard stays.
+        if self.level.has_morgue {
+            self.level.graveyard = true;
+        }
+        if !self.level.is_maze_lev {
+            for index in 0..self.level.rooms.len() {
+                self.level
+                    .topologize_ref(crate::level::RoomRef::Room(index));
+            }
+        }
+        self.level.set_wall_state();
+        // Entering many kinds of room clears their kind; orig_kind keeps it.
+        // C's rooms array holds the subrooms too.
+        for room in self.level.rooms.iter_mut().chain(&mut self.level.subrooms) {
+            room.orig_kind = room.kind;
+        }
+    }
+
+    /// The level in the C oracle's level dump format, with the floor
+    /// objects from the object store, newest first like C's `fobj`.
+    pub fn dump_level(&self, address: crate::dungeon::LevelAddress) -> String {
+        use std::fmt::Write as _;
+        let mut level = self.level.clone();
+        level.objects.clear();
+        let mut text = level.dump(address);
+        for obj in self.objs.nobj_chain(self.level.objlist) {
+            let o = self.objs.get(obj);
+            let name = self.objects.classes[o.otyp as usize]
+                .name
+                .expect("every object type has a name");
+            writeln!(text, "object {name} {} {}", o.ox, o.oy).expect("writing to a String");
+        }
+        text
+    }
+
+    /// Makes the walls at the level's edges undiggable, and those past them
+    /// impossible to phase through.
+    /// C: mkmaze.c:bound_digging()
+    pub fn bound_digging(&mut self) {
+        use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        if self.topology.is_named(self.hero.level, "earth") {
+            return; // everything diggable here
+        }
+        let (xmin, ymin, xmax, ymax) = self.level.get_level_extends();
+        for x in 0..crate::level::COLNO as i16 {
+            for y in 0..crate::level::ROWNO as i16 {
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                if cell.terrain <= crate::level::Terrain::DrawbridgeWall {
+                    if y <= ymin || y >= ymax || x <= xmin || x >= xmax {
+                        cell.doormask |= W_NONDIGGABLE;
+                    }
+                    if y < ymin || y > ymax || x < xmin || x > xmax {
+                        cell.doormask |= W_NONPASSWALL;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Kelp in water, and gold and gems buried in or lying on solid rock.
+    /// C: mklev.c:mineralize()
+    /// C: mklev.c:water_has_kelp()
+    pub fn mineralize(
+        &mut self,
+        kelp_pool: i32,
+        kelp_moat: i32,
+        goldprob: i32,
+        gemprob: i32,
+        skip_lvl_checks: bool,
+    ) {
+        use crate::level::Terrain;
+        use crate::tables::ids::{GEM_CLASS, GOLD_PIECE, KELP_FROND, ROCK};
+        let kelp_pool = if kelp_pool < 0 { 10 } else { kelp_pool };
+        let kelp_moat = if kelp_moat < 0 { 30 } else { kelp_moat };
+        let uz = self.hero.level;
+        // Kelp, except on the Plane of Water.
+        if !skip_lvl_checks && self.topology.in_endgame(uz) {
+            return;
+        }
+        let water_level = self.topology.is_named(uz, "water");
+        let typ = |game: &Game, x: i16, y: i16| {
+            game.level.cell(Coord { x, y }).expect("on the map").terrain
+        };
+        for x in 2..crate::level::COLNO as i16 - 2 {
+            for y in 1..crate::level::ROWNO as i16 - 1 {
+                let t = typ(self, x, y);
+                let has_kelp = (kelp_pool != 0
+                    && (t == Terrain::Pool || (t == Terrain::Water && !water_level))
+                    && self.rng.rn2(kelp_pool) == 0)
+                    || (kelp_moat != 0 && t == Terrain::Moat && self.rng.rn2(kelp_moat) == 0);
+                if has_kelp {
+                    self.mksobj_at(KELP_FROND, x, y, true, false);
+                }
+            }
+        }
+        // Almost all special levels are excluded.
+        if !skip_lvl_checks {
+            let special = self.topology.is_special(uz).map(|level| level.flags.town);
+            let excluded = self.topology.in_hell(uz)
+                || self.topology.in_v_tower(uz)
+                || self.topology.is_named(uz, "rogue")
+                || self.level.arboreal
+                || (special.is_some()
+                    && !self.topology.is_named(uz, "oracle")
+                    && (!self.topology.in_mines(uz) || special == Some(true)));
+            if excluded {
+                return;
+            }
+        }
+        let depth = self.topology.depth(uz);
+        let mut goldprob = if goldprob < 0 {
+            20 + depth / 3
+        } else {
+            goldprob
+        };
+        let mut gemprob = if gemprob < 0 { goldprob / 4 } else { gemprob };
+        // The Mines have more goodies; otherwise why mine?
+        if !skip_lvl_checks {
+            if self.topology.in_mines(uz) {
+                goldprob *= 2;
+                gemprob *= 3;
+            } else if self.topology.in_quest(uz) {
+                goldprob /= 4;
+                gemprob /= 6;
+            }
+        }
+        // Seed rock with gold and gems.
+        for x in 2..crate::level::COLNO as i16 - 2 {
+            let mut y = 1;
+            while y < crate::level::ROWNO as i16 - 1 {
+                if typ(self, x, y + 1) != Terrain::Stone {
+                    // Nor are the next two spots eligible.
+                    y += 2;
+                } else if typ(self, x, y) != Terrain::Stone {
+                    // Nor is the next spot.
+                    y += 1;
+                } else if self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("on the map")
+                    .doormask
+                    & crate::level::W_NONDIGGABLE
+                    == 0
+                    && [
+                        (x, y - 1),
+                        (x + 1, y - 1),
+                        (x - 1, y - 1),
+                        (x + 1, y),
+                        (x - 1, y),
+                        (x + 1, y + 1),
+                        (x - 1, y + 1),
+                    ]
+                    .into_iter()
+                    .all(|(x, y)| typ(self, x, y) == Terrain::Stone)
+                {
+                    if self.rng.rn2(1000) < goldprob {
+                        let otmp = self.mksobj(GOLD_PIECE, false, false);
+                        let quan = 1 + self.rng.rnd(goldprob * 3);
+                        let o = self.objs.get_mut(otmp);
+                        (o.ox, o.oy) = (x, y);
+                        o.quan = i64::from(quan);
+                        let owt = self.weight(otmp) as u32;
+                        self.objs.get_mut(otmp).owt = owt;
+                        if self.rng.rn2(3) == 0 {
+                            self.add_to_buried(otmp);
+                        } else {
+                            self.place_object(otmp, x, y);
+                        }
+                    }
+                    if self.rng.rn2(1000) < gemprob {
+                        for _ in 0..self.rng.rnd(2 + i32::from(uz.level) / 3) {
+                            let otmp = self.mkobj(GEM_CLASS, false);
+                            if self.objs.get(otmp).otyp == ROCK {
+                                // Discard it.
+                                self.dealloc_obj(otmp);
+                            } else {
+                                let o = self.objs.get_mut(otmp);
+                                (o.ox, o.oy) = (x, y);
+                                if self.rng.rn2(3) == 0 {
+                                    self.add_to_buried(otmp);
+                                } else {
+                                    self.place_object(otmp, x, y);
+                                }
+                            }
+                        }
+                    }
+                }
+                y += 1;
+            }
+        }
+    }
+}
+
 impl crate::corridor::CorridorHooks for Game {
     fn boulder(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         std::mem::swap(&mut self.rng, rng);

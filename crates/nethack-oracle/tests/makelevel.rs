@@ -1,4 +1,5 @@
-//! Whole ordinary levels: C `makelevel()` against `Game::makelevel()`.
+//! Whole ordinary levels: C `makelevel()` and `level_finalize_topology()`
+//! against the port's.
 
 use std::path::Path;
 
@@ -40,7 +41,7 @@ fn rust_object_list(rust: &Game, head: Option<ObjectId>) -> Vec<Obj> {
     rust.objs.nobj_trees(head)
 }
 
-/// Makes Dungeons of Doom level `level` in both engines from the same
+/// Makes and finalizes Dungeons of Doom level `level` in both engines from the same
 /// state and compares the RNG draws and everything the level holds.
 /// `oracle` may have made earlier games; their cached theme Lua state is
 /// dropped first, as a new C process would not have it.
@@ -73,7 +74,10 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
 
     // SAFETY: as above.
-    let ((), c_draws) = oracle.call(|| unsafe { staticfn::makelevel() });
+    let ((), c_draws) = oracle.call(|| unsafe {
+        staticfn::makelevel();
+        c::level_finalize_topology();
+    });
     rust.rng.start_trace();
     match rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
         Ok(()) => {}
@@ -83,6 +87,7 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
         }
         Err(error) => panic!("{context}: {error}"),
     }
+    rust.level_finalize_topology();
     assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
     assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 

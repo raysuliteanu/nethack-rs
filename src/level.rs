@@ -293,6 +293,9 @@ pub struct Room {
     pub ly: Coordxy,
     pub hy: Coordxy,
     pub kind: RoomKind,
+    /// C `orig_rtype`: the type the room was made with, which stays when
+    /// entering the room clears `kind`.
+    pub orig_kind: RoomKind,
     /// C `needfill`: `FILL_NONE`, `FILL_NORMAL` or `FILL_LVFLAGS`.
     pub needfill: i8,
     pub needjoining: bool,
@@ -313,6 +316,7 @@ impl Room {
             ly,
             hy,
             kind: RoomKind::Ordinary,
+            orig_kind: RoomKind::Ordinary,
             needfill: 0,
             needjoining: true,
             irregular: false,
@@ -402,6 +406,8 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `svl.level.flags.arboreal`: the level is outdoors, among trees.
+    pub arboreal: bool,
     /// C `svl.level.flags.hardfloor`: the floor cannot be dug through.
     pub hardfloor: bool,
     /// C `svl.level.flags.nfountains`, `nsinks`.
@@ -448,6 +454,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            arboreal: false,
             hardfloor: false,
             nfountains: 0,
             nsinks: 0,
@@ -1359,6 +1366,229 @@ impl crate::game::Game {
             // and deletes engravings under CLOUD; neither exists yet.
             _ => {}
         }
+    }
+}
+
+/// C `W_NONDIGGABLE` and `W_NONPASSWALL`, kept in a wall's flags.
+pub(crate) const W_NONDIGGABLE: u8 = 0x08;
+pub(crate) const W_NONPASSWALL: u8 = 0x10;
+
+impl Level {
+    /// `which` if (`x`, `y`) means an unfinished exterior (rock, a
+    /// corridor, off the map), otherwise 0.
+    /// C: display.c:check_pos()
+    fn check_pos(&self, x: i16, y: i16, which: u8) -> u8 {
+        if !crate::teleport::isok(x, y) {
+            return which;
+        }
+        let typ = self.cell(Coord { x, y }).expect("isok").terrain;
+        if typ <= Terrain::DrawbridgeWall
+            || matches!(
+                typ,
+                Terrain::Corridor | Terrain::SecretCorridor | Terrain::SecretDoor
+            )
+        {
+            which
+        } else {
+            0
+        }
+    }
+
+    /// C: display.c:more_than_one()
+    fn more_than_one(a: u8, b: u8, c: u8) -> bool {
+        (a != 0 && (b | c) != 0) || (b != 0 && (a | c) != 0) || (c != 0 && (a | b) != 0)
+    }
+
+    /// C: display.c:set_twall()
+    fn set_twall(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16)) -> u8 {
+        let is_1 = self.check_pos(p1.0, p1.1, 1); // WM_T_LONG
+        let is_2 = self.check_pos(p2.0, p2.1, 2); // WM_T_BL
+        let is_3 = self.check_pos(p3.0, p3.1, 3); // WM_T_BR
+        if Self::more_than_one(is_1, is_2, is_3) {
+            0
+        } else {
+            is_1 + is_2 + is_3
+        }
+    }
+
+    /// C: display.c:set_wall()
+    fn set_wall(&self, x: i16, y: i16, horiz: bool) -> u8 {
+        let (is_1, is_2) = if horiz {
+            (self.check_pos(x, y - 1, 1), self.check_pos(x, y + 1, 2))
+        } else {
+            (self.check_pos(x - 1, y, 1), self.check_pos(x + 1, y, 2))
+        };
+        if Self::more_than_one(is_1, is_2, 0) {
+            0
+        } else {
+            is_1 + is_2
+        }
+    }
+
+    /// The mode of a corner; `p4` is the inner position.
+    /// C: display.c:set_corn()
+    fn set_corn(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16), p4: (i16, i16)) -> u8 {
+        const WM_C_OUTER: u8 = 1;
+        const WM_C_INNER: u8 = 2;
+        let is_1 = self.check_pos(p1.0, p1.1, 1);
+        let is_2 = self.check_pos(p2.0, p2.1, 1);
+        let is_3 = self.check_pos(p3.0, p3.1, 1);
+        let is_4 = self.check_pos(p4.0, p4.1, 1);
+        if is_4 != 0 {
+            WM_C_INNER
+        } else if is_1 != 0 && is_2 != 0 && is_3 != 0 {
+            WM_C_OUTER
+        } else {
+            // Finished walls on all sides.
+            0
+        }
+    }
+
+    /// C: display.c:set_crosswall()
+    fn set_crosswall(&self, x: i16, y: i16) -> u8 {
+        let is_1 = self.check_pos(x - 1, y - 1, 1);
+        let is_2 = self.check_pos(x + 1, y - 1, 1);
+        let is_3 = self.check_pos(x + 1, y + 1, 1);
+        let is_4 = self.check_pos(x - 1, y + 1, 1);
+        let wmode = is_1 + is_2 + is_3 + is_4;
+        if wmode > 1 {
+            if is_1 != 0 && is_3 != 0 && is_2 + is_4 == 0 {
+                5 // WM_X_TLBR
+            } else if is_2 != 0 && is_4 != 0 && is_1 + is_3 == 0 {
+                6 // WM_X_BLTR
+            } else {
+                0
+            }
+        } else if is_1 != 0 {
+            1 // WM_X_TL
+        } else if is_2 != 0 {
+            2 // WM_X_TR
+        } else if is_3 != 0 {
+            4 // WM_X_BR
+        } else if is_4 != 0 {
+            3 // WM_X_BL
+        } else {
+            0
+        }
+    }
+
+    /// Sets the display mode of the wall at (`x`, `y`): which of its sides
+    /// face unfinished rock.
+    /// C: display.c:xy_set_wall_state()
+    fn xy_set_wall_state(&mut self, x: i16, y: i16) {
+        let cell = *self.cell(Coord { x, y }).expect("on the map");
+        let wmode = match cell.terrain {
+            Terrain::SecretDoor => self.set_wall(x, y, cell.horizontal),
+            Terrain::VerticalWall => self.set_wall(x, y, false),
+            Terrain::HorizontalWall => self.set_wall(x, y, true),
+            Terrain::TDownWall => self.set_twall((x, y - 1), (x - 1, y + 1), (x + 1, y + 1)),
+            Terrain::TUpWall => self.set_twall((x, y + 1), (x + 1, y - 1), (x - 1, y - 1)),
+            Terrain::TLeftWall => self.set_twall((x + 1, y), (x - 1, y - 1), (x - 1, y + 1)),
+            Terrain::TRightWall => self.set_twall((x - 1, y), (x + 1, y + 1), (x + 1, y - 1)),
+            Terrain::TopLeftCorner => {
+                self.set_corn((x - 1, y - 1), (x, y - 1), (x - 1, y), (x + 1, y + 1))
+            }
+            Terrain::TopRightCorner => {
+                self.set_corn((x, y - 1), (x + 1, y - 1), (x + 1, y), (x - 1, y + 1))
+            }
+            Terrain::BottomLeftCorner => {
+                self.set_corn((x, y + 1), (x - 1, y + 1), (x - 1, y), (x + 1, y - 1))
+            }
+            Terrain::BottomRightCorner => {
+                self.set_corn((x + 1, y), (x + 1, y + 1), (x, y + 1), (x - 1, y - 1))
+            }
+            Terrain::CrossWall => self.set_crosswall(x, y),
+            _ => return,
+        };
+        let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+        cell.doormask = (cell.doormask & !0x07) | wmode;
+    }
+
+    /// C: display.c:set_wall_state()
+    pub fn set_wall_state(&mut self) {
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                self.xy_set_wall_state(x, y);
+            }
+        }
+    }
+
+    /// The edges of what is not solid rock: (left, top, right, bottom).
+    /// C: mkmaze.c:get_level_extends()
+    pub(crate) fn get_level_extends(&self) -> (i16, i16, i16, i16) {
+        let typ = |x: i16, y: i16| {
+            self.cell(Coord { x, y })
+                .map_or(Terrain::Stone, |cell| cell.terrain)
+        };
+        let margin = |nonwall: bool| if nonwall || !self.is_maze_lev { 2 } else { 1 };
+        let scan_column = |x: i16| {
+            let (mut found, mut nonwall) = (false, false);
+            for y in 0..ROWNO as i16 {
+                let t = typ(x, y);
+                if t != Terrain::Stone {
+                    found = true;
+                    if !t.is_wall() {
+                        nonwall = true;
+                    }
+                }
+            }
+            (found, nonwall)
+        };
+        let mut xmin = 0;
+        let mut nonwall;
+        loop {
+            let (found, nw) = scan_column(xmin);
+            xmin += 1;
+            if found || xmin > COLNO as i16 {
+                nonwall = nw;
+                break;
+            }
+        }
+        let xmin = (xmin - margin(nonwall)).max(0);
+        let mut xmax = COLNO as i16 - 1;
+        loop {
+            let (found, nw) = scan_column(xmax);
+            xmax -= 1;
+            if found || xmax < 0 {
+                nonwall = nw;
+                break;
+            }
+        }
+        let xmax = (xmax + margin(nonwall)).min(COLNO as i16 - 1);
+        let scan_row = |y: i16| {
+            let (mut found, mut nonwall) = (false, false);
+            for x in xmin..=xmax {
+                let t = typ(x, y);
+                if t != Terrain::Stone {
+                    found = true;
+                    if !t.is_wall() {
+                        nonwall = true;
+                    }
+                }
+            }
+            (found, nonwall)
+        };
+        let mut ymin = 0;
+        loop {
+            let (found, nw) = scan_row(ymin);
+            ymin += 1;
+            if found || ymin > ROWNO as i16 {
+                nonwall = nw;
+                break;
+            }
+        }
+        let ymin = ymin - margin(nonwall);
+        let mut ymax = ROWNO as i16 - 1;
+        loop {
+            let (found, nw) = scan_row(ymax);
+            ymax -= 1;
+            if found || ymax < 0 {
+                nonwall = nw;
+                break;
+            }
+        }
+        let ymax = ymax + margin(nonwall);
+        (xmin, ymin, xmax, ymax)
     }
 }
 
