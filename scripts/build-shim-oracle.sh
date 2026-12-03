@@ -43,6 +43,30 @@ if [[ "$actual_commit" != "$nethack_commit" ]]; then
     exit 1
 fi
 
+# The build below is deliberately clean (see the patch loop), which takes
+# seconds even when nothing changed, so skip it when every input matches the
+# last successful build. The pinned commit covers the NetHack source and its
+# Lua submodule; the compiler is not an input.
+readonly stamp="$build_dir.stamp"
+inputs_hash="$(
+    {
+        printf '%s\n%s\n' "$nethack_commit" "$root"
+        cat "${BASH_SOURCE[0]}" "$root/scripts/lane.sh" \
+            "$root"/oracle/patches/*.patch \
+            "$root/oracle/shim_oracle.c" "$root/oracle/libnh_services.c" \
+            "$root/oracle/mondata_macros.c"
+    } | git hash-object --stdin
+)"
+readonly inputs_hash
+if [[ -f "$stamp" && "$(cat "$stamp")" == "$inputs_hash" \
+    && -f "$build_dir/src/libnh.a" && -f "$build_dir/src/nhrs-cflags.txt" \
+    && -x "$build_dir/oracle/shim-oracle" ]]; then
+    printf 'Shim oracle: %s (up to date)\n' "$build_dir/oracle/shim-oracle" >&3
+    exit 0
+fi
+# A failed build must not leave the previous stamp claiming it is current.
+rm -f "$stamp"
+
 git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
 # Restore every tracked file (only the patches change them), then apply every
@@ -109,5 +133,6 @@ cc -std=c99 -Wall -Wextra -Werror \
     "$build_dir/lib/lua/liblua-5.4.8.a" \
     "${oracle_link[@]}" \
     -o "$build_dir/oracle/shim-oracle"
+printf '%s\n' "$inputs_hash" >"$stamp"
 
 printf 'Shim oracle: %s (build log %s)\n' "$build_dir/oracle/shim-oracle" "$log" >&3
