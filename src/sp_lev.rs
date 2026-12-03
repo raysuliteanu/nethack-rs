@@ -205,6 +205,91 @@ impl Game {
         }
     }
 
+    /// A random odd spot in the maze the script did not set, suiting
+    /// `humidity`.
+    /// C: sp_lev.c:maze1xy()
+    pub(crate) fn maze1xy(&mut self, humidity: i32) -> Coord {
+        let mut tryct = 2000;
+        loop {
+            let x = self.rng.rn1(i32::from(self.x_maze_max) - 3, 3) as i16;
+            let y = self.rng.rn1(i32::from(self.y_maze_max) - 3, 3) as i16;
+            tryct -= 1;
+            if tryct < 0 {
+                return Coord { x, y };
+            }
+            let marked = self.des_coder().splev_map[cell_index(x, y)];
+            if x % 2 != 0
+                && y % 2 != 0
+                && !marked
+                && crate::lua::des::is_ok_location(self, x, y, humidity)
+            {
+                return Coord { x, y };
+            }
+        }
+    }
+
+    /// Objects, boulders, monsters, gold and traps for the part of a maze
+    /// the script left empty.
+    /// C: sp_lev.c:fill_empty_maze()
+    pub(crate) fn fill_empty_maze(&mut self) {
+        use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
+        const DRY: i32 = 0x01;
+        let mut mapcount = (i32::from(self.x_maze_max) - 2) * (i32::from(self.y_maze_max) - 2);
+        let mapcountmax = mapcount / 2;
+        for x in 2..self.x_maze_max {
+            for y in 0..self.y_maze_max {
+                if self.des_coder().splev_map[cell_index(x, y)] {
+                    mapcount -= 1;
+                }
+            }
+        }
+        if mapcount <= mapcountmax / 10 {
+            return;
+        }
+        let mapfact = (i64::from(mapcount) * 100 / i64::from(mapcountmax)) as i32;
+        for _ in 0..self.rng.rnd(20 * mapfact / 100) {
+            let mm = self.maze1xy(DRY);
+            let class = if self.rng.rn2(2) != 0 {
+                GEM_CLASS
+            } else {
+                crate::mkobj::RANDOM_CLASS
+            };
+            self.mkobj_at(class, mm.x, mm.y, true);
+        }
+        for _ in 0..self.rng.rnd(12 * mapfact / 100) {
+            let mm = self.maze1xy(DRY);
+            if let Some(t) = self.t_at(mm) {
+                let ttyp = i32::from(self.level.traps[t].ttyp);
+                if crate::trap::is_pit(ttyp) || crate::trap::is_hole(ttyp) {
+                    continue;
+                }
+            }
+            self.mksobj_at(BOULDER, mm.x, mm.y, true, false);
+        }
+        for _ in 0..self.rng.rn2(2) {
+            let mm = self.maze1xy(DRY);
+            self.makemon(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
+        }
+        for _ in 0..self.rng.rnd(12 * mapfact / 100) {
+            let mm = self.maze1xy(DRY);
+            self.makemon(None, mm.x, mm.y, NO_MM_FLAGS);
+        }
+        for _ in 0..self.rng.rn2(15 * mapfact / 100) {
+            let mm = self.maze1xy(DRY);
+            self.mkgold(0, mm.x, mm.y);
+        }
+        for _ in 0..self.rng.rn2(15 * mapfact / 100) {
+            let mm = self.maze1xy(DRY);
+            let mut trytrap = self.rndtrap();
+            if self.sobj_at(BOULDER, mm.x, mm.y) {
+                while crate::trap::is_pit(trytrap) || crate::trap::is_hole(trytrap) {
+                    trytrap = self.rndtrap();
+                }
+            }
+            self.maketrap(mm, trytrap);
+        }
+    }
+
     /// Sets the orientation of every door and adds it to the rooms it is
     /// in the walls of.
     /// C: sp_lev.c:link_doors_rooms()

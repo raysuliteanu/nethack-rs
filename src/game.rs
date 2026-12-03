@@ -172,6 +172,8 @@ pub struct Game {
     pub sp_coder: Option<crate::sp_lev::SpCoder>,
     /// C `gl.lregions`: the level regions a level script asked for.
     pub lregions: Vec<crate::sp_lev::LevRegion>,
+    /// C `gl.lev_message`: shown when the hero arrives on the level.
+    pub lev_message: Option<String>,
     /// C `gr.ransacked`: this Minetown is Orcish Town.
     pub ransacked: bool,
     /// C `svu.updest`, `svd.dndest`: where arrivals from below and above
@@ -256,6 +258,7 @@ impl Game {
             sp_coder: None,
             lregions: Vec::new(),
             ransacked: false,
+            lev_message: None,
             updest: Default::default(),
             dndest: Default::default(),
             xstart: 0,

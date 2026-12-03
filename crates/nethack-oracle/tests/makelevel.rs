@@ -106,7 +106,24 @@ fn assert_level_matches_c(oracle: &mut Oracle, seed: u64, address: LevelAddress)
         c::level_finalize_topology();
     });
     rust.rng.start_trace();
-    match rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR)) {
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        rust.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR))
+    }));
+    let made = match made {
+        Ok(made) => made,
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_owned()))
+                .unwrap_or_default();
+            if message.contains("not ported") {
+                return Outcome::Unported(message);
+            }
+            panic!("{context}: {message}");
+        }
+    };
+    match made {
         Ok(()) => {}
         Err(error) => match unported(&error) {
             Some(what) => return Outcome::Unported(what),

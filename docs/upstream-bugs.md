@@ -268,6 +268,27 @@ spot, naming the ID, for example:
   the default fruit, "slime mold", which the check would not change
   either. Reading the option must keep the name as is.
 
+### UB-016: a dungeon's alignment is never used
+
+- **Where:** `src/dungeon.c`, `init_dungeon_dungeons()`, which sets
+  `svd.dungeons[].flags.align`; read by `induced_align()` and by
+  `makemon.c`'s alignment for generated monsters (`peace_minded()` and
+  friends).
+- **Bug:** `get_dgn_align()` returns a `D_ALIGN_*` value, an `AM_*` mask
+  shifted left four bits (`D_ALIGN_CHAOTIC` is 0x10), and C stores it in
+  `flags.align`, a 3-bit bitfield. Every such value has its low three bits
+  clear, so the field is always 0 (`AM_NONE`). Special levels are not
+  affected: their alignment comes from the dungeon's flags, masked and
+  shifted back correctly.
+- **Reproduction:** on a level of Vlad's Tower (`alignment = "chaotic"` in
+  `dungeon.lua`), `induced_align(80)` draws `rn2(3)` for a random
+  alignment instead of first drawing `rn2(100)` to pick the dungeon's.
+- **Symptom:** altars, temples and generated monsters ignore the
+  alignment `dungeon.lua` gives a dungeon; for Vlad's Tower, chaotic.
+- **Fix:** store `dgn_align >> 4`, or keep the `AM_*` value from the start.
+- **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
+  C's bitfield holds.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

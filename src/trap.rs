@@ -61,12 +61,12 @@ pub const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
 pub const MKTRAP_NOVICTIM: u32 = 0x8;
 
 /// C `is_pit()`.
-fn is_pit(ttyp: i32) -> bool {
+pub(crate) fn is_pit(ttyp: i32) -> bool {
     ttyp == PIT || ttyp == SPIKED_PIT
 }
 
 /// C `is_hole()`.
-fn is_hole(ttyp: i32) -> bool {
+pub(crate) fn is_hole(ttyp: i32) -> bool {
     ttyp == HOLE || ttyp == TRAPDOOR
 }
 
@@ -355,6 +355,30 @@ impl Game {
         false
     }
 
+    /// A random trap type for a special level: no holes, and no trap
+    /// that the level can't have.
+    /// C: sp_lev.c:rndtrap()
+    pub(crate) fn rndtrap(&mut self) -> i32 {
+        use crate::tables::ids::{
+            HOLE, LEVEL_TELEP, MAGIC_PORTAL, ROCKTRAP, ROLLING_BOULDER_TRAP, TELEP_TRAP, TRAPDOOR,
+            TRAPNUM, VIBRATING_SQUARE,
+        };
+        loop {
+            let rtrap = self.rng.rnd(TRAPNUM - 1);
+            let uz = self.hero.level;
+            let ok = match rtrap {
+                HOLE | VIBRATING_SQUARE | MAGIC_PORTAL => false,
+                TRAPDOOR => self.can_dig_down(uz),
+                LEVEL_TELEP | TELEP_TRAP => !self.level.noteleport,
+                ROLLING_BOULDER_TRAP | ROCKTRAP => !self.topology.in_endgame(uz),
+                _ => true,
+            };
+            if ok {
+                return rtrap;
+            }
+        }
+    }
+
     /// Brings the objects buried at (`x`, `y`) to the surface and removes
     /// any engraving there. C also restores a buried ball and chain to a
     /// hero trapped by it, which cannot happen while a level is made.
@@ -425,17 +449,21 @@ impl Game {
         }
     }
 
-    /// Whether one can dig down from, or fall through, level `lev`.
-    /// C: dungeon.c:Can_fall_thru()
+    /// Whether one can dig down from level `lev`.
     /// C: dungeon.c:Can_dig_down()
-    pub fn can_fall_thru(&self, lev: crate::dungeon::LevelAddress) -> bool {
+    pub fn can_dig_down(&self, lev: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
         let num_levels = topology.dungeons[lev.dungeon as usize].num_levels;
         // C: dungeon.c:Is_botlevel() and Invocation_lev()
         let botlevel = lev.level == num_levels;
         let invocation = topology.in_hell(lev) && lev.level == num_levels - 1;
-        let can_dig_down = !self.level.hardfloor && !botlevel && !invocation;
-        can_dig_down || topology.is_named(lev, "castle")
+        !self.level.hardfloor && !botlevel && !invocation
+    }
+
+    /// Whether one can fall through level `lev`.
+    /// C: dungeon.c:Can_fall_thru()
+    pub fn can_fall_thru(&self, lev: crate::dungeon::LevelAddress) -> bool {
+        self.can_dig_down(lev) || self.topology.is_named(lev, "castle")
     }
 
     /// The level a hole or trap door on the hero's level leads to.

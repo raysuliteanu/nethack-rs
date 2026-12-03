@@ -343,6 +343,7 @@ impl Game {
         self.level.deathdrops = true;
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.made_branch = false;
+        self.lev_message = None;
         self.reset_xystart_size();
     }
 }

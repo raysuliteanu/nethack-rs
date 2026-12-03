@@ -169,7 +169,7 @@ impl Game {
         damage: i32,
     ) -> usize {
         let inside_cloud = self.is_hero_inside_gas_cloud();
-        let r = sel.getbounds();
+        let r = sel.clone().getbounds();
         let mut cloud = Region::new();
         for x in r.lx..=r.hx {
             for y in r.ly..=r.hy {

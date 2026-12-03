@@ -113,6 +113,7 @@ mod ffi {
 
         pub fn lua_gettop(state: *mut lua_State) -> c_int;
         pub fn lua_settop(state: *mut lua_State, index: c_int);
+        pub fn lua_setmetatable(state: *mut lua_State, index: c_int) -> c_int;
         pub fn lua_rotate(state: *mut lua_State, index: c_int, n: c_int);
         pub fn lua_type(state: *mut lua_State, index: c_int) -> c_int;
         pub fn lua_tolstring(
@@ -709,16 +710,41 @@ impl LuaState {
         Ok(())
     }
 
-    /// C: nhlua.c:init_u_data()
-    fn initialize_u(&mut self) -> Result<(), LuaError> {
-        let u = c_string("u")?;
-        let role = c_string("role")?;
-        let role_name = c_string("Archeologist")?;
+    /// The `nhc` table of constants. The game's data files are in a DLB
+    /// archive, as in the build the oracle uses.
+    /// C: nhlua.c:init_nhc_data()
+    fn initialize_nhc(&mut self) {
+        use crate::tables::ids::{FIRST_OBJECT, LOW_PM, NUM_OBJECTS, NUMMONS};
+        let consts: [(&std::ffi::CStr, i64); 8] = [
+            (c"COLNO", crate::level::COLNO as i64),
+            (c"ROWNO", crate::level::ROWNO as i64),
+            (c"NUMMONS", i64::from(NUMMONS)),
+            (c"LOW_PM", i64::from(LOW_PM)),
+            (c"HIGH_PM", i64::from(NUMMONS) - 1),
+            (c"FIRST_OBJECT", i64::from(FIRST_OBJECT)),
+            (c"LAST_OBJECT", NUM_OBJECTS as i64 - 1),
+            (c"DLB", 1),
+        ];
         unsafe {
+            ffi::lua_createtable(self.pointer, 0, consts.len() as std::ffi::c_int);
+            for (name, value) in consts {
+                ffi::lua_pushinteger(self.pointer, value);
+                ffi::lua_setfield(self.pointer, -2, name.as_ptr());
+            }
+            ffi::lua_setglobal(self.pointer, c"nhc".as_ptr());
+        }
+    }
+
+    /// C: nhlua.c:init_u_data()
+    fn initialize_u(&mut self, game: *mut Game) -> Result<(), LuaError> {
+        unsafe {
+            ffi::lua_createtable(self.pointer, 0, 0);
             ffi::lua_createtable(self.pointer, 0, 1);
-            ffi::lua_pushstring(self.pointer, role_name.as_ptr());
-            ffi::lua_setfield(self.pointer, -2, role.as_ptr());
-            ffi::lua_setglobal(self.pointer, u.as_ptr());
+            ffi::lua_pushlightuserdata(self.pointer, game.cast());
+            ffi::lua_pushcclosure(self.pointer, Some(u_index_callback), 1);
+            ffi::lua_setfield(self.pointer, -2, c"__index".as_ptr());
+            ffi::lua_setmetatable(self.pointer, -2);
+            ffi::lua_setglobal(self.pointer, c"u".as_ptr());
         }
         Ok(())
     }
@@ -750,7 +776,8 @@ impl<'g> LuaEngine<'g> {
         let game = NonNull::from(game);
         let mut state = LuaState::new()?;
         state.register_nh(game.as_ptr())?;
-        state.initialize_u()?;
+        state.initialize_nhc();
+        state.initialize_u(game.as_ptr())?;
         // SAFETY: the state is new and the game outlives it.
         unsafe {
             des::l_register_des(state.pointer, game.as_ptr());
@@ -984,6 +1011,47 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     }
 }
 
+/// The fields of the `u` table, read from the game. C also has fields
+/// for state the port does not keep yet; reading one is an error.
+/// C: nhlua.c:nhl_meta_u_index()
+unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        let key = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
+            .to_bytes();
+        let game = &*game_from_upvalue(state);
+        let uz = game.hero.level;
+        let value = match key {
+            b"ux" => i64::from(game.hero.position.x),
+            b"uy" => i64::from(game.hero.position.y),
+            b"ulevel" => i64::from(game.hero.ulevel),
+            b"umonster" => i64::from(game.hero.umonster),
+            b"dlevel" => i64::from(uz.level),
+            b"dnum" => i64::from(uz.dungeon),
+            b"moves" => game.moves,
+            b"uhave_amulet" => i64::from(game.hero.uhave.amulet),
+            b"depth" => i64::from(game.topology.depth(uz)),
+            b"role" => {
+                let name = std::ffi::CString::new(game.urole.name.male.unwrap_or_default())
+                    .expect("no NUL");
+                ffi::lua_pushstring(state, name.as_ptr());
+                return 1;
+            }
+            b"invocation_level" => {
+                let num_levels = game.topology.dungeons[uz.dungeon as usize].num_levels;
+                let invocation = game.topology.in_hell(uz) && uz.level == num_levels - 1;
+                ffi::lua_pushboolean(state, invocation.into());
+                return 1;
+            }
+            _ => {
+                let message = format!("u.{} is not ported yet", String::from_utf8_lossy(key));
+                return nhl_error(state, &message);
+            }
+        };
+        ffi::lua_pushinteger(state, value);
+    }
+    1
+}
+
 /// C: nhlua.c:nhl_timer_start_at()
 unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
@@ -1068,6 +1136,23 @@ unsafe fn nhl_error(state: *mut ffi::lua_State, message: &str) -> i32 {
     unsafe { ffi::lua_pushlstring(state, text.as_ptr().cast(), text.len()) };
     drop(text);
     unsafe { ffi::lua_error(state) }
+}
+
+/// Runs a native Lua function's body, turning a Rust panic into a Lua
+/// error: a panic must not unwind into Lua's C frames, and this lets a
+/// script fail with the panic's message (such as code not ported yet).
+pub(crate) fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i32 {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
+        Ok(results) => results,
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| payload.downcast_ref::<&str>().copied())
+                .unwrap_or("panic in a native Lua function");
+            unsafe { nhl_error(state, message) }
+        }
+    }
 }
 
 unsafe fn game_from_upvalue(state: *mut ffi::lua_State) -> *mut Game {
