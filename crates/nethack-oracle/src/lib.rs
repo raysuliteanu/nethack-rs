@@ -169,6 +169,10 @@ impl Oracle {
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
             // Nor regions (leaked here).
             (*(&raw mut g::svn)).n_regions = 0;
+            // Nor migrating objects and monsters, such as Orcish Town's
+            // loot (leaked here).
+            (*(&raw mut g::gm)).migrating_objs = std::ptr::null_mut();
+            (*(&raw mut g::gm)).migrating_mons = std::ptr::null_mut();
             (*(&raw mut g::svq)).quest_status = std::mem::zeroed();
             c::objects_globals_init();
             rename_fruit();

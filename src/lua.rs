@@ -693,7 +693,8 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 5] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 6] = [
+                (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
                 (level_difficulty.as_ptr(), Some(level_difficulty_callback)),
@@ -1048,6 +1049,26 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
             }
         };
         ffi::lua_pushinteger(state, value);
+    }
+    1
+}
+
+/// Whether the monster type named is genocided.
+/// C: nhlua.c:nhl_is_genocided()
+unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 1 {
+            return nhl_error(state, "Wrong args");
+        }
+        let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+            .to_string_lossy()
+            .into_owned();
+        let mut mgend = 0;
+        let i = crate::mondata::name_to_mon(&name, Some(&mut mgend));
+        let game = &*game_from_upvalue(state);
+        let genocided = i != crate::tables::ids::NON_PM
+            && game.mvitals[i as usize].mvflags & crate::tables::ids::G_GENOD as u8 != 0;
+        ffi::lua_pushboolean(state, genocided.into());
     }
     1
 }

@@ -2509,6 +2509,158 @@ unsafe fn add_lregion(state: *mut ffi::lua_State, rtype: i16, rname: Option<Stri
     }
 }
 
+/// C: sp_lev.c:lspo_wallify()
+unsafe extern "C" fn lspo_wallify(state: *mut ffi::lua_State) -> c_int {
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        let (mut dx1, mut dy1, mut dx2, mut dy2) = (-1, -1, -1, -1);
+        if ffi::lua_gettop(state) == 1 {
+            // C get_table_int(): required.
+            let required = |name: &CStr| {
+                ffi::lua_getfield(state, 1, name.as_ptr());
+                let v = ffi::luaL_checkinteger(state, -1) as i16;
+                ffi::lua_settop(state, -2);
+                v
+            };
+            (dx1, dy1, dx2, dy2) = (
+                required(c"x1"),
+                required(c"y1"),
+                required(c"x2"),
+                required(c"y2"),
+            );
+        }
+        let game = game(state);
+        let (xs, ys, xz, yz) = (game.xstart, game.ystart, game.xsize, game.ysize);
+        game.level.wallify_map(
+            if dx1 < 0 { xs - 1 } else { dx1 },
+            if dy1 < 0 { ys - 1 } else { dy1 },
+            if dx2 < 0 { xs + xz + 1 } else { dx2 },
+            if dy2 < 0 { ys + yz + 1 } else { dy2 },
+        );
+        0
+    })
+}
+
+/// C: sp_lev.c:lspo_drawbridge()
+/// C: dbridge.c:create_drawbridge()
+unsafe extern "C" fn lspo_drawbridge(state: *mut ffi::lua_State) -> c_int {
+    const MWDIRS: [*const std::ffi::c_char; 6] = [
+        c"north".as_ptr(),
+        c"south".as_ptr(),
+        c"west".as_ptr(),
+        c"east".as_ptr(),
+        c"random".as_ptr(),
+        std::ptr::null(),
+    ];
+    // C DB_NORTH, DB_SOUTH, DB_WEST, DB_EAST, and -1 for random.
+    const MWDIRS2I: [i32; 5] = [0, 1, 3, 2, -1];
+    const DBOPENS: [*const std::ffi::c_char; 4] = [
+        c"open".as_ptr(),
+        c"closed".as_ptr(),
+        c"random".as_ptr(),
+        std::ptr::null(),
+    ];
+    const DBOPENS2I: [i32; 3] = [1, 0, -1];
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        lcheck_param_table(state);
+        let (mx, my) = table_xy_or_coord(state);
+        let dir = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
+        let mut db_open = DBOPENS2I[table_option(state, c"state", c"random", &DBOPENS) as usize];
+        let game = game(state);
+        let croom = coder_croom(game);
+        let (x, y) = get_location_coord(game, DRY | WET | HOT, croom, SpCoord::pack(mx, my));
+        // C tests the script's coordinates.
+        if !crate::teleport::isok(mx, my) {
+            return nhl_error(state, "drawbridge coord not ok");
+        }
+        if db_open == -1 {
+            db_open = i32::from(game.rng.rn2(2) == 0);
+        }
+        // C: dbridge.c:create_drawbridge(); "random" (-1) is reported with
+        // impossible() and made west.
+        let lava = game
+            .level
+            .cell(crate::level::Coord { x, y })
+            .expect("isok")
+            .terrain
+            == Terrain::LavaPool;
+        let (horiz, x2, y2) = match dir {
+            0 => (true, x, y - 1),
+            1 => (true, x, y + 1),
+            2 => (false, x + 1, y),
+            _ => (false, x - 1, y),
+        };
+        let wall = game
+            .level
+            .cell(crate::level::Coord { x: x2, y: y2 })
+            .expect("on the map")
+            .terrain;
+        if wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall {
+            let (a, b) = (
+                crate::level::Coord { x, y },
+                crate::level::Coord { x: x2, y: y2 },
+            );
+            if db_open != 0 {
+                game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
+                let c = game.level.cell_mut(b).expect("on the map");
+                c.terrain = Terrain::Door;
+                c.doormask = D_NODOOR as u8;
+            } else {
+                game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeUp;
+                let c = game.level.cell_mut(b).expect("on the map");
+                c.terrain = Terrain::DrawbridgeWall;
+                // Drawbridges are non-diggable.
+                c.doormask = crate::level::W_NONDIGGABLE;
+            }
+            game.level.cell_mut(a).expect("isok").horizontal = !horiz;
+            game.level.cell_mut(b).expect("on the map").horizontal = horiz;
+            let cell = game.level.cell_mut(a).expect("isok");
+            cell.doormask = dir as u8;
+            if lava {
+                // C DB_LAVA
+                cell.doormask |= 4;
+            }
+        }
+        // C reports a failure with impossible().
+        game.des_coder().splev_map[crate::level::cell_index(x, y)] = true;
+        0
+    })
+}
+
+/// C: sp_lev.c:lspo_gold()
+unsafe extern "C" fn lspo_gold(state: *mut ffi::lua_State) -> c_int {
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        let argc = ffi::lua_gettop(state);
+        let (amount, x, y);
+        if argc == 3 {
+            amount = ffi::luaL_checkinteger(state, 1);
+            x = ffi::luaL_checkinteger(state, 2) as i16;
+            y = ffi::luaL_checkinteger(state, 3) as i16;
+        } else if argc == 2 && ffi::lua_type(state, 2) == LUA_TTABLE {
+            amount = ffi::luaL_checkinteger(state, 1);
+            (x, y) = table_coord_at(state, 2).unwrap_or((0, 0));
+        } else if argc == 0 || (argc == 1 && ffi::lua_type(state, 1) == LUA_TTABLE) {
+            lcheck_param_table(state);
+            amount = i64::from(table_int(state, c"amount", -1));
+            (x, y) = table_xy_or_coord(state);
+        } else {
+            return nhl_error(state, "Wrong parameters");
+        }
+        let game = game(state);
+        let croom = coder_croom(game);
+        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        let amount = if amount < 0 {
+            i64::from(game.rng.rnd(200))
+        } else {
+            amount
+        };
+        game.mkgold(amount, x, y);
+        0
+    })
+}
+
 /// C: sp_lev.c:lspo_levregion()
 unsafe extern "C" fn lspo_levregion(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
@@ -3559,6 +3711,18 @@ pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game)
         ffi::luaL_Reg {
             name: c"exclusion".as_ptr(),
             func: Some(lspo_exclusion),
+        },
+        ffi::luaL_Reg {
+            name: c"wallify".as_ptr(),
+            func: Some(lspo_wallify),
+        },
+        ffi::luaL_Reg {
+            name: c"drawbridge".as_ptr(),
+            func: Some(lspo_drawbridge),
+        },
+        ffi::luaL_Reg {
+            name: c"gold".as_ptr(),
+            func: Some(lspo_gold),
         },
         ffi::luaL_Reg {
             name: c"levregion".as_ptr(),
