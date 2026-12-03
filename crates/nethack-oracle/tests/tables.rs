@@ -4,12 +4,12 @@
 
 use nethack_oracle::tables::{
     c_aligns, c_artifacts, c_def_monsyms, c_def_oc_syms, c_def_r_oc_syms, c_def_warnsyms,
-    c_defsyms, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles,
+    c_defsyms, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles, c_shtypes,
     load_compiled_tables,
 };
 use nethack_rs::tables::{
     ALIGNS, ARTIFACTS, DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, GENDERS,
-    LOADSYMS, MONSTERS, OBJECTS, RACES, ROLES,
+    LOADSYMS, MONSTERS, OBJECTS, RACES, ROLES, SHTYPES,
 };
 
 /// Compares one table entry by entry, naming the first entry that differs.
@@ -37,6 +37,8 @@ fn tables_match_c() {
     assert_same_table("def_warnsyms", &c_def_warnsyms(), &DEF_WARNSYMS);
     assert_same_table("def_r_oc_syms", &c_def_r_oc_syms(), &DEF_R_OC_SYMS);
     assert_same_table("loadsyms", &c_loadsyms(), &LOADSYMS);
+    let shtypes: Vec<_> = c_shtypes().into_iter().map(|source| source.0).collect();
+    assert_same_table("shtypes", &shtypes, &SHTYPES);
 }
 
 /// `src/tables/ids.rs` holds the constants of the current bindings.

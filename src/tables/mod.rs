@@ -11,12 +11,14 @@ pub mod ids;
 mod monsters;
 mod objects;
 mod roles;
+mod shops;
 mod symbols;
 
 pub use artifacts::ARTIFACTS;
 pub use monsters::MONSTERS;
 pub use objects::OBJECTS;
 pub use roles::{ALIGNS, GENDERS, RACES, ROLES};
+pub use shops::SHTYPES;
 pub use symbols::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, LOADSYMS};
 
 /// One object type's compiled-in properties: an entry of C `objects[]` as
@@ -315,4 +317,30 @@ pub struct SymbolParse {
     pub range: i32,
     pub idx: i32,
     pub name: Option<&'static str>,
+}
+
+/// One kind of item a shop stocks, with its chance in percent; the
+/// original C type is `struct itp`. A nonnegative `itype` is an object
+/// class, a negative one a specific object type.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ShopItemProb {
+    pub iprob: i32,
+    pub itype: i32,
+}
+
+/// A shop type; the original C type is `struct shclass`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ShopClass {
+    pub name: &'static str,
+    /// A simpler name for `#overview`, if it differs.
+    pub annotation: Option<&'static str>,
+    /// The object class symbol identifying the type.
+    pub symb: i8,
+    /// The chance of this type in percent.
+    pub prob: i32,
+    /// C `shdist`: how objects are placed (`D_SHOP` for all of these).
+    pub shdist: i8,
+    pub iprobs: [ShopItemProb; 9],
+    /// The shopkeeper names for this type.
+    pub shknms: &'static [&'static str],
 }

@@ -10,7 +10,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
     Align, Artifact, Attack, ClassSymbol, Gender, MonsterType, ObjectClass, Race, Role,
-    RoleAdvance, RoleName, SymbolDef, SymbolParse,
+    RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -486,4 +486,58 @@ pub fn ids_source() -> String {
         assert!(wrote_family, "no C constants start with {prefix}");
     }
     source
+}
+
+/// A [`ShopClass`] that prints as the Rust expression for it, with its
+/// name list as a slice reference.
+pub struct ShopClassSource(pub ShopClass);
+
+impl std::fmt::Debug for ShopClassSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = &self.0;
+        write!(
+            f,
+            "ShopClass {{ name: {:?}, annotation: {:?}, symb: {:?}, prob: {:?}, shdist: {:?}, \
+             iprobs: {:?}, shknms: &{:?} }}",
+            s.name, s.annotation, s.symb, s.prob, s.shdist, s.iprobs, s.shknms
+        )
+    }
+}
+
+unsafe extern "C" {
+    /// C `shtypes[]` (shknam.c), which no header declares.
+    static shtypes: [c::shclass; 0];
+}
+
+/// C `shtypes[]`, up to its terminating entry with no name.
+pub fn c_shtypes() -> Vec<ShopClassSource> {
+    let mut out = Vec::new();
+    // SAFETY: shtypes ends with an entry whose name is null; each name list
+    // ends with a null pointer.
+    unsafe {
+        let mut shp = (&raw const shtypes).cast::<c::shclass>();
+        while !(*shp).name.is_null() {
+            let s = &*shp;
+            let mut names = Vec::new();
+            let mut nlp = s.shknms;
+            while !(*nlp).is_null() {
+                names.push(c_string(*nlp).expect("not null"));
+                nlp = nlp.add(1);
+            }
+            out.push(ShopClassSource(ShopClass {
+                name: c_string(s.name).expect("not null"),
+                annotation: c_string(s.annotation),
+                symb: c_char_value(s.symb),
+                prob: s.prob,
+                shdist: s.shdist,
+                iprobs: s.iprobs.map(|itp| ShopItemProb {
+                    iprob: itp.iprob,
+                    itype: itp.itype,
+                }),
+                shknms: names.leak(),
+            }));
+            shp = shp.add(1);
+        }
+    }
+    out
 }

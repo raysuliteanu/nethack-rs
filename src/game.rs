@@ -167,6 +167,11 @@ pub struct Game {
     /// C `gx.xsize`, `gy.ysize`: dimensions of the map part being placed.
     pub xsize: i16,
     pub ysize: i16,
+    /// Where the game's data files (`dat/`) are.
+    pub data_dir: std::path::PathBuf,
+    /// Data files built from `data_dir` as C's `makedefs` builds them, by
+    /// name, read when first needed.
+    pub data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
     /// C `gm.made_branch`: the level's branch stairs or portal exist.
     pub made_branch: bool,
     /// C `gl.launchplace`: a teleport trap destination a level script gave,
@@ -228,6 +233,8 @@ impl Game {
             ystart: 0,
             xsize: 0,
             ysize: 0,
+            data_dir: std::path::PathBuf::from(crate::REFERENCE_DAT_DIR),
+            data_files: std::collections::HashMap::new(),
             made_branch: false,
             launchplace: crate::level::Coord { x: 0, y: 0 },
             x_maze_max: (crate::level::COLNO as i16 - 1) & !1,
@@ -260,6 +267,7 @@ impl Game {
     /// C: allmain.c:newgame()
     pub fn newgame(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
         self.wizard = wizard;
+        self.data_dir = data_dir.to_path_buf();
         self.context.ident = 2; // id 1 is the hero's (C gy.youmonst)
         self.context.warnlevel = 1;
         self.context.next_attrib_check = 600;
