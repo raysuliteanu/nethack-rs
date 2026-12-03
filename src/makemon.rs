@@ -870,16 +870,29 @@ impl Game {
     }
 
     /// Whether monster `mon` cannot teleport on this level.
-    ///
-    /// C also checks for a demon lord or prince blocking teleports in
-    /// Gehennom, which is not ported yet.
     /// C: teleport.c:noteleport_level()
+    /// C: teleport.c:m_blocks_teleporting()
+    /// C: mon.c:get_iter_mons()
     fn noteleport_level(&self, mon: crate::game::MonsterId) -> bool {
         let ptr = self.mon_data(mon);
-        assert!(
-            !self.inhell() || ptr.is_dlord() || ptr.is_dprince(),
-            "teleport-blocking demons are not ported yet"
-        );
+        // The demon court in Gehennom keeps others from teleporting.
+        if self.inhell() && !(ptr.is_dlord() || ptr.is_dprince()) {
+            let blocked = self
+                .monsts
+                .nmon_chain(self.level.monlist)
+                .into_iter()
+                .any(|id| {
+                    let m = self.monsts.get(id);
+                    // C DEADMONSTER() and mon_offmap()
+                    let on_floor = m.mhp >= 1 && m.mstate == 0;
+                    on_floor
+                        && (self.monsters[m.data as usize].is_dlord()
+                            || self.monsters[m.data as usize].is_dprince())
+                });
+            if blocked {
+                return true;
+            }
+        }
         (self.level.noteleport && !ptr.is_covetous()) || self.level.stasis_until >= self.moves
     }
 
@@ -2086,10 +2099,9 @@ impl Game {
         }
     }
 
-    /// C `in_town()` at the hero's position. Towns are special-level
-    /// regions, which are not ported yet.
+    /// C `in_town()` at the hero's position.
     fn in_town_hero(&self) -> bool {
-        false
+        self.level.in_town(self.hero.position)
     }
 
     /// Gives monster `mon` an extension holding `mcorpsenm` (unset).
@@ -2510,11 +2522,8 @@ impl Game {
                     self.mon_mut(mon).mpeaceful = true;
                 }
             }
-            S_BAT => {
-                assert!(
-                    !(self.inhell() && pm.is_bat()),
-                    "mon_adjust_speed() is not ported yet"
-                );
+            S_BAT if self.inhell() && pm.is_bat() => {
+                self.mon_adjust_speed(mon, 2);
             }
             _ => {}
         }

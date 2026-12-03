@@ -1032,6 +1032,25 @@ impl Level {
         self.inside(self.room(reference), c_index, position)
     }
 
+    /// Whether `position` is in the level's town: inside a room with
+    /// subrooms, or anywhere when no room has any.
+    /// C: hack.c:in_town()
+    pub(crate) fn in_town(&self, position: Coord) -> bool {
+        if !self.has_town {
+            return false;
+        }
+        let mut has_subrooms = false;
+        for (index, room) in self.rooms.iter().enumerate() {
+            if !room.subrooms.is_empty() {
+                has_subrooms = true;
+                if self.inside_room(index, position) {
+                    return true;
+                }
+            }
+        }
+        !has_subrooms
+    }
+
     fn inside_room(&self, room: usize, position: Coord) -> bool {
         self.inside(&self.rooms[room], room, position)
     }

@@ -2431,36 +2431,50 @@ fn create_altar(
     shrine: i32,
     croom: Option<crate::level::RoomRef>,
 ) -> Result<(), &'static str> {
+    const AM_SHRINE: u8 = 0x08;
+    const AM_SANCTUM: u8 = 0x10;
     let (x, y);
+    // C `croom - svr.rooms`, for the priest's shrine room.
+    let mut index = None;
     let croom_is_temple;
     if let Some(croom) = croom {
         (x, y) = get_free_room_loc(game, croom, crd);
         croom_is_temple = game.level.room(croom).kind == RoomKind::Temple;
+        index = Some(usize::from(
+            game.level.room_no(croom) - crate::level::ROOM_OFFSET,
+        ));
     } else {
         (x, y) = get_location_coord(game, DRY, croom, crd);
-        if game
+        let sproom = game
             .level
-            .rooms
-            .iter()
-            .any(|room| room.kind == RoomKind::Temple)
-        {
-            return Err("altars outside a room need in_rooms(), not ported yet");
+            .in_rooms(x, y, Some(RoomKind::Temple))
+            .first()
+            .copied()
+            .unwrap_or(0);
+        croom_is_temple = sproom != 0;
+        if sproom != 0 {
+            index = Some(usize::from(sproom - crate::level::ROOM_OFFSET));
         }
-        croom_is_temple = false;
     }
     // Check for existing features.
     if !game.set_levltyp(x, y, Terrain::Altar as i8) {
         return Ok(());
     }
     let amask = sp_amask_to_amask(game, sp_amask)?;
-    game.level
-        .cell_mut(crate::level::Coord { x, y })
-        .expect("set above")
-        .doormask = amask as u8;
+    let position = crate::level::Coord { x, y };
+    game.level.cell_mut(position).expect("set above").doormask = amask as u8;
     if !croom_is_temple || shrine == 0 {
         return Ok(());
     }
-    Err("temple priests (priestini()) are not ported yet")
+    // A shrine or a sanctum.
+    game.priestini(index.expect("a temple room"), position, shrine > 1);
+    let cell = game.level.cell_mut(position).expect("set above");
+    cell.doormask |= AM_SHRINE;
+    if shrine == 2 {
+        cell.doormask |= AM_SANCTUM;
+    }
+    game.level.has_temple = true;
+    Ok(())
 }
 
 /// C: sp_lev.c:l_get_lregion()
