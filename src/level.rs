@@ -432,6 +432,11 @@ pub struct Level {
     pub nsinks: u8,
     /// C `svl.level.flags.is_maze_lev`: the level is a maze.
     pub is_maze_lev: bool,
+    /// C `svl.level.flags.corrmaze`: the maze's passages are corridors,
+    /// with no walls.
+    pub corrmaze: bool,
+    /// C `svl.level.flags.is_cavernous_lev`: a walled, joined cave map.
+    pub is_cavernous_lev: bool,
     /// C `svl.level.flags.rndmongen`: random monsters may be made; C sets
     /// it when it starts making a level (`clear_level_structures()`).
     pub rndmongen: bool,
@@ -478,6 +483,8 @@ impl Default for Level {
             nfountains: 0,
             nsinks: 0,
             is_maze_lev: false,
+            corrmaze: false,
+            is_cavernous_lev: false,
             rndmongen: false,
             smeq: [0; MAX_ROOMS + 1],
         }
@@ -1149,7 +1156,12 @@ impl Level {
         self.fix_wall_spines(x1, y1, x2, y2);
     }
 
+    /// Sets the room number of the area of (`sx`, `sy`)'s terrain around
+    /// it, growing `bounds` to it and counting each fill (C
+    /// `gn.n_loc_filled`, which counts a location filled twice twice).
     /// C: mkmap.c:flood_fill_rm()
+    // C's own parameter list.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn flood_fill_rm(
         &mut self,
         mut sx: i16,
@@ -1158,6 +1170,7 @@ impl Level {
         lit: bool,
         anyroom: bool,
         bounds: &mut crate::roomgen::Rect,
+        n_loc_filled: &mut i32,
     ) {
         let fg_typ = self
             .cell(Coord { x: sx, y: sy })
@@ -1165,8 +1178,9 @@ impl Level {
             .terrain;
         while sx > 0 {
             let cell = self.cell(Coord { x: sx, y: sy }).expect("flood seed");
+            // C IS_ROOM()
             let matches = if anyroom {
-                cell.terrain == Terrain::Room
+                cell.terrain >= Terrain::Room
             } else {
                 cell.terrain == fg_typ
             };
@@ -1210,6 +1224,7 @@ impl Level {
                     }
                 }
             }
+            *n_loc_filled += 1;
             i += 1;
         }
         let nx = i;
@@ -1231,7 +1246,7 @@ impl Level {
                         .room_no
                         != room_no
                     {
-                        self.flood_fill_rm(i, dy, room_no, lit, anyroom, bounds);
+                        self.flood_fill_rm(i, dy, room_no, lit, anyroom, bounds, n_loc_filled);
                     }
                 } else {
                     if (i > sx || self.cell(Coord { x: i - 1, y: dy }).is_ok())
@@ -1246,7 +1261,7 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_rm(i - 1, dy, room_no, lit, anyroom, bounds);
+                        self.flood_fill_rm(i - 1, dy, room_no, lit, anyroom, bounds, n_loc_filled);
                     }
                     if (i < nx - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
                         && self
@@ -1260,7 +1275,7 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_rm(i + 1, dy, room_no, lit, anyroom, bounds);
+                        self.flood_fill_rm(i + 1, dy, room_no, lit, anyroom, bounds, n_loc_filled);
                     }
                 }
             }

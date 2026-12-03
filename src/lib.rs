@@ -16,6 +16,8 @@ pub mod light;
 pub mod lua;
 pub mod makemon;
 pub mod mklev;
+pub mod mkmap;
+pub mod mkmaze;
 pub mod mkobj;
 pub mod mkroom;
 pub mod mondata;

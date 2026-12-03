@@ -131,15 +131,16 @@ impl Game {
                     if tryct > 200 {
                         return;
                     }
-                    assert!(
-                        mktrapflags & MKTRAP_MAZEFLAG == 0,
-                        "mazexy() is not ported yet"
-                    );
-                    let room = croom.expect("checked above");
-                    let (found, m) = self.level.somexyspace(room, &mut self.rng);
-                    if !found {
-                        return;
-                    }
+                    let m = if mktrapflags & MKTRAP_MAZEFLAG != 0 {
+                        self.mazexy()
+                    } else {
+                        let room = croom.expect("checked above");
+                        let (found, m) = self.level.somexyspace(room, &mut self.rng);
+                        if !found {
+                            return;
+                        }
+                        m
+                    };
                     if !self.level.occupied(m)
                         && !(avoid_boulder && self.sobj_at(BOULDER, m.x, m.y))
                     {

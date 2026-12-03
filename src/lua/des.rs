@@ -1051,6 +1051,7 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
                 rlit,
                 true,
                 &mut bounds,
+                &mut 0,
             );
             game.level
                 .add_irregular_room(bounds, rtype, rlit, needfill, joined);

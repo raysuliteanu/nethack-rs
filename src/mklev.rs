@@ -179,8 +179,16 @@ impl Game {
             .expect("init_dungeons() places Medusa");
         let below_medusa = address.dungeon == medusa.dungeon
             && self.topology.depth(address) > self.topology.depth(*medusa);
-        if self.topology.in_hell(address) || (self.rng.rn2(5) != 0 && below_medusa) {
-            return Err(LevelGenerationError::Unsupported("random mazes"));
+        if self.topology.in_hell(address) {
+            return Err(LevelGenerationError::Unsupported("Gehennom mazes"));
+        }
+        if self.rng.rn2(5) != 0 && below_medusa {
+            self.in_mklev = true;
+            self.makemaz_random();
+            // A maze has no rooms to fill. C then runs the dungeon's
+            // themed-room post_level_generate if its Lua state is loaded,
+            // which the port does not keep between levels yet (4.6).
+            return Ok(());
         }
         if rogue_level {
             return Err(LevelGenerationError::Unsupported("Rogue level"));
@@ -544,8 +552,10 @@ impl Game {
         if self.made_branch {
             return;
         }
-        if x == 0 {
-            assert!(!self.level.rooms.is_empty(), "mazexy() is not ported yet");
+        if x == 0 && self.level.rooms.is_empty() {
+            let m = self.mazexy();
+            (x, y) = (m.x, m.y);
+        } else if x == 0 {
             let croom = self
                 .level
                 .find_stairs_room(&mut self.rng)
@@ -1015,6 +1025,39 @@ impl Game {
             writeln!(text, "object {name} {} {}", o.ox, o.oy).expect("writing to a String");
         }
         text
+    }
+
+    /// Makes up (`up`) or down stairs at (`x`, `y`), unless the level is at
+    /// that end of its dungeon; `force` makes the spot floor first.
+    /// C: mklev.c:mkstairs()
+    pub fn mkstairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
+        use crate::level::Terrain;
+        assert!(
+            x != 0 && crate::teleport::isok(x, y),
+            "mkstairs: bogus stair attempt at <{x},{y}>"
+        );
+        if force {
+            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = Terrain::Room;
+        }
+        // C reports stairs on anything but floor, corridor or ice with
+        // impossible().
+        let uz = self.hero.level;
+        let num_levels = self.topology.dungeons[uz.dungeon as usize].num_levels;
+        // No regular stairs off an end of the dungeon.
+        if uz.level == if up { 1 } else { num_levels } {
+            return;
+        }
+        let dest = crate::dungeon::LevelAddress {
+            dungeon: uz.dungeon,
+            level: uz.level + if up { -1 } else { 1 },
+        };
+        self.level.stairway_add(Coord { x, y }, up, false, dest);
+        self.set_levltyp(x, y, Terrain::Stairs as i8);
+        self.level.cell_mut(Coord { x, y }).expect("isok").doormask = if up {
+            crate::level::LA_UP
+        } else {
+            crate::level::LA_DOWN
+        };
     }
 
     /// Makes the walls at the level's edges undiggable, and those past them

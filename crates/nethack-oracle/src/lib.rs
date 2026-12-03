@@ -148,6 +148,15 @@ impl Oracle {
             svd.dungeon_topology = std::mem::zeroed();
             svd.dungeons = std::mem::zeroed();
             svd.disco = std::mem::zeroed();
+            // Long worms' tails live in statics of worm.c that outlive a
+            // game here; end them as leaving the level would.
+            let mut mtmp = (*(&raw const g::svl)).level.monlist;
+            while !mtmp.is_null() {
+                if (*mtmp).wormno() != 0 {
+                    c::wormgone(mtmp);
+                }
+                mtmp = (*mtmp).nmon;
+            }
             // Nor objects, monsters or traps on the level (leaked here).
             let level = &mut (*(&raw mut g::svl)).level;
             level.objects = std::mem::zeroed();
@@ -340,6 +349,12 @@ impl Oracle {
         svl.level.flags.set_has_temple(level.has_temple.into());
         svl.level.flags.set_has_swamp(level.has_swamp.into());
         svl.level.flags.set_hardfloor(level.hardfloor.into());
+        svl.level.flags.set_is_maze_lev(level.is_maze_lev.into());
+        svl.level.flags.set_corrmaze(level.corrmaze.into());
+        svl.level
+            .flags
+            .set_is_cavernous_lev(level.is_cavernous_lev.into());
+        svl.level.flags.set_arboreal(level.arboreal.into());
         assert!(
             level.engravings.is_empty(),
             "the oracle cannot load engravings yet"
@@ -479,6 +494,10 @@ impl Oracle {
         level.has_temple = svl.level.flags.has_temple() != 0;
         level.has_swamp = svl.level.flags.has_swamp() != 0;
         level.hardfloor = svl.level.flags.hardfloor() != 0;
+        level.is_maze_lev = svl.level.flags.is_maze_lev() != 0;
+        level.corrmaze = svl.level.flags.corrmaze() != 0;
+        level.is_cavernous_lev = svl.level.flags.is_cavernous_lev() != 0;
+        level.arboreal = svl.level.flags.arboreal() != 0;
 
         level.engravings.clear();
         // SAFETY: the C engraving list is well formed and its texts are

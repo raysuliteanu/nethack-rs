@@ -405,10 +405,19 @@ impl Game {
         m.set_mon_data(&self.monsters, mdat);
         let old_light = self.monsters[olddata as usize].emits_light();
         let new_light = self.monsters[mdat as usize].emits_light();
-        assert!(
-            old_light == new_light,
-            "changing a monster's light source is not ported yet"
-        );
+        if old_light != new_light {
+            // It used to give light and now doesn't, or the other way
+            // round, or its range changed.
+            use crate::light::{LS_MONSTER, LightId};
+            if old_light != 0 {
+                self.del_light_source(LS_MONSTER, LightId::Monster(mon));
+            }
+            if new_light != 0 {
+                let m = self.monsts.get(mon);
+                let (x, y) = (m.mx, m.my);
+                self.new_light_source(x, y, new_light as i16, LS_MONSTER, LightId::Monster(mon));
+            }
+        }
         let new_invisible = self.monsters[mdat as usize].pm_invisible();
         let old_invisible = self.monsters[olddata as usize].pm_invisible();
         let m = self.monsts.get_mut(mon);

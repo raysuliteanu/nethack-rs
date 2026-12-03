@@ -190,7 +190,15 @@ impl Level {
             x: tt.x - dx,
             y: tt.y - dy,
         };
-        let (dig_result, npoints) = self.dig_corridor(origin, destination, nxcor, rng, hooks);
+        let (dig_result, npoints) = self.dig_corridor(
+            origin,
+            destination,
+            nxcor,
+            Terrain::Corridor,
+            Terrain::Stone,
+            rng,
+            hooks,
+        );
         if npoints > 0 && (self.okdoor(cc) || !nxcor) {
             self.dodoor(a, cc, rng, hooks);
         }
@@ -207,11 +215,15 @@ impl Level {
     }
 
     /// C: sp_lev.c:dig_corridor()
-    fn dig_corridor(
+    // C's own parameter list.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dig_corridor(
         &mut self,
         origin: Coord,
         destination: Coord,
         nxcor: bool,
+        ftyp: Terrain,
+        btyp: Terrain,
         rng: &mut GameRng,
         hooks: &mut dyn CorridorHooks,
     ) -> (bool, usize) {
@@ -260,21 +272,23 @@ impl Level {
                 .cell(Coord { x: xx, y: yy })
                 .expect("corridor position in bounds")
                 .terrain;
-            if terrain == Terrain::Stone {
+            if terrain == btyp {
                 npoints += 1;
-                if Self::maybe_sdoor(100, hooks.door_context().depth, rng) {
+                if ftyp == Terrain::Corridor
+                    && Self::maybe_sdoor(100, hooks.door_context().depth, rng)
+                {
                     self.cell_mut(Coord { x: xx, y: yy })
                         .expect("corridor position in bounds")
                         .terrain = Terrain::SecretCorridor;
                 } else {
                     self.cell_mut(Coord { x: xx, y: yy })
                         .expect("corridor position in bounds")
-                        .terrain = Terrain::Corridor;
+                        .terrain = ftyp;
                     if nxcor && rng.rn2(50) == 0 {
                         hooks.boulder(self, rng, Coord { x: xx, y: yy });
                     }
                 }
-            } else if terrain != Terrain::Corridor && terrain != Terrain::SecretCorridor {
+            } else if terrain != ftyp && terrain != Terrain::SecretCorridor {
                 return (false, npoints);
             }
 
@@ -290,10 +304,9 @@ impl Level {
                 let ddx = if xx > tx { -1 } else { 1 };
                 let next = Coord { x: xx + ddx, y: yy };
                 if self.cell(next).is_ok_and(|cell| {
-                    matches!(
-                        cell.terrain,
-                        Terrain::Stone | Terrain::Corridor | Terrain::SecretCorridor
-                    )
+                    cell.terrain == btyp
+                        || cell.terrain == ftyp
+                        || cell.terrain == Terrain::SecretCorridor
                 }) {
                     dx = ddx;
                     dy = 0;
@@ -303,10 +316,9 @@ impl Level {
                 let ddy = if yy > ty { -1 } else { 1 };
                 let next = Coord { x: xx, y: yy + ddy };
                 if self.cell(next).is_ok_and(|cell| {
-                    matches!(
-                        cell.terrain,
-                        Terrain::Stone | Terrain::Corridor | Terrain::SecretCorridor
-                    )
+                    cell.terrain == btyp
+                        || cell.terrain == ftyp
+                        || cell.terrain == Terrain::SecretCorridor
                 }) {
                     dy = ddy;
                     dx = 0;
@@ -319,10 +331,9 @@ impl Level {
                 y: yy + dy,
             };
             if self.cell(next).is_ok_and(|cell| {
-                matches!(
-                    cell.terrain,
-                    Terrain::Stone | Terrain::Corridor | Terrain::SecretCorridor
-                )
+                cell.terrain == btyp
+                    || cell.terrain == ftyp
+                    || cell.terrain == Terrain::SecretCorridor
             }) {
                 continue;
             }
@@ -338,10 +349,9 @@ impl Level {
                 y: yy + dy,
             };
             if self.cell(next).is_ok_and(|cell| {
-                matches!(
-                    cell.terrain,
-                    Terrain::Stone | Terrain::Corridor | Terrain::SecretCorridor
-                )
+                cell.terrain == btyp
+                    || cell.terrain == ftyp
+                    || cell.terrain == Terrain::SecretCorridor
             }) {
                 continue;
             }
@@ -758,7 +768,7 @@ fn trap_engraving(trap_type: i32) -> Option<&'static str> {
 impl crate::game::Game {
     /// Runs `f` on the level and RNG taken out of the game, with the game as
     /// the corridor hooks.
-    fn with_corridor_hooks<R>(
+    pub(crate) fn with_corridor_hooks<R>(
         &mut self,
         f: impl FnOnce(&mut Level, &mut GameRng, &mut Self) -> R,
     ) -> R {

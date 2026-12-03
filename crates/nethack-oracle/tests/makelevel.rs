@@ -144,3 +144,29 @@ fn makelevel_matches_c() {
     // ordinary levels are being skipped.
     assert!(matched >= 1200, "only {matched} ordinary levels compared");
 }
+
+/// The levels between Medusa and the Castle: four in five are random
+/// mazes, the rest ordinary levels.
+#[test]
+fn mazes_match_c() {
+    let mut oracle = Oracle::new();
+    let mut matched = 0;
+    for seed in 1..=200 {
+        let options = StartupOptions {
+            seed,
+            ..StartupOptions::default()
+        };
+        let mut game = options.game();
+        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("initialize new game");
+        let level = |name| game.topology.named_levels[name].level;
+        for level in level("medusa") + 1..level("castle") {
+            match assert_makelevel_matches_c(&mut oracle, seed, level) {
+                Outcome::Matched => matched += 1,
+                Outcome::NotOrdinary => panic!("seed {seed} level {level} is special"),
+            }
+        }
+    }
+    eprintln!("{matched} levels matched");
+    assert!(matched >= 200, "only {matched} levels compared");
+}
