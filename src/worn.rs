@@ -64,6 +64,41 @@ impl Game {
         m.mspeed = if boots { MFAST } else { m.permspeed };
     }
 
+    /// Whether monster `mon` resists element `propindx` (C `FIRE_RES` to
+    /// `STONE_RES`): by nature, intrinsically, or by what it wears.
+    /// C also asks its artifacts, which are not ported here yet.
+    /// C: mondata.c:Resists_Elem()
+    pub fn resists_elem(&self, mon: MonsterId, propindx: u8) -> bool {
+        use crate::tables::ids::{
+            ACID_RES, ALCHEMY_SMOCK, POISON_RES, W_ACCESSORY, W_ARMC, W_ARMOR, W_WEP,
+        };
+        let m = self.monsts.get(mon);
+        let rsstmask = 1u16 << (propindx - 1);
+        // C mon_resistancebits()
+        let bits =
+            u16::from(self.monsters[m.data as usize].resists) | m.mextrinsics | m.mintrinsics;
+        if bits & rsstmask != 0 {
+            return true;
+        }
+        let slotmask = W_ARMOR | W_ACCESSORY | W_WEP;
+        for o in self.objs.nobj_chain(m.minvent) {
+            let o = self.objs.get(o);
+            assert!(
+                o.oartifact == 0,
+                "artifact resistances (defends()) are not ported yet"
+            );
+            if (o.owornmask & slotmask != 0
+                && self.objects.classes[o.otyp as usize].oprop == propindx)
+                || (o.owornmask & W_ARMC == W_ARMC
+                    && o.otyp == ALCHEMY_SMOCK
+                    && (propindx == POISON_RES || propindx == ACID_RES))
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Takes object `obj` out of monster `mon`'s inventory, unwearing and
     /// unwielding it.
     /// C: worn.c:extract_from_minvent()

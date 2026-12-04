@@ -167,6 +167,8 @@ impl Oracle {
             (*(&raw mut g::gf)).ftrap = std::ptr::null_mut();
             g::head_engr = std::ptr::null_mut();
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
+            // Nor the vibrating square's place.
+            (*(&raw mut g::svi)).inv_pos = std::mem::zeroed();
             // Nor regions (leaked here).
             (*(&raw mut g::svn)).n_regions = 0;
             // Nor migrating objects and monsters, such as Orcish Town's
@@ -488,6 +490,12 @@ impl Oracle {
             )
         };
         let mut level = expected.clone();
+        // SAFETY: as above.
+        let inv_pos = unsafe { (*(&raw const g::svi)).inv_pos };
+        level.invocation_pos = (inv_pos.x != 0).then_some(Coord {
+            x: inv_pos.x,
+            y: inv_pos.y,
+        });
         for (x, column) in svl.level.locations.iter().enumerate() {
             for (y, rm) in column.iter().enumerate() {
                 let cell = level.cell_mut(coord(x, y)).expect("in bounds");

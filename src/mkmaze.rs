@@ -246,6 +246,49 @@ impl Game {
         panic!("mazexy: can't find a place!");
     }
 
+    /// Picks where the vibrating square goes on the invocation level: far
+    /// enough from the up stairs and the map's edges for the invocation
+    /// area.
+    /// C: mkmaze.c:pick_vibrasquare_location()
+    pub(crate) fn pick_vibrasquare_location(&mut self) -> Coord {
+        const X_MAZE_MIN: i32 = 2;
+        const Y_MAZE_MIN: i32 = 2;
+        const INVPOS_X_MARGIN: i32 = 6 - 2;
+        const INVPOS_Y_MARGIN: i32 = 5 - 2;
+        const INVPOS_DISTANCE: i32 = 11;
+        let x_range = i32::from(self.x_maze_max) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
+        let y_range = i32::from(self.y_maze_max) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
+        // C reports a maze too small with debugpline.
+        self.level.invocation_pos = None;
+        let mut trycnt = 0;
+        let (mut x, mut y);
+        loop {
+            x = self.rng.rn1(x_range, X_MAZE_MIN + INVPOS_X_MARGIN + 1) as i16;
+            y = self.rng.rn1(y_range, Y_MAZE_MIN + INVPOS_Y_MARGIN + 1) as i16;
+            // Not too near the stairs, nor on a spot in use.
+            trycnt += 1;
+            if trycnt > 1000 {
+                break;
+            }
+            let Some(st) = self.level.stairs.iter().find(|s| s.up).map(|s| s.position) else {
+                break;
+            };
+            let typ = self.typ_at(x, y);
+            let bad = x == st.x
+                || y == st.y
+                || (x - st.x).abs() == (y - st.y).abs()
+                || crate::hacklib::distmin(x, y, st.x, st.y) <= INVPOS_DISTANCE
+                || typ <= Terrain::Door
+                || self.level.occupied(Coord { x, y });
+            if !bad {
+                break;
+            }
+        }
+        let pos = Coord { x, y };
+        self.level.invocation_pos = Some(pos);
+        pos
+    }
+
     /// Objects, boulders, minotaurs, monsters, gold and traps in a random
     /// maze.
     /// C: mkmaze.c:populate_maze()

@@ -1654,7 +1654,9 @@ fn create_object(
         && game.topology.is_named(game.hero.level, "medusa")
         && o.corpsenm == i32::from(NON_PM)
     {
-        return Err("Medusa's statues are not ported yet");
+        // Medusa's statues are petrified monsters: not stone-resistant, and
+        // holding the monster's inventory.
+        game.medusa_statue(otmp);
     }
     if o.achievement {
         let uz = game.hero.level;
@@ -3610,10 +3612,11 @@ fn create_trap(
     croom: Option<crate::level::RoomRef>,
 ) {
     use crate::trap::{MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN};
-    assert!(
-        ttyp != crate::tables::ids::VIBRATING_SQUARE,
-        "the vibrating square is not ported yet"
-    );
+    if ttyp == crate::tables::ids::VIBRATING_SQUARE {
+        let pos = game.pick_vibrasquare_location();
+        game.maketrap(pos, crate::tables::ids::VIBRATING_SQUARE);
+        return;
+    }
     let (x, y) = if let Some(croom) = croom {
         get_free_room_loc(game, croom, crd)
     } else {

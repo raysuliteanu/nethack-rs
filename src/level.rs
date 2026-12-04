@@ -419,6 +419,9 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `svi.inv_pos` on the invocation level: where the vibrating square
+    /// is, which no other feature may take.
+    pub invocation_pos: Option<Coord>,
     /// C `sve.exclusion_zones`, newest first.
     pub exclusion_zones: Vec<ExclusionZone>,
     /// C `gr.regions`: gas clouds and other areas with effects.
@@ -494,6 +497,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            invocation_pos: None,
             exclusion_zones: Vec::new(),
             regions: Vec::new(),
             arboreal: false,
@@ -905,6 +909,8 @@ impl Level {
             || under == Some(DB_LAVA)
             || matches!(cell.terrain, Terrain::Pool | Terrain::Moat | Terrain::Water)
             || under == Some(DB_MOAT)
+            // C invocation_pos()
+            || self.invocation_pos == Some(position)
     }
 
     /// A random free floor spot in a room or subroom; on failure, the last

@@ -524,7 +524,7 @@ impl Game {
     /// an empty one, without a draw when the file cannot be opened.
     /// C: mkobj.c:mk_tt_object()
     /// C: topten.c:tt_oname()
-    fn mk_tt_object(&mut self, objtype: i16, x: i16, y: i16) -> crate::game::ObjectId {
+    pub(crate) fn mk_tt_object(&mut self, objtype: i16, x: i16, y: i16) -> crate::game::ObjectId {
         // Player statues never contain books.
         let otmp = self.mksobj_at(objtype, x, y, objtype != STATUE, false);
         let pm = self.rng.rn1(

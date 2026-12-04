@@ -318,11 +318,20 @@ impl MonsterStore {
 }
 
 impl crate::game::Game {
-    /// Removes a monster from the active level and frees it. The temporary
-    /// monsters used for statue traps have no inventory or special extensions
-    /// left when this is called.
+    /// Removes a monster from the active level and frees it, with its
+    /// inventory (but not the special objects that must stay in the game).
+    /// C also releases a monster stuck to the hero, which cannot happen
+    /// while a level is made.
     /// C: mon.c:mongone()
     pub fn mongone(&mut self, id: crate::game::MonsterId) {
+        // Dead now, which skips some inventory bookkeeping.
+        self.monsts.get_mut(id).mhp = 0;
+        assert!(
+            !self.monsts.get(id).isgd,
+            "dismissing vault guards (grddead()) is not ported yet"
+        );
+        self.mdrop_special_objs(id);
+        self.discard_minvent(id, false);
         let monster = self.monsts.get(id);
         let (next, x, y) = (monster.nmon, monster.mx, monster.my);
         // C: mon.c:m_detach()

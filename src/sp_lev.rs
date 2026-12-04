@@ -846,6 +846,97 @@ impl Game {
         Ok(true)
     }
 
+    /// Whether the monster type would become a stone golem when petrified.
+    /// C: mondata.c:poly_when_stoned()
+    fn poly_when_stoned_now(&self, mndx: i32) -> bool {
+        use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
+        let genocided = u16::from(self.mvitals[PM_STONE_GOLEM as usize].mvflags) & G_GENOD != 0;
+        self.monsters[mndx as usize].poly_when_stoned(genocided)
+    }
+
+    /// Makes statue `otmp` on Medusa's level a petrified monster: of a type
+    /// that would turn to stone, holding that monster's inventory.
+    /// C: sp_lev.c:create_object(), the Medusa level case.
+    pub(crate) fn medusa_statue(&mut self, otmp: crate::game::ObjectId) {
+        use crate::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
+        let mut was = None;
+        let mut wastyp = self.objs.get(otmp).corpsenm;
+        // Bounded in case makemon always fails.
+        for i in 0..1000 {
+            if i > 0 {
+                wastyp = self.rndmonnum();
+            }
+            // makemon without rndmonst() might make a group.
+            if let Some(w) = self.makemon(Some(wastyp as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG) {
+                if !self.resists_elem(w, STONE_RES) && !self.poly_when_stoned_now(wastyp) {
+                    self.propagate(wastyp as i16, true, false);
+                    was = Some(w);
+                    break;
+                }
+                self.mongone(w);
+            }
+        }
+        if let Some(w) = was {
+            self.set_corpsenm(otmp, wastyp);
+            while let Some(obj) = self.monsts.get(w).minvent {
+                self.objs.get_mut(obj).owornmask = 0;
+                self.obj_extract_self(obj);
+                self.add_to_container(otmp, obj);
+            }
+            let owt = self.weight(otmp) as u32;
+            self.objs.get_mut(otmp).owt = owt;
+            self.mongone(w);
+        }
+    }
+
+    /// More statues in Medusa's first room, none of a type that resists
+    /// petrification.
+    /// C: mkmaze.c:fixup_special(), the Medusa level case.
+    fn fixup_medusa_statues(&mut self) {
+        use crate::tables::ids::{MR_STONE, STATUE};
+        let somexy = |game: &mut Game| {
+            let r = game.level.rooms[0].clone();
+            let x = game.rng.rn1(i32::from(r.hx - r.lx) + 1, i32::from(r.lx)) as i16;
+            let y = game.rng.rn1(i32::from(r.hy - r.ly) + 1, i32::from(r.ly)) as i16;
+            (x, y)
+        };
+        let resists = |game: &Game, mndx: i32| game.monsters[mndx as usize].resists & MR_STONE != 0;
+        for _ in 0..self.rng.rnd(4) {
+            let (x, y) = somexy(self);
+            if self.goodpos(x, y, None, 0) {
+                let otmp = self.mk_tt_object(STATUE, x, y);
+                let mut tryct2 = 0;
+                loop {
+                    tryct2 += 1;
+                    let pm = self.objs.get(otmp).corpsenm;
+                    if !(tryct2 < 100 && (self.poly_when_stoned_now(pm) || resists(self, pm))) {
+                        break;
+                    }
+                    let n = self.rndmonnum();
+                    self.set_corpsenm(otmp, n);
+                }
+            }
+        }
+        let otmp = if self.rng.rn2(2) != 0 {
+            let (x, y) = somexy(self);
+            self.mk_tt_object(STATUE, x, y)
+        } else {
+            // Medusa's statues don't contain books.
+            let (x, y) = somexy(self);
+            self.mkcorpstat(STATUE, None, x, y, crate::tables::ids::CORPSTAT_NONE)
+        };
+        let mut tryct = 0;
+        loop {
+            tryct += 1;
+            let pm = self.objs.get(otmp).corpsenm;
+            if !(tryct < 100 && (resists(self, pm) || self.poly_when_stoned_now(pm))) {
+                break;
+            }
+            let n = self.rndmonnum();
+            self.set_corpsenm(otmp, n);
+        }
+    }
+
     /// Places the level regions the script asked for and does what some
     /// special levels need beyond their script.
     /// C: mkmaze.c:fixup_special()
@@ -909,9 +1000,7 @@ impl Game {
             self.place_lregion([0; 4], [0; 4], LR_BRANCH, None)?;
         }
         if self.topology.is_named(uz, "medusa") {
-            return Err(LevelGenerationError::Unsupported(
-                "Medusa's statues are not ported yet",
-            ));
+            self.fixup_medusa_statues();
         } else if self.topology.in_quest(uz) && self.urole.mnum == crate::tables::ids::PM_CLERIC {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;
