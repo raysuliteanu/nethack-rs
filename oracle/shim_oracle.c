@@ -170,12 +170,88 @@ dump_state(void)
     fflush(state_file);
 }
 
+/* Makes level `newlevel` as goto_level() makes a new one, without the
+   hero arriving: the current level is freed (savelev() in FREEING mode,
+   so nothing is written), then mklev() makes the new one, which the dump
+   hook records. Keep in sync with nethack_rs's Game::goto_new_level(). */
+static void
+build_level(d_level *newlevel)
+{
+    char whynot[BUFSZ];
+    NHFILE *nhfp;
+    /* entering the endgame or leaving the tutorial, there is no way back */
+    boolean newdungeon = (u.uz.dnum != newlevel->dnum),
+            leaving_tutorial = (newdungeon && !In_endgame(newlevel)
+                                && !In_tutorial(newlevel)
+                                && In_tutorial(&u.uz)),
+            cant_go_back = ((newdungeon && In_endgame(newlevel))
+                            || leaving_tutorial);
+
+    if (cant_go_back)
+        free_luathemes(leaving_tutorial ? tut_themes : most_themes);
+    nhfp = create_levelfile(ledger_no(&u.uz), whynot);
+    if (!nhfp) {
+        fprintf(stderr, "build_level: %s\n", whynot);
+        exit(EXIT_FAILURE);
+    }
+    nhfp->mode = FREEING;
+    savelev(nhfp, ledger_no(&u.uz));
+    close_nhfile(nhfp);
+    if (cant_go_back)
+        discard_migrations();
+    assign_level(&u.uz0, &u.uz);
+    assign_level(&u.uz, newlevel);
+    assign_level(&u.utolev, newlevel);
+    u.utotype = UTOTYPE_NONE;
+    if (!builds_up(&u.uz)) {
+        if (dunlev(&u.uz) > dunlev_reached(&u.uz))
+            dunlev_reached(&u.uz) = dunlev(&u.uz);
+    } else {
+        if (dunlev_reached(&u.uz) == 0
+            || dunlev(&u.uz) < dunlev_reached(&u.uz))
+            dunlev_reached(&u.uz) = dunlev(&u.uz);
+    }
+    stairway_free_all();
+    (void) memset((genericptr_t) &svu.updest, 0, sizeof svu.updest);
+    (void) memset((genericptr_t) &svd.dndest, 0, sizeof svd.dndest);
+    mklev();
+}
+
+/* With NETHACK_ORACLE_ALL_LEVELS set, builds every other level of the
+   dungeon, in dungeon order, once the game is under way, then exits.
+   Keep in sync with nethack_rs's dump_levels. */
+static void
+build_all_levels(void)
+{
+    d_level start = u.uz, lev;
+    int d, l;
+
+    for (d = 0; d < svn.n_dgns; d++)
+        for (l = 1; l <= svd.dungeons[d].num_dunlevs; l++) {
+            s_level *sp;
+
+            lev.dnum = d;
+            lev.dlevel = l;
+            sp = Is_special(&lev);
+            /* the Planes' placeholder has no level file */
+            if (on_level(&lev, &start) || (sp && !strcmp(sp->proto, "dummy")))
+                continue;
+            build_level(&lev);
+        }
+    event_simple("all_levels_built");
+    fclose(trace_file);
+    fclose(state_file);
+    exit(EXIT_SUCCESS);
+}
+
 static int
 next_input(const char *event_name)
 {
     int value;
 
     dump_state();
+    if (program_state.in_moveloop && getenv("NETHACK_ORACLE_ALL_LEVELS"))
+        build_all_levels();
     if (input_offset >= scripted_input_len) {
         dump_topology();
         event_simple("script_end");

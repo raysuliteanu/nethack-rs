@@ -4,7 +4,7 @@
 use std::ffi::{CStr, c_int};
 
 use super::ffi;
-use super::{LUA_TFUNCTION, LUA_UPVALUE_1, nhl_error};
+use super::{LUA_TFUNCTION, nhl_error};
 
 const LUA_TNUMBER: c_int = 3;
 use crate::game::Game;
@@ -428,7 +428,9 @@ struct LuaSelection {
 }
 
 unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
-    unsafe { &mut *ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<Game>() }
+    // SAFETY: every function here is registered with its state's game cell
+    // as its first upvalue.
+    unsafe { &mut *super::upvalue_game(state) }
 }
 
 pub(super) unsafe fn check(state: *mut ffi::lua_State, index: c_int) -> usize {
@@ -1160,6 +1162,7 @@ unsafe extern "C" fn selection_negate(state: *mut ffi::lua_State) -> c_int {
 
 /// A copy of the selection grown by one square in the given directions.
 /// C: nhlsel.c:l_selection_grow()
+/// C: sp_lev.c:random_wdir()
 unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         const W_NORTH: i32 = 1;
@@ -1297,7 +1300,7 @@ fn regs(list: &[(&'static CStr, F)]) -> Vec<ffi::luaL_Reg> {
 }
 
 /// C: nhlsel.c:l_selection_register()
-pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut Game) {
+pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut super::GameCell) {
     let methods = regs(&[
         (c"new", selection_new),
         (c"clone", selection_clone),

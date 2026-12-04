@@ -1089,13 +1089,8 @@ impl Game {
         let in_y2 = if lasty > in_y1 { lasty } else { y } - 1;
         self.level.bughack = Some([in_x1, in_y1, in_x2, in_y2]);
         // Two pools mark where fix-ups are needed after wallification.
-        // Upstream bug UB-019 (docs/upstream-bugs.md): bug-compatible with
-        // C, whose bughack.delarea starts out zeroed rather than at COLNO,
-        // so until the first reset both pools go to delarea.x2 and the
-        // first fix-up looks at <0,0>.
         let mut del1: Option<Coord> = None;
         let mut del2: Option<Coord> = None;
-        let first_unset = self.bughack_was_reset;
         for x in in_x1..=in_x2 {
             for y in in_y1..=in_y2 {
                 let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
@@ -1104,7 +1099,7 @@ impl Game {
                         .cell_mut(Coord { x, y })
                         .expect("on the map")
                         .terrain = Terrain::HorizontalWall;
-                    if first_unset && del1.is_none() {
+                    if del1.is_none() {
                         del1 = Some(Coord { x, y });
                     } else {
                         del2 = Some(Coord { x, y });
@@ -1190,7 +1185,6 @@ impl Game {
         }
         // Reset, so that no other level's wallification skips anything.
         self.level.bughack = None;
-        self.bughack_was_reset = true;
     }
 
     /// Places the level regions the script asked for and does what some

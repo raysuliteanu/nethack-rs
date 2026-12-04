@@ -148,6 +148,9 @@ pub struct Game {
     /// timer's id.
     pub timers: Vec<crate::timeout::Timer>,
     pub timer_id: u64,
+    /// C `gl.luathemes[]`: each dungeon's themed-room Lua state, kept
+    /// from the first level that loads it.
+    pub(crate) luathemes: Vec<Option<crate::lua::LuaThemes>>,
     /// C `gc.Cmd`: the key bindings.
     pub cmd: crate::cmd::Cmd,
     /// The artifacts of this game.
@@ -185,9 +188,6 @@ pub struct Game {
     pub sp_coder: Option<crate::sp_lev::SpCoder>,
     /// C `gl.lregions`: the level regions a level script asked for.
     pub lregions: Vec<crate::sp_lev::LevRegion>,
-    /// Whether `baalz_fixup()` has run in this game: C `gb.bughack` starts
-    /// zeroed and is reset to its intended empty area afterwards (UB-019).
-    pub bughack_was_reset: bool,
     /// C `gl.lev_message`: shown when the hero arrives on the level.
     pub lev_message: Option<String>,
     /// C `gr.ransacked`: this Minetown is Orcish Town.
@@ -258,6 +258,7 @@ impl Game {
             mydogs: None,
             timers: Vec::new(),
             timer_id: 1,
+            luathemes: Vec::new(),
             cmd: crate::cmd::Cmd::default(),
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
@@ -277,7 +278,6 @@ impl Game {
             lregions: Vec::new(),
             ransacked: false,
             lev_message: None,
-            bughack_was_reset: false,
             updest: Default::default(),
             dndest: Default::default(),
             xstart: 0,

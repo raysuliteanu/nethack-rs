@@ -5,7 +5,7 @@
 use std::ffi::{CStr, c_int};
 
 use super::ffi;
-use super::{LUA_TSTRING, LUA_TTABLE, LUA_UPVALUE_1, nhl_error};
+use super::{LUA_TSTRING, LUA_TTABLE, nhl_error};
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::roomgen::RoomSpec;
@@ -16,8 +16,9 @@ const LUA_TNUMBER: c_int = 3;
 use super::LUA_TFUNCTION;
 
 unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
-    // SAFETY: `des.room` is registered with the game as its sole upvalue.
-    unsafe { &mut *ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<Game>() }
+    // SAFETY: every function here is registered with its state's game cell
+    // as its first upvalue.
+    unsafe { &mut *super::upvalue_game(state) }
 }
 
 /// C: nhlua.c:get_table_int_opt()
@@ -1067,6 +1068,7 @@ pub(super) fn match_maptyps(typ: i8, levltyp: Terrain) -> bool {
 }
 
 /// C: sp_lev.c:lspo_region()
+/// C: sp_lev.c:sel_set_lit()
 unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -1318,6 +1320,8 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i
 /// C: sp_lev.c:lspo_object()
 /// C: sp_lev.c:get_table_buc()
 /// C: sp_lev.c:get_table_objclass()
+/// C: sp_lev.c:get_table_objtype()
+/// C: sp_lev.c:spo_pop_container()
 unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -2036,6 +2040,9 @@ fn find_montype(game: &mut Game, s: &str) -> (i16, i32) {
 }
 
 /// C: sp_lev.c:lspo_monster()
+/// C: sp_lev.c:get_table_monclass()
+/// C: sp_lev.c:get_table_montype()
+/// C: sp_lev.c:spo_end_moninvent()
 unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -3109,6 +3116,7 @@ unsafe extern "C" fn lspo_message(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: sp_lev.c:lspo_mazewalk()
+/// C: sp_lev.c:random_wdir()
 unsafe extern "C" fn lspo_mazewalk(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         const MWDIRS: [*const std::ffi::c_char; 6] = [
@@ -3555,6 +3563,8 @@ unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: sp_lev.c:lspo_feature()
+/// C: sp_lev.c:l_table_getset_feature_flag()
+/// C: sp_lev.c:sel_set_feature()
 unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -3983,7 +3993,7 @@ unsafe extern "C" fn lspo_gas_cloud(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: sp_lev.c:l_register_des()
-pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game) {
+pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut super::GameCell) {
     let functions = [
         ffi::luaL_Reg {
             name: c"room".as_ptr(),

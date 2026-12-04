@@ -12,7 +12,7 @@
 use std::ffi::{CStr, c_char, c_int};
 
 use super::ffi;
-use super::{LUA_TSTRING, LUA_TTABLE, LUA_UPVALUE_1, nhl_error};
+use super::{LUA_TSTRING, LUA_TTABLE, nhl_error};
 use crate::game::{Game, ObjectId};
 use crate::obj::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
 use crate::tables::ids::*;
@@ -55,8 +55,9 @@ struct LuaObj {
 }
 
 unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
-    // SAFETY: every function here is registered with the game as upvalue.
-    unsafe { &mut *ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<Game>() }
+    // SAFETY: every function here is registered with its state's game cell
+    // as its first upvalue.
+    unsafe { &mut *super::upvalue_game(state) }
 }
 
 /// C: nhlobj.c:l_obj_check()
@@ -701,7 +702,7 @@ unsafe extern "C" fn l_obj_bury(state: *mut ffi::lua_State) -> c_int {
 /// Registers the global `obj` table and the `obj` userdata metatable.
 /// C passes no upvalue; the port passes the game.
 /// C: nhlobj.c:l_obj_register()
-pub(super) unsafe fn l_obj_register(state: *mut ffi::lua_State, game: *mut Game) {
+pub(super) unsafe fn l_obj_register(state: *mut ffi::lua_State, game: *mut super::GameCell) {
     type F = unsafe extern "C" fn(*mut ffi::lua_State) -> c_int;
     let methods: [(&CStr, F); 15] = [
         (c"new", l_obj_new_readobjnam),

@@ -104,7 +104,7 @@ the linked phase before starting an item.
   - [x] 4.3.3 Special-level post-processing
 - [x] 4.4 `level_finalize_topology()`
 - [x] 4.5 Lua memory and instruction limits
-- [ ] 4.6 `goto_level` without play, to build a full dungeon
+- [x] 4.6 `goto_level` without play, to build a full dungeon
 - [ ] 4.exit `level-sweep` passes for every special level and depth, 200 seeds
 
 ## [Phase 5: A complete new game](porting-plan.md#phase-5-a-complete-new-game)

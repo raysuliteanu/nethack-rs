@@ -6,7 +6,9 @@ caller is a function name and the Rust caller is a file:line, so only bound
 and result are compared; callers are printed to locate a divergence. The C
 trace can contain "# begin NAME" / "# end NAME" lines; --window NAME
 compares only the draws between them, and --span BEGIN END the draws from
-"# begin BEGIN" to "# end END".
+"# begin BEGIN" to "# end END". With --windows NAME, both traces carry the
+markers and each C window is compared with the Rust window in the same
+place, in order.
 """
 
 import argparse
@@ -39,6 +41,47 @@ def read_trace(path, begin=None, end=None):
     return draws
 
 
+def read_windows(path, name):
+    """The draws of each "# begin NAME" / "# end NAME" window of the trace
+    at `path`, in order."""
+    windows = []
+    current = None
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            line = line.rstrip("\n")
+            if line == f"# begin {name}":
+                current = []
+            elif line == f"# end {name}":
+                windows.append(current)
+                current = None
+            elif current is not None and line and not line.startswith("# "):
+                bound, result, caller = line.split(" ", 2)
+                current.append((int(bound), int(result), caller))
+    return windows
+
+
+def compare(c_draws, rust_draws, label=""):
+    """0 if the draws agree, else 1 after reporting the first difference."""
+    for index, (c_draw, rust_draw) in enumerate(zip(c_draws, rust_draws)):
+        if c_draw[:2] != rust_draw[:2]:
+            print(f"RNG traces diverge{label} at draw #{index}:")
+            start = max(0, index - CONTEXT)
+            show("C", c_draws, start, index + CONTEXT + 1)
+            show("Rust", rust_draws, start, index + CONTEXT + 1)
+            return 1
+    if len(c_draws) != len(rust_draws):
+        shorter = min(len(c_draws), len(rust_draws))
+        print(
+            f"RNG traces{label} agree for {shorter} draws, then C has "
+            f"{len(c_draws)} and Rust has {len(rust_draws)}:"
+        )
+        start = max(0, shorter - CONTEXT)
+        show("C", c_draws, start, shorter + CONTEXT)
+        show("Rust", rust_draws, start, shorter + CONTEXT)
+        return 1
+    return 0
+
+
 def show(label, draws, start, stop):
     print(f"  {label}:")
     for index in range(start, min(stop, len(draws))):
@@ -58,31 +101,34 @@ def main():
         metavar=("BEGIN", "END"),
         help="compare the C draws from '# begin BEGIN' to '# end END'",
     )
+    windows.add_argument(
+        "--windows",
+        metavar="NAME",
+        help="compare each marked window of both traces, in order",
+    )
     args = parser.parse_args()
+
+    if args.windows:
+        c_windows = read_windows(args.c_trace, args.windows)
+        rust_windows = read_windows(args.rust_trace, args.windows)
+        if len(c_windows) != len(rust_windows):
+            print(
+                f"C has {len(c_windows)} '{args.windows}' windows and Rust "
+                f"has {len(rust_windows)}"
+            )
+            return 1
+        for number, (c_draws, rust_draws) in enumerate(zip(c_windows, rust_windows)):
+            if compare(c_draws, rust_draws, f" in window {number}"):
+                return 1
+        total = sum(len(w) for w in c_windows)
+        print(f"Identical RNG traces: {len(c_windows)} windows, {total} core draws")
+        return 0
 
     begin, end = args.span or (args.window, args.window)
     c_draws = read_trace(args.c_trace, begin, end)
     rust_draws = read_trace(args.rust_trace)
-
-    for index, (c_draw, rust_draw) in enumerate(zip(c_draws, rust_draws)):
-        if c_draw[:2] != rust_draw[:2]:
-            print(f"RNG traces diverge at draw #{index}:")
-            start = max(0, index - CONTEXT)
-            show("C", c_draws, start, index + CONTEXT + 1)
-            show("Rust", rust_draws, start, index + CONTEXT + 1)
-            return 1
-
-    if len(c_draws) != len(rust_draws):
-        shorter = min(len(c_draws), len(rust_draws))
-        print(
-            f"RNG traces agree for {shorter} draws, then C has {len(c_draws)} "
-            f"and Rust has {len(rust_draws)}:"
-        )
-        start = max(0, shorter - CONTEXT)
-        show("C", c_draws, start, shorter + CONTEXT)
-        show("Rust", rust_draws, start, shorter + CONTEXT)
+    if compare(c_draws, rust_draws):
         return 1
-
     print(f"Identical RNG traces: {len(c_draws)} core draws")
     return 0
 

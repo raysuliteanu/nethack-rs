@@ -201,6 +201,8 @@ struct LuaState {
     /// hook reach through the state's allocator data; held here only so
     /// that they outlive the state, which `drop` closes first.
     _sandbox: Box<Sandbox>,
+    /// The game the callbacks act on; see [`GameCell`].
+    game: Box<GameCell>,
 }
 
 /// C `NHL_SB_STEPSIZE`: the step hook runs every this many instructions.
@@ -352,6 +354,7 @@ impl LuaState {
         let mut state = Self {
             pointer,
             _sandbox: sandbox,
+            game: Box::new(GameCell::new(std::ptr::null_mut())),
         };
         state.open_safe_libs();
         Ok(state)
@@ -836,7 +839,7 @@ impl LuaState {
         Ok(())
     }
 
-    fn register_nh(&mut self, game: *mut Game) -> Result<(), LuaError> {
+    fn register_nh(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
         let nh = c_string("nh")?;
         let rn2 = c_string("rn2")?;
         let random = c_string("random")?;
@@ -892,7 +895,7 @@ impl LuaState {
     }
 
     /// C: nhlua.c:init_u_data()
-    fn initialize_u(&mut self, game: *mut Game) -> Result<(), LuaError> {
+    fn initialize_u(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 0);
             ffi::lua_createtable(self.pointer, 0, 1);
@@ -911,6 +914,10 @@ impl Drop for LuaState {
         unsafe { ffi::lua_close(self.pointer) };
     }
 }
+
+/// A dungeon's themed-room Lua state kept between levels, as C keeps
+/// `gl.luathemes[]`; it acts on no game until resumed.
+pub struct LuaThemes(LuaState);
 
 /// A Lua state whose native callbacks act on a borrowed [`Game`], like the
 /// temporary states C creates for `dungeon.lua` and level scripts.
@@ -931,20 +938,40 @@ impl<'g> LuaEngine<'g> {
     pub fn new(game: &'g mut Game) -> Result<Self, LuaError> {
         let game = NonNull::from(game);
         let mut state = LuaState::new()?;
-        state.register_nh(game.as_ptr())?;
+        state.game.set(game.as_ptr());
+        let cell: *mut GameCell = &mut *state.game;
+        state.register_nh(cell)?;
         state.initialize_nhc();
-        state.initialize_u(game.as_ptr())?;
-        // SAFETY: the state is new and the game outlives it.
+        state.initialize_u(cell)?;
+        // SAFETY: the state is new and its cell outlives it.
         unsafe {
-            des::l_register_des(state.pointer, game.as_ptr());
-            selection::register(state.pointer, game.as_ptr());
-            obj::l_obj_register(state.pointer, game.as_ptr());
+            des::l_register_des(state.pointer, cell);
+            selection::register(state.pointer, cell);
+            obj::l_obj_register(state.pointer, cell);
         }
         Ok(Self {
             state,
             game,
             _game: PhantomData,
         })
+    }
+
+    /// An engine for a state kept from an earlier level (C
+    /// `gl.luathemes`), acting on `game` from now on.
+    pub(crate) fn resume(state: LuaThemes, game: &'g mut Game) -> Self {
+        let game = NonNull::from(game);
+        state.0.game.set(game.as_ptr());
+        Self {
+            state: state.0,
+            game,
+            _game: PhantomData,
+        }
+    }
+
+    /// Gives up the game, keeping the state for a later level.
+    pub(crate) fn into_themes(self) -> LuaThemes {
+        self.state.game.set(std::ptr::null_mut());
+        LuaThemes(self.state)
     }
 
     pub fn game_mut(&mut self) -> &mut Game {
@@ -1406,7 +1433,18 @@ pub(crate) fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i
 }
 
 unsafe fn game_from_upvalue(state: *mut ffi::lua_State) -> *mut Game {
-    unsafe { ffi::lua_touserdata(state, LUA_UPVALUE_1).cast() }
+    unsafe { upvalue_game(state) }
+}
+
+/// Where a Lua state's callbacks find the game: a cell the state owns, so
+/// that a state kept between levels (C `gl.luathemes`) can be handed the
+/// game again by whoever borrows it next.
+pub(crate) type GameCell = std::cell::Cell<*mut Game>;
+
+/// The game of the callback running in `state`, whose first upvalue is
+/// its state's [`GameCell`].
+pub(crate) unsafe fn upvalue_game(state: *mut ffi::lua_State) -> *mut Game {
+    unsafe { (*ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<GameCell>()).get() }
 }
 
 fn c_string(text: &str) -> Result<CString, LuaError> {

@@ -33,10 +33,7 @@ impl Game {
     /// Only top-level `des.room` calls without contents callbacks are supported
     /// so far; other themes fail explicitly rather than silently diverging.
     /// C: mklev.c:makerooms()
-    pub fn make_rooms<'g>(
-        &'g mut self,
-        data_dir: &Path,
-    ) -> Result<LuaEngine<'g>, LevelGenerationError> {
+    pub fn make_rooms(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         let theme_file = self.topology.dungeons[self.hero.level.dungeon as usize]
             .definition
             .theme_rooms
@@ -55,12 +52,22 @@ impl Game {
                     break;
                 }
             }
-            return Ok(LuaEngine::new(self)?);
+            return Ok(());
         };
 
-        let mut engine = LuaEngine::new(self)?;
-        engine.load_nhlib(data_dir)?;
-        engine.load_file(&data_dir.join(theme_file))?;
+        // The dungeon's themed-room state is made once and kept.
+        let dnum = self.hero.level.dungeon as usize;
+        let mut engine = match self.luathemes.get_mut(dnum).and_then(Option::take) {
+            Some(themes) => LuaEngine::resume(themes, self),
+            None => {
+                let mut engine = LuaEngine::new(self)?;
+                engine.load_nhlib(data_dir)?;
+                engine.load_file(&data_dir.join(theme_file))?;
+                engine
+            }
+        };
+        // C clears des.coder's state here; the port's coder is made by
+        // each des.* call.
         engine.game_mut().reset_xystart_size();
         engine.game_mut().in_mk_themerooms = true;
         engine.game_mut().themeroom_failed = false;
@@ -112,7 +119,32 @@ impl Game {
         game.themeroom_failed = false;
         engine.call_global("post_themerooms_generate")?;
         engine.game_mut().in_mk_themerooms = false;
-        Ok(engine)
+        let themes = engine.into_themes();
+        self.store_luathemes(dnum, themes);
+        Ok(())
+    }
+
+    /// Keeps dungeon `dnum`'s themed-room state for its next level.
+    fn store_luathemes(&mut self, dnum: usize, themes: crate::lua::LuaThemes) {
+        if self.luathemes.len() <= dnum {
+            self.luathemes.resize_with(dnum + 1, || None);
+        }
+        self.luathemes[dnum] = Some(themes);
+    }
+
+    /// Closes the kept themed-room states of a group of dungeons:
+    /// `Some(d)` all but dungeon `d` (C `most_themes`, all but the
+    /// endgame's), or the tutorial's alone (C `tut_themes`) with
+    /// `tutorial_only`; `None` all (C `all_themes`).
+    /// C: mklev.c:free_luathemes()
+    pub fn free_luathemes(&mut self, keep: Option<usize>, tutorial_only: bool) {
+        let tutorial = self.topology.special_dungeons.tutorial as usize;
+        for (i, themes) in self.luathemes.iter_mut().enumerate() {
+            if (tutorial_only && i != tutorial) || keep == Some(i) {
+                continue;
+            }
+            *themes = None;
+        }
     }
 
     /// C: mklev.c:join()
@@ -158,6 +190,17 @@ impl Game {
     /// Phase 4 items.
     /// C: mklev.c:makelevel()
     pub fn makelevel(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
+        self.makelevel_by_kind(data_dir)?;
+        // Every kind of level ends with the dungeon's themed-room hook, if
+        // its state is loaded. C then runs any level-entry callbacks Lua
+        // code registered, which the game's own scripts do not.
+        self.themerooms_post_level_generate()
+    }
+
+    /// The level-kind-specific part of `makelevel()`, up to filling the
+    /// special rooms.
+    /// C: mklev.c:makelevel()
+    fn makelevel_by_kind(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         let address = self.hero.level;
         self.oinit();
         self.clear_level_structures();
@@ -194,32 +237,17 @@ impl Game {
         if self.rng.rn2(5) != 0 && below_medusa {
             self.in_mklev = true;
             self.makemaz_random();
-            // A maze has no rooms to fill. C then runs the dungeon's
-            // themed-room post_level_generate if its Lua state is loaded,
-            // which the port does not keep between levels yet (4.6).
+            // A maze has no rooms to fill.
             return Ok(());
         }
         self.in_mklev = true;
         if rogue_level {
             self.makeroguerooms();
             self.makerogueghost();
-            // C then runs the dungeon's themed-room post_level_generate if
-            // its Lua state is loaded, which the port does not keep
-            // between levels yet (4.6).
             return self.makelevel_rooms_rest(address, true);
         }
-        let mut themes = self.make_rooms(data_dir)?;
-        themes.game_mut().makelevel_rooms_rest(address, false)?;
-        if themes.game_mut().topology.dungeons[address.dungeon as usize]
-            .definition
-            .theme_rooms
-            .is_some()
-        {
-            themerooms_post_level_generate(&mut themes)?;
-        }
-        // C then runs any level-entry callbacks Lua code registered, which
-        // the game's own scripts do not.
-        Ok(())
+        self.make_rooms(data_dir)?;
+        self.makelevel_rooms_rest(address, false)
     }
 
     /// The rest of a level of rooms once they are made: stairs, corridors
@@ -371,23 +399,33 @@ impl Game {
 /// Runs the themed rooms' end-of-level hook (their postprocessing: garden
 /// walls, teleportation hub traps and the like), then wallifies the map.
 /// C: mklev.c:themerooms_post_level_generate()
-fn themerooms_post_level_generate(themes: &mut LuaEngine<'_>) -> Result<(), LevelGenerationError> {
-    let game = themes.game_mut();
-    game.reset_xystart_size();
-    game.in_mk_themerooms = true;
-    game.themeroom_failed = false;
-    themes.call_global("post_level_generate")?;
-    let game = themes.game_mut();
-    game.in_mk_themerooms = false;
-    game.sp_coder = None;
-    game.level.wallification(
-        1,
-        0,
-        crate::level::COLNO as i16 - 1,
-        crate::level::ROWNO as i16 - 1,
-    );
-    themes.collect_garbage();
-    Ok(())
+impl Game {
+    fn themerooms_post_level_generate(&mut self) -> Result<(), LevelGenerationError> {
+        let dnum = self.hero.level.dungeon as usize;
+        // Only once makerooms() has loaded the dungeon's state.
+        let Some(state) = self.luathemes.get_mut(dnum).and_then(Option::take) else {
+            return Ok(());
+        };
+        let mut themes = LuaEngine::resume(state, self);
+        let game = themes.game_mut();
+        game.reset_xystart_size();
+        game.in_mk_themerooms = true;
+        game.themeroom_failed = false;
+        themes.call_global("post_level_generate")?;
+        let game = themes.game_mut();
+        game.in_mk_themerooms = false;
+        game.sp_coder = None;
+        game.level.wallification(
+            1,
+            0,
+            crate::level::COLNO as i16 - 1,
+            crate::level::ROWNO as i16 - 1,
+        );
+        themes.collect_garbage();
+        let state = themes.into_themes();
+        self.store_luathemes(dnum, state);
+        Ok(())
+    }
 }
 
 /// C `FILL_NONE` and `FILL_NORMAL`: whether a room gets its contents.

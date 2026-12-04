@@ -89,9 +89,10 @@ dungeon-sweep count="200":
 level-compare *seeds:
     ./scripts/compare-level.sh {{seeds}}
 
-# Compare level 1 generation for seeds 1 through `count`.
+# Build every level of the dungeon in one game, in C and Rust, and compare
+# each level for seeds 1 through `count`.
 level-sweep count="200":
-    ./scripts/compare-level.sh $(seq 1 {{count}})
+    ./scripts/compare-all-levels.sh $(seq 1 {{count}})
 
 # Replay a keystroke script in C and Rust and compare RNG, window and state.
 replay-compare script="oracle/scripts/smoke.keys" *seeds:

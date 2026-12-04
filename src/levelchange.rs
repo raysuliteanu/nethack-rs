@@ -1,0 +1,107 @@
+//! Changing levels without play: making each level as `goto_level()` does,
+//! so that a whole dungeon can be built in one game. The hero's arrival
+//! (placement, pets, migrating monsters) comes with the move loop in
+//! Phase 7.
+
+use std::path::Path;
+
+use crate::dungeon::LevelAddress;
+use crate::game::Game;
+use crate::mklev::LevelGenerationError;
+use crate::rng::RngStream;
+
+impl Game {
+    /// Makes a new level for the hero's level: C reseeds both RNG streams
+    /// before and after, when it has a strong seed, given here as
+    /// `strong_seed`. C also starts the level's overview entry, which the
+    /// port does not keep yet.
+    /// C: mklev.c:mklev()
+    pub fn mklev(
+        &mut self,
+        data_dir: &Path,
+        strong_seed: Option<u64>,
+    ) -> Result<(), LevelGenerationError> {
+        let reseed = |game: &mut Game| {
+            if let Some(seed) = strong_seed {
+                game.rng.reseed_random(RngStream::Core, true, || seed);
+                game.rng.reseed_random(RngStream::Display, true, || seed);
+            }
+        };
+        reseed(self);
+        if self.getbones_from_empty_playground() {
+            return Ok(());
+        }
+        self.in_mklev = true;
+        self.makelevel(data_dir)?;
+        self.level_finalize_topology();
+        reseed(self);
+        Ok(())
+    }
+
+    /// Leaves the current level for a new one at `newlevel` and makes it,
+    /// as `goto_level()` does before the hero arrives. The level left is
+    /// freed rather than saved, and C's checks on the way (the Amulet for
+    /// the endgame, the quest leader's leave, the tutorial's start) and the
+    /// pets that follow belong to play.
+    /// C: do.c:goto_level(), up to mklev().
+    pub fn goto_new_level(
+        &mut self,
+        data_dir: &Path,
+        newlevel: LevelAddress,
+        strong_seed: Option<u64>,
+    ) -> Result<(), LevelGenerationError> {
+        // Entering the endgame or leaving the tutorial, there is no way
+        // back: the other dungeons' themed rooms and migrations go.
+        let uz = self.hero.level;
+        let tutorial = self.topology.special_dungeons.tutorial;
+        let newdungeon = uz.dungeon != newlevel.dungeon;
+        let leaving_tutorial = newdungeon
+            && !self.topology.in_endgame(newlevel)
+            && newlevel.dungeon != tutorial
+            && uz.dungeon == tutorial;
+        let cant_go_back = (newdungeon && self.topology.in_endgame(newlevel)) || leaving_tutorial;
+        if cant_go_back {
+            if leaving_tutorial {
+                self.free_luathemes(None, true);
+            } else {
+                let astral = self.topology.named_levels["astral"].dungeon as usize;
+                self.free_luathemes(Some(astral), false);
+            }
+        }
+        self.savelev_free();
+        if cant_go_back {
+            // C also deletes the level files and forgets their overview.
+            self.discard_migrations();
+        }
+        self.hero.level = newlevel;
+        // How deep the hero has been in this dungeon.
+        let builds_up = self.topology.builds_up(newlevel);
+        let reached = &mut self.topology.dungeons[newlevel.dungeon as usize].deepest_reached;
+        if !builds_up {
+            if newlevel.level > *reached {
+                *reached = newlevel.level;
+            }
+        } else if *reached == 0 || newlevel.level < *reached {
+            *reached = newlevel.level;
+        }
+        // The stairs went with the old level; the arrival areas reset.
+        self.updest = Default::default();
+        self.dndest = Default::default();
+        self.mklev(data_dir, strong_seed)
+    }
+
+    /// Puts the hero on the up stairs, as on starting a game. C falls back
+    /// on special stairs or a random spot, which level 1 never needs.
+    /// C: stairs.c:u_on_upstairs()
+    /// C: dungeon.c:u_on_newpos()
+    pub fn u_on_upstairs(&mut self) {
+        let stairs = self
+            .level
+            .stairs
+            .iter()
+            .find(|s| s.up)
+            .expect("u_on_sstairs() is not ported yet");
+        // C also updates the hero's memory of the spot and earth sense.
+        self.hero.position = stairs.position;
+    }
+}

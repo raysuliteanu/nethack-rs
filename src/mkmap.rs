@@ -293,6 +293,7 @@ impl Game {
 
     /// Fills the map with a random cave of `init_lev`'s terrain.
     /// C: mkmap.c:mkmap()
+    /// C: mkmap.c:init_fill()
     pub fn mkmap(&mut self, init_lev: &LevInit) {
         let (bg_typ, fg_typ) = (init_lev.bg, init_lev.fg);
         let depth = self.topology.depth(self.hero.level);

@@ -169,9 +169,6 @@ impl Oracle {
             (*(&raw mut g::gf)).ftrap = std::ptr::null_mut();
             g::head_engr = std::ptr::null_mut();
             (*(&raw mut g::gl)).light_base = std::ptr::null_mut();
-            // Baalzebub's lair's fix-up area starts zeroed in a new
-            // process (UB-019).
-            (*(&raw mut g::gb)).bughack = std::mem::zeroed();
             // Leaving the Plane of Water or Air, savelev() frees its
             // bubbles (unsetup_waterlevel()); they leak here.
             (*(&raw mut g::svb)).bbubbles = std::ptr::null_mut();
