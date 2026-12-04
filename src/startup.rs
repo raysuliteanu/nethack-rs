@@ -75,6 +75,8 @@ impl StartupOptions {
     /// command line and option parsing set them.
     pub fn game(&self) -> Game {
         let mut game = Game::new(0, 0);
+        // C's initoptions_init() sets up the commands first.
+        game.reset_commands_initial();
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
         // C's initoptions_finish() adds the player's fruit, "slime mold"

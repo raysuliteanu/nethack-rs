@@ -4,6 +4,7 @@
 //! edited.
 
 mod artifacts;
+mod commands;
 /// The C enum and `#define` constants the port names (`PM_*`, object
 /// types, `M1_*`, ...), with C's names.
 #[rustfmt::skip]
@@ -15,6 +16,7 @@ mod shops;
 mod symbols;
 
 pub use artifacts::ARTIFACTS;
+pub use commands::EXTCMDLIST;
 pub use monsters::MONSTERS;
 pub use objects::OBJECTS;
 pub use roles::{ALIGNS, GENDERS, RACES, ROLES};
@@ -326,6 +328,22 @@ pub struct SymbolParse {
 pub struct ShopItemProb {
     pub iprob: i32,
     pub itype: i32,
+}
+
+/// A command, with its default key; an entry of C `extcmdlist[]`, whose
+/// original C type is `struct ext_func_tab`. The descriptions are left
+/// out until the help commands need them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExtCmd {
+    /// C `key`: the key bound to it by default, or 0.
+    pub key: u8,
+    /// C `ef_txt`: the command's name.
+    pub name: &'static str,
+    /// C `ef_funct`, as the index of the first command with the same
+    /// function: commands that share a function share this.
+    pub func: u16,
+    /// C `flags` (`IFBURIED`, `INTERNALCMD`, ...).
+    pub flags: u32,
 }
 
 /// A shop type; the original C type is `struct shclass`.

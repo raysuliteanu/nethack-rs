@@ -115,6 +115,8 @@ impl Oracle {
             rename_fruit();
             c::init_objects();
             c::vision_init();
+            // initoptions_init() sets up the key bindings.
+            c::reset_commands(1);
         }
         Self(())
     }
@@ -292,6 +294,9 @@ impl Oracle {
         u.ualign.type_ = hero.ualign.type_;
         u.umonster = hero.umonster.into();
         u.ualignbase = hero.ualignbase;
+        u.uenmax = hero.uenmax;
+        u.ucamefrom.dnum = hero.ucamefrom.dungeon;
+        u.ucamefrom.dlevel = hero.ucamefrom.level;
         u.ualign.record = hero.ualign.record;
         u.ualign.abuse = hero.ualign.abuse;
         let have = &hero.uhave;
@@ -326,6 +331,11 @@ impl Oracle {
             },
             umonster: u.umonster as i16,
             ualignbase: u.ualignbase,
+            uenmax: u.uenmax,
+            ucamefrom: nethack_rs::dungeon::LevelAddress {
+                dungeon: u.ucamefrom.dnum,
+                level: u.ucamefrom.dlevel,
+            },
         }
     }
 

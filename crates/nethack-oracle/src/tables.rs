@@ -9,7 +9,7 @@ use std::ffi::{CStr, c_char};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
-    Align, Artifact, Attack, ClassSymbol, Gender, MonsterType, ObjectClass, Race, Role,
+    Align, Artifact, Attack, ClassSymbol, ExtCmd, Gender, MonsterType, ObjectClass, Race, Role,
     RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
@@ -537,6 +537,46 @@ pub fn c_shtypes() -> Vec<ShopClassSource> {
                 shknms: names.leak(),
             }));
             shp = shp.add(1);
+        }
+    }
+    out
+}
+
+/// C `struct ext_func_tab`, which the bindings leave opaque.
+#[repr(C)]
+struct ExtFuncTab {
+    key: u8,
+    ef_txt: *const c_char,
+    ef_desc: *const c_char,
+    ef_funct: Option<unsafe extern "C" fn() -> std::ffi::c_int>,
+    flags: std::ffi::c_uint,
+    f_text: *const c_char,
+}
+
+unsafe extern "C" {
+    /// C `extcmdlist[]` (cmd.c), declared without a size.
+    static extcmdlist: [ExtFuncTab; 0];
+}
+
+/// C `extcmdlist[]`, up to its terminating entry with no name, with each
+/// function as the index of its first command.
+pub fn c_extcmdlist() -> Vec<ExtCmd> {
+    let mut out = Vec::new();
+    let mut funcs: Vec<usize> = Vec::new();
+    // SAFETY: extcmdlist ends with an entry whose name is null.
+    unsafe {
+        let mut e = (&raw const extcmdlist).cast::<ExtFuncTab>();
+        while !(*e).ef_txt.is_null() {
+            let x = &*e;
+            let f = x.ef_funct.map_or(0, |f| f as usize);
+            funcs.push(f);
+            out.push(ExtCmd {
+                key: x.key,
+                name: c_string(x.ef_txt).expect("not null"),
+                func: funcs.iter().position(|&g| g == f).expect("just pushed") as u16,
+                flags: x.flags,
+            });
+            e = e.add(1);
         }
     }
     out

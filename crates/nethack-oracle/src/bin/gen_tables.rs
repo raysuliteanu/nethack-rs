@@ -10,8 +10,8 @@ use nethack_oracle::state::{
 };
 use nethack_oracle::tables::{
     c_aligns, c_artifacts, c_def_monsyms, c_def_oc_syms, c_def_r_oc_syms, c_def_warnsyms,
-    c_defsyms, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles, c_shtypes,
-    ids_source, load_compiled_tables,
+    c_defsyms, c_extcmdlist, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles,
+    c_shtypes, ids_source, load_compiled_tables,
 };
 
 /// A `pub static` array of `entries`, which print as Rust expressions with
@@ -56,6 +56,11 @@ fn main() -> std::io::Result<()> {
         &out,
         "artifacts.rs",
         &[table("ARTIFACTS", "Artifact", &c_artifacts())],
+    )?;
+    module(
+        &out,
+        "commands.rs",
+        &[table("EXTCMDLIST", "ExtCmd", &c_extcmdlist())],
     )?;
     module(
         &out,

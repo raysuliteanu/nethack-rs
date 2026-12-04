@@ -693,13 +693,15 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 6] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 8] = [
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
                 (level_difficulty.as_ptr(), Some(level_difficulty_callback)),
                 (debug_themerm.as_ptr(), Some(debug_themerm_callback)),
                 (start_timer_at.as_ptr(), Some(start_timer_at_callback)),
+                (c"eckey".as_ptr(), Some(eckey_callback)),
+                (c"parse_config".as_ptr(), Some(parse_config_callback)),
             ];
             for (name, callback) in callbacks {
                 ffi::lua_pushlightuserdata(self.pointer, game.cast());
@@ -1026,6 +1028,7 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
             b"uy" => i64::from(game.hero.position.y),
             b"ulevel" => i64::from(game.hero.ulevel),
             b"umonster" => i64::from(game.hero.umonster),
+            b"uenmax" => i64::from(game.hero.uenmax),
             b"dlevel" => i64::from(uz.level),
             b"dnum" => i64::from(uz.dungeon),
             b"moves" => game.moves,
@@ -1071,6 +1074,41 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
         ffi::lua_pushboolean(state, genocided.into());
     }
     1
+}
+
+/// The key that runs the command named, as shown to the player.
+/// C: nhlua.c:nhl_get_cmd_key()
+unsafe extern "C" fn eckey_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 1 {
+            return 0;
+        }
+        let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+            .to_string_lossy()
+            .into_owned();
+        let game = &*game_from_upvalue(state);
+        let key = CString::new(game.cmd_from_ecname(&name)).expect("keys have no NUL");
+        ffi::lua_pushstring(state, key.as_ptr());
+    }
+    1
+}
+
+/// Applies configuration text, such as `OPTIONS=` lines.
+/// C: nhlua.c:nhl_parse_config()
+unsafe extern "C" fn parse_config_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) != 1 {
+            return nhl_error(state, "Wrong args");
+        }
+        let text = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+            .to_string_lossy()
+            .into_owned();
+        let game = &mut *game_from_upvalue(state);
+        if let Err(what) = game.parse_config(&text) {
+            return nhl_error(state, &what);
+        }
+    }
+    0
 }
 
 /// C: nhlua.c:nhl_timer_start_at()

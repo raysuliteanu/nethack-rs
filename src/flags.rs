@@ -278,3 +278,51 @@ pub struct WindowColors {
 pub struct DebugFlags {
     pub test: bool,
 }
+
+impl crate::game::Game {
+    /// Applies configuration text, a statement per line, as a level script
+    /// asks with `nh.parse_config()`. Only `OPTIONS=` statements of the
+    /// boolean options the port has are handled so far; anything else is
+    /// an error naming what is not ported (Phase 11 brings the rest).
+    /// C: cfgfiles.c:parse_conf_str()
+    /// C: cfgfiles.c:parse_config_line()
+    pub fn parse_config(&mut self, text: &str) -> Result<(), String> {
+        for line in text.split_inclusive('\n') {
+            // C condenses spaces, and skips blank lines and comments.
+            let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((name, value)) = line.split_once(['=', ':']) else {
+                return Err(format!("config line {line:?} is not ported yet"));
+            };
+            if !name.trim().eq_ignore_ascii_case("OPTIONS") {
+                return Err(format!("config statement {name:?} is not ported yet"));
+            }
+            for option in value.trim().split(',') {
+                self.set_boolean_option(option.trim())?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Sets a boolean option, `!name` or `noname` to turn it off.
+    /// C: options.c:parseoptions(), for boolean options.
+    fn set_boolean_option(&mut self, option: &str) -> Result<(), String> {
+        let (name, on) = match option.strip_prefix('!') {
+            Some(name) => (name, false),
+            None => match option.strip_prefix("no") {
+                Some(name) if !name.is_empty() => (name, false),
+                _ => (option, true),
+            },
+        };
+        let flag = match name.to_ascii_lowercase().as_str() {
+            "lit_corridor" => &mut self.flags.lit_corridor,
+            "mention_decor" => &mut self.flags.mention_decor,
+            "mention_walls" => &mut self.flags.mention_walls,
+            _ => return Err(format!("option {option:?} is not ported yet")),
+        };
+        *flag = on;
+        Ok(())
+    }
+}

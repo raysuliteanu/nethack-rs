@@ -160,10 +160,14 @@ impl Game {
         {
             self.level.traps[index].seen = true;
         }
-        assert!(
-            kind != MAGIC_PORTAL,
-            "magic portals (u.ucamefrom) are not ported yet"
-        );
+        // The tutorial's portals lead back where the hero came from.
+        let ucamefrom = self.hero.ucamefrom;
+        if kind == MAGIC_PORTAL
+            && (ucamefrom.dungeon != 0 || ucamefrom.level != 0)
+            && let Some(index) = trap
+        {
+            self.level.traps[index].destination = ucamefrom;
+        }
 
         // On the shallowest levels a trap may already have killed someone;
         // see C for why these trap types are excluded.

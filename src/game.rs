@@ -47,6 +47,11 @@ pub struct Hero {
     /// C `u.umonster`: the hero's original monster type, which `u_init()`
     /// sets from the role.
     pub umonster: i16,
+    /// C `u.uenmax`: the hero's maximum magical energy.
+    pub uenmax: i32,
+    /// C `u.ucamefrom`: the level the hero entered the tutorial from, where
+    /// its magic portals lead; zero if none.
+    pub ucamefrom: LevelAddress,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -143,6 +148,8 @@ pub struct Game {
     /// timer's id.
     pub timers: Vec<crate::timeout::Timer>,
     pub timer_id: u64,
+    /// C `gc.Cmd`: the key bindings.
+    pub cmd: crate::cmd::Cmd,
     /// The artifacts of this game.
     pub artifacts: crate::artifact::Artifacts,
     /// C `gi.in_mklev`: a level is being made.
@@ -251,6 +258,7 @@ impl Game {
             mydogs: None,
             timers: Vec::new(),
             timer_id: 1,
+            cmd: crate::cmd::Cmd::default(),
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
             in_mk_themerooms: false,

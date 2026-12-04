@@ -3,6 +3,7 @@
 pub mod artifact;
 pub mod c_qsort;
 pub mod calendar;
+pub mod cmd;
 pub mod context;
 pub mod corridor;
 pub mod dungeon;

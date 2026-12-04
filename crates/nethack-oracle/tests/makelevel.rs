@@ -98,10 +98,19 @@ fn assert_level_matches_c_as(
     rust.hero.level = address;
     rust.hero.ulevel = 1;
     rust.hero.ualign.type_ = 1;
+    // C's hero enters the tutorial from the first level, where its
+    // portals lead back to.
+    if address.dungeon == rust.topology.special_dungeons.tutorial {
+        rust.hero.ucamefrom = LevelAddress {
+            dungeon: 0,
+            level: 1,
+        };
+    }
     rust.in_mklev = true;
-    // Distinct turns in every game: C's align_shift() caches the
-    // special-level lookup by turn in statics that outlive a game (UB-008).
-    rust.moves = 1 + seed as i64 * 100 + i64::from(level);
+    // Distinct turns in every game, for every level of every dungeon: C's
+    // align_shift() caches the special-level lookup by turn in statics
+    // that outlive a game (UB-008).
+    rust.moves = 1 + seed as i64 * 10_000 + i64::from(address.dungeon) * 100 + i64::from(level);
     oracle.load_game(&rust);
     // SAFETY: the oracle owns the C globals; mklev() sets in_mklev.
     unsafe {
