@@ -64,6 +64,88 @@ impl Game {
         m.mspeed = if boots { MFAST } else { m.permspeed };
     }
 
+    /// Takes object `obj` out of monster `mon`'s inventory, unwearing and
+    /// unwielding it.
+    /// C: worn.c:extract_from_minvent()
+    /// C: weapon.c:mwepgone()
+    /// C: weapon.c:setmnotwielded()
+    /// C: mon.c:check_gear_next_turn()
+    pub fn extract_from_minvent(&mut self, mon: MonsterId, obj: ObjectId, do_extrinsics: bool) {
+        use crate::tables::ids::{W_ARM, W_WEP};
+        const I_SPECIAL: i64 = 0x2000_0000;
+        const NEED_WEAPON: i16 = 1;
+        let o = self.objs.get(obj);
+        // C reports an object not in a monster's inventory with impossible().
+        assert_eq!(o.where_, crate::obj::OBJ_MINVENT);
+        let unwornmask = o.owornmask;
+        assert!(
+            !(unwornmask & W_ARM != 0 && o.lamplit && self.artifact_light(obj)),
+            "end_burn() is not ported yet"
+        );
+        self.obj_extract_self(obj);
+        self.objs.get_mut(obj).owornmask = 0;
+        if unwornmask != 0 {
+            if self.monsts.get(mon).mhp >= 1 && do_extrinsics {
+                self.update_mon_extrinsics(mon, obj, false);
+            }
+            let m = self.monsts.get_mut(mon);
+            m.misc_worn_check &= !unwornmask;
+            // Wear other gear next move, without waiting for a pickup.
+            m.misc_worn_check |= I_SPECIAL;
+        }
+        self.obj_no_longer_held(obj);
+        if unwornmask & W_WEP != 0
+            && let Some(mwep) = self.monsts.get(mon).mw
+        {
+            assert!(
+                !(self.artifact_light(mwep) && self.objs.get(mwep).lamplit),
+                "end_burn() is not ported yet"
+            );
+            let m = self.monsts.get_mut(mon);
+            if m.mw == Some(mwep) {
+                m.mw = None;
+            }
+            self.objs.get_mut(mwep).owornmask &= !W_WEP;
+            self.monsts.get_mut(mon).weapon_check = NEED_WEAPON;
+        }
+    }
+
+    /// Frees everything monster `mon` carries, uncreating its artifacts if
+    /// `uncreate_artifacts`.
+    /// C: mkobj.c:discard_minvent()
+    pub fn discard_minvent(&mut self, mon: MonsterId, uncreate_artifacts: bool) {
+        while let Some(otmp) = self.monsts.get(mon).minvent {
+            self.extract_from_minvent(mon, otmp, true);
+            if uncreate_artifacts && self.objs.get(otmp).oartifact != 0 {
+                let name = self
+                    .objs
+                    .get(otmp)
+                    .oextra
+                    .as_ref()
+                    .and_then(|x| x.oname.clone())
+                    .unwrap_or_default();
+                self.artifact_exists(otmp, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
+            }
+            self.obfree_tree(otmp);
+        }
+    }
+
+    /// Drops what monster `mon` carries that must not be lost: the Amulet,
+    /// the invocation items, Rider corpses and the hero's quest artifact.
+    /// C: steal.c:mdrop_special_objs()
+    pub fn mdrop_special_objs(&mut self, mon: MonsterId) {
+        let minvent = self.monsts.get(mon).minvent;
+        for obj in self.objs.nobj_chain(minvent) {
+            let quest_artifact = {
+                let a = self.objs.get(obj).oartifact;
+                a != 0 && i16::from(a) == self.urole.questarti
+            };
+            if self.obj_resists(obj, 0, 0) || quest_artifact {
+                panic!("dropping a monster's special objects (mdrop_obj()) is not ported yet");
+            }
+        }
+    }
+
     /// Updates monster `mon`'s properties for armor `obj` put on (`on`) or
     /// taken off.
     ///

@@ -275,6 +275,7 @@ impl Oracle {
         u.ulevel = hero.ulevel;
         u.ualign.type_ = hero.ualign.type_;
         u.umonster = hero.umonster.into();
+        u.ualignbase = hero.ualignbase;
         u.ualign.record = hero.ualign.record;
         u.ualign.abuse = hero.ualign.abuse;
         let have = &hero.uhave;
@@ -308,6 +309,7 @@ impl Oracle {
                 questart: u.uhave.questart() != 0,
             },
             umonster: u.umonster as i16,
+            ualignbase: u.ualignbase,
         }
     }
 

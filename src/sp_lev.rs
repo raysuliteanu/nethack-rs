@@ -69,6 +69,7 @@ impl Game {
         if self.sp_coder.is_none() {
             self.current_room = None;
             self.container_obj.clear();
+            self.invent_carrying_monster = None;
             self.level.is_maze_lev = false;
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
             self.level.rndmongen = true;

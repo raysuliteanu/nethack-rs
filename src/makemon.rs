@@ -869,6 +869,55 @@ impl Game {
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(obj))
     }
 
+    /// A minion of `alignment` roaming the level, as the Astral Plane's and
+    /// Sanctum's priests and angels are.
+    /// C: priest.c:mk_roamer()
+    pub(crate) fn mk_roamer(
+        &mut self,
+        ptr: Option<i16>,
+        alignment: i8,
+        x: i16,
+        y: i16,
+        peaceful: bool,
+    ) -> Option<crate::game::MonsterId> {
+        use crate::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
+        let coaligned = self.hero.ualign.type_ == alignment;
+        assert!(
+            self.m_at(x, y).is_none(),
+            "rloc() of a monster on a roamer's spot is not ported yet"
+        );
+        let roamer = self.makemon(ptr, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
+        let m = self.monsts.get_mut(roamer);
+        let emin = m
+            .mextra
+            .as_mut()
+            .and_then(|x| x.emin.as_mut())
+            .expect("MM_EMIN made EMIN");
+        emin.min_align = alignment;
+        emin.renegade = coaligned && !peaceful;
+        m.ispriest = false;
+        m.isminion = true;
+        m.mon_learns_traps(crate::tables::ids::ALL_TRAPS);
+        m.mpeaceful = peaceful;
+        m.msleeping = false;
+        // Peaceful may have changed.
+        self.set_malign(roamer);
+        Some(roamer)
+    }
+
+    /// A random alignment other than `alignment`.
+    /// C: sp_lev.c:noncoalignment()
+    pub(crate) fn noncoalignment(&mut self, alignment: i8) -> i8 {
+        let k = self.rng.rn2(2) != 0;
+        if alignment == 0 {
+            if k { -1 } else { 1 }
+        } else if k {
+            -alignment
+        } else {
+            0
+        }
+    }
+
     /// Whether monster `mon` cannot teleport on this level.
     /// C: teleport.c:noteleport_level()
     /// C: teleport.c:m_blocks_teleporting()
@@ -2659,7 +2708,7 @@ impl Game {
                 && self.can_saddle(mon)
                 && self.which_armor(mon, W_SADDLE).is_none()
             {
-                self.put_saddle_on_mon(mon);
+                self.put_saddle_on_mon(None, mon);
             }
         } else {
             assert!(
@@ -2712,17 +2761,22 @@ impl Game {
             && !ptr.unsolid()
     }
 
-    /// Puts a new, fully identified saddle on monster `mon`, if it can
-    /// wear one and has none.
-    ///
-    /// C also accepts an existing saddle; that comes with riding.
+    /// Puts `saddle`, or a new, fully identified one, on monster `mon`, if
+    /// it can wear one and has none.
     /// C: steed.c:put_saddle_on_mon()
-    pub fn put_saddle_on_mon(&mut self, mon: MonId) {
+    pub fn put_saddle_on_mon(&mut self, saddle: Option<crate::game::ObjectId>, mon: MonId) {
         if !self.can_saddle(mon) || self.which_armor(mon, W_SADDLE).is_some() {
+            // C reports a saddle that would be orphaned with impossible().
             return;
         }
-        let saddle = self.mksobj(SADDLE, true, false);
-        self.fully_identify_obj(saddle);
+        let saddle = match saddle {
+            Some(saddle) => saddle,
+            None => {
+                let saddle = self.mksobj(SADDLE, true, false);
+                self.fully_identify_obj(saddle);
+                saddle
+            }
+        };
         assert!(!self.mpickobj(mon, saddle), "merged saddle?");
         let m_id = self.mon(mon).m_id;
         self.mon_mut(mon).misc_worn_check |= W_SADDLE;

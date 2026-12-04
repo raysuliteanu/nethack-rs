@@ -1613,9 +1613,18 @@ fn create_object(
         game.objs.get_mut(otmp).quan = o.quan;
         game.objs.get_mut(otmp).owt = game.weight(otmp) as u32;
     }
-    // C also puts the object in a monster's custom inventory, which
-    // des.monster does not port yet.
-    if o.containment & SP_OBJ_CONTENT != 0
+    if o.containment & SP_OBJ_CONTENT == 0
+        && game.container_obj.is_empty()
+        && let Some(carrier) = game.invent_carrying_monster
+    {
+        // A monster's custom inventory.
+        game.remove_object(otmp);
+        if game.objs.get(otmp).otyp == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
+            game.put_saddle_on_mon(Some(otmp), carrier);
+        } else {
+            game.mpickobj(carrier, otmp);
+        }
+    } else if o.containment & SP_OBJ_CONTENT != 0
         && let Some(&cobj) = game.container_obj.last()
     {
         game.remove_object(otmp);
@@ -2157,9 +2166,12 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 };
                 ffi::lua_getfield(state, 1, c"inventory".as_ptr());
                 if ffi::lua_type(state, -1) != super::LUA_TNIL {
-                    return nhl_error(state, "des.monster inventory is not ported yet");
-                }
-                if keep_default_invent == 0 {
+                    // Most monsters given an inventory lose their default.
+                    m.has_invent = CUSTOM_INVENT;
+                    if keep_default_invent == 1 {
+                        m.has_invent |= DEFAULT_INVENT;
+                    }
+                } else if keep_default_invent == 0 {
                     m.has_invent = NO_INVENT;
                 }
             }
@@ -2172,6 +2184,16 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
             let croom = coder_croom(game);
             if let Err(message) = create_monster(game, &m, croom) {
                 return nhl_error(state, message);
+            }
+            if m.has_invent & CUSTOM_INVENT != 0 && ffi::lua_type(state, -1) == LUA_TFUNCTION {
+                if ffi::lua_pcallk(state, 0, 0, 0, 0, None) != super::LUA_OK {
+                    return ffi::lua_error(state);
+                }
+                // C: sp_lev.c:spo_end_moninvent()
+                let game = self::game(state);
+                if let Some(mon) = game.invent_carrying_monster.take() {
+                    game.m_dowear(mon, true);
+                }
             }
         }
         0
@@ -2226,10 +2248,7 @@ fn create_monster(
         "create_monster: unknown monster class '{}'",
         m.class as u8 as char
     );
-    sp_amask_to_amask(game, m.sp_amask)?;
-    if m.sp_amask != AM_SPLEV_RANDOM {
-        return Err("monsters with a given alignment (mk_roamer()) are not ported yet");
-    }
+    let amask = sp_amask_to_amask(game, m.sp_amask)?;
     let mut pm = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
@@ -2276,10 +2295,20 @@ fn create_monster(
     {
         return Ok(());
     }
-    if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
+    let made = if m.sp_amask != AM_SPLEV_RANDOM {
+        // C: align.h:Amask2align()
+        let alignment = match amask & AM_MASK {
+            0 => crate::artifact::A_NONE,
+            4 => 1,
+            mask => mask as i8 - 2,
+        };
+        game.mk_roamer(pm, alignment, x, y, m.peaceful != 0)
+    } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
         return Err("player monsters (mk_mplayer()) are not ported yet");
-    }
-    let Some(mtmp) = game.makemon(pm, x, y, m.mm_flags) else {
+    } else {
+        game.makemon(pm, x, y, m.mm_flags)
+    };
+    let Some(mtmp) = made else {
         return Ok(());
     };
     if let Some(name) = &m.name {
@@ -2386,10 +2415,12 @@ fn create_monster(
         mon.m_lev = (i16::from(mon.m_lev) + m.m_lev_adj).clamp(0, 49) as u8;
     }
     if m.has_invent & DEFAULT_INVENT == 0 {
-        return Err("monsters without their default inventory are not ported yet");
+        // Quest nemeses and the like keep the Bell or artifact they need.
+        game.mdrop_special_objs(mtmp);
+        game.discard_minvent(mtmp, true);
     }
     if m.has_invent & CUSTOM_INVENT != 0 {
-        return Err("des.monster inventory is not ported yet");
+        game.invent_carrying_monster = Some(mtmp);
     }
     Ok(())
 }
@@ -2415,11 +2446,22 @@ unsafe fn table_align(state: *mut ffi::lua_State) -> i32 {
     unsafe { ALIGNS2I[table_option(state, c"align", c"random", &ALIGNS) as usize] }
 }
 
+/// C: align.h:Align2amask()
+fn align2amask(x: i8) -> i32 {
+    match x {
+        crate::artifact::A_NONE => 0,
+        1 => 4,
+        x => i32::from(x) + 2,
+    }
+}
+
 /// C: sp_lev.c:sp_amask_to_amask()
 fn sp_amask_to_amask(game: &mut Game, sp_amask: i32) -> Result<i32, &'static str> {
     match sp_amask {
-        AM_SPLEV_CO | AM_SPLEV_NONCO => {
-            Err("co-aligned script alignments need u.ualignbase, not ported yet")
+        AM_SPLEV_CO => Ok(align2amask(game.hero.ualignbase[1])),
+        AM_SPLEV_NONCO => {
+            let alignment = game.noncoalignment(game.hero.ualignbase[1]);
+            Ok(align2amask(alignment))
         }
         AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
         _ => Ok(sp_amask & AM_MASK),

@@ -41,6 +41,9 @@ pub struct Hero {
     pub ualign: UAlign,
     /// C `u.uhave`.
     pub uhave: UHave,
+    /// C `u.ualignbase`: the hero's current and original alignments,
+    /// which `u_init()` sets.
+    pub ualignbase: [i8; 2],
     /// C `u.umonster`: the hero's original monster type, which `u_init()`
     /// sets from the role.
     pub umonster: i16,
@@ -167,6 +170,9 @@ pub struct Game {
     /// contents functions are filling, innermost last; `None` is one that
     /// was freed. Its length is C `container_idx`.
     pub container_obj: Vec<Option<ObjectId>>,
+    /// C `invent_carrying_monster` (`sp_lev.c`): the monster whose custom
+    /// inventory `des.object` is filling.
+    pub invent_carrying_monster: Option<MonsterId>,
     /// C `gc.coder` and its file-level companions while a level script
     /// runs; `None` otherwise.
     pub sp_coder: Option<crate::sp_lev::SpCoder>,
@@ -254,6 +260,7 @@ impl Game {
             lua_obj_slots: Vec::new(),
             lua_selection_slots: Vec::new(),
             container_obj: Vec::new(),
+            invent_carrying_monster: None,
             ffruit: Vec::new(),
             sp_coder: None,
             lregions: Vec::new(),
