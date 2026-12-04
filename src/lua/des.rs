@@ -2306,7 +2306,7 @@ fn create_monster(
         };
         game.mk_roamer(pm, alignment, x, y, m.peaceful != 0)
     } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
-        return Err("player monsters (mk_mplayer()) are not ported yet");
+        game.mk_mplayer(m.id, x, y)
     } else {
         game.makemon(pm, x, y, m.mm_flags)
     };

@@ -1,0 +1,236 @@
+//! Player monsters: monsters of the hero's roles, as quest levels place.
+
+use crate::game::{Game, MonsterId};
+use crate::tables::ids::*;
+
+/// C `weapon.c:rwep[]`: the weapons a monster may throw.
+const RWEP: [i16; 24] = [
+    DWARVISH_SPEAR,
+    SILVER_SPEAR,
+    ELVEN_SPEAR,
+    SPEAR,
+    ORCISH_SPEAR,
+    JAVELIN,
+    SHURIKEN,
+    YA,
+    SILVER_ARROW,
+    ELVEN_ARROW,
+    ARROW,
+    ORCISH_ARROW,
+    CROSSBOW_BOLT,
+    SILVER_DAGGER,
+    ELVEN_DAGGER,
+    DAGGER,
+    ORCISH_DAGGER,
+    KNIFE,
+    FLINT,
+    ROCK,
+    LOADSTONE,
+    LUCKSTONE,
+    DART,
+    CREAM_PIE,
+];
+
+impl Game {
+    /// Makes a player monster of role `ptr` at (`x`, `y`) with a role's
+    /// weapon and a few useful items. The level loader never asks for
+    /// the endgame's special ones (C `special`), with their names,
+    /// fake Amulets, armor and riches.
+    /// C: mplayer.c:mk_mplayer()
+    pub(crate) fn mk_mplayer(&mut self, ptr: i16, x: i16, y: i16) -> Option<MonsterId> {
+        if !self.monsters[ptr as usize].is_mplayer() {
+            return None;
+        }
+        if let Some(m) = self.m_at(x, y) {
+            // Insurance.
+            self.rloc(m);
+        }
+        let mtmp = self.makemon(Some(ptr), x, y, NO_MM_FLAGS)?;
+        let m_lev = self.rng.rnd(16);
+        let hp = self.rng.d(m_lev, 10) + 30;
+        let m = self.monsts.get_mut(mtmp);
+        m.m_lev = m_lev as u8;
+        (m.mhp, m.mhpmax) = (hp, hp);
+        m.mpeaceful = false;
+        // Peaceful may have changed again.
+        self.set_malign(mtmp);
+
+        // Default equipment, much of it overridden below; armor is
+        // only worn by the special ones.
+        let mut weapon = if self.rng.rn2(2) == 0 {
+            LONG_SWORD
+        } else {
+            self.rnd_class(SPEAR, BULLWHIP)
+        };
+        let _armor = self.rnd_class(GRAY_DRAGON_SCALE_MAIL, YELLOW_DRAGON_SCALE_MAIL);
+        let _cloak = if self.rng.rn2(8) == 0 {
+            STRANGE_OBJECT
+        } else {
+            self.rnd_class(OILSKIN_CLOAK, CLOAK_OF_DISPLACEMENT)
+        };
+        let _helm = if self.rng.rn2(8) == 0 {
+            STRANGE_OBJECT
+        } else {
+            self.rnd_class(ELVEN_LEATHER_HELM, HELM_OF_TELEPATHY)
+        };
+        let _shield = if self.rng.rn2(8) == 0 {
+            STRANGE_OBJECT
+        } else {
+            self.rnd_class(ELVEN_SHIELD, SHIELD_OF_REFLECTION)
+        };
+        // The role's choices; those of armor only draw numbers here.
+        match ptr {
+            PM_ARCHEOLOGIST => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = BULLWHIP;
+                }
+            }
+            PM_BARBARIAN => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = if self.rng.rn2(2) != 0 {
+                        TWO_HANDED_SWORD
+                    } else {
+                        BATTLE_AXE
+                    };
+                }
+                if self.rng.rn2(2) != 0 {
+                    self.rnd_class(PLATE_MAIL, CHAIN_MAIL);
+                }
+            }
+            PM_CAVE_DWELLER => {
+                if self.rng.rn2(4) != 0 {
+                    weapon = MACE;
+                } else if self.rng.rn2(2) != 0 {
+                    weapon = CLUB;
+                }
+            }
+            PM_HEALER => {
+                if self.rng.rn2(4) != 0 {
+                    weapon = QUARTERSTAFF;
+                } else if self.rng.rn2(2) != 0 {
+                    weapon = if self.rng.rn2(2) != 0 {
+                        UNICORN_HORN
+                    } else {
+                        SCALPEL
+                    };
+                }
+                if self.rng.rn2(4) != 0 {
+                    self.rng.rn2(2);
+                }
+                self.rng.rn2(2);
+            }
+            PM_KNIGHT => {
+                if self.rng.rn2(4) != 0 {
+                    weapon = LONG_SWORD;
+                }
+                if self.rng.rn2(2) != 0 {
+                    self.rnd_class(PLATE_MAIL, CHAIN_MAIL);
+                }
+            }
+            PM_MONK => {
+                weapon = if self.rng.rn2(3) == 0 {
+                    SHURIKEN
+                } else {
+                    STRANGE_OBJECT
+                };
+                self.rng.rn2(2);
+            }
+            PM_CLERIC => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = MACE;
+                }
+                if self.rng.rn2(2) != 0 {
+                    self.rnd_class(PLATE_MAIL, CHAIN_MAIL);
+                }
+                self.rng.rn2(4);
+                if self.rng.rn2(4) != 0 {
+                    self.rng.rn2(2);
+                }
+                self.rng.rn2(2);
+            }
+            PM_RANGER => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = ELVEN_DAGGER;
+                }
+            }
+            PM_ROGUE => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = if self.rng.rn2(2) != 0 {
+                        SHORT_SWORD
+                    } else {
+                        ORCISH_DAGGER
+                    };
+                }
+            }
+            PM_SAMURAI => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = KATANA;
+                }
+            }
+            PM_TOURIST => {}
+            PM_VALKYRIE => {
+                if self.rng.rn2(2) != 0 {
+                    weapon = WAR_HAMMER;
+                }
+                if self.rng.rn2(2) != 0 {
+                    self.rnd_class(PLATE_MAIL, CHAIN_MAIL);
+                }
+            }
+            PM_WIZARD => {
+                if self.rng.rn2(4) != 0 {
+                    weapon = if self.rng.rn2(2) != 0 {
+                        QUARTERSTAFF
+                    } else {
+                        ATHAME
+                    };
+                }
+                if self.rng.rn2(2) != 0 {
+                    self.rng.rn2(2);
+                }
+                self.rng.rn2(4);
+            }
+            _ => unreachable!("is_mplayer() admits only the roles"),
+        }
+        if weapon != STRANGE_OBJECT {
+            let otmp = self.mksobj(weapon, true, false);
+            let spe = self.rng.rn2(4) as i8;
+            let o = self.objs.get_mut(otmp);
+            (o.oeroded, o.oeroded2) = (0, 0);
+            o.spe = spe;
+            if self.rng.rn2(3) == 0 {
+                self.objs.get_mut(otmp).oerodeproof = true;
+            } else if self.rng.rn2(2) == 0 {
+                self.objs.get_mut(otmp).greased = true;
+            }
+            // Usually more of a stackable weapon.
+            let o = self.objs.get(otmp);
+            let class = &self.objects.classes[o.otyp as usize];
+            if class.merge && o.oartifact == 0 && RWEP.contains(&o.otyp) {
+                // C: obj.h:is_spear()
+                let spear = o.oclass == WEAPON_CLASS && class.subtyp == P_SPEAR;
+                let more = self.rng.rn2(if spear { 4 } else { 8 });
+                self.objs.get_mut(otmp).quan += i64::from(more);
+            }
+            let owt = self.weight(otmp) as u32;
+            self.objs.get_mut(otmp).owt = owt;
+            // Player monsters know better than to overenchant Magicbane.
+            if self.objs.get(otmp).oartifact == ART_MAGICBANE as i8 {
+                let spe = self.rng.rnd(4) as i8;
+                self.objs.get_mut(otmp).spe = spe;
+            }
+            self.mpickobj(mtmp, otmp);
+        }
+        for pick in [
+            Game::rnd_offensive_item,
+            Game::rnd_defensive_item,
+            Game::rnd_misc_item,
+        ] {
+            let quan = self.rng.rnd(3);
+            for _ in 0..quan {
+                let otyp = pick(self, mtmp);
+                self.mongets(mtmp, otyp);
+            }
+        }
+        Some(mtmp)
+    }
+}

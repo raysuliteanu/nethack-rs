@@ -22,6 +22,7 @@ pub mod mkobj;
 pub mod mkroom;
 pub mod mondata;
 pub mod monst;
+pub mod mplayer;
 pub mod newcham;
 pub mod obj;
 pub mod objects;
