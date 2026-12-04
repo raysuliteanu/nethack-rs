@@ -230,12 +230,18 @@ fn assert_level_matches_c_as(
         let mut b = (*(&raw const g::svb)).bbubbles;
         while !b.is_null() {
             let x = &*b;
+            // mk_bubble() copies only the width, height and rows, leaving
+            // the rest of a short bubble's mask uninitialized; nothing reads
+            // it.
+            let mut bm = [0; nethack_rs::level::MAX_BMASK + 2];
+            let used = usize::from(x.bm[1]) + 2;
+            bm[..used].copy_from_slice(&x.bm[..used]);
             list.push(nethack_rs::level::Bubble {
                 x: x.x,
                 y: x.y,
                 dx: x.dx,
                 dy: x.dy,
-                bm: x.bm,
+                bm,
             });
             b = x.next;
         }

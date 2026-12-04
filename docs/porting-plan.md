@@ -27,9 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-| Area | State |
-| --- | --- |
-Phases 0 to 3 are complete; Phase 4 is next.
+Phases 0 to 4 are complete (Phase 4's exit awaits the Linux x86-64 CI run);
+Phase 5 is next.
 
 | Area | State |
 | --- | --- |
@@ -37,12 +36,12 @@ Phases 0 to 3 are complete; Phase 4 is next.
 | Static tables and helpers | Done; `objects[]`, `mons[]`, roles and races, `hacklib.c`, `strutil.c`, `calendar.c`; each lane's `qsort()` order |
 | New-game prelude | Done; `init_objects()`, `role_init()` and dungeon topology, no RNG reset, 13 roles × 200 seeds |
 | Objects and monsters | Done; id-keyed stores, `mksobj`, `mkobj`, `makemon` with inventories and worn armor, `mondata.c` |
-| Lua engine | Sandbox, `nh.rn2`/`nh.random`, the `obj` API (`nhlobj.c`); no `des.*`, other `nh.*` game API or limits |
-| Level generation | `makerooms` (random rooms), `makecorridors`, doors, `generate_stairs`, hero placement; no themed rooms, vaults, niches, special rooms, fill or special levels |
-| Game state | `Game` with the RNG, topology, level, hero, options, object and monster types and stores, timers and artifacts |
+| Lua engine | Sandbox with C's memory and instruction limits, the whole `des.*` API, `selection.*`, the `obj` API and the `nh.*` functions level scripts use; each dungeon's themed-room state kept between levels |
+| Level generation | Done; every level of every dungeon matches C for 200 seeds: 15,556 levels made one at a time (every role's quest), and a whole dungeon built in one game by `goto_level()`'s level-building half (`just level-sweep`) |
+| Game state | `Game` with the RNG, topology, level, hero, options, default key bindings, object and monster types and stores, migrating monsters and objects, timers, light sources and artifacts; freeing a level as `savelev()` does |
 | Window port | Minimal `WindowPort` trait plus a headless capture |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 422 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 891 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
@@ -569,7 +568,7 @@ weighting, not a schedule.
 | --- | --- |
 | C global state blocks in-process tests that run in one process | Process-per-test (Phase 0); keep the process-level oracle for whole-game replays |
 | A divergence shows up thousands of draws after its cause | Compare the RNG trace before state, and keep in-process tests per function |
-| `LuaEngine<'g>` cannot live in `Game` for the persistent state | ADR 0008 in Phase 5, before `nhcore.lua` is wired up |
+| `LuaEngine<'g>` cannot live in `Game` for the persistent state | [ADR 0008](adr/0008-kept-lua-states.md): states own a game cell and are kept as `LuaThemes`; `nhcore.lua` in Phase 5 uses the same mechanism |
 | Save layout drifts from C, which is found only in Phase 10 | Record and check layouts against the bindings when each struct is ported |
 | Phase 7 and 8 are too large to land in one piece | Milestones with their own replay scenarios; wizard-mode setup to isolate features |
 | `options.c` text and parsing differences | Port the parser and error text verbatim, and compare option dumps (`#optionsfull`) with C |

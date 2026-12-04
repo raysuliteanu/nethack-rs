@@ -73,11 +73,12 @@ pub fn rnd_access_file(name: &str, source: &[u8], padlength: usize) -> Vec<u8> {
     out
 }
 
-/// The build features `makedefs` conditionals can test. The port has no
-/// mail, and is built like the C oracle, which leaves `MAIL` undefined.
+/// The build features `makedefs` conditionals can test, as each lane's C
+/// build sets them (ADR 0005): the macOS hints define `NOMAIL`, which
+/// leaves `MAIL` undefined, and the Linux hints do not.
 fn grep_defined(id: &[u8]) -> bool {
     match id {
-        b"MAIL" => false,
+        b"MAIL" => cfg!(target_os = "linux"),
         _ => panic!(
             "unknown makedefs identifier {}",
             String::from_utf8_lossy(id)

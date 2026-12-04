@@ -459,7 +459,9 @@ fn level_address(l: c::d_level) -> nethack_rs::dungeon::LevelAddress {
     }
 }
 
-/// A NUL-terminated C `char` array as a string.
+/// A NUL-terminated C `char` array as a string. `char` is signed on macOS
+/// arm64 and unsigned on Linux arm64, so the cast is a no-op on one lane.
+#[allow(clippy::unnecessary_cast)]
 fn c_chars(chars: &[std::ffi::c_char]) -> String {
     let bytes: Vec<u8> = chars
         .iter()

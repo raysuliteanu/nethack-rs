@@ -9,3 +9,4 @@
 | [0005](0005-platform-lanes.md) | Platform lanes: add Linux x86-64 in CI | accepted |
 | [0006](0006-static-tables.md) | Static tables generated from the compiled C tables | accepted |
 | [0007](0007-libc-qsort-order.md) | Sort with the platform's own qsort() where C does | accepted |
+| [0008](0008-kept-lua-states.md) | Lua states kept in the game reach it through a cell they own | proposed |
