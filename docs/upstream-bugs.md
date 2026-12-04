@@ -323,6 +323,27 @@ spot, naming the ID, for example:
 - **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
   for each use of the macro's argument.
 
+### UB-019: the first Baalzebub's lair of a game misses a wall fix-up
+
+- **Where:** `src/mkmaze.c`, `baalz_fixup()`, and `gb.bughack` in
+  `decl.c`.
+- **Bug:** the function records the first of two marker pools in
+  `bughack.delarea.x1,y1` only `if (gb.bughack.delarea.x1 == COLNO)`, the
+  value it resets the area to at its end. But `decl.c` initializes
+  `bughack` to zeros, so the first time it runs in a process both pools
+  go to `delarea.x2,y2`, and the first fix-up looks at <0,0>, which is
+  off the map, and does nothing.
+- **Reproduction:** generate Baalzebub's lair in a fresh process: the
+  rear leg joint by the first pool keeps its T wall, which the code
+  means to turn into a corner.
+- **Symptom:** an extra wall connection on one of the insect's rearmost
+  legs, in every game (the lair is made once per game).
+- **Fix:** initialize `bughack` with `x1 = COLNO, y1 = ROWNO`, as the end
+  of `baalz_fixup()` resets it.
+- **Port:** bug-compatible; `Game::bughack_was_reset` records whether
+  the first call has run, and the oracle zeroes C's `bughack` for each
+  game.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

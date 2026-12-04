@@ -419,6 +419,9 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `gb.bughack.inarea` while Baalzebub's lair is fixed up: an area
+    /// whose walls wallification keeps (the insect's legs).
+    pub bughack: Option<[i16; 4]>,
     /// C `svi.inv_pos` on the invocation level: where the vibrating square
     /// is, which no other feature may take.
     pub invocation_pos: Option<Coord>,
@@ -497,6 +500,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            bughack: None,
             invocation_pos: None,
             exclusion_zones: Vec::new(),
             regions: Vec::new(),
@@ -1114,9 +1118,18 @@ impl Level {
     /// treats the single corner cell specially. That cell is never a wall
     /// on the levels generated so far.
     /// C: mkmaze.c:wall_cleanup()
+    /// C `within_bounded_area()` of `gb.bughack.inarea`.
+    fn in_bughack(&self, x: i16, y: i16) -> bool {
+        self.bughack
+            .is_some_and(|[x1, y1, x2, y2]| x >= x1 && x <= x2 && y >= y1 && y <= y2)
+    }
+
     fn wall_cleanup(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         for x in x1..=x2 {
             for y in y1..=y2 {
+                if self.in_bughack(x, y) {
+                    continue;
+                }
                 let terrain = self
                     .cell(Coord { x, y })
                     .expect("wall cleanup cell")
@@ -1172,7 +1185,13 @@ impl Level {
                 for (i, column) in locale.iter_mut().enumerate() {
                     for (j, entry) in column.iter_mut().enumerate() {
                         if (i, j) != (1, 1) {
-                            *entry = self.iswall_or_stone(x - 1 + i as i16, y - 1 + j as i16);
+                            let (lx, ly) = (x - 1 + i as i16, y - 1 + j as i16);
+                            // The baalz insect's legs stand in stone.
+                            *entry = if self.in_bughack(x, y) {
+                                self.iswall(lx, ly)
+                            } else {
+                                self.iswall_or_stone(lx, ly)
+                            };
                         }
                     }
                 }

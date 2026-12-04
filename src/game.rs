@@ -178,6 +178,9 @@ pub struct Game {
     pub sp_coder: Option<crate::sp_lev::SpCoder>,
     /// C `gl.lregions`: the level regions a level script asked for.
     pub lregions: Vec<crate::sp_lev::LevRegion>,
+    /// Whether `baalz_fixup()` has run in this game: C `gb.bughack` starts
+    /// zeroed and is reset to its intended empty area afterwards (UB-019).
+    pub bughack_was_reset: bool,
     /// C `gl.lev_message`: shown when the hero arrives on the level.
     pub lev_message: Option<String>,
     /// C `gr.ransacked`: this Minetown is Orcish Town.
@@ -266,6 +269,7 @@ impl Game {
             lregions: Vec::new(),
             ransacked: false,
             lev_message: None,
+            bughack_was_reset: false,
             updest: Default::default(),
             dndest: Default::default(),
             xstart: 0,

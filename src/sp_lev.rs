@@ -937,6 +937,152 @@ impl Game {
         }
     }
 
+    /// Wallifies Baalzebub's lair, a level-sized beetle whose legs are
+    /// walls in solid rock that ordinary wallification would remove.
+    /// C: mkmaze.c:baalz_fixup()
+    fn baalz_fixup(&mut self) {
+        use crate::level::W_NONDIGGABLE;
+        let wall_info = |game: &Game, x: i16, y: i16| {
+            game.level
+                .cell(Coord { x, y })
+                .expect("on the map")
+                .doormask
+        };
+        let (mut in_x1, mut in_y1) = (0, 0);
+        // The x range of the part to wallify.
+        let y = ROWNO as i16 / 2;
+        let mut lastx = 0;
+        let mut x = 0;
+        while x < COLNO as i16 {
+            if wall_info(self, x, y) & W_NONDIGGABLE != 0 {
+                if lastx == 0 {
+                    in_x1 = x + 1;
+                }
+                lastx = x;
+            }
+            x += 1;
+        }
+        let in_x2 = if lastx > in_x1 { lastx } else { x } - 1;
+        // And its y range.
+        let x = in_x1;
+        let mut lasty = 0;
+        let mut y = 0;
+        while y < ROWNO as i16 {
+            if wall_info(self, x, y) & W_NONDIGGABLE != 0 {
+                if lasty == 0 {
+                    in_y1 = y + 1;
+                }
+                lasty = y;
+            }
+            y += 1;
+        }
+        let in_y2 = if lasty > in_y1 { lasty } else { y } - 1;
+        self.level.bughack = Some([in_x1, in_y1, in_x2, in_y2]);
+        // Two pools mark where fix-ups are needed after wallification.
+        // Upstream bug UB-019 (docs/upstream-bugs.md): bug-compatible with
+        // C, whose bughack.delarea starts out zeroed rather than at COLNO,
+        // so until the first reset both pools go to delarea.x2 and the
+        // first fix-up looks at <0,0>.
+        let mut del1: Option<Coord> = None;
+        let mut del2: Option<Coord> = None;
+        let first_unset = self.bughack_was_reset;
+        for x in in_x1..=in_x2 {
+            for y in in_y1..=in_y2 {
+                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+                if t == Terrain::Pool {
+                    self.level
+                        .cell_mut(Coord { x, y })
+                        .expect("on the map")
+                        .terrain = Terrain::HorizontalWall;
+                    if first_unset && del1.is_none() {
+                        del1 = Some(Coord { x, y });
+                    } else {
+                        del2 = Some(Coord { x, y });
+                    }
+                } else if t == Terrain::IronBars {
+                    // Digging is allowed in front of the eyes.
+                    let clear = |game: &mut Game, x: i16, y: i16| {
+                        if let Ok(c) = game.level.cell_mut(Coord { x, y }) {
+                            c.doormask &= !W_NONDIGGABLE;
+                        }
+                    };
+                    if crate::teleport::isok(x - 1, y)
+                        && wall_info(self, x - 1, y) & W_NONDIGGABLE != 0
+                    {
+                        clear(self, x - 1, y);
+                        if crate::teleport::isok(x - 2, y) {
+                            clear(self, x - 2, y);
+                        }
+                    } else if crate::teleport::isok(x + 1, y)
+                        && wall_info(self, x + 1, y) & W_NONDIGGABLE != 0
+                    {
+                        clear(self, x + 1, y);
+                        if crate::teleport::isok(x + 2, y) {
+                            clear(self, x + 2, y);
+                        }
+                    }
+                }
+            }
+        }
+        self.level.wallification(
+            (in_x1 - 2).max(1),
+            (in_y1 - 2).max(0),
+            (in_x2 + 2).min(COLNO as i16 - 1),
+            (in_y2 + 2).min(ROWNO as i16 - 1),
+        );
+        // The rearmost legs' first joints get a bogus connection to the
+        // room area; separate them again.
+        let typ =
+            |game: &Game, x: i16, y: i16| game.level.cell(Coord { x, y }).ok().map(|c| c.terrain);
+        if let Some(Coord { x, y }) = del1
+            && matches!(
+                typ(self, x, y),
+                Some(Terrain::TLeftWall | Terrain::TRightWall)
+            )
+            && typ(self, x, y + 1) == Some(Terrain::TUpWall)
+        {
+            let corner = if typ(self, x, y) == Some(Terrain::TLeftWall) {
+                Terrain::BottomRightCorner
+            } else {
+                Terrain::BottomLeftCorner
+            };
+            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = corner;
+            self.level
+                .cell_mut(Coord { x, y: y + 1 })
+                .expect("isok")
+                .terrain = Terrain::HorizontalWall;
+            assert!(
+                self.m_at(x, y).is_none(),
+                "rloc() of a monster in the lair's wall is not ported yet"
+            );
+        }
+        if let Some(Coord { x, y }) = del2
+            && matches!(
+                typ(self, x, y),
+                Some(Terrain::TLeftWall | Terrain::TRightWall)
+            )
+            && typ(self, x, y - 1) == Some(Terrain::TDownWall)
+        {
+            let corner = if typ(self, x, y) == Some(Terrain::TLeftWall) {
+                Terrain::TopRightCorner
+            } else {
+                Terrain::TopLeftCorner
+            };
+            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = corner;
+            self.level
+                .cell_mut(Coord { x, y: y - 1 })
+                .expect("isok")
+                .terrain = Terrain::HorizontalWall;
+            assert!(
+                self.m_at(x, y).is_none(),
+                "rloc() of a monster in the lair's wall is not ported yet"
+            );
+        }
+        // Reset, so that no other level's wallification skips anything.
+        self.level.bughack = None;
+        self.bughack_was_reset = true;
+    }
+
     /// Places the level regions the script asked for and does what some
     /// special levels need beyond their script.
     /// C: mkmaze.c:fixup_special()
@@ -1007,9 +1153,7 @@ impl Game {
         } else if self.topology.is_named(uz, "castle") {
             self.level.graveyard = true;
         } else if self.topology.is_named(uz, "baalz") {
-            return Err(LevelGenerationError::Unsupported(
-                "Baalzebub's lair (baalz_fixup()) is not ported yet",
-            ));
+            self.baalz_fixup();
         } else if uz.dungeon == self.topology.special_dungeons.mines && self.ransacked {
             return Err(LevelGenerationError::Unsupported(
                 "Orcish Town's loot (stolen_booty()) is not ported yet",
