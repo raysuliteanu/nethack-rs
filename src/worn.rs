@@ -65,8 +65,8 @@ impl Game {
     }
 
     /// Whether monster `mon` resists element `propindx` (C `FIRE_RES` to
-    /// `STONE_RES`): by nature, intrinsically, or by what it wears.
-    /// C also asks its artifacts, which are not ported here yet.
+    /// `STONE_RES`): by nature, intrinsically, or by what it wields,
+    /// wears or carries.
     /// C: mondata.c:Resists_Elem()
     pub fn resists_elem(&self, mon: MonsterId, propindx: u8) -> bool {
         use crate::tables::ids::{
@@ -80,18 +80,25 @@ impl Game {
         if bits & rsstmask != 0 {
             return true;
         }
+        // C damage type AD_FIRE to AD_STON.
+        let damgtype = propindx + 1;
+        // Resistance from a wielded artifact.
+        if let Some(w) = m.mw
+            && self.objs.get(w).oartifact != 0
+            && self.defends(damgtype, w)
+        {
+            return true;
+        }
+        // From what it wears or carries; monsters wield only weapons.
         let slotmask = W_ARMOR | W_ACCESSORY | W_WEP;
-        for o in self.objs.nobj_chain(m.minvent) {
-            let o = self.objs.get(o);
-            assert!(
-                o.oartifact == 0,
-                "artifact resistances (defends()) are not ported yet"
-            );
+        for id in self.objs.nobj_chain(m.minvent) {
+            let o = self.objs.get(id);
             if (o.owornmask & slotmask != 0
                 && self.objects.classes[o.otyp as usize].oprop == propindx)
                 || (o.owornmask & W_ARMC == W_ARMC
                     && o.otyp == ALCHEMY_SMOCK
                     && (propindx == POISON_RES || propindx == ACID_RES))
+                || (o.oartifact != 0 && self.defends_when_carried(damgtype, id))
             {
                 return true;
             }

@@ -268,3 +268,61 @@ impl Game {
         obj
     }
 }
+
+impl Game {
+    /// C: artifact.c:get_artifact()
+    fn get_artifact(&self, obj: ObjectId) -> &Artifact {
+        let artidx = self.objs.get(obj).oartifact as i16;
+        let idx = if artidx > 0 && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT {
+            artidx as usize
+        } else {
+            0
+        };
+        &self.artifacts.list[idx]
+    }
+
+    /// Whether object `obj`, wielded or worn, protects from damage type
+    /// `adtyp`: an artifact's defense, or dragon armor's.
+    /// C: artifact.c:defends()
+    pub(crate) fn defends(&self, adtyp: u8, obj: ObjectId) -> bool {
+        use crate::tables::ids::*;
+        if self.objs.get(obj).oartifact as i16 > 0
+            && (self.objs.get(obj).oartifact as i16) < AFTER_LAST_ARTIFACT
+        {
+            return self.get_artifact(obj).defn.adtyp == adtyp;
+        }
+        let mut otyp = self.objs.get(obj).otyp;
+        // C: obj.h:Is_dragon_mail(), Is_dragon_scales()
+        let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&otyp);
+        if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&otyp) {
+            return false;
+        }
+        // Mail as scales, to simplify the tests.
+        if mail {
+            otyp += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
+        }
+        match i32::from(adtyp) {
+            AD_MAGM => otyp == GRAY_DRAGON_SCALES,
+            AD_HALU => otyp == GOLD_DRAGON_SCALES,
+            AD_FIRE => otyp == RED_DRAGON_SCALES,
+            AD_COLD => otyp == WHITE_DRAGON_SCALES,
+            AD_DRST | AD_DISE => otyp == GREEN_DRAGON_SCALES,
+            AD_SLEE | AD_PLYS => otyp == ORANGE_DRAGON_SCALES,
+            AD_DISN | AD_DRLI => otyp == BLACK_DRAGON_SCALES,
+            AD_ELEC | AD_SLOW => otyp == BLUE_DRAGON_SCALES,
+            AD_ACID | AD_STON => otyp == YELLOW_DRAGON_SCALES,
+            // Silver dragon scales resist no particular attack.
+            _ => false,
+        }
+    }
+
+    /// Whether artifact `obj` protects its carrier from damage type
+    /// `adtyp`.
+    /// C: artifact.c:defends_when_carried()
+    pub(crate) fn defends_when_carried(&self, adtyp: u8, obj: ObjectId) -> bool {
+        let artidx = self.objs.get(obj).oartifact as i16;
+        artidx > 0
+            && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT
+            && self.get_artifact(obj).cary.adtyp == adtyp
+    }
+}

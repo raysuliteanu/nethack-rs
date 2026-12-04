@@ -243,13 +243,21 @@ impl Game {
                 if is_hole(typ) {
                     trap.destination = self.hole_destination();
                 }
-                assert!(
-                    self.level
-                        .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
-                        .is_empty()
-                        || !(is_hole(typ) || lev.terrain == Terrain::Door || lev.terrain.is_wall()),
-                    "shop damage (add_damage()) is not ported yet"
-                );
+                let door_or_wall = lev.terrain == Terrain::Door || lev.terrain.is_wall();
+                if !self
+                    .level
+                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                    .is_empty()
+                    && (is_hole(typ) || door_or_wall)
+                {
+                    // Schedule the repair.
+                    let cost = if door_or_wall && !self.context.mon_moving {
+                        SHOP_HOLE_COST
+                    } else {
+                        0
+                    };
+                    self.add_damage(x, y, cost);
+                }
                 if lev.terrain == Terrain::DrawbridgeUp {
                     panic!("pits on drawbridge spans are not ported yet");
                 } else if lev.terrain >= Terrain::Room {
@@ -770,5 +778,62 @@ impl Game {
         let weight = self.weight(statue) as u32;
         self.objs.get_mut(statue).owt = weight;
         self.mongone(temporary);
+    }
+}
+
+/// C `SHOP_HOLE_COST`: the cost of a hole or trap door in a shop.
+const SHOP_HOLE_COST: i64 = 200;
+
+impl Game {
+    /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`. C also
+    /// marks a wall the hero sees as seen from everywhere; nothing is
+    /// seen while a level is made.
+    /// C: shk.c:add_damage()
+    pub(crate) fn add_damage(&mut self, x: i16, y: i16, cost: i64) {
+        let here = *self.level.cell(Coord { x, y }).expect("on the map");
+        if here.terrain == Terrain::Door {
+            // Only a real shop entrance is repaired.
+            let entrance = self
+                .level
+                .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                .into_iter()
+                .any(|rmno| {
+                    self.monsts
+                        .nmon_chain(self.level.monlist)
+                        .into_iter()
+                        .any(|id| {
+                            // C: shk.c:shop_keeper()
+                            let m = self.monsts.get(id);
+                            m.isshk
+                                && m.mextra.as_ref().and_then(|x| x.eshk.as_ref()).is_some_and(
+                                    |e| e.shoproom as u8 == rmno && e.shd == Coord { x, y },
+                                )
+                        })
+                });
+            if !entrance {
+                return;
+            }
+        }
+        let moves = self.moves;
+        if let Some(d) = self
+            .level
+            .damagelist
+            .iter_mut()
+            .find(|d| d.place == Coord { x, y })
+        {
+            d.cost += cost;
+            d.when = moves;
+            return;
+        }
+        self.level.damagelist.insert(
+            0,
+            crate::level::Damage {
+                when: moves,
+                cost,
+                place: Coord { x, y },
+                typ: here.terrain as i8,
+                flags: here.doormask,
+            },
+        );
     }
 }

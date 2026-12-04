@@ -356,6 +356,19 @@ pub struct Stairway {
     pub traversed: bool,
 }
 
+/// Damage a shopkeeper will repair; the original C type is
+/// `struct damage`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Damage {
+    pub when: i64,
+    pub cost: i64,
+    pub place: Coord,
+    /// The terrain to restore.
+    pub typ: i8,
+    /// Its C `flags` (the port's `doormask`).
+    pub flags: u8,
+}
+
 /// An object on the active level.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LevelObject {
@@ -419,6 +432,9 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `svl.level.damagelist`: repairs a shopkeeper will make, newest
+    /// first.
+    pub damagelist: Vec<Damage>,
     /// C `gb.bughack.inarea` while Baalzebub's lair is fixed up: an area
     /// whose walls wallification keeps (the insect's legs).
     pub bughack: Option<[i16; 4]>,
@@ -500,6 +516,7 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            damagelist: Vec::new(),
             bughack: None,
             invocation_pos: None,
             exclusion_zones: Vec::new(),

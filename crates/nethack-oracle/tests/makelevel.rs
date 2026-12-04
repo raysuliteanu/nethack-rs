@@ -194,6 +194,27 @@ fn assert_level_matches_c_as(
         c_migrating_mons, rust_migrating,
         "{context}: migrating monsters"
     );
+    // SAFETY: the C damage list is well formed.
+    let c_damage = unsafe {
+        let mut list = Vec::new();
+        let mut d = (*(&raw const g::svl)).level.damagelist;
+        while !d.is_null() {
+            let x = &*d;
+            list.push(nethack_rs::level::Damage {
+                when: x.when,
+                cost: x.cost,
+                place: nethack_rs::level::Coord {
+                    x: x.place.x,
+                    y: x.place.y,
+                },
+                typ: x.typ,
+                flags: x.flags,
+            });
+            d = x.next;
+        }
+        list
+    };
+    assert_eq!(c_damage, rust.level.damagelist, "{context}: shop damage");
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, rust.timers, "{context}: timers");
     assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");
