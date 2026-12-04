@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep oracle-smoke port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke port-coverage
 
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
