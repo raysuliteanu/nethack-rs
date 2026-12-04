@@ -317,11 +317,9 @@ impl Game {
         if nroom == 0 {
             return;
         }
-        let croom = &self.level.rooms[self.rng.rn2(nroom as i32) as usize];
-        let (lx, hx, ly, hy) = (croom.lx, croom.hx, croom.ly, croom.hy);
-        // C: mkroom.c:somex(), somey()
-        let x = self.rng.rn1(i32::from(hx - lx + 1), i32::from(lx)) as i16;
-        let y = self.rng.rn1(i32::from(hy - ly + 1), i32::from(ly)) as i16;
+        let croom = crate::level::RoomRef::Room(self.rng.rn2(nroom as i32) as usize);
+        let x = self.level.somex(croom, &mut self.rng);
+        let y = self.level.somey(croom, &mut self.rng);
         let Some(ghost) = self.makemon(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
             return;
         };

@@ -574,6 +574,7 @@ impl Game {
     /// topology's connections) at (`x`, `y`), or somewhere in a room for 0.
     /// C: mklev.c:place_branch()
     /// C: mklev.c:find_branch_room()
+    /// C: mklev.c:pos_to_room(), whose result C discards
     pub fn place_branch(&mut self, br: Option<usize>, mut x: i16, mut y: i16) {
         use crate::dungeon_init::BranchType;
         let Some(br) = br else {

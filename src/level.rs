@@ -230,6 +230,7 @@ impl RoomKind {
     }
 
     /// The name level scripts use for this type (C `room_types[]`).
+    /// C: sp_lev.c:get_mkroom_name()
     pub fn name(self) -> &'static std::ffi::CStr {
         ROOM_TYPE_NAMES
             .iter()
@@ -958,6 +959,20 @@ impl Level {
             || under == Some(DB_MOAT)
             // C invocation_pos()
             || self.invocation_pos == Some(position)
+    }
+
+    /// A random column of room `reference`'s floor.
+    /// C: mkroom.c:somex()
+    pub(crate) fn somex(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+        let r = self.room(reference);
+        rng.rn1(i32::from(r.hx - r.lx + 1), i32::from(r.lx)) as i16
+    }
+
+    /// A random row of room `reference`'s floor.
+    /// C: mkroom.c:somey()
+    pub(crate) fn somey(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+        let r = self.room(reference);
+        rng.rn1(i32::from(r.hy - r.ly + 1), i32::from(r.ly)) as i16
     }
 
     /// A random free floor spot in a room or subroom; on failure, the last

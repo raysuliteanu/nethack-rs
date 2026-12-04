@@ -845,7 +845,7 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 8] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 9] = [
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
@@ -853,6 +853,7 @@ impl LuaState {
                 (debug_themerm.as_ptr(), Some(debug_themerm_callback)),
                 (start_timer_at.as_ptr(), Some(start_timer_at_callback)),
                 (c"eckey".as_ptr(), Some(eckey_callback)),
+                (c"abscoord".as_ptr(), Some(abscoord_callback)),
                 (c"parse_config".as_ptr(), Some(parse_config_callback)),
             ];
             for (name, callback) in callbacks {
@@ -1226,6 +1227,44 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
         ffi::lua_pushboolean(state, genocided.into());
     }
     1
+}
+
+/// A coordinate relative to the room or map being made, as an absolute
+/// one: `nh.abscoord(x, y)` returns two values, `nh.abscoord({x=, y=})` a
+/// table.
+/// C: sp_lev.c:nhl_abs_coord()
+unsafe extern "C" fn abscoord_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        let argc = ffi::lua_gettop(state);
+        let game = &*game_from_upvalue(state);
+        const LUA_TTABLE: i32 = 5;
+        if argc == 2 {
+            let x = ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16;
+            let y = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
+            let (x, y) = obj::cvt_to_abscoord(game, x, y);
+            ffi::lua_pushinteger(state, i64::from(x));
+            ffi::lua_pushinteger(state, i64::from(y));
+            2
+        } else if argc == 1 && ffi::lua_type(state, 1) == LUA_TTABLE {
+            // C get_table_int(): required.
+            let required = |name: &std::ffi::CStr| {
+                ffi::lua_getfield(state, 1, name.as_ptr());
+                let v = ffi::luaL_checkinteger(state, -1) as i16;
+                ffi::lua_settop(state, -2);
+                v
+            };
+            let (x, y) = (required(c"x"), required(c"y"));
+            let (x, y) = obj::cvt_to_abscoord(game, x, y);
+            ffi::lua_createtable(state, 0, 2);
+            for (name, value) in [(c"x", x), (c"y", y)] {
+                ffi::lua_pushinteger(state, i64::from(value));
+                ffi::lua_setfield(state, -2, name.as_ptr());
+            }
+            1
+        } else {
+            nhl_error(state, "nhl_abs_coord: Wrong args")
+        }
+    }
 }
 
 /// The key that runs the command named, as shown to the player.

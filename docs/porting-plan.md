@@ -285,7 +285,28 @@ level script).
 
 Exit: `just level-sweep` passes for every special level and for ordinary
 levels at every depth, for 200 seeds, on every lane. `mklev.c`, `mkroom.c`,
-`mkmaze.c`, `mkmap.c` and `sp_lev.c` reach full marker coverage.
+`mkmaze.c`, `mkmap.c` and `sp_lev.c` reach full marker coverage of the
+functions that make levels, including the `des.*` functions no shipped
+script calls. Their other functions go with the phases that call them:
+
+- Display (Phase 6): `cmap_to_type` and `flip_visuals`.
+- The move loop and arrival on a level (Phase 7): `movebubbles`,
+  `water_friction`, `maybe_adjust_hero_bubble`, `set_wportal` and
+  `fumaroles`; `search_special` and `mkundead`; and the invocation,
+  `mkinvokearea`, `mkinvpos` and `mkinvk_check_wall`.
+- Wizard-mode commands (Phase 9): `lspo_reset_level`,
+  `lspo_finalize_level` and `flip_vault_guard`; and `get_trapname_bytype`
+  for the `nh.gettrap` Lua API.
+- Saving and restoring (Phase 10): `save_rooms`, `save_room`, `rest_rooms`,
+  `rest_room`, `save_waterlevel`, `restore_waterlevel` and
+  `unsetup_waterlevel`.
+
+Some have no counterpart: `mklev_sanity_check` and `chk_okdoor` only
+report problems when sanity checking or the fuzzer is on; `remove_room`,
+`remove_rooms`, `sel_set_wallify` and `sp_code_jmpaddr` are never called,
+nor is `m_bad_boulder_spot`, which sits behind UB-017's dead condition;
+and `alloc_doors` and `mapfrag_free` manage memory the port's types
+manage.
 
 ## Phase 5: A complete new game
 

@@ -318,6 +318,7 @@ impl Game {
 
     /// Makes the priest of the shrine at `shrine` in room `index`.
     /// C: priest.c:priestini()
+    /// C: sp_lev.c:pm_good_location()
     pub(crate) fn priestini(&mut self, index: usize, shrine: Coord, sanctum: bool) {
         use crate::tables::ids::PM_ALIGNED_CLERIC;
         let si = self.rng.rn2(8) as usize;

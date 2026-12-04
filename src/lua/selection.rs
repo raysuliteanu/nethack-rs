@@ -785,6 +785,7 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
 
 /// C: nhlsel.c:l_selection_flood()
 /// C: sp_lev.c:set_floodfillchk_match_under()
+/// C: sp_lev.c:floodfillchk_match_under()
 /// C: selvar.c:selection_floodfill()
 unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {

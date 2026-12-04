@@ -132,6 +132,7 @@ fn coder_croom(game: &Game) -> Option<crate::level::RoomRef> {
 }
 
 /// C: sp_lev.c:is_ok_location()
+/// C: sp_lev.c:good_stair_loc()
 pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
     let typ = game
         .level
@@ -320,6 +321,7 @@ unsafe fn table_mapchr_opt(state: *mut ffi::lua_State, name: &CStr, defval: i8) 
 }
 
 /// C: sp_lev.c:get_table_region()
+/// C: sp_lev.c:get_table_intarray_entry()
 unsafe fn table_region(
     state: *mut ffi::lua_State,
     name: &CStr,
@@ -428,6 +430,7 @@ unsafe fn push_mkroom_table(
     }
 }
 
+/// C: sp_lev.c:l_push_wid_hei_table()
 unsafe fn push_wid_hei_table(state: *mut ffi::lua_State, width: i16, height: i16) {
     unsafe {
         ffi::lua_createtable(state, 0, 2);
@@ -438,6 +441,8 @@ unsafe fn push_wid_hei_table(state: *mut ffi::lua_State, width: i16, height: i16
 
 /// Calls the room contents function on top of the Lua stack.
 /// C: sp_lev.c:l_push_mkroom_table()
+/// C: sp_lev.c:spo_endroom()
+/// C: sp_lev.c:update_croom()
 unsafe fn call_room_contents(
     state: *mut ffi::lua_State,
     reference: crate::level::RoomRef,
@@ -1311,6 +1316,8 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i
 }
 
 /// C: sp_lev.c:lspo_object()
+/// C: sp_lev.c:get_table_buc()
+/// C: sp_lev.c:get_table_objclass()
 unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -1700,11 +1707,14 @@ const D_TRAPPED: i32 = 0x10;
 const D_SECRET: i32 = 0x20;
 const W_NORTH: i32 = 1;
 const W_SOUTH: i32 = 2;
+/// C `W_RANDOM`: any wall, chosen at random.
+const W_RANDOM: i32 = -1;
 const W_EAST: i32 = 4;
 const W_WEST: i32 = 8;
 const W_ANY: i32 = W_NORTH | W_SOUTH | W_EAST | W_WEST;
 
 /// C: sp_lev.c:lspo_door()
+/// C: sp_lev.c:rnddoor()
 unsafe extern "C" fn lspo_door(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -2792,8 +2802,23 @@ unsafe extern "C" fn lspo_teleport_region(state: *mut ffi::lua_State) -> c_int {
     })
 }
 
-/// C: sp_lev.c:set_wallprop_in_selection()
+/// Sets wall property `prop` at (`x`, `y`) if it is a wall, a tree or
+/// iron bars.
 /// C: sp_lev.c:sel_set_wall_property()
+fn sel_set_wall_property(game: &mut Game, x: i16, y: i16, prop: u8) {
+    let cell = game
+        .level
+        .cell_mut(crate::level::Coord { x, y })
+        .expect("isok");
+    if cell.terrain <= Terrain::DrawbridgeWall
+        || cell.terrain == Terrain::Tree
+        || cell.terrain == Terrain::IronBars
+    {
+        cell.doormask |= prop;
+    }
+}
+
+/// C: sp_lev.c:set_wallprop_in_selection()
 unsafe fn set_wallprop_in_selection(state: *mut ffi::lua_State, prop: u8) -> c_int {
     unsafe {
         let argc = ffi::lua_gettop(state);
@@ -2813,19 +2838,235 @@ unsafe fn set_wallprop_in_selection(state: *mut ffi::lua_State, prop: u8) -> c_i
         };
         let game = game(state);
         for (x, y) in sel {
-            let cell = game
-                .level
-                .cell_mut(crate::level::Coord { x, y })
-                .expect("isok");
-            if cell.terrain <= Terrain::DrawbridgeWall
-                || cell.terrain == Terrain::Tree
-                || cell.terrain == Terrain::IronBars
-            {
-                cell.doormask |= prop;
-            }
+            sel_set_wall_property(game, x, y, prop);
         }
     }
     0
+}
+
+/// Sets a wall property (undiggable or not passable) in a rectangle,
+/// by default the map being placed with a border of one.
+/// C: sp_lev.c:lspo_wall_property()
+unsafe extern "C" fn lspo_wall_property(state: *mut ffi::lua_State) -> c_int {
+    const WPROPS: [*const std::ffi::c_char; 3] = [
+        c"nondiggable".as_ptr(),
+        c"nonpasswall".as_ptr(),
+        std::ptr::null(),
+    ];
+    const WPROP2I: [u8; 2] = [crate::level::W_NONDIGGABLE, crate::level::W_NONPASSWALL];
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        lcheck_param_table(state);
+        // C: sp_lev.c:get_table_coords_or_region()
+        let (mut dx1, mut dy1, mut dx2, mut dy2) = (
+            table_int(state, c"x1", -1),
+            table_int(state, c"y1", -1),
+            table_int(state, c"x2", -1),
+            table_int(state, c"y2", -1),
+        );
+        if (dx1, dy1, dx2, dy2) == (-1, -1, -1, -1) {
+            [dx1, dy1, dx2, dy2] = table_region(state, c"region", false).expect("required");
+        }
+        let wprop = WPROP2I[table_option(state, c"property", c"nondiggable", &WPROPS) as usize];
+        let game = game(state);
+        if dx1 == -1 {
+            dx1 = game.xstart - 1;
+        }
+        if dy1 == -1 {
+            dy1 = game.ystart - 1;
+        }
+        if dx2 == -1 {
+            dx2 = game.xstart + game.xsize + 1;
+        }
+        if dy2 == -1 {
+            dy2 = game.ystart + game.ysize + 1;
+        }
+        get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
+        get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
+        set_wall_property(game, dx1, dy1, dx2, dy2, wprop);
+        0
+    })
+}
+
+/// C: sp_lev.c:set_wall_property()
+fn set_wall_property(game: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16, prop: u8) {
+    let (x1, x2) = (x1.max(1), x2.min(crate::level::COLNO as i16 - 1));
+    let (y1, y2) = (y1.max(0), y2.min(crate::level::ROWNO as i16 - 1));
+    for y in y1..=y2 {
+        for x in x1..=x2 {
+            sel_set_wall_property(game, x, y, prop);
+        }
+    }
+}
+
+/// Joins two rooms' doors by a corridor, or with no source room makes the
+/// level's random corridors.
+/// C: sp_lev.c:lspo_corridor()
+unsafe extern "C" fn lspo_corridor(state: *mut ffi::lua_State) -> c_int {
+    const WALLDIRS: [*const std::ffi::c_char; 7] = [
+        c"all".as_ptr(),
+        c"random".as_ptr(),
+        c"north".as_ptr(),
+        c"west".as_ptr(),
+        c"east".as_ptr(),
+        c"south".as_ptr(),
+        std::ptr::null(),
+    ];
+    const WALLDIRS2I: [i32; 6] = [W_ANY, W_RANDOM, W_NORTH, W_WEST, W_EAST, W_SOUTH];
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        lcheck_param_table(state);
+        // C get_table_int(): required.
+        let required = |name: &CStr| {
+            ffi::lua_getfield(state, 1, name.as_ptr());
+            let v = ffi::luaL_checkinteger(state, -1) as i32;
+            ffi::lua_settop(state, -2);
+            v
+        };
+        let src_room = required(c"srcroom");
+        let src_door = required(c"srcdoor");
+        let src_wall = WALLDIRS2I[table_option(state, c"srcwall", c"all", &WALLDIRS) as usize];
+        let dest_room = required(c"destroom");
+        let dest_door = required(c"destdoor");
+        let dest_wall = WALLDIRS2I[table_option(state, c"destwall", c"all", &WALLDIRS) as usize];
+        create_corridor(
+            game(state),
+            (src_room, src_door, src_wall),
+            (dest_room, dest_door, dest_wall),
+        );
+        0
+    })
+}
+
+/// Digs a corridor from the `door`th door in `wall` of room `room` of the
+/// source to that of the destination; each is (room, door, wall).
+/// C: sp_lev.c:create_corridor()
+fn create_corridor(game: &mut Game, src: (i32, i32, i32), dest: (i32, i32, i32)) {
+    if src.0 == -1 {
+        game.makecorridors();
+        return;
+    }
+    // C reports a random wall with impossible().
+    if [W_ANY, W_RANDOM].contains(&src.2) || [W_ANY, W_RANDOM].contains(&dest.2) {
+        return;
+    }
+    let Some(mut org) = search_door(game, src.0 as usize, src.2, src.1) else {
+        return;
+    };
+    if dest.0 == -1 {
+        return;
+    }
+    let Some(mut dst) = search_door(game, dest.0 as usize, dest.2, dest.1) else {
+        return;
+    };
+    // Just outside each door.
+    let step = |c: &mut crate::level::Coord, wall: i32| match wall {
+        W_NORTH => c.y -= 1,
+        W_SOUTH => c.y += 1,
+        W_WEST => c.x -= 1,
+        W_EAST => c.x += 1,
+        _ => {}
+    };
+    step(&mut org, src.2);
+    step(&mut dst, dest.2);
+    let mut level = std::mem::take(&mut game.level);
+    let mut rng = std::mem::replace(&mut game.rng, crate::rng::GameRng::new(0, 0));
+    level.dig_corridor(
+        org,
+        dst,
+        false,
+        Terrain::Corridor,
+        Terrain::Stone,
+        &mut rng,
+        game,
+    );
+    game.level = level;
+    game.rng = rng;
+}
+
+/// The `cnt`th door (from 0) in wall `wall` of room `room`.
+/// C: sp_lev.c:search_door()
+fn search_door(game: &Game, room: usize, wall: i32, mut cnt: i32) -> Option<crate::level::Coord> {
+    let r = &game.level.rooms[room];
+    let (dx, dy, mut xx, mut yy) = match wall {
+        W_SOUTH => (1, 0, r.lx, r.hy + 1),
+        W_NORTH => (1, 0, r.lx, r.ly - 1),
+        W_EAST => (0, 1, r.hx + 1, r.ly),
+        W_WEST => (0, 1, r.lx - 1, r.ly),
+        _ => panic!("search_door: Bad wall!"),
+    };
+    while xx <= r.hx + 1 && yy <= r.hy + 1 {
+        let t = game
+            .level
+            .cell(crate::level::Coord { x: xx, y: yy })
+            .expect("by the room")
+            .terrain;
+        if t == Terrain::Door || t == Terrain::SecretDoor {
+            if cnt <= 0 {
+                return Some(crate::level::Coord { x: xx, y: yy });
+            }
+            cnt -= 1;
+        }
+        xx += dx;
+        yy += dy;
+    }
+    None
+}
+
+/// Makes a grave, with an epitaph if given or a random one.
+/// C: sp_lev.c:lspo_grave()
+unsafe extern "C" fn lspo_grave(state: *mut ffi::lua_State) -> c_int {
+    super::guard(state, || unsafe {
+        let argc = ffi::lua_gettop(state);
+        game(state).des_coder();
+        let (x, y, txt);
+        if argc == 3 {
+            x = ffi::luaL_checkinteger(state, 1) as i16;
+            y = ffi::luaL_checkinteger(state, 2) as i16;
+            txt = Some(
+                CStr::from_ptr(ffi::luaL_checklstring(state, 3, std::ptr::null_mut()))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        } else {
+            lcheck_param_table(state);
+            (x, y) = table_xy_or_coord(state);
+            txt = table_str_opt(state, c"text").map(|t| String::from_utf8_lossy(&t).into_owned());
+        }
+        let game = game(state);
+        let croom = coder_croom(game);
+        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        if crate::teleport::isok(x, y) && game.t_at(crate::level::Coord { x, y }).is_none() {
+            game.level
+                .cell_mut(crate::level::Coord { x, y })
+                .expect("isok")
+                .terrain = Terrain::Grave;
+            game.make_grave(x, y, txt.as_deref());
+        }
+        0
+    })
+}
+
+/// Kelp, gold and gems as `mineralize()` places them, with its chances
+/// given or C's defaults (-1).
+/// C: sp_lev.c:lspo_mineralize()
+unsafe extern "C" fn lspo_mineralize(state: *mut ffi::lua_State) -> c_int {
+    super::guard(state, || unsafe {
+        game(state).des_coder();
+        lcheck_param_table(state);
+        let gem_prob = table_int(state, c"gem_prob", -1);
+        let gold_prob = table_int(state, c"gold_prob", -1);
+        let kelp_moat = table_int(state, c"kelp_moat", -1);
+        let kelp_pool = table_int(state, c"kelp_pool", -1);
+        game(state).mineralize(
+            i32::from(kelp_pool),
+            i32::from(kelp_moat),
+            i32::from(gold_prob),
+            i32::from(gem_prob),
+            true,
+        );
+        0
+    })
 }
 
 /// C: sp_lev.c:lspo_non_diggable()
@@ -3133,6 +3374,7 @@ unsafe extern "C" fn lspo_ladder(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: sp_lev.c:l_create_stairway()
+/// C: sp_lev.c:set_ok_location_func()
 unsafe fn l_create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_int {
     const STAIRDIRS: [*const std::ffi::c_char; 3] =
         [c"down".as_ptr(), c"up".as_ptr(), std::ptr::null()];
@@ -3814,6 +4056,22 @@ pub(super) unsafe fn l_register_des(state: *mut ffi::lua_State, game: *mut Game)
         ffi::luaL_Reg {
             name: c"non_diggable".as_ptr(),
             func: Some(lspo_non_diggable),
+        },
+        ffi::luaL_Reg {
+            name: c"wall_property".as_ptr(),
+            func: Some(lspo_wall_property),
+        },
+        ffi::luaL_Reg {
+            name: c"corridor".as_ptr(),
+            func: Some(lspo_corridor),
+        },
+        ffi::luaL_Reg {
+            name: c"grave".as_ptr(),
+            func: Some(lspo_grave),
+        },
+        ffi::luaL_Reg {
+            name: c"mineralize".as_ptr(),
+            func: Some(lspo_mineralize),
         },
         ffi::luaL_Reg {
             name: c"non_passwall".as_ptr(),

@@ -463,11 +463,17 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
     1
 }
 
-/// Converts script coordinates to map ones; there is no level script's
-/// room (C `gc.coder`) yet.
+/// Converts coordinates relative to the room whose contents are being made,
+/// or else to the map being placed, to map ones.
 /// C: sp_lev.c:cvt_to_abscoord()
-fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    (x + game.xstart, y + game.ystart)
+pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
+    match game.sp_coder.as_ref().and(game.current_room) {
+        Some(croom) => {
+            let room = game.level.room(croom);
+            (x + room.lx, y + room.ly)
+        }
+        None => (x + game.xstart, y + game.ystart),
+    }
 }
 
 /// C: nhlobj.c:l_obj_at()
