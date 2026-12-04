@@ -349,6 +349,67 @@ impl Selection {
         }
     }
 
+    /// Adds the area around (`x`, `y`) that `check` accepts, flooding in
+    /// the cardinal directions and, with `diagonals`, the diagonal ones.
+    /// C: selvar.c:selection_floodfill()
+    pub(crate) fn floodfill(
+        &mut self,
+        game: &Game,
+        x: i16,
+        y: i16,
+        diagonals: bool,
+        check: impl Fn(&Game, i16, i16) -> bool,
+    ) {
+        let mut tmp = Selection::default();
+        let mut stack = vec![(x, y)];
+        while let Some((x, y)) = stack.pop() {
+            if crate::teleport::isok(x, y) {
+                self.set(x, y, true);
+                tmp.set(x, y, true);
+            }
+            let mut dirs = vec![(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)];
+            if diagonals {
+                dirs.extend([
+                    (x + 1, y + 1),
+                    (x - 1, y - 1),
+                    (x - 1, y + 1),
+                    (x + 1, y - 1),
+                ]);
+            }
+            for (mx, my) in dirs {
+                if crate::teleport::isok(mx, my)
+                    && check(game, mx, my)
+                    && !tmp.get(mx, my)
+                    && !stack.contains(&(mx, my))
+                {
+                    stack.push((mx, my));
+                }
+            }
+        }
+    }
+
+    /// A random point of the selection, removed with `removeit`.
+    /// C: selvar.c:selection_rndcoord()
+    pub(crate) fn rndcoord(
+        &mut self,
+        rng: &mut crate::rng::GameRng,
+        removeit: bool,
+    ) -> Option<(i16, i16)> {
+        let bounds = self.getbounds();
+        let points: Vec<(i16, i16)> = (bounds.lx..=bounds.hx)
+            .flat_map(|x| (bounds.ly..=bounds.hy).map(move |y| (x, y)))
+            .filter(|&(x, y)| self.get(x, y))
+            .collect();
+        if points.is_empty() {
+            return None;
+        }
+        let (x, y) = points[rng.rn2(points.len() as i32) as usize];
+        if removeit {
+            self.set(x, y, false);
+        }
+        Some((x, y))
+    }
+
     /// C: selvar.c:selection_not()
     fn not(&mut self) {
         for x in 0..COLNO as i16 {
@@ -752,32 +813,7 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
                         .terrain
                         == under
                 };
-                let mut tmp = Selection::default();
-                let mut stack = vec![(x, y)];
-                while let Some((x, y)) = stack.pop() {
-                    if crate::teleport::isok(x, y) {
-                        s.set(x, y, true);
-                        tmp.set(x, y, true);
-                    }
-                    let mut dirs = vec![(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)];
-                    if diagonals {
-                        dirs.extend([
-                            (x + 1, y + 1),
-                            (x - 1, y - 1),
-                            (x - 1, y + 1),
-                            (x + 1, y - 1),
-                        ]);
-                    }
-                    for (mx, my) in dirs {
-                        if crate::teleport::isok(mx, my)
-                            && check(game, mx, my)
-                            && !tmp.get(mx, my)
-                            && !stack.contains(&(mx, my))
-                        {
-                            stack.push((mx, my));
-                        }
-                    }
-                }
+                s.floodfill(game, x, y, diagonals, check);
             }
             push(state, game, s);
         }
@@ -1184,21 +1220,9 @@ unsafe extern "C" fn selection_rndcoord(state: *mut ffi::lua_State) -> c_int {
             let slot = check(state, 1);
             let remove = ffi::lua_gettop(state) >= 2 && ffi::luaL_checkinteger(state, 2) != 0;
             let game = game(state);
-            let bounds = sel(game, slot).getbounds();
-            let points: Vec<(i16, i16)> = (bounds.lx..=bounds.hx)
-                .flat_map(|x| (bounds.ly..=bounds.hy).map(move |y| (x, y)))
-                .filter(|&(x, y)| sel(game, slot).get(x, y))
-                .collect();
-            let selected = if points.is_empty() {
-                None
-            } else {
-                Some(points[game.rng.rn2(points.len() as i32) as usize])
-            };
-            if let Some((x, y)) = selected
-                && remove
-            {
-                sel(game, slot).set(x, y, false);
-            }
+            let mut picked = sel(game, slot).clone();
+            let selected = picked.rndcoord(&mut game.rng, remove);
+            *sel(game, slot) = picked;
             let (x, y) = match selected {
                 Some((x, y)) => cvt_to_relcoord(game, x, y),
                 None => (-1, -1),

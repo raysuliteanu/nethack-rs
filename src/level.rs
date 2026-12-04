@@ -1422,10 +1422,8 @@ impl crate::game::Game {
             cell.lit = true;
         }
         if was_ice && new != Terrain::Ice {
-            assert!(
-                self.level.obj_at[x as usize * ROWNO + y as usize].is_none(),
-                "obj_ice_effects() is not ported yet"
-            );
+            // Frozen corpses resume rotting; no more ice to melt away.
+            self.obj_ice_effects(x, y, true);
             self.spot_stop_timers(x, y, crate::timeout::MELT_ICE_AWAY);
         }
         if (old == Terrain::Fountain) != (new == Terrain::Fountain)

@@ -1517,6 +1517,26 @@ impl Game {
                 && cell.doormask & DB_UNDER == DB_ICE)
     }
 
+    /// Adjusts the rot timers of the objects at (`x`, `y`), and of those
+    /// buried there with `do_buried`, for the ice there coming or going.
+    /// C: mkobj.c:obj_ice_effects()
+    pub fn obj_ice_effects(&mut self, x: i16, y: i16, do_buried: bool) {
+        let here = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        for otmp in self.objs.nexthere_chain(here) {
+            if self.objs.get(otmp).timed != 0 {
+                self.obj_timer_checks(otmp, x, y, 0);
+            }
+        }
+        if do_buried {
+            for otmp in self.objs.nobj_chain(self.level.buriedobjlist) {
+                let o = self.objs.get(otmp);
+                if (o.ox, o.oy) == (x, y) && o.timed != 0 {
+                    self.obj_timer_checks(otmp, x, y, 0);
+                }
+            }
+        }
+    }
+
     /// Slows a corpse's rot or revival while it lies on ice, and undoes
     /// that when it leaves (or when `force` is negative).
     /// C: mkobj.c:obj_timer_checks()

@@ -6,7 +6,9 @@ use std::path::Path;
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::lua::LuaEngine;
+use crate::lua::selection::Selection;
 use crate::mklev::LevelGenerationError;
+use crate::tables::ids::{HOLE, MAGIC_PORTAL, TRAPDOOR, VIBRATING_SQUARE};
 
 /// C `struct sp_coder` and the file-level state `sp_lev.c` keeps with it
 /// while a level script runs.
@@ -109,9 +111,7 @@ impl Game {
         self.link_doors_rooms();
         self.remove_boundary_syms();
         if self.des_coder().check_inaccessibles {
-            return Err(LevelGenerationError::Unsupported(
-                "ensure_way_out() is not ported yet",
-            ));
+            self.ensure_way_out();
         }
         self.map_cleanup();
         if !self.level.corrmaze {
@@ -937,6 +937,116 @@ impl Game {
         }
     }
 
+    /// Makes sure every accessible spot of the level connects to its
+    /// stairs or an unremovable way down, adding secret doors, holes or
+    /// escape items where it does not.
+    /// C: sp_lev.c:ensure_way_out()
+    fn ensure_way_out(&mut self) {
+        let mut ov = Selection::default();
+        let uz = self.hero.level;
+        let stairs: Vec<Coord> = self
+            .level
+            .stairs
+            .iter()
+            .filter(|s| s.destination.dungeon == uz.dungeon)
+            .map(|s| s.position)
+            .collect();
+        for Coord { x, y } in stairs {
+            ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+        }
+        let traps: Vec<(Coord, i32)> = self
+            .level
+            .traps
+            .iter()
+            .map(|t| (t.position, i32::from(t.ttyp)))
+            .collect();
+        for (Coord { x, y }, ttyp) in traps {
+            // C: trap.h:undestroyable_trap()
+            let undestroyable = ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE;
+            if (undestroyable || crate::trap::is_hole(ttyp)) && !ov.get(x, y) {
+                ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+            }
+        }
+        // One unconnected area at a time, until none is left.
+        'again: loop {
+            for x in 1..COLNO as i16 {
+                for y in 0..ROWNO as i16 {
+                    if self.level_typ(x, y) >= Terrain::Door && !ov.get(x, y) {
+                        if self.generate_way_out_method(x, y, &ov) {
+                            ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+                        }
+                        continue 'again;
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    /// Connects the area around (`nx`, `ny`), apart from `ov`, by a
+    /// secret door, a hole or trap door, or an escape item; false if
+    /// none could be made.
+    /// C: sp_lev.c:generate_way_out_method()
+    fn generate_way_out_method(&mut self, nx: i16, ny: i16, ov: &Selection) -> bool {
+        use crate::tables::ids::{
+            DWARVISH_MATTOCK, PICK_AXE, RIN_TELEPORTATION, SCR_TELEPORTATION, WAN_DIGGING,
+            WAN_TELEPORTATION,
+        };
+        const ESCAPEITEMS: [i16; 6] = [
+            PICK_AXE,
+            DWARVISH_MATTOCK,
+            WAN_DIGGING,
+            WAN_TELEPORTATION,
+            SCR_TELEPORTATION,
+            RIN_TELEPORTATION,
+        ];
+        let isok = crate::teleport::isok;
+        let mut ov2 = Selection::default();
+        ov2.floodfill(self, nx, ny, true, floodfillchk_match_accessible);
+        let mut ov3 = ov2.clone();
+        // Try to make a secret door.
+        while let Some((x, y)) = ov3.rndcoord(&mut self.rng, true) {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (wx, wy) = (x + dx, y + dy);
+                let (bx, by) = (x + 2 * dx, y + 2 * dy);
+                if isok(wx, wy)
+                    && !ov.get(wx, wy)
+                    && self.level_typ(wx, wy).is_wall()
+                    && isok(bx, by)
+                    && ov.get(bx, by)
+                    && self.level_typ(bx, by) >= Terrain::Door
+                {
+                    self.level
+                        .cell_mut(Coord { x: wx, y: wy })
+                        .expect("isok")
+                        .terrain = Terrain::SecretDoor;
+                    return true;
+                }
+            }
+        }
+        // Try to make a hole or a trap door.
+        if self.can_fall_thru(self.hero.level) {
+            let mut ov3 = ov2.clone();
+            while let Some((x, y)) = ov3.rndcoord(&mut self.rng, true) {
+                let typ = if self.rng.rn2(2) != 0 { HOLE } else { TRAPDOOR };
+                if self.maketrap(Coord { x, y }, typ).is_some() {
+                    return true;
+                }
+            }
+        }
+        // Make one of the escape items.
+        if let Some((x, y)) = ov2.rndcoord(&mut self.rng, false) {
+            let otyp = ESCAPEITEMS[self.rng.rn2(ESCAPEITEMS.len() as i32) as usize];
+            self.mksobj_at(otyp, x, y, true, false);
+            return true;
+        }
+        false
+    }
+
+    fn level_typ(&self, x: i16, y: i16) -> Terrain {
+        self.level.cell(Coord { x, y }).expect("on the map").terrain
+    }
+
     /// Wallifies Baalzebub's lair, a level-sized beetle whose legs are
     /// walls in solid rock that ordinary wallification would remove.
     /// C: mkmaze.c:baalz_fixup()
@@ -1164,4 +1274,11 @@ impl Game {
         }
         Ok(())
     }
+}
+
+/// C: sp_lev.c:floodfillchk_match_accessible()
+fn floodfillchk_match_accessible(game: &Game, x: i16, y: i16) -> bool {
+    let typ = game.level.cell(Coord { x, y }).expect("isok").terrain;
+    // C macro: rm.h:ACCESSIBLE()
+    typ >= Terrain::Door || typ == Terrain::SecretDoor || typ == Terrain::SecretCorridor
 }

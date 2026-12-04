@@ -135,6 +135,40 @@ impl Game {
             .any(|o| self.objs.get(o).otyp == otyp)
     }
 
+    /// `onscary()` for a monster not made yet, from its species alone.
+    /// C: teleport.c:goodpos_onscary()
+    fn goodpos_onscary(&self, x: i16, y: i16, mptr: i16) -> bool {
+        use crate::tables::ids::PM_MINOTAUR;
+        let m = &self.monsters[mptr as usize];
+        if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpstat() {
+            return false;
+        }
+        if self.terrain(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
+            return true;
+        }
+        if self.sobj_at(SCR_SCARE_MONSTER, x, y) {
+            return true;
+        }
+        let uz = self.hero.level;
+        if self.topology.in_hell(uz) || self.topology.in_endgame(uz) {
+            return false;
+        }
+        if mptr == PM_MINOTAUR || !m.haseyes() {
+            return false;
+        }
+        self.sengr_at_strict(x, y, "Elbereth")
+    }
+
+    /// C: engrave.c:sengr_at(), strictly.
+    fn sengr_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
+        self.engr_at(x, y).is_some_and(|i| {
+            let ep = &self.level.engravings[i];
+            ep.kind != crate::engrave::HEADSTONE
+                && ep.time <= self.moves
+                && crate::hacklib::strcmpi(ep.actual.as_bytes(), s.as_bytes()) == 0
+        })
+    }
+
     /// Whether monster `mon` is scared away from (`x`, `y`): by a scroll of
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
@@ -181,10 +215,7 @@ impl Game {
         let Some(ep) = self.engr_at(x, y).map(|i| &self.level.engravings[i]) else {
             return false;
         };
-        // C: engrave.c:sengr_at(), strictly.
-        let elbereth = ep.kind != crate::engrave::HEADSTONE
-            && ep.time <= self.moves
-            && crate::hacklib::strcmpi(ep.actual.as_bytes(), b"Elbereth") == 0;
+        let elbereth = self.sengr_at_strict(x, y, "Elbereth");
         let uz = self.hero.level;
         // C vobj_at(): any object here.
         let objects_here = self.level.obj_at[x as usize * ROWNO + y as usize].is_some();
@@ -249,7 +280,13 @@ impl Game {
             if ptr.amorphous() && self.closed_door(x, y) {
                 return true;
             }
-            if checkscary && self.onscary(x, y, mon) {
+            if checkscary
+                && if mon.m_id != 0 {
+                    self.onscary(x, y, mon)
+                } else {
+                    self.goodpos_onscary(x, y, mon.data)
+                }
+            {
                 return false;
             }
         }
