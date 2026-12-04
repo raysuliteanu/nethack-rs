@@ -446,7 +446,7 @@ unsafe fn call_room_contents(
         let game = game(state);
         let previous_room = game.current_room.replace(reference);
         push_mkroom_table(state, game, reference);
-        let status = ffi::lua_pcallk(state, 1, 0, 0, 0, None);
+        let status = super::nhl_pcall(state, 1, 0);
         self::game(state).current_room = previous_room;
         if status != super::LUA_OK {
             return ffi::lua_error(state);
@@ -905,7 +905,7 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                 game.reset_xystart_size();
             } else if has_contents {
                 push_wid_hei_table(state, game.xsize, game.ysize);
-                let status = ffi::lua_pcallk(state, 1, 0, 0, 0, None);
+                let status = super::nhl_pcall(state, 1, 0);
                 if status != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
@@ -1497,7 +1497,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             }
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
                 super::obj::l_obj_push(state, game, otmp);
-                if ffi::lua_pcallk(state, 1, 0, 0, 0, None) != super::LUA_OK {
+                if super::nhl_pcall(state, 1, 0) != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
             } else {
@@ -2188,7 +2188,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 return nhl_error(state, message);
             }
             if m.has_invent & CUSTOM_INVENT != 0 && ffi::lua_type(state, -1) == LUA_TFUNCTION {
-                if ffi::lua_pcallk(state, 0, 0, 0, 0, None) != super::LUA_OK {
+                if super::nhl_pcall(state, 0, 0) != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
                 // C: sp_lev.c:spo_end_moninvent()

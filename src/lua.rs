@@ -37,6 +37,9 @@ mod ffi {
     pub type lua_Unsigned = u64;
     pub type lua_KContext = isize;
     pub type lua_CFunction = Option<unsafe extern "C" fn(*mut lua_State) -> c_int>;
+    pub type lua_Alloc =
+        Option<unsafe extern "C" fn(*mut c_void, *mut c_void, usize, usize) -> *mut c_void>;
+    pub type lua_Hook = Option<unsafe extern "C" fn(*mut lua_State, *mut lua_Debug)>;
     pub type lua_KFunction =
         Option<unsafe extern "C" fn(*mut lua_State, c_int, lua_KContext) -> c_int>;
 
@@ -65,7 +68,9 @@ mod ffi {
     pub const LUA_IDSIZE: usize = 60;
 
     unsafe extern "C" {
-        pub fn luaL_newstate() -> *mut lua_State;
+        pub fn lua_newstate(f: lua_Alloc, ud: *mut c_void) -> *mut lua_State;
+        pub fn lua_getallocf(state: *mut lua_State, ud: *mut *mut c_void) -> lua_Alloc;
+        pub fn lua_sethook(state: *mut lua_State, f: lua_Hook, mask: c_int, count: c_int);
         pub fn luaL_requiref(
             state: *mut lua_State,
             name: *const c_char,
@@ -192,15 +197,162 @@ const LUA_UPVALUE_1: i32 = LUA_REGISTRYINDEX - 1;
 
 struct LuaState {
     pointer: *mut ffi::lua_State,
+    /// The sandbox's limits and counters, which the allocator and the step
+    /// hook reach through the state's allocator data; held here only so
+    /// that they outlive the state, which `drop` closes first.
+    _sandbox: Box<Sandbox>,
+}
+
+/// C `NHL_SB_STEPSIZE`: the step hook runs every this many instructions.
+const NHL_SB_STEPSIZE: u32 = 1000;
+
+/// A Lua state's limits and counters; the original C type is
+/// `nhl_user_data`. Every game state C makes for level generation uses
+/// `{NHL_SB_SAFE, 1 MiB, 0, 1 MiB}`: a megabyte of memory and about a
+/// million instructions for each protected call.
+struct Sandbox {
+    /// C `L`, null while the state is being made.
+    state: *mut ffi::lua_State,
+    /// C `memlimit`: the most memory in use before an allocation fails.
+    memlimit: u32,
+    /// C `steps`: the instructions left, counted down by the hook.
+    steps: u32,
+    /// C `perpcall`: the instructions each protected call may run.
+    perpcall: u32,
+    /// C `statctr`: how often the hook ran in this call.
+    statctr: u32,
+    /// The steps ran out: C longjmps to `nhl_pcall()` and panics there.
+    exceeded: bool,
+}
+
+/// The memory a state has in use, in bytes; `None` while the collector is
+/// stopped internally, when Lua will not say.
+///
+/// Upstream bug UB-021 (docs/upstream-bugs.md): not bug-compatible. C
+/// turns Lua's -1 into a sum over any limit, so an allocation then fails,
+/// but whether a finalizer then needs one depends on when Lua collected,
+/// which depends on C's Lua heap byte for byte.
+/// C: nhlua.c:nhl_getmeminuse()
+unsafe fn nhl_getmeminuse(state: *mut ffi::lua_State) -> Option<u32> {
+    const LUA_GCCOUNT: i32 = 3;
+    const LUA_GCCOUNTB: i32 = 4;
+    unsafe {
+        let kbytes = ffi::lua_gc(state, LUA_GCCOUNT);
+        let bytes = ffi::lua_gc(state, LUA_GCCOUNTB);
+        (kbytes >= 0 && bytes >= 0).then(|| (kbytes * 1024 + bytes) as u32)
+    }
+}
+
+unsafe extern "C" {
+    fn realloc(ptr: *mut std::ffi::c_void, size: usize) -> *mut std::ffi::c_void;
+    fn free(ptr: *mut std::ffi::c_void);
+}
+
+/// The allocator of a sandboxed state: it refuses to grow a state that
+/// already has more than its limit in use, which Lua reports as "not
+/// enough memory".
+/// C: nhlua.c:nhl_alloc()
+unsafe extern "C" fn nhl_alloc(
+    ud: *mut std::ffi::c_void,
+    ptr: *mut std::ffi::c_void,
+    _osize: usize,
+    nsize: usize,
+) -> *mut std::ffi::c_void {
+    unsafe {
+        if nsize == 0 {
+            if !ptr.is_null() {
+                free(ptr);
+            }
+            return std::ptr::null_mut();
+        }
+        let sandbox = ud.cast::<Sandbox>();
+        if !sandbox.is_null()
+            && !(*sandbox).state.is_null()
+            && (*sandbox).memlimit != 0
+            && nhl_getmeminuse((*sandbox).state).is_some_and(|inuse| inuse > (*sandbox).memlimit)
+        {
+            return std::ptr::null_mut();
+        }
+        realloc(ptr, nsize)
+    }
+}
+
+/// Counts down the steps of a protected call. C longjmps out when they run
+/// out and panics; the port raises a Lua error instead, again at every
+/// later hook so that no script `pcall` can carry on, and `nhl_pcall`
+/// panics once the call returns.
+/// C: nhlua.c:nhl_hookfn()
+unsafe extern "C" fn nhl_hookfn(state: *mut ffi::lua_State, _ar: *mut ffi::lua_Debug) {
+    unsafe {
+        let mut ud = std::ptr::null_mut();
+        ffi::lua_getallocf(state, &mut ud);
+        let sandbox = ud.cast::<Sandbox>();
+        if (*sandbox).exceeded || (*sandbox).steps <= NHL_SB_STEPSIZE {
+            (*sandbox).exceeded = true;
+            ffi::lua_pushstring(state, c"Lua time exceeded".as_ptr());
+            ffi::lua_error(state);
+            return;
+        }
+        (*sandbox).steps -= NHL_SB_STEPSIZE;
+        (*sandbox).statctr += 1;
+    }
+}
+
+/// `lua_pcall` with a fresh step budget, as for every protected call C
+/// makes. C also adds a traceback handler, which only changes the error
+/// message's text.
+/// C: nhlua.c:nhl_pcall()
+pub(crate) unsafe fn nhl_pcall(state: *mut ffi::lua_State, nargs: i32, nresults: i32) -> i32 {
+    unsafe {
+        let mut ud = std::ptr::null_mut();
+        ffi::lua_getallocf(state, &mut ud);
+        let sandbox = ud.cast::<Sandbox>();
+        if !sandbox.is_null() && (*sandbox).perpcall != 0 {
+            (*sandbox).steps = (*sandbox).perpcall;
+            (*sandbox).statctr = 0;
+        }
+        let rv = ffi::lua_pcallk(state, nargs, nresults, 0, 0, None);
+        // C panics, as the game state may be corrupt.
+        assert!(
+            sandbox.is_null() || !(*sandbox).exceeded,
+            "Lua time exceeded"
+        );
+        rv
+    }
 }
 
 impl LuaState {
+    /// A state with C's limits for game scripts.
+    /// C: nhlua.c:nhlL_newstate()
     fn new() -> Result<Self, LuaError> {
-        let pointer = unsafe { ffi::luaL_newstate() };
+        const MIB: u32 = 1024 * 1024;
+        let mut sandbox = Box::new(Sandbox {
+            state: std::ptr::null_mut(),
+            memlimit: MIB,
+            steps: 0,
+            perpcall: MIB,
+            statctr: 0,
+            exceeded: false,
+        });
+        let ud: *mut Sandbox = &mut *sandbox;
+        let pointer = unsafe { ffi::lua_newstate(Some(nhl_alloc), ud.cast()) };
         if pointer.is_null() {
             return Err(LuaError::StateCreation);
         }
-        let mut state = Self { pointer };
+        sandbox.state = pointer;
+        const LUA_MASKCOUNT: i32 = 1 << 3;
+        unsafe {
+            ffi::lua_sethook(
+                pointer,
+                Some(nhl_hookfn),
+                LUA_MASKCOUNT,
+                NHL_SB_STEPSIZE as i32,
+            )
+        };
+        let mut state = Self {
+            pointer,
+            _sandbox: sandbox,
+        };
         state.open_safe_libs();
         Ok(state)
     }
@@ -271,7 +423,7 @@ impl LuaState {
         let name_c = c_string(name)?;
         self.reset();
         unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
-        let status = unsafe { ffi::lua_pcallk(self.pointer, 0, 0, 0, 0, None) };
+        let status = unsafe { nhl_pcall(self.pointer, 0, 0) };
         if status != LUA_OK {
             return Err(self.runtime_error(format!("calling Lua global {name}")));
         }
@@ -298,7 +450,7 @@ impl LuaState {
     }
 
     fn call(&mut self) -> Result<(), LuaError> {
-        let status = unsafe { ffi::lua_pcallk(self.pointer, 0, LUA_MULTRET, 0, 0, None) };
+        let status = unsafe { nhl_pcall(self.pointer, 0, LUA_MULTRET) };
         if status != LUA_OK {
             return Err(self.runtime_error("calling Lua chunk".to_owned()));
         }
@@ -1226,6 +1378,61 @@ fn c_string(text: &str) -> Result<CString, LuaError> {
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
+
+    /// A protected call may run about a million instructions; C panics
+    /// beyond that.
+    #[test]
+    #[should_panic(expected = "Lua time exceeded")]
+    fn endless_script_exceeds_its_steps() {
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        let _ = engine.execute("endless", "while true do end");
+    }
+
+    /// A script's own pcall cannot catch running out of steps, as C
+    /// longjmps past it.
+    #[test]
+    #[should_panic(expected = "Lua time exceeded")]
+    fn script_pcall_cannot_absorb_exceeded_steps() {
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        let _ = engine.execute(
+            "absorb",
+            "pcall(function() while true do end end) for i = 1, 10 do end",
+        );
+    }
+
+    /// Each protected call starts with the full budget, so scripts that
+    /// each stay below it run one after another.
+    #[test]
+    fn every_protected_call_gets_its_own_steps() {
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        // About 300,000 instructions each.
+        for _ in 0..5 {
+            engine
+                .execute("busy", "local n = 0 for i = 1, 100000 do n = n + i end")
+                .expect("within the step limit");
+        }
+    }
+
+    /// A state may grow to about a megabyte; then allocations fail and
+    /// the script gets Lua's memory error.
+    #[test]
+    fn memory_limit_fails_allocations() {
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        engine
+            .execute("modest", "t = {} for i = 1, 1000 do t[i] = i end")
+            .expect("well within the memory limit");
+        let error = engine
+            .execute(
+                "greedy",
+                "t = {} for i = 1, 20000 do t[i] = string.rep('x', 100) .. i end",
+            )
+            .expect_err("over the memory limit");
+        assert!(error.to_string().contains("not enough memory"), "{error}");
+    }
 
     #[test]
     fn baseline_data_loads_and_alignment_matches_c_rng() {

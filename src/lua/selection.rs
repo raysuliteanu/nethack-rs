@@ -1255,7 +1255,7 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_pushvalue(state, 2);
                     ffi::lua_pushinteger(state, i64::from(relative.0));
                     ffi::lua_pushinteger(state, i64::from(relative.1));
-                    let status = ffi::lua_pcallk(state, 2, 0, 0, 0, None);
+                    let status = super::nhl_pcall(state, 2, 0);
                     if status != super::LUA_OK {
                         return ffi::lua_error(state);
                     }

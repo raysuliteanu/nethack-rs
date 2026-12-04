@@ -366,6 +366,33 @@ spot, naming the ID, for example:
   `needfill` at 0, and the oracle zeroes C's rooms for each game, as
   `savelev()` does.
 
+### UB-021: a memory-limited Lua state cannot allocate while its collector is stopped
+
+- **Where:** `src/nhlua.c`, `nhl_getmeminuse()` and `nhl_alloc()`.
+- **Bug:** `nhl_getmeminuse()` returns `lua_gc(L, LUA_GCCOUNT) * 1024 +
+  lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` returns -1
+  while the collector is stopped internally (`GCSTPGC`, as while it runs
+  `__gc` finalizers or a full collection), so the sum is -1025, which as
+  `uint32_t` is over any limit, and `nhl_alloc()` refuses every
+  allocation of a limited state then.
+- **Reproduction:** give a table in a level script a `__gc` metamethod
+  that builds a string, and collect it: the finalizer fails with "not
+  enough memory" however little memory is in use.
+- **Symptom:** allocations in finalizers and during full collections fail
+  in every script C runs with a memory limit; Lua turns such a failure in
+  a finalizer into a warning.
+- **Fix:** check `lua_gc()`'s result for -1 (or track the memory in use
+  in `nhl_alloc()` from its sizes, as Lua's own allocator reports them).
+- **Port:** not bug-compatible. Lua needs memory to call a finalizer
+  only when it has no spare call frame then, which depends on when it
+  last collected, which depends on the state's total memory; the port's
+  states hold different natives than C's, so the same script would fail
+  in different places. The port lets allocations through while the
+  collector is stopped (`nhl_getmeminuse()` reports nothing then), as C
+  effectively does whenever a frame is spare: with the bug reproduced,
+  one level in 15,556 (Gehennom, seed 60) lost an `obj` finalizer that C
+  ran; without it, all match.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.
