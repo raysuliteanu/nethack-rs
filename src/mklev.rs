@@ -199,40 +199,18 @@ impl Game {
             // which the port does not keep between levels yet (4.6).
             return Ok(());
         }
-        if rogue_level {
-            return Err(LevelGenerationError::Unsupported("Rogue level"));
-        }
-
         self.in_mklev = true;
-        let mut themes = self.make_rooms(data_dir)?;
-        let game = themes.game_mut();
-        game.level.sort_rooms();
-        game.level.generate_stairs(
-            address,
-            game.topology.dungeons[address.dungeon as usize].num_levels,
-            &mut game.rng,
-        )?;
-        // A branch level needs one more room before it gets a special one.
-        let branchp = game.topology.is_branchlev(address);
-        let mut room_threshold = if branchp.is_some() { 4 } else { 3 };
-        game.makecorridors();
-        game.make_niches();
-        // C's mklev_sanity_check() only reports problems, and only with
-        // sanity checking or the fuzzer on.
-        game.make_vault(&mut room_threshold);
-        game.make_special_room(room_threshold);
-
-        // skip0: the dungeon branch, if this level has one.
-        let prevstairs = game.level.stairs.len();
-        game.place_branch(branchp, 0, 0);
-        // Level 1's up stairs are branch stairs; mark them traversed, as if
-        // the hero had just come down them.
-        if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != prevstairs {
-            game.level.stairs[0].traversed = true;
+        if rogue_level {
+            self.makeroguerooms();
+            self.makerogueghost();
+            // C then runs the dungeon's themed-room post_level_generate if
+            // its Lua state is loaded, which the port does not keep
+            // between levels yet (4.6).
+            return self.makelevel_rooms_rest(address, true);
         }
-        game.fill_rooms()?;
-
-        if game.topology.dungeons[address.dungeon as usize]
+        let mut themes = self.make_rooms(data_dir)?;
+        themes.game_mut().makelevel_rooms_rest(address, false)?;
+        if themes.game_mut().topology.dungeons[address.dungeon as usize]
             .definition
             .theme_rooms
             .is_some()
@@ -242,6 +220,45 @@ impl Game {
         // C then runs any level-entry callbacks Lua code registered, which
         // the game's own scripts do not.
         Ok(())
+    }
+
+    /// The rest of a level of rooms once they are made: stairs, corridors
+    /// and niches (none on the Rogue level), a vault, a special room, the
+    /// dungeon branch, and the rooms' contents.
+    /// C: mklev.c:makelevel()
+    fn makelevel_rooms_rest(
+        &mut self,
+        address: crate::dungeon::LevelAddress,
+        rogue_level: bool,
+    ) -> Result<(), LevelGenerationError> {
+        let game = self;
+        game.level.sort_rooms();
+        game.level.generate_stairs(
+            address,
+            game.topology.dungeons[address.dungeon as usize].num_levels,
+            &mut game.rng,
+        )?;
+        // A branch level needs one more room before it gets a special one.
+        let branchp = game.topology.is_branchlev(address);
+        let mut room_threshold = if branchp.is_some() { 4 } else { 3 };
+        if !rogue_level {
+            game.makecorridors();
+            game.make_niches();
+            // C's mklev_sanity_check() only reports problems, and only
+            // with sanity checking or the fuzzer on.
+            game.make_vault(&mut room_threshold);
+            game.make_special_room(room_threshold);
+        }
+
+        // skip0: the dungeon branch, if this level has one.
+        let prevstairs = game.level.stairs.len();
+        game.place_branch(branchp, 0, 0);
+        // Level 1's up stairs are branch stairs; mark them traversed, as if
+        // the hero had just come down them.
+        if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != prevstairs {
+            game.level.stairs[0].traversed = true;
+        }
+        game.fill_rooms()
     }
 
     /// Fills the ordinary rooms, one of them with the level's bonus items,

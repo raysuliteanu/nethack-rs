@@ -1,0 +1,407 @@
+//! The Rogue level: a 3 by 3 grid of rooms and crossings in the style of
+//! the game Rogue, with the ghost of a Rogue player.
+
+use crate::game::Game;
+use crate::level::{Coord, Terrain};
+use crate::tables::ids::{
+    ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
+    RING_MAIL, TWO_HANDED_SWORD,
+};
+
+const XL_UP: u8 = 1;
+const XL_DOWN: u8 = 2;
+const XL_LEFT: u8 = 4;
+const XL_RIGHT: u8 = 8;
+
+/// C `D_NODOOR`.
+const D_NODOOR: u8 = 0;
+
+/// One section of the grid: a room, or a crossing of corridors where
+/// there is none; the original C type is the anonymous struct of
+/// `gr.r[][]`.
+#[derive(Clone, Copy, Debug, Default)]
+struct RogueSection {
+    real: bool,
+    /// Where the room's floor starts in its section, or the crossing.
+    rlx: i16,
+    rly: i16,
+    /// The room's floor size.
+    dx: i16,
+    dy: i16,
+    /// The `XL_*` directions of corridors still to make.
+    doortable: u8,
+    /// The room's index.
+    nroom: usize,
+}
+
+type Sections = [[RogueSection; 3]; 3];
+
+impl Game {
+    /// Makes a corridor square, now and then a hidden one.
+    /// C: extralev.c:corr()
+    fn corr(&mut self, x: i16, y: i16) {
+        let terrain = if self.rng.rn2(50) != 0 {
+            Terrain::Corridor
+        } else {
+            Terrain::SecretCorridor
+        };
+        self.level
+            .cell_mut(Coord { x, y })
+            .expect("on the map")
+            .terrain = terrain;
+    }
+
+    /// Joins two points by a corridor with one bend in its middle.
+    /// C: extralev.c:roguejoin()
+    fn roguejoin(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horiz: bool) {
+        if horiz {
+            let middle = x1 + self.rng.rn2(i32::from(x2 - x1 + 1)) as i16;
+            for x in x1.min(middle)..=x1.max(middle) {
+                self.corr(x, y1);
+            }
+            for y in y1.min(y2)..=y1.max(y2) {
+                self.corr(middle, y);
+            }
+            for x in middle.min(x2)..=middle.max(x2) {
+                self.corr(x, y2);
+            }
+        } else {
+            let middle = y1 + self.rng.rn2(i32::from(y2 - y1 + 1)) as i16;
+            for y in y1.min(middle)..=y1.max(middle) {
+                self.corr(x1, y);
+            }
+            for x in x1.min(x2)..=x1.max(x2) {
+                self.corr(x, middle);
+            }
+            for y in middle.min(y2)..=middle.max(y2) {
+                self.corr(x2, y);
+            }
+        }
+    }
+
+    /// A doorway in room `nroom`'s wall at `(x, y)`.
+    fn rogue_door(&mut self, x: i16, y: i16, nroom: usize) {
+        // C reports a missing wall with impossible().
+        let mut level = std::mem::take(&mut self.level);
+        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
+        level.dodoor(nroom, Coord { x, y }, &mut rng, self);
+        self.level = level;
+        self.rng = rng;
+        self.level
+            .cell_mut(Coord { x, y })
+            .expect("on the map")
+            .doormask = D_NODOOR;
+    }
+
+    /// Where a corridor leaves section `(x, y)`: by a doorway in its
+    /// room's wall on the side `side` picks, or from its crossing.
+    fn rogue_end(&mut self, r: &Sections, x: usize, y: usize, wall: (i16, i16)) -> (i16, i16) {
+        let s = r[x][y];
+        let (ox, oy) = (1 + 26 * x as i16, 7 * y as i16);
+        if !s.real {
+            return (s.rlx + ox, s.rly + oy);
+        }
+        let (dx, dy) = wall;
+        let (fx, fy) = (dx + ox, dy + oy);
+        self.rogue_door(fx, fy, s.nroom);
+        (fx, fy)
+    }
+
+    /// Makes the corridor from section `(x, y)` down or right.
+    /// C: extralev.c:roguecorr()
+    fn roguecorr(&mut self, r: &mut Sections, x: usize, y: usize, dir: u8) {
+        if dir == XL_DOWN {
+            r[x][y].doortable &= !XL_DOWN;
+            let (fromx, mut fromy);
+            {
+                let s = r[x][y];
+                let wall = if s.real {
+                    (s.rlx + self.rng.rn2(i32::from(s.dx)) as i16, s.rly + s.dy)
+                } else {
+                    (0, 0)
+                };
+                (fromx, fromy) = self.rogue_end(r, x, y, wall);
+                if s.real {
+                    fromy += 1;
+                }
+            }
+            // C: impossible() for a door from the bottom row.
+            if y >= 2 {
+                return;
+            }
+            let y = y + 1;
+            r[x][y].doortable &= !XL_UP;
+            let s = r[x][y];
+            let wall = if s.real {
+                (s.rlx + self.rng.rn2(i32::from(s.dx)) as i16, s.rly - 1)
+            } else {
+                (0, 0)
+            };
+            let (tox, mut toy) = self.rogue_end(r, x, y, wall);
+            if s.real {
+                toy -= 1;
+            }
+            self.roguejoin(fromx, fromy, tox, toy, false);
+        } else if dir == XL_RIGHT {
+            r[x][y].doortable &= !XL_RIGHT;
+            let (mut fromx, fromy);
+            {
+                let s = r[x][y];
+                let wall = if s.real {
+                    (s.rlx + s.dx, s.rly + self.rng.rn2(i32::from(s.dy)) as i16)
+                } else {
+                    (0, 0)
+                };
+                (fromx, fromy) = self.rogue_end(r, x, y, wall);
+                if s.real {
+                    fromx += 1;
+                }
+            }
+            // C: impossible() for a door from the right column.
+            if x >= 2 {
+                return;
+            }
+            let x = x + 1;
+            r[x][y].doortable &= !XL_LEFT;
+            let s = r[x][y];
+            let wall = if s.real {
+                (s.rlx - 1, s.rly + self.rng.rn2(i32::from(s.dy)) as i16)
+            } else {
+                (0, 0)
+            };
+            let (mut tox, toy) = self.rogue_end(r, x, y, wall);
+            if s.real {
+                tox -= 1;
+            }
+            self.roguejoin(fromx, fromy, tox, toy, true);
+        }
+        // C reports any other direction with impossible().
+    }
+
+    /// Walks the 3 by 3 grid as a maze, marking the corridors to make,
+    /// with a few extra connections. C recurses here, and so does the
+    /// port, so that its draws come in the same order.
+    /// C: extralev.c:miniwalk()
+    fn miniwalk(&mut self, r: &mut Sections, mut x: usize, mut y: usize) {
+        loop {
+            let mut dirs = [0usize; 4];
+            let mut q = 0;
+            let here = r[x][y].doortable;
+            if x > 0 && here & XL_LEFT == 0 && (r[x - 1][y].doortable == 0 || self.rng.rn2(10) == 0)
+            {
+                dirs[q] = 0;
+                q += 1;
+            }
+            if x < 2
+                && here & XL_RIGHT == 0
+                && (r[x + 1][y].doortable == 0 || self.rng.rn2(10) == 0)
+            {
+                dirs[q] = 1;
+                q += 1;
+            }
+            if y > 0 && here & XL_UP == 0 && (r[x][y - 1].doortable == 0 || self.rng.rn2(10) == 0) {
+                dirs[q] = 2;
+                q += 1;
+            }
+            if y < 2 && here & XL_DOWN == 0 && (r[x][y + 1].doortable == 0 || self.rng.rn2(10) == 0)
+            {
+                dirs[q] = 3;
+                q += 1;
+            }
+            if q == 0 {
+                return;
+            }
+            match dirs[self.rng.rn2(q as i32) as usize] {
+                0 => {
+                    r[x][y].doortable |= XL_LEFT;
+                    x -= 1;
+                    r[x][y].doortable |= XL_RIGHT;
+                }
+                1 => {
+                    r[x][y].doortable |= XL_RIGHT;
+                    x += 1;
+                    r[x][y].doortable |= XL_LEFT;
+                }
+                2 => {
+                    r[x][y].doortable |= XL_UP;
+                    y -= 1;
+                    r[x][y].doortable |= XL_DOWN;
+                }
+                _ => {
+                    r[x][y].doortable |= XL_DOWN;
+                    y += 1;
+                    r[x][y].doortable |= XL_UP;
+                }
+            }
+            self.miniwalk(r, x, y);
+        }
+    }
+
+    /// Makes the Rogue level's rooms and corridors: each of the 3 by 3
+    /// sections holds a room or a crossing.
+    /// C: extralev.c:makeroguerooms()
+    // C visits `r[x][y]` row by row, which these index loops keep.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn makeroguerooms(&mut self) {
+        let mut r: Sections = Default::default();
+        let mut nroom = 0;
+        for y in 0..3 {
+            for x in 0..3 {
+                // At least one room: if the first eight are crossings, the
+                // last is a room.
+                let s = &mut r[x][y];
+                let last_row = y == 2;
+                if self.rng.rn2(5) == 0 && (nroom > 0 || (x < 2 && y < 2)) {
+                    s.real = false;
+                    s.rlx = self.rng.rn1(22, 2) as i16;
+                    s.rly = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
+                } else {
+                    s.real = true;
+                    s.dx = self.rng.rn1(22, 2) as i16;
+                    s.dy = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
+                    s.rlx = self.rng.rnd(i32::from(23 - s.dx + 1)) as i16;
+                    s.rly = self
+                        .rng
+                        .rnd(i32::from(if last_row { 5 } else { 4 } - s.dy + 1))
+                        as i16;
+                    nroom += 1;
+                }
+                s.doortable = 0;
+            }
+        }
+        let x = self.rng.rn2(3) as usize;
+        let y = self.rng.rn2(3) as usize;
+        self.miniwalk(&mut r, x, y);
+        let mut nroom = 0;
+        for y in 0..3 {
+            for x in 0..3 {
+                let s = r[x][y];
+                if !s.real {
+                    continue;
+                }
+                r[x][y].nroom = nroom;
+                self.level.smeq[nroom] = nroom;
+                let lowx = 1 + 26 * x as i16 + s.rlx;
+                let lowy = 7 * y as i16 + s.rly;
+                // Lit only above level 10, strictly, but Rogue levels are
+                // always below it.
+                let lit = self.rng.rn2(7) == 0;
+                // Upstream bug UB-020 (docs/upstream-bugs.md): bug-compatible
+                // with C, whose rooms here keep needfill 0, so nothing
+                // fills them.
+                self.level
+                    .add_generated_room(lowx, lowy, lowx + s.dx - 1, lowy + s.dy - 1, lit);
+                nroom += 1;
+            }
+        }
+        // The connecting corridors. C reports a section left unconnected
+        // to its left or above with impossible().
+        for y in 0..3 {
+            for x in 0..3 {
+                if r[x][y].doortable & XL_DOWN != 0 {
+                    self.roguecorr(&mut r, x, y, XL_DOWN);
+                }
+                if r[x][y].doortable & XL_RIGHT != 0 {
+                    self.roguecorr(&mut r, x, y, XL_RIGHT);
+                }
+            }
+        }
+    }
+
+    /// Leaves a sleeping ghost of a Rogue player, with its gear, in a
+    /// random room.
+    /// C: extralev.c:makerogueghost()
+    /// C: do_name.c:roguename()
+    pub(crate) fn makerogueghost(&mut self) {
+        let nroom = self.level.rooms.len();
+        if nroom == 0 {
+            return;
+        }
+        let croom = &self.level.rooms[self.rng.rn2(nroom as i32) as usize];
+        let (lx, hx, ly, hy) = (croom.lx, croom.hx, croom.ly, croom.hy);
+        // C: mkroom.c:somex(), somey()
+        let x = self.rng.rn1(i32::from(hx - lx + 1), i32::from(lx)) as i16;
+        let y = self.rng.rn1(i32::from(hy - ly + 1), i32::from(ly)) as i16;
+        let Some(ghost) = self.makemon(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
+            return;
+        };
+        self.monsts.get_mut(ghost).msleeping = true;
+        // C first takes a name from ROGUEOPTS in the environment; the
+        // port has no such configuration.
+        let name = if self.rng.rn2(3) != 0 {
+            if self.rng.rn2(2) != 0 {
+                "Michael Toy"
+            } else {
+                "Kenneth Arnold"
+            }
+        } else {
+            "Glenn Wichman"
+        };
+        self.christen_monst(ghost, name);
+
+        if self.rng.rn2(4) != 0 {
+            let o = self.mksobj_at(FOOD_RATION, x, y, false, false);
+            let quan = i64::from(self.rng.rnd(7));
+            self.objs.get_mut(o).quan = quan;
+            self.reweigh(o);
+        }
+        let (weapon, spe_of) = if self.rng.rn2(2) != 0 {
+            (MACE, 0)
+        } else {
+            (TWO_HANDED_SWORD, 1)
+        };
+        let o = self.mksobj_at(weapon, x, y, false, false);
+        let spe = if spe_of == 0 {
+            self.rng.rnd(3)
+        } else {
+            self.rng.rnd(5) - 2
+        };
+        self.objs.get_mut(o).spe = spe as i8;
+        self.maybe_curse(o);
+
+        let o = self.mksobj_at(BOW, x, y, false, false);
+        self.objs.get_mut(o).spe = 1;
+        self.maybe_curse(o);
+
+        let o = self.mksobj_at(ARROW, x, y, false, false);
+        self.objs.get_mut(o).spe = 0;
+        let quan = i64::from(self.rng.rn1(10, 25));
+        self.objs.get_mut(o).quan = quan;
+        self.reweigh(o);
+        self.maybe_curse(o);
+
+        let (armor, ring) = if self.rng.rn2(2) != 0 {
+            (RING_MAIL, true)
+        } else {
+            (PLATE_MAIL, false)
+        };
+        let o = self.mksobj_at(armor, x, y, false, false);
+        let spe = if ring {
+            self.rng.rn2(3)
+        } else {
+            self.rng.rnd(5) - 2
+        };
+        self.objs.get_mut(o).spe = spe as i8;
+        if self.rng.rn2(3) == 0 {
+            self.objs.get_mut(o).oerodeproof = true;
+        }
+        self.maybe_curse(o);
+
+        if self.rng.rn2(2) != 0 {
+            let o = self.mksobj_at(FAKE_AMULET_OF_YENDOR, x, y, true, false);
+            self.objs.get_mut(o).known = true;
+        }
+    }
+
+    fn reweigh(&mut self, o: crate::game::ObjectId) {
+        let owt = self.weight(o) as u32;
+        self.objs.get_mut(o).owt = owt;
+    }
+
+    /// Curses `o` three times in four.
+    fn maybe_curse(&mut self, o: crate::game::ObjectId) {
+        if self.rng.rn2(4) != 0 {
+            self.curse(o);
+        }
+    }
+}

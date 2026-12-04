@@ -344,6 +344,28 @@ spot, naming the ID, for example:
   the first call has run, and the oracle zeroes C's `bughack` for each
   game.
 
+### UB-020: the Rogue level's rooms are never filled
+
+- **Where:** `src/mklev.c`, `add_room()` and `do_room_or_subroom()`, as
+  `src/extralev.c`'s `makeroguerooms()` uses them.
+- **Bug:** `fill_ordinary_room()` fills only rooms whose `needfill` is
+  `FILL_NORMAL`, and `makelevel()` counts only those for the bonus
+  items. Themed rooms get `needfill` from the Lua script, but
+  `add_room()` never sets it, so a Rogue room keeps whatever its slot of
+  `svr.rooms[]` held. `savelev()` zeroes the rooms when the hero leaves a
+  level, so in play that is always `FILL_NONE`.
+- **Reproduction:** reach the Rogue level: its rooms have no random
+  objects, gold, traps or monsters beyond the ghost's, which 3.6 put
+  there. In a process that makes levels without `savelev()` in between
+  (such as the oracle), the rooms instead inherit the previous level's
+  values and are filled.
+- **Symptom:** a nearly empty Rogue level.
+- **Fix:** set `needfill = FILL_NORMAL` for the Rogue rooms (or in
+  `add_room()` for ordinary rooms).
+- **Port:** bug-compatible: `Level::add_generated_room()` leaves
+  `needfill` at 0, and the oracle zeroes C's rooms for each game, as
+  `savelev()` does.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

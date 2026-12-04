@@ -545,7 +545,7 @@ impl Level {
     }
 
     /// C: mklev.c:dodoor()
-    fn dodoor(
+    pub(crate) fn dodoor(
         &mut self,
         room_index: usize,
         position: Coord,

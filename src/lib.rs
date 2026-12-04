@@ -8,6 +8,7 @@ pub mod corridor;
 pub mod dungeon;
 pub mod dungeon_init;
 pub mod engrave;
+pub mod extralev;
 pub mod flags;
 pub mod game;
 pub mod hacklib;

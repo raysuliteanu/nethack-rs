@@ -170,6 +170,9 @@ impl Oracle {
             // Baalzebub's lair's fix-up area starts zeroed in a new
             // process (UB-019).
             (*(&raw mut g::gb)).bughack = std::mem::zeroed();
+            // Leaving a level, savelev() zeroes the rooms, whose
+            // needfill add_room() then leaves alone (UB-020).
+            (*(&raw mut g::svr)).rooms = std::mem::zeroed();
             // goto_level() clears the arrival areas before it makes a
             // level, so no earlier level's may restrict rloc().
             (*(&raw mut g::svu)).updest = std::mem::zeroed();
