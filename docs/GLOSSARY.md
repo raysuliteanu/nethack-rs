@@ -36,6 +36,34 @@ Porting, compatibility, and persistence vocabulary lives in
 
 ## Dungeon and topology
 
+`DungeonTopology` describes where levels are and how dungeons connect; it
+does not store their generated maps. A `Dungeon` records its level count
+and entry level, not a collection of `Level` values. For example, the
+Castle's `LevelDefinition` describes where it may go, its `PlacedLevel`
+records where it landed in this run, and `Game::level` holds its map only
+while the Castle is the active level.
+
+```mermaid
+classDiagram
+    Game *-- DungeonTopology : world layout
+    Game *-- Level : active map
+    Game *-- Hero
+    Hero *-- LevelAddress : current level
+    DungeonTopology *-- "0..*" Dungeon : dungeons
+    DungeonTopology *-- "0..*" LevelDefinition : special-level declarations
+    DungeonTopology *-- "0..*" PlacedLevel : placed special levels
+    DungeonTopology *-- "0..*" Branch : connections
+    Dungeon *-- DungeonDefinition : configuration
+    PlacedLevel *-- LevelDefinition : definition
+    PlacedLevel *-- LevelAddress : assigned address
+    Branch *-- "2" LevelAddress : endpoints
+    LevelAddress ..> Dungeon : identifies by index
+    class LevelAddress {
+        dungeon: i16
+        level: i16
+    }
+```
+
 - **Dungeon (`Dungeon`)** — A named sequence of levels, such as the Dungeons
   of Doom or Gnomish Mines, with its own size, entry point, depth, and flags.
 - **Dungeon Topology (`DungeonTopology`)** — The initialized world graph:
