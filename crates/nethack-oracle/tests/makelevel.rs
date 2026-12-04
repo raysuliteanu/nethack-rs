@@ -215,6 +215,36 @@ fn assert_level_matches_c_as(
         list
     };
     assert_eq!(c_damage, rust.level.damagelist, "{context}: shop damage");
+    // SAFETY: the C bubble list is well formed.
+    let c_bubbles = unsafe {
+        let mut list = Vec::new();
+        let mut b = (*(&raw const g::svb)).bbubbles;
+        while !b.is_null() {
+            let x = &*b;
+            list.push(nethack_rs::level::Bubble {
+                x: x.x,
+                y: x.y,
+                dx: x.dx,
+                dy: x.dy,
+                bm: x.bm,
+            });
+            b = x.next;
+        }
+        list
+    };
+    assert_eq!(c_bubbles, rust.level.bubbles, "{context}: bubbles");
+    if !c_bubbles.is_empty() {
+        // SAFETY: plain C globals.
+        let c_area = unsafe {
+            [
+                (*(&raw const g::svx)).xmin as i16,
+                (*(&raw const g::svy)).ymin as i16,
+                (*(&raw const g::svx)).xmax as i16,
+                (*(&raw const g::svy)).ymax as i16,
+            ]
+        };
+        assert_eq!(c_area, rust.level.bubble_area, "{context}: bubble area");
+    }
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, rust.timers, "{context}: timers");
     assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");

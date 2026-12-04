@@ -356,6 +356,24 @@ pub struct Stairway {
     pub traversed: bool,
 }
 
+/// C `MAX_BMASK`: the most rows a bubble has.
+pub const MAX_BMASK: usize = 4;
+
+/// A bubble of air in the Plane of Water, or a cloud in the Plane of
+/// Air; the original C type is `struct bubble`. Bubbles hold nothing
+/// while a level is made, so C's `cons` has no counterpart yet.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Bubble {
+    /// The upper left corner.
+    pub x: i16,
+    pub y: i16,
+    /// The general direction it moves in.
+    pub dx: i8,
+    pub dy: i8,
+    /// Its width, height, then a bit mask for each row.
+    pub bm: [u8; MAX_BMASK + 2],
+}
+
 /// Damage a shopkeeper will repair; the original C type is
 /// `struct damage`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -432,6 +450,12 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// C `svb.bbubbles` to `ge.ebubbles`: the bubbles of the Plane of
+    /// Water, or the clouds of the Plane of Air, in list order.
+    pub bubbles: Vec<Bubble>,
+    /// C `svx.xmin`, `svy.ymin`, `svx.xmax`, `svy.ymax`: the area the
+    /// bubbles move in, with a border of one.
+    pub bubble_area: [i16; 4],
     /// C `svl.level.damagelist`: repairs a shopkeeper will make, newest
     /// first.
     pub damagelist: Vec<Damage>,
@@ -516,6 +540,8 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            bubbles: Vec::new(),
+            bubble_area: [0; 4],
             damagelist: Vec::new(),
             bughack: None,
             invocation_pos: None,

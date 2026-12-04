@@ -2,7 +2,7 @@
 
 use crate::game::Game;
 use crate::game::MonsterId;
-use crate::level::{Coord, Terrain};
+use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::tables::ids::{
     BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
     K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
@@ -597,5 +597,192 @@ impl Game {
             }
         }
         self.ransacked = false;
+    }
+}
+
+/// C `mk_bubble()`'s `bmask[]`: each bubble's width, height and row bit
+/// masks, shaped for a terminal's tall characters.
+const BUBBLE_MASKS: [&[u8]; 7] = [
+    &[2, 1, 0x3],
+    &[3, 2, 0x7, 0x7],
+    &[4, 3, 0x6, 0xf, 0x6],
+    &[5, 3, 0xe, 0x1f, 0xe],
+    &[6, 4, 0x1e, 0x3f, 0x3f, 0x1e],
+    &[7, 4, 0x3e, 0x7f, 0x7f, 0x3e],
+    &[8, 4, 0x7e, 0xff, 0xff, 0x7e],
+];
+
+impl Game {
+    /// C `gbxmin`, `gbymin`, `gbxmax`, `gbymax`: where bubbles may be.
+    fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
+        let [xmin, ymin, xmax, ymax] = self.level.bubble_area;
+        (xmin + 1, ymin + 1, xmax - 1, ymax - 1)
+    }
+
+    /// Fills the Plane of Water or Air: the stone left by the level
+    /// script becomes water or air, with bubbles or clouds spread over
+    /// it. C also makes the whole level remembered as water or air,
+    /// which the port's missing display memory has no place for.
+    /// C: mkmaze.c:setup_waterlevel()
+    pub(crate) fn setup_waterlevel(&mut self) {
+        let water = self.topology.is_named(self.hero.level, "water");
+        assert!(
+            water || self.topology.is_named(self.hero.level, "air"),
+            "setup_waterlevel(): neither 'Water' nor 'Air'"
+        );
+        let xmax = 78.min(COLNO as i16 - 2);
+        let ymax = 20.min(ROWNO as i16 - 1);
+        self.level.bubble_area = [3, 1, xmax, ymax];
+        let typ = if water { Terrain::Water } else { Terrain::Air };
+        for x in 1..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                if cell.terrain == Terrain::Stone {
+                    cell.terrain = typ;
+                }
+            }
+        }
+        let (xskip, yskip) = if water {
+            (10 + self.rng.rn2(10), 4 + self.rng.rn2(4))
+        } else {
+            (6 + self.rng.rn2(4), 3 + self.rng.rn2(3))
+        };
+        let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
+        let mut x = bxmin;
+        while x <= bxmax {
+            let mut y = bymin;
+            while y <= bymax {
+                let n = self.rng.rn2(7) as usize;
+                self.mk_bubble(x, y, n);
+                y += yskip as i16;
+            }
+            x += xskip as i16;
+        }
+    }
+
+    /// Adds bubble shape `n` at (`x`, `y`), kept inside the bubbles' area.
+    /// C: mkmaze.c:mk_bubble()
+    fn mk_bubble(&mut self, mut x: i16, mut y: i16, n: usize) {
+        let (_, _, bxmax, bymax) = self.bubble_bounds();
+        if x >= bxmax || y >= bymax {
+            return;
+        }
+        let mask = BUBBLE_MASKS[n];
+        let (w, h) = (i16::from(mask[0]), i16::from(mask[1]));
+        if x + w - 1 > bxmax {
+            x = bxmax - w + 1;
+        }
+        if y + h - 1 > bymax {
+            y = bymax - h + 1;
+        }
+        let dx = (1 - self.rng.rn2(3)) as i8;
+        let dy = (1 - self.rng.rn2(3)) as i8;
+        let mut bm = [0; crate::level::MAX_BMASK + 2];
+        bm[..mask.len()].copy_from_slice(mask);
+        self.level
+            .bubbles
+            .push(crate::level::Bubble { x, y, dx, dy, bm });
+        let index = self.level.bubbles.len() - 1;
+        self.mv_bubble(index, 0, 0, true);
+    }
+
+    /// Moves bubble `index` by (`dx`, `dy`), bouncing off the area's
+    /// borders, and draws it. Bubbles carry nothing yet, and C's vision
+    /// updates have no counterpart while a level is made.
+    /// C: mkmaze.c:mv_bubble()
+    fn mv_bubble(&mut self, index: usize, mut dx: i16, mut dy: i16, ini: bool) {
+        let water = self.topology.is_named(self.hero.level, "water");
+        let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
+        let mut colli = 0;
+        // Clouds move slowly.
+        if water || self.rng.rn2(6) == 0 {
+            if !(-1..=1).contains(&dx) || !(-1..=1).contains(&dy) {
+                dx = dx.signum();
+                dy = dy.signum();
+            }
+            let b = &mut self.level.bubbles[index];
+            let (w, h) = (i16::from(b.bm[0]), i16::from(b.bm[1]));
+            // Colliding with the borders: 1 horizontal, 2 vertical.
+            if b.x <= bxmin {
+                colli |= 2;
+            }
+            if b.y <= bymin {
+                colli |= 1;
+            }
+            if b.x + w > bxmax {
+                colli |= 2;
+            }
+            if b.y + h > bymax {
+                colli |= 1;
+            }
+            // C reports a bubble beyond the borders with pline().
+            b.x = b.x.max(bxmin);
+            b.y = b.y.max(bymin);
+            if b.x + w - 1 > bxmax {
+                b.x = bxmax - w + 1;
+            }
+            if b.y + h - 1 > bymax {
+                b.y = bymax - h + 1;
+            }
+            // Bounce rather than move off the border.
+            if b.x == bxmin && dx < 0 {
+                dx = -dx;
+            }
+            if b.x + w - 1 == bxmax && dx > 0 {
+                dx = -dx;
+            }
+            if b.y == bymin && dy < 0 {
+                dy = -dy;
+            }
+            if b.y + h - 1 == bymax && dy > 0 {
+                dy = -dy;
+            }
+            b.x += dx;
+            b.y += dy;
+        }
+        let b = self.level.bubbles[index];
+        for i in 0..i16::from(b.bm[0]) {
+            for j in 0..i16::from(b.bm[1]) {
+                if b.bm[j as usize + 2] & (1 << i) != 0 {
+                    let cell = self
+                        .level
+                        .cell_mut(Coord {
+                            x: b.x + i,
+                            y: b.y + j,
+                        })
+                        .expect("bubbles stay on the map");
+                    cell.terrain = if water { Terrain::Air } else { Terrain::Cloud };
+                    cell.lit = true;
+                }
+            }
+        }
+        // Boing?
+        let b = &mut self.level.bubbles[index];
+        match colli {
+            1 => b.dy = -b.dy,
+            3 => {
+                b.dy = -b.dy;
+                b.dx = -b.dx;
+            }
+            2 => b.dx = -b.dx,
+            // Now and then a new direction anyway, more often for still
+            // bubbles.
+            _ => {
+                if !ini {
+                    let still = b.dx == 0 && b.dy == 0;
+                    let change = if still {
+                        self.rng.rn2(5) == 0
+                    } else {
+                        self.rng.rn2(20) == 0
+                    };
+                    if change {
+                        let dx = (1 - self.rng.rn2(3)) as i8;
+                        let dy = (1 - self.rng.rn2(3)) as i8;
+                        let b = &mut self.level.bubbles[index];
+                        (b.dx, b.dy) = (dx, dy);
+                    }
+                }
+            }
+        }
     }
 }

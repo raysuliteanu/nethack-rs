@@ -170,6 +170,10 @@ impl Oracle {
             // Baalzebub's lair's fix-up area starts zeroed in a new
             // process (UB-019).
             (*(&raw mut g::gb)).bughack = std::mem::zeroed();
+            // Leaving the Plane of Water or Air, savelev() frees its
+            // bubbles (unsetup_waterlevel()); they leak here.
+            (*(&raw mut g::svb)).bbubbles = std::ptr::null_mut();
+            (*(&raw mut g::ge)).ebubbles = std::ptr::null_mut();
             // Leaving a level, savelev() zeroes the rooms, whose
             // needfill add_room() then leaves alone (UB-020).
             (*(&raw mut g::svr)).rooms = std::mem::zeroed();

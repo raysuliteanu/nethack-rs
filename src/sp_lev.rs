@@ -1199,9 +1199,9 @@ impl Game {
     fn fixup_special(&mut self) -> Result<(), LevelGenerationError> {
         let uz = self.hero.level;
         if self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air") {
-            return Err(LevelGenerationError::Unsupported(
-                "the Planes of Air and Water (setup_waterlevel()) are not ported yet",
-            ));
+            self.level.hero_memory = false;
+            // Set up before the level regions are placed.
+            self.setup_waterlevel();
         }
         let mut added_branch = false;
         for r in std::mem::take(&mut self.lregions) {
