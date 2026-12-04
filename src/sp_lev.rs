@@ -1265,9 +1265,7 @@ impl Game {
         } else if self.topology.is_named(uz, "baalz") {
             self.baalz_fixup();
         } else if uz.dungeon == self.topology.special_dungeons.mines && self.ransacked {
-            return Err(LevelGenerationError::Unsupported(
-                "Orcish Town's loot (stolen_booty()) is not ported yet",
-            ));
+            self.stolen_booty();
         }
         if self.topology.is_special(uz).is_some_and(|sp| sp.flags.town) {
             self.level.has_town = true;

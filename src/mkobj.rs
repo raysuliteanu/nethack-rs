@@ -1756,6 +1756,26 @@ impl Game {
         obj
     }
 
+    /// Makes an object that migrates to the next monster made with the
+    /// `M2_*` flags `mflags2`.
+    /// C: mkobj.c:mksobj_migr_to_species()
+    pub(crate) fn mksobj_migr_to_species(
+        &mut self,
+        otyp: i16,
+        mflags2: u64,
+        init: bool,
+        artif: bool,
+    ) -> ObjectId {
+        const MIGR_TO_SPECIES: i64 = 4096;
+        let otmp = self.mksobj(otyp, init, artif);
+        self.add_to_migration(otmp);
+        let o = self.objs.get_mut(otmp);
+        o.owornmask = MIGR_TO_SPECIES;
+        // C `migr_species`, an alias of `corpsenm`.
+        o.corpsenm = mflags2 as i32;
+        otmp
+    }
+
     /// Sends free object `obj` to the migrating list, from the hero's level.
     /// C: mkobj.c:add_to_migration()
     pub fn add_to_migration(&mut self, obj: ObjectId) {

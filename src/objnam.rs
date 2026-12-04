@@ -2109,3 +2109,93 @@ fn readobjnam_parse_charges(d: &mut ReadObjNam) {
         d.rechrg = 7;
     }
 }
+
+/// C `PL_FSIZ`: room for a fruit's name and its terminator.
+const PL_FSIZ: usize = 32;
+
+/// Replaces unprintable characters of a name from elsewhere (a bones
+/// file, an orc gang). C also strips the eighth bit for the tty
+/// interface without eight-bit input, which the port does not have.
+/// C: bones.c:sanitize_name()
+fn sanitize_name(name: &mut [u8]) {
+    for c in name.iter_mut() {
+        let low = *c & 0o177;
+        if low < b' ' || low == 0o177 {
+            *c = b'.';
+        }
+    }
+}
+
+impl Game {
+    /// The index in `ffruit` of the fruit named `fname`, or by its prefix
+    /// unless `exact`; otherwise the highest fruit id.
+    /// C: objnam.c:fruit_from_name()
+    pub(crate) fn fruit_from_name(&self, fname: &[u8], exact: bool) -> Result<usize, i32> {
+        let mut highest = 0;
+        for (i, f) in self.ffruit.iter().enumerate() {
+            if f.fname == fname {
+                return Ok(i);
+            }
+            highest = highest.max(f.fid);
+        }
+        // The longest prefix that matches.
+        let longest = |found: Option<usize>, i: usize, k: usize| match found {
+            Some(t) if k <= self.ffruit[t].fname.len() => found,
+            _ => Some(i),
+        };
+        let mut found = None;
+        if !exact {
+            for (i, f) in self.ffruit.iter().enumerate() {
+                let k = f.fname.len();
+                if fname.starts_with(&f.fname) && (fname.len() == k || fname[k] == b' ') {
+                    found = longest(found, i, k);
+                }
+            }
+        }
+        if found.is_none() {
+            let alt = makesingular(fname);
+            found = self.ffruit.iter().position(|f| f.fname == alt);
+        }
+        if found.is_none() && !exact {
+            let fname_k = fname.len();
+            for (i, f) in self.ffruit.iter().enumerate() {
+                let k = f.fname.len();
+                // Truncated at the first space past the fruit's length.
+                if fname_k >= k
+                    && let Some(sp) = fname[k..].iter().position(|&c| c == b' ')
+                {
+                    let alt = makesingular(&fname[..k + sp]);
+                    if f.fname == alt {
+                        found = longest(found, i, alt.len());
+                    }
+                }
+            }
+        }
+        found.ok_or(highest)
+    }
+
+    /// The id of fruit name `s`, from a bones file or an orc gang rather
+    /// than the player, added if new.
+    /// C: options.c:fruitadd()
+    pub(crate) fn fruitadd(&mut self, s: &[u8]) -> i32 {
+        let mut altname = s[..s.len().min(PL_FSIZ - 1)].to_vec();
+        sanitize_name(&mut altname);
+        self.flags.made_fruit = true;
+        let highest = match self.fruit_from_name(&altname, false) {
+            Ok(i) => return self.ffruit[i].fid,
+            Err(highest) => highest,
+        };
+        // At most 127 named fruits; then any one will do.
+        if highest >= 127 {
+            return self.rng.rnd(127);
+        }
+        self.ffruit.insert(
+            0,
+            Fruit {
+                fname: altname,
+                fid: highest + 1,
+            },
+        );
+        highest + 1
+    }
+}

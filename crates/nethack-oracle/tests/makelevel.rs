@@ -171,6 +171,29 @@ fn assert_level_matches_c_as(
         .map(|id| rust.monsts.get(id).clone())
         .collect::<Vec<_>>();
     assert_eq!(c_monsters, rust_monsters, "{context}: monsters");
+    // SAFETY: the C migration lists are well formed.
+    let (c_migrating_objs, c_migrating_mons) = unsafe {
+        let gm = &*(&raw const g::gm);
+        (
+            c_object_list(gm.migrating_objs),
+            c_nmon_chain(gm.migrating_mons),
+        )
+    };
+    assert_eq!(
+        c_migrating_objs,
+        rust_object_list(&rust, rust.migrating_objs),
+        "{context}: migrating objects"
+    );
+    let rust_migrating = rust
+        .monsts
+        .nmon_chain(rust.migrating_mons)
+        .into_iter()
+        .map(|id| rust.monsts.get(id).clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        c_migrating_mons, rust_migrating,
+        "{context}: migrating monsters"
+    );
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, rust.timers, "{context}: timers");
     assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");

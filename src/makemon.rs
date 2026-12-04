@@ -2726,11 +2726,71 @@ impl Game {
                 m.mstrategy |= STRAT_APPEARMSG;
             }
         }
-        assert!(
-            !(allow_minvent && self.migrating_objs.is_some()),
-            "deliver_obj_to_mon() is not ported yet"
-        );
+        if allow_minvent && self.migrating_objs.is_some() {
+            // In case of waiting items.
+            self.deliver_obj_to_mon(mon);
+        }
         Some(mon)
+    }
+
+    /// Gives new monster `mtmp` the first migrating object waiting for
+    /// its kind, as an orc gang's loot waits for the gang's orcs. C's
+    /// other callers deliver several (`DF_RANDOM`, `DF_ALL`).
+    /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE.
+    fn deliver_obj_to_mon(&mut self, mtmp: MonId) {
+        const MIGR_TO_SPECIES: i64 = 4096;
+        const DELIVER_PM: u64 = M2_UNDEAD
+            | M2_WERE
+            | M2_HUMAN
+            | M2_ELF
+            | M2_DWARF
+            | M2_GNOME
+            | M2_ORC
+            | M2_DEMON
+            | M2_GIANT;
+        let at_crime_scene = self.topology.in_mines(self.hero.level);
+        for otmp in self.objs.nobj_chain(self.migrating_objs) {
+            let o = self.objs.get(otmp);
+            // The destination code.
+            if o.owornmask & 0x7fff & MIGR_TO_SPECIES == 0 {
+                continue;
+            }
+            let species = o.corpsenm;
+            let flags2 = self.mon_data(mtmp).flags2;
+            if species == i32::from(NON_PM) || (flags2 & DELIVER_PM) as i32 != species {
+                continue;
+            }
+            self.obj_extract_self(otmp);
+            let o = self.objs.get_mut(otmp);
+            o.owornmask = 0;
+            (o.ox, o.oy) = (0, 0);
+            // Orcs and their kind name themselves after the gang.
+            let oname = o.oextra.as_ref().and_then(|x| x.oname.clone());
+            if species as u64 & M2_ORC != 0
+                && let Some(oname) = oname
+            {
+                let named = self
+                    .mon(mtmp)
+                    .mextra
+                    .as_ref()
+                    .is_some_and(|x| x.mgivenname.is_some());
+                if !named && (at_crime_scene || self.rng.rn2(2) == 0) {
+                    // Away from the crime scene, one who bought the goods.
+                    let gang = at_crime_scene.then_some(oname.as_bytes());
+                    self.christen_orc(mtmp, gang, " the Fence");
+                }
+                // C: free_oname()
+                if let Some(x) = self.objs.get_mut(otmp).oextra.as_mut() {
+                    x.oname = None;
+                }
+            }
+            let o = self.objs.get_mut(otmp);
+            o.corpsenm = i32::from(NON_PM);
+            o.omigr_from_dnum = 0;
+            o.omigr_from_dlevel = 0;
+            self.add_to_minv(mtmp, otmp);
+            break;
+        }
     }
 }
 

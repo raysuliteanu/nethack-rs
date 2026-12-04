@@ -333,12 +333,35 @@ impl crate::game::Game {
         self.mdrop_special_objs(id);
         self.discard_minvent(id, false);
         let monster = self.monsts.get(id);
-        let (next, x, y) = (monster.nmon, monster.mx, monster.my);
+        let (next, x) = (monster.nmon, monster.mx);
         // C: mon.c:m_detach()
         if x > 0 && self.monsters[monster.data as usize].emits_light() != 0 {
             self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Monster(id));
         }
-        // C: mon.c:mon_leaving_level()
+        self.mon_leaving_level(id);
+        if self.migrating_mons == Some(id) {
+            self.migrating_mons = next;
+        }
+        if self.mydogs == Some(id) {
+            self.mydogs = next;
+        }
+        // C: mon.c:m_detach()
+        if self.monsts.get(id).wormno != 0 {
+            self.wormgone(id);
+        }
+        let monster = self.monsts.get_mut(id);
+        monster.mhp = 0;
+        monster.mstate = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
+    }
+
+    /// Takes monster `id` off the map, which C does for every monster
+    /// leaving the level; its `mx`, `my` stay as they were. C also
+    /// releases a monster stuck to the hero and a remembered polearm
+    /// target, neither of which exists while a level is made.
+    /// C: mon.c:mon_leaving_level()
+    pub(crate) fn mon_leaving_level(&mut self, id: crate::game::MonsterId) {
+        let monster = self.monsts.get(id);
+        let (x, y) = (monster.mx, monster.my);
         self.monsts.get_mut(id).mtrapped = false;
         let index = x as usize * crate::level::ROWNO + y as usize;
         let onmap = crate::teleport::isok(x, y) && self.level.mon_at[index] == Some(id);
@@ -373,19 +396,92 @@ impl crate::game::Game {
                 "fill_pit() is not ported yet"
             );
         }
-        if self.migrating_mons == Some(id) {
-            self.migrating_mons = next;
+    }
+
+    /// Gets monster `id` ready to leave the level: its inventory is no
+    /// longer anyone's free goods. Returns its tail's length (C counts
+    /// a long worm's segments, which nothing migrates yet).
+    /// C: dog.c:mon_leave()
+    fn mon_leave(&mut self, id: crate::game::MonsterId) -> u8 {
+        let m = self.monsts.get(id);
+        assert!(
+            !m.isshk,
+            "migrating shopkeepers (set_residency()) is not ported yet"
+        );
+        assert!(m.wormno == 0, "migrating long worms is not ported yet");
+        for obj in self.objs.nobj_chain(m.minvent) {
+            assert!(
+                self.objs.get(obj).cobj.is_none(),
+                "picked_container() is not ported yet"
+            );
+            self.objs.get_mut(obj).no_charge = false;
         }
-        if self.mydogs == Some(id) {
-            self.mydogs = next;
+        0
+    }
+
+    /// Takes monster `id` off the level and its monster list, onto the
+    /// migrating monsters.
+    /// C: mon.c:relmon()
+    fn relmon_to_migrating(&mut self, id: crate::game::MonsterId) {
+        self.mon_leaving_level(id);
+        let next = self.monsts.get(id).nmon;
+        if self.level.monlist == Some(id) {
+            self.level.monlist = next;
+        } else {
+            let prev = self
+                .monsts
+                .nmon_chain(self.level.monlist)
+                .into_iter()
+                .find(|&m| self.monsts.get(m).nmon == Some(id))
+                .expect("relmon: mon not in list");
+            self.monsts.get_mut(prev).nmon = next;
         }
-        // C: mon.c:m_detach()
-        if self.monsts.get(id).wormno != 0 {
-            self.wormgone(id);
-        }
-        let monster = self.monsts.get_mut(id);
-        monster.mhp = 0;
-        monster.mstate = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
+        self.monsts.get_mut(id).nmon = self.migrating_mons;
+        self.migrating_mons = Some(id);
+    }
+
+    /// Sends monster `id` to level `tolev`, to arrive at a place of kind
+    /// `xyloc` (C `MIGR_*`). C also unleashes a leashed pet and flags
+    /// a monster leaving from inside the Wizard's Tower, neither of
+    /// which happens while a level is made.
+    /// C: dog.c:migrate_to_level()
+    pub(crate) fn migrate_to_level(
+        &mut self,
+        id: crate::game::MonsterId,
+        tolev: crate::dungeon::LevelAddress,
+        xyloc: i16,
+    ) {
+        const MON_MIGRATING: i64 = 0x04;
+        let uz = self.hero.level;
+        assert!(
+            !["wizard1", "wizard2", "wizard3"]
+                .iter()
+                .any(|n| self.topology.is_named(uz, n)),
+            "migrating from the Wizard's Tower is not ported yet"
+        );
+        let (mx, my) = (self.monsts.get(id).mx, self.monsts.get(id).my);
+        let num_segs = self.mon_leave(id);
+        self.relmon_to_migrating(id);
+        // Up or down; the destination is coded in mtrack[] and mux, muy.
+        let xyflags = i16::from(self.topology.depth(tolev) < self.topology.depth(uz));
+        let moves = self.moves;
+        let m = self.monsts.get_mut(id);
+        m.mstate |= MON_MIGRATING;
+        m.wormno = num_segs;
+        m.mlstmv = moves;
+        m.mtrack[2] = crate::level::Coord {
+            x: uz.dungeon,
+            y: uz.level,
+        };
+        m.mtrack[1] = crate::level::Coord { x: mx, y: my };
+        m.mtrack[0] = crate::level::Coord {
+            x: xyloc,
+            y: xyflags,
+        };
+        m.mux = tolev.dungeon;
+        m.muy = tolev.level;
+        // mx == 0 means migrating.
+        (m.mx, m.my) = (0, 0);
     }
 
     /// Removes the dead monsters (other than vault guards, which C keeps

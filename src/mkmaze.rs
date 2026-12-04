@@ -1,8 +1,14 @@
 //! Random mazes (`mkmaze.c`).
 
 use crate::game::Game;
+use crate::game::MonsterId;
 use crate::level::{Coord, Terrain};
-use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
+use crate::tables::ids::{
+    BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
+    K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
+    PM_MINOTAUR, PM_ORC, PM_ORC_CAPTAIN, PM_ORC_SHAMAN, RING_CLASS, ROCK, SILVER_SABER,
+    SKELETON_KEY, SLIME_MOLD, STRANGE_OBJECT, TALLOW_CANDLE, TIN, TRIPE_RATION, WAX_CANDLE,
+};
 
 /// C `mz_move()`: one step in direction `dir` (0 north, 1 east, 2 south,
 /// 3 west).
@@ -353,5 +359,243 @@ impl Game {
         let branch = self.topology.is_branchlev(uz);
         self.place_branch(branch, 0, 0);
         self.populate_maze();
+    }
+}
+
+/// C `mkmaze.c:orcfruit[]`: what an orc gang calls its slime molds.
+const ORCFRUIT: [&[u8]; 2] = [b"paddle cactus", b"dwarven root"];
+
+/// C `mkmaze.c:ORC_LEADER`, a `migrate_orc()` flag.
+const ORC_LEADER: u64 = 1;
+
+impl Game {
+    /// A random orcish name.
+    /// C: do_name.c:rndorcname()
+    fn rndorcname(&mut self) -> Vec<u8> {
+        const V: [&[u8]; 4] = [b"a", b"ai", b"og", b"u"];
+        const SND: [&[u8]; 11] = [
+            b"gor", b"gris", b"un", b"bane", b"ruk", b"oth", b"ul", b"z", b"thos", b"akh", b"hai",
+        ];
+        let iend = self.rng.rn1(2, 3);
+        let mut vstart = self.rng.rn2(2);
+        let mut s = Vec::new();
+        for i in 0..iend {
+            vstart = 1 - vstart;
+            // C evaluates the Sprintf() arguments left to right.
+            if i > 0 && self.rng.rn2(30) == 0 {
+                s.push(b'-');
+            }
+            let part = if vstart != 0 {
+                V[self.rng.rn2(V.len() as i32) as usize]
+            } else {
+                SND[self.rng.rn2(SND.len() as i32) as usize]
+            };
+            s.extend_from_slice(part);
+        }
+        s
+    }
+
+    /// Names orc `mtmp` a member of `gang`, or else with the suffix
+    /// `other`.
+    /// C: do_name.c:christen_orc()
+    pub(crate) fn christen_orc(&mut self, mtmp: MonsterId, gang: Option<&[u8]>, other: &str) {
+        let mut orcname = self.rndorcname();
+        crate::hacklib::upstart(&mut orcname);
+        let orcname = String::from_utf8_lossy(&orcname).into_owned();
+        // C also gives up on a name too long for its buffer, which these
+        // never are.
+        let name = match gang {
+            Some(gang) => {
+                let mut gang = gang.to_vec();
+                crate::hacklib::upstart(&mut gang);
+                format!("{orcname} of {}", String::from_utf8_lossy(&gang))
+            }
+            None => format!("{orcname}{other}"),
+        };
+        self.christen_monst(mtmp, &name);
+    }
+
+    /// Gives orc `mtmp` some gold, a gem and a shiny ring, perhaps.
+    /// C: mkmaze.c:shiny_orc_stuff()
+    fn shiny_orc_stuff(&mut self, mtmp: MonsterId) {
+        let is_captain = self.monsts.get(mtmp).data == PM_ORC_CAPTAIN;
+        let goldprob = if is_captain { 600 } else { 300 };
+        let gemprob = goldprob / 4;
+        if self.rng.rn2(1000) < goldprob {
+            let otmp = self.mksobj(GOLD_PIECE, true, false);
+            let quan = 1 + i64::from(self.rng.rnd(goldprob));
+            self.objs.get_mut(otmp).quan = quan;
+            let owt = self.weight(otmp) as u32;
+            self.objs.get_mut(otmp).owt = owt;
+            self.add_to_minv(mtmp, otmp);
+        }
+        if self.rng.rn2(1000) < gemprob {
+            let otmp = self.mkobj(GEM_CLASS, false);
+            if self.objs.get(otmp).otyp == ROCK {
+                self.dealloc_obj(otmp);
+            } else {
+                self.add_to_minv(mtmp, otmp);
+            }
+        }
+        if is_captain || self.rng.rn2(8) == 0 {
+            // C: objnam.c:shiny_obj()
+            let otyp = self.rnd_otyp_by_namedesc(b"shiny", RING_CLASS, 0);
+            if otyp != STRANGE_OBJECT {
+                let otmp = self.mksobj(otyp, true, false);
+                self.add_to_minv(mtmp, otmp);
+            }
+        }
+    }
+
+    /// Sends orc `mtmp` deeper into this dungeon: its leader to the
+    /// bottom, to collect what is left of the loot.
+    /// C: mkmaze.c:migrate_orc()
+    /// C: dungeon.c:get_level()
+    fn migrate_orc(&mut self, mtmp: MonsterId, mflags: u64) {
+        const MIGR_LEFTOVERS: i64 = 8192;
+        const MIGR_RANDOM: i16 = 0;
+        let uz = self.hero.level;
+        let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+        let depth_start = dungeon.depth_start.unwrap_or(0);
+        let cur_depth = self.topology.depth(uz);
+        let max_depth = i32::from(dungeon.num_levels) + depth_start - 1;
+        let nlev = if mflags == ORC_LEADER {
+            self.monsts.get_mut(mtmp).migflags |= MIGR_LEFTOVERS;
+            // Once in a blue moon, not at the very bottom.
+            if self.rng.rn2(40) == 0 {
+                max_depth - 1
+            } else {
+                max_depth
+            }
+        } else {
+            let mut nlev = self.rng.rn2(max_depth - cur_depth + 1) + cur_depth;
+            if nlev == cur_depth {
+                nlev += 1;
+            }
+            self.monsts.get_mut(mtmp).migflags &= !MIGR_LEFTOVERS;
+            nlev.min(max_depth)
+        };
+        // Always within this dungeon here.
+        assert!(
+            nlev >= depth_start,
+            "get_level() into a parent dungeon is not ported yet"
+        );
+        let dest = crate::dungeon::LevelAddress {
+            dungeon: uz.dungeon,
+            level: (nlev - depth_start + 1) as i16,
+        };
+        self.migrate_to_level(mtmp, dest, MIGR_RANDOM);
+    }
+
+    /// Makes an object of the gang's loot, for orcs below to carry.
+    /// C: mkmaze.c:migr_booty_item()
+    fn migr_booty_item(&mut self, otyp: i16, gang: &[u8]) {
+        let otmp = self.mksobj_migr_to_species(otyp, M2_ORC, true, false);
+        // C: new_oname(), then the name copied in.
+        self.objs
+            .get_mut(otmp)
+            .oextra
+            .get_or_insert_with(Default::default)
+            .oname = Some(String::from_utf8_lossy(gang).into_owned());
+        if self.objects.classes[otyp as usize].class == FOOD_CLASS {
+            if otyp == SLIME_MOLD {
+                let fruit = ORCFRUIT[self.rng.rn2(ORCFRUIT.len() as i32) as usize];
+                let fid = self.fruitadd(fruit);
+                self.objs.get_mut(otmp).spe = fid as i8;
+            }
+            let more = i64::from(self.rng.rn2(3));
+            self.objs.get_mut(otmp).quan += more;
+            let owt = self.weight(otmp) as u32;
+            self.objs.get_mut(otmp).owt = owt;
+        }
+    }
+
+    /// Orcish Town: the orc gang that overran Minetown has fled deeper
+    /// with its loot, which its members carry; most orcs left behind
+    /// join the gang.
+    /// C: mkmaze.c:stolen_booty()
+    pub(crate) fn stolen_booty(&mut self) {
+        let mut gang = self.rndorcname();
+        // What the gang took.
+        let cnt = self.rng.rnd(4);
+        for _ in 0..cnt {
+            let otyp = if self.rng.rn2(4) != 0 {
+                TALLOW_CANDLE
+            } else {
+                WAX_CANDLE
+            };
+            self.migr_booty_item(otyp, &gang);
+        }
+        let cnt = self.rng.rnd(3);
+        for _ in 0..cnt {
+            self.migr_booty_item(SKELETON_KEY, &gang);
+        }
+        let otyp = self.rng.rn1(
+            i32::from(GAUNTLETS_OF_DEXTERITY - LEATHER_GLOVES) + 1,
+            i32::from(LEATHER_GLOVES),
+        ) as i16;
+        self.migr_booty_item(otyp, &gang);
+        let cnt = self.rng.rnd(10);
+        for _ in 0..cnt {
+            // Food, but no lembas, nothing that is never made at random
+            // apart from K- and C-rations, and nothing whose corpsenm the
+            // delivery needs.
+            let otyp = self
+                .rng
+                .rn1(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
+                as i16;
+            if otyp != LEMBAS_WAFER
+                && (self.objects.classes[otyp as usize].prob != 0
+                    || otyp == C_RATION
+                    || otyp == K_RATION)
+                && otyp != CORPSE
+                && otyp != EGG
+                && otyp != TIN
+            {
+                self.migr_booty_item(otyp, &gang);
+            }
+        }
+        let otyp = if self.rng.rn2(2) != 0 {
+            LONG_SWORD
+        } else {
+            SILVER_SABER
+        };
+        self.migr_booty_item(otyp, &gang);
+        // C's upstart() capitalizes the gang's name in place from here on.
+        crate::hacklib::upstart(&mut gang);
+        // The gang's leader.
+        if let Some(mtmp) = self.makemon(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
+            self.christen_monst(mtmp, &String::from_utf8_lossy(&gang));
+            self.monsts.get_mut(mtmp).mpeaceful = false;
+            self.set_malign(mtmp);
+            self.shiny_orc_stuff(mtmp);
+            self.migrate_orc(mtmp, ORC_LEADER);
+        }
+        // Most orcs on the level join the gang; the orc captain the
+        // level places leads a rival horde.
+        for mtmp in self.monsts.nmon_chain(self.level.monlist) {
+            let m = self.monsts.get(mtmp);
+            if m.mhp < 1 {
+                continue;
+            }
+            if self.monsters[m.data as usize].is_orc()
+                && !m.mextra.as_ref().is_some_and(|x| x.mgivenname.is_some())
+                && self.rng.rn2(10) != 0
+                && self.monsts.get(mtmp).data != PM_ORC_CAPTAIN
+            {
+                self.christen_orc(mtmp, Some(&gang), "");
+            }
+        }
+        // More of the gang along the way, who will carry the loot.
+        let cnt = self.rng.rn2(10) + 5;
+        for _ in 0..cnt {
+            let mtyp =
+                (self.rng.rn2(i32::from(PM_ORC_SHAMAN - PM_ORC) + 1) + i32::from(PM_ORC)) as i16;
+            if let Some(mtmp) = self.makemon(Some(mtyp), 0, 0, MM_NONAME) {
+                self.shiny_orc_stuff(mtmp);
+                self.migrate_orc(mtmp, 0);
+            }
+        }
+        self.ransacked = false;
     }
 }
