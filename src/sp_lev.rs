@@ -1051,10 +1051,10 @@ impl Game {
                 .cell_mut(Coord { x, y: y + 1 })
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
-            assert!(
-                self.m_at(x, y).is_none(),
-                "rloc() of a monster in the lair's wall is not ported yet"
-            );
+            // Something at the temporary pool.
+            if let Some(m) = self.m_at(x, y) {
+                self.rloc(m);
+            }
         }
         if let Some(Coord { x, y }) = del2
             && matches!(
@@ -1073,10 +1073,10 @@ impl Game {
                 .cell_mut(Coord { x, y: y - 1 })
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
-            assert!(
-                self.m_at(x, y).is_none(),
-                "rloc() of a monster in the lair's wall is not ported yet"
-            );
+            // Something at the temporary pool.
+            if let Some(m) = self.m_at(x, y) {
+                self.rloc(m);
+            }
         }
         // Reset, so that no other level's wallification skips anything.
         self.level.bughack = None;

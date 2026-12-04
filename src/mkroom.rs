@@ -340,10 +340,10 @@ impl Game {
             spot = shrine;
         }
         let (px, py) = (spot.x, spot.y);
-        assert!(
-            self.m_at(px, py).is_none(),
-            "rloc() of a monster on the priest's spot is not ported yet"
-        );
+        if let Some(m) = self.m_at(px, py) {
+            // Insurance.
+            self.rloc(m);
+        }
         let Some(priest) = self.makemon(Some(prim), px, py, MM_EPRI) else {
             return;
         };
@@ -825,11 +825,25 @@ impl Game {
                 }
             }
         }
-        // Orcus's level is a ghost town, without shopkeepers.
-        assert!(
-            !self.topology.is_named(self.hero.level, "orcus"),
-            "Orcus's level is not ported yet"
-        );
+        // Orcus's level is a ghost town: get rid of the shopkeepers.
+        if self.topology.is_named(self.hero.level, "orcus") {
+            // C: shk.c:shop_keeper(), the room's resident.
+            let shk = self
+                .monsts
+                .nmon_chain(self.level.monlist)
+                .into_iter()
+                .find(|&id| {
+                    let m = self.monsts.get(id);
+                    m.isshk
+                        && m.mextra
+                            .as_ref()
+                            .and_then(|x| x.eshk.as_ref())
+                            .is_some_and(|e| e.shoproom == rmno as i8)
+                });
+            if let Some(shk) = shk {
+                self.mongone(shk);
+            }
+        }
         self.level.has_shop = true;
     }
 
@@ -937,10 +951,10 @@ impl Game {
     /// C: shknam.c:shkinit()
     fn shkinit(&mut self, shp_indx: usize, reference: crate::level::RoomRef) -> Option<usize> {
         let (sh, spot) = self.good_shopdoor(reference)?;
-        assert!(
-            self.m_at(spot.x, spot.y).is_none(),
-            "rloc() of a monster on the shopkeeper's spot is not ported yet"
-        );
+        if let Some(m) = self.m_at(spot.x, spot.y) {
+            // Insurance.
+            self.rloc(m);
+        }
         let shk = self.makemon(Some(PM_SHOPKEEPER), spot.x, spot.y, MM_ESHK)?;
         let rmno = self.level.room_no(reference);
         let shoptype = i32::from(self.level.room(reference).kind as u8);

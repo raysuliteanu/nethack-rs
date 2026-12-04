@@ -135,24 +135,68 @@ impl Game {
             .any(|o| self.objs.get(o).otyp == otyp)
     }
 
-    /// Whether a new monster of type `mptr` would be scared away from
-    /// (`x`, `y`); a simpler `onscary()` for monsters not made yet.
-    ///
-    /// C also checks for an engraved Elbereth; engravings are not ported
-    /// yet, and none exist.
-    /// C: teleport.c:goodpos_onscary()
-    fn goodpos_onscary(&self, x: i16, y: i16, mptr: i16) -> bool {
-        let m = &self.monsters[mptr as usize];
-        if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpstat() {
+    /// Whether monster `mon` is scared away from (`x`, `y`): by a scroll of
+    /// scare monster, an altar (vampires) or an engraved Elbereth.
+    /// C: monmove.c:onscary()
+    fn onscary(&self, x: i16, y: i16, mon: &Monst) -> bool {
+        use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
+        let ptr = &self.monsters[mon.data as usize];
+        // C: minion.h:is_lminion(), with mon_aligntyp()
+        let aligntyp = if mon.ispriest {
+            mon.mextra
+                .as_ref()
+                .and_then(|x| x.epri.as_ref())
+                .map_or(0, |e| e.shralign)
+        } else if mon.isminion {
+            mon.mextra
+                .as_ref()
+                .and_then(|x| x.emin.as_ref())
+                .map_or(0, |e| e.min_align)
+        } else {
+            ptr.alignment
+        };
+        let lawful = aligntyp != crate::artifact::A_NONE && aligntyp > 0;
+        // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
+        if mon.iswiz || (ptr.is_minion() && lawful) || mon.data == PM_ANGEL || ptr.is_rider() {
             return false;
         }
-        if self.terrain(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
+        // Resistant to magical scaring: humans and uniques. (<0,0> is
+        // musical scaring, which goodpos() never asks about.)
+        if ptr.symbol == S_HUMAN || ptr.unique_corpstat() {
+            return false;
+        }
+        // Shopkeepers in their shops, priests in their temples.
+        if (mon.isshk && self.inhishop_mon(mon)) || (mon.ispriest && self.inhistemple_mon(mon)) {
+            return false;
+        }
+        if self.terrain(x, y) == Terrain::Altar && (ptr.symbol == S_VAMPIRE || mon.is_vampshifter())
+        {
             return true;
         }
         if self.sobj_at(SCR_SCARE_MONSTER, x, y) {
             return true;
         }
-        false
+        // An engraved Elbereth, where the hero is or guarding objects; not
+        // in Gehennom or the endgame.
+        let Some(ep) = self.engr_at(x, y).map(|i| &self.level.engravings[i]) else {
+            return false;
+        };
+        // C: engrave.c:sengr_at(), strictly.
+        let elbereth = ep.kind != crate::engrave::HEADSTONE
+            && ep.time <= self.moves
+            && crate::hacklib::strcmpi(ep.actual.as_bytes(), b"Elbereth") == 0;
+        let uz = self.hero.level;
+        // C vobj_at(): any object here.
+        let objects_here = self.level.obj_at[x as usize * ROWNO + y as usize].is_some();
+        elbereth
+            && (self.u_at(x, y) || (ep.guardobjects && objects_here))
+            && !(mon.isshk
+                || mon.isgd
+                || !mon.mcansee
+                || mon.mpeaceful
+                || mon.data == PM_MINOTAUR
+                || self.topology.in_hell(uz)
+                || self.topology.in_endgame(uz))
     }
 
     /// Whether (`x`, `y`) is a good place for monster `mon` (or, with
@@ -205,11 +249,8 @@ impl Game {
             if ptr.amorphous() && self.closed_door(x, y) {
                 return true;
             }
-            if checkscary {
-                assert_eq!(mon.m_id, 0, "onscary() is not ported yet");
-                if self.goodpos_onscary(x, y, mon.data) {
-                    return false;
-                }
+            if checkscary && self.onscary(x, y, mon) {
+                return false;
             }
         }
         if !self.accessible(x, y)
@@ -347,5 +388,255 @@ impl Game {
     pub fn enexto_gpflags(&mut self, xx: i16, yy: i16, mdat: i16, entflags: u32) -> Option<Coord> {
         self.enexto_core(xx, yy, mdat, GP_CHECKSCARY | entflags)
             .or_else(|| self.enexto_core(xx, yy, mdat, entflags))
+    }
+}
+
+use crate::game::MonsterId;
+
+impl Game {
+    /// C: shk.c:inhishop()
+    pub(crate) fn inhishop(&self, shk: MonsterId) -> bool {
+        self.inhishop_mon(self.monsts.get(shk))
+    }
+
+    /// C: shk.c:inhishop(), for a monster by value.
+    fn inhishop_mon(&self, m: &Monst) -> bool {
+        let Some(eshk) = m.mextra.as_ref().and_then(|x| x.eshk.as_ref()) else {
+            return false;
+        };
+        eshk.shoplevel == self.hero.level
+            && self
+                .level
+                .in_rooms(m.mx, m.my, Some(crate::level::RoomKind::Shop))
+                .contains(&(eshk.shoproom as u8))
+    }
+
+    /// C: priest.c:inhistemple()
+    /// C: priest.c:histemple_at()
+    /// C: priest.c:has_shrine()
+    pub(crate) fn inhistemple(&self, priest: MonsterId) -> bool {
+        self.inhistemple_mon(self.monsts.get(priest))
+    }
+
+    /// C: priest.c:inhistemple(), for a monster by value.
+    fn inhistemple_mon(&self, m: &Monst) -> bool {
+        const AM_SHRINE: u8 = 0x08;
+        if !m.ispriest {
+            return false;
+        }
+        let Some(epri) = m.mextra.as_ref().and_then(|x| x.epri.as_ref()) else {
+            return false;
+        };
+        let temple = self
+            .level
+            .in_rooms(m.mx, m.my, Some(crate::level::RoomKind::Temple))
+            .first()
+            .copied()
+            .unwrap_or(0);
+        if epri.shroom as u8 != temple || epri.shrlevel != self.hero.level {
+            return false;
+        }
+        let Ok(lev) = self.level.cell(epri.shrpos) else {
+            return false;
+        };
+        if lev.terrain != crate::level::Terrain::Altar || lev.doormask & AM_SHRINE == 0 {
+            return false;
+        }
+        // C: align.h:Amask2align()
+        let align = match lev.doormask & !AM_SHRINE & 7 {
+            0 => crate::artifact::A_NONE,
+            4 => 1,
+            mask => mask as i8 - 2,
+        };
+        epri.shralign == align
+    }
+
+    /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
+    /// given the level's restricted arrival areas.
+    /// C: teleport.c:tele_jump_ok()
+    fn tele_jump_ok(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
+        if !isok(x2, y2) {
+            return false;
+        }
+        let within = |x: i16, y: i16, lx: i16, ly: i16, hx: i16, hy: i16| {
+            x >= lx && x <= hx && y >= ly && y <= hy
+        };
+        for d in [self.dndest, self.updest] {
+            if d.nlx > 0 {
+                let from = within(x1, y1, d.nlx, d.nly, d.nhx, d.nhy);
+                let to = within(x2, y2, d.nlx, d.nly, d.nhx, d.nhy);
+                if from != to {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// C: teleport.c:rloc_pos_ok(), for a monster on the map.
+    fn rloc_pos_ok(&mut self, x: i16, y: i16, mon: MonsterId) -> bool {
+        let fake = self.monsts.get(mon).clone();
+        if !self.goodpos(x, y, Some(&fake), GP_CHECKSCARY) {
+            return false;
+        }
+        let m = self.monsts.get(mon);
+        let (xx, yy) = (m.mx, m.my);
+        assert!(xx != 0, "migrating monster arrivals are not ported yet");
+        // Keep shopkeepers and temple priests in their rooms.
+        let room_no = self.level.cell(Coord { x, y }).expect("goodpos").room_no;
+        if m.isshk && self.inhishop(mon) {
+            let shoproom = m
+                .mextra
+                .as_ref()
+                .and_then(|x| x.eshk.as_ref())
+                .expect("isshk")
+                .shoproom;
+            if room_no != shoproom as u8 {
+                return false;
+            }
+        } else if m.ispriest && self.inhistemple(mon) {
+            let shroom = m
+                .mextra
+                .as_ref()
+                .and_then(|x| x.epri.as_ref())
+                .expect("ispriest")
+                .shroom;
+            if room_no != shroom as u8 {
+                return false;
+            }
+        }
+        self.tele_jump_ok(xx, yy, x, y)
+    }
+
+    /// Moves monster `mon` to a random good spot on the level; false if
+    /// there is none. While a level is made there is no message, steed,
+    /// Wizard of Yendor or wizard-mode control to handle.
+    /// C: teleport.c:rloc()
+    pub(crate) fn rloc(&mut self, mon: MonsterId) -> bool {
+        use crate::tables::ids::{
+            CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
+        };
+        assert!(
+            !(self.monsts.get(mon).iswiz && self.monsts.get(mon).mx != 0),
+            "the Wizard's rloc() is not ported yet"
+        );
+        for _ in 0..50 {
+            let x = self.rng.rnd(COLNO as i32 - 1) as i16;
+            let y = self.rng.rn2(ROWNO as i32) as i16;
+            if self.rloc_pos_ok(x, y, mon) {
+                self.rloc_to(mon, x, y);
+                return true;
+            }
+        }
+        // Try harder: every candidate spot, shuffled here.
+        let mut cc_flags = CC_INCL_CENTER | CC_UNSHUFFLED | CC_SKIP_MONS;
+        if !self.mon_data(mon).passes_walls() {
+            cc_flags |= CC_SKIP_INACCS;
+        }
+        let mut candy = self.collect_coords(COLNO as i16 / 2, ROWNO as i16 / 2, 0, cc_flags);
+        let mut backup = None;
+        let n = candy.len();
+        for i in 0..n {
+            let j = self.rng.rn2((n - i) as i32) as usize;
+            if j > 0 {
+                candy.swap(i, i + j);
+            }
+            let Coord { x, y } = candy[i];
+            if self.rloc_pos_ok(x, y, mon) {
+                self.rloc_to(mon, x, y);
+                return true;
+            }
+            let fake = self.monsts.get(mon).clone();
+            if backup.is_none() && self.goodpos(x, y, Some(&fake), NO_MM_FLAGS) {
+                backup = Some(Coord { x, y });
+            }
+        }
+        // C reports a full level with impossible() when asked to.
+        let Some(Coord { x, y }) = backup else {
+            return false;
+        };
+        self.rloc_to(mon, x, y);
+        true
+    }
+
+    /// Puts monster `mon` at (`x`, `y`), from wherever it was.
+    /// C: teleport.c:rloc_to_core()
+    /// C: region.c:update_monster_region()
+    /// C: monmove.c:set_apparxy()
+    /// C: mon.c:maybe_unhide_at()
+    fn rloc_to(&mut self, mon: MonsterId, x: i16, y: i16) {
+        let m = self.monsts.get(mon);
+        let (oldx, oldy) = (m.mx, m.my);
+        if (x, y) == (oldx, oldy) && self.m_at(x, y) == Some(mon) {
+            return;
+        }
+        let resident_shk = m.isshk && self.inhishop(mon);
+        if oldx != 0 {
+            if self.monsts.get(mon).wormno != 0 {
+                self.remove_worm(mon);
+            } else {
+                self.level.mon_at[oldx as usize * ROWNO + oldy as usize] = None;
+            }
+        }
+        // C: monmove.c:mon_track_clear()
+        self.monsts.get_mut(mon).mtrack = Default::default();
+        self.place_monster(mon, x, y);
+        let id = self.monsts.get(mon).m_id;
+        for reg in &mut self.level.regions {
+            if reg.contains(x, y) {
+                if !reg.monsters.contains(&id) {
+                    reg.monsters.push(id);
+                }
+            } else if let Some(i) = reg.monsters.iter().position(|&m| m == id) {
+                // C: region.c:remove_mon_from_reg()
+                reg.monsters.swap_remove(i);
+            }
+        }
+        if self.monsts.get(mon).wormno != 0 {
+            self.place_worm_tail_randomly(mon, x, y);
+        }
+        // A hiding monster here may have to come out.
+        if let Some(here) = self.m_at(x, y)
+            && self.monsts.get(here).mundetected
+        {
+            let data = self.mon_data(here);
+            let obj_here = self.level.obj_at[x as usize * ROWNO + y as usize].is_some();
+            let trapped = self.monsts.get(here).mtrapped;
+            assert!(
+                !(data.hides_under() && obj_here && !trapped),
+                "can_hide_under_obj() is not ported yet"
+            );
+            if (data.hides_under() && (!obj_here || trapped))
+                || (data.symbol == crate::tables::ids::S_EEL && !self.is_pool(x, y))
+            {
+                self.hideunder(here);
+            }
+        }
+        // Where the monster thinks the hero is: the hero has no
+        // invisibility or displacement while a level is made.
+        let m = self.monsts.get(mon);
+        let at_hero = Coord { x: m.mux, y: m.muy } == self.hero.position;
+        assert!(
+            m.mtame != 0 || at_hero || m.mcansee,
+            "set_apparxy() for a blind monster is not ported yet"
+        );
+        let hero = self.hero.position;
+        let m = self.monsts.get_mut(mon);
+        (m.mux, m.muy) = (hero.x, hero.y);
+        assert!(
+            !(resident_shk && !self.inhishop(mon)),
+            "make_angry_shk() is not ported yet"
+        );
+        assert!(
+            self.objs
+                .nobj_chain(self.monsts.get(mon).minvent)
+                .into_iter()
+                .all(|o| !self.objs.get(o).no_charge),
+            "costly_spot() for a monster's goods is not ported yet"
+        );
+        assert!(
+            !self.monsts.get(mon).mtrapped,
+            "mintrap() is not ported yet"
+        );
     }
 }

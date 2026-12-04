@@ -502,7 +502,7 @@ impl Game {
         self.monsts.get_mut(id)
     }
 
-    fn mon_data(&self, id: crate::game::MonsterId) -> MonsterType {
+    pub(crate) fn mon_data(&self, id: crate::game::MonsterId) -> MonsterType {
         self.monsters[self.mon(id).data as usize]
     }
 
@@ -879,10 +879,10 @@ impl Game {
     ) -> Option<crate::game::MonsterId> {
         use crate::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
         let coaligned = self.hero.ualign.type_ == alignment;
-        assert!(
-            self.m_at(x, y).is_none(),
-            "rloc() of a monster on a roamer's spot is not ported yet"
-        );
+        if let Some(m) = self.m_at(x, y) {
+            // Insurance.
+            self.rloc(m);
+        }
         let roamer = self.makemon(ptr, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
         let m = self.monsts.get_mut(roamer);
         let emin = m
