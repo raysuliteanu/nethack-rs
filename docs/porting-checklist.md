@@ -85,23 +85,23 @@ the linked phase before starting an item.
   - [x] 4.1.3 Special rooms (shops, zoos, temples, and the rest)
   - [x] 4.1.4 Fill: traps, fountains, sinks, altars, graves, gold, boulders, objects, monsters
   - [x] 4.1.5 Themed rooms that need other subsystems: buried objects and containers (Buried treasure, Buried zombies), gas clouds (Cloud room), `obj.new()` by name (Water-surrounded vault)
-- [ ] 4.2 Mazes and maps (`mkmaze.c`, `mkmap.c`) (in progress: fixup_special, place_lregion, bubbles)
-- [ ] 4.3 Special levels
-  - [ ] 4.3.1 `des.*` API, one script group at a time: (in progress: loader and oracle done)
-    - [ ] `minefill`
-    - [ ] `oracle`
-    - [ ] `bigrm-*`
-    - [ ] `soko*`
-    - [ ] `minetn-*`
-    - [ ] `castle`
-    - [ ] `medusa-*`
-    - [ ] `valley`
-    - [ ] Quest levels
-    - [ ] Gehennom levels
-    - [ ] Planes
-    - [ ] Tutorial
-  - [ ] 4.3.2 Selections (`nhlsel.c`, `selvar.c`)
-  - [ ] 4.3.3 Special-level post-processing
+- [x] 4.2 Mazes and maps (`mkmaze.c`, `mkmap.c`)
+- [x] 4.3 Special levels
+  - [x] 4.3.1 `des.*` API, one script group at a time:
+    - [x] `minefill`
+    - [x] `oracle`
+    - [x] `bigrm-*`
+    - [x] `soko*`
+    - [x] `minetn-*`
+    - [x] `castle`
+    - [x] `medusa-*`
+    - [x] `valley`
+    - [x] Quest levels
+    - [x] Gehennom levels
+    - [x] Planes
+    - [x] Tutorial
+  - [x] 4.3.2 Selections (`nhlsel.c`, `selvar.c`)
+  - [x] 4.3.3 Special-level post-processing
 - [x] 4.4 `level_finalize_topology()`
 - [ ] 4.5 Lua memory and instruction limits
 - [ ] 4.6 `goto_level` without play, to build a full dungeon

@@ -285,11 +285,12 @@ fn makelevel_matches_c() {
             }
         }
     }
-    eprintln!("not ported: {unported:#?}");
-    eprintln!("{matched} levels matched, {not_ordinary} not ported yet");
-    // The rest are special levels (Phase 4.3); fewer matches would mean
-    // ordinary levels are being skipped.
-    assert!(matched >= 1200, "only {matched} ordinary levels compared");
+    eprintln!("{matched} levels matched");
+    assert!(
+        unported.is_empty(),
+        "{not_ordinary} not ported: {unported:#?}"
+    );
+    assert_eq!(matched, 7 * 200, "every depth for every seed");
 }
 
 /// The levels between Medusa and the Castle: four in five are random
@@ -351,11 +352,11 @@ fn special_levels_match_c() {
         }
     }
     eprintln!("matched: {matched:#?}");
-    eprintln!("not ported: {unported:#?}");
+    assert!(unported.is_empty(), "not ported: {unported:#?}");
 }
 
 /// Every level of every dungeon, with the role changing by seed so that
-/// each role's quest is made: the exit check for Phase 4.
+/// each role's quest is made: the in-process check for Phase 4.
 #[test]
 fn all_levels_match_c() {
     const ROLES: [&str; 13] = [
@@ -402,5 +403,8 @@ fn all_levels_match_c() {
         }
     }
     eprintln!("{matched} levels matched");
-    eprintln!("not ported: {unported:#?}");
+    assert!(unported.is_empty(), "not ported: {unported:#?}");
+    // Every level of every dungeon (but the Planes' placeholder) for 200
+    // seeds; fewer would mean levels are being skipped.
+    assert!(matched >= 15_000, "only {matched} levels compared");
 }
