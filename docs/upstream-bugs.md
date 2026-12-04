@@ -305,6 +305,24 @@ spot, naming the ID, for example:
   `m->x`, or save it before overwriting `m->x`.
 - **Port:** bug-compatible; the port does not retry.
 
+### UB-018: non-co-aligned altars and monsters draw their alignment twice or three times
+
+- **Where:** `src/sp_lev.c`, `sp_amask_to_amask()`, for `AM_SPLEV_NONCO`.
+- **Bug:** it returns `Align2amask(noncoalignment(u.ualignbase[A_ORIGINAL]))`.
+  `Align2amask()` is a macro that uses its argument up to three times
+  (`x == A_NONE ? ... : x == A_LAWFUL ? ... : x + 2`), and
+  `noncoalignment()` draws `rn2(2)` each time, so C draws two or three
+  times and the mask can come from a different result than the test.
+- **Reproduction:** the Barbarian quest goal level (`Bar-goal.lua`,
+  `align="noncoaligned"` altar); with the oracle, seed 1 draws
+  `noncoalignment()` twice for the altar.
+- **Symptom:** a non-co-aligned altar or monster may get the hero's own
+  alignment's neighbour chosen by a later draw; for a neutral hero the
+  mask can even be neutral (`0 + 2`) when the third call returns 0.
+- **Fix:** store `noncoalignment()`'s result in a variable first.
+- **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
+  for each use of the macro's argument.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

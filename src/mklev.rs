@@ -165,18 +165,21 @@ impl Game {
         if let Some(slev) = self.topology.is_special(address)
             && !rogue_level
         {
-            let (name, rndlevs) = (
-                slev.definition.name.clone(),
-                slev.definition.random_variants,
-            );
-            return self.makemaz_special(data_dir, &name, rndlevs);
+            let name = slev.definition.name.clone();
+            return self.makemaz(data_dir, &name);
         }
         let definition = &self.topology.dungeons[address.dungeon as usize].definition;
-        if definition.proto_file.is_some() || definition.fill_level.is_some() {
-            return Err(LevelGenerationError::Unsupported("dungeon maze levels"));
+        if definition.proto_file.is_some() {
+            return self.makemaz(data_dir, "");
+        }
+        if let Some(fill) = definition.fill_level.clone() {
+            return self.makemaz(data_dir, &fill);
         }
         if self.topology.in_quest(address) {
-            return Err(LevelGenerationError::Unsupported("quest filler levels"));
+            let filecode = self.urole.filecode.expect("role_init() chose a role");
+            let loca = self.topology.named_levels["x-loca"];
+            let half = if address.level < loca.level { "a" } else { "b" };
+            return self.makemaz(data_dir, &format!("{filecode}-fil{half}"));
         }
         let medusa = self
             .topology
@@ -1037,22 +1040,43 @@ impl Game {
         text
     }
 
-    /// Makes special level `s` from its level file, picking one of its
-    /// `rndlevs` variants, then fills its special rooms as `makelevel()`
-    /// does for every level. C's SPLEVTYPE override applies only in
-    /// wizard mode.
+    /// Makes a level from level file `s` (or, for an empty `s`, from the
+    /// dungeon's proto file), picking one of a special level's variants,
+    /// then fills its special rooms as `makelevel()` does for every level.
+    /// C's SPLEVTYPE override applies only in wizard mode. C makes a random
+    /// maze when a level file fails to load; the port reports the error.
     /// C: mkmaze.c:makemaz()
     /// C: mkmaze.c:check_ransacked()
-    fn makemaz_special(
-        &mut self,
-        data_dir: &Path,
-        s: &str,
-        rndlevs: i32,
-    ) -> Result<(), LevelGenerationError> {
-        let protofile = if rndlevs > 0 {
-            format!("{s}-{}", self.rng.rnd(rndlevs))
+    fn makemaz(&mut self, data_dir: &Path, s: &str) -> Result<(), LevelGenerationError> {
+        let uz = self.hero.level;
+        let rndlevs = self
+            .topology
+            .is_special(uz)
+            .map_or(0, |sp| sp.definition.random_variants);
+        let protofile = if !s.is_empty() {
+            if rndlevs > 0 {
+                format!("{s}-{}", self.rng.rnd(rndlevs))
+            } else {
+                s.to_owned()
+            }
         } else {
-            s.to_owned()
+            let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+            let proto = dungeon
+                .definition
+                .proto_file
+                .clone()
+                .expect("makemaz(\"\") is for proto-file dungeons");
+            if dungeon.num_levels > 1 {
+                if rndlevs > 0 {
+                    format!("{proto}{}-{}", uz.level, self.rng.rnd(rndlevs))
+                } else {
+                    format!("{proto}{}", uz.level)
+                }
+            } else if rndlevs > 0 {
+                format!("{proto}-{}", self.rng.rnd(rndlevs))
+            } else {
+                proto
+            }
         };
         // This kludge only works as long as Orcish Town is minetn-1.
         self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines

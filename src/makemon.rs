@@ -165,12 +165,9 @@ impl Game {
         };
         let align = match lev {
             Some(lev) => self.topology.generation_alignment(lev),
-            None => crate::dungeon_init::alignment_mask(
-                self.topology.dungeons[uz.dungeon as usize]
-                    .definition
-                    .flags
-                    .alignment,
-            ),
+            // Upstream bug UB-016: bug-compatible with C, whose dungeon
+            // alignment is always none here.
+            None => self.topology.dungeon_flags_align(uz),
         };
         let maligntyp = i32::from(ptr.alignment);
         match align {

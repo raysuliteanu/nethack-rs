@@ -71,11 +71,22 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
     assert_level_matches_c(oracle, seed, LevelAddress { dungeon: 0, level })
 }
 
+/// As [`assert_level_matches_c_as`] for the default role, an Archeologist.
 fn assert_level_matches_c(oracle: &mut Oracle, seed: u64, address: LevelAddress) -> Outcome {
+    assert_level_matches_c_as(oracle, seed, address, &StartupOptions::default().role)
+}
+
+fn assert_level_matches_c_as(
+    oracle: &mut Oracle,
+    seed: u64,
+    address: LevelAddress,
+    role: &str,
+) -> Outcome {
     let level = address.level;
-    let context = format!("makelevel seed {seed} level {address:?}");
+    let context = format!("makelevel seed {seed} role {role:?} level {address:?}");
     let options = StartupOptions {
         seed,
+        role: role.to_owned(),
         ..StartupOptions::default()
     };
     // SAFETY: the oracle owns the C globals; no Lua state is in use.
@@ -257,5 +268,56 @@ fn special_levels_match_c() {
         }
     }
     eprintln!("matched: {matched:#?}");
+    eprintln!("not ported: {unported:#?}");
+}
+
+/// Every level of every dungeon, with the role changing by seed so that
+/// each role's quest is made: the exit check for Phase 4.
+#[test]
+fn all_levels_match_c() {
+    const ROLES: [&str; 13] = [
+        "Arc", "Bar", "Cav", "Hea", "Kni", "Mon", "Pri", "Rog", "Ran", "Sam", "Tou", "Val", "Wiz",
+    ];
+    let mut oracle = Oracle::new();
+    let mut matched = 0;
+    let mut unported = std::collections::BTreeMap::<String, usize>::new();
+    for seed in 1..=200 {
+        let role = ROLES[seed as usize % ROLES.len()];
+        let options = StartupOptions {
+            seed,
+            role: role.to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut game = options.game();
+        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("initialize new game");
+        let mut levels = Vec::new();
+        for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
+            for level in 1..=d.num_levels {
+                let address = LevelAddress {
+                    dungeon: dungeon as i16,
+                    level,
+                };
+                // The Planes' placeholder has no level file.
+                if game
+                    .topology
+                    .is_special(address)
+                    .is_some_and(|l| l.definition.name == "dummy")
+                {
+                    continue;
+                }
+                levels.push((d.definition.name.clone(), address));
+            }
+        }
+        for (name, address) in levels {
+            match assert_level_matches_c_as(&mut oracle, seed, address, role) {
+                Outcome::Matched => matched += 1,
+                Outcome::Unported(what) => {
+                    *unported.entry(format!("{name}: {what}")).or_default() += 1;
+                }
+            }
+        }
+    }
+    eprintln!("{matched} levels matched");
     eprintln!("not ported: {unported:#?}");
 }

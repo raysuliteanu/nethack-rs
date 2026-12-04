@@ -351,6 +351,7 @@ impl Game {
                         | Terrain::Pool
                         | Terrain::Moat
                         | Terrain::Water
+                        | Terrain::DrawbridgeUp
                 ) {
                     continue;
                 }

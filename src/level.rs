@@ -1448,8 +1448,18 @@ impl crate::game::Game {
                 }
             }
             Terrain::HorizontalWall | Terrain::IronBars => cell.horizontal = true,
-            // C also sets icedpool on ICE for levels with des.level_init(),
-            // and deletes engravings under CLOUD; neither exists yet.
+            Terrain::Ice => {
+                // C `icedpool`, for levels with des.level_init().
+                if let Some(coder) = &self.sp_coder
+                    && coder.init_present
+                {
+                    cell.doormask = if coder.icedpools { 8 } else { 16 };
+                }
+            }
+            Terrain::Cloud => {
+                // Clouds cannot have engravings.
+                self.del_engr_at(x, y);
+            }
             _ => {}
         }
     }

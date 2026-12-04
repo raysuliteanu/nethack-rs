@@ -2460,8 +2460,17 @@ fn sp_amask_to_amask(game: &mut Game, sp_amask: i32) -> Result<i32, &'static str
     match sp_amask {
         AM_SPLEV_CO => Ok(align2amask(game.hero.ualignbase[1])),
         AM_SPLEV_NONCO => {
-            let alignment = game.noncoalignment(game.hero.ualignbase[1]);
-            Ok(align2amask(alignment))
+            // Upstream bug UB-018 (docs/upstream-bugs.md): bug-compatible
+            // with C, whose Align2amask() macro calls noncoalignment()
+            // once for each test and once more for its result.
+            let base = game.hero.ualignbase[1];
+            Ok(if game.noncoalignment(base) == crate::artifact::A_NONE {
+                0
+            } else if game.noncoalignment(base) == 1 {
+                4
+            } else {
+                i32::from(game.noncoalignment(base)) + 2
+            })
         }
         AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
         _ => Ok(sp_amask & AM_MASK),
