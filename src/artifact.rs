@@ -1,10 +1,12 @@
 //! Artifacts as one game sees them: C `artilist[]` after `hack_artifacts()`,
-//! which artifacts exist, and creating one from an ordinary object.
+//! which artifacts exist, have been found and have been discovered, artifact
+//! names, and creating an artifact from an ordinary object.
 
 use crate::game::{Game, ObjectId};
 use crate::tables::ids::{
-    NROFARTIFACTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF, ONAME_RANDOM,
-    ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT, SPFX_NOGEN,
+    NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,
+    ONAME_RANDOM, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT, SPFX_LUCK, SPFX_NOGEN,
+    SPFX_RESTR,
 };
 use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
 
@@ -269,7 +271,155 @@ impl Game {
     }
 }
 
+/// The name of artifact `artinum`, or "" for none.
+/// C: artifact.c:artiname()
+pub fn artiname(list: &[Artifact], artinum: i32) -> &'static str {
+    if artinum <= 0 || artinum > i32::from(NROFARTIFACTS) {
+        return "";
+    }
+    list[artinum as usize].name.unwrap_or_default()
+}
+
+/// Strips a leading "the " (in any case), as C's artifact name matching
+/// does.
+fn skip_the(name: &[u8]) -> &[u8] {
+    if crate::hacklib::strncmpi(name, b"the ", 4) == 0 {
+        &name[4..]
+    } else {
+        name
+    }
+}
+
+/// The full name and type of the artifact that `name` names, if any;
+/// `fuzzy` also allows extra or missing spaces and dashes.
+/// C: artifact.c:artifact_name()
+pub fn artifact_name(list: &[Artifact], name: &[u8], fuzzy: bool) -> Option<(&'static str, i16)> {
+    let name = skip_the(name);
+    list[1..]
+        .iter()
+        .take_while(|a| a.otyp != 0)
+        .find(|a| {
+            let aname = skip_the(a.name.unwrap_or_default().as_bytes());
+            if fuzzy {
+                crate::hacklib::fuzzymatch(name, aname, b" -", true)
+            } else {
+                crate::hacklib::strcmpi(name, aname) == 0
+            }
+        })
+        .map(|a| (a.name.unwrap_or_default(), a.otyp))
+}
+
 impl Game {
+    /// Marks artifact `a` as found.
+    /// C: artifact.c:found_artifact()
+    pub fn found_artifact(&mut self, a: i32) {
+        if a < 1 || a > i32::from(NROFARTIFACTS) {
+            panic!("found_artifact: invalid artifact index! ({a})");
+        } else if !self.artifacts.exist[a as usize].exists {
+            panic!("found_artifact: artifact doesn't exist yet? ({a})");
+        } else {
+            self.artifacts.exist[a as usize].found = true;
+        }
+    }
+
+    /// Marks artifact `obj` as found if it was not yet. C also writes a
+    /// livelog entry, which the oracle build does not keep (no livelog
+    /// file is configured).
+    /// C: artifact.c:find_artifact()
+    pub fn find_artifact(&mut self, obj: ObjectId) {
+        let a = i32::from(self.objs.get(obj).oartifact);
+        if a != 0 && !self.artifacts.exist[a as usize].found {
+            self.found_artifact(a);
+        }
+    }
+
+    /// Whether `name` is an artifact's name that object `obj` may not be
+    /// given: a restricted or never-generated artifact of a type the hero
+    /// cannot tell from `obj`'s, or any artifact for a stack.
+    /// C: artifact.c:restrict_name()
+    pub fn restrict_name(&self, obj: ObjectId, name: &[u8]) -> bool {
+        if name.is_empty() {
+            return false;
+        }
+        let name = skip_the(name);
+        let o = self.objs.get(obj);
+        let otyp = o.otyp as usize;
+        let ocls = self.objects.classes[otyp].class;
+        let mut sametype = vec![false; NUM_OBJECTS as usize];
+        sametype[otyp] = true;
+        if !self.objects.classes[otyp].name_known
+            && let Some(odesc) = self.objects.description(otyp)
+        {
+            let (lo, hi) = self.objects.obj_shuffle_range(otyp);
+            for i in self.objects.bases[ocls as usize] as usize..NUM_OBJECTS as usize {
+                if self.objects.classes[i].class != ocls {
+                    break;
+                }
+                if !self.objects.classes[i].name_known
+                    && let Some(other) = self.objects.description(i)
+                    && (odesc == other || (lo..=hi).contains(&i))
+                {
+                    sametype[i] = true;
+                }
+            }
+        }
+        for a in self.artifacts.list[1..].iter().take_while(|a| a.otyp != 0) {
+            if !sametype[a.otyp as usize] {
+                continue;
+            }
+            let aname = skip_the(a.name.unwrap_or_default().as_bytes());
+            if aname == name {
+                return a.spfx & (SPFX_NOGEN | SPFX_RESTR) != 0 || o.quan > 1;
+            }
+        }
+        false
+    }
+
+    /// Whether artifact `obj` has special ability `abil` (`SPFX_*`).
+    /// C: artifact.c:spec_ability()
+    pub fn spec_ability(&self, obj: ObjectId, abil: u64) -> bool {
+        let artidx = self.objs.get(obj).oartifact as i16;
+        let is_artifact = artidx > 0 && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT;
+        is_artifact && self.get_artifact(obj).spfx & abil != 0
+    }
+
+    /// Whether carrying `obj` changes luck.
+    /// C: artifact.c:confers_luck()
+    pub fn confers_luck(&self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        if o.otyp == crate::tables::ids::LUCKSTONE {
+            return true;
+        }
+        o.oartifact != 0 && self.spec_ability(obj, SPFX_LUCK)
+    }
+
+    /// Adds artifact `m` to the discoveries, if it is not there yet.
+    /// C: artifact.c:discover_artifact()
+    pub fn discover_artifact(&mut self, m: i16) {
+        match self
+            .artifacts
+            .disco
+            .iter_mut()
+            .find(|d| **d == 0 || **d == m)
+        {
+            Some(slot) => *slot = m,
+            None => panic!("couldn't discover artifact ({m})"),
+        }
+    }
+
+    /// Whether artifact `m` is not yet among the discoveries.
+    /// C: artifact.c:undiscovered_artifact()
+    pub fn undiscovered_artifact(&self, m: i16) -> bool {
+        for &d in &self.artifacts.disco {
+            if d == m {
+                return false;
+            } else if d == 0 {
+                break;
+            }
+        }
+        true
+    }
+
     /// C: artifact.c:get_artifact()
     fn get_artifact(&self, obj: ObjectId) -> &Artifact {
         let artidx = self.objs.get(obj).oartifact as i16;

@@ -1647,12 +1647,8 @@ impl Game {
     /// The side effects of carrying `obj` once it is in the inventory.
     /// C: invent.c:addinv_core2()
     fn addinv_core2(&mut self, obj: ObjectId) {
+        assert!(!self.confers_luck(obj), "set_moreluck() is not ported yet");
         let o = self.objs.get(obj);
-        // C confers_luck(): luckstones and luck-giving artifacts.
-        assert!(
-            o.otyp != LUCKSTONE && o.oartifact == 0,
-            "set_moreluck() is not ported yet"
-        );
         if self.role_if(PM_ARCHEOLOGIST)
             && o.oclass == SCROLL_CLASS
             && o.otyp != SCR_BLANK_PAPER

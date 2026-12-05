@@ -19,7 +19,7 @@ index 8abe196..66fb77c 100644
  #ifndef SFCTOOL
  
  /*
-@@ -77,6 +87,15 @@ static xint16 artidisco[NROFARTIFACTS];
+@@ -77,6 +87,24 @@ static xint16 artidisco[NROFARTIFACTS];
   * and restored but that is done through this file so they can be local.
   */
  
@@ -30,6 +30,15 @@ index 8abe196..66fb77c 100644
 +nhrs_artiexist(void)
 +{
 +    return artiexist;
++}
++
++/* nethack-rs oracle: artidisco[] is static; tests read it through this. */
++const xint16 *nhrs_artidisco(void);
++
++const xint16 *
++nhrs_artidisco(void)
++{
++    return artidisco;
 +}
 +
  #ifndef SFCTOOL

@@ -18,6 +18,7 @@ unsafe extern "C" {
     // Added by oracle/patches/0004-oracle-artifact-table.patch.
     fn nhrs_artilist(count: *mut std::ffi::c_int) -> *const c::artifact;
     fn nhrs_artiexist() -> *const c::arti_info;
+    fn nhrs_artidisco() -> *const c::xint16;
     static loadsyms: [c::symparse; 0];
     static def_r_oc_syms: [c::uchar; c::objclass_classes_MAXOCLASSES as usize];
 }
@@ -306,6 +307,14 @@ pub fn c_artifacts() -> Vec<Artifact> {
             acolor: c_char_value(a.acolor),
         })
         .collect()
+}
+
+/// C `artidisco[]`: the discovered artifacts, in discovery order.
+pub fn c_artidisco() -> Vec<i16> {
+    let count = c::misc_arti_nums_NROFARTIFACTS as usize;
+    // SAFETY: the accessor returns artidisco, which has NROFARTIFACTS
+    // entries.
+    c_array(unsafe { nhrs_artidisco() }, count).to_vec()
 }
 
 /// C `artiexist[]`, indexed by artifact number.
