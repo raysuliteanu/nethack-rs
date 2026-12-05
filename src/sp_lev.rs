@@ -909,7 +909,10 @@ impl Game {
         };
         let resists = |game: &Game, mndx: i32| game.monsters[mndx as usize].resists & MR_STONE != 0;
         for _ in 0..self.rng.rnd(4) {
-            let (x, y) = somexy(self);
+            // Separate statements in C, so always x first.
+            let r = crate::level::RoomRef::Room(0);
+            let x = self.level.somex(r, &mut self.rng);
+            let y = self.level.somey(r, &mut self.rng);
             if self.goodpos(x, y, None, 0) {
                 let otmp = self.mk_tt_object(STATUE, x, y);
                 let mut tryct2 = 0;
