@@ -130,7 +130,7 @@ fn unused_des_functions_match_c() {
         };
         oracle.newgame(&options);
         let mut rust = options.game();
-        rust.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("new game");
         rust.hero.level = LevelAddress {
             dungeon: 0,

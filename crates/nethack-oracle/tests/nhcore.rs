@@ -86,7 +86,7 @@ fn core_state_matches_c() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame(data_dir, false).expect("Rust newgame");
+        game.newgame_prelude(data_dir, false).expect("Rust newgame");
         game.init_artifacts();
         // SAFETY: the oracle owns the C globals; an earlier game in this
         // process left its core state and counts.

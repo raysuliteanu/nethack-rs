@@ -126,7 +126,13 @@ def main():
 
     begin, end = args.span or (args.window, args.window)
     c_draws = read_trace(args.c_trace, begin, end)
-    rust_draws = read_trace(args.rust_trace)
+    # A Rust trace with the same marks is cut the same way.
+    with open(args.rust_trace, encoding="utf-8") as stream:
+        rust_marked = begin is not None and f"# begin {begin}\n" in stream.read()
+    if rust_marked:
+        rust_draws = read_trace(args.rust_trace, begin, end)
+    else:
+        rust_draws = read_trace(args.rust_trace)
     if compare(c_draws, rust_draws):
         return 1
     print(f"Identical RNG traces: {len(c_draws)} core draws")

@@ -185,7 +185,7 @@ fn readobjnam_matches_c() {
     };
     oracle.newgame(&options);
     let mut rust = options.game();
-    rust.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
     oracle.load_game(&rust);
     for seed in 1..=20 {

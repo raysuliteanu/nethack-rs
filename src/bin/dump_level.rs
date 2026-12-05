@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // C newgame() as far as it is ported. C runs more of it before
     // mklev(), which starts by reseeding both streams from the game seed.
     let mut game = options.game();
-    game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
+    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
     game.rng
         .reseed_random(RngStream::Core, true, || options.seed);
     game.rng

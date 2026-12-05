@@ -23,7 +23,7 @@ use nethack_rs::tables::ids::{
 fn start(oracle: &mut Oracle, options: &StartupOptions) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
-    game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game.hero.level = nethack_rs::dungeon::LevelAddress {

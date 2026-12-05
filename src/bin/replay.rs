@@ -21,9 +21,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     port.push_input(&script);
     let mut game = options.game();
     game.rng.start_trace();
-
-    // A new game is not ported yet (Phase 5), so nothing runs: the game
-    // never asks for input and the traces stay empty.
+    // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
+    // The new game is ported through level 1 (Phase 5.5.1); what C does
+    // after that, up to the first input, comes in the rest of Phase 5.
+    game.newgame(
+        std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
+        false,
+        Some(options.seed),
+    )?;
 
     let mut trace = String::new();
     for (seq, event) in port.take_events().iter().enumerate() {
@@ -31,18 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     std::fs::write(output.join("trace.jsonl"), trace)?;
 
-    let mut rng = String::new();
-    for draw in game.rng.take_trace() {
-        writeln!(
-            rng,
-            "{} {} {}:{}",
-            draw.bound,
-            draw.result,
-            draw.caller.file(),
-            draw.caller.line()
-        )?;
-    }
-    std::fs::write(output.join("rng.txt"), rng)?;
+    std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
     std::fs::write(output.join("state.jsonl"), "")?;
     Ok(())
 }

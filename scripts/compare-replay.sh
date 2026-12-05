@@ -11,8 +11,35 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # shim oracle and in the Rust replay driver for each seed given (default 1),
 # then compares the full RNG trace, the window trace and the state lines,
 # in that order, and reports the first difference.
+#
+# With --role R, the hero is that role and role_init() picks the race,
+# gender and alignment; otherwise both sides use the oracle's default
+# lawful male human Archeologist. With --rng-through STEP, only the draws
+# from the start of newgame() to the "# end STEP" mark are compared, and
+# not the window trace or state lines, for a new game ported up to STEP.
+role_options=()
+c_role_env=()
+rng_through=""
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+    --role)
+        role="${2:?--role needs a role}"
+        role_options=(--role "$role" --race "" --gender "" --align "")
+        c_role_env=(NETHACK_ORACLE_ROLE="$role" NETHACK_ORACLE_RACE=
+            NETHACK_ORACLE_GENDER= NETHACK_ORACLE_ALIGN=)
+        ;;
+    --rng-through)
+        rng_through="${2:?--rng-through needs a trace mark}"
+        ;;
+    *)
+        printf 'unknown option %s\n' "$1" >&2
+        exit 2
+        ;;
+    esac
+    shift 2
+done
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s SCRIPT [SEED...]\n' "$0" >&2
+    printf 'usage: %s [--role R] [--rng-through STEP] SCRIPT [SEED...]\n' "$0" >&2
     exit 2
 fi
 script="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
@@ -40,19 +67,29 @@ for seed in "${seeds[@]}"; do
     : >"$playground/perm"
     mkdir "$playground/rust"
 
-    NETHACK_ORACLE_SEED="$seed" \
+    env "${c_role_env[@]}" NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         "$build_dir/oracle/shim-oracle" "$playground" "$script" \
         >"$playground/stdout.log"
-    cargo run --quiet --bin replay -- --seed "$seed" "$script" "$playground/rust"
+    "$root/target/debug/replay" --seed "$seed" "${role_options[@]}" \
+        "$script" "$playground/rust"
 
-    if ! "$root/scripts/compare-rng-trace.py" \
-        "$playground/c-rng.txt" "$playground/rust/rng.txt" >"$playground/compare.log" \
-        || ! diff -u "$playground/startup.jsonl" "$playground/rust/trace.jsonl" \
-            >>"$playground/compare.log" \
-        || ! diff -u "$playground/state.jsonl" "$playground/rust/state.jsonl" \
-            >>"$playground/compare.log"; then
-        printf 'Seed %s differs (%s):\n' "$seed" "$playground" >&2
+    if [[ -n $rng_through ]]; then
+        compared=0
+        "$root/scripts/compare-rng-trace.py" --span newgame "$rng_through" \
+            "$playground/c-rng.txt" "$playground/rust/rng.txt" \
+            >"$playground/compare.log" || compared=1
+    else
+        compared=0
+        "$root/scripts/compare-rng-trace.py" \
+            "$playground/c-rng.txt" "$playground/rust/rng.txt" >"$playground/compare.log" \
+            && diff -u "$playground/startup.jsonl" "$playground/rust/trace.jsonl" \
+                >>"$playground/compare.log" \
+            && diff -u "$playground/state.jsonl" "$playground/rust/state.jsonl" \
+                >>"$playground/compare.log" || compared=1
+    fi
+    if [[ $compared -ne 0 ]]; then
+        printf 'Seed %s%s differs (%s):\n' "$seed" "${role:+ ($role)}" "$playground" >&2
         head -40 "$playground/compare.log" >&2
         exit 1
     fi
@@ -64,5 +101,5 @@ for seed in "${seeds[@]}"; do
     fi
 done
 if [[ ${#seeds[@]} -gt 1 ]]; then
-    printf 'Identical replays for %d seeds\n' "${#seeds[@]}"
+    printf 'Identical replays for %d seeds%s\n' "${#seeds[@]}" "${role:+ ($role)}"
 fi

@@ -124,7 +124,7 @@ impl Oracle {
     /// Starts a C game as `nethack_rs::game::Game::newgame` does, then
     /// runs `init_artifacts()`: the steps of C `newgame()` before the first
     /// level, from `game`'s seed state and options. Call it on a `game`
-    /// fresh from `StartupOptions::game()`, before its own `newgame()`.
+    /// fresh from `StartupOptions::game()`, before its own `newgame_prelude()`.
     ///
     /// C reads `dungeon.lua` from libnh's `nhdat`, so this changes the
     /// process's directory to libnh's `dat/`.

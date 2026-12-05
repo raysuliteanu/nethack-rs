@@ -93,7 +93,7 @@ fn assert_level_matches_c_as(
     unsafe { c::free_luathemes(c::lua_theme_group_all_themes) };
     oracle.newgame(&options);
     let mut rust = options.game();
-    rust.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
     rust.hero.level = address;
     rust.hero.ulevel = 1;
@@ -311,7 +311,7 @@ fn mazes_match_c() {
             ..StartupOptions::default()
         };
         let mut game = options.game();
-        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let level = |name| game.topology.named_levels[name].level;
         for level in level("medusa") + 1..level("castle") {
@@ -337,7 +337,7 @@ fn special_levels_match_c() {
             ..StartupOptions::default()
         };
         let mut game = options.game();
-        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let levels: Vec<_> = game
             .topology
@@ -379,7 +379,7 @@ fn all_levels_match_c() {
             ..StartupOptions::default()
         };
         let mut game = options.game();
-        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let mut levels = Vec::new();
         for (dungeon, d) in game.topology.dungeons.iter().enumerate() {

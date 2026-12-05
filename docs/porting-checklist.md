@@ -114,7 +114,7 @@ the linked phase before starting an item.
 - [x] 5.3 `artifact.c` init
 - [x] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0008 first)
 - [ ] 5.5 Starting pet, welcome messages, vision and display init
-  - [ ] 5.5.1 `newgame()` sequence through `mklev()` and `u_on_upstairs()`
+  - [x] 5.5.1 `newgame()` sequence through `mklev()` and `u_on_upstairs()`
   - [ ] 5.5.2 Starting pet (`makedog()`)
   - [ ] 5.5.3 RNG sequence and state to the first keystroke
   - [ ] 5.5.4 Vision init and `vision_recalc()`

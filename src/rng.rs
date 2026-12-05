@@ -193,6 +193,8 @@ pub struct GameRng {
     core: Isaac64,
     display: Isaac64,
     trace: Option<Vec<RngDraw>>,
+    /// Labels placed in the trace, with the number of draws before each.
+    marks: Vec<(usize, &'static str)>,
 }
 
 impl GameRng {
@@ -206,6 +208,7 @@ impl GameRng {
             core: Isaac64::new(&core_seed.to_le_bytes()),
             display: Isaac64::new(&display_seed.to_le_bytes()),
             trace: None,
+            marks: Vec::new(),
         }
     }
 
@@ -250,12 +253,52 @@ impl GameRng {
     /// The display stream is not recorded, as in C.
     pub fn start_trace(&mut self) {
         self.trace = Some(Vec::new());
+        self.marks.clear();
     }
 
     /// Stops recording and returns the draws made since
     /// [`GameRng::start_trace`].
     pub fn take_trace(&mut self) -> Vec<RngDraw> {
+        self.marks.clear();
         self.trace.take().unwrap_or_default()
+    }
+
+    /// Places a label, such as "begin mklev", in the trace where the C
+    /// oracle's trace has one (`nhrs_rng_trace_mark()`, oracle patches 0002
+    /// and 0003), so traces can be compared a part at a time.
+    pub fn trace_mark(&mut self, label: &'static str) {
+        if let Some(trace) = &self.trace {
+            self.marks.push((trace.len(), label));
+        }
+    }
+
+    /// Stops recording and returns the trace in the C oracle's format: one
+    /// "BOUND RESULT CALLER" line per draw, with "# LABEL" lines where
+    /// [`GameRng::trace_mark`] placed them.
+    pub fn take_trace_text(&mut self) -> String {
+        use std::fmt::Write as _;
+        let marks = std::mem::take(&mut self.marks);
+        let draws = self.take_trace();
+        let mut marks = marks.into_iter().peekable();
+        let mut text = String::new();
+        for (index, draw) in draws.iter().enumerate() {
+            while let Some((_, label)) = marks.next_if(|&(at, _)| at == index) {
+                writeln!(text, "# {label}").expect("writing to a String");
+            }
+            writeln!(
+                text,
+                "{} {} {}:{}",
+                draw.bound,
+                draw.result,
+                draw.caller.file(),
+                draw.caller.line()
+            )
+            .expect("writing to a String");
+        }
+        for (_, label) in marks {
+            writeln!(text, "# {label}").expect("writing to a String");
+        }
+        text
     }
 
     /// One core draw reduced by `bound`. Every core draw goes through here,

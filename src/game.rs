@@ -179,6 +179,17 @@ pub struct ProgramState {
     pub in_moveloop: bool,
 }
 
+/// Why a new game could not start.
+#[derive(Debug, thiserror::Error)]
+pub enum NewGameError {
+    #[error(transparent)]
+    Dungeon(#[from] DungeonError),
+    #[error(transparent)]
+    Lua(#[from] crate::lua::LuaError),
+    #[error(transparent)]
+    Level(#[from] crate::mklev::LevelGenerationError),
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -437,16 +448,39 @@ impl Game {
         id
     }
 
-    /// Starts a new game, up to the first level: resets the counters and
-    /// monster records, shuffles the object descriptions, settles the
-    /// hero's role and builds the dungeon. C goes on to the artifacts, the
-    /// hero's inventory and level 1, which are not ported yet.
+    /// Starts a new game as C `newgame()` does, through level 1 and the
+    /// hero on its up stairs; `strong_seed` is the game seed when C
+    /// reseeds around making a level (`has_strong_rngseed`), as the oracle
+    /// does. The starting pet, inventory, vision, display and messages
+    /// that follow in C are Phase 5.5.2 to 5.5.6.
     ///
-    /// C also turns off monster noticing and redraws the status line
-    /// (display, not ported yet), and reads the game's UUID, which the
-    /// oracle build leaves empty (see the compatibility baseline).
+    /// C also turns off monster noticing, redraws the status line and
+    /// resets the glyph map (display, not ported yet), and reads the game's
+    /// UUID, which the oracle build leaves empty (see the compatibility
+    /// baseline).
     /// C: allmain.c:newgame()
-    pub fn newgame(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
+    pub fn newgame(
+        &mut self,
+        data_dir: &Path,
+        wizard: bool,
+        strong_seed: Option<u64>,
+    ) -> Result<(), NewGameError> {
+        self.newgame_prelude(data_dir, wizard)?;
+        self.init_artifacts();
+        self.u_init_misc();
+        self.l_nhcore_init(data_dir)?;
+        self.mklev(data_dir, strong_seed)?;
+        self.u_on_upstairs();
+        Ok(())
+    }
+
+    /// The steps of C `newgame()` before the artifacts: resets the counters
+    /// and monster records, shuffles the object descriptions, settles the
+    /// hero's role and builds the dungeon. Tests that compare a game with
+    /// C at that point start here.
+    /// C: allmain.c:newgame()
+    pub fn newgame_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
+        self.rng.trace_mark("begin newgame");
         self.wizard = wizard;
         self.data_dir = data_dir.to_path_buf();
         self.context.ident = 2; // id 1 is the hero's (C gy.youmonst)
@@ -463,7 +497,10 @@ impl Game {
         self.role_init();
 
         let filecode = self.urole.filecode.expect("role_init() chose a role");
-        self.init_dungeons(data_dir, wizard, filecode)
+        self.rng.trace_mark("begin init_dungeons");
+        let result = self.init_dungeons(data_dir, wizard, filecode);
+        self.rng.trace_mark("end init_dungeons");
+        result
     }
 
     /// Loads `dungeon.lua` from `data_dir` in a temporary Lua state, as C

@@ -28,12 +28,14 @@ impl Game {
             }
         };
         reseed(self);
+        self.rng.trace_mark("begin mklev");
         if self.getbones_from_empty_playground() {
             return Ok(());
         }
         self.in_mklev = true;
         self.makelevel(data_dir)?;
         self.level_finalize_topology();
+        self.rng.trace_mark("end mklev");
         reseed(self);
         Ok(())
     }
