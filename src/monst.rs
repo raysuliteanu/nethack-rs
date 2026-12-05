@@ -134,9 +134,25 @@ impl Default for EShk {
     }
 }
 
+/// What a pet remembers; the original C type is `struct edog`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EDog {
+    pub parentmid: u32,
+    pub droptime: i64,
+    pub dropdist: u32,
+    pub apport: i32,
+    pub whistletime: i64,
+    pub hungrytime: i64,
+    pub ogoal: Coord,
+    pub abuse: i32,
+    pub revivals: i32,
+    pub mhpmax_penalty: i32,
+    pub killed_by_u: bool,
+}
+
 /// A monster's extensions; the original C type is `struct mextra`. The
-/// guard, pet and bones extensions (`egd`, `edog`, `ebones`) come with the
-/// code that creates them.
+/// guard and bones extensions (`egd`, `ebones`) come with the code that
+/// creates them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MExtra {
     /// C `mgivenname`.
@@ -144,6 +160,7 @@ pub struct MExtra {
     pub emin: Option<EMin>,
     pub epri: Option<EPri>,
     pub eshk: Option<EShk>,
+    pub edog: Option<EDog>,
     /// C `mcorpsenm`: what a mimic poses as (`NON_PM` when unset).
     pub mcorpsenm: i32,
 }
@@ -156,6 +173,7 @@ impl Default for MExtra {
             emin: None,
             epri: None,
             eshk: None,
+            edog: None,
             mcorpsenm: -1,
         }
     }

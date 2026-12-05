@@ -599,9 +599,8 @@ impl Game {
     /// Puts monster `mon` at (`x`, `y`), from wherever it was.
     /// C: teleport.c:rloc_to_core()
     /// C: region.c:update_monster_region()
-    /// C: monmove.c:set_apparxy()
     /// C: mon.c:maybe_unhide_at()
-    fn rloc_to(&mut self, mon: MonsterId, x: i16, y: i16) {
+    pub(crate) fn rloc_to(&mut self, mon: MonsterId, x: i16, y: i16) {
         let m = self.monsts.get(mon);
         let (oldx, oldy) = (m.mx, m.my);
         if (x, y) == (oldx, oldy) && self.m_at(x, y) == Some(mon) {
@@ -649,17 +648,7 @@ impl Game {
                 self.hideunder(here);
             }
         }
-        // Where the monster thinks the hero is: the hero has no
-        // invisibility or displacement while a level is made.
-        let m = self.monsts.get(mon);
-        let at_hero = Coord { x: m.mux, y: m.muy } == self.hero.position;
-        assert!(
-            m.mtame != 0 || at_hero || m.mcansee,
-            "set_apparxy() for a blind monster is not ported yet"
-        );
-        let hero = self.hero.position;
-        let m = self.monsts.get_mut(mon);
-        (m.mux, m.muy) = (hero.x, hero.y);
+        self.set_apparxy(mon);
         assert!(
             !(resident_shk && !self.inhishop(mon)),
             "make_angry_shk() is not ported yet"
@@ -675,5 +664,61 @@ impl Game {
             !self.monsts.get(mon).mtrapped,
             "mintrap() is not ported yet"
         );
+    }
+}
+
+impl Game {
+    /// Sets where monster `mtmp` believes the hero is: exactly, unless the
+    /// hero is invisible to it or displaced, when C guesses near the hero
+    /// with draws that need vision (`couldsee()`, Phase 5.5.4); those cases
+    /// panic until then. The hero is never underwater yet.
+    /// C: monmove.c:set_apparxy()
+    pub fn set_apparxy(&mut self, mtmp: MonsterId) {
+        let hero = self.hero.position;
+        let m = self.monsts.get(mtmp);
+        if m.mtame != 0 || (m.mux == hero.x && m.muy == hero.y) {
+            let m = self.monsts.get_mut(mtmp);
+            (m.mux, m.muy) = (hero.x, hero.y);
+            return;
+        }
+        let p = &self.hero.uprops;
+        let invis = p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0;
+        let invis = invis && p[INVIS].blocked == 0;
+        let displaced = p[DISPLACED].intrinsic != 0 || p[DISPLACED].extrinsic != 0;
+        let data = self.mon_data(mtmp);
+        let notseen = !m.mcansee || (invis && !data.perceives());
+        let notthere = displaced && data.monsndx() != PM_DISPLACER_BEAST;
+        let displ = if notseen {
+            let umoney = self.money_cnt();
+            if data.monsndx() == PM_XORN && umoney != 0 {
+                0
+            } else {
+                1
+            }
+        } else if notthere {
+            panic!("set_apparxy() for a displaced hero needs couldsee()");
+        } else {
+            0
+        };
+        assert!(
+            displ == 0,
+            "set_apparxy() for a hero the monster cannot see needs couldsee()"
+        );
+        let m = self.monsts.get_mut(mtmp);
+        (m.mux, m.muy) = (hero.x, hero.y);
+    }
+
+    /// The gold the hero carries.
+    /// C: hack.c:money_cnt()
+    pub fn money_cnt(&self) -> i64 {
+        let mut otmp = self.invent;
+        while let Some(o) = otmp {
+            let ob = self.objs.get(o);
+            if ob.oclass == crate::tables::ids::COIN_CLASS {
+                return ob.quan;
+            }
+            otmp = ob.nobj;
+        }
+        0
     }
 }

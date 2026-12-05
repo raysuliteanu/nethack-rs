@@ -133,12 +133,29 @@ pub fn c_monst(m: &c::monst) -> Monst {
         // SAFETY: a non-null mextra points to C's extension record.
         let x = unsafe { &*m.mextra };
         assert!(
-            x.egd.is_null() && x.edog.is_null() && x.ebones.is_null(),
+            x.egd.is_null() && x.ebones.is_null(),
             "monster {} has an extension the port does not model yet",
             m.m_id
         );
         Box::new(MExtra {
             mgivenname: c_text(x.mgivenname),
+            // SAFETY: as above.
+            edog: (!x.edog.is_null()).then(|| {
+                let e = unsafe { &*x.edog };
+                nethack_rs::monst::EDog {
+                    parentmid: e.parentmid,
+                    droptime: e.droptime,
+                    dropdist: e.dropdist,
+                    apport: e.apport,
+                    whistletime: e.whistletime,
+                    hungrytime: e.hungrytime,
+                    ogoal: coord(e.ogoal),
+                    abuse: e.abuse,
+                    revivals: e.revivals,
+                    mhpmax_penalty: e.mhpmax_penalty,
+                    killed_by_u: e.killed_by_u() != 0,
+                }
+            }),
             // SAFETY: as above.
             emin: (!x.emin.is_null()).then(|| {
                 let e = unsafe { &*x.emin };

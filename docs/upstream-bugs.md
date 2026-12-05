@@ -168,7 +168,8 @@ spot, naming the ID, for example:
 - **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
   `MM_EPRI` and `MM_ESHK` have the same bug (`newepri()` and `neweshk()`
   also run before the id is assigned), so temple priests and shopkeepers
-  get a `parentmid` of 0 too.
+  get a `parentmid` of 0 too. So does `MM_EDOG` (`newedog()`, `dog.c`), which
+  `makedog()` passes for the starting pet: its `edog->parentmid` is 0.
 
 ### UB-010: `des.object()` returns an object that was merged away
 

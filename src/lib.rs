@@ -7,6 +7,7 @@ pub mod calendar;
 pub mod cmd;
 pub mod context;
 pub mod corridor;
+pub mod dog;
 pub mod dungeon;
 pub mod dungeon_init;
 pub mod engrave;

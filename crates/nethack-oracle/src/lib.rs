@@ -358,6 +358,24 @@ impl Oracle {
             to.advance = from.advance;
         }
         u.uac = hero.uac;
+        u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
+        u.uconduct.unvegan = hero.uconduct.unvegan as _;
+        u.uconduct.food = hero.uconduct.food as _;
+        u.uconduct.gnostic = hero.uconduct.gnostic as _;
+        u.uconduct.weaphit = hero.uconduct.weaphit as _;
+        u.uconduct.killer = hero.uconduct.killer as _;
+        u.uconduct.literate = hero.uconduct.literate as _;
+        u.uconduct.polypiles = hero.uconduct.polypiles as _;
+        u.uconduct.polyselfs = hero.uconduct.polyselfs as _;
+        u.uconduct.wishes = hero.uconduct.wishes as _;
+        u.uconduct.wisharti = hero.uconduct.wisharti as _;
+        u.uconduct.hf_reserved1 = hero.uconduct.hf_reserved1 as _;
+        u.uconduct.sokocheat = hero.uconduct.sokocheat as _;
+        u.uconduct.pets = hero.uconduct.pets as _;
+        u.uconduct.reserved1 = hero.uconduct.reserved1 as _;
+        u.uconduct.reserved2 = hero.uconduct.reserved2 as _;
+        u.uconduct.reserved3 = hero.uconduct.reserved3 as _;
+        u.uconduct.reserved4 = hero.uconduct.reserved4 as _;
         // SAFETY: as above.
         unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.youmonst_cham };
     }
@@ -457,6 +475,29 @@ impl Oracle {
                 }
             })),
             uac: u.uac,
+            uconduct: {
+                let c = &u.uconduct;
+                nethack_rs::dog::UConduct {
+                    unvegetarian: c.unvegetarian,
+                    unvegan: c.unvegan,
+                    food: c.food,
+                    gnostic: c.gnostic,
+                    weaphit: c.weaphit,
+                    killer: c.killer,
+                    literate: c.literate,
+                    polypiles: c.polypiles,
+                    polyselfs: c.polyselfs,
+                    wishes: c.wishes,
+                    wisharti: c.wisharti,
+                    hf_reserved1: c.hf_reserved1,
+                    sokocheat: c.sokocheat,
+                    pets: c.pets,
+                    reserved1: c.reserved1,
+                    reserved2: c.reserved2,
+                    reserved3: c.reserved3,
+                    reserved4: c.reserved4,
+                }
+            },
         }
     }
 

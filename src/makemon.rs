@@ -2384,8 +2384,8 @@ impl Game {
         let countbirth = mmflags & MM_NOCOUNTBIRTH == 0;
         let gpflags = (mmflags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
         assert!(
-            mmflags & (MM_EGD | MM_EDOG) == 0,
-            "guard and pet extensions are not ported yet"
+            mmflags & MM_EGD == 0,
+            "the guard extension is not ported yet"
         );
         if self.iflags.debug_mongen || (!self.level.rndmongen && ptr.is_none()) {
             return None;
@@ -2404,7 +2404,19 @@ impl Game {
             x = cc.x;
             y = cc.y;
         } else if byyou && !self.in_mklev {
-            panic!("making a monster next to the hero is not ported yet");
+            let pm = ptr.unwrap_or(0);
+            let cc = match self.enexto_core(self.hero.position.x, self.hero.position.y, pm, gpflags)
+            {
+                Some(cc) => cc,
+                None => self.enexto_core(
+                    self.hero.position.x,
+                    self.hero.position.y,
+                    pm,
+                    gpflags & !GP_CHECKSCARY,
+                )?,
+            };
+            x = cc.x;
+            y = cc.y;
         }
         if !crate::teleport::isok(x, y) {
             return None;
@@ -2458,14 +2470,15 @@ impl Game {
             nmon: self.level.monlist,
             ..Default::default()
         };
-        // C calls newepri(), neweshk() and newemin() before the monster has
-        // its id, so parentmid stays 0: upstream bug UB-009, kept
-        // bug-compatible.
-        if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN) != 0 {
+        // C calls newepri(), neweshk(), newemin() and newedog() before the
+        // monster has its id, so parentmid stays 0: upstream bug UB-009,
+        // kept bug-compatible.
+        if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
             monst.mextra = Some(Box::new(crate::monst::MExtra {
                 epri: (mmflags & MM_EPRI != 0).then(crate::monst::EPri::default),
                 eshk: (mmflags & MM_ESHK != 0).then(crate::monst::EShk::default),
                 emin: (mmflags & MM_EMIN != 0).then(crate::monst::EMin::default),
+                edog: (mmflags & MM_EDOG != 0).then(crate::monst::EDog::default),
                 ..Default::default()
             }));
         }
@@ -2628,12 +2641,16 @@ impl Game {
             self.mongets(mon, mitem);
         }
 
-        if self.in_mklev
-            && (pm.is_ndemon() || mndx == PM_WUMPUS || mndx == PM_LONG_WORM || mndx == PM_GIANT_EEL)
-            && !self.hero.uhave.amulet
-            && self.rng.rn2(5) != 0
-        {
-            self.mon_mut(mon).msleeping = true;
+        if self.in_mklev {
+            if (pm.is_ndemon() || mndx == PM_WUMPUS || mndx == PM_LONG_WORM || mndx == PM_GIANT_EEL)
+                && !self.hero.uhave.amulet
+                && self.rng.rn2(5) != 0
+            {
+                self.mon_mut(mon).msleeping = true;
+            }
+        } else if byyou {
+            // C: display.c:newsym() here is display (Phase 5.5.5).
+            self.set_apparxy(mon);
         }
         if pm.is_dprince() && pm.sound == MS_BRIBE {
             let m = self.mon_mut(mon);
@@ -2739,6 +2756,17 @@ impl Game {
         if allow_minvent && self.migrating_objs.is_some() {
             // In case of waiting items.
             self.deliver_obj_to_mon(mon);
+        }
+        if !self.in_mklev {
+            // C then updates the map (newsym(), Phase 5.5.5), says the
+            // monster appears if the hero can see or sense it, and stops
+            // an occupation. A new game makes its pet before the hero's
+            // vision is first computed, so C says nothing then; in play
+            // these need vision and messages.
+            assert!(
+                !self.program_state.in_moveloop,
+                "makemon()'s arrival message is not ported yet"
+            );
         }
         Some(mon)
     }

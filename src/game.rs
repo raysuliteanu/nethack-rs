@@ -121,6 +121,8 @@ pub struct Hero {
     pub weapon_skills: crate::u_init::Skills,
     /// C `u.uac`: armor class.
     pub uac: i8,
+    /// C `u.uconduct`.
+    pub uconduct: crate::dog::UConduct,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -249,6 +251,18 @@ pub struct Game {
     pub wc: i32,
     /// C `gl.loot_reset_justpicked`.
     pub loot_reset_justpicked: bool,
+    /// C `gp.preferred_pet` (the `pettype` option: `c`, `d`, `h`, `n` or
+    /// unset) and the pet name options `gd.dogname`, `gc.catname`,
+    /// `gh.horsename`; `gp.petname_used`: a starting pet took its name.
+    pub preferred_pet: u8,
+    pub dogname: String,
+    pub catname: String,
+    pub horsename: String,
+    pub petname_used: i32,
+    /// C `gb.bhitpos`: where a thrown, zapped or kicked thing is now.
+    pub bhitpos: crate::level::Coord,
+    /// C `gn.notonhead`: an attack hit a long worm's tail, not its head.
+    pub notonhead: bool,
     /// C `disp` and `program_state`.
     pub disp: DisplayState,
     pub program_state: ProgramState,
@@ -386,6 +400,13 @@ impl Game {
             mrank_sz: 0,
             wc: 0,
             loot_reset_justpicked: false,
+            preferred_pet: 0,
+            dogname: String::new(),
+            catname: String::new(),
+            horsename: String::new(),
+            petname_used: 0,
+            bhitpos: crate::level::Coord { x: 0, y: 0 },
+            notonhead: false,
             disp: DisplayState::default(),
             program_state: ProgramState::default(),
             migrating_objs: None,
@@ -448,11 +469,11 @@ impl Game {
         id
     }
 
-    /// Starts a new game as C `newgame()` does, through level 1 and the
-    /// hero on its up stairs; `strong_seed` is the game seed when C
+    /// Starts a new game as C `newgame()` does, through level 1, the hero
+    /// on its up stairs and the starting pet; `strong_seed` is the game seed when C
     /// reseeds around making a level (`has_strong_rngseed`), as the oracle
-    /// does. The starting pet, inventory, vision, display and messages
-    /// that follow in C are Phase 5.5.2 to 5.5.6.
+    /// does. The starting inventory, vision, display and messages that
+    /// follow in C are Phase 5.5.3 to 5.5.6.
     ///
     /// C also turns off monster noticing, redraws the status line and
     /// resets the glyph map (display, not ported yet), and reads the game's
@@ -471,6 +492,12 @@ impl Game {
         self.l_nhcore_init(data_dir)?;
         self.mklev(data_dir, strong_seed)?;
         self.u_on_upstairs();
+        // C: vision_reset() and check_special_room() (Phase 5.5.4, 5.5.3).
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        if let Some(mtmp) = self.m_at(ux, uy) {
+            self.mnexto(mtmp);
+        }
+        self.makedog();
         Ok(())
     }
 

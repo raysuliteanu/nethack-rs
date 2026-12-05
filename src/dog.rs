@@ -1,0 +1,222 @@
+//! The starting pet (`dog.c`), with the parts of `mon.c` and `invent.c`
+//! that placing it reaches. Pets' behaviour is Phase 8.5.
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::tables::ids::*;
+
+/// C `M_AP_NOTHING`, `M_AP_MONSTER` (`monst.h`): what a monster poses as.
+const M_AP_NOTHING: u8 = 0;
+const M_AP_MONSTER: u8 = 3;
+
+/// What the hero's conduct records; the original C type is
+/// `struct u_conduct`. Each counts how often the hero did it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UConduct {
+    pub unvegetarian: i64,
+    pub unvegan: i64,
+    pub food: i64,
+    pub gnostic: i64,
+    pub weaphit: i64,
+    pub killer: i64,
+    pub literate: i64,
+    pub polypiles: i64,
+    pub polyselfs: i64,
+    pub wishes: i64,
+    pub wisharti: i64,
+    pub hf_reserved1: i64,
+    pub sokocheat: i64,
+    pub pets: i64,
+    pub reserved1: i64,
+    pub reserved2: i64,
+    pub reserved3: i64,
+    pub reserved4: i64,
+}
+
+impl Game {
+    /// The starting pet's type: the role's, the player's choice, or a
+    /// kitten or little dog at random.
+    /// C: dog.c:pet_type()
+    pub fn pet_type(&mut self) -> i16 {
+        if self.urole.petnum != NON_PM {
+            self.urole.petnum
+        } else if self.preferred_pet == b'c' {
+            PM_KITTEN
+        } else if self.preferred_pet == b'd' {
+            PM_LITTLE_DOG
+        } else if self.rng.rn2(2) != 0 {
+            PM_KITTEN
+        } else {
+            PM_LITTLE_DOG
+        }
+    }
+
+    /// Makes the hero's starting pet next to the hero, named and tame.
+    /// C: dog.c:makedog()
+    pub fn makedog(&mut self) -> Option<MonsterId> {
+        if self.preferred_pet == b'n' {
+            self.context.startingpet_typ = i32::from(NON_PM);
+            return None;
+        }
+        let pettype = self.pet_type();
+        self.context.startingpet_typ = i32::from(pettype);
+        let mut petname = match pettype {
+            PM_LITTLE_DOG => self.dogname.clone(),
+            PM_KITTEN => self.catname.clone(),
+            PM_PONY => self.horsename.clone(),
+            _ => String::new(),
+        };
+        if petname.is_empty() && pettype == PM_LITTLE_DOG {
+            let role = self.urole.mnum;
+            if role == PM_CAVE_DWELLER {
+                petname = "Slasher".to_owned();
+            }
+            if role == PM_SAMURAI {
+                petname = "Hachi".to_owned();
+            }
+            if role == PM_BARBARIAN {
+                petname = "Idefix".to_owned();
+            }
+            if role == PM_RANGER {
+                petname = "Sirius".to_owned();
+            }
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let mtmp = self.makemon(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
+
+        if self.context.startingpet_mid == 0 {
+            self.context.startingpet_mid = self.monsts.get(mtmp).m_id;
+            if !self.hero.uroleplay.pauper && pettype == PM_PONY {
+                self.put_saddle_on_mon(None, mtmp);
+            }
+            let m = self.monsts.get(mtmp);
+            self.bhitpos = crate::level::Coord { x: m.mx, y: m.my };
+            self.notonhead = false;
+            let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
+            self.see_monster_closeup(mtmp, photo);
+        } else {
+            panic!("makedog() when startingpet_mid is already non-zero?");
+        }
+
+        let used = self.petname_used;
+        self.petname_used += 1;
+        if used == 0 && !petname.is_empty() {
+            self.christen_monst(mtmp, &petname);
+        }
+        self.initedog(mtmp, true);
+        Some(mtmp)
+    }
+
+    /// Makes `mtmp` a tame pet; with `everything`, also resets what it
+    /// has learned.
+    /// C: dog.c:initedog()
+    pub fn initedog(&mut self, mtmp: MonsterId, everything: bool) {
+        let minhungry = self.moves + 1000;
+        let domestic = self.mon_data(mtmp).is_domestic();
+        let minimumtame = if domestic { 10 } else { 5 };
+        let m = self.monsts.get_mut(mtmp);
+        m.mtame = m.mtame.max(minimumtame);
+        m.mpeaceful = true;
+        m.mavenge = false;
+        self.set_malign(mtmp);
+        let apport = i32::from(self.acurr(A_CHA));
+        let m = self.monsts.get_mut(mtmp);
+        if everything {
+            m.mleashed = false;
+            m.meating = 0;
+        }
+        let edog = m
+            .mextra
+            .as_mut()
+            .and_then(|x| x.edog.as_mut())
+            .expect("a pet has its extension");
+        if everything {
+            edog.droptime = 0;
+            edog.dropdist = 10000;
+            edog.apport = apport;
+            edog.whistletime = 0;
+            edog.ogoal = crate::level::Coord { x: -1, y: -1 };
+            edog.abuse = 0;
+            edog.revivals = 0;
+            edog.mhpmax_penalty = 0;
+            edog.killed_by_u = false;
+        } else if edog.apport <= 0 {
+            edog.apport = 1;
+        }
+        if edog.hungrytime < minhungry {
+            edog.hungrytime = minhungry;
+        }
+        // C livelogs a first pet obtained in play; a starting pet is made
+        // before the move loop, and the oracle keeps no livelog.
+        self.hero.uconduct.pets += 1;
+    }
+
+    /// Records that the hero has seen monster `mtmp` up close, and with
+    /// `photo` that it was photographed.
+    /// C: mon.c:see_monster_closeup()
+    pub fn see_monster_closeup(&mut self, mtmp: MonsterId, photo: bool) {
+        let p = &self.hero.uprops;
+        assert!(
+            !self.hero.uroleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
+            "a blind or hallucinating hero is not ported yet"
+        );
+        let m = self.monsts.get(mtmp);
+        let mut mndx = self.mon_data(mtmp).monsndx();
+        assert!(
+            m.m_ap_type != M_AP_MONSTER,
+            "sensemon() for a monster posing as another is not ported yet"
+        );
+        if mndx == PM_LONG_WORM && self.notonhead {
+            mndx = PM_LONG_WORM_TAIL;
+        }
+        let vitals = &mut self.mvitals[mndx as usize];
+        if !vitals.seen_close {
+            vitals.seen_close = true;
+            self.context.lifelist.total_seen_upclose += 1;
+        }
+        let m = self.monsts.get(mtmp);
+        if photo
+            && !m.minvis
+            && !m.mundetected
+            && (m.m_ap_type == M_AP_NOTHING || m.m_ap_type == M_AP_MONSTER)
+            && !self.mvitals[mndx as usize].photographed
+        {
+            self.mvitals[mndx as usize].photographed = true;
+            self.context.lifelist.total_photographed += 1;
+            let is_starting_pet = m.m_id == self.context.startingpet_mid
+                && i32::from(mndx) == self.context.startingpet_typ;
+            assert!(
+                self.urole.mnum != PM_TOURIST
+                    || is_starting_pet
+                    || mndx != self.mon_data(mtmp).monsndx(),
+                "a Tourist's experience for photographs is not ported yet"
+            );
+        }
+    }
+
+    /// Moves monster `mtmp` next to the hero.
+    ///
+    /// C first keeps a steed with the hero and lets wizard mode choose the
+    /// spot; the hero has no steed and the oracle no wizard mode yet.
+    /// C: mon.c:mnexto()
+    pub fn mnexto(&mut self, mtmp: MonsterId) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let data = self.monsts.get(mtmp).data;
+        match self.enexto(ux, uy, data) {
+            Some(mm) if crate::teleport::isok(mm.x, mm.y) => self.rloc_to(mtmp, mm.x, mm.y),
+            _ => panic!("deal_with_overcrowding() is not ported yet"),
+        }
+    }
+
+    /// The first object of type `otyp` in the hero's inventory.
+    /// C: invent.c:carrying()
+    pub fn carrying(&self, otyp: i16) -> Option<ObjectId> {
+        let mut otmp = self.invent;
+        while let Some(o) = otmp {
+            if self.objs.get(o).otyp == otyp {
+                return Some(o);
+            }
+            otmp = self.objs.get(o).nobj;
+        }
+        None
+    }
+}
