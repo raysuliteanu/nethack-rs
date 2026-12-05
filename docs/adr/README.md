@@ -10,3 +10,4 @@
 | [0006](0006-static-tables.md) | Static tables generated from the compiled C tables | accepted |
 | [0007](0007-libc-qsort-order.md) | Sort with the platform's own qsort() where C does | accepted |
 | [0008](0008-kept-lua-states.md) | Lua states kept in the game reach it through a cell they own | proposed |
+| [0011](0011-blocking-input.md) | Input blocks in the window port; running out of input is a `Result` | proposed |
