@@ -325,7 +325,38 @@ screen through a window port.
    the persistent state is stored outside `Game`, or as a raw `lua_State`
    that each call wraps in a short-lived borrowing engine.
 5. Starting pet (`dog.c:makedog`), the welcome messages, `u_on_upstairs`,
-   and the vision and display initialization calls, in order.
+   and the vision and display initialization calls, in order. In parts that
+   follow `newgame()`'s order:
+   1. **The sequence up to level 1.** `Game::newgame()` runs C's steps from
+      `init_artifacts()` through `u_init_misc()`, `l_nhcore_init()`,
+      `mklev()` and `u_on_upstairs()`; the replay driver starts a real game
+      and the level sweep's stand-ins for `u_init` are removed. Verified by
+      the replay's RNG trace matching C through `mklev()`, and by
+      `just level-sweep`.
+   2. **The starting pet.** `dog.c:makedog()` with `pet_type()`,
+      `initedog()` (C `MM_EDOG` in `makemon()`), Knights' saddled ponies,
+      and `mnexto()` for a monster on the up stairs. Verified by an oracle
+      test of `makedog()` for every role.
+   3. **The rest of the RNG sequence.** The starting inventory and
+      attributes, `check_special_room()`, the skills and discoveries,
+      `welcome()`'s non-display parts and `moveloop_preamble()`
+      (`rndencode`, `set_wear()`, `pickup(1)`, `seer_turn`, `initrack()`,
+      `encumber_msg()`). Verified by the replay's RNG trace and state line
+      matching C to the first keystroke for every role, race and
+      alignment; the window trace is not compared yet.
+   4. **Vision.** `vision.c`: `vision_init()`, `vision_reset()`, the clear
+      tables and `vision_recalc()`, which Phase 6.1 extends. Verified by an
+      oracle test comparing the could-see and in-sight arrays after a new
+      game.
+   5. **The first map.** Glyph numbers and the default symbols, the
+      remembered-glyph memory (kept apart from the terrain, §13.10 of the
+      upstream architecture), `newsym()` and `map_background()` for what a
+      new hero sees, `docrt()` and `flush_screen()`'s glyph buffer.
+      Verified by the replay's `print_glyph` events matching C.
+   6. **Text and the status line.** The `pline()` path to the message
+      window, `welcome()`'s message, `com_pager("legacy")` from
+      `quest.lua`, and `bot()`'s `status_update` calls. Verified by those
+      events in the replay's window trace matching C.
 6. Window port: grow `WindowPort` to every `window_procs` entry that
    `newgame()` and `moveloop` startup call. Then compare the Rust headless
    trace with the oracle-smoke trace up to the first input request.
