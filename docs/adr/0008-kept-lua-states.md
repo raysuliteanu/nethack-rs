@@ -34,6 +34,14 @@ as a `LuaThemes`, which holds no borrow and which `Game` stores
 (`Game::luathemes`, one per dungeon). `LuaEngine::resume(state, &mut game)`
 sets the cell to the game again and starts the next use.
 
+The core state (`Game::luacore`, C `gl.luacore`, `lua/nhcore.rs`) uses the
+same cell but is not taken out of the game for a call. `nh.variable()` and
+`nh.callback()` reach the core state through the game from any state,
+including from the core state's own functions (the tutorial's
+`tutorial_enter()` registers callbacks). A call into the core therefore
+sets its cell, then reaches the game only through that raw pointer until
+the call returns, as `LuaEngine` does for the game it borrows.
+
 ## Considered options
 
 ### A — Reload the state for every use
@@ -75,12 +83,19 @@ outlive the state, which `LuaState` guarantees by owning it.
   current address.
 - `free_luathemes()` drops kept states as C frees them; dropping a
   `LuaThemes` closes its state.
+- The core state's calls must not hold a Rust reference into the game,
+  and the core state must not be dropped while one of its calls runs; C
+  drops it only between calls (an `nhcore` global that is not a table,
+  or the end of the game).
 - Verified by `just level-sweep` (every level of a whole dungeon built in
-  one game, 200 seeds, on macOS arm64 and Linux arm64) and by the
-  in-process level sweeps.
+  one game, 200 seeds, on macOS arm64 and Linux arm64), by the
+  in-process level sweeps, and for the core state by the `nhcore` oracle
+  test.
 
 ## Links
 
 - [Porting plan, Phase 4.6](../porting-plan.md#phase-4-complete-level-generation)
 - C: `mklev.c:makerooms()`, `mklev.c:themerooms_post_level_generate()`,
-  `mklev.c:free_luathemes()`
+  `mklev.c:free_luathemes()`, `nhlua.c:l_nhcore_init()`,
+  `nhlua.c:l_nhcore_call()`, `nhlua.c:nhl_variable()`,
+  `nhlua.c:nhl_callback()`

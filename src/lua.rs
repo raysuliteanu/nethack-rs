@@ -172,6 +172,7 @@ mod ffi {
         pub fn lua_pushvalue(state: *mut lua_State, index: c_int);
         pub fn lua_rawset(state: *mut lua_State, index: c_int);
         pub fn lua_gc(state: *mut lua_State, what: c_int, ...) -> c_int;
+        pub fn luaL_loadstring(state: *mut lua_State, source: *const c_char) -> c_int;
     }
 
     /// Lua 5.4.8 `luaL_Reg`.
@@ -183,12 +184,15 @@ mod ffi {
 }
 
 pub(crate) mod des;
+pub mod nhcore;
 pub(crate) mod obj;
 pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;
 const LUA_MULTRET: i32 = -1;
 const LUA_TNIL: i32 = 0;
+const LUA_TBOOLEAN: i32 = 1;
+const LUA_TNUMBER: i32 = 3;
 const LUA_TTABLE: i32 = 5;
 const LUA_TSTRING: i32 = 4;
 const LUA_TFUNCTION: i32 = 6;
@@ -848,7 +852,9 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 9] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 11] = [
+                (c"variable".as_ptr(), Some(nhcore::variable_callback)),
+                (c"callback".as_ptr(), Some(nhcore::callback_callback)),
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),

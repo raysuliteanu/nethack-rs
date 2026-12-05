@@ -192,9 +192,11 @@ impl Game {
     pub fn makelevel(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         self.makelevel_by_kind(data_dir)?;
         // Every kind of level ends with the dungeon's themed-room hook, if
-        // its state is loaded. C then runs any level-entry callbacks Lua
-        // code registered, which the game's own scripts do not.
-        self.themerooms_post_level_generate()
+        // its state is loaded, then any level-entry callbacks Lua code
+        // registered in the core state.
+        self.themerooms_post_level_generate()?;
+        self.nhcb_run(crate::lua::nhcore::NHCB_LVL_ENTER, "makelevel");
+        Ok(())
     }
 
     /// The level-kind-specific part of `makelevel()`, up to filling the

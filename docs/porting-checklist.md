@@ -112,7 +112,7 @@ the linked phase before starting an item.
 - [x] 5.1 `u_init.c`
 - [x] 5.2 `attrib.c` and `exper.c` init
 - [x] 5.3 `artifact.c` init
-- [ ] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0008 first)
+- [x] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0008 first)
 - [ ] 5.5 Starting pet, welcome messages, vision and display init
 - [ ] 5.6 `WindowPort` covers every call up to the first input
 - [ ] 5.exit Replay matches to the first keystroke for every role, race and alignment

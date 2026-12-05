@@ -256,6 +256,14 @@ pub struct Game {
     /// C `gl.luathemes[]`: each dungeon's themed-room Lua state, kept
     /// from the first level that loads it.
     pub(crate) luathemes: Vec<Option<crate::lua::LuaThemes>>,
+    /// C `gl.luacore`: the core Lua state, kept from `newgame()` until
+    /// the game ends; `nhcore_call_available` (`nhlua.c`) marks the
+    /// `nhcore` callbacks still worth looking up.
+    pub(crate) luacore: Option<crate::lua::nhcore::LuaCore>,
+    pub nhcore_call_available: [bool; crate::lua::nhcore::NUM_NHCORE_CALLS],
+    /// C `nhcb_counts[]` (`nhlua.c`): how many callbacks Lua registered
+    /// for each `NHCB_*` event.
+    pub nhcb_counts: [i32; crate::lua::nhcore::NUM_NHCB],
     /// C `gc.Cmd`: the key bindings.
     pub cmd: crate::cmd::Cmd,
     /// The artifacts of this game.
@@ -376,6 +384,9 @@ impl Game {
             timers: Vec::new(),
             timer_id: 1,
             luathemes: Vec::new(),
+            luacore: None,
+            nhcore_call_available: [false; crate::lua::nhcore::NUM_NHCORE_CALLS],
+            nhcb_counts: [0; crate::lua::nhcore::NUM_NHCB],
             cmd: crate::cmd::Cmd::default(),
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
