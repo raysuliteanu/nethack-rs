@@ -75,6 +75,52 @@ pub struct Hero {
     pub ueninc: [i16; crate::tables::ids::MAXULEV],
     /// C `u.uprops`: the hero's properties, by `prop_types` index.
     pub uprops: crate::attrib::Props,
+    /// C `u.uroleplay`: the options that change how the game starts.
+    pub uroleplay: crate::u_init::URoleplay,
+    /// C `u.uz0`, `u.utolev`: the level of the previous turn, and where a
+    /// level change takes the hero.
+    pub uz0: LevelAddress,
+    pub utolev: LevelAddress,
+    /// C `u.umoved`: the hero changed position this move.
+    pub umoved: bool,
+    /// C `u.umortality`: how many times the hero has died.
+    pub umortality: i32,
+    /// C `u.ugrave_arise`: what the hero rises as after death.
+    pub ugrave_arise: i16,
+    /// C `u.ulycn`: the lycanthropy the hero has, or `NON_PM`.
+    pub ulycn: i16,
+    /// C `u.ulevelmax`: the highest experience level reached.
+    pub ulevelmax: i32,
+    /// C `u.uhunger`, `u.uhs`: nutrition and hunger state.
+    pub uhunger: i32,
+    pub uhs: u32,
+    /// C `u.ublesscnt`: turns until prayer is safe; `u.ublessed`: divine
+    /// protection.
+    pub ublesscnt: i32,
+    pub ublessed: i32,
+    /// C `u.nv_range`, `u.xray_range`, `u.unblind_telepat_range`.
+    pub nv_range: i32,
+    pub xray_range: i32,
+    pub unblind_telepat_range: i32,
+    /// C `u.uhandedness`: `RIGHT_HANDED` or `LEFT_HANDED`.
+    pub uhandedness: u8,
+    /// C `u.uspellprot`: protection from the protection spell.
+    pub uspellprot: u8,
+    /// C `gy.youmonst.cham` and `u.mcham`: the vampire the hero is when
+    /// shapeshifted, or `NON_PM`.
+    pub youmonst_cham: i16,
+    pub mcham: i16,
+    /// C `u.utrap`, `u.utraptype`: how long and in what the hero is stuck.
+    pub utrap: u32,
+    pub utraptype: u32,
+    /// C `u.umoney0`: the gold the hero started with.
+    pub umoney0: i64,
+    /// C `u.twoweap`: fighting with two weapons.
+    pub twoweap: bool,
+    /// C `u.weapon_skills`.
+    pub weapon_skills: crate::u_init::Skills,
+    /// C `u.uac`: armor class.
+    pub uac: i8,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -178,6 +224,20 @@ pub struct Game {
     pub invent: Option<ObjectId>,
     /// C `uarm`, `uwep` and the hero's other worn and wielded objects.
     pub uworn: crate::worn::HeroWorn,
+    /// C `svs.spl_book`: the spells the hero knows.
+    pub spl_book: Vec<crate::u_init::Spell>,
+    /// C `gl.lastinvnr`: the last inventory letter given, as 0..51.
+    pub lastinvnr: i32,
+    /// C `gn.nocreate`..`gn.nocreate4`: types `ini_inv()` must not make.
+    pub nocreate: [i16; 4],
+    /// C `gu.unweapon`: the wielded object is not a melee weapon.
+    pub unweapon: bool,
+    /// C `gm.mrank_sz`: the longest rank title of the role.
+    pub mrank_sz: i32,
+    /// C `gw.wc`: the hero's weight capacity as last computed.
+    pub wc: i32,
+    /// C `gl.loot_reset_justpicked`.
+    pub loot_reset_justpicked: bool,
     /// C `disp` and `program_state`.
     pub disp: DisplayState,
     pub program_state: ProgramState,
@@ -207,6 +267,8 @@ pub struct Game {
     pub themeroom_failed: bool,
     /// C's global `wizard` mode flag.
     pub wizard: bool,
+    /// C's global `discover` flag: explore mode.
+    pub discover: bool,
     /// C `gc.coder->croom`: the room whose contents callback is running.
     pub current_room: Option<crate::level::RoomRef>,
     /// C `gz.zombify`: a corpse being made may rise as a zombie.
@@ -298,6 +360,13 @@ impl Game {
             monsts: MonsterStore::default(),
             invent: None,
             uworn: crate::worn::HeroWorn::default(),
+            spl_book: vec![crate::u_init::Spell::default(); crate::u_init::MAXSPELL + 1],
+            lastinvnr: 51,
+            nocreate: [0; 4],
+            unweapon: false,
+            mrank_sz: 0,
+            wc: 0,
+            loot_reset_justpicked: false,
             disp: DisplayState::default(),
             program_state: ProgramState::default(),
             migrating_objs: None,
@@ -313,6 +382,7 @@ impl Game {
             in_mk_themerooms: false,
             themeroom_failed: false,
             wizard: false,
+            discover: false,
             current_room: None,
             zombify: false,
             mkcorpstat_norevive: false,

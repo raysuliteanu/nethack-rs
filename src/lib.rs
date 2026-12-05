@@ -45,6 +45,7 @@ pub mod tables;
 pub mod teleport;
 pub mod timeout;
 pub mod trap;
+pub mod u_init;
 pub mod window;
 pub mod worm;
 pub mod worn;

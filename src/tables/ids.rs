@@ -1750,3 +1750,31 @@ pub const INTRINSIC: i64 = 117440512;
 
 // MAXULEV*
 pub const MAXULEV: usize = 30;
+
+// skill_levels_*
+pub const P_ISRESTRICTED: i8 = 0;
+pub const P_UNSKILLED: i8 = 1;
+pub const P_BASIC: i8 = 2;
+pub const P_SKILLED: i8 = 3;
+pub const P_EXPERT: i8 = 4;
+pub const P_MASTER: i8 = 5;
+pub const P_GRAND_MASTER: i8 = 6;
+
+// I_SPECIAL*
+pub const I_SPECIAL: i64 = 536870912;
+
+// AC_MAX*
+pub const AC_MAX: i32 = 99;
+
+// BOLT_LIM*
+pub const BOLT_LIM: i32 = 8;
+
+// NOINVSYM*
+pub const NOINVSYM: u8 = 35u8;
+
+// LOST_*
+pub const LOST_NONE: u8 = 0;
+pub const LOST_THROWN: u8 = 1;
+pub const LOST_DROPPED: u8 = 2;
+pub const LOST_STOLEN: u8 = 3;
+pub const LOST_EXPLODING: u8 = 4;

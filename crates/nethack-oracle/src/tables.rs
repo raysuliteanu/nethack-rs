@@ -402,7 +402,7 @@ pub fn c_loadsyms() -> Vec<SymbolParse> {
 /// The C constants that `src/tables/ids.rs` defines: `(prefix in the
 /// bindings, Rust type, from globals.rs)`. Enum constants appear in the
 /// bindings as `<enum>_<NAME>` and keep only `<NAME>`.
-const ID_FAMILIES: [(&str, &str, bool); 39] = [
+const ID_FAMILIES: [(&str, &str, bool); 45] = [
     ("monnums_", "i16", false),
     ("objects_nums_", "i16", false),
     ("mon_syms_", "i8", false),
@@ -442,6 +442,12 @@ const ID_FAMILIES: [(&str, &str, bool); 39] = [
     ("FROM", "i64", true),
     ("INTRINSIC", "i64", true),
     ("MAXULEV", "usize", true),
+    ("skill_levels_", "i8", false),
+    ("I_SPECIAL", "i64", true),
+    ("AC_MAX", "i32", true),
+    ("BOLT_LIM", "i32", true),
+    ("NOINVSYM", "u8", true),
+    ("LOST_", "u8", true),
 ];
 
 /// The source of `src/tables/ids.rs`: the C enum and `#define` values the

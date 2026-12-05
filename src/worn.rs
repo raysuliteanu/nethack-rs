@@ -11,7 +11,7 @@ pub const MFAST: u8 = 2;
 
 /// The hero's worn and wielded objects: the C globals `uarm`, `uarmc`,
 /// `uarmh`, `uarms`, `uarmg`, `uarmf`, `uarmu`, `uamul`, `uleft`, `uright`,
-/// `ublindf`, `uwep`, `uswapwep` and `uquiver`.
+/// `ublindf`, `uwep`, `uswapwep`, `uquiver`, `uball` and `uchain`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroWorn {
     pub uarm: Option<ObjectId>,
@@ -28,6 +28,8 @@ pub struct HeroWorn {
     pub uwep: Option<ObjectId>,
     pub uswapwep: Option<ObjectId>,
     pub uquiver: Option<ObjectId>,
+    pub uball: Option<ObjectId>,
+    pub uchain: Option<ObjectId>,
 }
 
 /// C `res_to_mr()` (`prop.h`): a resistance property as a `MR_*` bit.
@@ -47,7 +49,7 @@ impl Game {
 
     /// C `w_blocks()` (`worn.c`): the property `obj` blocks when worn in
     /// `mask`.
-    fn w_blocks(&self, obj: ObjectId, mask: i64) -> u8 {
+    pub(crate) fn w_blocks(&self, obj: ObjectId, mask: i64) -> u8 {
         let o = self.objs.get(obj);
         if o.otyp == MUMMY_WRAPPING && mask & W_ARMC != 0 {
             INVIS

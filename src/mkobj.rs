@@ -263,7 +263,7 @@ impl Game {
     }
 
     /// C macro: obj.h:Is_container()
-    fn is_container(otyp: i16) -> bool {
+    pub(crate) fn is_container(otyp: i16) -> bool {
         (LARGE_BOX..=BAG_OF_TRICKS).contains(&otyp)
     }
 
@@ -1934,7 +1934,8 @@ impl Game {
     /// freeing `obj`, and returns the stack it became.
     ///
     /// C also handles worn stacks, globs, lit objects and the comparison
-    /// message, which object creation never reaches.
+    /// message, which neither object creation nor a new hero's inventory
+    /// reaches; those panic.
     /// C: invent.c:merged()
     pub fn merged(&mut self, otmp: ObjectId, obj: ObjectId) -> Option<ObjectId> {
         if !self.mergable(otmp, obj) {
@@ -1942,8 +1943,8 @@ impl Game {
         }
         let b = self.obj(obj).clone();
         assert!(
-            !b.lamplit && !b.globby && b.owornmask == 0 && self.obj(otmp).where_ != OBJ_INVENT,
-            "merging lit, worn, carried or glob objects is not ported yet"
+            !b.lamplit && !b.globby && b.owornmask == 0,
+            "merging lit, worn or glob objects is not ported yet"
         );
         let a = self.obj_mut(otmp);
         a.age = (a.age * a.quan + b.age * b.quan) / (a.quan + b.quan);
@@ -1963,22 +1964,41 @@ impl Game {
             self.oname(otmp, &name, ONAME_SKIP_INVUPD);
         }
         self.obj_extract_self(obj);
+        if b.pickup_prev && self.obj(otmp).where_ == OBJ_INVENT {
+            self.obj_mut(otmp).pickup_prev = true;
+        }
         if b.timed != 0 {
             self.obj_stop_timers(obj);
         }
+        let cleric = self.role_is(PM_CLERIC);
         let a = self.obj_mut(otmp);
+        let mut discovered = false;
         if b.known != a.known {
             a.known = true;
+            discovered = true;
         }
         if b.rknown != a.rknown {
             a.rknown = true;
+            if a.oerodeproof {
+                discovered = true;
+            }
         }
         if b.bknown != a.bknown {
             a.bknown = true;
+            if !cleric {
+                discovered = true;
+            }
         }
         if b.bypass {
             a.bypass = true;
         }
+        assert!(
+            !(discovered
+                && a.where_ == OBJ_INVENT
+                && b.how_lost != LOST_THROWN
+                && a.how_lost != LOST_THROWN),
+            "the comparison message is not ported yet"
+        );
         let otmp = self
             .obfree(obj, Some(otmp))
             .expect("the merged stack survives");

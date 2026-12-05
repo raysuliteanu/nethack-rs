@@ -1,0 +1,226 @@
+//! A new hero matches C: `u_init_misc()`, `u_init_inventory_attrs()` and
+//! `u_init_skills_discoveries()`, in `newgame()`'s order, for every role
+//! with random races, genders and alignments. After each step the RNG
+//! draws, the hero, the inventory, the hero's equipment, the spells, the
+//! discoveries and the id counter must match.
+
+use std::path::Path;
+
+use nethack_oracle::things::c_obj;
+use nethack_oracle::{Oracle, assert_same_draws};
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
+use nethack_rs::game::{Game, ObjectId};
+use nethack_rs::obj::Obj;
+use nethack_rs::startup::StartupOptions;
+use nethack_rs::worn::HeroWorn;
+
+fn id(o: *mut c::obj) -> Option<ObjectId> {
+    // SAFETY: a non-null pointer is one of the hero's live objects.
+    (!o.is_null()).then(|| ObjectId(unsafe { (*o).o_id }))
+}
+
+/// C's inventory, in list order.
+fn c_invent() -> Vec<Obj> {
+    let mut out = Vec::new();
+    // SAFETY: the oracle owns the C globals; the list ends with null.
+    unsafe {
+        let mut o = (*(&raw const g::gi)).invent;
+        while !o.is_null() {
+            out.push(c_obj(&*o));
+            o = (*o).nobj;
+        }
+    }
+    out
+}
+
+fn rust_invent(game: &Game) -> Vec<Obj> {
+    let mut out = Vec::new();
+    let mut o = game.invent;
+    while let Some(obj) = o {
+        out.push(game.objs.get(obj).clone());
+        o = game.objs.get(obj).nobj;
+    }
+    out
+}
+
+fn c_worn() -> HeroWorn {
+    // SAFETY: the oracle owns the C globals.
+    unsafe {
+        HeroWorn {
+            uarm: id(g::uarm),
+            uarmc: id(g::uarmc),
+            uarmh: id(g::uarmh),
+            uarms: id(g::uarms),
+            uarmg: id(g::uarmg),
+            uarmf: id(g::uarmf),
+            uarmu: id(g::uarmu),
+            uamul: id(g::uamul),
+            uleft: id(g::uleft),
+            uright: id(g::uright),
+            ublindf: id(g::ublindf),
+            uwep: id(g::uwep),
+            uswapwep: id(g::uswapwep),
+            uquiver: id(g::uquiver),
+            uball: id(g::uball),
+            uchain: id(g::uchain),
+        }
+    }
+}
+
+fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
+    assert_eq!(oracle.hero(), game.hero, "{context}: hero (C left)");
+    assert_eq!(c_invent(), rust_invent(game), "{context}: inventory");
+    assert_eq!(c_worn(), game.uworn, "{context}: equipment");
+    // SAFETY: the oracle owns the C globals.
+    unsafe {
+        let svs = &*(&raw const g::svs);
+        let spells: Vec<_> = svs
+            .spl_book
+            .iter()
+            .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
+            .collect();
+        let rust: Vec<_> = game
+            .spl_book
+            .iter()
+            .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
+            .collect();
+        assert_eq!(spells, rust, "{context}: spells");
+        let svd = &*(&raw const g::svd);
+        assert_eq!(
+            svd.disco[..],
+            game.objects.disco[..],
+            "{context}: discoveries"
+        );
+        let objects = &*(&raw const g::objects);
+        for (i, o) in objects.iter().enumerate() {
+            assert_eq!(
+                (o.oc_name_known() != 0, o.oc_encountered() != 0),
+                (
+                    game.objects.classes[i].name_known,
+                    game.objects.encountered[i]
+                ),
+                "{context}: object type {i} known, encountered"
+            );
+        }
+        let gl = &*(&raw const g::gl);
+        assert_eq!(gl.lastinvnr, game.lastinvnr, "{context}: lastinvnr");
+        let ident = (*(&raw const g::svc)).context.ident;
+        assert_eq!(ident, game.context.ident, "{context}: ident");
+        assert_eq!(
+            (*(&raw const g::gm)).mrank_sz,
+            game.mrank_sz,
+            "{context}: mrank_sz"
+        );
+    }
+}
+
+fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
+    let mut oracle = Oracle::new();
+    // C startup sets up the status line before newgame(); set_uasmon()
+    // rechecks its fields.
+    // SAFETY: the oracle owns the C globals.
+    unsafe { c::status_initialize(0) };
+    for seed in seeds {
+        let options = StartupOptions {
+            seed,
+            role: role.to_owned(),
+            race: String::new(),
+            gender: String::new(),
+            align: String::new(),
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut game = options.game();
+        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("Rust newgame");
+        game.init_artifacts();
+        // SAFETY: the oracle owns the C globals. A new process has no
+        // inventory, spells or discoveries; an earlier game here has.
+        unsafe {
+            (*(&raw mut g::gi)).invent = std::ptr::null_mut();
+            for p in [
+                &raw mut g::uarm,
+                &raw mut g::uarmc,
+                &raw mut g::uarmh,
+                &raw mut g::uarms,
+                &raw mut g::uarmg,
+                &raw mut g::uarmf,
+                &raw mut g::uarmu,
+                &raw mut g::uamul,
+                &raw mut g::uleft,
+                &raw mut g::uright,
+                &raw mut g::ublindf,
+                &raw mut g::uwep,
+                &raw mut g::uswapwep,
+                &raw mut g::uquiver,
+                &raw mut g::uball,
+                &raw mut g::uchain,
+            ] {
+                *p = std::ptr::null_mut();
+            }
+            (*(&raw mut g::svs)).spl_book = std::mem::zeroed();
+            (*(&raw mut g::gl)).lastinvnr = 51;
+            // The oracle process never ran C's option setup; these are the
+            // option defaults the starting inventory reads.
+            let flags = &mut *(&raw mut g::flags);
+            flags.invlet_constant = game.flags.invlet_constant.into();
+            flags.pickup_thrown = game.flags.pickup_thrown.into();
+            flags.weaponstatus = game.flags.weaponstatus.into();
+            flags.armorstatus = game.flags.armorstatus.into();
+            (*(&raw mut g::gy)).youmonst = std::mem::zeroed();
+            (*(&raw mut g::svm)).moves = 0;
+            *(&raw mut g::u) = std::mem::zeroed();
+        }
+        game.moves = 0;
+        let context = format!("{role} seed {seed}");
+
+        // SAFETY: the game is set up as newgame() leaves it here.
+        let ((), draws) = oracle.call(|| unsafe { c::u_init_misc() });
+        game.rng.start_trace();
+        game.u_init_misc();
+        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_state(&oracle, &game, &format!("{context}, u_init_misc"));
+
+        // SAFETY: as above.
+        let ((), draws) = oracle.call(|| unsafe { c::u_init_inventory_attrs() });
+        game.rng.start_trace();
+        game.u_init_inventory_attrs();
+        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_state(&oracle, &game, &format!("{context}, inventory"));
+
+        // SAFETY: as above.
+        let ((), draws) = oracle.call(|| unsafe { c::u_init_skills_discoveries() });
+        game.rng.start_trace();
+        game.u_init_skills_discoveries();
+        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_state(&oracle, &game, &format!("{context}, skills"));
+    }
+}
+
+macro_rules! role_tests {
+    ($($name:ident: $role:expr,)*) => {
+        $(
+            #[test]
+            fn $name() {
+                u_init_matches($role, 1..=200);
+            }
+        )*
+    };
+}
+
+role_tests! {
+    archeologist: "Arc",
+    barbarian: "Bar",
+    cave_dweller: "Cav",
+    healer: "Hea",
+    knight: "Kni",
+    monk: "Mon",
+    priest: "Pri",
+    rogue: "Rog",
+    ranger: "Ran",
+    samurai: "Sam",
+    tourist: "Tou",
+    valkyrie: "Val",
+    wizard: "Wiz",
+}

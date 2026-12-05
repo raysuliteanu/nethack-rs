@@ -321,7 +321,7 @@ impl ObjectTypes {
 
 /// C `Japanese_items[]` (`objnam.c`): the types a Samurai knows by another
 /// name.
-const JAPANESE_ITEMS: [i16; 13] = [
+pub(crate) const JAPANESE_ITEMS: [i16; 13] = [
     ids::SHORT_SWORD,
     ids::BROADSWORD,
     ids::FLAIL,

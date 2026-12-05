@@ -1653,7 +1653,7 @@ impl Game {
     }
 
     /// C `ARM_BONUS()`: what a piece of armor adds to armor class.
-    fn arm_bonus(&self, obj: crate::game::ObjectId) -> i32 {
+    pub(crate) fn arm_bonus(&self, obj: crate::game::ObjectId) -> i32 {
         let o = self.objs.get(obj);
         let a_ac = i32::from(self.objects.classes[o.otyp as usize].oc1);
         a_ac + i32::from(o.spe) - i32::from(o.oeroded.max(o.oeroded2)).min(a_ac)

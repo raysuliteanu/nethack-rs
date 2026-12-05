@@ -321,6 +321,45 @@ impl Oracle {
             to.blocked = from.blocked as _;
             to.intrinsic = from.intrinsic as _;
         }
+        let rp = &hero.uroleplay;
+        u.uroleplay.blind = rp.blind.into();
+        u.uroleplay.nudist = rp.nudist.into();
+        u.uroleplay.deaf = rp.deaf.into();
+        u.uroleplay.pauper = rp.pauper.into();
+        u.uroleplay.reroll = rp.reroll.into();
+        u.uroleplay.numbones = rp.numbones as _;
+        u.uroleplay.numrerolls = rp.numrerolls as _;
+        u.uz0.dnum = hero.uz0.dungeon;
+        u.uz0.dlevel = hero.uz0.level;
+        u.utolev.dnum = hero.utolev.dungeon;
+        u.utolev.dlevel = hero.utolev.level;
+        u.umoved = hero.umoved.into();
+        u.umortality = hero.umortality;
+        u.ugrave_arise = hero.ugrave_arise.into();
+        u.ulycn = hero.ulycn.into();
+        u.ulevelmax = hero.ulevelmax;
+        u.uhunger = hero.uhunger;
+        u.uhs = hero.uhs;
+        u.ublesscnt = hero.ublesscnt;
+        u.ublessed = hero.ublessed;
+        u.nv_range = hero.nv_range;
+        u.xray_range = hero.xray_range;
+        u.unblind_telepat_range = hero.unblind_telepat_range;
+        u.set_uhandedness(hero.uhandedness.into());
+        u.uspellprot = hero.uspellprot;
+        u.mcham = hero.mcham;
+        u.utrap = hero.utrap;
+        u.utraptype = hero.utraptype;
+        u.umoney0 = hero.umoney0 as _;
+        u.twoweap = hero.twoweap.into();
+        for (to, from) in u.weapon_skills.iter_mut().zip(hero.weapon_skills.iter()) {
+            to.skill = from.skill;
+            to.max_skill = from.max_skill;
+            to.advance = from.advance;
+        }
+        u.uac = hero.uac;
+        // SAFETY: as above.
+        unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.youmonst_cham };
     }
 
     pub fn hero(&self) -> Hero {
@@ -372,6 +411,52 @@ impl Oracle {
                 blocked: p.blocked,
                 intrinsic: p.intrinsic,
             })),
+            uroleplay: nethack_rs::u_init::URoleplay {
+                blind: u.uroleplay.blind != 0,
+                nudist: u.uroleplay.nudist != 0,
+                deaf: u.uroleplay.deaf != 0,
+                pauper: u.uroleplay.pauper != 0,
+                reroll: u.uroleplay.reroll != 0,
+                numbones: u.uroleplay.numbones,
+                numrerolls: u.uroleplay.numrerolls,
+            },
+            uz0: nethack_rs::dungeon::LevelAddress {
+                dungeon: u.uz0.dnum,
+                level: u.uz0.dlevel,
+            },
+            utolev: nethack_rs::dungeon::LevelAddress {
+                dungeon: u.utolev.dnum,
+                level: u.utolev.dlevel,
+            },
+            umoved: u.umoved != 0,
+            umortality: u.umortality,
+            ugrave_arise: u.ugrave_arise as i16,
+            ulycn: u.ulycn as i16,
+            ulevelmax: u.ulevelmax,
+            uhunger: u.uhunger,
+            uhs: u.uhs,
+            ublesscnt: u.ublesscnt,
+            ublessed: u.ublessed,
+            nv_range: u.nv_range,
+            xray_range: u.xray_range,
+            unblind_telepat_range: u.unblind_telepat_range,
+            uhandedness: u.uhandedness() as u8,
+            uspellprot: u.uspellprot,
+            // SAFETY: the oracle owns the C globals.
+            youmonst_cham: unsafe { (*(&raw const g::gy)).youmonst.cham },
+            mcham: u.mcham,
+            utrap: u.utrap,
+            utraptype: u.utraptype,
+            umoney0: u.umoney0,
+            twoweap: u.twoweap != 0,
+            weapon_skills: nethack_rs::u_init::Skills(u.weapon_skills.map(|s| {
+                nethack_rs::u_init::Skill {
+                    skill: s.skill,
+                    max_skill: s.max_skill,
+                    advance: s.advance,
+                }
+            })),
+            uac: u.uac,
         }
     }
 
