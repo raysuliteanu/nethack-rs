@@ -24,8 +24,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 4 of 12 are complete (Phase
-4's exit check still awaits its Linux x86-64 CI run):
+The port is not yet playable. Phases 0 through 4 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -36,8 +35,8 @@ The port is not yet playable. Phases 0 through 4 of 12 are complete (Phase
 - complete level generation: every level of every dungeon (ordinary levels,
   mazes, themed rooms, every special level script, the quests of all 13
   roles, the Planes and the tutorial) matches C, both made one at a time and
-  built as a whole dungeon in one game, for 200 seeds, on macOS arm64 and
-  Linux arm64
+  built as a whole dungeon in one game, for 200 seeds, on macOS arm64,
+  Linux arm64 and Linux x86-64
 
 Next is Phase 5, a complete new game. As of December 2026, 891 of the 5,177
 C functions are ported; run `just port-coverage` for the current count.
