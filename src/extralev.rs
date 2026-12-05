@@ -269,8 +269,15 @@ impl Game {
                 s.doortable = 0;
             }
         }
-        let x = self.rng.rn2(3) as usize;
-        let y = self.rng.rn2(3) as usize;
+        // Upstream bug UB-022: bug-compatible with C, whose
+        // miniwalk(rn2(3), rn2(3)) draws in the lane's argument order.
+        let (x, y) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let y = self.rng.rn2(3) as usize;
+            (self.rng.rn2(3) as usize, y)
+        } else {
+            let x = self.rng.rn2(3) as usize;
+            (x, self.rng.rn2(3) as usize)
+        };
         self.miniwalk(&mut r, x, y);
         let mut nroom = 0;
         for y in 0..3 {

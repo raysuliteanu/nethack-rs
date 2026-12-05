@@ -1822,12 +1822,22 @@ impl Game {
                     };
                     self.mongets(mon, otyp);
                 } else if mm == PM_ARCH_LICH && self.rng.rn2(3) == 0 {
-                    let otyp = if self.rng.rn2(3) != 0 {
-                        ATHAME
-                    } else {
-                        QUARTERSTAFF
+                    // Upstream bug UB-022: bug-compatible with C, whose
+                    // mksobj() arguments draw in the lane's order.
+                    let draw_otyp = |game: &mut Game| {
+                        if game.rng.rn2(3) != 0 {
+                            ATHAME
+                        } else {
+                            QUARTERSTAFF
+                        }
                     };
-                    let artif = self.rng.rn2(13) == 0;
+                    let (otyp, artif) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                        let artif = self.rng.rn2(13) == 0;
+                        (draw_otyp(self), artif)
+                    } else {
+                        let otyp = draw_otyp(self);
+                        (otyp, self.rng.rn2(13) == 0)
+                    };
                     let otmp = self.mksobj(otyp, true, artif);
                     if self.objs.get(otmp).spe < 2 {
                         let spe = self.rng.rnd(3);

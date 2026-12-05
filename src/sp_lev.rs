@@ -894,11 +894,18 @@ impl Game {
     /// C: mkmaze.c:fixup_special(), the Medusa level case.
     fn fixup_medusa_statues(&mut self) {
         use crate::tables::ids::{MR_STONE, STATUE};
+        // somex(croom), somey(croom) as arguments of one call. Upstream
+        // bug UB-022: bug-compatible with C, which draws them in the lane's
+        // argument order.
         let somexy = |game: &mut Game| {
-            let r = game.level.rooms[0].clone();
-            let x = game.rng.rn1(i32::from(r.hx - r.lx) + 1, i32::from(r.lx)) as i16;
-            let y = game.rng.rn1(i32::from(r.hy - r.ly) + 1, i32::from(r.ly)) as i16;
-            (x, y)
+            let r = crate::level::RoomRef::Room(0);
+            if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let y = game.level.somey(r, &mut game.rng);
+                (game.level.somex(r, &mut game.rng), y)
+            } else {
+                let x = game.level.somex(r, &mut game.rng);
+                (x, game.level.somey(r, &mut game.rng))
+            }
         };
         let resists = |game: &Game, mndx: i32| game.monsters[mndx as usize].resists & MR_STONE != 0;
         for _ in 0..self.rng.rnd(4) {

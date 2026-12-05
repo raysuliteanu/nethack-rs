@@ -381,15 +381,26 @@ impl Game {
         let mut s = Vec::new();
         for i in 0..iend {
             vstart = 1 - vstart;
-            // C evaluates the Sprintf() arguments left to right.
-            if i > 0 && self.rng.rn2(30) == 0 {
+            // Upstream bug UB-022: bug-compatible with C, whose Sprintf()
+            // arguments draw in the lane's order.
+            let hyphen = |game: &mut Game| i > 0 && game.rng.rn2(30) == 0;
+            let part = |game: &mut Game| {
+                if vstart != 0 {
+                    V[game.rng.rn2(V.len() as i32) as usize]
+                } else {
+                    SND[game.rng.rn2(SND.len() as i32) as usize]
+                }
+            };
+            let (hyphen, part) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let part = part(self);
+                (hyphen(self), part)
+            } else {
+                let hyphen = hyphen(self);
+                (hyphen, part(self))
+            };
+            if hyphen {
                 s.push(b'-');
             }
-            let part = if vstart != 0 {
-                V[self.rng.rn2(V.len() as i32) as usize]
-            } else {
-                SND[self.rng.rn2(SND.len() as i32) as usize]
-            };
             s.extend_from_slice(part);
         }
         s

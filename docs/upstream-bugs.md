@@ -381,6 +381,30 @@ fix-up working.
   one level in 15,556 (Gehennom, seed 60) lost an `obj` finalizer that C
   ran; without it, all match.
 
+### UB-022: random draws in one call's arguments come in a platform's order
+
+- **Where:** calls that draw from the RNG in more than one argument:
+  `extralev.c` `makeroguerooms()` (`miniwalk(rn2(3), rn2(3))`),
+  `do_name.c` `rndorcname()` (its `Sprintf()`), `makemon.c`
+  `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
+  `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
+  and, not yet ported, `mkmaze.c` `fumaroles()` and `trap.c`'s
+  `set_wounded_legs()` call.
+- **Bug:** C leaves the order in which a call's arguments are evaluated
+  unspecified. GCC on x86-64 evaluates these right to left, and the arm64
+  compilers (clang on macOS, GCC on Linux) left to right, so the same
+  seed gives a different Rogue level, orc names, liches' gear and
+  Medusa's statues on x86-64.
+- **Reproduction:** generate the Rogue level for the same seed on Linux
+  x86-64 and Linux arm64: the first `rn2(3)` becomes `y` on one and `x`
+  on the other.
+- **Symptom:** games differ between platforms for the same seed.
+- **Fix:** draw into locals first, in source order.
+- **Port:** bug-compatible per lane (ADR 0005):
+  `rng::C_ARGS_RIGHT_TO_LEFT` is true on x86-64, and each site draws in
+  that order. The sites were found by scanning C's level-creation and
+  object and monster code for calls with more than one drawing argument.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

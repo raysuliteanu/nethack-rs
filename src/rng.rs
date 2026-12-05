@@ -400,6 +400,15 @@ pub enum RngStream {
     Display,
 }
 
+/// Whether C, as built on this lane, evaluates a call's arguments right to
+/// left. The order is unspecified in C; GCC on x86-64 goes right to left,
+/// and the arm64 compilers of the other lanes left to right. Where a C call
+/// draws from the RNG in more than one argument, the port draws in this
+/// order.
+///
+/// Upstream bug UB-022 (docs/upstream-bugs.md).
+pub(crate) const C_ARGS_RIGHT_TO_LEFT: bool = cfg!(target_arch = "x86_64");
+
 #[cfg(test)]
 mod tests {
     use super::*;
