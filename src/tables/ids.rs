@@ -1720,3 +1720,33 @@ pub const STRAT_PLAYER: u64 = 16777216;
 pub const STRAT_NONE: u64 = 0;
 pub const STRAT_STRATMASK: u64 = 251658240;
 pub const STRAT_GOAL: u64 = 255;
+
+// attrib_types_*
+pub const A_STR: usize = 0;
+pub const A_INT: usize = 1;
+pub const A_WIS: usize = 2;
+pub const A_DEX: usize = 3;
+pub const A_CON: usize = 4;
+pub const A_CHA: usize = 5;
+pub const A_MAX: usize = 6;
+
+// hunger_state_types_*
+pub const SATIATED: u32 = 0;
+pub const NOT_HUNGRY: u32 = 1;
+pub const HUNGRY: u32 = 2;
+pub const WEAK: u32 = 3;
+pub const FAINTING: u32 = 4;
+pub const FAINTED: u32 = 5;
+pub const STARVED: u32 = 6;
+
+// FROM*
+pub const FROMEXPER: i64 = 16777216;
+pub const FROMRACE: i64 = 33554432;
+pub const FROMOUTSIDE: i64 = 67108864;
+pub const FROMFORM: i64 = 268435456;
+
+// INTRINSIC*
+pub const INTRINSIC: i64 = 117440512;
+
+// MAXULEV*
+pub const MAXULEV: usize = 30;

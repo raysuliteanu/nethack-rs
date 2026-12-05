@@ -110,7 +110,7 @@ the linked phase before starting an item.
 ## [Phase 5: A complete new game](porting-plan.md#phase-5-a-complete-new-game)
 
 - [ ] 5.1 `u_init.c`
-- [ ] 5.2 `attrib.c` and `exper.c` init
+- [x] 5.2 `attrib.c` and `exper.c` init
 - [ ] 5.3 `artifact.c` init
 - [ ] 5.4 Persistent Lua state and `nhcore.lua` (ADR 0008 first)
 - [ ] 5.5 Starting pet, welcome messages, vision and display init

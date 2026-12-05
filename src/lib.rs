@@ -1,6 +1,7 @@
 //! Compatibility-first building blocks for the NetHack 5.0.0 port.
 
 pub mod artifact;
+pub mod attrib;
 pub mod c_qsort;
 pub mod calendar;
 pub mod cmd;

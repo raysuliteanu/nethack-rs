@@ -302,9 +302,29 @@ impl Oracle {
         u.uhave.set_book(have.book.into());
         u.uhave.set_menorah(have.menorah.into());
         u.uhave.set_questart(have.questart.into());
+        u.umonnum = hero.umonnum.into();
+        u.acurr.a = hero.acurr.a;
+        u.aexe.a = hero.aexe.a;
+        u.abon.a = hero.abon.a;
+        u.amax.a = hero.amax.a;
+        u.atemp.a = hero.atemp.a;
+        u.atime.a = hero.atime.a;
+        u.uhp = hero.uhp;
+        u.uhpmax = hero.uhpmax;
+        u.uhppeak = hero.uhppeak;
+        u.uen = hero.uen;
+        u.uenpeak = hero.uenpeak;
+        u.uhpinc = hero.uhpinc;
+        u.ueninc = hero.ueninc;
+        for (to, from) in u.uprops.iter_mut().zip(&hero.uprops.0) {
+            to.extrinsic = from.extrinsic as _;
+            to.blocked = from.blocked as _;
+            to.intrinsic = from.intrinsic as _;
+        }
     }
 
     pub fn hero(&self) -> Hero {
+        use nethack_rs::attrib::{Attribs, Prop, Props};
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &*(&raw const g::u) };
         Hero {
@@ -333,6 +353,25 @@ impl Oracle {
                 dungeon: u.ucamefrom.dnum,
                 level: u.ucamefrom.dlevel,
             },
+            umonnum: u.umonnum as i16,
+            acurr: Attribs { a: u.acurr.a },
+            aexe: Attribs { a: u.aexe.a },
+            abon: Attribs { a: u.abon.a },
+            amax: Attribs { a: u.amax.a },
+            atemp: Attribs { a: u.atemp.a },
+            atime: Attribs { a: u.atime.a },
+            uhp: u.uhp,
+            uhpmax: u.uhpmax,
+            uhppeak: u.uhppeak,
+            uen: u.uen,
+            uenpeak: u.uenpeak,
+            uhpinc: u.uhpinc,
+            ueninc: u.ueninc,
+            uprops: Props(u.uprops.map(|p| Prop {
+                extrinsic: p.extrinsic,
+                blocked: p.blocked,
+                intrinsic: p.intrinsic,
+            })),
         }
     }
 

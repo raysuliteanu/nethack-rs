@@ -9,6 +9,27 @@ use crate::tables::ids::*;
 pub const MSLOW: u8 = 1;
 pub const MFAST: u8 = 2;
 
+/// The hero's worn and wielded objects: the C globals `uarm`, `uarmc`,
+/// `uarmh`, `uarms`, `uarmg`, `uarmf`, `uarmu`, `uamul`, `uleft`, `uright`,
+/// `ublindf`, `uwep`, `uswapwep` and `uquiver`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HeroWorn {
+    pub uarm: Option<ObjectId>,
+    pub uarmc: Option<ObjectId>,
+    pub uarmh: Option<ObjectId>,
+    pub uarms: Option<ObjectId>,
+    pub uarmg: Option<ObjectId>,
+    pub uarmf: Option<ObjectId>,
+    pub uarmu: Option<ObjectId>,
+    pub uamul: Option<ObjectId>,
+    pub uleft: Option<ObjectId>,
+    pub uright: Option<ObjectId>,
+    pub ublindf: Option<ObjectId>,
+    pub uwep: Option<ObjectId>,
+    pub uswapwep: Option<ObjectId>,
+    pub uquiver: Option<ObjectId>,
+}
+
 /// C `res_to_mr()` (`prop.h`): a resistance property as a `MR_*` bit.
 fn res_to_mr(r: u8) -> u16 {
     if (FIRE_RES..=STONE_RES).contains(&r) {

@@ -1,0 +1,550 @@
+//! The hero's attributes and intrinsics (`attrib.c`), and the experience
+//! level arithmetic of `exper.c`, as far as a new game needs them.
+//!
+//! The hero cannot polymorph until `polyself.c` is ported (Phase 9.3);
+//! `ATTRMAX()` panics for a polymorphed hero's strength until then.
+
+use crate::game::Game;
+use crate::tables::ids::*;
+
+/// The six attributes; the original C type is `struct attribs`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Attribs {
+    pub a: [i8; A_MAX],
+}
+
+/// One property of the hero; the original C type is `struct prop`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Prop {
+    /// C `extrinsic`: `W_*` bits of the objects that give it.
+    pub extrinsic: i64,
+    /// C `blocked`: `W_*` bits of the objects that block it.
+    pub blocked: i64,
+    /// C `intrinsic`: a timeout and the `FROM*` sources.
+    pub intrinsic: i64,
+}
+
+/// C `u.uprops[]`, by `prop_types` index.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Props(pub [Prop; LAST_PROP as usize + 1]);
+
+impl Default for Props {
+    fn default() -> Self {
+        Self([Prop::default(); LAST_PROP as usize + 1])
+    }
+}
+
+impl std::ops::Index<u8> for Props {
+    type Output = Prop;
+    fn index(&self, prop: u8) -> &Prop {
+        &self.0[prop as usize]
+    }
+}
+
+impl std::ops::IndexMut<u8> for Props {
+    fn index_mut(&mut self, prop: u8) -> &mut Prop {
+        &mut self.0[prop as usize]
+    }
+}
+
+/// C `STR18(x)`, `STR19(x)`: encoded strengths 18/xx and 19 and above.
+pub const fn str18(x: i32) -> i32 {
+    18 + x
+}
+pub const fn str19(x: i32) -> i32 {
+    100 + x
+}
+
+/// One intrinsic that a role or race gains at an experience level; the
+/// original C type is `struct innate`.
+struct Innate {
+    ulevel: i32,
+    /// The property, whose intrinsic field C points at.
+    ability: u8,
+    gainstr: &'static str,
+    losestr: &'static str,
+}
+
+const fn innate(ulevel: i32, ability: u8, gainstr: &'static str, losestr: &'static str) -> Innate {
+    Innate {
+        ulevel,
+        ability,
+        gainstr,
+        losestr,
+    }
+}
+
+static ARC_ABIL: [Innate; 3] = [
+    innate(1, SEARCHING, "", ""),
+    innate(5, STEALTH, "stealthy", ""),
+    innate(10, FAST, "quick", "slow"),
+];
+static BAR_ABIL: [Innate; 3] = [
+    innate(1, POISON_RES, "", ""),
+    innate(7, FAST, "quick", "slow"),
+    innate(15, STEALTH, "stealthy", ""),
+];
+static CAV_ABIL: [Innate; 2] = [
+    innate(7, FAST, "quick", "slow"),
+    innate(15, WARNING, "sensitive", ""),
+];
+static HEA_ABIL: [Innate; 2] = [
+    innate(1, POISON_RES, "", ""),
+    innate(15, WARNING, "sensitive", ""),
+];
+static KNI_ABIL: [Innate; 1] = [innate(7, FAST, "quick", "slow")];
+static MON_ABIL: [Innate; 11] = [
+    innate(1, FAST, "", ""),
+    innate(1, SLEEP_RES, "", ""),
+    innate(1, SEE_INVIS, "", ""),
+    innate(3, POISON_RES, "healthy", ""),
+    innate(5, STEALTH, "stealthy", ""),
+    innate(7, WARNING, "sensitive", ""),
+    innate(9, SEARCHING, "perceptive", "unaware"),
+    innate(11, FIRE_RES, "cool", "warmer"),
+    innate(13, COLD_RES, "warm", "cooler"),
+    innate(15, SHOCK_RES, "insulated", "conductive"),
+    innate(17, TELEPORT_CONTROL, "controlled", "uncontrolled"),
+];
+static PRI_ABIL: [Innate; 2] = [
+    innate(15, WARNING, "sensitive", ""),
+    innate(20, FIRE_RES, "cool", "warmer"),
+];
+static RAN_ABIL: [Innate; 3] = [
+    innate(1, SEARCHING, "", ""),
+    innate(7, STEALTH, "stealthy", ""),
+    innate(15, SEE_INVIS, "", ""),
+];
+static ROG_ABIL: [Innate; 2] = [
+    innate(1, STEALTH, "", ""),
+    innate(10, SEARCHING, "perceptive", ""),
+];
+static SAM_ABIL: [Innate; 2] = [innate(1, FAST, "", ""), innate(15, STEALTH, "stealthy", "")];
+static TOU_ABIL: [Innate; 2] = [
+    innate(10, SEARCHING, "perceptive", ""),
+    innate(20, POISON_RES, "hardy", ""),
+];
+static VAL_ABIL: [Innate; 3] = [
+    innate(1, COLD_RES, "", ""),
+    innate(3, STEALTH, "stealthy", ""),
+    innate(7, FAST, "quick", "slow"),
+];
+static WIZ_ABIL: [Innate; 2] = [
+    innate(15, WARNING, "sensitive", ""),
+    innate(17, TELEPORT_CONTROL, "controlled", "uncontrolled"),
+];
+static ELF_ABIL: [Innate; 2] = [
+    innate(1, INFRAVISION, "", ""),
+    innate(4, SLEEP_RES, "awake", "tired"),
+];
+static ORC_ABIL: [Innate; 2] = [
+    innate(1, INFRAVISION, "", ""),
+    innate(1, POISON_RES, "", ""),
+];
+
+/// The innate abilities of role `r`.
+/// C: attrib.c:role_abil()
+fn role_abil(r: i16) -> &'static [Innate] {
+    match r {
+        PM_ARCHEOLOGIST => &ARC_ABIL,
+        PM_BARBARIAN => &BAR_ABIL,
+        PM_CAVE_DWELLER => &CAV_ABIL,
+        PM_HEALER => &HEA_ABIL,
+        PM_KNIGHT => &KNI_ABIL,
+        PM_MONK => &MON_ABIL,
+        PM_CLERIC => &PRI_ABIL,
+        PM_RANGER => &RAN_ABIL,
+        PM_ROGUE => &ROG_ABIL,
+        PM_SAMURAI => &SAM_ABIL,
+        PM_TOURIST => &TOU_ABIL,
+        PM_VALKYRIE => &VAL_ABIL,
+        PM_WIZARD => &WIZ_ABIL,
+        // C walks off its table to a null entry: no abilities.
+        _ => &[],
+    }
+}
+
+impl Game {
+    /// C `ATTRMAX(x)`.
+    fn attrmax(&self, ndx: usize) -> i32 {
+        assert!(
+            ndx != A_STR || self.hero.umonnum == self.hero.umonster,
+            "uasmon_maxStr() for a polymorphed hero is not ported yet"
+        );
+        i32::from(self.urace.attrmax[ndx])
+    }
+
+    /// C `ATTRMIN(x)`.
+    fn attrmin(&self, ndx: usize) -> i32 {
+        i32::from(self.urace.attrmin[ndx])
+    }
+
+    /// The current value of attribute `chridx`, with bonuses, temporary
+    /// changes and the items that override it.
+    /// C: attrib.c:acurr()
+    pub fn acurr(&self, chridx: usize) -> i8 {
+        let h = &self.hero;
+        let tmp = i32::from(h.abon.a[chridx])
+            + i32::from(h.atemp.a[chridx])
+            + i32::from(h.acurr.a[chridx]);
+        let worn_otyp = |slot: Option<crate::game::ObjectId>| slot.map(|o| self.objs.get(o).otyp);
+        let mut result = 0;
+        if chridx == A_STR {
+            result = if tmp >= str19(25) || worn_otyp(self.uworn.uarmg) == Some(GAUNTLETS_OF_POWER)
+            {
+                str19(25)
+            } else {
+                tmp.max(3)
+            };
+        } else if chridx == A_CHA {
+            if tmp < 18
+                && (self.monsters[h.umonnum as usize].symbol == S_NYMPH
+                    || h.umonnum == PM_AMOROUS_DEMON)
+            {
+                result = 18;
+            }
+        } else if chridx == A_CON {
+            if self
+                .uworn
+                .uwep
+                .is_some_and(|o| i16::from(self.objs.get(o).oartifact) == ART_OGRESMASHER)
+            {
+                result = 25;
+            }
+        } else if (chridx == A_INT || chridx == A_WIS)
+            && worn_otyp(self.uworn.uarmh) == Some(DUNCE_CAP)
+        {
+            result = 6;
+        }
+        if result == 0 {
+            result = tmp.clamp(3, 25);
+        }
+        result as i8
+    }
+
+    /// Strength on the 3..25 scale.
+    /// C: attrib.c:acurrstr()
+    pub fn acurrstr(&self) -> i8 {
+        let str = i32::from(self.acurr(A_STR));
+        let result = if str <= str18(0) {
+            str.max(3)
+        } else if str <= str19(21) {
+            19 + str / 50
+        } else {
+            str.min(125) - 100
+        };
+        result as i8
+    }
+
+    /// Changes attribute `ndx` by `incr`, keeping it within the race's
+    /// limits; true if its current value changed. `msgflg` positive means
+    /// no message; the messages are not ported yet.
+    /// C: attrib.c:adjattrib()
+    pub fn adjattrib(&mut self, ndx: usize, incr: i32, msgflg: i32) -> bool {
+        assert!(msgflg > 0, "adjattrib() messages are not ported yet");
+        if self.hero.uprops[FIXED_ABIL].extrinsic != 0 || incr == 0 {
+            return false;
+        }
+        if (ndx == A_INT || ndx == A_WIS)
+            && self
+                .uworn
+                .uarmh
+                .is_some_and(|o| self.objs.get(o).otyp == DUNCE_CAP)
+        {
+            return false;
+        }
+        let old_acurr = self.acurr(ndx);
+        let old_abase = self.hero.acurr.a[ndx];
+        let old_amax = self.hero.amax.a[ndx];
+        let base = i32::from(self.hero.acurr.a[ndx]) + incr;
+        self.hero.acurr.a[ndx] = base as i8;
+        if incr > 0 {
+            if base > i32::from(self.hero.amax.a[ndx]) {
+                self.hero.amax.a[ndx] = base as i8;
+                if base > self.attrmax(ndx) {
+                    let max = self.attrmax(ndx) as i8;
+                    self.hero.acurr.a[ndx] = max;
+                    self.hero.amax.a[ndx] = max;
+                }
+            }
+        } else if base < self.attrmin(ndx) {
+            let decr = self.rng.rn2(self.attrmin(ndx) - base + 1);
+            self.hero.acurr.a[ndx] = self.attrmin(ndx) as i8;
+            let amax = (i32::from(self.hero.amax.a[ndx]) - decr).max(self.attrmin(ndx));
+            self.hero.amax.a[ndx] = amax as i8;
+        }
+        let _ = (old_abase, old_amax); // only for the messages
+        if self.acurr(ndx) == old_acurr {
+            return false;
+        }
+        self.hero.aexe.a[ndx] = 0;
+        self.disp.botl = true;
+        if self.program_state.in_moveloop && (ndx == A_STR || ndx == A_CON) {
+            panic!("encumber_msg() is not ported yet");
+        }
+        true
+    }
+
+    /// An attribute index drawn from the role's attribute distribution, or
+    /// `A_MAX` if the distribution's total is under 100.
+    /// C: attrib.c:rnd_attr()
+    fn rnd_attr(&mut self) -> usize {
+        let mut x = self.rng.rn2(100);
+        let mut i = 0;
+        while i < A_MAX {
+            x -= i32::from(self.urole.attrdist[i]);
+            if x < 0 {
+                break;
+            }
+            i += 1;
+        }
+        i
+    }
+
+    /// Adds (or with `addition` false, takes away) `np` points one at a
+    /// time to attributes drawn from the role's distribution; returns what
+    /// is left after 100 draws in a row found no room.
+    /// C: attrib.c:init_attr_role_redist()
+    fn init_attr_role_redist(&mut self, mut np: i32, addition: bool) -> i32 {
+        let mut tryct = 0;
+        let adj = if addition { 1 } else { -1 };
+        while (if addition { np > 0 } else { np < 0 }) && tryct < 100 {
+            let i = self.rnd_attr();
+            if i >= A_MAX
+                || (if addition {
+                    i32::from(self.hero.acurr.a[i]) >= self.attrmax(i)
+                } else {
+                    i32::from(self.hero.acurr.a[i]) <= self.attrmin(i)
+                })
+            {
+                tryct += 1;
+                continue;
+            }
+            tryct = 0;
+            self.hero.acurr.a[i] += adj as i8;
+            self.hero.amax.a[i] += adj as i8;
+            np -= adj;
+        }
+        np
+    }
+
+    /// Sets the attributes to the role's base values, then spreads the
+    /// rest of `np` points.
+    /// C: attrib.c:init_attr()
+    pub fn init_attr(&mut self, mut np: i32) {
+        for i in 0..A_MAX {
+            let base = self.urole.attrbase[i];
+            self.hero.acurr.a[i] = base as i8;
+            self.hero.amax.a[i] = base as i8;
+            self.hero.atemp.a[i] = 0;
+            self.hero.atime.a[i] = 0;
+            np -= i32::from(base);
+        }
+        np = self.init_attr_role_redist(np, true);
+        self.init_attr_role_redist(np, false);
+    }
+
+    /// Varies each attribute a little, one time in twenty.
+    /// C: attrib.c:vary_init_attr()
+    pub fn vary_init_attr(&mut self) {
+        for i in 0..A_MAX {
+            if self.rng.rn2(20) == 0 {
+                let xd = self.rng.rn2(7) - 2;
+                self.adjattrib(i, xd, 1);
+                if self.hero.acurr.a[i] < self.hero.amax.a[i] {
+                    self.hero.amax.a[i] = self.hero.acurr.a[i];
+                }
+            }
+        }
+    }
+
+    /// Gives or takes away the role's and race's innate intrinsics for a
+    /// change of experience level from `oldlevel` to `newlevel`.
+    /// C: attrib.c:adjabil()
+    pub fn adjabil(&mut self, oldlevel: i32, newlevel: i32) {
+        // C has no race list for dwarves and gnomes here (their infravision
+        // comes from their monster form).
+        let rabil: &[Innate] = match self.urace.mnum {
+            PM_ELF => &ELF_ABIL,
+            PM_ORC => &ORC_ABIL,
+            _ => &[],
+        };
+        let lists = [(role_abil(self.urole.mnum), FROMEXPER), (rabil, FROMRACE)];
+        for (list, mask) in lists {
+            for abil in list {
+                let prop = &mut self.hero.uprops[abil.ability];
+                let prevabil = prop.intrinsic;
+                if oldlevel < abil.ulevel && newlevel >= abil.ulevel {
+                    if abil.ulevel == 1 {
+                        prop.intrinsic |= mask | FROMOUTSIDE;
+                    } else {
+                        prop.intrinsic |= mask;
+                    }
+                    if prop.intrinsic & INTRINSIC & !mask == 0 && !abil.gainstr.is_empty() {
+                        panic!("adjabil() messages are not ported yet");
+                    }
+                } else if oldlevel >= abil.ulevel && newlevel < abil.ulevel {
+                    prop.intrinsic &= !mask;
+                    if prop.intrinsic & INTRINSIC == 0
+                        && (!abil.losestr.is_empty() || !abil.gainstr.is_empty())
+                    {
+                        panic!("adjabil() messages are not ported yet");
+                    }
+                }
+                if prevabil != prop.intrinsic {
+                    self.postadjabil(abil.ability);
+                }
+            }
+        }
+        if oldlevel > 0 {
+            panic!("weapon skill slots for level changes are not ported yet");
+        }
+    }
+
+    /// C: attrib.c:postadjabil()
+    fn postadjabil(&mut self, ability: u8) {
+        if self.hero.ulevel == 0 {
+            return;
+        }
+        if ability == WARNING || ability == SEE_INVIS {
+            panic!("see_monsters() is not ported yet");
+        }
+    }
+
+    /// The hit points the hero starts with (at level 0) or gains with a
+    /// new level. A new hero also gets the starting alignment here.
+    /// C: attrib.c:newhp()
+    pub fn newhp(&mut self) -> i32 {
+        let (role, race) = (self.urole.hpadv, self.urace.hpadv);
+        let mut hp;
+        if self.hero.ulevel == 0 {
+            hp = i32::from(role.infix) + i32::from(race.infix);
+            if role.inrnd > 0 {
+                hp += self.rng.rnd(role.inrnd.into());
+            }
+            if race.inrnd > 0 {
+                hp += self.rng.rnd(race.inrnd.into());
+            }
+            if self.moves == 0 {
+                self.hero.ualign.type_ = crate::tables::ALIGNS[self.flags.initalign as usize].value;
+                self.hero.ualign.record = self.urole.initrecord.into();
+            }
+        } else {
+            if self.hero.ulevel < i32::from(self.urole.xlev) {
+                hp = i32::from(role.lofix) + i32::from(race.lofix);
+                if role.lornd > 0 {
+                    hp += self.rng.rnd(role.lornd.into());
+                }
+                if race.lornd > 0 {
+                    hp += self.rng.rnd(race.lornd.into());
+                }
+            } else {
+                hp = i32::from(role.hifix) + i32::from(race.hifix);
+                if role.hirnd > 0 {
+                    hp += self.rng.rnd(role.hirnd.into());
+                }
+                if race.hirnd > 0 {
+                    hp += self.rng.rnd(race.hirnd.into());
+                }
+            }
+            hp += match self.acurr(A_CON) {
+                ..=3 => -2,
+                4..=6 => -1,
+                7..=14 => 0,
+                15..=16 => 1,
+                17 => 2,
+                18 => 3,
+                _ => 4,
+            };
+        }
+        if hp <= 0 {
+            hp = 1;
+        }
+        let ulevel = self.hero.ulevel as usize;
+        if ulevel < MAXULEV {
+            self.hero.uhpinc[ulevel] = hp as i16;
+        } else {
+            let lim = (5 - self.hero.uhpmax / 300).max(1);
+            hp = hp.min(lim);
+        }
+        hp
+    }
+
+    /// The energy the hero starts with (at level 0) or gains with a new
+    /// level.
+    /// C: exper.c:newpw()
+    pub fn newpw(&mut self) -> i32 {
+        let (role, race) = (self.urole.enadv, self.urace.enadv);
+        let mut en;
+        if self.hero.ulevel == 0 {
+            en = i32::from(role.infix) + i32::from(race.infix);
+            if role.inrnd > 0 {
+                en += self.rng.rnd(role.inrnd.into());
+            }
+            if race.inrnd > 0 {
+                en += self.rng.rnd(race.inrnd.into());
+            }
+        } else {
+            let (rnd, fix) = if self.hero.ulevel < i32::from(self.urole.xlev) {
+                (role.lornd + race.lornd, role.lofix + race.lofix)
+            } else {
+                (role.hirnd + race.hirnd, role.hifix + race.hifix)
+            };
+            let enrnd = i32::from(self.acurr(A_WIS)) / 2 + i32::from(rnd);
+            let rolled = self.rng.rn1(enrnd, fix.into());
+            en = self.enermod(rolled);
+        }
+        if en <= 0 {
+            en = 1;
+        }
+        let ulevel = self.hero.ulevel as usize;
+        if ulevel < MAXULEV {
+            self.hero.ueninc[ulevel] = en as i16;
+        } else {
+            // C computes the limit in a char.
+            let lim = ((4 - self.hero.uenmax / 200) as i8).max(1);
+            en = en.min(lim.into());
+        }
+        en
+    }
+
+    /// Scales an energy gain by role.
+    /// C: exper.c:enermod()
+    fn enermod(&self, en: i32) -> i32 {
+        match self.urole.mnum {
+            PM_CLERIC | PM_WIZARD => 2 * en,
+            PM_HEALER | PM_KNIGHT => (3 * en) / 2,
+            PM_BARBARIAN | PM_VALKYRIE => (3 * en) / 4,
+            _ => en,
+        }
+    }
+}
+
+/// The experience points needed for level `lev + 1`.
+/// C: exper.c:newuexp()
+pub fn newuexp(lev: i32) -> i64 {
+    if lev < 1 {
+        0
+    } else if lev < 10 {
+        10 * (1 << lev)
+    } else if lev < 20 {
+        10_000 * (1 << (lev - 10))
+    } else {
+        10_000_000 * i64::from(lev - 19)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn newuexp_doubles_then_steps() {
+        assert_eq!(newuexp(0), 0);
+        assert_eq!(newuexp(1), 20);
+        assert_eq!(newuexp(9), 5120);
+        assert_eq!(newuexp(10), 10_000);
+        assert_eq!(newuexp(19), 5_120_000);
+        assert_eq!(newuexp(20), 10_000_000);
+    }
+}

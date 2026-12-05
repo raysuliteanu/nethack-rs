@@ -1,0 +1,139 @@
+//! A new hero's hit points, energy, intrinsics and attributes match C:
+//! `newhp()`, `newpw()`, `adjabil(0, 1)`, `init_attr(75)` and
+//! `vary_init_attr()`, called in `u_init()`'s order, for every role with
+//! random races, genders and alignments.
+
+use std::path::Path;
+
+use nethack_oracle::{Oracle, assert_same_draws};
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
+use nethack_rs::startup::StartupOptions;
+
+const ROLES: [&str; 13] = [
+    "Arc", "Bar", "Cav", "Hea", "Kni", "Mon", "Pri", "Rog", "Ran", "Sam", "Tou", "Val", "Wiz",
+];
+
+/// What `set_uasmon()` sets that `acurr()` reads: the hero's form.
+///
+/// # Safety
+///
+/// The caller owns the C globals.
+unsafe fn youmonst_data(umonnum: i16) {
+    // SAFETY: the caller owns the C globals; `umonnum` indexes `mons[]`.
+    unsafe {
+        (*(&raw mut g::gy)).youmonst.data = (&raw mut g::mons)
+            .cast::<c::permonst>()
+            .add(umonnum as usize);
+    }
+}
+
+#[test]
+fn new_hero_attributes_match_c() {
+    let mut oracle = Oracle::new();
+    for role in ROLES {
+        for seed in 1..=25 {
+            let options = StartupOptions {
+                seed,
+                role: role.to_owned(),
+                race: String::new(),
+                gender: String::new(),
+                align: String::new(),
+                ..StartupOptions::default()
+            };
+            oracle.newgame(&options);
+            let mut game = options.game();
+            game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+                .expect("Rust newgame");
+            game.init_artifacts();
+            game.moves = 0;
+            game.hero.umonnum = game.urole.mnum;
+            game.hero.umonster = game.urole.mnum;
+            // u_init_misc() zeroes C's u, which an earlier game in this
+            // process has changed.
+            // SAFETY: the oracle owns the C globals; u is plain data.
+            unsafe { *(&raw mut g::u) = std::mem::zeroed() };
+            oracle.load_hero(&game.hero);
+            // SAFETY: the oracle owns the C globals.
+            unsafe {
+                (*(&raw mut g::svm)).moves = 0;
+                youmonst_data(game.hero.umonnum);
+            }
+            // SAFETY: as above.
+            let c_race = unsafe { (*(&raw const g::gu)).urace };
+            let context = format!(
+                "{role} seed {seed} (C race {} {:?}, Rust race {} {:?})",
+                c_race.mnum, c_race.attrmax, game.urace.mnum, game.urace.attrmax
+            );
+
+            // SAFETY: the hero is set up as u_init_misc() leaves it.
+            let (c_hp, draws) = oracle.call(|| unsafe { c::newhp() });
+            game.rng.start_trace();
+            assert_eq!(c_hp, game.newhp(), "{context}: newhp");
+            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            // SAFETY: as above.
+            let (c_en, draws) = oracle.call(|| unsafe { c::newpw() });
+            game.rng.start_trace();
+            assert_eq!(c_en, game.newpw(), "{context}: newpw");
+            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            // SAFETY: as above.
+            let ((), draws) = oracle.call(|| unsafe {
+                c::adjabil(0, 1);
+                (*(&raw mut g::u)).ulevel = 1;
+                c::init_attr(75);
+                c::vary_init_attr();
+            });
+            game.rng.start_trace();
+            game.adjabil(0, 1);
+            game.hero.ulevel = 1;
+            game.init_attr(75);
+            game.vary_init_attr();
+            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_eq!(oracle.hero(), game.hero, "{context}: hero");
+            for i in 0..nethack_rs::tables::ids::A_MAX {
+                // SAFETY: as above.
+                let c_acurr = unsafe { c::acurr(i as i32) };
+                assert_eq!(c_acurr, game.acurr(i), "{context}: acurr({i})");
+            }
+            // SAFETY: as above.
+            assert_eq!(unsafe { c::acurrstr() }, game.acurrstr(), "{context}");
+        }
+    }
+}
+
+#[test]
+fn raising_and_lowering_attributes_matches_c() {
+    let mut oracle = Oracle::new();
+    for seed in 1..=10 {
+        let options = StartupOptions {
+            seed,
+            role: "Tou".to_owned(),
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut game = options.game();
+        game.newgame(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("Rust newgame");
+        game.hero.umonnum = game.urole.mnum;
+        game.hero.umonster = game.urole.mnum;
+        // SAFETY: as in new_hero_attributes_match_c.
+        unsafe { *(&raw mut g::u) = std::mem::zeroed() };
+        oracle.load_hero(&game.hero);
+        // SAFETY: the oracle owns the C globals.
+        unsafe {
+            youmonst_data(game.hero.umonnum);
+            oracle.call(|| c::init_attr(75));
+        }
+        game.init_attr(75);
+        for (ndx, incr) in [(0, 30), (0, -40), (1, -20), (4, 3), (5, -2), (3, 99)] {
+            // SAFETY: the hero is set up.
+            let (c_changed, draws) = oracle.call(|| unsafe { c::adjattrib(ndx, incr, 1) });
+            game.rng.start_trace();
+            let changed = game.adjattrib(ndx as usize, incr, 1);
+            let context = format!("seed {seed}: adjattrib({ndx}, {incr})");
+            assert_eq!(c_changed != 0, changed, "{context}");
+            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_eq!(oracle.hero(), game.hero, "{context}");
+        }
+    }
+}

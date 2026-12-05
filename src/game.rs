@@ -52,6 +52,29 @@ pub struct Hero {
     /// C `u.ucamefrom`: the level the hero entered the tutorial from, where
     /// its magic portals lead; zero if none.
     pub ucamefrom: LevelAddress,
+    /// C `u.umonnum`: the hero's current monster type.
+    pub umonnum: i16,
+    /// C `u.acurr` (the base values, `ABASE()`), `u.aexe`, `u.abon`,
+    /// `u.amax`, `u.atemp` and `u.atime`.
+    pub acurr: crate::attrib::Attribs,
+    pub aexe: crate::attrib::Attribs,
+    pub abon: crate::attrib::Attribs,
+    pub amax: crate::attrib::Attribs,
+    pub atemp: crate::attrib::Attribs,
+    pub atime: crate::attrib::Attribs,
+    /// C `u.uhp`, `u.uhpmax`, `u.uhppeak`: hit points.
+    pub uhp: i32,
+    pub uhpmax: i32,
+    pub uhppeak: i32,
+    /// C `u.uen`, `u.uenpeak`: magical energy (`uenmax` is above).
+    pub uen: i32,
+    pub uenpeak: i32,
+    /// C `u.uhpinc`, `u.ueninc`: what each level gain added to `uhpmax`
+    /// and `uenmax`.
+    pub uhpinc: [i16; crate::tables::ids::MAXULEV],
+    pub ueninc: [i16; crate::tables::ids::MAXULEV],
+    /// C `u.uprops`: the hero's properties, by `prop_types` index.
+    pub uprops: crate::attrib::Props,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -91,6 +114,23 @@ pub struct MonsterVitals {
     pub mvflags: u8,
     pub seen_close: bool,
     pub photographed: bool,
+}
+
+/// C `disp`: which parts of the screen need updating.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DisplayState {
+    /// C `botl`, `botlx`, `time_botl`: redo the status lines, all of
+    /// them, or only the time.
+    pub botl: bool,
+    pub botlx: bool,
+    pub time_botl: bool,
+}
+
+/// C `program_state`: where the program is in its run.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ProgramState {
+    /// C `in_moveloop`: the game has started its main loop.
+    pub in_moveloop: bool,
 }
 
 /// All engine state. Fields are added as the C state they hold is ported.
@@ -136,6 +176,11 @@ pub struct Game {
     pub monsts: MonsterStore,
     /// C `gi.invent`: the hero's inventory.
     pub invent: Option<ObjectId>,
+    /// C `uarm`, `uwep` and the hero's other worn and wielded objects.
+    pub uworn: crate::worn::HeroWorn,
+    /// C `disp` and `program_state`.
+    pub disp: DisplayState,
+    pub program_state: ProgramState,
     /// C `gm.migrating_objs`, `gb.billobjs`: objects moving to another
     /// level, and used-up objects on a shop bill.
     pub migrating_objs: Option<ObjectId>,
@@ -252,6 +297,9 @@ impl Game {
             objs: ObjectStore::default(),
             monsts: MonsterStore::default(),
             invent: None,
+            uworn: crate::worn::HeroWorn::default(),
+            disp: DisplayState::default(),
+            program_state: ProgramState::default(),
             migrating_objs: None,
             billobjs: None,
             migrating_mons: None,
