@@ -116,7 +116,7 @@ the linked phase before starting an item.
 - [ ] 5.5 Starting pet, welcome messages, vision and display init
   - [x] 5.5.1 `newgame()` sequence through `mklev()` and `u_on_upstairs()`
   - [x] 5.5.2 Starting pet (`makedog()`)
-  - [ ] 5.5.3 RNG sequence and state to the first keystroke
+  - [x] 5.5.3 RNG sequence and state to the first keystroke
   - [ ] 5.5.4 Vision init and `vision_recalc()`
   - [ ] 5.5.5 The first map: glyphs, `newsym()`, `docrt()`, `flush_screen()`
   - [ ] 5.5.6 Messages, the legacy text and the status line

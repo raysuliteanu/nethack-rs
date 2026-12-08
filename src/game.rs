@@ -123,6 +123,21 @@ pub struct Hero {
     pub uac: i8,
     /// C `u.uconduct`.
     pub uconduct: crate::dog::UConduct,
+    /// C `u.uluck`, `u.moreluck`: luck, and the bonus from a luckstone.
+    pub uluck: i8,
+    pub moreluck: i8,
+    /// C `u.urooms`, `u.urooms0`, `u.uentered`, `u.ushops`, `u.ushops0`,
+    /// `u.ushops_entered`, `u.ushops_left`: room numbers (plus
+    /// `ROOMOFFSET`), NUL-terminated.
+    pub urooms: crate::hack::RoomString,
+    pub urooms0: crate::hack::RoomString,
+    pub uentered: crate::hack::RoomString,
+    pub ushops: crate::hack::RoomString,
+    pub ushops0: crate::hack::RoomString,
+    pub ushops_entered: crate::hack::RoomString,
+    pub ushops_left: crate::hack::RoomString,
+    /// C `u.umovement`: movement points left this turn.
+    pub umovement: i16,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -179,6 +194,11 @@ pub struct DisplayState {
 pub struct ProgramState {
     /// C `in_moveloop`: the game has started its main loop.
     pub in_moveloop: bool,
+    /// C `something_worth_saving`: the game has started.
+    pub something_worth_saving: bool,
+    /// C `beyond_savefile_load`: a new game is past where a restore would
+    /// have loaded its save file.
+    pub beyond_savefile_load: bool,
 }
 
 /// Why a new game could not start.
@@ -263,6 +283,19 @@ pub struct Game {
     pub bhitpos: crate::level::Coord,
     /// C `gn.notonhead`: an attack hit a long worm's tail, not its head.
     pub notonhead: bool,
+    /// The clock, in seconds since the epoch (C `getnow()`): the oracle
+    /// fixes it, so a new game reads the same moment throughout.
+    pub now: i64,
+    /// C `go.oldcap`: the hero's load level when last told.
+    pub oldcap: i32,
+    /// C `gi.initial_don`: the starting gear is being put on.
+    pub initial_don: bool,
+    /// C `gd.defer_see_monsters`.
+    pub defer_see_monsters: bool,
+    /// C `utrack[]`, `utcnt`, `utpnt` (`track.c`): the hero's trail.
+    pub utrack: [crate::level::Coord; crate::allmain::UTSZ],
+    pub utcnt: i32,
+    pub utpnt: i32,
     /// C `disp` and `program_state`.
     pub disp: DisplayState,
     pub program_state: ProgramState,
@@ -407,6 +440,13 @@ impl Game {
             petname_used: 0,
             bhitpos: crate::level::Coord { x: 0, y: 0 },
             notonhead: false,
+            now: 0,
+            oldcap: 0,
+            initial_don: false,
+            defer_see_monsters: false,
+            utrack: [crate::level::Coord { x: 0, y: 0 }; crate::allmain::UTSZ],
+            utcnt: 0,
+            utpnt: 0,
             disp: DisplayState::default(),
             program_state: ProgramState::default(),
             migrating_objs: None,
@@ -469,11 +509,11 @@ impl Game {
         id
     }
 
-    /// Starts a new game as C `newgame()` does, through level 1, the hero
-    /// on its up stairs and the starting pet; `strong_seed` is the game seed when C
+    /// Starts a new game as C `newgame()` does: the dungeon, level 1, the
+    /// hero on its up stairs, the starting pet, inventory and attributes; `strong_seed` is the game seed when C
     /// reseeds around making a level (`has_strong_rngseed`), as the oracle
-    /// does. The starting inventory, vision, display and messages that
-    /// follow in C are Phase 5.5.3 to 5.5.6.
+    /// does. Vision, the display and messages, which C also starts here,
+    /// are Phase 5.5.4 to 5.5.6.
     ///
     /// C also turns off monster noticing, redraws the status line and
     /// resets the glyph map (display, not ported yet), and reads the game's
@@ -492,13 +532,14 @@ impl Game {
         self.l_nhcore_init(data_dir)?;
         self.mklev(data_dir, strong_seed)?;
         self.u_on_upstairs();
-        // C: vision_reset() and check_special_room() (Phase 5.5.4, 5.5.3).
+        // C: vision_reset() (Phase 5.5.4).
+        self.check_special_room(false);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         if let Some(mtmp) = self.m_at(ux, uy) {
             self.mnexto(mtmp);
         }
         self.makedog();
-        Ok(())
+        self.newgame_after_pet(data_dir)
     }
 
     /// The steps of C `newgame()` before the artifacts: resets the counters

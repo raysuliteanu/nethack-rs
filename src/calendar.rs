@@ -25,7 +25,49 @@ pub struct LocalTime {
     pub yday: i32,
 }
 
+/// C `struct tm` as macOS and glibc lay it out: nine `int`s, then the
+/// zone offset and name, which are only read through `localtime_r()`.
+#[repr(C)]
+struct Tm {
+    tm_sec: std::ffi::c_int,
+    tm_min: std::ffi::c_int,
+    tm_hour: std::ffi::c_int,
+    tm_mday: std::ffi::c_int,
+    tm_mon: std::ffi::c_int,
+    tm_year: std::ffi::c_int,
+    tm_wday: std::ffi::c_int,
+    tm_yday: std::ffi::c_int,
+    tm_isdst: std::ffi::c_int,
+    tm_gmtoff: std::ffi::c_long,
+    tm_zone: *const std::ffi::c_char,
+}
+
+unsafe extern "C" {
+    fn localtime_r(clock: *const i64, result: *mut Tm) -> *mut Tm;
+}
+
 impl LocalTime {
+    /// `time`, in seconds since the epoch, as the C library's local time,
+    /// as C's `getlt()` converts the clock.
+    /// C: calendar.c:getlt()
+    pub fn from_epoch(time: i64) -> Self {
+        // SAFETY: Tm is plain data; localtime_r() fills it or fails.
+        let mut tm: Tm = unsafe { std::mem::zeroed() };
+        // SAFETY: both pointers are valid for the call.
+        let result = unsafe { localtime_r(&time, &mut tm) };
+        assert!(!result.is_null(), "localtime_r({time}) failed");
+        Self {
+            year: tm.tm_year,
+            month: tm.tm_mon,
+            mday: tm.tm_mday,
+            hour: tm.tm_hour,
+            min: tm.tm_min,
+            sec: tm.tm_sec,
+            wday: tm.tm_wday,
+            yday: tm.tm_yday,
+        }
+    }
+
     /// The full year, also from a `localtime()` that gives the year modulo
     /// 100 instead of years since 1900.
     fn full_year(&self) -> i64 {

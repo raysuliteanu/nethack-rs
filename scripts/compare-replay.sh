@@ -17,9 +17,12 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # lawful male human Archeologist. With --rng-through STEP, only the draws
 # from the start of newgame() to the "# end STEP" mark are compared, and
 # not the window trace or state lines, for a new game ported up to STEP.
+# With --no-window, the RNG trace and state lines are compared, not the
+# window trace.
 role_options=()
 c_role_env=()
 rng_through=""
+no_window=""
 while [[ ${1:-} == --* ]]; do
     case "$1" in
     --role)
@@ -31,6 +34,11 @@ while [[ ${1:-} == --* ]]; do
     --rng-through)
         rng_through="${2:?--rng-through needs a trace mark}"
         ;;
+    --no-window)
+        no_window=1
+        shift
+        continue
+        ;;
     *)
         printf 'unknown option %s\n' "$1" >&2
         exit 2
@@ -39,7 +47,8 @@ while [[ ${1:-} == --* ]]; do
     shift 2
 done
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R] [--rng-through STEP] SCRIPT [SEED...]\n' "$0" >&2
+    printf 'usage: %s [--role R] [--rng-through STEP] [--no-window] SCRIPT [SEED...]\n' \
+        "$0" >&2
     exit 2
 fi
 script="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
@@ -79,6 +88,12 @@ for seed in "${seeds[@]}"; do
         "$root/scripts/compare-rng-trace.py" --span newgame "$rng_through" \
             "$playground/c-rng.txt" "$playground/rust/rng.txt" \
             >"$playground/compare.log" || compared=1
+    elif [[ -n $no_window ]]; then
+        compared=0
+        "$root/scripts/compare-rng-trace.py" \
+            "$playground/c-rng.txt" "$playground/rust/rng.txt" >"$playground/compare.log" \
+            && diff -u "$playground/state.jsonl" "$playground/rust/state.jsonl" \
+                >>"$playground/compare.log" || compared=1
     else
         compared=0
         "$root/scripts/compare-rng-trace.py" \

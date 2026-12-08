@@ -358,6 +358,16 @@ impl Oracle {
             to.advance = from.advance;
         }
         u.uac = hero.uac;
+        u.uluck = hero.uluck;
+        u.moreluck = hero.moreluck;
+        u.urooms = hero.urooms.map(|c| c as _);
+        u.urooms0 = hero.urooms0.map(|c| c as _);
+        u.uentered = hero.uentered.map(|c| c as _);
+        u.ushops = hero.ushops.map(|c| c as _);
+        u.ushops0 = hero.ushops0.map(|c| c as _);
+        u.ushops_entered = hero.ushops_entered.map(|c| c as _);
+        u.ushops_left = hero.ushops_left.map(|c| c as _);
+        u.umovement = hero.umovement;
         u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
         u.uconduct.unvegan = hero.uconduct.unvegan as _;
         u.uconduct.food = hero.uconduct.food as _;
@@ -475,6 +485,16 @@ impl Oracle {
                 }
             })),
             uac: u.uac,
+            uluck: u.uluck,
+            moreluck: u.moreluck,
+            urooms: u.urooms.map(|c| c as u8),
+            urooms0: u.urooms0.map(|c| c as u8),
+            uentered: u.uentered.map(|c| c as u8),
+            ushops: u.ushops.map(|c| c as u8),
+            ushops0: u.ushops0.map(|c| c as u8),
+            ushops_entered: u.ushops_entered.map(|c| c as u8),
+            ushops_left: u.ushops_left.map(|c| c as u8),
+            umovement: u.umovement,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {

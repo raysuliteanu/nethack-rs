@@ -1,0 +1,130 @@
+//! The start of play (`allmain.c`): the end of a new game, the move loop's
+//! preamble and the first pass of the move loop up to the hero's first
+//! command. The display calls C makes along the way (`docrt()`,
+//! `flush_screen()`, `bot()`) and its messages are Phase 5.5.4 to 5.5.6;
+//! the rest of the move loop is Phase 7.1.
+
+use std::path::Path;
+
+use crate::calendar::{LocalTime, friday_13th, phase_of_the_moon};
+use crate::game::{Game, NewGameError};
+use crate::lua::nhcore::NHCORE_START_NEW_GAME;
+
+/// C `FULL_MOON`, `NEW_MOON` (`hack.h`).
+const NEW_MOON: i32 = 0;
+const FULL_MOON: i32 = 4;
+
+/// C `NORMAL_SPEED` (`permonst.h`): movement points per turn at speed 12.
+pub const NORMAL_SPEED: i32 = 12;
+
+impl Game {
+    /// The rest of C `newgame()` after the starting pet: the starting
+    /// inventory, attributes, skills and discoveries, the legacy text,
+    /// and `welcome()`.
+    ///
+    /// C redraws the screen and the status line after the inventory
+    /// (`docrt()`, `flush_screen()`, `bot()`), shows the legacy text, and
+    /// `welcome()` greets the hero; those come with Phase 5.5.4 to 5.5.6.
+    /// C has no `reroll` or wizard-mode kit here unless the options ask.
+    /// C: allmain.c:newgame()
+    pub(crate) fn newgame_after_pet(&mut self, data_dir: &Path) -> Result<(), NewGameError> {
+        self.u_init_inventory_attrs();
+        assert!(
+            !self.hero.uroleplay.reroll,
+            "reroll_menu() is not ported yet"
+        );
+        self.u_init_skills_discoveries();
+        assert!(!self.wizard, "read_wizkit() is not ported yet");
+        if self.flags.legacy {
+            let msgid = if self.hero.uroleplay.pauper {
+                "pauper_legacy"
+            } else {
+                "legacy"
+            };
+            // Shown in Phase 5.5.6; loading the text is what draws here.
+            let _legacy = self.com_pager(data_dir, msgid)?;
+        }
+        self.program_state.something_worth_saving = true;
+        self.welcome(true);
+        Ok(())
+    }
+
+    /// Greets the hero. C first runs the core Lua state's
+    /// `start_new_game` hook; the greeting itself is Phase 5.5.6, and C's
+    /// livelog entry is not kept by the oracle build.
+    /// C: allmain.c:welcome()
+    pub fn welcome(&mut self, new_game: bool) {
+        assert!(new_game, "restoring a game is Phase 10");
+        self.l_nhcore_call(NHCORE_START_NEW_GAME);
+    }
+
+    /// Starts the move loop for a new game: the moon and Friday the 13th,
+    /// the game's random encoding, the starting gear's effects, autopickup
+    /// where the hero stands, and the hero's first movement points.
+    /// C: allmain.c:moveloop_preamble()
+    pub fn moveloop_preamble(&mut self, resuming: bool) {
+        assert!(!resuming, "restoring a game is Phase 10");
+        let now = LocalTime::from_epoch(self.now);
+        self.flags.moonphase = phase_of_the_moon(&now) as u32;
+        assert!(
+            self.flags.moonphase as i32 != FULL_MOON && self.flags.moonphase as i32 != NEW_MOON,
+            "the moon's messages are not ported yet"
+        );
+        self.flags.friday13 = friday_13th(&now);
+        assert!(
+            !self.flags.friday13,
+            "the Friday the 13th message is not ported yet"
+        );
+
+        self.program_state.beyond_savefile_load = true;
+        self.context.rndencode = self.rng.rnd(9000);
+        self.set_wear_all();
+        // C: pickup.c:reset_justpicked() clears pickup_prev on the
+        // inventory.
+        let mut otmp = self.invent;
+        while let Some(o) = otmp {
+            self.objs.get_mut(o).pickup_prev = false;
+            otmp = self.objs.get(o).nobj;
+        }
+        self.pickup(1);
+        self.context.seer_turn = i64::from(self.rng.rnd(30));
+        self.hero.umovement = NORMAL_SPEED as i16;
+        self.initrack();
+        self.disp.botlx = true;
+        self.encumber_msg();
+        assert!(!self.defer_see_monsters, "see_monsters() is not ported yet");
+        self.hero.uz0.level = self.hero.level.level;
+        self.context.move_ = false;
+        self.program_state.in_moveloop = true;
+    }
+
+    /// The first pass of the move loop, up to where the hero is asked for
+    /// a command. On the first pass no time passes (`context.move` is
+    /// clear), so this only refreshes what the hero sees and sets up the
+    /// command; the turns that follow are Phase 7.1.
+    /// C: allmain.c:moveloop_core()
+    pub fn moveloop_core_to_input(&mut self) {
+        assert!(!self.context.move_, "time passing is Phase 7.1");
+        self.find_ac();
+        // C redoes vision and the status line here (Phase 5.5.4, 5.5.6).
+        // m_everyturn_effect() matters only for a hero who is a fog cloud.
+        assert!(
+            self.hero.umonnum != crate::tables::ids::PM_FOG_CLOUD,
+            "a fog cloud's vapor is not ported yet"
+        );
+        self.context.move_ = true;
+        self.hero.umoved = false;
+        // C then asks for the first command in rhack().
+    }
+
+    /// Forgets the hero's trail.
+    /// C: track.c:initrack()
+    pub fn initrack(&mut self) {
+        self.utcnt = 0;
+        self.utpnt = 0;
+        self.utrack = [crate::level::Coord { x: 0, y: 0 }; UTSZ];
+    }
+}
+
+/// C `UTSZ` (`track.c`): how many of the hero's past positions are kept.
+pub const UTSZ: usize = 100;

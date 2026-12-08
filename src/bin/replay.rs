@@ -22,13 +22,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut game = options.game();
     game.rng.start_trace();
     // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
-    // The new game is ported through level 1 (Phase 5.5.1); what C does
-    // after that, up to the first input, comes in the rest of Phase 5.
     game.newgame(
         std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
         false,
         Some(options.seed),
     )?;
+    game.moveloop_preamble(false);
+    game.moveloop_core_to_input();
+    // The game now asks for its first command: the shim oracle writes a
+    // state line each time it is asked for input, and with no more input
+    // ends there. Playing the script's keys is Phase 7.
+    let state = state_line(&game, 0);
 
     let mut trace = String::new();
     for (seq, event) in port.take_events().iter().enumerate() {
@@ -37,8 +41,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(output.join("trace.jsonl"), trace)?;
 
     std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
-    std::fs::write(output.join("state.jsonl"), "")?;
+    std::fs::write(output.join("state.jsonl"), state)?;
     Ok(())
+}
+
+/// The shim oracle's state line (`dump_state()` in `oracle/shim_oracle.c`)
+/// when input number `input` is asked for.
+fn state_line(game: &nethack_rs::game::Game, input: usize) -> String {
+    let h = &game.hero;
+    format!(
+        "{{\"input\":{input},\"moves\":{},\"ux\":{},\"uy\":{},\"uz\":[{},{}],\"uhp\":{},\"uhpmax\":{}}}\n",
+        game.moves, h.position.x, h.position.y, h.level.dungeon, h.level.level, h.uhp, h.uhpmax
+    )
 }
 
 /// One event in the shim oracle's JSON-lines format (`window_callback()` in

@@ -30,9 +30,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         level: 1,
     };
     dump.push_str(&game.dump_level(first));
-    // C's u_init_role() starts the turn counter, which later levels read,
-    // with the starting inventory (Phase 5.5.3).
-    game.moves = 1;
+    // The C driver builds the other levels when the game first asks for
+    // input.
+    game.moveloop_preamble(false);
+    game.moveloop_core_to_input();
 
     let mut levels = Vec::new();
     for (dungeon, d) in game.topology.dungeons.iter().enumerate() {

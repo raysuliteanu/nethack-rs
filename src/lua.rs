@@ -186,6 +186,7 @@ mod ffi {
 pub(crate) mod des;
 pub mod nhcore;
 pub(crate) mod obj;
+pub mod quest;
 pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;

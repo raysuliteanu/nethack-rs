@@ -92,6 +92,7 @@ impl StartupOptions {
         game.objects.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
         game.plname.clone_from(&self.plname);
         game.ubirthday = self.birthday;
+        game.now = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".
         let role = str2role(&self.role);
         if role >= 0 {

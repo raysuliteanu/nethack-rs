@@ -1,0 +1,142 @@
+//! Looking up quest and common texts in `quest.lua` for `com_pager()`.
+
+use super::{LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaError, ffi};
+
+/// One message of `quest.lua`, as `com_pager_core()` picks it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QuestText {
+    /// The text, before its `%` escapes are converted.
+    pub text: String,
+    /// The one-line summary kept in the message history, if any.
+    pub synopsis: Option<String>,
+    /// C's `howtoput2i[]` value: 0 default, 1 pline, 2 text window,
+    /// 3 menu window.
+    pub output: i32,
+}
+
+/// C `howtoput[]` and `howtoput2i[]` (`questpgr.c`).
+const HOWTOPUT: [(&str, i32); 5] = [
+    ("pline", 1),
+    ("window", 2),
+    ("text", 2),
+    ("menu", 3),
+    ("default", 0),
+];
+
+impl LuaEngine<'_> {
+    /// `questtext[section][msgid]` (or its `msg_fallbacks` entry) from the
+    /// loaded `quest.lua`: its text, picking one of a list at random, its
+    /// synopsis and how to show it. `None` where C reports an error.
+    /// C: questpgr.c:com_pager_core()
+    pub fn questtext(&mut self, section: &str, msgid: &str) -> Result<Option<QuestText>, LuaError> {
+        let state = self.state.pointer;
+        let section = super::c_string(section)?;
+        let msgid = super::c_string(msgid)?;
+        // SAFETY: the state is live; strings are copied before the stack
+        // entries holding them are popped.
+        unsafe {
+            ffi::lua_settop(state, 0);
+            ffi::lua_getglobal(state, c"questtext".as_ptr());
+            if ffi::lua_type(state, -1) != LUA_TTABLE {
+                return Ok(None);
+            }
+            ffi::lua_getfield(state, -1, section.as_ptr());
+            if ffi::lua_type(state, -1) != LUA_TTABLE {
+                return Ok(None);
+            }
+            let mut fallback: Option<std::ffi::CString> = None;
+            loop {
+                let key = fallback.as_deref().unwrap_or(&msgid);
+                ffi::lua_getfield(state, -1, key.as_ptr());
+                if ffi::lua_type(state, -1) == LUA_TTABLE {
+                    break;
+                }
+                if fallback.is_some() {
+                    return Ok(None);
+                }
+                ffi::lua_getfield(state, -3, c"msg_fallbacks".as_ptr());
+                if ffi::lua_type(state, -1) != LUA_TTABLE {
+                    return Ok(None);
+                }
+                let found = table_string(state, &msgid)?;
+                ffi::lua_settop(state, -3);
+                match found {
+                    Some(name) => fallback = Some(super::c_string(&name)?),
+                    None => return Ok(None),
+                }
+            }
+            let mut text = table_string(state, c"text")?;
+            let synopsis = table_string(state, c"synopsis")?;
+            ffi::lua_getfield(state, -1, c"output".as_ptr());
+            let output = match ffi::lua_type(state, -1) {
+                LUA_TNIL => 0,
+                LUA_TSTRING => {
+                    let name = to_string(state, -1);
+                    match HOWTOPUT.iter().find(|(n, _)| *n == name) {
+                        Some(&(_, value)) => value,
+                        None => panic!("com_pager: invalid output option {name:?}"),
+                    }
+                }
+                _ => panic!("com_pager: output is not a string"),
+            };
+            ffi::lua_settop(state, -2);
+            if text.is_none() {
+                let nelems = ffi::lua_rawlen(state, -1) as i32;
+                if nelems < 2 {
+                    return Ok(None);
+                }
+                let pick = self.game_mut().rng.rn2(nelems) + 1;
+                ffi::lua_rawgeti(state, -1, i64::from(pick));
+                text = Some(to_string(state, -1));
+                ffi::lua_settop(state, -2);
+            }
+            let text = text.expect("set above");
+            Ok(Some(QuestText {
+                text,
+                synopsis,
+                output,
+            }))
+        }
+    }
+}
+
+/// C `get_table_str_opt(L, name, NULL)` on the table at the top of the
+/// stack; function values are not ported yet.
+///
+/// # Safety
+///
+/// The top of `state`'s stack is a table.
+unsafe fn table_string(
+    state: *mut ffi::lua_State,
+    name: &std::ffi::CStr,
+) -> Result<Option<String>, LuaError> {
+    // SAFETY: as the caller promises.
+    unsafe {
+        ffi::lua_getfield(state, -1, name.as_ptr());
+        let value = match ffi::lua_type(state, -1) {
+            LUA_TNIL => None,
+            LUA_TSTRING => Some(to_string(state, -1)),
+            LUA_TFUNCTION => panic!("function-valued quest text is not ported yet"),
+            _ => {
+                ffi::lua_settop(state, -2);
+                return Err(LuaError::Runtime("get_table_str_opt: no string".to_owned()));
+            }
+        };
+        ffi::lua_settop(state, -2);
+        Ok(value)
+    }
+}
+
+/// The string at `index` of `state`'s stack.
+///
+/// # Safety
+///
+/// `index` holds a string or a number.
+unsafe fn to_string(state: *mut ffi::lua_State, index: i32) -> String {
+    // SAFETY: as the caller promises.
+    unsafe {
+        let mut length = 0;
+        let text = ffi::lua_tolstring(state, index, &mut length);
+        String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length)).into_owned()
+    }
+}

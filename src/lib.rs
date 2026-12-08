@@ -1,5 +1,6 @@
 //! Compatibility-first building blocks for the NetHack 5.0.0 port.
 
+pub mod allmain;
 pub mod artifact;
 pub mod attrib;
 pub mod c_qsort;
@@ -7,6 +8,7 @@ pub mod calendar;
 pub mod cmd;
 pub mod context;
 pub mod corridor;
+pub mod do_wear;
 pub mod dog;
 pub mod dungeon;
 pub mod dungeon_init;
@@ -14,6 +16,7 @@ pub mod engrave;
 pub mod extralev;
 pub mod flags;
 pub mod game;
+pub mod hack;
 pub mod hacklib;
 pub mod level;
 pub mod levelchange;
@@ -32,6 +35,7 @@ pub mod newcham;
 pub mod obj;
 pub mod objects;
 pub mod objnam;
+pub mod questpgr;
 pub mod region;
 pub mod rng;
 pub mod role;
