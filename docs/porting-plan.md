@@ -387,8 +387,19 @@ Goal: what the player sees is identical, at the window-port boundary.
 6. `objnam.c` text: `xname`, `doname`, `makeplural`, `makesingular`, and
    `an`/`the`, which messages need from here on.
 
-Exit: the window trace matches for scripted sessions that move, look (`:`,
-`;`) and open the inventory, on every lane.
+Exit: the replay comparison (RNG trace, window trace and state lines)
+matches for scripted sessions that look (`:`, `;`) and open the inventory
+(`i`), for every role, race, gender and alignment (`just replay-sweep`), on
+every lane. These commands take no game time, so no turn passes and no
+monster moves. The parts of `invent.c` (`ddoinv`), `look.c`/`pager.c`
+(`dolook`, `doquickwhatis`) and `cmd.c` (dispatching a free command) that
+they reach are ported here, and the rest of those files stays in Phases 7
+and 9.
+
+Scripts that move the hero are not part of this exit. One step runs a full
+turn: `moveloop_core`, `domove` and every monster's move, including the
+starting pet's (`dog_move`, Phase 8). Movement is verified by Phase 7.1's
+replay scenarios on a monster-free level instead.
 
 ## Phase 7: The move loop and the hero's actions
 
@@ -400,13 +411,17 @@ own replay scenarios.
    (movement points, `gm.moves`, regeneration, hunger ticks, `encumber_msg`),
    `cmd.c` dispatch and the key bindings, `hack.c` (`domove`, `test_move`,
    `spoteffects`, running and travel), and `do.c` (stairs, `goto_level` with
-   level caching in memory).
+   level caching in memory). Its replays are the first that move the hero
+   (moved here from Phase 6's exit); they run without a starting pet
+   (`pettype:none`) on a level with no monsters, since monster movement is
+   Phase 8.
 2. **Time**: `timeout.c` (timers, `nh_timeout`, eggs, figurines, burning
    lights), `light.c` (light sources), `region.c` (gas clouds) and
    `track.c`.
 3. **Inventory and objects**: `invent.c` (inventory letters, `getobj`,
-   menus, `ddoinv`), `pickup.c` (pickup, containers, `#loot`), `do_name.c`
-   (naming and `#call`), and `engrave.c`.
+   menus, the rest of `ddoinv` beyond Phase 6's), `pickup.c` (pickup,
+   containers, `#loot`), `do_name.c` (naming and `#call`), and
+   `engrave.c`.
 4. **Using items**:
    1. `do_wear.c`, `wield.c` and `worn.c`.
    2. `eat.c` and `potion.c`.
