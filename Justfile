@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep port-coverage
 
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
@@ -97,6 +97,10 @@ level-sweep count="200":
 # Replay a keystroke script in C and Rust and compare RNG, window and state.
 replay-compare script="oracle/scripts/smoke.keys" *seeds:
     ./scripts/compare-replay.sh {{script}} {{seeds}}
+
+# Replay a keystroke script for every valid role, race, gender and alignment.
+replay-sweep script="oracle/scripts/empty.keys" count="20":
+    ./scripts/replay-sweep.sh {{script}} $(seq 1 {{count}})
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

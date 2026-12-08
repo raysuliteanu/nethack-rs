@@ -121,7 +121,7 @@ the linked phase before starting an item.
   - [x] 5.5.5 The first map: glyphs, `newsym()`, `docrt()`, `flush_screen()`
   - [x] 5.5.6 Messages, the legacy text and the status line
 - [x] 5.6 `WindowPort` covers every call up to the first input
-- [ ] 5.exit Replay matches to the first keystroke for every role, race and alignment
+- [ ] 5.exit Replay matches to the first keystroke for every role, race and alignment (awaiting x86-64 CI)
 
 ## [Phase 6: Display, vision and messages](porting-plan.md#phase-6-display-vision-and-messages)
 

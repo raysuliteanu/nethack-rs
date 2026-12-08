@@ -27,20 +27,22 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 4 are complete; Phase 5 is next.
+Phases 0 to 5 are complete (Phase 5's exit awaits the Linux x86-64 CI run);
+Phase 6 is next.
 
 | Area | State |
 | --- | --- |
 | RNG (`rnd.c`) | Done; both streams, call tracing, matches C |
 | Static tables and helpers | Done; `objects[]`, `mons[]`, roles and races, `hacklib.c`, `strutil.c`, `calendar.c`; each lane's `qsort()` order |
 | New-game prelude | Done; `init_objects()`, `role_init()` and dungeon topology, no RNG reset, 13 roles × 200 seeds |
+| New game | Done; `newgame()` to the first input request: hero, inventory, skills and spells, artifacts, the starting pet, vision, the first map, the welcome and legacy texts and the status line; every role, race, gender and alignment matches C (`just replay-sweep`) |
 | Objects and monsters | Done; id-keyed stores, `mksobj`, `mkobj`, `makemon` with inventories and worn armor, `mondata.c` |
-| Lua engine | Sandbox with C's memory and instruction limits, the whole `des.*` API, `selection.*`, the `obj` API and the `nh.*` functions level scripts use; each dungeon's themed-room state kept between levels |
+| Lua engine | Sandbox with C's memory and instruction limits, the whole `des.*` API, `selection.*`, the `obj` API and the `nh.*` functions level scripts use; each dungeon's themed-room state kept between levels; the persistent `nhcore.lua` state (ADR 0008) |
 | Level generation | Done; every level of every dungeon matches C for 200 seeds: 15,556 levels made one at a time (every role's quest), and a whole dungeon built in one game by `goto_level()`'s level-building half (`just level-sweep`) |
 | Game state | `Game` with the RNG, topology, level, hero, options, default key bindings, object and monster types and stores, migrating monsters and objects, timers, light sources and artifacts; freeing a level as `savelev()` does |
-| Window port | Minimal `WindowPort` trait plus a headless capture |
+| Window port | `WindowPort` with every call a new game makes up to its first input request, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 891 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 1,073 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that

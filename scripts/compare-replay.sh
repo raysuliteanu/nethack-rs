@@ -13,13 +13,18 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # in that order, and reports the first difference.
 #
 # With --role R, the hero is that role and role_init() picks the race,
-# gender and alignment; otherwise both sides use the oracle's default
-# lawful male human Archeologist. With --rng-through STEP, only the draws
-# from the start of newgame() to the "# end STEP" mark are compared, and
+# gender and alignment that --race, --gender and --align do not give;
+# otherwise both sides use the oracle's default lawful male human
+# Archeologist. With --rng-through STEP, only the draws from the start of
+# newgame() to the "# end STEP" mark are compared, and
 # not the window trace or state lines, for a new game ported up to STEP.
 # With --no-window, the RNG trace and state lines are compared, not the
 # window trace. With --map, they are compared with the map the window trace
 # draws (its print_glyph events in order), not the rest of it.
+role=""
+race=""
+gender=""
+align=""
 role_options=()
 c_role_env=()
 rng_through=""
@@ -29,9 +34,15 @@ while [[ ${1:-} == --* ]]; do
     case "$1" in
     --role)
         role="${2:?--role needs a role}"
-        role_options=(--role "$role" --race "" --gender "" --align "")
-        c_role_env=(NETHACK_ORACLE_ROLE="$role" NETHACK_ORACLE_RACE=
-            NETHACK_ORACLE_GENDER= NETHACK_ORACLE_ALIGN=)
+        ;;
+    --race)
+        race="${2:?--race needs a race}"
+        ;;
+    --gender)
+        gender="${2:?--gender needs a gender}"
+        ;;
+    --align)
+        align="${2:?--align needs an alignment}"
         ;;
     --rng-through)
         rng_through="${2:?--rng-through needs a trace mark}"
@@ -53,8 +64,18 @@ while [[ ${1:-} == --* ]]; do
     esac
     shift 2
 done
+if [[ -n $role ]]; then
+    role_options=(--role "$role" --race "$race" --gender "$gender" --align "$align")
+    c_role_env=(NETHACK_ORACLE_ROLE="$role" NETHACK_ORACLE_RACE="$race"
+        NETHACK_ORACLE_GENDER="$gender" NETHACK_ORACLE_ALIGN="$align")
+elif [[ -n $race$gender$align ]]; then
+    printf -- '--race, --gender and --align need --role\n' >&2
+    exit 2
+fi
+hero="$(printf '%s ' "$role" "$race" "$gender" "$align" | xargs)"
+readonly hero
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R] [--rng-through STEP] [--no-window | --map] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi
@@ -132,7 +153,7 @@ for seed in "${seeds[@]}"; do
                 >>"$playground/compare.log" || compared=1
     fi
     if [[ $compared -ne 0 ]]; then
-        printf 'Seed %s%s differs (%s):\n' "$seed" "${role:+ ($role)}" "$playground" >&2
+        printf 'Seed %s%s differs (%s):\n' "$seed" "${hero:+ ($hero)}" "$playground" >&2
         head -40 "$playground/compare.log" >&2
         exit 1
     fi
@@ -144,5 +165,5 @@ for seed in "${seeds[@]}"; do
     fi
 done
 if [[ ${#seeds[@]} -gt 1 ]]; then
-    printf 'Identical replays for %d seeds%s\n' "${#seeds[@]}" "${role:+ ($role)}"
+    printf 'Identical replays for %d seeds%s\n' "${#seeds[@]}" "${hero:+ ($hero)}"
 fi
