@@ -106,7 +106,12 @@ impl Game {
     pub fn moveloop_core_to_input(&mut self) {
         assert!(!self.context.move_, "time passing is Phase 7.1");
         self.find_ac();
-        // C redoes vision and the status line here (Phase 5.5.4, 5.5.6).
+        // C also redraws monsters here for a hallucinating, telepathic or
+        // warned hero (see_monsters(), Phase 6.2).
+        if (!self.context.mv || self.blind()) && self.vision.full_recalc {
+            self.vision_recalc(0);
+        }
+        // C redoes the status line here (Phase 5.5.6).
         // m_everyturn_effect() matters only for a hero who is a fog cloud.
         assert!(
             self.hero.umonnum != crate::tables::ids::PM_FOG_CLOUD,

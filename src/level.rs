@@ -401,10 +401,29 @@ pub enum ObjectKind {
     Boulder,
 }
 
+/// What the hero remembers of one map position: the display fields of C
+/// `struct rm` (`glyph` comes with the display, Phase 5.5.5).
+///
+/// In the context of porting vision and display, facing C's `struct rm`
+/// that mixes real terrain with what the hero remembers of it, we decided
+/// for a separate per-level memory grid beside `Level::cells` and
+/// neglected adding the fields to `Cell`, to keep terrain and presentation
+/// apart (upstream-architecture §13.10), accepting that the save codec
+/// (Phase 10) must merge the two back into C's `struct rm` layout.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MapMemory {
+    /// C `seenv`: the angles the hero has seen the position from (`SV*`).
+    pub seenv: u8,
+    /// C `waslit`: the hero remembers the position as lit.
+    pub waslit: bool,
+}
+
 /// Active-level state corresponding to the relevant parts of `dlevel_t`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Level {
     pub(crate) cells: Vec<Cell>,
+    /// The hero's memory of each position, indexed like `cells`.
+    pub memory: Vec<MapMemory>,
     pub(crate) rects: crate::roomgen::RectList,
     pub rooms: Vec<Room>,
     /// C `gv.vault_x`, `gv.vault_y`: the room-sized hole reserved by
@@ -513,6 +532,7 @@ impl Default for Level {
     fn default() -> Self {
         Self {
             cells: vec![Cell::default(); COLNO * ROWNO],
+            memory: vec![MapMemory::default(); COLNO * ROWNO],
             rects: crate::roomgen::RectList::default(),
             rooms: Vec::new(),
             vault_position: None,
@@ -680,6 +700,24 @@ impl Level {
 
     pub fn cell(&self, position: Coord) -> Result<&Cell, LevelError> {
         self.index(position).map(|index| &self.cells[index])
+    }
+
+    /// C `levl[x][y].seenv`.
+    pub fn seenv(&self, position: Coord) -> u8 {
+        self.memory[cell_index(position.x, position.y)].seenv
+    }
+
+    pub fn set_seenv(&mut self, position: Coord, seenv: u8) {
+        self.memory[cell_index(position.x, position.y)].seenv = seenv;
+    }
+
+    /// C `levl[x][y].waslit`.
+    pub fn waslit(&self, position: Coord) -> bool {
+        self.memory[cell_index(position.x, position.y)].waslit
+    }
+
+    pub fn set_waslit(&mut self, position: Coord, waslit: bool) {
+        self.memory[cell_index(position.x, position.y)].waslit = waslit;
     }
 
     /// The level in the text format of the C oracle's level dump

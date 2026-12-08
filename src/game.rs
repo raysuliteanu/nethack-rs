@@ -296,6 +296,8 @@ pub struct Game {
     pub utrack: [crate::level::Coord; crate::allmain::UTSZ],
     pub utcnt: i32,
     pub utpnt: i32,
+    /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
+    pub vision: Box<crate::vision::Vision>,
     /// C `disp` and `program_state`.
     pub disp: DisplayState,
     pub program_state: ProgramState,
@@ -447,6 +449,7 @@ impl Game {
             utrack: [crate::level::Coord { x: 0, y: 0 }; crate::allmain::UTSZ],
             utcnt: 0,
             utpnt: 0,
+            vision: Box::default(),
             disp: DisplayState::default(),
             program_state: ProgramState::default(),
             migrating_objs: None,
@@ -532,7 +535,7 @@ impl Game {
         self.l_nhcore_init(data_dir)?;
         self.mklev(data_dir, strong_seed)?;
         self.u_on_upstairs();
-        // C: vision_reset() (Phase 5.5.4).
+        self.vision_reset();
         self.check_special_room(false);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         if let Some(mtmp) = self.m_at(ux, uy) {
