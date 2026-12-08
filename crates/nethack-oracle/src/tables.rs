@@ -50,6 +50,13 @@ pub(crate) fn c_char_value(value: c_char) -> i8 {
     value as i8
 }
 
+/// A C `char` holding a byte, such as a room number, as the port stores it
+/// (see `c_char_value()`).
+#[allow(clippy::unnecessary_cast)]
+pub(crate) fn c_char_byte(value: c_char) -> u8 {
+    value as u8
+}
+
 fn c_string(text: *const c_char) -> Option<&'static str> {
     // SAFETY: the C tables point at string literals or are null.
     (!text.is_null()).then(|| {
