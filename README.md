@@ -24,8 +24,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 5 of 12 are complete (Phase
-5's exit check still awaits its Linux x86-64 CI run):
+The port is not yet playable. Phases 0 through 5 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -41,7 +40,7 @@ The port is not yet playable. Phases 0 through 5 of 12 are complete (Phase
 - a complete new game: for every valid role, race, gender and alignment, a
   new game matches C up to its first keystroke (the starting inventory and
   pet, the first map, the messages, the status line and every draw of the
-  RNG), on macOS arm64 and Linux arm64
+  RNG), on macOS arm64, Linux arm64 and Linux x86-64
 
 Next is Phase 6, display, vision and messages. As of December 2026, 1,073 of
 the 5,177 C functions are ported; run `just port-coverage` for the current

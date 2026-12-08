@@ -27,8 +27,7 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 5 are complete (Phase 5's exit awaits the Linux x86-64 CI run);
-Phase 6 is next.
+Phases 0 to 5 are complete; Phase 6 is next.
 
 | Area | State |
 | --- | --- |
