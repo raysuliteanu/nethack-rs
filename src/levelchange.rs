@@ -95,15 +95,68 @@ impl Game {
     /// Puts the hero on the up stairs, as on starting a game. C falls back
     /// on special stairs or a random spot, which level 1 never needs.
     /// C: stairs.c:u_on_upstairs()
-    /// C: dungeon.c:u_on_newpos()
     pub fn u_on_upstairs(&mut self) {
         let stairs = self
             .level
             .stairs
             .iter()
             .find(|s| s.up)
-            .expect("u_on_sstairs() is not ported yet");
-        // C also updates the hero's memory of the spot and earth sense.
-        self.hero.position = stairs.position;
+            .expect("u_on_sstairs() is not ported yet")
+            .position;
+        self.u_on_newpos(stairs.x, stairs.y);
+    }
+
+    /// Puts the hero at (`x`, `y`): on a new level the hero remembers the
+    /// spot, on the same level nearby objects may be recognized. The hero
+    /// has no steed and cannot hide yet.
+    /// C: dungeon.c:u_on_newpos()
+    pub fn u_on_newpos(&mut self, x: i16, y: i16) {
+        assert!(
+            crate::teleport::isok(x, y),
+            "u_on_newpos: trying to place hero off map <{x},{y}>"
+        );
+        self.hero.position = crate::level::Coord { x, y };
+        self.window.cliparound(x, y);
+        if self.hero.level != self.hero.uz0 {
+            self.hero.ux0 = x;
+            self.hero.uy0 = y;
+            self.map_location(x, y, false);
+            // C: iflags.terrain_typ = MAX_TYPE, for the #terrain command.
+        } else {
+            assert!(
+                self.blind() || self.hallucination(),
+                "see_nearby_objects() is not ported yet"
+            );
+        }
+        self.earth_sense();
+    }
+
+    /// A dwarf senses buried objects underfoot.
+    /// C: dungeon.c:earth_sense()
+    fn earth_sense(&mut self) {
+        if self.urace.mnum != crate::tables::ids::PM_DWARF || self.upolyd() {
+            return;
+        }
+        let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
+        let fly = self.hero.uprops[crate::tables::ids::FLYING];
+        let levitating = (lev.intrinsic != 0 || lev.extrinsic != 0) && lev.blocked == 0;
+        let flying = (fly.intrinsic != 0 || fly.extrinsic != 0) && fly.blocked == 0;
+        if levitating || flying {
+            return;
+        }
+        let pos = self.hero.position;
+        let typ = self.level.cell(pos).expect("on the map").terrain;
+        if typ != crate::level::Terrain::Corridor && typ != crate::level::Terrain::Room {
+            return;
+        }
+        let buried_here = self
+            .objs
+            .nobj_chain(self.level.buriedobjlist)
+            .into_iter()
+            .any(|o| {
+                let ob = self.objs.get(o);
+                ob.ox == pos.x && ob.oy == pos.y
+            });
+        assert!(!buried_here, "earth sense's message is not ported yet");
     }
 }

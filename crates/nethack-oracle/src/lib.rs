@@ -368,6 +368,8 @@ impl Oracle {
         u.ushops_entered = hero.ushops_entered.map(|c| c as _);
         u.ushops_left = hero.ushops_left.map(|c| c as _);
         u.umovement = hero.umovement;
+        u.ux0 = hero.ux0;
+        u.uy0 = hero.uy0;
         u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
         u.uconduct.unvegan = hero.uconduct.unvegan as _;
         u.uconduct.food = hero.uconduct.food as _;
@@ -495,6 +497,8 @@ impl Oracle {
             ushops_entered: u.ushops_entered.map(|c| c as u8),
             ushops_left: u.ushops_left.map(|c| c as u8),
             umovement: u.umovement,
+            ux0: u.ux0,
+            uy0: u.uy0,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {

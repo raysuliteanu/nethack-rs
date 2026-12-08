@@ -5,6 +5,7 @@
 
 mod artifacts;
 mod commands;
+mod glyphs;
 /// The C enum and `#define` constants the port names (`PM_*`, object
 /// types, `M1_*`, ...), with C's names.
 #[rustfmt::skip]
@@ -17,6 +18,7 @@ mod symbols;
 
 pub use artifacts::ARTIFACTS;
 pub use commands::EXTCMDLIST;
+pub use glyphs::GLYPH_TTYCHAR;
 pub use monsters::MONSTERS;
 pub use objects::OBJECTS;
 pub use roles::{ALIGNS, GENDERS, RACES, ROLES};

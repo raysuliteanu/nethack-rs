@@ -18,11 +18,13 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # from the start of newgame() to the "# end STEP" mark are compared, and
 # not the window trace or state lines, for a new game ported up to STEP.
 # With --no-window, the RNG trace and state lines are compared, not the
-# window trace.
+# window trace. With --map, they are compared with the map the window trace
+# draws (its print_glyph events in order), not the rest of it.
 role_options=()
 c_role_env=()
 rng_through=""
 no_window=""
+map_only=""
 while [[ ${1:-} == --* ]]; do
     case "$1" in
     --role)
@@ -39,6 +41,11 @@ while [[ ${1:-} == --* ]]; do
         shift
         continue
         ;;
+    --map)
+        map_only=1
+        shift
+        continue
+        ;;
     *)
         printf 'unknown option %s\n' "$1" >&2
         exit 2
@@ -47,7 +54,7 @@ while [[ ${1:-} == --* ]]; do
     shift 2
 done
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R] [--rng-through STEP] [--no-window] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R] [--rng-through STEP] [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi
@@ -69,6 +76,18 @@ cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
 : >"$root/reference/oracle/perm"
 cargo build --quiet --bin replay
 
+# The print_glyph events of a window trace, without their sequence numbers.
+map_events() {
+    python3 -c '
+import json, sys
+for line in open(sys.argv[1], encoding="utf-8"):
+    event = json.loads(line)
+    if event["event"] == "shim_print_glyph":
+        del event["seq"]
+        print(json.dumps(event, sort_keys=True))
+' "$1"
+}
+
 for seed in "${seeds[@]}"; do
     playground="$(mktemp -d "$root/reference/oracle/replay.XXXXXX")"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
@@ -88,6 +107,15 @@ for seed in "${seeds[@]}"; do
         "$root/scripts/compare-rng-trace.py" --span newgame "$rng_through" \
             "$playground/c-rng.txt" "$playground/rust/rng.txt" \
             >"$playground/compare.log" || compared=1
+    elif [[ -n $map_only ]]; then
+        compared=0
+        "$root/scripts/compare-rng-trace.py" \
+            "$playground/c-rng.txt" "$playground/rust/rng.txt" >"$playground/compare.log" \
+            && diff -u "$playground/state.jsonl" "$playground/rust/state.jsonl" \
+                >>"$playground/compare.log" \
+            && diff -u <(map_events "$playground/startup.jsonl") \
+                <(map_events "$playground/rust/trace.jsonl") \
+                >>"$playground/compare.log" || compared=1
     elif [[ -n $no_window ]]; then
         compared=0
         "$root/scripts/compare-rng-trace.py" \

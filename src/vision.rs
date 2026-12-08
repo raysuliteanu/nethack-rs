@@ -29,7 +29,7 @@ pub const SVALL: u8 = 0xFF;
 
 /// C `seenv_matrix[][]` (`display.c`): the angle bit for a position seen
 /// from the hero, by the sign of (row, column) offset plus one.
-const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
+pub(crate) const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
 
 /// C `MAX_RADIUS` (`vision.h`).
 const VISION_MAX_RADIUS: i32 = 15;

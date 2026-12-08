@@ -2649,7 +2649,8 @@ impl Game {
                 self.mon_mut(mon).msleeping = true;
             }
         } else if byyou {
-            // C: display.c:newsym() here is display (Phase 5.5.5).
+            let (mx, my) = (self.mon(mon).mx, self.mon(mon).my);
+            self.newsym(mx, my);
             self.set_apparxy(mon);
         }
         if pm.is_dprince() && pm.sound == MS_BRIBE {
@@ -2758,11 +2759,12 @@ impl Game {
             self.deliver_obj_to_mon(mon);
         }
         if !self.in_mklev {
-            // C then updates the map (newsym(), Phase 5.5.5), says the
-            // monster appears if the hero can see or sense it, and stops
-            // an occupation. A new game makes its pet before the hero's
-            // vision is first computed, so C says nothing then; in play
-            // these need vision and messages.
+            let (mx, my) = (self.mon(mon).mx, self.mon(mon).my);
+            self.newsym(mx, my);
+            // C then says the monster appears if the hero can see or sense
+            // it, and stops an occupation. A new game makes its pet before
+            // the hero's vision is first computed, so C says nothing then;
+            // in play these need messages.
             assert!(
                 !self.program_state.in_moveloop,
                 "makemon()'s arrival message is not ported yet"

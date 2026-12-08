@@ -402,7 +402,7 @@ pub enum ObjectKind {
 }
 
 /// What the hero remembers of one map position: the display fields of C
-/// `struct rm` (`glyph` comes with the display, Phase 5.5.5).
+/// `struct rm`, and C `svl.lastseentyp[x][y]`.
 ///
 /// In the context of porting vision and display, facing C's `struct rm`
 /// that mixes real terrain with what the hero remembers of it, we decided
@@ -410,12 +410,28 @@ pub enum ObjectKind {
 /// neglected adding the fields to `Cell`, to keep terrain and presentation
 /// apart (upstream-architecture §13.10), accepting that the save codec
 /// (Phase 10) must merge the two back into C's `struct rm` layout.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapMemory {
+    /// C `glyph`: what the hero remembers seeing there.
+    pub glyph: i32,
     /// C `seenv`: the angles the hero has seen the position from (`SV*`).
     pub seenv: u8,
     /// C `waslit`: the hero remembers the position as lit.
     pub waslit: bool,
+    /// C `svl.lastseentyp[x][y]`: the terrain the hero last saw there.
+    pub lastseentyp: Terrain,
+}
+
+impl Default for MapMemory {
+    /// A new level's memory: unexplored (C `zerorm` in `mklev.c`).
+    fn default() -> Self {
+        Self {
+            glyph: crate::display::GLYPH_UNEXPLORED,
+            seenv: 0,
+            waslit: false,
+            lastseentyp: Terrain::Stone,
+        }
+    }
 }
 
 /// Active-level state corresponding to the relevant parts of `dlevel_t`.

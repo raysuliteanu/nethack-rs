@@ -612,6 +612,7 @@ impl Game {
                 self.remove_worm(mon);
             } else {
                 self.level.mon_at[oldx as usize * ROWNO + oldy as usize] = None;
+                self.newsym(oldx, oldy);
             }
         }
         // C: monmove.c:mon_track_clear()
@@ -648,6 +649,7 @@ impl Game {
                 self.hideunder(here);
             }
         }
+        self.newsym(x, y);
         self.set_apparxy(mon);
         assert!(
             !(resident_shk && !self.inhishop(mon)),

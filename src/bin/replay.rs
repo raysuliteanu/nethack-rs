@@ -19,8 +19,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut port = HeadlessWindowPort::new();
     port.push_input(&script);
+    let events = port.event_log();
     let mut game = options.game();
+    game.window = Box::new(port);
     game.rng.start_trace();
+    // C's Unix startup before newgame(), as far as it is ported.
+    game.init_sound_disp_gamewindows();
     // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
     game.newgame(
         std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
@@ -35,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = state_line(&game, 0);
 
     let mut trace = String::new();
-    for (seq, event) in port.take_events().iter().enumerate() {
+    for (seq, event) in events.borrow().iter().enumerate() {
         writeln!(trace, "{}", shim_event(seq, event))?;
     }
     std::fs::write(output.join("trace.jsonl"), trace)?;
@@ -69,8 +73,25 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             id.as_raw(),
             u8::from(*blocking)
         ),
-        // The shim records destroy_nhwindow without arguments.
+        // The shim records these without their arguments.
         WindowEvent::Destroy { .. } => "\"shim_destroy_nhwindow\"".to_owned(),
+        WindowEvent::Clear { .. } => "\"shim_clear_nhwindow\"".to_owned(),
+        WindowEvent::Curs { .. } => "\"shim_curs\"".to_owned(),
+        WindowEvent::StatusInit => "\"shim_status_init\"".to_owned(),
+        WindowEvent::StartMenu { .. } => "\"shim_start_menu\"".to_owned(),
+        WindowEvent::EndMenu { .. } => "\"shim_end_menu\"".to_owned(),
+        WindowEvent::Ctrl { .. } => "\"shim_ctrl_nhwindow\"".to_owned(),
+        WindowEvent::Cliparound { .. } => "\"shim_cliparound\"".to_owned(),
+        WindowEvent::PrintGlyph {
+            id,
+            x,
+            y,
+            glyph,
+            ttychar,
+        } => format!(
+            "\"shim_print_glyph\",\"id\":{},\"x\":{x},\"y\":{y},\"glyph\":{glyph},\"ttychar\":{ttychar}",
+            id.as_raw()
+        ),
         WindowEvent::PutString {
             id,
             attribute,

@@ -138,6 +138,9 @@ pub struct Hero {
     pub ushops_left: crate::hack::RoomString,
     /// C `u.umovement`: movement points left this turn.
     pub umovement: i16,
+    /// C `u.ux0`, `u.uy0`: the hero's previous position.
+    pub ux0: i16,
+    pub uy0: i16,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -189,11 +192,34 @@ pub struct DisplayState {
     pub time_botl: bool,
 }
 
+/// The ids of the game's windows; `WindowId::ERROR` until created.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GameWindows {
+    pub message: crate::window::WindowId,
+    pub status: crate::window::WindowId,
+    pub map: crate::window::WindowId,
+    pub inven: crate::window::WindowId,
+}
+
+impl Default for GameWindows {
+    fn default() -> Self {
+        use crate::window::WindowId;
+        Self {
+            message: WindowId::ERROR,
+            status: WindowId::ERROR,
+            map: WindowId::ERROR,
+            inven: WindowId::ERROR,
+        }
+    }
+}
+
 /// C `program_state`: where the program is in its run.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProgramState {
     /// C `in_moveloop`: the game has started its main loop.
     pub in_moveloop: bool,
+    /// C `in_docrt`: the screen is being redrawn.
+    pub in_docrt: bool,
     /// C `something_worth_saving`: the game has started.
     pub something_worth_saving: bool,
     /// C `beyond_savefile_load`: a new game is past where a restore would
@@ -296,6 +322,14 @@ pub struct Game {
     pub utrack: [crate::level::Coord; crate::allmain::UTSZ],
     pub utcnt: i32,
     pub utpnt: i32,
+    /// The window port, and the ids of the game's windows (C
+    /// `WIN_MESSAGE`, `WIN_STATUS`, `WIN_MAP`, `WIN_INVEN`).
+    pub window: Box<dyn crate::window::WindowPort>,
+    pub windows: GameWindows,
+    /// C `gg.gbuf`: what the map window shows.
+    pub gbuf: Box<crate::display::GlyphBuffer>,
+    /// C `flush_screen()`'s `flushing` static.
+    pub flushing: bool,
     /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
     pub vision: Box<crate::vision::Vision>,
     /// C `disp` and `program_state`.
@@ -449,6 +483,10 @@ impl Game {
             utrack: [crate::level::Coord { x: 0, y: 0 }; crate::allmain::UTSZ],
             utcnt: 0,
             utpnt: 0,
+            window: Box::new(crate::window::HeadlessWindowPort::new()),
+            windows: GameWindows::default(),
+            gbuf: Box::default(),
+            flushing: false,
             vision: Box::default(),
             disp: DisplayState::default(),
             program_state: ProgramState::default(),

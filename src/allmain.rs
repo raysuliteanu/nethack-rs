@@ -18,6 +18,28 @@ const FULL_MOON: i32 = 4;
 pub const NORMAL_SPEED: i32 = 12;
 
 impl Game {
+    /// Creates the game's windows and shows the empty message and map
+    /// windows. C first starts the sound library and maybe a splash
+    /// screen, which the oracle has neither of.
+    /// C: allmain.c:init_sound_disp_gamewindows()
+    pub fn init_sound_disp_gamewindows(&mut self) {
+        use crate::window::WindowKind;
+        self.windows.message = self.window.create_window(WindowKind::Message);
+        // C: botl.c:status_initialize(FALSE), through the window port; its
+        // field setup is Phase 5.5.6.
+        self.window.status_init();
+        self.disp.botlx = true;
+        self.windows.map = self.window.create_window(WindowKind::Map);
+        self.windows.inven = self.window.create_window(WindowKind::Menu);
+        // C: windows.c:adjust_menu_promptstyle()
+        self.window.ctrl_window(self.windows.inven);
+        self.window.start_menu(self.windows.inven);
+        self.window.end_menu(self.windows.inven);
+        self.window.display_window(self.windows.message, false);
+        self.clear_glyph_buffer();
+        self.window.display_window(self.windows.map, false);
+    }
+
     /// The rest of C `newgame()` after the starting pet: the starting
     /// inventory, attributes, skills and discoveries, the legacy text,
     /// and `welcome()`.
@@ -29,6 +51,9 @@ impl Game {
     /// C: allmain.c:newgame()
     pub(crate) fn newgame_after_pet(&mut self, data_dir: &Path) -> Result<(), NewGameError> {
         self.u_init_inventory_attrs();
+        self.docrt();
+        self.flush_screen(true);
+        // C: bot() (Phase 5.5.6).
         assert!(
             !self.hero.uroleplay.reroll,
             "reroll_menu() is not ported yet"

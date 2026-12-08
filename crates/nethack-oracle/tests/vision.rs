@@ -1,7 +1,9 @@
-//! Vision matches C: on a new game's first level, `vision_reset()` and
-//! then `vision_recalc(0)` with the hero on every walkable spot give the
-//! same could-see and in-sight table, row bounds and seen angles, and
-//! `clear_path()` agrees between many pairs of points.
+//! Vision and the map display match C: on a new game's first level,
+//! `vision_reset()` and then `vision_recalc(0)` with the hero on every
+//! walkable spot give the same could-see and in-sight table, row bounds,
+//! seen angles, remembered glyphs, remembered light, last-seen terrain and
+//! glyph buffer (through `newsym()`), and `clear_path()` agrees between
+//! many pairs of points.
 
 use std::path::Path;
 
@@ -56,6 +58,11 @@ unsafe fn reset_c_game(game: &Game) {
         flags.armorstatus = game.flags.armorstatus.into();
         flags.bones = game.flags.bones.into();
         flags.verbose = game.flags.verbose.into();
+        // The display options a new game's map reads.
+        flags.dark_room = game.flags.dark_room.into();
+        flags.lit_corridor = game.flags.lit_corridor.into();
+        flags.showrace = game.flags.showrace.into();
+        (*(&raw mut g::iflags)).wc_color = game.iflags.wc_color.into();
         // The in-process oracle has no strong seed; the Rust side is told
         // the same (no reseeding in mklev()).
         g::has_strong_rngseed = 0;
@@ -97,15 +104,25 @@ fn assert_same_vision(game: &Game, context: &str) {
             );
         }
         let svl = &*(&raw const g::svl);
+        let gg = &*(&raw const g::gg);
         for x in 0..COLNO {
             for y in 0..ROWNO {
+                let loc = &svl.level.locations[x][y];
+                let mem = game.level.memory[x * ROWNO + y];
+                assert_eq!(loc.seenv, mem.seenv, "{context}: seenv at ({x}, {y})");
+                assert_eq!(loc.glyph, mem.glyph, "{context}: glyph at ({x}, {y})");
                 assert_eq!(
-                    svl.level.locations[x][y].seenv,
-                    game.level.seenv(Coord {
-                        x: x as i16,
-                        y: y as i16
-                    }),
-                    "{context}: seenv at ({x}, {y})"
+                    loc.waslit() != 0,
+                    mem.waslit,
+                    "{context}: waslit at ({x}, {y})"
+                );
+                assert_eq!(
+                    svl.lastseentyp[x][y], mem.lastseentyp as i8,
+                    "{context}: lastseentyp at ({x}, {y})"
+                );
+                assert_eq!(
+                    gg.gbuf[y][x].glyphinfo.glyph, game.gbuf.rows[y][x].glyph,
+                    "{context}: glyph buffer at ({x}, {y})"
                 );
             }
         }
@@ -142,6 +159,8 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             c::mklev();
             c::u_on_upstairs();
             c::vision_reset();
+            // init_sound_disp_gamewindows() clears it in a real game.
+            c::clear_glyph_buffer();
         });
         game.rng.start_trace();
         game.u_init_misc();
@@ -149,6 +168,7 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         game.mklev(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
         game.vision_reset();
+        game.clear_glyph_buffer();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
 
         let start = game.hero.position;
