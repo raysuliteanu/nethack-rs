@@ -25,10 +25,7 @@ impl Game {
     pub fn init_sound_disp_gamewindows(&mut self) {
         use crate::window::WindowKind;
         self.windows.message = self.window.create_window(WindowKind::Message);
-        // C: botl.c:status_initialize(FALSE), through the window port; its
-        // field setup is Phase 5.5.6.
-        self.window.status_init();
-        self.disp.botlx = true;
+        self.status_initialize(false);
         self.windows.map = self.window.create_window(WindowKind::Map);
         self.windows.inven = self.window.create_window(WindowKind::Menu);
         // C: windows.c:adjust_menu_promptstyle()
@@ -53,7 +50,7 @@ impl Game {
         self.u_init_inventory_attrs();
         self.docrt();
         self.flush_screen(true);
-        // C: bot() (Phase 5.5.6).
+        self.bot();
         assert!(
             !self.hero.uroleplay.reroll,
             "reroll_menu() is not ported yet"
@@ -66,21 +63,77 @@ impl Game {
             } else {
                 "legacy"
             };
-            // Shown in Phase 5.5.6; loading the text is what draws here.
-            let _legacy = self.com_pager(data_dir, msgid)?;
+            self.com_pager(data_dir, msgid)?;
         }
+        self.save_currentstate();
         self.program_state.something_worth_saving = true;
         self.welcome(true);
         Ok(())
     }
 
-    /// Greets the hero. C first runs the core Lua state's
-    /// `start_new_game` hook; the greeting itself is Phase 5.5.6, and C's
-    /// livelog entry is not kept by the oracle build.
+    /// The crash-recovery checkpoint (C's `INSURANCE`): C writes the level
+    /// and the game state to the lock file. Writing them is Phase 10; what
+    /// it asks of the window port on the way is here.
+    /// C: do.c:save_currentstate()
+    /// C: do.c:currentlevel_rewrite()
+    /// C: save.c:savestateinlock()
+    /// C: save.c:save_msghistory()
+    fn save_currentstate(&mut self) {
+        if self.flags.ins_chkpt {
+            // C: currentlevel_rewrite() flushes output before writing.
+            self.window.mark_synch();
+        }
+        if self.flags.ins_chkpt {
+            // savegamestate()'s save_msghistory() asks for each saved
+            // message.
+            let mut init = true;
+            while self.window.getmsghistory(init).is_some() {
+                init = false;
+            }
+        }
+    }
+
+    /// Greets the hero, after the core Lua state's `start_new_game` hook.
+    /// C: role.c:Hello()
     /// C: allmain.c:welcome()
     pub fn welcome(&mut self, new_game: bool) {
         assert!(new_game, "restoring a game is Phase 10");
         self.l_nhcore_call(NHCORE_START_NEW_GAME);
+        if self.hallucination() {
+            self.pline("NetHack is filmed in front of an undead studio audience.");
+        }
+        let female = self.flags.female;
+        let mut buf = format!(" {}", crate::questpgr::align_str(self.hero.ualignbase[0]));
+        const ROLE_MALE: i16 = 0x1000;
+        const ROLE_FEMALE: i16 = 0x2000;
+        if self.urole.name.female.is_none()
+            && self.urole.allow & crate::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
+        {
+            let adj = crate::tables::GENDERS[usize::from(female)].adj;
+            buf.push_str(&format!(" {}", adj.unwrap_or_default()));
+        }
+        let rolename = match (female, self.urole.name.female) {
+            (true, Some(f)) => f,
+            _ => self.urole.name.male.unwrap_or_default(),
+        };
+        buf.push_str(&format!(
+            " {} {}",
+            self.urace.adj.unwrap_or_default(),
+            rolename
+        ));
+        let hello = match self.urole.mnum {
+            crate::tables::ids::PM_KNIGHT => "Salutations",
+            crate::tables::ids::PM_SAMURAI => "Konnichi wa",
+            crate::tables::ids::PM_TOURIST => "Aloha",
+            crate::tables::ids::PM_VALKYRIE => "Velkommen",
+            _ => "Hello",
+        };
+        let msg = format!(
+            "{hello} {}, welcome to NetHack!  You are a{buf}.",
+            self.plname
+        );
+        self.pline(&msg);
+        // C's livelog entry is not kept by the oracle build.
     }
 
     /// Starts the move loop for a new game: the moon and Friday the 13th,
@@ -129,6 +182,7 @@ impl Game {
     /// command; the turns that follow are Phase 7.1.
     /// C: allmain.c:moveloop_core()
     pub fn moveloop_core_to_input(&mut self) {
+        self.window.get_nh_event();
         assert!(!self.context.move_, "time passing is Phase 7.1");
         self.find_ac();
         // C also redraws monsters here for a hallucinating, telepathic or
@@ -136,7 +190,13 @@ impl Game {
         if (!self.context.mv || self.blind()) && self.vision.full_recalc {
             self.vision_recalc(0);
         }
-        // C redoes the status line here (Phase 5.5.6).
+        if self.disp.botl || self.disp.botlx {
+            self.bot();
+            // C: curs_on_u()
+            self.flush_screen(true);
+        } else {
+            assert!(!self.disp.time_botl, "timebot() is not ported yet");
+        }
         // m_everyturn_effect() matters only for a hero who is a fog cloud.
         assert!(
             self.hero.umonnum != crate::tables::ids::PM_FOG_CLOUD,
@@ -145,6 +205,27 @@ impl Game {
         self.context.move_ = true;
         self.hero.umoved = false;
         // C then asks for the first command in rhack().
+    }
+
+    /// Starts reading the hero's command: flushes the screen with the
+    /// cursor on the hero, then reads a key. C goes on to read a count
+    /// and run the command (Phase 7.1).
+    /// C: cmd.c:rhack()
+    /// C: cmd.c:parse()
+    /// C: cmd.c:readchar()
+    /// C: cmd.c:readchar_core()
+    pub fn parse_first_key(&mut self) -> u8 {
+        self.iflags.menu_requested = false;
+        self.context.nopick = false;
+        self.iflags.in_parse = true;
+        self.context.move_ = true;
+        self.flush_screen(true);
+        if let Some(mut hook) = self.input_hook.take() {
+            hook(self);
+            self.input_hook = Some(hook);
+        }
+        assert!(!self.cmd.num_pad, "number_pad is not ported yet");
+        self.window.nh_poskey()
     }
 
     /// Forgets the hero's trail.

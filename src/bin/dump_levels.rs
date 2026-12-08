@@ -24,6 +24,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The trace carries the same "# begin mklev" / "# end mklev" marks as
     // the C oracle's, one window per level.
     game.rng.start_trace();
+    // C's startup before newgame(): the status line must exist for bot().
+    game.init_nhwindows();
+    game.init_sound_disp_gamewindows();
     game.newgame(data_dir, false, seed)?;
     let first = LevelAddress {
         dungeon: 0,

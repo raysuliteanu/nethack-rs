@@ -356,10 +356,13 @@ screen through a window port.
    6. **Text and the status line.** The `pline()` path to the message
       window, `welcome()`'s message, `com_pager("legacy")` from
       `quest.lua`, and `bot()`'s `status_update` calls. Verified by those
-      events in the replay's window trace matching C.
+      events in the replay's window trace matching C, with the text of each
+      status field, which the shim oracle records for the comparison.
 6. Window port: grow `WindowPort` to every `window_procs` entry that
    `newgame()` and `moveloop` startup call. Then compare the Rust headless
-   trace with the oracle-smoke trace up to the first input request.
+   trace with the oracle-smoke trace up to the first input request. When
+   the replay's script runs out, the driver writes its traces and ends the
+   run at that request, as the shim oracle does (ADR 0011).
 
 Exit: for every role, race and alignment combination, the replay comparison
 from Phase 0 matches up to the first keystroke: RNG trace, window trace and

@@ -1,29 +1,30 @@
-//! Quest and common texts (`questpgr.c`), as far as a new game needs:
-//! fetching the legacy text. Converting its `%` escapes and showing it
-//! are Phase 5.5.6.
+//! Quest and common texts (`questpgr.c`): fetching a message from
+//! `quest.lua`, expanding its `%` escapes, and showing it as messages or
+//! in a window. The quest's own texts (`qt_pager()`) and the escapes that
+//! name quest monsters, places and artifacts are Phase 9.4.
 
 use std::path::Path;
 
 use crate::game::Game;
-use crate::lua::{LuaEngine, LuaError, quest::QuestText};
+use crate::lua::{LuaEngine, LuaError};
+use crate::pline::BUFSZ;
+use crate::tables::GENDERS;
+use crate::window::{TextAttribute, WindowKind};
 
 /// C `QTEXT_FILE`.
 const QTEXT_FILE: &str = "quest.lua";
 
 impl Game {
-    /// The common text `msgid` from `quest.lua`, loaded in a new Lua
-    /// state as C does (which, through `nhlib.lua`, draws from the RNG).
+    /// Shows the common text `msgid` from `quest.lua`.
     /// C: questpgr.c:com_pager()
-    pub fn com_pager(
-        &mut self,
-        data_dir: &Path,
-        msgid: &str,
-    ) -> Result<Option<QuestText>, LuaError> {
+    pub fn com_pager(&mut self, data_dir: &Path, msgid: &str) -> Result<bool, LuaError> {
         self.com_pager_core(data_dir, "common", msgid)
     }
 
-    /// C reports an error and shows nothing when the text is missing;
-    /// `None` here.
+    /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
+    /// the RNG), finds `questtext[section][msgid]` and shows it, keeping
+    /// its synopsis in the message history. C reports an error and shows
+    /// nothing when the text is missing; false here.
     /// C: questpgr.c:com_pager_core()
     /// C: questpgr.c:skip_pager()
     fn com_pager_core(
@@ -31,10 +32,232 @@ impl Game {
         data_dir: &Path,
         section: &str,
         msgid: &str,
-    ) -> Result<Option<QuestText>, LuaError> {
-        let mut engine = LuaEngine::new(self)?;
-        engine.load_nhlib(data_dir)?;
-        engine.load_file(&data_dir.join(QTEXT_FILE))?;
-        engine.questtext(section, msgid)
+    ) -> Result<bool, LuaError> {
+        let found = {
+            let mut engine = LuaEngine::new(self)?;
+            engine.load_nhlib(data_dir)?;
+            engine.load_file(&data_dir.join(QTEXT_FILE))?;
+            engine.questtext(section, msgid)?
+        };
+        let Some(found) = found else {
+            return Ok(false);
+        };
+        let text = found.text;
+        let mut output = found.output;
+        let mut synopsis = found.synopsis;
+        if output == 0 && (text.contains('\n') || text.len() >= BUFSZ - 1) {
+            output = 2;
+            if synopsis.is_none() {
+                let mut line = format!("[{}]", truncate(&text, BUFSZ - 1 - 2));
+                line = line.replace('\n', " ");
+                synopsis = Some(line);
+            }
+        }
+        if output == 0 || output == 1 {
+            self.deliver_by_pline(&text);
+        } else {
+            let kind = if output == 3 {
+                WindowKind::Menu
+            } else {
+                WindowKind::Text
+            };
+            self.deliver_by_window(&text, kind);
+        }
+        if let Some(synopsis) = synopsis {
+            let out = self.convert_line(&synopsis);
+            self.window.putmsghistory(&out, false);
+        }
+        Ok(true)
     }
+
+    /// Shows each line of `msg` as a message.
+    /// C: questpgr.c:deliver_by_pline()
+    fn deliver_by_pline(&mut self, msg: &str) {
+        for line in text_lines(msg) {
+            let out = self.convert_line(line);
+            self.pline(&out);
+        }
+    }
+
+    /// Shows `msg` in a new window of kind `how`, then closes it.
+    /// C: questpgr.c:deliver_by_window()
+    fn deliver_by_window(&mut self, msg: &str, how: WindowKind) {
+        let datawin = self.window.create_window(how);
+        for line in text_lines(msg) {
+            let out = self.convert_line(line);
+            self.window.put_string(datawin, TextAttribute::None, &out);
+        }
+        self.window.display_window(datawin, true);
+        self.window.destroy_window(datawin);
+    }
+
+    /// Expands the `%` escapes of one line of quest text.
+    /// C: questpgr.c:convert_line()
+    fn convert_line(&self, in_line: &str) -> String {
+        let c = in_line.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < c.len() {
+            match c[i] {
+                b'\r' | b'\n' => break,
+                b'%' if i + 1 < c.len() => {
+                    let arg = c[i + 1];
+                    let mut buf = self.convert_arg(arg).into_bytes();
+                    i += 2;
+                    let modifier = c.get(i).copied();
+                    match modifier {
+                        Some(b'A' | b'a') => {
+                            panic!("an() for quest text is not ported yet")
+                        }
+                        Some(b'C') => {
+                            if let Some(first) = buf.first_mut() {
+                                *first = crate::hacklib::highc(*first);
+                            }
+                            i += 1;
+                        }
+                        Some(m @ (b'h' | b'H' | b'i' | b'I' | b'j' | b'J'))
+                            if b"dlno".contains(&arg.to_ascii_lowercase()) =>
+                        {
+                            buf = self.qtext_pronoun(arg, m).into_bytes();
+                            i += 1;
+                        }
+                        Some(m @ (b'P' | b'p')) => {
+                            if m == b'P'
+                                && let Some(first) = buf.first_mut()
+                            {
+                                *first = crate::hacklib::highc(*first);
+                            }
+                            buf = crate::objnam::makeplural(&buf);
+                            i += 1;
+                        }
+                        Some(m @ (b'S' | b's')) => {
+                            if m == b'S'
+                                && let Some(first) = buf.first_mut()
+                            {
+                                *first = crate::hacklib::highc(*first);
+                            }
+                            buf = crate::hacklib::s_suffix(&buf);
+                            i += 1;
+                        }
+                        Some(b't') => {
+                            if crate::hacklib::strncmpi(&buf, b"the ", 4) == 0 {
+                                buf.drain(..4);
+                            }
+                            i += 1;
+                        }
+                        _ => {}
+                    }
+                    out.extend_from_slice(&buf);
+                    continue;
+                }
+                other => out.push(other),
+            }
+            i += 1;
+            assert!(out.len() < BUFSZ, "convert_line: overflow");
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    /// The text escape `%c` stands for.
+    /// C: questpgr.c:convert_arg()
+    fn convert_arg(&self, c: u8) -> String {
+        let female = self.flags.female;
+        let original = self.hero.ualignbase[1];
+        match c {
+            b'p' => self.plname.clone(),
+            b'c' => match (female, self.urole.name.female) {
+                (true, Some(f)) => f.to_owned(),
+                _ => self.urole.name.male.unwrap_or_default().to_owned(),
+            },
+            b'r' => self.rank_of(self.hero.ulevel, female).to_owned(),
+            b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
+            b's' => if female { "sister" } else { "brother" }.to_owned(),
+            b'S' => if female { "daughter" } else { "son" }.to_owned(),
+            b'G' => crate::role::align_gtitle(&self.urole, original).to_owned(),
+            b'a' => align_str(original).to_owned(),
+            b'A' => align_str(self.hero.ualign.type_).to_owned(),
+            b'd' => self.align_gname(original).to_owned(),
+            b'D' => self.align_gname(1).to_owned(),
+            b'C' => "chaotic".to_owned(),
+            b'N' => "neutral".to_owned(),
+            b'L' => "lawful".to_owned(),
+            b'x' => if self.blind() { "sense" } else { "see" }.to_owned(),
+            b'Z' => self.topology.dungeons[0].definition.name.clone(),
+            b'%' => "%".to_owned(),
+            b'l' | b'i' | b'O' | b'o' | b'n' | b'g' | b'H' => {
+                panic!("quest text escape %{} is not ported yet", c as char)
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// The pronoun for the deity (or another quest figure) in its case.
+    /// C: questpgr.c:qtext_pronoun()
+    fn qtext_pronoun(&self, who: u8, which: u8) -> String {
+        assert!(who == b'd', "pronouns for quest figures are not ported yet");
+        let gender = &GENDERS[usize::from(self.quest_status.godgend)];
+        let lwhich = which.to_ascii_lowercase();
+        let pnoun = match lwhich {
+            b'h' => gender.he,
+            b'i' => gender.him,
+            b'j' => gender.his,
+            _ => Some("?"),
+        }
+        .unwrap_or_default();
+        let mut buf = pnoun.as_bytes().to_vec();
+        if lwhich != which
+            && let Some(first) = buf.first_mut()
+        {
+            *first = crate::hacklib::highc(*first);
+        }
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    /// The name of the god of `alignment` in the hero's pantheon.
+    /// C: pray.c:align_gname()
+    pub fn align_gname(&self, alignment: i8) -> &'static str {
+        let name = match alignment {
+            -128 => Some("Moloch"),
+            1 => self.urole.lgod,
+            0 => self.urole.ngod,
+            -1 => self.urole.cgod,
+            _ => panic!("unknown alignment."),
+        }
+        .unwrap_or_default();
+        name.strip_prefix('_').unwrap_or(name)
+    }
+}
+
+/// The name of an alignment.
+/// C: insight.c:align_str()
+pub fn align_str(alignment: i8) -> &'static str {
+    match alignment {
+        -1 => "chaotic",
+        0 => "neutral",
+        1 => "lawful",
+        -128 => "unaligned",
+        _ => "unknown",
+    }
+}
+
+/// The lines of `msg` as C's `copynchars()` loop splits it: up to each
+/// newline, without a final empty line.
+fn text_lines(msg: &str) -> impl Iterator<Item = &str> {
+    let mut rest = msg;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let (line, tail) = match rest.find('\n') {
+            Some(i) => (&rest[..i], &rest[i + 1..]),
+            None => (rest, ""),
+        };
+        rest = tail;
+        Some(truncate(line, BUFSZ - 1))
+    })
+}
+
+/// At most `n` bytes of `s`.
+fn truncate(s: &str, n: usize) -> &str {
+    if s.len() <= n { s } else { &s[..n] }
 }

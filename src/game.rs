@@ -141,6 +141,8 @@ pub struct Hero {
     /// C `u.ux0`, `u.uy0`: the hero's previous position.
     pub ux0: i16,
     pub uy0: i16,
+    /// C `u.uexp`: experience points.
+    pub uexp: i64,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -226,6 +228,9 @@ pub struct ProgramState {
     /// have loaded its save file.
     pub beyond_savefile_load: bool,
 }
+
+/// A callback run before each key is read (`Game::input_hook`).
+pub type InputHook = Box<dyn FnMut(&mut Game)>;
 
 /// Why a new game could not start.
 #[derive(Debug, thiserror::Error)]
@@ -326,6 +331,16 @@ pub struct Game {
     /// `WIN_MESSAGE`, `WIN_STATUS`, `WIN_MAP`, `WIN_INVEN`).
     pub window: Box<dyn crate::window::WindowPort>,
     pub windows: GameWindows,
+    /// Called each time the game is about to ask for a key; the replay
+    /// driver uses it to record the state and to end the run when its
+    /// script is done (ADR 0011).
+    pub input_hook: Option<InputHook>,
+    /// C `vpline()`'s `in_pline` static and `gp.prevmsg`: a message is
+    /// being shown, and the last one shown.
+    pub in_pline: bool,
+    pub prevmsg: String,
+    /// The status lines' state (`botl.c`).
+    pub botl: Box<crate::botl::Botl>,
     /// C `gg.gbuf`: what the map window shows.
     pub gbuf: Box<crate::display::GlyphBuffer>,
     /// C `flush_screen()`'s `flushing` static.
@@ -485,6 +500,10 @@ impl Game {
             utpnt: 0,
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
+            input_hook: None,
+            in_pline: false,
+            prevmsg: String::new(),
+            botl: Box::default(),
             gbuf: Box::default(),
             flushing: false,
             vision: Box::default(),
@@ -624,6 +643,11 @@ impl Game {
         let topology = {
             let mut engine = LuaEngine::new(self)?;
             engine.load_baseline_data(data_dir)?;
+            let game = engine.game_mut();
+            if game.iflags.window_inited {
+                let map = game.windows.map;
+                game.window.clear_window(map);
+            }
             DungeonTopology::from_lua(&mut engine, wizard, role_filecode)?
         };
         self.topology = topology;

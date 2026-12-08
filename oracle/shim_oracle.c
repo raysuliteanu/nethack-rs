@@ -322,10 +322,10 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         event_end();
     } else if (!strcmp(name, "shim_status_update")) {
         int field = va_arg(args, int);
+        genericptr_t ptr = va_arg(args, genericptr_t);
         int changed;
         int percent;
         int color;
-        (void) va_arg(args, genericptr_t);
         changed = va_arg(args, int);
         percent = va_arg(args, int);
         color = va_arg(args, int);
@@ -334,6 +334,15 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         fprintf(trace_file,
                 ",\"field\":%d,\"changed\":%d,\"percent\":%d,\"color\":%d",
                 field, changed, percent, color);
+        /* The value shown, so that comparisons check it too: the text,
+           or for the conditions, their mask. */
+        if (field == BL_CONDITION) {
+            fprintf(trace_file, ",\"value\":\"%lx\"",
+                    *(unsigned long *) ptr);
+        } else if (field >= 0 && ptr) {
+            fputs(",\"value\":", trace_file);
+            json_string((const char *) ptr);
+        }
         event_end();
     } else if (!strcmp(name, "shim_nhgetch")) {
         *((int *) ret_ptr) = next_input(name);

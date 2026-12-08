@@ -1,13 +1,15 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 
 /// Plays a keystroke script as far as the port can run a game, and writes
 /// the window trace (`trace.jsonl`), the RNG trace (`rng.txt`) and the state
 /// lines (`state.jsonl`) in the C shim oracle's formats, for
-/// `just replay-compare`.
+/// `just replay-compare`. Like the shim oracle, it ends the process when
+/// the game asks for a key the script does not have.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str =
         "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] SCRIPT OUTPUT_DIR";
@@ -23,8 +25,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut game = options.game();
     game.window = Box::new(port);
     game.rng.start_trace();
+
+    // Like the shim's next_input(): a state line each time a key is asked
+    // for, and when the script is used up, the traces and the end of the
+    // run (ADR 0011).
+    let mut consumed = 0;
+    let mut states = String::new();
+    game.input_hook = Some(Box::new(move |game: &mut Game| {
+        states.push_str(&state_line(game, consumed));
+        if consumed < script.len() {
+            consumed += 1;
+            return;
+        }
+        let result = (|| -> std::io::Result<()> {
+            let mut trace = String::new();
+            let log = events.borrow();
+            for (seq, event) in log.iter().enumerate() {
+                writeln!(trace, "{}", shim_event(seq, event)).expect("writing to a String");
+            }
+            writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
+                .expect("writing to a String");
+            std::fs::write(output.join("trace.jsonl"), trace)?;
+            std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
+            std::fs::write(output.join("state.jsonl"), &states)
+        })();
+        if let Err(error) = result {
+            eprintln!("replay: writing the traces: {error}");
+            std::process::exit(1);
+        }
+        std::process::exit(0);
+    }));
+
     // C's Unix startup before newgame(), as far as it is ported.
+    game.init_nhwindows();
     game.init_sound_disp_gamewindows();
+    // C: role.c:player_selection(), through the window port; the oracle's
+    // options settle every choice.
+    game.window.player_selection();
     // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
     game.newgame(
         std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
@@ -33,25 +70,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     game.moveloop_preamble(false);
     game.moveloop_core_to_input();
-    // The game now asks for its first command: the shim oracle writes a
-    // state line each time it is asked for input, and with no more input
-    // ends there. Playing the script's keys is Phase 7.
-    let state = state_line(&game, 0);
-
-    let mut trace = String::new();
-    for (seq, event) in events.borrow().iter().enumerate() {
-        writeln!(trace, "{}", shim_event(seq, event))?;
-    }
-    std::fs::write(output.join("trace.jsonl"), trace)?;
-
-    std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
-    std::fs::write(output.join("state.jsonl"), state)?;
-    Ok(())
+    game.parse_first_key();
+    Err("playing a script's keys is Phase 7".into())
 }
 
 /// The shim oracle's state line (`dump_state()` in `oracle/shim_oracle.c`)
 /// when input number `input` is asked for.
-fn state_line(game: &nethack_rs::game::Game, input: usize) -> String {
+fn state_line(game: &Game, input: usize) -> String {
     let h = &game.hero;
     format!(
         "{{\"input\":{input},\"moves\":{},\"ux\":{},\"uy\":{},\"uz\":[{},{}],\"uhp\":{},\"uhpmax\":{}}}\n",
@@ -82,6 +107,30 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         WindowEvent::EndMenu { .. } => "\"shim_end_menu\"".to_owned(),
         WindowEvent::Ctrl { .. } => "\"shim_ctrl_nhwindow\"".to_owned(),
         WindowEvent::Cliparound { .. } => "\"shim_cliparound\"".to_owned(),
+        WindowEvent::PutMsgHistory { .. } => "\"shim_putmsghistory\"".to_owned(),
+        WindowEvent::MarkSynch => "\"shim_mark_synch\"".to_owned(),
+        WindowEvent::InitNhWindows => "\"shim_init_nhwindows\"".to_owned(),
+        WindowEvent::PlayerSelection => "\"shim_player_selection\"".to_owned(),
+        WindowEvent::GetNhEvent => "\"shim_get_nh_event\"".to_owned(),
+        WindowEvent::RawPrint { text } => {
+            format!("\"shim_raw_print\",\"text\":{}", json_string(text))
+        }
+        WindowEvent::GetMsgHistory { .. } => "\"shim_getmsghistory\"".to_owned(),
+        WindowEvent::StatusUpdate {
+            field,
+            value,
+            changed,
+            percent,
+            color,
+        } => {
+            let mut line = format!(
+                "\"shim_status_update\",\"field\":{field},\"changed\":{changed},\"percent\":{percent},\"color\":{color}"
+            );
+            if let Some(value) = value {
+                write!(line, ",\"value\":{}", json_string(value)).expect("writing to a String");
+            }
+            line
+        }
         WindowEvent::PrintGlyph {
             id,
             x,

@@ -96,6 +96,29 @@ pub enum WindowEvent {
         x: i16,
         y: i16,
     },
+    /// `status_update()`: the field, its text (`None` for a reset or
+    /// flush), its change, percentage and color.
+    StatusUpdate {
+        field: i32,
+        value: Option<String>,
+        changed: i32,
+        percent: i32,
+        color: i32,
+    },
+    PutMsgHistory {
+        text: String,
+        restoring: bool,
+    },
+    MarkSynch,
+    GetMsgHistory {
+        init: bool,
+    },
+    InitNhWindows,
+    PlayerSelection,
+    GetNhEvent,
+    RawPrint {
+        text: String,
+    },
 }
 
 /// Initial engine-facing subset of C `struct window_procs`.
@@ -139,6 +162,44 @@ pub trait WindowPort {
 
     /// Equivalent to `win_cliparound`: keep (`x`, `y`) in view.
     fn cliparound(&mut self, x: i16, y: i16);
+
+    /// Equivalent to `win_status_update`. `value` is the field's text (for
+    /// the conditions, their mask in hex), `None` for a reset or flush.
+    fn status_update(
+        &mut self,
+        field: i32,
+        value: Option<&str>,
+        changed: i32,
+        percent: i32,
+        color: i32,
+    );
+
+    /// Equivalent to `win_putmsghistory`.
+    fn putmsghistory(&mut self, text: &str, restoring: bool);
+
+    /// Equivalent to `win_mark_synch`.
+    fn mark_synch(&mut self);
+
+    /// Equivalent to `win_getmsghistory`: the next saved message, if any.
+    fn getmsghistory(&mut self, init: bool) -> Option<String>;
+
+    /// Equivalent to `win_init_nhwindows`.
+    fn init_nhwindows(&mut self);
+
+    /// Equivalent to `win_get_nh_event`: lets the port handle pending
+    /// events.
+    fn get_nh_event(&mut self);
+
+    /// Equivalent to `win_nh_poskey`: the next key, waiting for it. A port
+    /// whose input ends finishes the run itself (ADR 0011).
+    fn nh_poskey(&mut self) -> u8;
+
+    /// Equivalent to `win_player_selection`: the hero's role, race, gender
+    /// and alignment are already settled by the options here.
+    fn player_selection(&mut self);
+
+    /// Equivalent to `win_raw_print`: text shown outside the windows.
+    fn raw_print(&mut self, text: &str);
 }
 
 /// A window port that records output and supplies scripted input. Its
@@ -246,6 +307,66 @@ impl WindowPort for HeadlessWindowPort {
 
     fn cliparound(&mut self, x: i16, y: i16) {
         self.record(WindowEvent::Cliparound { x, y });
+    }
+
+    fn status_update(
+        &mut self,
+        field: i32,
+        value: Option<&str>,
+        changed: i32,
+        percent: i32,
+        color: i32,
+    ) {
+        self.record(WindowEvent::StatusUpdate {
+            field,
+            value: value.map(str::to_owned),
+            changed,
+            percent,
+            color,
+        });
+    }
+
+    fn putmsghistory(&mut self, text: &str, restoring: bool) {
+        self.record(WindowEvent::PutMsgHistory {
+            text: text.to_owned(),
+            restoring,
+        });
+    }
+
+    fn mark_synch(&mut self) {
+        self.record(WindowEvent::MarkSynch);
+    }
+
+    /// The shim keeps no history, as this port does not.
+    fn getmsghistory(&mut self, init: bool) -> Option<String> {
+        self.record(WindowEvent::GetMsgHistory { init });
+        None
+    }
+
+    fn init_nhwindows(&mut self) {
+        self.record(WindowEvent::InitNhWindows);
+    }
+
+    fn player_selection(&mut self) {
+        self.record(WindowEvent::PlayerSelection);
+    }
+
+    fn get_nh_event(&mut self) {
+        self.record(WindowEvent::GetNhEvent);
+    }
+
+    /// The next queued key; running out is a bug in the caller's script
+    /// (ADR 0011).
+    fn nh_poskey(&mut self) -> u8 {
+        self.input
+            .pop_front()
+            .expect("the headless window port ran out of input")
+    }
+
+    fn raw_print(&mut self, text: &str) {
+        self.record(WindowEvent::RawPrint {
+            text: text.to_owned(),
+        });
     }
 }
 

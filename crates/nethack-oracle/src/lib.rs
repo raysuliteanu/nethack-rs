@@ -370,6 +370,7 @@ impl Oracle {
         u.umovement = hero.umovement;
         u.ux0 = hero.ux0;
         u.uy0 = hero.uy0;
+        u.uexp = hero.uexp;
         u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
         u.uconduct.unvegan = hero.uconduct.unvegan as _;
         u.uconduct.food = hero.uconduct.food as _;
@@ -499,6 +500,7 @@ impl Oracle {
             umovement: u.umovement,
             ux0: u.ux0,
             uy0: u.uy0,
+            uexp: u.uexp,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {

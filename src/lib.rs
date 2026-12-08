@@ -3,6 +3,7 @@
 pub mod allmain;
 pub mod artifact;
 pub mod attrib;
+pub mod botl;
 pub mod c_qsort;
 pub mod calendar;
 pub mod cmd;
@@ -36,6 +37,7 @@ pub mod newcham;
 pub mod obj;
 pub mod objects;
 pub mod objnam;
+pub mod pline;
 pub mod questpgr;
 pub mod region;
 pub mod rng;

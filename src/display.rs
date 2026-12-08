@@ -1006,14 +1006,19 @@ impl Game {
     }
 
     /// Sends the changed glyphs to the map window, row by row, then puts
-    /// the cursor on the hero (with `cursor_on_u`). C first redraws the
-    /// status lines if they changed (`bot()`, Phase 5.5.6).
+    /// the cursor on the hero (with `cursor_on_u`), after redrawing the
+    /// status lines if they changed.
     /// C: display.c:flush_screen()
     pub fn flush_screen(&mut self, cursor_on_u: bool) {
         if self.in_mklev || self.flushing {
             return;
         }
         self.flushing = true;
+        if self.disp.botl || self.disp.botlx {
+            self.bot();
+        } else {
+            assert!(!self.disp.time_botl, "timebot() is not ported yet");
+        }
         let win_map = self.windows.map;
         for y in 0..ROWNO {
             let (start, stop) = (self.gbuf.start[y], self.gbuf.stop[y]);
