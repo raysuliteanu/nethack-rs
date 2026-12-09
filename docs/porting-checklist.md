@@ -125,13 +125,13 @@ the linked phase before starting an item.
 
 ## [Phase 6: Display, vision and messages](porting-plan.md#phase-6-display-vision-and-messages)
 
-- [ ] 6.1 `vision.c`
-- [ ] 6.2 `display.c` and `glyphs.c`
-- [ ] 6.3 `pline.c`
-- [ ] 6.4 `botl.c`
-- [ ] 6.5 `windows.c` and `getpos.c`
-- [ ] 6.6 `objnam.c` text
-- [ ] 6.exit Replay matches for look (`:`, `;`) and inventory (`i`) scripts, every role (moving is 7.1)
+- [ ] 6.1 `vision.c` (in progress: snqkuknxpumq)
+- [ ] 6.2 `display.c` and `glyphs.c` (in progress: snqkuknxpumq)
+- [ ] 6.3 `pline.c` (in progress: snqkuknxpumq)
+- [ ] 6.4 `botl.c` (in progress: snqkuknxpumq)
+- [ ] 6.5 `windows.c` and `getpos.c` (in progress: snqkuknxpumq)
+- [ ] 6.6 `objnam.c` text (in progress: snqkuknxpumq)
+- [ ] 6.exit Replay matches for look (`:`, `;`) and inventory (`i`) scripts, every role (moving is 7.1) (in progress: snqkuknxpumq)
 
 ## [Phase 7: The move loop and the hero's actions](porting-plan.md#phase-7-the-move-loop-and-the-heros-actions)
 

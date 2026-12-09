@@ -299,6 +299,74 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         fputs(",\"text\":", trace_file);
         json_string(text);
         event_end();
+    } else if (!strcmp(name, "shim_clear_nhwindow")
+               || !strcmp(name, "shim_destroy_nhwindow")) {
+        int id = va_arg(args, int);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d", id);
+        event_end();
+    } else if (!strcmp(name, "shim_curs")) {
+        int id = va_arg(args, int);
+        int x = va_arg(args, int);
+        int y = va_arg(args, int);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"x\":%d,\"y\":%d", id, x, y);
+        event_end();
+    } else if (!strcmp(name, "shim_cliparound")) {
+        int x = va_arg(args, int);
+        int y = va_arg(args, int);
+        event_start(name);
+        fprintf(trace_file, ",\"x\":%d,\"y\":%d", x, y);
+        event_end();
+    } else if (!strcmp(name, "shim_start_menu")) {
+        int id = va_arg(args, int);
+        unsigned long behavior = va_arg(args, unsigned long);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"behavior\":%lu", id, behavior);
+        event_end();
+    } else if (!strcmp(name, "shim_add_menu")) {
+        /* Everything but the identifier, which may be a pointer. */
+        int id = va_arg(args, int);
+        const glyph_info *info = va_arg(args, const glyph_info *);
+        int ch, gch, attr, clr;
+        const char *text;
+        unsigned int itemflags;
+        (void) va_arg(args, const anything *);
+        ch = va_arg(args, int);
+        gch = va_arg(args, int);
+        attr = va_arg(args, int);
+        clr = va_arg(args, int);
+        text = va_arg(args, const char *);
+        itemflags = va_arg(args, unsigned int);
+        event_start(name);
+        fprintf(trace_file,
+                ",\"id\":%d,\"glyph\":%d,\"ch\":%d,\"gch\":%d,\"attr\":%d,"
+                "\"clr\":%d,\"flags\":%u,\"text\":",
+                id, info ? info->glyph : NO_GLYPH, (int) (unsigned char) ch,
+                (int) (unsigned char) gch, attr, clr, itemflags);
+        json_string(text);
+        event_end();
+    } else if (!strcmp(name, "shim_end_menu")) {
+        int id = va_arg(args, int);
+        const char *prompt = va_arg(args, const char *);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"prompt\":", id);
+        if (prompt)
+            json_string(prompt);
+        else
+            fputs("null", trace_file);
+        event_end();
+    } else if (!strcmp(name, "shim_putmsghistory")) {
+        const char *text = va_arg(args, const char *);
+        int restoring = va_arg(args, int);
+        event_start(name);
+        fputs(",\"text\":", trace_file);
+        if (text)
+            json_string(text);
+        else
+            fputs("null", trace_file);
+        fprintf(trace_file, ",\"restoring\":%d", restoring);
+        event_end();
     } else if (!strcmp(name, "shim_display_nhwindow")) {
         int id = va_arg(args, int);
         int blocking = va_arg(args, int);
@@ -370,11 +438,13 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         buffer[0] = '\0';
         event_simple(name);
     } else if (!strcmp(name, "shim_select_menu")) {
-        (void) va_arg(args, int);
-        (void) va_arg(args, int);
+        int id = va_arg(args, int);
+        int how = va_arg(args, int);
         (void) va_arg(args, MENU_ITEM_P **);
         *((int *) ret_ptr) = -1;
-        event_simple(name);
+        event_start(name);
+        fprintf(trace_file, ",\"id\":%d,\"how\":%d", id, how);
+        event_end();
     } else if (!strcmp(name, "shim_get_ext_cmd")) {
         *((int *) ret_ptr) = -1;
         event_simple(name);

@@ -122,6 +122,11 @@ pub struct Obj {
 
 impl Obj {
     /// C `obj->opoisoned`, which shares `otrapped`.
+    /// C `ONAME(obj)`, when the object has a name (C `has_oname()`).
+    pub fn oname(&self) -> Option<&str> {
+        self.oextra.as_ref().and_then(|e| e.oname.as_deref())
+    }
+
     pub fn opoisoned(&self) -> bool {
         self.otrapped
     }

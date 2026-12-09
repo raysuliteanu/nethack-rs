@@ -853,7 +853,7 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 11] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 12] = [
                 (c"variable".as_ptr(), Some(nhcore::variable_callback)),
                 (c"callback".as_ptr(), Some(nhcore::callback_callback)),
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
@@ -865,6 +865,7 @@ impl LuaState {
                 (c"eckey".as_ptr(), Some(eckey_callback)),
                 (c"abscoord".as_ptr(), Some(abscoord_callback)),
                 (c"parse_config".as_ptr(), Some(parse_config_callback)),
+                (c"text".as_ptr(), Some(text_callback)),
             ];
             for (name, callback) in callbacks {
                 ffi::lua_pushlightuserdata(self.pointer, game.cast());
@@ -1316,6 +1317,67 @@ unsafe extern "C" fn eckey_callback(state: *mut ffi::lua_State) -> i32 {
         ffi::lua_pushstring(state, key.as_ptr());
     }
     1
+}
+
+/// Shows its string arguments in a menu window, wrapped at 76 columns.
+/// C: nhlua.c:nhl_text()
+unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        if ffi::lua_gettop(state) > 0 {
+            let game = &mut *game_from_upvalue(state);
+            let tmpwin = game.window.create_window(crate::window::WindowKind::Menu);
+            game.window
+                .start_menu(tmpwin, crate::windows::MENU_BEHAVE_STANDARD);
+            while ffi::lua_gettop(state) > 0 {
+                let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
+                    state,
+                    1,
+                    std::ptr::null_mut(),
+                ))
+                .to_bytes()
+                .to_vec();
+                for line in text_lines(&s) {
+                    game.add_menu_str(tmpwin, &String::from_utf8_lossy(&line));
+                }
+                ffi::lua_settop(state, -2);
+            }
+            game.window.end_menu(tmpwin, None);
+            game.window.select_menu(tmpwin, crate::windows::PICK_NONE);
+            game.window.destroy_window(tmpwin);
+        }
+    }
+    0
+}
+
+/// The lines `nhl_text()` cuts `s` into: at a newline within 76
+/// characters, else at the last space before the 77th.
+fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
+    let mut buf = s.to_vec();
+    let mut lines = Vec::new();
+    if buf.is_empty() {
+        // C's `lstr` points before the string; one empty line results.
+        lines.push(Vec::new());
+        return lines;
+    }
+    let lstr = buf.len() - 1;
+    let mut start = 0;
+    loop {
+        let nlp = buf[start..=lstr].iter().position(|&c| c == b'\n');
+        let mut ptr = match nlp {
+            Some(n) if n <= 76 => start + n,
+            _ => (start + 76).min(lstr),
+        };
+        while ptr > start && !(buf[ptr] == b' ' || buf[ptr] == b'\n') {
+            ptr -= 1;
+        }
+        buf[ptr] = 0;
+        lines.push(buf[start..ptr].to_vec());
+        start = ptr + 1;
+        if start > lstr || buf[start] == 0 {
+            break;
+        }
+    }
+    lines
 }
 
 /// Applies configuration text, such as `OPTIONS=` lines.

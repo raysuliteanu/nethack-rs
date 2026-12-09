@@ -69,9 +69,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(options.seed),
     )?;
     game.moveloop_preamble(false);
-    game.moveloop_core_to_input();
-    game.parse_first_key();
-    Err("playing a script's keys is Phase 7".into())
+    // C: allmain.c:moveloop(); the input hook ends the run.
+    loop {
+        game.moveloop_core();
+    }
 }
 
 /// The shim oracle's state line (`dump_state()` in `oracle/shim_oracle.c`)
@@ -98,16 +99,51 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             id.as_raw(),
             u8::from(*blocking)
         ),
-        // The shim records these without their arguments.
-        WindowEvent::Destroy { .. } => "\"shim_destroy_nhwindow\"".to_owned(),
-        WindowEvent::Clear { .. } => "\"shim_clear_nhwindow\"".to_owned(),
-        WindowEvent::Curs { .. } => "\"shim_curs\"".to_owned(),
+        WindowEvent::Destroy { id } => {
+            format!("\"shim_destroy_nhwindow\",\"id\":{}", id.as_raw())
+        }
+        WindowEvent::Clear { id } => format!("\"shim_clear_nhwindow\",\"id\":{}", id.as_raw()),
+        WindowEvent::Curs { id, x, y } => {
+            format!("\"shim_curs\",\"id\":{},\"x\":{x},\"y\":{y}", id.as_raw())
+        }
         WindowEvent::StatusInit => "\"shim_status_init\"".to_owned(),
-        WindowEvent::StartMenu { .. } => "\"shim_start_menu\"".to_owned(),
-        WindowEvent::EndMenu { .. } => "\"shim_end_menu\"".to_owned(),
+        WindowEvent::StartMenu { id, behavior } => format!(
+            "\"shim_start_menu\",\"id\":{},\"behavior\":{behavior}",
+            id.as_raw()
+        ),
+        WindowEvent::AddMenu {
+            id,
+            glyph,
+            accelerator,
+            group,
+            attribute,
+            color,
+            item_flags,
+            text,
+        } => format!(
+            "\"shim_add_menu\",\"id\":{},\"glyph\":{glyph},\"ch\":{},\"gch\":{},\"attr\":{attribute},\"clr\":{color},\"flags\":{item_flags},\"text\":{}",
+            id.as_raw(),
+            accelerator,
+            group,
+            json_string(text)
+        ),
+        WindowEvent::EndMenu { id, prompt } => format!(
+            "\"shim_end_menu\",\"id\":{},\"prompt\":{}",
+            id.as_raw(),
+            prompt.as_deref().map_or("null".to_owned(), json_string)
+        ),
+        WindowEvent::SelectMenu { id, how } => {
+            format!("\"shim_select_menu\",\"id\":{},\"how\":{how}", id.as_raw())
+        }
+        WindowEvent::NhPoskey { value } => format!("\"shim_nh_poskey\",\"value\":{value}"),
+        // The shim records only that it was called.
         WindowEvent::Ctrl { .. } => "\"shim_ctrl_nhwindow\"".to_owned(),
-        WindowEvent::Cliparound { .. } => "\"shim_cliparound\"".to_owned(),
-        WindowEvent::PutMsgHistory { .. } => "\"shim_putmsghistory\"".to_owned(),
+        WindowEvent::Cliparound { x, y } => format!("\"shim_cliparound\",\"x\":{x},\"y\":{y}"),
+        WindowEvent::PutMsgHistory { text, restoring } => format!(
+            "\"shim_putmsghistory\",\"text\":{},\"restoring\":{}",
+            json_string(text),
+            u8::from(*restoring)
+        ),
         WindowEvent::MarkSynch => "\"shim_mark_synch\"".to_owned(),
         WindowEvent::InitNhWindows => "\"shim_init_nhwindows\"".to_owned(),
         WindowEvent::PlayerSelection => "\"shim_player_selection\"".to_owned(),
@@ -148,7 +184,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         } => format!(
             "\"shim_putstr\",\"id\":{},\"attr\":{},\"text\":{}",
             id.as_raw(),
-            *attribute as i32,
+            attribute.0,
             json_string(text)
         ),
     };
@@ -197,7 +233,7 @@ mod tests {
         let text = port.create_window(WindowKind::Text);
         port.put_string(
             text,
-            TextAttribute::None,
+            TextAttribute::NONE,
             "It is written in the Book of Quetzalcoatl:",
         );
         let events = port.take_events();
@@ -212,7 +248,7 @@ mod tests {
         );
         assert_eq!(
             shim_event(136, &events[2]),
-            r#"{"seq":136,"event":"shim_destroy_nhwindow"}"#
+            r#"{"seq":136,"event":"shim_destroy_nhwindow","id":0}"#
         );
         assert_eq!(
             shim_event(118, &events[6]),

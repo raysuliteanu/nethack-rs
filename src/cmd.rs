@@ -1,6 +1,6 @@
-//! Commands and their key bindings. Only the default bindings are made so
-//! far, for level scripts that name a command's key (`nh.eckey()`); the
-//! dispatch and the binding options come with the move loop.
+//! Commands and their key bindings: the default bindings, and reading and
+//! running the commands that take no game time. Counts, prefixes,
+//! movement and the binding options come with the move loop (Phase 7.1).
 
 use crate::game::Game;
 use crate::tables::{EXTCMDLIST, ExtCmd};
@@ -72,7 +72,7 @@ fn func_of(name: &str) -> u16 {
 
 impl Cmd {
     /// C: cmd.c:cmdbind_get()
-    fn get(&self, key: u8) -> Option<usize> {
+    pub(crate) fn get(&self, key: u8) -> Option<usize> {
         if key == 0 {
             return None;
         }
@@ -267,5 +267,168 @@ impl Game {
             0 => format!("#{ecname}"),
             key => visctrl(key),
         }
+    }
+}
+
+/// C `ECMD_*`: what a command did.
+pub const ECMD_OK: i32 = 0x00;
+pub const ECMD_TIME: i32 = 0x01;
+pub const ECMD_CANCEL: i32 = 0x02;
+pub const ECMD_FAIL: i32 = 0x04;
+
+/// C `func_tab.h` command flags.
+const WIZMODECMD: u32 = 0x0004;
+const PREFIXCMD: u32 = 0x0200;
+const MOVEMENTCMD: u32 = 0x0400;
+
+/// C `'\033'`, the default `NHKF_ESC` key.
+const ESC: u8 = 0x1b;
+
+impl Game {
+    /// Clears the state of the command being run.
+    /// C: cmd.c:reset_cmd_vars()
+    pub fn reset_cmd_vars(&mut self, _reset_cmdq: bool) {
+        self.context.run = 0;
+        self.context.nopick = false;
+        self.context.forcefight = false;
+        self.context.move_ = false;
+        self.context.mv = false;
+        self.domove_attempting = 0;
+        self.multi = 0;
+        self.iflags.menu_requested = false;
+        self.context.travel = false;
+        self.context.travel1 = false;
+        // C also frees the travel map, and with `reset_cmdq` empties the
+        // command queues; nothing fills either yet (Phase 7.1).
+    }
+
+    /// Whether the hero may use command `extcmd` now, saying why not.
+    /// C: cmd.c:can_do_extcmd()
+    fn can_do_extcmd(&mut self, extcmd: usize) -> bool {
+        assert!(
+            self.nhcb_counts[crate::lua::nhcore::NHCB_CMD_BEFORE] == 0,
+            "the tutorial's command callbacks are not ported yet"
+        );
+        let ec = &EXTCMDLIST[extcmd];
+        if !self.wizard && ec.flags & WIZMODECMD != 0 {
+            self.pline(&format!("Unavailable command '{}'.", ec.name));
+            return false;
+        }
+        // C then refuses most commands to a buried hero, which nothing
+        // can make the hero yet, and some to the fuzzer.
+        true
+    }
+
+    /// Reads and runs one command. `key` 0 reads it; C's command queue,
+    /// counts, prefixes and movement are Phase 7.1.
+    /// C: cmd.c:rhack()
+    pub fn rhack(&mut self, key: u8) {
+        let firsttime = key == 0;
+        self.iflags.menu_requested = false;
+        self.context.nopick = false;
+        let key = if firsttime { self.parse() } else { key };
+
+        if key == 0 || key == 0xff || key == ESC {
+            panic!("an empty or cancelled command (nhbell()) is not ported yet");
+        }
+
+        self.context.travel = false;
+        self.context.travel1 = false;
+        let Some(tlist) = self.cmd.get(key).and_then(|b| self.cmd.binds[b].cmd) else {
+            self.pline(&format!("Unknown command '{}'.", visctrl(key)));
+            self.context.move_ = false;
+            self.multi = 0;
+            return;
+        };
+        let res = if !self.can_do_extcmd(tlist) {
+            self.reset_cmd_vars(true);
+            ECMD_OK
+        } else {
+            let flags = EXTCMDLIST[tlist].flags;
+            assert!(
+                flags & (PREFIXCMD | MOVEMENTCMD) == 0,
+                "prefix and movement commands are Phase 7.1"
+            );
+            // C records the command for do-again (^A) here.
+            let res = self.run_extcmd(tlist);
+            assert!(
+                self.domove_attempting == 0,
+                "movement after a prefix is Phase 7.1"
+            );
+            res
+        };
+        if res & (ECMD_CANCEL | ECMD_FAIL) != 0 {
+            self.reset_cmd_vars(true);
+        } else if res & (ECMD_OK | ECMD_TIME) == ECMD_OK {
+            self.reset_cmd_vars(self.multi < 0);
+        }
+        assert!(res & ECMD_TIME == 0, "commands that take time are Phase 7");
+    }
+
+    /// Runs command `extcmd`'s function (C `ef_funct`).
+    fn run_extcmd(&mut self, extcmd: usize) -> i32 {
+        match EXTCMDLIST[extcmd].name {
+            "look" => self.dolook(),
+            "glance" => self.doquickwhatis(),
+            "inventory" => self.ddoinv(),
+            name => panic!("the {name} command is not ported yet"),
+        }
+    }
+
+    /// Reads a command key, after any count.
+    /// C: cmd.c:parse()
+    fn parse(&mut self) -> u8 {
+        self.iflags.in_parse = true;
+        self.command_count = 0;
+        self.context.move_ = true;
+        self.flush_screen(true);
+
+        assert!(!self.cmd.num_pad, "number_pad is not ported yet");
+        let key = self.get_count();
+        self.last_command_count = self.command_count;
+        if key == ESC {
+            let win = self.windows.message;
+            self.window.clear_window(win);
+            self.command_count = 0;
+            self.last_command_count = 0;
+        }
+        // C keeps the last count for do-again, ^P and #, which are not
+        // ported yet.
+        self.multi = self.command_count;
+        if self.multi != 0 {
+            self.multi -= 1;
+        }
+        self.cmd_key = key;
+        let win = self.windows.message;
+        self.window.clear_window(win);
+        self.iflags.in_parse = false;
+        self.cmd_key
+    }
+
+    /// Reads a key, and a count typed before it into
+    /// `command_count`. Typing digits is Phase 7.1.
+    /// C: cmd.c:get_count()
+    fn get_count(&mut self) -> u8 {
+        let key = self.readchar();
+        assert!(
+            !key.is_ascii_digit() && key != b'\x08' && key != 0x7f,
+            "command counts are Phase 7.1"
+        );
+        self.command_count = 0;
+        key
+    }
+
+    /// Reads a key from the window port. C's `altmeta` handling and
+    /// mouse clicks are not ported.
+    /// C: cmd.c:readchar()
+    /// C: cmd.c:readchar_core()
+    pub fn readchar(&mut self) -> u8 {
+        if let Some(mut hook) = self.input_hook.take() {
+            hook(self);
+            self.input_hook = Some(hook);
+        }
+        let sym = self.window.nh_poskey();
+        assert!(sym != 0, "mouse clicks are not ported yet");
+        sym
     }
 }

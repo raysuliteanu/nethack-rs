@@ -1987,19 +1987,19 @@ impl Game {
     }
 
     /// C `is_weptool()`.
-    fn is_weptool(&self, obj: ObjectId) -> bool {
+    pub(crate) fn is_weptool(&self, obj: ObjectId) -> bool {
         self.objs.get(obj).oclass == TOOL_CLASS && self.obj_skill(obj) != P_NONE
     }
 
     /// C `is_ammo()`.
-    fn is_ammo(&self, obj: ObjectId) -> bool {
+    pub(crate) fn is_ammo(&self, obj: ObjectId) -> bool {
         let c = self.objs.get(obj).oclass;
         (c == WEAPON_CLASS || c == GEM_CLASS)
             && (-P_CROSSBOW..=-P_BOW).contains(&self.obj_skill(obj))
     }
 
     /// C `is_missile()`.
-    fn is_missile(&self, obj: ObjectId) -> bool {
+    pub(crate) fn is_missile(&self, obj: ObjectId) -> bool {
         let c = self.objs.get(obj).oclass;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
             && (-P_BOOMERANG..=-P_DART).contains(&self.obj_skill(obj))
@@ -2012,7 +2012,7 @@ impl Game {
     }
 
     /// C `bimanual()`.
-    fn bimanual(&self, obj: ObjectId) -> bool {
+    pub(crate) fn bimanual(&self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         (o.oclass == WEAPON_CLASS || o.oclass == TOOL_CLASS)
             && self.objects.classes[o.otyp as usize].big

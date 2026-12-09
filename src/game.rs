@@ -227,6 +227,8 @@ pub struct ProgramState {
     /// C `beyond_savefile_load`: a new game is past where a restore would
     /// have loaded its save file.
     pub beyond_savefile_load: bool,
+    /// C `gameover`: the game has ended (Phase 10.6 sets it).
+    pub gameover: bool,
 }
 
 /// A callback run before each key is read (`Game::input_hook`).
@@ -335,10 +337,8 @@ pub struct Game {
     /// driver uses it to record the state and to end the run when its
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
-    /// C `vpline()`'s `in_pline` static and `gp.prevmsg`: a message is
-    /// being shown, and the last one shown.
-    pub in_pline: bool,
-    pub prevmsg: String,
+    /// The message state (`pline.c`).
+    pub pline_state: crate::pline::PlineState,
     /// The status lines' state (`botl.c`).
     pub botl: Box<crate::botl::Botl>,
     /// C `gg.gbuf`: what the map window shows.
@@ -448,6 +448,21 @@ pub struct Game {
     /// hero's level is special, and the special level it found. Like C, it
     /// is not refreshed when the hero changes level within a turn.
     pub align_shift_cache: Option<(i64, Option<LevelAddress>)>,
+    /// C `gm.multi`: commands still to repeat (positive) or turns the hero
+    /// cannot move (negative).
+    pub multi: i32,
+    /// C `gc.command_count`, `gl.last_command_count` and `gc.cmd_key`: the
+    /// count typed before the command, the previous one, and its key.
+    pub command_count: i32,
+    pub last_command_count: i32,
+    pub cmd_key: u8,
+    /// C `gd.domove_attempting`: the `DOMOVE_*` kind of move being tried.
+    pub domove_attempting: i64,
+    /// C `gd.distantname`: objects are being named from afar, so naming
+    /// them does not count as seeing them up close.
+    pub distantname: i32,
+    /// C `gc.cached_pickinv_win`: the menu window inventory picks use.
+    pub cached_pickinv_win: crate::window::WindowId,
 }
 
 impl Game {
@@ -501,8 +516,7 @@ impl Game {
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
-            in_pline: false,
-            prevmsg: String::new(),
+            pline_state: Default::default(),
             botl: Box::default(),
             gbuf: Box::default(),
             flushing: false,
@@ -553,6 +567,13 @@ impl Game {
             x_maze_max: (crate::level::COLNO as i16 - 1) & !1,
             y_maze_max: (crate::level::ROWNO as i16 - 1) & !1,
             align_shift_cache: None,
+            multi: 0,
+            command_count: 0,
+            last_command_count: 0,
+            cmd_key: 0,
+            domove_attempting: 0,
+            distantname: 0,
+            cached_pickinv_win: crate::window::WindowId::ERROR,
         }
     }
 

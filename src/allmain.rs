@@ -30,8 +30,8 @@ impl Game {
         self.windows.inven = self.window.create_window(WindowKind::Menu);
         // C: windows.c:adjust_menu_promptstyle()
         self.window.ctrl_window(self.windows.inven);
-        self.window.start_menu(self.windows.inven);
-        self.window.end_menu(self.windows.inven);
+        self.window.start_menu(self.windows.inven, 0);
+        self.window.end_menu(self.windows.inven, None);
         self.window.display_window(self.windows.message, false);
         self.clear_glyph_buffer();
         self.window.display_window(self.windows.map, false);
@@ -176,19 +176,39 @@ impl Game {
         self.program_state.in_moveloop = true;
     }
 
-    /// The first pass of the move loop, up to where the hero is asked for
-    /// a command. On the first pass no time passes (`context.move` is
-    /// clear), so this only refreshes what the hero sees and sets up the
-    /// command; the turns that follow are Phase 7.1.
+    /// One pass of the move loop: refreshes what the hero sees, then reads
+    /// and runs a command. Only passes where no time passed are ported:
+    /// the first, and those after a command that took no time. The turn
+    /// itself (`context.move` set) is Phase 7.1.
     /// C: allmain.c:moveloop_core()
-    pub fn moveloop_core_to_input(&mut self) {
+    pub fn moveloop_core(&mut self) {
         self.window.get_nh_event();
+        assert!(
+            !self.iflags.pending_customizations,
+            "symbol customizations are not ported yet"
+        );
+        // C's dobjsfree() frees objects whose deletion was deferred, and
+        // clear_bypasses() clears bypass bits; nothing sets either yet.
         assert!(!self.context.move_, "time passing is Phase 7.1");
+
+        // C: clear_splitobjs()
+        self.context.objsplit.parent_oid = 0;
+        self.context.objsplit.child_oid = 0;
+        assert!(
+            !self.hero.uhave.amulet,
+            "the Amulet's wish is not ported yet"
+        );
         self.find_ac();
         // C also redraws monsters here for a hallucinating, telepathic or
-        // warned hero (see_monsters(), Phase 6.2).
-        if (!self.context.mv || self.blind()) && self.vision.full_recalc {
-            self.vision_recalc(0);
+        // warned hero (see_monsters()).
+        if !self.context.mv || self.blind() {
+            assert!(
+                !self.hallucination(),
+                "hallucination's redraw is not ported yet"
+            );
+            if self.vision.full_recalc {
+                self.vision_recalc(0);
+            }
         }
         if self.disp.botl || self.disp.botlx {
             self.bot();
@@ -203,29 +223,23 @@ impl Game {
             "a fog cloud's vapor is not ported yet"
         );
         self.context.move_ = true;
+        assert!(self.multi <= 0, "repeated commands are Phase 7.1");
         self.hero.umoved = false;
-        // C then asks for the first command in rhack().
-    }
-
-    /// Starts reading the hero's command: flushes the screen with the
-    /// cursor on the hero, then reads a key. C goes on to read a count
-    /// and run the command (Phase 7.1).
-    /// C: cmd.c:rhack()
-    /// C: cmd.c:parse()
-    /// C: cmd.c:readchar()
-    /// C: cmd.c:readchar_core()
-    pub fn parse_first_key(&mut self) -> u8 {
-        self.iflags.menu_requested = false;
-        self.context.nopick = false;
-        self.iflags.in_parse = true;
-        self.context.move_ = true;
-        self.flush_screen(true);
-        if let Some(mut hook) = self.input_hook.take() {
-            hook(self);
-            self.input_hook = Some(hook);
+        if self.multi == 0 {
+            self.rhack(0);
         }
-        assert!(!self.cmd.num_pad, "number_pad is not ported yet");
-        self.window.nh_poskey()
+        // C then takes a pending level change (deferred_goto()), which
+        // nothing ported schedules.
+        if self.vision.full_recalc {
+            self.vision_recalc(0);
+        }
+        // C: CLIPPING
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        self.window.cliparound(x, y);
+        assert!(
+            self.nhcb_counts[crate::lua::nhcore::NHCB_END_TURN] == 0,
+            "the tutorial's end-of-turn callbacks are not ported yet"
+        );
     }
 
     /// Forgets the hero's trail.

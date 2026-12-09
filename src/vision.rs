@@ -805,6 +805,28 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
+    /// C `Deaf`.
+    pub fn deaf(&self) -> bool {
+        let p = self.hero.uprops[DEAF];
+        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.uroleplay.deaf
+    }
+
+    /// C `Underwater` (`u.uinwater`): nothing ported puts the hero in
+    /// water yet (Phase 9.1).
+    pub fn underwater(&self) -> bool {
+        false
+    }
+
+    /// C `Unaware`: asleep or fainted. Only a helpless hero (negative
+    /// `multi`) can be, and nothing ported makes the hero helpless yet.
+    pub fn unaware(&self) -> bool {
+        assert!(
+            self.multi >= 0,
+            "unconscious() and is_fainted() are Phase 7"
+        );
+        false
+    }
+
     /// C `See_invisible`.
     pub fn see_invisible(&self) -> bool {
         let p = self.hero.uprops[SEE_INVIS];

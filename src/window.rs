@@ -34,17 +34,22 @@ pub enum WindowKind {
     PermanentInventory = 6,
 }
 
-/// Text attributes corresponding to C `ATR_*` constants.
+/// Text attributes: C's `ATR_*` values, a style and its flags.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[repr(i32)]
-pub enum TextAttribute {
-    None = 0,
-    Bold = 1,
-    Dim = 2,
-    Italic = 3,
-    Underline = 4,
-    Blink = 5,
-    Inverse = 7,
+pub struct TextAttribute(pub i32);
+
+impl TextAttribute {
+    pub const NONE: Self = Self(0);
+    pub const BOLD: Self = Self(1);
+    pub const DIM: Self = Self(2);
+    pub const ITALIC: Self = Self(3);
+    pub const ULINE: Self = Self(4);
+    pub const BLINK: Self = Self(5);
+    pub const INVERSE: Self = Self(7);
+    /// C `ATR_URGENT`: shown even after --More-- was dismissed with ESC.
+    pub const URGENT: Self = Self(16);
+    /// C `ATR_NOHISTORY`: kept out of the port's message history.
+    pub const NOHISTORY: Self = Self(32);
 }
 
 /// Window operations captured by [`HeadlessWindowPort`].
@@ -84,9 +89,33 @@ pub enum WindowEvent {
     StatusInit,
     StartMenu {
         id: WindowId,
+        behavior: u64,
+    },
+    /// `add_menu()`, without the item's identifier: `glyph` is the item's
+    /// glyph (C `NO_GLYPH` for none), `accelerator` and `group` its keys
+    /// (0 for none), and `item_flags` C's `MENU_ITEMFLAGS_*`.
+    AddMenu {
+        id: WindowId,
+        glyph: i32,
+        accelerator: u8,
+        group: u8,
+        attribute: i32,
+        color: i32,
+        item_flags: u32,
+        text: String,
     },
     EndMenu {
         id: WindowId,
+        prompt: Option<String>,
+    },
+    /// `select_menu()` with C's `PICK_*` mode `how`.
+    SelectMenu {
+        id: WindowId,
+        how: i32,
+    },
+    /// A key read by `nh_poskey()`.
+    NhPoskey {
+        value: u8,
     },
     /// `ctrl_nhwindow()`; the shim records only that it was called.
     Ctrl {
@@ -152,9 +181,31 @@ pub trait WindowPort {
     /// Equivalent to `win_status_init`.
     fn status_init(&mut self);
 
-    /// Equivalent to `win_start_menu` and `win_end_menu` (with no prompt).
-    fn start_menu(&mut self, id: WindowId);
-    fn end_menu(&mut self, id: WindowId);
+    /// Equivalent to `win_start_menu`, with C's `MENU_BEHAVE_*` bits.
+    fn start_menu(&mut self, id: WindowId, behavior: u64);
+
+    /// Equivalent to `win_add_menu`; see [`WindowEvent::AddMenu`]. The
+    /// item's identifier is the returned selection's, which this port's
+    /// `select_menu` never returns, so it is not passed.
+    #[allow(clippy::too_many_arguments)]
+    fn add_menu(
+        &mut self,
+        id: WindowId,
+        glyph: i32,
+        accelerator: u8,
+        group: u8,
+        attribute: i32,
+        color: i32,
+        text: &str,
+        item_flags: u32,
+    );
+
+    /// Equivalent to `win_end_menu`.
+    fn end_menu(&mut self, id: WindowId, prompt: Option<&str>);
+
+    /// Equivalent to `win_select_menu`: the number of items picked, or -1
+    /// when the menu is dismissed. The picks themselves are Phase 7.3.
+    fn select_menu(&mut self, id: WindowId, how: i32) -> i32;
 
     /// Equivalent to `win_ctrl_nhwindow`, as `adjust_menu_promptstyle()`
     /// calls it.
@@ -293,12 +344,44 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::StatusInit);
     }
 
-    fn start_menu(&mut self, id: WindowId) {
-        self.record(WindowEvent::StartMenu { id });
+    fn start_menu(&mut self, id: WindowId, behavior: u64) {
+        self.record(WindowEvent::StartMenu { id, behavior });
     }
 
-    fn end_menu(&mut self, id: WindowId) {
-        self.record(WindowEvent::EndMenu { id });
+    fn add_menu(
+        &mut self,
+        id: WindowId,
+        glyph: i32,
+        accelerator: u8,
+        group: u8,
+        attribute: i32,
+        color: i32,
+        text: &str,
+        item_flags: u32,
+    ) {
+        self.record(WindowEvent::AddMenu {
+            id,
+            glyph,
+            accelerator,
+            group,
+            attribute,
+            color,
+            item_flags,
+            text: text.to_owned(),
+        });
+    }
+
+    fn end_menu(&mut self, id: WindowId, prompt: Option<&str>) {
+        self.record(WindowEvent::EndMenu {
+            id,
+            prompt: prompt.map(str::to_owned),
+        });
+    }
+
+    /// Like the shim oracle's, every menu is dismissed without a pick.
+    fn select_menu(&mut self, id: WindowId, how: i32) -> i32 {
+        self.record(WindowEvent::SelectMenu { id, how });
+        -1
     }
 
     fn ctrl_window(&mut self, id: WindowId) {
@@ -358,9 +441,12 @@ impl WindowPort for HeadlessWindowPort {
     /// The next queued key; running out is a bug in the caller's script
     /// (ADR 0011).
     fn nh_poskey(&mut self) -> u8 {
-        self.input
+        let value = self
+            .input
             .pop_front()
-            .expect("the headless window port ran out of input")
+            .expect("the headless window port ran out of input");
+        self.record(WindowEvent::NhPoskey { value });
+        value
     }
 
     fn raw_print(&mut self, text: &str) {
@@ -378,7 +464,7 @@ mod tests {
     fn headless_port_captures_lifecycle_and_replays_input() {
         let mut port = HeadlessWindowPort::new();
         let map = port.create_window(WindowKind::Map);
-        port.put_string(map, TextAttribute::None, "Welcome to NetHack");
+        port.put_string(map, TextAttribute::NONE, "Welcome to NetHack");
         port.display_window(map, false);
         port.destroy_window(map);
 
@@ -396,7 +482,7 @@ mod tests {
                 },
                 WindowEvent::PutString {
                     id: map,
-                    attribute: TextAttribute::None,
+                    attribute: TextAttribute::NONE,
                     text: "Welcome to NetHack".to_owned(),
                 },
                 WindowEvent::Display {

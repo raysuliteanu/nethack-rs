@@ -2199,3 +2199,1156 @@ impl Game {
         highest + 1
     }
 }
+
+// Object names as messages and menus show them: xname(), doname() and the
+// article and verb helpers. C returns pointers into a ring of static
+// buffers (`nextobuf()`); these return owned strings, which callers can keep
+// as long as they like, so the ring has no counterpart.
+
+/// C `PREFIX`: room `xname()` leaves in front of the name for `doname()`.
+const PREFIX: usize = 80;
+
+/// C `vowels` (`hacklib.c`).
+const VOWELS: &[u8] = b"aeiouAEIOU";
+
+/// What a Samurai calls object type `i`, or `ordinaryname`.
+/// C: objnam.c:Japanese_item_name()
+fn japanese_item_name(i: i16, ordinaryname: &'static str) -> &'static str {
+    JAPANESE_ITEMS
+        .iter()
+        .find(|(item, _)| *item == i)
+        .map_or(ordinaryname, |(_, name)| {
+            std::str::from_utf8(name).expect("ASCII names")
+        })
+}
+
+/// C `GemStone(typ)`: a gem whose name needs " stone" after it.
+fn gem_stone(typ: i16, material: u8) -> bool {
+    typ == FLINT
+        || (material == GEMSTONE
+            && typ != DILITHIUM_CRYSTAL
+            && typ != RUBY
+            && typ != DIAMOND
+            && typ != SAPPHIRE
+            && typ != BLACK_OPAL
+            && typ != EMERALD
+            && typ != OPAL)
+}
+
+/// The article for `s`: "a ", "an " or none.
+/// C: objnam.c:just_an()
+pub fn just_an(s: &str) -> &'static str {
+    let b = s.as_bytes();
+    let c0 = lowc(b.first().copied().unwrap_or(0));
+    if b.len() < 2 || b[1] == b' ' {
+        // A single letter: a named fruit or a musical note.
+        return if b"aefhilmnosx".contains(&c0) {
+            "an "
+        } else {
+            "a "
+        };
+    }
+    if strncmpi(b, b"the ", 4) == 0
+        || strcmpi(b, b"molten lava") == 0
+        || strcmpi(b, b"iron bars") == 0
+        || strcmpi(b, b"ice") == 0
+    {
+        return "";
+    }
+    let starts = |w: &[u8]| strncmpi(b, w, w.len() as i32) == 0;
+    if (VOWELS.contains(&c0)
+        // 'wun' initial sound
+        && (!starts(b"one") || (b.len() > 3 && !b"-_ ".contains(&b[3])))
+        // long 'u' initial sound
+        && !starts(b"eu")
+        && !starts(b"uke")
+        && !starts(b"ukulele")
+        && !starts(b"unicorn")
+        && !starts(b"uranium")
+        && !starts(b"useful"))
+        || (c0 == b'x' && !VOWELS.contains(&lowc(b[1])))
+    {
+        "an "
+    } else {
+        "a "
+    }
+}
+
+/// `s` with "a" or "an" in front, as needed.
+/// C: objnam.c:an()
+pub fn an(s: &str) -> String {
+    if s.is_empty() {
+        return "an []".to_owned();
+    }
+    let mut buf = just_an(s).to_owned();
+    buf.push_str(s);
+    buf.truncate(crate::pline::BUFSZ - 1);
+    buf
+}
+
+/// [`an`] with its first letter capitalized.
+/// C: objnam.c:An()
+pub fn an_upper(s: &str) -> String {
+    upstart_string(an(s))
+}
+
+/// `s` with its first letter capitalized (C `highc(*s)`).
+fn upstart_string(s: String) -> String {
+    let mut b = s.into_bytes();
+    if let Some(c) = b.first_mut() {
+        *c = crate::hacklib::highc(*c);
+    }
+    String::from_utf8(b).expect("ASCII stays UTF-8")
+}
+
+/// The present tense of `verb` (given in the plural) for subject `subj`,
+/// or for a singular subject when there is none.
+/// C: objnam.c:vtense()
+pub fn vtense(subj: Option<&str>, verb: &str) -> String {
+    if let Some(subj) = subj {
+        let s = subj.as_bytes();
+        let singular = strncmpi(s, b"a ", 2) == 0 || strncmpi(s, b"an ", 3) == 0;
+        if !singular {
+            let mut spot = None;
+            for (i, &c) in s.iter().enumerate() {
+                if c != b' ' {
+                    continue;
+                }
+                let rest = &s[i..];
+                if [
+                    &b" of "[..],
+                    b" from ",
+                    b" called ",
+                    b" named ",
+                    b" labeled ",
+                ]
+                .iter()
+                .any(|w| strncmpi(rest, w, w.len() as i32) == 0)
+                {
+                    if i != 0 {
+                        spot = Some(i - 1);
+                    }
+                    break;
+                }
+            }
+            let spot = spot.unwrap_or(s.len().saturating_sub(1)) as isize;
+            let at = |i: isize| if i >= 0 { lowc(s[i as usize]) } else { 0 };
+            if (at(spot) == b's' && spot != 0 && !b"us".contains(&at(spot - 1)))
+                || !bstrncmpi(s, spot - 3, b"eeth", 4)
+                || !bstrncmpi(s, spot - 3, b"feet", 4)
+                || !bstrncmpi(s, spot - 1, b"ia", 2)
+                || !bstrncmpi(s, spot - 1, b"ae", 2)
+            {
+                // Check for special cases to avoid false matches.
+                let len = spot as usize + 1;
+                let special = SPECIAL_SUBJS.iter().any(|spec| {
+                    let ltmp = spec.len();
+                    (len == ltmp && strncmpi(spec, s, len as i32) == 0)
+                        || (len > ltmp
+                            && s[len - ltmp - 1] == b' '
+                            && strncmpi(spec, &s[len - ltmp..], ltmp as i32) == 0)
+                });
+                if !special {
+                    return verb.to_owned();
+                }
+            } else if strcmpi(s, b"they") == 0 || strcmpi(s, b"you") == 0 {
+                return verb.to_owned();
+            }
+        }
+    }
+    // The singular.
+    let mut buf = verb.as_bytes().to_vec();
+    let len = buf.len();
+    let last = lowc(*buf.last().unwrap_or(&0));
+    if strcmpi(&buf, b"are") == 0 {
+        strcasecpy(&mut buf, 0, b"is");
+    } else if strcmpi(&buf, b"have") == 0 {
+        strcasecpy(&mut buf, len - 2, b"s");
+    } else if b"zxs".contains(&last)
+        || (len >= 2 && last == b'h' && b"cs".contains(&lowc(buf[len - 2])))
+        || (len == 2 && last == b'o')
+    {
+        strcasecpy(&mut buf, len, b"es");
+    } else if last == b'y' && len >= 2 && !VOWELS.contains(&lowc(buf[len - 2])) {
+        strcasecpy(&mut buf, len - 1, b"ies");
+    } else {
+        strcasecpy(&mut buf, len, b"s");
+    }
+    String::from_utf8(buf).expect("ASCII stays UTF-8")
+}
+
+/// C `plur(n)`: "s" unless `n` is 1.
+pub fn plur(n: i64) -> &'static str {
+    if n == 1 { "" } else { "s" }
+}
+
+impl Game {
+    /// The name of object type `otyp` the hero would see, with its
+    /// description; the type's `#call` name is not ported (Phase 7.3).
+    /// C: objnam.c:obj_typename()
+    pub fn obj_typename(&self, otyp: i16) -> String {
+        let ocl = &self.objects.classes[otyp as usize];
+        let mut actualn = ocl.name;
+        let mut dn = self.objects.description(otyp as usize);
+        let mut nn = ocl.name_known;
+        if self.urole.mnum == PM_SAMURAI {
+            actualn = actualn.map(|n| japanese_item_name(otyp, n));
+            if otyp == WOODEN_HARP || otyp == MAGIC_HARP {
+                dn = Some("koto");
+            }
+        }
+        let actualn = actualn.unwrap_or(if otyp > 0 && (otyp as usize) < MAXOCLASSES as usize {
+            "generic"
+        } else {
+            "object?"
+        });
+        let mut buf = String::new();
+        let with_dn = |mut buf: String| {
+            if let Some(dn) = dn {
+                buf.push_str(&format!(" ({dn})"));
+            }
+            buf
+        };
+        match ocl.class {
+            COIN_CLASS => return actualn.to_owned(),
+            POTION_CLASS => buf.push_str("potion"),
+            SCROLL_CLASS => buf.push_str("scroll"),
+            WAND_CLASS => buf.push_str("wand"),
+            SPBOOK_CLASS => {
+                if otyp != SPE_NOVEL {
+                    buf.push_str("spellbook");
+                } else {
+                    buf.push_str(if nn { "novel" } else { "book" });
+                    nn = false;
+                }
+            }
+            RING_CLASS => buf.push_str("ring"),
+            AMULET_CLASS => {
+                buf.push_str(if nn { actualn } else { "amulet" });
+                return with_dn(buf);
+            }
+            _ => {
+                if ocl.class == ARMOR_CLASS {
+                    if ocl.subtyp == ARM_GLOVES || ocl.subtyp == ARM_BOOTS {
+                        buf.push_str("pair of ");
+                    } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&otyp) {
+                        buf.push_str("set of ");
+                    }
+                }
+                if nn {
+                    buf.push_str(actualn);
+                    if gem_stone(otyp, ocl.material) {
+                        buf.push_str(" stone");
+                    }
+                    return with_dn(buf);
+                }
+                buf.push_str(dn.unwrap_or(actualn));
+                if ocl.class == GEM_CLASS {
+                    buf.push_str(if ocl.material == MINERAL {
+                        " stone"
+                    } else {
+                        " gem"
+                    });
+                }
+                return buf;
+            }
+        }
+        // Rings, scrolls, potions, wands and spellbooks.
+        if nn {
+            if ocl.unique {
+                buf = actualn.to_owned();
+            } else {
+                buf.push_str(&format!(" of {actualn}"));
+            }
+        }
+        with_dn(buf)
+    }
+
+    /// Whether `obj`'s name is a proper name: an artifact's, once it is
+    /// identified.
+    /// C: objnam.c:obj_is_pname()
+    pub fn obj_is_pname(&self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        if o.oartifact == 0 || o.oname().is_none() {
+            return false;
+        }
+        if !self.program_state.gameover && self.iflags.override_id == 0 {
+            return !self.not_fully_identified(obj);
+        }
+        true
+    }
+
+    /// The name of `obj` without its count, curse state, enchantment or
+    /// what the hero does with it.
+    /// C: objnam.c:xname()
+    pub fn xname(&mut self, obj: ObjectId) -> String {
+        self.xname_flags(obj, false)
+    }
+
+    /// [`Game::xname`], always singular when `singular` (C `CXN_SINGULAR`).
+    /// C: objnam.c:xname_flags()
+    fn xname_flags(&mut self, obj: ObjectId, singular: bool) -> String {
+        let o = self.objs.get(obj);
+        let typ = o.otyp;
+        let ocl = self.objects.classes[typ as usize];
+        let mut nn = ocl.name_known;
+        let omndx = o.corpsenm;
+        let mut actualn = ocl.name;
+        let mut dn = self.objects.description(typ as usize);
+        // The type's #call name (C `oc_uname`) is Phase 7.3.
+        let un: Option<&str> = None;
+        let mut pluralize = o.quan != 1 && !singular;
+
+        if self.urole.mnum == PM_SAMURAI {
+            actualn = actualn.map(|n| japanese_item_name(typ, n));
+            if typ == WOODEN_HARP || typ == MAGIC_HARP {
+                dn = Some("koto");
+            }
+        }
+        let actualn = actualn.unwrap_or(if typ > 0 && (typ as usize) < MAXOCLASSES as usize {
+            "generic"
+        } else {
+            "object?"
+        });
+        let dn = dn.unwrap_or(actualn);
+
+        if !nn && ocl.uses_known && ocl.unique {
+            self.objs.get_mut(obj).known = false;
+        }
+        if !self.blind() && self.distantname == 0 {
+            self.observe_object(obj);
+        }
+        if self.urole.mnum == PM_CLERIC {
+            self.objs.get_mut(obj).bknown = true;
+        }
+        let o = self.objs.get(obj).clone();
+        let (known, dknown, bknown) = if self.iflags.override_id != 0 {
+            nn = true;
+            (true, true, true)
+        } else {
+            (o.known, o.dknown, o.bknown)
+        };
+        if o.oartifact != 0 && o.dknown {
+            self.find_artifact(obj);
+        }
+        if self.obj_is_pname(obj) {
+            return self.xname_named(obj, String::new(), true);
+        }
+
+        let mut buf = String::new();
+        match o.oclass {
+            AMULET_CLASS => {
+                buf = if !dknown {
+                    "amulet".to_owned()
+                } else if typ == AMULET_OF_YENDOR || typ == FAKE_AMULET_OF_YENDOR {
+                    (if known { actualn } else { dn }).to_owned()
+                } else if nn {
+                    actualn.to_owned()
+                } else {
+                    format!("{dn} amulet")
+                };
+            }
+            WEAPON_CLASS | VENOM_CLASS | TOOL_CLASS => {
+                if o.oclass == WEAPON_CLASS && self.is_poisonable(obj) && o.opoisoned() {
+                    buf.push_str("poisoned ");
+                }
+                let wet_towel = typ == TOWEL && o.spe > 0;
+                if typ == LENSES {
+                    buf = "pair of ".to_owned();
+                } else if wet_towel {
+                    buf = (if o.spe < 3 { "moist " } else { "wet " }).to_owned();
+                }
+                buf.push_str(if !dknown || !nn { dn } else { actualn });
+                if typ == FIGURINE && omndx != i32::from(NON_PM) {
+                    panic!("figurine names are not ported yet");
+                } else if wet_towel && self.wizard {
+                    buf.push_str(&format!(" ({})", o.spe));
+                }
+            }
+            ARMOR_CLASS => {
+                if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&typ) {
+                    buf = format!("set of {actualn}");
+                } else {
+                    if ocl.subtyp == ARM_BOOTS || ocl.subtyp == ARM_GLOVES {
+                        buf.push_str("pair of ");
+                    } else if ocl.subtyp == ARM_SHIELD && !dknown {
+                        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ) {
+                            buf.push_str("shield");
+                        } else if typ == SHIELD_OF_REFLECTION {
+                            buf.push_str("smooth shield");
+                        }
+                    }
+                    if !(ocl.subtyp == ARM_SHIELD
+                        && !dknown
+                        && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ)
+                            || typ == SHIELD_OF_REFLECTION))
+                    {
+                        buf.push_str(if nn { actualn } else { dn });
+                    }
+                }
+            }
+            FOOD_CLASS => {
+                if typ == SLIME_MOLD {
+                    let f = self.ffruit.iter().find(|f| f.fid == i32::from(o.spe));
+                    match f {
+                        None => buf.push_str("fruit"),
+                        Some(f) => {
+                            buf = String::from_utf8_lossy(&f.fname).into_owned();
+                            if pluralize {
+                                let s = makesingular(buf.as_bytes());
+                                buf = String::from_utf8_lossy(&makeplural(&s)).into_owned();
+                                pluralize = false;
+                            }
+                        }
+                    }
+                } else {
+                    if self.iflags.partly_eaten_hack && o.oeaten != 0 {
+                        buf.push_str("partly eaten ");
+                    }
+                    if o.globby {
+                        let size = if o.owt <= 100 {
+                            "small"
+                        } else if o.owt <= 300 {
+                            "medium"
+                        } else if o.owt <= 500 {
+                            "large"
+                        } else {
+                            "very large"
+                        };
+                        buf.push_str(&format!("{size} {actualn}"));
+                    } else {
+                        buf.push_str(actualn);
+                        if typ == TIN && known {
+                            self.tin_details(obj, omndx, &mut buf);
+                        }
+                    }
+                }
+            }
+            COIN_CLASS | CHAIN_CLASS => buf = actualn.to_owned(),
+            ROCK_CLASS => {
+                assert!(
+                    !(typ == STATUE && omndx != i32::from(NON_PM)),
+                    "statue names are not ported yet"
+                );
+                if typ == BOULDER && o.corpsenm == 1 {
+                    // C `next_boulder`, which shares `corpsenm`.
+                    buf = format!("next {actualn}");
+                    self.objs.get_mut(obj).corpsenm = 0;
+                } else {
+                    buf = actualn.to_owned();
+                }
+            }
+            BALL_CLASS => {
+                buf = format!(
+                    "{}heavy iron ball",
+                    if o.owt > ocl.weight { "very " } else { "" }
+                );
+            }
+            POTION_CLASS => {
+                // C `odiluted` shares `oeroded`.
+                if dknown && o.oeroded != 0 {
+                    buf.push_str("diluted ");
+                }
+                if nn || un.is_some() || !dknown {
+                    buf.push_str("potion");
+                    if dknown {
+                        buf.push_str(" of ");
+                        if typ == POT_WATER && bknown && (o.blessed || o.cursed) {
+                            buf.push_str(if o.blessed { "holy " } else { "unholy " });
+                        }
+                        buf.push_str(actualn);
+                    }
+                } else {
+                    buf.push_str(&format!("{dn} potion"));
+                }
+            }
+            SCROLL_CLASS => {
+                buf.push_str("scroll");
+                if dknown {
+                    if nn {
+                        buf.push_str(&format!(" of {actualn}"));
+                    } else if ocl.magic {
+                        buf.push_str(&format!(" labeled {dn}"));
+                    } else {
+                        buf = format!("{dn} scroll");
+                    }
+                }
+            }
+            WAND_CLASS => {
+                buf = if !dknown {
+                    "wand".to_owned()
+                } else if nn {
+                    format!("wand of {actualn}")
+                } else {
+                    format!("{dn} wand")
+                };
+            }
+            SPBOOK_CLASS => {
+                buf = if typ == SPE_NOVEL {
+                    if !dknown {
+                        "book".to_owned()
+                    } else if nn {
+                        actualn.to_owned()
+                    } else {
+                        format!("{dn} book")
+                    }
+                } else if !dknown {
+                    "spellbook".to_owned()
+                } else if nn {
+                    if typ == SPE_BOOK_OF_THE_DEAD {
+                        actualn.to_owned()
+                    } else {
+                        format!("spellbook of {actualn}")
+                    }
+                } else {
+                    format!("{dn} spellbook")
+                };
+            }
+            RING_CLASS => {
+                buf = if !dknown {
+                    "ring".to_owned()
+                } else if nn {
+                    format!("ring of {actualn}")
+                } else {
+                    format!("{dn} ring")
+                };
+            }
+            GEM_CLASS => {
+                let rock = if ocl.material == MINERAL {
+                    "stone"
+                } else {
+                    "gem"
+                };
+                buf = if !dknown {
+                    rock.to_owned()
+                } else if !nn {
+                    format!("{dn} {rock}")
+                } else if gem_stone(typ, ocl.material) {
+                    format!("{actualn} stone")
+                } else {
+                    actualn.to_owned()
+                };
+            }
+            _ => panic!("xname_flags: glorkum {} {} {}", o.oclass, typ, o.spe),
+        }
+        assert!(
+            buf.len() < crate::pline::BUFSZ - PREFIX,
+            "xname: buffer overflow before appending name."
+        );
+        if pluralize {
+            buf = String::from_utf8_lossy(&makeplural(buf.as_bytes())).into_owned();
+        }
+        assert!(
+            !self.program_state.gameover,
+            "the end of game's extra object text is Phase 10.6"
+        );
+        if o.oname().is_some() && dknown {
+            buf.push_str(" named ");
+            return self.xname_named(obj, buf, false);
+        }
+        if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
+            buf.drain(..4);
+        }
+        buf
+    }
+
+    /// The end of `xname_flags()` (its `nameit` label): `buf` with `obj`'s
+    /// name added.
+    fn xname_named(&self, obj: ObjectId, mut buf: String, _pname: bool) -> String {
+        let o = self.objs.get(obj);
+        let start = buf.len();
+        buf.push_str(o.oname().expect("a named object"));
+        // Downcase "The" in "<quest-artifact-item> named The ...".
+        if o.oartifact != 0 && buf[start..].starts_with("The ") {
+            buf.replace_range(start..start + 1, "t");
+        }
+        if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
+            buf.drain(..4);
+        }
+        buf
+    }
+
+    /// Adds what tin `obj` holds to `buf`, which ends with "tin".
+    /// C: eat.c:tin_details()
+    fn tin_details(&mut self, obj: ObjectId, mnum: i32, buf: &mut String) {
+        /// C `tintxts[].txt`.
+        const TINTXTS: [&str; 15] = [
+            "rotten",
+            "homemade",
+            "soup made from",
+            "french fried",
+            "pickled",
+            "boiled",
+            "smoked",
+            "dried",
+            "deep fried",
+            "szechuan",
+            "broiled",
+            "stir fried",
+            "sauteed",
+            "candied",
+            "pureed",
+        ];
+        const ROTTEN_TIN: i32 = 0;
+        const HOMEMADE_TIN: i32 = 1;
+        const SPINACH_TIN: i32 = -1;
+        let r = self.tin_variety(obj, true);
+        if r == SPINACH_TIN {
+            buf.push_str(" of spinach");
+        } else if mnum == i32::from(NON_PM) {
+            *buf = "empty tin".to_owned();
+        } else {
+            let o = self.objs.get(obj);
+            if (o.cknown || self.iflags.override_id != 0) && o.spe < 0 {
+                if r == ROTTEN_TIN || r == HOMEMADE_TIN {
+                    *buf = format!("{} {buf} of ", TINTXTS[r as usize]);
+                } else {
+                    buf.push_str(&format!(" of {} ", TINTXTS[r as usize]));
+                }
+            } else {
+                buf.push_str(" of ");
+            }
+            let ptr = &self.monsters[mnum as usize];
+            let name = ptr.names[NEUTRAL as usize].expect("a neuter name");
+            if ptr.vegetarian() {
+                buf.push_str(name);
+            } else {
+                buf.push_str(&format!("{name} meat"));
+            }
+        }
+    }
+
+    /// Whether `obj` is a unique object that "the" goes with.
+    /// C: objnam.c:the_unique_obj()
+    pub fn the_unique_obj(&self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        let known = o.known || self.iflags.override_id != 0;
+        if !o.dknown && self.iflags.override_id == 0 {
+            false
+        } else if o.otyp == FAKE_AMULET_OF_YENDOR && !known {
+            true // lie
+        } else {
+            self.objects.classes[o.otyp as usize].unique && (known || o.otyp == AMULET_OF_YENDOR)
+        }
+    }
+
+    /// Adds "rusty ", "very burnt " and the like for `obj` to `prefix`.
+    /// C: objnam.c:add_erosion_words()
+    fn add_erosion_words(&self, obj: ObjectId, prefix: &mut String) {
+        let o = self.objs.get(obj);
+        let iscrys = o.otyp == CRYSKNIFE;
+        let rknown = if self.iflags.override_id == 0 {
+            o.rknown
+        } else {
+            true
+        };
+        if !self.is_damageable(obj) && !iscrys {
+            return;
+        }
+        let degree = |n: u8| match n {
+            2 => "very ",
+            3 => "thoroughly ",
+            _ => "",
+        };
+        if o.oeroded != 0 && !iscrys {
+            prefix.push_str(degree(o.oeroded));
+            prefix.push_str(if self.is_rustprone(obj) {
+                "rusty "
+            } else if self.is_crackable(obj) {
+                "cracked "
+            } else {
+                "burnt "
+            });
+        }
+        if o.oeroded2 != 0 && !iscrys {
+            prefix.push_str(degree(o.oeroded2));
+            prefix.push_str(if self.is_corrodeable(obj) {
+                "corroded "
+            } else {
+                "rotted "
+            });
+        }
+        if rknown && o.oerodeproof {
+            prefix.push_str(if iscrys {
+                "fixed "
+            } else if self.is_rustprone(obj) {
+                "rustproof "
+            } else if self.is_corrodeable(obj) {
+                "corrodeproof "
+            } else if self.is_flammable(obj) {
+                "fireproof "
+            } else if self.is_crackable(obj) {
+                "tempered "
+            } else if self.is_rottable(obj) {
+                "rotproof "
+            } else {
+                ""
+            });
+        }
+    }
+
+    /// The full name of `obj`: its count or article, curse state,
+    /// enchantment and what the hero does with it.
+    /// C: objnam.c:doname()
+    pub fn doname(&mut self, obj: ObjectId) -> String {
+        self.doname_base(obj, 0)
+    }
+
+    /// [`Game::doname`] with a shop price for an object for sale.
+    /// C: objnam.c:doname_with_price()
+    pub fn doname_with_price(&mut self, obj: ObjectId) -> String {
+        self.doname_base(obj, DONAME_WITH_PRICE)
+    }
+
+    /// [`Game::doname`] with "some" for a count the hero has not seen.
+    /// C: objnam.c:doname_vague_quan()
+    pub fn doname_vague_quan(&mut self, obj: ObjectId) -> String {
+        self.doname_base(obj, DONAME_VAGUE_QUAN)
+    }
+
+    /// C: objnam.c:doname_base()
+    fn doname_base(&mut self, obj: ObjectId, doname_flags: u32) -> String {
+        let with_price = doname_flags & DONAME_WITH_PRICE != 0;
+        let vague_quan = doname_flags & DONAME_VAGUE_QUAN != 0;
+        let mut bp = self.xname(obj);
+        let o = self.objs.get(obj).clone();
+        let (known, dknown, cknown, bknown, lknown) = if self.iflags.override_id != 0 {
+            (true, true, true, true, true)
+        } else {
+            (o.known, o.dknown, o.cknown, o.bknown, o.lknown)
+        };
+
+        let mut ispoisoned = false;
+        if bp.starts_with("poisoned ") && o.opoisoned() {
+            bp.drain(..9);
+            ispoisoned = true;
+        }
+        // A fruit given an artifact's name is formatted like the artifact.
+        let aname = if o.otyp == SLIME_MOLD {
+            crate::artifact::artifact_name(&self.artifacts.list, bp.as_bytes(), false)
+                .map(|(name, _)| name)
+        } else {
+            None
+        };
+        let fake_arti = aname.is_some();
+        let force_the = aname.is_some_and(|a| strncmpi(a.as_bytes(), b"the ", 4) == 0);
+
+        let mut prefix = String::new();
+        if o.quan != 1 {
+            if dknown || !vague_quan {
+                prefix = format!("{} ", o.quan);
+            } else {
+                prefix = "some ".to_owned();
+            }
+        } else if o.otyp == CORPSE {
+            // No article: corpse_xname() supplies it.
+        } else if force_the || self.obj_is_pname(obj) || self.the_unique_obj(obj) {
+            if strncmpi(bp.as_bytes(), b"the ", 4) == 0 {
+                bp.drain(..4);
+            }
+            prefix = "the ".to_owned();
+        } else if !fake_arti {
+            prefix = "a ".to_owned();
+        }
+
+        let is_container = Self::is_container(o.otyp);
+        let has_contents = o.cobj.is_some();
+        if cknown
+            && (if o.otyp == BAG_OF_TRICKS || o.otyp == HORN_OF_PLENTY {
+                o.spe == 0 && !known
+            } else {
+                (is_container || o.otyp == STATUE) && !has_contents
+            })
+        {
+            prefix.push_str("empty ");
+        }
+
+        if bknown
+            && o.oclass != COIN_CLASS
+            && (o.otyp != POT_WATER
+                || !self.objects.classes[POT_WATER as usize].name_known
+                || (!o.cursed && !o.blessed))
+        {
+            if o.cursed {
+                prefix.push_str("cursed ");
+            } else if o.blessed {
+                prefix.push_str("blessed ");
+            } else if !self.flags.implicit_uncursed
+                || ((!known
+                    || !self.objects.classes[o.otyp as usize].charged
+                    || o.oclass == ARMOR_CLASS
+                    || o.oclass == RING_CLASS)
+                    && o.otyp != SCR_MAIL
+                    && o.otyp != FAKE_AMULET_OF_YENDOR
+                    && o.otyp != AMULET_OF_YENDOR
+                    && self.urole.mnum != PM_CLERIC)
+            {
+                prefix.push_str("uncursed ");
+            }
+        }
+
+        let is_box = (LARGE_BOX..=CHEST).contains(&o.otyp);
+        if is_box && o.otrapped && o.tknown && o.dknown {
+            prefix.push_str("trapped ");
+        }
+        if lknown && is_box {
+            prefix.push_str(if o.obroken {
+                "broken "
+            } else if o.olocked {
+                "locked "
+            } else {
+                "unlocked "
+            });
+        }
+        if o.greased {
+            prefix.push_str("greased ");
+        }
+        assert!(
+            !(cknown && has_contents),
+            "counting a container's contents is not ported yet"
+        );
+
+        let class = if self.is_weptool(obj) {
+            WEAPON_CLASS
+        } else {
+            o.oclass
+        };
+        let mut ring_suffix = false;
+        match class {
+            AMULET_CLASS => {
+                if o.owornmask & W_AMUL != 0 {
+                    bp.push_str(" (being worn)");
+                }
+            }
+            ARMOR_CLASS | WEAPON_CLASS => {
+                if class == ARMOR_CLASS && o.owornmask & W_ARMOR != 0 {
+                    // C also says "(embedded in your skin)" for a hero's
+                    // dragon scales, which only polymorph makes, and
+                    // "(being doffed)" or "(being donned)" while armor is
+                    // taken off or put on over several turns (Phase 7.4.1).
+                    bp.push_str(" (being worn)");
+                    assert!(
+                        !(Some(obj) == self.uworn.uarmg && self.glib()),
+                        "slippery gloves are not ported yet"
+                    );
+                    assert!(
+                        !(o.lamplit && self.artifact_light(obj)),
+                        "lit artifact armor is not ported yet"
+                    );
+                }
+                if ispoisoned {
+                    prefix.push_str("poisoned ");
+                }
+                self.add_erosion_words(obj, &mut prefix);
+                if known {
+                    prefix.push_str(&format!("{:+} ", o.spe));
+                }
+            }
+            TOOL_CLASS => {
+                if o.owornmask & (W_TOOL | W_SADDLE) != 0 {
+                    bp.push_str(" (being worn)");
+                } else if o.otyp == LEASH && o.corpsenm != 0 {
+                    panic!("leashes in names are not ported yet");
+                } else if o.otyp == CANDELABRUM_OF_INVOCATION {
+                    bp.push_str(&format!(
+                        " ({} of 7 candle{}{})",
+                        o.spe,
+                        plur(i64::from(o.spe)),
+                        if o.lamplit { ", lit" } else { " attached" }
+                    ));
+                } else if o.otyp == OIL_LAMP
+                    || o.otyp == MAGIC_LAMP
+                    || o.otyp == BRASS_LANTERN
+                    || o.otyp == TALLOW_CANDLE
+                    || o.otyp == WAX_CANDLE
+                {
+                    if o.otyp == TALLOW_CANDLE || o.otyp == WAX_CANDLE {
+                        assert!(!o.lamplit, "lit candles in names are not ported yet");
+                        let full_burn_time =
+                            20 * i64::from(self.objects.classes[o.otyp as usize].cost);
+                        if o.age < full_burn_time {
+                            prefix.push_str("partly used ");
+                        }
+                    }
+                    if o.lamplit {
+                        bp.push_str(" (lit)");
+                    }
+                } else if self.objects.classes[o.otyp as usize].charged && known {
+                    bp.push_str(&format!(" ({}:{})", o.recharged, o.spe));
+                }
+            }
+            WAND_CLASS => {
+                if known {
+                    bp.push_str(&format!(" ({}:{})", o.recharged, o.spe));
+                }
+            }
+            POTION_CLASS => {
+                if o.otyp == POT_OIL && o.lamplit {
+                    bp.push_str(" (lit)");
+                }
+            }
+            RING_CLASS => ring_suffix = true,
+            FOOD_CLASS => {
+                if o.oeaten != 0 {
+                    prefix.push_str("partly eaten ");
+                }
+                if o.otyp == CORPSE {
+                    panic!("corpse names are not ported yet");
+                } else if o.otyp == EGG {
+                    assert!(
+                        !(o.corpsenm >= i32::from(LOW_PM)
+                            && (known
+                                || self.mvitals[o.corpsenm as usize].mvflags & MV_KNOWS_EGG != 0)),
+                        "egg names are not ported yet"
+                    );
+                } else if o.otyp == MEAT_RING {
+                    ring_suffix = true;
+                }
+            }
+            BALL_CLASS | CHAIN_CLASS => {
+                self.add_erosion_words(obj, &mut prefix);
+                if o.owornmask & (W_BALL | W_CHAIN) != 0 {
+                    bp.push_str(&format!(
+                        " ({} to you)",
+                        if o.owornmask & W_BALL != 0 {
+                            "chained"
+                        } else {
+                            "attached"
+                        }
+                    ));
+                }
+            }
+            _ => {}
+        }
+        if ring_suffix {
+            if o.owornmask & W_RINGR != 0 {
+                bp.push_str(" (on right ");
+            }
+            if o.owornmask & W_RINGL != 0 {
+                bp.push_str(" (on left ");
+            }
+            if o.owornmask & W_RING != 0 {
+                bp.push_str(&format!("{})", self.body_part(HAND)));
+            }
+            if known && self.objects.classes[o.otyp as usize].charged {
+                prefix.push_str(&format!("{:+} ", o.spe));
+            }
+        }
+
+        assert!(
+            !((o.otyp == STATUE || o.otyp == CORPSE || o.otyp == FIGURINE)
+                && self.wizard
+                && self.iflags.wizmgender),
+            "the wizmgender option is not ported yet"
+        );
+
+        // C `gm.mrg_to_wielded` is set only while merging into the
+        // wielded stack (Phase 7.3).
+        if o.owornmask & W_WEP != 0 {
+            let twoweap_primary = Some(obj) == self.uworn.uwep && self.hero.twoweap;
+            let tethered = o.otyp == AKLYS;
+            if (o.quan != 1
+                || if o.oclass == WEAPON_CLASS {
+                    self.is_ammo(obj) || self.is_missile(obj)
+                } else {
+                    !self.is_weptool(obj)
+                })
+                && !twoweap_primary
+            {
+                bp.push_str(" (wielded)");
+            } else {
+                let hand = self.body_part(HAND);
+                let hand_s = if self.bimanual(obj) {
+                    String::from_utf8_lossy(&makeplural(hand.as_bytes())).into_owned()
+                } else {
+                    format!("{} {hand}", if self.urighty() { "right" } else { "left" })
+                };
+                bp.push_str(&format!(
+                    " ({} {hand_s})",
+                    if tethered {
+                        "tethered to"
+                    } else if twoweap_primary {
+                        "wielded in"
+                    } else {
+                        "weapon in"
+                    }
+                ));
+                assert!(
+                    self.blind() || !(o.lamplit && self.artifact_light(obj)),
+                    "glowing and lit weapons in names are not ported yet"
+                );
+            }
+        }
+        if o.owornmask & W_SWAPWEP != 0 {
+            if self.hero.twoweap {
+                bp.push_str(&format!(
+                    " (wielded in {} {})",
+                    if self.urighty() { "left" } else { "right" },
+                    self.body_part(HAND)
+                ));
+            } else {
+                bp.push_str(&format!(" (alternate weapon{}; not wielded)", plur(o.quan)));
+            }
+        }
+        if o.owornmask & W_QUIVER != 0 {
+            let qtyp = match o.oclass {
+                WEAPON_CLASS => {
+                    if !self.is_ammo(obj) {
+                        3
+                    } else if self.objects.classes[o.otyp as usize].subtyp != -P_BOW {
+                        2
+                    } else {
+                        1
+                    }
+                }
+                RING_CLASS | AMULET_CLASS | WAND_CLASS | COIN_CLASS | GEM_CLASS => 2,
+                _ => 3,
+            };
+            bp.push_str(match qtyp {
+                1 => " (in quiver)",
+                2 => " (in quiver pouch)",
+                _ => " (at the ready)",
+            });
+        }
+
+        if self.iflags.suppress_price != 0 {
+            // No shop prices.
+        } else {
+            assert!(!o.unpaid, "unpaid objects are Phase 8.6");
+            if with_price {
+                assert!(self.hero.ushops.is_empty(), "shop prices are Phase 8.6");
+            }
+            assert!(
+                !self.iflags.pricequotes,
+                "the pricequotes option is not ported yet"
+            );
+        }
+
+        if let Some(rest) = prefix.strip_prefix("a ") {
+            let rest = rest.to_owned();
+            let article = just_an(if rest.is_empty() { &bp } else { &rest });
+            prefix = format!("{article}{rest}");
+        }
+        assert!(
+            !(self.wizard && self.iflags.wizweight),
+            "the wizweight option is not ported yet"
+        );
+        let mut out = prefix + &bp;
+        out.truncate(crate::pline::BUFSZ - 1);
+        out
+    }
+
+    /// Whether the hero lacks some knowledge of `otmp`.
+    /// C: objnam.c:not_fully_identified()
+    pub fn not_fully_identified(&self, otmp: ObjectId) -> bool {
+        let o = self.objs.get(otmp);
+        if o.oclass == COIN_CLASS {
+            return false;
+        }
+        if !o.known
+            || !o.dknown
+            || (!o.bknown && o.otyp != SCR_MAIL)
+            || !self.objects.classes[o.otyp as usize].name_known
+        {
+            return true;
+        }
+        if (!o.cknown && (Self::is_container(o.otyp) || o.otyp == STATUE))
+            || (!o.lknown && (LARGE_BOX..=CHEST).contains(&o.otyp))
+        {
+            return true;
+        }
+        if o.oartifact != 0 && self.undiscovered_artifact(i16::from(o.oartifact)) {
+            return true;
+        }
+        if o.rknown
+            || (o.oclass != ARMOR_CLASS
+                && o.oclass != WEAPON_CLASS
+                && !self.is_weptool(otmp)
+                && o.oclass != BALL_CLASS)
+        {
+            false
+        } else {
+            self.is_damageable(otmp)
+        }
+    }
+
+    /// `func`'s name for `otmp` as if there were only one.
+    /// C: objnam.c:singular()
+    pub fn singular(&mut self, otmp: ObjectId, func: fn(&mut Game, ObjectId) -> String) -> String {
+        if self.objs.get(otmp).otyp == CORPSE {
+            return func(self, otmp);
+        }
+        let savequan = self.objs.get(otmp).quan;
+        self.objs.get_mut(otmp).quan = 1;
+        let nam = func(self, otmp);
+        self.objs.get_mut(otmp).quan = savequan;
+        nam
+    }
+
+    /// The hero's name for body part `part` (C `HAND` and the like) in the
+    /// hero's form. Only the forms a new hero has are ported; polymorph
+    /// is Phase 9.3.
+    /// C: polyself.c:body_part()
+    /// C: polyself.c:mbodypart()
+    pub fn body_part(&self, part: usize) -> &'static str {
+        const HUMANOID_PARTS: [&str; 19] = [
+            "arm",
+            "eye",
+            "face",
+            "finger",
+            "fingertip",
+            "foot",
+            "hand",
+            "handed",
+            "head",
+            "leg",
+            "light headed",
+            "neck",
+            "spine",
+            "toe",
+            "hair",
+            "blood",
+            "lung",
+            "nose",
+            "stomach",
+        ];
+        let ptr = &self.monsters[self.hero.umonnum as usize];
+        assert!(
+            ptr.humanoid() && !self.monsters_is_special_body(self.hero.umonnum),
+            "body parts of polymorphed heroes are Phase 9.3"
+        );
+        HUMANOID_PARTS[part]
+    }
+
+    /// The forms whose body parts `mbodypart()` special-cases before its
+    /// humanoid test; a new hero is never one of them.
+    fn monsters_is_special_body(&self, mnum: i16) -> bool {
+        let ptr = &self.monsters[mnum as usize];
+        mnum == PM_MIND_FLAYER
+            || mnum == PM_MASTER_MIND_FLAYER
+            || ptr.symbol == S_DOG
+            || ptr.symbol == S_FELINE
+            || ptr.symbol == S_YETI
+            || ptr.symbol == S_LIGHT
+    }
+
+    /// C `URIGHTY`: the hero is right-handed.
+    pub fn urighty(&self) -> bool {
+        self.hero.uhandedness == crate::u_init::RIGHT_HANDED
+    }
+
+    /// C `Glib`: the hero's fingers are slippery.
+    pub fn glib(&self) -> bool {
+        self.hero.uprops[GLIB].intrinsic != 0
+    }
+}
+
+/// C `doname_base()` flags.
+const DONAME_WITH_PRICE: u32 = 1;
+const DONAME_VAGUE_QUAN: u32 = 2;
+
+/// C `MV_KNOWS_EGG` (`monst.h`): the hero recognizes this monster's eggs.
+const MV_KNOWS_EGG: u8 = 0x08;
+
+/// C `HAND` (`hack.h` body parts).
+pub const HAND: usize = 6;

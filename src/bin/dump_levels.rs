@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
 
 /// Builds every level of the dungeon in one game, as the C oracle's
@@ -34,10 +35,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     dump.push_str(&game.dump_level(first));
     // The C driver builds the other levels when the game first asks for
-    // input.
+    // input, then ends the run.
     game.moveloop_preamble(false);
-    game.moveloop_core_to_input();
+    game.input_hook = Some(Box::new(move |game: &mut Game| {
+        if let Err(error) = build_other_levels(game, first, seed, dump.clone(), &output, &rng_trace)
+        {
+            eprintln!("dump_levels: {error}");
+            std::process::exit(1);
+        }
+        std::process::exit(0);
+    }));
+    game.moveloop_core();
+    Err("the game did not ask for input".into())
+}
 
+/// Builds and dumps every level but `first`, after `dump` (level 1's), and
+/// writes the dump and the RNG trace.
+fn build_other_levels(
+    game: &mut Game,
+    first: LevelAddress,
+    seed: Option<u64>,
+    mut dump: String,
+    output: &str,
+    rng_trace: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     let mut levels = Vec::new();
     for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
         for level in 1..=d.num_levels {

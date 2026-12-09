@@ -349,7 +349,7 @@ impl Game {
 
     /// The glyph object `obj` shows as.
     /// C: display.h:obj_to_glyph()
-    fn obj_to_glyph(&self, obj: ObjectId) -> i32 {
+    pub(crate) fn obj_to_glyph(&self, obj: ObjectId) -> i32 {
         let o = self.objs.get(obj);
         let piletop = self.obj_is_piletop(obj);
         if o.otyp == STATUE {
@@ -810,7 +810,7 @@ impl Game {
     }
 
     /// C `canspotself()`.
-    fn canspotself(&self) -> bool {
+    pub(crate) fn canspotself(&self) -> bool {
         let p = &self.hero.uprops;
         let invis = (p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0) && p[INVIS].blocked == 0;
         let invisible = invis && !self.see_invisible();

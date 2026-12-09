@@ -85,7 +85,7 @@ impl Game {
         let datawin = self.window.create_window(how);
         for line in text_lines(msg) {
             let out = self.convert_line(line);
-            self.window.put_string(datawin, TextAttribute::None, &out);
+            self.window.put_string(datawin, TextAttribute::NONE, &out);
         }
         self.window.display_window(datawin, true);
         self.window.destroy_window(datawin);
