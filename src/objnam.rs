@@ -3705,6 +3705,119 @@ impl Game {
         }
     }
 
+    /// "your", "the" (or a shopkeeper's or monster's name) and a space,
+    /// for `obj`; nothing for a named unique monster's corpse. Objects in
+    /// shops and in monsters' inventories (which need shop and monster
+    /// names) are Phases 8.6 and 7.3.
+    /// C: shk.c:shk_your()
+    pub fn shk_your(&self, obj: ObjectId) -> String {
+        let o = self.objs.get(obj);
+        let chk_pm = o.otyp == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpsenm);
+        if chk_pm && self.monsters[o.corpsenm as usize].type_is_pname() {
+            return String::new();
+        }
+        let mut buf = if chk_pm && the_unique_pm(&self.monsters[o.corpsenm as usize]) {
+            "the".to_owned()
+        } else {
+            // C: shk.c:shk_owns() and mon_owns()
+            let in_shop_room = o.where_ == crate::obj::OBJ_FLOOR
+                && self
+                    .level
+                    .cell(crate::level::Coord { x: o.ox, y: o.oy })
+                    .ok()
+                    .and_then(|c| {
+                        usize::from(c.room_no).checked_sub(usize::from(crate::level::ROOM_OFFSET))
+                    })
+                    .and_then(|r| self.level.rooms.get(r))
+                    .is_some_and(|r| r.kind >= crate::level::RoomKind::Shop);
+            assert!(
+                !o.unpaid && !(in_shop_room && !o.no_charge),
+                "shopkeepers' ownership is Phase 8.6"
+            );
+            assert!(
+                o.where_ != crate::obj::OBJ_MINVENT,
+                "monsters' ownership (mon_nam()) is Phase 7.3"
+            );
+            // C `the_your[carried(obj)]`
+            if o.where_ == crate::obj::OBJ_INVENT {
+                "your"
+            } else {
+                "the"
+            }
+            .to_owned()
+        };
+        buf.push(' ');
+        buf
+    }
+
+    /// Whether `obj` is in the hero's inventory (C `carried()`).
+    fn carried(&self, obj: ObjectId) -> bool {
+        self.objs.get(obj).where_ == crate::obj::OBJ_INVENT
+    }
+
+    /// "your name" for `obj` (or "the name"); a carried, identified
+    /// artifact keeps its own name.
+    /// C: objnam.c:yname()
+    pub fn yname(&mut self, obj: ObjectId) -> String {
+        let s = self.cxname(obj);
+        let oart = i16::from(self.objs.get(obj).oartifact);
+        if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
+            let mut out = self.shk_your(obj);
+            let room = crate::pline::BUFSZ - 1 - out.len();
+            out.push_str(&s[..s.len().min(room)]);
+            return out;
+        }
+        s
+    }
+
+    /// [`Game::yname`] capitalized.
+    /// C: objnam.c:Yname2()
+    pub fn yname2(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.yname(obj))
+    }
+
+    /// "your name verbs" for `obj`.
+    /// C: objnam.c:yobjnam()
+    pub fn yobjnam(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
+        let s = self.aobjnam(obj, verb);
+        let oart = i16::from(self.objs.get(obj).oartifact);
+        if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
+            let mut out = self.shk_your(obj);
+            let room = crate::pline::BUFSZ - 1 - out.len();
+            out.push_str(&s[..s.len().min(room)]);
+            return out;
+        }
+        s
+    }
+
+    /// [`Game::yobjnam`] capitalized.
+    /// C: objnam.c:Yobjnam2()
+    pub fn yobjnam2(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
+        upstart_string(self.yobjnam(obj, verb))
+    }
+
+    /// "your simple name" for `obj`.
+    /// C: objnam.c:ysimple_name()
+    pub fn ysimple_name(&mut self, obj: ObjectId) -> String {
+        let mut out = self.shk_your(obj);
+        let s = self.minimal_xname(obj);
+        let room = crate::pline::BUFSZ - 1 - out.len();
+        out.push_str(&s[..s.len().min(room)]);
+        out
+    }
+
+    /// [`Game::ysimple_name`] capitalized.
+    /// C: objnam.c:Ysimple_name2()
+    pub fn ysimple_name2(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.ysimple_name(obj))
+    }
+
+    /// [`Game::doname`] capitalized.
+    /// C: objnam.c:Doname2()
+    pub fn doname2(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.doname(obj))
+    }
+
     /// The name of the type of `otyp` without the hero's name for it or
     /// its description.
     /// C: objnam.c:simple_typename()

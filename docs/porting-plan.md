@@ -27,7 +27,7 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 5 are complete; Phase 6 is next.
+Phases 0 to 6 are complete; Phase 7 is next.
 
 | Area | State |
 | --- | --- |
@@ -39,9 +39,10 @@ Phases 0 to 5 are complete; Phase 6 is next.
 | Lua engine | Sandbox with C's memory and instruction limits, the whole `des.*` API, `selection.*`, the `obj` API and the `nh.*` functions level scripts use; each dungeon's themed-room state kept between levels; the persistent `nhcore.lua` state (ADR 0008) |
 | Level generation | Done; every level of every dungeon matches C for 200 seeds: 15,556 levels made one at a time (every role's quest), and a whole dungeon built in one game by `goto_level()`'s level-building half (`just level-sweep`) |
 | Game state | `Game` with the RNG, topology, level, hero, options, default key bindings, object and monster types and stores, migrating monsters and objects, timers, light sources and artifacts; freeing a level as `savelev()` does |
-| Window port | `WindowPort` with every call a new game makes up to its first input request, plus a headless capture that ends the run when its input does (ADR 0011) |
+| Display, vision and messages | Done; `vision.c`, `display.c` with the glyph map and the built-in symbol sets, `pline.c`, `botl.c`'s status line, `objnam.c`'s names, `getpos.c`; the commands that take no time (`:`, `;`, `i`) match C for every role, race, gender and alignment (`just look-sweep`); option-driven parts are left to Phase 11.2 |
+| Window port | `WindowPort` with menus, `yn_function` and `getlin`, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 1,073 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 1,300 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
@@ -387,10 +388,32 @@ Goal: what the player sees is identical, at the window-port boundary.
 6. `objnam.c` text: `xname`, `doname`, `makeplural`, `makesingular`, and
    `an`/`the`, which messages need from here on.
 
+What each item leaves to later phases, which the port marks where it
+stops:
+
+- `display.c`: only `glyphinfo_at()` (built only with
+  `UNBUFFERED_GLYPHINFO`) and `type_to_name()`/`error4()` (only with
+  `WA_VERBOSE`) are left, and neither is compiled in the reference build.
+  `glyphs.c`'s glyph customization from options and symbol set files, and
+  `symbols.c`'s symbol set loading, go with the options in Phase 11.2.
+- `botl.c`: the status highlight options (parsing, menus and rules) are
+  Phase 11.2; `do_statusline1/2()`, used only without a window port's status
+  support and by the dumplog, are Phase 10.6.
+- `windows.c`: the hangup window procedures and the window port chain are
+  Phase 11.4, the dumplog window Phase 10.6, and `choose_classes_menu()`
+  (object class menus) Phase 7.3.
+- `objnam.c`: the wish parser's remaining helpers stay with wishing
+  (Phase 9), and shop names (`paydoname()` and shopkeepers' ownership in
+  `shk_your()`) with shops (Phase 8.6).
+- `pager.c` (farlook): describing other monsters and objects under the
+  cursor needs monster names (`do_name.c`, Phase 7.3) and stays with
+  farlook in Phase 9.4; describing map symbols, the hero and the dark and
+  unexplored is ported here.
+
 Exit: the replay comparison (RNG trace, window trace and state lines)
-matches for scripted sessions that look (`:`, `;`) and open the inventory
-(`i`), for every role, race, gender and alignment (`just replay-sweep`), on
-every lane. These commands take no game time, so no turn passes and no
+matches for scripted sessions that look (`:`, and `;` with the getpos
+cursor moved by every getpos key) and open the inventory (`i`), for every
+role, race, gender and alignment (`just look-sweep`), on every lane. These commands take no game time, so no turn passes and no
 monster moves. The parts of `invent.c` (`ddoinv`), `look.c`/`pager.c`
 (`dolook`, `doquickwhatis`) and `cmd.c` (dispatching a free command) that
 they reach are ported here, and the rest of those files stays in Phases 7
@@ -420,8 +443,8 @@ own replay scenarios.
    `track.c`.
 3. **Inventory and objects**: `invent.c` (inventory letters, `getobj`,
    menus, the rest of `ddoinv` beyond Phase 6's), `pickup.c` (pickup,
-   containers, `#loot`), `do_name.c` (naming and `#call`), and
-   `engrave.c`.
+   containers, `#loot`, and `windows.c`'s `choose_classes_menu()`),
+   `do_name.c` (naming and `#call`, and monster names), and `engrave.c`.
 4. **Using items**:
    1. `do_wear.c`, `wield.c` and `worn.c`.
    2. `eat.c` and `potion.c`.
@@ -471,7 +494,8 @@ Goal: every C file in `src/` that is part of gameplay is ported.
    `steed.c` (riding), `teleport.c`, and `explode.c`.
 3. Self and divine: `polyself.c`, `pray.c`, `artifact.c` (invoke and
    special attacks), and the `music.c` and `sounds.c` (speech) modules.
-4. Information: `detect.c`, `pager.c` (`/`, `;` and the database lookup),
+4. Information: `detect.c`, `pager.c` (`/`, the rest of `;`'s
+   descriptions, of other monsters and objects, and the database lookup),
    `insight.c` (enlightenment and conduct), `rumors.c` (rumors and oracles
    read through DLB), `quest.c` and `questpgr.c` (quest text from
    `quest.lua`).
@@ -512,8 +536,9 @@ build in both directions (ADR 0005).
    where C would also write it identically.
 6. **End of game**: `end.c` (`done`, `really_done`, disclosure),
    `rip.c`, `topten.c` (`record` and `xlogfile` formats and locking),
-   livelog, and dumplog. Score files are appended alongside C binaries on
-   the same playground.
+   livelog, and dumplog (with `botl.c`'s `do_statusline1/2()` and
+   `windows.c`'s dump window, left by Phase 6). Score files are appended
+   alongside C binaries on the same playground.
 
 Exit: all four fixture directions pass on every lane, and a game moved
 back and forth between the C and Rust binaries every few hundred turns
@@ -530,10 +555,15 @@ installation with no visible difference (ADR 0005).
    `newgame`, then `moveloop`.
 2. **Configuration**: `options.c` (about 10,000 lines: every option, its
    default, parser, `O` menu and error text), `cfgfiles.c` (`.nethackrc`,
-   `NETHACKOPTIONS`, include files), and `sys.c` and `sysconf` parsing.
+   `NETHACKOPTIONS`, include files), and `sys.c` and `sysconf` parsing,
+   with the parts of Phase 6's files that options drive: `botl.c`'s status
+   highlights, `glyphs.c`'s glyph customization, and `symbols.c`'s symbol
+   set files.
 3. **Data files**: the DLB reader for `nhdat`, `HACKDIR` resolution, and
    reading the installed 5.0.0 data in place.
-4. **tty window port** (`win/tty`, `sys/unix/unixtty.c`): terminal
+4. **tty window port** (`win/tty`, `sys/unix/unixtty.c`), with
+   `windows.c`'s window port choice and chain and its hangup procedures
+   (left by Phase 6): terminal
    setup, the termcap and terminfo paths, the message line, `--More--`,
    menus, and the status lines. The tty byte stream is a later surface in
    ADR 0005. Until then, the tty port only needs to match the window-port

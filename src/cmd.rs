@@ -62,7 +62,7 @@ const MOVE_CMDS: [[&str; 3]; 10] = [
 ];
 
 /// The function of the command named `name`.
-fn func_of(name: &str) -> u16 {
+pub(crate) fn func_of(name: &str) -> u16 {
     EXTCMDLIST
         .iter()
         .find(|e| e.name == name)
@@ -156,7 +156,7 @@ impl Cmd {
     /// The key for function `func`: a printable one if there is any,
     /// space only as a last resort, or 0.
     /// C: cmd.c:cmd_from_func()
-    fn cmd_from_func(&self, func: u16) -> u8 {
+    pub(crate) fn cmd_from_func(&self, func: u16) -> u8 {
         let fight = func_of("fight");
         let mut ret = 0;
         for bind in &self.binds {
@@ -430,5 +430,80 @@ impl Game {
         let sym = self.window.nh_poskey();
         assert!(sym != 0, "mouse clicks are not ported yet");
         sym
+    }
+}
+
+/// C `xdir[]`, `ydir[]`, `zdir[]` (`decl.c`): each direction's step.
+pub const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+pub const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+pub const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
+/// C `N_DIRS`: the eight compass directions.
+pub const N_DIRS: usize = 8;
+
+/// C `MV_WALK`, `MV_RUN`, `MV_RUSH`, `MV_ANY` (`movecmd()` modes).
+pub const MV_WALK: usize = 0;
+pub const MV_RUN: usize = 1;
+pub const MV_RUSH: usize = 2;
+pub const MV_ANY: usize = 3;
+
+/// The direction (C `DIR_*`) of step (`x`, `y`), if it is one.
+/// C: cmd.c:xytodir()
+pub fn xytodir(x: i32, y: i32) -> Option<usize> {
+    (0..N_DIRS).find(|&dd| x == i32::from(XDIR[dd]) && y == i32::from(YDIR[dd]))
+}
+
+/// The name of direction `dir`.
+/// C: cmd.c:directionname()
+pub fn directionname(dir: Option<usize>) -> &'static str {
+    const DIRNAMES: [&str; 10] = [
+        "west",
+        "northwest",
+        "north",
+        "northeast",
+        "east",
+        "southeast",
+        "south",
+        "southwest",
+        "down",
+        "up",
+    ];
+    dir.and_then(|d| DIRNAMES.get(d).copied())
+        .unwrap_or("invalid")
+}
+
+impl Game {
+    /// Whether key `sym` moves the hero (in way `mode`, or any way with
+    /// `MV_ANY`): sets the hero's `dx`, `dy` and `dz` and returns true
+    /// for a move on the level, false for up or down or no move (with
+    /// `dz` cleared).
+    /// C: cmd.c:movecmd()
+    pub fn movecmd(&mut self, sym: u8, mode: usize) -> bool {
+        let func = self
+            .cmd
+            .get(sym)
+            .and_then(|b| self.cmd.binds[b].cmd)
+            .map(|c| EXTCMDLIST[c].func);
+        let d = func.and_then(|fnc| {
+            (0..MOVE_CMDS.len()).rev().find(|&d| {
+                let modes: &[usize] = if mode == MV_ANY {
+                    &[MV_WALK, MV_RUN, MV_RUSH]
+                } else {
+                    &[mode]
+                };
+                modes.iter().any(|&m| fnc == func_of(MOVE_CMDS[d][m]))
+            })
+        });
+        match d {
+            Some(d) => {
+                self.hero.dx = i32::from(XDIR[d]);
+                self.hero.dy = i32::from(YDIR[d]);
+                self.hero.dz = i32::from(ZDIR[d]);
+                self.hero.dz == 0
+            }
+            None => {
+                self.hero.dz = 0;
+                false
+            }
+        }
     }
 }

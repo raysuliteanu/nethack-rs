@@ -88,7 +88,7 @@ impl Game {
     }
 
     /// C `SURFACE_AT()`: the terrain, or what is under a raised drawbridge.
-    fn surface_at(&self, x: i16, y: i16) -> Terrain {
+    pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
         let ltyp = self.terrain(x, y);
         if ltyp != Terrain::DrawbridgeUp {
             return ltyp;

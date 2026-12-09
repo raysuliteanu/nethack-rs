@@ -1342,7 +1342,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
                 ffi::lua_settop(state, -2);
             }
             game.window.end_menu(tmpwin, None);
-            game.window.select_menu(tmpwin, crate::windows::PICK_NONE);
+            game.select_menu(tmpwin, crate::windows::PICK_NONE);
             game.window.destroy_window(tmpwin);
         }
     }

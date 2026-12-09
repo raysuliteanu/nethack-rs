@@ -157,6 +157,11 @@ pub struct Hero {
     /// C `u.bc_felt`: the ball and chain the blind hero has felt
     /// (`BC_BALL`, `BC_CHAIN`).
     pub bc_felt: u8,
+    /// C `u.dx`, `u.dy`, `u.dz`: the direction of the hero's current
+    /// command.
+    pub dx: i32,
+    pub dy: i32,
+    pub dz: i32,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -243,6 +248,8 @@ pub struct ProgramState {
     pub beyond_savefile_load: bool,
     /// C `gameover`: the game has ended (Phase 10.6 sets it).
     pub gameover: bool,
+    /// C `in_getlin`: a line of text is being asked for.
+    pub in_getlin: bool,
 }
 
 /// A callback run before each key is read (`Game::input_hook`).
@@ -490,6 +497,8 @@ pub struct Game {
     /// C `CapMons` (`rumors.c`): capitalized monster names that take
     /// "the", read when first needed.
     pub capmons: Option<Vec<String>>,
+    /// `getpos.c`'s state.
+    pub getpos_state: crate::getpos::GetposState,
 }
 
 impl Game {
@@ -611,6 +620,7 @@ impl Game {
             display_statics: Default::default(),
             warn_obj_cnt: 0,
             capmons: None,
+            getpos_state: Default::default(),
         }
     }
 

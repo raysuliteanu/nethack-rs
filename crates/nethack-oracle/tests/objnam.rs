@@ -294,6 +294,12 @@ fn object_names_match_c() {
                         rust.ansimpleoname(r_obj),
                         rust.thesimpleoname(r_obj),
                         rust.bare_artifactname(r_obj),
+                        rust.yname(r_obj),
+                        rust.yname2(r_obj),
+                        rust.yobjnam(r_obj, Some("bump")),
+                        rust.ysimple_name2(r_obj),
+                        rust.doname2(r_obj),
+                        rust.tobjnam(r_obj, Some("bump")),
                         {
                             let x = rust.xname(r_obj);
                             rust.the(&x)
@@ -311,6 +317,12 @@ fn object_names_match_c() {
                         c_str(c::ansimpleoname(c_obj)),
                         c_str(c::thesimpleoname(c_obj)),
                         c_str(c::bare_artifactname(c_obj)),
+                        c_str(c::yname(c_obj)),
+                        c_str(c::Yname2(c_obj)),
+                        c_str(c::yobjnam(c_obj, c"bump".as_ptr())),
+                        c_str(c::Ysimple_name2(c_obj)),
+                        c_str(c::Doname2(c_obj)),
+                        c_str(c::Tobjnam(c_obj, c"bump".as_ptr())),
                         c_str(c::the(c::xname(c_obj))),
                     ]
                 });

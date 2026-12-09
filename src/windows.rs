@@ -30,7 +30,7 @@ impl Game {
     /// Reads the glyph after "\G" in `s`: how many hex digits it read
     /// (0 if the game's code does not match) and the glyph.
     /// C: windows.c:decode_glyph()
-    fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
+    pub(crate) fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
         let hex = |c: u8| HEXDD.iter().position(|&d| d == c).map(|p| (p / 2) as i32);
         let mut retval = 0;
         let mut rndchk = 0;
@@ -160,9 +160,204 @@ impl Game {
     }
 }
 
+/// C `QBUFSZ`: the longest question.
+pub const QBUFSZ: usize = 128;
+/// C `MENU_ITEMFLAGS_SKIPINVERT`.
+pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
+
+/// How key `c` reads in the dumplog after a question.
+/// C: cmd.c:key2txt()
+pub fn key2txt(c: u8) -> String {
+    match c {
+        b' ' => "<space>".to_owned(),
+        0x1b => "<esc>".to_owned(),
+        b'\n' => "<enter>".to_owned(),
+        0x7f => "<del>".to_owned(),
+        _ => crate::cmd::visctrl(c),
+    }
+}
+
+impl Game {
+    /// Asks `query` for a line of text. C first takes queued keys (the
+    /// command queue is Phase 7.1); the status line is not redrawn
+    /// meanwhile.
+    /// C: windows.c:getlin()
+    pub fn getlin(&mut self, query: &str) -> String {
+        self.program_state.in_getlin = true;
+        let old = self.botl.bot_disabled;
+        self.botl.bot_disabled = true;
+        let s = self.window.getlin(query);
+        self.botl.bot_disabled = old;
+        self.program_state.in_getlin = false;
+        s
+    }
+
+    /// Asks the player to pick from menu `window` (C `PICK_*` mode
+    /// `how`), with the status line held back meanwhile.
+    /// C: windows.c:select_menu()
+    pub fn select_menu(&mut self, window: WindowId, how: i32) -> i32 {
+        let old = self.botl.bot_disabled;
+        self.botl.bot_disabled = true;
+        let n = self.window.select_menu(window, how);
+        self.botl.bot_disabled = old;
+        n
+    }
+
+    /// Asks `query` with single-key answers `resp` (default `def`): the
+    /// answer, or ESC. C first takes a queued key with `addcmdq` (Phase
+    /// 7.1) and can ask through a menu with the `query_menu` option (off
+    /// by default); the dumplog keeps the question and answer.
+    /// C: cmd.c:yn_function()
+    pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, _addcmdq: bool) -> u8 {
+        self.iflags.last_msg = crate::pline::PLNMSG_UNKNOWN;
+        let idx = self.pline_state.saved_pline_index;
+        let query = if query.len() >= QBUFSZ {
+            // C also records it in the paniclog (Phase 10.3).
+            format!("{}...", &query[..QBUFSZ - 1 - 3])
+        } else {
+            query.to_owned()
+        };
+        assert!(
+            !self.iflags.query_menu,
+            "the query_menu option is not ported yet"
+        );
+        let mut res = self.window.yn_function(&query, resp, def);
+        if idx == self.pline_state.saved_pline_index {
+            let s = format!("{query} {}", key2txt(res));
+            self.dumplogmsg(&s);
+        }
+        if !resp.is_empty() && res != 0 && !resp.as_bytes().contains(&res) {
+            let altres = if def != 0 { def } else { 0x1b };
+            self.impossible(&format!(
+                "yn_function() returned '{}'; using '{}' instead",
+                crate::cmd::visctrl(res),
+                crate::cmd::visctrl(altres)
+            ));
+            res = altres;
+        }
+        res
+    }
+
+    /// The window ports' `message_menu` fallback: shows `mesg`.
+    /// C: windows.c:genl_message_menu()
+    pub fn genl_message_menu(&mut self, _let: u8, _how: i32, mesg: &str) -> u8 {
+        self.pline(mesg);
+        0
+    }
+
+    /// The `putmsghistory` fallback: shows a message that is not being
+    /// restored.
+    /// C: windows.c:genl_putmsghistory()
+    pub fn genl_putmsghistory(&mut self, msg: &str, is_restoring: bool) {
+        if !is_restoring {
+            self.pline(msg);
+        }
+    }
+
+    /// The map symbol `glyph` shows.
+    /// C: windows.c:glyph2ttychar()
+    pub fn glyph2ttychar(&self, glyph: i32) -> u8 {
+        self.map_glyphinfo(0, 0, glyph, 0).ttychar
+    }
+
+    /// The symbol index `glyph` shows.
+    /// C: windows.c:glyph2symidx()
+    pub fn glyph2symidx(&self, glyph: i32) -> u16 {
+        self.map_glyphinfo(0, 0, glyph, 0).gm.symidx
+    }
+
+    /// If `s` starts with an encoded glyph, how it is drawn and the rest
+    /// of `s`; else `s` unchanged.
+    /// C: windows.c:mixed_to_glyphinfo()
+    pub fn mixed_to_glyphinfo<'s>(
+        &self,
+        s: &'s str,
+    ) -> (Option<crate::display::GlyphInfo>, &'s str) {
+        if let Some(rest) = s.strip_prefix("\\G") {
+            let (dcount, ggv) = self.decode_glyph(rest.as_bytes());
+            if dcount != 0 {
+                return (Some(self.map_glyphinfo(0, 0, ggv, 0)), &rest[dcount..]);
+            }
+        }
+        (None, s)
+    }
+
+    /// Whether a menu item may be inverted (selected by a group key):
+    /// one flagged to skip it only by the `menuinvertmode` option.
+    /// C: windows.c:menuitem_invert_test()
+    pub fn menuitem_invert_test(&self, _mode: i32, itemflags: u32, is_selected: bool) -> bool {
+        if itemflags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
+            return true;
+        }
+        match self.iflags.menuinvertmode {
+            2 => false,
+            1 => is_selected,
+            _ => true,
+        }
+    }
+}
+
+/// The `preference_update` fallback: nothing to update.
+/// C: windows.c:genl_preference_update()
+pub fn genl_preference_update(_pref: &str) {}
+
+/// The `getmsghistory` fallback: no history to save.
+/// C: windows.c:genl_getmsghistory()
+pub fn genl_getmsghistory(_init: bool) -> Option<String> {
+    None
+}
+
+/// The `wait_synch` default: nothing to wait for.
+/// C: windows.c:def_wait_synch()
+pub fn def_wait_synch() {}
+
+/// The `can_suspend` answers of ports that cannot and can suspend.
+/// C: windows.c:genl_can_suspend_no()
+pub fn genl_can_suspend_no() -> bool {
+    false
+}
+
+/// C: windows.c:genl_can_suspend_yes()
+pub fn genl_can_suspend_yes() -> bool {
+    true
+}
+
+/// Whether the window port shows color `color`: the ported ports
+/// (headless and the shim) have all sixteen, so with the `color`
+/// option on, every color but those past `CLR_MAX`.
+/// C: windows.c:has_color()
+pub fn has_color(use_color: bool, color: i32) -> bool {
+    use_color && (0..16).contains(&color)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn yn_function_takes_the_ports_answer_and_logs_it() {
+        let mut game = Game::new(1, 1);
+        game.window = Box::new(crate::window::HeadlessWindowPort::new());
+        game.iflags.window_inited = true;
+        assert_eq!(game.yn_function("Really quit?", "yn", b'n', false), b'n');
+        assert_eq!(game.pline_state.saved_plines[0], "Really quit? n");
+        // An answer outside the choices falls back to the default.
+        assert_eq!(game.yn_function("Pick?", "ab", b'z', false), b'z');
+        assert!(game.getlin("Call it:").is_empty());
+        assert!(!game.botl.bot_disabled && !game.program_state.in_getlin);
+    }
+
+    #[test]
+    fn mixed_text_starts_with_a_glyph_or_not() {
+        let mut game = Game::new(1, 1);
+        game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
+        game.context.rndencode = 7;
+        let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
+        let (gi, rest) = game.mixed_to_glyphinfo(&enc);
+        assert_eq!(gi.map(|g| g.ttychar), Some(b'a'));
+        assert_eq!(rest, ":42");
+        assert_eq!(game.mixed_to_glyphinfo("plain").1, "plain");
+    }
 
     #[test]
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {

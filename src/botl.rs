@@ -163,6 +163,9 @@ pub struct Botl {
     pub blinit: bool,
     oldrndencode: i32,
     oldgoldsym: u8,
+    /// C `gb.bot_disabled`: no status updates while a prompt or menu is
+    /// up.
+    pub bot_disabled: bool,
 }
 
 /// The lowest experience level of rank `rank`.
@@ -278,6 +281,9 @@ impl Game {
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
     pub fn bot(&mut self) {
+        if self.botl.bot_disabled {
+            return;
+        }
         if self.hero.uhp != -1 && self.iflags.status_updates && !self.in_mklev {
             self.bot_via_windowport();
         }
@@ -500,6 +506,9 @@ impl Game {
     /// disabled, which nothing ported does.
     /// C: botl.c:timebot()
     pub fn timebot(&mut self) {
+        if self.botl.bot_disabled {
+            return;
+        }
         if self.flags.time && self.iflags.status_updates && !self.suppress_map_output() {
             self.stat_update_time();
         }

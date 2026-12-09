@@ -435,9 +435,7 @@ impl Game {
             "the force_invmenu choices are not ported yet"
         );
         self.window.end_menu(win, None);
-        let n = self
-            .window
-            .select_menu(win, if want_reply { PICK_ONE } else { PICK_NONE });
+        let n = self.select_menu(win, if want_reply { PICK_ONE } else { PICK_NONE });
         assert!(n <= 0, "picking from the inventory is Phase 7.3");
         if n == 0 { 0 } else { 0x1b }
     }

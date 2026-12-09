@@ -382,6 +382,9 @@ impl Oracle {
         u.set_uburied(hero.uburied.into());
         u.set_uundetected(hero.uundetected.into());
         u.bc_felt = hero.bc_felt.into();
+        u.dx = hero.dx;
+        u.dy = hero.dy;
+        u.dz = hero.dz;
         u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
         u.uconduct.unvegan = hero.uconduct.unvegan as _;
         u.uconduct.food = hero.uconduct.food as _;
@@ -525,6 +528,9 @@ impl Oracle {
             uburied: u.uburied() != 0,
             uundetected: u.uundetected() != 0,
             bc_felt: u.bc_felt as u8,
+            dx: u.dx,
+            dy: u.dy,
+            dz: u.dz,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {

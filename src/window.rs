@@ -113,6 +113,15 @@ pub enum WindowEvent {
         id: WindowId,
         how: i32,
     },
+    /// `yn_function()`: the question, the answers allowed and the default,
+    /// which is the answer this port gives.
+    YnFunction {
+        query: String,
+        choices: String,
+        answer: u8,
+    },
+    /// `getlin()`, recorded by name only; the answer is empty.
+    Getlin,
     /// `delay_output()` and `update_inventory()`, recorded by name only.
     DelayOutput,
     UpdateInventory,
@@ -262,6 +271,13 @@ pub trait WindowPort {
     /// Equivalent to `win_update_inventory`: refreshes a permanent
     /// inventory window.
     fn update_inventory(&mut self);
+
+    /// Equivalent to `win_yn_function`: asks `query`, allowing the answers
+    /// in `choices`, with default `def`.
+    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> u8;
+
+    /// Equivalent to `win_getlin`: asks `query` for a line of text.
+    fn getlin(&mut self, query: &str) -> String;
 }
 
 /// A window port that records output and supplies scripted input. Its
@@ -472,6 +488,22 @@ impl WindowPort for HeadlessWindowPort {
 
     fn update_inventory(&mut self) {
         self.record(WindowEvent::UpdateInventory);
+    }
+
+    /// Like the shim oracle's, answers with the default.
+    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> u8 {
+        self.record(WindowEvent::YnFunction {
+            query: query.to_owned(),
+            choices: choices.to_owned(),
+            answer: def,
+        });
+        def
+    }
+
+    /// Like the shim oracle's, answers with an empty line.
+    fn getlin(&mut self, _query: &str) -> String {
+        self.record(WindowEvent::Getlin);
+        String::new()
     }
 }
 

@@ -8,7 +8,7 @@ use crate::display::NO_GLYPH;
 use crate::game::Game;
 use crate::getpos::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE};
 use crate::hacklib::strstri;
-use crate::level::Coord;
+use crate::level::{Coord, Terrain};
 use crate::mondata::{FEMALE, NEUTRAL};
 use crate::objnam::an;
 use crate::tables::ids::*;
@@ -16,7 +16,7 @@ use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::window::TextAttribute;
 
 /// C `what_is_a_location[]`.
-const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
+pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
 
 /// Adds " or " and `new_str` to `buf` unless `buf` has it already;
 /// whether it added anything.
@@ -38,6 +38,11 @@ fn append_str(buf: &mut String, new_str: &str) -> bool {
         buf.push_str(&new_str[..n]);
     }
     true
+}
+
+/// Whether lookat() called the spot plain "ice".
+fn look_buf_is_ice(s: &str) -> bool {
+    s == "ice"
 }
 
 /// C `glyph_is_statue()`: a statue glyph, of either gender, on a pile
@@ -80,25 +85,84 @@ impl Game {
     }
 
     /// Describes the glyph at (`x`, `y`) into a name, and a note on how a
-    /// monster is seen (`monbuf`, not filled yet); returns the monster type
-    /// for the data file. Only the hero's own spot is ported.
+    /// monster is seen (`monbuf`); returns the monster type for the data
+    /// file. Other monsters, objects and traps (which need monster and
+    /// trap names) are the rest of farlook, Phase 9.4.
     /// C: pager.c:lookat()
-    fn lookat(&self, x: i16, y: i16) -> (String, String, Option<i16>) {
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+    #[allow(non_upper_case_globals)] // C's S_* names in the patterns
+    fn lookat(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
         assert!(
-            x == ux && y == uy && self.canspotself(),
-            "farlook away from the hero is Phase 9.4"
+            self.iflags.terrainmode == 0 && !self.hero.uswallow,
+            "farlook in #terrain or engulfed is not ported yet"
         );
-        assert!(
-            self.iflags.terrainmode == 0,
-            "the #terrain command is not ported yet"
-        );
-        let buf = self.self_lookat();
+        let glyph = self.glyph_at(x, y);
         let mut pm = None;
-        if self.urole.mnum == PM_WIZARD && self.urace.mnum == PM_GNOME {
-            pm = Some(PM_WIZARD);
-        }
-        // C then notes how an invisible or hidden hero sees themself.
+        let buf = if self.u_at(x, y) && self.canspotself() {
+            if self.urole.mnum == PM_WIZARD && self.urace.mnum == PM_GNOME {
+                pm = Some(PM_WIZARD);
+            }
+            // C then notes how an invisible or hidden hero sees themself.
+            self.self_lookat()
+        } else if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
+            || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
+            || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
+        {
+            panic!("looking at monsters is Phase 9.4");
+        } else if (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
+            || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)
+            || (GLYPH_STATUE_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph)
+        {
+            panic!("looking at objects is Phase 9.4");
+        } else if (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph) {
+            DEF_WARNSYMS[(glyph - GLYPH_WARNING_OFF) as usize]
+                .explanation
+                .unwrap_or("")
+                .to_owned()
+        } else if glyph == GLYPH_INVIS_OFF {
+            "remembered, unseen, creature".to_owned()
+        } else if glyph == GLYPH_NOTHING_OFF {
+            "dark part of a room".to_owned()
+        } else if glyph == crate::display::GLYPH_UNEXPLORED {
+            assert!(!self.underwater(), "farlook under water is not ported yet");
+            "unexplored area".to_owned()
+        } else if crate::display::glyph_is_cmap(glyph) {
+            let symidx = crate::display::glyph_to_cmap(glyph);
+            let pos = Coord { x, y };
+            let cell = *self.level.cell(pos).expect("on the map");
+            if (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&symidx) {
+                panic!("describing traps is Phase 9.4");
+            }
+            match symidx {
+                S_altar => panic!("describing altars is Phase 9.4"),
+                S_ndoor => {
+                    const D_BROKEN: u8 = 0x01;
+                    const D_TRAPPED: u8 = 0x10;
+                    if cell.doormask & !D_TRAPPED == D_BROKEN {
+                        "broken door".to_owned()
+                    } else {
+                        "doorway".to_owned()
+                    }
+                }
+                S_cloud => if self.topology.is_named(self.hero.level, "air") {
+                    "cloudy area"
+                } else {
+                    "fog/vapor cloud"
+                }
+                .to_owned(),
+                S_pool | S_water | S_lava | S_lavawall | S_ice => self.waterbody_name(x, y),
+                S_engroom | S_engrcorr => "engraving".to_owned(),
+                S_stone if self.level.seenv(pos) == 0 => "unexplored".to_owned(),
+                S_stone if matches!(cell.terrain, Terrain::Stone | Terrain::SecretCorridor) => {
+                    "stone".to_owned()
+                }
+                _ => DEFSYMS[symidx as usize]
+                    .explanation
+                    .unwrap_or("")
+                    .to_owned(),
+            }
+        } else {
+            "unexplored area".to_owned()
+        };
         (
             buf,
             String::new(),
@@ -111,7 +175,12 @@ impl Game {
     /// starts with the symbol; `firstmatch` is the first thing it could
     /// be, to look up in the data file.
     /// C: pager.c:do_screen_description()
-    fn do_screen_description(&mut self, cc: Coord, looked: bool, sym: u8) -> (i32, String, String) {
+    pub(crate) fn do_screen_description(
+        &mut self,
+        cc: Coord,
+        looked: bool,
+        sym: u8,
+    ) -> (i32, String, String) {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
         let glyph = self.gbuf.rows[cc.y as usize][cc.x as usize].glyph;
         let sym = if looked {
@@ -163,23 +232,178 @@ impl Game {
             found += i32::from(append_str(&mut out_str, "you"));
         }
 
-        // Objects, map symbols and warnings.
-        let object_match = (1..MAXOCLASSES as usize).any(|i| {
-            if i == ROCK_CLASS as usize {
-                sym == DEF_OC_SYMS[i].sym as u8 || glyph_is_statue(glyph)
+        // Objects.
+        let bouldersym =
+            self.symbols.showsyms[crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X];
+        let mut skipped_venom = 0;
+        for i in 1..MAXOCLASSES as usize {
+            let oc_sym = self.symbols.showsyms[crate::symbols::SYM_OFF_O + i];
+            let hit = if i != ROCK_CLASS as usize {
+                sym == oc_sym
             } else {
-                sym == DEF_OC_SYMS[i].sym as u8
+                glyph_is_statue(glyph) || sym == bouldersym
+            };
+            if !hit {
+                continue;
             }
-        });
-        let cmap_match = DEFSYMS
-            .iter()
-            .any(|d| d.explanation.is_some_and(|e| !e.is_empty()) && d.sym == sym);
-        let warn_match = DEF_WARNSYMS.iter().skip(1).any(|w| w.sym == sym);
-        assert!(
-            !object_match && !cmap_match && !warn_match && sym != b' ',
-            "describing objects and map symbols is Phase 9.4"
-        );
-        assert!(glyph != NO_GLYPH, "describing nothing is Phase 9.4");
+            let mut oc_ptr = DEF_OC_SYMS[i].explain.unwrap_or("");
+            if i == ROCK_CLASS as usize && oc_ptr == "boulder or statue" {
+                if sym == bouldersym {
+                    oc_ptr = "boulder";
+                } else if glyph_is_statue(glyph) {
+                    oc_ptr = "statue";
+                } else if looked {
+                    continue;
+                }
+            }
+            need_to_look = true;
+            if looked && i == VENOM_CLASS as usize {
+                skipped_venom += 1;
+                continue;
+            }
+            if found == 0 {
+                out_str = format!("{prefix}{}", an(oc_ptr));
+                firstmatch = oc_ptr.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_str(&mut out_str, &an(oc_ptr)));
+            }
+        }
+        // C `DEF_INVISIBLE`: a remembered, unseen monster.
+        if sym == b'I' {
+            let unseen = if self.blind() {
+                "unseen creature"
+            } else {
+                "remembered, unseen, creature"
+            };
+            if found == 0 {
+                out_str = format!("{prefix}{}", an(unseen));
+                firstmatch = unseen.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_str(&mut out_str, &an(unseen)));
+            }
+        }
+        let showsym = |g: &Game, i: usize| g.symbols.showsyms[i];
+        use crate::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
+        if glyph == GLYPH_NOTHING_OFF || (looked && sym == showsym(self, SYM_NOTHING + SYM_OFF_X)) {
+            let x_str = "the dark part of a room";
+            if found == 0 {
+                out_str = format!("{prefix}{x_str}");
+                firstmatch = x_str.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_str(&mut out_str, x_str));
+            }
+        }
+        if glyph == crate::display::GLYPH_UNEXPLORED
+            || (looked && sym == showsym(self, SYM_UNEXPLORED + SYM_OFF_X))
+        {
+            let x_str = "unexplored";
+            if found == 0 {
+                out_str = format!("{prefix}{x_str}");
+                firstmatch = x_str.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_str(&mut out_str, x_str));
+            }
+        }
+        // Map symbols, with water first among water and lava.
+        let mut hit_trap = false;
+        for i in 0..MAXPCHARS {
+            let alt_i = if i == S_lava {
+                S_water
+            } else if i == S_lavawall {
+                S_lava
+            } else if i == S_water {
+                S_lavawall
+            } else {
+                i
+            };
+            let Some(x_str) = DEFSYMS[alt_i as usize]
+                .explanation
+                .filter(|e| !e.is_empty())
+            else {
+                continue;
+            };
+            if sym != showsym(self, alt_i as usize) {
+                continue;
+            }
+            if alt_i == S_darkroom && glyph == GLYPH_NOTHING_OFF {
+                continue;
+            }
+            let article = if x_str.contains(" of a room") {
+                2
+            } else {
+                i32::from(!(alt_i == S_stone || x_str == "air" || x_str == "land"))
+            };
+            let mut cmap_args = vec![(alt_i, false, x_str, article)];
+            if alt_i == S_pool {
+                // "moat" shares the pool's symbol; it is added without
+                // counting toward "can be many things".
+                cmap_args.push((S_pool, true, "moat", 1));
+            }
+            for (idx, moat, x_str, article) in cmap_args {
+                let added = self.add_cmap_descr(
+                    found,
+                    idx,
+                    moat,
+                    glyph,
+                    article,
+                    cc,
+                    x_str,
+                    &prefix,
+                    &mut hit_trap,
+                    &mut firstmatch,
+                    &mut out_str,
+                );
+                if !moat {
+                    found = added;
+                }
+            }
+            if alt_i == S_pool {
+                need_to_look = true;
+            }
+            let is_trap = (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&alt_i);
+            if alt_i == S_altar
+                || is_trap
+                || alt_i == S_engroom
+                || alt_i == S_engrcorr
+                || alt_i == S_grave
+            {
+                need_to_look = true;
+            }
+        }
+        // Warnings.
+        for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
+            if sym == showsym(self, crate::symbols::SYM_OFF_W + i) {
+                let x_str = w.explanation.unwrap_or("");
+                if found == 0 {
+                    out_str = format!("{prefix}{x_str}");
+                    firstmatch = x_str.to_owned();
+                    found += 1;
+                } else {
+                    found += i32::from(append_str(&mut out_str, x_str));
+                }
+                if looked && self.sobj_at(BOULDER, cc.x, cc.y) {
+                    out_str.push_str(" co-located with a boulder");
+                }
+                break;
+            }
+        }
+        if skipped_venom != 0 && found < 2 {
+            let x_str = DEF_OC_SYMS[VENOM_CLASS as usize].explain.unwrap_or("");
+            if found == 0 {
+                out_str = format!("{prefix}{}", an(x_str));
+                firstmatch = x_str.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_str(&mut out_str, &an(x_str)));
+            }
+        }
+        // C's symbol overrides (pet and hero) come only from the
+        // accessibility options.
+        let _ = NO_GLYPH;
 
         if found > 4 {
             out_str = format!("{prefix}can be many things");
@@ -189,9 +413,18 @@ impl Game {
             if !look_buf.is_empty() {
                 firstmatch = look_buf;
             }
+            if look_buf_is_ice(&firstmatch) {
+                firstmatch = self.ice_descr(cc.x, cc.y);
+            }
+            assert!(
+                !(firstmatch == "staircase down"
+                    && self.topology.is_named(self.hero.level, "x-strt")),
+                "the quest's blocked stairs are Phase 9.4"
+            );
             if !firstmatch.is_empty() {
-                // C: add_quoted_engraving() adds nothing for a monster.
-                let temp_buf = format!(" ({firstmatch})");
+                let mut temp_buf = format!(" ({firstmatch}");
+                self.add_quoted_engraving(cc.x, cc.y, &mut temp_buf);
+                temp_buf.push(')');
                 let room = crate::pline::BUFSZ - 1 - out_str.len().min(crate::pline::BUFSZ - 1);
                 out_str.push_str(&temp_buf[..temp_buf.len().min(room)]);
                 found = 1;
@@ -199,6 +432,220 @@ impl Game {
             assert!(monbuf.is_empty(), "how monsters are seen is Phase 9.4");
         }
         (found, out_str, firstmatch)
+    }
+
+    /// Adds map symbol `idx`'s description `x_str` (with article
+    /// `article`: 0 none, 1 a/an, 2 the) to `out_str` after the `found`
+    /// descriptions there; water, lava and ice are named for (`cc`) as if
+    /// it were that terrain (`moat` for the moat that shares the pool's
+    /// symbol). Returns the new count.
+    /// C: pager.c:add_cmap_descr()
+    #[allow(clippy::too_many_arguments)]
+    fn add_cmap_descr(
+        &mut self,
+        found: i32,
+        idx: u32,
+        moat: bool,
+        glyph: i32,
+        mut article: i32,
+        _cc: Coord,
+        x_str: &str,
+        prefix: &str,
+        hit_trap: &mut bool,
+        firstmatch: &mut String,
+        out_str: &mut String,
+    ) -> i32 {
+        let mut x_str = x_str.to_owned();
+        if glyph == NO_GLYPH {
+            if x_str == "water" {
+                if idx == S_pool && !moat {
+                    x_str = "pool of water".to_owned();
+                } else if idx == S_water {
+                    x_str = if self.topology.is_named(self.hero.level, "water") {
+                        "limitless water"
+                    } else {
+                        "wall of water"
+                    }
+                    .to_owned();
+                }
+            }
+        } else if idx == S_pool
+            || idx == S_water
+            || idx == S_lava
+            || idx == S_lavawall
+            || idx == S_ice
+        {
+            // Named as the terrain being matched, never hallucinated.
+            let typ = if idx == S_pool {
+                if moat { Terrain::Moat } else { Terrain::Pool }
+            } else if idx == S_water {
+                Terrain::Water
+            } else if idx == S_lava {
+                Terrain::LavaPool
+            } else if idx == S_lavawall {
+                Terrain::LavaWall
+            } else {
+                Terrain::Ice
+            };
+            let mut mbuf = self.waterbody_name_as(typ);
+            if mbuf == "pool of water" {
+                mbuf.truncate(4);
+            } else if mbuf == "molten lava" {
+                mbuf = "lava".to_owned();
+            }
+            let p = mbuf.find(' ').map(|i| &mbuf[i..]);
+            article = i32::from(
+                !([
+                    "water",
+                    "ice",
+                    "pool",
+                    "moat",
+                    "lava",
+                    "swamp",
+                    "molten",
+                    "shallow",
+                    "limitless",
+                    "wall of lava",
+                    "wall of water",
+                    "frozen",
+                ]
+                .iter()
+                .any(|w| mbuf.starts_with(w))
+                    || p.is_some_and(|p| crate::hacklib::strcmpi(p.as_bytes(), b" ice") == 0)),
+            );
+            x_str = mbuf;
+        }
+        let is_trap = (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&idx);
+        let with_article = |g: &mut Game, s: &str| match article {
+            2 => g.the(s),
+            1 => an(s),
+            _ => s.to_owned(),
+        };
+        let mut found = found;
+        if found == 0 {
+            if is_trap && idx != S_vibrating_square {
+                *out_str = format!("{prefix}a trap");
+                *hit_trap = true;
+            } else {
+                *out_str = format!("{prefix}{}", with_article(self, &x_str));
+            }
+            *firstmatch = x_str;
+            found = 1;
+        } else if !(*hit_trap && is_trap)
+            && !(found >= 3 && (S_vodbridge..=S_hcdbridge).contains(&idx))
+            && (idx != S_vibrating_square
+                || self.topology.in_hell(self.hero.level)
+                || glyph == self.cmap_to_glyph(S_vibrating_square))
+        {
+            let s = with_article(self, &x_str);
+            found += i32::from(append_str(out_str, &s));
+            if is_trap && idx != S_vibrating_square {
+                *hit_trap = true;
+            }
+        }
+        found
+    }
+
+    /// The name of the water, lava or ice at (`x`, `y`).
+    /// C: pager.c:waterbody_name()
+    pub fn waterbody_name(&self, x: i16, y: i16) -> String {
+        if !crate::teleport::isok(x, y) {
+            return "drink".to_owned();
+        }
+        assert!(
+            !self.hallucination() || self.program_state.gameover,
+            "hallucinated liquids (hliquid()) are not ported yet"
+        );
+        self.waterbody_name_as(self.surface_at(x, y))
+    }
+
+    /// [`Game::waterbody_name`] for terrain `ltyp`, not hallucinated.
+    fn waterbody_name_as(&self, ltyp: Terrain) -> String {
+        let uz = self.hero.level;
+        match ltyp {
+            Terrain::LavaPool => "molten lava",
+            Terrain::Ice => "ice",
+            Terrain::Pool => "pool of water",
+            Terrain::Moat => {
+                if self.topology.is_named(uz, "medusa") {
+                    "shallow sea"
+                } else if self.topology.is_named(uz, "juiblex") {
+                    "swamp"
+                } else if self.urole.mnum == PM_SAMURAI && self.topology.is_named(uz, "x-strt") {
+                    "pond"
+                } else {
+                    "moat"
+                }
+            }
+            Terrain::Water => {
+                if self.topology.is_named(uz, "water") {
+                    "limitless water"
+                } else {
+                    "wall of water"
+                }
+            }
+            Terrain::LavaWall => "wall of lava",
+            _ => "water",
+        }
+        .to_owned()
+    }
+
+    /// Ice described by how soon it melts, when the hero is near enough
+    /// to tell; else as [`Game::waterbody_name`] names it.
+    /// C: pager.c:ice_descr()
+    pub fn ice_descr(&mut self, x: i16, y: i16) -> String {
+        let r = if self.hero.xray_range > 2 {
+            self.hero.xray_range
+        } else {
+            2
+        };
+        let neardist = (r * r) * 2 - r;
+        self.iflags.ice_rating = -1;
+        if self.surface_at(x, y) != Terrain::Ice {
+            return format!(
+                "[ice:{}?]",
+                self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
+            );
+        }
+        if self.distu(x, y) > neardist
+            || (!self.vision.cansee(x, y) && (!self.u_at(x, y) || self.levitation()))
+        {
+            return self.waterbody_name(x, y);
+        }
+        panic!("melting ice (spot_time_left()) is not ported yet");
+    }
+
+    /// Adds an engraving's text to `buf` when farlook describes the
+    /// engraving itself (`buf` is " (engraving" or " (grave").
+    /// C: pager.c:add_quoted_engraving()
+    fn add_quoted_engraving(&self, x: i16, y: i16, buf: &mut String) -> bool {
+        let Some(ep) = self.engr_at(x, y) else {
+            return false;
+        };
+        let floorengr = buf == " (engraving";
+        let headstone = buf == " (grave";
+        if !floorengr && !headstone {
+            return false;
+        }
+        let e = &self.level.engravings[ep];
+        let temp = if e.eread {
+            format!(
+                " with {}: \"{}\"",
+                if headstone {
+                    "headstone reading"
+                } else {
+                    "remembered text"
+                },
+                e.remembered
+            )
+        } else {
+            format!(
+                " {} you haven't read",
+                if headstone { "whose headstone" } else { "that" }
+            )
+        };
+        buf.push_str(&temp);
+        true
     }
 
     /// Farlook: picks spots on the map and describes them. `mode` 1 is
