@@ -98,18 +98,47 @@ const HU_STAT: [&str; 7] = [
     "Satiated", "        ", "Hungry  ", "Weak    ", "Fainting", "Fainted ", "Starved ",
 ];
 
-/// C `BL_MASK_*` for the conditions shown by default.
-const BL_MASK_BLIND: u64 = 0x0000_0002;
-const BL_MASK_CONF: u64 = 0x0000_0008;
-const BL_MASK_DEAF: u64 = 0x0000_0010;
-const BL_MASK_FLY: u64 = 0x0000_0040;
-const BL_MASK_HALLU: u64 = 0x0000_0400;
-const BL_MASK_LEV: u64 = 0x0000_4000;
-const BL_MASK_SLIME: u64 = 0x0004_0000;
-const BL_MASK_STONE: u64 = 0x0010_0000;
-const BL_MASK_STRNGL: u64 = 0x0020_0000;
-const BL_MASK_STUN: u64 = 0x0040_0000;
-const BL_MASK_TRAPPED: u64 = 0x0400_0000;
+/// C `enum blconditions` (`botl.h`): each condition's index, which is
+/// also its bit in the condition mask (C `BL_MASK_*`).
+const BL_BAREH: usize = 0;
+const BL_BLIND: usize = 1;
+const BL_CONF: usize = 3;
+const BL_DEAF: usize = 4;
+const BL_FLY: usize = 6;
+const BL_GLOWHANDS: usize = 8;
+const BL_GRAB: usize = 9;
+const BL_HALLU: usize = 10;
+const BL_HELD: usize = 11;
+const BL_INLAVA: usize = 13;
+const BL_LEV: usize = 14;
+const BL_RIDE: usize = 16;
+const BL_SLIME: usize = 18;
+const BL_STONE: usize = 20;
+const BL_STRNGL: usize = 21;
+const BL_STUN: usize = 22;
+const BL_SUBMERGED: usize = 23;
+const BL_TETHERED: usize = 25;
+const BL_TRAPPED: usize = 26;
+const BL_HOLDING: usize = 29;
+const CONDITION_COUNT: usize = 30;
+
+/// C `condtests[].enabled` at its defaults: the opt-out conditions.
+const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
+    let mut e = [false; CONDITION_COUNT];
+    let opt_out = [
+        BL_BLIND, BL_CONF, BL_DEAF, 5, /* elf_iron */
+        BL_FLY, 7, /* foodpois */
+        BL_GRAB, BL_HALLU, BL_INLAVA, BL_LEV, BL_RIDE, BL_SLIME, BL_STONE, BL_STRNGL, BL_STUN,
+        24, /* termill */
+    ];
+    let mut i = 0;
+    while i < opt_out.len() {
+        e[opt_out[i]] = true;
+        i += 1;
+    }
+    e
+};
+const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
 
 /// One status field's value; the original C type is `struct istat_s`,
 /// without what highlighting needs.
@@ -134,6 +163,30 @@ pub struct Botl {
     pub blinit: bool,
     oldrndencode: i32,
     oldgoldsym: u8,
+}
+
+/// The lowest experience level of rank `rank`.
+/// C: botl.c:rank_to_xlev()
+pub fn rank_to_xlev(rank: i32) -> i32 {
+    if rank < 1 {
+        1
+    } else if rank < 2 {
+        3
+    } else if rank < 8 {
+        rank * 4 - 2
+    } else {
+        30
+    }
+}
+
+/// `val` as a percentage of `max`, never 0 for a nonzero `val`.
+/// C: botl.c:percentage()
+pub fn percentage(val: i64, max: i64) -> i32 {
+    if max == 0 {
+        return 0;
+    }
+    let result = ((100 * val) / max) as i32;
+    if result == 0 && val != 0 { 1 } else { result }
 }
 
 /// C `xlev_to_rank()`.
@@ -282,13 +335,12 @@ impl Game {
         let money = self.money_cnt().max(0);
         stats[BL_GOLD].rawval = money;
         stats[BL_GOLD].a = money.min(999_999);
-        // C: windows.c:encglyph()
-        stats[BL_GOLD].val = format!(
-            "\\G{:04X}{:04X}:{}",
-            self.context.rndencode,
-            GOLD_PIECE as i32 + GLYPH_OBJ_OFF,
-            stats[BL_GOLD].a
-        );
+        let goldsym = if self.iflags.in_dumplog || self.iflags.invis_goldsym {
+            "$".to_owned()
+        } else {
+            self.encglyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
+        };
+        stats[BL_GOLD].val = format!("{goldsym}:{}", stats[BL_GOLD].a);
         stats[BL_ENE].rawval = i64::from(self.hero.uen);
         stats[BL_ENE].a = i64::from(self.hero.uen.min(9999));
         stats[BL_ENEMAX].rawval = i64::from(self.hero.uenmax);
@@ -313,44 +365,155 @@ impl Game {
         self.evaluate_and_notify_windowport(idx);
     }
 
-    /// The conditions the status line shows, as C's `BL_MASK_*` bits. The
-    /// other conditions are opt-in and off, or cannot apply to a hero
-    /// who is not yet sick, stuck, riding or underwater.
+    /// The conditions the status line shows, as C's `BL_MASK_*` bits:
+    /// those that apply and are enabled (C `condtests[].enabled`, at the
+    /// defaults; the options that change them are Phase 11.2).
+    /// C: botl.c:bot_via_windowport()
     fn condition_mask(&self) -> u64 {
-        let on = |p: u8| {
-            let q = self.hero.uprops[p];
-            (q.intrinsic != 0 || q.extrinsic != 0) && q.blocked == 0
-        };
-        let either = |p: u8| {
+        let prop = |p: u8| {
             let q = self.hero.uprops[p];
             q.intrinsic != 0 || q.extrinsic != 0
         };
-        assert!(!either(SICK), "the sickness conditions are not ported yet");
-        let mut mask = 0;
+        assert!(!prop(SICK), "the sickness conditions are not ported yet");
+        let mut tests = [false; CONDITION_COUNT];
         if self.hero.utrap != 0 {
-            assert!(
-                self.hero.utraptype != 3 && self.hero.utraptype != 4,
-                "the lava and tether conditions are not ported yet"
-            );
-            mask |= BL_MASK_TRAPPED;
+            const TT_LAVA: u32 = 3;
+            const TT_BURIEDBALL: u32 = 5;
+            let enabled = |c: usize| CONDTEST_ENABLED[c];
+            if enabled(BL_INLAVA) {
+                tests[BL_INLAVA] = self.hero.utraptype == TT_LAVA;
+            }
+            if enabled(BL_TETHERED) {
+                tests[BL_TETHERED] = self.hero.utraptype == TT_BURIEDBALL;
+            }
+            if enabled(BL_TRAPPED) {
+                tests[BL_TRAPPED] = !tests[BL_INLAVA] && !tests[BL_TETHERED];
+            }
         }
-        for (test, bit) in [
-            (self.blind(), BL_MASK_BLIND),
-            (either(CONFUSION), BL_MASK_CONF),
-            (on(DEAF), BL_MASK_DEAF),
-            (on(FLYING), BL_MASK_FLY),
-            (self.hallucination(), BL_MASK_HALLU),
-            (on(LEVITATION), BL_MASK_LEV),
-            (either(SLIMED), BL_MASK_SLIME),
-            (either(STONED), BL_MASK_STONE),
-            (either(STRANGLED), BL_MASK_STRNGL),
-            (either(STUNNED), BL_MASK_STUN),
-        ] {
-            if test {
-                mask |= bit;
+        if let Some(stuck) = self.hero.ustuck {
+            if self.hero.uswallow {
+                tests[BL_HELD] = CONDTEST_ENABLED[BL_HELD];
+            } else if self.upolyd() && self.monsters[self.hero.umonnum as usize].sticks() {
+                tests[BL_HOLDING] = CONDTEST_ENABLED[BL_HOLDING];
+            } else {
+                let eel = self.monsters[self.monsts.get(stuck).data as usize].symbol == S_EEL;
+                if CONDTEST_ENABLED[BL_GRAB] {
+                    tests[BL_GRAB] = eel;
+                }
+                if CONDTEST_ENABLED[BL_HELD] {
+                    tests[BL_HELD] = !tests[BL_GRAB];
+                }
+            }
+        }
+        tests[BL_BLIND] = self.blind();
+        tests[BL_CONF] = prop(CONFUSION);
+        tests[BL_DEAF] = self.deaf();
+        tests[BL_FLY] = self.flying();
+        // C `u.umconf` (glowing hands), which nothing ported gives.
+        tests[BL_GLOWHANDS] = false;
+        tests[BL_HALLU] = self.hallucination();
+        tests[BL_LEV] = self.levitation();
+        tests[BL_RIDE] = self.hero.usteed.is_some();
+        tests[BL_SLIME] = prop(SLIMED);
+        tests[BL_STONE] = prop(STONED);
+        tests[BL_STRNGL] = prop(STRANGLED);
+        tests[BL_STUN] = prop(STUNNED);
+        tests[BL_SUBMERGED] = self.underwater();
+        // The opt-in tests (barehanded, icy, slippery, wounded legs) and
+        // the always-false iron test are off.
+        assert!(
+            self.multi >= 0,
+            "the helpless hero's conditions are Phase 7"
+        );
+        let mut mask = 0;
+        for (i, &test) in tests.iter().enumerate() {
+            if CONDTEST_ENABLED[i] && test {
+                mask |= 1u64 << i;
             }
         }
         mask
+    }
+
+    /// The symbol shown for gold (C `gs.showsyms[COIN_CLASS + SYM_OFF_O]`).
+    fn gold_showsym(&self) -> u8 {
+        self.symbols.showsyms[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
+    }
+
+    /// Notes whether the gold symbol is a blank, in which case the status
+    /// line shows "$" instead.
+    /// C: botl.c:check_gold_symbol()
+    pub fn check_gold_symbol(&mut self) {
+        self.iflags.invis_goldsym = self.gold_showsym() <= b' ';
+    }
+
+    /// The hero's rank title.
+    /// C: botl.c:rank()
+    pub fn rank(&self) -> &'static str {
+        self.rank_of(self.hero.ulevel, self.flags.female)
+    }
+
+    /// How far the hero is toward the next experience level, in percent.
+    /// C: botl.c:exp_percentage()
+    pub fn exp_percentage(&self) -> i32 {
+        if self.hero.ulevel >= 30 {
+            return 0;
+        }
+        let curlvlstart = crate::attrib::newuexp(self.hero.ulevel - 1);
+        let exp_val = self.hero.uexp - curlvlstart;
+        let nxt_exp_val = crate::attrib::newuexp(self.hero.ulevel) - curlvlstart;
+        if exp_val == nxt_exp_val - 1 {
+            100
+        } else {
+            percentage(exp_val, nxt_exp_val)
+        }
+    }
+
+    /// Whether the experience percentage changed enough to pick another
+    /// highlight rule; with no highlight rules, never.
+    /// C: botl.c:exp_percent_changing()
+    pub fn exp_percent_changing(&self) -> bool {
+        false
+    }
+
+    /// The encumbrance the status line shows.
+    /// C: botl.c:stat_cap_indx()
+    pub fn stat_cap_indx(&self) -> i32 {
+        self.botl.stats[self.botl.now_or_before_idx][BL_CAP].a as i32
+    }
+
+    /// The hunger state the status line shows.
+    /// C: botl.c:stat_hunger_indx()
+    pub fn stat_hunger_indx(&self) -> i32 {
+        self.botl.stats[self.botl.now_or_before_idx][BL_HUNGER].a as i32
+    }
+
+    /// Ends the status display: the shim's `status_finish` is C's
+    /// `genl_status_finish()`, which does nothing; then the fields are
+    /// forgotten.
+    /// C: botl.c:status_finish()
+    pub fn status_finish(&mut self) {
+        self.botl.stats = Default::default();
+    }
+
+    /// Updates only the turn counter on the status line, when only time
+    /// has passed. C also skips this while the status display is
+    /// disabled, which nothing ported does.
+    /// C: botl.c:timebot()
+    pub fn timebot(&mut self) {
+        if self.flags.time && self.iflags.status_updates && !self.suppress_map_output() {
+            self.stat_update_time();
+        }
+        self.disp.time_botl = false;
+    }
+
+    /// Reports the turn counter, then flushes the status window.
+    /// C: botl.c:stat_update_time()
+    fn stat_update_time(&mut self) {
+        let idx = self.botl.now_or_before_idx;
+        self.botl.stats[idx][BL_TIME].a = self.moves;
+        self.eval_notify_windowport_field(BL_TIME, AnyType::Long, idx);
+        // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
+        self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
     }
 
     /// Sends the fields that changed (all of them after a full redraw)
@@ -419,11 +582,12 @@ impl Game {
             "the hit point bar is not ported yet"
         );
         if fld == BL_GOLD
-            && (self.context.rndencode != self.botl.oldrndencode || self.botl.oldgoldsym != b'$')
+            && (self.context.rndencode != self.botl.oldrndencode
+                || self.botl.oldgoldsym != self.gold_showsym())
         {
             self.botl.update_all = true;
             self.botl.oldrndencode = self.context.rndencode;
-            self.botl.oldgoldsym = b'$';
+            self.botl.oldgoldsym = self.gold_showsym();
         }
         if self.botl.update_all {
             chg = 0;

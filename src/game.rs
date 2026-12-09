@@ -143,6 +143,20 @@ pub struct Hero {
     pub uy0: i16,
     /// C `u.uexp`: experience points.
     pub uexp: i64,
+    /// C `u.uswallow` and `u.ustuck`: the hero is engulfed by, or stuck
+    /// to (or holding), a monster.
+    pub uswallow: bool,
+    pub ustuck: Option<MonsterId>,
+    /// C `u.usteed`: the monster the hero rides.
+    pub usteed: Option<MonsterId>,
+    /// C `u.uinwater`, `u.uburied`, `u.uundetected`: the hero is under
+    /// water, buried, or hiding.
+    pub uinwater: bool,
+    pub uburied: bool,
+    pub uundetected: bool,
+    /// C `u.bc_felt`: the ball and chain the blind hero has felt
+    /// (`BC_BALL`, `BC_CHAIN`).
+    pub bc_felt: u8,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -463,6 +477,19 @@ pub struct Game {
     pub distantname: i32,
     /// C `gc.cached_pickinv_win`: the menu window inventory picks use.
     pub cached_pickinv_win: crate::window::WindowId,
+    /// The map symbols in use (`symbols.c`).
+    pub symbols: Box<crate::symbols::Symbols>,
+    /// C `glyphmap[]` and `gg.glyphmap_perlevel_flags`: how each glyph
+    /// is drawn on this level.
+    pub glyphmap: Vec<crate::display::GlyphMap>,
+    pub glyphmap_perlevel_flags: u32,
+    /// `display.c`'s function statics.
+    pub display_statics: crate::display::DisplayStatics,
+    /// C `gw.warn_obj_cnt`: monsters an artifact like Sting warns of.
+    pub warn_obj_cnt: i32,
+    /// C `CapMons` (`rumors.c`): capitalized monster names that take
+    /// "the", read when first needed.
+    pub capmons: Option<Vec<String>>,
 }
 
 impl Game {
@@ -574,6 +601,16 @@ impl Game {
             domove_attempting: 0,
             distantname: 0,
             cached_pickinv_win: crate::window::WindowId::ERROR,
+            symbols: Box::default(),
+            // C's zeroed table until the first reset_glyphmap().
+            glyphmap: vec![
+                crate::display::GlyphMap::default();
+                crate::tables::ids::MAX_GLYPH as usize
+            ],
+            glyphmap_perlevel_flags: 0,
+            display_statics: Default::default(),
+            warn_obj_cnt: 0,
+            capmons: None,
         }
     }
 
@@ -611,6 +648,7 @@ impl Game {
         self.init_artifacts();
         self.u_init_misc();
         self.l_nhcore_init(data_dir)?;
+        self.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
         self.mklev(data_dir, strong_seed)?;
         self.u_on_upstairs();
         self.vision_reset();

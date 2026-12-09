@@ -217,3 +217,111 @@ fn readobjnam_matches_c() {
         }
     }
 }
+
+fn c_str(p: *const std::ffi::c_char) -> String {
+    // SAFETY: C returns a NUL-terminated name in one of its buffers.
+    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+}
+
+/// Every name function gives the same text for one object of each type,
+/// as made, fully identified, and as a stack of three, for heroes whose
+/// role changes names (Samurai's Japanese names, a Priest's curse
+/// knowledge); naming leaves both objects alike.
+#[test]
+fn object_names_match_c() {
+    let mut oracle = Oracle::new();
+    let first = nethack_rs::tables::ids::FIRST_OBJECT;
+    let last = nethack_rs::tables::ids::NUM_OBJECTS;
+    let mut named = 0;
+    for (seed, role) in [(1, "Arc"), (2, "Sam"), (3, "Pri")] {
+        let options = StartupOptions {
+            seed,
+            role: role.to_owned(),
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut rust = options.game();
+        rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            .expect("initialize new game");
+        oracle.load_game(&rust);
+        // SAFETY: the oracle owns the C globals; the option defaults the
+        // names read, which the in-process oracle does not set up.
+        unsafe {
+            let f = &mut *(&raw mut nethack_oracle_sys::globals::flags);
+            f.implicit_uncursed = rust.flags.implicit_uncursed.into();
+        }
+        oracle.seed(seed, seed);
+        rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+        for otyp in first..last {
+            if rust.objects.classes[otyp as usize].name.is_none() {
+                continue;
+            }
+            let context = format!("{role} otyp {otyp}");
+            // SAFETY: mksobj() makes a free object.
+            let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 1, 0) });
+            rust.rng.start_trace();
+            let r_obj = rust.mksobj(otyp, true, false);
+            assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+            for variant in ["as made", "identified", "stacked"] {
+                let ctx = format!("{context} {variant}");
+                // SAFETY: as above; the object stays alive.
+                let co = unsafe { &mut *c_obj };
+                match variant {
+                    "identified" => {
+                        co.set_known(1);
+                        co.set_dknown(1);
+                        co.set_bknown(1);
+                        co.set_rknown(1);
+                        co.set_cknown(1);
+                        co.set_lknown(1);
+                        let o = rust.objs.get_mut(r_obj);
+                        (o.known, o.dknown, o.bknown, o.rknown, o.cknown, o.lknown) =
+                            (true, true, true, true, true, true);
+                    }
+                    "stacked" => {
+                        co.quan = 3;
+                        rust.objs.get_mut(r_obj).quan = 3;
+                    }
+                    _ => {}
+                }
+                let names = |rust: &mut nethack_rs::game::Game| {
+                    vec![
+                        rust.xname(r_obj),
+                        rust.doname(r_obj),
+                        rust.cxname(r_obj),
+                        rust.killer_xname(r_obj),
+                        rust.aobjnam(r_obj, Some("bump")),
+                        rust.ansimpleoname(r_obj),
+                        rust.thesimpleoname(r_obj),
+                        rust.bare_artifactname(r_obj),
+                        {
+                            let x = rust.xname(r_obj);
+                            rust.the(&x)
+                        },
+                    ]
+                };
+                // SAFETY: the C object is alive; the verb is a literal.
+                let (c_names, _) = oracle.call(|| unsafe {
+                    vec![
+                        c_str(c::xname(c_obj)),
+                        c_str(c::doname(c_obj)),
+                        c_str(c::cxname(c_obj)),
+                        c_str(c::killer_xname(c_obj)),
+                        c_str(c::aobjnam(c_obj, c"bump".as_ptr())),
+                        c_str(c::ansimpleoname(c_obj)),
+                        c_str(c::thesimpleoname(c_obj)),
+                        c_str(c::bare_artifactname(c_obj)),
+                        c_str(c::the(c::xname(c_obj))),
+                    ]
+                });
+                let r_names = names(&mut rust);
+                assert_eq!(c_names, r_names, "{ctx}");
+                // SAFETY: as above.
+                let c_tree = c_obj_tree(unsafe { &*c_obj });
+                assert_eq!(c_tree, rust.objs.tree(r_obj), "{ctx}: the object");
+                named += 1;
+            }
+        }
+    }
+    assert!(named > 1000, "only {named} objects named");
+}

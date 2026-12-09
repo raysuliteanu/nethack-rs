@@ -371,6 +371,17 @@ impl Oracle {
         u.ux0 = hero.ux0;
         u.uy0 = hero.uy0;
         u.uexp = hero.uexp;
+        assert!(
+            hero.ustuck.is_none() && hero.usteed.is_none(),
+            "load_hero: a stuck or riding hero is not supported"
+        );
+        u.ustuck = std::ptr::null_mut();
+        u.usteed = std::ptr::null_mut();
+        u.set_uswallow(hero.uswallow.into());
+        u.set_uinwater(hero.uinwater.into());
+        u.set_uburied(hero.uburied.into());
+        u.set_uundetected(hero.uundetected.into());
+        u.bc_felt = hero.bc_felt.into();
         u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
         u.uconduct.unvegan = hero.uconduct.unvegan as _;
         u.uconduct.food = hero.uconduct.food as _;
@@ -501,6 +512,19 @@ impl Oracle {
             ux0: u.ux0,
             uy0: u.uy0,
             uexp: u.uexp,
+            uswallow: u.uswallow() != 0,
+            ustuck: {
+                assert!(u.ustuck.is_null(), "hero(): a stuck hero is not supported");
+                None
+            },
+            usteed: {
+                assert!(u.usteed.is_null(), "hero(): a riding hero is not supported");
+                None
+            },
+            uinwater: u.uinwater() != 0,
+            uburied: u.uburied() != 0,
+            uundetected: u.uundetected() != 0,
+            bc_felt: u.bc_felt as u8,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {

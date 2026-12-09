@@ -1,0 +1,194 @@
+//! The map symbols in use (`symbols.c`): the built-in primary and Rogue
+//! level sets and switching between them. Loading symbol sets from the
+//! `symbols` file and the `SYMBOLS` options are Phase 11.2.
+
+use crate::game::Game;
+use crate::tables::ids::{MAXMCLASSES, MAXOCLASSES, MAXPCHARS, ROCK_CLASS, S_dnstair, S_hodoor};
+use crate::tables::ids::{S_ndoor, S_upstair, S_vodoor};
+use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
+
+/// C `WARNCOUNT`: warning levels.
+pub const WARNCOUNT: usize = 6;
+/// C `MAXOTHER`: the other symbols (`SYM_NOTHING` .. `SYM_HERO_OVERRIDE`).
+pub const MAXOTHER: usize = 6;
+/// C `SYM_OFF_*`: where each kind of symbol starts in a symbol array.
+pub const SYM_OFF_P: usize = 0;
+pub const SYM_OFF_O: usize = SYM_OFF_P + MAXPCHARS as usize;
+pub const SYM_OFF_M: usize = SYM_OFF_O + MAXOCLASSES as usize;
+pub const SYM_OFF_W: usize = SYM_OFF_M + MAXMCLASSES as usize;
+pub const SYM_OFF_X: usize = SYM_OFF_W + WARNCOUNT;
+pub const SYM_MAX: usize = SYM_OFF_X + MAXOTHER;
+/// C `enum misc_symbols`.
+pub const SYM_NOTHING: usize = 0;
+pub const SYM_UNEXPLORED: usize = 1;
+pub const SYM_BOULDER: usize = 2;
+pub const SYM_INVISIBLE: usize = 3;
+pub const SYM_PET_OVERRIDE: usize = 4;
+pub const SYM_HERO_OVERRIDE: usize = 5;
+/// C `DEF_NOTHING`, `DEF_INVISIBLE`.
+const DEF_NOTHING: u8 = b' ';
+const DEF_INVISIBLE: u8 = b'I';
+
+/// C `enum graphics_sets`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GraphicsSet {
+    Primary = 0,
+    Rogue = 1,
+}
+
+/// The symbol state: C `gs.showsyms`, `gp.primary_syms`, `gr.rogue_syms`,
+/// `go.ov_primary_syms`, `go.ov_rogue_syms`, `gc.currentgraphics` and
+/// each set's `nocolor` (`gs.symset[].nocolor`).
+#[derive(Clone, Debug)]
+pub struct Symbols {
+    pub showsyms: [u8; SYM_MAX],
+    pub primary_syms: [u8; SYM_MAX],
+    pub rogue_syms: [u8; SYM_MAX],
+    pub ov_primary_syms: [u8; SYM_MAX],
+    pub ov_rogue_syms: [u8; SYM_MAX],
+    pub currentgraphics: GraphicsSet,
+    pub nocolor: [bool; 2],
+}
+
+impl Default for Symbols {
+    /// The state after C's `init_symbols()`.
+    fn default() -> Self {
+        let mut s = Self {
+            showsyms: [0; SYM_MAX],
+            primary_syms: [0; SYM_MAX],
+            rogue_syms: [0; SYM_MAX],
+            ov_primary_syms: [0; SYM_MAX],
+            ov_rogue_syms: [0; SYM_MAX],
+            currentgraphics: GraphicsSet::Primary,
+            nocolor: [false; 2],
+        };
+        s.init_symbols();
+        s
+    }
+}
+
+impl Symbols {
+    /// C: symbols.c:init_symbols()
+    pub fn init_symbols(&mut self) {
+        self.init_ov_primary_symbols();
+        self.init_ov_rogue_symbols();
+        self.init_primary_symbols();
+        self.init_showsyms();
+        self.init_rogue_symbols();
+    }
+
+    /// The default symbols, in every part of `showsyms`.
+    /// C: symbols.c:init_showsyms()
+    pub fn init_showsyms(&mut self) {
+        let mut syms = [0; SYM_MAX];
+        default_syms(&mut syms);
+        for i in 0..MAXOTHER {
+            syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Primary);
+        }
+        self.showsyms = syms;
+    }
+
+    /// C: symbols.c:init_ov_rogue_symbols()
+    pub fn init_ov_rogue_symbols(&mut self) {
+        self.ov_rogue_syms = [0; SYM_MAX];
+    }
+
+    /// C: symbols.c:init_ov_primary_symbols()
+    pub fn init_ov_primary_symbols(&mut self) {
+        self.ov_primary_syms = [0; SYM_MAX];
+    }
+
+    /// One of the other symbols (`SYM_NOTHING` ..) in set `which_set`,
+    /// with its default if the set has none.
+    /// C: symbols.c:get_othersym()
+    pub fn get_othersym(&self, idx: usize, which_set: GraphicsSet) -> u8 {
+        let oidx = idx + SYM_OFF_X;
+        let mut sym = match which_set {
+            GraphicsSet::Rogue if self.ov_rogue_syms[oidx] != 0 => self.ov_rogue_syms[oidx],
+            GraphicsSet::Rogue => self.rogue_syms[oidx],
+            GraphicsSet::Primary if self.ov_primary_syms[oidx] != 0 => self.ov_primary_syms[oidx],
+            GraphicsSet::Primary => self.primary_syms[oidx],
+        };
+        if sym == 0 {
+            sym = match idx {
+                SYM_NOTHING | SYM_UNEXPLORED => DEF_NOTHING,
+                SYM_BOULDER => DEF_OC_SYMS[ROCK_CLASS as usize].sym as u8,
+                SYM_INVISIBLE => DEF_INVISIBLE,
+                // The overrides intentionally have no defaults.
+                _ => 0,
+            };
+        }
+        sym
+    }
+
+    /// C: symbols.c:init_primary_symbols()
+    pub fn init_primary_symbols(&mut self) {
+        default_syms(&mut self.primary_syms);
+        for i in 0..MAXOTHER {
+            self.primary_syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Primary);
+        }
+        self.clear_symsetentry(GraphicsSet::Primary);
+    }
+
+    /// The Rogue level's defaults: doors as '+', stairs as '%' and the old
+    /// rogue object symbols, without color.
+    /// C: symbols.c:init_rogue_symbols()
+    pub fn init_rogue_symbols(&mut self) {
+        default_syms(&mut self.rogue_syms);
+        for i in [S_vodoor, S_hodoor, S_ndoor] {
+            self.rogue_syms[i as usize] = b'+';
+        }
+        self.rogue_syms[S_upstair as usize] = b'%';
+        self.rogue_syms[S_dnstair as usize] = b'%';
+        for (i, &sym) in DEF_R_OC_SYMS.iter().enumerate() {
+            self.rogue_syms[i + SYM_OFF_O] = sym;
+        }
+        for i in 0..MAXOTHER {
+            self.rogue_syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Rogue);
+        }
+        self.clear_symsetentry(GraphicsSet::Rogue);
+        self.nocolor[GraphicsSet::Rogue as usize] = true;
+    }
+
+    /// Forgets set `which_set`'s symbol set file settings; only `nocolor`
+    /// is kept here (C also clears its name, handling and custom colors).
+    /// C: symbols.c:clear_symsetentry()
+    fn clear_symsetentry(&mut self, which_set: GraphicsSet) {
+        self.nocolor[which_set as usize] = false;
+    }
+}
+
+/// The built-in symbols of the map, objects, monsters and warnings.
+fn default_syms(syms: &mut [u8; SYM_MAX]) {
+    for (i, d) in DEFSYMS.iter().enumerate().take(MAXPCHARS as usize) {
+        syms[i + SYM_OFF_P] = d.sym;
+    }
+    for (i, d) in DEF_OC_SYMS.iter().enumerate() {
+        syms[i + SYM_OFF_O] = d.sym as u8;
+    }
+    for (i, d) in DEF_MONSYMS.iter().enumerate() {
+        syms[i + SYM_OFF_M] = d.sym as u8;
+    }
+    for (i, d) in DEF_WARNSYMS.iter().enumerate() {
+        syms[i + SYM_OFF_W] = d.sym;
+    }
+}
+
+impl Game {
+    /// Switches the symbols shown to set `whichset`, as on entering and
+    /// leaving the Rogue level.
+    /// C: symbols.c:assign_graphics()
+    pub fn assign_graphics(&mut self, whichset: GraphicsSet) {
+        let s = &mut self.symbols;
+        for i in 0..SYM_MAX {
+            s.showsyms[i] = match whichset {
+                GraphicsSet::Rogue if s.ov_rogue_syms[i] != 0 => s.ov_rogue_syms[i],
+                GraphicsSet::Rogue => s.rogue_syms[i],
+                GraphicsSet::Primary if s.ov_primary_syms[i] != 0 => s.ov_primary_syms[i],
+                GraphicsSet::Primary => s.primary_syms[i],
+            };
+        }
+        s.currentgraphics = whichset;
+        self.reset_glyphmap(crate::display::GlyphmapTrigger::SymChange);
+    }
+}

@@ -73,6 +73,17 @@ pub enum Terrain {
 }
 
 impl Terrain {
+    /// C `IS_ROOM()`: floor, stairs, furniture and beyond.
+    pub fn is_room(self) -> bool {
+        self >= Self::Room
+    }
+
+    /// C `IS_POOL()` on a location type: pool, moat, water or a raised
+    /// drawbridge's water.
+    pub fn is_pool_type(self) -> bool {
+        (Self::Pool..=Self::DrawbridgeUp).contains(&self)
+    }
+
     /// Every location type, in C value order.
     const ALL: [Self; 37] = [
         Self::Stone,

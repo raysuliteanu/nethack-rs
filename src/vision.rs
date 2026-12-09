@@ -27,6 +27,18 @@ pub const SV6: u8 = 0x40;
 pub const SV7: u8 = 0x80;
 pub const SVALL: u8 = 0xFF;
 
+/// C `TT_PIT` (`you.h`): the hero is trapped in a pit.
+const TT_PIT: u32 = 2;
+
+/// C `MONSEEN_*` (`display.h`): how the hero perceives a monster.
+pub const MONSEEN_NORMAL: u32 = 0x0001;
+pub const MONSEEN_SEEINVIS: u32 = 0x0002;
+pub const MONSEEN_INFRAVIS: u32 = 0x0004;
+pub const MONSEEN_TELEPAT: u32 = 0x0008;
+pub const MONSEEN_XRAYVIS: u32 = 0x0010;
+pub const MONSEEN_DETECT: u32 = 0x0020;
+pub const MONSEEN_WARNMON: u32 = 0x0040;
+
 /// C `seenv_matrix[][]` (`display.c`): the angle bit for a position seen
 /// from the hero, by the sign of (row, column) offset plus one.
 pub(crate) const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
@@ -138,6 +150,12 @@ impl Vision {
 
     fn is_clear(&self, row: i32, col: i32) -> bool {
         self.viz_clear[row as usize][col as usize] != 0
+    }
+
+    /// Whether something blocks sight at (`x`, `y`), for sanity checks.
+    /// C: vision.c:get_viz_clear()
+    pub fn get_viz_clear(&self, x: i16, y: i16) -> bool {
+        crate::teleport::isok(x, y) && self.viz_clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
@@ -480,15 +498,16 @@ impl Vision {
 }
 
 /// Algorithm C's globals (`start_row`, `start_col`, `step`, `cs_rows`,
-/// `cs_left`, `cs_right`) for one `view_from()`. C can also call a
-/// function on each visible position (`vis_func`, for `do_clear_area()`),
-/// which comes with Phase 6.1.
+/// `cs_left`, `cs_right`) for one `view_from()`. Where C calls a function
+/// on each visible position instead (`vis_func`, for `do_clear_area()`),
+/// `visits` records the positions, in the order C would call it.
 struct ViewState<'a, 'v> {
     vision: &'v Vision,
     start_row: i32,
     start_col: i32,
     step: i32,
     target: &'a mut SeeTable,
+    visits: Option<&'a mut Vec<(i16, i16)>>,
 }
 
 impl ViewState<'_, '_> {
@@ -498,6 +517,10 @@ impl ViewState<'_, '_> {
 
     /// Marks columns `from..=to` of `row` seen.
     fn mark(&mut self, row: i32, from: i32, to: i32) {
+        if let Some(v) = self.visits.as_deref_mut() {
+            v.extend((from..=to).map(|i| (i as i16, row as i16)));
+            return;
+        }
         let t = &mut *self.target;
         for i in from..=to {
             t.rows[row as usize][i as usize] = COULD_SEE;
@@ -514,6 +537,10 @@ impl ViewState<'_, '_> {
     /// C `set_cs()` with only `set_max()` (the boundary cases of
     /// `right_side()`).
     fn mark_one_max(&mut self, row: i32, col: i32) {
+        if let Some(v) = self.visits.as_deref_mut() {
+            v.push((col as i16, row as i16));
+            return;
+        }
         let t = &mut *self.target;
         t.rows[row as usize][col as usize] = COULD_SEE;
         if t.rmax[row as usize] < col as i16 {
@@ -524,6 +551,10 @@ impl ViewState<'_, '_> {
     /// C `set_cs()` with only `set_min()` (the boundary cases of
     /// `left_side()`).
     fn mark_one_min(&mut self, row: i32, col: i32) {
+        if let Some(v) = self.visits.as_deref_mut() {
+            v.push((col as i16, row as i16));
+            return;
+        }
         let t = &mut *self.target;
         t.rows[row as usize][col as usize] = COULD_SEE;
         if t.rmin[row as usize] > col as i16 {
@@ -729,7 +760,14 @@ impl Vision {
     /// Everything visible from (`srow`, `scol`), within `range` (0 for no
     /// limit), into `target`.
     /// C: vision.c:view_from()
-    fn view_from(&self, srow: i16, scol: i16, range: i32, target: &mut SeeTable) {
+    fn view_from(
+        &self,
+        srow: i16,
+        scol: i16,
+        range: i32,
+        target: &mut SeeTable,
+        visits: Option<&mut Vec<(i16, i16)>>,
+    ) {
         let (srow_i, scol_i) = (i32::from(srow), i32::from(scol));
         let (mut left, mut right);
         if self.is_clear(srow_i, scol_i) {
@@ -768,13 +806,18 @@ impl Vision {
             start_col: scol_i,
             step: 0,
             target,
+            visits,
         };
-        let t = &mut *state.target;
-        for i in left..=right {
-            t.rows[srow as usize][i as usize] = COULD_SEE;
+        if let Some(v) = state.visits.as_deref_mut() {
+            v.extend((left..=right).map(|i| (i as i16, srow)));
+        } else {
+            let t = &mut *state.target;
+            for i in left..=right {
+                t.rows[srow as usize][i as usize] = COULD_SEE;
+            }
+            t.rmin[srow as usize] = left as i16;
+            t.rmax[srow as usize] = right as i16;
         }
-        t.rmin[srow as usize] = left as i16;
-        t.rmax[srow as usize] = right as i16;
         let nrow = srow_i + 1;
         if nrow < ROWNO as i32 {
             state.step = 1;
@@ -805,16 +848,31 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
+    /// C `Levitation`.
+    pub fn levitation(&self) -> bool {
+        let p = self.hero.uprops[LEVITATION];
+        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+    }
+
+    /// C `Flying`: by itself or on a flying steed.
+    pub fn flying(&self) -> bool {
+        let p = self.hero.uprops[FLYING];
+        let steed_flies = self
+            .hero
+            .usteed
+            .is_some_and(|s| self.monsters[self.monsts.get(s).data as usize].is_flyer());
+        (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
+    }
+
     /// C `Deaf`.
     pub fn deaf(&self) -> bool {
         let p = self.hero.uprops[DEAF];
         p.intrinsic != 0 || p.extrinsic != 0 || self.hero.uroleplay.deaf
     }
 
-    /// C `Underwater` (`u.uinwater`): nothing ported puts the hero in
-    /// water yet (Phase 9.1).
+    /// C `Underwater` (`u.uinwater`).
     pub fn underwater(&self) -> bool {
-        false
+        self.hero.uinwater
     }
 
     /// C `Unaware`: asleep or fainted. Only a helpless hero (negative
@@ -979,9 +1037,10 @@ impl Game {
     /// Recomputes what the hero could see and sees, and redraws what
     /// changed. `control` 2 turns vision off (a full redraw follows).
     ///
-    /// The hero cannot yet be swallowed, underwater or blind from a source
-    /// other than the options, and the Rogue level's vision is not ported.
+    /// The seen angles use C's `new_angle()` without `EXTEND_SPINE`,
+    /// which is the angle itself.
     /// C: vision.c:vision_recalc()
+    /// C: vision.c:new_angle()
     pub fn vision_recalc(&mut self, control: i32) {
         self.vision.full_recalc = false;
         if self.in_mklev || !self.vision.inited {
@@ -989,29 +1048,120 @@ impl Game {
         }
         let next = self.vision.get_unused_cs();
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        // C also sees nothing while swallowed, which nothing ported does to
+        // the hero yet (Phase 8).
         if control == 2 {
             // Nothing seen; get_unused_cs() cleared the new table.
-        } else {
-            assert!(
-                !self.blind(),
-                "vision_recalc() for a blind hero is not ported yet"
-            );
-            assert!(
-                !self.topology.is_named(self.hero.level, "rogue"),
-                "rogue_vision() is not ported yet"
-            );
-            if self.hero.utrap != 0 && self.hero.utraptype == 2 {
-                panic!("vision from a pit is not ported yet");
-            }
-            // view_from() reads the clear map and pointers and writes only
-            // the new table, which is taken out while it runs.
+        } else if self.blind() {
+            // The could-see table still matters to monsters seeing the
+            // hero; only the spots the hero saw before need redrawing.
             let mut table = std::mem::take(&mut self.vision.tables[next]);
-            self.vision.view_from(uy, ux, 0, &mut table);
+            self.vision.view_from(uy, ux, 0, &mut table, None);
             self.vision.tables[next] = table;
+            let old = self.vision.current;
+            self.vision.current = next;
+            for row in 0..ROWNO {
+                let start =
+                    self.vision.tables[old].rmin[row].min(self.vision.tables[next].rmin[row]);
+                let stop =
+                    self.vision.tables[old].rmax[row].max(self.vision.tables[next].rmax[row]);
+                for col in start..=stop {
+                    if self.vision.tables[old].rows[row][col as usize] & IN_SIGHT != 0 {
+                        self.newsym(col, row as i16);
+                    }
+                }
+            }
+            self.newsym(ux, uy);
+            return;
+        } else if self.topology.is_named(self.hero.level, "rogue") {
+            self.rogue_vision(next);
+        } else {
+            let mut has_night_vision = true;
+            if self.underwater() && !self.topology.is_named(self.hero.level, "water") {
+                // Only the water around the hero; x-ray still works.
+                has_night_vision = false;
+                let lo_col = (ux - 1).max(1);
+                for row in uy - 1..=uy + 1 {
+                    for col in lo_col..=ux + 1 {
+                        if !crate::teleport::isok(col, row) || !self.is_pool(col, row) {
+                            continue;
+                        }
+                        let t = &mut self.vision.tables[next];
+                        let r = row as usize;
+                        t.rmin[r] = t.rmin[r].min(col);
+                        t.rmax[r] = t.rmax[r].max(col);
+                        t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
+                    }
+                }
+            } else if self.hero.utrap != 0 && self.hero.utraptype == TT_PIT {
+                // In a pit: only the spots next to the hero.
+                let t = &mut self.vision.tables[next];
+                for row in i32::from(uy) - 1..=i32::from(uy) + 1 {
+                    if row < 0 {
+                        continue;
+                    }
+                    if row >= ROWNO as i32 {
+                        break;
+                    }
+                    let r = row as usize;
+                    t.rmin[r] = (ux - 1).max(1);
+                    t.rmax[r] = (ux + 1).min(COLNO as i16 - 1);
+                    for col in t.rmin[r]..=t.rmax[r] {
+                        t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
+                    }
+                }
+            } else {
+                // view_from() reads the clear map and pointers and writes
+                // only the new table, which is taken out while it runs.
+                let mut table = std::mem::take(&mut self.vision.tables[next]);
+                self.vision.view_from(uy, ux, 0, &mut table, None);
+                self.vision.tables[next] = table;
+            }
+
             let xray = self.hero.xray_range;
-            assert!(xray < 0, "x-ray vision is not ported yet");
+            if xray >= 0 {
+                if xray > 0 {
+                    let base = circle_ptr(xray);
+                    for row in i32::from(uy) - xray..=i32::from(uy) + xray {
+                        if row < 0 {
+                            continue;
+                        }
+                        if row >= ROWNO as i32 {
+                            break;
+                        }
+                        let dy = (i32::from(uy) - row).abs();
+                        let reach = i32::from(CIRCLE_DATA[base + dy as usize]);
+                        let start = (i32::from(ux) - reach).max(1);
+                        let stop = (i32::from(ux) + reach).min(COLNO as i32 - 1);
+                        let r = row as usize;
+                        for col in start..=stop {
+                            let old_row_val = self.vision.tables[next].rows[r][col as usize];
+                            self.vision.tables[next].rows[r][col as usize] |= IN_SIGHT;
+                            let pos = crate::level::Coord {
+                                x: col as i16,
+                                y: row as i16,
+                            };
+                            let oldseenv = self.level.seenv(pos);
+                            self.level_seenv_set(col as i16, row as i16, SVALL);
+                            if old_row_val & IN_SIGHT == 0 || oldseenv != SVALL {
+                                self.newsym(col as i16, row as i16);
+                            }
+                        }
+                        let t = &mut self.vision.tables[next];
+                        t.rmin[r] = t.rmin[r].min(start as i16);
+                        t.rmax[r] = t.rmax[r].max(stop as i16);
+                    }
+                } else {
+                    self.vision.tables[next].rows[uy as usize][ux as usize] |= IN_SIGHT;
+                    self.level_seenv_set(ux, uy, SVALL);
+                    let t = &mut self.vision.tables[next];
+                    t.rmin[uy as usize] = t.rmin[uy as usize].min(ux);
+                    t.rmax[uy as usize] = t.rmax[uy as usize].max(ux);
+                }
+            }
+
             let nv = self.hero.nv_range;
-            if xray < nv {
+            if has_night_vision && xray < nv {
                 let t = &mut self.vision.tables[next];
                 if nv == 0 {
                     t.rows[uy as usize][ux as usize] |= IN_SIGHT;
@@ -1019,7 +1169,7 @@ impl Game {
                     let t = &mut self.vision.tables[next];
                     t.rmin[uy as usize] = t.rmin[uy as usize].min(ux);
                     t.rmax[uy as usize] = t.rmax[uy as usize].max(ux);
-                } else {
+                } else if nv > 0 {
                     let base = circle_ptr(nv);
                     for row in i32::from(uy) - nv..=i32::from(uy) + nv {
                         if row < 0 {
@@ -1129,6 +1279,140 @@ impl Game {
         self.newsym(ux, uy);
         // C: notice_all_mons(TRUE), which does nothing unless the
         // accessibility option `mon_notices` is on.
+    }
+
+    /// Rogue-level vision, like the old rogue game: the whole room the
+    /// hero is in (seen if it is lit), and always the spots next to the
+    /// hero; into table `next`.
+    /// C: vision.c:rogue_vision()
+    fn rogue_vision(&mut self, next: usize) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let here = *self
+            .level
+            .cell(crate::level::Coord { x: ux, y: uy })
+            .expect("the hero is on the map");
+        let rnum = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
+        if rnum >= 0 {
+            let room = self.level.rooms[rnum as usize].clone();
+            for zy in room.ly - 1..=room.hy + 1 {
+                let (start, stop) = (room.lx - 1, room.hx + 1);
+                let t = &mut self.vision.tables[next];
+                t.rmin[zy as usize] = start;
+                t.rmax[zy as usize] = stop;
+                for zx in start..=stop {
+                    if room.rlit {
+                        self.vision.tables[next].rows[zy as usize][zx as usize] =
+                            COULD_SEE | IN_SIGHT;
+                        self.level_seenv_set(zx, zy, SVALL);
+                    } else {
+                        self.vision.tables[next].rows[zy as usize][zx as usize] = COULD_SEE;
+                    }
+                }
+            }
+        }
+        let in_door = here.terrain == Terrain::Door;
+        let ylo = (uy - 1).max(0);
+        let yhi = (uy + 1).min(ROWNO as i16 - 1);
+        let xlo = (ux - 1).max(1);
+        let xhi = (ux + 1).min(COLNO as i16 - 1);
+        for zy in ylo..=yhi {
+            let t = &mut self.vision.tables[next];
+            let r = zy as usize;
+            t.rmin[r] = t.rmin[r].min(xlo);
+            t.rmax[r] = t.rmax[r].max(xhi);
+            for zx in xlo..=xhi {
+                self.vision.tables[next].rows[r][zx as usize] = COULD_SEE | IN_SIGHT;
+                // Walls first seen from a doorway need redrawing now.
+                if in_door && (zx == ux || zy == uy) {
+                    self.newsym(zx, zy);
+                }
+            }
+        }
+    }
+
+    /// Calls `func` on every spot within `range` of (`scol`, `srow`) that
+    /// can be seen from there; around the hero, on what the hero could
+    /// see. `detecting` says `func` is a detection function, which on the
+    /// Planes of Water and Air reaches past what blocks vision.
+    /// C: vision.c:do_clear_area()
+    pub fn do_clear_area(
+        &mut self,
+        scol: i16,
+        srow: i16,
+        range: i32,
+        detecting: bool,
+        mut func: impl FnMut(&mut Game, i16, i16),
+    ) {
+        if scol != self.hero.position.x || srow != self.hero.position.y {
+            let mut visits = Vec::new();
+            let mut scratch = SeeTable::default();
+            self.vision
+                .view_from(srow, scol, range, &mut scratch, Some(&mut visits));
+            for (x, y) in visits {
+                func(self, x, y);
+            }
+            return;
+        }
+        let override_vision = detecting
+            && (self.topology.is_named(self.hero.level, "water")
+                || self.topology.is_named(self.hero.level, "air"));
+        assert!(
+            (1..=VISION_MAX_RADIUS).contains(&range),
+            "do_clear_area:  illegal range {range}"
+        );
+        if self.vision.full_recalc {
+            self.vision_recalc(0);
+        }
+        let base = circle_ptr(range);
+        let max_y = (i32::from(srow) + range).min(ROWNO as i32 - 1);
+        for y in (i32::from(srow) - range).max(0)..=max_y {
+            let offset =
+                i32::from(CIRCLE_DATA[base + (y - i32::from(srow)).unsigned_abs() as usize]);
+            let min_x = (i32::from(scol) - offset).max(1);
+            let max_x = (i32::from(scol) + offset).min(COLNO as i32 - 1);
+            for x in min_x..=max_x {
+                if self.vision.couldsee(x as i16, y as i16) || override_vision {
+                    func(self, x as i16, y as i16);
+                }
+            }
+        }
+    }
+
+    /// How the hero perceives monster `mon`: C's `MONSEEN_*` bits.
+    /// C: vision.c:howmonseen()
+    pub fn howmonseen(&self, mon: crate::game::MonsterId) -> u32 {
+        let useemon = self.canseemon(mon);
+        let xray = self.hero.xray_range;
+        let xraydist = if xray < 0 { -1 } else { xray * xray };
+        let m = self.monsts.get(mon);
+        let mut how_seen = 0;
+        let normally = if m.wormno != 0 {
+            self.worm_known(mon)
+        } else {
+            self.vision.cansee(m.mx, m.my) && self.vision.couldsee(m.mx, m.my)
+        };
+        if normally && self.mon_visible(mon) && !m.minvis {
+            how_seen |= MONSEEN_NORMAL;
+        }
+        if useemon && m.minvis {
+            how_seen |= MONSEEN_SEEINVIS;
+        }
+        if (!m.minvis || self.see_invisible()) && self.see_with_infrared(mon) {
+            how_seen |= MONSEEN_INFRAVIS;
+        }
+        if self.tp_sensemon(mon) {
+            how_seen |= MONSEEN_TELEPAT;
+        }
+        if useemon && xraydist > 0 && self.distu(m.mx, m.my) <= xraydist {
+            how_seen |= MONSEEN_XRAYVIS;
+        }
+        if self.detect_monsters() {
+            how_seen |= MONSEEN_DETECT;
+        }
+        if self.match_warn_of_mon(mon) {
+            how_seen |= MONSEEN_WARNMON;
+        }
+        how_seen
     }
 
     fn level_seenv_set(&mut self, x: i16, y: i16, sv: u8) {

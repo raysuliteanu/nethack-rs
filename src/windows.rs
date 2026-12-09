@@ -72,7 +72,8 @@ impl Game {
                         let (dcount, ggv) = self.decode_glyph(&s[i + 1..]);
                         if dcount != 0 {
                             i += dcount + 1;
-                            out.push(crate::tables::GLYPH_TTYCHAR[ggv as usize]);
+                            let gi = self.map_glyphinfo(0, 0, ggv, 0);
+                            out.push(self.symbols.showsyms[gi.gm.symidx as usize]);
                             continue;
                         }
                         // A possible forgery: leave it as it is.
@@ -166,6 +167,7 @@ mod tests {
     #[test]
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
+        game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
         game.context.rndencode = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
         let enc = game.encglyph(hero);

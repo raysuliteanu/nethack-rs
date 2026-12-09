@@ -181,12 +181,15 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                 }
             }
         }
-        for spot in spots {
+        for (i, spot) in spots.into_iter().enumerate() {
             place_hero(&mut game, spot.x, spot.y);
             // SAFETY: as above.
             unsafe { c::vision_recalc(0) };
             game.vision_recalc(0);
             assert_same_vision(&game, &format!("{context}, hero at {spot:?}"));
+            if i % 5 == 0 {
+                variants_match(&mut game, &format!("{context}, hero at {spot:?}"));
+            }
             // Not trivially equal: the hero always sees their own spot.
             assert!(
                 game.vision.cansee(spot.x, spot.y),
@@ -222,6 +225,77 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     eprintln!("{role}: {recalcs} recalculations, {seen_total} positions in sight");
 }
 
+thread_local! {
+    /// The spots C's do_clear_area() called its function on.
+    static C_VISITS: std::cell::RefCell<Vec<(i16, i16)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+unsafe extern "C" fn record_visit(x: c::coordxy, y: c::coordxy, _arg: *mut std::ffi::c_void) {
+    C_VISITS.with(|v| v.borrow_mut().push((x, y)));
+}
+
+/// Vision for a blind hero, a hero in a pit and one with x-ray vision,
+/// then do_clear_area() around the hero and around spots near the hero,
+/// match C; the normal vision is restored afterwards.
+fn variants_match(game: &mut Game, context: &str) {
+    const TT_PIT: u32 = 2;
+    let blinded = nethack_rs::tables::ids::BLINDED;
+    // SAFETY: the oracle owns the C globals.
+    let u = unsafe { &mut *(&raw mut g::u) };
+
+    u.uprops[blinded as usize].intrinsic = 1;
+    game.hero.uprops[blinded].intrinsic = 1;
+    unsafe { c::vision_recalc(0) };
+    game.vision_recalc(0);
+    assert_same_vision(game, &format!("{context}, blind"));
+    u.uprops[blinded as usize].intrinsic = 0;
+    game.hero.uprops[blinded].intrinsic = 0;
+
+    u.utrap = 1;
+    u.utraptype = TT_PIT;
+    game.hero.utrap = 1;
+    game.hero.utraptype = TT_PIT;
+    unsafe { c::vision_recalc(0) };
+    game.vision_recalc(0);
+    assert_same_vision(game, &format!("{context}, in a pit"));
+    u.utrap = 0;
+    u.utraptype = 0;
+    game.hero.utrap = 0;
+    game.hero.utraptype = 0;
+
+    let save_xray = u.xray_range;
+    u.xray_range = 3;
+    game.hero.xray_range = 3;
+    unsafe { c::vision_recalc(0) };
+    game.vision_recalc(0);
+    assert_same_vision(game, &format!("{context}, x-ray"));
+    u.xray_range = save_xray;
+    game.hero.xray_range = save_xray;
+    unsafe { c::vision_recalc(0) };
+    game.vision_recalc(0);
+    assert_same_vision(game, &format!("{context}, restored"));
+
+    let (ux, uy) = (game.hero.position.x, game.hero.position.y);
+    for (dx, dy, range) in [(0, 0, 5), (2, 1, 4), (-3, 0, 6), (0, -2, 1)] {
+        let (x, y) = (ux + dx, uy + dy);
+        if !(1..COLNO as i16).contains(&x) || !(0..ROWNO as i16).contains(&y) {
+            continue;
+        }
+        C_VISITS.with(|v| v.borrow_mut().clear());
+        // SAFETY: record_visit only appends to C_VISITS.
+        unsafe {
+            c::do_clear_area(x, y, range, Some(record_visit), std::ptr::null_mut());
+        }
+        let mut rust_visits = Vec::new();
+        game.do_clear_area(x, y, range, false, |_, x, y| rust_visits.push((x, y)));
+        let c_visits = C_VISITS.with(|v| v.borrow().clone());
+        assert_eq!(
+            c_visits, rust_visits,
+            "{context}: do_clear_area({x}, {y}, {range})"
+        );
+    }
+}
+
 macro_rules! role_tests {
     ($($name:ident: $role:expr,)*) => {
         $(
@@ -239,4 +313,240 @@ role_tests! {
     samurai: "Sam",
     valkyrie: "Val",
     wizard: "Wiz",
+}
+
+/// On the Rogue level, vision is rogue_vision()'s: rooms and the spots
+/// next to the hero, from every walkable spot.
+#[test]
+fn rogue_level_vision_matches() {
+    let mut oracle = Oracle::new();
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    // SAFETY: the oracle owns the C globals.
+    unsafe { c::status_initialize(0) };
+    let mut recalcs = 0;
+    for seed in 1..=10 {
+        let options = StartupOptions {
+            seed,
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut game = options.game();
+        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.init_artifacts();
+        // SAFETY: as above.
+        unsafe { reset_c_game(&game) };
+        let rogue = game.topology.named_levels["rogue"];
+        let context = format!("seed {seed}, Rogue level {rogue:?}");
+        // Distinct turns per game: C's align_shift() caches by turn in
+        // statics that outlive a game (UB-008).
+        game.moves = 1 + seed as i64 * 10_000;
+        // SAFETY: as above.
+        unsafe { (*(&raw mut g::svm)).moves = game.moves };
+        // SAFETY: the game is set up as newgame() leaves it here;
+        // u_init_misc() puts the hero on level 1.
+        let ((), draws) = oracle.call(|| unsafe {
+            c::u_init_misc();
+            let u = &mut *(&raw mut g::u);
+            u.uz.dnum = rogue.dungeon;
+            u.uz.dlevel = rogue.level;
+            c::l_nhcore_init();
+            c::mklev();
+            c::u_on_upstairs();
+            c::vision_reset();
+            c::clear_glyph_buffer();
+        });
+        game.rng.start_trace();
+        game.u_init_misc();
+        game.hero.level = rogue;
+        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
+        game.mklev(data_dir, None).expect("Rust mklev");
+        game.u_on_upstairs();
+        game.vision_reset();
+        game.clear_glyph_buffer();
+        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert!(
+            game.topology.is_named(game.hero.level, "rogue"),
+            "{context}: not the Rogue level"
+        );
+        eprintln!(
+            "{context}: {} draws, {} rooms",
+            draws.len(),
+            game.level.rooms.len()
+        );
+
+        for x in 1..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let cell = game.level.cell(Coord { x, y }).expect("on the map");
+                if cell.terrain < Terrain::Door {
+                    continue;
+                }
+                place_hero(&mut game, x, y);
+                // SAFETY: as above.
+                unsafe { c::vision_recalc(0) };
+                game.vision_recalc(0);
+                assert_same_vision(&game, &format!("{context}, hero at ({x}, {y})"));
+                assert!(
+                    game.vision.cansee(x, y),
+                    "{context}: hero at ({x}, {y}) not in sight"
+                );
+                recalcs += 1;
+            }
+        }
+    }
+    assert!(recalcs > 1000, "only {recalcs} recalculations");
+}
+
+/// Sets property `prop`'s intrinsic to `on` on both sides.
+fn set_intrinsic(game: &mut Game, prop: u8, on: bool) {
+    // SAFETY: the oracle owns the C globals.
+    let u = unsafe { &mut *(&raw mut g::u) };
+    u.uprops[prop as usize].intrinsic = i64::from(on) as _;
+    game.hero.uprops[prop].intrinsic = i64::from(on);
+}
+
+/// A full redraw (docrt()) of a new game's first level matches C, with
+/// the hero on many spots, normally and while hallucinating (the display
+/// RNG), detecting monsters, blind and telepathic, and warned; the display
+/// RNG is left in the same state.
+fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusive<u64>) {
+    use nethack_rs::tables::ids::{BLINDED, DETECT_MONSTERS, HALLUC, TELEPAT, WARNING};
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    // SAFETY: the oracle owns the C globals.
+    unsafe { c::status_initialize(0) };
+    for seed in seeds {
+        let options = StartupOptions {
+            seed,
+            role: role.to_owned(),
+            race: String::new(),
+            gender: String::new(),
+            align: String::new(),
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut game = options.game();
+        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.init_artifacts();
+        game.status_initialize(false);
+        // SAFETY: as above.
+        unsafe { reset_c_game(&game) };
+        let context = format!("{role} seed {seed}");
+        // SAFETY: the game is set up as newgame() leaves it here.
+        let ((), draws) = oracle.call(|| unsafe {
+            c::u_init_misc();
+            c::l_nhcore_init();
+            c::reset_glyphmap(c::glyphmap_change_triggers_gm_newgame);
+            c::mklev();
+            c::u_on_upstairs();
+            c::vision_reset();
+            c::clear_glyph_buffer();
+        });
+        game.rng.start_trace();
+        game.u_init_misc();
+        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
+        game.reset_glyphmap(nethack_rs::display::GlyphmapTrigger::NewGame);
+        game.mklev(data_dir, None).expect("Rust mklev");
+        game.u_on_upstairs();
+        game.vision_reset();
+        game.clear_glyph_buffer();
+        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        // SAFETY: as above.
+        unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };
+        game.context.warnlevel = 1;
+
+        let start = game.hero.position;
+        let mut spots = vec![start];
+        for x in 1..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let cell = game.level.cell(Coord { x, y }).expect("on the map");
+                if cell.terrain >= Terrain::Door && (x * 7 + y) % 11 == 0 {
+                    spots.push(Coord { x, y });
+                }
+            }
+        }
+        let variants: [(&str, &[u8]); 5] = [
+            ("normal", &[]),
+            ("hallucinating", &[HALLUC]),
+            ("detecting monsters", &[DETECT_MONSTERS]),
+            ("blind and telepathic", &[BLINDED, TELEPAT]),
+            ("warned", &[WARNING]),
+        ];
+        for spot in spots {
+            place_hero(&mut game, spot.x, spot.y);
+            for (name, props) in variants {
+                for &p in props {
+                    set_intrinsic(&mut game, p, true);
+                }
+                // SAFETY: as above.
+                unsafe { c::docrt() };
+                game.docrt();
+                let ctx = format!("{context}, hero at {spot:?}, {name}");
+                assert_same_vision(&game, &ctx);
+                // SAFETY: as above.
+                let c_next = unsafe { c::rn2_on_display_rng(1_000_000) };
+                assert_eq!(
+                    c_next,
+                    game.rng.rn2_on_display_rng(1_000_000),
+                    "{ctx}: display RNG"
+                );
+                for &p in props {
+                    set_intrinsic(&mut game, p, false);
+                }
+            }
+
+            // Under water: only the water next to the hero shows.
+            // SAFETY: as above.
+            unsafe { (*(&raw mut g::u)).set_uinwater(1) };
+            game.hero.uinwater = true;
+            unsafe {
+                c::vision_recalc(0);
+                c::docrt();
+            }
+            game.vision_recalc(0);
+            game.docrt();
+            assert_same_vision(&game, &format!("{context}, hero at {spot:?}, under water"));
+            unsafe { (*(&raw mut g::u)).set_uinwater(0) };
+            game.hero.uinwater = false;
+            unsafe {
+                c::vision_recalc(0);
+                c::docrt();
+            }
+            game.vision_recalc(0);
+            game.docrt();
+
+            // Temporary glyphs: a beam, a flash and a tether that comes
+            // back, along the row through the hero.
+            let path: Vec<(i16, i16)> = (1..6)
+                .map(|d| (spot.x + d, spot.y))
+                .filter(|&(x, _)| x < COLNO as i16)
+                .collect();
+            let zap = nethack_rs::display::zapdir_to_glyph(1, 0, 1) as i16;
+            for (style, end) in [
+                (nethack_rs::display::DISP_BEAM, 0),
+                (nethack_rs::display::DISP_FLASH, 0),
+                (
+                    nethack_rs::display::DISP_TETHER,
+                    nethack_rs::display::BACKTRACK,
+                ),
+            ] {
+                // SAFETY: as above.
+                unsafe { c::tmp_at(style, zap) };
+                game.tmp_at(style, zap);
+                for &(x, y) in &path {
+                    unsafe { c::tmp_at(x, y) };
+                    game.tmp_at(x, y);
+                    assert_same_vision(&game, &format!("{context}, tmp_at {style} at ({x}, {y})"));
+                }
+                unsafe { c::tmp_at(nethack_rs::display::DISP_END, end) };
+                game.tmp_at(nethack_rs::display::DISP_END, end);
+                assert_same_vision(&game, &format!("{context}, tmp_at {style} ended"));
+            }
+        }
+    }
+}
+
+#[test]
+fn redraws_match_c() {
+    let mut oracle = Oracle::new();
+    redraw_matches(&mut oracle, "Arc", 1..=8);
+    redraw_matches(&mut oracle, "Val", 9..=12);
 }

@@ -145,6 +145,8 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             u8::from(*restoring)
         ),
         WindowEvent::MarkSynch => "\"shim_mark_synch\"".to_owned(),
+        WindowEvent::DelayOutput => "\"shim_delay_output\"".to_owned(),
+        WindowEvent::UpdateInventory => "\"shim_update_inventory\"".to_owned(),
         WindowEvent::InitNhWindows => "\"shim_init_nhwindows\"".to_owned(),
         WindowEvent::PlayerSelection => "\"shim_player_selection\"".to_owned(),
         WindowEvent::GetNhEvent => "\"shim_get_nh_event\"".to_owned(),

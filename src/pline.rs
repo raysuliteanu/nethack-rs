@@ -47,6 +47,16 @@ pub struct PlineState {
     /// messages, for the dumplog, in a ring.
     pub saved_plines: Vec<String>,
     pub saved_pline_index: usize,
+    /// C `a11y.msg_loc`: where the next message happens, for the
+    /// `accessiblemsg` option (off by default, so only kept).
+    pub msg_loc: crate::level::Coord,
+    /// C `program_state.in_impossible`.
+    pub in_impossible: bool,
+    /// C `ge.early_raw_messages`: messages shown before the game began.
+    pub early_raw_messages: i32,
+    /// C `gg.gamelog`: the major events of the game (`#chronicle`), each
+    /// with its `LL_*` flags and turn.
+    pub gamelog: Vec<(i64, i64, String)>,
 }
 
 /// C `BUFSZ - 1` truncation: the start and the last three characters,
@@ -115,8 +125,9 @@ impl Game {
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
     pub fn pline(&mut self, line: &str) {
-        // C's a11y location prefix (the `accessiblemsg` option) is not
-        // ported; it is off by default.
+        // C puts a11y.msg_loc's location in front for the `accessiblemsg`
+        // option, which is off by default, and always resets it.
+        self.pline_state.msg_loc = crate::level::Coord { x: 0, y: 0 };
         if line.is_empty() {
             return;
         }
@@ -155,8 +166,7 @@ impl Game {
         }
         self.putmesg(&line);
 
-        // C's execplinehandler() runs the sysconf MSGHANDLER, which the
-        // oracle's empty sysconf does not set.
+        self.execplinehandler(&line);
         self.iflags.last_msg = PLNMSG_UNKNOWN;
         self.pline_state.prevmsg = line;
         if msgtyp == MSGTYP_STOP {
@@ -164,6 +174,141 @@ impl Game {
             self.window.display_window(win, true);
         }
         self.pline_state.in_pline = false;
+    }
+
+    /// Sets where the next message happens: direction `dir` from the
+    /// hero.
+    /// C: pline.c:set_msg_dir()
+    pub fn set_msg_dir(&mut self, dir: usize) {
+        const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+        const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+        let mut loc = crate::level::Coord { x: 0, y: 0 };
+        // C: cmd.c:dirtocoord(), for a valid direction.
+        if dir < XDIR.len() {
+            loc = crate::level::Coord {
+                x: XDIR[dir],
+                y: YDIR[dir],
+            };
+        }
+        loc.x += self.hero.position.x;
+        loc.y += self.hero.position.y;
+        self.pline_state.msg_loc = loc;
+    }
+
+    /// Sets where the next message happens.
+    /// C: pline.c:set_msg_xy()
+    pub fn set_msg_xy(&mut self, x: i16, y: i16) {
+        self.pline_state.msg_loc = crate::level::Coord { x, y };
+    }
+
+    /// [`Game::pline`] for something in direction `dir`.
+    /// C: pline.c:pline_dir()
+    pub fn pline_dir(&mut self, dir: usize, line: &str) {
+        self.set_msg_dir(dir);
+        self.pline(line);
+    }
+
+    /// [`Game::pline`] for something at (`x`, `y`).
+    /// C: pline.c:pline_xy()
+    pub fn pline_xy(&mut self, x: i16, y: i16, line: &str) {
+        self.set_msg_xy(x, y);
+        self.pline(line);
+    }
+
+    /// [`Game::pline`] for something monster `mon` (the hero when `None`)
+    /// does.
+    /// C: pline.c:pline_mon()
+    pub fn pline_mon(&mut self, mon: Option<crate::game::MonsterId>, line: &str) {
+        match mon {
+            None => self.set_msg_xy(0, 0),
+            Some(m) => {
+                let mm = self.monsts.get(m);
+                let (x, y) = (mm.mx, mm.my);
+                self.set_msg_xy(x, y);
+            }
+        }
+        self.pline(line);
+    }
+
+    /// Shows `line` outside the windows, cut to `BUFSZ - 1`.
+    /// C: pline.c:raw_printf()
+    /// C: pline.c:vraw_printf()
+    pub fn raw_printf(&mut self, line: &str) {
+        let mut b = line.as_bytes().to_vec();
+        b.truncate(BUFSZ - 1);
+        let line = String::from_utf8_lossy(&b).into_owned();
+        self.window.raw_print(&line);
+        self.execplinehandler(&line);
+        if !self.program_state.beyond_savefile_load {
+            self.pline_state.early_raw_messages += 1;
+        }
+    }
+
+    /// Reports a should-not-happen condition to the player and goes on.
+    /// C also appends it to the paniclog file (Phase 10.3, `files.c`) and
+    /// may offer a crash report, which the oracle's sysconf does not set
+    /// up.
+    /// C: pline.c:impossible()
+    pub fn impossible(&mut self, s: &str) {
+        assert!(
+            !self.pline_state.in_impossible,
+            "impossible called impossible"
+        );
+        self.pline_state.in_impossible = true;
+        let mut b = s.as_bytes().to_vec();
+        b.truncate(BUFSZ - 1);
+        let pbuf = String::from_utf8_lossy(&b).into_owned();
+        self.urgent_pline(&pbuf);
+        let mut pbuf2 = "Program in disorder!".to_owned();
+        if self.program_state.something_worth_saving {
+            pbuf2.push_str("  (Saving and reloading may fix this problem.)");
+        }
+        self.pline(&pbuf2);
+        self.pline("Please report these messages to devteam@nethack.org.");
+        // C then names sysopt.support, which the oracle's sysconf leaves
+        // unset.
+        self.pline_state.in_impossible = false;
+    }
+
+    /// Reports a failed `nhassert()`.
+    /// C: pline.c:nhassert_failed()
+    pub fn nhassert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
+        let filename = filepath.rsplit(['/', '\\']).next().unwrap_or(filepath);
+        self.impossible(&format!(
+            "nhassert({expression}) failed in file '{filename}' at line {line}"
+        ));
+    }
+
+    /// Adds `s` to the game's chronicle with flags `glflags` at turn
+    /// `gltime`.
+    /// C: pline.c:gamelog_add()
+    pub fn gamelog_add(&mut self, glflags: i64, gltime: i64, s: &str) {
+        self.pline_state
+            .gamelog
+            .push((glflags, gltime, s.to_owned()));
+    }
+
+    /// Records a major event in the chronicle and the live log. The live
+    /// log file (C `livelog_add()`) is written only when sysconf's
+    /// LIVELOG asks for the event's type, which the oracle's does not.
+    /// C: pline.c:livelog_printf()
+    pub fn livelog_printf(&mut self, ll_type: i64, line: &str) {
+        let mut b = line.as_bytes().to_vec();
+        b.truncate(BUFSZ * 2 - 1);
+        let text = String::from_utf8_lossy(&b).into_owned();
+        self.gamelog_add(ll_type, self.moves, &text);
+    }
+
+    /// Runs sysconf's MSGHANDLER program on each message; the oracle's
+    /// empty sysconf names none, so there is nothing to run.
+    /// C: pline.c:execplinehandler()
+    fn execplinehandler(&self, _line: &str) {}
+
+    /// Forgets the dumplog's messages.
+    /// C: pline.c:dumplogfreemessages()
+    pub fn dumplogfreemessages(&mut self) {
+        self.pline_state.saved_plines.clear();
+        self.pline_state.saved_pline_index = 0;
     }
 
     /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
@@ -329,6 +474,38 @@ mod tests {
         // The dumplog skips suppressed messages.
         assert_eq!(game.pline_state.saved_pline_index, 3);
         assert_eq!(game.pline_state.saved_plines[2], "\"Hello!\"");
+    }
+
+    #[test]
+    fn impossible_reports_and_recovers() {
+        let (mut game, log) = game_with_port();
+        game.impossible("show_glyph:  bad glyph 99999 at <1,1>.");
+        game.program_state.something_worth_saving = true;
+        game.impossible("again");
+        let t = texts(&log);
+        assert_eq!(t[0].1, "show_glyph:  bad glyph 99999 at <1,1>.");
+        assert_eq!(t[1].1, "Program in disorder!");
+        assert_eq!(
+            t[2].1,
+            "Please report these messages to devteam@nethack.org."
+        );
+        assert_eq!(
+            t[4].1,
+            "Program in disorder!  (Saving and reloading may fix this problem.)"
+        );
+    }
+
+    #[test]
+    fn message_locations_reset_after_each_message() {
+        let (mut game, _log) = game_with_port();
+        game.hero.position = crate::level::Coord { x: 10, y: 5 };
+        game.set_msg_dir(2);
+        assert_eq!(
+            game.pline_state.msg_loc,
+            crate::level::Coord { x: 10, y: 4 }
+        );
+        game.pline("x");
+        assert_eq!(game.pline_state.msg_loc, crate::level::Coord { x: 0, y: 0 });
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::level::Coord;
 use crate::mondata::{FEMALE, NEUTRAL};
 use crate::objnam::an;
 use crate::tables::ids::*;
-use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS, GLYPH_TTYCHAR};
+use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::window::TextAttribute;
 
 /// C `what_is_a_location[]`.
@@ -115,7 +115,7 @@ impl Game {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
         let glyph = self.gbuf.rows[cc.y as usize][cc.x as usize].glyph;
         let sym = if looked {
-            GLYPH_TTYCHAR[glyph as usize]
+            self.map_glyphinfo(cc.x, cc.y, glyph, 0).ttychar
         } else {
             sym
         };

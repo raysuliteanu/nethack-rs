@@ -100,6 +100,26 @@ impl Game {
         }
     }
 
+    /// Redraws every segment of long worm `worm` but its head.
+    /// C: worm.c:see_wsegs()
+    pub fn see_wsegs(&mut self, worm: MonsterId) {
+        let wnum = self.monsts.get(worm).wormno as usize;
+        let segs = self.level.worms.segments[wnum].clone().unwrap_or_default();
+        // The head is the last segment.
+        for c in segs.iter().take(segs.len().saturating_sub(1)) {
+            self.newsym(c.x, c.y);
+        }
+    }
+
+    /// Whether the hero sees any segment of long worm `worm`.
+    /// C: worm.c:worm_known()
+    pub fn worm_known(&self, worm: MonsterId) -> bool {
+        let wnum = self.monsts.get(worm).wormno as usize;
+        self.level.worms.segments[wnum]
+            .as_ref()
+            .is_some_and(|segs| segs.iter().any(|c| self.vision.cansee(c.x, c.y)))
+    }
+
     /// The number of segments behind the head of long worm `mon`.
     /// C: worm.c:count_wsegs()
     pub fn count_wsegs(&self, mon: MonsterId) -> i32 {

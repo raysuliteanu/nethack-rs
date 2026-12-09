@@ -113,6 +113,9 @@ pub enum WindowEvent {
         id: WindowId,
         how: i32,
     },
+    /// `delay_output()` and `update_inventory()`, recorded by name only.
+    DelayOutput,
+    UpdateInventory,
     /// A key read by `nh_poskey()`.
     NhPoskey {
         value: u8,
@@ -251,6 +254,14 @@ pub trait WindowPort {
 
     /// Equivalent to `win_raw_print`: text shown outside the windows.
     fn raw_print(&mut self, text: &str);
+
+    /// Equivalent to `win_delay_output` (C `nh_delay_output()`): pauses
+    /// so an animation shows.
+    fn delay_output(&mut self);
+
+    /// Equivalent to `win_update_inventory`: refreshes a permanent
+    /// inventory window.
+    fn update_inventory(&mut self);
 }
 
 /// A window port that records output and supplies scripted input. Its
@@ -453,6 +464,14 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::RawPrint {
             text: text.to_owned(),
         });
+    }
+
+    fn delay_output(&mut self) {
+        self.record(WindowEvent::DelayOutput);
+    }
+
+    fn update_inventory(&mut self) {
+        self.record(WindowEvent::UpdateInventory);
     }
 }
 

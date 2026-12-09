@@ -86,6 +86,51 @@ const RUBOUTS: &[(u8, &[u8])] = &[
 ];
 
 impl Game {
+    /// Whether the hero can reach the floor: not engulfed or held, not
+    /// levitating (but on the Planes of Air and Water), able to lean down
+    /// from a steed, not hiding on the ceiling, and (with `check_pit`)
+    /// not at the edge of a known pit or hole.
+    /// C: engrave.c:can_reach_floor()
+    pub fn can_reach_floor(&self, check_pit: bool) -> bool {
+        use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
+        let you = &self.monsters[self.hero.umonnum as usize];
+        let on_planes = self.topology.is_named(self.hero.level, "air")
+            || self.topology.is_named(self.hero.level, "water");
+        if self.hero.uswallow
+            || self.hero.ustuck.is_some_and(|m| {
+                !you.sticks() && self.monsters[self.monsts.get(m).data as usize].attacktype(AT_HUGS)
+            })
+            || (self.levitation() && !on_planes)
+        {
+            return false;
+        }
+        if self.hero.usteed.is_some()
+            && self.hero.weapon_skills.0[P_RIDING as usize].skill < i16::from(P_BASIC)
+        {
+            return false;
+        }
+        if self.hero.uundetected && you.ceiling_hider() {
+            return false;
+        }
+        if self.flying() || you.size >= MZ_HUGE {
+            return true;
+        }
+        if check_pit && let Some(t) = self.t_at(self.hero.position) {
+            let trap = &self.level.traps[t];
+            let is_pit = trap.ttyp == crate::tables::ids::PIT as u8
+                || trap.ttyp == crate::tables::ids::SPIKED_PIT as u8;
+            let is_hole = trap.ttyp == crate::tables::ids::HOLE as u8
+                || trap.ttyp == crate::tables::ids::TRAPDOOR as u8;
+            // C: trap.c:uteetering_at_seen_pit(), uescaped_shaft()
+            let teetering =
+                is_pit && trap.seen && !(self.hero.utrap != 0 && self.hero.utraptype == 2);
+            if teetering || (is_hole && trap.seen) {
+                return false;
+            }
+        }
+        true
+    }
+
     /// The index in `Level::engravings` of the engraving at (`x`, `y`).
     /// C: engrave.c:engr_at()
     pub fn engr_at(&self, x: i16, y: i16) -> Option<usize> {

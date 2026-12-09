@@ -283,6 +283,38 @@ impl Game {
         items.into_iter().map(|l| l.obj).collect()
     }
 
+    /// How many objects (stacks, or with `quantity` items) container
+    /// `container` holds: all of them with `everything`, else the unpaid
+    /// ones (shops are Phase 8.6); with `nested`, inside its containers
+    /// too.
+    /// C: invent.c:count_contents()
+    pub fn count_contents(
+        &self,
+        container: ObjectId,
+        nested: bool,
+        quantity: bool,
+        everything: bool,
+        newdrop: bool,
+    ) -> i64 {
+        assert!(
+            everything || newdrop,
+            "counting unpaid contents in shops is Phase 8.6"
+        );
+        let mut count = 0;
+        let mut o = self.objs.get(container).cobj;
+        while let Some(otmp) = o {
+            let ob = self.objs.get(otmp);
+            if nested && ob.cobj.is_some() {
+                count += self.count_contents(otmp, nested, quantity, everything, newdrop);
+            }
+            if everything || ob.unpaid {
+                count += if quantity { ob.quan } else { 1 };
+            }
+            o = ob.nobj;
+        }
+        count
+    }
+
     /// The inventory heading for object class `let_`.
     /// C: invent.c:let_to_name()
     fn let_to_name(&self, let_: i8, unpaid: bool, showsym: bool) -> String {

@@ -1,0 +1,102 @@
+//! The glyph map and the symbols shown match C: after a new game's
+//! `reset_glyphmap()`, and on the Rogue level with its symbol set.
+
+use std::path::Path;
+
+use nethack_oracle::Oracle;
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
+use nethack_rs::display::GlyphmapTrigger;
+use nethack_rs::game::Game;
+use nethack_rs::startup::StartupOptions;
+use nethack_rs::symbols::{GraphicsSet, SYM_MAX};
+use nethack_rs::tables::ids::MAX_GLYPH;
+
+unsafe extern "C" {
+    /// `display.c`'s glyph map, which no header declares.
+    static glyphmap: [c::glyph_map_entry; MAX_GLYPH as usize];
+}
+
+fn assert_same_glyphmap(game: &Game, context: &str) {
+    // SAFETY: the oracle owns the C globals.
+    unsafe {
+        let gs = &*(&raw const g::gs);
+        for i in 0..SYM_MAX {
+            assert_eq!(
+                gs.showsyms[i], game.symbols.showsyms[i],
+                "{context}: showsyms[{i}]"
+            );
+        }
+        let map = &*(&raw const glyphmap);
+        for glyph in 0..MAX_GLYPH as usize {
+            let (cm, rm) = (&map[glyph], &game.glyphmap[glyph]);
+            assert_eq!(
+                cm.glyphflags, rm.glyphflags,
+                "{context}: glyph {glyph} flags"
+            );
+            assert_eq!(
+                cm.sym.symidx,
+                i32::from(rm.symidx),
+                "{context}: glyph {glyph} symidx"
+            );
+            assert_eq!(
+                cm.sym.color,
+                i32::from(rm.color),
+                "{context}: glyph {glyph} color"
+            );
+        }
+    }
+}
+
+#[test]
+fn glyphmap_matches_c() {
+    let mut oracle = Oracle::new();
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    for seed in 1..=5 {
+        let options = StartupOptions {
+            seed,
+            ..StartupOptions::default()
+        };
+        oracle.newgame(&options);
+        let mut game = options.game();
+        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        let context = format!("seed {seed}");
+        // SAFETY: as above.
+        unsafe {
+            (*(&raw mut g::iflags)).wc_color = game.iflags.wc_color.into();
+            c::init_symbols();
+            c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
+            c::reset_glyphmap(c::glyphmap_change_triggers_gm_newgame);
+        }
+        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
+        game.reset_glyphmap(GlyphmapTrigger::NewGame);
+        assert_same_glyphmap(&game, &format!("{context}, level 1"));
+
+        // The Rogue level: its symbols, and no color.
+        let rogue = game.topology.named_levels["rogue"];
+        game.hero.level = rogue;
+        // SAFETY: as above.
+        unsafe {
+            let u = &mut *(&raw mut g::u);
+            u.uz.dnum = rogue.dungeon;
+            u.uz.dlevel = rogue.level;
+            c::assign_graphics(1);
+            c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
+        }
+        game.assign_graphics(GraphicsSet::Rogue);
+        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
+        assert_same_glyphmap(&game, &format!("{context}, Rogue level"));
+
+        // And back.
+        game.hero.level.level = 1;
+        // SAFETY: as above.
+        unsafe {
+            (*(&raw mut g::u)).uz.dlevel = 1;
+            c::assign_graphics(0);
+            c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
+        }
+        game.assign_graphics(GraphicsSet::Primary);
+        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
+        assert_same_glyphmap(&game, &format!("{context}, back on level 1"));
+    }
+}

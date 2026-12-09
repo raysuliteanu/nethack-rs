@@ -6,6 +6,9 @@ use crate::game::Game;
 /// C `MD_PAD_RUMORS`: the line length rumors, epitaphs and engravings are
 /// padded to.
 pub const MD_PAD_RUMORS: usize = 60;
+/// C `MD_PAD_BOGONS`: the line length hallucinatory monster names are
+/// padded to.
+pub const MD_PAD_BOGONS: usize = 20;
 /// C `BUFSZ`, the line buffer `get_rnd_text()` reads with.
 const BUFSZ: usize = 256;
 
@@ -15,6 +18,7 @@ fn default_content(name: &str) -> &'static str {
     match name {
         "epitaph" => "No matter where I went, here I am.",
         "engrave" => "No matter where you go, there you are.",
+        "bogusmon" => "grue",
         _ => panic!("no makedefs random-access file named {name}"),
     }
 }
@@ -204,7 +208,7 @@ pub fn rumors_file(tru: &[u8], fal: &[u8]) -> Vec<u8> {
 impl Game {
     /// A data file built from `dat/` as `makedefs` builds it, read once and
     /// kept.
-    fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
+    pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
         if let Some(file) = self.data_files.get(name) {
             return file.clone();
         }
@@ -216,7 +220,12 @@ impl Game {
         let file = if name == "rumors" {
             rumors_file(&read("rumors.tru"), &read("rumors.fal"))
         } else {
-            rnd_access_file(name, &read(&format!("{name}.txt")), MD_PAD_RUMORS)
+            let pad = if name == "bogusmon" {
+                MD_PAD_BOGONS
+            } else {
+                MD_PAD_RUMORS
+            };
+            rnd_access_file(name, &read(&format!("{name}.txt")), pad)
         };
         let file = std::rc::Rc::new(file);
         self.data_files.insert(name.to_owned(), file.clone());
