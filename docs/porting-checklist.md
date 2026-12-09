@@ -131,7 +131,7 @@ the linked phase before starting an item.
 - [x] 6.4 `botl.c`
 - [x] 6.5 `windows.c` and `getpos.c`
 - [x] 6.6 `objnam.c` text
-- [ ] 6.exit Replay matches for look (`:`, `;`) and inventory (`i`) scripts, every role (moving is 7.1) (awaiting x86-64 CI)
+- [x] 6.exit Replay matches for look (`:`, `;`) and inventory (`i`) scripts, every role (moving is 7.1)
 
 ## [Phase 7: The move loop and the hero's actions](porting-plan.md#phase-7-the-move-loop-and-the-heros-actions)
 
