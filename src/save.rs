@@ -53,7 +53,7 @@ impl Game {
 
     /// Whether timer `timer` belongs to the current level.
     /// C: timeout.c:timer_is_local()
-    fn timer_is_local(&self, timer: &crate::timeout::Timer) -> bool {
+    pub(crate) fn timer_is_local(&self, timer: &crate::timeout::Timer) -> bool {
         match (timer.kind, timer.arg) {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
@@ -66,7 +66,7 @@ impl Game {
     /// Whether object `obj` is on the current level: on the floor, buried,
     /// or held there.
     /// C: timeout.c:obj_is_local()
-    fn obj_is_local(&self, obj: ObjectId) -> bool {
+    pub(crate) fn obj_is_local(&self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         match o.where_ {
             OBJ_FLOOR | OBJ_BURIED => true,
@@ -80,7 +80,7 @@ impl Game {
     /// Whether monster `mon` is on the current level rather than migrating
     /// or following the hero.
     /// C: timeout.c:mon_is_local()
-    fn mon_is_local(&self, mon: MonsterId) -> bool {
+    pub(crate) fn mon_is_local(&self, mon: MonsterId) -> bool {
         !self.monsts.nmon_chain(self.migrating_mons).contains(&mon)
             && !self.monsts.nmon_chain(self.mydogs).contains(&mon)
     }
@@ -138,6 +138,133 @@ impl Game {
         }
         if let Some(&last) = kept.last() {
             self.objs.get_mut(last).nobj = None;
+        }
+    }
+}
+
+/// A level the hero has left, kept as C keeps it in its level file: the
+/// level, its timers and light sources, the turn it was left on, the
+/// hero's trail on it, and its arrival areas.
+#[derive(Clone, Debug)]
+pub struct SavedLevel {
+    pub level: crate::level::Level,
+    pub timers: Vec<crate::timeout::Timer>,
+    pub lights: Vec<crate::light::LightSource>,
+    /// C `svm.moves` when it was saved (read back into `svo.omoves`).
+    pub omoves: i64,
+    pub utrack: Vec<crate::level::Coord>,
+    pub utcnt: i32,
+    pub utpnt: i32,
+    pub updest: crate::sp_lev::DestArea,
+    pub dndest: crate::sp_lev::DestArea,
+    pub billobjs: Option<ObjectId>,
+}
+
+impl Game {
+    /// Keeps the current level as C `savelev()` writes it and then frees
+    /// it (`WRITING | FREEING`), so that `getlev()` can bring it back.
+    /// The objects and monsters stay in their stores.
+    /// C: save.c:savelev()
+    /// C: save.c:savelev_core()
+    /// C: track.c:save_track()
+    pub fn savelev_keep(&mut self) {
+        let ledger = self.topology.ledger_no(self.hero.level);
+        // C purges dead monsters and deleted objects first.
+        assert!(self.iflags.purge_monsters == 0, "dmonsfree() is Phase 8.1");
+        assert_eq!(
+            self.level.stasis_until, 0,
+            "wands of stasis are Phase 7.4.4"
+        );
+        // Timers and light sources local to the level, in list order.
+        let timers = std::mem::take(&mut self.timers);
+        let (local, global): (Vec<_>, Vec<_>) =
+            timers.into_iter().partition(|t| self.timer_is_local(t));
+        self.timers = global;
+        let lights = std::mem::take(&mut self.lights);
+        let (local_lights, global_lights): (Vec<_>, Vec<_>) =
+            lights.into_iter().partition(|l| match l.id {
+                crate::light::LightId::Object(o) => self.obj_is_local(o),
+                crate::light::LightId::Monster(m) => self.mon_is_local(m),
+            });
+        self.lights = global_lights;
+        let utcnt = self.utcnt;
+        let saved = SavedLevel {
+            level: std::mem::take(&mut self.level),
+            timers: local,
+            lights: local_lights,
+            omoves: self.moves,
+            utrack: self.utrack[..utcnt as usize].to_vec(),
+            utcnt,
+            utpnt: self.utpnt,
+            updest: std::mem::take(&mut self.updest),
+            dndest: std::mem::take(&mut self.dndest),
+            billobjs: self.billobjs.take(),
+        };
+        self.saved_levels.insert(ledger, saved);
+        // C: release_data() in save_track().
+        self.initrack();
+    }
+
+    /// Brings back the level at ledger `ledger` as C `getlev()` reads its
+    /// level file. Reading reverses the lists C rebuilds by prepending:
+    /// the stairs, traps, engravings, shop damage and light sources; and
+    /// each spot's pile is rebuilt from the floor list.
+    /// C: restore.c:getlev()
+    /// C: restore.c:find_lev_obj()
+    /// C: track.c:rest_track()
+    pub fn getlev(&mut self, ledger: i32) {
+        let saved = self
+            .saved_levels
+            .remove(&ledger)
+            .expect("goto_level: returning to a level not kept");
+        self.level = saved.level;
+        let elapsed = self.moves - saved.omoves;
+        self.level.stairs.reverse();
+        self.updest = saved.updest;
+        self.dndest = saved.dndest;
+        // C: restore_timers() inserts each timer in saved order.
+        for timer in saved.timers {
+            self.insert_timer(timer);
+        }
+        for light in saved.lights {
+            self.lights.insert(0, light);
+        }
+        assert!(
+            self.level.monlist.is_none(),
+            "restoring monsters is Phase 8"
+        );
+        self.level.traps.reverse();
+        // C: find_lev_obj() places the floor objects again in list order.
+        let objs = self.objs.nobj_chain(self.level.objlist);
+        self.level.obj_at.iter_mut().for_each(|o| *o = None);
+        self.level.objlist = None;
+        for &o in objs.iter().rev() {
+            self.objs.get_mut(o).where_ = crate::obj::OBJ_FREE;
+            self.objs.get_mut(o).nobj = None;
+        }
+        // C reverses the chain, then places each object from the old
+        // tail end, which puts them back in order.
+        for &o in objs.iter().rev() {
+            let (x, y) = (self.objs.get(o).ox, self.objs.get(o).oy);
+            self.place_object(o, x, y);
+        }
+        self.billobjs = saved.billobjs;
+        self.level.engravings.reverse();
+        self.level.damagelist.reverse();
+        // C: rest_regions() ages the regions by the time away.
+        for region in &mut self.level.regions {
+            if region.ttl >= 0 {
+                region.ttl = if region.ttl > elapsed {
+                    region.ttl - elapsed
+                } else {
+                    0
+                };
+            }
+        }
+        self.utcnt = saved.utcnt;
+        self.utpnt = saved.utpnt;
+        for (i, c) in saved.utrack.into_iter().enumerate() {
+            self.utrack[i] = c;
         }
     }
 }

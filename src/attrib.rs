@@ -848,6 +848,48 @@ impl Game {
     }
 }
 
+impl Game {
+    /// Adds `exper` experience points and `rexp` more score.
+    /// C: exper.c:more_experienced()
+    pub fn more_experienced(&mut self, exper: i32, rexp: i32) {
+        let oldexp = self.hero.uexp;
+        let oldrexp = self.hero.urexp;
+        let rexpincr = 4 * i64::from(exper) + i64::from(rexp);
+        // Cap experience and score on wraparound.
+        let newexp = oldexp.checked_add(i64::from(exper)).unwrap_or(i64::MAX);
+        let newrexp = oldrexp.checked_add(rexpincr).unwrap_or(i64::MAX);
+        if newexp != oldexp {
+            self.hero.uexp = newexp;
+            if self.flags.showexp {
+                self.disp.botl = true;
+            }
+            // A percentage highlight rule may depend on the points.
+            if !self.disp.botl && self.exp_percent_changing() {
+                self.disp.botl = true;
+            }
+        }
+        if newrexp != oldrexp {
+            self.hero.urexp = newrexp;
+        }
+        let threshold = if self.urole.mnum == PM_WIZARD {
+            1000
+        } else {
+            2000
+        };
+        if self.hero.urexp >= threshold {
+            self.flags.beginner = false;
+        }
+    }
+
+    /// Gains a level if the experience is enough.
+    /// C: exper.c:newexplevel()
+    pub fn newexplevel(&mut self) {
+        if (self.hero.ulevel as usize) < MAXULEV && self.hero.uexp >= newuexp(self.hero.ulevel) {
+            panic!("pluslvl() is Phase 7.5");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

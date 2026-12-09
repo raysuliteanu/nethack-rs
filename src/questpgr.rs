@@ -72,7 +72,7 @@ impl Game {
 
     /// Shows each line of `msg` as a message.
     /// C: questpgr.c:deliver_by_pline()
-    fn deliver_by_pline(&mut self, msg: &str) {
+    pub(crate) fn deliver_by_pline(&mut self, msg: &str) {
         for line in text_lines(msg) {
             let out = self.convert_line(line);
             self.pline(&out);

@@ -78,7 +78,7 @@ impl Game {
     /// C: do.c:currentlevel_rewrite()
     /// C: save.c:savestateinlock()
     /// C: save.c:save_msghistory()
-    fn save_currentstate(&mut self) {
+    pub(crate) fn save_currentstate(&mut self) {
         if self.flags.ins_chkpt {
             // C: currentlevel_rewrite() flushes output before writing.
             self.window.mark_synch();
@@ -775,4 +775,12 @@ pub struct LoopState {
     /// and when.
     pub bldrpush_oid: u32,
     pub bldrpushtime: i64,
+    /// C `gt.travelmap`: the spots travel has passed this time.
+    pub travelmap: Option<Vec<bool>>,
+    /// C `ga.at_ladder`: the level change is by a ladder.
+    pub at_ladder: bool,
+    /// C `gd.dfr_pre_msg`, `gd.dfr_post_msg`: messages around a deferred
+    /// level change.
+    pub dfr_pre_msg: Option<String>,
+    pub dfr_post_msg: Option<String>,
 }

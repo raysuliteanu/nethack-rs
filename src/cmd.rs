@@ -527,7 +527,7 @@ impl Game {
 
     /// Sets the direction of a movement command, and how it moves.
     /// C: cmd.c:set_move_cmd()
-    fn set_move_cmd(&mut self, dir: usize, run: u32) {
+    pub(crate) fn set_move_cmd(&mut self, dir: usize, run: u32) {
         self.hero.dz = i32::from(ZDIR[dir]);
         self.hero.dx = i32::from(XDIR[dir]);
         self.hero.dy = i32::from(YDIR[dir]);
@@ -552,6 +552,58 @@ impl Game {
         });
         self.ml.occtxt = Some(txt);
         self.ml.occtime = 0;
+    }
+
+    /// The `_` command: travel to a spot picked with the cursor.
+    /// C: cmd.c:dotravel()
+    fn dotravel(&mut self) -> i32 {
+        let mut cc = self.iflags.travelcc;
+        if cc.x == 0 && cc.y == 0 {
+            // No cached destination: start from the hero's spot.
+            cc = self.hero.position;
+        }
+        self.iflags.getloc_travelmode = true;
+        if self.iflags.menu_requested {
+            panic!("travel with a menu (getpos_menu()) is not ported yet");
+        }
+        self.pline("Where do you want to travel to?");
+        if self.getpos(&mut cc, true, Some("the desired destination")) < 0 {
+            // ESC.
+            self.iflags.getloc_travelmode = false;
+            return ECMD_CANCEL;
+        }
+        self.iflags.travelcc = cc;
+        self.hero.tx = cc.x;
+        self.hero.ty = cc.y;
+        self.dotravel_target()
+    }
+
+    /// Travels to `iflags.travelcc`.
+    /// C: cmd.c:dotravel_target()
+    fn dotravel_target(&mut self) -> i32 {
+        let cc = self.iflags.travelcc;
+        if !crate::teleport::isok(cc.x, cc.y) {
+            // <0,0>, set when travel reaches its destination.
+            self.pline("No travel destination set.");
+            return ECMD_OK;
+        } else if self.u_at(cc.x, cc.y) {
+            self.you("are already here.");
+            self.iflags.travelcc = crate::level::Coord { x: 0, y: 0 };
+            return ECMD_OK;
+        }
+        self.iflags.getloc_travelmode = false;
+        self.context.travel = true;
+        self.context.travel1 = true;
+        self.context.run = 8;
+        self.context.nopick = true;
+        self.domove_attempting |= DOMOVE_RUSH;
+        if self.multi == 0 {
+            self.multi = crate::level::COLNO.max(crate::level::ROWNO) as i32;
+        }
+        self.hero.last_str_turn = 0;
+        self.context.mv = true;
+        self.domove();
+        ECMD_TIME
     }
 
     /// The `m` prefix: the next command asks with a menu, or a move
@@ -622,6 +674,9 @@ impl Game {
             }
         }
         match name {
+            "travel" => self.dotravel(),
+            "down" => self.dodown(),
+            "up" => self.doup(),
             "search" => self.dosearch(),
             "wait" => self.donull(),
             "rush" => self.do_rush(),
@@ -762,6 +817,9 @@ impl Game {
 pub const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
 pub const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
 pub const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
+/// C `DIR_DOWN`, `DIR_UP`.
+pub const DIR_DOWN: usize = 8;
+pub const DIR_UP: usize = 9;
 /// C `N_DIRS`: the eight compass directions.
 pub const N_DIRS: usize = 8;
 

@@ -112,8 +112,13 @@ look-sweep count="20":
 # Replay the monster-free scripts that move the hero (Phase 7.1) for every
 # valid role, race, gender and alignment, seeds 1 through `count`: no
 # starting pet, and no monster made from the start of newgame().
+# travel-stairs.keys explores by travel, then takes the stairs down and back
+# up where it found them (seeds 6, 7, 16, 17 and 31 among the first 40).
 move-sweep count="20":
-    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/walk.keys $(seq 1 {{count}})
+    for script in walk run travel-stairs; do \
+        ./scripts/replay-sweep.sh --options pettype:none --no-monsters \
+            "oracle/scripts/$script.keys" $(seq 1 {{count}}) || exit 1; \
+    done
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

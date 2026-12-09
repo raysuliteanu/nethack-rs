@@ -212,6 +212,26 @@ trace, then the state lines.
 A new game is not ported yet (Phase 5), so the driver runs nothing and the
 comparison stops at C's first draw, in `init_objects()`.
 
+### Monster-free replays (Phase 7)
+
+Phase 7's replays move the hero before monster movement is ported (Phase
+8), so they run with no monsters at all. `compare-replay.sh --no-monsters`
+sets `NETHACK_ORACLE_NO_MONSTERS`, and the shim oracle turns on
+`iflags.debug_mongen` when the game calls `player_selection()`, just
+before `newgame()`; the Rust driver sets the same flag from
+`--no-monsters`. `--options O` adds O to `NETHACKOPTIONS` on both sides
+(`NETHACK_ORACLE_OPTIONS`); the scenarios use `pettype:none`.
+
+This is a test-only state: no real game can reach it. The plan called for
+wizard-mode setup, but `debug_mongen` can only be set inside a running
+wizard-mode game (the option parser refuses it at startup), and by then
+level 1 has its monsters. With the flag on from the start, `makemon()`
+returns at once, so level 1 is built without its monsters and its RNG
+draws differ from a normal game's. Both sides take the same path, so the
+comparison still covers every draw; it is not an RNG reset boundary.
+Remove the switch when Phase 8 ports monster movement and the move
+replays can run with monsters.
+
 ## Level comparison
 
 `just level-compare [SEEDS...]` compares level 1 of a new game.

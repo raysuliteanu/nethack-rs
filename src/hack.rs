@@ -306,7 +306,7 @@ impl Game {
             self.context.travel1 = false;
             self.context.mv = false;
         }
-        // C frees the travel map, which travel (not ported yet) makes.
+        self.ml.travelmap = None;
         if self.multi > 0 {
             self.multi = 0;
         }
@@ -910,7 +910,10 @@ impl Game {
     /// C: hack.c:domove_core()
     fn domove_core(&mut self) {
         if self.context.travel {
-            panic!("travel (findtravelpath()) is not ported yet");
+            if !self.findtravelpath(TRAVP_TRAVEL) {
+                self.findtravelpath(TRAVP_GUESS);
+            }
+            self.context.travel1 = false;
         }
         if self.carrying_too_much() {
             return;
@@ -1220,7 +1223,7 @@ impl Game {
 
     /// Checks entering and leaving regions; false if a region refuses.
     /// C: region.c:in_out_region()
-    fn in_out_region(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn in_out_region(&mut self, x: i16, y: i16) -> bool {
         for region in &self.level.regions {
             if region.attach_2_u {
                 continue;
@@ -1842,5 +1845,299 @@ impl Game {
         self.newsym(x, y);
         self.place_object(obj, ox, oy);
         self.newsym(ox, oy);
+    }
+}
+
+/// C `findtravelpath()` modes (`hack.c`).
+const TRAVP_TRAVEL: i32 = 0;
+const TRAVP_GUESS: i32 = 1;
+const TRAVP_VALID: i32 = 2;
+
+/// C `dirs_ord[]` (`decl.c`): the order travel tries directions in.
+const DIRS_ORD: [usize; 8] = [0, 2, 4, 6, 1, 3, 5, 7];
+
+impl Game {
+    /// Whether the hero could stand at (`x`, `y`).
+    /// C: teleport.c:goodpos(), for the hero with no flags.
+    fn u_goodpos(&mut self, x: i16, y: i16) -> bool {
+        if !crate::teleport::isok(x, y) {
+            return false;
+        }
+        if self.m_at(x, y).is_some() {
+            return false;
+        }
+        let you = self.monsters[self.hero.umonnum as usize];
+        let uz = self.hero.level;
+        if self.is_pool(x, y) {
+            return self.swimming()
+                || self.u_amphibious()
+                || (!self.topology.is_named(uz, "water")
+                    && !self.is_waterwall(x, y)
+                    && (self.levitation() || self.flying() || self.wwalking()));
+        } else if you.symbol == crate::tables::ids::S_EEL {
+            panic!("an eel hero's goodpos() is Phase 9.3");
+        } else if self.is_lava(x, y) {
+            let fire = self.hero.uprops[crate::tables::ids::FIRE_RES];
+            return self.levitation()
+                || self.flying()
+                || ((fire.intrinsic != 0 || fire.extrinsic != 0)
+                    && self.wwalking()
+                    && self
+                        .uworn
+                        .uarmf
+                        .is_some_and(|o| self.objs.get(o).oerodeproof))
+                || (self.upolyd() && you.likes_lava());
+        }
+        if you.passes_walls() && self.may_passwall(x, y) {
+            return true;
+        }
+        if you.amorphous() && self.closed_door(x, y) {
+            return true;
+        }
+        if !self.accessible(x, y) {
+            return false;
+        }
+        // Boulders block most creatures.
+        !(self.sobj_at(crate::tables::ids::BOULDER, x, y) && !you.throws_rocks())
+    }
+
+    /// Whether the hero may step diagonally (or straight) to (`x`, `y`)
+    /// next to it, for travel.
+    /// C: hack.c:crawl_destination()
+    fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
+        if !self.u_goodpos(x, y) {
+            return false;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        // Orthogonal movement is unrestricted when the spot is fine.
+        if x == ux || y == uy {
+            return true;
+        }
+        if self.hero.umonnum == crate::tables::ids::PM_GRID_BUG {
+            return false;
+        }
+        if self.u_passes_walls() {
+            return true;
+        }
+        if self.terrain_at(x, y) == Terrain::Door
+            && (!self.doorless_door(x, y) || self.block_door(x, y))
+        {
+            return false;
+        }
+        let you = self.hero.umonnum;
+        !(self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy) && self.u_cant_squeeze_thru() != 0)
+    }
+
+    /// Finds the first step of a shortest path from the hero to the
+    /// travel destination (`u.tx`, `u.ty`), searching back from the
+    /// destination; with `TRAVP_GUESS`, toward the closest spot the hero
+    /// knows of. True if a path was found.
+    /// C: hack.c:findtravelpath()
+    fn findtravelpath(&mut self, mode: i32) -> bool {
+        use crate::level::{COLNO, ROWNO};
+        if self.ml.travelmap.is_none() {
+            self.ml.travelmap = Some(vec![false; COLNO * ROWNO]);
+        }
+        let (hux, huy) = (self.hero.position.x, self.hero.position.y);
+        let (utx, uty) = (self.hero.tx, self.hero.ty);
+        // Travel to a reachable spot next to the hero uses normal moves.
+        if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
+            && self.context.travel1
+            && crate::hacklib::dist2(hux, huy, utx, uty) <= 2
+            && self.crawl_destination(utx, uty)
+        {
+            self.end_running(false);
+            if self.test_move(hux, huy, utx - hux, uty - huy, TEST_MOVE) {
+                if mode == TRAVP_TRAVEL {
+                    self.hero.dx = i32::from(utx - hux);
+                    self.hero.dy = i32::from(uty - huy);
+                    self.nomul(0);
+                    self.iflags.travelcc = crate::level::Coord { x: 0, y: 0 };
+                }
+                return true;
+            }
+            if mode == TRAVP_TRAVEL {
+                self.context.run = 8;
+            }
+        }
+        if utx == hux && uty == huy {
+            // found:
+            self.hero.dx = 0;
+            self.hero.dy = 0;
+            self.nomul(0);
+            return false;
+        }
+        let mut mode = mode;
+        // Guessing first finds the "obvious" goal: the known spot nearest
+        // the target.
+        let (mut tx, mut ty, mut ux, mut uy) = if mode == TRAVP_GUESS || mode == TRAVP_VALID {
+            (hux, huy, utx, uty)
+        } else {
+            (utx, uty, hux, huy)
+        };
+        let idx = |x: i16, y: i16| x as usize * ROWNO + y as usize;
+        let mut travel = vec![0i32; COLNO * ROWNO];
+        loop {
+            // noguess:
+            travel.iter_mut().for_each(|t| *t = 0);
+            let mut steps: [Vec<(i16, i16)>; 2] = [vec![(tx, ty)], Vec::new()];
+            let mut set = 0;
+            let mut radius = 1;
+            while !steps[set].is_empty() {
+                let mut next = Vec::new();
+                let current = std::mem::take(&mut steps[set]);
+                for &(x, y) in &current {
+                    let dirmax = if self.hero.umonnum == crate::tables::ids::PM_GRID_BUG {
+                        4
+                    } else {
+                        8
+                    };
+                    let mut alreadyrepeated = false;
+                    for &d in DIRS_ORD.iter().take(dirmax) {
+                        let nx = x + i16::from(crate::cmd::XDIR[d]);
+                        let ny = y + i16::from(crate::cmd::YDIR[d]);
+                        // Guessing leaves out spots that would never be
+                        // picked as a guess, so travel doesn't dither.
+                        if !crate::teleport::isok(nx, ny)
+                            || (mode == TRAVP_GUESS && !self.vision.couldsee(nx, ny))
+                        {
+                            continue;
+                        }
+                        if (!self.u_passes_walls() && self.closed_door(x, y))
+                            || (self.sobj_at(crate::tables::ids::BOULDER, x, y)
+                                && !self.could_move_onto_boulder(x, y))
+                            || self.test_move(x, y, nx - x, ny - y, TEST_TRAP)
+                        {
+                            // Closed doors and boulders usually delay, so
+                            // prefer another path.
+                            if travel[idx(x, y)] > radius - 3 {
+                                if !alreadyrepeated {
+                                    next.push((x, y));
+                                    alreadyrepeated = true;
+                                }
+                                continue;
+                            }
+                        }
+                        if self.test_move(x, y, nx - x, ny - y, TEST_TRAV)
+                            && (self.level.seenv(crate::level::Coord { x: nx, y: ny }) != 0
+                                || (!self.blind() && self.vision.couldsee(nx, ny)))
+                        {
+                            if nx == ux && ny == uy {
+                                if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
+                                    let visited =
+                                        self.ml.travelmap.as_ref().is_some_and(|m| m[idx(x, y)]);
+                                    self.hero.dx = i32::from(x - ux);
+                                    self.hero.dy = i32::from(y - uy);
+                                    if mode == TRAVP_TRAVEL
+                                        && ((x == self.hero.tx && y == self.hero.ty) || visited)
+                                    {
+                                        self.nomul(0);
+                                        // Reset run so domove's run checks
+                                        // work.
+                                        self.context.run = 8;
+                                        if visited {
+                                            self.you("stop, unsure which way to go.");
+                                        } else {
+                                            self.iflags.travelcc =
+                                                crate::level::Coord { x: 0, y: 0 };
+                                        }
+                                    }
+                                    let (px, py) = (self.hero.position.x, self.hero.position.y);
+                                    if let Some(map) = self.ml.travelmap.as_mut() {
+                                        map[idx(px, py)] = true;
+                                    }
+                                    return true;
+                                }
+                            } else if travel[idx(nx, ny)] == 0 {
+                                next.push((nx, ny));
+                                travel[idx(nx, ny)] = radius;
+                            }
+                        }
+                    }
+                }
+                steps[1 - set] = next;
+                set = 1 - set;
+                radius += 1;
+            }
+            // Guessing: go to the best spot in the travel matrix.
+            if mode == TRAVP_GUESS {
+                let (mut px, mut py) = (tx, ty);
+                let mut dist = crate::hacklib::distmin(ux, uy, tx, ty);
+                let mut d2 = crate::hacklib::dist2(ux, uy, tx, ty);
+                let mut ptrav = (COLNO * ROWNO) as i32;
+                for gx in 1..COLNO as i16 {
+                    for gy in 0..ROWNO as i16 {
+                        let ctrav = travel[idx(gx, gy)];
+                        if self.vision.couldsee(gx, gy) && ctrav > 0 {
+                            let nxtdist = crate::hacklib::distmin(ux, uy, gx, gy);
+                            if nxtdist == dist && ctrav < ptrav {
+                                let nd2 = crate::hacklib::dist2(ux, uy, gx, gy);
+                                if nd2 < d2 {
+                                    // Prefer a non-zigzag path.
+                                    px = gx;
+                                    py = gy;
+                                    d2 = nd2;
+                                    ptrav = ctrav;
+                                }
+                            } else if nxtdist < dist {
+                                px = gx;
+                                py = gy;
+                                dist = nxtdist;
+                                d2 = crate::hacklib::dist2(ux, uy, gx, gy);
+                                ptrav = ctrav;
+                            }
+                        }
+                    }
+                }
+                if self.u_at(px, py) {
+                    // No guesses: just go in the general direction.
+                    let (hx, hy) = (self.hero.position.x, self.hero.position.y);
+                    self.hero.dx = i32::from((self.hero.tx - hx).signum());
+                    self.hero.dy = i32::from((self.hero.ty - hy).signum());
+                    let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+                    if self.test_move(hx, hy, dx, dy, TEST_MOVE) {
+                        if let Some(map) = self.ml.travelmap.as_mut() {
+                            map[idx(hx, hy)] = true;
+                        }
+                        return true;
+                    }
+                    // found:
+                    self.hero.dx = 0;
+                    self.hero.dy = 0;
+                    self.nomul(0);
+                    return false;
+                }
+                tx = px;
+                ty = py;
+                ux = self.hero.position.x;
+                uy = self.hero.position.y;
+                mode = TRAVP_TRAVEL;
+                continue;
+            }
+            return false;
+        }
+    }
+
+    /// Whether travel could reach (`x`, `y`).
+    /// C: hack.c:is_valid_travelpt()
+    pub fn is_valid_travelpt(&mut self, x: i16, y: i16) -> bool {
+        let (tx, ty) = (self.hero.tx, self.hero.ty);
+        let glyph = self.glyph_at(x, y);
+        if self.u_at(x, y) {
+            return true;
+        }
+        if crate::teleport::isok(x, y)
+            && crate::display::glyph_is_cmap(glyph)
+            && crate::display::glyph_to_cmap(glyph) == crate::tables::ids::S_stone
+            && self.level.seenv(crate::level::Coord { x, y }) == 0
+        {
+            return false;
+        }
+        self.hero.tx = x;
+        self.hero.ty = y;
+        let ret = self.findtravelpath(TRAVP_VALID);
+        self.hero.tx = tx;
+        self.hero.ty = ty;
+        ret
     }
 }

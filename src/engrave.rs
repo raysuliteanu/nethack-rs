@@ -285,3 +285,149 @@ impl Game {
         }
     }
 }
+
+impl Game {
+    /// Tells the hero about an engraving at (`x`, `y`), and reads it.
+    /// C: engrave.c:read_engr_at()
+    pub fn read_engr_at(&mut self, x: i16, y: i16) {
+        let Some(ep) = self.engr_at(x, y) else {
+            return;
+        };
+        if self.level.engravings[ep].actual.is_empty() {
+            return;
+        }
+        let eloc = self.surface(x, y);
+        let blind = self.blind();
+        let mut sensed = false;
+        match self.level.engravings[ep].kind {
+            DUST => {
+                if !blind {
+                    sensed = true;
+                    let what = if self.is_ice(x, y) { "frost" } else { "dust" };
+                    self.pline(&format!("Something is written here in the {what}."));
+                }
+            }
+            ENGRAVE | HEADSTONE => {
+                if !blind || self.can_reach_floor(true) {
+                    sensed = true;
+                    self.pline(&format!("Something is engraved here on the {eloc}."));
+                }
+            }
+            BURN => {
+                if !blind || self.can_reach_floor(true) {
+                    sensed = true;
+                    let how = if self.is_ice(x, y) {
+                        "melted"
+                    } else {
+                        "burned"
+                    };
+                    self.pline(&format!("Some text has been {how} into the {eloc} here."));
+                }
+            }
+            MARK => {
+                if !blind {
+                    sensed = true;
+                    self.pline(&format!("There's some graffiti on the {eloc} here."));
+                }
+            }
+            ENGR_BLOOD => {
+                if !blind {
+                    sensed = true;
+                    self.you_see("a message scrawled in blood here.");
+                }
+            }
+            _ => {
+                self.impossible("Something is written in a very strange way.");
+                sensed = true;
+            }
+        }
+        if !sensed {
+            return;
+        }
+        // C: BUFSZ less "You feel the words: \"\"." and its NUL.
+        const MAXELEN: usize = 256 - 24;
+        let engr = &self.level.engravings[ep];
+        let mut et = engr.actual.clone();
+        if et.len() > MAXELEN {
+            et.truncate(MAXELEN);
+        }
+        let elen = et.len();
+        let last = et.as_bytes().last().copied();
+        // Skip the period only for original punctuation, not a degraded
+        // character.
+        let endpunct = if elen < 2
+            || !(engr.pristine.as_bytes().get(elen - 1).copied() == last
+                && last.is_some_and(|c| b".!?".contains(&c)))
+        {
+            "."
+        } else {
+            ""
+        };
+        let verb = if blind { "feel the words" } else { "read" };
+        self.you(&format!("{verb}: \"{et}\"{endpunct}"));
+        let engr = &mut self.level.engravings[ep];
+        engr.remembered = engr.actual.clone();
+        engr.eread = true;
+        engr.erevealed = true;
+        if self.context.run > 0 {
+            self.nomul(0);
+        }
+    }
+
+    /// What the hero would call the ground at (`x`, `y`).
+    /// C: dungeon.c:surface()
+    pub fn surface(&self, x: i16, y: i16) -> &'static str {
+        use crate::level::Terrain;
+        let levtyp = self.surface_at(x, y);
+        assert!(
+            !(self.u_at(x, y) && self.hero.uswallow),
+            "an engulfer's surface is Phase 8.3"
+        );
+        assert!(!self.hallucination(), "hliquid() is not ported yet");
+        let uz = self.hero.level;
+        if matches!(levtyp, Terrain::Air | Terrain::Cloud) {
+            if self.topology.is_named(uz, "water") {
+                "air bubble"
+            } else if levtyp == Terrain::Cloud {
+                "cloud"
+            } else {
+                "air"
+            }
+        } else if self.is_pool(x, y) {
+            if self.underwater() && !self.topology.is_named(uz, "water") {
+                "bottom"
+            } else {
+                "water"
+            }
+        } else if self.is_ice(x, y) {
+            "ice"
+        } else if self.is_lava(x, y) {
+            "lava"
+        } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+            "bridge"
+        } else if levtyp == Terrain::Altar {
+            "altar"
+        } else if levtyp == Terrain::Grave {
+            "headstone"
+        } else if levtyp == Terrain::Fountain {
+            "fountain"
+        } else if self
+            .level
+            .stairs
+            .iter()
+            .any(|s| s.position == crate::level::Coord { x, y })
+        {
+            "stairs"
+        } else if levtyp.is_wall() || levtyp == Terrain::SecretDoor {
+            // The surface while passing through walls.
+            "wall"
+        } else if levtyp == Terrain::Door {
+            // Even a closed door.
+            "doorway"
+        } else if levtyp.is_room() && !self.topology.is_named(uz, "earth") {
+            "floor"
+        } else {
+            "ground"
+        }
+    }
+}

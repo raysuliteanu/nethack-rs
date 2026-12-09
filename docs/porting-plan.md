@@ -456,8 +456,10 @@ own replay scenarios.
    (level gain), and luck and alignment updates.
 
 Exit: replay scenarios per milestone. They run on fixed seeds on a
-monster-free level created through wizard-mode setup, and both C and Rust
-must accept them.
+monster-free level, and both C and Rust must accept them. The level is
+made monster-free by a test-only switch rather than wizard mode, since
+`debug_mongen` cannot be set before the game starts (see
+[compatibility-baseline.md](compatibility-baseline.md#monster-free-replays-phase-7)).
 
 ## Phase 8: Monsters and combat
 

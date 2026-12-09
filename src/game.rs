@@ -143,6 +143,8 @@ pub struct Hero {
     pub uy0: i16,
     /// C `u.uexp`: experience points.
     pub uexp: i64,
+    /// C `u.urexp`: the score's experience component.
+    pub urexp: i64,
     /// C `u.uswallow` and `u.ustuck`: the hero is engulfed by, or stuck
     /// to (or holding), a monster.
     pub uswallow: bool,
@@ -195,6 +197,9 @@ pub struct Hero {
     pub ty: i16,
     /// C `u.ucleansed`: when the hero was last cured of lycanthropy.
     pub ucleansed: i64,
+    /// C `u.uachieved[]`: the achievements (`ACH_*`) in the order reached;
+    /// C ends the list with a zero.
+    pub uachieved: [i8; 31],
 }
 
 /// What has happened to the hero; the original C type is `struct u_event`,
@@ -557,6 +562,12 @@ pub struct Game {
     pub getpos_state: crate::getpos::GetposState,
     /// The move loop's state outside `struct you` and the context.
     pub ml: crate::allmain::LoopState,
+    /// The levels the hero has left, by ledger number; C writes them to
+    /// level files (Phase 10 writes the same data).
+    pub saved_levels: std::collections::HashMap<i32, crate::save::SavedLevel>,
+    /// The game's seed when C has a strong one, which it reseeds from on
+    /// each level change.
+    pub strong_seed: Option<u64>,
 }
 
 impl Game {
@@ -680,6 +691,8 @@ impl Game {
             capmons: None,
             getpos_state: Default::default(),
             ml: Default::default(),
+            saved_levels: std::collections::HashMap::new(),
+            strong_seed: None,
         }
     }
 
@@ -713,6 +726,7 @@ impl Game {
         wizard: bool,
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
+        self.strong_seed = strong_seed;
         self.newgame_prelude(data_dir, wizard)?;
         self.init_artifacts();
         self.u_init_misc();

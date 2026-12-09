@@ -2787,6 +2787,19 @@ impl Game {
         self.flushing = false;
     }
 
+    /// C `flush_screen(-1)`: toggles holding back all flushing, and
+    /// flushes when that ends.
+    /// C: display.c:flush_screen()
+    pub fn flush_screen_postpone(&mut self) {
+        if self.suppress_map_output() {
+            return;
+        }
+        self.toggle_delay_flushing();
+        if !self.display_statics.delay_flushing {
+            self.flush_screen(true);
+        }
+    }
+
     /// C `flush_screen(-1)`: toggles holding back all flushing.
     pub fn toggle_delay_flushing(&mut self) {
         self.display_statics.delay_flushing = !self.display_statics.delay_flushing;

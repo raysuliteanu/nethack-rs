@@ -40,6 +40,25 @@ fn append_str(buf: &mut String, new_str: &str) -> bool {
     true
 }
 
+/// C `glyph_to_obj()`: the object type an object, corpse or statue glyph
+/// shows.
+fn glyph_to_obj(glyph: i32) -> i16 {
+    let n = i32::from(NUMMONS);
+    let objs = i32::from(NUM_OBJECTS);
+    let in_range = |off: i32, len: i32| (off..off + len).contains(&glyph);
+    if in_range(GLYPH_BODY_OFF, n) || in_range(GLYPH_BODY_PILETOP_OFF, n) {
+        CORPSE
+    } else if glyph_is_statue(glyph) {
+        STATUE
+    } else if in_range(GLYPH_OBJ_PILETOP_OFF, objs) {
+        (glyph - GLYPH_OBJ_PILETOP_OFF) as i16
+    } else if in_range(GLYPH_OBJ_OFF, objs) {
+        (glyph - GLYPH_OBJ_OFF) as i16
+    } else {
+        STRANGE_OBJECT
+    }
+}
+
 /// Whether lookat() called the spot plain "ice".
 fn look_buf_is_ice(s: &str) -> bool {
     s == "ice"
@@ -84,6 +103,77 @@ impl Game {
         format!("{race}{name} called {}", self.plname)
     }
 
+    /// Describes the object the map shows at (`x`, `y`).
+    /// C: pager.c:look_at_object()
+    /// C: pager.c:object_from_map()
+    fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
+        let glyphotyp = glyph_to_obj(glyph);
+        let at = |g: &Self, head: Option<crate::game::ObjectId>| {
+            g.objs
+                .nexthere_chain(head)
+                .into_iter()
+                .find(|&o| g.objs.get(o).otyp == glyphotyp)
+        };
+        let mut otmp = at(
+            self,
+            self.level.obj_at[x as usize * crate::level::ROWNO + y as usize],
+        );
+        if otmp.is_none() {
+            otmp = self
+                .objs
+                .nobj_chain(self.level.buriedobjlist)
+                .into_iter()
+                .find(|&o| {
+                    let ob = self.objs.get(o);
+                    ob.ox == x && ob.oy == y && ob.otyp == glyphotyp
+                });
+        }
+        assert!(
+            self.m_at(x, y).is_none(),
+            "mimics posing as objects are Phase 8"
+        );
+        let Some(otmp) = otmp else {
+            panic!("describing a remembered object that is gone is Phase 9.4");
+        };
+        // An object next to the hero is seen up close.
+        if crate::hacklib::dist2(x, y, self.hero.position.x, self.hero.position.y) <= 2
+            && !self.blind()
+            && !self.hallucination()
+            && self.objs.get(otmp).where_ == crate::obj::OBJ_FLOOR
+            && self.iflags.terrainmode == 0
+        {
+            self.observe_object(otmp);
+        }
+        let mut buf = if self.objs.get(otmp).otyp != STRANGE_OBJECT {
+            let func: fn(&mut Game, crate::game::ObjectId) -> String = if self.objs.get(otmp).dknown
+            {
+                Game::doname_with_price
+            } else {
+                Game::doname_vague_quan
+            };
+            self.distant_name(otmp, func)
+        } else {
+            "strange object".to_owned()
+        };
+        let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        if self.objs.get(otmp).where_ == crate::obj::OBJ_BURIED {
+            buf.push_str(" (buried)");
+        } else if typ == Terrain::Tree {
+            panic!("objects in trees are Phase 9.4");
+        } else if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
+            buf.push_str(" embedded in stone");
+        } else if typ.is_wall() || typ == Terrain::SecretDoor {
+            buf.push_str(" embedded in a wall");
+        } else if self.closed_door(x, y) {
+            buf.push_str(" embedded in a door");
+        } else if self.is_pool(x, y) {
+            buf.push_str(" in water");
+        } else if self.is_lava(x, y) {
+            buf.push_str(" in molten lava");
+        }
+        buf
+    }
+
     /// Describes the glyph at (`x`, `y`) into a name, and a note on how a
     /// monster is seen (`monbuf`); returns the monster type for the data
     /// file. Other monsters, objects and traps (which need monster and
@@ -112,7 +202,7 @@ impl Game {
             || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)
             || (GLYPH_STATUE_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph)
         {
-            panic!("looking at objects is Phase 9.4");
+            self.look_at_object(x, y, glyph)
         } else if (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph) {
             DEF_WARNSYMS[(glyph - GLYPH_WARNING_OFF) as usize]
                 .explanation

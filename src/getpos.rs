@@ -740,13 +740,14 @@ impl Game {
             let invalid = self.iflags.autodescribe
                 && self.getpos_state.getvalid.is_some()
                 && !self.mapxy_valid(cx, cy);
-            assert!(!self.iflags.getloc_travelmode, "travel is Phase 7.1");
+            let no_path = self.iflags.getloc_travelmode && !self.is_valid_travelpt(cx, cy);
             self.custompline(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
-                    "{firstmatch}{}{tmpbuf}{}",
+                    "{firstmatch}{}{tmpbuf}{}{}",
                     if tmpbuf.is_empty() { "" } else { " " },
-                    if invalid { " (invalid target)" } else { "" }
+                    if invalid { " (invalid target)" } else { "" },
+                    if no_path { " (no travel path)" } else { "" }
                 ),
             );
             let win_map = self.windows.map;

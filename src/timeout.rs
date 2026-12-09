@@ -88,7 +88,7 @@ impl Game {
     }
 
     /// C: timeout.c:insert_timer()
-    fn insert_timer(&mut self, timer: Timer) {
+    pub(crate) fn insert_timer(&mut self, timer: Timer) {
         let at = self
             .timers
             .iter()

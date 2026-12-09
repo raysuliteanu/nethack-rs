@@ -567,17 +567,6 @@ impl Game {
         }
     }
 
-    /// Tells the hero about an engraving at (`x`, `y`).
-    /// C: engrave.c:read_engr_at()
-    pub fn read_engr_at(&mut self, x: i16, y: i16) {
-        if let Some(ep) = self.engr_at(x, y) {
-            assert!(
-                self.level.engravings[ep].actual.is_empty(),
-                "reading engravings is Phase 7.3"
-            );
-        }
-    }
-
     /// Looks at what is at the hero's spot. `obj_cnt` above 0 means
     /// autopickup is running; `lookhere_flags` are C's `LOOKHERE_*`.
     /// C: invent.c:look_here()
