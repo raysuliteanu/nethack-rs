@@ -461,6 +461,15 @@ made monster-free by a test-only switch rather than wizard mode, since
 `debug_mongen` cannot be set before the game starts (see
 [compatibility-baseline.md](compatibility-baseline.md#monster-free-replays-phase-7)).
 
+A replay that matches C shows nothing about a feature it never reaches:
+the first stairs script matched on ten seeds without the hero ever finding
+the down stairs. So an item is ticked only when `just replay-features`
+shows its scenarios reaching each feature it covers, on the seeds
+`move-sweep` uses. For 7.1 that is opening doors, pushing boulders (moved,
+not just stuck), finding hidden doors and passages, running along
+corridors, travel, the stairs both ways and back to a kept level, and
+reading engravings.
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

@@ -10,8 +10,13 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # in the generated role tables. Options before SCRIPT (--options O,
 # --no-monsters) are passed on to compare-replay.sh.
 passed=()
+list_only=""
 while [[ ${1:-} == --* ]]; do
     case "$1" in
+    --list-combinations)
+        list_only=1
+        shift
+        ;;
     --options)
         passed+=("$1" "${2:?--options needs options}")
         shift 2
@@ -26,12 +31,12 @@ while [[ ${1:-} == --* ]]; do
         ;;
     esac
 done
-if [[ $# -lt 1 ]]; then
+if [[ -z $list_only && $# -lt 1 ]]; then
     printf 'usage: %s [--options O] [--no-monsters] SCRIPT [SEED...]\n' "$0" >&2
     exit 2
 fi
-script="$1"
-shift
+script="${1:-}"
+[[ $# -gt 0 ]] && shift
 seeds=("$@")
 if [[ ${#seeds[@]} -eq 0 ]]; then
     # shellcheck disable=SC2207 # seq prints one number a line
@@ -73,6 +78,10 @@ for role, rallow in roles:
 EOF
 }
 
+if [[ -n $list_only ]]; then
+    combinations
+    exit 0
+fi
 count=0
 while read -r role race gender align; do
     # compare-replay.sh reports a difference on stderr and fails.

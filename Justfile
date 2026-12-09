@@ -121,6 +121,12 @@ move-sweep:
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 1 2 3 4 6 7 8 9 10 11 12 13 14 15
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys $(seq 1 15)
 
+# Count, over every role combination, the C runs of a monster-free SCRIPT
+# that reach each feature (doors, boulders, stairs, searching, ...): a
+# matching replay shows nothing about a feature it never reaches.
+replay-features script *seeds:
+    ./scripts/replay-features.sh {{script}} {{seeds}}
+
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:
