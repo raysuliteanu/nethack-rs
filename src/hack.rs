@@ -139,15 +139,45 @@ impl Game {
         self.calc_capacity(0)
     }
 
-    /// Notes a change in the hero's load. The message it gives needs
-    /// messages (Phase 5.5.6) and panics until then.
+    /// Notes a change in the hero's load.
     /// C: pickup.c:encumber_msg()
     pub fn encumber_msg(&mut self) {
         let newcap = self.near_capacity();
-        assert!(
-            newcap == self.oldcap,
-            "encumbrance messages are not ported yet"
-        );
+        if self.oldcap < newcap {
+            match newcap {
+                1 => self.your("movements are slowed slightly because of your load."),
+                2 => self.you("rebalance your load.  Movement is difficult."),
+                3 => {
+                    let verb = self.monsters[self.hero.umonnum as usize].stagger("stagger");
+                    self.you(&format!(
+                        "{verb} under your heavy load.  Movement is very hard."
+                    ));
+                }
+                _ => self.you(&format!(
+                    "{} move a handspan with this load!",
+                    if newcap == 4 {
+                        "can barely"
+                    } else {
+                        "can't even"
+                    }
+                )),
+            }
+            self.disp.botl = true;
+        } else if self.oldcap > newcap {
+            match newcap {
+                0 => self.your("movements are now unencumbered."),
+                1 => self.your("movements are only slowed slightly by your load."),
+                2 => self.you("rebalance your load.  Movement is still difficult."),
+                3 => {
+                    let verb = self.monsters[self.hero.umonnum as usize].stagger("stagger");
+                    self.you(&format!(
+                        "{verb} under your load.  Movement is still very hard."
+                    ));
+                }
+                _ => {}
+            }
+            self.disp.botl = true;
+        }
         self.oldcap = newcap;
     }
 

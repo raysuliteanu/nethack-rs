@@ -295,16 +295,62 @@ impl Game {
     /// Runs the timers that are due, earliest first.
     /// C: timeout.c:run_timers()
     pub fn run_timers(&mut self) {
-        // C loops while the first timer is due; no timer function is
-        // ported yet.
-        if let Some(first) = self.timers.first()
+        // The list is ordered: done when the first timer is in the
+        // future. Each function may add or remove timers.
+        while let Some(first) = self.timers.first()
             && first.timeout <= self.moves
         {
             let curr = self.timers.remove(0);
             if let TimerArg::Object(o) = curr.arg {
                 self.objs.get_mut(o).timed -= 1;
             }
-            panic!("timer function {} going off is Phase 7.2", curr.func_index);
+            match (curr.func_index, curr.arg) {
+                (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
+                (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
+                (func, _) => panic!("timer function {func} going off is not ported yet"),
+            }
+        }
+    }
+}
+
+impl Game {
+    /// An organic object rots away; its contents are buried.
+    /// C: dig.c:rot_organic()
+    pub fn rot_organic(&mut self, obj: ObjectId) {
+        while let Some(content) = self.objs.get(obj).cobj {
+            // The contents need the map position, not to be placed.
+            let (ox, oy) = (self.objs.get(obj).ox, self.objs.get(obj).oy);
+            let c = self.objs.get_mut(content);
+            c.ox = ox;
+            c.oy = oy;
+            self.bury_an_obj(content);
+        }
+        self.obj_extract_self(obj);
+        self.obfree(obj, None);
+    }
+
+    /// A corpse rots away completely.
+    /// C: dig.c:rot_corpse()
+    pub fn rot_corpse(&mut self, obj: ObjectId) {
+        use crate::obj::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
+        let o = self.objs.get(obj);
+        let on_floor = o.where_ == OBJ_FLOOR;
+        let (x, y) = (o.ox, o.oy);
+        match o.where_ {
+            OBJ_INVENT => panic!("a corpse rotting in the inventory is Phase 7.4.2"),
+            OBJ_MINVENT => assert!(o.owornmask == 0, "setmnotwielded() is Phase 8"),
+            OBJ_MIGRATING => self.objs.get_mut(obj).owornmask = 0,
+            _ => {}
+        }
+        self.rot_organic(obj);
+        if on_floor {
+            // A hiding monster may be exposed.
+            assert!(self.m_at(x, y).is_none(), "hiding monsters are Phase 8");
+            assert!(
+                !(self.u_at(x, y) && self.hero.uundetected),
+                "a hiding hero is Phase 9.3"
+            );
+            self.newsym(x, y);
         }
     }
 }

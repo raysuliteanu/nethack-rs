@@ -238,10 +238,27 @@ impl Game {
 
     /// Changes attribute `ndx` by `incr`, keeping it within the race's
     /// limits; true if its current value changed. `msgflg` positive means
-    /// no message; the messages are not ported yet.
+    /// no message, zero a message, negative a message only on a change.
     /// C: attrib.c:adjattrib()
     pub fn adjattrib(&mut self, ndx: usize, incr: i32, msgflg: i32) -> bool {
-        assert!(msgflg > 0, "adjattrib() messages are not ported yet");
+        const PLUSATTR: [&str; A_MAX] =
+            ["strong", "smart", "wise", "agile", "tough", "charismatic"];
+        const MINUSATTR: [&str; A_MAX] = [
+            "weak",
+            "stupid",
+            "foolish",
+            "clumsy",
+            "fragile",
+            "repulsive",
+        ];
+        const ATTRNAME: [&str; A_MAX] = [
+            "strength",
+            "intelligence",
+            "wisdom",
+            "dexterity",
+            "constitution",
+            "charisma",
+        ];
         if self.hero.uprops[FIXED_ABIL].extrinsic != 0 || incr == 0 {
             return false;
         }
@@ -251,6 +268,9 @@ impl Game {
                 .uarmh
                 .is_some_and(|o| self.objs.get(o).otyp == DUNCE_CAP)
         {
+            if msgflg == 0 {
+                self.your("cap constricts briefly, then relaxes again.");
+            }
             return false;
         }
         let old_acurr = self.acurr(ndx);
@@ -258,6 +278,11 @@ impl Game {
         let old_amax = self.hero.amax.a[ndx];
         let base = i32::from(self.hero.acurr.a[ndx]) + incr;
         self.hero.acurr.a[ndx] = base as i8;
+        let (attrstr, abonflg) = if incr > 0 {
+            (PLUSATTR[ndx], self.hero.abon.a[ndx] < 0)
+        } else {
+            (MINUSATTR[ndx], self.hero.abon.a[ndx] > 0)
+        };
         if incr > 0 {
             if base > i32::from(self.hero.amax.a[ndx]) {
                 self.hero.amax.a[ndx] = base as i8;
@@ -273,14 +298,40 @@ impl Game {
             let amax = (i32::from(self.hero.amax.a[ndx]) - decr).max(self.attrmin(ndx));
             self.hero.amax.a[ndx] = amax as i8;
         }
-        let _ = (old_abase, old_amax); // only for the messages
         if self.acurr(ndx) == old_acurr {
+            if msgflg == 0 && self.flags.verbose {
+                if self.hero.acurr.a[ndx] == old_abase && self.hero.amax.a[ndx] == old_amax {
+                    self.pline(&format!(
+                        "You're {} as {attrstr} as you can get.",
+                        if abonflg { "currently" } else { "already" }
+                    ));
+                } else {
+                    // The base changed, or the base is at the minimum and
+                    // the maximum dropped.
+                    self.your(&format!(
+                        "innate {} has {}.",
+                        ATTRNAME[ndx],
+                        if incr > 0 { "improved" } else { "declined" }
+                    ));
+                }
+            }
             return false;
         }
+        // A change also resets the exercise.
         self.hero.aexe.a[ndx] = 0;
         self.disp.botl = true;
+        if msgflg <= 0 {
+            self.you_feel(&format!(
+                "{}{attrstr}!",
+                if !(-1..=1).contains(&incr) {
+                    "very "
+                } else {
+                    ""
+                }
+            ));
+        }
         if self.program_state.in_moveloop && (ndx == A_STR || ndx == A_CON) {
-            panic!("encumber_msg() is not ported yet");
+            self.encumber_msg();
         }
         true
     }

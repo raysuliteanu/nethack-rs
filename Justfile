@@ -115,7 +115,7 @@ look-sweep count="20":
 # travel-stairs.keys explores by travel, then takes the stairs down and back
 # up where it found them (seeds 6, 7, 16, 17 and 31 among the first 40).
 move-sweep count="20":
-    for script in walk run travel-stairs; do \
+    for script in walk run travel-stairs rest; do \
         ./scripts/replay-sweep.sh --options pettype:none --no-monsters \
             "oracle/scripts/$script.keys" $(seq 1 {{count}}) || exit 1; \
     done
