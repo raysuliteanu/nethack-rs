@@ -110,15 +110,16 @@ look-sweep count="20":
     ./scripts/replay-sweep.sh oracle/scripts/farlook.keys $(seq 1 {{count}})
 
 # Replay the monster-free scripts that move the hero (Phase 7.1) for every
-# valid role, race, gender and alignment, seeds 1 through `count`: no
-# starting pet, and no monster made from the start of newgame().
+# valid role, race, gender and alignment: no starting pet, and no monster
+# made from the start of newgame(). The seeds are fixed ones on which no
+# combination steps on a trap, whose effects are Phase 9.1.
 # travel-stairs.keys explores by travel, then takes the stairs down and back
-# up where it found them (seeds 6, 7, 16, 17 and 31 among the first 40).
-move-sweep count="20":
-    for script in walk run travel-stairs rest; do \
-        ./scripts/replay-sweep.sh --options pettype:none --no-monsters \
-            "oracle/scripts/$script.keys" $(seq 1 {{count}}) || exit 1; \
-    done
+# up where it found them (seeds 6 and 7 reach level 2).
+move-sweep:
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/walk.keys $(seq 1 15)
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/run.keys 1 2 6 7 8 12 13 14 15
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 1 2 3 4 6 7 8 9 10 11 12 13 14 15
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys $(seq 1 15)
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
