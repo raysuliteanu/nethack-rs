@@ -17,7 +17,7 @@ pub(crate) const LA_DOWN: u8 = 2;
 pub(crate) const MAX_ROOMS: usize = 40;
 /// C `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]`, so subroom `i`
 /// has C room index `SUBROOM_BASE + i`.
-const SUBROOM_BASE: usize = MAX_ROOMS + 1;
+pub const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Coord {
@@ -139,6 +139,12 @@ impl Terrain {
     /// trees, secret doors and secret corridors.
     pub fn is_obstructed(self) -> bool {
         self < Self::Pool
+    }
+
+    /// C `IS_FURNITURE()`: stairs, ladders, fountains, thrones, sinks,
+    /// graves and altars.
+    pub fn is_furniture(self) -> bool {
+        (Self::Stairs..=Self::Altar).contains(&self)
     }
 }
 

@@ -1,0 +1,114 @@
+//! Doors and locks (`lock.c`): opening a door the hero walks into. The
+//! `o`pen and `c`lose commands, locking and forcing are Phase 9.1.
+
+use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::game::Game;
+use crate::level::{Coord, Terrain};
+use crate::tables::ids::*;
+
+/// C door states (`D_*`, `rm.h`).
+const D_NODOOR: u8 = 0;
+const D_BROKEN: u8 = 1;
+const D_ISOPEN: u8 = 2;
+const D_CLOSED: u8 = 4;
+const D_TRAPPED: u8 = 16;
+
+impl Game {
+    /// Tries to open the door at (`x`, `y`), as walking into it with the
+    /// `autoopen` option does.
+    /// C: lock.c:doopen_indir()
+    pub fn doopen_indir(&mut self, x: i16, y: i16) -> i32 {
+        let mut res = ECMD_OK;
+        if self.monsters[self.hero.umonnum as usize].nohands() {
+            self.you_cant("open anything -- you have no hands!");
+            return ECMD_OK;
+        }
+        assert!(x > 0 && y >= 0, "get_adjacent_loc() is Phase 9.1");
+        let cc = Coord { x, y };
+        // Opening at the hero's own spot loots instead.
+        assert!(!self.u_at(x, y), "doloot() is Phase 7.3");
+        if self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_PIT {
+            self.you_cant("reach over the edge of the pit.");
+            return ECMD_OK;
+        }
+        // C: stumble_on_door_mimic()
+        assert!(self.m_at(x, y).is_none(), "door mimics are Phase 8");
+        // Impaired direction choosing uses a turn either way.
+        if self.confusion() || self.stunned() {
+            res = ECMD_TIME;
+        }
+        // C: is_drawbridge_wall()
+        assert!(
+            !matches!(
+                self.terrain_at(x, y),
+                Terrain::DrawbridgeWall | Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+            ),
+            "drawbridges are Phase 9.1"
+        );
+        {
+            let idx = crate::level::cell_index(x, y);
+            let oldglyph = self.level.memory[idx].glyph;
+            // C: dungeon.c:update_mapseen_for(), whose recalc_mapseen()
+            // updates the hero's own spot.
+            if !self.levitation() {
+                let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+                self.update_lastseentyp(ux, uy);
+            }
+            let oldlastseentyp = self.level.memory[idx].lastseentyp;
+            self.newsym(x, y);
+            if self.level.memory[idx].glyph != oldglyph
+                || self.level.memory[idx].lastseentyp != oldlastseentyp
+            {
+                // Learned something.
+                res = ECMD_TIME;
+            }
+        }
+        let door = *self.level.cell(cc).expect("on the map");
+        if door.terrain != Terrain::Door {
+            panic!("opening where there is no door is Phase 9.1");
+        }
+        if door.doormask & D_CLOSED == 0 {
+            let (mesg, locked) = match door.doormask {
+                D_BROKEN => (" is broken", false),
+                D_NODOOR => ("way has no door", false),
+                D_ISOPEN => (" is already open", false),
+                _ => (" is locked", true),
+            };
+            self.set_msg_xy(x, y);
+            self.pline(&format!("This door{mesg}."));
+            assert!(
+                !(locked && self.flags.autounlock != 0),
+                "autounlock is Phase 9.1"
+            );
+            return res;
+        }
+        if self.monsters[self.hero.umonnum as usize].verysmall() {
+            self.pline("You're too small to pull the door open.");
+            return res;
+        }
+        // The door is known to be closed.
+        let luck = self.luck();
+        let stat = (i32::from(self.acurrstr())
+            + i32::from(self.acurr(A_DEX))
+            + i32::from(self.acurr(A_CON)))
+            / 3;
+        if self.rng.rnl(20, luck) < stat {
+            self.set_msg_xy(x, y);
+            self.pline_the("door opens.");
+            assert!(
+                door.doormask & D_TRAPPED == 0,
+                "trapped doors are Phase 9.1"
+            );
+            self.level.cell_mut(cc).expect("on the map").doormask = D_ISOPEN;
+            // The hero knows the door is open.
+            self.feel_newsym(x, y);
+            // Vision: a new view through there.
+            self.recalc_block_point(x, y);
+        } else {
+            self.exercise(A_STR, true);
+            self.set_msg_xy(x, y);
+            self.pline_the("door resists!");
+        }
+        ECMD_TIME
+    }
+}

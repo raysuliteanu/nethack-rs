@@ -3,11 +3,15 @@
 //! Moving, running and travel are Phase 7.1.
 
 use crate::game::Game;
-use crate::level::{ROOM_OFFSET, RoomKind};
+use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 
 /// C `UNENCUMBERED`, `OVERLOADED`: the hero's load, from none to too much
 /// to move.
 pub const UNENCUMBERED: i32 = 0;
+pub const SLT_ENCUMBER: i32 = 1;
+pub const MOD_ENCUMBER: i32 = 2;
+pub const HVY_ENCUMBER: i32 = 3;
+pub const EXT_ENCUMBER: i32 = 4;
 pub const OVERLOADED: i32 = 5;
 
 /// A C room-number string (`u.urooms` and the like): up to four room
@@ -148,25 +152,1695 @@ impl Game {
     }
 
     /// Picks up what is at the hero's spot when the hero arrives
-    /// (`what` > 0). With nothing there, C describes the spot (with the
-    /// `mention_decor` option) and reads any engraving; autopickup itself
-    /// and engravings need messages and panic until they are ported.
+    /// (`what` > 0), or describes it. Picking up is Phase 7.3: with the
+    /// `autopickup` option off, as it is by default, arriving only looks.
     /// C: pickup.c:pickup()
     pub fn pickup(&mut self, what: i32) -> i32 {
-        assert!(what > 0, "picking up by command is not ported yet");
+        let autopickup = what > 0;
+        assert!(autopickup, "picking up by command is Phase 7.3");
+        if self.multi < 0 && self.unaware() {
+            self.iflags.prev_decor = 0;
+            return 0;
+        }
+        assert!(
+            !self.hero.uswallow,
+            "picking up while engulfed is Phase 8.3"
+        );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let obj_here = self.level.obj_at[ux as usize * crate::level::ROWNO + uy as usize].is_some();
-        if self.context.nopick || !obj_here || self.is_pool(ux, uy) || self.is_lava(ux, uy) {
+        // No autopickup on a no-pick move, with nothing here, or in a pool.
+        if self.context.nopick
+            || !obj_here
+            || (self.is_pool(ux, uy) && !self.underwater())
+            || self.is_lava(ux, uy)
+        {
             assert!(
                 !self.flags.mention_decor,
                 "describe_decor() is not ported yet"
             );
-            assert!(
-                self.engr_at(ux, uy).is_none(),
-                "read_engr_at() is not ported yet"
-            );
+            self.read_engr_at(ux, uy);
             return 0;
         }
-        panic!("autopickup is not ported yet");
+        let t = self.t_at(crate::level::Coord { x: ux, y: uy });
+        let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        if !self.can_reach_floor(pit) {
+            panic!("describe_decor() out of reach of the floor is Phase 7.3");
+        }
+        // In the middle of some other action, or not picking up.
+        if (self.multi != 0 && self.context.run == 0)
+            || !self.flags.pickup
+            || self.monsters[self.hero.umonnum as usize].notake()
+        {
+            self.check_here(false);
+            if self.monsters[self.hero.umonnum as usize].notake() && obj_here {
+                self.you("are physically incapable of picking anything up.");
+            }
+            return 0;
+        }
+        panic!("autopickup is Phase 7.3");
+    }
+
+    /// Looks at the objects here after arriving.
+    /// C: pickup.c:check_here()
+    fn check_here(&mut self, picked_some: bool) {
+        let lhflags = u32::from(picked_some);
+        assert!(
+            !self.flags.mention_decor,
+            "describe_decor() is not ported yet"
+        );
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let head = self.level.obj_at[ux as usize * crate::level::ROWNO + uy as usize];
+        let ct = self
+            .objs
+            .nexthere_chain(head)
+            .into_iter()
+            .filter(|&o| Some(o) != self.uworn.uchain)
+            .count() as i32;
+        if ct != 0 {
+            if self.context.run != 0 {
+                self.nomul(0);
+            }
+            self.flush_screen(true);
+            self.look_here(ct, lhflags);
+        } else {
+            self.read_engr_at(ux, uy);
+        }
+    }
+}
+
+/// C `DOMOVE_WALK`, `DOMOVE_RUSH` (`decl.h`): the kind of move tried.
+pub const DOMOVE_WALK: i64 = 0x01;
+pub const DOMOVE_RUSH: i64 = 0x02;
+
+/// C `test_move()` modes (`hack.h`).
+pub const DO_MOVE: i32 = 0;
+pub const TEST_MOVE: i32 = 1;
+pub const TEST_TRAV: i32 = 2;
+pub const TEST_TRAP: i32 = 3;
+
+/// C door states (`D_*`, `rm.h`).
+const D_NODOOR: u8 = 0;
+const D_BROKEN: u8 = 1;
+
+impl Game {
+    /// Stops what the hero is doing over several moves, or makes the hero
+    /// helpless for `-nval` turns.
+    /// C: hack.c:nomul()
+    pub fn nomul(&mut self, nval: i32) {
+        if self.multi < nval {
+            // A bug fix by ab@unido.
+            return;
+        }
+        self.disp.botl |= self.multi >= 0;
+        self.hero.uinvulnerable = false;
+        self.hero.usleep = 0;
+        self.multi = nval;
+        if nval == 0 {
+            self.ml.multi_reason = None;
+        }
+        self.end_running(true);
+        // C: cmdq_clear(CQ_CANNED), which nothing ported fills.
+    }
+
+    /// The hero can move again, with message `msg_override` or the
+    /// pending one.
+    /// C: hack.c:unmul()
+    pub fn unmul(&mut self, msg_override: Option<&str>) {
+        self.disp.botl = true;
+        self.multi = 0;
+        if let Some(msg) = msg_override {
+            self.ml.nomovemsg = Some(msg.to_owned());
+        } else if self.ml.nomovemsg.is_none() {
+            self.ml.nomovemsg = Some("You can move again.".to_owned());
+        }
+        if let Some(msg) = self.ml.nomovemsg.clone()
+            && !msg.is_empty()
+        {
+            self.pline(&msg);
+            assert!(
+                !(self.upolyd() && msg.starts_with("You survived that ")),
+                "a polymorphed hero's life-saving message is Phase 9.3"
+            );
+        }
+        self.ml.nomovemsg = None;
+        self.hero.usleep = 0;
+        self.ml.multi_reason = None;
+        assert!(self.ml.afternmv.is_none(), "afternmv is Phase 7.4");
+    }
+
+    /// Stops running, and with `and_travel` traveling.
+    /// C: hack.c:end_running()
+    pub fn end_running(&mut self, and_travel: bool) {
+        if self.context.run != 0 {
+            self.context.run = 0;
+            if self.flags.time {
+                self.disp.time_botl = true;
+            }
+            assert!(
+                !self.flags.terrainstatus,
+                "classify_terrain() is not ported yet"
+            );
+        }
+        if and_travel {
+            self.context.travel = false;
+            self.context.travel1 = false;
+            self.context.mv = false;
+        }
+        // C frees the travel map, which travel (not ported yet) makes.
+        if self.multi > 0 {
+            self.multi = 0;
+        }
+    }
+
+    /// Slows the display while running or repeating, as `runmode` asks.
+    /// C: hack.c:runmode_delay_output()
+    pub fn runmode_delay_output(&mut self) {
+        use crate::allmain::{RUN_CRAWL, RUN_LEAP, RUN_TPORT};
+        if (self.context.run != 0 || self.multi != 0) && self.flags.runmode != RUN_TPORT {
+            // Leap mode updates every 7th step; walk and crawl every step.
+            if self.flags.runmode != RUN_LEAP || self.moves % 7 == 0 {
+                // moveloop() suppresses time_botl while running.
+                self.disp.time_botl = self.flags.time;
+                self.curs_on_u();
+                self.window.delay_output();
+                if self.flags.runmode == RUN_CRAWL {
+                    for _ in 0..4 {
+                        self.window.delay_output();
+                    }
+                }
+            }
+        }
+    }
+
+    /// Loses a hit point from overexertion, or passes out.
+    /// C: hack.c:overexert_hp()
+    pub fn overexert_hp(&mut self) {
+        let hp = if self.upolyd() {
+            &mut self.hero.mh
+        } else {
+            &mut self.hero.uhp
+        };
+        if *hp > 1 {
+            *hp -= 1;
+            self.disp.botl = true;
+        } else {
+            panic!("passing out from exertion (fall_asleep()) is Phase 7.5");
+        }
+    }
+
+    /// Leaving or entering water or lava where the hero stands; `newspot`
+    /// is true from `spoteffects()`. True if the hero ended up elsewhere.
+    /// C: hack.c:pooleffects()
+    pub fn pooleffects(&mut self, newspot: bool) -> bool {
+        let _ = newspot;
+        assert!(!self.hero.uinwater, "leaving water is Phase 9.1");
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        if self.hero.ustuck.is_none()
+            && !self.levitation()
+            && !self.flying()
+            && (self.is_pool(ux, uy) || self.is_lava(ux, uy))
+        {
+            panic!("entering water or lava is Phase 9.1");
+        }
+        false
+    }
+
+    /// Whether the hero could step onto the boulders at (`sx`, `sy`).
+    /// C: hack.c:could_move_onto_boulder()
+    fn could_move_onto_boulder(&mut self, sx: i16, sy: i16) -> bool {
+        if self.u_passes_walls() {
+            return true;
+        }
+        if self.hero.usteed.is_some() {
+            return false;
+        }
+        let you = &self.monsters[self.hero.umonnum as usize];
+        if you.throws_rocks() {
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            return self.hero.dx == 0
+                || self.hero.dy == 0
+                || !(self.terrain_at(ux, sy).is_obstructed()
+                    && self.terrain_at(sx, uy).is_obstructed());
+        }
+        if you.verysmall() {
+            return true;
+        }
+        // C: squeezeablylightinvent()
+        self.invent.is_none() || self.inv_weight() <= -WT_SQUEEZABLE_INV
+    }
+
+    /// The terrain at (`x`, `y`).
+    pub(crate) fn terrain_at(&self, x: i16, y: i16) -> Terrain {
+        self.level
+            .cell(crate::level::Coord { x, y })
+            .map_or(Terrain::Stone, |c| c.terrain)
+    }
+
+    /// A doorway with no door or a broken one.
+    /// C: hack.c:doorless_door()
+    pub fn doorless_door(&self, x: i16, y: i16) -> bool {
+        let Ok(cell) = self.level.cell(crate::level::Coord { x, y }) else {
+            return false;
+        };
+        if cell.terrain != Terrain::Door {
+            return false;
+        }
+        // The Rogue level's doorways all act as doors.
+        if self.topology.is_named(self.hero.level, "rogue") {
+            return false;
+        }
+        cell.doormask & !(D_NODOOR | D_BROKEN) == 0
+    }
+
+    /// Whether a shopkeeper blocks the hero leaving diagonally through
+    /// the shop door at (`x`, `y`).
+    /// C: shk.c:block_door()
+    fn block_door(&mut self, x: i16, y: i16) -> bool {
+        let rooms = self.level.in_rooms(x, y, Some(RoomKind::Shop));
+        if rooms.is_empty() {
+            return false;
+        }
+        assert!(
+            self.level.monlist.is_none(),
+            "shopkeepers blocking doors are Phase 8.6"
+        );
+        false
+    }
+
+    /// Whether a shopkeeper blocks the hero entering diagonally from the
+    /// broken shop door the hero stands on.
+    /// C: shk.c:block_entry()
+    fn block_entry(&mut self, x: i16, y: i16) -> bool {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let here = self.level.cell(crate::level::Coord { x: ux, y: uy });
+        if !here.is_ok_and(|c| c.terrain == Terrain::Door && c.doormask == D_BROKEN) {
+            return false;
+        }
+        self.block_door(x, y)
+    }
+
+    /// C: hack.c:bad_rock()
+    pub fn bad_rock(&self, mdat: i16, x: i16, y: i16) -> bool {
+        let ptr = &self.monsters[mdat as usize];
+        (self.topology.in_sokoban(self.hero.level)
+            && self.sobj_at(crate::tables::ids::BOULDER, x, y))
+            || (self.terrain_at(x, y).is_obstructed()
+                && (!ptr.tunnels() || ptr.needspick() || !self.may_dig(x, y))
+                && !(ptr.passes_walls() && self.may_passwall(x, y)))
+    }
+
+    /// C: hack.c:may_dig()
+    pub fn may_dig(&self, x: i16, y: i16) -> bool {
+        const W_NONDIGGABLE: u8 = 0x08;
+        let t = self.terrain_at(x, y);
+        let flags = self
+            .level
+            .cell(crate::level::Coord { x, y })
+            .map_or(0, |c| c.doormask);
+        !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
+    }
+
+    /// Whether the hero (or a monster) can squeeze through a tight
+    /// diagonal: 0 if so, else why not (1 too big, 2 carrying too much,
+    /// 3 Sokoban).
+    /// C: hack.c:cant_squeeze_thru()
+    fn u_cant_squeeze_thru(&mut self) -> i32 {
+        if self.u_passes_walls() {
+            return 0;
+        }
+        let ptr = &self.monsters[self.hero.umonnum as usize];
+        if ptr.bigmonst()
+            && !(ptr.amorphous() || ptr.is_whirly() || ptr.noncorporeal() || ptr.slithy())
+        {
+            assert!(!self.upolyd(), "can_fog() is Phase 9.3");
+            return 1;
+        }
+        let amt = self.inv_weight() + self.weight_cap();
+        if amt > WT_TOOMUCH_DIAGONAL {
+            return 2;
+        }
+        if self.topology.in_sokoban(self.hero.level) {
+            return 3;
+        }
+        0
+    }
+
+    /// Whether the hero may move from (`ux`, `uy`) by (`dx`, `dy`); with
+    /// `DO_MOVE` it is the real move, which may say why not or open a
+    /// door.
+    /// C: hack.c:test_move()
+    pub fn test_move(&mut self, ux: i16, uy: i16, dx: i16, dy: i16, mode: i32) -> bool {
+        let x = ux + dx;
+        let y = uy + dy;
+        self.context.door_opened = false;
+        if !crate::teleport::isok(x, y) {
+            return false;
+        }
+        let tmpr = *self
+            .level
+            .cell(crate::level::Coord { x, y })
+            .expect("on the map");
+        let mut testdiag = false;
+        if tmpr.terrain.is_obstructed() || tmpr.terrain == Terrain::IronBars {
+            if self.blind() && mode == DO_MOVE {
+                self.feel_location(x, y);
+            }
+            let you = self.hero.umonnum as usize;
+            if self.u_passes_walls() && self.may_passwall(x, y) {
+                // Do nothing.
+            } else if self.underwater() {
+                if mode == DO_MOVE {
+                    self.there("is an obstacle there.");
+                }
+                return false;
+            } else if tmpr.terrain == Terrain::IronBars {
+                assert!(
+                    !(mode == DO_MOVE
+                        && (self.monsters[you].dmgtype(crate::tables::ids::AD_RUST)
+                            || self.monsters[you].dmgtype(crate::tables::ids::AD_CORR)
+                            || self.monsters[you].metallivorous())),
+                    "chewing iron bars (still_chewing()) is Phase 9.3"
+                );
+                if !(self.u_passes_walls() || self.monsters[you].passes_bars()) {
+                    if mode == DO_MOVE && self.flags.mention_walls {
+                        self.you("cannot pass through the bars.");
+                    }
+                    return false;
+                }
+            } else if self.monsters[you].tunnels() && !self.monsters[you].needspick() {
+                assert!(
+                    mode != DO_MOVE,
+                    "chewing rock (still_chewing()) is Phase 9.3"
+                );
+            } else if self.flags.autodig
+                && self.context.run == 0
+                && !self.context.nopick
+                && self.uworn.uwep.is_some_and(|w| {
+                    let otyp = self.objs.get(w).otyp;
+                    otyp == crate::tables::ids::PICK_AXE
+                        || otyp == crate::tables::ids::DWARVISH_MATTOCK
+                })
+            {
+                assert!(mode != DO_MOVE, "autodig (use_pick_axe2()) is Phase 9.1");
+                return false;
+            } else {
+                if mode == DO_MOVE {
+                    assert!(
+                        tmpr.terrain != Terrain::DrawbridgeWall,
+                        "the drawbridge message is Phase 9.1"
+                    );
+                    if self.u_passes_walls()
+                        && !self.may_passwall(x, y)
+                        && self.topology.in_sokoban(self.hero.level)
+                    {
+                        self.pline_the("Sokoban walls resist your ability.");
+                    } else if self.flags.mention_walls {
+                        let glyph = self.back_to_glyph(x, y);
+                        let sym = if crate::display::glyph_is_cmap(glyph) {
+                            Some(crate::display::glyph_to_cmap(glyph))
+                        } else {
+                            None
+                        };
+                        let buf = match sym {
+                            Some(s) if s == crate::tables::ids::S_stone => "solid stone".to_owned(),
+                            Some(s) => crate::objnam::an(
+                                crate::tables::DEFSYMS[s as usize]
+                                    .explanation
+                                    .unwrap_or_default(),
+                            ),
+                            None => format!("impossible [background glyph={glyph}]"),
+                        };
+                        let dir = crate::cmd::xytodir(i32::from(dx), i32::from(dy));
+                        self.pline_dir(dir.unwrap_or(usize::MAX), &format!("It's {buf}."));
+                    }
+                }
+                return false;
+            }
+        } else if tmpr.terrain == Terrain::Door {
+            if self.closed_door(x, y) {
+                if self.blind() && mode == DO_MOVE {
+                    self.feel_location(x, y);
+                }
+                let you = self.hero.umonnum as usize;
+                if self.u_passes_walls() {
+                    // Do nothing.
+                } else if self.monsters[you].amorphous() && self.upolyd() {
+                    panic!("oozing under a door (can_ooze()) is Phase 9.3");
+                } else if self.underwater() {
+                    if mode == DO_MOVE {
+                        self.pline("There is an obstacle there.");
+                    }
+                    return false;
+                } else if self.monsters[you].tunnels() && !self.monsters[you].needspick() {
+                    assert!(
+                        mode != DO_MOVE,
+                        "chewing a door (still_chewing()) is Phase 9.3"
+                    );
+                } else {
+                    if mode == DO_MOVE {
+                        if self.monsters[you].amorphous() {
+                            self.you(
+                                "try to ooze under the door, but can't squeeze your possessions through.",
+                            );
+                        }
+                        if self.flags.autoopen
+                            && self.context.run == 0
+                            && !self.confusion()
+                            && !self.stunned()
+                            && !self.fumbling()
+                        {
+                            self.doopen_indir(x, y);
+                            self.context.door_opened = !self.closed_door(x, y);
+                            self.context.move_ =
+                                ux != self.hero.position.x || uy != self.hero.position.y;
+                        } else if x == ux || y == uy {
+                            if self.blind()
+                                || self.stunned()
+                                || self.acurr(crate::tables::ids::A_DEX) < 10
+                                || self.fumbling()
+                            {
+                                assert!(self.hero.usteed.is_none(), "leading a steed is Phase 9.2");
+                                self.pline("Ouch!  You bump into a door.");
+                                self.exercise(crate::tables::ids::A_DEX, false);
+                                // Use this move; running stops by hand.
+                                self.context.door_opened = true;
+                                self.context.move_ = true;
+                                self.nomul(0);
+                            } else {
+                                self.pline("That door is closed.");
+                            }
+                        }
+                    } else if mode == TEST_TRAV || mode == TEST_TRAP {
+                        testdiag = true;
+                    }
+                    if !testdiag {
+                        return false;
+                    }
+                }
+            } else {
+                testdiag = true;
+            }
+            if testdiag
+                && dx != 0
+                && dy != 0
+                && !self.u_passes_walls()
+                && (!self.doorless_door(x, y) || self.block_door(x, y))
+            {
+                // Diagonal moves into a door are not allowed.
+                if mode == DO_MOVE {
+                    if self.blind() {
+                        self.feel_location(x, y);
+                    }
+                    if self.underwater() || self.flags.mention_walls {
+                        self.you_cant("move diagonally into an intact doorway.");
+                    }
+                }
+                return false;
+            }
+        }
+        let you = self.hero.umonnum;
+        if dx != 0 && dy != 0 && self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy) {
+            // A move at a diagonal.
+            match self.u_cant_squeeze_thru() {
+                3 => {
+                    if mode == DO_MOVE {
+                        self.you("cannot pass that way.");
+                    }
+                    return false;
+                }
+                2 => {
+                    if mode == DO_MOVE {
+                        self.you("are carrying too much to get through.");
+                    }
+                    return false;
+                }
+                1 => {
+                    if mode == DO_MOVE {
+                        self.your("body is too large to fit through.");
+                    }
+                    return false;
+                }
+                _ => {}
+            }
+        } else if dx != 0 && dy != 0 {
+            // C: worm.c:worm_cross(); only a long worm's tail is at both.
+            assert!(
+                self.m_at(ux, y).is_none() || self.m_at(ux, y) != self.m_at(x, uy),
+                "worm_cross() is Phase 8.6"
+            );
+        }
+        // A travel path that crosses no known trap and no water or lava.
+        if self.context.run == 8 && mode != DO_MOVE && !self.u_at(x, y) {
+            let at = crate::level::Coord { x, y };
+            if let Some(t) = self.t_at(at) {
+                let trap = &self.level.traps[t];
+                if trap.seen && i32::from(trap.ttyp) != crate::tables::ids::VIBRATING_SQUARE {
+                    return mode == TEST_TRAP;
+                }
+            }
+            if self.level.seenv(at) != 0
+                && (self.is_pool(x, y) || self.is_lava(x, y))
+                && (self.is_waterwall(x, y)
+                    || self.terrain_at(x, y) == Terrain::LavaWall
+                    || !(self.levitation()
+                        || self.flying()
+                        || (if self.is_pool(x, y) {
+                            self.known_wwalking()
+                        } else {
+                            self.known_lwalking()
+                                && self.is_lava(self.hero.position.x, self.hero.position.y)
+                        })))
+            {
+                return mode == TEST_TRAP;
+            }
+        }
+        if mode == TEST_TRAP {
+            // Do not move through traps.
+            return false;
+        }
+        // Now see if other things block the way.
+        if dx != 0
+            && dy != 0
+            && !self.u_passes_walls()
+            && self.terrain_at(ux, uy) == Terrain::Door
+            && (!self.doorless_door(ux, uy) || self.block_entry(x, y))
+        {
+            // Can't move at a diagonal out of a doorway with a door.
+            if mode == DO_MOVE && self.flags.mention_walls {
+                self.you_cant("move diagonally out of an intact doorway.");
+            }
+            return false;
+        }
+        let sokoban = self.topology.in_sokoban(self.hero.level);
+        if self.sobj_at(crate::tables::ids::BOULDER, x, y) && (sokoban || !self.u_passes_walls()) {
+            if mode != TEST_TRAV
+                && self.context.run >= 2
+                && !(self.blind() || self.hallucination())
+                && !self.could_move_onto_boulder(x, y)
+            {
+                if mode == DO_MOVE && self.flags.mention_walls {
+                    let dir = crate::cmd::xytodir(i32::from(dx), i32::from(dy));
+                    self.pline_dir(dir.unwrap_or(usize::MAX), "A boulder blocks your path.");
+                }
+                return false;
+            }
+            if mode == DO_MOVE {
+                // Tunneling monsters would chew before pushing.
+                assert!(
+                    !(self.monsters[you as usize].tunnels()
+                        && !self.monsters[you as usize].needspick()
+                        && !sokoban),
+                    "chewing a boulder (still_chewing()) is Phase 9.3"
+                );
+                if self.moverock() < 0 {
+                    return false;
+                }
+            } else if mode == TEST_TRAV {
+                // Never travel through boulders in Sokoban.
+                if sokoban {
+                    return false;
+                }
+                // Don't pick two boulders in a row, unless there's a way
+                // through.
+                if self.sobj_at(crate::tables::ids::BOULDER, ux, uy)
+                    && !self.u_passes_walls()
+                    && !self.could_move_onto_boulder(ux, uy)
+                    && !(self.monsters[you as usize].tunnels()
+                        && !self.monsters[you as usize].needspick())
+                    && self.carrying(crate::tables::ids::PICK_AXE).is_none()
+                    && self
+                        .carrying(crate::tables::ids::DWARVISH_MATTOCK)
+                        .is_none()
+                    && !self
+                        .carrying(crate::tables::ids::WAN_DIGGING)
+                        .is_some_and(|o| {
+                            !self.objects.classes[self.objs.get(o).otyp as usize].name_known
+                        })
+                {
+                    return false;
+                }
+            }
+            // Assume the hero can push it on arrival.
+        }
+        true
+    }
+
+    /// C `Known_wwalking`: water walking the hero knows about.
+    fn known_wwalking(&self) -> bool {
+        // C: uarmf && uarmf->otyp == WATER_WALKING_BOOTS && objects known
+        // && !u.usteed
+        let boots = self.uworn.uarmf.map(|o| self.objs.get(o).otyp);
+        boots == Some(crate::tables::ids::WATER_WALKING_BOOTS)
+            && self.objects.classes[crate::tables::ids::WATER_WALKING_BOOTS as usize].name_known
+            && self.hero.usteed.is_none()
+    }
+
+    /// C `Known_lwalking`: lava walking the hero knows about.
+    fn known_lwalking(&self) -> bool {
+        let fire = self.hero.uprops[crate::tables::ids::FIRE_RES];
+        self.known_wwalking()
+            && (fire.intrinsic != 0 || fire.extrinsic != 0)
+            && self
+                .uworn
+                .uarmf
+                .is_some_and(|o| self.objs.get(o).oerodeproof)
+            && self.objs.get(self.uworn.uarmf.expect("checked")).rknown
+    }
+}
+
+/// C `WT_SQUEEZABLE_INV` and `WT_TOOMUCH_DIAGONAL` (`weight.h`).
+const WT_SQUEEZABLE_INV: i32 = 850;
+const WT_TOOMUCH_DIAGONAL: i32 = 600;
+
+impl Game {
+    /// Moves the hero one step in direction (`u.dx`, `u.dy`), or does
+    /// what bumping into the spot there does.
+    /// C: hack.c:domove()
+    pub fn domove(&mut self) {
+        let (ux1, uy1) = (self.hero.position.x, self.hero.position.y);
+        self.ml.domove_succeeded = 0;
+        self.domove_core();
+        if self.ml.domove_succeeded & (DOMOVE_RUSH | DOMOVE_WALK) != 0 {
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            self.maybe_smudge_engr(ux1, uy1, ux, uy);
+            // C: mkmaze.c:maybe_adjust_hero_bubble()
+            assert!(
+                !self.topology.is_named(self.hero.level, "water"),
+                "the Plane of Water's bubbles are Phase 9"
+            );
+        }
+        self.domove_attempting = 0;
+        self.ml.kickedloc = crate::level::Coord { x: 0, y: 0 };
+    }
+
+    /// C: hack.c:maybe_smudge_engr()
+    fn maybe_smudge_engr(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
+        if self.can_reach_floor(true) {
+            use crate::engrave::HEADSTONE;
+            if self
+                .engr_at(x1, y1)
+                .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
+            {
+                let cnt = self.rng.rnd(5) as i16;
+                self.wipe_engr_at(x1, y1, cnt, false);
+            }
+            if (x2 != x1 || y2 != y1)
+                && self
+                    .engr_at(x2, y2)
+                    .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
+            {
+                let cnt = self.rng.rnd(5) as i16;
+                self.wipe_engr_at(x2, y2, cnt, false);
+            }
+        }
+    }
+
+    /// Whether the hero carries too much to move at all, saying so.
+    /// C: hack.c:carrying_too_much()
+    fn carrying_too_much(&mut self) -> bool {
+        let wtcap = self.near_capacity();
+        let (hp, hpmax) = if self.upolyd() {
+            (self.hero.mh, self.hero.mhmax)
+        } else {
+            (self.hero.uhp, self.hero.uhpmax)
+        };
+        let limit = if self.upolyd() { 5 } else { 10 };
+        if (wtcap >= OVERLOADED || (wtcap > SLT_ENCUMBER && hp < limit && hp != hpmax))
+            && !self.topology.is_named(self.hero.level, "air")
+        {
+            if wtcap < OVERLOADED {
+                self.you("don't have enough stamina to move.");
+                self.exercise(crate::tables::ids::A_CON, false);
+            } else {
+                self.you("collapse under your load.");
+            }
+            self.nomul(0);
+            return true;
+        }
+        false
+    }
+
+    /// C: hack.c:move_out_of_bounds()
+    fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
+        if !crate::teleport::isok(x, y) {
+            assert!(!self.context.forcefight, "the F prefix is not ported yet");
+            if self.flags.mention_walls {
+                let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
+                let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+                if dx != 0 && dy != 0 {
+                    // Only as far as possible diagonally in the very
+                    // corner; else whichever direction is at its limit.
+                    if crate::teleport::isok(x, uy) {
+                        dx = 0;
+                    } else if crate::teleport::isok(ux, y) {
+                        dy = 0;
+                    }
+                }
+                let dir = crate::cmd::directionname(crate::cmd::xytodir(dx, dy));
+                self.you(&format!("have already gone as far {dir} as possible."));
+            }
+            self.nomul(0);
+            self.context.move_ = false;
+            return true;
+        }
+        false
+    }
+
+    /// The hero's step, from the travel path to the arrival.
+    /// C: hack.c:domove_core()
+    fn domove_core(&mut self) {
+        if self.context.travel {
+            panic!("travel (findtravelpath()) is not ported yet");
+        }
+        if self.carrying_too_much() {
+            return;
+        }
+        assert!(!self.hero.uswallow, "moving while engulfed is Phase 8.3");
+        // C: air_turbulence()
+        assert!(
+            !self.topology.is_named(self.hero.level, "air"),
+            "the Plane of Air's turbulence is Phase 9"
+        );
+        self.slippery_ice_fumbling();
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let x = ux + self.hero.dx as i16;
+        let y = uy + self.hero.dy as i16;
+        // C: impaired_movement()
+        assert!(
+            !(self.stunned() || self.confusion()),
+            "confused movement (confdir()) is Phase 7.4.2"
+        );
+        // C: water_turbulence()
+        assert!(!self.hero.uinwater, "moving underwater is Phase 9.1");
+        if self.move_out_of_bounds(x, y) {
+            return;
+        }
+        if self.avoid_running_into_trap_or_liquid(x, y) {
+            return;
+        }
+        assert!(
+            self.hero.ustuck.is_none(),
+            "escape_from_sticky_mon() is Phase 8.3"
+        );
+        assert!(
+            self.m_at(x, y).is_none(),
+            "moving into a monster is Phase 8.3"
+        );
+
+        self.hero.ux0 = ux;
+        self.hero.uy0 = uy;
+        self.bhitpos = crate::level::Coord { x, y };
+        let tmpr = self
+            .level
+            .cell(crate::level::Coord { x, y })
+            .expect("on the map")
+            .terrain;
+        let glyph = self.glyph_at(x, y);
+
+        // C: domove_fight_ironbars() and domove_fight_web() need the F
+        // prefix.
+        assert!(!self.context.forcefight, "the F prefix is not ported yet");
+        // C: domove_fight_empty() for a remembered 'I'.
+        assert!(
+            !(crate::display::glyph_is_invisible(glyph) && !self.context.nopick),
+            "fighting a remembered invisible monster is Phase 8.3"
+        );
+        self.unmap_invisible(x, y);
+        // C: stucksteed()
+        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+        // C: u_rooted()
+        if self.monsters[self.hero.umonnum as usize].speed == 0 {
+            panic!("a rooted hero is Phase 9.3");
+        }
+        if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_andor_region(x, y) {
+            return;
+        }
+        assert!(
+            self.hero.utrap == 0,
+            "escaping traps (trapmove()) is Phase 9.1"
+        );
+        let (dx, dy) = (x - ux, y - uy);
+        if !self.test_move(ux, uy, dx, dy, DO_MOVE) {
+            if !self.context.door_opened {
+                self.context.move_ = false;
+                self.nomul(0);
+            }
+            return;
+        }
+        if self.swim_move_danger(x, y) {
+            self.context.move_ = false;
+            self.nomul(0);
+            return;
+        }
+        // C: Punished
+        assert!(
+            self.uworn.uball.is_none(),
+            "the ball and chain are Phase 9.2"
+        );
+        if !self.in_out_region(x, y) {
+            return;
+        }
+        // Tentatively move the hero; CLIPPING comes later.
+        self.hero.position.x += self.hero.dx as i16;
+        self.hero.position.y += self.hero.dy as i16;
+        // C: m_postmove_effect() makes clouds only for a hezrou or a steam
+        // vortex.
+        assert!(!self.upolyd(), "a polymorphed hero's trail is Phase 9.3");
+        let (nx, ny) = (self.hero.position.x, self.hero.position.y);
+        self.u_on_newpos(nx, ny);
+
+        self.reset_occupations();
+        if self.context.run != 0
+            && self.context.run < 8
+            && (tmpr == Terrain::Door || tmpr.is_obstructed() || tmpr.is_furniture())
+        {
+            self.nomul(0);
+        }
+        // The hero's tread may disturb nearby buried zombies.
+        if !self.levitation()
+            && !self.flying()
+            && !self.stealth()
+            && self.monsters[self.hero.umonnum as usize].corpse_weight as i32 >= WT_ELF / 2
+        {
+            self.disturb_buried_zombies(nx, ny);
+        }
+        let you = &self.monsters[self.hero.umonnum as usize];
+        if you.hides_under()
+            || you.symbol == crate::tables::ids::S_EEL
+            || self.hero.dx != 0
+            || self.hero.dy != 0
+        {
+            self.u_hideunder();
+        }
+        // C: the hero mimicking an object stops; check_leash() for leashed
+        // pets.
+        assert!(
+            self.carrying(crate::tables::ids::LEASH)
+                .is_none_or(|l| self.objs.get(l).corpsenm == 0),
+            "check_leash() is Phase 8.5"
+        );
+        if self.hero.ux0 != nx || self.hero.uy0 != ny {
+            // Let the caller know, so that it can smudge engravings.
+            self.ml.domove_succeeded |= self.domove_attempting & (DOMOVE_RUSH | DOMOVE_WALK);
+            self.hero.umoved = true;
+            // Clean the old position; vision_recalc() shows the new one.
+            let (x0, y0) = (self.hero.ux0, self.hero.uy0);
+            self.newsym(x0, y0);
+            self.vision_recalc(1);
+            self.invocation_message();
+        }
+        if self.hero.umoved {
+            self.spoteffects(true);
+        }
+        self.runmode_delay_output();
+    }
+
+    /// With `paranoid_confirm:trap`, whether the step into a visible gas
+    /// cloud or a known trap needs confirming; true stops the move.
+    /// C: hack.c:avoid_trap_andor_region()
+    fn avoid_trap_andor_region(&mut self, x: i16, y: i16) -> bool {
+        let reckless = !self.context.nopick || self.context.run != 0;
+        if !self.blind()
+            && !self.stunned()
+            && !self.confusion()
+            && !self.hallucination()
+            && reckless
+            && self.visible_region_at(x, y).is_some()
+        {
+            panic!("confirming a step into a gas cloud is Phase 7.2");
+        }
+        if !self.stunned()
+            && !self.confusion()
+            && reckless
+            && self
+                .t_at(crate::level::Coord { x, y })
+                .is_some_and(|t| self.level.traps[t].seen)
+        {
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+            if self.test_move(ux, uy, dx, dy, TEST_MOVE) {
+                panic!("confirming a step onto a trap is Phase 9.1");
+            }
+        }
+        false
+    }
+
+    /// C: hack.c:slippery_ice_fumbling()
+    fn slippery_ice_fumbling(&mut self) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let on_ice = !self.levitation() && self.is_ice(ux, uy);
+        assert!(!on_ice, "slipping on ice is Phase 9.1");
+        let fumbling = &mut self.hero.uprops[crate::tables::ids::FUMBLING];
+        if fumbling.intrinsic & crate::tables::ids::FROMOUTSIDE != 0 {
+            fumbling.intrinsic &= !crate::tables::ids::FROMOUTSIDE;
+        }
+    }
+
+    /// Whether running stops before a trap, or water or lava when blind.
+    /// C: hack.c:avoid_running_into_trap_or_liquid()
+    fn avoid_running_into_trap_or_liquid(&mut self, x: i16, y: i16) -> bool {
+        let would_stop = self.context.run >= 2;
+        if self.context.run == 0 {
+            return false;
+        }
+        if self.avoid_moving_on_trap(x, y, would_stop)
+            || (self.blind() && self.avoid_moving_on_liquid(x, y, would_stop))
+        {
+            self.nomul(0);
+            if would_stop {
+                self.context.move_ = false;
+            }
+            return would_stop;
+        }
+        false
+    }
+
+    /// Whether to stop before a known trap at (`x`, `y`), saying so with
+    /// `msg`.
+    /// C: hack.c:avoid_moving_on_trap()
+    fn avoid_moving_on_trap(&mut self, x: i16, y: i16, msg: bool) -> bool {
+        let Some(t) = self.t_at(crate::level::Coord { x, y }) else {
+            return false;
+        };
+        let trap = &self.level.traps[t];
+        if trap.seen && i32::from(trap.ttyp) != crate::tables::ids::VIBRATING_SQUARE {
+            if msg && self.flags.mention_walls {
+                let name = self.trapname(trap.ttyp, false);
+                self.set_msg_xy(x, y);
+                self.you(&format!("stop in front of {}.", crate::objnam::an(&name)));
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Whether to stop before known water or lava at (`x`, `y`).
+    /// C: hack.c:avoid_moving_on_liquid()
+    fn avoid_moving_on_liquid(&mut self, x: i16, y: i16, msg: bool) -> bool {
+        let at = crate::level::Coord { x, y };
+        let in_air = self.levitation() || self.flying();
+        if self.level.seenv(at) == 0 || !(self.is_pool(x, y) || self.is_lava(x, y)) {
+            return false;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        if self.is_pool(ux, uy) || self.is_lava(ux, uy) {
+            // Already in it.
+            return false;
+        }
+        if (in_air || self.known_lwalking() || (self.is_pool(x, y) && self.known_wwalking()))
+            && !self.is_waterwall(x, y)
+            && self.terrain_at(x, y) != Terrain::LavaWall
+        {
+            return false;
+        }
+        if msg && self.flags.mention_walls {
+            panic!("the stop-before-water message is not ported yet");
+        }
+        true
+    }
+
+    /// Whether stepping into water or lava needs refusing.
+    /// C: hack.c:swim_move_danger()
+    fn swim_move_danger(&mut self, x: i16, y: i16) -> bool {
+        let newtyp = self.u_simple_floortyp(x, y);
+        let liquid_wall = newtyp == Terrain::Water || newtyp == Terrain::LavaWall;
+        if self.underwater() && (self.is_pool(x, y) || newtyp == Terrain::Water) {
+            return false;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        if newtyp != self.u_simple_floortyp(ux, uy)
+            && !self.stunned()
+            && !self.confusion()
+            && self.level.seenv(crate::level::Coord { x, y }) != 0
+            && (self.is_pool(x, y) || self.is_lava(x, y) || liquid_wall)
+            && ((self.is_pool(x, y) && !self.known_wwalking())
+                || (self.is_lava(x, y) && !self.known_lwalking() && !self.is_lava(ux, uy))
+                || liquid_wall)
+        {
+            if self.context.nopick {
+                // Moving with the m prefix.
+                self.context.tips |= 1 << TIP_SWIM;
+                return false;
+            } else if self.flags.paranoia_bits & PARANOID_SWIM != 0 || liquid_wall {
+                panic!("refusing to swim is not ported yet");
+            }
+        }
+        false
+    }
+
+    /// The terrain the hero would call (`x`, `y`): water, lava, air, or
+    /// floor.
+    /// C: hack.c:u_simple_floortyp()
+    fn u_simple_floortyp(&self, x: i16, y: i16) -> Terrain {
+        let u_in_air = self.levitation() || self.flying() || !self.grounded_hero();
+        if self.is_waterwall(x, y) {
+            return Terrain::Water;
+        }
+        if self.is_pool(x, y) {
+            return if u_in_air {
+                Terrain::Air
+            } else {
+                Terrain::Pool
+            };
+        }
+        if self.is_lava(x, y) {
+            return if u_in_air {
+                Terrain::Air
+            } else {
+                Terrain::LavaPool
+            };
+        }
+        Terrain::Room
+    }
+
+    /// C `grounded(gy.youmonst.data)`.
+    fn grounded_hero(&self) -> bool {
+        self.monsters[self.hero.umonnum as usize].grounded(self.has_ceiling(self.hero.level))
+    }
+
+    /// Checks entering and leaving regions; false if a region refuses.
+    /// C: region.c:in_out_region()
+    fn in_out_region(&mut self, x: i16, y: i16) -> bool {
+        for region in &self.level.regions {
+            if region.attach_2_u {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            assert!(
+                (inside && !hero_inside && region.can_enter_f == crate::region::NO_CALLBACK)
+                    || (!inside && hero_inside && region.can_leave_f == crate::region::NO_CALLBACK)
+                    || inside == hero_inside,
+                "a region's entry and exit checks are Phase 7.2"
+            );
+        }
+        for region in &mut self.level.regions {
+            if region.attach_2_u {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            if hero_inside && !inside {
+                region.player_flags &= !crate::region::REG_HERO_INSIDE;
+                assert!(
+                    region.leave_f == crate::region::NO_CALLBACK,
+                    "leaving a gas cloud is Phase 7.2"
+                );
+            }
+        }
+        for region in &mut self.level.regions {
+            if region.attach_2_u {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            if !hero_inside && inside {
+                region.player_flags |= crate::region::REG_HERO_INSIDE;
+                assert!(
+                    region.enter_f == crate::region::NO_CALLBACK,
+                    "entering a gas cloud is Phase 7.2"
+                );
+            }
+        }
+        true
+    }
+
+    /// Ends what moving away from something interrupts.
+    /// C: cmd.c:reset_occupations()
+    pub fn reset_occupations(&mut self) {
+        // C: do_wear.c:reset_remarm()
+        self.context.takeoff.what = 0;
+        self.context.takeoff.mask = 0;
+        self.context.takeoff.disrobing[0] = 0;
+        // C: lock.c:reset_pick() and apply.c:reset_trapset() clear state
+        // that the lock and trap commands (Phase 9) set.
+    }
+
+    /// Stepping near buried zombie corpses hurries them.
+    /// C: hack.c:disturb_buried_zombies()
+    pub fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
+        let mut otmp = self.level.buriedobjlist;
+        while let Some(o) = otmp {
+            let obj = self.objs.get(o);
+            if obj.otyp == crate::tables::ids::CORPSE
+                && obj.timed != 0
+                && (x - 1..=x + 1).contains(&obj.ox)
+                && (y - 1..=y + 1).contains(&obj.oy)
+                && self.peek_timer(
+                    crate::timeout::ZOMBIFY_MON,
+                    crate::timeout::TimerArg::Object(o),
+                ) > 0
+            {
+                let arg = crate::timeout::TimerArg::Object(o);
+                let t = self.stop_timer(crate::timeout::ZOMBIFY_MON, arg);
+                self.start_timer(
+                    (t * 2 / 3).max(1),
+                    crate::timeout::TIMER_OBJECT,
+                    crate::timeout::ZOMBIFY_MON,
+                    arg,
+                );
+            }
+            otmp = self.objs.get(o).nobj;
+        }
+    }
+
+    /// The hero hides under an object, if the hero's form can.
+    /// C: mon.c:hideunder()
+    fn u_hideunder(&mut self) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let you = &self.monsters[self.hero.umonnum as usize];
+        let at = crate::level::Coord { x, y };
+        // Not while holding or held, trapped, or at a trap that isn't a
+        // pit.
+        let undetected = if self.hero.ustuck.is_some()
+            || self.hero.utrap != 0
+            || self
+                .t_at(at)
+                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)))
+        {
+            false
+        } else if you.symbol == crate::tables::ids::S_EEL || you.hides_under() {
+            panic!("a hiding hero is Phase 9.3");
+        } else {
+            false
+        };
+        let oldundetected = self.hero.uundetected;
+        self.hero.uundetected = undetected;
+        if undetected != oldundetected {
+            self.newsym(x, y);
+        }
+    }
+
+    /// A clue when the hero is on the vibrating square.
+    /// C: hack.c:invocation_message()
+    fn invocation_message(&mut self) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        // C: invocation_pos()
+        assert!(
+            self.level.invocation_pos != Some(crate::level::Coord { x, y }),
+            "the invocation is Phase 9"
+        );
+    }
+
+    /// What arriving at a spot does: water, rooms, traps and autopickup.
+    /// C: hack.c:spoteffects()
+    pub fn spoteffects(&mut self, pick: bool) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let at = crate::level::Coord { x: ux, y: uy };
+        let trap = self.t_at(at);
+        // C's recursion guard (inspoteffects) cannot trigger without the
+        // water and trap effects, which are Phase 9.1.
+        if self.iflags.in_lava_effects != 0 {
+            return;
+        }
+        let spotterrain = self.terrain_at(ux, uy);
+        let (x0, y0) = (self.hero.ux0, self.hero.uy0);
+        if spotterrain != self.terrain_at(x0, y0) || self.iflags.terrain_typ == MAX_TYPE {
+            self.switch_terrain();
+        }
+        if self.pooleffects(true) {
+            return;
+        }
+        self.check_special_room(false);
+        if spotterrain == Terrain::Sink && self.levitation() {
+            panic!("dosinkfall() is Phase 9.1");
+        }
+        // C: !gi.in_steed_dismounting
+        let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
+        assert!(
+            !(trap.is_some() && lev.intrinsic & crate::attrib::TIMEOUT == 1),
+            "levitation timing out over a trap is Phase 9.1"
+        );
+        let pit = trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        if pick && !pit {
+            self.pickup(1);
+        }
+        if trap.is_some() {
+            panic!("triggering a trap (dotrap()) is Phase 9.1");
+        }
+        if pick && pit {
+            self.pickup(1);
+        }
+        if self.warning() && self.is_ice(ux, uy) {
+            panic!("ice warnings are Phase 9.1");
+        }
+        assert!(
+            self.m_at(ux, uy).is_none() || self.hero.uswallow,
+            "a monster surprising the hero is Phase 8"
+        );
+    }
+
+    /// Levitation and flight stop or resume as the terrain allows.
+    /// C: hack.c:switch_terrain()
+    fn switch_terrain(&mut self) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let typ = self.terrain_at(ux, uy);
+        let blocklev = typ.is_obstructed()
+            || self.closed_door(ux, uy)
+            || typ == Terrain::Water
+            || typ == Terrain::LavaWall;
+        let (was_levitating, was_flying) = (self.levitation(), self.flying());
+        use crate::tables::ids::{FLYING, FROMOUTSIDE, LEVITATION};
+        if blocklev {
+            if self.levitation() {
+                self.you_cant("levitate in here.");
+            }
+            self.hero.uprops[LEVITATION].blocked |= FROMOUTSIDE;
+        } else if self.hero.uprops[LEVITATION].blocked != 0 {
+            self.hero.uprops[LEVITATION].blocked &= !FROMOUTSIDE;
+            assert!(
+                !(self.levitation() || self.hero.uprops[LEVITATION].blocked != 0),
+                "float_up() is Phase 7.4"
+            );
+        }
+        if blocklev {
+            if self.flying() {
+                self.you_cant("fly in here.");
+            }
+            self.hero.uprops[FLYING].blocked |= FROMOUTSIDE;
+        } else if self.hero.uprops[FLYING].blocked != 0 {
+            self.hero.uprops[FLYING].blocked &= !FROMOUTSIDE;
+            panic!("float_vs_flight() is Phase 7.4");
+        }
+        if self.levitation() != was_levitating || self.flying() != was_flying {
+            self.disp.botl = true;
+        }
+        assert!(
+            !self.flags.terrainstatus,
+            "classify_terrain() is not ported yet"
+        );
+    }
+
+    /// Looks around while running: stops for interesting things, and
+    /// follows corridors.
+    /// C: hack.c:lookaround()
+    pub fn lookaround(&mut self) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+        // Grid bugs stop trying to move diagonally.
+        assert!(
+            !(self.hero.umonnum == crate::tables::ids::PM_GRID_BUG && dx != 0 && dy != 0),
+            "a grid bug hero is Phase 9.3"
+        );
+        if self.blind() || self.context.run == 0 {
+            return;
+        }
+        let run = self.context.run;
+        let (mut x0, mut y0, mut m0, mut i0) = (0i16, 0i16, 1, 9);
+        let (mut corrct, mut noturn) = (0, 0);
+        let mut stop = false;
+        'outer: for x in ux - 1..=ux + 1 {
+            for y in uy - 1..=uy + 1 {
+                let infront = x == ux + dx && y == uy + dy;
+                if !crate::teleport::isok(x, y) || self.u_at(x, y) {
+                    continue;
+                }
+                let mtmp = self.m_at(x, y);
+                assert!(mtmp.is_none(), "running past monsters is Phase 8");
+                let typ = self.terrain_at(x, y);
+                // Stone is never interesting.
+                if typ == Terrain::Stone {
+                    continue;
+                }
+                // Ignore the square being left.
+                if x == ux - dx && y == uy - dy {
+                    continue;
+                }
+                let mut bcorr = false;
+                // Stop for traps, sometimes.
+                if self.avoid_moving_on_trap(x, y, infront && run > 1) {
+                    if run == 1 {
+                        bcorr = true;
+                    } else if infront {
+                        stop = true;
+                        break 'outer;
+                    }
+                }
+                if !bcorr {
+                    if typ.is_obstructed()
+                        || typ == Terrain::Room
+                        || typ == Terrain::Air
+                        || typ == Terrain::Ice
+                    {
+                        continue;
+                    } else if self.closed_door(x, y) {
+                        // Ignore it if diagonal.
+                        if x != ux && y != uy {
+                            continue;
+                        }
+                        if run != 1 && !self.context.travel {
+                            if self.flags.mention_walls {
+                                self.set_msg_xy(x, y);
+                                self.you("stop in front of the door.");
+                            }
+                            stop = true;
+                            break 'outer;
+                        }
+                        // Orthogonal to a closed door, it is a corridor.
+                        bcorr = true;
+                    } else if typ == Terrain::Corridor {
+                        bcorr = true;
+                    } else if self.is_pool(x, y) || self.is_lava(x, y) {
+                        if infront && self.avoid_moving_on_liquid(x, y, true) {
+                            stop = true;
+                            break 'outer;
+                        }
+                        continue;
+                    } else {
+                        // Objects, a trap, stairs and so on.
+                        if run == 1 {
+                            bcorr = true;
+                        } else if run == 8
+                            || (x == ux - dx && y != uy + dy)
+                            || (y == uy - dy && x != ux + dx)
+                        {
+                            continue;
+                        } else {
+                            stop = true;
+                            break 'outer;
+                        }
+                    }
+                }
+                if bcorr {
+                    if self.terrain_at(ux, uy) != Terrain::Room {
+                        if run == 1 || run == 3 || run == 8 {
+                            // Distance to the spot being moved to.
+                            let i = crate::hacklib::dist2(x, y, ux + dx, uy + dy);
+                            if i > 2 {
+                                continue;
+                            }
+                            if corrct == 1 && crate::hacklib::dist2(x, y, x0, y0) != 1 {
+                                noturn = 1;
+                            }
+                            if i < i0 {
+                                i0 = i;
+                                x0 = x;
+                                y0 = y;
+                                m0 = i32::from(mtmp.is_some());
+                            }
+                        }
+                        corrct += 1;
+                    }
+                    continue;
+                }
+            }
+        }
+        if !stop && corrct > 1 && run == 2 {
+            if self.flags.mention_walls {
+                self.pline_the("corridor widens here.");
+            }
+            stop = true;
+        }
+        if stop {
+            self.nomul(0);
+            return;
+        }
+        if (run == 1 || run == 3 || run == 8)
+            && noturn == 0
+            && m0 == 0
+            && i0 != 0
+            && (corrct == 1 || (corrct == 2 && i0 == 1))
+        {
+            // Make sure not to turn too far.
+            let (dx, dy) = (self.hero.dx, self.hero.dy);
+            let (ux, uy) = (i32::from(ux), i32::from(uy));
+            let (x0, y0) = (i32::from(x0), i32::from(y0));
+            let i = if i0 == 2 {
+                if dx == y0 - uy && dy == ux - x0 {
+                    2 // straight turn right
+                } else {
+                    -2 // straight turn left
+                }
+            } else if dx != 0 && dy != 0 {
+                if (dx == dy && y0 == uy) || (dx != dy && y0 != uy) {
+                    -1 // half turn left
+                } else {
+                    1 // half turn right
+                }
+            } else if (x0 - ux == y0 - uy && dy == 0) || (x0 - ux != y0 - uy && dy != 0) {
+                1 // half turn right
+            } else {
+                -1 // half turn left
+            };
+            let i = i + self.hero.last_str_turn;
+            if (-2..=2).contains(&i) {
+                self.hero.last_str_turn = i;
+                self.hero.dx = x0 - ux;
+                self.hero.dy = y0 - uy;
+            }
+        }
+    }
+}
+
+/// C `PARANOID_TRAP`, `PARANOID_SWIM` (`flag.h`).
+const PARANOID_TRAP: u32 = 0x0800;
+const PARANOID_SWIM: u32 = 0x0400;
+/// C `TIP_SWIM` (`flag.h`).
+const TIP_SWIM: u32 = 1;
+/// C `WT_ELF` (`weight.h`).
+const WT_ELF: i32 = 800;
+/// C `MAX_TYPE` (`rm.h`): no terrain type.
+const MAX_TYPE: i32 = 37;
+
+impl Game {
+    /// Pushes the boulders in the hero's way; negative if the hero cannot
+    /// move there.
+    /// C: hack.c:moverock()
+    fn moverock(&mut self) -> i32 {
+        let sx = self.hero.position.x + self.hero.dx as i16;
+        let sy = self.hero.position.y + self.hero.dy as i16;
+        let ret = self.moverock_core(sx, sy);
+        // C: moverock_done(): normal xname() for the boulders again.
+        let head = self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize];
+        for o in self.objs.nexthere_chain(head) {
+            if self.objs.get(o).otyp == crate::tables::ids::BOULDER {
+                // C `next_boulder`, which shares `corpsenm`.
+                self.objs.get_mut(o).corpsenm = 0;
+            }
+        }
+        ret
+    }
+
+    /// The first boulder at (`sx`, `sy`).
+    fn boulder_at(&self, sx: i16, sy: i16) -> Option<crate::game::ObjectId> {
+        let head = self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize];
+        self.objs
+            .nexthere_chain(head)
+            .into_iter()
+            .find(|&o| self.objs.get(o).otyp == crate::tables::ids::BOULDER)
+    }
+
+    /// C: hack.c:moverock_core()
+    fn moverock_core(&mut self, sx: i16, sy: i16) -> i32 {
+        use crate::tables::ids::BOULDER;
+        let mut firstboulder = true;
+        while let Some(otmp) = self.boulder_at(sx, sy) {
+            assert!(
+                !self.blind(),
+                "feeling a boulder while blind is not ported yet"
+            );
+            // "next boulder" in xname() for all but the first.
+            self.objs.get_mut(otmp).corpsenm = i32::from(!firstboulder);
+            firstboulder = false;
+            // Make sure the boulder shows as the top object.
+            if Some(otmp) != self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize] {
+                self.movobj(otmp, sx, sy);
+            }
+            let rx = self.hero.position.x + 2 * self.hero.dx as i16;
+            let ry = self.hero.position.y + 2 * self.hero.dy as i16;
+            self.nomul(0);
+            if self.context.nopick {
+                panic!("m-moving onto a boulder is not ported yet");
+            }
+            if self.levitation() || self.topology.is_named(self.hero.level, "air") {
+                let what = self.xname(otmp);
+                let what = self.the(&what);
+                self.you(&format!("don't have enough leverage to push {what}."));
+                return -1;
+            }
+            if self.monsters[self.hero.umonnum as usize].verysmall() && self.hero.usteed.is_none() {
+                panic!("a tiny hero pushing a boulder is Phase 9.3");
+            }
+            let (dx, dy) = (self.hero.dx, self.hero.dy);
+            if crate::teleport::isok(rx, ry)
+                && !self.terrain_at(rx, ry).is_obstructed()
+                && self.terrain_at(rx, ry) != Terrain::IronBars
+                && (self.terrain_at(rx, ry) != Terrain::Door
+                    || !(dx != 0 && dy != 0)
+                    || self.doorless_door(rx, ry))
+                && !self.sobj_at(BOULDER, rx, ry)
+            {
+                let ttmp = self.t_at(crate::level::Coord { x: rx, y: ry });
+                let mtmp = self.m_at(rx, ry);
+                // C: costly_spot() && shop_keeper(); a monster-free shop has
+                // no shopkeeper.
+                let costly = false;
+                // Sokoban boulders don't roll diagonally.
+                if self.topology.in_sokoban(self.hero.level) && dx != 0 && dy != 0 {
+                    panic!("Sokoban is Phase 9");
+                }
+                self.revive_nasty(rx, ry);
+                assert!(mtmp.is_none(), "a monster behind a boulder is Phase 8");
+                if self.closed_door(rx, ry) {
+                    self.cannot_push_msg(otmp, sx, sy);
+                    return self.cannot_push(otmp, sx, sy);
+                }
+                // The boulder can move. Rumbling disturbs buried zombies.
+                self.disturb_buried_zombies(sx, sy);
+                if let Some(t) = ttmp {
+                    let ttyp = i32::from(self.level.traps[t].ttyp);
+                    use crate::tables::ids::*;
+                    assert!(
+                        !matches!(
+                            ttyp,
+                            LANDMINE
+                                | SPIKED_PIT
+                                | PIT
+                                | HOLE
+                                | TRAPDOOR
+                                | LEVEL_TELEP
+                                | TELEP_TRAP
+                                | ROLLING_BOULDER_TRAP
+                        ),
+                        "boulders in traps are Phase 9.1"
+                    );
+                }
+                // C: boulder_hits_pool()
+                assert!(
+                    !(self.is_pool(rx, ry) || self.is_lava(rx, ry)),
+                    "boulders in water are Phase 9.1"
+                );
+                // Relink at the top of the floor list so that the pile
+                // order is kept when the level is restored.
+                if Some(otmp) != self.level.objlist {
+                    self.remove_object(otmp);
+                    let (ox, oy) = (self.objs.get(otmp).ox, self.objs.get(otmp).oy);
+                    self.place_object(otmp, ox, oy);
+                }
+                self.dopush(sx, sy, rx, ry, otmp, costly);
+            } else {
+                self.cannot_push_msg(otmp, sx, sy);
+                return self.cannot_push(otmp, sx, sy);
+            }
+        }
+        0
+    }
+
+    /// Moves the boulder `otmp` from (`sx`, `sy`) to (`rx`, `ry`).
+    /// C: hack.c:dopush()
+    fn dopush(
+        &mut self,
+        sx: i16,
+        sy: i16,
+        rx: i16,
+        ry: i16,
+        otmp: crate::game::ObjectId,
+        costly: bool,
+    ) {
+        let o_id = self.objs.get(otmp).o_id;
+        if o_id != self.ml.bldrpush_oid {
+            self.ml.bldrpushtime = self.moves + 1;
+            self.ml.bldrpush_oid = o_id;
+        }
+        let givemesg = self.moves > self.ml.bldrpushtime + 2 || self.moves < self.ml.bldrpushtime;
+        let what = if givemesg {
+            let x = self.xname(otmp);
+            self.the(&x)
+        } else {
+            String::new()
+        };
+        assert!(self.hero.usteed.is_none(), "a steed pushing is Phase 9.2");
+        let easypush = self.monsters[self.hero.umonnum as usize].throws_rocks();
+        if givemesg {
+            self.pline(&format!(
+                "With {} effort you move {what}.",
+                if easypush { "little" } else { "great" }
+            ));
+        }
+        if !easypush {
+            self.exercise(crate::tables::ids::A_STR, true);
+        }
+        self.ml.bldrpushtime = self.moves;
+        // Move the boulder after the message.
+        if crate::display::glyph_is_invisible(
+            self.level.memory[crate::level::cell_index(rx, ry)].glyph,
+        ) {
+            self.unmap_object(rx, ry);
+        }
+        self.objs.get_mut(otmp).corpsenm = 0;
+        self.movobj(otmp, rx, ry);
+        if self.blind() {
+            self.feel_location(rx, ry);
+            self.feel_location(sx, sy);
+        } else {
+            self.newsym(sx, sy);
+        }
+        assert!(!costly, "shop bills for boulders are Phase 8.6");
+    }
+
+    /// C: hack.c:cannot_push_msg()
+    fn cannot_push_msg(&mut self, otmp: crate::game::ObjectId, sx: i16, sy: i16) {
+        let x = self.xname(otmp);
+        let what = self.the(&x);
+        assert!(self.hero.usteed.is_none(), "a steed pushing is Phase 9.2");
+        self.you(&format!("try to move {what}, but in vain."));
+        if self.blind() {
+            self.feel_location(sx, sy);
+        }
+    }
+
+    /// The boulder won't move: maybe the hero can get past it anyway.
+    /// C: hack.c:cannot_push()
+    fn cannot_push(&mut self, _otmp: crate::game::ObjectId, sx: i16, sy: i16) -> i32 {
+        if self.monsters[self.hero.umonnum as usize].throws_rocks() {
+            panic!("a giant hero and boulders are Phase 9.3");
+        }
+        if self.could_move_onto_boulder(sx, sy) {
+            self.pline("However, you can squeeze yourself into a small opening.");
+            self.sokoban_guilt();
+            0
+        } else {
+            -1
+        }
+    }
+
+    /// Breaking Sokoban's rules costs luck.
+    /// C: trap.c:sokoban_guilt()
+    fn sokoban_guilt(&mut self) {
+        assert!(
+            !self.topology.in_sokoban(self.hero.level),
+            "Sokoban is Phase 9"
+        );
+    }
+
+    /// Revives a Rider's corpse at (`x`, `y`) when a boulder would land
+    /// on it.
+    /// C: hack.c:revive_nasty()
+    fn revive_nasty(&mut self, x: i16, y: i16) -> bool {
+        let head = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        for o in self.objs.nexthere_chain(head) {
+            let obj = self.objs.get(o);
+            if obj.otyp == crate::tables::ids::CORPSE {
+                let pm = obj.corpsenm as usize;
+                assert!(
+                    !(self.monsters[pm].is_rider()
+                        || obj.corpsenm == i32::from(crate::tables::ids::PM_WIZARD_OF_YENDOR)),
+                    "reviving a Rider is Phase 9"
+                );
+            }
+        }
+        false
+    }
+
+    /// Moves object `obj` on the floor to (`ox`, `oy`).
+    /// C: hack.c:movobj()
+    pub fn movobj(&mut self, obj: crate::game::ObjectId, ox: i16, oy: i16) {
+        self.remove_object(obj);
+        let (x, y) = (self.objs.get(obj).ox, self.objs.get(obj).oy);
+        // C: maybe_unhide_at(); no monster hides yet.
+        assert!(self.m_at(x, y).is_none(), "maybe_unhide_at() is Phase 8");
+        self.newsym(x, y);
+        self.place_object(obj, ox, oy);
+        self.newsym(ox, oy);
     }
 }

@@ -1,0 +1,136 @@
+//! The monsters' side of the move loop (`mon.c`): movement allotments and
+//! the monster turn. With no monsters on the level (Phase 7's scenarios),
+//! the monster turn does nothing; `dochug()` and the rest are Phase 8.
+
+use crate::allmain::NORMAL_SPEED;
+use crate::game::{Game, MonsterId};
+use crate::teleport::isok;
+
+impl Game {
+    /// Lets each monster with enough movement act; true if any could.
+    /// C: mon.c:movemon()
+    pub fn movemon(&mut self) -> bool {
+        self.ml.somebody_can_move = false;
+        // C: iter_mons_safe(movemon_singlemon)
+        assert!(
+            self.level.monlist.is_none(),
+            "monster movement (movemon_singlemon()) is Phase 8"
+        );
+        if !self.lights.is_empty() {
+            // In case a monster moved with a light source.
+            self.vision.full_recalc = true;
+        }
+        // Reset object bypasses after the last monster moved.
+        if self.context.bypasses {
+            self.clear_bypasses();
+        }
+        // C: clear_splitobjs()
+        self.context.objsplit.parent_oid = 0;
+        self.context.objsplit.child_oid = 0;
+        self.dmonsfree();
+        // A monster may have sent the hero to another level.
+        if self.hero.utotype != 0 {
+            self.deferred_goto();
+            self.ml.somebody_can_move = false;
+        }
+        self.ml.somebody_can_move
+    }
+
+    /// Updates each monster's timed troubles for the new turn.
+    /// C: mon.c:mcalcdistress()
+    pub fn mcalcdistress(&mut self) {
+        assert!(self.level.monlist.is_none(), "m_calcdistress() is Phase 8");
+    }
+
+    /// Monster `mon`'s movement for a turn: its speed, adjusted for being
+    /// slowed or hasted, and with `m_moving` randomly rounded to a
+    /// multiple of `NORMAL_SPEED`.
+    /// C: mon.c:mcalcmove()
+    pub fn mcalcmove(&mut self, mon: MonsterId, m_moving: bool) -> i16 {
+        let m = self.monsts.get(mon);
+        let mut mmove = i32::from(self.monsters[m.data as usize].speed);
+        if m.mspeed == crate::worn::MSLOW {
+            // Slowing works better against faster monsters.
+            if mmove < NORMAL_SPEED {
+                mmove = (2 * mmove + 1) / 3;
+            } else {
+                mmove = 4 + mmove / 3;
+            }
+        } else if m.mspeed == crate::worn::MFAST {
+            mmove = (4 * mmove + 2) / 3;
+        }
+        if self.hero.usteed == Some(mon) && self.hero.ugallop != 0 && self.context.mv {
+            // 1.5 times, with more variance.
+            mmove = (if self.rng.rn2(2) != 0 { 4 } else { 5 }) * mmove / 3;
+        }
+        if m_moving {
+            // Randomly round to a multiple of NORMAL_SPEED, so that free
+            // turns cannot be predicted.
+            let mmove_adj = mmove % NORMAL_SPEED;
+            mmove -= mmove_adj;
+            if self.rng.rn2(NORMAL_SPEED) < mmove_adj {
+                mmove += NORMAL_SPEED;
+            }
+        }
+        mmove as i16
+    }
+
+    /// Notes the monsters the hero sees up close for the first time.
+    /// C: mon.c:see_nearby_monsters()
+    pub fn see_nearby_monsters(&mut self) {
+        if self.hallucination() || (self.blind() && !self.blind_telepat()) {
+            return;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        for x in ux - 1..=ux + 1 {
+            for y in uy - 1..=uy + 1 {
+                if isok(x, y) {
+                    assert!(
+                        self.m_at(x, y).is_none(),
+                        "see_monster_closeup() is Phase 8"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether a hostile monster the hero can see is next to the hero.
+    /// C: hack.c:monster_nearby()
+    pub fn monster_nearby(&mut self) -> bool {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        for x in ux - 1..=ux + 1 {
+            for y in uy - 1..=uy + 1 {
+                if !isok(x, y) || self.u_at(x, y) {
+                    continue;
+                }
+                assert!(
+                    self.m_at(x, y).is_none(),
+                    "monster_nearby() with monsters is Phase 8"
+                );
+            }
+        }
+        false
+    }
+
+    /// C `Blind_telepat`.
+    pub fn blind_telepat(&self) -> bool {
+        let p = self.hero.uprops[crate::tables::ids::TELEPAT];
+        p.intrinsic != 0 || p.extrinsic != 0
+    }
+
+    /// Frees objects whose deletion was deferred; nothing defers one yet.
+    /// C: mkobj.c:dobjsfree()
+    pub fn dobjsfree(&mut self) {}
+
+    /// Clears the objects' bypass bits.
+    /// C: worn.c:clear_bypasses()
+    pub fn clear_bypasses(&mut self) {
+        panic!("object bypasses are Phase 8");
+    }
+
+    /// Whether it is night by the clock.
+    /// C: calendar.c:night()
+    pub fn night(&self) -> bool {
+        crate::calendar::night(&crate::calendar::LocalTime::from_epoch(self.now))
+    }
+}

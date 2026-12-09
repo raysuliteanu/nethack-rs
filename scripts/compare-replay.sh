@@ -20,7 +20,10 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # not the window trace or state lines, for a new game ported up to STEP.
 # With --no-window, the RNG trace and state lines are compared, not the
 # window trace. With --map, they are compared with the map the window trace
-# draws (its print_glyph events in order), not the rest of it.
+# draws (its print_glyph events in order), not the rest of it. With
+# --options O, both sides also take options O (NETHACKOPTIONS syntax); with
+# --no-monsters, no monster is made from the start of newgame() (C's
+# debug_mongen), for Phase 7's monster-free scenarios.
 role=""
 race=""
 gender=""
@@ -30,6 +33,8 @@ c_role_env=()
 rng_through=""
 no_window=""
 map_only=""
+game_options=()
+c_game_env=()
 while [[ ${1:-} == --* ]]; do
     case "$1" in
     --role)
@@ -46,6 +51,16 @@ while [[ ${1:-} == --* ]]; do
         ;;
     --rng-through)
         rng_through="${2:?--rng-through needs a trace mark}"
+        ;;
+    --options)
+        game_options+=(--options "${2:?--options needs options}")
+        c_game_env+=(NETHACK_ORACLE_OPTIONS="$2")
+        ;;
+    --no-monsters)
+        game_options+=(--no-monsters)
+        c_game_env+=(NETHACK_ORACLE_NO_MONSTERS=1)
+        shift
+        continue
         ;;
     --no-window)
         no_window=1
@@ -75,7 +90,7 @@ fi
 hero="$(printf '%s ' "$role" "$race" "$gender" "$align" | xargs)"
 readonly hero
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--no-window | --map] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--no-monsters] [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi
@@ -116,11 +131,11 @@ for seed in "${seeds[@]}"; do
     : >"$playground/perm"
     mkdir "$playground/rust"
 
-    env "${c_role_env[@]}" NETHACK_ORACLE_SEED="$seed" \
+    env "${c_role_env[@]}" "${c_game_env[@]}" NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         "$build_dir/oracle/shim-oracle" "$playground" "$script" \
         >"$playground/stdout.log"
-    "$root/target/debug/replay" --seed "$seed" "${role_options[@]}" \
+    "$root/target/debug/replay" --seed "$seed" "${role_options[@]}" "${game_options[@]}" \
         "$script" "$playground/rust"
 
     if [[ -n $rng_through ]]; then

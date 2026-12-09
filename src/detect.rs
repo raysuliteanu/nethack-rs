@@ -1,0 +1,256 @@
+//! Searching (`detect.c`): the `s` command and automatic searching, which
+//! find hidden doors, passages and traps next to the hero. The detection
+//! spells and objects are Phase 9.4.
+
+use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::game::Game;
+use crate::level::{Coord, Terrain};
+use crate::tables::DEFSYMS;
+use crate::tables::ids::*;
+use crate::teleport::isok;
+
+impl Game {
+    /// C `Luck`: luck with a luckstone's bonus.
+    pub fn luck(&self) -> i32 {
+        i32::from(self.hero.uluck) + i32::from(self.hero.moreluck)
+    }
+
+    /// Searches the spots next to the hero; `aflag` is true for the
+    /// automatic search of a hero with the searching intrinsic.
+    /// C: detect.c:dosearch0()
+    pub fn dosearch0(&mut self, aflag: bool) -> i32 {
+        if self.hero.uswallow {
+            if !aflag {
+                self.norep("What are you looking for?  The exit?");
+            }
+            return 1;
+        }
+        assert!(
+            !self
+                .uworn
+                .uwep
+                .is_some_and(|w| self.objs.get(w).oartifact != 0),
+            "an artifact's search bonus (spec_ability()) is Phase 9.3"
+        );
+        let mut fund = 0;
+        if self
+            .uworn
+            .ublindf
+            .is_some_and(|b| self.objs.get(b).otyp == LENSES)
+            && !self.blind()
+        {
+            // Lenses help searching.
+            fund += 2;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        for x in ux - 1..ux + 2 {
+            for y in uy - 1..uy + 2 {
+                if !isok(x, y) || self.u_at(x, y) {
+                    continue;
+                }
+                if !aflag && (self.blind() || self.visible_region_at(x, y).is_some()) {
+                    self.feel_location(x, y);
+                }
+                let at = Coord { x, y };
+                let typ = self.level.cell(at).expect("on the map").terrain;
+                if typ == Terrain::SecretDoor {
+                    let luck = self.luck();
+                    if self.rng.rnl(7 - fund, luck) != 0 {
+                        continue;
+                    }
+                    self.cvt_sdoor_to_door(at);
+                    self.recalc_block_point(x, y);
+                    self.exercise(A_WIS, true);
+                    self.nomul(0);
+                    // Make sure it shows up.
+                    self.feel_location(x, y);
+                    self.set_msg_xy(x, y);
+                    self.you("find a hidden door.");
+                } else if typ == Terrain::SecretCorridor {
+                    let luck = self.luck();
+                    if self.rng.rnl(7 - fund, luck) != 0 {
+                        continue;
+                    }
+                    self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                    self.unblock_point(x, y);
+                    self.exercise(A_WIS, true);
+                    self.nomul(0);
+                    self.feel_newsym(x, y);
+                    self.set_msg_xy(x, y);
+                    self.you("find a hidden passage.");
+                } else {
+                    // Be careful not to find anything in a secret door or
+                    // corridor.
+                    let mtmp = self.m_at(x, y);
+                    assert!(
+                        mtmp.is_none() || aflag,
+                        "finding a hidden monster (mfind0()) is Phase 8"
+                    );
+                    // Whether an invisible monster has moved; blind,
+                    // feel_location() did it.
+                    if !aflag && mtmp.is_none() && !self.blind() {
+                        self.unmap_invisible(x, y);
+                    }
+                    if let Some(trap) = self.t_at(at)
+                        && !self.level.traps[trap].seen
+                    {
+                        let luck = self.luck();
+                        if self.rng.rnl(8, luck) == 0 {
+                            self.nomul(0);
+                            assert!(
+                                i32::from(self.level.traps[trap].ttyp) != STATUE_TRAP,
+                                "activate_statue_trap() is Phase 9.1"
+                            );
+                            self.find_trap(trap);
+                        }
+                    }
+                }
+            }
+        }
+        1
+    }
+
+    /// The `s` command.
+    /// C: detect.c:dosearch()
+    pub fn dosearch(&mut self) -> i32 {
+        let mut flag = self.ml.already_found_flag;
+        let prevented = self.cmd_safety_prevention(
+            "Searching",
+            "another search",
+            "You already found a monster.",
+            &mut flag,
+        );
+        self.ml.already_found_flag = flag;
+        if prevented {
+            return ECMD_OK;
+        }
+        if self.dosearch0(false) != 0 {
+            ECMD_TIME
+        } else {
+            ECMD_OK
+        }
+    }
+
+    /// Reveals a hidden monster next to the hero that warning senses.
+    /// C: detect.c:warnreveal()
+    pub fn warnreveal(&mut self) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        for x in ux - 1..=ux + 1 {
+            for y in uy - 1..=uy + 1 {
+                if !isok(x, y) || self.u_at(x, y) {
+                    continue;
+                }
+                assert!(
+                    self.m_at(x, y).is_none(),
+                    "revealing a warned-of monster (mfind0()) is Phase 8"
+                );
+            }
+        }
+    }
+
+    /// The hero finds trap `trap`.
+    /// C: detect.c:find_trap()
+    pub fn find_trap(&mut self, trap: usize) {
+        self.level.traps[trap].seen = true;
+        self.exercise(A_WIS, true);
+        let Coord { x, y } = self.level.traps[trap].position;
+        self.feel_newsym(x, y);
+        let ttyp = self.level.traps[trap].ttyp;
+        let trap_glyph = self.cmap_to_glyph(S_arrow_trap + u32::from(ttyp) - 1);
+        let mut cleared = false;
+        if self.hallucination()
+            || self.level.memory[crate::level::cell_index(x, y)].glyph != trap_glyph
+        {
+            // Too much clutter to see the find otherwise.
+            self.cls();
+            self.map_trap(trap, true);
+            self.display_self();
+            cleared = true;
+        }
+        self.set_msg_xy(x, y);
+        let name = self.trapname(ttyp, false);
+        self.you(&format!("find {}.", crate::objnam::an(&name)));
+        if cleared {
+            let map = self.windows.map;
+            self.window.display_window(map, true);
+            self.docrt();
+        }
+    }
+
+    /// The name of trap type `ttyp`; `override_` ignores hallucination.
+    /// C: trap.c:trapname()
+    pub fn trapname(&mut self, ttyp: u8, override_: bool) -> String {
+        assert!(
+            !self.hallucination() || override_,
+            "hallucinatory trap names are not ported yet"
+        );
+        // C: trap_to_defsym()
+        let sym = S_arrow_trap + u32::from(ttyp) - 1;
+        DEFSYMS[sym as usize]
+            .explanation
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Whether to refuse a command that only passes time next to a
+    /// monster or in danger, with the `safe_wait` option; `flagcounter`
+    /// counts the refusals.
+    /// C: do.c:cmd_safety_prevention()
+    pub fn cmd_safety_prevention(
+        &mut self,
+        ucverb: &str,
+        cmddesc: &str,
+        act: &str,
+        flagcounter: &mut i32,
+    ) -> bool {
+        if self.flags.safe_wait && !self.iflags.menu_requested && self.multi == 0 {
+            let mut buf = String::new();
+            let first = *flagcounter == 0;
+            *flagcounter += 1;
+            if self.iflags.cmdassist || first {
+                let key = self.cmd.cmd_from_func(crate::cmd::func_of("reqmenu"));
+                buf = format!(
+                    "  Use '{}' prefix to force {cmddesc}.",
+                    crate::cmd::visctrl(key)
+                );
+            }
+            if self.monster_nearby() {
+                self.norep(&format!("{act}{buf}"));
+                return true;
+            } else if self.danger_uprops() {
+                self.norep(&format!(
+                    "{ucverb} doesn't feel like a good idea right now."
+                ));
+                return true;
+            }
+        }
+        *flagcounter = 0;
+        false
+    }
+
+    /// C: do.c:danger_uprops()
+    fn danger_uprops(&self) -> bool {
+        let p = &self.hero.uprops;
+        p[STONED].intrinsic != 0
+            || p[SLIMED].intrinsic != 0
+            || p[STRANGLED].intrinsic != 0
+            || p[SICK].intrinsic != 0
+    }
+
+    /// The `.` command: rest a move.
+    /// C: do.c:donull()
+    pub fn donull(&mut self) -> i32 {
+        let mut flag = self.ml.did_nothing_flag;
+        let prevented = self.cmd_safety_prevention(
+            "Waiting",
+            "a no-op (to rest)",
+            "Are you waiting to get hit?",
+            &mut flag,
+        );
+        self.ml.did_nothing_flag = flag;
+        if prevented {
+            return ECMD_OK;
+        }
+        ECMD_TIME
+    }
+}

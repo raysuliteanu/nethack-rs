@@ -61,6 +61,14 @@ pub const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
 pub const MKTRAP_NOVICTIM: u32 = 0x8;
 
 /// C `is_pit()`.
+/// C `enum utraptypes` (`you.h`): what the hero is stuck in.
+pub const TT_BEARTRAP: u32 = 1;
+pub const TT_PIT: u32 = 2;
+pub const TT_WEB: u32 = 3;
+pub const TT_LAVA: u32 = 4;
+pub const TT_INFLOOR: u32 = 5;
+pub const TT_BURIEDBALL: u32 = 6;
+
 pub(crate) fn is_pit(ttyp: i32) -> bool {
     ttyp == PIT || ttyp == SPIKED_PIT
 }
@@ -771,9 +779,11 @@ impl Game {
             position.y,
             CORPSTAT_NONE,
         );
-        let temporary = self
-            .makemon(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
-            .expect("statue trap's monster can be created");
+        let Some(temporary) = self.makemon(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
+        else {
+            // "Should never happen", but does with debug_mongen.
+            return;
+        };
         while let Some(object) = self.monsts.get(temporary).minvent {
             self.objs.get_mut(object).owornmask = 0;
             self.obj_extract_self(object);

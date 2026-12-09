@@ -187,3 +187,30 @@ impl Game {
         self.level.regions.len() - 1
     }
 }
+
+impl Game {
+    /// Once a turn: regions age, expired ones go, and those with an
+    /// effect affect the hero and monsters inside.
+    /// C: region.c:run_regions()
+    pub fn run_regions(&mut self) {
+        // End of life, done backward because the list changes.
+        for i in (0..self.level.regions.len()).rev() {
+            if self.level.regions[i].ttl == 0 {
+                assert!(
+                    self.level.regions[i].expire_f == NO_CALLBACK,
+                    "a gas cloud's expiry is Phase 7.2"
+                );
+                panic!("remove_region() is Phase 7.2");
+            }
+        }
+        for region in &mut self.level.regions {
+            if region.ttl > 0 {
+                region.ttl -= 1;
+            }
+            assert!(
+                region.inside_f == NO_CALLBACK,
+                "a gas cloud's effects are Phase 7.2"
+            );
+        }
+    }
+}

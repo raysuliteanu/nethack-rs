@@ -534,6 +534,320 @@ pub fn newuexp(lev: i32) -> i64 {
     }
 }
 
+/// The hero's properties (`youprop.h`), as far as the move loop reads them.
+impl Game {
+    /// C `Hfoo || Efoo`: the hero has property `p` from any source.
+    fn has_prop(&self, p: u8) -> bool {
+        let prop = self.hero.uprops[p];
+        prop.intrinsic != 0 || prop.extrinsic != 0
+    }
+
+    /// C `Fast`.
+    pub fn fast(&self) -> bool {
+        self.has_prop(FAST)
+    }
+
+    /// C `Very_fast`: speed from anything but an intrinsic.
+    pub fn very_fast(&self) -> bool {
+        let prop = self.hero.uprops[FAST];
+        prop.intrinsic & !INTRINSIC != 0 || prop.extrinsic != 0
+    }
+
+    /// C `Searching`.
+    pub fn searching(&self) -> bool {
+        self.has_prop(SEARCHING)
+    }
+
+    /// C `Stealth`.
+    pub fn stealth(&self) -> bool {
+        self.has_prop(STEALTH) && self.hero.uprops[STEALTH].blocked == 0
+    }
+
+    /// C `Teleportation`.
+    pub fn teleportation(&self) -> bool {
+        self.has_prop(TELEPORT)
+    }
+
+    /// C `Polymorph`.
+    pub fn polymorph(&self) -> bool {
+        self.has_prop(POLYMORPH)
+    }
+
+    /// C `Unchanging`.
+    pub fn unchanging(&self) -> bool {
+        self.has_prop(UNCHANGING)
+    }
+
+    /// C `Regeneration`.
+    pub fn regeneration(&self) -> bool {
+        self.has_prop(REGENERATION)
+    }
+
+    /// C `Energy_regeneration`.
+    pub fn energy_regeneration(&self) -> bool {
+        self.has_prop(ENERGY_REGENERATION)
+    }
+
+    /// C `Sleepy`.
+    pub fn sleepy(&self) -> bool {
+        self.has_prop(SLEEPY)
+    }
+
+    /// C `U_CAN_REGEN()` (`allmain.c`).
+    pub fn u_can_regen(&self) -> bool {
+        self.regeneration() || (self.sleepy() && self.hero.usleep != 0)
+    }
+
+    /// C `Warning`.
+    pub fn warning(&self) -> bool {
+        self.has_prop(WARNING)
+    }
+
+    /// C `Warn_of_mon`.
+    pub fn warn_of_mon(&self) -> bool {
+        self.has_prop(WARN_OF_MON)
+    }
+
+    /// C `Unblind_telepat`: telepathy from a worn item.
+    pub fn unblind_telepat(&self) -> bool {
+        self.hero.uprops[TELEPAT].extrinsic != 0
+    }
+
+    /// C `BClairvoyant`.
+    pub fn bclairvoyant(&self) -> bool {
+        self.hero.uprops[CLAIRVOYANT].blocked != 0
+    }
+
+    /// C `Clairvoyant`.
+    pub fn clairvoyant(&self) -> bool {
+        self.has_prop(CLAIRVOYANT) && !self.bclairvoyant()
+    }
+
+    /// C `Stunned`.
+    pub fn stunned(&self) -> bool {
+        self.hero.uprops[STUNNED].intrinsic != 0
+    }
+
+    /// C `Confusion`.
+    pub fn confusion(&self) -> bool {
+        self.hero.uprops[CONFUSION].intrinsic != 0
+    }
+
+    /// C `Fumbling`.
+    pub fn fumbling(&self) -> bool {
+        self.has_prop(FUMBLING)
+    }
+
+    /// C `Passes_walls`.
+    pub fn u_passes_walls(&self) -> bool {
+        self.has_prop(PASSES_WALLS)
+    }
+
+    /// C `Wwalking`.
+    pub fn wwalking(&self) -> bool {
+        self.has_prop(WWALKING) && !self.topology.is_named(self.hero.level, "water")
+    }
+
+    /// C `Hunger`.
+    pub fn hunger(&self) -> bool {
+        self.has_prop(HUNGER)
+    }
+
+    /// C `Slow_digestion`.
+    pub fn slow_digestion(&self) -> bool {
+        self.has_prop(SLOW_DIGESTION)
+    }
+
+    /// C `Cold_resistance`.
+    pub fn cold_resistance(&self) -> bool {
+        self.has_prop(COLD_RES)
+    }
+
+    /// C `Swimming`.
+    pub fn swimming(&self) -> bool {
+        self.has_prop(SWIMMING)
+            || self
+                .hero
+                .usteed
+                .is_some_and(|s| self.monsters[self.monsts.get(s).data as usize].is_swimmer())
+    }
+
+    /// C `Amphibious`.
+    pub fn u_amphibious(&self) -> bool {
+        self.has_prop(MAGICAL_BREATHING) || self.monsters[self.hero.umonnum as usize].amphibious()
+    }
+
+    /// C `Breathless`.
+    pub fn u_breathless(&self) -> bool {
+        self.has_prop(MAGICAL_BREATHING) || self.monsters[self.hero.umonnum as usize].breathless()
+    }
+}
+
+/// C `AVAL` (`attrib.c`): how much exercise or abuse adds up before it
+/// counts.
+const AVAL: i32 = 50;
+
+/// C `TIMEOUT` (`prop.h`): the timeout bits of an intrinsic.
+pub const TIMEOUT: i64 = 0x00ff_ffff;
+
+/// C `exertext[][]` (`attrib.c`): what exercising and abusing each
+/// attribute is called.
+const EXERTEXT: [[&str; 2]; A_MAX] = [
+    ["exercising diligently", "exercising properly"],
+    ["", ""],
+    ["very observant", "paying attention"],
+    ["working on your reflexes", "working on reflexes lately"],
+    ["leading a healthy life-style", "watching your health"],
+    ["", ""],
+];
+
+impl Game {
+    /// Exercises (`inc_or_dec` true) or abuses attribute `i`.
+    /// C: attrib.c:exercise()
+    pub fn exercise(&mut self, i: usize, inc_or_dec: bool) {
+        if i == A_INT || i == A_CHA {
+            return;
+        }
+        // No physical exercise while polymorphed; the body's temporary.
+        if self.upolyd() && i != A_WIS {
+            return;
+        }
+        if i32::from(self.hero.aexe.a[i]).abs() < AVAL {
+            // Gain is harder at higher values; loss is even (50%).
+            let delta = if inc_or_dec {
+                i32::from(self.rng.rn2(19) > i32::from(self.acurr(i)))
+            } else {
+                -self.rng.rn2(2)
+            };
+            self.hero.aexe.a[i] = (i32::from(self.hero.aexe.a[i]) + delta) as i8;
+        }
+        if self.moves > 0 && (i == A_STR || i == A_CON) {
+            self.encumber_msg();
+        }
+    }
+
+    /// The exercise and abuse that hunger, the load and the hero's state
+    /// add up over time.
+    /// C: attrib.c:exerper()
+    fn exerper(&mut self) {
+        if self.moves % 10 == 0 {
+            // Hunger checks.
+            let h = self.hero.uhunger;
+            let hs = if h > 1000 {
+                SATIATED
+            } else if h > 150 {
+                NOT_HUNGRY
+            } else if h > 50 {
+                HUNGRY
+            } else if h > 0 {
+                WEAK
+            } else {
+                FAINTING
+            };
+            let monk = self.urole.mnum == PM_MONK;
+            match hs {
+                SATIATED => {
+                    self.exercise(A_DEX, false);
+                    if monk {
+                        self.exercise(A_WIS, false);
+                    }
+                }
+                NOT_HUNGRY => self.exercise(A_CON, true),
+                WEAK => {
+                    self.exercise(A_STR, false);
+                    if monk {
+                        // Fasting.
+                        self.exercise(A_WIS, true);
+                    }
+                }
+                FAINTING | FAINTED => self.exercise(A_CON, false),
+                _ => {}
+            }
+            // Encumbrance checks.
+            match self.near_capacity() {
+                crate::hack::MOD_ENCUMBER => self.exercise(A_STR, true),
+                crate::hack::HVY_ENCUMBER => {
+                    self.exercise(A_STR, true);
+                    self.exercise(A_DEX, false);
+                }
+                crate::hack::EXT_ENCUMBER => {
+                    self.exercise(A_DEX, false);
+                    self.exercise(A_CON, false);
+                }
+                _ => {}
+            }
+        }
+        // Status checks.
+        if self.moves % 5 == 0 {
+            if self.hero.uprops[CLAIRVOYANT].intrinsic & (INTRINSIC | TIMEOUT) != 0
+                && !self.bclairvoyant()
+            {
+                self.exercise(A_WIS, true);
+            }
+            if self.hero.uprops[REGENERATION].intrinsic != 0 {
+                self.exercise(A_STR, true);
+            }
+            if self.hero.uprops[SICK].intrinsic != 0 || self.hero.uprops[VOMITING].intrinsic != 0 {
+                self.exercise(A_CON, false);
+            }
+            if self.confusion() || self.hallucination() {
+                self.exercise(A_WIS, false);
+            }
+            let wounded_legs = self.has_prop(WOUNDED_LEGS);
+            if (wounded_legs && self.hero.usteed.is_none()) || self.fumbling() || self.stunned() {
+                self.exercise(A_DEX, false);
+            }
+        }
+    }
+
+    /// Adds up exercise, and now and then turns it into a gain or loss.
+    /// C: attrib.c:exerchk()
+    pub fn exerchk(&mut self) {
+        self.exerper();
+        if self.moves >= self.context.next_attrib_check && self.multi == 0 {
+            for i in 0..A_MAX {
+                let mut ax = i32::from(self.hero.aexe.a[i]);
+                // Nothing to do without exercise or abuse.
+                if ax == 0 {
+                    continue;
+                }
+                let mod_val = ax.signum();
+                let lolim = self.attrmin(i);
+                let hilim = self.attrmax(i).min(18);
+                let base = i32::from(self.hero.acurr.a[i]);
+                let skip = (if ax < 0 { base <= lolim } else { base >= hilim })
+                    // No exercise but Wisdom while polymorphed.
+                    || (self.upolyd() && i != A_WIS)
+                    // Not always a gain.
+                    || self.rng.rn2(AVAL)
+                        > if i != A_WIS {
+                            ax.abs() * 2 / 3
+                        } else {
+                            ax.abs()
+                        };
+                if !skip && self.adjattrib(i, mod_val, -1) {
+                    // An attribute changed: zero the accumulation.
+                    ax = 0;
+                    self.hero.aexe.a[i] = 0;
+                    self.you(&format!(
+                        "{} {}.",
+                        if mod_val > 0 {
+                            "must have been"
+                        } else {
+                            "haven't been"
+                        },
+                        EXERTEXT[i][usize::from(mod_val <= 0)]
+                    ));
+                }
+                // Not AEXE(i) /= 2, which rounds by platform for
+                // negative values.
+                self.hero.aexe.a[i] = ((ax.abs() / 2) * mod_val) as i8;
+            }
+            self.context.next_attrib_check += i64::from(self.rng.rn1(200, 800));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

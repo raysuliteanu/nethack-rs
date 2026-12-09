@@ -7,9 +7,27 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # race, gender and alignment, each over the seeds given (default 1-20), and
 # stops at the first difference. The combinations are the ones C's
 # ok_role(), ok_race(), ok_gend() and ok_align() allow, from the allow masks
-# in the generated role tables.
+# in the generated role tables. Options before SCRIPT (--options O,
+# --no-monsters) are passed on to compare-replay.sh.
+passed=()
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+    --options)
+        passed+=("$1" "${2:?--options needs options}")
+        shift 2
+        ;;
+    --no-monsters)
+        passed+=("$1")
+        shift
+        ;;
+    *)
+        printf 'unknown option %s\n' "$1" >&2
+        exit 2
+        ;;
+    esac
+done
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s SCRIPT [SEED...]\n' "$0" >&2
+    printf 'usage: %s [--options O] [--no-monsters] SCRIPT [SEED...]\n' "$0" >&2
     exit 2
 fi
 script="$1"
@@ -59,7 +77,7 @@ count=0
 while read -r role race gender align; do
     # compare-replay.sh reports a difference on stderr and fails.
     "$root/scripts/compare-replay.sh" --role "$role" --race "$race" \
-        --gender "$gender" --align "$align" "$script" "${seeds[@]}" \
+        --gender "$gender" --align "$align" "${passed[@]}" "$script" "${seeds[@]}" \
         </dev/null >/dev/null
     count=$((count + 1))
 done < <(combinations)

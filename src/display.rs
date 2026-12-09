@@ -461,7 +461,7 @@ impl Game {
 
     /// Records the terrain the hero last saw at (`x`, `y`).
     /// C: dungeon.c:update_lastseentyp()
-    fn update_lastseentyp(&mut self, x: i16, y: i16) {
+    pub(crate) fn update_lastseentyp(&mut self, x: i16, y: i16) {
         let cell = *self.level.cell(Coord { x, y }).expect("on the map");
         assert!(
             cell.terrain != Terrain::DrawbridgeUp,
@@ -752,7 +752,7 @@ impl Game {
 
     /// C `display_self()`: the hero as themselves (C also handles a hero
     /// mimicking something and riding, which a new hero cannot).
-    fn display_self(&mut self) {
+    pub(crate) fn display_self(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let glyph = self.hero_glyph();
         self.show_glyph(x, y, glyph);

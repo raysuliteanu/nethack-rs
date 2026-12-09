@@ -199,3 +199,112 @@ impl Game {
             .retain(|t| !(t.kind == TIMER_LEVEL && t.func_index == func_index && t.arg == arg));
     }
 }
+
+impl Game {
+    /// Once a turn: luck times out, the hero's timed troubles count down
+    /// and end, and the timers that are due go off.
+    /// C: timeout.c:nh_timeout()
+    pub fn nh_timeout(&mut self) {
+        use crate::tables::ids::*;
+        let mut baseluck = i8::from(self.flags.moonphase == 4);
+        if self.flags.friday13 {
+            baseluck -= 1;
+        }
+        if self.quest_status.killed_leader {
+            baseluck -= 4;
+        }
+        if self.urole.mnum == PM_ARCHEOLOGIST
+            && self
+                .uworn
+                .uarmh
+                .is_some_and(|h| self.objs.get(h).otyp == FEDORA)
+        {
+            baseluck += 1;
+        }
+        let period = if self.hero.uhave.amulet || self.hero.ugangr != 0 {
+            300
+        } else {
+            600
+        };
+        assert!(
+            !(self.hero.uluck != baseluck && self.moves % period == 0),
+            "luck timing out (stone_luck()) is Phase 7.5"
+        );
+        if self.hero.uinvulnerable {
+            // Things past this point could kill the hero.
+            return;
+        }
+        let p = &self.hero.uprops;
+        let timed = |prop: u8| p[prop].intrinsic & crate::attrib::TIMEOUT != 0;
+        assert!(
+            p[STONED].intrinsic == 0
+                && p[SLIMED].intrinsic == 0
+                && p[VOMITING].intrinsic == 0
+                && p[STRANGLED].intrinsic == 0
+                && p[SICK].intrinsic == 0
+                && !timed(LEVITATION)
+                && !timed(PASSES_WALLS)
+                && !timed(MAGICAL_BREATHING)
+                && !timed(SLEEPY),
+            "the dialogues of timed troubles are Phase 7.2"
+        );
+        assert!(self.hero.mtimedone == 0, "polymorph timeouts are Phase 9.3");
+        if self.hero.ucreamed != 0 {
+            self.hero.ucreamed -= 1;
+        }
+        // Dissipate spell-based protection.
+        if self.hero.usptime != 0 {
+            self.hero.usptime -= 1;
+            if self.hero.usptime == 0 && self.hero.uspellprot != 0 {
+                self.hero.usptime = self.hero.uspmtime;
+                self.hero.uspellprot -= 1;
+                self.find_ac();
+                if !self.blind() {
+                    let msg = format!(
+                        "The golden haze around you {}.",
+                        if self.hero.uspellprot != 0 {
+                            "becomes less dense"
+                        } else {
+                            "disappears"
+                        }
+                    );
+                    assert!(!self.hallucination(), "hcolor() is not ported yet");
+                    self.norep(&msg);
+                }
+            }
+        }
+        if self.hero.ugallop != 0 {
+            self.hero.ugallop -= 1;
+            assert!(
+                !(self.hero.ugallop == 0 && self.hero.usteed.is_some()),
+                "galloping is Phase 9.2"
+            );
+        }
+        for i in 0..self.hero.uprops.0.len() {
+            let upp = &mut self.hero.uprops.0[i];
+            if upp.intrinsic & crate::attrib::TIMEOUT != 0 {
+                upp.intrinsic -= 1;
+                if upp.intrinsic & crate::attrib::TIMEOUT == 0 {
+                    panic!("property {i} timing out is Phase 7.2");
+                }
+            }
+        }
+        self.run_timers();
+    }
+
+    /// Runs the timers that are due, earliest first.
+    /// C: timeout.c:run_timers()
+    pub fn run_timers(&mut self) {
+        // C loops while the first timer is due; no timer function is
+        // ported yet.
+        if let Some(first) = self.timers.first()
+            && first.timeout <= self.moves
+        {
+            let curr = self.timers.remove(0);
+            if let TimerArg::Object(o) = curr.arg {
+                self.objs.get_mut(o).timed -= 1;
+            }
+            panic!("timer function {} going off is Phase 7.2", curr.func_index);
+        }
+    }
+}

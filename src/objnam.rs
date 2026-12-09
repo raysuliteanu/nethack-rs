@@ -3238,7 +3238,12 @@ impl Game {
         } else {
             assert!(!o.unpaid, "unpaid objects are Phase 8.6");
             if with_price {
-                assert!(self.hero.ushops.is_empty(), "shop prices are Phase 8.6");
+                // C: shk.c:get_cost_of_shop_item(), which needs the
+                // shopkeeper; a monster-free shop has none.
+                assert!(
+                    self.hero.ushops[0] == 0 || self.level.monlist.is_none(),
+                    "shop prices are Phase 8.6"
+                );
             }
             assert!(
                 !self.iflags.pricequotes,

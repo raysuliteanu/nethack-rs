@@ -466,6 +466,14 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         (void) va_arg(args, const char *);
         *((char *) ret_ptr) = let;
         event_simple(name);
+    } else if (!strcmp(name, "shim_player_selection")) {
+        /* The monster-free replays (Phase 7): no monster is made from
+           here on, not even by mklev(), as if a wizard had turned on
+           debug_mongen, which options cannot set before the game starts.
+           Keep in sync with nethack_rs::startup::StartupOptions. */
+        if (getenv("NETHACK_ORACLE_NO_MONSTERS"))
+            iflags.debug_mongen = TRUE;
+        event_simple(name);
     } else if (!strcmp(name, "shim_player_selection_or_tty")) {
         *((boolean *) ret_ptr) = FALSE;
         event_simple(name);
@@ -525,7 +533,7 @@ main(int argc, char **argv)
     char state_path[4096];
     char *nhargv[5];
     int nhargc = 0;
-    char role_arg[64], race_arg[64], options[256];
+    char role_arg[64], race_arg[64], options[512];
     const char *role = option_env("NETHACK_ORACLE_ROLE", "Arc");
     const char *race = option_env("NETHACK_ORACLE_RACE", "Human");
     const char *gender = option_env("NETHACK_ORACLE_GENDER", "male");
@@ -585,6 +593,10 @@ main(int argc, char **argv)
                  "align:%s,", align);
     snprintf(options + strlen(options), sizeof options - strlen(options),
              "!tutorial");
+    /* A replay's own options, such as pettype:none. */
+    if (*option_env("NETHACK_ORACLE_OPTIONS", ""))
+        snprintf(options + strlen(options), sizeof options - strlen(options),
+                 ",%s", option_env("NETHACK_ORACLE_OPTIONS", ""));
     setenv("NETHACKOPTIONS", options, 1);
 
     nhargv[nhargc++] = (char *) "nethack-shim-oracle";

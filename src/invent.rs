@@ -632,9 +632,34 @@ impl Game {
             return ECMD_OK;
         }
         let otmp = otmp.expect("objects here");
-        assert!(!skip_objects, "piles over pile_limit are not ported yet");
-        let _ = picked_some;
-        if self.objs.get(otmp).nexthere.is_none() {
+        // Not blind (asserted above), the hero feels no cockatrice
+        // corpse (will_feel_cockatrice()).
+        if skip_objects {
+            if dfeature.is_some() && !skip_dfeature {
+                self.pline(&fbuf);
+            }
+            self.read_engr_at(ux, uy);
+            if obj_cnt == 1 && self.objs.get(otmp).quan == 1 {
+                self.there(&format!(
+                    "is {} object here.",
+                    if picked_some { "another" } else { "an" }
+                ));
+            } else {
+                let how_many = if obj_cnt == 2 {
+                    "two"
+                } else if obj_cnt < 5 {
+                    "a few"
+                } else if obj_cnt < 10 {
+                    "several"
+                } else {
+                    "many"
+                };
+                self.there(&format!(
+                    "are {how_many}{} objects here.",
+                    if picked_some { " more" } else { "" }
+                ));
+            }
+        } else if self.objs.get(otmp).nexthere.is_none() {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
             }
@@ -647,7 +672,36 @@ impl Game {
                 "feeling cockatrice corpses is not ported yet"
             );
         } else {
-            panic!("looking at a pile is not ported yet");
+            let msgwin = self.windows.message;
+            self.window.display_window(msgwin, false);
+            let tmpwin = self.window.create_window(crate::window::WindowKind::Menu);
+            if dfeature.is_some() && !skip_dfeature {
+                self.window
+                    .put_string(tmpwin, crate::window::TextAttribute::NONE, &fbuf);
+                self.window
+                    .put_string(tmpwin, crate::window::TextAttribute::NONE, "");
+            }
+            let buf = format!(
+                "{} that {} here:",
+                if picked_some {
+                    "Other things"
+                } else {
+                    "Things"
+                },
+                if blind { "you feel" } else { "are" }
+            );
+            self.window
+                .put_string(tmpwin, crate::window::TextAttribute::NONE, &buf);
+            let mut o = Some(otmp);
+            while let Some(obj) = o {
+                let name = self.doname_with_price(obj);
+                self.window
+                    .put_string(tmpwin, crate::window::TextAttribute::NONE, &name);
+                o = self.objs.get(obj).nexthere;
+            }
+            self.window.display_window(tmpwin, true);
+            self.window.destroy_window(tmpwin);
+            self.read_engr_at(ux, uy);
         }
         ECMD_OK
     }

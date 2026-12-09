@@ -23,6 +23,12 @@ pub struct StartupOptions {
     pub align: String,
     /// When the game starts (C `ubirthday`), from the oracle's fixed clock.
     pub birthday: i64,
+    /// More `NETHACKOPTIONS` (the oracle's `NETHACK_ORACLE_OPTIONS`),
+    /// comma-separated. Only the options the replays use are taken.
+    pub options: String,
+    /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
+    /// before `newgame()`, so that no monster is made.
+    pub no_monsters: bool,
 }
 
 /// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
@@ -40,19 +46,25 @@ impl Default for StartupOptions {
             gender: "male".to_owned(),
             align: "lawful".to_owned(),
             birthday: DEFAULT_BIRTHDAY,
+            options: String::new(),
+            no_monsters: false,
         }
     }
 }
 
 impl StartupOptions {
-    /// Takes `--seed N`, `--role R`, `--race R`, `--gender G` and
-    /// `--align A` from the front of `args`, in any order; the rest are
-    /// left for the caller.
+    /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
+    /// `--align A`, `--options O` and `--no-monsters` from the front of
+    /// `args`, in any order; the rest are left for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
     ) -> Result<Self, String> {
         let mut options = Self::default();
         while let Some(flag) = args.next_if(|arg| arg.starts_with("--")) {
+            if flag == "--no-monsters" {
+                options.no_monsters = true;
+                continue;
+            }
             let value = args.next().ok_or_else(|| format!("{flag} needs a value"))?;
             match flag.as_str() {
                 "--seed" => {
@@ -64,10 +76,25 @@ impl StartupOptions {
                 "--race" => options.race = value,
                 "--gender" => options.gender = value,
                 "--align" => options.align = value,
+                "--options" => {
+                    options.check_options(&value)?;
+                    options.options = value;
+                }
                 _ => return Err(format!("unknown option {flag}")),
             }
         }
         Ok(options)
+    }
+
+    /// Checks that every option in `options` is one `game()` applies.
+    fn check_options(&self, options: &str) -> Result<(), String> {
+        for option in options.split(',').filter(|o| !o.is_empty()) {
+            match option.split_once(':') {
+                Some(("pettype", "none")) => {}
+                _ => return Err(format!("option {option} is not supported")),
+            }
+        }
+        Ok(())
     }
 
     /// The game state when C calls `newgame()`: both RNG streams seeded
@@ -111,6 +138,13 @@ impl StartupOptions {
         if !self.align.is_empty() {
             game.flags.initalign = str2align(&self.align);
         }
+        // C: options.c:optfn_pettype()
+        for option in self.options.split(',') {
+            if option == "pettype:none" {
+                game.preferred_pet = b'n';
+            }
+        }
+        game.iflags.debug_mongen = self.no_monsters;
         game
     }
 }
@@ -137,6 +171,12 @@ mod tests {
         assert_eq!(rest, ["out.txt"]);
         assert!(parse(&["--seed"]).is_err());
         assert!(parse(&["--colour", "red"]).is_err());
+        let (options, rest) =
+            parse(&["--no-monsters", "--options", "pettype:none", "x"]).expect("valid");
+        assert!(options.no_monsters);
+        assert_eq!(options.game().preferred_pet, b'n');
+        assert_eq!(rest, ["x"]);
+        assert!(parse(&["--options", "pettype:cat"]).is_err());
     }
 
     #[test]

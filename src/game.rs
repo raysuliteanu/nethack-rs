@@ -162,6 +162,62 @@ pub struct Hero {
     pub dx: i32,
     pub dy: i32,
     pub dz: i32,
+    /// C `u.uevent`: events that have happened to the hero.
+    pub uevent: UEvent,
+    /// C `u.uinvulnerable`: praying; nothing can hurt the hero.
+    pub uinvulnerable: bool,
+    /// C `u.usleep`: the turn the hero fell asleep, or 0.
+    pub usleep: i64,
+    /// C `u.last_str_turn`: how far running has turned the hero
+    /// (`lookaround()`).
+    pub last_str_turn: i32,
+    /// C `u.utotype`: a pending level change's `UTOTYPE_*` flags, or 0.
+    pub utotype: i32,
+    /// C `u.uinvault`: turns spent in a vault.
+    pub uinvault: i32,
+    /// C `u.ucreamed`: turns of cream pie on the face.
+    pub ucreamed: u32,
+    /// C `u.usptime`, `u.uspmtime`: turns until the protection spell
+    /// weakens, and the period it weakens at.
+    pub usptime: u32,
+    pub uspmtime: u32,
+    /// C `u.ugallop`: turns the steed keeps galloping.
+    pub ugallop: i64,
+    /// C `u.mtimedone`: turns left in a polymorphed form.
+    pub mtimedone: i32,
+    /// C `u.mh`, `u.mhmax`: hit points in a polymorphed form.
+    pub mh: i32,
+    pub mhmax: i32,
+    /// C `u.ugangr`: how angry the hero's god is.
+    pub ugangr: i32,
+    /// C `u.tx`, `u.ty`: where travel goes.
+    pub tx: i16,
+    pub ty: i16,
+    /// C `u.ucleansed`: when the hero was last cured of lycanthropy.
+    pub ucleansed: i64,
+}
+
+/// What has happened to the hero; the original C type is `struct u_event`,
+/// a set of bitfields.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UEvent {
+    pub minor_oracle: bool,
+    pub major_oracle: bool,
+    pub read_tribute: bool,
+    pub qcalled: bool,
+    pub qexpelled: bool,
+    pub qcompleted: bool,
+    /// Two bits.
+    pub uheard_tune: u8,
+    pub uopened_dbridge: bool,
+    pub invoked: bool,
+    pub gehennom_entered: bool,
+    /// Two bits.
+    pub uhand_of_elbereth: u8,
+    pub udemigod: bool,
+    pub uvibrated: bool,
+    pub ascended: bool,
+    pub amulet_wish: bool,
 }
 
 /// The hero's alignment; the original C type is `struct align`.
@@ -499,6 +555,8 @@ pub struct Game {
     pub capmons: Option<Vec<String>>,
     /// `getpos.c`'s state.
     pub getpos_state: crate::getpos::GetposState,
+    /// The move loop's state outside `struct you` and the context.
+    pub ml: crate::allmain::LoopState,
 }
 
 impl Game {
@@ -621,6 +679,7 @@ impl Game {
             warn_obj_cnt: 0,
             capmons: None,
             getpos_state: Default::default(),
+            ml: Default::default(),
         }
     }
 

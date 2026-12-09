@@ -274,3 +274,14 @@ impl Game {
         }
     }
 }
+
+impl Game {
+    /// Rubs out some of an engraving under the hero.
+    /// C: engrave.c:u_wipe_engr()
+    pub fn u_wipe_engr(&mut self, cnt: i32) {
+        if self.can_reach_floor(true) {
+            let (x, y) = (self.hero.position.x, self.hero.position.y);
+            self.wipe_engr_at(x, y, cnt as i16, false);
+        }
+    }
+}

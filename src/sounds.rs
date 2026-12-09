@@ -1,0 +1,225 @@
+//! Background sounds (`sounds.c`): what the hero hears each turn from the
+//! level's fountains, sinks and special rooms. Monster sounds and chatting
+//! are Phase 9.3.
+
+use crate::game::Game;
+use crate::level::{ROOM_OFFSET, RoomKind};
+
+impl Game {
+    /// C: vault.c:vault_occupied()
+    pub fn vault_occupied(&self, rooms: &crate::hack::RoomString) -> u8 {
+        rooms
+            .iter()
+            .take_while(|&&c| c != 0)
+            .copied()
+            .find(|&c| {
+                self.level
+                    .room_by_c_index(usize::from(c - ROOM_OFFSET))
+                    .is_some_and(|room| room.kind == RoomKind::Vault)
+            })
+            .unwrap_or(0)
+    }
+
+    /// Whether any special room's monsters make a sound; the level has
+    /// no monsters until Phase 8.
+    /// C: mon.c:get_iter_mons()
+    fn get_iter_mons_sound(&self) -> bool {
+        assert!(self.level.monlist.is_none(), "monster sounds are Phase 9.3");
+        false
+    }
+
+    /// Gives the level's ambient sounds.
+    /// C: sounds.c:dosounds()
+    pub fn dosounds(&mut self) {
+        if self.deaf() || !self.flags.acoustics || self.hero.uswallow || self.underwater() {
+            return;
+        }
+        let hallu = usize::from(self.hallucination());
+        if self.level.nfountains != 0 && self.rng.rn2(400) == 0 {
+            const FOUNTAIN_MSG: [&str; 4] = [
+                "bubbling water.",
+                "water falling on coins.",
+                "the splashing of a naiad.",
+                "a soda fountain!",
+            ];
+            let i = self.rng.rn2(3) as usize + hallu;
+            self.you_hear(FOUNTAIN_MSG[i]);
+        }
+        if self.level.nsinks != 0 && self.rng.rn2(300) == 0 {
+            const SINK_MSG: [&str; 3] =
+                ["a slow drip.", "a gurgling noise.", "dishes being washed!"];
+            let i = self.rng.rn2(2) as usize + hallu;
+            self.you_hear(SINK_MSG[i]);
+        }
+        if self.level.has_court && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+            return;
+        }
+        if self.level.has_swamp && self.rng.rn2(200) == 0 {
+            const SWAMP_MSG: [&str; 3] =
+                ["hear mosquitoes!", "smell marsh gas!", "hear Donald Duck!"];
+            let i = self.rng.rn2(2) as usize + hallu;
+            self.you(SWAMP_MSG[i]);
+            return;
+        }
+        if self.level.has_vault && self.rng.rn2(200) == 0 {
+            let Some(vault) = self.search_special(Some(RoomKind::Vault)) else {
+                // Strange...
+                self.level.has_vault = false;
+                return;
+            };
+            // C: vault.c:gd_sound(); no guard exists until Phase 8.6.
+            let urooms = self.hero.urooms;
+            if self.vault_occupied(&urooms) == 0 {
+                assert!(self.level.monlist.is_none(), "findgd() is Phase 8.6");
+                match self.rng.rn2(2) as usize + hallu {
+                    1 => {
+                        let room = self
+                            .level
+                            .room_by_c_index(vault)
+                            .expect("search_special() found it");
+                        let (lx, hx, ly, hy) = (room.lx, room.hx, room.ly, room.hy);
+                        let mut gold_in_vault = false;
+                        for vx in lx..=hx {
+                            for vy in ly..=hy {
+                                if self.g_at(vx, vy).is_some() {
+                                    gold_in_vault = true;
+                                }
+                            }
+                        }
+                        let urooms = self.hero.urooms;
+                        if i32::from(self.vault_occupied(&urooms))
+                            != vault as i32 + i32::from(ROOM_OFFSET)
+                        {
+                            if gold_in_vault {
+                                self.you_hear(if hallu == 0 {
+                                    "someone counting gold coins."
+                                } else {
+                                    "the quarterback calling the play."
+                                });
+                            } else {
+                                self.you_hear("someone searching.");
+                            }
+                        } else {
+                            self.you_hear("the footsteps of a guard on patrol.");
+                        }
+                    }
+                    0 => self.you_hear("the footsteps of a guard on patrol."),
+                    _ => self.you_hear("Ebenezer Scrooge!"),
+                }
+            }
+            return;
+        }
+        if self.level.has_beehive && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+            return;
+        }
+        if self.level.has_morgue && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+            return;
+        }
+        if self.level.has_barracks && self.rng.rn2(200) == 0 {
+            assert!(
+                self.level.monlist.is_none(),
+                "barracks sounds are Phase 9.3"
+            );
+        }
+        if self.level.has_zoo && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+            return;
+        }
+        if self.level.has_shop && self.rng.rn2(200) == 0 {
+            if self.search_special(None).is_none() {
+                // Strange...
+                self.level.has_shop = false;
+                return;
+            }
+            // C: shk.c:tended_shop(); no shopkeeper exists until Phase 8.6.
+            assert!(self.level.monlist.is_none(), "shop sounds are Phase 8.6");
+            return;
+        }
+        let uz = self.hero.level;
+        if self.level.has_temple
+            && self.rng.rn2(200) == 0
+            && !(self.topology.is_named(uz, "astral") || self.topology.is_named(uz, "sanctum"))
+            && self.get_iter_mons_sound()
+        {
+            return;
+        }
+        if self.topology.is_named(uz, "oracle") && self.rng.rn2(400) == 0 {
+            self.get_iter_mons_sound();
+        }
+    }
+
+    /// The C index of the first room of kind `kind`, or of any shop with
+    /// `None` (C `ANY_SHOP`).
+    /// C: mkroom.c:search_special()
+    pub fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
+        let matches = |k: RoomKind| match kind {
+            Some(kind) => k == kind,
+            None => k >= RoomKind::Shop,
+        };
+        let rooms = self.level.rooms.len();
+        (0..rooms)
+            .find(|&i| {
+                self.level
+                    .room_by_c_index(i)
+                    .is_some_and(|r| matches(r.kind))
+            })
+            .or_else(|| {
+                self.level
+                    .subrooms
+                    .iter()
+                    .position(|r| matches(r.kind))
+                    .map(|i| crate::level::SUBROOM_BASE + i)
+            })
+    }
+}
+
+impl Game {
+    /// Lightning on a stormy level (the Plane of Air).
+    /// C: timeout.c:do_storms()
+    pub fn do_storms(&mut self) {
+        if !self.level.stormy || self.rng.rn2(8) != 0 {
+            return;
+        }
+        panic!("thunderstorms are Phase 9");
+    }
+
+    /// The Master Key of Thievery, wielded bare-handed, warns of traps.
+    /// C: artifact.c:mkot_trap_warn()
+    pub fn mkot_trap_warn(&mut self) {
+        let wields_mkot = self.uworn.uwep.is_some_and(|w| {
+            i16::from(self.objs.get(w).oartifact) == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
+        });
+        assert!(
+            !(self.uworn.uarmg.is_none() && wields_mkot),
+            "the Master Key's trap warning is Phase 9.3"
+        );
+        self.ml.mkot_trap_warn_count = 0;
+    }
+
+    /// Spell knowledge fades a turn.
+    /// C: spell.c:age_spells()
+    pub fn age_spells(&mut self) {
+        for spell in self
+            .spl_book
+            .iter_mut()
+            .take(crate::u_init::MAXSPELL)
+            .take_while(|s| s.sp_id != crate::u_init::NO_SPELL)
+        {
+            if spell.sp_know != 0 {
+                spell.sp_know -= 1;
+            }
+        }
+    }
+
+    /// Counts the hero's turns in a vault, and sends a guard after a
+    /// while.
+    /// C: vault.c:invault()
+    pub fn invault(&mut self) {
+        let urooms = self.hero.urooms;
+        let vaultroom = self.vault_occupied(&urooms);
+        if vaultroom == 0 {
+            self.hero.uinvault = 0;
+            return;
+        }
+        panic!("the vault guard (invault()) is Phase 8.6");
+    }
+}

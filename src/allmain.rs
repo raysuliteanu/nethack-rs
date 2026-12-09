@@ -176,10 +176,10 @@ impl Game {
         self.program_state.in_moveloop = true;
     }
 
-    /// One pass of the move loop: refreshes what the hero sees, then reads
-    /// and runs a command. Only passes where no time passed are ported:
-    /// the first, and those after a command that took no time. The turn
-    /// itself (`context.move` set) is Phase 7.1.
+    /// One pass of the move loop: if the hero's last command took time,
+    /// the turns that pass until the hero can move again; then refreshes
+    /// what the hero sees and reads and runs a command, or carries on an
+    /// occupation, a count or a run.
     /// C: allmain.c:moveloop_core()
     pub fn moveloop_core(&mut self) {
         self.window.get_nh_event();
@@ -187,35 +187,109 @@ impl Game {
             !self.iflags.pending_customizations,
             "symbol customizations are not ported yet"
         );
-        // C's dobjsfree() frees objects whose deletion was deferred, and
-        // clear_bypasses() clears bypass bits; nothing sets either yet.
-        assert!(!self.context.move_, "time passing is Phase 7.1");
+        self.dobjsfree();
+        if self.context.bypasses {
+            self.clear_bypasses();
+        }
+        // C's sanity_check() runs only with the sanity_check option or
+        // the fuzzer.
+        assert!(!self.context.resume_wish, "makewish() is Phase 9");
 
+        if self.context.move_ {
+            // Actual time passed.
+            self.hero.umovement -= NORMAL_SPEED as i16;
+            loop {
+                // The hero can't move this turn.
+                self.encumber_msg();
+                self.context.mon_moving = true;
+                let mut monscanmove;
+                loop {
+                    monscanmove = self.movemon();
+                    if self.hero.umovement >= NORMAL_SPEED as i16 {
+                        break; // it's now the hero's turn
+                    }
+                    if !monscanmove {
+                        break;
+                    }
+                }
+                self.context.mon_moving = false;
+                // After the monsters' moves, which may change the load.
+                self.ml.wtcap = self.near_capacity();
+
+                if !monscanmove && self.hero.umovement < NORMAL_SPEED as i16 {
+                    self.new_turn();
+                }
+                if self.hero.umovement >= NORMAL_SPEED as i16 {
+                    break;
+                }
+            }
+
+            // Once per action that took the hero time.
+            self.ml.hero_seq += 1;
+            self.encumber_msg();
+            // C: status_eval_next_unhilite() with hilite_delta, which is
+            // off.
+            if self.moves >= self.context.seer_turn {
+                assert!(
+                    !(self.hero.uhave.amulet || self.clairvoyant())
+                        || self.topology.in_endgame(self.hero.level)
+                        || self.bclairvoyant(),
+                    "do_vicinity_map() is Phase 9"
+                );
+                // On average again 30 turns from now.
+                self.context.seer_turn = self.moves + i64::from(self.rng.rn1(31, 15));
+            }
+            assert!(
+                !(self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_LAVA),
+                "sink_into_lava() is Phase 9.1"
+            );
+            if !(self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_LAVA)
+                && !self.hero.umoved
+            {
+                self.pooleffects(false);
+            }
+            if self.underwater() {
+                self.under_water(0);
+            } else if self.hero.uburied {
+                self.under_ground(0);
+            }
+            self.see_nearby_monsters();
+        }
+
+        // Once per input.
         // C: clear_splitobjs()
         self.context.objsplit.parent_oid = 0;
         self.context.objsplit.child_oid = 0;
         assert!(
-            !self.hero.uhave.amulet,
+            !(self.hero.uhave.amulet && !self.hero.uevent.amulet_wish),
             "the Amulet's wish is not ported yet"
         );
         self.find_ac();
-        // C also redraws monsters here for a hallucinating, telepathic or
-        // warned hero (see_monsters()).
         if !self.context.mv || self.blind() {
             assert!(
                 !self.hallucination(),
                 "hallucination's redraw is not ported yet"
             );
+            // C also redraws monsters here for a telepathic or warned
+            // hero, or one near a visible gas cloud (see_monsters()).
+            if self.unblind_telepat() || self.warning() || self.warn_of_mon() {
+                self.see_monsters();
+            } else {
+                assert!(
+                    !self.level.regions.iter().any(|r| r.visible),
+                    "any_visible_region() is Phase 7.2"
+                );
+            }
             if self.vision.full_recalc {
                 self.vision_recalc(0);
             }
         }
         if self.disp.botl || self.disp.botlx {
             self.bot();
-            // C: curs_on_u()
-            self.flush_screen(true);
-        } else {
-            assert!(!self.disp.time_botl, "timebot() is not ported yet");
+            self.curs_on_u();
+        } else if self.disp.time_botl {
+            self.timebot();
+            self.curs_on_u();
         }
         // m_everyturn_effect() matters only for a hero who is a fog cloud.
         assert!(
@@ -223,23 +297,392 @@ impl Game {
             "a fog cloud's vapor is not ported yet"
         );
         self.context.move_ = true;
-        assert!(self.multi <= 0, "repeated commands are Phase 7.1");
+
+        if self.multi >= 0 && self.ml.occupation.is_some() {
+            let occupation = self.ml.occupation.expect("checked above");
+            if self.run_occupation(occupation) == 0 {
+                self.ml.occupation = None;
+            }
+            if self.monster_nearby() {
+                self.stop_occupation();
+                self.reset_eat();
+            }
+            self.runmode_delay_output();
+            return;
+        }
+
         self.hero.umoved = false;
-        if self.multi == 0 {
+        if self.multi > 0 {
+            self.lookaround();
+            self.runmode_delay_output();
+            if self.multi == 0 {
+                // lookaround() may clear multi.
+                self.context.move_ = false;
+                return;
+            }
+            if self.context.mv {
+                if self.multi < crate::level::COLNO as i32 {
+                    self.multi -= 1;
+                    if self.multi == 0 {
+                        self.end_running(true);
+                    }
+                }
+                self.domove();
+            } else {
+                self.multi -= 1;
+                assert!(self.command_count != 0, "a repeat without a count");
+                let key = self.cmd_key;
+                self.rhack(key);
+            }
+        } else if self.multi == 0 {
+            // C's ckmailstatus() does nothing without MAIL.
             self.rhack(0);
         }
-        // C then takes a pending level change (deferred_goto()), which
-        // nothing ported schedules.
+        if self.hero.utotype != 0 {
+            // Change level after rhack().
+            self.deferred_goto();
+        }
         if self.vision.full_recalc {
             self.vision_recalc(0);
         }
         // C: CLIPPING
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.window.cliparound(x, y);
+        // When running in non-tport mode, domove() does this.
+        if (self.context.run == 0 || self.flags.runmode == RUN_TPORT)
+            && self.multi != 0
+            && (if !self.context.travel {
+                self.multi % 7 == 0
+            } else {
+                self.moves % 7 == 0
+            })
+        {
+            if self.flags.time && self.context.run != 0 {
+                self.disp.botl = true;
+            }
+            let map = self.windows.map;
+            self.window.display_window(map, false);
+        }
         assert!(
             self.nhcb_counts[crate::lua::nhcore::NHCB_END_TURN] == 0,
             "the tutorial's end-of-turn callbacks are not ported yet"
         );
+    }
+
+    /// The part of the move loop when both the hero and the monsters are
+    /// out of movement: a new turn, with everything that happens once a
+    /// turn.
+    /// C: allmain.c:moveloop_core()
+    fn new_turn(&mut self) {
+        self.ml.were_changes = 0;
+        self.mcalcdistress();
+        // Reallocate movement to the monsters.
+        let mut mtmp = self.level.monlist;
+        while let Some(m) = mtmp {
+            let mv = self.mcalcmove(m, true);
+            self.monsts.get_mut(m).movement += mv;
+            mtmp = self.monsts.get(m).nmon;
+        }
+        // Occasionally another monster; it loses its first turn.
+        self.maybe_generate_rnd_mon();
+        let wtcap = self.ml.wtcap;
+        self.u_calc_moveamt(wtcap);
+        self.settrack();
+
+        self.moves += 1;
+        // Never let 'moves' wrap.
+        assert!(self.moves < 1_000_000_000, "the dungeon capitulates");
+        self.ml.hero_seq = self.moves << 3;
+        if self.flags.time && self.context.run == 0 {
+            self.disp.time_botl = true;
+        }
+
+        // Once-per-turn things.
+        self.l_nhcore_call(crate::lua::nhcore::NHCORE_MOVELOOP_TURN);
+        assert!(!self.glib(), "glibr() is Phase 7.4");
+        self.nh_timeout();
+        self.run_regions();
+        if self.hero.ublesscnt != 0 {
+            self.hero.ublesscnt -= 1;
+        }
+        if self.hero.uinvulnerable {
+            // In tip-top shape for now.
+            self.ml.wtcap = crate::hack::UNENCUMBERED;
+        } else if if !self.upolyd() {
+            self.hero.uhp < self.hero.uhpmax
+        } else {
+            self.hero.mh < self.hero.mhmax
+                || self.monsters[self.hero.umonnum as usize].symbol == crate::tables::ids::S_EEL
+        } {
+            let wtcap = self.ml.wtcap;
+            self.regen_hp(wtcap);
+        }
+        // Moving around while encumbered is hard work.
+        if self.ml.wtcap > crate::hack::MOD_ENCUMBER && self.hero.umoved {
+            let period = if self.ml.wtcap < crate::hack::EXT_ENCUMBER {
+                30
+            } else {
+                10
+            };
+            if self.moves % period == 0 {
+                self.overexert_hp();
+            }
+        }
+        let wtcap = self.ml.wtcap;
+        self.regen_pw(wtcap);
+
+        if !self.hero.uinvulnerable {
+            assert!(
+                !self.teleportation(),
+                "random teleports (tele()) are Phase 9.2"
+            );
+            // A delayed change may not be valid any more.
+            if (self.ml.change == 1 && !self.polymorph())
+                || (self.ml.change == 2 && self.hero.ulycn == crate::tables::ids::NON_PM)
+            {
+                self.ml.change = 0;
+            }
+            if self.polymorph() && self.rng.rn2(100) == 0 {
+                self.ml.change = 1;
+            } else if self.hero.ulycn >= crate::tables::ids::LOW_PM
+                && !self.upolyd()
+                && self.rng.rn2(80 - 20 * i32::from(self.night())) == 0
+            {
+                self.ml.change = 2;
+            }
+            assert!(
+                self.ml.change == 0 || self.unchanging(),
+                "polyself() and you_were() are Phase 9.3"
+            );
+        }
+
+        if self.searching() && !self.level.noautosearch && self.multi >= 0 {
+            self.dosearch0(true);
+        }
+        if self.warning() {
+            self.warnreveal();
+        }
+        assert!(self.ml.were_changes == 0, "set_uasmon() is Phase 9.3");
+        self.mkot_trap_warn();
+        self.dosounds();
+        self.do_storms();
+        self.gethungry();
+        self.age_spells();
+        self.exerchk();
+        self.invault();
+        assert!(!self.hero.uhave.amulet, "amulet() is Phase 9");
+        let dex = i32::from(self.acurr(crate::tables::ids::A_DEX));
+        if self.rng.rn2(40 + dex * 3) == 0 {
+            let cnt = self.rng.rnd(3);
+            self.u_wipe_engr(cnt);
+        }
+        assert!(
+            !(self.hero.uevent.udemigod && !self.hero.uinvulnerable),
+            "intervene() is Phase 9"
+        );
+        // Vision is updated as bubbles move.
+        let uz = self.hero.level;
+        assert!(
+            !(self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air")),
+            "movebubbles() is Phase 9"
+        );
+        assert!(!self.level.fumaroles, "fumaroles() is Phase 9");
+
+        // When immobile, the count is in turns.
+        if self.multi < 0 {
+            self.runmode_delay_output();
+            self.multi += 1;
+            if self.multi == 0 {
+                self.unmul(None);
+                // If unmul() caused a level change, take it now.
+                if self.hero.utotype != 0 {
+                    self.deferred_goto();
+                }
+            }
+        }
+    }
+
+    /// A small chance of a new random monster.
+    /// C: allmain.c:maybe_generate_rnd_mon()
+    fn maybe_generate_rnd_mon(&mut self) {
+        let uz = self.hero.level;
+        let deeper_than_castle = self
+            .topology
+            .named_levels
+            .get("castle")
+            .is_some_and(|&castle| self.topology.depth(uz) > self.topology.depth(castle));
+        let n = if self.hero.uevent.udemigod {
+            25
+        } else if deeper_than_castle {
+            50
+        } else {
+            70
+        };
+        if self.rng.rn2(n) == 0 {
+            self.makemon(None, 0, 0, crate::tables::ids::NO_MM_FLAGS);
+        }
+    }
+
+    /// How much the hero moves this turn: the form's speed, intrinsic or
+    /// extrinsic speed, and the load.
+    /// C: allmain.c:u_calc_moveamt()
+    fn u_calc_moveamt(&mut self, wtcap: i32) {
+        assert!(
+            !(self.hero.usteed.is_some() && self.hero.umoved),
+            "a steed's movement is Phase 9.2"
+        );
+        let mut moveamt = i32::from(self.monsters[self.hero.umonnum as usize].speed);
+        if self.very_fast() {
+            // A free action on 2/3 of turns.
+            if self.rng.rn2(3) != 0 {
+                moveamt += NORMAL_SPEED;
+            }
+        } else if self.fast() {
+            // A free action on 1/3 of turns.
+            if self.rng.rn2(3) == 0 {
+                moveamt += NORMAL_SPEED;
+            }
+        }
+        match wtcap {
+            crate::hack::UNENCUMBERED => {}
+            crate::hack::SLT_ENCUMBER => moveamt -= moveamt / 4,
+            crate::hack::MOD_ENCUMBER => moveamt -= moveamt / 2,
+            crate::hack::HVY_ENCUMBER => moveamt -= (moveamt * 3) / 4,
+            crate::hack::EXT_ENCUMBER => moveamt -= (moveamt * 7) / 8,
+            _ => {}
+        }
+        self.hero.umovement += moveamt as i16;
+        if self.hero.umovement < 0 {
+            self.hero.umovement = 0;
+        }
+    }
+
+    /// Maybe heals the hero a hit point.
+    /// C: allmain.c:regen_hp()
+    fn regen_hp(&mut self, wtcap: i32) {
+        let encumbrance_ok = wtcap < crate::hack::MOD_ENCUMBER || !self.hero.umoved;
+        let mut reached_full = false;
+        assert!(!self.upolyd(), "a polymorphed hero's healing is Phase 9.3");
+        if self.hero.uhp < self.hero.uhpmax && (encumbrance_ok || self.u_can_regen()) {
+            let lc = self.hero.ulevel + i32::from(self.acurr(crate::tables::ids::A_CON));
+            let mut heal = i32::from(lc > self.rng.rn2(100));
+            if self.u_can_regen() {
+                heal += 1;
+            }
+            if self.sleepy() && self.hero.usleep != 0 {
+                heal += 1;
+            }
+            if heal != 0 {
+                self.disp.botl = true;
+                self.hero.uhp += heal;
+                if self.hero.uhp > self.hero.uhpmax {
+                    self.hero.uhp = self.hero.uhpmax;
+                }
+                // Stop a voluntary multi-turn activity if now fully
+                // healed.
+                reached_full = self.hero.uhp == self.hero.uhpmax;
+            }
+        }
+        if reached_full {
+            self.interrupt_multi("You are in full health.");
+        }
+    }
+
+    /// Maybe restores some of the hero's magical energy.
+    /// C: allmain.c:regen_pw()
+    fn regen_pw(&mut self, wtcap: i32) {
+        let period = (i64::from(crate::tables::ids::MAXULEV as i32) + 8
+            - i64::from(self.hero.ulevel))
+            * if self.urole.mnum == crate::tables::ids::PM_WIZARD {
+                3
+            } else {
+                4
+            }
+            / 6;
+        if self.hero.uen < self.hero.uenmax
+            && ((wtcap < crate::hack::MOD_ENCUMBER && self.moves % period == 0)
+                || self.energy_regeneration())
+        {
+            let mut upper = (i32::from(self.acurr(crate::tables::ids::A_WIS))
+                + i32::from(self.acurr(crate::tables::ids::A_INT)))
+                / 15
+                + 1;
+            if self.hero.uprops[crate::tables::ids::MAGICAL_BREATHING].extrinsic != 0 {
+                upper += 2;
+            }
+            self.hero.uen += self.rng.rn1(upper, 1);
+            if self.hero.uen > self.hero.uenmax {
+                self.hero.uen = self.hero.uenmax;
+            }
+            self.disp.botl = true;
+            if self.hero.uen == self.hero.uenmax {
+                self.interrupt_multi("You feel full of energy.");
+            }
+        }
+    }
+
+    /// Stops a voluntary multi-turn activity, with message `msg`.
+    /// C: allmain.c:interrupt_multi()
+    fn interrupt_multi(&mut self, msg: &str) {
+        if self.multi > 0 && !self.context.travel && self.context.run == 0 {
+            self.nomul(0);
+            if self.flags.verbose {
+                self.norep(msg);
+            }
+        }
+    }
+
+    /// Stops what the hero is busy doing, saying so.
+    /// C: allmain.c:stop_occupation()
+    pub fn stop_occupation(&mut self) {
+        if self.ml.occupation.is_some() {
+            if !self.maybe_finished_meal(true) {
+                let txt = self.ml.occtxt.unwrap_or_default();
+                self.you(&format!("stop {txt}."));
+            }
+            self.ml.occupation = None;
+            // In case u.uhs changed.
+            self.disp.botl = true;
+            self.nomul(0);
+        } else if self.multi >= 0 {
+            self.nomul(0);
+        }
+        // C: cmdq_clear(CQ_CANNED), which nothing ported fills.
+    }
+
+    /// Runs one turn of occupation `occupation`; 0 when it is done.
+    /// C: cmd.c:timed_occupation()
+    fn run_occupation(&mut self, occupation: Occupation) -> i32 {
+        let res = match occupation.func {
+            OccFn::Search => self.dosearch(),
+            OccFn::Wait => self.donull(),
+        };
+        if !occupation.timed {
+            return res;
+        }
+        if self.multi > 0 {
+            self.multi -= 1;
+        }
+        i32::from(self.multi > 0)
+    }
+
+    /// Remembers where the hero is, for monsters that follow.
+    /// C: track.c:settrack()
+    pub fn settrack(&mut self) {
+        let stealthy = |o: Option<crate::game::ObjectId>| {
+            o.is_some_and(|o| self.objs.get(o).otyp == crate::tables::ids::RIN_STEALTH)
+        };
+        if stealthy(self.uworn.uleft) || stealthy(self.uworn.uright) {
+            return;
+        }
+        if (self.utcnt as usize) < UTSZ {
+            self.utcnt += 1;
+        }
+        if self.utpnt as usize == UTSZ {
+            self.utpnt = 0;
+        }
+        self.utrack[self.utpnt as usize] = self.hero.position;
+        self.utpnt += 1;
     }
 
     /// Forgets the hero's trail.
@@ -253,3 +696,83 @@ impl Game {
 
 /// C `UTSZ` (`track.c`): how many of the hero's past positions are kept.
 pub const UTSZ: usize = 100;
+
+/// C `RUN_TPORT`, `RUN_LEAP`, `RUN_STEP`, `RUN_CRAWL`: the `runmode`
+/// option's values.
+pub const RUN_TPORT: i32 = 0;
+pub const RUN_LEAP: i32 = 1;
+pub const RUN_STEP: i32 = 2;
+pub const RUN_CRAWL: i32 = 3;
+
+/// What the hero is busy doing over several turns; C keeps a function
+/// pointer in `go.occupation`, which is `timed_occupation()` with the
+/// function in `timed_occ_fn` for one repeated by a count.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Occupation {
+    pub func: OccFn,
+    pub timed: bool,
+}
+
+/// An occupation's function.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OccFn {
+    /// C `dosearch()`.
+    Search,
+    /// C `donull()`.
+    Wait,
+}
+
+/// What the hero does when a helpless spell ends; C keeps a function
+/// pointer in `ga.afternmv`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AfterMove {}
+
+/// The move loop's state that C keeps in globals and statics outside
+/// `struct you` and the context.
+#[derive(Clone, Debug, Default)]
+pub struct LoopState {
+    /// C `go.occupation`, `go.occtxt`, `go.occtime`.
+    pub occupation: Option<Occupation>,
+    pub occtxt: Option<&'static str>,
+    pub occtime: i32,
+    /// C `gm.multi_reason`: why the hero cannot move.
+    pub multi_reason: Option<String>,
+    /// C `gn.nomovemsg`: the message when the hero can move again; `None`
+    /// is C's null pointer, which gives the default message.
+    pub nomovemsg: Option<String>,
+    /// C `ga.afternmv`.
+    pub afternmv: Option<AfterMove>,
+    /// C `gh.hero_seq`: distinct each time the hero moves.
+    pub hero_seq: i64,
+    /// C `allmain.c`'s `mvl_wtcap` and `mvl_change` statics.
+    pub wtcap: i32,
+    pub change: i32,
+    /// C `gw.were_changes`.
+    pub were_changes: i64,
+    /// C `gs.somebody_can_move`.
+    pub somebody_can_move: bool,
+    /// C `gd.domove_succeeded`.
+    pub domove_succeeded: i64,
+    /// C `gk.kickedloc`.
+    pub kickedloc: crate::level::Coord,
+    /// C `gi.in_doagain`.
+    pub in_doagain: bool,
+    /// C `gc.command_queue[CQ_REPEAT]`, oldest first: the commands `^A`
+    /// repeats, by index in `EXTCMDLIST`. C also queues keys and
+    /// directions, which nothing ported queues yet.
+    pub repeat_queue: Vec<usize>,
+    /// C `gf.force_save_hs`, and `newuhs()`'s statics `save_hs` and
+    /// `saved_hs`: the hunger state at the start of a meal.
+    pub force_save_hs: bool,
+    pub save_hs: Option<u32>,
+    /// C `ga.already_found_flag`, `gd.did_nothing_flag`: how often
+    /// searching and waiting were refused next to a monster.
+    pub already_found_flag: i32,
+    pub did_nothing_flag: i32,
+    /// C `gm.mkot_trap_warn_count`.
+    pub mkot_trap_warn_count: i32,
+    /// C `gb.bldrpush_oid`, `gb.bldrpushtime`: the boulder last pushed,
+    /// and when.
+    pub bldrpush_oid: u32,
+    pub bldrpushtime: i64,
+}

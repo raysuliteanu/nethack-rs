@@ -135,7 +135,7 @@ the linked phase before starting an item.
 
 ## [Phase 7: The move loop and the hero's actions](porting-plan.md#phase-7-the-move-loop-and-the-heros-actions)
 
-- [ ] 7.1 Loop and movement (`allmain.c`, `cmd.c`, `hack.c`, `do.c`)
+- [ ] 7.1 Loop and movement (`allmain.c`, `cmd.c`, `hack.c`, `do.c`) (in progress: main)
 - [ ] 7.2 Time (`timeout.c`, `light.c`, `region.c`, `track.c`)
 - [ ] 7.3 Inventory and objects (`invent.c`, `pickup.c`, `do_name.c`, `engrave.c`)
 - [ ] 7.4 Using items

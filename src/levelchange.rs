@@ -117,16 +117,18 @@ impl Game {
         );
         self.hero.position = crate::level::Coord { x, y };
         self.window.cliparound(x, y);
+        self.hero.uundetected = false;
+        // A ridden steed shares the hero's spot.
+        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
         if self.hero.level != self.hero.uz0 {
             self.hero.ux0 = x;
             self.hero.uy0 = y;
             self.map_location(x, y, false);
-            // C: iflags.terrain_typ = MAX_TYPE, for the #terrain command.
-        } else {
-            assert!(
-                self.blind() || self.hallucination(),
-                "see_nearby_objects() is not ported yet"
-            );
+            // C: iflags.terrain_typ = MAX_TYPE ("none of the above")
+            self.iflags.terrain_typ = 37;
+        } else if !self.blind() && !self.hallucination() && !self.hero.uswallow {
+            // Close enough to generic objects to see what they are.
+            self.see_nearby_objects();
         }
         self.earth_sense();
     }
