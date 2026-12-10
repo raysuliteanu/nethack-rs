@@ -212,6 +212,16 @@ trace, then the state lines.
 A new game is not ported yet (Phase 5), so the driver runs nothing and the
 comparison stops at C's first draw, in `init_objects()`.
 
+### Scripted prompts
+
+By default both sides answer every question with its default, every text
+prompt with an empty line, and dismiss every menu. With `--prompts`
+(`NETHACK_ORACLE_PROMPTS`) the keystroke script answers them instead, so
+that a replay can use commands that ask for something. The answering rules
+(`prompt_yn()`, `prompt_line()` and `prompt_menu()` in
+`oracle/shim_oracle.c`) are repeated in `HeadlessWindowPort` and must be
+kept in sync.
+
 ### Monster-free replays (Phase 7)
 
 Phase 7's replays move the hero before monster movement is ported (Phase

@@ -21,7 +21,7 @@ while [[ ${1:-} == --* ]]; do
         passed+=("$1" "${2:?--options needs options}")
         shift 2
         ;;
-    --no-monsters)
+    --no-monsters | --prompts)
         passed+=("$1")
         shift
         ;;

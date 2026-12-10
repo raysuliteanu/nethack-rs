@@ -8,6 +8,8 @@ use crate::window::{TextAttribute, WindowId};
 /// C `PICK_NONE`, `PICK_ONE`.
 pub const PICK_NONE: i32 = 0;
 pub const PICK_ONE: i32 = 1;
+/// C `PICK_ANY`.
+pub const PICK_ANY: i32 = 2;
 
 /// C `MENU_BEHAVE_STANDARD`.
 pub const MENU_BEHAVE_STANDARD: u64 = 0;
@@ -117,6 +119,7 @@ impl Game {
             color,
             text,
             MENU_ITEMFLAGS_SKIPMENUCOLORS,
+            false,
         );
     }
 
@@ -132,10 +135,12 @@ impl Game {
             NO_COLOR,
             text,
             MENU_ITEMFLAGS_NONE,
+            false,
         );
     }
 
-    /// Adds an item to menu `win`. The `menucolors` option's patterns
+    /// Adds an item to menu `win`, which the player can pick if it is
+    /// `selectable` (C gives it a nonzero identifier). The `menucolors` option's patterns
     /// are not ported, and it is off by default.
     /// C: windows.c:add_menu()
     #[allow(clippy::too_many_arguments)]
@@ -149,14 +154,24 @@ impl Game {
         color: i32,
         text: &str,
         itemflags: u32,
+        selectable: bool,
     ) {
         assert!(
             !self.iflags.use_menu_color,
             "the menucolors option is not ported yet"
         );
         let itemflags = itemflags & !MENU_ITEMFLAGS_SKIPMENUCOLORS;
-        self.window
-            .add_menu(win, glyph, accelerator, group, attr, color, text, itemflags);
+        self.window.add_menu(
+            win,
+            glyph,
+            accelerator,
+            group,
+            attr,
+            color,
+            text,
+            itemflags,
+            selectable,
+        );
     }
 }
 
@@ -178,6 +193,15 @@ pub fn key2txt(c: u8) -> String {
 }
 
 impl Game {
+    /// The input ended inside a prompt: the driver's hook ends the run
+    /// (ADR 0011).
+    pub(crate) fn input_ended(&mut self) -> ! {
+        if let Some(mut hook) = self.input_hook.take() {
+            hook(self);
+        }
+        panic!("the input ended inside a prompt");
+    }
+
     /// Asks `query` for a line of text. C first takes queued keys (the
     /// command queue is Phase 7.1); the status line is not redrawn
     /// meanwhile.
@@ -186,19 +210,30 @@ impl Game {
         self.program_state.in_getlin = true;
         let old = self.botl.bot_disabled;
         self.botl.bot_disabled = true;
-        let s = self.window.getlin(query);
+        let s = self
+            .window
+            .getlin(query)
+            .unwrap_or_else(|_| self.input_ended());
         self.botl.bot_disabled = old;
         self.program_state.in_getlin = false;
         s
     }
 
     /// Asks the player to pick from menu `window` (C `PICK_*` mode
-    /// `how`), with the status line held back meanwhile.
+    /// `how`), with the status line held back meanwhile: the items picked,
+    /// in menu order, or `None` (C -1) if the menu was cancelled.
     /// C: windows.c:select_menu()
-    pub fn select_menu(&mut self, window: WindowId, how: i32) -> i32 {
+    pub fn select_menu(
+        &mut self,
+        window: WindowId,
+        how: i32,
+    ) -> Option<Vec<crate::window::MenuPick>> {
         let old = self.botl.bot_disabled;
         self.botl.bot_disabled = true;
-        let n = self.window.select_menu(window, how);
+        let n = self
+            .window
+            .select_menu(window, how)
+            .unwrap_or_else(|_| self.input_ended());
         self.botl.bot_disabled = old;
         n
     }
@@ -221,7 +256,10 @@ impl Game {
             !self.iflags.query_menu,
             "the query_menu option is not ported yet"
         );
-        let mut res = self.window.yn_function(&query, resp, def);
+        let mut res = self
+            .window
+            .yn_function(&query, resp, def)
+            .unwrap_or_else(|_| self.input_ended());
         if idx == self.pline_state.saved_pline_index {
             let s = format!("{query} {}", key2txt(res));
             self.dumplogmsg(&s);

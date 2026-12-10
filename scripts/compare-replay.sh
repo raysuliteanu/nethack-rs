@@ -23,7 +23,8 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # draws (its print_glyph events in order), not the rest of it. With
 # --options O, both sides also take options O (NETHACKOPTIONS syntax); with
 # --no-monsters, no monster is made from the start of newgame() (C's
-# debug_mongen), for Phase 7's monster-free scenarios.
+# debug_mongen), for Phase 7's monster-free scenarios. With --prompts, the
+# script answers prompts and menus, which otherwise take their defaults.
 role=""
 race=""
 gender=""
@@ -55,6 +56,12 @@ while [[ ${1:-} == --* ]]; do
     --options)
         game_options+=(--options "${2:?--options needs options}")
         c_game_env+=(NETHACK_ORACLE_OPTIONS="$2")
+        ;;
+    --prompts)
+        game_options+=(--prompts)
+        c_game_env+=(NETHACK_ORACLE_PROMPTS=1)
+        shift
+        continue
         ;;
     --no-monsters)
         game_options+=(--no-monsters)
@@ -90,7 +97,7 @@ fi
 hero="$(printf '%s ' "$role" "$race" "$gender" "$align" | xargs)"
 readonly hero
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--no-monsters] [--no-window | --map] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--no-monsters] [--prompts] [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi

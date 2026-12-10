@@ -427,6 +427,7 @@ impl Game {
                     NO_COLOR,
                     &formattedobj,
                     MENU_ITEMFLAGS_NONE,
+                    true,
                 );
             }
         }
@@ -436,8 +437,13 @@ impl Game {
         );
         self.window.end_menu(win, None);
         let n = self.select_menu(win, if want_reply { PICK_ONE } else { PICK_NONE });
-        assert!(n <= 0, "picking from the inventory is Phase 7.3");
-        if n == 0 { 0 } else { 0x1b }
+        match n {
+            None => 0x1b,
+            Some(picks) => {
+                assert!(picks.is_empty(), "picking from the inventory is Phase 7.3");
+                0
+            }
+        }
     }
 
     /// C: invent.c:display_inventory()

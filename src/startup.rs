@@ -29,6 +29,9 @@ pub struct StartupOptions {
     /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
     /// before `newgame()`, so that no monster is made.
     pub no_monsters: bool,
+    /// The oracle's `NETHACK_ORACLE_PROMPTS`: the script answers prompts
+    /// and menus.
+    pub prompts: bool,
 }
 
 /// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
@@ -48,19 +51,24 @@ impl Default for StartupOptions {
             birthday: DEFAULT_BIRTHDAY,
             options: String::new(),
             no_monsters: false,
+            prompts: false,
         }
     }
 }
 
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
-    /// `--align A`, `--options O` and `--no-monsters` from the front of
+    /// `--align A`, `--options O`, `--no-monsters` and `--prompts` from the front of
     /// `args`, in any order; the rest are left for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
     ) -> Result<Self, String> {
         let mut options = Self::default();
         while let Some(flag) = args.next_if(|arg| arg.starts_with("--")) {
+            if flag == "--prompts" {
+                options.prompts = true;
+                continue;
+            }
             if flag == "--no-monsters" {
                 options.no_monsters = true;
                 continue;

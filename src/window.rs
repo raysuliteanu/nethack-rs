@@ -4,7 +4,7 @@
 //! Callbacks are added as the engine needs them rather than mirroring the whole
 //! interface before it is used.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
@@ -112,6 +112,9 @@ pub enum WindowEvent {
     SelectMenu {
         id: WindowId,
         how: i32,
+        /// With scripted prompts, how many items were picked (-1 if the
+        /// menu was cancelled).
+        picked: Option<i32>,
     },
     /// `yn_function()`: the question, the answers allowed and the default,
     /// which is the answer this port gives.
@@ -120,8 +123,12 @@ pub enum WindowEvent {
         choices: String,
         answer: u8,
     },
-    /// `getlin()`, recorded by name only; the answer is empty.
-    Getlin,
+    /// `getlin()`: with scripted prompts, the question and the answer.
+    Getlin {
+        prompt: Option<(String, String)>,
+    },
+    /// `get_ext_cmd()`, recorded by name only.
+    GetExtCmd,
     /// `delay_output()` and `update_inventory()`, recorded by name only.
     DelayOutput,
     UpdateInventory,
@@ -160,6 +167,20 @@ pub enum WindowEvent {
     RawPrint {
         text: String,
     },
+}
+
+/// The port's input ended in the middle of a prompt, so the run is over
+/// (ADR 0011).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InputEnded;
+
+/// One item picked from a menu; the original C type is `menu_item`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MenuPick {
+    /// Which of the menu's lines it is, counting every `add_menu()`.
+    pub line: usize,
+    /// The count typed before picking it, or -1.
+    pub count: i64,
 }
 
 /// Initial engine-facing subset of C `struct window_procs`.
@@ -210,6 +231,7 @@ pub trait WindowPort {
         color: i32,
         text: &str,
         item_flags: u32,
+        selectable: bool,
     );
 
     /// Equivalent to `win_end_menu`.
@@ -217,7 +239,7 @@ pub trait WindowPort {
 
     /// Equivalent to `win_select_menu`: the number of items picked, or -1
     /// when the menu is dismissed. The picks themselves are Phase 7.3.
-    fn select_menu(&mut self, id: WindowId, how: i32) -> i32;
+    fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded>;
 
     /// Equivalent to `win_ctrl_nhwindow`, as `adjust_menu_promptstyle()`
     /// calls it.
@@ -274,10 +296,15 @@ pub trait WindowPort {
 
     /// Equivalent to `win_yn_function`: asks `query`, allowing the answers
     /// in `choices`, with default `def`.
-    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> u8;
+    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> Result<u8, InputEnded>;
 
     /// Equivalent to `win_getlin`: asks `query` for a line of text.
-    fn getlin(&mut self, query: &str) -> String;
+    /// ESC answers "\x1b".
+    fn getlin(&mut self, query: &str) -> Result<String, InputEnded>;
+
+    /// Equivalent to `win_get_ext_cmd`: the name of an extended command,
+    /// or `None`.
+    fn get_ext_cmd(&mut self) -> Result<Option<String>, InputEnded>;
 }
 
 /// A window port that records output and supplies scripted input. Its
@@ -288,6 +315,24 @@ pub struct HeadlessWindowPort {
     events: Rc<RefCell<Vec<WindowEvent>>>,
     input: VecDeque<u8>,
     next_id: i32,
+    /// Prompts and menus take their answers from the input, as the shim
+    /// oracle does with `NETHACK_ORACLE_PROMPTS`, rather than defaults.
+    pub scripted_prompts: bool,
+    /// How much input has been used, which a driver can read while the
+    /// game owns the port.
+    consumed: Rc<Cell<usize>>,
+    /// The lines of the menu being built.
+    menu: Vec<MenuLine>,
+}
+
+/// A line of the menu being built.
+#[derive(Clone, Copy, Debug)]
+struct MenuLine {
+    selectable: bool,
+    ch: u8,
+    group: u8,
+    selected: bool,
+    count: i64,
 }
 
 impl HeadlessWindowPort {
@@ -314,6 +359,95 @@ impl HeadlessWindowPort {
     /// into a game.
     pub fn event_log(&self) -> Rc<RefCell<Vec<WindowEvent>>> {
         Rc::clone(&self.events)
+    }
+
+    /// The shared count of input used.
+    pub fn consumed(&self) -> Rc<Cell<usize>> {
+        Rc::clone(&self.consumed)
+    }
+
+    /// The next key of input, if any.
+    fn next_key(&mut self) -> Option<u8> {
+        let key = self.input.pop_front();
+        if key.is_some() {
+            self.consumed.set(self.consumed.get() + 1);
+        }
+        key
+    }
+
+    /// A line of input up to a newline, or ESC alone.
+    fn prompt_line(&mut self) -> Result<String, InputEnded> {
+        let mut line = String::new();
+        loop {
+            match self.next_key().ok_or(InputEnded)? {
+                0x1b => return Ok("\x1b".to_owned()),
+                b'\n' => return Ok(line),
+                c if line.len() < 255 => line.push(char::from(c)),
+                _ => {}
+            }
+        }
+    }
+
+    /// Picks from the menu by the shim oracle's rules (`prompt_menu()`).
+    fn prompt_menu(&mut self, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded> {
+        use crate::windows::{PICK_ANY, PICK_NONE, PICK_ONE};
+        if how == PICK_NONE {
+            return Ok(Some(Vec::new()));
+        }
+        let mut letters = (b'a'..=b'z').chain(b'A'..=b'Z');
+        for line in self.menu.iter_mut().filter(|l| l.selectable && l.ch == 0) {
+            line.ch = letters.next().unwrap_or(0);
+        }
+        let mut count = 0i64;
+        let mut done = false;
+        while !done {
+            let c = self.next_key().ok_or(InputEnded)?;
+            match c {
+                0x1b => return Ok(None),
+                b'\n' | b' ' => break,
+                b'0'..=b'9' => {
+                    count = count * 10 + i64::from(c - b'0');
+                    continue;
+                }
+                _ => {}
+            }
+            let mut hit = false;
+            for i in 0..self.menu.len() {
+                let line = self.menu[i];
+                if !line.selectable {
+                    continue;
+                }
+                if how == PICK_ANY && (c == b',' || c == b'-') {
+                    self.menu[i].selected = c == b',';
+                    self.menu[i].count = -1;
+                } else if c == line.ch || (c == line.group && (!hit || how == PICK_ANY)) {
+                    hit = true;
+                    if how == PICK_ONE {
+                        self.menu.iter_mut().for_each(|l| l.selected = false);
+                        self.menu[i].selected = true;
+                        done = true;
+                    } else {
+                        self.menu[i].selected = !line.selected;
+                    }
+                    self.menu[i].count = if count != 0 { count } else { -1 };
+                    if c == line.ch || done {
+                        break;
+                    }
+                }
+            }
+            count = 0;
+        }
+        Ok(Some(
+            self.menu
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.selected)
+                .map(|(line, l)| MenuPick {
+                    line,
+                    count: l.count,
+                })
+                .collect(),
+        ))
     }
 
     fn record(&self, event: WindowEvent) {
@@ -346,7 +480,7 @@ impl WindowPort for HeadlessWindowPort {
     }
 
     fn read_char(&mut self) -> Option<u8> {
-        self.input.pop_front()
+        self.next_key()
     }
 
     fn clear_window(&mut self, id: WindowId) {
@@ -372,6 +506,7 @@ impl WindowPort for HeadlessWindowPort {
     }
 
     fn start_menu(&mut self, id: WindowId, behavior: u64) {
+        self.menu.clear();
         self.record(WindowEvent::StartMenu { id, behavior });
     }
 
@@ -385,7 +520,16 @@ impl WindowPort for HeadlessWindowPort {
         color: i32,
         text: &str,
         item_flags: u32,
+        selectable: bool,
     ) {
+        self.menu.push(MenuLine {
+            selectable,
+            ch: accelerator,
+            group,
+            // C: MENU_ITEMFLAGS_SELECTED
+            selected: item_flags & 1 != 0,
+            count: -1,
+        });
         self.record(WindowEvent::AddMenu {
             id,
             glyph,
@@ -405,10 +549,22 @@ impl WindowPort for HeadlessWindowPort {
         });
     }
 
-    /// Like the shim oracle's, every menu is dismissed without a pick.
-    fn select_menu(&mut self, id: WindowId, how: i32) -> i32 {
-        self.record(WindowEvent::SelectMenu { id, how });
-        -1
+    /// Like the shim oracle's, every menu is dismissed without a pick
+    /// unless prompts are scripted.
+    fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded> {
+        let picks = if self.scripted_prompts {
+            self.prompt_menu(how)?
+        } else {
+            None
+        };
+        self.record(WindowEvent::SelectMenu {
+            id,
+            how,
+            picked: self
+                .scripted_prompts
+                .then(|| picks.as_ref().map_or(-1, |p| p.len() as i32)),
+        });
+        Ok(picks)
     }
 
     fn ctrl_window(&mut self, id: WindowId) {
@@ -469,8 +625,7 @@ impl WindowPort for HeadlessWindowPort {
     /// (ADR 0011).
     fn nh_poskey(&mut self) -> u8 {
         let value = self
-            .input
-            .pop_front()
+            .next_key()
             .expect("the headless window port ran out of input");
         self.record(WindowEvent::NhPoskey { value });
         value
@@ -490,20 +645,57 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::UpdateInventory);
     }
 
-    /// Like the shim oracle's, answers with the default.
-    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> u8 {
+    /// Like the shim oracle's, answers with the default unless prompts are
+    /// scripted (its `prompt_yn()`).
+    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> Result<u8, InputEnded> {
+        let answer = if !self.scripted_prompts {
+            def
+        } else if choices.is_empty() {
+            self.next_key().ok_or(InputEnded)?
+        } else {
+            let allowed = choices.as_bytes();
+            loop {
+                match self.next_key().ok_or(InputEnded)? {
+                    0x1b if allowed.contains(&b'q') => break b'q',
+                    0x1b if allowed.contains(&b'n') => break b'n',
+                    0x1b | b' ' | b'\r' | b'\n' => break def,
+                    c if allowed.contains(&c) => break c,
+                    _ => {}
+                }
+            }
+        };
         self.record(WindowEvent::YnFunction {
             query: query.to_owned(),
             choices: choices.to_owned(),
-            answer: def,
+            answer,
         });
-        def
+        Ok(answer)
     }
 
-    /// Like the shim oracle's, answers with an empty line.
-    fn getlin(&mut self, _query: &str) -> String {
-        self.record(WindowEvent::Getlin);
-        String::new()
+    /// Like the shim oracle's, answers with an empty line unless prompts
+    /// are scripted.
+    fn getlin(&mut self, query: &str) -> Result<String, InputEnded> {
+        if !self.scripted_prompts {
+            self.record(WindowEvent::Getlin { prompt: None });
+            return Ok(String::new());
+        }
+        let line = self.prompt_line()?;
+        self.record(WindowEvent::Getlin {
+            prompt: Some((query.to_owned(), line.clone())),
+        });
+        Ok(line)
+    }
+
+    /// Like the shim oracle's, names no command unless prompts are
+    /// scripted.
+    fn get_ext_cmd(&mut self) -> Result<Option<String>, InputEnded> {
+        let name = if self.scripted_prompts {
+            Some(self.prompt_line()?)
+        } else {
+            None
+        };
+        self.record(WindowEvent::GetExtCmd);
+        Ok(name)
     }
 }
 

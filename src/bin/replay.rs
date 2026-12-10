@@ -21,6 +21,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut port = HeadlessWindowPort::new();
     port.push_input(&script);
+    port.scripted_prompts = options.prompts;
+    let consumed = port.consumed();
     let events = port.event_log();
     let mut game = options.game();
     game.window = Box::new(port);
@@ -29,12 +31,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Like the shim's next_input(): a state line each time a key is asked
     // for, and when the script is used up, the traces and the end of the
     // run (ADR 0011).
-    let mut consumed = 0;
     let mut states = String::new();
     game.input_hook = Some(Box::new(move |game: &mut Game| {
-        states.push_str(&state_line(game, consumed));
-        if consumed < script.len() {
-            consumed += 1;
+        // The key asked for is the next one not yet used.
+        states.push_str(&state_line(game, consumed.get()));
+        if consumed.get() < script.len() {
             return;
         }
         let result = (|| -> std::io::Result<()> {
@@ -132,8 +133,12 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             id.as_raw(),
             prompt.as_deref().map_or("null".to_owned(), json_string)
         ),
-        WindowEvent::SelectMenu { id, how } => {
-            format!("\"shim_select_menu\",\"id\":{},\"how\":{how}", id.as_raw())
+        WindowEvent::SelectMenu { id, how, picked } => {
+            let mut line = format!("\"shim_select_menu\",\"id\":{},\"how\":{how}", id.as_raw());
+            if let Some(picked) = picked {
+                write!(line, ",\"picked\":{picked}").expect("writing to a String");
+            }
+            line
         }
         WindowEvent::NhPoskey { value } => format!("\"shim_nh_poskey\",\"value\":{value}"),
         // The shim records only that it was called.
@@ -155,7 +160,15 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             json_string(choices),
             *answer as i8
         ),
-        WindowEvent::Getlin => "\"shim_getlin\"".to_owned(),
+        WindowEvent::Getlin { prompt: None } => "\"shim_getlin\"".to_owned(),
+        WindowEvent::Getlin {
+            prompt: Some((query, answer)),
+        } => format!(
+            "\"shim_getlin\",\"query\":{},\"answer\":{}",
+            json_string(query),
+            json_string(answer)
+        ),
+        WindowEvent::GetExtCmd => "\"shim_get_ext_cmd\"".to_owned(),
         WindowEvent::DelayOutput => "\"shim_delay_output\"".to_owned(),
         WindowEvent::UpdateInventory => "\"shim_update_inventory\"".to_owned(),
         WindowEvent::InitNhWindows => "\"shim_init_nhwindows\"".to_owned(),

@@ -788,6 +788,7 @@ impl Game {
                     NO_COLOR,
                     &full,
                     MENU_ITEMFLAGS_NONE,
+                    true,
                 );
             }
         }
@@ -804,7 +805,10 @@ impl Game {
         self.window.end_menu(tmpwin, Some(&prompt));
         let pick_cnt = self.select_menu(tmpwin, PICK_ONE);
         self.window.destroy_window(tmpwin);
-        assert!(pick_cnt <= 0, "picking from menus is Phase 7.3");
+        assert!(
+            pick_cnt.is_none_or(|p| p.is_empty()),
+            "picking from menus is Phase 7.3"
+        );
         None
     }
 

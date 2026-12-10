@@ -1,4 +1,5 @@
 #include "hack.h"
+#include "func_tab.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -266,6 +267,158 @@ next_input(const char *event_name)
     return value;
 }
 
+/* With NETHACK_ORACLE_PROMPTS set, prompts and menus take their answers
+   from the keystroke script instead of fixed defaults. Keep the answering
+   rules in sync with nethack_rs::window::HeadlessWindowPort. */
+static int
+scripted_prompts(void)
+{
+    return getenv("NETHACK_ORACLE_PROMPTS") != 0;
+}
+
+/* The script's next key for a prompt, which is not traced by itself. */
+static int
+prompt_key(void)
+{
+    if (input_offset >= scripted_input_len)
+        (void) next_input("script_end"); /* ends the run */
+    return scripted_input[input_offset++];
+}
+
+/* A key that answers a question with the given choices: any key if there
+   are none; ESC means 'q', 'n' or the default; space and return mean the
+   default; other keys are skipped. */
+static char
+prompt_yn(const char *choices, char def)
+{
+    if (!choices || !*choices)
+        return (char) prompt_key();
+    for (;;) {
+        char c = (char) prompt_key();
+
+        if (c == '\033')
+            return strchr(choices, 'q') ? 'q' : strchr(choices, 'n') ? 'n' : def;
+        if (c == ' ' || c == '\r' || c == '\n')
+            return def;
+        if (strchr(choices, c))
+            return c;
+    }
+}
+
+/* A line up to a newline; ESC gives C's "\033". */
+static void
+prompt_line(char *buffer)
+{
+    int n = 0;
+
+    for (;;) {
+        int c = prompt_key();
+
+        if (c == '\033') {
+            Strcpy(buffer, "\033");
+            return;
+        }
+        if (c == '\n')
+            break;
+        if (n < BUFSZ - 1)
+            buffer[n++] = (char) c;
+    }
+    buffer[n] = '\0';
+}
+
+/* The items of the menu being built, for prompt_menu(). */
+static struct prompt_item {
+    anything id;
+    char ch, gch;
+    boolean selected;
+    long count;
+} prompt_items[512];
+static int prompt_item_count;
+
+/* Picks from the menu: a letter or group key picks or drops items, after
+   an optional count; ',' picks all and '-' none; return or space ends
+   and ESC cancels. Items without a letter get a-z, A-Z in order. */
+static int
+prompt_menu(int how, menu_item **menu_list)
+{
+    long count = 0;
+    int i, n, next = 0, done = 0;
+
+    *menu_list = (menu_item *) 0;
+    if (how == PICK_NONE)
+        return 0;
+    for (i = 0; i < prompt_item_count; i++)
+        if (prompt_items[i].id.a_void && !prompt_items[i].ch && next < 52) {
+            prompt_items[i].ch =
+                (char) (next < 26 ? 'a' + next : 'A' + next - 26);
+            next++;
+        }
+    while (!done) {
+        int c = prompt_key(), hit = 0;
+
+        if (c == '\033')
+            return -1;
+        if (c == '\n' || c == ' ')
+            break;
+        if (c >= '0' && c <= '9') {
+            count = count * 10 + (c - '0');
+            continue;
+        }
+        for (i = 0; i < prompt_item_count; i++) {
+            struct prompt_item *p = &prompt_items[i];
+
+            if (!p->id.a_void)
+                continue;
+            if (how == PICK_ANY && (c == ',' || c == '-')) {
+                p->selected = (c == ',');
+                p->count = -1L;
+            } else if (c == p->ch || (c == p->gch && !hit)
+                       || (c == p->gch && how == PICK_ANY)) {
+                hit = 1;
+                if (how == PICK_ONE) {
+                    for (n = 0; n < prompt_item_count; n++)
+                        prompt_items[n].selected = FALSE;
+                    p->selected = done = 1;
+                } else {
+                    p->selected = !p->selected;
+                }
+                p->count = count ? count : -1L;
+                if (c == p->ch || done)
+                    break;
+            }
+        }
+        count = 0;
+    }
+    for (n = i = 0; i < prompt_item_count; i++)
+        n += prompt_items[i].selected ? 1 : 0;
+    if (n) {
+        menu_item *mi = *menu_list = (menu_item *) alloc(n * sizeof *mi);
+
+        (void) memset((genericptr_t) mi, 0, n * sizeof *mi);
+        for (i = 0; i < prompt_item_count; i++)
+            if (prompt_items[i].selected) {
+                mi->item = prompt_items[i].id;
+                mi->count = prompt_items[i].count;
+                mi++;
+            }
+    }
+    return n;
+}
+
+/* The index of the extended command named on a script line, or -1. */
+static int
+prompt_ext_cmd(void)
+{
+    char buffer[BUFSZ];
+    int i;
+
+    prompt_line(buffer);
+    for (i = 0; extcmdlist[i].ef_txt; i++)
+        if (!strcmp(extcmdlist[i].ef_txt, buffer))
+            return i;
+    return -1;
+}
+
 static void
 window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
 {
@@ -321,6 +474,7 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
     } else if (!strcmp(name, "shim_start_menu")) {
         int id = va_arg(args, int);
         unsigned long behavior = va_arg(args, unsigned long);
+        prompt_item_count = 0;
         event_start(name);
         fprintf(trace_file, ",\"id\":%d,\"behavior\":%lu", id, behavior);
         event_end();
@@ -331,13 +485,22 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         int ch, gch, attr, clr;
         const char *text;
         unsigned int itemflags;
-        (void) va_arg(args, const anything *);
+        const anything *ident = va_arg(args, const anything *);
         ch = va_arg(args, int);
         gch = va_arg(args, int);
         attr = va_arg(args, int);
         clr = va_arg(args, int);
         text = va_arg(args, const char *);
         itemflags = va_arg(args, unsigned int);
+        if (prompt_item_count < SIZE(prompt_items)) {
+            struct prompt_item *p = &prompt_items[prompt_item_count++];
+
+            p->id = ident ? *ident : cg.zeroany;
+            p->ch = (char) ch;
+            p->gch = (char) gch;
+            p->selected = (itemflags & MENU_ITEMFLAGS_SELECTED) != 0;
+            p->count = -1L;
+        }
         event_start(name);
         fprintf(trace_file,
                 ",\"id\":%d,\"glyph\":%d,\"ch\":%d,\"gch\":%d,\"attr\":%d,"
@@ -423,6 +586,8 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         const char *query = va_arg(args, const char *);
         const char *choices = va_arg(args, const char *);
         char answer = (char) va_arg(args, int);
+        if (scripted_prompts())
+            answer = prompt_yn(choices, answer);
         event_start(name);
         fputs(",\"query\":", trace_file);
         json_string(query);
@@ -433,20 +598,33 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         *((char *) ret_ptr) = answer;
     } else if (!strcmp(name, "shim_getlin")) {
         char *buffer;
-        (void) va_arg(args, const char *);
+        const char *query = va_arg(args, const char *);
         buffer = va_arg(args, char *);
         buffer[0] = '\0';
-        event_simple(name);
+        if (scripted_prompts()) {
+            prompt_line(buffer);
+            event_start(name);
+            fputs(",\"query\":", trace_file);
+            json_string(query);
+            fputs(",\"answer\":", trace_file);
+            json_string(buffer);
+            event_end();
+        } else {
+            event_simple(name);
+        }
     } else if (!strcmp(name, "shim_select_menu")) {
         int id = va_arg(args, int);
         int how = va_arg(args, int);
-        (void) va_arg(args, MENU_ITEM_P **);
-        *((int *) ret_ptr) = -1;
+        MENU_ITEM_P **menu_list = va_arg(args, MENU_ITEM_P **);
+        *((int *) ret_ptr) = scripted_prompts() ? prompt_menu(how, menu_list)
+                                                : -1;
         event_start(name);
         fprintf(trace_file, ",\"id\":%d,\"how\":%d", id, how);
+        if (scripted_prompts())
+            fprintf(trace_file, ",\"picked\":%d", *((int *) ret_ptr));
         event_end();
     } else if (!strcmp(name, "shim_get_ext_cmd")) {
-        *((int *) ret_ptr) = -1;
+        *((int *) ret_ptr) = scripted_prompts() ? prompt_ext_cmd() : -1;
         event_simple(name);
     } else if (!strcmp(name, "shim_doprev_message")) {
         *((int *) ret_ptr) = 0;

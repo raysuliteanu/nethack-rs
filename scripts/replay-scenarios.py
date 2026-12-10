@@ -81,11 +81,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--options", default="")
     parser.add_argument("--no-monsters", action="store_true")
+    parser.add_argument("--prompts", action="store_true")
     parser.add_argument("--require", default="", help="comma-separated features")
     parser.add_argument("dir", type=pathlib.Path)
     args = parser.parse_args()
     options = (["--options", args.options] if args.options else []) + (
-        ["--no-monsters"] if args.no_monsters else [])
+        ["--no-monsters"] if args.no_monsters else []) + (
+        ["--prompts"] if args.prompts else [])
     paths = sorted(args.dir.resolve().glob("*.keys"))
     if not paths:
         sys.exit(f"no scenarios in {args.dir}")
