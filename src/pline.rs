@@ -32,6 +32,8 @@ const MSGTYP_STOP: i32 = 3;
 
 /// C `PLNMSG_UNKNOWN`: no particular message was the last one.
 pub const PLNMSG_UNKNOWN: i32 = 0;
+/// C `PLNMSG_OBJNAM_ONLY`: only an object's name, from `#tip`.
+pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
 
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
 /// `in_pline` and the dumplog's `gs.saved_plines`).

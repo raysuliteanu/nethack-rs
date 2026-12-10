@@ -1,6 +1,5 @@
 //! Picking things up (`pickup.c`): the `,` command, autopickup, and the
-//! menus of objects that other commands share. Containers are still to
-//! come (Phase 7.3).
+//! menus of objects that other commands share.
 
 use crate::cmd::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -11,7 +10,7 @@ use crate::tables::ids::*;
 use crate::window::{MenuPick, TextAttribute, WindowKind};
 use crate::windows::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
-    PICK_ONE, QBUFSZ,
+    PICK_ONE,
 };
 
 /// C `LOST_*` (`obj.h`): how the hero lost an object.
@@ -695,21 +694,13 @@ impl Game {
         let o = self.objs.get(obj);
         assert!(o.oartifact == 0, "touch_artifact() is Phase 9.3");
         if o.otyp == CORPSE {
-            let species = &self.monsters[o.corpsenm as usize];
-            let stone = self.hero.uprops[STONE_RES];
-            // C: fatal_corpse_mistake(), rider_corpse_revival()
-            assert!(
-                self.uworn.uarmg.is_some()
-                    || !species.touch_petrifies()
-                    || stone.intrinsic != 0
-                    || stone.extrinsic != 0,
-                "touching a cockatrice corpse is Phase 10.6"
-            );
-            assert!(!species.is_rider(), "a Rider's revival is Phase 9");
+            let rider = self.monsters[o.corpsenm as usize].is_rider();
+            self.check_not_fatal_corpse(obj);
+            assert!(!rider, "a Rider's revival is Phase 9");
         } else if o.otyp == SCR_SCARE_MONSTER {
             let quan = o.quan;
             let want = if count != 0 { count } else { quan };
-            let (n, _, _) = self.carry_count(obj, want, false);
+            let (n, _, _) = self.carry_count(obj, None, want, false);
             count = n;
             if count < 1 {
                 return -1;
@@ -726,7 +717,7 @@ impl Game {
                 panic!("a scare monster scroll turning to dust is Phase 7.3");
             }
         }
-        let res = self.lift_object(obj, &mut count, telekinesis);
+        let res = self.lift_object(obj, None, &mut count, telekinesis);
         if res <= 0 {
             return res;
         }
@@ -759,7 +750,7 @@ impl Game {
 
     /// Says what was just picked up, with any trouble lifting it.
     /// C: pickup.c:pickup_prinv()
-    fn pickup_prinv(&mut self, obj: ObjectId, count: i64, verb: &str) {
+    pub(crate) fn pickup_prinv(&mut self, obj: ObjectId, count: i64, verb: &str) {
         let nearload = self.near_capacity();
         let prefix = if nearload == self.ml.pickup_encumbrance {
             None
@@ -771,10 +762,17 @@ impl Game {
         self.prinv(&prefix, obj, count);
     }
 
-    /// Whether the hero can and will lift `count` of `obj`; `count`
-    /// becomes how many. 1 to lift, 0 to leave it, -1 to stop.
+    /// Whether the hero can and will lift `count` of `obj`, perhaps out
+    /// of `container`; `count` becomes how many. 1 to lift, 0 to leave it,
+    /// -1 to stop.
     /// C: pickup.c:lift_object()
-    fn lift_object(&mut self, obj: ObjectId, count: &mut i64, telekinesis: bool) -> i32 {
+    pub(crate) fn lift_object(
+        &mut self,
+        obj: ObjectId,
+        container: Option<ObjectId>,
+        count: &mut i64,
+        telekinesis: bool,
+    ) -> i32 {
         let o = self.objs.get(obj);
         let (otyp, oclass) = (o.otyp, o.oclass);
         assert!(
@@ -798,14 +796,20 @@ impl Game {
             ));
             return -1;
         }
-        let (n, old_wt, new_wt) = self.carry_count(obj, *count, telekinesis);
+        let (n, old_wt, new_wt) = self.carry_count(obj, container, *count, telekinesis);
         *count = n;
         let mut result;
         if n < 1 {
             result = -1;
         } else if oclass != COIN_CLASS && !room && self.merge_choice(obj).is_none() {
-            let (ox, oy) = (self.objs.get(obj).ox, self.objs.get(obj).oy);
-            let gold = if self.g_at(ox, oy).is_some() {
+            // C: nxtobj(), the gold after `obj` in its pile or container.
+            let o = self.objs.get(obj);
+            let floor = o.where_ == crate::obj::OBJ_FLOOR;
+            let rest = self.obj_list(if floor { o.nexthere } else { o.nobj }, floor);
+            let gold = if rest
+                .into_iter()
+                .any(|o| self.objs.get(o).otyp == GOLD_PIECE)
+            {
                 " (except gold)"
             } else {
                 ""
@@ -825,10 +829,16 @@ impl Game {
                     let savequan = self.objs.get(obj).quan;
                     self.objs.get_mut(obj).quan = n;
                     let pfx = load_prefix(next).expect("a heavier load");
-                    let mut query = format!("{pfx} lifting {}.  Continue?", self.doname(obj));
-                    if query.len() > QBUFSZ - 1 {
-                        query = format!("{pfx} lifting {}.  Continue?", self.ansimpleoname(obj));
-                    }
+                    let verb = if container.is_some() {
+                        "removing"
+                    } else {
+                        "lifting"
+                    };
+                    let rest = format!("{pfx} {verb} .  Continue?").len();
+                    let name = self
+                        .fit_name(obj, rest, |g, o| g.doname(o), |g, o| g.ansimpleoname(o))
+                        .unwrap_or_else(|| "something".to_owned());
+                    let query = format!("{pfx} {verb} {name}.  Continue?");
                     self.objs.get_mut(obj).quan = savequan;
                     match self.yn_function(&query, "ynq", b'q', true) {
                         b'q' => result = -1,
@@ -840,7 +850,7 @@ impl Game {
                 }
             }
         }
-        if otyp == SCR_SCARE_MONSTER && result <= 0 {
+        if otyp == SCR_SCARE_MONSTER && result <= 0 && container.is_none() {
             self.objs.get_mut(obj).spe = 0;
         }
         result
@@ -849,7 +859,15 @@ impl Game {
     /// How many of `count` of `obj` the hero can carry, saying so if
     /// fewer; with the load before and after.
     /// C: pickup.c:carry_count()
-    fn carry_count(&mut self, obj: ObjectId, count: i64, telekinesis: bool) -> (i64, i32, i32) {
+    fn carry_count(
+        &mut self,
+        obj: ObjectId,
+        container: Option<ObjectId>,
+        count: i64,
+        telekinesis: bool,
+    ) -> (i64, i32, i32) {
+        let carried = container.filter(|&c| self.carried(c));
+
         // C GOLD_WT(), GOLD_CAPACITY()
         let gold_wt = |n: i64| ((n + 50) / 100) as i32;
         let is_gold = self.objs.get(obj).oclass == COIN_CLASS;
@@ -863,6 +881,9 @@ impl Game {
             self.objs.get_mut(obj).owt = self.weight(obj) as u32;
         }
         let mut wt = iw + self.objs.get(obj).owt as i32;
+        if let Some(c) = carried {
+            wt -= self.delta_cwt(c, obj);
+        }
         if is_gold {
             wt -= gold_wt(umoney) + gold_wt(count) - gold_wt(umoney + count);
         }
@@ -876,13 +897,42 @@ impl Game {
         let mut qq;
         if is_gold {
             iw -= gold_wt(umoney);
-            qq = (i64::from(iw) * -100 - (umoney + 50) - 1).max(0).min(count);
+            if let Some(c) = carried {
+                let mut oow = 0;
+                qq = 50 - (umoney % 100) - 1;
+                if qq < 0 {
+                    qq += 100;
+                }
+                while qq <= count {
+                    let o = self.objs.get_mut(obj);
+                    o.quan = qq;
+                    o.owt = gold_wt(qq) as u32;
+                    let ow = gold_wt(umoney + qq) - self.delta_cwt(c, obj);
+                    if iw + ow >= 0 {
+                        break;
+                    }
+                    oow = ow;
+                    qq += 100;
+                }
+                iw -= oow;
+                qq -= 100;
+                self.objs.get_mut(obj).quan = savequan;
+                self.objs.get_mut(obj).owt = saveowt;
+            } else {
+                // C GOLD_CAPACITY()
+                qq = i64::from(iw) * -100 - (umoney + 50) - 1;
+            }
+            qq = qq.max(0).min(count);
             wt = iw + gold_wt(umoney + qq);
         } else if count > 1 || count < savequan {
             qq = 1;
             while qq <= count {
                 self.objs.get_mut(obj).quan = qq;
-                let ow = self.weight(obj);
+                let mut ow = self.weight(obj);
+                self.objs.get_mut(obj).owt = ow as u32;
+                if let Some(c) = carried {
+                    ow -= self.delta_cwt(c, obj);
+                }
                 if iw + ow >= 0 {
                     break;
                 }
@@ -895,7 +945,20 @@ impl Game {
         } else {
             qq = 0;
         }
-        let verb = if telekinesis { "acquire" } else { "lift" };
+        let verb = if container.is_some() {
+            "carry"
+        } else if telekinesis {
+            "acquire"
+        } else {
+            "lift"
+        };
+        let in_container = match container {
+            Some(c) if qq < count => {
+                let name = self.xname(c);
+                Some(format!("in {}", self.the(&name)))
+            }
+            _ => None,
+        };
         let name = if qq < count {
             self.doname(obj)
         } else {
@@ -904,26 +967,73 @@ impl Game {
         if qq > 0 {
             if qq < count {
                 let some = if qq == 1 { "one" } else { "some" };
-                self.you(&format!("can only {verb} {some} of the {name} lying here."));
+                self.you(&format!(
+                    "can only {verb} {some} of the {name} {}.",
+                    in_container.as_deref().unwrap_or("lying here")
+                ));
             }
             return (qq, before, wt);
         }
         let are = self.otense(obj, "are");
+        let here = in_container.as_deref().unwrap_or("here");
         if self.invent.is_some() || umoney != 0 {
             self.there(&format!(
-                "{are} {name} here, but you cannot {verb} any more."
+                "{are} {name} {here}, but you cannot {verb} any more."
             ));
         } else {
             let it = if self.objs.get(obj).quan == 1 {
-                "it"
+                "it "
             } else {
-                "even one"
+                "even one "
             };
             self.there(&format!(
-                "{are} {name} here, but {it} is too heavy for you to {verb}."
+                "{are} {name} {here}, but {it}is too heavy for you to {verb}."
             ));
         }
         (0, before, wt)
+    }
+
+    /// How much lighter `container` is without `obj`.
+    /// C: pickup.c:delta_cwt()
+    fn delta_cwt(&mut self, container: ObjectId, obj: ObjectId) -> i32 {
+        let c = self.objs.get(container);
+        if c.otyp != BAG_OF_HOLDING {
+            return self.objs.get(obj).owt as i32;
+        }
+        let (owt, head) = (c.owt as i32, c.cobj);
+        let next = self.objs.get(obj).nobj;
+        let prev = self
+            .objs
+            .nobj_chain(head)
+            .into_iter()
+            .find(|&o| self.objs.get(o).nobj == Some(obj));
+        // Take it out for a moment.
+        match prev {
+            Some(p) => self.objs.get_mut(p).nobj = next,
+            None => self.objs.get_mut(container).cobj = next,
+        }
+        let nwt = self.weight(container);
+        match prev {
+            Some(p) => self.objs.get_mut(p).nobj = Some(obj),
+            None => self.objs.get_mut(container).cobj = Some(obj),
+        }
+        owt - nwt
+    }
+
+    /// Stops at a fatal touch of a cockatrice corpse without gloves.
+    /// C: pickup.c:fatal_corpse_mistake()
+    /// C: pickup.c:u_safe_from_fatal_corpse()
+    pub(crate) fn check_not_fatal_corpse(&self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let stone = self.hero.uprops[STONE_RES];
+        assert!(
+            o.otyp != CORPSE
+                || self.uworn.uarmg.is_some()
+                || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                || stone.intrinsic != 0
+                || stone.extrinsic != 0,
+            "touching a cockatrice corpse is Phase 10.6"
+        );
     }
 
     /// How many things the hero carries.

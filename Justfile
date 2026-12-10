@@ -129,7 +129,7 @@ move-sweep:
 # seeds whose map or hero has what they use.
 item-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
-        --require lamp-lit,lamp-put-out,picked-up,pick-up-menu,heavy-load,cannot-lift,items-compared,label-read,dropped,drop-menu,drop-by-kind,cannot-drop,too-many,fell-downstairs,knocked-downstairs,altar-drop,encumbered \
+        --require lamp-lit,lamp-put-out,picked-up,pick-up-menu,heavy-load,cannot-lift,items-compared,label-read,dropped,drop-menu,drop-by-kind,cannot-drop,too-many,fell-downstairs,knocked-downstairs,put-in,took-out,looked-inside,locked-box,box-empty,tipped,altar-drop,encumbered \
         oracle/scripts/items
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).

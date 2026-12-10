@@ -1,0 +1,1284 @@
+//! Containers (`pickup.c`): `#loot`, `#tip`, and putting things in and
+//! taking them out.
+
+use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::game::{Game, ObjectId};
+use crate::invent::{Chosen, GetobjOk};
+use crate::level::Terrain;
+use crate::objnam::{upstart_string, vtense};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjlistFlags};
+use crate::pline::PLNMSG_OBJNAM_ONLY;
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowId, WindowKind};
+use crate::windows::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
+    PICK_ONE, QBUFSZ,
+};
+
+/// What came of checking a container before emptying it; the original C
+/// type is `enum tipping_check_values`, whose other failures are alike.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TipCheck {
+    Ok,
+    No,
+}
+
+/// Whether `obj` can be stashed into the current container.
+/// C: pickup.c:stash_ok()
+fn stash_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        None => GetobjOk::Exclude,
+        // C: ck_bag()
+        Some(_) if game.ml.current_container.is_none() || obj == game.ml.current_container => {
+            GetobjOk::ExcludeSelectable
+        }
+        Some(_) => GetobjOk::Suggest,
+    }
+}
+
+/// Whether `obj` can be tipped.
+/// C: pickup.c:tip_ok()
+fn tip_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    let Some(obj) = obj else {
+        return GetobjOk::Exclude;
+    };
+    let o = game.objs.get(obj);
+    if o.oclass == COIN_CLASS {
+        GetobjOk::Exclude
+    } else if Game::is_container(o.otyp)
+        || (o.otyp == HORN_OF_PLENTY
+            && o.dknown
+            && game.objects.classes[o.otyp as usize].name_known)
+    {
+        GetobjOk::Suggest
+    } else {
+        GetobjOk::Downplay
+    }
+}
+
+impl Game {
+    /// "the" and the name of `obj`.
+    fn the_xname(&mut self, obj: ObjectId) -> String {
+        let name = self.xname(obj);
+        self.the(&name)
+    }
+
+    /// A menu's plain selectable line.
+    fn add_choice(&mut self, win: WindowId, ch: u8, text: &str, itemflags: u32) {
+        self.add_menu(
+            win,
+            crate::display::NO_GLYPH,
+            ch,
+            0,
+            TextAttribute::NONE.0,
+            NO_COLOR,
+            text,
+            itemflags,
+            true,
+        );
+    }
+
+    /// The containers at (`x`, `y`), top first.
+    /// C: pickup.c:container_at()
+    fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
+        self.objs
+            .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
+            .into_iter()
+            .filter(|&o| Self::is_container(self.objs.get(o).otyp))
+            .collect()
+    }
+
+    /// Whether a hand is free to use.
+    /// C: polyself.c:freehand()
+    fn freehand(&mut self) -> bool {
+        match self.uworn.uwep {
+            None => true,
+            Some(uwep) => {
+                !self.welded(uwep)
+                    || (!self.bimanual(uwep)
+                        && self.uworn.uarms.is_none_or(|s| !self.objs.get(s).cursed))
+            }
+        }
+    }
+
+    /// Whether the hero has hands to open things with, saying why not.
+    /// C: pickup.c:u_handsy()
+    fn u_handsy(&mut self) -> bool {
+        if self.monsters[self.hero.umonnum as usize].nohands() {
+            self.you("have no hands!");
+            false
+        } else if !self.freehand() {
+            self.you("have no free hand.");
+            false
+        } else {
+            true
+        }
+    }
+
+    /// Whether the hero can get at containers on the floor here.
+    /// C: pickup.c:able_to_loot()
+    fn able_to_loot(&mut self, looting: bool) -> bool {
+        let verb = if looting { "loot" } else { "tip" };
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        assert!(
+            self.can_reach_floor(false),
+            "looting out of reach of the floor is Phase 7.4"
+        );
+        assert!(
+            !self.is_pool(x, y) && !self.is_lava(x, y),
+            "looting in water is Phase 9.1"
+        );
+        if self.monsters[self.hero.umonnum as usize].nolimbs() {
+            self.pline(&format!("Without limbs, you cannot {verb} anything."));
+            return false;
+        }
+        if looting && !self.freehand() {
+            self.pline("Without a free hand, you cannot loot anything.");
+            return false;
+        }
+        true
+    }
+
+    /// The `#loot` command.
+    /// C: pickup.c:doloot()
+    pub fn doloot(&mut self) -> i32 {
+        self.loot_reset_justpicked = true;
+        let res = self.doloot_core();
+        self.loot_reset_justpicked = false;
+        res
+    }
+
+    /// C: pickup.c:doloot_core()
+    fn doloot_core(&mut self) -> i32 {
+        self.ml.abort_looting = false;
+        if self.check_capacity(None) {
+            return ECMD_OK;
+        }
+        if self.monsters[self.hero.umonnum as usize].nohands() {
+            self.you("have no hands!");
+            return ECMD_OK;
+        }
+        assert!(
+            self.hero.uprops[CONFUSION].intrinsic == 0,
+            "looting confused is Phase 7.4.2"
+        );
+        assert!(
+            !self.iflags.menu_requested,
+            "looting in a direction is Phase 8"
+        );
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let conts = self.containers_at(x, y);
+        let mut timepassed = 0;
+        if conts.is_empty() {
+            let cell = self.level.cell(self.hero.position).expect("on the map");
+            if cell.terrain == Terrain::Grave {
+                self.you("need to dig up the grave to effectively loot it...");
+            }
+            // C then looks for monsters to loot (Phase 8).
+            self.you("don't find anything here to loot.");
+            return ECMD_OK;
+        }
+        if !self.able_to_loot(true) {
+            return ECMD_OK;
+        }
+        assert!(!self.blind(), "looting blind is Phase 7.4.2");
+        let chosen = if conts.len() > 1 {
+            let win = self.window.create_window(WindowKind::Menu);
+            self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+            for &cobj in &conts {
+                let name = self.doname(cobj);
+                self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
+            }
+            self.window.end_menu(win, Some("Loot which containers?"));
+            let picks = self.select_menu(win, PICK_ANY);
+            self.window.destroy_window(win);
+            match picks {
+                // C says so only when nothing was picked, not cancelled.
+                Some(p) if p.is_empty() => {
+                    self.you("don't find anything here to loot.");
+                    return ECMD_OK;
+                }
+                p => p
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|p| conts[p.line])
+                    .collect(),
+            }
+        } else {
+            conts
+        };
+        let n = chosen.len();
+        for (i, cobj) in chosen.into_iter().enumerate() {
+            timepassed |= self.do_loot_cont(cobj, i + 1 < n);
+            if self.ml.abort_looting {
+                break;
+            }
+        }
+        if timepassed != 0 { ECMD_TIME } else { ECMD_OK }
+    }
+
+    /// Opens floor container `cobj` to loot it.
+    /// C: pickup.c:do_loot_cont()
+    fn do_loot_cont(&mut self, cobj: ObjectId, more_containers: bool) -> i32 {
+        let o = self.objs.get(cobj);
+        if o.olocked {
+            let lknown = o.lknown;
+            let name = self.the_xname(cobj);
+            if lknown {
+                self.pline(&format!("{} is locked.", upstart_string(name)));
+            } else {
+                self.pline(&format!("Hmmm, {name} turns out to be locked."));
+            }
+            self.objs.get_mut(cobj).lknown = true;
+            assert!(
+                !self.would_autounlock(),
+                "opening a container with a key is Phase 9.1"
+            );
+            return ECMD_OK;
+        }
+        self.objs.get_mut(cobj).lknown = true;
+        assert!(
+            self.objs.get(cobj).otyp != BAG_OF_TRICKS,
+            "a bag of tricks' bite is Phase 7.5"
+        );
+        self.use_container(cobj, false, more_containers)
+    }
+
+    /// Whether something locked in the hero's way is unlocked without
+    /// asking: with the `apply-key` kind of `autounlock`, the default,
+    /// and a key (C `autokey()`). Its other kinds are Phase 11.2.
+    pub fn would_autounlock(&self) -> bool {
+        const AUTOUNLOCK_APPLY_KEY: u32 = 2;
+        assert!(
+            self.flags.autounlock & !AUTOUNLOCK_APPLY_KEY == 0,
+            "the autounlock option is Phase 11.2"
+        );
+        self.flags.autounlock != 0
+            && [SKELETON_KEY, LOCK_PICK, CREDIT_CARD]
+                .into_iter()
+                .any(|otyp| self.carrying(otyp).is_some())
+    }
+
+    /// Whether putting `obj` into a magic bag makes it explode.
+    /// C: pickup.c:mbag_explodes()
+    fn mbag_explodes(&mut self, obj: ObjectId, depthin: i32) -> bool {
+        let o = self.objs.get(obj);
+        let (otyp, spe, cobj) = (o.otyp, o.spe, o.cobj);
+        if (otyp == WAN_CANCELLATION || otyp == BAG_OF_TRICKS) && spe <= 0 {
+            return false;
+        }
+        if (Self::is_mbag(otyp) || otyp == WAN_CANCELLATION)
+            && self.rng.rn2(1 << depthin.min(7)) <= depthin
+        {
+            return true;
+        }
+        self.objs
+            .nobj_chain(cobj)
+            .into_iter()
+            .any(|o| self.mbag_explodes(o, depthin + 1))
+    }
+
+    /// C: pickup.c:is_boh_item_gone()
+    fn is_boh_item_gone(&mut self) -> bool {
+        self.rng.rn2(13) == 0
+    }
+
+    /// Loses some of what cursed magic bag `container` holds.
+    /// C: pickup.c:boh_loss()
+    fn boh_loss(&mut self, container: ObjectId) {
+        for obj in self.objs.nobj_chain(self.objs.get(container).cobj) {
+            if self.is_boh_item_gone() {
+                self.obj_extract_self(obj);
+                self.mbag_item_gone(obj);
+            }
+        }
+    }
+
+    /// Destroys `item`, from inside a cursed magic bag. C then charges
+    /// for a shop's goods (Phase 8.6).
+    /// C: pickup.c:mbag_item_gone()
+    fn mbag_item_gone(&mut self, item: ObjectId) {
+        if self.objs.get(item).dknown {
+            let name = self.doname2(item);
+            let have = self.otense(item, "have");
+            self.pline(&format!("{name} {have} vanished!"));
+        } else {
+            let name = self.doname(item);
+            let see = if self.blind() { "notice" } else { "see" };
+            self.you(&format!("{see} {name} disappear!"));
+        }
+        self.obfree(item, None);
+    }
+
+    /// Puts carried `obj` into the current container: 1 if it went in, 0
+    /// if not, -1 to stop.
+    /// C: pickup.c:in_container()
+    fn in_container(&mut self, obj: ObjectId) -> i32 {
+        let cont = self.ml.current_container.expect("using a container");
+        let o = self.objs.get(obj);
+        let (otyp, worn, cursed, quan) = (o.otyp, o.owornmask, o.cursed, o.quan);
+        let icebox = self.objs.get(cont).otyp == ICE_BOX;
+        if Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain {
+            self.you("must be kidding.");
+            return 0;
+        } else if obj == cont {
+            self.pline("That would be an interesting topological exercise.");
+            return 0;
+        } else if worn & (W_ARMOR | W_ACCESSORY) != 0 {
+            let verb = if icebox { "refrigerate" } else { "stash" };
+            self.norep(&format!("You cannot {verb} something you are wearing."));
+            return 0;
+        } else if otyp == LOADSTONE && cursed {
+            self.set_bknown(obj, true);
+            let s = if quan == 1 { "" } else { "s" };
+            self.pline_the(&format!("stone{s} won't leave your person."));
+            return 0;
+        } else if matches!(
+            otyp,
+            AMULET_OF_YENDOR | CANDELABRUM_OF_INVOCATION | BELL_OF_OPENING | SPE_BOOK_OF_THE_DEAD
+        ) {
+            let name = upstart_string(self.the_xname(obj));
+            self.pline(&format!("{name} cannot be confined in such trappings."));
+            return 0;
+        } else if otyp == LEASH && self.objs.get(obj).corpsenm > 0 {
+            let name = self.tobjnam(obj, Some("are"));
+            self.pline(&format!("{name} attached to your pet."));
+            return 0;
+        } else if Some(obj) == self.uworn.uwep {
+            if self.welded(obj) {
+                self.weldmsg(obj);
+                return 0;
+            }
+            self.setuwep(None);
+        } else if Some(obj) == self.uworn.uswapwep {
+            self.setuswapwep(None);
+        } else if Some(obj) == self.uworn.uquiver {
+            self.setuqwep(None);
+        }
+        self.check_not_fatal_corpse(obj);
+        // Boxes, boulders and big statues fit in nothing.
+        let o = self.objs.get(obj);
+        if matches!(otyp, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
+            || (otyp == STATUE && self.monsters[o.corpsenm as usize].bigmonst())
+        {
+            let name = self.the_xname(obj);
+            let into = self.the_xname(cont);
+            self.you(&format!("cannot fit {name} into {into}."));
+            return 0;
+        }
+        self.freeinv(obj);
+        // C: obj_is_burning(); a lit magic or artifact light is not.
+        let o = self.objs.get(obj);
+        if o.lamplit && o.otyp != MAGIC_LAMP {
+            self.snuff_lit(obj);
+        }
+        // C then offers a floor container's shopkeeper the thing.
+        assert!(
+            self.hero.ushops[0] == 0,
+            "containers in shops are Phase 8.6"
+        );
+        if icebox && !Self::age_is_relative(otyp) {
+            let moves = self.moves;
+            let o = self.objs.get_mut(obj);
+            o.age = moves - o.age;
+            let (timed, globby) = (o.timed != 0, o.globby);
+            let arg = crate::timeout::TimerArg::Object(obj);
+            if otyp == CORPSE && timed {
+                // Corpses do not rot in the cold.
+                self.stop_timer(crate::timeout::ROT_CORPSE, arg);
+                self.stop_timer(crate::timeout::REVIVE_MON, arg);
+            } else if globby && timed {
+                self.stop_timer(crate::timeout::SHRINK_GLOB, arg);
+            }
+        } else if Self::is_mbag(self.objs.get(cont).otyp) && self.mbag_explodes(obj, 0) {
+            panic!("a bag of holding exploding is Phase 8.3");
+        }
+        let into = self.the_xname(cont);
+        let name = self.doname(obj);
+        self.you(&format!("put {name} into {into}."));
+        self.add_to_container(cont, obj);
+        self.objs.get_mut(cont).owt = self.weight(cont) as u32;
+        self.bot();
+        1
+    }
+
+    /// Takes `obj` out of the current container: 1 if it came out, 0 if
+    /// not, -1 to stop.
+    /// C: pickup.c:out_container()
+    fn out_container(&mut self, obj: ObjectId) -> i32 {
+        let cont = self.ml.current_container.expect("using a container");
+        let is_gold = self.objs.get(obj).oclass == COIN_CLASS;
+        if is_gold {
+            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+        }
+        assert!(
+            self.objs.get(obj).oartifact == 0,
+            "touch_artifact() is Phase 9.3"
+        );
+        self.check_not_fatal_corpse(obj);
+        let mut count = self.objs.get(obj).quan;
+        let res = self.lift_object(obj, Some(cont), &mut count, false);
+        if res <= 0 {
+            return res;
+        }
+        let mut obj = obj;
+        let o = self.objs.get(obj);
+        if o.quan != count && o.otyp != LOADSTONE {
+            obj = self.splitobj(obj, count);
+        }
+        self.obj_extract_self(obj);
+        self.objs.get_mut(cont).owt = self.weight(cont) as u32;
+        if self.objs.get(cont).otyp == ICE_BOX {
+            self.removed_from_icebox(obj);
+        }
+        let otmp = self.addinv(obj);
+        self.pickup_prinv(otmp, count, "removing");
+        if is_gold {
+            self.bot();
+        }
+        1
+    }
+
+    /// Lets `obj`, out of an ice box, age again.
+    /// C: pickup.c:removed_from_icebox()
+    fn removed_from_icebox(&mut self, obj: ObjectId) {
+        let moves = self.moves;
+        let o = self.objs.get_mut(obj);
+        if Self::age_is_relative(o.otyp) {
+            return;
+        }
+        o.age = moves - o.age;
+        if o.otyp == CORPSE {
+            assert!(
+                o.oextra.as_ref().is_none_or(|x| x.omonst.is_none()),
+                "a monster's own corpse is Phase 8"
+            );
+            // Only an ice troll's revives.
+            // C `norevive`.
+            o.oeroded2 = u8::from(o.corpsenm != i32::from(PM_ICE_TROLL));
+            self.start_corpse_timeout(obj);
+        } else if o.globby {
+            self.start_glob_timeout(obj, 0);
+        }
+    }
+
+    /// C macro: obj.h:age_is_relative()
+    fn age_is_relative(otyp: i16) -> bool {
+        matches!(
+            otyp,
+            BRASS_LANTERN
+                | OIL_LAMP
+                | CANDELABRUM_OF_INVOCATION
+                | TALLOW_CANDLE
+                | WAX_CANDLE
+                | POT_OIL
+        )
+    }
+
+    /// Finds out whether the cat in `box_` is alive.
+    /// C: pickup.c:observe_quantum_cat()
+    fn observe_quantum_cat(&mut self, box_: ObjectId) {
+        let itsalive = self.rng.rn2(2) == 0;
+        if let Some((x, y)) = self.get_obj_location(box_) {
+            let o = self.objs.get_mut(box_);
+            o.ox = x;
+            o.oy = y;
+        }
+        if itsalive {
+            // No monster is made then, and the cat stays undecided.
+            assert!(self.iflags.debug_mongen, "a live cat in a box is Phase 8.5");
+            return;
+        }
+        self.objs.get_mut(box_).spe = 0;
+        assert!(
+            !self.hallucination(),
+            "hallucinated monsters are Phase 7.4.2"
+        );
+        self.pline_the("housecat inside the box is dead!");
+        if let Some(cat) = self.objs.get(box_).cobj {
+            self.objs.get_mut(cat).age = self.moves;
+            self.set_corpsenm(cat, i32::from(PM_HOUSECAT));
+            self.oname(cat, "Schroedinger's Cat", 0);
+            self.more_experienced(20, 10);
+            self.newexplevel();
+        }
+    }
+
+    /// C macro: obj.h:SchroedingersBox()
+    fn is_schroedingers_box(&self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        o.otyp == LARGE_BOX && o.spe == 1
+    }
+
+    /// Whether the hero carries something besides `container`.
+    fn carries_besides(&self, container: ObjectId) -> bool {
+        self.invent
+            .is_some_and(|o| o != container || self.objs.get(o).nobj.is_some())
+    }
+
+    /// Uses container `obj`, `held` or on the floor. C's other menu
+    /// styles are Phase 11.2.
+    /// C: pickup.c:use_container()
+    pub fn use_container(&mut self, obj: ObjectId, held: bool, more_containers: bool) -> i32 {
+        let mut used = ECMD_OK;
+        self.ml.abort_looting = false;
+        if !self.u_handsy() {
+            return ECMD_OK;
+        }
+        if !self.objs.get(obj).lknown {
+            self.objs.get_mut(obj).lknown = true;
+            if held {
+                self.update_inventory();
+            }
+        }
+        let o = self.objs.get(obj);
+        if o.olocked {
+            let name = self.tobjnam(obj, Some("are"));
+            self.pline(&format!("{name} locked."));
+            if held {
+                self.you("must put it down to unlock.");
+            }
+            return ECMD_OK;
+        }
+        assert!(!o.otrapped, "trapped containers are Phase 9.1");
+        self.ml.current_container = Some(obj);
+        let quantum_cat = self.is_schroedingers_box(obj);
+        if quantum_cat {
+            self.observe_quantum_cat(obj);
+            used = ECMD_TIME;
+        }
+        let o = self.objs.get(obj);
+        let cursed_mbag = Self::is_mbag(o.otyp) && o.cursed && o.cobj.is_some();
+        if cursed_mbag {
+            // C works out the weight again only if it lost shop goods.
+            self.boh_loss(obj);
+        }
+        let mut inokay = self.carries_besides(obj);
+        let outokay = self.objs.get(obj).cobj.is_some();
+        let mut emptymsg = String::new();
+        if !outokay {
+            let now = if quantum_cat || cursed_mbag {
+                "now "
+            } else {
+                ""
+            };
+            emptymsg = format!("{} is {now}empty.", self.ysimple_name2(obj));
+        }
+        assert!(
+            self.flags.menu_style == 2,
+            "the menustyle option is Phase 11.2"
+        );
+        let c = loop {
+            let outmaybe = outokay || !self.objs.get(obj).cknown;
+            let qbuf = if outmaybe {
+                let name = self.fit_name(
+                    obj,
+                    "Do what with ?".len(),
+                    |g, o| g.yname(o),
+                    |g, o| g.ysimple_name(o),
+                );
+                format!("Do what with {}?", name.as_deref().unwrap_or("it"))
+            } else {
+                let tail = " is empty.  Do what with it?";
+                let name = self.fit_name(
+                    obj,
+                    tail.len(),
+                    |g, o| g.yname2(o),
+                    |g, o| g.ysimple_name2(o),
+                );
+                format!("{}{tail}", name.as_deref().unwrap_or("This"))
+            };
+            let c = if !inokay && !outmaybe {
+                // Trying both tells why neither can be done.
+                b'b'
+            } else {
+                self.in_or_out_menu(
+                    &qbuf,
+                    obj,
+                    outmaybe,
+                    inokay,
+                    used != ECMD_OK,
+                    more_containers,
+                )
+            };
+            if c != b':' {
+                break c;
+            }
+            if !self.objs.get(obj).cknown {
+                used = ECMD_TIME;
+            }
+            self.container_contents(obj);
+        };
+        if c == b'q' {
+            self.ml.abort_looting = true;
+        }
+        if c != b'n' && c != b'q' {
+            let loot_out = matches!(c, b'o' | b'b' | b'r');
+            let mut loot_in = matches!(c, b'i' | b'b' | b'r');
+            let mut stash_one = c == b's';
+            if loot_out && c != b'r' {
+                used |= self.loot_out(obj, &emptymsg);
+                inokay = self.carries_besides(obj);
+            }
+            if (loot_in || stash_one) && !inokay {
+                let else_ = if self.invent.is_some() { " else" } else { "" };
+                let verb = if stash_one { "stash" } else { "put in" };
+                self.you(&format!("don't have anything{else_} to {verb}."));
+                loot_in = false;
+                stash_one = false;
+            }
+            if loot_in {
+                self.ml.menu_classes.add(0);
+                used |= i32::from(self.menu_loot(true) > 0);
+                self.ml.menu_classes.add(0);
+            } else if stash_one
+                && let Some(Chosen::Object(otmp)) = self.getobj("stash", stash_ok, true, true)
+            {
+                if self.in_container(otmp) != 0 {
+                    used = ECMD_TIME;
+                } else {
+                    self.unsplitobj(otmp);
+                }
+            }
+            if loot_out && c == b'r' {
+                used |= self.loot_out(obj, &emptymsg);
+            }
+        }
+        if used != ECMD_OK {
+            self.objs.get_mut(obj).cknown = true;
+            self.update_inventory();
+        }
+        self.ml.current_container = None;
+        used
+    }
+
+    /// Takes things out of container `obj`, or says it is empty.
+    fn loot_out(&mut self, obj: ObjectId, emptymsg: &str) -> i32 {
+        if self.objs.get(obj).cobj.is_none() {
+            self.pline(emptymsg);
+            let o = self.objs.get_mut(obj);
+            let learned = !o.cknown;
+            o.cknown = true;
+            return i32::from(learned);
+        }
+        self.ml.menu_classes.add(0);
+        let used = i32::from(self.menu_loot(false) > 0);
+        self.ml.menu_classes.add(0);
+        used
+    }
+
+    /// The name of `obj` from `func`, or else `altfunc`, that fits in a
+    /// prompt with `rest` other characters. C also tries shortening the
+    /// names the player gave.
+    /// C: objnam.c:safe_qbuf()
+    /// C: objnam.c:short_oname()
+    pub(crate) fn fit_name(
+        &mut self,
+        obj: ObjectId,
+        rest: usize,
+        func: fn(&mut Game, ObjectId) -> String,
+        altfunc: fn(&mut Game, ObjectId) -> String,
+    ) -> Option<String> {
+        let limit = (QBUFSZ - 1).saturating_sub(rest);
+        [func, altfunc]
+            .into_iter()
+            .map(|f| f(self, obj))
+            .find(|name| name.len() <= limit)
+    }
+
+    /// Takes things out of the current container, or with `put_in` puts
+    /// things in, as picked from menus.
+    /// C: pickup.c:menu_loot()
+    fn menu_loot(&mut self, put_in: bool) -> i32 {
+        let cont = self.ml.current_container.expect("using a container");
+        let action = if put_in { "Put in" } else { "Take out" };
+        self.ml.pickup_encumbrance = 0;
+        let head = |g: &Game| {
+            if put_in {
+                g.invent
+            } else {
+                g.objs.get(cont).cobj
+            }
+        };
+        let flags = CategoryFlags {
+            all_types: true,
+            choose_all: true,
+            bucx: true,
+            justpicked: true,
+            ..CategoryFlags::default()
+        };
+        let prompt = format!("{action} what type of objects?");
+        let picks = self.query_category(&prompt, head(self), flags, PICK_ANY);
+        if picks.is_empty() {
+            return ECMD_OK;
+        }
+        let (mut all, mut everything, mut autopick) = (false, false, false);
+        let mut justpicked = None;
+        for (id, count) in picks {
+            if id == i32::from(b'A') {
+                everything = true;
+                autopick = true;
+            } else if id == ALL_TYPES_SELECTED {
+                all = true;
+            } else {
+                if put_in && id == i32::from(b'P') {
+                    justpicked = Some(count.max(0));
+                }
+                self.ml.menu_classes.add(id);
+                everything = false;
+            }
+        }
+        let list = self.objs.nobj_chain(head(self));
+        let just: Vec<ObjectId> = list
+            .iter()
+            .copied()
+            .filter(|&o| self.objs.get(o).pickup_prev)
+            .collect();
+        let mut n_looted = 0;
+        if autopick {
+            if !put_in {
+                self.objs.get_mut(cont).cknown = true;
+            }
+            for obj in list {
+                if everything || all || self.allow_category(obj) {
+                    let res = self.move_item(obj, put_in);
+                    if res < 0 {
+                        break;
+                    }
+                    n_looted += res;
+                }
+            }
+        } else if let (Some(count), [only]) = (justpicked, &just[..]) {
+            n_looted = 1;
+            let mut obj = *only;
+            if count > 0 && count < self.objs.get(obj).quan {
+                obj = self.splitobj(obj, count);
+            }
+            self.in_container(obj);
+        } else {
+            if !put_in {
+                self.objs.get_mut(cont).cknown = true;
+            }
+            let mut allowed = Vec::new();
+            for obj in list {
+                if all || self.allow_category(obj) {
+                    allowed.push(obj);
+                }
+            }
+            let flags = ObjlistFlags {
+                use_invlet: put_in && self.flags.invlet_constant,
+                invorder_sort: true,
+                include_venom: true,
+                ..ObjlistFlags::default()
+            };
+            let picks = self
+                .query_objlist(&format!("{action} what?"), &allowed, flags, PICK_ANY)
+                .unwrap_or_default();
+            n_looted = picks.len() as i32;
+            for (picked, count) in picks {
+                let mut obj = picked;
+                if count > 0 && count < self.objs.get(obj).quan {
+                    obj = self.splitobj(obj, count);
+                }
+                let res = self.move_item(obj, put_in);
+                if res <= 0 && obj != picked {
+                    self.unsplitobj(obj);
+                }
+                if res < 0 {
+                    break;
+                }
+            }
+        }
+        if n_looted != 0 { ECMD_TIME } else { ECMD_OK }
+    }
+
+    /// Puts `obj` into the current container or takes it out.
+    fn move_item(&mut self, obj: ObjectId, put_in: bool) -> i32 {
+        if put_in {
+            self.in_container(obj)
+        } else {
+            self.out_container(obj)
+        }
+    }
+
+    /// Asks what to do with container `obj`, as a key in C's
+    /// ":oibrsnq".
+    /// C: pickup.c:in_or_out_menu()
+    fn in_or_out_menu(
+        &mut self,
+        prompt: &str,
+        obj: ObjectId,
+        outokay: bool,
+        inokay: bool,
+        alreadyused: bool,
+        more_containers: bool,
+    ) -> u8 {
+        assert!(!self.flags.lootabc, "the lootabc option is Phase 11.2");
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        let name = self.thesimpleoname(obj);
+        let both = |ok: bool, s: &'static str| if ok { s } else { "" };
+        let mut items = vec![(b':', format!("Look inside {name}"))];
+        if outokay {
+            items.push((b'o', "take something out".to_owned()));
+        }
+        if inokay {
+            items.push((b'i', "put something in".to_owned()));
+        }
+        if outokay {
+            let both = both(inokay, "both; ");
+            items.push((b'b', format!("{both}take out, then put in")));
+        }
+        if inokay {
+            let both = both(outokay, "both reversed; ");
+            items.push((b'r', format!("{both}put in, then take out")));
+        }
+        let mut lines: Vec<u8> = Vec::new();
+        for (ch, text) in items {
+            self.add_choice(win, ch, &text, MENU_ITEMFLAGS_NONE);
+            lines.push(ch);
+        }
+        if inokay {
+            let name = self.thesimpleoname(obj);
+            let text = format!("stash one item into {name}");
+            self.add_choice(win, b's', &text, MENU_ITEMFLAGS_NONE);
+            lines.push(b's');
+        }
+        self.add_menu_str(win, "");
+        lines.push(0);
+        if more_containers {
+            self.add_choice(win, b'n', "loot next container", MENU_ITEMFLAGS_SELECTED);
+            lines.push(b'n');
+        }
+        let quit_flags = if more_containers {
+            MENU_ITEMFLAGS_NONE
+        } else {
+            MENU_ITEMFLAGS_SELECTED
+        };
+        let quit = if alreadyused { "done" } else { "do nothing" };
+        self.add_choice(win, b'q', quit, quit_flags);
+        lines.push(b'q');
+        self.window.end_menu(win, Some(prompt));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        let default = if more_containers { b'n' } else { b'q' };
+        match picks {
+            None => b'q',
+            // A port can give the preselected choice as well as another.
+            Some(picks) => picks
+                .iter()
+                .map(|p| lines[p.line])
+                .find(|&k| picks.len() == 1 || k != default)
+                .unwrap_or(default),
+        }
+    }
+
+    /// Lists what container `box_` holds. C also lists several, or
+    /// everything the hero carries at the end of the game (Phase 10.6).
+    /// C: end.c:container_contents()
+    fn container_contents(&mut self, box_: ObjectId) {
+        if !self.objs.get(box_).cknown {
+            self.objs.get_mut(box_).cknown = true;
+            self.update_inventory();
+        }
+        let o = self.objs.get(box_);
+        if o.otyp == BAG_OF_TRICKS {
+            return;
+        }
+        let contents = self.objs.nobj_chain(o.cobj);
+        if contents.is_empty() {
+            let name = upstart_string(self.thesimpleoname(box_));
+            self.pline(&format!("{name} is empty."));
+            let win = self.windows.message;
+            self.window.display_window(win, false);
+            return;
+        }
+        let win = self.window.create_window(WindowKind::Menu);
+        let cat = self.is_schroedingers_box(box_);
+        let name = self.the_xname(box_);
+        let title = format!("Contents of {name}:");
+        self.window.put_string(win, TextAttribute::NONE, &title);
+        self.window.put_string(win, TextAttribute::NONE, "");
+        if cat {
+            self.window
+                .put_string(win, TextAttribute::NONE, "  Schroedinger's cat!");
+        } else {
+            for obj in self.sortloot_for_menu(&contents, false) {
+                let line = format!("  {}", self.doname_with_price(obj));
+                self.window.put_string(win, TextAttribute::NONE, &line);
+            }
+        }
+        self.window.display_window(win, true);
+        self.window.destroy_window(win);
+    }
+
+    /// The `#tip` command.
+    /// C: pickup.c:dotip()
+    pub fn dotip(&mut self) -> i32 {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let boxes = self.containers_at(x, y);
+        if !boxes.is_empty() && !self.iflags.menu_requested {
+            let what = if !self.flags.verbose {
+                "a container"
+            } else if boxes.len() > 1 {
+                "one"
+            } else {
+                "it"
+            };
+            let msg = format!("You can't tip {what} while carrying so much.");
+            if !self.check_capacity(Some(&msg)) && self.able_to_loot(false) {
+                if let [cobj] = boxes[..] {
+                    let rest = "There is  here, tip it?".len();
+                    let name = self
+                        .fit_name(cobj, rest, |g, o| g.doname(o), |g, o| g.ansimpleoname(o))
+                        .unwrap_or_else(|| "container".to_owned());
+                    let query = format!("There is {name} here, tip it?");
+                    match self.yn_function(&query, "ynq", b'q', true) {
+                        b'q' => return ECMD_OK,
+                        b'n' => {}
+                        _ => {
+                            self.tipcontainer(cobj);
+                            return ECMD_TIME;
+                        }
+                    }
+                } else {
+                    let res = self.choose_tip_container_menu(&boxes);
+                    if res != ECMD_OK {
+                        return res;
+                    }
+                }
+            }
+        }
+        let cobj = match self.getobj("tip", tip_ok, false, true) {
+            Some(Chosen::Object(cobj)) => cobj,
+            _ => return ECMD_CANCEL,
+        };
+        let o = self.objs.get(cobj);
+        let otyp = o.otyp;
+        if Self::is_container(otyp) || otyp == HORN_OF_PLENTY {
+            self.tipcontainer(cobj);
+            return ECMD_TIME;
+        }
+        let spillage = if Self::is_candle(otyp) && o.lamplit {
+            Some("wax")
+        } else if (otyp == POT_OIL && o.lamplit)
+            || (otyp == OIL_LAMP && o.age != 0)
+            || (otyp == MAGIC_LAMP && o.spe != 0)
+        {
+            Some("oil")
+        } else if otyp == CAN_OF_GREASE && o.spe > 0 {
+            Some("grease")
+        } else if matches!(otyp, FOOD_RATION | CRAM_RATION | LEMBAS_WAFER) {
+            Some("crumbs")
+        } else if o.oclass == VENOM_CLASS {
+            Some("venom")
+        } else {
+            None
+        };
+        if let Some(spillage) = spillage {
+            let tense = |verb| vtense(Some(spillage), verb);
+            let more = if self.is_pool(x, y) {
+                format!(" and gradually {}", tense("dissipate"))
+            } else if self.is_lava(x, y) {
+                format!(" and immediately {} away", tense("burn"))
+            } else {
+                String::new()
+            };
+            let spill = tense("spill");
+            let floor = self.surface(x, y);
+            self.pline(&format!("Some {spillage} {spill} onto the {floor}{more}."));
+            if otyp == CAN_OF_GREASE {
+                // C: consume_obj_charge(); shops' fees are Phase 8.6.
+                self.objs.get_mut(cobj).spe -= 1;
+                self.update_inventory();
+            }
+            return ECMD_TIME;
+        }
+        if self.objs.get(cobj).oclass == POTION_CLASS {
+            let name = self.xname(cobj);
+            let are = self.otense(cobj, "are");
+            self.pline_the(&format!("{name} {are} securely sealed."));
+        } else if Some(cobj) == self.uworn.uarmh {
+            panic!("tipping a hat is Phase 8");
+        } else if otyp == STATUE {
+            self.pline("Nothing interesting happens.");
+        } else {
+            self.pline("Nothing happens.");
+        }
+        ECMD_OK
+    }
+
+    /// Asks which of floor containers `boxes` to tip, or something
+    /// carried (`ECMD_OK`).
+    /// C: pickup.c:choose_tip_container_menu()
+    fn choose_tip_container_menu(&mut self, boxes: &[ObjectId]) -> i32 {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        for &b in boxes {
+            let name = self.doname(b);
+            self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
+        }
+        if self.invent.is_some() {
+            self.add_menu_str(win, "");
+            let ch = if boxes.len() <= usize::from(b'i' - b'a') && !self.flags.lootabc {
+                b'i'
+            } else {
+                0
+            };
+            self.add_choice(
+                win,
+                ch,
+                "tip something being carried",
+                MENU_ITEMFLAGS_SELECTED,
+            );
+        }
+        self.window.end_menu(win, Some("Tip which container?"));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        let Some(picks) = picks else {
+            return ECMD_CANCEL;
+        };
+        match picks.iter().find_map(|p| boxes.get(p.line).copied()) {
+            Some(b) => {
+                self.tipcontainer(b);
+                ECMD_TIME
+            }
+            None => ECMD_OK,
+        }
+    }
+
+    /// Empties container `box_` onto the floor or into another.
+    /// C: pickup.c:tipcontainer()
+    fn tipcontainer(&mut self, box_: ObjectId) {
+        if let Some((x, y)) = self.get_obj_location(box_) {
+            let o = self.objs.get_mut(box_);
+            o.ox = x;
+            o.oy = y;
+        }
+        let Some(target) = self.tipcontainer_gettarget(box_) else {
+            return;
+        };
+        assert!(
+            self.hero.ushops[0] == 0,
+            "containers in shops are Phase 8.6"
+        );
+        if self.tipcontainer_checks(box_, target, false) != TipCheck::Ok {
+            return;
+        }
+        if let Some(t) = target
+            && self.tipcontainer_checks(t, None, true) != TipCheck::Ok
+        {
+            return;
+        }
+        let o = self.objs.get(box_);
+        let (ox, oy) = (o.ox, o.oy);
+        let srcheld = o.where_ == crate::obj::OBJ_INVENT;
+        let icebox = o.otyp == ICE_BOX;
+        let cursed_mbag = Self::is_mbag(o.otyp) && o.cursed;
+        let contents = self.objs.nobj_chain(o.cobj);
+        // Only a carried container can be the target.
+        let dstheld = target.is_some();
+        assert!(
+            self.can_reach_floor(true),
+            "dropping out of reach of the floor is Phase 7.4"
+        );
+        let altarizing = self
+            .level
+            .cell(self.hero.position)
+            .expect("on the map")
+            .terrain
+            == Terrain::Altar;
+        let mut terse = !altarizing;
+        self.objs.get_mut(box_).cknown = true;
+        let many = contents.len() > 1;
+        if let Some(t) = target {
+            let into = self.the_xname(t);
+            let what = if many {
+                "Objects tumble"
+            } else {
+                "An object tumbles"
+            };
+            self.pline(&format!("{what} into {into}."));
+        } else {
+            let what = if many {
+                "Objects spill"
+            } else {
+                "An object spills"
+            };
+            self.pline(&format!("{what} out{}", if terse { ':' } else { '.' }));
+        }
+        for (i, &otmp) in contents.iter().enumerate() {
+            let last = i + 1 == contents.len();
+            self.obj_extract_self(otmp);
+            let o = self.objs.get_mut(otmp);
+            o.ox = ox;
+            o.oy = oy;
+            if icebox {
+                self.removed_from_icebox(otmp);
+            } else if cursed_mbag && self.is_boh_item_gone() {
+                self.mbag_item_gone(otmp);
+                terse = false;
+                continue;
+            }
+            if let Some(t) = target {
+                if Self::is_mbag(self.objs.get(t).otyp) && self.mbag_explodes(otmp, 0) {
+                    panic!("a bag of holding exploding is Phase 8.3");
+                }
+                self.add_to_container(t, otmp);
+                continue;
+            }
+            if altarizing {
+                self.doaltarobj(otmp);
+            } else if !terse {
+                let name = self.doname2(otmp);
+                let drop = self.otense(otmp, "drop");
+                let floor = self.surface(ox, oy);
+                self.pline(&format!("{name} {drop} to the {floor}."));
+            } else {
+                let name = self.doname(otmp);
+                self.pline(&format!("{name}{}", if last { '.' } else { ',' }));
+                self.iflags.last_msg = PLNMSG_OBJNAM_ONLY;
+            }
+            self.objs.get_mut(otmp).how_lost = LOST_DROPPED;
+            self.dropz(otmp, false);
+            if self.iflags.last_msg != PLNMSG_OBJNAM_ONLY {
+                terse = false;
+            }
+        }
+        self.objs.get_mut(box_).owt = self.weight(box_) as u32;
+        if let Some(t) = target {
+            self.objs.get_mut(t).owt = self.weight(t) as u32;
+        }
+        if srcheld || dstheld {
+            self.encumber_msg();
+            self.update_inventory();
+        }
+    }
+
+    /// Asks where to tip `box_`: a carried container, or `Some(None)`
+    /// for the floor; `None` if cancelled.
+    /// C: pickup.c:tipcontainer_gettarget()
+    fn tipcontainer_gettarget(&mut self, box_: ObjectId) -> Option<Option<ObjectId>> {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        self.add_choice(win, b'-', "on the floor", MENU_ITEMFLAGS_SELECTED);
+        self.add_menu_str(win, "");
+        // The container each menu line picks.
+        let mut lines: Vec<Option<ObjectId>> = vec![None, None];
+        let mut hands = None;
+        for otmp in self.objs.nobj_chain(self.invent) {
+            let o = self.objs.get(otmp);
+            let otyp = o.otyp;
+            if otmp == box_
+                || !Self::is_container(otyp)
+                || (otyp == BAG_OF_TRICKS
+                    && o.dknown
+                    && self.objects.classes[otyp as usize].name_known)
+            {
+                continue;
+            }
+            let hands_available = match hands {
+                Some(h) => h,
+                None => *hands.insert(self.u_handsy()),
+            };
+            let o = self.objs.get(otmp);
+            let excluded = !hands_available || (o.olocked && o.lknown);
+            let invlet = o.invlet as u8;
+            let name = self.doname(otmp);
+            if excluded {
+                self.add_menu_str(win, &format!("    {name}"));
+            } else {
+                self.add_choice(win, invlet, &name, MENU_ITEMFLAGS_NONE);
+            }
+            lines.push(Some(otmp));
+        }
+        let name = self.doname(box_);
+        self.window
+            .end_menu(win, Some(&format!("Where to tip the contents of {name}")));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        picks.map(|picks| picks.iter().find_map(|p| lines[p.line]))
+    }
+
+    /// Whether container `box_` can be tipped, into `target` if given;
+    /// an empty one only if `allowempty`.
+    /// C: pickup.c:tipcontainer_checks()
+    fn tipcontainer_checks(
+        &mut self,
+        box_: ObjectId,
+        target: Option<ObjectId>,
+        allowempty: bool,
+    ) -> TipCheck {
+        assert!(
+            target.is_none_or(|t| self.objs.get(t).otyp != BAG_OF_TRICKS),
+            "bags of tricks are Phase 7.4.5"
+        );
+        let o = self.objs.get(box_);
+        let carried = o.where_ == crate::obj::OBJ_INVENT;
+        if !o.lknown {
+            self.objs.get_mut(box_).lknown = true;
+            if carried {
+                self.update_inventory();
+            }
+        }
+        let o = self.objs.get(box_);
+        assert!(!o.otrapped || o.olocked, "trapped containers are Phase 9.1");
+        assert!(
+            o.olocked || (o.otyp != BAG_OF_TRICKS && o.otyp != HORN_OF_PLENTY),
+            "bags of tricks and horns of plenty are Phase 7.4.5"
+        );
+        if o.olocked {
+            let name = upstart_string(self.thesimpleoname(box_));
+            self.pline(&format!("{name} is locked."));
+            TipCheck::No
+        } else if self.is_schroedingers_box(box_) {
+            self.observe_quantum_cat(box_);
+            let o = self.objs.get_mut(box_);
+            o.cknown = true;
+            // A live cat leaves the box empty, but only where one can be
+            // made (Phase 8.5).
+            TipCheck::Ok
+        } else if !allowempty && o.cobj.is_none() {
+            self.objs.get_mut(box_).cknown = true;
+            let name = upstart_string(self.thesimpleoname(box_));
+            self.pline(&format!("{name} is empty."));
+            TipCheck::No
+        } else {
+            TipCheck::Ok
+        }
+    }
+
+    /// Puts out lit `obj`.
+    /// C: apply.c:snuff_lit()
+    /// C: apply.c:snuff_candle()
+    pub fn snuff_lit(&mut self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        let otyp = o.otyp;
+        if !o.lamplit {
+            return false;
+        }
+        if matches!(otyp, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL) {
+            if !self.blind() {
+                let name = self.yname2(obj);
+                let go = self.otense(obj, "go");
+                self.pline(&format!("{name} {go} out!"));
+            }
+            self.end_burn(obj, true);
+            return true;
+        }
+        let candle = Self::is_candle(otyp);
+        if !candle && otyp != CANDELABRUM_OF_INVOCATION {
+            return false;
+        }
+        if !self.blind() {
+            let o = self.objs.get(obj);
+            let many = if candle { o.quan > 1 } else { o.spe > 1 };
+            let your = upstart_string(self.shk_your(obj));
+            let holder = if candle { "" } else { "candelabrum's " };
+            let (s, are) = if many { ("s'", "s are") } else { ("'s", " is") };
+            self.pline(&format!("{your}{holder}candle{s} flame{are} extinguished."));
+        }
+        self.end_burn(obj, true);
+        true
+    }
+}

@@ -864,7 +864,7 @@ impl Game {
 
     /// Shows the hero the curse state of `obj`, dropped on an altar.
     /// C: do.c:doaltarobj()
-    fn doaltarobj(&mut self, obj: ObjectId) {
+    pub(crate) fn doaltarobj(&mut self, obj: ObjectId) {
         if self.blind() {
             return;
         }

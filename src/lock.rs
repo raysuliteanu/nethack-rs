@@ -77,8 +77,8 @@ impl Game {
             self.set_msg_xy(x, y);
             self.pline(&format!("This door{mesg}."));
             assert!(
-                !(locked && self.flags.autounlock != 0),
-                "autounlock is Phase 9.1"
+                !(locked && self.would_autounlock()),
+                "opening a door with a key is Phase 9.1"
             );
             return res;
         }

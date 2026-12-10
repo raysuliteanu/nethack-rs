@@ -268,7 +268,7 @@ impl Game {
     }
 
     /// C macro: obj.h:Is_mbag()
-    fn is_mbag(otyp: i16) -> bool {
+    pub(crate) fn is_mbag(otyp: i16) -> bool {
         otyp == BAG_OF_HOLDING || otyp == BAG_OF_TRICKS
     }
 
@@ -2255,6 +2255,27 @@ impl Game {
             self.obj_split_light_source(obj, otmp);
         }
         otmp
+    }
+
+    /// Merges carried or contained `obj` with the stack it was last split
+    /// from, or that was split from it: the whole stack, if so.
+    /// C: mkobj.c:unsplitobj()
+    pub fn unsplitobj(&mut self, obj: ObjectId) -> Option<ObjectId> {
+        let o = self.obj(obj);
+        let list = match o.where_ {
+            OBJ_INVENT => self.invent,
+            OBJ_CONTAINED => self.obj(o.ocontainer.expect("a container")).cobj,
+            _ => return None,
+        };
+        let split = &self.context.objsplit;
+        let (parent_oid, child_oid) = (split.parent_oid, split.child_oid);
+        if o.o_id != child_oid && o.o_id != parent_oid {
+            return None;
+        }
+        let list = self.objs.nobj_chain(list);
+        let find = |oid| list.iter().copied().find(|&o| self.obj(o).o_id == oid);
+        let (parent, child) = (find(parent_oid)?, find(child_oid)?);
+        self.merged(parent, child)
     }
 
     /// The id for a stack split off `oldobj` that keeps its shop price,

@@ -2293,7 +2293,7 @@ pub fn an_upper(s: &str) -> String {
 }
 
 /// `s` with its first letter capitalized (C `highc(*s)`).
-fn upstart_string(s: String) -> String {
+pub(crate) fn upstart_string(s: String) -> String {
     let mut b = s.into_bytes();
     if let Some(c) = b.first_mut() {
         *c = crate::hacklib::highc(*c);
@@ -3756,7 +3756,7 @@ impl Game {
     }
 
     /// Whether `obj` is in the hero's inventory (C `carried()`).
-    fn carried(&self, obj: ObjectId) -> bool {
+    pub(crate) fn carried(&self, obj: ObjectId) -> bool {
         self.objs.get(obj).where_ == crate::obj::OBJ_INVENT
     }
 

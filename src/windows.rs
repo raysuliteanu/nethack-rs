@@ -177,6 +177,8 @@ impl Game {
 
 /// C `QBUFSZ`: the longest question.
 pub const QBUFSZ: usize = 128;
+/// C `MENU_ITEMFLAGS_SELECTED`: already picked.
+pub const MENU_ITEMFLAGS_SELECTED: u32 = 1;
 /// C `MENU_ITEMFLAGS_SKIPINVERT`.
 pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
 

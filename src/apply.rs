@@ -91,6 +91,9 @@ impl Game {
                 self.use_lamp(obj);
                 ECMD_TIME
             }
+            LARGE_BOX | CHEST | ICE_BOX | SACK | BAG_OF_HOLDING | OILSKIN_SACK => {
+                self.use_container(obj, true, false)
+            }
             _ if apply_ok(self, Some(obj)) == GetobjOk::ExcludeSelectable => {
                 self.pline("Sorry, I don't know how to use that.");
                 ECMD_FAIL

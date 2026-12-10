@@ -785,6 +785,8 @@ impl Game {
             "look" => self.dolook(),
             "glance" => self.doquickwhatis(),
             "inventory" => self.ddoinv(),
+            "loot" => self.doloot(),
+            "tip" => self.dotip(),
             "pickup" => self.dopickup(),
             "drop" => self.dodrop(),
             "droptype" => self.doddrop(),

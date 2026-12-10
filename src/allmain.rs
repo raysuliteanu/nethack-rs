@@ -783,6 +783,10 @@ pub struct LoopState {
     pub pickup_encumbrance: i32,
     /// C `gv.valid_menu_classes` and its filters.
     pub menu_classes: crate::pickup::MenuClasses,
+    /// C `gc.current_container`: the container being used.
+    pub current_container: Option<crate::game::ObjectId>,
+    /// C `ga.abort_looting`.
+    pub abort_looting: bool,
     /// C `ga.A_first_hint`.
     pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.
