@@ -705,7 +705,7 @@ impl Game {
                     self.curse(candle);
                     self.place_object(candle, position.x, position.y);
                     if !self.level.cell(position).expect("trap cell").lit {
-                        self.begin_burn(candle);
+                        self.begin_burn(candle, false);
                     }
                 }
                 PM_GNOME

@@ -719,3 +719,292 @@ impl Game {
 
 /// C `PLNMSG_ONE_ITEM_HERE`.
 const PLNMSG_ONE_ITEM_HERE: i32 = 1;
+
+/// How suitable `getobj()`'s callback finds an object; the original C
+/// type is `enum getobj_callback_returns`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd)]
+pub enum GetobjOk {
+    Exclude,
+    ExcludeNoninvent,
+    ExcludeInaccess,
+    ExcludeSelectable,
+    Downplay,
+    Suggest,
+}
+
+/// What the player chose at a `getobj()` prompt.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Chosen {
+    Object(ObjectId),
+    /// C `&hands_obj`: no object (`-`).
+    Hands,
+}
+
+impl Game {
+    /// Asks which inventory object to `word` ("drop", "wear"...). The
+    /// callback says what suits (`None` asks about bare hands); C's
+    /// `GETOBJ_ALLOWCNT` and `GETOBJ_PROMPT` are `allowcnt` and `prompt`.
+    /// Picking from a menu (`?` or `*`) is Phase 7.3.
+    /// C: invent.c:getobj()
+    pub fn getobj(
+        &mut self,
+        word: &str,
+        obj_ok: fn(&Game, Option<ObjectId>) -> GetobjOk,
+        allowcnt: bool,
+        prompt: bool,
+    ) -> Option<Chosen> {
+        use crate::cmd::CmdqEntry;
+        let usable = |g: &Game, o| matches!(obj_ok(g, o), GetobjOk::Suggest | GetobjOk::Downplay);
+        // A queued answer.
+        match self.cmdq_pop() {
+            None | Some(CmdqEntry::UserInput) => {}
+            Some(CmdqEntry::Key(key)) => {
+                let found = if key == b'-' {
+                    usable(self, None).then_some(Chosen::Hands)
+                } else {
+                    self.objs
+                        .nobj_chain(self.invent)
+                        .into_iter()
+                        .find(|&o| self.objs.get(o).invlet as u8 == key && usable(self, Some(o)))
+                        .map(Chosen::Object)
+                };
+                if found.is_none() {
+                    self.ml.canned_queue.clear();
+                }
+                return found;
+            }
+            Some(_) => panic!("a queued count for getobj() is Phase 7.3"),
+        }
+        let mut forceprompt = prompt;
+        let mut allownone = false;
+        let mut inaccess = false;
+        let mut buf = Vec::new();
+        match obj_ok(self, None) {
+            GetobjOk::Suggest => {
+                allownone = true;
+                buf.extend(b"- ");
+            }
+            GetobjOk::Downplay | GetobjOk::ExcludeInaccess | GetobjOk::ExcludeSelectable => {
+                allownone = true;
+            }
+            GetobjOk::ExcludeNoninvent => {
+                forceprompt = false;
+                inaccess = true;
+            }
+            GetobjOk::Exclude => {}
+        }
+        let mut lets = Vec::new();
+        for o in self.sortloot(self.invent, SORTLOOT_INVLET) {
+            match obj_ok(self, Some(o)) {
+                GetobjOk::Suggest => lets.push(self.objs.get(o).invlet as u8),
+                GetobjOk::Downplay => forceprompt = true,
+                GetobjOk::ExcludeInaccess => inaccess = true,
+                _ => {}
+            }
+        }
+        if lets.is_empty() && buf.last() == Some(&b' ') {
+            buf.pop();
+        }
+        if lets.is_empty() && !forceprompt && !allownone {
+            let else_ = if inaccess { "else " } else { "" };
+            self.you(&format!("don't have anything {else_}to {word}."));
+            return None;
+        }
+        buf.extend(if lets.len() > 5 {
+            compactify(&lets)
+        } else {
+            lets
+        });
+        let shown = String::from_utf8_lossy(&buf).into_owned();
+        let chosen = loop {
+            let ask = if shown.is_empty() {
+                format!("What do you want to {word}? [*]")
+            } else {
+                format!("What do you want to {word}? [{shown} or ?*]")
+            };
+            assert!(
+                !self.iflags.force_invmenu,
+                "the force_invmenu option is Phase 11.2"
+            );
+            let ilet = if self.ml.in_doagain {
+                self.readchar()
+            } else {
+                self.yn_function(&ask, "", 0, false)
+            };
+            if ilet.is_ascii_digit() {
+                if !allowcnt {
+                    self.pline("No count allowed with this command.");
+                    continue;
+                }
+                panic!("a count at an object prompt is Phase 7.3");
+            }
+            // C quitchars[]
+            if matches!(ilet, b' ' | b'\r' | b'\n' | 0x1b | 0) {
+                if self.flags.verbose {
+                    self.pline("Never mind.");
+                }
+                return None;
+            }
+            if ilet == b'-' {
+                if !allownone {
+                    self.mime_action(word);
+                }
+                return allownone.then_some(Chosen::Hands);
+            }
+            assert!(
+                ilet != b'?' && ilet != b'*',
+                "picking an object from a menu is Phase 7.3"
+            );
+            let otmp = self
+                .objs
+                .nobj_chain(self.invent)
+                .into_iter()
+                .find(|&o| self.objs.get(o).invlet as u8 == ilet);
+            let gold = otmp.is_some_and(|o| self.objs.get(o).oclass == COIN_CLASS);
+            if (ilet == b'$' || gold)
+                && otmp.is_some_and(|o| obj_ok(self, Some(o)) == GetobjOk::Exclude)
+            {
+                self.you(&format!("cannot {word} gold."));
+                return None;
+            }
+            // The amount of money may have changed.
+            self.disp.botl = true;
+            if otmp.is_some() && !self.ml.in_doagain {
+                self.ml.repeat_queue.push_back(CmdqEntry::Key(ilet));
+            }
+            match otmp {
+                Some(o) => break o,
+                None => {
+                    self.you("don't have that object.");
+                    if self.ml.in_doagain {
+                        return None;
+                    }
+                }
+            }
+        };
+        if obj_ok(self, Some(chosen)) == GetobjOk::Exclude {
+            // C: silly_thing()
+            self.pline(&format!("That is a silly thing to {word}."));
+            return None;
+        }
+        Some(Chosen::Object(chosen))
+    }
+
+    /// Doing `word` with nothing.
+    /// C: invent.c:mime_action()
+    fn mime_action(&mut self, word: &str) {
+        assert!(
+            !word.contains(" on the ")
+                && !word.starts_with("rub the ")
+                && !word.starts_with("dip "),
+            "miming with two objects is Phase 7.4"
+        );
+        let verb = match word.split_once(" or ") {
+            Some((first, second)) => {
+                if self.rng.rn2(2) != 0 {
+                    first
+                } else {
+                    second
+                }
+            }
+            None => word,
+        };
+        let ing = crate::hacklib::ing_suffix(verb.as_bytes());
+        self.you(&format!(
+            "mime {} something.",
+            String::from_utf8_lossy(&ing)
+        ));
+    }
+
+    /// Uses up inventory object `obj`, the whole stack.
+    /// C: invent.c:useupall()
+    pub fn useupall(&mut self, obj: ObjectId) {
+        assert!(
+            self.objs.get(obj).owornmask == 0,
+            "setnotworn() is Phase 7.4.1"
+        );
+        self.freeinv(obj);
+        self.obfree(obj, None);
+    }
+
+    /// Takes `obj` out of the inventory.
+    /// C: invent.c:freeinv()
+    /// C: invent.c:freeinv_core()
+    pub fn freeinv(&mut self, obj: ObjectId) {
+        use crate::tables::ids::*;
+        let mut invent = self.invent;
+        self.extract_nobj(obj, &mut invent);
+        self.invent = invent;
+        let o = self.objs.get_mut(obj);
+        o.pickup_prev = false;
+        assert!(
+            !matches!(
+                o.otyp,
+                AMULET_OF_YENDOR
+                    | CANDELABRUM_OF_INVOCATION
+                    | BELL_OF_OPENING
+                    | SPE_BOOK_OF_THE_DEAD
+                    | LOADSTONE
+                    | LUCKSTONE
+                    | FIGURINE
+            ) && o.oartifact == 0,
+            "losing a special object is Phase 7.3"
+        );
+        if o.oclass == COIN_CLASS {
+            self.disp.botl = true;
+        }
+        self.update_inventory();
+    }
+}
+
+/// Shortens a list of inventory letters by dashing runs of them.
+/// C: invent.c:compactify()
+fn compactify(lets: &[u8]) -> Vec<u8> {
+    let mut buf = lets.to_vec();
+    // C's string is NUL-terminated.
+    buf.push(0);
+    let (mut i1, mut i2) = (1, 1);
+    let (mut ilet2, mut ilet1) = (buf[0], buf[1]);
+    i2 += 1;
+    i1 += 1;
+    buf[i2] = buf[i1];
+    let mut ilet = buf[i1];
+    while ilet != 0 {
+        if ilet == ilet1 + 1 {
+            if ilet1 == ilet2 + 1 {
+                buf[i2 - 1] = b'-';
+                ilet1 = b'-';
+            } else if ilet2 == b'-' {
+                ilet1 += 1;
+                buf[i2 - 1] = ilet1;
+                i1 += 1;
+                buf[i2] = buf[i1];
+                ilet = buf[i1];
+                continue;
+            }
+        }
+        // C also compacts runs of '#', the overflow slot.
+        assert!(ilet != b'#', "an overflowing inventory is Phase 7.3");
+        ilet2 = ilet1;
+        ilet1 = ilet;
+        i2 += 1;
+        i1 += 1;
+        buf[i2] = buf[i1];
+        ilet = buf[i1];
+    }
+    buf.truncate(i2);
+    buf
+}
+
+#[cfg(test)]
+mod getobj_tests {
+    use super::compactify;
+
+    #[test]
+    fn runs_of_letters_are_dashed() {
+        let c = |s: &str| String::from_utf8(compactify(s.as_bytes())).expect("ASCII");
+        assert_eq!(c("abcdef"), "a-f");
+        assert_eq!(c("abdefgk"), "abd-gk");
+        assert_eq!(c("acegik"), "acegik");
+    }
+}

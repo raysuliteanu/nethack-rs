@@ -771,6 +771,7 @@ impl Game {
         }
         match name {
             "travel" => self.dotravel(),
+            "apply" => self.doapply(),
             "#" => self.doextcmd(),
             "repeat" => self.do_repeat(),
             "down" => self.dodown(),

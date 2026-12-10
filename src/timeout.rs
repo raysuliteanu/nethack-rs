@@ -117,10 +117,9 @@ impl Game {
         if let (TIMER_OBJECT, TimerArg::Object(obj)) = (doomed.kind, arg) {
             self.objs.get_mut(obj).timed -= 1;
         }
-        assert_ne!(
-            doomed.func_index, BURN_OBJECT,
-            "burn timers need cleanup_burn(), which is not ported yet"
-        );
+        if let (BURN_OBJECT, TimerArg::Object(obj)) = (doomed.func_index, arg) {
+            self.cleanup_burn(obj, doomed.timeout);
+        }
         doomed.timeout - self.moves
     }
 
@@ -137,15 +136,16 @@ impl Game {
     /// C: timeout.c:obj_stop_timers()
     pub fn obj_stop_timers(&mut self, obj: ObjectId) {
         let arg = TimerArg::Object(obj);
-        assert!(
-            !self
-                .timers
-                .iter()
-                .any(|t| t.arg == arg && t.func_index == BURN_OBJECT),
-            "burn timers need cleanup_burn(), which is not ported yet"
-        );
+        let burning = self
+            .timers
+            .iter()
+            .find(|t| t.kind == TIMER_OBJECT && t.arg == arg && t.func_index == BURN_OBJECT)
+            .copied();
         self.timers
             .retain(|t| !(t.kind == TIMER_OBJECT && t.arg == arg));
+        if let Some(burn) = burning {
+            self.cleanup_burn(obj, burn.timeout);
+        }
         self.objs.get_mut(obj).timed = 0;
     }
 
@@ -307,6 +307,7 @@ impl Game {
             match (curr.func_index, curr.arg) {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
+                (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
                 (func, _) => panic!("timer function {func} going off is not ported yet"),
             }
         }
@@ -351,6 +352,333 @@ impl Game {
                 "a hiding hero is Phase 9.3"
             );
             self.newsym(x, y);
+        }
+    }
+}
+
+impl Game {
+    /// Lights object `obj`, which burns until its fuel reaches the next
+    /// point that says something; `already_lit` if it goes on burning.
+    /// Its age becomes the fuel left then.
+    /// C: timeout.c:begin_burn()
+    pub fn begin_burn(&mut self, obj: ObjectId, already_lit: bool) {
+        use crate::tables::ids::*;
+        let o = self.objs.get(obj);
+        if o.age == 0 && o.otyp != MAGIC_LAMP && !self.artifact_light(obj) {
+            return;
+        }
+        let age = o.age;
+        // The fuel over the highest of `marks` it is above.
+        let over = |marks: &[i64]| age - marks.iter().find(|&&m| age > m).copied().unwrap_or(0);
+        let (turns, radius) = match o.otyp {
+            MAGIC_LAMP => (None, 3),
+            POT_OIL => {
+                let turns = if o.obroken {
+                    // C `odiluted`
+                    (3 * age + 2) / 4
+                } else {
+                    age
+                };
+                (Some(turns), 1)
+            }
+            BRASS_LANTERN | OIL_LAMP => (Some(over(&[150, 100, 50, 25])), 3),
+            CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE => {
+                (Some(over(&[75, 15])), self.candle_light_range(obj))
+            }
+            _ => panic!("lit artifacts are Phase 9.3"),
+        };
+        let carried = o.where_ == crate::obj::OBJ_INVENT;
+        match turns {
+            Some(turns) => {
+                let arg = TimerArg::Object(obj);
+                if self.start_timer(turns, TIMER_OBJECT, BURN_OBJECT, arg) {
+                    let o = self.objs.get_mut(obj);
+                    o.lamplit = true;
+                    o.age -= turns;
+                    if carried && !already_lit {
+                        self.update_inventory();
+                    }
+                } else {
+                    self.objs.get_mut(obj).lamplit = false;
+                }
+            }
+            None => {
+                // Magic lamps burn forever.
+                self.objs.get_mut(obj).lamplit = true;
+                if carried && !already_lit {
+                    self.update_inventory();
+                }
+            }
+        }
+        if self.objs.get(obj).lamplit && !already_lit {
+            let (x, y) = self
+                .get_obj_location(obj)
+                .expect("begin_burn: can't get obj position");
+            self.new_light_source(
+                x,
+                y,
+                radius,
+                crate::light::LS_OBJECT,
+                crate::light::LightId::Object(obj),
+            );
+        }
+    }
+
+    /// Puts out object `obj`, stopping its timer if it has one.
+    /// C: timeout.c:end_burn()
+    pub fn end_burn(&mut self, obj: ObjectId, timer_attached: bool) {
+        let o = self.objs.get(obj);
+        if !o.lamplit {
+            let name = self.xname(obj);
+            self.impossible(&format!("end_burn: obj {name} not lit"));
+            return;
+        }
+        let timed =
+            timer_attached && o.otyp != crate::tables::ids::MAGIC_LAMP && !self.artifact_light(obj);
+        if timed {
+            self.stop_timer(BURN_OBJECT, TimerArg::Object(obj));
+        } else {
+            self.darken(obj);
+        }
+    }
+
+    /// A burning object's timer stopped: it keeps the fuel it had left.
+    /// C: timeout.c:cleanup_burn()
+    fn cleanup_burn(&mut self, obj: ObjectId, expire_time: i64) {
+        let moves = self.moves;
+        self.objs.get_mut(obj).age += expire_time - moves;
+        self.darken(obj);
+    }
+
+    /// Takes away lit object `obj`'s light.
+    fn darken(&mut self, obj: ObjectId) {
+        self.del_light_source(crate::light::LS_OBJECT, crate::light::LightId::Object(obj));
+        self.objs.get_mut(obj).lamplit = false;
+        if self.objs.get(obj).where_ == crate::obj::OBJ_INVENT {
+            self.update_inventory();
+        }
+    }
+
+    /// Uses up a burnt-out object.
+    fn burnt_up(&mut self, obj: ObjectId) {
+        if self.objs.get(obj).where_ == crate::obj::OBJ_INVENT {
+            self.useupall(obj);
+        } else {
+            self.obj_extract_self(obj);
+            // C: maybe_unhide_at(); no monsters yet.
+            assert!(self.level.monlist.is_none(), "maybe_unhide_at() is Phase 8");
+            self.obfree(obj, None);
+        }
+    }
+
+    /// Burning object `obj` reaches the point its timer was set for:
+    /// getting low, or going out.
+    /// C: timeout.c:burn_object()
+    /// C: timeout.c:see_lamp_flicker()
+    /// C: timeout.c:lantern_message()
+    fn burn_object(&mut self, obj: ObjectId, timeout: i64) {
+        use crate::obj::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
+        use crate::objnam::an;
+        use crate::tables::ids::*;
+        let o = self.objs.get(obj);
+        let (otyp, where_) = (o.otyp, o.where_);
+        let menorah = otyp == CANDELABRUM_OF_INVOCATION;
+        let candle = otyp == TALLOW_CANDLE || otyp == WAX_CANDLE;
+        let many = if menorah { o.spe > 1 } else { o.quan > 1 };
+        // The time passed while the hero was away.
+        if timeout != self.moves {
+            let how_long = self.moves - timeout;
+            if how_long >= o.age {
+                self.objs.get_mut(obj).age = 0;
+                self.end_burn(obj, false);
+                if menorah {
+                    self.objs.get_mut(obj).spe = 0;
+                    self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+                } else if candle || otyp == POT_OIL {
+                    self.burnt_up(obj);
+                }
+            } else {
+                self.objs.get_mut(obj).age -= how_long;
+                self.begin_burn(obj, true);
+            }
+            return;
+        }
+        assert!(
+            matches!(where_, OBJ_INVENT | OBJ_FLOOR | OBJ_MIGRATING),
+            "a monster's light going out is Phase 8"
+        );
+        let location = self.get_obj_location(obj);
+        let canseeit = location.is_some_and(|(x, y)| !self.blind() && self.vision.cansee(x, y));
+        let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
+        // The heat of a lit lamp or candle is felt, but not a lantern's.
+        let bytouch = where_ == OBJ_INVENT && otyp != BRASS_LANTERN;
+        let mut need_newsym = false;
+        let mut need_invupdate = false;
+        // "Your ", for what the hero carries.
+        let whose = "Your ";
+        let age = o.age;
+        match otyp {
+            POT_OIL => {
+                if canseeit && held {
+                    need_invupdate = true;
+                    self.pline(&format!("{whose}potion of oil has burnt away."));
+                } else if canseeit && where_ == OBJ_FLOOR {
+                    self.you_see("a burning potion of oil go out.");
+                    need_newsym = true;
+                }
+                self.end_burn(obj, false);
+                self.burnt_up(obj);
+            }
+            BRASS_LANTERN | OIL_LAMP => {
+                let lantern = otyp == BRASS_LANTERN;
+                match age {
+                    150 | 100 | 50 | 25 if canseeit => {
+                        if lantern {
+                            if held {
+                                self.your("lantern is getting dim.");
+                                if self.hallucination() {
+                                    self.pline("Batteries have not been invented yet.");
+                                }
+                            } else {
+                                self.you_see("a lantern getting dim.");
+                            }
+                        } else if held {
+                            let name = self.yname2(obj);
+                            self.pline(&match age {
+                                25 => format!("{name} seems about to go out."),
+                                50 => format!("{name} flickers considerably."),
+                                _ => format!("{name} flickers."),
+                            });
+                        } else {
+                            let name = an(&self.xname(obj));
+                            self.you_see(&match age {
+                                25 => format!("{name} about to go out."),
+                                50 => format!("{name} flicker considerably."),
+                                _ => format!("{name} flicker."),
+                            });
+                        }
+                    }
+                    0 => {
+                        // Holding it, the hero knows even when blind.
+                        if canseeit || bytouch {
+                            if held {
+                                need_invupdate = true;
+                                if lantern {
+                                    self.pline(&format!("{whose}lantern has run out of power."));
+                                } else {
+                                    let name = self.yname2(obj);
+                                    self.pline(&format!("{name} has gone out."));
+                                }
+                            } else if lantern {
+                                self.you_see("a lantern run out of power.");
+                            } else {
+                                let name = an(&self.xname(obj));
+                                self.you_see(&format!("{name} go out."));
+                            }
+                        }
+                        self.end_burn(obj, false);
+                    }
+                    // Refuelled while lit, or too dark to see.
+                    _ => {}
+                }
+                if age != 0 {
+                    self.begin_burn(obj, true);
+                }
+            }
+            CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE => {
+                let mut gone = false;
+                let candelabrums = if menorah { "candelabrum's " } else { "" };
+                let floor = if menorah {
+                    "a candelabrum's "
+                } else if many {
+                    "some "
+                } else {
+                    "a "
+                };
+                match age {
+                    75 if canseeit => {
+                        if held {
+                            let s = if many { "s are" } else { " is" };
+                            self.pline(&format!("{whose}{candelabrums}candle{s} getting short."));
+                        } else {
+                            let s = if many { "s" } else { "" };
+                            self.you_see(&format!("{floor}candle{s} getting short."));
+                        }
+                    }
+                    15 if canseeit => {
+                        let poss = if many { "s'" } else { "'s" };
+                        let s = if many { "s" } else { "" };
+                        if held {
+                            let v = if many { "" } else { "s" };
+                            self.pline(&format!(
+                                "{whose}{candelabrums}candle{poss} flame{s} flicker{v} low!"
+                            ));
+                        } else {
+                            self.you_see(&format!("{floor}candle{poss} flame{s} flicker low!"));
+                        }
+                    }
+                    0 => {
+                        if canseeit || bytouch {
+                            if menorah {
+                                if held {
+                                    need_invupdate = true;
+                                    let s = if many { "s die" } else { " dies" };
+                                    self.pline(&format!("{whose}candelabrum's flame{s}."));
+                                } else {
+                                    let s = if many { "s" } else { "" };
+                                    self.you_see(&format!("a candelabrum's flame{s} die."));
+                                }
+                            } else {
+                                if held {
+                                    let name = self.yname2(obj);
+                                    let are = if many { "are" } else { "is" };
+                                    self.pline(&format!("{name} {are} consumed!"));
+                                } else {
+                                    let name = self.xname(obj);
+                                    let name = if many {
+                                        format!("some {name}")
+                                    } else {
+                                        an(&name)
+                                    };
+                                    self.you_see(&format!("{name} consumed!"));
+                                    need_newsym = true;
+                                }
+                                let msg = match (self.hallucination(), self.blind(), many) {
+                                    (true, _, true) => "They shriek!",
+                                    (true, _, false) => "It shrieks!",
+                                    (_, true, _) => "",
+                                    (_, _, true) => "Their flames die.",
+                                    (_, _, false) => "Its flame dies.",
+                                };
+                                self.pline(msg);
+                            }
+                        }
+                        self.end_burn(obj, false);
+                        if menorah {
+                            self.objs.get_mut(obj).spe = 0;
+                            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+                            need_invupdate |= where_ == OBJ_INVENT;
+                        } else {
+                            self.burnt_up(obj);
+                            gone = true;
+                        }
+                    }
+                    _ => {}
+                }
+                if !gone && age != 0 {
+                    self.begin_burn(obj, true);
+                }
+            }
+            _ => {
+                let name = self.xname(obj);
+                self.impossible(&format!("burn_object: unexpected obj {name}"));
+            }
+        }
+        if need_newsym && let Some((x, y)) = location {
+            self.newsym(x, y);
+        }
+        if need_invupdate {
+            self.update_inventory();
         }
     }
 }

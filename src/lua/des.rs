@@ -1690,7 +1690,7 @@ fn create_object(
     if o.containment & SP_OBJ_CONTENT == 0 {
         game.stackobj(otmp);
         if o.lit {
-            game.begin_burn(otmp);
+            game.begin_burn(otmp, false);
         }
         if o.buried && game.bury_an_obj(otmp) {
             if let Some(top) = game.container_obj.last_mut() {

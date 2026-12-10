@@ -1903,7 +1903,7 @@ impl Game {
                         .cell(crate::level::Coord { x: m.mx, y: m.my })
                         .is_ok_and(|c| c.lit);
                     if !self.mpickobj(mon, otmp) && !lit {
-                        self.begin_burn(otmp);
+                        self.begin_burn(otmp, false);
                     }
                 }
             }
@@ -2913,7 +2913,7 @@ impl Game {
 
     /// The light radius of lit candles `obj`.
     /// C: light.c:candle_light_range()
-    fn candle_light_range(&self, obj: crate::game::ObjectId) -> i16 {
+    pub(crate) fn candle_light_range(&self, obj: crate::game::ObjectId) -> i16 {
         let o = self.objs.get(obj);
         if o.otyp == CANDELABRUM_OF_INVOCATION {
             if o.spe < 4 {
@@ -2932,72 +2932,6 @@ impl Game {
             radius
         } else {
             3
-        }
-    }
-
-    /// Lights a candle carried by a monster or left on the floor.
-    ///
-    /// C also lights lamps, oil and artifacts; only candles are needed during
-    /// creation so far.
-    /// C: timeout.c:begin_burn()
-    pub fn begin_burn(&mut self, obj: crate::game::ObjectId) {
-        let o = self.objs.get(obj);
-        assert!(
-            matches!(o.otyp, TALLOW_CANDLE | WAX_CANDLE | OIL_LAMP)
-                && matches!(o.where_, crate::obj::OBJ_MINVENT | crate::obj::OBJ_FLOOR),
-            "begin_burn() of other objects is not ported yet"
-        );
-        if o.age == 0 {
-            return;
-        }
-        let (turns, radius) = if o.otyp == OIL_LAMP {
-            let turns = if o.age > 150 {
-                o.age - 150
-            } else if o.age > 100 {
-                o.age - 100
-            } else if o.age > 50 {
-                o.age - 50
-            } else if o.age > 25 {
-                o.age - 25
-            } else {
-                o.age
-            };
-            (turns, 3)
-        } else {
-            let turns = if o.age > 75 {
-                o.age - 75
-            } else if o.age > 15 {
-                o.age - 15
-            } else {
-                o.age
-            };
-            (turns, self.candle_light_range(obj))
-        };
-        let (where_, carrier, ox, oy) = (o.where_, o.ocarry, o.ox, o.oy);
-        if self.start_timer(
-            turns,
-            crate::timeout::TIMER_OBJECT,
-            crate::timeout::BURN_OBJECT,
-            crate::timeout::TimerArg::Object(obj),
-        ) {
-            let o = self.objs.get_mut(obj);
-            o.lamplit = true;
-            o.age -= turns;
-            let (x, y) = if where_ == crate::obj::OBJ_MINVENT {
-                let m = self.mon(carrier.expect("carried"));
-                (m.mx, m.my)
-            } else {
-                (ox, oy)
-            };
-            self.new_light_source(
-                x,
-                y,
-                radius,
-                crate::light::LS_OBJECT,
-                crate::light::LightId::Object(obj),
-            );
-        } else {
-            self.objs.get_mut(obj).lamplit = false;
         }
     }
 }

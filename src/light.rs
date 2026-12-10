@@ -40,13 +40,13 @@ impl Game {
             .position(|light| light.type_ == type_ && light.id == id)
         {
             self.lights.remove(index);
+            self.vision.full_recalc = true;
         }
     }
 
     /// Adds a light of `range` at (`x`, `y`) to the front of the list.
     ///
-    /// C reports an illegal range with impossible() and adds nothing; it
-    /// also asks vision for a full recalculation, which is not ported yet.
+    /// C reports an illegal range with impossible() and adds nothing.
     /// C: light.c:new_light_source()
     /// C: light.c:new_light_core()
     pub fn new_light_source(&mut self, x: i16, y: i16, range: i16, type_: i16, id: LightId) {
@@ -64,5 +64,7 @@ impl Game {
                 id,
             },
         );
+        // Make the light show up.
+        self.vision.full_recalc = true;
     }
 }
