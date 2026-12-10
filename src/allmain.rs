@@ -273,15 +273,12 @@ impl Game {
                 !self.hallucination(),
                 "hallucination's redraw is not ported yet"
             );
-            // C also redraws monsters here for a telepathic or warned
-            // hero, or one near a visible gas cloud (see_monsters()).
-            if self.unblind_telepat() || self.warning() || self.warn_of_mon() {
+            if self.unblind_telepat()
+                || self.warning()
+                || self.warn_of_mon()
+                || self.any_visible_region()
+            {
                 self.see_monsters();
-            } else {
-                assert!(
-                    !self.level.regions.iter().any(|r| r.visible),
-                    "any_visible_region() is Phase 7.2"
-                );
             }
             if self.vision.full_recalc {
                 self.vision_recalc(0);
@@ -650,7 +647,7 @@ impl Game {
         } else if self.multi >= 0 {
             self.nomul(0);
         }
-        // C: cmdq_clear(CQ_CANNED), which nothing ported fills.
+        self.ml.canned_queue.clear();
     }
 
     /// Runs one turn of occupation `occupation`; 0 when it is done.
@@ -760,10 +757,14 @@ pub struct LoopState {
     pub kickedloc: crate::level::Coord,
     /// C `gi.in_doagain`.
     pub in_doagain: bool,
-    /// C `gc.command_queue[CQ_REPEAT]`, oldest first: the commands `^A`
-    /// repeats, by index in `EXTCMDLIST`. C also queues keys and
-    /// directions, which nothing ported queues yet.
-    pub repeat_queue: Vec<usize>,
+    /// C `gc.command_queue[]`, oldest first: what `^A` repeats
+    /// (`CQ_REPEAT`), and commands to run next (`CQ_CANNED`).
+    pub repeat_queue: std::collections::VecDeque<crate::cmd::CmdqEntry>,
+    pub canned_queue: std::collections::VecDeque<crate::cmd::CmdqEntry>,
+    /// C `ge.ext_tlist`: the command `#` ran, by index in `EXTCMDLIST`.
+    pub ext_tlist: Option<usize>,
+    /// `u_entered_shop()`'s static `empty_shops`.
+    pub empty_shops: crate::hack::RoomString,
     /// C `gf.force_save_hs`, and `newuhs()`'s statics `save_hs` and
     /// `saved_hs`: the hunger state at the start of a meal.
     pub force_save_hs: bool,

@@ -592,10 +592,17 @@ impl Game {
             let trap = self
                 .t_at(Coord { x: ux, y: uy })
                 .filter(|&t| self.level.traps[t].seen);
-            assert!(
-                reg.is_none() && trap.is_none(),
-                "gas clouds and traps at the hero's spot are not ported yet"
-            );
+            let mut here = Vec::new();
+            if let Some(r) = reg {
+                here.push(format!("a {} cloud", self.cloud_kind(r)));
+            }
+            if let Some(t) = trap {
+                let ttyp = self.level.traps[t].ttyp;
+                here.push(an(&self.trapname(ttyp, false)));
+            }
+            if !here.is_empty() {
+                self.there(&format!("is {} here.", here.join(" and ")));
+            }
         }
 
         let otmp = self.level.obj_at[ux as usize * crate::level::ROWNO + uy as usize];

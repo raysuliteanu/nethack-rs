@@ -270,6 +270,19 @@ impl Game {
     }
 }
 
+/// One entry of a command queue; the original C type is
+/// `struct _cmd_queue`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CmdqEntry {
+    /// A command, by index in `EXTCMDLIST`.
+    ExtCmd(usize),
+    Key(u8),
+    Dir(i8, i8, i8),
+    /// The player answers here.
+    UserInput,
+    Int(i32),
+}
+
 /// C `ECMD_*`: what a command did.
 pub const ECMD_OK: i32 = 0x00;
 pub const ECMD_TIME: i32 = 0x01;
@@ -317,7 +330,7 @@ const ESC: u8 = 0x1b;
 impl Game {
     /// Clears the state of the command being run.
     /// C: cmd.c:reset_cmd_vars()
-    pub fn reset_cmd_vars(&mut self, _reset_cmdq: bool) {
+    pub fn reset_cmd_vars(&mut self, reset_cmdq: bool) {
         self.context.run = 0;
         self.context.nopick = false;
         self.context.forcefight = false;
@@ -328,8 +341,11 @@ impl Game {
         self.iflags.menu_requested = false;
         self.context.travel = false;
         self.context.travel1 = false;
-        // C also frees the travel map, and with `reset_cmdq` empties the
-        // command queues; nothing fills either yet (Phase 7.1).
+        self.ml.travelmap = None;
+        if reset_cmdq {
+            self.ml.canned_queue.clear();
+            self.ml.repeat_queue.clear();
+        }
     }
 
     /// Whether the hero may use command `extcmd` now, saying why not.
@@ -362,31 +378,42 @@ impl Game {
         self.context.nopick = false;
         loop {
             // got_prefix_input:
-            if firsttime || prefix_seen.is_some() {
+            let mut cmdq_ec = None;
+            if let Some(entry) = self.cmdq_pop() {
+                match entry {
+                    CmdqEntry::ExtCmd(ec) => cmdq_ec = Some(ec),
+                    CmdqEntry::Key(k) => key = k,
+                    _ => key = 0,
+                }
+            } else if firsttime {
                 key = self.parse();
             }
             // Nothing to do but reset.
-            if key == 0 || key == 0xff || key == ESC {
+            if cmdq_ec.is_none() && (key == 0 || key == 0xff || key == ESC) {
                 assert!(key == ESC, "nhbell() is not ported yet");
                 self.iflags.sanity_no_check = self.iflags.sanity_check;
                 self.reset_cmd_vars(true);
                 return;
             }
             // Most movement commands.
-            self.context.travel = false;
-            self.context.travel1 = false;
-            let Some(tlist) = self.cmd.get(key).and_then(|b| self.cmd.binds[b].cmd) else {
+            if cmdq_ec.is_none() {
+                self.context.travel = false;
+                self.context.travel1 = false;
+            }
+            let bound = cmdq_ec.or_else(|| self.cmd.get(key).and_then(|b| self.cmd.binds[b].cmd));
+            let Some(mut tlist) = bound else {
                 self.custompline(
                     crate::pline::SUPPRESS_HISTORY,
                     &format!("Unknown command '{}'.", visctrl(key)),
                 );
+                self.ml.canned_queue.clear();
                 self.ml.repeat_queue.clear();
                 self.iflags.sanity_no_check = self.iflags.sanity_check;
                 self.context.move_ = false;
                 self.multi = 0;
                 return;
             };
-            let flags = EXTCMDLIST[tlist].flags;
+            let mut flags = EXTCMDLIST[tlist].flags;
             let res;
             if !self.can_do_extcmd(tlist) {
                 self.reset_cmd_vars(true);
@@ -445,14 +472,22 @@ impl Game {
                     if prefix_seen.is_none() {
                         self.ml.repeat_queue.clear();
                     }
-                    self.ml.repeat_queue.push(tlist);
+                    self.ml.repeat_queue.push_back(CmdqEntry::ExtCmd(tlist));
                 } else if name == "#" {
                     self.ml.repeat_queue.clear();
                 }
                 if flags & CMD_INSANE != 0 {
                     self.iflags.sanity_no_check = self.iflags.sanity_check;
                 }
+                self.ml.ext_tlist = None;
                 let r = self.run_extcmd(tlist);
+                if let Some(ext) = self.ml.ext_tlist.take() {
+                    // '#' says which command it ran, which goes first in
+                    // what ^A repeats.
+                    tlist = ext;
+                    flags = EXTCMDLIST[tlist].flags;
+                    self.ml.repeat_queue.push_front(CmdqEntry::ExtCmd(tlist));
+                }
                 if flags & PREFIXCMD != 0 {
                     // A prefix: mark it and read another command.
                     if r & ECMD_CANCEL != 0 {
@@ -620,6 +655,67 @@ impl Game {
         ECMD_OK
     }
 
+    /// The next entry of the queue commands come from: what is being
+    /// repeated, or canned commands.
+    /// C: cmd.c:cmdq_pop()
+    pub fn cmdq_pop(&mut self) -> Option<CmdqEntry> {
+        if self.ml.in_doagain {
+            self.ml.repeat_queue.pop_front()
+        } else {
+            self.ml.canned_queue.pop_front()
+        }
+    }
+
+    /// The `^A` command: repeats the last one.
+    /// C: cmd.c:do_repeat()
+    fn do_repeat(&mut self) -> i32 {
+        if self.ml.in_doagain {
+            return ECMD_OK;
+        }
+        if self.ml.repeat_queue.is_empty() {
+            self.norep("There is no command available to repeat.");
+            return ECMD_FAIL;
+        }
+        let copy = self.ml.repeat_queue.clone();
+        self.ml.in_doagain = true;
+        self.rhack(0);
+        self.ml.in_doagain = false;
+        self.ml.repeat_queue = copy;
+        self.iflags.menu_requested = false;
+        if self.context.move_ {
+            ECMD_TIME
+        } else {
+            ECMD_OK
+        }
+    }
+
+    /// The `#` command: runs a command by name.
+    /// C: cmd.c:doextcmd()
+    fn doextcmd(&mut self) -> i32 {
+        let name = self
+            .window
+            .get_ext_cmd()
+            .unwrap_or_else(|_| self.input_ended());
+        let Some(idx) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
+            return ECMD_OK;
+        };
+        if !self.can_do_extcmd(idx) {
+            return ECMD_OK;
+        }
+        let flags = EXTCMDLIST[idx].flags;
+        if self.iflags.menu_requested && flags & CMD_M_PREFIX == 0 {
+            let key = visctrl(self.cmd.cmd_from_func(func_of("reqmenu")));
+            self.pline(&format!(
+                "'{key}' prefix has no effect for the {} command.",
+                EXTCMDLIST[idx].name
+            ));
+            self.iflags.menu_requested = false;
+        }
+        self.ml.ext_tlist = Some(idx);
+        // C asks again after the help (#?), which is Phase 9.4.
+        self.run_extcmd(idx)
+    }
+
     /// The rush prefix.
     /// C: cmd.c:do_rush()
     fn do_rush(&mut self) -> i32 {
@@ -675,6 +771,8 @@ impl Game {
         }
         match name {
             "travel" => self.dotravel(),
+            "#" => self.doextcmd(),
+            "repeat" => self.do_repeat(),
             "down" => self.dodown(),
             "up" => self.doup(),
             "search" => self.dosearch(),

@@ -470,6 +470,13 @@ shows each feature it covers happening, on several seeds. For 7.1
 doors and passages, running along corridors, travel, the stairs both ways
 and back to a kept level, and reading engravings.
 
+What 7.1 leaves to later items, which the port panics at: traps and
+trap doors (Phase 9.1), water and ice (9.1), digging and cutting webs
+(9.1), confused or stunned movement (`confdir()`, with the potions that
+cause it in 7.4.2), falling down the stairs (`losehp()`, 7.5), and poison
+gas (7.5). The special-room and empty-shop entry messages are ported, but
+no replay reaches one yet: level 1 of 400 seeds has none.
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

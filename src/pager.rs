@@ -66,7 +66,7 @@ fn look_buf_is_ice(s: &str) -> bool {
 
 /// C `glyph_is_statue()`: a statue glyph, of either gender, on a pile
 /// or not.
-fn glyph_is_statue(glyph: i32) -> bool {
+pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
     let n = i32::from(NUMMONS);
     [
         GLYPH_STATUE_MALE_OFF,
@@ -95,12 +95,18 @@ impl Game {
         // C then adds the steed, hiding, a gas cloud, the ball and chain
         // and a trap the hero is in; a new hero has none of them.
         assert!(
-            self.visible_region_at(self.hero.position.x, self.hero.position.y)
-                .is_none()
-                && self.hero.utrap == 0,
-            "a hero in a cloud or a trap is not ported yet"
+            self.hero.utrap == 0 && !self.hero.uundetected,
+            "a hidden or trapped hero is not ported yet"
         );
-        format!("{race}{name} called {}", self.plname)
+        // C: mhidden_description()
+        let cloud = match self.visible_region_at(self.hero.position.x, self.hero.position.y) {
+            Some(r) if self.level.regions[r].glyph == crate::region::GLYPH_POISONCLOUD => {
+                ", in a cloud of poison gas"
+            }
+            Some(_) => ", in a cloud of vapor",
+            None => "",
+        };
+        format!("{race}{name} called {}{cloud}", self.plname)
     }
 
     /// Describes the object the map shows at (`x`, `y`).

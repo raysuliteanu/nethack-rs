@@ -658,6 +658,15 @@ impl Level {
         }
     }
 
+    /// [`Level::room_by_c_index`], to change.
+    pub(crate) fn room_by_c_index_mut(&mut self, index: usize) -> &mut Room {
+        if index >= SUBROOM_BASE {
+            &mut self.subrooms[index - SUBROOM_BASE]
+        } else {
+            &mut self.rooms[index]
+        }
+    }
+
     pub fn room_no(&self, reference: RoomRef) -> u8 {
         let index = match reference {
             RoomRef::Room(index) => index,

@@ -425,6 +425,21 @@ fix-up working.
 - **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
   back where C saves the current level.
 
+### UB-024: entering an empty shop compares pointers into one buffer
+
+- **Where:** `src/shk.c`, `u_entered_shop()`.
+- **Bug:** `in_rooms(u.ux, u.uy, SHOPBASE) != in_rooms(u.ux0, u.uy0,
+  SHOPBASE)` means to ask whether the hero's old and new spots are in
+  different shops, but `in_rooms()` returns a pointer into its one static
+  buffer. The pointers differ only when the two spots are in a different
+  number of shops, so moving from one shopkeeper-less shop straight into
+  another gives no message.
+- **Reproduction:** by reading the code.
+- **Symptom:** "This shop is deserted." can be missing.
+- **Fix:** copy the first result before the second call, and compare the
+  strings.
+- **Port:** bug-compatible: `Game::u_entered_shop()` compares the counts.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

@@ -118,6 +118,8 @@ move-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters \
         --require door-opens,door-resists,boulder-pushed,boulder-stuck,stairs-down,stairs-up,hidden-found,engraving-read,ran,run-turned,travelled \
         oracle/scripts/move
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
+        --require fought-nothing,extended-command oracle/scripts/commands
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/walk.keys 1 5
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/run.keys 1 2
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 6 7

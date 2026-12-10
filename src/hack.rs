@@ -87,36 +87,179 @@ impl Game {
     /// C: hack.c:check_special_room()
     pub fn check_special_room(&mut self, newlev: bool) {
         self.move_update(newlev);
+        // C: shk.c:u_left_shop(), which needs the shopkeeper.
         assert!(
-            room_chars(&self.hero.ushops0).is_empty(),
-            "u_left_shop() is not ported yet"
+            room_chars(&self.hero.ushops0).is_empty() || self.level.monlist.is_none(),
+            "u_left_shop() is Phase 8.6"
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            !(self.level.has_town
-                && !self.context.achieveo.minetn_reached
-                && self.topology.in_mines(self.hero.level)
-                && self.level.in_town(crate::level::Coord { x: ux, y: uy })),
-            "record_achievement() is not ported yet"
-        );
+        if self.level.has_town
+            && !self.context.achieveo.minetn_reached
+            && self.topology.in_mines(self.hero.level)
+            && self.level.in_town(crate::level::Coord { x: ux, y: uy })
+        {
+            const ACH_TOWN: i8 = 16;
+            self.record_achievement(ACH_TOWN);
+            self.context.achieveo.minetn_reached = true;
+        }
         let entered = self.hero.uentered;
         if room_chars(&entered).is_empty() && room_chars(&self.hero.ushops_entered).is_empty() {
             return;
         }
-        assert!(
-            room_chars(&self.hero.ushops_entered).is_empty(),
-            "u_entered_shop() is not ported yet"
-        );
+        if !room_chars(&self.hero.ushops_entered).is_empty() {
+            self.u_entered_shop();
+        }
         for &c in room_chars(&entered) {
-            let kind = self
-                .level
-                .room_by_c_index(usize::from(c - ROOM_OFFSET))
-                .map(|room| room.kind);
+            let roomno = usize::from(c - ROOM_OFFSET);
+            let Some(rt) = self.level.room_by_c_index(roomno).map(|room| room.kind) else {
+                continue;
+            };
+            // C's room_discovered() is for the overview, which the port
+            // does not keep.
+            match rt {
+                RoomKind::Zoo => self.pline("Welcome to David's treasure zoo!"),
+                RoomKind::Swamp => {
+                    let msg = if self.blind() {
+                        "It feels rather humid down here."
+                    } else {
+                        "It looks rather muddy down here."
+                    };
+                    self.pline(msg);
+                }
+                RoomKind::Court => {
+                    // Samuel's quest home has a throne room with none.
+                    let throne = if self.furniture_present(Terrain::Throne, roomno) {
+                        " throne"
+                    } else {
+                        ""
+                    };
+                    self.you(&format!("enter an opulent{throne} room!"));
+                }
+                RoomKind::Leprehall => self.you("enter a leprechaun hall!"),
+                RoomKind::Morgue => {
+                    let now = crate::calendar::LocalTime::from_epoch(self.now);
+                    if crate::calendar::midnight(&now) {
+                        let run = self.u_locomotion("Run");
+                        self.pline(&format!("{run} away!  {run} away!"));
+                    } else {
+                        self.you("have an uncanny feeling...");
+                    }
+                }
+                RoomKind::Beehive => self.you("enter a giant beehive!"),
+                RoomKind::Cocknest => self.you("enter a disgusting nest!"),
+                RoomKind::Anthole => self.you("enter an anthole!"),
+                RoomKind::Barracks => {
+                    assert!(self.level.monlist.is_none(), "monstinroom() is Phase 8");
+                    self.you("enter an abandoned barracks.");
+                }
+                RoomKind::Delphi => assert!(
+                    self.level.monlist.is_none(),
+                    "the Oracle's welcome is Phase 8"
+                ),
+                RoomKind::Temple => {
+                    self.intemple();
+                    continue;
+                }
+                // Vaults stay vaults, and the rest say nothing.
+                _ => continue,
+            }
+            // A special room is announced only once.
+            self.level.room_by_c_index_mut(roomno).kind = RoomKind::Ordinary;
+            if self.search_special(Some(rt)).is_none() {
+                match rt {
+                    RoomKind::Court => self.level.has_court = false,
+                    RoomKind::Swamp => self.level.has_swamp = false,
+                    RoomKind::Morgue => self.level.has_morgue = false,
+                    RoomKind::Zoo => self.level.has_zoo = false,
+                    RoomKind::Barracks => self.level.has_barracks = false,
+                    RoomKind::Beehive => self.level.has_beehive = false,
+                    _ => {}
+                }
+            }
             assert!(
-                matches!(kind, Some(RoomKind::Ordinary | RoomKind::Themed)),
-                "entering a special room is not ported yet"
+                self.level.monlist.is_none(),
+                "waking a special room's monsters is Phase 8"
             );
         }
+    }
+
+    /// Entering a shop: with no shopkeeper, it says so.
+    /// C: shk.c:u_entered_shop()
+    /// C: shk.c:deserted_shop()
+    fn u_entered_shop(&mut self) {
+        assert!(self.level.monlist.is_none(), "shopkeepers are Phase 8.6");
+        let enter = self.hero.ushops_entered[0];
+        if !room_chars(&self.ml.empty_shops).contains(&enter) {
+            // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
+            // with C, which compares the pointers in_rooms() returns into
+            // its static buffer, so only the number of shops counts.
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            let shops = |x, y| self.level.in_rooms(x, y, Some(RoomKind::Shop)).len();
+            if shops(ux, uy) != shops(self.hero.ux0, self.hero.uy0) {
+                let seems = if self.blind() && !self.blind_telepat() {
+                    ("seems to be", "untended")
+                } else {
+                    ("is", "deserted")
+                };
+                self.pline(&format!("This shop {} {}.", seems.0, seems.1));
+            }
+        }
+        self.ml.empty_shops = self.hero.ushops;
+        self.hero.ushops[0] = 0;
+    }
+
+    /// Entering a temple: with no priest, it feels eerie.
+    /// C: priest.c:intemple()
+    fn intemple(&mut self) {
+        let already = room_chars(&self.hero.urooms0).iter().any(|&c| {
+            self.level
+                .room_by_c_index(usize::from(c - ROOM_OFFSET))
+                .is_some_and(|r| r.kind == RoomKind::Temple)
+        });
+        if already {
+            return;
+        }
+        assert!(self.level.monlist.is_none(), "priests are Phase 8.6");
+        match self.rng.rn2(4) {
+            0 => self.you("have an eerie feeling..."),
+            1 => self.you_feel("like you are being watched."),
+            2 => {
+                assert!(!self.upolyd(), "body_part() is Phase 9.3");
+                self.pline("A shiver runs down your spine.");
+            }
+            _ => {}
+        }
+        if self.rng.rn2(5) == 0 {
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            let ghost = self.makemon(
+                Some(crate::tables::ids::PM_GHOST),
+                ux,
+                uy,
+                crate::tables::ids::MM_NOMSG,
+            );
+            assert!(ghost.is_none(), "a temple's ghost is Phase 8");
+        }
+    }
+
+    /// Whether room `roomno` has terrain `furniture`.
+    /// C: hack.c:furniture_present()
+    fn furniture_present(&self, furniture: Terrain, roomno: usize) -> bool {
+        let Some(room) = self.level.room_by_c_index(roomno) else {
+            return false;
+        };
+        (room.ly..=room.hy).any(|y| {
+            (room.lx..=room.hx).any(|x| {
+                self.terrain_at(x, y) == furniture
+                    && (!room.irregular
+                        || self
+                            .level
+                            .cell(crate::level::Coord { x, y })
+                            .is_ok_and(|c| {
+                                !c.edge
+                                    && usize::from(c.room_no) == roomno + usize::from(ROOM_OFFSET)
+                            }))
+            })
+        })
     }
 
     /// The hero's load level, from `UNENCUMBERED` to `OVERLOADED`, with
@@ -289,7 +432,7 @@ impl Game {
             self.ml.multi_reason = None;
         }
         self.end_running(true);
-        // C: cmdq_clear(CQ_CANNED), which nothing ported fills.
+        self.ml.canned_queue.clear();
     }
 
     /// The hero can move again, with message `msg_override` or the
@@ -913,7 +1056,9 @@ impl Game {
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
         if !crate::teleport::isok(x, y) {
-            assert!(!self.context.forcefight, "the F prefix is not ported yet");
+            if self.context.forcefight {
+                return self.domove_fight_empty(x, y);
+            }
             if self.flags.mention_walls {
                 let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
                 let (ux, uy) = (self.hero.position.x, self.hero.position.y);
@@ -988,16 +1133,21 @@ impl Game {
             .cell(crate::level::Coord { x, y })
             .expect("on the map")
             .terrain;
-        let glyph = self.glyph_at(x, y);
-
-        // C: domove_fight_ironbars() and domove_fight_web() need the F
-        // prefix.
-        assert!(!self.context.forcefight, "the F prefix is not ported yet");
-        // C: domove_fight_empty() for a remembered 'I'.
-        assert!(
-            !(crate::display::glyph_is_invisible(glyph) && !self.context.nopick),
-            "fighting a remembered invisible monster is Phase 8.3"
-        );
+        if self.context.forcefight {
+            // C: domove_fight_ironbars() and domove_fight_web()
+            assert!(
+                !(tmpr == Terrain::IronBars && self.uworn.uwep.is_some()),
+                "fighting iron bars is Phase 9.2"
+            );
+            let web = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
+                let trap = &self.level.traps[t];
+                trap.seen && i32::from(trap.ttyp) == crate::tables::ids::WEB
+            });
+            assert!(!web, "cutting webs is Phase 9.1");
+        }
+        if self.domove_fight_empty(x, y) {
+            return;
+        }
         self.unmap_invisible(x, y);
         // C: stucksteed()
         assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
@@ -1098,9 +1248,26 @@ impl Game {
             && !self.confusion()
             && !self.hallucination()
             && reckless
-            && self.visible_region_at(x, y).is_some()
+            && let Some(newreg) = self.visible_region_at(x, y)
+            // From one cloud into another, only a poisonous one matters.
+            && self
+                .visible_region_at(self.hero.position.x, self.hero.position.y)
+                .is_none_or(|oldreg| self.reg_damg(newreg) > 0 && self.reg_damg(oldreg) == 0)
         {
-            panic!("confirming a step into a gas cloud is Phase 7.2");
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+            if self.test_move(ux, uy, dx, dy, TEST_MOVE) {
+                let prompt = format!(
+                    "{} into that {} cloud?",
+                    self.u_locomotion("Step"),
+                    self.cloud_kind(newreg)
+                );
+                if !self.paranoid_query(&prompt) {
+                    self.nomul(0);
+                    self.context.move_ = false;
+                    return true;
+                }
+            }
         }
         if !self.stunned()
             && !self.confusion()
@@ -2169,5 +2336,108 @@ impl Game {
         self.hero.tx = tx;
         self.hero.ty = ty;
         ret
+    }
+}
+
+impl Game {
+    /// Asks a question that `paranoid_confirm:confirm` (off by default)
+    /// makes the player answer in full.
+    /// C: cmd.c:paranoid_query()
+    /// C: cmd.c:paranoid_ynq()
+    pub fn paranoid_query(&mut self, prompt: &str) -> bool {
+        const PARANOID_CONFIRM: u32 = 0x0001;
+        assert!(
+            self.flags.paranoia_bits & PARANOID_CONFIRM == 0,
+            "paranoid_confirm:confirm is Phase 11.2"
+        );
+        // C: y_n()
+        self.yn_function(prompt, "yn", b'n', true) == b'y'
+    }
+}
+
+impl Game {
+    /// Attacks (`x`, `y`) where no monster is: with the `F` prefix, or
+    /// moving onto a remembered unseen monster. False if neither applies.
+    /// C: hack.c:domove_fight_empty()
+    fn domove_fight_empty(&mut self, x: i16, y: i16) -> bool {
+        use crate::tables::ids::{BOULDER, STATUE};
+        let off_edge = !crate::teleport::isok(x, y);
+        let glyph = if off_edge {
+            crate::display::GLYPH_UNEXPLORED
+        } else {
+            self.glyph_at(x, y)
+        };
+        let invisible = crate::display::glyph_is_invisible(glyph);
+        let remembered = !off_edge && invisible && self.m_at(x, y).is_none();
+        if !self.context.forcefight && !(remembered && !self.context.nopick) {
+            return false;
+        }
+        assert!(!self.upolyd(), "exploding hero forms are Phase 9.3");
+        let mut boulder = None;
+        let solid;
+        let target;
+        if off_edge {
+            solid = true;
+            target = "an unknown obstacle".to_owned();
+        } else {
+            solid = !self.accessible(x, y) || self.terrain_at(x, y).is_furniture();
+            let at = |g: &Self, otyp: i16| {
+                let head = g.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+                g.objs
+                    .nexthere_chain(head)
+                    .into_iter()
+                    .find(|&o| g.objs.get(o).otyp == otyp)
+            };
+            assert!(!self.underwater(), "fighting underwater is Phase 9.1");
+            boulder = at(self, BOULDER);
+            if crate::pager::glyph_is_statue(glyph) {
+                boulder = at(self, STATUE);
+            }
+            assert!(
+                !(self.context.forcefight
+                    && self.uworn.uwep.is_some_and(|w| {
+                        let otyp = self.objs.get(w).otyp;
+                        otyp == crate::tables::ids::PICK_AXE
+                            || otyp == crate::tables::ids::DWARVISH_MATTOCK
+                            || otyp == crate::tables::ids::AXE
+                            || otyp == crate::tables::ids::BATTLE_AXE
+                    })
+                    && (solid || boulder.is_some())),
+                "digging with F (use_pick_axe2()) is Phase 9.1"
+            );
+            // The spot is about to be known empty: forget an 'I' there.
+            self.unmap_object(x, y);
+            if let Some(b) = boulder {
+                self.map_object(b, true);
+            }
+            self.newsym(x, y);
+            let typ = self.terrain_at(x, y);
+            target = if let Some(b) = boulder {
+                self.ansimpleoname(b)
+            } else if solid {
+                if self.level.seenv(crate::level::Coord { x, y }) != 0
+                    || typ <= Terrain::DrawbridgeWall
+                    || matches!(typ, Terrain::SecretDoor | Terrain::SecretCorridor)
+                {
+                    let sym = crate::display::glyph_to_cmap(self.back_to_glyph(x, y));
+                    let name = crate::tables::DEFSYMS[sym as usize]
+                        .explanation
+                        .unwrap_or_default();
+                    self.the(name)
+                } else {
+                    "an unknown obstacle".to_owned()
+                }
+            } else {
+                "thin air".to_owned()
+            };
+        }
+        let how = if boulder.is_some() || solid {
+            "harmlessly "
+        } else {
+            ""
+        };
+        self.you(&format!("{how}attack {target}."));
+        self.nomul(0);
+        true
     }
 }

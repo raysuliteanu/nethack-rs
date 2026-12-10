@@ -239,11 +239,11 @@ impl Game {
     }
 
     /// Asks `query` with single-key answers `resp` (default `def`): the
-    /// answer, or ESC. C first takes a queued key with `addcmdq` (Phase
-    /// 7.1) and can ask through a menu with the `query_menu` option (off
+    /// answer, or ESC. With `addcmdq`, a queued key answers, and the
+    /// answer is kept for `^A`. C can ask through a menu with the `query_menu` option (off
     /// by default); the dumplog keeps the question and answer.
     /// C: cmd.c:yn_function()
-    pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, _addcmdq: bool) -> u8 {
+    pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, addcmdq: bool) -> u8 {
         self.iflags.last_msg = crate::pline::PLNMSG_UNKNOWN;
         let idx = self.pline_state.saved_pline_index;
         let query = if query.len() >= QBUFSZ {
@@ -256,10 +256,26 @@ impl Game {
             !self.iflags.query_menu,
             "the query_menu option is not ported yet"
         );
-        let mut res = self
-            .window
-            .yn_function(&query, resp, def)
-            .unwrap_or_else(|_| self.input_ended());
+        let queued = if addcmdq { self.cmdq_pop() } else { None };
+        let mut res = match queued {
+            Some(crate::cmd::CmdqEntry::Key(key)) => key,
+            None | Some(crate::cmd::CmdqEntry::UserInput) => {
+                let res = self
+                    .window
+                    .yn_function(&query, resp, def)
+                    .unwrap_or_else(|_| self.input_ended());
+                if addcmdq {
+                    self.ml
+                        .repeat_queue
+                        .push_back(crate::cmd::CmdqEntry::Key(res));
+                }
+                res
+            }
+            Some(_) => {
+                self.ml.canned_queue.clear();
+                0x1b
+            }
+        };
         if idx == self.pline_state.saved_pline_index {
             let s = format!("{query} {}", key2txt(res));
             self.dumplogmsg(&s);

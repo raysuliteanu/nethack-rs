@@ -32,6 +32,8 @@ MESSAGES = {
     "stairs-up": r"You climb up the stairs",
     "hidden-found": r"You find a hidden",
     "engraving-read": r'You read: \\"',
+    "fought-nothing": r"attack thin air|You harmlessly attack",
+    "extended-command": r'"event":"shim_get_ext_cmd"',
     "objects-seen": r"You see here|Things that are here",
 }
 

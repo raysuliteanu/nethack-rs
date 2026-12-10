@@ -90,6 +90,17 @@ impl Region {
     }
 }
 
+impl Region {
+    /// The map spots inside, column by column.
+    fn spots(&self) -> Vec<(i16, i16)> {
+        let b = self.bounding_box;
+        (b.lx..=b.hx)
+            .flat_map(|x| (b.ly..=b.hy).map(move |y| (x, y)))
+            .filter(|&(x, y)| self.contains(x, y))
+            .collect()
+    }
+}
+
 impl Default for Region {
     fn default() -> Self {
         Self::new()
@@ -99,16 +110,30 @@ impl Default for Region {
 impl Game {
     /// Adds `region` to the level, with the monsters inside it.
     ///
-    /// C also blocks vision through a visible region and redraws it; the
-    /// port has no vision state yet, and redrawing is display only.
+    /// A visible one blocks sight.
     /// C: region.c:add_region()
     /// C: region.c:add_mon_to_reg()
     /// C: region.c:mon_in_region()
     pub fn add_region(&mut self, mut region: Region) {
         let b = region.bounding_box;
+        let visible = region.visible;
+        // The region is on the level before it is drawn.
+        self.level.regions.push(region.clone());
         for x in b.lx..=b.hx {
             for y in b.ly..=b.hy {
-                if !crate::teleport::isok(x, y) || !region.contains(x, y) {
+                if !crate::teleport::isok(x, y) {
+                    continue;
+                }
+                let inside = region.contains(x, y);
+                if visible {
+                    if inside {
+                        self.block_point(x, y);
+                    }
+                    if self.vision.cansee(x, y) {
+                        self.newsym(x, y);
+                    }
+                }
+                if !inside {
                     continue;
                 }
                 if let Some(mon) = self.level.mon_at[x as usize * crate::level::ROWNO + y as usize]
@@ -127,7 +152,7 @@ impl Game {
         } else {
             region.player_flags &= !REG_HERO_INSIDE;
         }
-        self.level.regions.push(region);
+        *self.level.regions.last_mut().expect("just added") = region;
     }
 
     /// Whether the hero is in a gas cloud.
@@ -193,24 +218,137 @@ impl Game {
     /// effect affect the hero and monsters inside.
     /// C: region.c:run_regions()
     pub fn run_regions(&mut self) {
+        // C gg.gas_cloud_diss_within, gg.gas_cloud_diss_seen.
+        let mut diss_within = false;
+        let mut diss_seen = 0;
         // End of life, done backward because the list changes.
         for i in (0..self.level.regions.len()).rev() {
-            if self.level.regions[i].ttl == 0 {
-                assert!(
-                    self.level.regions[i].expire_f == NO_CALLBACK,
-                    "a gas cloud's expiry is Phase 7.2"
-                );
-                panic!("remove_region() is Phase 7.2");
+            if self.level.regions[i].ttl == 0
+                && (self.level.regions[i].expire_f == NO_CALLBACK
+                    || self.expire_gas_cloud(i, &mut diss_within, &mut diss_seen))
+            {
+                self.remove_region(i);
             }
         }
-        for region in &mut self.level.regions {
+        for i in 0..self.level.regions.len() {
+            let region = &mut self.level.regions[i];
             if region.ttl > 0 {
                 region.ttl -= 1;
             }
-            assert!(
-                region.inside_f == NO_CALLBACK,
-                "a gas cloud's effects are Phase 7.2"
-            );
+            if region.inside_f != NO_CALLBACK {
+                assert!(
+                    region.monsters.is_empty(),
+                    "monsters in gas clouds are Phase 8"
+                );
+                if region.player_flags & REG_HERO_INSIDE != 0 {
+                    self.hero_inside_gas_cloud(i);
+                }
+            }
         }
+        if diss_within {
+            self.pline_the("gas cloud around you dissipates.");
+            // Normally no more dissipation shows from within.
+            if self.hero.xray_range <= 1 {
+                diss_seen = 0;
+            }
+        }
+        if diss_seen != 0 {
+            let (some, s) = if diss_seen == 1 {
+                ("a", "")
+            } else {
+                ("some", "s")
+            };
+            self.you_see(&format!("{some} gas cloud{s} dissipate."));
+        }
+    }
+
+    /// Gas cloud `reg` runs out: a thick one thins and stays a while.
+    /// True if it is gone.
+    /// C: region.c:expire_gas_cloud()
+    fn expire_gas_cloud(&mut self, reg: usize, within: &mut bool, seen: &mut i32) -> bool {
+        let region = &mut self.level.regions[reg];
+        if region.arg >= 5 {
+            region.arg /= 2;
+            region.ttl = 2;
+            return false;
+        }
+        let spots = region.spots();
+        // All its spots stop blocking sight before any is looked at.
+        for &(x, y) in &spots {
+            if self.does_block(x, y) == 0 {
+                self.unblock_point(x, y);
+            }
+        }
+        if !self.blind() && !self.hero.uswallow {
+            for &(x, y) in &spots {
+                if self.u_at(x, y) {
+                    *within = true;
+                } else if self.vision.cansee(x, y) {
+                    *seen += 1;
+                }
+            }
+        }
+        true
+    }
+
+    /// Takes region `reg` off the level.
+    /// C: region.c:remove_region()
+    pub fn remove_region(&mut self, reg: usize) {
+        let region = self.level.regions.swap_remove(reg);
+        if !region.visible {
+            return;
+        }
+        let spots = region.spots();
+        let uinwater = std::mem::take(&mut self.hero.uinwater);
+        for &(x, y) in &spots {
+            if crate::teleport::isok(x, y) && self.does_block(x, y) == 0 {
+                self.unblock_point(x, y);
+            }
+        }
+        self.hero.uinwater = uinwater;
+        if !self.blind() {
+            for &(x, y) in &spots {
+                if crate::teleport::isok(x, y) && self.vision.cansee(x, y) {
+                    self.newsym(x, y);
+                }
+            }
+        }
+    }
+
+    /// What being inside gas cloud `reg` does to the hero each turn.
+    /// C: region.c:inside_gas_cloud(), for the hero.
+    fn hero_inside_gas_cloud(&mut self, reg: usize) {
+        let region = &mut self.level.regions[reg];
+        // Fog clouds maintain gas clouds.
+        if region.ttl < 20 && self.hero.umonnum == crate::tables::ids::PM_FOG_CLOUD {
+            region.ttl += 5;
+        }
+        assert!(region.arg < 1, "poison gas is not ported yet");
+    }
+
+    /// The damage region `reg` does each turn.
+    /// C: region.c:reg_damg()
+    pub fn reg_damg(&self, reg: usize) -> i32 {
+        let region = &self.level.regions[reg];
+        if !region.visible || region.ttl == -2 {
+            0
+        } else {
+            region.arg
+        }
+    }
+
+    /// What visible region `reg` is a cloud of.
+    pub(crate) fn cloud_kind(&self, reg: usize) -> &'static str {
+        if self.reg_damg(reg) > 0 {
+            "poison gas"
+        } else {
+            "vapor"
+        }
+    }
+
+    /// Whether the level has any visible region.
+    /// C: region.c:any_visible_region()
+    pub fn any_visible_region(&self) -> bool {
+        self.level.regions.iter().any(|r| r.visible && r.ttl != -2)
     }
 }
