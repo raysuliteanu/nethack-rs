@@ -90,7 +90,7 @@ impl Game {
 
     /// Whether a hand is free to use.
     /// C: engrave.c:freehand()
-    fn freehand(&mut self) -> bool {
+    pub(crate) fn freehand(&mut self) -> bool {
         match self.uworn.uwep {
             None => true,
             Some(uwep) => {

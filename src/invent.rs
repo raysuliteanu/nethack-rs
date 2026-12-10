@@ -1957,6 +1957,78 @@ impl Game {
         self.obfree(obj, None);
     }
 
+    /// Uses up one of carried `obj`.
+    /// C: invent.c:useup()
+    pub fn useup(&mut self, obj: ObjectId) {
+        if self.objs.get(obj).quan > 1 {
+            let o = self.objs.get_mut(obj);
+            o.in_use = false;
+            o.quan -= 1;
+            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+            self.update_inventory();
+        } else {
+            self.useupall(obj);
+        }
+    }
+
+    /// Adds free `obj` to the inventory, or drops it, saying `drop_msg`,
+    /// if the hero cannot hold it. Says `hold_msg` with its name if held.
+    /// C: invent.c:hold_another_object()
+    pub fn hold_another_object(
+        &mut self,
+        obj: ObjectId,
+        drop_msg: Option<&str>,
+        hold_msg: Option<&str>,
+    ) -> Option<ObjectId> {
+        if !self.blind() {
+            self.observe_object(obj);
+        }
+        let o = self.objs.get(obj);
+        assert!(o.oartifact == 0, "touch_artifact() is Phase 9.3");
+        let mut obj = obj;
+        let mut drop = false;
+        if self.fumbling() {
+            self.objs.get_mut(obj).nomerge = true;
+            obj = self.addinv_core0(obj);
+            drop = true;
+        } else {
+            let oquan = o.quan;
+            let prev = self.near_capacity().max(self.flags.pickup_burden);
+            obj = self.addinv_core0(obj);
+            let o = self.objs.get(obj);
+            let stuck = o.otyp == LOADSTONE && o.cursed;
+            if self.inv_cnt(false) > 52 || (!stuck && self.near_capacity() > prev) {
+                if self.objs.get(obj).quan > oquan {
+                    obj = self.splitobj(obj, oquan);
+                }
+                drop = true;
+            } else {
+                assert!(
+                    !self.flags.autoquiver,
+                    "the autoquiver option is Phase 11.2"
+                );
+                if hold_msg.is_some() || drop_msg.is_some() {
+                    self.prinv(hold_msg.unwrap_or(""), obj, oquan);
+                }
+                self.update_inventory();
+                self.encumber_msg();
+            }
+        }
+        if !drop {
+            return Some(obj);
+        }
+        if let Some(msg) = drop_msg {
+            self.pline(msg);
+        }
+        self.objs.get_mut(obj).nomerge = false;
+        assert!(
+            self.can_reach_floor(true),
+            "dropping out of reach of the floor is Phase 7.4"
+        );
+        self.dropx(obj);
+        None
+    }
+
     /// Takes `obj` out of the inventory.
     /// C: invent.c:freeinv()
     /// C: invent.c:freeinv_core()

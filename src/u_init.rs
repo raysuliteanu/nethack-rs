@@ -1547,6 +1547,16 @@ impl Game {
     /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
     pub fn addinv(&mut self, obj: ObjectId) -> ObjectId {
+        let obj = self.addinv_core0(obj);
+        self.update_inventory();
+        obj
+    }
+
+    /// [`Game::addinv`] without showing the inventory, as C's
+    /// `update_perm_invent` asks. C can also put `obj` back before
+    /// another object, for a thrown weapon that returns (Phase 8).
+    /// C: invent.c:addinv_core0()
+    pub(crate) fn addinv_core0(&mut self, obj: ObjectId) -> ObjectId {
         let o = self.objs.get_mut(obj);
         assert!(o.where_ == OBJ_FREE, "addinv: obj not free");
         assert!(
@@ -1606,7 +1616,6 @@ impl Game {
         self.objs.get_mut(obj).pickup_prev = true;
         self.addinv_core2(obj);
         self.carry_obj_effects(obj);
-        self.update_inventory();
         obj
     }
 

@@ -114,6 +114,29 @@ impl Game {
         }
     }
 
+    /// The `@` command: turns autopickup on or off.
+    /// C: options.c:dotogglepickup()
+    /// C: options.c:oc_to_str()
+    pub fn dotogglepickup(&mut self) -> i32 {
+        self.flags.pickup = !self.flags.pickup;
+        if self.flags.pickup {
+            let types: String = self
+                .flags
+                .pickup_types
+                .iter()
+                .take_while(|&&c| c != 0)
+                .map(|&c| char::from(DEF_OC_SYMS[c as usize].sym as u8))
+                .collect();
+            let types = if types.is_empty() { "all" } else { &types };
+            // C adds that there are exceptions, set by options (11.2).
+            let line = format!("Autopickup: ON, for {types} objects.");
+            self.pline(&line);
+        } else {
+            self.pline("Autopickup: OFF.");
+        }
+        ECMD_OK
+    }
+
     /// Whether the hero can pick things up here, saying why not.
     /// C: hack.c:pickup_checks()
     fn pickup_checks(&mut self) -> bool {

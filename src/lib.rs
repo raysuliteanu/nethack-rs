@@ -74,6 +74,7 @@ pub mod window;
 pub mod windows;
 pub mod worm;
 pub mod worn;
+pub mod zap;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
 pub type Coordxy = i16;

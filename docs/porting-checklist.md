@@ -137,9 +137,9 @@ the linked phase before starting an item.
 
 - [x] 7.1 Loop and movement (`allmain.c`, `cmd.c`, `hack.c`, `do.c`)
 - [ ] 7.2 Time (`timeout.c`, `light.c`, `region.c`, `track.c`) (in progress: main)
-- [ ] 7.3 Inventory and objects (`invent.c`, `pickup.c`, `do_name.c`, `engrave.c`)
+- [x] 7.3 Inventory and objects (`invent.c`, `pickup.c`, `do_name.c`, `engrave.c`)
 - [ ] 7.4 Using items
-  - [ ] 7.4.1 `do_wear.c`, `wield.c`, `worn.c`
+  - [ ] 7.4.1 `do_wear.c`, `wield.c`, `worn.c` (in progress: main)
   - [ ] 7.4.2 `eat.c`, `potion.c`
   - [ ] 7.4.3 `read.c`, `write.c`, `spell.c`
   - [ ] 7.4.4 `zap.c` (hero side)

@@ -470,6 +470,13 @@ shows each feature it covers happening, on several seeds. For 7.1
 doors and passages, running along corridors, travel, the stairs both ways
 and back to a kept level, and reading engravings.
 
+What 7.3 leaves to later items: naming monsters (`x_monnam()` and the
+rest of `do_name.c`), whose first user is Phase 8; `choose_classes_menu()`,
+which only the options menu calls (11.2); `identify_pack()`, with the
+scroll that calls it (7.4.3); shops' part of picking up, dropping and
+containers (8.6); trapped and locked containers (9.1); a bag of holding
+exploding (8.3); and the `menustyle` option's other styles (11.2).
+
 What 7.1 leaves to later items, which the port panics at: traps and
 trap doors (Phase 9.1), water and ice (9.1), digging and cutting webs
 (9.1), confused or stunned movement (`confdir()`, with the potions that

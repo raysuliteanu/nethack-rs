@@ -798,6 +798,8 @@ impl Game {
             "seetools" => self.doprtool(),
             "seeweapon" => self.doprwep(),
             "seeall" => self.doprinuse(),
+            "engrave" => self.doengrave(),
+            "autopickup" => self.dotogglepickup(),
             "pickup" => self.dopickup(),
             "drop" => self.dodrop(),
             "droptype" => self.doddrop(),

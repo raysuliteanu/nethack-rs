@@ -656,6 +656,7 @@ impl Game {
         let res = match occupation.func {
             OccFn::Search => self.dosearch(),
             OccFn::Wait => self.donull(),
+            OccFn::Engrave => self.engrave(),
         };
         if !occupation.timed {
             return res;
@@ -718,6 +719,8 @@ pub struct Occupation {
 pub enum OccFn {
     /// C `dosearch()`.
     Search,
+    /// C `engrave()`.
+    Engrave,
     /// C `donull()`.
     Wait,
 }
@@ -790,6 +793,8 @@ pub struct LoopState {
     /// C `inuse_headers[4]` when changed: what accessories are called in
     /// a list of things in use.
     pub inuse_label: Option<&'static str>,
+    /// The stylus of `context.engraving` is C's `&hands_obj`.
+    pub engraving_by_hand: bool,
     /// C `ga.A_first_hint`.
     pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.
