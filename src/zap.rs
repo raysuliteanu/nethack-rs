@@ -51,10 +51,4 @@ impl Game {
         let otyp = self.objs.get(obj).otyp;
         panic!("zapping object type {otyp} is Phase 7.4.4");
     }
-
-    /// Blows up cursed wand `obj`.
-    /// C: read.c:wand_explode()
-    pub fn wand_explode(&mut self, _obj: ObjectId, _chg: i32) {
-        panic!("a wand exploding is Phase 7.4.4");
-    }
 }

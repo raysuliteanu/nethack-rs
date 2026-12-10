@@ -68,7 +68,7 @@ pub const NO_SPELL: i16 = 0;
 /// C `MAXSPELL`: the number of spells a hero can know.
 pub const MAXSPELL: usize = (LAST_SPELL - FIRST_SPELL + 1) as usize;
 /// C `KEEN` (`spell.c`): how long a freshly learned spell is remembered.
-const KEEN: i32 = 20000;
+pub const KEEN: i32 = 20000;
 
 /// One remembered spell; the original C type is `struct spell`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1277,7 +1277,7 @@ impl Game {
     }
 
     /// C: spell.c:spell_skilltype()
-    fn spell_skilltype(&self, booktype: i16) -> i8 {
+    pub(crate) fn spell_skilltype(&self, booktype: i16) -> i8 {
         self.objects.classes[booktype as usize].subtyp
     }
 

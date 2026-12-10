@@ -141,8 +141,8 @@ the linked phase before starting an item.
 - [ ] 7.4 Using items
   - [x] 7.4.1 `do_wear.c`, `wield.c`, `worn.c`
   - [x] 7.4.2 `eat.c`, `potion.c`
-  - [ ] 7.4.3 `read.c`, `write.c`, `spell.c` (in progress: main)
-  - [ ] 7.4.4 `zap.c` (hero side)
+  - [x] 7.4.3 `read.c`, `write.c`, `spell.c`
+  - [ ] 7.4.4 `zap.c` (hero side) (in progress: main)
   - [ ] 7.4.5 `apply.c`, `weapon.c`
 - [ ] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
 - [ ] 7.exit Monster-free replay scenarios pass for each milestone
@@ -156,6 +156,8 @@ the linked phase before starting an item.
 - [ ] 8.5 Pets: `dog.c`, `dogmove.c`
 - [ ] 8.6 Special monsters: `shk.c`, `priest.c`, `vault.c`, `minion.c`, `wizard.c`, `worm.c`, `were.c`, `mplayer.c`
 - [ ] 8.7 Generation over time
+- [ ] 8.8 Replays that eat monsters: the powers and other effects ported
+  in 7.4.2 that no monster-free replay reaches
 - [ ] 8.exit Long replays match for 200 seeds × every role
 
 ## [Phase 9: Everything else in the game](porting-plan.md#phase-9-everything-else-in-the-game)

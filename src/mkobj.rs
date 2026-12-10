@@ -1313,6 +1313,7 @@ impl Game {
             return;
         }
         let o = self.obj_mut(obj);
+        let already_cursed = o.cursed;
         o.blessed = false;
         o.cursed = true;
         if self.uworn.uwep == Some(obj) && self.bimanual(obj) {
@@ -1330,7 +1331,9 @@ impl Game {
         {
             self.attach_fig_transform_timeout(obj);
         }
-        // C's book_cursed() interrupts reading it (Phase 7.4.3).
+        if !already_cursed && self.obj(obj).oclass == SPBOOK_CLASS {
+            self.book_cursed(obj);
+        }
     }
 
     /// C: mkobj.c:unbless()
@@ -1662,7 +1665,7 @@ impl Game {
                 self.extract_nobj(obj, &mut head);
                 self.billobjs = head;
             }
-            OBJ_INVENT => panic!("freeinv() is not ported yet"),
+            OBJ_INVENT => self.freeinv(obj),
             where_ => panic!("obj_extract_self, where={where_}"),
         }
     }

@@ -188,6 +188,8 @@ pub struct Hero {
     pub utotype: i32,
     /// C `u.uinvault`: turns spent in a vault.
     pub uinvault: i32,
+    /// C `u.umconf`: how often the hero's touch will confuse monsters.
+    pub umconf: u32,
     /// C `u.usick_type`: `SICK_*` bits.
     pub usick_type: u32,
     /// C `u.uedibility`: blessed food detection smells out bad food.

@@ -4213,12 +4213,15 @@ const DONAME_WITH_PRICE: u32 = 1;
 const DONAME_VAGUE_QUAN: u32 = 2;
 
 /// C `MV_KNOWS_EGG` (`monst.h`): the hero recognizes this monster's eggs.
-const MV_KNOWS_EGG: u8 = 0x08;
+pub const MV_KNOWS_EGG: u8 = 0x08;
 
 /// C `HAND` (`hack.h` body parts).
+pub const EYE: usize = 1;
+pub const FACE: usize = 2;
 pub const FINGER: usize = 3;
 pub const HEAD: usize = 8;
 pub const LEG: usize = 9;
 pub const FOOT: usize = 5;
 pub const HAND: usize = 6;
 pub const NECK: usize = 11;
+pub const LUNG: usize = 16;

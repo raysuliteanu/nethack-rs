@@ -488,6 +488,18 @@ things and enlightenment (9.4); monsters out of bottles and eggs, and waking
 monsters (8); fountains, sinks, pools and rings dropped down sinks (9.1); and
 dipping into polymorph (7.4.4) and burning oil (8.3).
 
+Ported in 7.4.2 but not reached by any replay, because a monster-free level
+has only human corpses and a few weak monsters' tins: most of what eating a
+monster does (`cprefx()`, `cpostfx()` and `givit()`: resistances, telepathy
+and other powers, levels from wraiths, stunning, hallucination and cures).
+Phase 8 must cover it once fights leave corpses, and its checklist says so.
+
+What 7.4.3 leaves to later items: genocide, and scrolls and spells that make,
+tame or scare monsters once there are any (8); teleportation, and the
+explosions of fire (9.2); balls and chains, and losing gold to a book (9.1);
+detection, magic mapping, clairvoyance and novels (9.4); mail (11.4); spells
+that work as wands do (7.4.4); and jumping (7.4.5).
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

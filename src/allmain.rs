@@ -663,6 +663,7 @@ impl Game {
             OccFn::Engrave => self.engrave(),
             OccFn::Eat => self.eatfood(),
             OccFn::OpenTin => self.opentin(),
+            OccFn::Learn => self.learn(),
             OccFn::TakeOff => self.take_off(),
         };
         if !occupation.timed {
@@ -732,6 +733,8 @@ pub enum OccFn {
     Eat,
     /// C `opentin()`.
     OpenTin,
+    /// C `learn()`.
+    Learn,
     /// C `engrave()`.
     Engrave,
     /// C `donull()`.
@@ -823,6 +826,8 @@ pub struct LoopState {
     pub item_action: bool,
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
+    /// C `gk.known`: a scroll did something telling.
+    pub known: bool,
     /// C `gm.mentioned_water`: a message has said water is water.
     pub mentioned_water: bool,
     /// C `ga.acid_ctx`: how many potions of acid, seen and unseen, have

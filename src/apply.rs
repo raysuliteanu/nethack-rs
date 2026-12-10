@@ -91,6 +91,7 @@ impl Game {
                 self.use_lamp(obj);
                 ECMD_TIME
             }
+            MAGIC_MARKER => self.dowrite(obj),
             TIN_OPENER => self.use_tin_opener(obj),
             LARGE_BOX | CHEST | ICE_BOX | SACK | BAG_OF_HOLDING | OILSKIN_SACK => {
                 self.use_container(obj, true, false)

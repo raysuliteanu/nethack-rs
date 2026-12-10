@@ -74,8 +74,9 @@ impl Game {
         let itch = |g: &mut Game, eyes: &str, vision: (&str, &str)| {
             let permanent =
                 g.hero.uprops[BLINDED].intrinsic & FROMOUTSIDE != 0 || g.hero.uroleplay.blind;
-            assert!(!permanent, "strange_feeling() is Phase 7.4.3");
-            if g.uworn.ublindf.is_some() {
+            if permanent {
+                g.strange_feeling(None, None);
+            } else if g.uworn.ublindf.is_some() {
                 g.your(&format!("eyes momentarily {eyes}."));
             } else {
                 let (verb, odd) = vision;
@@ -870,7 +871,17 @@ impl Game {
             let v = &self.mvitals[pm as usize];
             let chance = 13 + 2 * i32::from(v.born);
             if v.mvflags & G_GONE == 0 && self.rng.rn2(chance) == 0 {
-                panic!("a monster in a bottle is Phase 8");
+                // C: ghost_from_bottle(), djinni_from_bottle()
+                let (x, y) = (self.hero.position.x, self.hero.position.y);
+                let mon = self.makemon(Some(pm), x, y, MM_NOMSG);
+                assert!(mon.is_none(), "a monster in a bottle is Phase 8");
+                self.pline(if pm == PM_GHOST {
+                    "This bottle turns out to be empty."
+                } else {
+                    "It turns out to be empty."
+                });
+                self.useup(obj);
+                return ECMD_TIME;
             }
         }
         self.dopotion(obj)
@@ -907,8 +918,25 @@ impl Game {
         ECMD_TIME
     }
 
+    /// What spell `obj`, which works as a potion does, does to the hero.
+    pub fn spell_potion(&mut self, obj: ObjectId) {
+        self.peffects(obj, &mut PotionFeedback::default());
+    }
+
     /// What potion (or spell) `obj` does to the hero.
     /// C: potion.c:peffects()
+    /// C: potion.c:peffect_enlightenment()
+    /// C: potion.c:peffect_sleeping()
+    /// C: potion.c:peffect_monster_detection()
+    /// C: potion.c:peffect_object_detection()
+    /// C: potion.c:peffect_confusion()
+    /// C: potion.c:peffect_blindness()
+    /// C: potion.c:peffect_healing()
+    /// C: potion.c:peffect_extra_healing()
+    /// C: potion.c:peffect_full_healing()
+    /// C: potion.c:peffect_oil()
+    /// C: potion.c:peffect_acid()
+    /// C: potion.c:peffect_polymorph()
     fn peffects(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
         let o = self.objs.get(obj);
         let (cursed, blessed) = (o.cursed, o.blessed);

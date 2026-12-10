@@ -1,0 +1,2187 @@
+//! Reading things (`read.c`): the `r` command, and what scrolls do.
+
+use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::display::{DISP_BEAM, DISP_END};
+use crate::erode::{EF_DESTROY, Erode, Eroded};
+use crate::game::{Game, ObjectId};
+use crate::iactions::plural;
+use crate::invent::{Chosen, GetobjOk};
+use crate::level::{Coord, Terrain};
+use crate::objnam::{HAND, HEAD, an, vtense};
+use crate::pickup::ObjlistFlags;
+use crate::tables::ids::*;
+use crate::windows::PICK_ANY;
+
+/// C `shirt_msgs[]`: what T-shirts say.
+const SHIRT_MSGS: [&str; 70] = [
+    "I explored the Dungeons of Doom and all I got was this lousy T-shirt!",
+    "Is that Mjollnir in your pocket or are you just happy to see me?",
+    "It's not the size of your sword, it's how #enhance'd you are with it.",
+    "Madame Elvira's House O' Succubi Lifetime Customer",
+    "Madame Elvira's House O' Succubi Employee of the Month",
+    "Ludios Vault Guards Do It In Small, Dark Rooms",
+    "Yendor Military Soldiers Do It In Large Groups",
+    "I survived Yendor Military Boot Camp",
+    "Ludios Accounting School Intra-Mural Lacrosse Team",
+    "Oracle(TM) Fountains 10th Annual Wet T-Shirt Contest",
+    "Hey, black dragon!  Disintegrate THIS!",
+    "I'm With Stupid -->",
+    "Don't blame me, I voted for Izchak!",
+    "Don't Panic",
+    "Furinkan High School Athletic Dept.",
+    "Hel-LOOO, Nurse!",
+    "=^.^=",
+    "100% goblin hair - do not wash",
+    "Aberzombie and Fitch",
+    "cK -- Cockatrice touches the Kop",
+    "Don't ask me, I only adventure here",
+    "Down with pants!",
+    "d, your dog or a killer?",
+    "FREE PUG AND NEWT!",
+    "Go team ant!",
+    "Got newt?",
+    "Hello, my darlings!",
+    "Hey!  Nymphs!  Steal This T-Shirt!",
+    "I <3 Dungeon of Doom",
+    "I <3 Maud",
+    "I am a Valkyrie.  If you see me running, try to keep up.",
+    "I am not a pack rat - I am a collector",
+    "I bounced off a rubber tree",
+    "Plunder Island Brimstone Beach Club",
+    "If you can read this, I can hit you with my polearm",
+    "I'm confused!",
+    "I scored with the princess",
+    "I want to live forever or die in the attempt.",
+    "Lichen Park",
+    "LOST IN THOUGHT - please send search party",
+    "Meat is Mordor",
+    "Minetown Better Business Bureau",
+    "Minetown Watch",
+    "Ms. Palm's House of Negotiable Affection--A Very Reputable House Of Disrepute",
+    "Protection Racketeer",
+    "Real men love Crom",
+    "Somebody stole my Mojo!",
+    "The Hellhound Gang",
+    "The Werewolves",
+    "They Might Be Storm Giants",
+    "Weapons don't kill people, I kill people",
+    "White Zombie",
+    "You're killing me!",
+    "Anhur State University - Home of the Fighting Fire Ants!",
+    "FREE HUGS",
+    "Serial Ascender",
+    "Real men are valkyries",
+    "Young Men's Cavedigging Association",
+    "Occupy Fort Ludios",
+    "I couldn't afford this T-shirt so I stole it!",
+    "Mind flayers suck",
+    "I'm not wearing any pants",
+    "Down with the living!",
+    "Pudding farmer",
+    "Vegetarian",
+    "Hello, I'm War!",
+    "It is better to light a candle than to curse the darkness",
+    "It is easier to curse the darkness than to light a candle",
+    "rock--paper--scissors--lizard--Spock!",
+    "/Valar morghulis/ -- /Valar dohaeris/",
+];
+
+/// C `hawaiian_motifs[]`: what Hawaiian shirts are patterned with.
+const HAWAIIAN_MOTIFS: [&str; 16] = [
+    "flamingo",
+    "parrot",
+    "toucan",
+    "bird of paradise",
+    "sea turtle",
+    "tropical fish",
+    "jellyfish",
+    "giant eel",
+    "water nymph",
+    "plumeria",
+    "orchid",
+    "hibiscus flower",
+    "palm tree",
+    "hula dancer",
+    "sailboat",
+    "ukulele",
+];
+
+/// C `hawaiian_bgs[]`: what Hawaiian shirts are patterned on.
+const HAWAIIAN_BGS: [&str; 11] = [
+    "purple",
+    "yellow",
+    "red",
+    "blue",
+    "orange",
+    "black",
+    "green",
+    "abstract",
+    "geometric",
+    "patterned",
+    "naturalistic",
+];
+
+/// C `apron_msgs[]`: what aprons (alchemy smocks) say.
+const APRON_MSGS: [&str; 10] = [
+    "Kiss the cook",
+    "I'm making SCIENCE!",
+    "Don't mess with the chef",
+    "Don't make me poison you",
+    "Gehennom's Kitchen",
+    "Rat: The other white meat",
+    "If you can't stand the heat, get out of Gehennom!",
+    "If we weren't meant to eat animals, why are they made out of meat?",
+    "If you don't like the food, I'll stab you",
+    "I am an alchemist; if you see me running, try to catch up...",
+];
+
+/// C `candy_wrappers[]`: what candy bars' wrappers say.
+const CANDY_WRAPPERS: [&str; 13] = [
+    "",
+    "Apollo",
+    "Moon Crunchy",
+    "Snacky Cake",
+    "Chocolate Nuggie",
+    "The Small Bar",
+    "Crispy Yum Yum",
+    "Nilla Crunchie",
+    "Berry Bar",
+    "Choco Nummer",
+    "Om-nom",
+    "Fruity Oaty",
+    "Wonka Bar",
+];
+
+/// C `card_msgs[]`: what credit cards say.
+const CARD_MSGS: [&str; 14] = [
+    "Leprechaun Gold Tru$t - Shamrock Card",
+    "Magic Memory Vault Charge Card",
+    "Larn National Bank",
+    "First Bank of Omega",
+    "Bank of Zork - Frobozz Magic Card",
+    "Ankh-Morpork Merchant's Guild Barter Card",
+    "Ankh-Morpork Thieves' Guild Unlimited Transaction Card",
+    "Ransmannsby Moneylenders Association",
+    "Bank of Gehennom - 99% Interest Card",
+    "Yendorian Express - Copper Card",
+    "Yendorian Express - Silver Card",
+    "Yendorian Express - Gold Card",
+    "Yendorian Express - Mithril Card",
+    "Yendorian Express - Platinum Card",
+];
+
+/// C `red_mons[]`: the monsters a magic marker's shade of red is named
+/// after.
+const RED_MONS: [i16; 14] = [
+    PM_FIRE_ANT,
+    PM_PYROLISK,
+    PM_HELL_HOUND,
+    PM_IMP,
+    PM_LARGE_MIMIC,
+    PM_LEOCROTTA,
+    PM_SCORPION,
+    PM_XAN,
+    PM_GIANT_BAT,
+    PM_WATER_MOCCASIN,
+    PM_FLESH_GOLEM,
+    PM_BARBED_DEVIL,
+    PM_MARILITH,
+    PM_PIRANHA,
+];
+
+/// C `SPE_LIM`: the most an enchantment can be.
+const SPE_LIM: i32 = 99;
+
+/// C: read.c:read_ok()
+fn read_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        None => GetobjOk::Exclude,
+        Some(o) if matches!(game.objs.get(o).oclass, SCROLL_CLASS | SPBOOK_CLASS) => {
+            GetobjOk::Suggest
+        }
+        Some(_) => GetobjOk::Downplay,
+    }
+}
+
+/// C: read.c:charge_ok()
+pub fn charge_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    let Some(obj) = obj else {
+        return GetobjOk::Exclude;
+    };
+    let o = game.objs.get(obj);
+    let ocl = &game.objects.classes[o.otyp as usize];
+    let known = o.dknown && ocl.name_known;
+    if o.oclass == WAND_CLASS || (o.oclass == RING_CLASS && ocl.charged && known) {
+        GetobjOk::Suggest
+    } else if game.is_weptool(obj) {
+        GetobjOk::Exclude
+    } else if o.oclass == TOOL_CLASS {
+        if matches!(o.otyp, BRASS_LANTERN | OIL_LAMP)
+            || (o.otyp == MAGIC_LAMP && !ocl.name_known)
+            || (ocl.charged && known)
+        {
+            GetobjOk::Suggest
+        } else if ocl.charged {
+            GetobjOk::Downplay
+        } else {
+            GetobjOk::Exclude
+        }
+    } else {
+        GetobjOk::ExcludeSelectable
+    }
+}
+
+/// C: do_wear.c:any_worn_armor_ok()
+fn any_worn_armor_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        Some(o) if game.objs.get(o).owornmask & W_ARMOR != 0 => GetobjOk::Suggest,
+        _ => GetobjOk::Exclude,
+    }
+}
+
+impl Game {
+    /// Learns what scrolls of type `otyp` are: whether that is news.
+    /// C: read.c:learnscrolltyp()
+    fn learnscrolltyp(&mut self, otyp: i16) -> bool {
+        if self.objects.classes[otyp as usize].name_known {
+            return false;
+        }
+        self.makeknown(otyp);
+        self.more_experienced(0, 10);
+        true
+    }
+
+    /// Learns what scroll `obj` is.
+    /// C: read.c:learnscroll()
+    pub fn learnscroll(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        if o.oclass != SPBOOK_CLASS {
+            let otyp = o.otyp;
+            self.learnscrolltyp(otyp);
+        }
+    }
+
+    /// Keeps `obj`'s enchantment within its limits.
+    /// C: read.c:cap_spe()
+    fn cap_spe(&mut self, obj: ObjectId) {
+        let o = self.objs.get_mut(obj);
+        o.spe = i32::from(o.spe).clamp(-SPE_LIM, SPE_LIM) as i8;
+    }
+
+    /// `text` on garment `obj`, with what wear has rubbed out.
+    /// C: read.c:erode_obj_text()
+    fn erode_obj_text(&mut self, obj: ObjectId, text: &str) -> String {
+        let o = self.objs.get(obj);
+        let erosion = o.oeroded.max(o.oeroded2) as usize;
+        let seed = o.o_id ^ self.ubirthday as u32;
+        let mut buf = text.as_bytes().to_vec();
+        if erosion != 0 {
+            let cnt = buf.len() * erosion / 6;
+            self.wipeout_text(&mut buf, cnt as i32, seed);
+        }
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    /// What T-shirt `obj` says.
+    /// C: read.c:tshirt_text()
+    pub fn tshirt_text(&mut self, obj: ObjectId) -> String {
+        let id = self.objs.get(obj).o_id as usize;
+        self.erode_obj_text(obj, SHIRT_MSGS[id % SHIRT_MSGS.len()])
+    }
+
+    /// What apron `obj` says.
+    /// C: read.c:apron_text()
+    pub fn apron_text(&mut self, obj: ObjectId) -> String {
+        let id = self.objs.get(obj).o_id as usize;
+        self.erode_obj_text(obj, APRON_MSGS[id % APRON_MSGS.len()])
+    }
+
+    /// What Hawaiian shirt `obj` is patterned with.
+    /// C: read.c:hawaiian_motif()
+    pub fn hawaiian_motif(&self, obj: ObjectId) -> &'static str {
+        let motif = self.objs.get(obj).o_id ^ self.ubirthday as u32;
+        HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
+    }
+
+    /// The design of Hawaiian shirt `obj`.
+    /// C: read.c:hawaiian_design()
+    fn hawaiian_design(&self, obj: ObjectId) -> String {
+        let bg = self.objs.get(obj).o_id ^ !(self.ubirthday as u32);
+        let bg = an(HAWAIIAN_BGS[bg as usize % HAWAIIAN_BGS.len()]);
+        format!("{} on {bg} background", plural(self.hawaiian_motif(obj)))
+    }
+
+    /// What is on candy bar `obj`'s wrapper.
+    /// C: read.c:candy_wrapper_text()
+    pub fn candy_wrapper_text(&self, obj: ObjectId) -> &'static str {
+        CANDY_WRAPPERS[self.objs.get(obj).spe as usize % CANDY_WRAPPERS.len()]
+    }
+
+    /// The `r` command.
+    /// C: read.c:doread()
+    pub fn doread(&mut self) -> i32 {
+        self.ml.known = false;
+        if self.check_capacity(None) {
+            return ECMD_OK;
+        }
+        let Some(Chosen::Object(scroll)) = self.getobj("read", read_ok, false, true) else {
+            return ECMD_CANCEL;
+        };
+        self.objs.get_mut(scroll).pickup_prev = false;
+        let o = self.objs.get(scroll);
+        let (otyp, oclass) = (o.otyp, o.oclass);
+        if oclass != SCROLL_CLASS && oclass != SPBOOK_CLASS {
+            return self.read_thing(scroll);
+        }
+        if self.blind() && otyp != SPE_BOOK_OF_THE_DEAD {
+            let what = if otyp == SPE_NOVEL {
+                "words"
+            } else if oclass == SPBOOK_CLASS {
+                "mystic runes"
+            } else if !o.dknown {
+                "formula on the scroll"
+            } else {
+                ""
+            };
+            if !what.is_empty() {
+                self.pline(&format!("Being blind, you cannot read the {what}."));
+                return ECMD_OK;
+            }
+        }
+        assert!(otyp != SCR_MAIL, "reading mail is Phase 11.4");
+        if !matches!(
+            otyp,
+            SPE_BOOK_OF_THE_DEAD | SPE_NOVEL | SPE_BLANK_PAPER | SCR_BLANK_PAPER
+        ) {
+            self.hero.uconduct.literate += 1;
+        }
+        if oclass == SPBOOK_CLASS {
+            return if self.study_book(scroll) {
+                ECMD_TIME
+            } else {
+                ECMD_OK
+            };
+        }
+        let confused = self.confusion();
+        self.objs.get_mut(scroll).in_use = true;
+        if otyp != SCR_BLANK_PAPER {
+            // C: can_chant(), which is about forms (Phase 9.3), or being
+            // strangled.
+            let silently = self.hero.uprops[STRANGLED].intrinsic != 0;
+            let nodisappear =
+                otyp == SCR_FIRE || (otyp == SCR_REMOVE_CURSE && self.objs.get(scroll).cursed);
+            if self.blind() {
+                let verb = if silently { "cogitate" } else { "pronounce" };
+                self.pline(&if nodisappear {
+                    format!("You {verb} the formula on the scroll.")
+                } else {
+                    format!("As you {verb} the formula on it, the scroll disappears.")
+                });
+            } else {
+                self.pline(if nodisappear {
+                    "You read the scroll."
+                } else {
+                    "As you read the scroll, it disappears."
+                });
+            }
+            if confused {
+                let verb = if silently {
+                    "misunderstand"
+                } else {
+                    "mispronounce"
+                };
+                self.pline(&if self.hallucination() {
+                    "Being so trippy, you screw up...".to_owned()
+                } else {
+                    format!("Being confused, you {verb} the magic words...")
+                });
+            }
+        }
+        if !self.seffects(scroll) {
+            if !self.objects.classes[otyp as usize].name_known {
+                if self.ml.known {
+                    self.learnscroll(scroll);
+                } else {
+                    self.trycall(scroll);
+                }
+            }
+            self.objs.get_mut(scroll).in_use = false;
+            if otyp != SCR_BLANK_PAPER {
+                self.useup(scroll);
+            }
+        }
+        ECMD_TIME
+    }
+
+    /// Reads `obj`, which is neither a scroll nor a book.
+    /// C: read.c:doread()
+    fn read_thing(&mut self, obj: ObjectId) -> i32 {
+        const FIND_ANY_BRAILLE: &str = "feel any Braille writing.";
+        let o = self.objs.get(obj);
+        let (otyp, o_id) = (o.otyp, o.o_id);
+        let blind = self.blind();
+        let verbose = self.flags.verbose;
+        match otyp {
+            FORTUNE_COOKIE => {
+                if verbose {
+                    self.you("break up the cookie and throw away the pieces.");
+                }
+                let truth = self.bcsign(obj);
+                self.read_cookie(truth);
+                if !blind {
+                    self.hero.uconduct.literate += 1;
+                }
+                self.useup(obj);
+                return ECMD_TIME;
+            }
+            T_SHIRT | ALCHEMY_SMOCK | HAWAIIAN_SHIRT => {
+                if blind {
+                    self.you_cant(FIND_ANY_BRAILLE);
+                    return ECMD_OK;
+                }
+                if self.uworn.uarmu == Some(obj)
+                    && let Some(suit) = self.uworn.uarm
+                {
+                    let suit = self.armor_simple_name(suit);
+                    self.your(&format!("shirt is obscured by your {suit}."));
+                    return ECMD_OK;
+                }
+                if otyp == HAWAIIAN_SHIRT {
+                    let what = if verbose { "The design" } else { "It" };
+                    let design = self.hawaiian_design(obj);
+                    self.pline(&format!("{what} features {design}."));
+                    return ECMD_TIME;
+                }
+                self.hero.uconduct.literate += 1;
+                let mesg = if otyp == T_SHIRT {
+                    self.tshirt_text(obj)
+                } else {
+                    self.apron_text(obj)
+                };
+                let mut endpunct = "";
+                if verbose {
+                    if !mesg.is_empty() && !mesg.ends_with(['.', '!', '?']) {
+                        endpunct = ".";
+                    }
+                    self.pline("It reads:");
+                }
+                self.pline(&format!("\"{mesg}\"{endpunct}"));
+            }
+            DUNCE_CAP | CORNUTHAUM if self.urole.mnum == PM_TOURIST => {
+                let name = self.simpleonames(obj);
+                if !o_id.is_multiple_of(3) {
+                    self.you_cant(&format!("find anything to read on this {name}."));
+                    return ECMD_OK;
+                }
+                let what = if blind {
+                    "You feel lettering"
+                } else {
+                    "There is writing"
+                };
+                let text = if otyp == DUNCE_CAP {
+                    "DUNCE"
+                } else {
+                    "WIZZARD"
+                };
+                self.pline(&format!("{what} on the {name}.  It reads:  {text}."));
+                self.hero.uconduct.literate += 1;
+                self.trycall(obj);
+            }
+            CREDIT_CARD => {
+                if blind {
+                    self.you("feel the embossed numbers:");
+                } else {
+                    if verbose {
+                        self.pline("It reads:");
+                    }
+                    // Artifacts (the last message) are Phase 9.3.
+                    let msg = CARD_MSGS[o_id as usize % (CARD_MSGS.len() - 1)];
+                    self.pline(&format!("\"{msg}\""));
+                }
+                let id = i64::from(o_id as i32);
+                let dot = if verbose || blind { "." } else { "" };
+                self.pline(&format!(
+                    "\"{}0{} {}{}1 0{}{}0\"{dot}",
+                    id % 89 + 10,
+                    id % 4,
+                    i64::from(o_id) * 499 % 899_999 + 100_000,
+                    id % 10,
+                    i32::from(id % 3 == 0),
+                    (o_id as i32).wrapping_mul(7) % 10
+                ));
+                self.hero.uconduct.literate += 1;
+            }
+            CAN_OF_GREASE => {
+                let name = self.singular(obj, Game::xname);
+                self.pline(&format!("This {name} has no label."));
+                return ECMD_OK;
+            }
+            MAGIC_MARKER => {
+                if blind {
+                    self.you_cant(FIND_ANY_BRAILLE);
+                    return ECMD_OK;
+                }
+                if verbose {
+                    self.pline("It reads:");
+                }
+                let pm = RED_MONS[o_id as usize % RED_MONS.len()];
+                let name = self.monsters[pm as usize].names[2].expect("a name");
+                let mut name = name.as_bytes().to_vec();
+                crate::hacklib::upwords(&mut name);
+                let name = String::from_utf8_lossy(&name);
+                self.pline(&format!(
+                    "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
+                ));
+                self.hero.uconduct.literate += 1;
+            }
+            CANDY_BAR => {
+                if blind {
+                    self.you_cant(FIND_ANY_BRAILLE);
+                    return ECMD_OK;
+                }
+                let wrapper = self.candy_wrapper_text(obj);
+                if wrapper.is_empty() {
+                    self.pline("The candy bar's wrapper is blank.");
+                    return ECMD_OK;
+                }
+                self.pline(&format!("The wrapper reads: \"{wrapper}\"."));
+                self.hero.uconduct.literate += 1;
+            }
+            _ if self.objs.get(obj).oclass == COIN_CLASS => {
+                if blind {
+                    self.you("feel the embossed words:");
+                } else if verbose {
+                    self.you("read:");
+                }
+                self.pline("\"1 Zorkmid.  857 GUE.  In Frobs We Trust.\"");
+                self.hero.uconduct.literate += 1;
+            }
+            // C: the Orb of Fate, an artifact (Phase 9.3).
+            _ => {
+                self.pline("That is a silly thing to read.");
+                return ECMD_OK;
+            }
+        }
+        ECMD_TIME
+    }
+
+    /// `obj` loses its charges.
+    /// C: read.c:stripspe()
+    fn stripspe(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        if o.blessed || o.spe <= 0 {
+            self.pline("Nothing happens.");
+            return;
+        }
+        let name = self.yobjnam2(obj, Some("vibrate"));
+        self.pline(&format!("{name} briefly."));
+        let o = self.objs.get_mut(obj);
+        o.spe = 0;
+        if o.otyp == OIL_LAMP || o.otyp == BRASS_LANTERN {
+            o.age = 0;
+        }
+    }
+
+    /// `obj` glows briefly.
+    /// C: read.c:p_glow1()
+    fn p_glow1(&mut self, obj: ObjectId) {
+        let glow = if self.blind() { "vibrate" } else { "glow" };
+        let name = self.yobjnam2(obj, Some(glow));
+        self.pline(&format!("{name} briefly."));
+    }
+
+    /// `obj` glows `color` for a moment, `how`.
+    /// C: read.c:p_glow2()
+    /// C: read.c:p_glow3()
+    fn p_glow2(&mut self, obj: ObjectId, how: &str, color: &'static str) {
+        let blind = self.blind();
+        let color = if blind {
+            String::new()
+        } else {
+            format!(" {}", self.hcolor(Some(color)))
+        };
+        let glow = if blind { "vibrate" } else { "glow" };
+        let name = self.yobjnam2(obj, Some(glow));
+        self.pline(&format!("{name}{how}{color} for a moment."));
+    }
+
+    /// Recharges `obj`: -1 cursed, 1 blessed.
+    /// C: read.c:recharge()
+    pub fn recharge(&mut self, obj: ObjectId, curse_bless: i32) {
+        let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
+        let o = self.objs.get(obj);
+        let (otyp, oclass) = (o.otyp, o.oclass);
+        let ocl = self.objects.classes[otyp as usize];
+        if oclass == WAND_CLASS {
+            let lim = if otyp == WAN_WISHING {
+                1
+            } else if ocl.dir != crate::objects::NODIR {
+                8
+            } else {
+                15
+            };
+            if o.spe == -1 {
+                self.objs.get_mut(obj).spe = 0;
+            }
+            let n = i32::from(self.objs.get(obj).recharged);
+            if n > 0 && (otyp == WAN_WISHING || n * n * n > self.rng.rn2(7 * 7 * 7)) {
+                let chg = self.rng.rnd(lim);
+                self.wand_explode(obj, chg);
+                return;
+            }
+            self.objs.get_mut(obj).recharged = (n + 1) as u8;
+            if is_cursed {
+                self.stripspe(obj);
+            } else {
+                let mut n = if lim == 1 {
+                    1
+                } else {
+                    self.rng.rn1(5, lim + 1 - 5)
+                };
+                if !is_blessed {
+                    n = self.rng.rnd(n);
+                }
+                let o = self.objs.get_mut(obj);
+                if i32::from(o.spe) < n {
+                    o.spe = n as i8;
+                } else {
+                    o.spe += 1;
+                }
+                let spe = i32::from(o.spe);
+                if otyp == WAN_WISHING && spe > 3 {
+                    self.wand_explode(obj, 1);
+                    return;
+                }
+                if lim == 1 {
+                    self.p_glow2(obj, " feebly", "blue");
+                } else if spe >= lim {
+                    self.p_glow2(obj, "", "blue");
+                } else {
+                    self.p_glow1(obj);
+                }
+            }
+        } else if oclass == RING_CLASS && ocl.charged {
+            let s = if is_blessed {
+                self.rng.rnd(3)
+            } else if is_cursed {
+                -self.rng.rnd(2)
+            } else {
+                1
+            };
+            let is_on = self.uworn.uleft == Some(obj) || self.uworn.uright == Some(obj);
+            let spe = i32::from(self.objs.get(obj).spe);
+            if spe > self.rng.rn2(7) || spe <= -5 {
+                let name = self.yobjnam2(obj, Some("pulsate"));
+                let explode = self.otense(obj, "explode");
+                self.pline(&format!("{name} momentarily, then {explode}!"));
+                if is_on {
+                    self.ring_off(obj, true);
+                }
+                let dmg = self.rng.rnd(3 * spe.abs());
+                self.useup(obj);
+                let dmg = self.maybe_half_phys(dmg);
+                self.losehp(dmg, "exploding ring");
+                return;
+            }
+            let mask = self.objs.get(obj).owornmask & W_RING;
+            let name = self.yname2(obj);
+            let counter = if s < 0 { "counter" } else { "" };
+            self.pline(&format!("{name} spins {counter}clockwise for a moment."));
+            if is_on {
+                self.ring_off(obj, false);
+            }
+            self.objs.get_mut(obj).spe += s as i8;
+            if is_on {
+                self.setworn(Some(obj), mask);
+                self.ring_on(obj);
+            }
+        } else if oclass == TOOL_CLASS {
+            let rechrg = self.objs.get(obj).recharged;
+            if ocl.charged && rechrg < 7 {
+                self.objs.get_mut(obj).recharged += 1;
+            }
+            if !self.recharge_tool(obj, rechrg, is_cursed, is_blessed) {
+                self.you("have a feeling of loss.");
+            }
+        } else {
+            self.you("have a feeling of loss.");
+        }
+        self.cap_spe(obj);
+    }
+
+    /// Recharges tool `obj`, recharged `rechrg` times before: false if it
+    /// cannot be.
+    /// C: read.c:recharge()
+    fn recharge_tool(
+        &mut self,
+        obj: ObjectId,
+        rechrg: u8,
+        is_cursed: bool,
+        is_blessed: bool,
+    ) -> bool {
+        let otyp = self.objs.get(obj).otyp;
+        let spe = i32::from(self.objs.get(obj).spe);
+        let set = |g: &mut Game, n: i32| g.objs.get_mut(obj).spe = n as i8;
+        match otyp {
+            BELL_OF_OPENING => {
+                if is_cursed {
+                    self.stripspe(obj);
+                } else {
+                    let n = if is_blessed { self.rng.rnd(3) } else { 1 };
+                    set(self, spe + n);
+                }
+                let spe = i32::from(self.objs.get(obj).spe);
+                set(self, spe.min(5));
+            }
+            MAGIC_MARKER | TINNING_KIT | EXPENSIVE_CAMERA => {
+                if is_cursed {
+                    self.stripspe(obj);
+                } else if rechrg != 0 && otyp == MAGIC_MARKER {
+                    self.objs.get_mut(obj).recharged = 1;
+                    if spe < 3 {
+                        self.your("marker seems permanently dried out.");
+                    } else {
+                        self.pline("Nothing happens.");
+                    }
+                } else if is_blessed {
+                    let n = self.rng.rn1(16, 15);
+                    set(
+                        self,
+                        if spe + n <= 50 {
+                            50
+                        } else if spe + n <= 75 {
+                            75
+                        } else {
+                            (spe + n).min(127)
+                        },
+                    );
+                    self.p_glow2(obj, "", "blue");
+                } else {
+                    let n = self.rng.rn1(11, 10);
+                    set(
+                        self,
+                        if spe + n <= 50 {
+                            50
+                        } else {
+                            (spe + n).min(SPE_LIM)
+                        },
+                    );
+                    self.p_glow2(obj, "", "white");
+                }
+            }
+            OIL_LAMP | BRASS_LANTERN => {
+                if is_cursed {
+                    self.stripspe(obj);
+                    if self.objs.get(obj).lamplit {
+                        if !self.blind() {
+                            let name = self.tobjnam(obj, Some("go"));
+                            self.pline(&format!("{name} out!"));
+                        }
+                        self.end_burn(obj, true);
+                    }
+                } else {
+                    let o = self.objs.get_mut(obj);
+                    o.spe = 1;
+                    if is_blessed {
+                        o.age = 1500;
+                        self.p_glow2(obj, "", "blue");
+                    } else {
+                        o.age = (o.age + 750).min(1500);
+                        self.p_glow1(obj);
+                    }
+                }
+            }
+            CRYSTAL_BALL => {
+                let spe = spe.max(0);
+                set(self, spe);
+                let (cursed, blessed) = {
+                    let o = self.objs.get(obj);
+                    (o.cursed, o.blessed)
+                };
+                if is_cursed {
+                    if cursed {
+                        let name = self.yobjnam2(obj, Some("vibrate"));
+                        self.pline(&format!("{name} briefly."));
+                    } else {
+                        self.p_glow2(obj, "", "black");
+                        self.curse(obj);
+                    }
+                    set(self, 0);
+                } else if is_blessed {
+                    set(self, 7);
+                    self.p_glow2(obj, "", if blessed { "blue" } else { "light blue" });
+                    if !blessed {
+                        self.bless(obj);
+                    }
+                } else if spe < 7 || cursed {
+                    let n = self.rng.rnd(2);
+                    set(self, (spe + n).min(7));
+                    if cursed {
+                        self.p_glow2(obj, "", "amber");
+                        self.uncurse(obj);
+                    } else {
+                        self.p_glow1(obj);
+                    }
+                } else {
+                    self.pline("Nothing happens.");
+                }
+            }
+            HORN_OF_PLENTY | BAG_OF_TRICKS | CAN_OF_GREASE => {
+                if is_cursed {
+                    self.stripspe(obj);
+                } else if is_blessed {
+                    let n = self.rng.rn1(if spe <= 10 { 10 } else { 5 }, 6);
+                    set(self, (spe + n).min(50));
+                    self.p_glow2(obj, "", "blue");
+                } else {
+                    let n = self.rng.rn1(5, 2);
+                    set(self, (spe + n).min(50));
+                    self.p_glow1(obj);
+                }
+            }
+            MAGIC_FLUTE | MAGIC_HARP | FROST_HORN | FIRE_HORN | DRUM_OF_EARTHQUAKE => {
+                if is_cursed {
+                    self.stripspe(obj);
+                } else if is_blessed {
+                    let n = self.rng.d(2, 4);
+                    set(self, (spe + n).min(20));
+                    self.p_glow2(obj, "", "blue");
+                } else {
+                    let n = self.rng.rnd(4);
+                    set(self, (spe + n).min(20));
+                    self.p_glow1(obj);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Wand `obj` explodes as it is charged by `chg`, or as it is used
+    /// (0).
+    /// C: read.c:wand_explode()
+    pub fn wand_explode(&mut self, obj: ObjectId, chg: i32) {
+        let expl = if chg == 0 {
+            "suddenly"
+        } else {
+            "vibrates violently and"
+        };
+        let chg = if chg == 0 { 2 } else { chg };
+        let o = self.objs.get(obj);
+        let n = (i32::from(o.spe) + chg).max(2);
+        let k = match o.otyp {
+            WAN_WISHING => 12,
+            WAN_CANCELLATION | WAN_DEATH | WAN_POLYMORPH | WAN_UNDEAD_TURNING => 10,
+            WAN_COLD | WAN_FIRE | WAN_LIGHTNING | WAN_MAGIC_MISSILE => 8,
+            WAN_NOTHING => 4,
+            _ => 6,
+        };
+        let dmg = self.rng.d(n, k);
+        self.objs.get_mut(obj).in_use = true;
+        let name = self.yname2(obj);
+        self.pline(&format!("{name} {expl} explodes!"));
+        let dmg = self.maybe_half_phys(dmg);
+        self.losehp(dmg, "exploding wand");
+        self.useup(obj);
+        self.exercise(A_STR, false);
+    }
+
+    /// The hero forgets skill training, and their spells unless
+    /// `all_spells` is false.
+    /// C: read.c:forget()
+    fn forget(&mut self, all_spells: bool) {
+        assert!(self.uworn.uball.is_none(), "a ball and chain is Phase 9.1");
+        if all_spells {
+            self.losespells();
+        }
+        let n = self.rng.rnd(if all_spells { 5 } else { 3 });
+        self.drain_weapon_skill(n);
+        // C: monsters seem never seen (Phase 8).
+    }
+
+    /// The hero forgets training in `n` skills they have advanced.
+    /// C: weapon.c:drain_weapon_skill()
+    pub fn drain_weapon_skill(&mut self, n: i32) {
+        let mut drained = [false; P_NUM_SKILLS as usize];
+        for _ in 0..n {
+            let advanced = self.hero.skills_advanced;
+            if advanced == 0 {
+                continue;
+            }
+            let i = self.rng.rn2(advanced) as usize;
+            let record = &mut self.hero.skill_record.0;
+            let skill = record[i] as usize;
+            record.copy_within(i + 1..advanced as usize, i);
+            self.hero.skills_advanced -= 1;
+            drained[skill] = true;
+            let s = &mut self.hero.weapon_skills[skill];
+            assert!(
+                s.skill > i16::from(P_UNSKILLED),
+                "drain_weapon_skill ({skill})"
+            );
+            s.skill -= 1;
+            let level = i32::from(s.skill);
+            self.hero.weapon_slots += self.slots_required(skill as i8);
+            // C: practice_needed_to_advance()
+            let curradv = 20 * level * level;
+            let prevadv = 20 * (level - 1) * (level - 1);
+            if i32::from(self.hero.weapon_skills[skill].advance) >= curradv {
+                let advance = prevadv + self.rng.rn2(curradv - prevadv);
+                self.hero.weapon_skills[skill].advance = advance as u16;
+            }
+        }
+        assert!(
+            !drained.contains(&true),
+            "naming skills (#enhance) is Phase 8.3"
+        );
+    }
+
+    /// One of the hero's pieces of armor, at random but for what covers
+    /// the body.
+    /// C: do_wear.c:some_armor()
+    pub fn some_armor(&mut self) -> Option<ObjectId> {
+        let w = self.uworn;
+        let mut found = w.uarmc.or(w.uarm).or(w.uarmu);
+        for slot in [w.uarmh, w.uarmg, w.uarmf, w.uarms] {
+            if slot.is_some() && (found.is_none() || self.rng.rn2(4) == 0) {
+                found = slot;
+            }
+        }
+        found
+    }
+
+    /// Destroys a piece of the hero's armor: `armor`, or the outermost.
+    /// False if there is none to destroy.
+    /// C: do_wear.c:disintegrate_arm()
+    /// C: do_wear.c:maybe_destroy_armor()
+    /// C: do_wear.c:wornarm_destroyed()
+    pub fn disintegrate_arm(&mut self, armor: Option<ObjectId>) -> bool {
+        let w = self.uworn;
+        // What resists protects what is under it.
+        let mut resisted = false;
+        let mut doomed = None;
+        for (i, slot) in [w.uarmc, w.uarm, w.uarmu, w.uarmh, w.uarmg, w.uarmf, w.uarms]
+            .into_iter()
+            .enumerate()
+        {
+            let Some(o) = slot.filter(|_| armor.is_none() || armor == slot) else {
+                continue;
+            };
+            if i < 3 && resisted {
+                continue;
+            }
+            if !self.obj_resists(o, 0, 90) {
+                doomed = Some((i, o));
+                break;
+            }
+            resisted = i < 3;
+        }
+        let Some((i, obj)) = doomed else {
+            return false;
+        };
+        self.objs.get_mut(obj).in_use = true;
+        let name = self.armor_simple_name(obj);
+        let how = match i {
+            0 => "crumbles and turns to dust!".to_owned(),
+            1 => {
+                let turn = vtense(Some(&name), "turn");
+                let fall = vtense(Some(&name), "fall");
+                let floor = self.surface(self.hero.position.x, self.hero.position.y);
+                format!("{turn} to dust and {fall} to the {floor}!")
+            }
+            2 => "crumbles into tiny threads and falls apart!".to_owned(),
+            3 => "turns to dust and is blown away!".to_owned(),
+            4 => "vanish!".to_owned(),
+            5 => "disintegrate!".to_owned(),
+            _ => "crumbles away!".to_owned(),
+        };
+        self.urgent_pline(&format!("Your {name} {how}"));
+        self.remove_worn_item(obj);
+        if self.objs.nobj_chain(self.invent).contains(&obj) {
+            self.useup(obj);
+        }
+        // C: selftouch(), of a wielded cockatrice corpse (Phase 10.6).
+        self.stop_occupation();
+        true
+    }
+
+    /// Damages or destroys some of the hero's armor: whether it did.
+    /// C: do_wear.c:destroy_arm()
+    /// C: do_wear.c:obj_erode_type()
+    fn destroy_arm(&mut self) -> bool {
+        let hits = self.rng.rn2(4) + 1;
+        let w = self.uworn;
+        let armors: Vec<ObjectId> = [w.uarm, w.uarmc, w.uarmh, w.uarms, w.uarmg, w.uarmf, w.uarmu]
+            .into_iter()
+            .flatten()
+            .collect();
+        if armors.is_empty() {
+            return false;
+        }
+        let mut ret = false;
+        for _ in 0..hits {
+            let obj = armors[self.rng.rn2(armors.len() as i32) as usize];
+            if !self.erosion_matters(obj)
+                || !self.is_damageable(obj)
+                || self.objs.get(obj).oerodeproof
+            {
+                continue;
+            }
+            let kind = if self.is_flammable(obj) {
+                Erode::Burn
+            } else if self.is_rustprone(obj) {
+                Erode::Rust
+            } else if self.is_crackable(obj) {
+                Erode::Crack
+            } else if self.is_rottable(obj) {
+                Erode::Rot
+            } else if self.is_corrodeable(obj) {
+                Erode::Corrode
+            } else {
+                continue;
+            };
+            let name = self.xname(obj);
+            let r = self.erode_obj(obj, Some(&name), kind, EF_DESTROY);
+            ret |= r != Eroded::Nothing;
+            if r == Eroded::Destroyed {
+                break;
+            }
+        }
+        if ret {
+            self.stop_occupation();
+        }
+        ret
+    }
+
+    /// What scroll (or spell) `obj` does: whether that used it up.
+    /// C: read.c:seffects()
+    pub fn seffects(&mut self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        let (otyp, cursed, blessed) = (o.otyp, o.cursed, o.blessed);
+        if self.objects.classes[otyp as usize].magic {
+            self.exercise(A_WIS, true);
+        }
+        let confused = self.confusion();
+        let gone = match otyp {
+            SCR_ENCHANT_ARMOR => self.seffect_enchant_armor(obj),
+            SCR_DESTROY_ARMOR => self.seffect_destroy_armor(obj),
+            SCR_CONFUSE_MONSTER | SPE_CONFUSE_MONSTER => {
+                self.seffect_confuse_monster(obj);
+                false
+            }
+            SCR_SCARE_MONSTER | SPE_CAUSE_FEAR => {
+                // C: seffect_scare_monster()
+                assert!(self.level.monlist.is_none(), "scaring monsters is Phase 8");
+                let sound = if confused || cursed {
+                    "sad wailing"
+                } else {
+                    "maniacal laughter"
+                };
+                self.you_hear(&format!("{sound} in the distance."));
+                false
+            }
+            SCR_BLANK_PAPER => {
+                // C: seffect_blank_paper()
+                if self.blind() {
+                    self.you("don't remember there being any magic words on this scroll.");
+                } else {
+                    self.pline("This scroll seems to be blank.");
+                }
+                self.ml.known = true;
+                false
+            }
+            SCR_REMOVE_CURSE | SPE_REMOVE_CURSE => {
+                self.seffect_remove_curse(obj);
+                false
+            }
+            SCR_CREATE_MONSTER | SPE_CREATE_MONSTER => {
+                // C: seffect_create_monster()
+                let cnt = 1
+                    + if confused || cursed { 12 } else { 0 }
+                    + if blessed || self.rng.rn2(73) != 0 {
+                        0
+                    } else {
+                        self.rng.rnd(4)
+                    };
+                let ptr = confused.then_some(PM_ACID_BLOB);
+                if self.create_critters(cnt, ptr) {
+                    self.ml.known = true;
+                }
+                false
+            }
+            SCR_ENCHANT_WEAPON => self.seffect_enchant_weapon(obj),
+            SCR_TAMING | SPE_CHARM_MONSTER => {
+                // C: seffect_taming()
+                assert!(self.level.monlist.is_none(), "taming monsters is Phase 8");
+                self.pline("Nothing interesting happens.");
+                false
+            }
+            SCR_GENOCIDE => panic!("genocide is Phase 8"),
+            SCR_LIGHT => {
+                self.seffect_light(obj);
+                false
+            }
+            SCR_TELEPORTATION => panic!("teleportation is Phase 9.2"),
+            SCR_GOLD_DETECTION => panic!("detecting gold and traps is Phase 9.4"),
+            SCR_FOOD_DETECTION | SPE_DETECT_FOOD => panic!("detecting food is Phase 9.4"),
+            SCR_IDENTIFY | SPE_IDENTIFY => self.seffect_identify(obj),
+            SCR_CHARGING => self.seffect_charging(obj),
+            SCR_MAGIC_MAPPING | SPE_MAGIC_MAPPING => panic!("magic mapping is Phase 9.4"),
+            SCR_AMNESIA => {
+                // C: seffect_amnesia()
+                self.ml.known = true;
+                self.forget(!blessed);
+                if self.hallucination() {
+                    self.your("mind releases itself from mundane concerns.");
+                } else if crate::hacklib::strncmpi(self.plname.as_bytes(), b"Maud", 4) == 0 {
+                    self.pline("As your mind turns inward on itself, you forget everything else.");
+                } else if self.rng.rn2(2) != 0 {
+                    self.pline("Who was that Maud person anyway?");
+                } else {
+                    self.pline("Thinking of Maud you forget everything else.");
+                }
+                self.exercise(A_WIS, false);
+                false
+            }
+            SCR_FIRE => self.seffect_fire(obj),
+            SCR_EARTH => {
+                self.seffect_earth(obj);
+                false
+            }
+            SCR_PUNISHMENT => {
+                // C: seffect_punishment()
+                self.ml.known = true;
+                assert!(confused || blessed, "a ball and chain is Phase 9.1");
+                self.you_feel("guilty.");
+                false
+            }
+            SCR_STINKING_CLOUD => {
+                // C: seffect_stinking_cloud()
+                let known = self.objects.classes[otyp as usize].name_known;
+                if !known {
+                    self.you("have found a scroll of stinking cloud!");
+                }
+                self.ml.known = true;
+                self.do_stinking_cloud(obj, known);
+                false
+            }
+            _ => panic!("What weird effect is this? ({otyp})"),
+        };
+        if gone {
+            self.update_inventory();
+        }
+        gone
+    }
+
+    /// Makes `cnt` monsters, of type `ptr` or any: whether the hero sees
+    /// any. That any appear is Phase 8.
+    /// C: makemon.c:create_critters()
+    pub fn create_critters(&mut self, cnt: i32, ptr: Option<i16>) -> bool {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        for _ in 0..cnt {
+            let mon = self.makemon(ptr, x, y, NO_MM_FLAGS);
+            assert!(mon.is_none(), "creating monsters is Phase 8");
+        }
+        false
+    }
+
+    /// The glow or layer that confused enchanting puts on `obj`, which
+    /// becomes `proof` against erosion.
+    fn confused_enchanting(&mut self, obj: ObjectId, proof: bool, bad: &'static str, layer: &str) {
+        self.objs.get_mut(obj).oerodeproof = false;
+        if self.blind() {
+            self.objs.get_mut(obj).rknown = false;
+            if self.uworn.uwep == Some(obj) {
+                self.your("weapon feels warm for a moment.");
+            } else {
+                let name = self.yobjnam2(obj, Some("feel"));
+                self.pline(&format!("{name} warm for a moment."));
+            }
+        } else {
+            self.objs.get_mut(obj).rknown = true;
+            // C evaluates the arguments, with their draws, in either
+            // order; they use different generators' strings only.
+            let color = self.hcolor(Some(if proof { "golden" } else { bad }));
+            let name = self.yobjnam2(obj, Some("are"));
+            self.pline(&if proof {
+                format!("{name} covered by a shimmering {color} {layer}!")
+            } else {
+                format!("{name} covered by a mottled {color} glow!")
+            });
+        }
+        let o = self.objs.get(obj);
+        if proof && (o.oeroded != 0 || o.oeroded2 != 0) {
+            let o = self.objs.get_mut(obj);
+            o.oeroded = 0;
+            o.oeroded2 = 0;
+            let verb = if self.blind() { "feel" } else { "look" };
+            let name = self.yobjnam2(obj, Some(verb));
+            self.pline(&format!("{name} as good as new!"));
+        }
+        self.objs.get_mut(obj).oerodeproof = proof;
+    }
+
+    /// C: read.c:seffect_enchant_armor()
+    fn seffect_enchant_armor(&mut self, sobj: ObjectId) -> bool {
+        let (sblessed, scursed) = {
+            let s = self.objs.get(sobj);
+            (s.blessed, s.cursed)
+        };
+        let blind = self.blind();
+        let Some(obj) = self.some_armor() else {
+            let msg = if blind {
+                "Your skin feels warm for a moment."
+            } else {
+                "Your skin glows then fades."
+            };
+            self.strange_feeling(Some(sobj), Some(msg));
+            self.exercise(A_CON, !scursed);
+            self.exercise(A_STR, !scursed);
+            return true;
+        };
+        let otyp = self.objs.get(obj).otyp;
+        let ocl = self.objects.classes[otyp as usize];
+        if self.confusion() {
+            let layer = if ocl.subtyp == ARM_SHIELD {
+                "layer"
+            } else {
+                "shield"
+            };
+            self.confused_enchanting(obj, !scursed, "black", layer);
+            return false;
+        }
+        let special_armor = matches!(
+            otyp,
+            ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
+        ) || (self.urole.mnum == PM_WIZARD && otyp == CORNUTHAUM);
+        let same_color = !blind
+            && if scursed {
+                matches!(otyp, BLACK_DRAGON_SCALE_MAIL | BLACK_DRAGON_SCALES)
+            } else {
+                matches!(
+                    otyp,
+                    SILVER_DRAGON_SCALE_MAIL | SILVER_DRAGON_SCALES | SHIELD_OF_REFLECTION
+                )
+            };
+        let limit = if special_armor { 5 } else { 3 };
+        let glow = if blind { "vibrate" } else { "glow" };
+        let color = |g: &mut Game| {
+            if blind || same_color {
+                String::new()
+            } else {
+                let color = if scursed { "black" } else { "silver" };
+                format!(" {}", g.hcolor(Some(color)))
+            }
+        };
+        let spe = i32::from(self.objs.get(obj).spe);
+        let mut s = if scursed { -spe } else { spe };
+        if s > limit && self.rng.rn2(s) != 0 {
+            self.objs.get_mut(obj).in_use = true;
+            let color = color(self);
+            let name = self.yname2(obj);
+            let glow = self.otense(obj, glow);
+            let evaporate = self.otense(obj, "evaporate");
+            self.pline(&format!(
+                "{name} violently {glow}{color} for a while, then {evaporate}."
+            ));
+            self.remove_worn_item(obj);
+            self.useup(obj);
+            return false;
+        }
+        s = (4 - s.max(-100)) / 2;
+        s += i32::from(special_armor) + i32::from(!ocl.magic) + i32::from(sblessed);
+        if s <= 0 {
+            s = i32::from(spe > 0 && self.rng.rn2(spe) == 0);
+        } else {
+            s = self.rng.rnd(s);
+        }
+        s = s.min(11);
+        if scursed {
+            s = -s;
+        }
+        if s >= 0 && (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&otyp) {
+            let name = self.yname2(obj);
+            self.pline(&format!("{name} merges and hardens!"));
+            self.setworn(None, W_ARM);
+            self.objs.get_mut(obj).otyp += GRAY_DRAGON_SCALE_MAIL - GRAY_DRAGON_SCALES;
+            assert!(!self.objs.get(obj).lamplit, "lit artifacts are Phase 9.3");
+            if sblessed {
+                self.objs.get_mut(obj).spe += 1;
+                self.cap_spe(obj);
+                if !self.objs.get(obj).blessed {
+                    self.bless(obj);
+                }
+            } else if self.objs.get(obj).cursed {
+                self.uncurse(obj);
+            }
+            self.objs.get_mut(obj).known = true;
+            self.setworn(Some(obj), W_ARM);
+            return false;
+        }
+        let color = color(self);
+        let name = self.yname2(obj);
+        let violently = if s == 0 { "violently " } else { "" };
+        let glow = self.otense(obj, glow);
+        let time = if s * s > 1 { "while" } else { "moment" };
+        self.pline(&format!("{name} {violently}{glow}{color} for a {time}."));
+        let o = self.objs.get(obj);
+        let (ocursed, oblessed) = (o.cursed, o.blessed);
+        if scursed && !ocursed {
+            self.curse(obj);
+        } else if sblessed && !oblessed {
+            self.bless(obj);
+        } else if !scursed && ocursed {
+            self.uncurse(obj);
+        }
+        if s != 0 {
+            let oldspe = self.objs.get(obj).spe;
+            self.objs.get_mut(obj).spe = (i32::from(oldspe) + s) as i8;
+            self.cap_spe(obj);
+            let o = self.objs.get(obj);
+            let (delta, known) = (o.spe - oldspe, o.known);
+            if delta != 0 {
+                self.adj_abon(obj, delta);
+            }
+            self.ml.known = known;
+        }
+        if i32::from(self.objs.get(obj).spe) > limit && (special_armor || self.rng.rn2(7) == 0) {
+            let name = self.yobjnam2(obj, Some("suddenly vibrate"));
+            let how = if blind { "again" } else { "unexpectedly" };
+            self.pline(&format!("{name} {how}."));
+        }
+        false
+    }
+
+    /// C: read.c:seffect_destroy_armor()
+    /// C: read.c:disintegrate_cursed_armor()
+    fn seffect_destroy_armor(&mut self, sobj: ObjectId) -> bool {
+        let (sblessed, scursed, sotyp) = {
+            let s = self.objs.get(sobj);
+            (s.blessed, s.cursed, s.otyp)
+        };
+        let armor = self.some_armor();
+        if self.confusion() {
+            let Some(obj) = armor else {
+                self.strange_feeling(Some(sobj), Some("Your bones itch."));
+                self.exercise(A_STR, false);
+                self.exercise(A_CON, false);
+                return true;
+            };
+            self.objs.get_mut(obj).oerodeproof = false;
+            self.p_glow2(obj, "", "purple");
+            self.objs.get_mut(obj).oerodeproof = scursed;
+            return false;
+        }
+        if scursed {
+            if let Some(obj) = armor.filter(|&o| self.objs.get(o).cursed) {
+                let name = self.yobjnam2(obj, Some("vibrate"));
+                self.pline(&format!("{name}."));
+                if self.objs.get(obj).spe >= -6 {
+                    self.objs.get_mut(obj).spe -= 1;
+                    self.adj_abon(obj, -1);
+                }
+                let n = self.itimeout_of(STUNNED) + i64::from(self.rng.rn1(10, 10));
+                self.make_stunned(n, true);
+            } else if self.disintegrate_arm(armor) {
+                self.ml.known = true;
+            }
+            return false;
+        }
+        let w = self.uworn;
+        let worn = [w.uarm, w.uarmc, w.uarmh, w.uarms, w.uarmg, w.uarmf, w.uarmu];
+        if armor.is_some() && sblessed && worn.iter().flatten().count() > 1 {
+            if !self.objects.classes[sotyp as usize].name_known {
+                let name = an(&self.actualoname(sobj));
+                self.pline(&format!("This is {name}!"));
+            }
+            self.ml.known = true;
+            let chosen = self.getobj("destroy", any_worn_armor_ok, false, true);
+            let mut armor = armor;
+            if let Some(Chosen::Object(o)) = chosen
+                && any_worn_armor_ok(self, Some(o)) == GetobjOk::Suggest
+            {
+                armor = Some(o);
+            }
+            self.disintegrate_arm(armor);
+            return false;
+        }
+        if sblessed {
+            let cursed: Vec<ObjectId> = worn
+                .into_iter()
+                .flatten()
+                .filter(|&o| self.objs.get(o).cursed)
+                .collect();
+            if !cursed.is_empty() {
+                let obj = cursed[self.rng.rn2(cursed.len() as i32) as usize];
+                if self.disintegrate_arm(Some(obj)) {
+                    self.ml.known = true;
+                    return false;
+                }
+            }
+        }
+        if !self.destroy_arm() {
+            self.strange_feeling(Some(sobj), Some("Your skin itches."));
+            self.exercise(A_STR, false);
+            self.exercise(A_CON, false);
+            return true;
+        }
+        self.ml.known = true;
+        false
+    }
+
+    /// C: read.c:seffect_confuse_monster()
+    fn seffect_confuse_monster(&mut self, sobj: ObjectId) {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed, scroll) = (o.blessed, o.cursed, o.oclass == SCROLL_CLASS);
+        // C `Invisible`: invisible even to the hero.
+        let dull = self.blind() || (self.invis() && !self.see_invisible());
+        let hands = plural(self.body_part(HAND));
+        let human = self.monsters[self.hero.umonnum as usize].symbol == S_HUMAN;
+        let confusion = self.hero.uprops[CONFUSION].intrinsic;
+        if !human || scursed {
+            if confusion == 0 {
+                self.you_feel("confused.");
+            }
+            let n = confusion + i64::from(self.rng.rnd(100));
+            self.make_confused(n, false);
+        } else if self.confusion() {
+            if sblessed {
+                let head = self.body_part(HEAD);
+                let what = if dull {
+                    "faint buzz".to_owned()
+                } else {
+                    format!("{} glow", self.hcolor(Some("red")))
+                };
+                self.pline(&format!("A {what} surrounds your {head}."));
+                self.make_confused(0, true);
+            } else {
+                let what = if dull {
+                    "tingle".to_owned()
+                } else {
+                    format!("glow {}", self.hcolor(Some("purple")))
+                };
+                self.your(&format!("{hands} begin to {what}."));
+                let n = confusion + i64::from(self.rng.rnd(100));
+                self.make_confused(n, false);
+            }
+        } else {
+            let umconf = self.hero.umconf != 0;
+            let mut incr = if scroll { 3 } else { 0 };
+            if sblessed {
+                if dull {
+                    let how = if umconf { "even more" } else { "very" };
+                    self.your(&format!("{hands} tingle {how} sharply."));
+                } else {
+                    let how = if umconf { "an even more" } else { "a" };
+                    let color = self.hcolor(Some("red"));
+                    self.your(&format!("{hands} glow {how} brilliant {color}."));
+                }
+                incr += self.rng.rn1(8, 2);
+            } else {
+                if dull {
+                    let more = if umconf { " even more" } else { "" };
+                    self.your(&format!("{hands} tingle{more}."));
+                } else {
+                    let color = self.hcolor(Some("red"));
+                    if umconf {
+                        self.pline_the(&format!("{color} glow of your {hands} intensifies."));
+                    } else {
+                        self.your(&format!("{hands} begin to glow {color}."));
+                    }
+                }
+                incr += self.rng.rnd(2);
+            }
+            if self.hero.umconf >= 40 {
+                incr = 1;
+            }
+            self.hero.umconf += incr as u32;
+        }
+    }
+
+    /// C: read.c:seffect_remove_curse()
+    fn seffect_remove_curse(&mut self, sobj: ObjectId) {
+        let o = self.objs.get(sobj);
+        let (otyp, sblessed, scursed, squan) = (o.otyp, o.blessed, o.cursed, o.quan);
+        let confused = self.confusion();
+        self.you_feel(match (self.hallucination(), confused) {
+            (false, false) => "like someone is helping you.",
+            (false, true) => "like you need some help.",
+            (true, false) => "in touch with the Universal Oneness.",
+            (true, true) => "the power of the Force against you!",
+        });
+        if scursed {
+            self.pline_the("scroll disintegrates.");
+        } else {
+            let mut next = self.invent;
+            while let Some(obj) = next {
+                let o = self.objs.get(obj);
+                next = o.nobj;
+                let (oclass, owornmask, uotyp) = (o.oclass, o.owornmask, o.otyp);
+                if oclass == COIN_CLASS || (obj == sobj && squan == 1) {
+                    continue;
+                }
+                let mut worn = owornmask & !(W_BALL | W_ART | W_ARTI) != 0;
+                if worn && !sblessed {
+                    if self.uworn.uswapwep == Some(obj) {
+                        worn = self.hero.twoweap;
+                    } else if self.uworn.uquiver == Some(obj) {
+                        worn = match oclass {
+                            WEAPON_CLASS => self.objects.classes[uotyp as usize].merge,
+                            GEM_CLASS => self
+                                .uworn
+                                .uwep
+                                .is_some_and(|w| self.weapon_type(Some(w)) == P_SLING),
+                            _ => false,
+                        };
+                    }
+                }
+                let leash = uotyp == LEASH && self.objs.get(obj).corpsenm != 0;
+                if !(sblessed || worn || uotyp == LOADSTONE || leash) {
+                    continue;
+                }
+                if confused {
+                    self.blessorcurse(obj, 2);
+                    self.objs.get_mut(obj).bknown = false;
+                } else if self.objs.get(obj).cursed {
+                    self.uncurse(obj);
+                    if self.objs.get(obj).bknown && otyp == SCR_REMOVE_CURSE {
+                        self.learnscrolltyp(SCR_REMOVE_CURSE);
+                    }
+                }
+            }
+            assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+        }
+        assert!(
+            self.uworn.uball.is_none() && self.hero.utrap == 0,
+            "a ball and chain is Phase 9.1"
+        );
+        self.update_inventory();
+    }
+
+    /// C: read.c:seffect_enchant_weapon()
+    fn seffect_enchant_weapon(&mut self, sobj: ObjectId) -> bool {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed) = (o.blessed, o.cursed);
+        let uwep = self.uworn.uwep;
+        if self.confusion()
+            && let Some(obj) = uwep
+            && self.erosion_matters(obj)
+            && self.objs.get(obj).oclass != ARMOR_CLASS
+        {
+            self.confused_enchanting(obj, !scursed, "purple", "shield");
+            return false;
+        }
+        let spe = uwep.map(|w| i32::from(self.objs.get(w).spe));
+        let s = match spe {
+            _ if scursed => -1,
+            None => 1,
+            Some(spe) if spe >= 9 => i32::from(self.rng.rn2(spe) == 0),
+            Some(spe) if sblessed => self.rng.rnd(3 - spe / 3),
+            Some(_) => 1,
+        };
+        let gone = !self.chwepon(Some(sobj), s);
+        if let Some(w) = self.uworn.uwep {
+            self.cap_spe(w);
+        }
+        gone
+    }
+
+    /// Enchants the hero's weapon by `amount` with scroll `sobj` (if
+    /// any): false if nothing was enchanted, which uses the scroll up.
+    /// C: wield.c:chwepon()
+    pub fn chwepon(&mut self, sobj: Option<ObjectId>, amount: i32) -> bool {
+        let color = self.hcolor(Some(if amount < 0 { "black" } else { "blue" }));
+        let weapon = self
+            .uworn
+            .uwep
+            .filter(|&w| self.objs.get(w).oclass == WEAPON_CLASS || self.is_weptool(w));
+        let Some(obj) = weapon else {
+            let msg = match self.uworn.uwep {
+                Some(w) if amount >= 0 && self.will_weld(w) => {
+                    let msg = if self.blind() {
+                        let hand = self.body_part(HAND);
+                        format!("Your right {hand} tingles.")
+                    } else {
+                        // C evaluates these in either order, with the
+                        // same result.
+                        let aura = an(self.hcolor(Some("amber")));
+                        let name = self.yobjnam2(w, Some("glow"));
+                        self.objs.get_mut(w).bknown = !self.hallucination();
+                        format!("{name} with {aura} aura.")
+                    };
+                    self.uncurse(w);
+                    self.update_inventory();
+                    msg
+                }
+                _ => {
+                    let hands = plural(self.body_part(HAND));
+                    let verb = if amount >= 0 { "twitch" } else { "itch" };
+                    format!("Your {hands} {verb}.")
+                }
+            };
+            self.strange_feeling(sobj, Some(&msg));
+            self.exercise(A_DEX, amount >= 0);
+            return false;
+        };
+        let scroll = sobj.filter(|&s| self.objs.get(s).oclass == SCROLL_CLASS);
+        let scroll = scroll.map(|s| {
+            let s = self.objs.get(s);
+            (s.otyp, s.bknown)
+        });
+        let o = self.objs.get(obj);
+        let (otyp, quan, spe, oknown) = (o.otyp, o.quan, i32::from(o.spe), o.known);
+        let sharpens = otyp == WORM_TOOTH && amount >= 0;
+        if sharpens || (otyp == CRYSKNIFE && amount < 0) {
+            let multiple = quan > 1;
+            let name = self.simpleonames(obj);
+            let is = if multiple { "fuse, and become" } else { "is" };
+            let how = if sharpens { "sharper" } else { "duller" };
+            self.your(&format!("{name} {is} much {how} now."));
+            let o = self.objs.get_mut(obj);
+            o.otyp = if sharpens { CRYSKNIFE } else { WORM_TOOTH };
+            o.oerodeproof = false;
+            if multiple {
+                o.quan = 1;
+                let wt = self.weight(obj) as u32;
+                self.objs.get_mut(obj).owt = wt;
+            }
+            if sharpens && self.objs.get(obj).cursed {
+                self.uncurse(obj);
+            }
+            if let Some((sotyp, bknown)) = scroll
+                && (sharpens || bknown)
+            {
+                self.makeknown(sotyp);
+            }
+            if multiple {
+                self.encumber_msg();
+            }
+            return true;
+        }
+        assert!(
+            self.objs.get(obj).oartifact == 0,
+            "enchanting artifacts is Phase 9.3"
+        );
+        let blind = self.blind();
+        if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.rn2(3) != 0 {
+            let msg = if blind {
+                format!("{}.", self.yobjnam2(obj, Some("evaporate")))
+            } else {
+                let name = self.yobjnam2(obj, Some("violently glow"));
+                let evaporate = self.otense(obj, "evaporate");
+                format!("{name} {color} for a while and then {evaporate}.")
+            };
+            self.pline(&msg);
+            self.useupall(obj);
+            return true;
+        }
+        if !blind {
+            let time = if amount * amount == 1 {
+                "moment"
+            } else {
+                "while"
+            };
+            let verb = if amount == 0 {
+                "violently glow"
+            } else {
+                "glow"
+            };
+            let name = self.yobjnam2(obj, Some(verb));
+            self.pline(&format!("{name} {color} for a {time}."));
+            if let Some((sotyp, bknown)) = scroll
+                && oknown
+                && (amount > 0 || (amount < 0 && bknown))
+            {
+                self.makeknown(sotyp);
+            }
+        }
+        let o = self.objs.get_mut(obj);
+        o.spe = (spe + amount) as i8;
+        if amount > 0 && o.cursed {
+            self.uncurse(obj);
+        }
+        let elven = matches!(
+            otyp,
+            ELVEN_ARROW
+                | ELVEN_SPEAR
+                | ELVEN_DAGGER
+                | ELVEN_SHORT_SWORD
+                | ELVEN_BROADSWORD
+                | ELVEN_BOW
+        );
+        if self.objs.get(obj).spe > 5 && (elven || self.rng.rn2(7) == 0) {
+            let name = self.yobjnam2(obj, Some("suddenly vibrate"));
+            self.pline(&format!("{name} unexpectedly."));
+        }
+        true
+    }
+
+    /// C: read.c:seffect_light()
+    fn seffect_light(&mut self, sobj: ObjectId) {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed) = (o.blessed, o.cursed);
+        if !self.confusion() {
+            if !self.blind() {
+                self.ml.known = true;
+            }
+            self.litroom(!scursed, Some(sobj));
+            if !scursed {
+                // C: lightdamage(), which hurts only gremlins but is
+                // never 0, so the scroll is known.
+                self.ml.known = true;
+            }
+            return;
+        }
+        const G_GONE: u8 = 0x03;
+        let pm = if scursed {
+            PM_BLACK_LIGHT
+        } else {
+            PM_YELLOW_LIGHT
+        };
+        if self.mvitals[pm as usize].mvflags & G_GONE != 0 {
+            self.pline("Tiny lights sparkle in the air momentarily.");
+            return;
+        }
+        let numlights = self.rng.rn1(2, 3) + if sblessed { 2 } else { 0 };
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        for _ in 0..numlights {
+            let mon = self.makemon(Some(pm), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
+            assert!(mon.is_none(), "taming lights is Phase 8");
+        }
+    }
+
+    /// Lights (or with `on` false, darkens) the area around the hero, as
+    /// `obj` (a scroll, spell or wand) does.
+    /// C: read.c:litroom()
+    /// C: read.c:set_lit()
+    pub fn litroom(&mut self, on: bool, obj: Option<ObjectId>) {
+        let blessed = obj.is_some_and(|o| {
+            let o = self.objs.get(o);
+            o.oclass == SCROLL_CLASS && o.blessed
+        });
+        let uz = self.hero.level;
+        assert!(!self.hero.uswallow, "lighting an engulfer is Phase 8.3");
+        assert!(self.uworn.uball.is_none(), "a ball and chain is Phase 9.1");
+        let no_op = self.underwater() || self.topology.is_named(uz, "water");
+        let blind = self.blind();
+        if !on {
+            let mut still_lit = false;
+            for o in self.objs.nobj_chain(self.invent) {
+                if self.objs.get(o).lamplit {
+                    self.snuff_lit(o);
+                    still_lit |= self.objs.get(o).lamplit;
+                }
+            }
+            if !blind {
+                if still_lit {
+                    self.pline_the("ambient light seems dimmer.");
+                } else {
+                    self.you("are surrounded by darkness!");
+                }
+            }
+        } else if !blind {
+            let briefly = if no_op { "briefly " } else { "" };
+            self.pline(&format!("A lit field {briefly}surrounds you!"));
+        }
+        if no_op {
+            return;
+        }
+        assert!(
+            !self.topology.is_named(uz, "rogue"),
+            "lighting the Rogue level is Phase 10.5"
+        );
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let range = if blessed { 9 } else { 5 };
+        self.do_clear_area(x, y, range, false, |g, x, y| {
+            let cell = g.level.cell_mut(Coord { x, y }).expect("on the map");
+            cell.lit = on;
+            if on {
+                assert!(
+                    g.m_at(x, y)
+                        .is_none_or(|m| { g.monsts.get(m).data != PM_GREMLIN }),
+                    "light on gremlins is Phase 8"
+                );
+            } else {
+                g.snuff_light_source(x, y);
+            }
+        });
+        if !blind {
+            self.vision_recalc(2);
+        }
+        self.vision.full_recalc = true;
+    }
+
+    /// Puts out the light of an object at (`x`, `y`).
+    /// C: light.c:snuff_light_source()
+    pub fn snuff_light_source(&mut self, x: i16, y: i16) {
+        let found = self.lights.iter().find_map(|ls| match ls.id {
+            crate::light::LightId::Object(o) if (ls.x, ls.y) == (x, y) => Some(o),
+            _ => None,
+        });
+        if let Some(obj) = found
+            && self.objs.get(obj).lamplit
+        {
+            let timer = self.objs.get(obj).otyp != MAGIC_LAMP;
+            self.end_burn(obj, timer);
+        }
+    }
+
+    /// C: read.c:seffect_charging()
+    fn seffect_charging(&mut self, sobj: ObjectId) -> bool {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed, otyp) = (o.blessed, o.cursed, o.otyp);
+        if self.confusion() {
+            if scursed {
+                self.you_feel("discharged.");
+                self.hero.uen = 0;
+            } else {
+                self.you_feel("charged up!");
+                self.hero.uen += self.rng.d(if sblessed { 6 } else { 4 }, 4);
+                // One of them is the new maximum.
+                let max = self.hero.uen.max(self.hero.uenmax);
+                self.hero.uen = max;
+                self.hero.uenmax = max;
+            }
+            self.disp.botl = true;
+            return false;
+        }
+        if !self.objects.classes[otyp as usize].name_known {
+            self.pline("This is a charging scroll.");
+            self.learnscroll(sobj);
+        }
+        self.useup(sobj);
+        if let Some(Chosen::Object(obj)) = self.getobj("charge", charge_ok, true, true) {
+            self.recharge(obj, i32::from(sblessed) - i32::from(scursed));
+        }
+        true
+    }
+
+    /// C: read.c:seffect_fire()
+    fn seffect_fire(&mut self, sobj: ObjectId) -> bool {
+        let known = self.objects.classes[SCR_FIRE as usize].name_known;
+        let cval = self.bcsign(sobj);
+        let _dam = (2 * (self.rng.rn1(3, 3) + 2 * cval) + 1) / 3;
+        self.useup(sobj);
+        if !known {
+            self.learnscrolltyp(SCR_FIRE);
+        }
+        assert!(self.confusion(), "explode() is Phase 9.2");
+        let hands = plural(self.body_part(HAND));
+        if self.has_prop(FIRE_RES) {
+            self.shieldeff(self.hero.position.x, self.hero.position.y);
+            // C: monstseesu() (Phase 8)
+            if self.blind() {
+                self.you_feel(&format!("a pleasant warmth in your {hands}."));
+            } else {
+                self.pline(&format!("Oh, look, what a pretty fire in your {hands}."));
+            }
+        } else {
+            self.pline_the(&format!("scroll catches fire and you burn your {hands}."));
+            self.losehp(1, "scroll of fire");
+        }
+        true
+    }
+
+    /// C: read.c:seffect_earth()
+    fn seffect_earth(&mut self, sobj: ObjectId) {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed) = (o.blessed, o.cursed);
+        let confused = self.confusion();
+        let uz = self.hero.level;
+        let endgame = self.topology.in_endgame(uz);
+        if self.topology.is_named(uz, "rogue") || (endgame && !self.topology.is_named(uz, "earth"))
+        {
+            return;
+        }
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let place = if sblessed { "around" } else { "above" };
+        if self.topology.in_quest(uz) {
+            let what = if sblessed {
+                "Avalanches"
+            } else {
+                "An avalanche"
+            };
+            let s = if sblessed { "" } else { "s" };
+            self.pline(&format!("{what} of boulders materialize{s} {place} you!"));
+        } else {
+            let ceiling = self.ceiling(ux, uy);
+            self.pline_the(&format!("{ceiling} rumbles {place} you!"));
+        }
+        self.ml.known = true;
+        // C: sokoban_guilt()
+        if self.topology.in_sokoban(uz) {
+            self.hero.uconduct.sokocheat += 1;
+            self.change_luck(-1);
+        }
+        let mut dropped = false;
+        if !scursed {
+            for x in ux - 1..=ux + 1 {
+                for y in uy - 1..=uy + 1 {
+                    if !crate::teleport::isok(x, y) || (x, y) == (ux, uy) {
+                        continue;
+                    }
+                    let typ = self.terrain_at(x, y);
+                    if !self.closed_door(x, y)
+                        && !typ.is_obstructed()
+                        && !matches!(typ, Terrain::Air | Terrain::Cloud)
+                    {
+                        // C: drop_boulder_on_monster()
+                        assert!(
+                            self.m_at(x, y).is_none(),
+                            "boulders falling on monsters are Phase 8"
+                        );
+                        let obj = self.falling_rock(confused);
+                        self.land_falling_rock(obj, x, y);
+                        dropped = true;
+                    }
+                }
+            }
+        }
+        if !sblessed {
+            self.drop_boulder_on_player(confused, !scursed);
+        } else if !dropped {
+            self.pline("But nothing else happens.");
+        }
+    }
+
+    /// A boulder, or rocks, to fall.
+    fn falling_rock(&mut self, confused: bool) -> ObjectId {
+        let obj = self.mksobj(if confused { ROCK } else { BOULDER }, false, false);
+        let quan = if confused { self.rng.rn1(5, 2) } else { 1 };
+        self.objs.get_mut(obj).quan = i64::from(quan);
+        let wt = self.weight(obj) as u32;
+        self.objs.get_mut(obj).owt = wt;
+        obj
+    }
+
+    /// Falling `obj` lands at (`x`, `y`).
+    fn land_falling_rock(&mut self, obj: ObjectId, x: i16, y: i16) {
+        if !self.flooreffects(obj, x, y) {
+            self.place_object(obj, x, y);
+            self.stackobj(obj);
+            self.newsym(x, y);
+        }
+    }
+
+    /// A boulder falls on the hero.
+    /// C: read.c:drop_boulder_on_player()
+    fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
+        let obj = self.falling_rock(confused);
+        assert!(
+            !self.upolyd() && !self.has_prop(PASSES_WALLS),
+            "what forms falling rocks hit is Phase 9.3"
+        );
+        let name = self.doname(obj);
+        self.you(&format!("are hit by {name}!"));
+        // C: dmgval(), of a rock or boulder on a person.
+        let quan = self.objs.get(obj).quan as i32;
+        let die = if confused { 3 } else { 20 };
+        let mut dmg = self.rng.rnd(die) * quan;
+        if let Some(helm) = self.uworn.uarmh.filter(|_| helmet_protects) {
+            if self.hard_helmet(Some(helm)) {
+                self.pline("Fortunately, you are wearing a hard helmet.");
+                dmg = dmg.min(2);
+            } else if self.flags.verbose {
+                let name = self.yname2(helm);
+                self.pline(&format!("{name} does not protect you."));
+            }
+        }
+        // C: wake_nearto()
+        self.wake_nearby();
+        self.land_falling_rock(obj, self.hero.position.x, self.hero.position.y);
+        if dmg != 0 {
+            let dmg = self.maybe_half_phys(dmg);
+            self.losehp(dmg, "scroll of earth");
+        }
+    }
+
+    /// C: read.c:seffect_identify()
+    fn seffect_identify(&mut self, sobj: ObjectId) -> bool {
+        let o = self.objs.get(sobj);
+        let (sblessed, scursed) = (o.blessed, o.cursed);
+        let is_scroll = o.oclass == SCROLL_CLASS;
+        let known = !is_scroll || self.objects.classes[o.otyp as usize].name_known;
+        let confused = self.confusion();
+        if is_scroll {
+            self.useup(sobj);
+            let only_itself = confused || (scursed && !known);
+            if only_itself {
+                self.you("identify this as an identify scroll.");
+            } else if !known {
+                self.pline("This is an identify scroll.");
+            }
+            if !known {
+                self.learnscrolltyp(SCR_IDENTIFY);
+            }
+            if only_itself {
+                return true;
+            }
+        }
+        if self.invent.is_some() {
+            let mut cval = 1;
+            if sblessed || (!scursed && self.rng.rn2(5) == 0) {
+                cval = self.rng.rn2(5);
+                if cval == 1 && sblessed && self.luck() > 0 {
+                    cval += 1;
+                }
+            }
+            self.identify_pack(cval, !known);
+        } else {
+            let other = if is_scroll { " else" } else { "" };
+            self.pline(&format!(
+                "You're not carrying anything{other} to be identified."
+            ));
+        }
+        is_scroll
+    }
+
+    /// Identifies up to `id_limit` (0 for all) of the hero's things;
+    /// `learning_id` if they just learned the scroll.
+    /// C: invent.c:identify_pack()
+    /// C: invent.c:count_unidentified()
+    pub fn identify_pack(&mut self, id_limit: i32, learning_id: bool) {
+        let unid: Vec<ObjectId> = self.unidentified();
+        if unid.is_empty() {
+            let what = if learning_id { "the rest" } else { "all" };
+            self.you(&format!(
+                "have already identified {what} of your possessions."
+            ));
+        } else if id_limit == 0 || id_limit as usize >= unid.len() {
+            // Identifying one thing may identify others, which C counts
+            // too.
+            let mut left = unid.len();
+            for obj in self.objs.nobj_chain(self.invent) {
+                if self.not_fully_identified(obj) {
+                    self.identify(obj);
+                    left -= 1;
+                    if left == 0 {
+                        break;
+                    }
+                }
+            }
+        } else {
+            // C's menustyle:traditional is Phase 11.2.
+            self.menu_identify(id_limit);
+        }
+        self.update_inventory();
+    }
+
+    /// What the hero carries that is not fully identified.
+    fn unidentified(&self) -> Vec<ObjectId> {
+        self.objs
+            .nobj_chain(self.invent)
+            .into_iter()
+            .filter(|&o| self.not_fully_identified(o))
+            .collect()
+    }
+
+    /// C: invent.c:identify()
+    fn identify(&mut self, obj: ObjectId) {
+        self.fully_identify_obj(obj);
+        self.prinv("", obj, 0);
+    }
+
+    /// Identifies `id_limit` things picked from menus.
+    /// C: invent.c:menu_identify()
+    fn menu_identify(&mut self, id_limit: i32) {
+        let mut left = id_limit;
+        let mut first = true;
+        let mut tryct = 5;
+        while left > 0 {
+            let which = if first { "first" } else { "next" };
+            let prompt = format!("What would you like to identify {which}?");
+            let objs = self.unidentified();
+            if objs.is_empty() {
+                self.pline("That was all.");
+                break;
+            }
+            let flags = ObjlistFlags {
+                use_invlet: true,
+                invorder_sort: true,
+                ..ObjlistFlags::default()
+            };
+            let Some(picks) = self.query_objlist(&prompt, &objs, flags, PICK_ANY) else {
+                break;
+            };
+            if picks.is_empty() {
+                tryct -= 1;
+                if tryct == 0 {
+                    self.pline("That's enough tries!");
+                    break;
+                }
+                self.pline("Choose an item; use ESC to decline.");
+                continue;
+            }
+            for &(obj, _) in picks.iter().take(left as usize) {
+                self.identify(obj);
+                left -= 1;
+            }
+            if left > 0 {
+                self.window.wait_synch();
+            }
+            first = false;
+        }
+    }
+
+    /// Fills a spot the player picks with poison gas.
+    /// C: read.c:do_stinking_cloud()
+    pub fn do_stinking_cloud(&mut self, sobj: ObjectId, mention_stinking: bool) {
+        let stinking = if mention_stinking { "stinking " } else { "" };
+        self.pline(&format!("Where do you want to center the {stinking}cloud?"));
+        let mut cc = self.hero.position;
+        self.getpos_sethilite(
+            Some(Game::display_stinking_cloud_positions),
+            Some(Game::can_center_cloud),
+        );
+        if self.getpos(&mut cc, true, Some("the desired position")) < 0 {
+            self.pline("Never mind.");
+            return;
+        }
+        if !self.can_center_cloud(cc.x, cc.y) {
+            if self.hallucination() {
+                self.pline("Ugh... someone cut the cheese.");
+            } else if self.objs.get(sobj).oclass == SCROLL_CLASS {
+                self.pline("The scroll crumbles with a whiff of rotten eggs.");
+            } else {
+                self.pline("You smell a whiff of rotten eggs.");
+            }
+            return;
+        }
+        let bc = self.bcsign(sobj);
+        self.create_gas_cloud(cc.x, cc.y, 15 + 10 * bc, 8 + 4 * bc);
+    }
+
+    /// Whether gas can be at (`x`, `y`).
+    /// C: read.c:valid_cloud_pos()
+    pub fn valid_cloud_pos(&self, x: i16, y: i16) -> bool {
+        crate::teleport::isok(x, y) && {
+            // C: ACCESSIBLE(), which closed doors are too.
+            self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
+        }
+    }
+
+    /// Whether a stinking cloud can be put at (`x`, `y`).
+    /// C: read.c:can_center_cloud()
+    fn can_center_cloud(&self, x: i16, y: i16) -> bool {
+        self.valid_cloud_pos(x, y) && self.vision.cansee(x, y) && self.distu(x, y) < 32
+    }
+
+    /// Marks where a stinking cloud can be put, or stops marking it.
+    /// C: read.c:display_stinking_cloud_positions()
+    fn display_stinking_cloud_positions(&mut self, on: bool) {
+        if !on {
+            self.tmp_at(DISP_END, 0);
+            return;
+        }
+        let glyph = self.cmap_to_glyph(S_goodpos);
+        self.tmp_at(DISP_BEAM, glyph as i16);
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        for x in ux - 6..=ux + 6 {
+            for y in uy - 6..=uy + 6 {
+                if (x, y) != (ux, uy) && self.can_center_cloud(x, y) {
+                    self.tmp_at(x, y);
+                }
+            }
+        }
+    }
+}

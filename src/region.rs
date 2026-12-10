@@ -2,6 +2,7 @@
 
 use crate::game::Game;
 use crate::roomgen::Rect;
+use crate::tables::ids::{POISON_RES, TOWEL};
 
 /// C `NO_CALLBACK`: a region without that callback.
 pub const NO_CALLBACK: i16 = -1;
@@ -165,14 +166,14 @@ impl Game {
     }
 
     /// Makes `cloud` a gas cloud doing `damage` and adds it to the level.
-    /// Outside level creation C also blames the hero for it and says when
-    /// it envelops them, which needs the rest of play.
+    /// Outside level creation, blames the hero for it and, unless they
+    /// were `inside_cloud` already, says when it envelops them.
     /// C: region.c:make_gas_cloud()
-    fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, _inside_cloud: bool) {
-        assert!(
-            self.in_mklev,
-            "gas clouds outside level creation are not ported yet"
-        );
+    fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
+        if !self.in_mklev && !self.context.mon_moving {
+            // C: set_heros_fault()
+            cloud.player_flags &= !REG_NOT_HEROS;
+        }
         cloud.inside_f = INSIDE_GAS_CLOUD;
         cloud.expire_f = EXPIRE_GAS_CLOUD;
         cloud.arg = damage;
@@ -183,6 +184,64 @@ impl Game {
             GLYPH_CLOUD
         };
         self.add_region(cloud);
+        if !self.in_mklev && !inside_cloud && self.is_hero_inside_gas_cloud() {
+            let what = if damage != 0 { "noxious gas" } else { "steam" };
+            self.you(&format!("are enveloped in a cloud of {what}!"));
+        }
+    }
+
+    /// A gas cloud doing `damage` that spreads from (`x`, `y`) over about
+    /// `cloudsize` spots.
+    /// C: region.c:create_gas_cloud()
+    pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloudsize: i32, damage: i32) {
+        const MAX_CLOUD_SIZE: i32 = 150;
+        let mut inside_cloud = self.is_hero_inside_gas_cloud();
+        if !self.context.mon_moving && self.u_at(x, y) && cloudsize == 1 {
+            assert!(damage == 0, "hero's own gas is Phase 9.3");
+            inside_cloud = true;
+        }
+        let cloudsize = cloudsize.min(MAX_CLOUD_SIZE) as usize;
+        let mut spots = vec![(x, y)];
+        let mut curr = 0;
+        while curr < spots.len() && spots.len() < cloudsize {
+            let (xx, yy) = spots[curr];
+            curr += 1;
+            let mut dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
+            for i in (1..=4).rev() {
+                let swap = self.rng.rn2(i as i32) as usize;
+                dirs.swap(swap, i - 1);
+            }
+            let mut nvalid = 0;
+            for (dx, dy) in dirs {
+                let spot = (xx + dx, yy + dy);
+                if self.valid_cloud_pos(spot.0, spot.1) {
+                    nvalid += 1;
+                    let unpicked = !spots.contains(&spot);
+                    // So that clouds in the open are not all diamonds.
+                    if nvalid == 4 && self.rng.rn2(2) == 0 {
+                        continue;
+                    }
+                    if unpicked {
+                        spots.push(spot);
+                    }
+                }
+                if spots.len() >= cloudsize {
+                    break;
+                }
+            }
+        }
+        let mut cloud = Region::new();
+        for &(x, y) in &spots {
+            cloud.add_rect(Rect {
+                lx: x,
+                ly: y,
+                hx: x,
+                hy: y,
+            });
+        }
+        let ttl = i64::from(self.rng.rn1(3, 4));
+        cloud.ttl = ttl * cloudsize as i64 / spots.len() as i64;
+        self.make_gas_cloud(cloud, damage, inside_cloud);
     }
 
     /// A gas cloud doing `damage` over the points of `sel`; returns its
@@ -323,7 +382,36 @@ impl Game {
         if region.ttl < 20 && self.hero.umonnum == crate::tables::ids::PM_FOG_CLOUD {
             region.ttl += 5;
         }
-        assert!(region.arg < 1, "poison gas is not ported yet");
+        let dam = region.arg;
+        // C: m_poisongas_ok()
+        if dam < 1 || self.hero.uinvulnerable || self.u_breathless() || self.underwater() {
+            return;
+        }
+        if !self.blind() {
+            let eyes = crate::iactions::plural(self.body_part(crate::objnam::EYE));
+            self.your(&format!("{eyes} sting."));
+            self.make_blinded(1, false);
+        }
+        if self.has_prop(POISON_RES) {
+            self.you("cough!");
+            // C: wake_nearto()
+            self.wake_nearby();
+            return;
+        }
+        let lungs = crate::iactions::plural(self.body_part(crate::objnam::LUNG));
+        self.pline(&format!("Something is burning your {lungs}!"));
+        self.you("cough and spit blood!");
+        self.wake_nearby();
+        let dam = self.rng.rnd(dam) + 5;
+        let mut dam = self.maybe_half_phys(dam);
+        let towel = self.uworn.ublindf.is_some_and(|b| {
+            let b = self.objs.get(b);
+            b.otyp == TOWEL && b.spe > 0
+        });
+        if towel {
+            dam = (dam + 1) / 2;
+        }
+        self.losehp(dam, "gas cloud");
     }
 
     /// The damage region `reg` does each turn.

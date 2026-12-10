@@ -1,0 +1,1106 @@
+//! Spells (`spell.c`): studying spellbooks, and casting.
+
+use crate::allmain::OccFn;
+use crate::cmd::{CmdqEntry, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::erode::{EF_GREASE, EF_VERBOSE, Erode};
+use crate::game::{Game, ObjectId};
+use crate::objnam::{FACE, HEAD, an};
+use crate::tables::ids::*;
+use crate::u_init::{KEEN, MAXSPELL, NO_SPELL, Spell};
+use crate::window::WindowKind;
+use crate::windows::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
+};
+
+/// C `MAX_SPELL_STUDY`: how often a book can be reread.
+const MAX_SPELL_STUDY: i32 = 3;
+
+/// What the spell menu is for; C `SPELLMENU_*`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SpellMenu {
+    Cast,
+    View,
+    /// Picking a spell to swap with this one.
+    Swap(usize),
+}
+
+/// What was picked from the spell menu.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SpellPick {
+    Spell(usize),
+    Sort,
+}
+
+/// The orders spells are listed in; C `enum spl_sort_types`.
+const SORT_CHOICES: [&str; 9] = [
+    "by casting letter",
+    "alphabetically",
+    "by level, low to high",
+    "by level, high to low",
+    "by skill group, alphabetized within each group",
+    "by skill group, low to high level within group",
+    "by skill group, high to low level within group",
+    "maintain current ordering",
+    "reassign casting letters to retain current order",
+];
+const SORTBY_LETTER: usize = 0;
+const SORTBY_ALPHA: usize = 1;
+const SORTBY_LVL_LO: usize = 2;
+const SORTBY_LVL_HI: usize = 3;
+const SORTBY_SKL_AL: usize = 4;
+const SORTBY_SKL_LO: usize = 5;
+const SORTBY_SKL_HI: usize = 6;
+const SORTBY_CURRENT: usize = 7;
+const SORTRETAINORDER: usize = 8;
+
+/// The letter spell `i` is cast with.
+fn spellet(i: usize) -> u8 {
+    if i < 26 {
+        b'a' + i as u8
+    } else {
+        b'A' + (i - 26) as u8
+    }
+}
+
+/// The spell cast with letter `ilet`.
+/// C: spell.c:spell_let_to_idx()
+fn spell_let_to_idx(ilet: u8) -> Option<usize> {
+    match ilet {
+        b'a'..=b'z' => Some(usize::from(ilet - b'a')),
+        b'A'..=b'Z' => Some(usize::from(ilet - b'A') + 26),
+        _ => None,
+    }
+}
+
+// Studying.
+impl Game {
+    /// What spell type `otyp` is called.
+    fn spell_name(&self, otyp: i16) -> &'static str {
+        self.objects.classes[otyp as usize].name.unwrap_or_default()
+    }
+
+    /// The effect of reading a cursed or too difficult book: whether the
+    /// book is destroyed.
+    /// C: spell.c:cursed_book()
+    fn cursed_book(&mut self, book: ObjectId) -> bool {
+        let otyp = self.objs.get(book).otyp;
+        let lev = self.objects.classes[otyp as usize].oc2;
+        match self.rng.rn2(lev.into()) {
+            0 => {
+                self.you_feel("a wrenching sensation.");
+                panic!("teleportation is Phase 9.2");
+            }
+            1 => {
+                self.you_feel("threatened.");
+                self.aggravate();
+            }
+            2 => {
+                let n = self.itimeout_of(BLINDED) + i64::from(self.rng.rn1(100, 250));
+                self.make_blinded(n, true);
+            }
+            3 => panic!("take_gold() is Phase 9.1"),
+            4 => {
+                self.pline("These runes were just too much to comprehend.");
+                let n = self.hero.uprops[CONFUSION].intrinsic + i64::from(self.rng.rn1(7, 16));
+                self.make_confused(n, false);
+            }
+            5 => {
+                self.pline_the("book was coated with contact poison!");
+                if let Some(gloves) = self.uworn.uarmg {
+                    self.erode_obj(
+                        gloves,
+                        Some("gloves"),
+                        Erode::Corrode,
+                        EF_GREASE | EF_VERBOSE,
+                    );
+                    return false;
+                }
+                let was_in_use = self.objs.get(book).in_use;
+                self.objs.get_mut(book).in_use = false;
+                let resists = self.has_prop(POISON_RES);
+                // C evaluates these arguments in either order.
+                let (n, x) = if resists { (2, 1) } else { (4, 3) };
+                let sides = if resists { 6 } else { 10 };
+                let (loss, dmg) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let dmg = self.rng.rnd(sides);
+                    (self.rng.rn1(n, x), dmg)
+                } else {
+                    let loss = self.rng.rn1(n, x);
+                    (loss, self.rng.rnd(sides))
+                };
+                self.poison_strdmg(loss, dmg, "contact-poisoned spellbook");
+                self.objs.get_mut(book).in_use = was_in_use;
+            }
+            6 => {
+                if self.has_prop(ANTIMAGIC) {
+                    self.shieldeff(self.hero.position.x, self.hero.position.y);
+                    self.pline_the("book radiates explosive energy, but you are unharmed!");
+                } else {
+                    let face = self.body_part(FACE);
+                    self.pline(&format!(
+                        "As you read the book, it radiates explosive energy in your {face}!"
+                    ));
+                    let dmg = 2 * self.rng.rnd(10) + 5;
+                    let dmg = self.maybe_half_phys(dmg);
+                    self.losehp(dmg, "exploding rune");
+                }
+                return true;
+            }
+            _ => self.rndcurse(),
+        }
+        false
+    }
+
+    /// Curses some of the hero's things.
+    /// C: sit.c:rndcurse()
+    pub fn rndcurse(&mut self) {
+        let antimagic = self.has_prop(ANTIMAGIC);
+        if antimagic {
+            self.shieldeff(self.hero.position.x, self.hero.position.y);
+        }
+        self.you("feel a malignant aura surround you.");
+        let things = |g: &Game| -> Vec<ObjectId> {
+            g.objs
+                .nobj_chain(g.invent)
+                .into_iter()
+                .filter(|&o| g.objs.get(o).oclass != COIN_CLASS)
+                .collect()
+        };
+        let nobj = things(self).len() as i32;
+        let div = i32::from(antimagic) + i32::from(self.has_prop(HALF_SPDAM)) + 1;
+        let cnt = self.rng.rnd(6 / div);
+        if nobj != 0 {
+            for _ in 0..cnt {
+                let onum = self.rng.rnd(nobj) as usize;
+                // Cursing a second weapon may drop it.
+                let Some(&obj) = things(self).get(onum - 1) else {
+                    continue;
+                };
+                let o = self.objs.get(obj);
+                if o.cursed {
+                    continue;
+                }
+                if o.blessed {
+                    self.unbless(obj);
+                } else {
+                    self.curse(obj);
+                }
+            }
+            self.update_inventory();
+        }
+        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+    }
+
+    /// The hero studies `book` while confused: whether it is destroyed.
+    /// C: spell.c:confused_book()
+    fn confused_book(&mut self, book: ObjectId) -> bool {
+        if self.rng.rn2(3) == 0 && self.objs.get(book).otyp != SPE_BOOK_OF_THE_DEAD {
+            self.objs.get_mut(book).in_use = true;
+            self.pline("Being confused you have difficulties in controlling your actions.");
+            let msgwin = self.windows.message;
+            self.window.display_window(msgwin, false);
+            self.you("accidentally tear the spellbook to pieces.");
+            self.trycall(book);
+            self.useup(book);
+            return true;
+        }
+        let which = if self.context.spbook.book == Some(book) {
+            "next"
+        } else {
+            "first"
+        };
+        self.you(&format!(
+            "find yourself reading the {which} line over and over again."
+        ));
+        false
+    }
+
+    /// `book` has become cursed, which stops the hero reading it.
+    /// C: spell.c:book_cursed()
+    pub fn book_cursed(&mut self, book: ObjectId) {
+        let reading = matches!(&self.ml.occupation, Some(o) if o.func == OccFn::Learn);
+        if self.objs.get(book).cursed
+            && self.multi >= 0
+            && reading
+            && self.context.spbook.book == Some(book)
+        {
+            let name = self.tobjnam(book, Some("slam"));
+            self.pline(&format!("{name} shut!"));
+            self.set_bknown(book, true);
+            self.stop_occupation();
+        }
+    }
+
+    /// The hero is no longer reading a book.
+    /// C: spell.c:book_disappears()
+    fn forget_book(&mut self) {
+        self.context.spbook.book = None;
+        self.context.spbook.o_id = 0;
+    }
+
+    /// The hero cannot move for the rest of the time the book would take.
+    fn lose_study_time(&mut self) {
+        self.nomul(self.context.spbook.delay.into());
+        self.ml.multi_reason = Some("reading a book".to_owned());
+        self.ml.nomovemsg = None;
+        self.context.spbook.delay = 0;
+    }
+
+    /// Goes on studying, as an occupation: 1 if there is more.
+    /// C: spell.c:learn()
+    pub fn learn(&mut self) -> i32 {
+        let book = self.context.spbook.book.expect("a book");
+        let lenses = self
+            .uworn
+            .ublindf
+            .is_some_and(|b| self.objs.get(b).otyp == LENSES);
+        if self.context.spbook.delay != 0 && lenses && self.rng.rn2(2) != 0 {
+            self.context.spbook.delay += 1;
+        }
+        if self.confusion() {
+            self.confused_book(book);
+            self.forget_book();
+            self.lose_study_time();
+            return 0;
+        }
+        if self.context.spbook.delay != 0 {
+            self.context.spbook.delay += 1;
+            return 1;
+        }
+        self.exercise(A_WIS, true);
+        let mut booktype = self.objs.get(book).otyp;
+        assert!(
+            booktype != SPE_BOOK_OF_THE_DEAD,
+            "the Book of the Dead is Phase 10.5"
+        );
+        let name = self.spell_name(booktype);
+        let splname = if self.objects.classes[booktype as usize].name_known {
+            format!("\"{name}\"")
+        } else {
+            format!("the \"{name}\" spell")
+        };
+        let i = (0..MAXSPELL)
+            .find(|&i| matches!(self.spl_book[i].sp_id, id if id == booktype || id == NO_SPELL))
+            .expect("Too many spells memorized!");
+        let known = self.spl_book[i].sp_id == booktype;
+        // C `spestudied`
+        let studied = self.objs.get(book).usecount;
+        let faded = if known {
+            studied > MAX_SPELL_STUDY
+        } else {
+            studied >= MAX_SPELL_STUDY
+        };
+        if faded {
+            self.pline(if known {
+                "This spellbook is too faint to be read any more."
+            } else {
+                "This spellbook is too faint to read even once."
+            });
+            booktype = SPE_BLANK_PAPER;
+            self.objs.get_mut(book).otyp = booktype;
+            let n = self.rng.rn2(studied);
+            self.objs.get_mut(book).usecount = n;
+        } else if known {
+            let how = if self.spl_book[i].sp_know != 0 {
+                "keener"
+            } else {
+                "restored"
+            };
+            self.your(&format!("knowledge of {splname} is {how}."));
+            self.spl_book[i].sp_know = KEEN + 1;
+            self.objs.get_mut(book).usecount += 1;
+            self.exercise(A_WIS, true);
+        } else {
+            self.spl_book[i] = Spell {
+                sp_id: booktype,
+                sp_lev: self.objects.classes[booktype as usize].oc2.into(),
+                sp_know: KEEN + 1,
+            };
+            self.objs.get_mut(book).usecount += 1;
+            if i == 0 {
+                self.you(&format!("learn {splname}."));
+            } else {
+                let letter = char::from(spellet(i));
+                self.you(&format!("add {splname} to your repertoire, as '{letter}'."));
+            }
+        }
+        self.makeknown(booktype);
+        if faded {
+            self.update_inventory();
+        }
+        if self.objs.get(book).cursed && self.cursed_book(book) {
+            self.useup(book);
+        }
+        self.forget_book();
+        0
+    }
+
+    /// Reads spellbook `book`: whether that takes time.
+    /// C: spell.c:study_book()
+    pub fn study_book(&mut self, book: ObjectId) -> bool {
+        let booktype = self.objs.get(book).otyp;
+        let ocl = self.objects.classes[booktype as usize];
+        let level = i32::from(ocl.oc2);
+        let confused = self.confusion();
+        let continuing = self.context.spbook.delay != 0 && self.context.spbook.book == Some(book);
+        let dull = self.objects.description(booktype as usize) == Some("dull");
+        if !confused && !self.has_prop(SLEEP_RES) && dull {
+            let mut dullbook = self.rng.rnd(25) - i32::from(self.acurr(A_WIS));
+            if continuing {
+                dullbook -= self.rng.rnd(level);
+            }
+            if dullbook > 0 {
+                let eyes = crate::iactions::plural(self.body_part(crate::objnam::EYE));
+                self.pline(&format!(
+                    "This book is so dull that you can't keep your {eyes} open."
+                ));
+                dullbook += self.rng.rnd(2 * level);
+                self.fall_asleep(-dullbook, true);
+                return true;
+            }
+        }
+        if continuing && !confused && booktype != SPE_BLANK_PAPER {
+            let what = if booktype == SPE_NOVEL {
+                "read the novel"
+            } else {
+                "memorize the spell"
+            };
+            self.you(&format!("continue your efforts to {what}."));
+        } else {
+            if booktype == SPE_BLANK_PAPER {
+                self.pline("This spellbook is all blank.");
+                self.makeknown(booktype);
+                return true;
+            }
+            assert!(booktype != SPE_NOVEL, "reading novels is Phase 9.4");
+            let delay = i32::from(ocl.delay);
+            self.context.spbook.delay = match level {
+                1 | 2 => -delay,
+                3 | 4 => -(level - 1) * delay,
+                5 | 6 => -level * delay,
+                7 => -8 * delay,
+                _ => panic!("Unknown spellbook level {level}, book {booktype};"),
+            } as i8;
+            let known = self.spell_idx(booktype);
+            if known.is_some_and(|i| self.spl_book[i].sp_know > KEEN / 10) {
+                let name = self.spell_name(booktype);
+                self.you(&format!("know \"{name}\" quite well already."));
+                self.makeknown(booktype);
+                if self.y_n("Refresh your memory anyway?") == b'n' {
+                    return false;
+                }
+            }
+            self.objs.get_mut(book).in_use = true;
+            let mut too_hard = false;
+            let o = self.objs.get(book);
+            if !o.blessed && booktype != SPE_BOOK_OF_THE_DEAD {
+                if o.cursed {
+                    too_hard = true;
+                } else {
+                    let lenses = self
+                        .uworn
+                        .ublindf
+                        .is_some_and(|b| self.objs.get(b).otyp == LENSES);
+                    let read_ability = i32::from(self.acurr(A_INT)) + 4 + self.hero.ulevel / 2
+                        - 2 * level
+                        + if lenses { 2 } else { 0 };
+                    if self.urole.mnum == PM_WIZARD && read_ability < 20 && !confused {
+                        let very = if read_ability < 12 { "very " } else { "" };
+                        let query =
+                            format!("This spellbook is {very}difficult to comprehend.  Continue?");
+                        if self.y_n(&query) != b'y' {
+                            self.objs.get_mut(book).in_use = false;
+                            return true;
+                        }
+                    }
+                    too_hard = self.rng.rnd(20) > read_ability;
+                }
+            }
+            if too_hard {
+                let gone = self.cursed_book(book);
+                self.lose_study_time();
+                if gone || self.rng.rn2(3) == 0 {
+                    if !gone {
+                        self.pline_the("spellbook crumbles to dust!");
+                    }
+                    self.trycall(book);
+                    self.useup(book);
+                } else {
+                    self.objs.get_mut(book).in_use = false;
+                }
+                return true;
+            }
+            if confused {
+                if !self.confused_book(book) {
+                    self.objs.get_mut(book).in_use = false;
+                }
+                self.lose_study_time();
+                return true;
+            }
+            self.objs.get_mut(book).in_use = false;
+            let verb = if booktype == SPE_BOOK_OF_THE_DEAD {
+                "recite"
+            } else {
+                "memorize"
+            };
+            self.you(&format!("begin to {verb} the runes."));
+        }
+        self.context.spbook.book = Some(book);
+        self.context.spbook.o_id = self.objs.get(book).o_id;
+        self.set_occupation(OccFn::Learn, "studying", 0);
+        true
+    }
+
+    /// The hero forgets some spells.
+    /// C: spell.c:losespells()
+    pub fn losespells(&mut self) {
+        self.forget_book();
+        let n = self.num_spells() as i32;
+        let mut nzap = self.rng.rn2(n + 1);
+        if self.confusion() {
+            nzap = nzap.max(self.rng.rn2(n + 1));
+        }
+        let luck = self.luck();
+        if nzap > 1 && self.rng.rnl(7, luck) == 0 {
+            nzap = self.rng.rnd(nzap);
+        }
+        let mut i = 0;
+        while nzap > 0 {
+            if self.rng.rn2(n - i) < nzap {
+                self.spl_book[i as usize].sp_know = 0;
+                self.exercise(A_WIS, false);
+                nzap -= 1;
+            }
+            i += 1;
+        }
+    }
+}
+
+// Casting.
+impl Game {
+    /// Which of the hero's spells is type `otyp`.
+    /// C: spell.c:spell_idx()
+    pub fn spell_idx(&self, otyp: i16) -> Option<usize> {
+        (0..self.num_spells()).find(|&i| self.spl_book[i].sp_id == otyp)
+    }
+
+    /// The skill level the hero has in spells like `otyp`.
+    fn spell_skill(&self, otyp: i16) -> i32 {
+        let skill = self.spell_skilltype(otyp);
+        self.hero.weapon_skills[skill as usize].skill.into()
+    }
+
+    /// Whether the hero cannot cast anything now.
+    /// C: spell.c:rejectcasting()
+    fn rejectcasting(&mut self) -> bool {
+        if self.stunned() {
+            self.you("are too impaired to cast a spell.");
+            true
+        } else if self.hero.uprops[STRANGLED].intrinsic != 0 {
+            // C: can_chant(), which is also about forms (Phase 9.3).
+            self.you("are unable to chant the incantation.");
+            true
+        } else if !self.freehand()
+            && !self
+                .uworn
+                .uwep
+                .is_some_and(|w| self.objs.get(w).otyp == QUARTERSTAFF)
+        {
+            self.your("arms are not free to cast!");
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The spell the player picks to cast.
+    /// C: spell.c:getspell()
+    fn getspell(&mut self) -> Option<usize> {
+        let nspells = self.num_spells();
+        if nspells == 0 {
+            self.you("don't know any spells right now.");
+            return None;
+        }
+        if self.rejectcasting() {
+            return None;
+        }
+        match self.cmdq_pop() {
+            Some(CmdqEntry::Key(key)) => {
+                return spell_let_to_idx(key).filter(|&i| i < nspells);
+            }
+            Some(_) => return None,
+            None => {}
+        }
+        // C's menustyle:traditional is Phase 11.2.
+        let order: Vec<usize> = (0..MAXSPELL).collect();
+        match self.dospellmenu("Choose which spell to cast", SpellMenu::Cast, &order) {
+            Some(SpellPick::Spell(i)) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The `Z` command.
+    /// C: spell.c:docast()
+    pub fn docast(&mut self) -> i32 {
+        let Some(spell) = self.getspell() else {
+            return ECMD_FAIL;
+        };
+        self.ml
+            .repeat_queue
+            .push_back(CmdqEntry::Key(spellet(spell)));
+        let otyp = self.spl_book[spell].sp_id;
+        self.spelleffects(otyp, false)
+    }
+
+    /// C: spell.c:spelltypemnemonic()
+    fn spelltypemnemonic(skill: i8) -> &'static str {
+        match skill {
+            P_ATTACK_SPELL => "attack",
+            P_HEALING_SPELL => "healing",
+            P_DIVINATION_SPELL => "divination",
+            P_ENCHANTMENT_SPELL => "enchantment",
+            P_CLERIC_SPELL => "clerical",
+            P_ESCAPE_SPELL => "escape",
+            P_MATTER_SPELL => "matter",
+            _ => panic!("Unknown spell skill, {skill};"),
+        }
+    }
+
+    /// The hero protects themselves.
+    /// C: spell.c:cast_protection()
+    fn cast_protection(&mut self) {
+        let uspellprot = i32::from(self.hero.uspellprot);
+        // The level's bits.
+        let loglev = (u32::BITS - (self.hero.ulevel as u32).leading_zeros()) as i32;
+        let natac = (10 - (i32::from(self.hero.uac) + uspellprot)) / 10;
+        let gain = loglev - uspellprot / (4 - natac.min(3));
+        if gain <= 0 {
+            self.your("skin feels warm for a moment.");
+            return;
+        }
+        if !self.blind() {
+            let golden = self.hcolor(Some("golden"));
+            if uspellprot != 0 {
+                self.pline_the(&format!("{golden} haze around you becomes more dense."));
+            } else {
+                assert!(
+                    !self.hero.uswallow && !self.hero.uinwater,
+                    "casting while engulfed or in water is Phase 8.3"
+                );
+                use crate::level::Terrain;
+                let typ = self.terrain_at(self.hero.position.x, self.hero.position.y);
+                let atmosphere = if typ == Terrain::Cloud {
+                    "cloud"
+                } else if typ == Terrain::Tree {
+                    "vegetation"
+                } else if typ <= Terrain::DrawbridgeWall {
+                    "stone"
+                } else {
+                    "air"
+                };
+                let golden = an(golden);
+                self.pline_the(&format!(
+                    "{atmosphere} around you begins to shimmer with {golden} haze."
+                ));
+            }
+        }
+        self.hero.uspellprot = (uspellprot + gain) as _;
+        let expert = self.spell_skill(SPE_PROTECTION) == i32::from(P_EXPERT);
+        self.hero.uspmtime = if expert { 20 } else { 10 };
+        if self.hero.usptime == 0 {
+            self.hero.usptime = self.hero.uspmtime;
+        }
+        self.find_ac();
+    }
+
+    /// Casting a forgotten spell goes wrong.
+    /// C: spell.c:spell_backfire()
+    fn spell_backfire(&mut self, spell: usize) {
+        let duration = i64::from((self.spl_book[spell].sp_lev + 1) * 3);
+        let (stun, conf) = match self.rng.rn2(10) {
+            0..=3 => (0, duration),
+            4..=6 => (duration / 3, 2 * duration / 3),
+            7 | 8 => (2 * duration / 3, duration / 3),
+            _ => (duration, 0),
+        };
+        // C does the greater first.
+        let confuse = |g: &mut Game| {
+            if conf != 0 {
+                let n = g.itimeout_of(CONFUSION) + conf;
+                g.make_confused(n, false);
+            }
+        };
+        if conf >= stun {
+            confuse(self);
+        }
+        if stun != 0 {
+            let n = self.itimeout_of(STUNNED) + stun;
+            self.make_stunned(n, false);
+        }
+        if conf < stun {
+            confuse(self);
+        }
+    }
+
+    /// Whether spell `spell` can be cast: the energy it takes, or what
+    /// the failed attempt comes to (C `ECMD_*`).
+    /// C: spell.c:spelleffects_check()
+    fn spelleffects_check(&mut self, spell: usize) -> Result<i32, i32> {
+        let confused = self.confusion();
+        if self.rejectcasting() {
+            return Err(ECMD_OK);
+        }
+        let Spell {
+            sp_id,
+            sp_lev,
+            sp_know,
+        } = self.spl_book[spell];
+        // C: SPELL_LEV_PW()
+        let energy = i32::from(sp_lev) * 5;
+        if sp_know <= 0 {
+            self.your("knowledge of this spell is twisted.");
+            self.pline("It invokes nightmarish images in your mind...");
+            self.spell_backfire(spell);
+            let n = self.rng.rnd(energy);
+            self.hero.uen = (self.hero.uen - n).max(0);
+            self.disp.botl = true;
+            return Err(ECMD_TIME);
+        } else if sp_know <= KEEN / 200 {
+            self.you("strain to recall the spell.");
+        } else if sp_know <= KEEN / 40 {
+            self.you("have difficulty remembering the spell.");
+        } else if sp_know <= KEEN / 20 {
+            self.your("knowledge of this spell is growing faint.");
+        } else if sp_know <= KEEN / 10 {
+            self.your("recall of this spell is gradually fading.");
+        }
+        if self.hero.uhunger <= 10 && sp_id != SPE_DETECT_FOOD {
+            self.you("are too hungry to cast that spell.");
+            return Err(ECMD_OK);
+        }
+        if self.acurr(A_STR) < 4 && sp_id != SPE_RESTORE_ABILITY {
+            self.you("lack the strength to cast spells.");
+            return Err(ECMD_OK);
+        }
+        if self.check_capacity(Some(
+            "Your concentration falters while carrying so much stuff.",
+        )) {
+            return Err(ECMD_TIME);
+        }
+        assert!(!self.hero.uhave.amulet, "the Amulet is Phase 10.5");
+        if energy > self.hero.uen {
+            let when = if self.hero.uen < self.hero.uenmax {
+                ""
+            } else if energy > self.hero.uenpeak {
+                " yet"
+            } else {
+                " anymore"
+            };
+            self.you(&format!(
+                "don't have enough energy to cast that spell{when}."
+            ));
+            return Err(ECMD_OK);
+        }
+        if sp_id != SPE_DETECT_FOOD {
+            let intell = if self.urole.mnum == PM_WIZARD {
+                self.acurr(A_INT)
+            } else {
+                10
+            };
+            let hungr = match intell {
+                17..=25 => 0,
+                16 => energy * 2 / 4,
+                15 => energy * 2 / 2,
+                _ => energy * 2,
+            };
+            // Not quite into fainting.
+            self.morehungry(hungr.min(self.hero.uhunger - 3));
+        }
+        let chance = self.percent_success(spell);
+        if confused || self.rng.rnd(100) > chance {
+            self.you("fail to cast the spell correctly.");
+            self.hero.uen -= energy / 2;
+            self.disp.botl = true;
+            return Err(ECMD_TIME);
+        }
+        Ok(energy)
+    }
+
+    /// Casts spell type `otyp`, which the hero knows, at themselves if
+    /// `atme`.
+    /// C: spell.c:spelleffects()
+    pub fn spelleffects(&mut self, otyp: i16, atme: bool) -> i32 {
+        let Some(spell) = self.spell_idx(otyp) else {
+            return ECMD_OK;
+        };
+        let energy = match self.spelleffects_check(spell) {
+            Ok(energy) => energy,
+            Err(res) => return res,
+        };
+        self.hero.uen -= energy;
+        self.disp.botl = true;
+        self.exercise(A_WIS, true);
+        // An object for the spell to act through.
+        let pseudo = self.mksobj(otyp, false, false);
+        let o = self.objs.get_mut(pseudo);
+        o.blessed = false;
+        o.cursed = false;
+        o.quan = 20;
+        let skill = self.spell_skilltype(otyp);
+        let role_skill = self.spell_skill(otyp);
+        let skilled = role_skill >= i32::from(P_SKILLED);
+        match otyp {
+            SPE_FIREBALL | SPE_CONE_OF_COLD if skilled => {
+                panic!("explode() is Phase 9.2")
+            }
+            SPE_FIREBALL | SPE_CONE_OF_COLD | SPE_FORCE_BOLT | SPE_SLEEP | SPE_MAGIC_MISSILE
+            | SPE_KNOCK | SPE_SLOW_MONSTER | SPE_WIZARD_LOCK | SPE_DIG | SPE_TURN_UNDEAD
+            | SPE_POLYMORPH | SPE_TELEPORT_AWAY | SPE_CANCELLATION | SPE_FINGER_OF_DEATH
+            | SPE_LIGHT | SPE_DETECT_UNSEEN | SPE_HEALING | SPE_EXTRA_HEALING | SPE_DRAIN_LIFE
+            | SPE_STONE_TO_FLESH => {
+                if skilled && matches!(otyp, SPE_HEALING | SPE_EXTRA_HEALING) {
+                    self.objs.get_mut(pseudo).blessed = true;
+                }
+                self.zap_spell(pseudo, atme);
+                self.update_inventory();
+            }
+            SPE_REMOVE_CURSE | SPE_CONFUSE_MONSTER | SPE_DETECT_FOOD | SPE_CAUSE_FEAR
+            | SPE_IDENTIFY | SPE_CHARM_MONSTER | SPE_MAGIC_MAPPING | SPE_CREATE_MONSTER => {
+                if skilled && !matches!(otyp, SPE_MAGIC_MAPPING | SPE_CREATE_MONSTER) {
+                    self.objs.get_mut(pseudo).blessed = true;
+                }
+                self.seffects(pseudo);
+            }
+            SPE_HASTE_SELF | SPE_DETECT_TREASURE | SPE_DETECT_MONSTERS | SPE_LEVITATION
+            | SPE_RESTORE_ABILITY | SPE_INVISIBILITY => {
+                if skilled && otyp != SPE_INVISIBILITY {
+                    self.objs.get_mut(pseudo).blessed = true;
+                }
+                self.spell_potion(pseudo);
+            }
+            SPE_CURE_BLINDNESS => self.healup(0, 0, false, true),
+            SPE_CURE_SICKNESS => {
+                let was_sick = self.hero.uprops[SICK].intrinsic != 0;
+                assert!(
+                    self.hero.uprops[SLIMED].intrinsic == 0,
+                    "turning to slime is Phase 10.6"
+                );
+                self.healup(0, 0, true, false);
+                let how = if was_sick { "no longer" } else { "not" };
+                self.you(&format!("are {how} ill."));
+            }
+            SPE_CREATE_FAMILIAR => panic!("making familiars is Phase 8.5"),
+            SPE_CLAIRVOYANCE => {
+                if self.hero.uprops[CLAIRVOYANT].blocked == 0 {
+                    panic!("clairvoyance is Phase 9.4");
+                } else if self
+                    .uworn
+                    .uarmh
+                    .is_some_and(|h| self.objs.get(h).otyp == CORNUTHAUM)
+                {
+                    let head = self.body_part(HEAD);
+                    self.you(&format!("sense a pointy hat on top of your {head}."));
+                }
+            }
+            SPE_PROTECTION => self.cast_protection(),
+            SPE_JUMPING => panic!("jumping is Phase 7.4.5"),
+            SPE_CHAIN_LIGHTNING => panic!("chain lightning is Phase 7.4.4"),
+            _ => panic!("Unknown spell {otyp} attempted."),
+        }
+        let lev = self.spl_book[spell].sp_lev;
+        self.use_skill(skill, lev.into());
+        self.obfree(pseudo, None);
+        ECMD_TIME
+    }
+
+    /// Casts spell `pseudo`, which works as a wand does.
+    /// C: spell.c:spelleffects()
+    fn zap_spell(&mut self, pseudo: ObjectId, _atme: bool) {
+        let otyp = self.objs.get(pseudo).otyp;
+        panic!("casting spell {otyp} is Phase 7.4.4");
+    }
+
+    /// The hero's use of skill `skill` trains it by `degree`.
+    /// C: weapon.c:use_skill()
+    pub fn use_skill(&mut self, skill: i8, degree: i32) {
+        let s = &self.hero.weapon_skills[skill as usize];
+        if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
+            return;
+        }
+        let before = self.can_advance(skill);
+        self.hero.weapon_skills[skill as usize].advance += degree as u16;
+        if !before && self.can_advance(skill) {
+            self.give_may_advance_msg(skill);
+        }
+    }
+
+    /// The `+` command.
+    /// C: spell.c:dovspell()
+    pub fn dovspell(&mut self) -> i32 {
+        if self.num_spells() == 0 {
+            self.you("don't know any spells right now.");
+            return ECMD_OK;
+        }
+        // C's gs.spl_orderindx and gs.spl_sortmode, which only last as
+        // long as this command.
+        let mut order: Vec<usize> = (0..MAXSPELL).collect();
+        let mut sortmode = SORTBY_LETTER;
+        while let Some(pick) = self.dospellmenu("Currently known spells", SpellMenu::View, &order) {
+            match pick {
+                SpellPick::Sort => {
+                    if let Some(choice) = self.spellsortmenu(sortmode) {
+                        sortmode = self.sortspells(choice, &mut order);
+                    }
+                }
+                SpellPick::Spell(i) => {
+                    let letter = char::from(spellet(i));
+                    let prompt = format!("Reordering spells; swap '{letter}' with");
+                    let Some(SpellPick::Spell(other)) =
+                        self.dospellmenu(&prompt, SpellMenu::Swap(i), &order)
+                    else {
+                        break;
+                    };
+                    self.spl_book.swap(i, other);
+                }
+            }
+        }
+        ECMD_OK
+    }
+
+    /// Asks how to sort the spells, now in order `sortmode`.
+    /// C: spell.c:spellsortmenu()
+    fn spellsortmenu(&mut self, sortmode: usize) -> Option<usize> {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        for (i, text) in SORT_CHOICES.iter().enumerate() {
+            let mut let_ = b'a' + i as u8;
+            if i == SORTRETAINORDER {
+                let_ = b'z';
+                self.add_menu_str(win, "");
+            }
+            let flags = if i == sortmode {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_choice(win, let_, text, flags);
+        }
+        self.window
+            .end_menu(win, Some("View known spells list sorted"));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        // The blank line comes before the last.
+        let choices: Vec<usize> = picks?.iter().map(|p| p.line.min(SORTRETAINORDER)).collect();
+        match choices[..] {
+            [] => None,
+            [only] => Some(only),
+            // The preselected choice stays picked beside a new one.
+            [first, second, ..] if first == sortmode => Some(second),
+            [first, ..] => Some(first),
+        }
+    }
+
+    /// Sorts the order spells are listed in, or the spells themselves:
+    /// the sort mode after that.
+    /// C: spell.c:sortspells()
+    /// C: spell.c:spell_cmp()
+    fn sortspells(&mut self, sortmode: usize, order: &mut [usize]) -> usize {
+        let n = self.num_spells();
+        if sortmode == SORTBY_CURRENT || n < 2 {
+            return sortmode;
+        }
+        if sortmode == SORTRETAINORDER {
+            // C leaves the mode alone if nothing was sorted yet.
+            if order.iter().enumerate().all(|(i, &o)| i == o) {
+                return SORTRETAINORDER;
+            }
+            let book: Vec<Spell> = order.iter().map(|&i| self.spl_book[i]).collect();
+            for (i, spell) in book.into_iter().enumerate() {
+                self.spl_book[i] = spell;
+                order[i] = i;
+            }
+            return SORTBY_LETTER;
+        }
+        let key = |i: usize| {
+            let otyp = self.spl_book[i].sp_id;
+            let ocl = &self.objects.classes[otyp as usize];
+            let (lev, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtyp));
+            let name = self.spell_name(otyp).to_ascii_lowercase();
+            match sortmode {
+                SORTBY_LETTER => (i as i32, 0, String::new()),
+                SORTBY_ALPHA => (0, 0, name),
+                SORTBY_LVL_LO => (lev, 0, name),
+                SORTBY_LVL_HI => (-lev, 0, name),
+                SORTBY_SKL_AL => (skill, 0, name),
+                SORTBY_SKL_LO => (skill, lev, name),
+                SORTBY_SKL_HI => (skill, -lev, name),
+                _ => unreachable!("a sort mode"),
+            }
+        };
+        order[..n].sort_by_key(|&i| key(i));
+        sortmode
+    }
+
+    /// Lists the hero's spells in `order`, for the player to pick one.
+    /// C: spell.c:dospellmenu()
+    fn dospellmenu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        assert!(
+            !self.iflags.menu_tab_sep,
+            "the menu_tab_sep option is Phase 11.2"
+        );
+        let heading = format!("    {:<20} Level {:<12} Fail Retention", "Name", "Category");
+        self.add_menu_heading(win, &heading);
+        let n = self.num_spells();
+        for &i in &order[..n] {
+            let Spell { sp_id, sp_lev, .. } = self.spl_book[i];
+            let line = format!(
+                "{:<20}  {sp_lev:2}   {:<12} {:3}% {:>9}",
+                self.spell_name(sp_id),
+                Self::spelltypemnemonic(self.spell_skilltype(sp_id)),
+                100 - self.percent_success(i),
+                self.spellretention(i)
+            );
+            let flags = if what == SpellMenu::Swap(i) {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_choice(win, spellet(i), &line, flags);
+        }
+        let mut how = PICK_ONE;
+        if what == SpellMenu::View {
+            if n == 1 {
+                how = PICK_NONE;
+            } else {
+                self.add_choice(win, b'+', "[sort spells]", MENU_ITEMFLAGS_NONE);
+            }
+        }
+        self.window.end_menu(win, Some(prompt));
+        let picks = self.select_menu(win, how);
+        self.window.destroy_window(win);
+        let picks: Vec<SpellPick> = picks
+            .unwrap_or_default()
+            .iter()
+            .map(|p| {
+                // The first line is the heading.
+                order[..n]
+                    .get(p.line - 1)
+                    .map_or(SpellPick::Sort, |&i| SpellPick::Spell(i))
+            })
+            .collect();
+        match (what, &picks[..]) {
+            (SpellMenu::Swap(i), []) => Some(SpellPick::Spell(i)),
+            (_, []) => None,
+            (SpellMenu::Swap(i), [first, rest @ ..]) if *first == SpellPick::Spell(i) => {
+                rest.first().copied()
+            }
+            (_, [first, ..]) => Some(*first),
+        }
+    }
+
+    /// The percent chance of casting spell `spell`.
+    /// C: spell.c:percent_success()
+    fn percent_success(&self, spell: usize) -> i32 {
+        const UARMHBON: i32 = 4;
+        const UARMGBON: i32 = 6;
+        const UARMFBON: i32 = 2;
+        let Spell { sp_id, sp_lev, .. } = self.spl_book[spell];
+        let sp_lev = i32::from(sp_lev);
+        let role = &self.urole;
+        let w = &self.uworn;
+        let paladin_bonus = role.mnum == PM_KNIGHT && self.spell_skilltype(sp_id) == P_CLERIC_SPELL;
+        let metallic = |obj: Option<ObjectId>| {
+            obj.is_some_and(|o| {
+                let otyp = self.objs.get(o).otyp;
+                (IRON..=MITHRIL).contains(&self.objects.classes[otyp as usize].material)
+            })
+        };
+        let is =
+            |obj: Option<ObjectId>, otyp: i16| obj.is_some_and(|o| self.objs.get(o).otyp == otyp);
+        let special = sp_id == role.spelspec as i16;
+        let mut splcaster = role.spelbase;
+        if metallic(w.uarm) && !paladin_bonus {
+            splcaster += if is(w.uarmc, ROBE) {
+                role.spelarmr / 2
+            } else {
+                role.spelarmr
+            };
+        } else if is(w.uarmc, ROBE) {
+            splcaster -= role.spelarmr;
+        }
+        if w.uarms.is_some() {
+            splcaster += role.spelshld;
+        }
+        if is(w.uwep, QUARTERSTAFF) {
+            splcaster -= 3;
+        }
+        if !paladin_bonus {
+            if metallic(w.uarmh) {
+                splcaster += UARMHBON;
+            }
+            if metallic(w.uarmg) {
+                splcaster += UARMGBON;
+            }
+            if metallic(w.uarmf) {
+                splcaster += UARMFBON;
+            }
+        }
+        if special {
+            splcaster += role.spelsbon;
+        }
+        if matches!(
+            sp_id,
+            SPE_HEALING
+                | SPE_EXTRA_HEALING
+                | SPE_CURE_BLINDNESS
+                | SPE_CURE_SICKNESS
+                | SPE_RESTORE_ABILITY
+                | SPE_REMOVE_CURSE
+        ) {
+            splcaster += role.spelheal;
+        }
+        splcaster = splcaster.min(20);
+        let mut chance = 11 * i32::from(self.acurr(role.spelstat as usize)) / 2;
+        let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
+        let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.ulevel / 3 + 1);
+        if difficulty > 0 {
+            chance -= crate::hacklib::isqrt(900 * difficulty + 2000);
+        } else {
+            chance += (15 * -difficulty / sp_lev).min(20);
+        }
+        chance = chance.clamp(0, 120);
+        let small = self.objects.classes[SMALL_SHIELD as usize].weight as i32;
+        if w.uarms.is_some_and(|s| self.weight(s) > small) {
+            chance /= if special { 2 } else { 4 };
+        }
+        chance = chance * (20 - splcaster) / 15 - splcaster;
+        chance.clamp(0, 100)
+    }
+
+    /// How well the hero remembers spell `spell`, as they can tell.
+    /// C: spell.c:spellretention()
+    fn spellretention(&self, spell: usize) -> String {
+        let Spell { sp_id, sp_know, .. } = self.spl_book[spell];
+        if sp_know < 1 {
+            return "(gone)".to_owned();
+        }
+        if sp_know >= KEEN {
+            return "100%".to_owned();
+        }
+        let percent = (sp_know - 1) / (KEEN / 100) + 1;
+        let skill = self.spell_skill(sp_id);
+        let accuracy = if skill == i32::from(P_EXPERT) {
+            2
+        } else if skill == i32::from(P_SKILLED) {
+            5
+        } else if skill == i32::from(P_BASIC) {
+            10
+        } else {
+            25
+        };
+        let percent = accuracy * ((percent - 1) / accuracy + 1);
+        format!("{}%-{percent}%", percent - accuracy + 1)
+    }
+}

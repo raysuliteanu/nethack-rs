@@ -827,7 +827,7 @@ impl Game {
 
     /// What ring `obj` does, now that it is on.
     /// C: do_wear.c:Ring_on()
-    fn ring_on(&mut self, obj: ObjectId) {
+    pub(crate) fn ring_on(&mut self, obj: ObjectId) {
         let o = self.objs.get(obj);
         let (otyp, spe) = (o.otyp, o.spe);
         let p = self.objects.classes[otyp as usize].oprop;

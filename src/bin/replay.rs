@@ -150,6 +150,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             u8::from(*restoring)
         ),
         WindowEvent::MarkSynch => "\"shim_mark_synch\"".to_owned(),
+        WindowEvent::WaitSynch => "\"shim_wait_synch\"".to_owned(),
         WindowEvent::MessageMenu => "\"shim_message_menu\"".to_owned(),
         WindowEvent::YnFunction {
             query,

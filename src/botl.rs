@@ -433,8 +433,7 @@ impl Game {
         tests[BL_CONF] = prop(CONFUSION);
         tests[BL_DEAF] = self.deaf();
         tests[BL_FLY] = self.flying();
-        // C `u.umconf` (glowing hands), which nothing ported gives.
-        tests[BL_GLOWHANDS] = false;
+        tests[BL_GLOWHANDS] = self.hero.umconf != 0;
         tests[BL_HALLU] = self.hallucination();
         tests[BL_LEV] = self.levitation();
         tests[BL_RIDE] = self.hero.usteed.is_some();

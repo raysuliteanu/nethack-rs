@@ -158,6 +158,7 @@ pub enum WindowEvent {
         restoring: bool,
     },
     MarkSynch,
+    WaitSynch,
     MessageMenu,
     GetMsgHistory {
         init: bool,
@@ -269,6 +270,9 @@ pub trait WindowPort {
 
     /// Equivalent to `win_mark_synch`.
     fn mark_synch(&mut self);
+
+    /// Equivalent to `win_wait_synch`.
+    fn wait_synch(&mut self);
 
     /// Equivalent to `win_getmsghistory`: the next saved message, if any.
     fn getmsghistory(&mut self, init: bool) -> Option<String>;
@@ -612,6 +616,10 @@ impl WindowPort for HeadlessWindowPort {
 
     fn mark_synch(&mut self) {
         self.record(WindowEvent::MarkSynch);
+    }
+
+    fn wait_synch(&mut self) {
+        self.record(WindowEvent::WaitSynch);
     }
 
     /// The shim keeps no history, as this port does not.

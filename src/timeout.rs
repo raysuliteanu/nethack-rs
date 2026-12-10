@@ -491,6 +491,14 @@ impl Game {
         }
     }
 
+    /// The hero learns what eggs of monster `mnum` look like.
+    /// C: timeout.c:learn_egg_type()
+    pub fn learn_egg_type(&mut self, mnum: i32) {
+        let mnum = crate::mondata::little_to_big(mnum);
+        self.mvitals[mnum as usize].mvflags |= crate::objnam::MV_KNOWS_EGG;
+        self.update_inventory();
+    }
+
     /// The hero wakes the monsters near. C's is only done for nothing
     /// to wake: the rest is Phase 8.
     /// C: mon.c:wake_nearby()
@@ -722,7 +730,7 @@ impl Game {
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let wet = self.is_pool(x, y) || self.is_lava(x, y);
-        if !self.accessible(x, y) && !wet {
+        if self.terrain_at(x, y) < crate::level::Terrain::Door && !wet {
             return;
         }
         let t = self.itimeout_of(LEVITATION);

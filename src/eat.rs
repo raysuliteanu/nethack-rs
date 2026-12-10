@@ -1693,7 +1693,7 @@ impl Game {
 
     /// Reads the fortune in a cookie: true or false as `truth` says.
     /// C: rumors.c:outrumor()
-    fn read_cookie(&mut self, truth: i32) {
+    pub(crate) fn read_cookie(&mut self, truth: i32) {
         const FORTUNE: &str = "This cookie has a scrap of paper inside.";
         if self.hero.uhs == FAINTED {
             return;

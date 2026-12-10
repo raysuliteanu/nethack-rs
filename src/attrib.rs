@@ -1116,7 +1116,7 @@ impl Game {
 
     /// The slots advancing skill `skill` takes.
     /// C: weapon.c:slots_required()
-    fn slots_required(&self, skill: i8) -> i32 {
+    pub(crate) fn slots_required(&self, skill: i8) -> i32 {
         let tmp = i32::from(self.hero.weapon_skills[skill as usize].skill);
         if skill <= P_UNICORN_HORN || skill == P_TWO_WEAPON_COMBAT {
             tmp

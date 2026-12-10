@@ -64,7 +64,7 @@ impl Game {
     }
 
     /// A menu's plain selectable line.
-    fn add_choice(&mut self, win: WindowId, ch: u8, text: &str, itemflags: u32) {
+    pub(crate) fn add_choice(&mut self, win: WindowId, ch: u8, text: &str, itemflags: u32) {
         self.add_menu(
             win,
             crate::display::NO_GLYPH,

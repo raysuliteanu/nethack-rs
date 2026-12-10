@@ -352,6 +352,7 @@ impl Oracle {
         u.weapon_slots = hero.weapon_slots;
         u.skills_advanced = hero.skills_advanced;
         u.skill_record = hero.skill_record.0;
+        u.umconf = hero.umconf;
         u.uhitinc = hero.uhitinc;
         u.udaminc = hero.udaminc;
         u.uspellprot = hero.uspellprot;
@@ -500,6 +501,7 @@ impl Oracle {
             weapon_slots: u.weapon_slots,
             skills_advanced: u.skills_advanced,
             skill_record: nethack_rs::u_init::SkillRecord(u.skill_record),
+            umconf: u.umconf,
             uhitinc: u.uhitinc,
             udaminc: u.udaminc,
             uspellprot: u.uspellprot,

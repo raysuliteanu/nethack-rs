@@ -2878,18 +2878,15 @@ impl Game {
 
     /// The hero learns everything about object `obj`.
     ///
-    /// C also discovers an artifact and an egg's type; neither reaches this
-    /// yet.
+    /// C also discovers an artifact, which does not reach this yet.
     /// C: invent.c:fully_identify_obj()
     /// C: invent.c:set_cknown_lknown()
     pub fn fully_identify_obj(&mut self, obj: crate::game::ObjectId) {
         let otyp = self.objs.get(obj).otyp;
         self.makeknown(otyp);
         let o = self.objs.get(obj);
-        assert!(
-            o.oartifact == 0 && !(o.otyp == EGG && o.corpsenm != i32::from(NON_PM)),
-            "discovering artifacts and egg types is not ported yet"
-        );
+        assert!(o.oartifact == 0, "discovering artifacts is Phase 9.3");
+        let egg = (o.otyp == EGG && o.corpsenm != i32::from(NON_PM)).then_some(o.corpsenm);
         self.observe_object(obj);
         let o = self.objs.get_mut(obj);
         o.known = true;
@@ -2901,6 +2898,9 @@ impl Game {
             o.lknown = true;
         } else if o.otyp == TIN {
             o.cknown = true;
+        }
+        if let Some(mnum) = egg {
+            self.learn_egg_type(mnum);
         }
     }
 

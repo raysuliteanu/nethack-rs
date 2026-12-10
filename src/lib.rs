@@ -54,6 +54,7 @@ pub mod pickup;
 pub mod pline;
 pub mod potion;
 pub mod questpgr;
+pub mod read;
 pub mod region;
 pub mod rng;
 pub mod role;
@@ -62,6 +63,7 @@ pub mod rumors;
 pub mod save;
 pub mod sounds;
 pub mod sp_lev;
+pub mod spell;
 pub mod startup;
 mod state_defaults;
 pub mod strutil;
@@ -77,6 +79,7 @@ pub mod window;
 pub mod windows;
 pub mod worm;
 pub mod worn;
+pub mod write;
 pub mod zap;
 
 /// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
