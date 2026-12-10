@@ -68,3 +68,44 @@ impl Game {
         self.vision.full_recalc = true;
     }
 }
+
+impl Game {
+    /// Gives stack `dest`, split off lit stack `src`, its own light.
+    /// C: light.c:obj_split_light_source()
+    pub fn obj_split_light_source(&mut self, src: ObjectId, dest: ObjectId) {
+        let Some(i) = self
+            .lights
+            .iter()
+            .position(|l| l.type_ == LS_OBJECT && l.id == LightId::Object(src))
+        else {
+            return;
+        };
+        let mut new = self.lights[i];
+        if Self::is_candle(self.objs.get(src).otyp) {
+            self.lights[i].range = self.candle_light_range(src);
+            new.range = self.candle_light_range(dest);
+            self.vision.full_recalc = true;
+        }
+        new.id = LightId::Object(dest);
+        self.lights.insert(0, new);
+        self.objs.get_mut(dest).lamplit = true;
+    }
+
+    /// Puts out lit stack `src`, which merged into `dest` (or is the
+    /// candelabrum `dest` itself), whose light grows.
+    /// C: light.c:obj_merge_light_sources()
+    pub fn obj_merge_light_sources(&mut self, src: ObjectId, dest: ObjectId) {
+        if src != dest {
+            self.end_burn(src, true);
+        }
+        let range = self.candle_light_range(dest);
+        if let Some(ls) = self
+            .lights
+            .iter_mut()
+            .find(|l| l.type_ == LS_OBJECT && l.id == LightId::Object(dest))
+        {
+            ls.range = range;
+            self.vision.full_recalc = true;
+        }
+    }
+}

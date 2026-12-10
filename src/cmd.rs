@@ -318,9 +318,9 @@ fn occupation_fn(extcmd: usize) -> crate::allmain::OccFn {
 }
 
 /// C `LARGEST_INT` (`global.h`).
-const LARGEST_INT: i64 = 32767;
+pub(crate) const LARGEST_INT: i64 = 32767;
 /// C `get_count()` flags (`GC_*`).
-const GC_SAVEHIST: u32 = 0x01;
+pub(crate) const GC_SAVEHIST: u32 = 0x01;
 const GC_CONDHIST: u32 = 0x02;
 const GC_ECHOFIRST: u32 = 0x04;
 
@@ -785,6 +785,9 @@ impl Game {
             "look" => self.dolook(),
             "glance" => self.doquickwhatis(),
             "inventory" => self.ddoinv(),
+            "pickup" => self.dopickup(),
+            "drop" => self.dodrop(),
+            "droptype" => self.doddrop(),
             name => panic!("the {name} command is not ported yet"),
         }
     }
@@ -839,12 +842,13 @@ impl Game {
     ) -> (u8, i32) {
         // The erase character the port would know.
         const STANDBY_ERASE_CHAR: u8 = 0x7f;
-        assert!(
-            gc_flags & (GC_SAVEHIST | GC_CONDHIST) == 0,
-            "a count in the message history is not ported yet"
-        );
         let echoalways = gc_flags & GC_ECHOFIRST != 0;
         let mut inkey = inkey;
+        let first = if inkey != 0 {
+            i32::from(inkey) - i32::from(b'0')
+        } else {
+            0
+        };
         let mut cnt: i64 = 0;
         let mut count = 0;
         let mut backspaced = false;
@@ -894,6 +898,10 @@ impl Game {
                 self.window.mark_synch();
             }
         };
+        if gc_flags & GC_SAVEHIST != 0 || (gc_flags & GC_CONDHIST != 0 && count != first) {
+            let qbuf = format!("Count: {count} {}", crate::windows::key2txt(key));
+            self.window.putmsghistory(&qbuf, false);
+        }
         (key, count)
     }
 

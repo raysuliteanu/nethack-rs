@@ -1,11 +1,16 @@
 //! `do.c`: going up and down stairs and changing level. The module is
 //! named after the C file, whose name is a Rust keyword. Dropping
-//! objects is Phase 7.3.
+//! objects, and their fall to other levels (`dokick.c`), are here too.
 
-use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::cmd::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
-use crate::game::Game;
-use crate::level::Terrain;
+use crate::game::{Game, ObjectId};
+use crate::invent::{Chosen, GetobjOk};
+use crate::level::{Coord, Terrain};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjlistFlags};
+use crate::tables::ids::*;
+use crate::timeout::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
+use crate::windows::PICK_ANY;
 
 /// C `UTOTYPE_*` (`you.h`): how a scheduled level change arrives.
 pub const UTOTYPE_NONE: i32 = 0x00;
@@ -579,20 +584,6 @@ impl Game {
         }
     }
 
-    /// Delivers the objects migrating to this level, or with `near` those
-    /// that fell with the hero.
-    /// C: dokick.c:obj_delivery()
-    fn obj_delivery(&mut self, _near: bool) {
-        let uz = self.hero.level;
-        for o in self.objs.nobj_chain(self.migrating_objs) {
-            let obj = self.objs.get(o);
-            assert!(
-                !(obj.ox == uz.dungeon && obj.oy == uz.level),
-                "delivering migrating objects is Phase 9.2"
-            );
-        }
-    }
-
     /// Places the monsters arriving with the hero or migrating here.
     /// C: dog.c:losedogs()
     fn losedogs(&mut self) {
@@ -620,5 +611,732 @@ impl Game {
                 .locomotion(def)
                 .to_owned()
         }
+    }
+}
+
+/// C `MIGR_*` (`dungeon.h`): how something arrives on another level.
+const MIGR_RANDOM: i64 = 0;
+const MIGR_STAIRS_UP: i64 = 3;
+const MIGR_LADDER_UP: i64 = 5;
+const MIGR_SSTAIRS: i64 = 7;
+const MIGR_WITH_HERO: i64 = 9;
+const MIGR_NOBREAK: i64 = 1024;
+const MIGR_NOSCATTER: i64 = 2048;
+const MIGR_TO_SPECIES: i64 = 4096;
+
+/// Where a thing dropped on a spot falls to; C's `down_gate()` and
+/// `drop_to()` results.
+struct Fall {
+    /// C `MIGR_*`.
+    how: i64,
+    to: LevelAddress,
+    /// C `gg.gate_str`.
+    gate: &'static str,
+}
+
+/// C: invent.c:any_obj_ok()
+fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        Some(_) => GetobjOk::Suggest,
+        None => GetobjOk::Exclude,
+    }
+}
+
+// Dropping things. Shops (`sellobj()`) are Phase 8.6.
+impl Game {
+    /// The `d` command.
+    /// C: do.c:dodrop()
+    pub fn dodrop(&mut self) -> i32 {
+        let result = match self.getobj("drop", any_obj_ok, true, true) {
+            Some(Chosen::Object(obj)) => self.drop_obj(obj),
+            _ => ECMD_FAIL,
+        };
+        if result != 0 {
+            self.reset_occupations();
+        }
+        result
+    }
+
+    /// Whether the hero can let go of `obj`, saying why not if `word`
+    /// says what for.
+    /// C: do.c:canletgo()
+    pub fn canletgo(&mut self, obj: ObjectId, word: &str) -> bool {
+        let o = self.objs.get(obj);
+        let (worn, otyp, cursed, quan, some) =
+            (o.owornmask, o.otyp, o.cursed, o.quan, o.corpsenm != 0);
+        if worn & (W_ARMOR | W_ACCESSORY) != 0 {
+            if !word.is_empty() {
+                self.norep(&format!("You cannot {word} something you are wearing."));
+            }
+            return false;
+        }
+        if self.welded(obj) {
+            if !word.is_empty() {
+                let hand = if self.bimanual(obj) { "hands" } else { "hand" };
+                self.norep(&format!(
+                    "You cannot {word} something welded to your {hand}."
+                ));
+            }
+            return false;
+        }
+        if otyp == LOADSTONE && cursed {
+            if !word.is_empty() {
+                // getobj() leaves the count asked for in corpsenm.
+                let any = if some { " any of" } else { "" };
+                let s = if quan == 1 { "" } else { "s" };
+                self.pline(&format!(
+                    "For some reason, you cannot {word}{any} the stone{s}!"
+                ));
+            }
+            self.objs.get_mut(obj).corpsenm = 0;
+            self.set_bknown(obj, true);
+            return false;
+        }
+        if otyp == LEASH && self.objs.get(obj).corpsenm > 0 {
+            if !word.is_empty() {
+                self.pline_the("leash is tied around your hand.");
+            }
+            return false;
+        }
+        // C also keeps a saddle being sat on (Phase 9.6).
+        true
+    }
+
+    /// Drops `obj`.
+    /// C: do.c:drop()
+    pub fn drop_obj(&mut self, obj: ObjectId) -> i32 {
+        if !self.canletgo(obj, "drop") {
+            return ECMD_FAIL;
+        }
+        let o = self.objs.get(obj);
+        let (otyp, oclass) = (o.otyp, o.oclass);
+        if otyp == CORPSE {
+            let stone = self.hero.uprops[STONE_RES];
+            // C: better_not_try_to_drop_that()
+            assert!(
+                self.uworn.uarmg.is_some()
+                    || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                    || stone.intrinsic != 0
+                    || stone.extrinsic != 0,
+                "handling a cockatrice corpse is Phase 10.6"
+            );
+        }
+        // C checks for a welded weapon again, which canletgo() refused.
+        self.unwield_dropped(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let terrain = self
+            .level
+            .cell(self.hero.position)
+            .expect("on the map")
+            .terrain;
+        assert!(
+            !((oclass == RING_CLASS || otyp == MEAT_RING) && terrain == Terrain::Sink),
+            "dropping a ring down a sink is Phase 7.4.1"
+        );
+        assert!(
+            self.can_reach_floor(true),
+            "dropping out of reach of the floor is Phase 7.4"
+        );
+        if terrain != Terrain::Altar && self.flags.verbose {
+            let name = self.doname(obj);
+            self.you(&format!("drop {name}."));
+        }
+        self.objs.get_mut(obj).how_lost = crate::pickup::LOST_DROPPED;
+        self.dropx(obj);
+        ECMD_TIME
+    }
+
+    /// Takes `obj` out of the hero's hands and quiver.
+    fn unwield_dropped(&mut self, obj: ObjectId) {
+        if Some(obj) == self.uworn.uwep {
+            self.setuwep(None);
+        }
+        if Some(obj) == self.uworn.uquiver {
+            self.setuqwep(None);
+        }
+        if Some(obj) == self.uworn.uswapwep {
+            self.setuswapwep(None);
+        }
+    }
+
+    /// Drops carried `obj` silently.
+    /// C: do.c:dropx()
+    pub fn dropx(&mut self, obj: ObjectId) {
+        self.freeinv(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if self.ship_object(obj, x, y) {
+            return;
+        }
+        if self
+            .level
+            .cell(self.hero.position)
+            .expect("on the map")
+            .terrain
+            == Terrain::Altar
+        {
+            self.doaltarobj(obj);
+        }
+        self.dropz(obj, false);
+    }
+
+    /// Puts free `obj` on the floor under the hero, hard if
+    /// `with_impact`.
+    /// C: do.c:dropz()
+    /// C: do.c:dropy()
+    pub fn dropz(&mut self, obj: ObjectId, with_impact: bool) {
+        self.unwield_dropped(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if self.flooreffects(obj, x, y) {
+            return;
+        }
+        self.place_object(obj, x, y);
+        assert!(!with_impact, "container_impact_dmg() is Phase 7.4");
+        self.impact_disturbs_zombies(obj, with_impact);
+        assert!(
+            Some(obj) != self.uworn.uball,
+            "a ball and chain is Phase 9.1"
+        );
+        // C: sellobj(), which does nothing outside a shop.
+        assert!(
+            !self.level.has_shop || self.hero.ushops[0] == 0,
+            "dropping things in shops is Phase 8.6"
+        );
+        self.stackobj(obj);
+        assert!(
+            !(self.blind() && self.levitation()),
+            "dropping things while levitating blind is Phase 7.4"
+        );
+        self.newsym(x, y);
+        self.encumber_msg();
+    }
+
+    /// What happens to free `obj` as it lands at (`x`, `y`): whether it
+    /// is gone.
+    /// C: do.c:flooreffects()
+    pub fn flooreffects(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
+        let trap = self.t_at(Coord { x, y }).map(|t| self.level.traps[t].ttyp);
+        let pit_or_hole = trap.is_some_and(|t| {
+            let t = i32::from(t);
+            crate::trap::is_pit(t) || crate::trap::is_hole(t)
+        });
+        let o = self.objs.get(obj);
+        assert!(
+            !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
+            "things landing in pits, holes, water or lava are Phase 9.1"
+        );
+        assert!(!o.globby, "globs sticking together are Phase 9.1");
+        assert!(
+            !(o.oclass == POTION_CLASS && self.level.temperature > 0),
+            "potions landing on hot ground are Phase 9.1"
+        );
+        // C: doaltarobj(), for what a monster drops (Phase 8).
+        assert!(!self.context.mon_moving, "monsters drop things in Phase 8");
+        false
+    }
+
+    /// Disturbs the zombies buried near where heavy `obj` landed.
+    /// C: hack.c:impact_disturbs_zombies()
+    /// C: hack.c:disturb_buried_zombies()
+    fn impact_disturbs_zombies(&mut self, obj: ObjectId, violent: bool) {
+        let o = self.objs.get(obj);
+        let class = &self.objects.classes[o.otyp as usize];
+        // C is_flimsy()
+        let flimsy = class.material <= LEATHER || o.otyp == RUBBER_HOSE;
+        if o.owt < if violent { 10 } else { 100 } || flimsy {
+            return;
+        }
+        let (x, y) = (o.ox, o.oy);
+        for z in self.objs.nobj_chain(self.level.buriedobjlist) {
+            let b = self.objs.get(z);
+            let near = (b.ox - x).abs() <= 1 && (b.oy - y).abs() <= 1;
+            if !(b.otyp == CORPSE && b.timed != 0 && near) {
+                continue;
+            }
+            let arg = TimerArg::Object(z);
+            if self.peek_timer(ZOMBIFY_MON, arg) > 0 {
+                let t = self.stop_timer(ZOMBIFY_MON, arg);
+                self.start_timer((t * 2 / 3).max(1), TIMER_OBJECT, ZOMBIFY_MON, arg);
+            }
+        }
+    }
+
+    /// Shows the hero the curse state of `obj`, dropped on an altar.
+    /// C: do.c:doaltarobj()
+    fn doaltarobj(&mut self, obj: ObjectId) {
+        if self.blind() {
+            return;
+        }
+        let o = self.objs.get_mut(obj);
+        if o.oclass != COIN_CLASS {
+            self.hero.uconduct.gnostic += 1;
+        } else {
+            o.blessed = false;
+            o.cursed = false;
+        }
+        let o = self.objs.get(obj);
+        let (blessed, cursed, coins) = (o.blessed, o.cursed, o.oclass == COIN_CLASS);
+        if blessed || cursed {
+            assert!(!self.hallucination(), "hallucinated colors are Phase 7.4.2");
+            let color = if blessed { "an amber" } else { "a black" };
+            let name = self.doname(obj);
+            let hit = self.otense(obj, "hit");
+            self.there(&format!("is {color} flash as {name} {hit} the altar."));
+            self.objs.get_mut(obj).bknown = true;
+        } else {
+            let name = self.doname2(obj);
+            let land = self.otense(obj, "land");
+            self.pline(&format!("{name} {land} on the altar."));
+            if !coins {
+                self.objs.get_mut(obj).bknown = true;
+            }
+        }
+    }
+
+    /// The `D` command.
+    /// C: do.c:doddrop()
+    pub fn doddrop(&mut self) -> i32 {
+        if self.invent.is_none() {
+            self.you("have nothing to drop.");
+            return ECMD_OK;
+        }
+        self.ml.menu_classes.add(0);
+        let result = self.menu_drop();
+        if result != 0 {
+            self.reset_occupations();
+        }
+        result
+    }
+
+    /// Drops `cnt` (all if 0) of `obj`.
+    /// C: do.c:menudrop_split()
+    fn menudrop_split(&mut self, obj: ObjectId, cnt: i64) -> i32 {
+        let mut obj = obj;
+        if cnt != 0 && cnt < self.objs.get(obj).quan && !self.welded(obj) {
+            let o = self.objs.get_mut(obj);
+            if o.otyp == LOADSTONE && o.cursed {
+                // For canletgo()'s message.
+                o.corpsenm = cnt as i32;
+            } else {
+                obj = self.splitobj(obj, cnt);
+            }
+        }
+        self.drop_obj(obj)
+    }
+
+    /// Drops things chosen with menus.
+    /// C: do.c:menu_drop()
+    fn menu_drop(&mut self) -> i32 {
+        const MENU_FULL: i8 = 2;
+        assert!(
+            self.flags.menu_style == MENU_FULL,
+            "the menustyle option is Phase 11.2"
+        );
+        let flags = CategoryFlags {
+            all_types: true,
+            choose_all: true,
+            bucx: true,
+            justpicked: true,
+            include_venom: true,
+            ..CategoryFlags::default()
+        };
+        let picks = self.query_category("Drop what type of items?", self.invent, flags, PICK_ANY);
+        if picks.is_empty() {
+            return ECMD_OK;
+        }
+        let mut all_categories = false;
+        let mut drop_everything = false;
+        let mut autopick = false;
+        let mut justpicked = None;
+        for (id, count) in picks {
+            if id == ALL_TYPES_SELECTED {
+                all_categories = true;
+            } else if id == i32::from(b'A') {
+                drop_everything = true;
+                autopick = true;
+            } else {
+                if id == i32::from(b'P') {
+                    justpicked = Some(count.max(0));
+                }
+                self.ml.menu_classes.add(id);
+                drop_everything = false;
+            }
+        }
+        let invent = self.objs.nobj_chain(self.invent);
+        let just: Vec<ObjectId> = invent
+            .iter()
+            .copied()
+            .filter(|&o| self.objs.get(o).pickup_prev)
+            .collect();
+        let mut n_dropped = 0;
+        if autopick {
+            self.bypass_objlist(self.invent, false);
+            while let Some(obj) = self.nxt_unbypassed_obj(self.invent) {
+                if drop_everything || all_categories || self.allow_category(obj) {
+                    n_dropped += self.drop_obj(obj) & ECMD_TIME;
+                }
+            }
+            self.bypass_objlist(self.invent, false);
+        } else if let (Some(quan), [only]) = (justpicked, &just[..]) {
+            n_dropped += self.menudrop_split(*only, quan) & ECMD_TIME;
+        } else {
+            let mut allowed = Vec::new();
+            for obj in invent {
+                if all_categories || self.allow_category(obj) {
+                    allowed.push(obj);
+                }
+            }
+            let flags = ObjlistFlags {
+                use_invlet: true,
+                invorder_sort: true,
+                include_venom: true,
+                ..ObjlistFlags::default()
+            };
+            let picks = self
+                .query_objlist("What would you like to drop?", &allowed, flags, PICK_ANY)
+                .unwrap_or_default();
+            if !picks.is_empty() {
+                // What is still in the inventory, and was there before.
+                self.bypass_objlist(self.invent, true);
+                for (obj, count) in picks {
+                    let still = self.objs.nobj_chain(self.invent).contains(&obj)
+                        && self.objs.get(obj).bypass;
+                    if still {
+                        n_dropped += self.menudrop_split(obj, count) & ECMD_TIME;
+                    }
+                }
+                self.bypass_objlist(self.invent, false);
+            }
+        }
+        if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
+    }
+
+    /// Marks the objects from `head` as already dealt with, or not.
+    /// C: worn.c:bypass_objlist()
+    pub fn bypass_objlist(&mut self, head: Option<ObjectId>, on: bool) {
+        if on && head.is_some() {
+            self.context.bypasses = true;
+        }
+        for obj in self.objs.nobj_chain(head) {
+            self.objs.get_mut(obj).bypass = on;
+        }
+    }
+
+    /// The next object from `head` not dealt with yet, which is now
+    /// marked.
+    /// C: worn.c:nxt_unbypassed_obj()
+    /// C: worn.c:bypass_obj()
+    pub fn nxt_unbypassed_obj(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
+        let obj = self
+            .objs
+            .nobj_chain(head)
+            .into_iter()
+            .find(|&o| !self.objs.get(o).bypass)?;
+        self.objs.get_mut(obj).bypass = true;
+        self.context.bypasses = true;
+        Some(obj)
+    }
+
+    // dokick.c: things falling to another level.
+
+    /// Where what is dropped at (`x`, `y`) falls to.
+    /// C: dokick.c:down_gate()
+    /// C: dokick.c:drop_to()
+    fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
+        let uz = self.hero.level;
+        assert!(
+            !self.topology.is_named(uz, "x-strt"),
+            "ok_to_quest() is Phase 9.4"
+        );
+        if let Some(i) = self.stairway_at(x, y) {
+            let stway = &self.level.stairs[i];
+            if stway.up {
+                return None;
+            }
+            let to = stway.destination;
+            // C has no destination on level 0 of a dungeon.
+            if to.level == 0 {
+                return None;
+            }
+            return Some(if stway.is_ladder {
+                Fall {
+                    how: MIGR_LADDER_UP,
+                    to,
+                    gate: "down the ladder",
+                }
+            } else {
+                Fall {
+                    how: if to.dungeon == uz.dungeon {
+                        MIGR_STAIRS_UP
+                    } else {
+                        MIGR_SSTAIRS
+                    },
+                    to,
+                    gate: "down the stairs",
+                }
+            });
+        }
+        let hole = self.t_at(Coord { x, y }).is_some_and(|t| {
+            let t = &self.level.traps[t];
+            t.seen && crate::trap::is_hole(i32::from(t.ttyp))
+        });
+        assert!(!hole, "things falling down holes are Phase 9.1");
+        None
+    }
+
+    /// Lets free `obj` fall down the stairs at (`x`, `y`): whether it
+    /// went.
+    /// C: dokick.c:ship_object()
+    pub fn ship_object(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
+        let Some(fall) = self.down_gate(x, y) else {
+            return false;
+        };
+        let ball_or_chain = Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain;
+        let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
+        let mut chainthere = false;
+        let mut n = 0;
+        let here = self.level.obj_at[crate::level::cell_index(x, y)];
+        for o in self.objs.nexthere_chain(here) {
+            if Some(o) == self.uworn.uchain {
+                chainthere = true;
+            } else if o != obj {
+                n += self.objs.get(o).quan;
+            }
+        }
+        let impact = n != 0;
+        if self.vision.cansee(x, y) {
+            self.otransit_msg(obj, nodrop, chainthere, n, fall.gate);
+        }
+        if nodrop {
+            if impact {
+                self.impact_drop(Some(obj), x, y);
+                // C: maybe_unhide_at(), for monsters (Phase 8).
+            }
+            return false;
+        }
+        // C then charges for a shop's goods (Phase 8.6).
+        let o = self.objs.get(obj);
+        assert!(!o.unpaid, "unpaid objects are Phase 8.6");
+        let (otyp, oclass, worn) = (o.otyp, o.oclass, o.owornmask);
+        assert!(worn == 0, "a worn object falling is Phase 7.4.1");
+        if self.breaktest(obj) {
+            let o = self.objs.get(obj);
+            let glass = self.objects.classes[otyp as usize].material == GLASS;
+            let result = if glass || otyp == EXPENSIVE_CAMERA {
+                if otyp == MIRROR {
+                    self.change_luck(-2);
+                }
+                "crash"
+            } else {
+                // Eggs the hero laid.
+                if otyp == EGG && o.spe != 0 && o.corpsenm >= 0 {
+                    let n = o.quan.min(5) as i8;
+                    self.change_luck(-n);
+                }
+                "splat"
+            };
+            self.you_hear(&format!("a muffled {result}."));
+            self.obfree(obj, None);
+            return true;
+        }
+        if oclass != COIN_CLASS {
+            self.objs.get_mut(obj).no_charge = false;
+        }
+        self.migrate_obj(obj, &fall);
+        if impact {
+            self.impact_drop(Some(obj), x, y);
+            self.newsym(x, y);
+        }
+        true
+    }
+
+    /// Sends free `obj` on its way to another level.
+    fn migrate_obj(&mut self, obj: ObjectId, fall: &Fall) {
+        self.add_to_migration(obj);
+        let o = self.objs.get_mut(obj);
+        o.ox = fall.to.dungeon;
+        o.oy = fall.to.level;
+        o.owornmask = fall.how;
+        if o.otyp == BOULDER {
+            o.otrapped = false;
+        }
+    }
+
+    /// Tells of `obj` going down through `gate`, or not (`nodrop`),
+    /// hitting `num` things.
+    /// C: dokick.c:otransit_msg()
+    fn otransit_msg(
+        &mut self,
+        obj: ObjectId,
+        nodrop: bool,
+        chainthere: bool,
+        num: i64,
+        gate: &str,
+    ) {
+        let name = if self.objs.get(obj).otyp == CORPSE {
+            let mut name = self
+                .corpse_xname(obj, None, crate::objnam::CXN_PFX_THE)
+                .into_bytes();
+            crate::hacklib::upstart(&mut name);
+            String::from_utf8_lossy(&name).into_owned()
+        } else {
+            self.tobjnam(obj, None)
+        };
+        let fall = self.otense(obj, "fall");
+        if num != 0 || chainthere {
+            let what = if num != 0 {
+                let hit = self.otense(obj, "hit");
+                let objects = if num == 1 {
+                    "another object"
+                } else {
+                    "other objects"
+                };
+                format!("{hit} {objects}")
+            } else {
+                format!("{} your chain", self.otense(obj, "rattle"))
+            };
+            let end = if nodrop {
+                ".".to_owned()
+            } else {
+                format!(" and {fall} {gate}.")
+            };
+            self.pline(&format!("{name} {what}{end}"));
+        } else if !nodrop {
+            self.pline(&format!("{name} {fall} {gate}."));
+        }
+    }
+
+    /// Knocks some of the objects at (`x`, `y`) down the stairs there,
+    /// as `missile` hits them. C's `dlev` is for trap doors (Phase 9.1).
+    /// C: dokick.c:impact_drop()
+    fn impact_drop(&mut self, missile: Option<ObjectId>, x: i16, y: i16) {
+        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let Some(fall) = head.and_then(|_| self.down_gate(x, y)) else {
+            return;
+        };
+        // C: shop goods are charged for (Phase 8.6).
+        let isrock = missile.is_some_and(|m| self.objs.get(m).otyp == ROCK);
+        let (mut oct, mut dct) = (0, 0);
+        for obj in self.objs.nexthere_chain(head) {
+            if Some(obj) == missile {
+                continue;
+            }
+            let o = self.objs.get(obj);
+            let (quan, boulder) = (o.quan, o.otyp == BOULDER);
+            oct += quan;
+            if Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain {
+                continue;
+            }
+            if (isrock && boulder) || self.rng.rn2(if boulder { 30 } else { 3 }) != 0 {
+                continue;
+            }
+            self.obj_extract_self(obj);
+            self.migrate_obj(obj, &fall);
+            dct += quan;
+        }
+        if dct != 0 && self.vision.cansee(x, y) {
+            let gate = fall.gate;
+            let what = if dct == 1 {
+                "object falls"
+            } else {
+                "objects fall"
+            };
+            let all = oct == dct;
+            let line = match (missile, dct) {
+                (Some(_), _) => {
+                    let other = match (all, dct) {
+                        (true, _) => "the ",
+                        (_, 1) => "an",
+                        _ => "",
+                    };
+                    format!("From the impact, {other}other {what}.")
+                }
+                (None, 1) if all => format!("The adjacent {what} {gate}."),
+                (None, _) if all => format!("All the adjacent {what} {gate}."),
+                (None, 1) => format!("One of the adjacent objects falls {gate}."),
+                (None, _) => format!("Some of the adjacent {what} {gate}."),
+            };
+            self.pline(&line);
+        }
+    }
+
+    /// Delivers the objects migrating to this level, or with `near_hero`
+    /// those that fell with the hero.
+    /// C: dokick.c:obj_delivery()
+    fn obj_delivery(&mut self, near_hero: bool) {
+        let uz = self.hero.level;
+        for obj in self.objs.nobj_chain(self.migrating_objs) {
+            let o = self.objs.get(obj);
+            if o.ox != uz.dungeon || o.oy != uz.level {
+                continue;
+            }
+            let dest = o.owornmask & 0x7fff;
+            if dest & MIGR_TO_SPECIES != 0 {
+                continue;
+            }
+            let nobreak = dest & MIGR_NOBREAK != 0;
+            let how = dest & !(MIGR_NOBREAK | MIGR_NOSCATTER);
+            // Bug-compatible with C (UB-025): the two calls have each
+            // other's objects.
+            if near_hero == (how == MIGR_WITH_HERO) {
+                continue;
+            }
+            let from = LevelAddress {
+                dungeon: o.omigr_from_dnum,
+                level: o.omigr_from_dlevel,
+            };
+            self.obj_extract_self(obj);
+            let o = self.objs.get_mut(obj);
+            o.owornmask = 0;
+            o.omigr_from_dnum = 0;
+            o.omigr_from_dlevel = 0;
+            let spot = match how {
+                MIGR_LADDER_UP | MIGR_STAIRS_UP | MIGR_SSTAIRS => self
+                    .stairway_find_from(from, how == MIGR_LADDER_UP)
+                    .map(|i| self.level.stairs[i].position),
+                MIGR_WITH_HERO => Some(self.hero.position),
+                _ => None,
+            };
+            let Some(Coord { x, y }) = spot else {
+                assert!(how != MIGR_RANDOM, "falling through holes is Phase 9.1");
+                panic!("objects arriving at a random place are Phase 9.1");
+            };
+            self.place_object(obj, x, y);
+            let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+            let soft = matches!(terrain, Terrain::Air | Terrain::Cloud)
+                || (Terrain::Pool..=Terrain::Water).contains(&terrain);
+            if !nobreak && !soft {
+                assert!(how != MIGR_WITH_HERO, "breaks() is Phase 8");
+                if self.breaktest(obj) {
+                    // It broke before the hero came.
+                    self.delobj(obj);
+                    continue;
+                }
+            }
+            self.stackobj(obj);
+            // Bug-compatible with C (UB-026): nothing scatters, since
+            // every `how` with a spot shares a bit with MIGR_WITH_HERO,
+            // which C tests instead of MIGR_NOSCATTER.
+            assert!(how & MIGR_WITH_HERO != 0);
+            self.newsym(x, y);
+        }
+    }
+
+    /// Destroys `obj`.
+    /// C: invent.c:delobj()
+    /// C: invent.c:delobj_core()
+    pub fn delobj(&mut self, obj: ObjectId) {
+        if self.obj_resists(obj, 0, 0) {
+            self.objs.get_mut(obj).in_use = false;
+            return;
+        }
+        let o = self.objs.get(obj);
+        let (on_floor, x, y) = (o.where_ == crate::obj::OBJ_FLOOR, o.ox, o.oy);
+        self.obj_extract_self(obj);
+        if on_floor {
+            self.newsym(x, y);
+        }
+        self.obfree(obj, None);
     }
 }

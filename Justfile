@@ -125,11 +125,12 @@ move-sweep:
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 6 7
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys 1 2 3
 
-# Replay the monster-free scripts that use items (Phases 7.2 to 7.4), each
-# on a seed whose hero starts with what it uses.
+# Replay the monster-free scripts that use items (Phases 7.2 to 7.4), on
+# seeds whose map or hero has what they use.
 item-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
-        --require lamp-lit,lamp-put-out oracle/scripts/items
+        --require lamp-lit,lamp-put-out,picked-up,pick-up-menu,heavy-load,cannot-lift,items-compared,label-read,dropped,drop-menu,drop-by-kind,cannot-drop,too-many,fell-downstairs,knocked-downstairs,altar-drop,encumbered \
+        oracle/scripts/items
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

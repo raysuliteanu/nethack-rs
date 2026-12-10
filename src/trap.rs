@@ -723,7 +723,7 @@ impl Game {
     }
 
     /// C: dothrow.c:breaktest()
-    fn breaktest(&mut self, object: crate::game::ObjectId) -> bool {
+    pub(crate) fn breaktest(&mut self, object: crate::game::ObjectId) -> bool {
         let o = self.objs.get(object);
         let special = o.otyp == AMULET_OF_YENDOR
             || o.otyp == SPE_BOOK_OF_THE_DEAD

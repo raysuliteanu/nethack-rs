@@ -440,6 +440,38 @@ fix-up working.
   strings.
 - **Port:** bug-compatible: `Game::u_entered_shop()` compares the counts.
 
+### UB-025: objects falling with the hero and before the hero swap places
+
+- **Where:** `src/dokick.c`, `obj_delivery()`.
+- **Bug:** `if (!near_hero ^ (where == MIGR_WITH_HERO)) continue;` skips
+  the wrong objects: `!near_hero` is 1 when `near_hero` is false, so
+  `obj_delivery(FALSE)` delivers only what fell with the hero, and
+  `obj_delivery(TRUE)` ("deliver objects traveling with player") only the
+  rest.
+- **Reproduction:** drop things on a down staircase until one falls, then
+  follow it. `obj_delivery(FALSE)`, before `run_timers()`, leaves it on the
+  migrating list, and `obj_delivery(TRUE)` places it.
+- **Symptom:** objects that fell earlier arrive after the level's overdue
+  timers have run, the display is drawn and the room's entry message is
+  given, instead of before.
+- **Fix:** drop the `!`.
+- **Port:** bug-compatible: `Game::obj_delivery()`.
+
+### UB-026: objects that fell down stairs never scatter
+
+- **Where:** `src/dokick.c`, `obj_delivery()`.
+- **Bug:** `noscatter = (where & MIGR_WITH_HERO) != 0` treats
+  `MIGR_WITH_HERO` (9) as a flag. `MIGR_STAIRS_UP` (3), `MIGR_LADDER_UP`
+  (5) and `MIGR_SSTAIRS` (7) each share a bit with it, so `noscatter` is
+  true for every object with a place to arrive, and the `scatter()` call is
+  never reached. `MIGR_NOSCATTER` is never tested.
+- **Reproduction:** drop things down a staircase and follow them: they all
+  lie on the stairs.
+- **Symptom:** fallen objects never spread around the stairs.
+- **Fix:** test `MIGR_NOSCATTER`, and `where == MIGR_WITH_HERO` if
+  objects falling with the hero should not scatter.
+- **Port:** bug-compatible: `Game::obj_delivery()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

@@ -125,7 +125,18 @@ impl Game {
     /// Clears the objects' bypass bits.
     /// C: worn.c:clear_bypasses()
     pub fn clear_bypasses(&mut self) {
-        panic!("object bypasses are Phase 8");
+        let lists = [
+            self.level.objlist,
+            self.invent,
+            self.migrating_objs,
+            self.level.buriedobjlist,
+        ];
+        for head in lists {
+            self.bypass_objlist(head, false);
+        }
+        // C then clears monsters' objects (none: Phase 8) and polymorph
+        // control of long worms.
+        self.context.bypasses = false;
     }
 
     /// Whether it is night by the clock.

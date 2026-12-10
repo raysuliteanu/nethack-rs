@@ -1,0 +1,953 @@
+//! Picking things up (`pickup.c`): the `,` command, autopickup, and the
+//! menus of objects that other commands share. Containers are still to
+//! come (Phase 7.3).
+
+use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::game::{Game, ObjectId};
+use crate::hack::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
+use crate::level::{Coord, Terrain};
+use crate::tables::DEF_OC_SYMS;
+use crate::tables::ids::*;
+use crate::window::{MenuPick, TextAttribute, WindowKind};
+use crate::windows::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
+    PICK_ONE, QBUFSZ,
+};
+
+/// C `LOST_*` (`obj.h`): how the hero lost an object.
+pub const LOST_THROWN: u8 = 1;
+pub const LOST_DROPPED: u8 = 2;
+pub const LOST_STOLEN: u8 = 3;
+pub const LOST_EXPLODING: u8 = 4;
+
+/// What an object menu lists, from C's `query_objlist()` flags.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ObjlistFlags {
+    /// `BY_NEXTHERE`: a pile on the floor, not a `nobj` list.
+    pub by_nexthere: bool,
+    /// `AUTOSELECT_SINGLE`: take the only choice without asking.
+    pub autoselect_single: bool,
+    /// `USE_INVLET`: items keep their inventory letters.
+    pub use_invlet: bool,
+    /// `INVORDER_SORT`: group by class.
+    pub invorder_sort: bool,
+    /// `INCLUDE_VENOM`.
+    pub include_venom: bool,
+}
+
+/// What `query_category()` offers besides the classes, from its flags.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CategoryFlags {
+    pub by_nexthere: bool,
+    /// `ALL_TYPES`.
+    pub all_types: bool,
+    /// `CHOOSE_ALL`.
+    pub choose_all: bool,
+    /// `BUCX_TYPES`: by blessed, cursed, uncursed and unknown.
+    pub bucx: bool,
+    /// `JUSTPICKED`.
+    pub justpicked: bool,
+    pub include_venom: bool,
+}
+
+/// C `ALL_TYPES_SELECTED`.
+pub const ALL_TYPES_SELECTED: i32 = -2;
+
+/// The classes and kinds a menu is limited to (C `valid_menu_classes[]`
+/// and its filter flags).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MenuClasses(Vec<i32>);
+
+impl MenuClasses {
+    /// C: pickup.c:add_valid_menu_class()
+    pub fn add(&mut self, c: i32) {
+        if c == 0 {
+            self.0.clear();
+        } else if !self.0.contains(&c) {
+            self.0.push(c);
+        }
+    }
+
+    fn has(&self, c: u8) -> bool {
+        self.0.contains(&i32::from(c))
+    }
+}
+
+/// C: pickup.c's overloadpfx and the rest.
+fn load_prefix(load: i32) -> Option<&'static str> {
+    if load >= EXT_ENCUMBER {
+        Some("You have extreme difficulty")
+    } else if load >= HVY_ENCUMBER {
+        Some("You have much trouble")
+    } else if load >= MOD_ENCUMBER {
+        Some("You have trouble")
+    } else if load >= SLT_ENCUMBER {
+        Some("You have a little trouble")
+    } else {
+        None
+    }
+}
+
+impl Game {
+    /// The objects of the list from `head`, by pile or by `nobj`.
+    fn obj_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
+        if by_nexthere {
+            self.objs.nexthere_chain(head)
+        } else {
+            self.objs.nobj_chain(head)
+        }
+    }
+
+    /// The `,` command.
+    /// C: hack.c:dopickup()
+    pub fn dopickup(&mut self) -> i32 {
+        let count = self.command_count;
+        self.multi = 0;
+        if !self.pickup_checks() {
+            return ECMD_OK;
+        }
+        if self.pickup(-count) != 0 {
+            ECMD_TIME
+        } else {
+            ECMD_OK
+        }
+    }
+
+    /// Whether the hero can pick things up here, saying why not.
+    /// C: hack.c:pickup_checks()
+    fn pickup_checks(&mut self) -> bool {
+        assert!(
+            !self.hero.uswallow,
+            "picking up while engulfed is Phase 8.3"
+        );
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        assert!(
+            !self.is_pool(ux, uy) && !self.is_lava(ux, uy),
+            "picking up in water is Phase 9.1"
+        );
+        if self.level.obj_at[crate::level::cell_index(ux, uy)].is_none() {
+            let cell = *self.level.cell(Coord { x: ux, y: uy }).expect("on the map");
+            const D_ISOPEN: u8 = 2;
+            match cell.terrain {
+                Terrain::Throne => {
+                    // C `looted`, which is in the same flag bits.
+                    let almost = if cell.doormask != 0 { " almost" } else { "" };
+                    self.pline(&format!("It must weigh{almost} a ton!"));
+                }
+                Terrain::Sink => self.pline_the("plumbing connects it to the floor."),
+                Terrain::Grave => self.you("don't need a gravestone.  Yet."),
+                Terrain::Fountain => self.you("could drink the water..."),
+                Terrain::Door if cell.doormask & D_ISOPEN != 0 => {
+                    self.pline("It won't come off the hinges.");
+                }
+                Terrain::Altar => self.pline("Moving the altar would be a very bad idea."),
+                Terrain::Stairs => self.pline_the("stairs are solidly affixed."),
+                _ => self.there("is nothing here to pick up."),
+            }
+            return false;
+        }
+        assert!(
+            self.can_reach_floor(false),
+            "picking up out of reach of the floor is Phase 7.4"
+        );
+        true
+    }
+
+    /// Picks up what is at the hero's spot: automatically when the hero
+    /// arrives (`what` > 0), or by choice, limited to `-what` of one
+    /// thing if `what` is negative.
+    /// C: pickup.c:pickup()
+    pub fn pickup(&mut self, what: i32) -> i32 {
+        let autopickup = what > 0;
+        if autopickup && self.multi < 0 && self.unaware() {
+            self.iflags.prev_decor = 0;
+            return 0;
+        }
+        self.ml.pickup_encumbrance = 0;
+        let count = if what < 0 { i64::from(-what) } else { 0 };
+        assert!(
+            !self.hero.uswallow,
+            "picking up while engulfed is Phase 8.3"
+        );
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let index = crate::level::cell_index(ux, uy);
+        let obj_here = self.level.obj_at[index].is_some();
+        // No autopickup on a no-pick move, with nothing here, or in a pool.
+        if autopickup
+            && (self.context.nopick
+                || !obj_here
+                || (self.is_pool(ux, uy) && !self.underwater())
+                || self.is_lava(ux, uy))
+        {
+            assert!(
+                !self.flags.mention_decor,
+                "describe_decor() is not ported yet"
+            );
+            self.read_engr_at(ux, uy);
+            return 0;
+        }
+        let t = self.t_at(Coord { x: ux, y: uy });
+        let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        if !self.can_reach_floor(pit) {
+            panic!("describe_decor() out of reach of the floor is Phase 7.4");
+        }
+        // In the middle of some other action, or not picking up.
+        let notake = self.monsters[self.hero.umonnum as usize].notake();
+        if (self.multi != 0 && self.context.run == 0)
+            || (autopickup && !self.flags.pickup)
+            || notake
+        {
+            self.check_here(false);
+            if notake && obj_here && (autopickup || self.flags.pickup) {
+                self.you("are physically incapable of picking anything up.");
+            }
+            return 0;
+        }
+        // Anything here stops running.
+        if obj_here && self.context.run != 0 && self.context.run != 8 && !self.context.nopick {
+            self.nomul(0);
+        }
+        self.ml.menu_classes.add(0);
+        let head = self.level.obj_at[index];
+        let picks: Vec<(ObjectId, i64)> = if autopickup {
+            self.autopick(head)
+        } else {
+            const MENU_TRADITIONAL: i8 = 0;
+            assert!(
+                self.flags.menu_style != MENU_TRADITIONAL || self.iflags.menu_requested,
+                "the menustyle:traditional option is Phase 11.2"
+            );
+            let flags = ObjlistFlags {
+                by_nexthere: true,
+                autoselect_single: true,
+                invorder_sort: self.flags.sortpack,
+                ..ObjlistFlags::default()
+            };
+            if count != 0 {
+                let enough: Vec<ObjectId> = self
+                    .obj_list(head, true)
+                    .into_iter()
+                    .filter(|&o| Some(o) != self.uworn.uchain && self.objs.get(o).quan >= count)
+                    .collect();
+                let prompt = format!("Pick {count} of what?");
+                self.query_objlist(&prompt, &enough, flags, PICK_ONE)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(o, _)| (o, count))
+                    .collect()
+            } else {
+                let all: Vec<ObjectId> = self
+                    .obj_list(head, true)
+                    .into_iter()
+                    .filter(|&o| Some(o) != self.uworn.uchain)
+                    .collect();
+                // C's FEEL_COCKATRICE matters only to a blind hero.
+                assert!(!self.blind(), "feeling objects blind is Phase 7.4.2");
+                self.query_objlist("Pick up what?", &all, flags, PICK_ANY)
+                    .unwrap_or_default()
+            }
+        };
+        if !picks.is_empty() {
+            self.reset_justpicked();
+        }
+        let mut n_picked = 0;
+        for &(obj, count) in &picks {
+            let res = self.pickup_object(obj, count, false);
+            if res < 0 {
+                break;
+            }
+            n_picked += res;
+        }
+        // C: a hero who hides under things may hide again.
+        assert!(!self.upolyd(), "a hiding hero is Phase 9.3");
+        // The spot may need redrawing, for an invisible hero.
+        if n_picked != 0 {
+            self.newsym_force(ux, uy);
+        }
+        // Whatever else is here after autopickup.
+        if autopickup {
+            self.check_here(n_picked > 0);
+        }
+        self.ml.pickup_encumbrance = 0;
+        self.ml.menu_classes.add(0);
+        i32::from(!picks.is_empty())
+    }
+
+    /// Looks at the objects here after arriving.
+    /// C: pickup.c:check_here()
+    fn check_here(&mut self, picked_some: bool) {
+        assert!(
+            !self.flags.mention_decor,
+            "describe_decor() is not ported yet"
+        );
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let ct = self
+            .obj_list(self.level.obj_at[crate::level::cell_index(ux, uy)], true)
+            .into_iter()
+            .filter(|&o| Some(o) != self.uworn.uchain)
+            .count() as i32;
+        if ct != 0 {
+            if self.context.run != 0 {
+                self.nomul(0);
+            }
+            self.flush_screen(true);
+            self.look_here(ct, u32::from(picked_some));
+        } else {
+            self.read_engr_at(ux, uy);
+        }
+    }
+
+    /// Nothing carried counts as just picked up any more.
+    /// C: pickup.c:reset_justpicked()
+    pub fn reset_justpicked(&mut self) {
+        for o in self.objs.nobj_chain(self.invent) {
+            self.objs.get_mut(o).pickup_prev = false;
+        }
+    }
+
+    /// Whether autopickup takes floor object `obj`.
+    /// C: pickup.c:autopick_testobj()
+    fn autopick_testobj(&self, obj: ObjectId) -> bool {
+        // C first leaves a shop's goods, whose shopkeeper is Phase 8.6,
+        // and checks autopickup exceptions, which options set (11.2).
+        let o = self.objs.get(obj);
+        if (self.flags.pickup_thrown && o.how_lost == LOST_THROWN)
+            || (self.flags.pickup_stolen && o.how_lost == LOST_STOLEN)
+        {
+            return true;
+        }
+        if (self.flags.nopick_dropped && o.how_lost == LOST_DROPPED) || o.how_lost == LOST_EXPLODING
+        {
+            return false;
+        }
+        let types = &self.flags.pickup_types;
+        types[0] == 0
+            || types
+                .iter()
+                .take_while(|&&c| c != 0)
+                .any(|&c| c == o.oclass)
+    }
+
+    /// What autopickup takes from the pile at `head`.
+    /// C: pickup.c:autopick()
+    fn autopick(&self, head: Option<ObjectId>) -> Vec<(ObjectId, i64)> {
+        self.obj_list(head, true)
+            .into_iter()
+            .filter(|&o| self.autopick_testobj(o))
+            .map(|o| (o, self.objs.get(o).quan))
+            .collect()
+    }
+
+    /// Asks with a menu which of `objs` (those a callback allows) to act
+    /// on: the choices with their counts, or `None` if it was cancelled.
+    /// C: pickup.c:query_objlist()
+    pub fn query_objlist(
+        &mut self,
+        prompt: &str,
+        objs: &[ObjectId],
+        flags: ObjlistFlags,
+        how: i32,
+    ) -> Option<Vec<(ObjectId, i64)>> {
+        if objs.is_empty() {
+            return Some(Vec::new());
+        }
+        if let ([only], true) = (objs, flags.autoselect_single) {
+            return Some(vec![(*only, self.objs.get(*only).quan)]);
+        }
+        let sorted = self.sortloot_for_menu(objs, flags.use_invlet);
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        // The object each menu line picks.
+        let mut lines: Vec<Option<ObjectId>> = Vec::new();
+        let mut first = true;
+        let passes = self.class_passes(flags.invorder_sort, flags.include_venom);
+        for class in passes {
+            let mut printed_type_name = false;
+            for &obj in &sorted {
+                let o = self.objs.get(obj);
+                let (oclass, invlet) = (o.oclass, o.invlet as u8);
+                if class.is_some_and(|c| c != oclass) {
+                    continue;
+                }
+                if let Some(c) = class
+                    && !printed_type_name
+                {
+                    assert!(
+                        !self.iflags.menu_head_objsym,
+                        "the menu_objsyms option is Phase 11.2"
+                    );
+                    let heading = self.let_to_name(c, false, false);
+                    self.add_menu_heading(win, &heading);
+                    lines.push(None);
+                    printed_type_name = true;
+                }
+                let glyph = self.obj_to_glyph(obj);
+                let ch = if flags.use_invlet {
+                    invlet
+                } else if first && oclass == COIN_CLASS {
+                    b'$'
+                } else {
+                    0
+                };
+                let name = self.doname_with_price(obj);
+                self.add_menu(
+                    win,
+                    glyph,
+                    ch,
+                    DEF_OC_SYMS[oclass as usize].sym as u8,
+                    TextAttribute::NONE.0,
+                    NO_COLOR,
+                    &name,
+                    MENU_ITEMFLAGS_NONE,
+                    true,
+                );
+                lines.push(Some(obj));
+                first = false;
+            }
+        }
+        self.window.end_menu(win, Some(prompt));
+        let picks = self.select_menu(win, how);
+        self.window.destroy_window(win);
+        picks.map(|picks| {
+            picks
+                .into_iter()
+                .filter_map(|MenuPick { line, count }| {
+                    let obj = lines[line]?;
+                    let quan = self.objs.get(obj).quan;
+                    Some((
+                        obj,
+                        if count == -1 || count > quan {
+                            quan
+                        } else {
+                            count
+                        },
+                    ))
+                })
+                .collect()
+        })
+    }
+
+    /// The classes a menu goes through, in order: one pass for everything
+    /// (`None`) unless it groups by class.
+    pub(crate) fn class_passes(&self, sorted: bool, venom: bool) -> Vec<Option<i8>> {
+        if !sorted {
+            return vec![None];
+        }
+        self.flags
+            .inv_order
+            .iter()
+            .take_while(|&&c| c != 0)
+            .copied()
+            .chain(venom.then_some(VENOM_CLASS))
+            .map(Some)
+            .collect()
+    }
+
+    /// Asks with a menu which kinds of the inventory's objects to act on:
+    /// classes, `ALL_TYPES_SELECTED`, 'A' for everything at once, and the
+    /// like, with the counts typed.
+    /// C: pickup.c:query_category()
+    /// C: pickup.c:count_categories()
+    /// C: invent.c:count_buc()
+    pub fn query_category(
+        &mut self,
+        prompt: &str,
+        head: Option<ObjectId>,
+        flags: CategoryFlags,
+        how: i32,
+    ) -> Vec<(i32, i64)> {
+        let list = self.obj_list(head, flags.by_nexthere);
+        if list.is_empty() {
+            return Vec::new();
+        }
+        assert!(
+            !list.iter().any(|&o| self.objs.get(o).unpaid),
+            "unpaid objects are Phase 8.6"
+        );
+        // Blessed, cursed, uncursed and unknown, by letter.
+        let mut bucx = Vec::new();
+        if flags.bucx {
+            if self.urole.mnum == PM_CLERIC {
+                for &o in &list {
+                    let o = self.objs.get_mut(o);
+                    o.bknown = o.oclass != COIN_CLASS;
+                }
+            }
+            for c in *b"BCUX" {
+                if list.iter().any(|&o| self.bucx_of(o) == c) {
+                    bucx.push(c);
+                }
+            }
+        }
+        let just = if flags.justpicked {
+            list.iter()
+                .copied()
+                .filter(|&o| self.objs.get(o).pickup_prev)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // C does not count venom, which is not in inv_order.
+        let ccount = self
+            .class_passes(true, false)
+            .into_iter()
+            .flatten()
+            .filter(|&c| list.iter().any(|&o| self.objs.get(o).oclass == c))
+            .count();
+        if ccount == 1 && bucx.len() <= 1 {
+            return vec![(i32::from(self.objs.get(list[0]).oclass), 0)];
+        }
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        let mut lines: Vec<Option<i32>> = Vec::new();
+        let show_a = flags.all_types && ccount > 1;
+        let item = |g: &mut Game, lines: &mut Vec<Option<i32>>, id, ch, group, text: &str, f| {
+            g.add_menu(
+                win,
+                crate::display::NO_GLYPH,
+                ch,
+                group,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                text,
+                f,
+                true,
+            );
+            lines.push(Some(id));
+        };
+        if flags.choose_all {
+            const PARANOID_AUTOALL: u32 = 0x1000;
+            assert!(
+                self.flags.paranoia_bits & PARANOID_AUTOALL == 0,
+                "paranoid_confirm:Autoall is Phase 11.2"
+            );
+            item(
+                self,
+                &mut lines,
+                i32::from(b'A'),
+                b'A',
+                0,
+                "Auto-select every relevant item",
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
+            self.ml.a_first_hint += 1;
+            if self.ml.a_first_hint == 1 || self.iflags.cmdassist {
+                self.add_menu_str(
+                    win,
+                    "    (ignored unless some other choices are also picked)",
+                );
+                lines.push(None);
+            }
+            self.add_menu_str(win, "");
+            lines.push(None);
+        }
+        let mut invlet = b'a';
+        if show_a {
+            item(
+                self,
+                &mut lines,
+                ALL_TYPES_SELECTED,
+                invlet,
+                0,
+                "All types",
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
+            invlet += 1;
+        }
+        for class in self
+            .class_passes(true, flags.include_venom)
+            .into_iter()
+            .flatten()
+        {
+            if list.iter().any(|&o| self.objs.get(o).oclass == class) {
+                let name = self.let_to_name(class, false, false);
+                let sym = DEF_OC_SYMS[class as usize].sym as u8;
+                item(
+                    self,
+                    &mut lines,
+                    i32::from(class),
+                    invlet,
+                    sym,
+                    &name,
+                    MENU_ITEMFLAGS_NONE,
+                );
+                invlet += 1;
+            }
+        }
+        if !bucx.is_empty() || !just.is_empty() {
+            self.add_menu_str(win, "");
+            lines.push(None);
+        }
+        for c in bucx {
+            let text = match c {
+                b'B' => "Items known to be Blessed",
+                b'C' => "Items known to be Cursed",
+                b'U' => "Items known to be Uncursed",
+                _ => "Items of unknown Bless/Curse status",
+            };
+            item(
+                self,
+                &mut lines,
+                i32::from(c),
+                c,
+                0,
+                text,
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
+        }
+        if !just.is_empty() {
+            let text = if let [only] = just[..] {
+                format!("Just picked up: {}", self.doname(only))
+            } else {
+                "Items you just picked up".to_owned()
+            };
+            item(
+                self,
+                &mut lines,
+                i32::from(b'P'),
+                b'P',
+                0,
+                &text,
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
+        }
+        self.window.end_menu(win, Some(prompt));
+        let mut picks: Vec<(i32, i64)> = self
+            .select_menu(win, how)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|p| lines[p.line].map(|id| (id, p.count)))
+            .collect();
+        if let [(id, _)] = picks[..]
+            && id == i32::from(b'A')
+        {
+            // Not by itself without paranoid_confirm:Autoall.
+            picks.clear();
+            self.pline("No relevant items selected.");
+        }
+        self.window.destroy_window(win);
+        picks
+    }
+
+    /// What the hero knows of `obj`'s curse state, as a menu letter.
+    fn bucx_of(&self, obj: ObjectId) -> u8 {
+        let o = self.objs.get(obj);
+        if o.oclass == COIN_CLASS {
+            // C `flags.goldX`
+            if self.flags.gold_x { b'X' } else { b'U' }
+        } else if !o.bknown {
+            b'X'
+        } else if o.blessed {
+            b'B'
+        } else if o.cursed {
+            b'C'
+        } else {
+            b'U'
+        }
+    }
+
+    /// Whether `obj` is of a kind the menu is limited to.
+    /// C: pickup.c:allow_category()
+    pub fn allow_category(&mut self, obj: ObjectId) -> bool {
+        let classes = self.ml.menu_classes.clone();
+        let bucx = b"BUCX".iter().any(|&c| classes.has(c));
+        let picked = classes.has(b'P');
+        // Class numbers are below any letter.
+        let class = classes.0.iter().any(|&c| c < i32::from(b' '));
+        if !class && !bucx && !picked {
+            return false;
+        }
+        let oclass = self.objs.get(obj).oclass;
+        if oclass == COIN_CLASS && class {
+            return classes.0.contains(&i32::from(COIN_CLASS));
+        }
+        if self.urole.mnum == PM_CLERIC {
+            self.set_bknown(obj, true);
+        }
+        !(class && !classes.0.contains(&i32::from(oclass))
+            || bucx && !classes.has(self.bucx_of(obj))
+            || picked && !self.objs.get(obj).pickup_prev)
+    }
+
+    /// Notes whether the hero knows `obj`'s curse state.
+    /// C: mkobj.c:set_bknown()
+    pub fn set_bknown(&mut self, obj: ObjectId, known: bool) {
+        if self.objs.get(obj).bknown != known {
+            self.objs.get_mut(obj).bknown = known;
+            if self.objs.get(obj).where_ == crate::obj::OBJ_INVENT && self.moves > 1 {
+                self.update_inventory();
+            }
+        }
+    }
+
+    /// Picks up `count` of `obj`: 1 if picked (or used up trying), 0 if
+    /// not, -1 to stop picking up.
+    /// C: pickup.c:pickup_object()
+    pub fn pickup_object(&mut self, obj: ObjectId, count: i64, telekinesis: bool) -> i32 {
+        let mut obj = obj;
+        let mut count = count;
+        if !self.blind() {
+            self.observe_object(obj);
+        }
+        if Some(obj) == self.uworn.uchain {
+            return 0;
+        }
+        let o = self.objs.get(obj);
+        assert!(o.oartifact == 0, "touch_artifact() is Phase 9.3");
+        if o.otyp == CORPSE {
+            let species = &self.monsters[o.corpsenm as usize];
+            let stone = self.hero.uprops[STONE_RES];
+            // C: fatal_corpse_mistake(), rider_corpse_revival()
+            assert!(
+                self.uworn.uarmg.is_some()
+                    || !species.touch_petrifies()
+                    || stone.intrinsic != 0
+                    || stone.extrinsic != 0,
+                "touching a cockatrice corpse is Phase 10.6"
+            );
+            assert!(!species.is_rider(), "a Rider's revival is Phase 9");
+        } else if o.otyp == SCR_SCARE_MONSTER {
+            let quan = o.quan;
+            let want = if count != 0 { count } else { quan };
+            let (n, _, _) = self.carry_count(obj, want, false);
+            count = n;
+            if count < 1 {
+                return -1;
+            }
+            if count < quan {
+                obj = self.splitobj(obj, count);
+            }
+            let o = self.objs.get_mut(obj);
+            if o.blessed {
+                o.blessed = false;
+            } else if o.spe == 0 && !o.cursed {
+                o.spe = 1;
+            } else {
+                panic!("a scare monster scroll turning to dust is Phase 7.3");
+            }
+        }
+        let res = self.lift_object(obj, &mut count, telekinesis);
+        if res <= 0 {
+            return res;
+        }
+        let o = self.objs.get(obj);
+        if o.oclass == COIN_CLASS {
+            self.disp.botl = true;
+        }
+        if o.quan != count && o.otyp != LOADSTONE {
+            obj = self.splitobj(obj, count);
+        }
+        let obj = self.pick_obj(obj);
+        // C's mrg_to_wielded only shortens the "welded" note in names.
+        self.pickup_prinv(obj, count, "lifting");
+        1
+    }
+
+    /// Moves floor object `obj` to the inventory; returns what it became.
+    /// C: pickup.c:pick_obj()
+    pub fn pick_obj(&mut self, obj: ObjectId) -> ObjectId {
+        let o = self.objs.get(obj);
+        let fromfloor = o.where_ == crate::obj::OBJ_FLOOR;
+        let (ox, oy) = (o.ox, o.oy);
+        self.obj_extract_self(obj);
+        if fromfloor {
+            self.newsym(ox, oy);
+        }
+        // C then bills the hero for a shop's goods (Phase 8.6).
+        self.addinv(obj)
+    }
+
+    /// Says what was just picked up, with any trouble lifting it.
+    /// C: pickup.c:pickup_prinv()
+    fn pickup_prinv(&mut self, obj: ObjectId, count: i64, verb: &str) {
+        let nearload = self.near_capacity();
+        let prefix = if nearload == self.ml.pickup_encumbrance {
+            None
+        } else {
+            self.ml.pickup_encumbrance = nearload;
+            load_prefix(nearload)
+        };
+        let prefix = prefix.map_or(String::new(), |p| format!("{p} {verb}"));
+        self.prinv(&prefix, obj, count);
+    }
+
+    /// Whether the hero can and will lift `count` of `obj`; `count`
+    /// becomes how many. 1 to lift, 0 to leave it, -1 to stop.
+    /// C: pickup.c:lift_object()
+    fn lift_object(&mut self, obj: ObjectId, count: &mut i64, telekinesis: bool) -> i32 {
+        let o = self.objs.get(obj);
+        let (otyp, oclass) = (o.otyp, o.oclass);
+        assert!(
+            !(otyp == BOULDER && self.topology.in_sokoban(self.hero.level)),
+            "Sokoban is Phase 9"
+        );
+        let room = self.inv_cnt(false) < INVLET_BASIC;
+        if otyp == LOADSTONE {
+            if room || self.carrying(otyp).is_none() || self.merge_choice(obj).is_some() {
+                // Lifted regardless.
+                return 1;
+            }
+            let name = self.xname(obj);
+            let how = if self.objs.get(obj).quan == 1 {
+                "another"
+            } else {
+                "more"
+            };
+            self.you(&format!(
+                "are carrying too much stuff to pick up {how} {name}."
+            ));
+            return -1;
+        }
+        let (n, old_wt, new_wt) = self.carry_count(obj, *count, telekinesis);
+        *count = n;
+        let mut result;
+        if n < 1 {
+            result = -1;
+        } else if oclass != COIN_CLASS && !room && self.merge_choice(obj).is_none() {
+            let (ox, oy) = (self.objs.get(obj).ox, self.objs.get(obj).oy);
+            let gold = if self.g_at(ox, oy).is_some() {
+                " (except gold)"
+            } else {
+                ""
+            };
+            self.your(&format!(
+                "knapsack cannot accommodate any more items{gold}."
+            ));
+            result = -1;
+        } else {
+            result = 1;
+            let prev = self.near_capacity().max(self.flags.pickup_burden);
+            let next = self.calc_capacity(new_wt - old_wt);
+            if next > prev {
+                if telekinesis {
+                    result = 0;
+                } else {
+                    let savequan = self.objs.get(obj).quan;
+                    self.objs.get_mut(obj).quan = n;
+                    let pfx = load_prefix(next).expect("a heavier load");
+                    let mut query = format!("{pfx} lifting {}.  Continue?", self.doname(obj));
+                    if query.len() > QBUFSZ - 1 {
+                        query = format!("{pfx} lifting {}.  Continue?", self.ansimpleoname(obj));
+                    }
+                    self.objs.get_mut(obj).quan = savequan;
+                    match self.yn_function(&query, "ynq", b'q', true) {
+                        b'q' => result = -1,
+                        b'n' => result = 0,
+                        _ => {}
+                    }
+                    let win = self.windows.message;
+                    self.window.clear_window(win);
+                }
+            }
+        }
+        if otyp == SCR_SCARE_MONSTER && result <= 0 {
+            self.objs.get_mut(obj).spe = 0;
+        }
+        result
+    }
+
+    /// How many of `count` of `obj` the hero can carry, saying so if
+    /// fewer; with the load before and after.
+    /// C: pickup.c:carry_count()
+    fn carry_count(&mut self, obj: ObjectId, count: i64, telekinesis: bool) -> (i64, i32, i32) {
+        // C GOLD_WT(), GOLD_CAPACITY()
+        let gold_wt = |n: i64| ((n + 50) / 100) as i32;
+        let is_gold = self.objs.get(obj).oclass == COIN_CLASS;
+        let (savequan, saveowt) = (self.objs.get(obj).quan, self.objs.get(obj).owt);
+        let umoney = self.money_cnt();
+        // C: hack.c:max_capacity()
+        let mut iw = self.inv_weight() - 2 * self.wc;
+        let before = iw;
+        if count != savequan {
+            self.objs.get_mut(obj).quan = count;
+            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+        }
+        let mut wt = iw + self.objs.get(obj).owt as i32;
+        if is_gold {
+            wt -= gold_wt(umoney) + gold_wt(count) - gold_wt(umoney + count);
+        }
+        if count != savequan {
+            self.objs.get_mut(obj).quan = savequan;
+            self.objs.get_mut(obj).owt = saveowt;
+        }
+        if wt < 0 {
+            return (count, before, wt);
+        }
+        let mut qq;
+        if is_gold {
+            iw -= gold_wt(umoney);
+            qq = (i64::from(iw) * -100 - (umoney + 50) - 1).max(0).min(count);
+            wt = iw + gold_wt(umoney + qq);
+        } else if count > 1 || count < savequan {
+            qq = 1;
+            while qq <= count {
+                self.objs.get_mut(obj).quan = qq;
+                let ow = self.weight(obj);
+                if iw + ow >= 0 {
+                    break;
+                }
+                wt = iw + ow;
+                qq += 1;
+            }
+            qq -= 1;
+            self.objs.get_mut(obj).quan = savequan;
+            self.objs.get_mut(obj).owt = saveowt;
+        } else {
+            qq = 0;
+        }
+        let verb = if telekinesis { "acquire" } else { "lift" };
+        let name = if qq < count {
+            self.doname(obj)
+        } else {
+            String::new()
+        };
+        if qq > 0 {
+            if qq < count {
+                let some = if qq == 1 { "one" } else { "some" };
+                self.you(&format!("can only {verb} {some} of the {name} lying here."));
+            }
+            return (qq, before, wt);
+        }
+        let are = self.otense(obj, "are");
+        if self.invent.is_some() || umoney != 0 {
+            self.there(&format!(
+                "{are} {name} here, but you cannot {verb} any more."
+            ));
+        } else {
+            let it = if self.objs.get(obj).quan == 1 {
+                "it"
+            } else {
+                "even one"
+            };
+            self.there(&format!(
+                "{are} {name} here, but {it} is too heavy for you to {verb}."
+            ));
+        }
+        (0, before, wt)
+    }
+
+    /// How many things the hero carries.
+    /// C: hack.c:inv_cnt()
+    pub fn inv_cnt(&self, incl_gold: bool) -> usize {
+        self.objs
+            .nobj_chain(self.invent)
+            .into_iter()
+            .filter(|&o| incl_gold || self.objs.get(o).invlet as u8 != b'$')
+            .count()
+    }
+
+    /// The carried stack `obj` would merge into.
+    /// C: invent.c:merge_choice()
+    fn merge_choice(&self, obj: ObjectId) -> Option<ObjectId> {
+        if self.objs.get(obj).otyp == SCR_SCARE_MONSTER {
+            return None;
+        }
+        self.objs
+            .nobj_chain(self.invent)
+            .into_iter()
+            .find(|&o| self.mergable(o, obj))
+    }
+}
+
+/// C `invlet_basic`: how many inventory letters there are.
+const INVLET_BASIC: usize = 52;

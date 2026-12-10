@@ -258,7 +258,7 @@ impl Game {
     }
 
     /// C macro: obj.h:Is_candle()
-    fn is_candle(otyp: i16) -> bool {
+    pub(crate) fn is_candle(otyp: i16) -> bool {
         otyp == TALLOW_CANDLE || otyp == WAX_CANDLE
     }
 
@@ -1788,10 +1788,8 @@ impl Game {
     pub fn add_to_migration(&mut self, obj: ObjectId) {
         let o = self.obj(obj);
         assert_eq!(o.where_, OBJ_FREE, "add_to_migration: obj not free");
-        assert!(
-            !Self::is_container(o.otyp),
-            "maybe_reset_pick() is not ported yet"
-        );
+        // C: maybe_reset_pick(), for a container being unlocked (Phase
+        // 7.4.5).
         let (head, uz) = (self.migrating_objs, self.hero.level);
         let o = self.obj_mut(obj);
         o.no_charge = false;
@@ -1940,21 +1938,18 @@ impl Game {
     /// Merges free object `obj` into stack `otmp` if they are mergable,
     /// freeing `obj`, and returns the stack it became.
     ///
-    /// C also handles worn stacks, globs, lit objects and the comparison
-    /// message, which neither object creation nor a new hero's inventory
-    /// reaches; those panic.
+    /// C also merges globs, which have no source before Phase 9.1.
     /// C: invent.c:merged()
     pub fn merged(&mut self, otmp: ObjectId, obj: ObjectId) -> Option<ObjectId> {
         if !self.mergable(otmp, obj) {
             return None;
         }
         let b = self.obj(obj).clone();
-        assert!(
-            !b.lamplit && !b.globby && b.owornmask == 0,
-            "merging lit, worn or glob objects is not ported yet"
-        );
+        assert!(!b.globby, "merging globs is Phase 9.1");
         let a = self.obj_mut(otmp);
-        a.age = (a.age * a.quan + b.age * b.quan) / (a.quan + b.quan);
+        if !b.lamplit {
+            a.age = (a.age * a.quan + b.age * b.quan) / (a.quan + b.quan);
+        }
         a.quan += b.quan;
         if a.oclass == COIN_CLASS {
             a.bknown = false;
@@ -1973,6 +1968,9 @@ impl Game {
         self.obj_extract_self(obj);
         if b.pickup_prev && self.obj(otmp).where_ == OBJ_INVENT {
             self.obj_mut(otmp).pickup_prev = true;
+        }
+        if b.lamplit {
+            self.obj_merge_light_sources(obj, otmp);
         }
         if b.timed != 0 {
             self.obj_stop_timers(obj);
@@ -1999,13 +1997,17 @@ impl Game {
         if b.bypass {
             a.bypass = true;
         }
+        let tell = discovered
+            && a.where_ == OBJ_INVENT
+            && b.how_lost != LOST_THROWN
+            && a.how_lost != LOST_THROWN;
         assert!(
-            !(discovered
-                && a.where_ == OBJ_INVENT
-                && b.how_lost != LOST_THROWN
-                && a.how_lost != LOST_THROWN),
-            "the comparison message is not ported yet"
+            b.owornmask == 0,
+            "merging worn stacks (#adjust) is Phase 7.3"
         );
+        if tell {
+            self.pline("You learn more about your items by comparing them.");
+        }
         let otmp = self
             .obfree(obj, Some(otmp))
             .expect("the merged stack survives");
@@ -2249,7 +2251,9 @@ impl Game {
         if o.timed != 0 {
             self.obj_split_timers(obj, otmp);
         }
-        assert!(!o.lamplit, "light sources are not ported yet");
+        if o.lamplit {
+            self.obj_split_light_source(obj, otmp);
+        }
         otmp
     }
 

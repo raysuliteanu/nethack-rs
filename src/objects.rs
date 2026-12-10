@@ -341,9 +341,7 @@ impl crate::game::Game {
     /// Records that the hero knows object type `oindx` (with
     /// `mark_as_known`) or has met one (with `mark_as_encountered`).
     ///
-    /// C also exercises wisdom with `credit_hero` and updates the inventory
-    /// window during play; the hero's attributes and the window are not
-    /// ported yet.
+    /// With `credit_hero`, that exercises wisdom.
     /// C: o_init.c:discover_object()
     pub fn discover_object(
         &mut self,
@@ -371,7 +369,15 @@ impl crate::game::Game {
             }
             if !known && mark_as_known {
                 types.classes[i].name_known = true;
-                assert!(!credit_hero, "exercise() is not ported yet");
+                if credit_hero {
+                    const A_WIS: usize = 2;
+                    self.exercise(A_WIS, true);
+                }
+                // C also fixes unpaid gems' prices (gem_learned(), Phase
+                // 8.6).
+                if self.program_state.in_moveloop {
+                    self.update_inventory();
+                }
             }
         }
     }

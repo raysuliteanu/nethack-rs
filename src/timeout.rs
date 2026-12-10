@@ -450,6 +450,15 @@ impl Game {
         self.darken(obj);
     }
 
+    /// Sets when cursed `figurine`, being carried, comes to life.
+    /// C: timeout.c:attach_fig_transform_timeout()
+    pub fn attach_fig_transform_timeout(&mut self, figurine: ObjectId) {
+        let arg = TimerArg::Object(figurine);
+        self.stop_timer(FIG_TRANSFORM, arg);
+        let i = self.rng.rnd(9000) + 200;
+        self.start_timer(i64::from(i), TIMER_OBJECT, FIG_TRANSFORM, arg);
+    }
+
     /// Takes away lit object `obj`'s light.
     fn darken(&mut self, obj: ObjectId) {
         self.del_light_source(crate::light::LS_OBJECT, crate::light::LightId::Object(obj));

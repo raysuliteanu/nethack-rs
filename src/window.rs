@@ -158,6 +158,7 @@ pub enum WindowEvent {
         restoring: bool,
     },
     MarkSynch,
+    MessageMenu,
     GetMsgHistory {
         init: bool,
     },
@@ -261,6 +262,10 @@ pub trait WindowPort {
 
     /// Equivalent to `win_putmsghistory`.
     fn putmsghistory(&mut self, text: &str, restoring: bool);
+
+    /// Equivalent to `win_message_menu`: shows the only choice `let_` of
+    /// a menu as a message, and returns it if picked, else 0.
+    fn message_menu(&mut self, let_: u8, how: i32, mesg: &str) -> u8;
 
     /// Equivalent to `win_mark_synch`.
     fn mark_synch(&mut self);
@@ -597,6 +602,12 @@ impl WindowPort for HeadlessWindowPort {
             text: text.to_owned(),
             restoring,
         });
+    }
+
+    /// Like the shim oracle's, always picks.
+    fn message_menu(&mut self, let_: u8, _how: i32, _mesg: &str) -> u8 {
+        self.record(WindowEvent::MessageMenu);
+        let_
     }
 
     fn mark_synch(&mut self) {

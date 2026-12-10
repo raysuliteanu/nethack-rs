@@ -779,6 +779,12 @@ pub struct LoopState {
     /// and when.
     pub bldrpush_oid: u32,
     pub bldrpushtime: i64,
+    /// C `gp.pickup_encumbrance`: the load when pickup last told of it.
+    pub pickup_encumbrance: i32,
+    /// C `gv.valid_menu_classes` and its filters.
+    pub menu_classes: crate::pickup::MenuClasses,
+    /// C `ga.A_first_hint`.
+    pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.
     pub travelmap: Option<Vec<bool>>,
     /// C `ga.at_ladder`: the level change is by a ladder.

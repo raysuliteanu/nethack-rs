@@ -1560,10 +1560,9 @@ impl Game {
         let o = self.objs.get_mut(obj);
         let obj_was_thrown = o.how_lost == LOST_THROWN;
         o.how_lost = LOST_NONE;
-        assert!(
-            !self.loot_reset_justpicked,
-            "reset_justpicked() is not ported yet"
-        );
+        if std::mem::take(&mut self.loot_reset_justpicked) {
+            self.reset_justpicked();
+        }
         self.addinv_core1(obj);
 
         let mut obj = obj;
@@ -1599,7 +1598,7 @@ impl Game {
             self.objs.get_mut(obj).where_ = OBJ_INVENT;
             assert!(
                 !(obj_was_thrown && self.flags.pickup_thrown),
-                "refilling the quiver is not ported yet"
+                "refilling the quiver is Phase 8 (throwing)"
             );
             obj
         };
@@ -1607,6 +1606,7 @@ impl Game {
         self.objs.get_mut(obj).pickup_prev = true;
         self.addinv_core2(obj);
         self.carry_obj_effects(obj);
+        self.update_inventory();
         obj
     }
 
@@ -1647,22 +1647,66 @@ impl Game {
     /// The side effects of carrying `obj` once it is in the inventory.
     /// C: invent.c:addinv_core2()
     fn addinv_core2(&mut self, obj: ObjectId) {
-        assert!(!self.confers_luck(obj), "set_moreluck() is not ported yet");
+        if self.confers_luck(obj) {
+            self.set_moreluck();
+        }
         let o = self.objs.get(obj);
+        let otyp = o.otyp;
         if self.role_if(PM_ARCHEOLOGIST)
             && o.oclass == SCROLL_CLASS
-            && o.otyp != SCR_BLANK_PAPER
-            && !self.objects.classes[o.otyp as usize].name_known
+            && otyp != SCR_BLANK_PAPER
+            && !self.blind()
+            && !self.objects.classes[otyp as usize].name_known
         {
-            panic!("deciphering scroll labels is not ported yet");
+            // Archeologists can read a scroll's label.
+            self.observe_object(obj);
+            let name = self.yname(obj);
+            self.pline(&format!("You decipher the label on {name}."));
+            self.makeknown(otyp);
+            self.hero.uconduct.literate += 1;
         }
+    }
+
+    /// Works out the hero's luck bonus from what they carry.
+    /// C: attrib.c:set_moreluck()
+    pub fn set_moreluck(&mut self) {
+        const LUCKADD: i8 = 3;
+        let luckbon = self.stone_luck(true);
+        self.hero.moreluck = if luckbon == 0 && self.carrying(LUCKSTONE).is_none() {
+            0
+        } else if luckbon >= 0 {
+            LUCKADD
+        } else {
+            -LUCKADD
+        };
+    }
+
+    /// Which way the hero's luck stones go: -1, 0 or 1.
+    /// C: attrib.c:stone_luck()
+    fn stone_luck(&self, include_uncursed: bool) -> i64 {
+        let mut bonchance = 0;
+        for obj in self.objs.nobj_chain(self.invent) {
+            if self.confers_luck(obj) {
+                let o = self.objs.get(obj);
+                if o.cursed {
+                    bonchance -= o.quan;
+                } else if o.blessed || include_uncursed {
+                    bonchance += o.quan;
+                }
+            }
+        }
+        bonchance.signum()
     }
 
     /// C: invent.c:carry_obj_effects()
     fn carry_obj_effects(&mut self, obj: ObjectId) {
         let o = self.objs.get(obj);
-        if o.otyp == FIGURINE && o.cursed && o.corpsenm != i32::from(NON_PM) {
-            panic!("cursed figurines are not ported yet");
+        if o.otyp == FIGURINE
+            && o.cursed
+            && o.corpsenm != i32::from(NON_PM)
+            && !self.dead_species(o.corpsenm, true)
+        {
+            self.attach_fig_transform_timeout(obj);
         }
     }
 
@@ -1864,11 +1908,24 @@ impl Game {
                 continue;
             }
             if let Some(oobj) = *self.worn_slot(wmask) {
-                assert!(
-                    self.objs.get(oobj).owornmask & wmask != 0,
-                    "Setworn: mask={wmask:#010x}."
-                );
-                panic!("taking off equipment is not ported yet");
+                let o = self.objs.get(oobj);
+                let (omask, oartifact, otyp) = (o.owornmask, o.oartifact, o.otyp);
+                assert!(omask & wmask != 0, "Setworn: mask={wmask:#010x}.");
+                if self.hero.twoweap && omask & (W_WEP | W_SWAPWEP) != 0 {
+                    self.set_twoweap(false);
+                }
+                self.objs.get_mut(oobj).owornmask &= !wmask;
+                if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
+                    let p = self.objects.classes[otyp as usize].oprop;
+                    self.hero.uprops[p].extrinsic &= !wmask;
+                    // C: monstunseesu_prop(), for monsters (Phase 8).
+                    let p = self.w_blocks(oobj, mask);
+                    if p != 0 {
+                        self.hero.uprops[p].blocked &= !wmask;
+                    }
+                    assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
+                }
+                self.cancel_doff(oobj, wmask);
             }
             *self.worn_slot(wmask) = obj;
             if let Some(o) = obj {
@@ -1902,7 +1959,81 @@ impl Game {
         {
             self.disp.botl = true;
         }
+        self.update_inventory();
         self.recalc_telepat_range();
+    }
+
+    /// Takes `obj` out of whatever equipment slots it is in.
+    /// C: worn.c:setnotworn()
+    pub fn setnotworn(&mut self, obj: Option<ObjectId>) {
+        let Some(o) = obj else { return };
+        if self.hero.twoweap && (obj == self.uworn.uwep || obj == self.uworn.uswapwep) {
+            self.set_twoweap(false);
+        }
+        let mut unworn = 0;
+        for wmask in WORN_MASKS {
+            if *self.worn_slot(wmask) != obj {
+                continue;
+            }
+            self.cancel_doff(o, wmask);
+            *self.worn_slot(wmask) = None;
+            unworn |= wmask;
+            let ob = self.objs.get_mut(o);
+            ob.owornmask &= !wmask;
+            let (otyp, oartifact) = (ob.otyp, ob.oartifact);
+            let p = self.objects.classes[otyp as usize].oprop;
+            self.hero.uprops[p].extrinsic &= !wmask;
+            assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
+            let p = self.w_blocks(o, wmask);
+            if p != 0 {
+                self.hero.uprops[p].blocked &= !wmask;
+            }
+        }
+        if self.uworn.uarm.is_none() {
+            self.iflags.tux_penalty = false;
+        }
+        if (self.flags.weaponstatus && unworn & W_WEP != 0)
+            || (self.flags.armorstatus && unworn & W_ARMOR != 0)
+        {
+            self.disp.botl = true;
+        }
+        self.update_inventory();
+        self.recalc_telepat_range();
+    }
+
+    /// Stops putting on or taking off `obj`, which is leaving its slot.
+    /// Nothing can be in progress yet (Phase 7.4.1).
+    /// C: do_wear.c:cancel_doff()
+    fn cancel_doff(&mut self, _obj: ObjectId, slotmask: i64) {
+        self.context.takeoff.mask &= !slotmask;
+    }
+
+    /// Whether `obj` is welded to the hero's hand, which the hero learns
+    /// is a curse.
+    /// C: wield.c:welded()
+    pub fn welded(&mut self, obj: ObjectId) -> bool {
+        if Some(obj) != self.uworn.uwep {
+            return false;
+        }
+        let o = self.objs.get(obj);
+        let will_weld = o.cursed
+            && (o.oclass == WEAPON_CLASS
+                || self.is_weptool(obj)
+                || matches!(o.otyp, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER));
+        if will_weld {
+            self.set_bknown(obj, true);
+        }
+        will_weld
+    }
+
+    /// Says that welded `obj` cannot be let go.
+    /// C: wield.c:weldmsg()
+    pub fn weldmsg(&mut self, obj: ObjectId) {
+        let hand = if self.bimanual(obj) { "hands" } else { "hand" };
+        let savewornmask = std::mem::take(&mut self.objs.get_mut(obj).owornmask);
+        let name = self.yobjnam2(obj, Some("are"));
+        self.pline(&format!("{name} welded to your {hand}!"));
+        self.objs.get_mut(obj).owornmask = savewornmask;
     }
 
     /// C: worn.c:recalc_telepat_range()

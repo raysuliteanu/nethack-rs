@@ -46,6 +46,7 @@ pub mod obj;
 pub mod objects;
 pub mod objnam;
 pub mod pager;
+pub mod pickup;
 pub mod pline;
 pub mod questpgr;
 pub mod region;
