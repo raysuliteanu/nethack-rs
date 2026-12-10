@@ -137,6 +137,9 @@ item-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
         --require ate,ate-fill,meal-resumed,meal-stopped,rotten-food,nauseated,vomited,confused,fainted,fortune-read,tin-opened,tin-eaten,tin-discarded,corpse-tasted,corpse-sickened,conduct-broken,spinach \
         oracle/scripts/eat
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
+        --require healed,quaffed-water,juice,drunk,potion-confused,confused-loot,potion-slept,paralysed,invisible,hastened,slowed-down,blinded,felt-around,hallucinated,strange-name,floating,out-of-reach,dropped-from-above,level-gained,stronger,sickened,blessed-by-water,potions-mixed,mixture-changed,mixture-exploded,energised \
+        oracle/scripts/potions
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

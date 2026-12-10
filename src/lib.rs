@@ -21,6 +21,7 @@ pub mod dungeon;
 pub mod dungeon_init;
 pub mod eat;
 pub mod engrave;
+pub mod erode;
 pub mod extralev;
 pub mod flags;
 pub mod game;

@@ -1281,15 +1281,16 @@ impl Game {
         i32::from(o.blessed) - i32::from(o.cursed)
     }
 
-    /// Asserts that `obj` is in none of the states whose blessing and
-    /// cursing effects are not ported yet: carried by the hero (luck, the
-    /// wielded weapons) or lit.
-    fn assert_bless_curse_ported(&self, obj: ObjectId) {
+    /// What follows a change to whether `obj` is blessed or cursed. Lit
+    /// artifacts (C `maybe_adjust_light()`) are Phase 9.3.
+    /// C: mkobj.c:bless()
+    fn blessing_changed(&mut self, obj: ObjectId) {
         let o = self.obj(obj);
-        assert!(
-            o.where_ != OBJ_INVENT && !o.lamplit,
-            "blessing or cursing a carried or lit object is not ported yet"
-        );
+        if o.where_ == OBJ_INVENT && self.confers_luck(obj) {
+            self.set_moreluck();
+        } else if o.otyp == BAG_OF_HOLDING {
+            self.obj_mut(obj).owt = self.weight(obj) as u32;
+        }
     }
 
     /// C: mkobj.c:bless()
@@ -1297,17 +1298,13 @@ impl Game {
         if self.obj(obj).oclass == COIN_CLASS {
             return;
         }
-        self.assert_bless_curse_ported(obj);
         let o = self.obj_mut(obj);
         o.cursed = false;
         o.blessed = true;
-        match o.otyp {
-            BAG_OF_HOLDING => self.obj_mut(obj).owt = self.weight(obj) as u32,
-            FIGURINE if o.timed != 0 => {
-                self.stop_timer(crate::timeout::FIG_TRANSFORM, TimerArg::Object(obj));
-            }
-            _ => {}
+        if o.otyp == FIGURINE && o.timed != 0 {
+            self.stop_timer(crate::timeout::FIG_TRANSFORM, TimerArg::Object(obj));
         }
+        self.blessing_changed(obj);
     }
 
     /// C: mkobj.c:curse()
@@ -1315,43 +1312,39 @@ impl Game {
         if self.obj(obj).oclass == COIN_CLASS {
             return;
         }
-        self.assert_bless_curse_ported(obj);
         let o = self.obj_mut(obj);
         o.blessed = false;
         o.cursed = true;
-        match o.otyp {
-            BAG_OF_HOLDING => self.obj_mut(obj).owt = self.weight(obj) as u32,
-            FIGURINE => {
-                let (corpsenm, where_) = (o.corpsenm, o.where_);
-                assert!(
-                    corpsenm == i32::from(NON_PM)
-                        || self.dead_species(corpsenm, true)
-                        || where_ != OBJ_MINVENT,
-                    "figurine transform timers are not ported yet"
-                );
-            }
-            // C's book_cursed() only matters while the hero reads it.
-            _ => {}
+        if self.uworn.uwep == Some(obj) && self.bimanual(obj) {
+            self.reset_remarm();
         }
+        if self.uworn.uswapwep == Some(obj) && self.hero.twoweap {
+            self.drop_uswapwep();
+        }
+        self.blessing_changed(obj);
+        let o = self.obj(obj);
+        if o.otyp == FIGURINE
+            && o.corpsenm != i32::from(NON_PM)
+            && !self.dead_species(o.corpsenm, true)
+            && matches!(self.obj(obj).where_, OBJ_INVENT | OBJ_MINVENT)
+        {
+            self.attach_fig_transform_timeout(obj);
+        }
+        // C's book_cursed() interrupts reading it (Phase 7.4.3).
     }
 
     /// C: mkobj.c:unbless()
     pub fn unbless(&mut self, obj: ObjectId) {
-        self.assert_bless_curse_ported(obj);
         self.obj_mut(obj).blessed = false;
-        if self.obj(obj).otyp == BAG_OF_HOLDING {
-            self.obj_mut(obj).owt = self.weight(obj) as u32;
-        }
+        self.blessing_changed(obj);
     }
 
     /// C: mkobj.c:uncurse()
     pub fn uncurse(&mut self, obj: ObjectId) {
-        self.assert_bless_curse_ported(obj);
         self.obj_mut(obj).cursed = false;
+        self.blessing_changed(obj);
         let o = self.obj(obj);
-        if o.otyp == BAG_OF_HOLDING {
-            self.obj_mut(obj).owt = self.weight(obj) as u32;
-        } else if o.otyp == FIGURINE && o.timed != 0 {
+        if o.otyp == FIGURINE && o.timed != 0 {
             self.stop_timer(crate::timeout::FIG_TRANSFORM, TimerArg::Object(obj));
         }
     }
@@ -1376,7 +1369,6 @@ impl Game {
     /// The object's weight, contents included.
     ///
     /// C reports a quantity below 1 with impossible() and returns 0.
-    /// Partly eaten food needs `eaten_stat()` (Phase 7).
     /// C: mkobj.c:weight()
     pub fn weight(&self, obj: ObjectId) -> i32 {
         let o = self.obj(obj);

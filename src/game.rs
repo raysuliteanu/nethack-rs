@@ -91,6 +91,14 @@ pub struct Hero {
     pub ulycn: i16,
     /// C `u.ulevelmax`: the highest experience level reached.
     pub ulevelmax: i32,
+    /// C `u.ulevelpeak`.
+    pub ulevelpeak: i32,
+    /// C `u.weapon_slots`: unused skill slots.
+    pub weapon_slots: i32,
+    /// C `u.skills_advanced` and `u.skill_record[]`: the skills advanced,
+    /// in order.
+    pub skills_advanced: i32,
+    pub skill_record: crate::u_init::SkillRecord,
     /// C `u.uhunger`, `u.uhs`: nutrition and hunger state.
     pub uhunger: i32,
     pub uhs: u32,

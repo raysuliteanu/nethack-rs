@@ -332,6 +332,20 @@ impl Game {
         }
     }
 
+    /// Asks for a name for object type `otyp`, of which the hero has none
+    /// at hand.
+    /// C: do_name.c:docall()
+    pub fn docall_type(&mut self, otyp: i16) {
+        let tmp = self.objs.insert(crate::obj::Obj {
+            otyp,
+            oclass: self.objects.classes[otyp as usize].class,
+            dknown: true,
+            ..Default::default()
+        });
+        self.docall(tmp);
+        self.objs.remove(tmp);
+    }
+
     /// Asks for a name for `obj`'s type if it has none.
     /// C: do.c:trycall()
     pub fn trycall(&mut self, obj: ObjectId) {
@@ -365,12 +379,32 @@ impl Game {
             self.there(&format!("doesn't seem to be any object {place}."));
             return;
         };
-        assert!(
-            !self.hallucination(),
-            "naming hallucinated objects is Phase 7.4.2"
-        );
         let buf = self.simpleonames(obj);
         let plural = self.objs.get(obj).quan > 1;
+        if self.hallucination() {
+            let female = self.flags.female;
+            let role = match self.urole.name.female {
+                Some(name) if female => name,
+                _ => self.urole.name.male.unwrap_or_default(),
+            };
+            let lev = self.rng.rn2_on_display_rng(30) + 1;
+            let rank = self.rank_of(lev, female);
+            let bogus = self.bogusmon();
+            // C: roguename()
+            let rogue = if self.rng.rn2(3) == 0 {
+                "Glenn Wichman"
+            } else if self.rng.rn2(2) != 0 {
+                "Michael Toy"
+            } else {
+                "Kenneth Arnold"
+            };
+            let names = [role, rank, &bogus, &bogus, rogue, "Wibbly Wobbly"];
+            let name = names[self.rng.rn2_on_display_rng(6) as usize];
+            let buf = self.the_upper(&buf);
+            let s = if plural { "" } else { "s" };
+            self.pline(&format!("{buf} decide{s} to call you \"{name}.\""));
+            return;
+        }
         let that = if plural { "those" } else { "that" };
         if call_ok(self, Some(obj)) == GetobjOk::Exclude {
             let that = upstart_string(that.to_owned());

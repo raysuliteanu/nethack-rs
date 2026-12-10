@@ -647,7 +647,7 @@ pub fn alignment_mask(alignment: Option<Alignment>) -> i32 {
 /// Where a level is in the dungeon: the `dungeon.c` queries on a
 /// `d_level`.
 impl DungeonTopology {
-    fn dungeon(&self, lev: LevelAddress) -> &Dungeon {
+    pub(crate) fn dungeon(&self, lev: LevelAddress) -> &Dungeon {
         &self.dungeons[lev.dungeon as usize]
     }
 
@@ -657,6 +657,35 @@ impl DungeonTopology {
         let dungeon = self.dungeon(lev);
         // C returns schar.
         i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(lev.level) - 1) as i8)
+    }
+
+    /// The level at depth `levnum`, for a hero on `uz`: in this dungeon or
+    /// the ones above it.
+    /// C: dungeon.c:get_level()
+    pub fn get_level(&self, uz: LevelAddress, levnum: i32) -> LevelAddress {
+        let start = |d: i16| self.dungeons[d as usize].depth_start.unwrap_or(0);
+        let mut dgn = uz.dungeon;
+        let dunlevs = i32::from(self.dungeon(uz).num_levels);
+        let level = if levnum <= 0 {
+            i32::from(uz.level)
+        } else if levnum > start(dgn) + dunlevs - 1 {
+            dunlevs
+        } else {
+            while levnum < start(dgn) {
+                dgn = self
+                    .connections
+                    .iter()
+                    .find(|br| br.end2.dungeon == dgn)
+                    .expect("get_level: can't find parent dungeon")
+                    .end1
+                    .dungeon;
+            }
+            levnum - start(dgn) + 1
+        };
+        LevelAddress {
+            dungeon: dgn,
+            level: level as _,
+        }
     }
 
     /// C: dungeon.c:ledger_no()

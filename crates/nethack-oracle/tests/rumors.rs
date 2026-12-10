@@ -64,7 +64,7 @@ fn get_rnd_text_matches_c() {
                 .into_owned();
             rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
             rust.rng.start_trace();
-            let text = rust.get_rnd_text(name.to_str().expect("ascii"), MD_PAD_RUMORS);
+            let text = rust.get_rnd_text(name.to_str().expect("ascii"), MD_PAD_RUMORS, false);
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             assert_eq!(c_text, text, "{context}");
         }

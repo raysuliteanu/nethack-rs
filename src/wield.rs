@@ -197,7 +197,7 @@ impl Game {
 
     /// Whether `obj` is a pair of something.
     /// C macro: objclass.h:pair_of()
-    fn pair_of(&self, obj: ObjectId) -> bool {
+    pub(crate) fn pair_of(&self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         let subtyp = self.objects.classes[o.otyp as usize].subtyp;
         o.otyp == LENSES

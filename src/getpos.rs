@@ -21,6 +21,8 @@ pub const LOOK_VERBOSE: i32 = 3;
 
 /// C `TIP_GETPOS` (`context.h`).
 const TIP_GETPOS: u32 = 3;
+/// C `TIP_ENHANCE`.
+pub const TIP_ENHANCE: u32 = 0;
 
 /// C `enum gloctypes`: what `m`, `o`, `d`, `x`, `a` and `z` jump to.
 const GLOC_MONS: usize = 0;
@@ -251,6 +253,9 @@ impl Game {
             match tip {
                 TIP_GETPOS => {
                     self.l_nhcore_call(crate::lua::nhcore::NHCORE_GETPOS_TIP);
+                }
+                TIP_ENHANCE => {
+                    self.pline("(Tip: use the #enhance command to advance them.)");
                 }
                 _ => panic!("tip {tip} is not ported yet"),
             }

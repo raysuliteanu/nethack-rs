@@ -747,25 +747,60 @@ impl Game {
         self.dispinv_with_action(&lets, true, None)
     }
 
+    /// What `amount` of money is called.
+    /// C: invent.c:currency()
+    pub fn currency(&mut self, amount: i64) -> String {
+        const CURRENCIES: [&str; 21] = [
+            "Altarian Dollar",
+            "Ankh-Morpork Dollar",
+            "auric",
+            "buckazoid",
+            "cirbozoid",
+            "credit chit",
+            "cubit",
+            "Flanian Pobble Bead",
+            "fretzer",
+            "imperial credit",
+            "Hong Kong Luna Dollar",
+            "kongbuck",
+            "nanite",
+            "quatloo",
+            "simoleon",
+            "solari",
+            "spacebuck",
+            "sporebuck",
+            "Triganic Pu",
+            "woolong",
+            "zorkmid",
+        ];
+        let name = if self.hallucination() {
+            CURRENCIES[self.rng.rn2(CURRENCIES.len() as i32) as usize]
+        } else {
+            "zorkmid"
+        };
+        if amount == 1 {
+            name.to_owned()
+        } else {
+            crate::iactions::plural(name)
+        }
+    }
+
     /// The `$` command: the hero's gold.
     /// C: invent.c:doprgold()
     pub fn doprgold(&mut self) -> i32 {
         let umoney = self.money_cnt();
         let hmoney = self.hidden_gold(false);
-        // C: invent.c:currency()
-        assert!(!self.hallucination(), "strange currencies are Phase 7.4.2");
-        let currency = |n: i64| if n == 1 { "zorkmid" } else { "zorkmids" };
         if self.flags.verbose {
             let mut buf = if umoney == 0 {
                 "wallet is empty".to_owned()
             } else {
-                format!("wallet contains {umoney} {}", currency(umoney))
+                format!("wallet contains {umoney} {}", self.currency(umoney))
             };
             if hmoney != 0 {
                 let (and, more) = if umoney != 0 {
-                    ("and", "more")
+                    ("and", "more".to_owned())
                 } else {
-                    ("but", currency(hmoney))
+                    ("but", self.currency(hmoney))
                 };
                 buf.push_str(&format!(
                     ", {and} you have {hmoney} {more} stashed away in your pack"
@@ -774,10 +809,8 @@ impl Game {
             self.your(&format!("{buf}."));
         } else if umoney + hmoney != 0 {
             let total = umoney + hmoney;
-            self.you(&format!(
-                "are carrying a total of {total} {}.",
-                currency(total)
-            ));
+            let currency = self.currency(total);
+            self.you(&format!("are carrying a total of {total} {currency}."));
         } else {
             self.you("have no money.");
         }
@@ -1494,7 +1527,40 @@ impl Game {
 
         let otmp = self.level.obj_at[ux as usize * crate::level::ROWNO + uy as usize];
         let dfeature = self.dfeature_at(ux, uy);
-        assert!(!blind, "feeling around blind is not ported yet");
+        let mut skip_dfeature = skip_dfeature;
+        if blind {
+            let uz = self.hero.level;
+            let drift = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
+            assert!(!self.is_ice(ux, uy), "describing ice is Phase 9.1");
+            if dfeature.as_deref().is_some_and(|d| d.starts_with("altar ")) {
+                self.you("try to feel what is here.");
+            } else {
+                let surf = self.surface(ux, uy);
+                let place = if drift {
+                    "floating here".to_owned()
+                } else if !self.can_reach_floor(true) {
+                    "lying beneath you".to_owned()
+                } else {
+                    format!("lying here on the {surf}")
+                };
+                self.you(&format!("try to feel what is {place}."));
+                if !drift && dfeature.as_deref() == Some(surf) {
+                    skip_dfeature = true;
+                }
+            }
+            let pit = self
+                .t_at(Coord { x: ux, y: uy })
+                .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+            if !self.can_reach_floor(pit) {
+                self.pline("But you can't reach it!");
+                return ECMD_OK;
+            }
+        }
+        let res = if blind {
+            crate::cmd::ECMD_TIME
+        } else {
+            ECMD_OK
+        };
 
         let mut fbuf = String::new();
         if let Some(df) = dfeature.as_deref()
@@ -1518,11 +1584,10 @@ impl Game {
             if !skip_objects && (blind || dfeature.is_none()) {
                 self.you(&format!("{verb} no objects here."));
             }
-            return ECMD_OK;
+            return res;
         }
         let otmp = otmp.expect("objects here");
-        // Not blind (asserted above), the hero feels no cockatrice
-        // corpse (will_feel_cockatrice()).
+        self.feel_no_cockatrice(ux, uy);
         if skip_objects {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
@@ -1588,7 +1653,24 @@ impl Game {
             self.window.destroy_window(tmpwin);
             self.read_engr_at(ux, uy);
         }
-        ECMD_OK
+        res
+    }
+
+    /// A blind hero who feels around (`x`, `y`) touches no cockatrice
+    /// corpse bare-handed. Doing so is Phase 10.6.
+    /// C: invent.c:will_feel_cockatrice()
+    /// C: invent.c:feel_cockatrice()
+    pub fn feel_no_cockatrice(&self, x: i16, y: i16) {
+        use crate::tables::ids::{CORPSE, STONE_RES};
+        if !self.blind() || self.uworn.uarmg.is_some() || self.has_prop(STONE_RES) {
+            return;
+        }
+        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let touched = self.objs.nexthere_chain(head).into_iter().any(|o| {
+            let o = self.objs.get(o);
+            o.otyp == CORPSE && self.monsters[o.corpsenm as usize].touch_petrifies()
+        });
+        assert!(!touched, "touching a cockatrice corpse is Phase 10.6");
     }
 
     /// The `:` command.
@@ -2037,11 +2119,12 @@ impl Game {
             self.pline(msg);
         }
         self.objs.get_mut(obj).nomerge = false;
-        assert!(
-            self.can_reach_floor(true),
-            "dropping out of reach of the floor is Phase 7.4"
-        );
-        self.dropx(obj);
+        if self.can_reach_floor(true) {
+            self.dropx(obj);
+        } else {
+            self.freeinv(obj);
+            self.hitfloor(obj, false);
+        }
         None
     }
 

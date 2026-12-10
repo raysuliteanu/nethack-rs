@@ -172,11 +172,67 @@ impl Game {
             }
             return false;
         }
-        assert!(
-            self.can_reach_floor(false),
-            "picking up out of reach of the floor is Phase 7.4"
-        );
+        let trap = self.t_at(Coord { x: ux, y: uy });
+        let ttyp = trap.map(|t| i32::from(self.level.traps[t].ttyp));
+        if !self.can_reach_floor(ttyp.is_some_and(crate::trap::is_pit)) {
+            assert!(
+                !ttyp.is_some_and(crate::trap::is_pit),
+                "teetering at a pit is Phase 9.1"
+            );
+            assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+            if self.blind() {
+                self.you("cannot reach anything here.");
+            } else {
+                let surf = match ttyp {
+                    Some(HOLE) => "edge of the hole",
+                    Some(TRAPDOOR) => "trap door",
+                    _ => self.surface(ux, uy),
+                };
+                self.you(&format!("cannot reach the {surf}."));
+            }
+            return false;
+        }
         true
+    }
+
+    /// Says what the hero is over, when out of reach of it. C also does
+    /// so for every step with the mention_decor option (Phase 11.2).
+    /// C: pickup.c:describe_decor()
+    fn describe_decor(&mut self) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        assert!(
+            !self.flags.mention_decor && !self.is_ice(x, y) && !self.underwater(),
+            "describing ice and water is Phase 9.1"
+        );
+        if self.hero.uprops[FUMBLING].intrinsic & crate::attrib::TIMEOUT == 1 {
+            // C defers this until the hero trips, for an option that is
+            // off.
+            return;
+        }
+        let typ = self.terrain_at(x, y);
+        // C's iflags.prev_decor, always stone with the option off.
+        if typ != Terrain::Stone
+            && let Some(df) = self
+                .dfeature_at(x, y)
+                .filter(|d| d != "open door" && d != "doorway")
+        {
+            let df = if df == "pool of water" {
+                self.waterbody_name(x, y)
+            } else {
+                df
+            };
+            let df = if df == "swamp" {
+                df
+            } else {
+                crate::objnam::an(&df)
+            };
+            self.pline(&if self.flags.verbose {
+                format!("There is {df} here.")
+            } else {
+                format!("{}.", crate::objnam::upstart_string(df))
+            });
+        }
+        self.iflags.prev_decor = 0;
     }
 
     /// Picks up what is at the hero's spot: automatically when the hero
@@ -215,7 +271,12 @@ impl Game {
         let t = self.t_at(Coord { x: ux, y: uy });
         let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
         if !self.can_reach_floor(pit) {
-            panic!("describe_decor() out of reach of the floor is Phase 7.4");
+            self.describe_decor();
+            assert!(!pit, "teetering at a pit is Phase 9.1");
+            if (self.multi != 0 && self.context.run == 0) || (autopickup && !self.flags.pickup) {
+                self.read_engr_at(ux, uy);
+            }
+            return 0;
         }
         // In the middle of some other action, or not picking up.
         let notake = self.monsters[self.hero.umonnum as usize].notake();
@@ -267,8 +328,7 @@ impl Game {
                     .into_iter()
                     .filter(|&o| Some(o) != self.uworn.uchain)
                     .collect();
-                // C's FEEL_COCKATRICE matters only to a blind hero.
-                assert!(!self.blind(), "feeling objects blind is Phase 7.4.2");
+                self.feel_no_cockatrice(ux, uy);
                 self.query_objlist("Pick up what?", &all, flags, PICK_ANY)
                     .unwrap_or_default()
             }

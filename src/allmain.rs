@@ -269,11 +269,13 @@ impl Game {
         );
         self.find_ac();
         if !self.context.mv || self.blind() {
-            assert!(
-                !self.hallucination(),
-                "hallucination's redraw is not ported yet"
-            );
-            if self.unblind_telepat()
+            if self.hallucination() {
+                // Everything looks different again.
+                self.see_monsters();
+                self.see_objects();
+                self.see_traps();
+                assert!(!self.hero.uswallow, "swallowed() is Phase 8.3");
+            } else if self.unblind_telepat()
                 || self.warning()
                 || self.warn_of_mon()
                 || self.any_visible_region()
@@ -821,7 +823,14 @@ pub struct LoopState {
     pub item_action: bool,
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
-    /// C `eat.c`'s `getobj_else` static.
+    /// C `gm.mentioned_water`: a message has said water is water.
+    pub mentioned_water: bool,
+    /// C `ga.acid_ctx`: how many potions of acid, seen and unseen, have
+    /// exploded, while things get wet.
+    pub acid_booms: Option<(u32, u32)>,
+    /// C `gb.bhitpos`, as `erode_obj()` uses it.
+    pub erode_spot: Option<crate::level::Coord>,
+    /// C `eat.c`'s `getobj_else` and `potion.c`'s `drink_ok_extra`.
     pub getobj_else: bool,
     /// C `maybe_cannibal()`'s `ate_brains` static.
     pub ate_brains: i64,

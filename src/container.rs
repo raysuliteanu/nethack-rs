@@ -120,10 +120,14 @@ impl Game {
     fn able_to_loot(&mut self, looting: bool) -> bool {
         let verb = if looting { "loot" } else { "tip" };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            self.can_reach_floor(false),
-            "looting out of reach of the floor is Phase 7.4"
-        );
+        let pit = self
+            .t_at(self.hero.position)
+            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        if !self.can_reach_floor(pit) {
+            assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+            self.cant_reach_floor(x, y, true, false);
+            return false;
+        }
         assert!(
             !self.is_pool(x, y) && !self.is_lava(x, y),
             "looting in water is Phase 9.1"
@@ -148,6 +152,47 @@ impl Game {
         res
     }
 
+    /// A confused hero loots backwards.
+    /// C: pickup.c:reverse_loot()
+    fn reverse_loot(&mut self) -> bool {
+        if self.rng.rn2(3) == 0 {
+            let mut n = self.inv_cnt(true) as i32;
+            for obj in self.objs.nobj_chain(self.invent) {
+                if self.rng.rn2(n + 1) == 0 {
+                    self.prinv("You find old loot:", obj, 0);
+                    return true;
+                }
+                n -= 1;
+            }
+            return false;
+        }
+        let gold = self
+            .objs
+            .nobj_chain(self.invent)
+            .into_iter()
+            .find(|&o| self.objs.get(o).oclass == COIN_CLASS);
+        let Some(mut gold) = gold else { return false };
+        let quan = self.objs.get(gold).quan;
+        let contribution = (i64::from(self.rng.rnd(5)) * quan + 4) / 5;
+        if contribution < quan {
+            gold = self.splitobj(gold, contribution);
+        }
+        self.remove_worn_item(gold);
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        assert!(
+            self.terrain_at(x, y) != Terrain::Throne,
+            "paying taxes is Phase 9.1"
+        );
+        self.dropx(gold);
+        // C: g_at()
+        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let here = self.objs.nexthere_chain(head);
+        if here.iter().any(|&o| self.objs.get(o).oclass == COIN_CLASS) {
+            self.pline("Ok, now there is loot here.");
+        }
+        true
+    }
+
     /// C: pickup.c:doloot_core()
     fn doloot_core(&mut self) -> i32 {
         self.ml.abort_looting = false;
@@ -158,10 +203,15 @@ impl Game {
             self.you("have no hands!");
             return ECMD_OK;
         }
-        assert!(
-            self.hero.uprops[CONFUSION].intrinsic == 0,
-            "looting confused is Phase 7.4.2"
-        );
+        if self.confusion() {
+            if self.rng.rn2(6) != 0 && self.reverse_loot() {
+                return ECMD_TIME;
+            }
+            if self.rng.rn2(2) != 0 {
+                self.pline("Being confused, you find nothing to loot.");
+                return ECMD_TIME;
+            }
+        }
         assert!(
             !self.iflags.menu_requested,
             "looting in a direction is Phase 8"
@@ -181,7 +231,7 @@ impl Game {
         if !self.able_to_loot(true) {
             return ECMD_OK;
         }
-        assert!(!self.blind(), "looting blind is Phase 7.4.2");
+        self.feel_no_cockatrice(x, y);
         let chosen = if conts.len() > 1 {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -490,11 +540,12 @@ impl Game {
             return;
         }
         self.objs.get_mut(box_).spe = 0;
-        assert!(
-            !self.hallucination(),
-            "hallucinated monsters are Phase 7.4.2"
-        );
-        self.pline_the("housecat inside the box is dead!");
+        let cat = if self.hallucination() {
+            self.rndmonnam()
+        } else {
+            "housecat".to_owned()
+        };
+        self.pline_the(&format!("{cat} inside the box is dead!"));
         if let Some(cat) = self.objs.get(box_).cobj {
             self.objs.get_mut(cat).age = self.moves;
             self.set_corpsenm(cat, i32::from(PM_HOUSECAT));
@@ -668,10 +719,8 @@ impl Game {
     }
 
     /// The name of `obj` from `func`, or else `altfunc`, that fits in a
-    /// prompt with `rest` other characters. C also tries shortening the
-    /// names the player gave.
+    /// prompt with `rest` other characters.
     /// C: objnam.c:safe_qbuf()
-    /// C: objnam.c:short_oname()
     pub(crate) fn fit_name(
         &mut self,
         obj: ObjectId,
@@ -680,10 +729,82 @@ impl Game {
         altfunc: fn(&mut Game, ObjectId) -> String,
     ) -> Option<String> {
         let limit = (QBUFSZ - 1).saturating_sub(rest);
-        [func, altfunc]
-            .into_iter()
-            .map(|f| f(self, obj))
-            .find(|name| name.len() <= limit)
+        let name = self.short_oname(obj, func, Some(altfunc), limit);
+        (name.len() <= limit).then_some(name)
+    }
+
+    /// The name of `obj` from `func`, shortened if it is over `limit`
+    /// long, in the last resort to the name from `altfunc`.
+    /// C: objnam.c:short_oname()
+    pub(crate) fn short_oname(
+        &mut self,
+        obj: ObjectId,
+        func: fn(&mut Game, ObjectId) -> String,
+        altfunc: Option<fn(&mut Game, ObjectId) -> String>,
+        limit: usize,
+    ) -> String {
+        let name = func(self, obj);
+        if name.len() <= limit {
+            return name;
+        }
+        // Shortens a name the player gave.
+        let short = |name: &Option<String>| {
+            let s = name.as_deref().filter(|s| s.len() >= 12)?;
+            let mut b = s.as_bytes()[..8].to_vec();
+            b.extend_from_slice(b"...");
+            Some(String::from_utf8_lossy(&b).into_owned())
+        };
+        let otyp = self.objs.get(obj).otyp as usize;
+        let uname = self.objects.uname[otyp].clone();
+        let oname = self.objs.get(obj).oname().map(str::to_owned);
+        let (short_u, short_o) = (short(&uname), short(&oname));
+        let set_oname = |g: &mut Game, name: &Option<String>| {
+            if let Some(extra) = &mut g.objs.get_mut(obj).oextra {
+                extra.oname.clone_from(name);
+            }
+        };
+        let mut tries = Vec::new();
+        if short_u.is_some() {
+            tries.push((&short_u, &oname));
+        }
+        if short_o.is_some() {
+            tries.push((&uname, &short_o));
+        }
+        if short_u.is_some() && short_o.is_some() {
+            tries.push((&short_u, &short_o));
+        }
+        let mut found = None;
+        for (u, o) in tries {
+            self.objects.uname[otyp].clone_from(u);
+            set_oname(self, o);
+            let name = func(self, obj);
+            if name.len() <= limit {
+                found = Some(name);
+                break;
+            }
+        }
+        // C's last tries restore the names first unless it shortened both.
+        if found.is_none() && !(short_u.is_some() && short_o.is_some()) {
+            self.objects.uname[otyp].clone_from(&uname);
+            set_oname(self, &oname);
+        }
+        let name = found.unwrap_or_else(|| {
+            let o = self.objs.get_mut(obj);
+            let save = (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2);
+            (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2) = (false, false, false, 0, 0);
+            let mut name = func(self, obj);
+            if name.len() > limit
+                && let Some(altfunc) = altfunc
+            {
+                name = altfunc(self, obj);
+            }
+            let o = self.objs.get_mut(obj);
+            (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2) = save;
+            name
+        });
+        self.objects.uname[otyp] = uname;
+        set_oname(self, &oname);
+        name
     }
 
     /// Takes things out of the current container, or with `put_in` puts
@@ -1078,17 +1199,14 @@ impl Game {
         let contents = self.objs.nobj_chain(o.cobj);
         // Only a carried container can be the target.
         let dstheld = target.is_some();
-        assert!(
-            self.can_reach_floor(true),
-            "dropping out of reach of the floor is Phase 7.4"
-        );
+        let highdrop = !self.can_reach_floor(true);
         let altarizing = self
             .level
             .cell(self.hero.position)
             .expect("on the map")
             .terrain
             == Terrain::Altar;
-        let mut terse = !altarizing;
+        let mut terse = !(highdrop || altarizing);
         self.objs.get_mut(box_).cknown = true;
         let many = contents.len() > 1;
         if let Some(t) = target {
@@ -1125,6 +1243,11 @@ impl Game {
                     panic!("a bag of holding exploding is Phase 8.3");
                 }
                 self.add_to_container(t, otmp);
+                continue;
+            }
+            if highdrop {
+                self.objs.get_mut(otmp).how_lost = LOST_DROPPED;
+                self.hitfloor(otmp, true);
                 continue;
             }
             if altarizing {

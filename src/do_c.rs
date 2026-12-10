@@ -83,10 +83,49 @@ impl Game {
             ladder_down = !stairs_down;
         }
         let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
-        assert!(
-            lev.intrinsic == 0 && lev.extrinsic == 0,
-            "levitating over the stairs is Phase 7.4"
-        );
+        if lev.intrinsic != 0 || lev.extrinsic != 0 {
+            // C: levitation from an artifact (Phase 9.3).
+            if lev.intrinsic & I_SPECIAL != 0 {
+                if self.float_down(I_SPECIAL | crate::attrib::TIMEOUT, 0) {
+                    return ECMD_TIME;
+                }
+                let lev = self.hero.uprops[LEVITATION];
+                if lev.intrinsic == 0 && lev.extrinsic == 0 {
+                    self.your("latent levitation ceases.");
+                    return ECMD_TIME;
+                }
+            }
+            if lev.blocked == 0 && self.blind() {
+                // Does not give away stairs the hero does not know of.
+                let glyph = self.level.memory[crate::level::cell_index(ux, uy)].glyph;
+                let shown = crate::display::glyph_to_cmap(glyph);
+                stairs_down &= shown == S_dnstair;
+                ladder_down &= shown == S_dnladder;
+            }
+            let uz = self.hero.level;
+            let surface = self.surface(ux, uy);
+            if self.topology.is_named(uz, "air") {
+                self.you(&format!("are floating in the {surface}."));
+            } else if self.topology.is_named(uz, "water") {
+                self.you(if self.is_pool(ux, uy) {
+                    "are floating in the water."
+                } else {
+                    "are floating in a bubble of air."
+                });
+            } else {
+                // C: floating_above()
+                assert!(self.hero.utrap == 0, "being trapped is Phase 9.1");
+                let what = if stairs_down {
+                    "stairs"
+                } else if ladder_down {
+                    "ladder"
+                } else {
+                    surface
+                };
+                self.you(&format!("are floating high above the {what}."));
+            }
+            return ECMD_OK;
+        }
         assert!(
             !(self.upolyd() && self.hero.uundetected),
             "a hiding hero is Phase 9.3"
@@ -731,12 +770,17 @@ impl Game {
             .terrain;
         assert!(
             !((oclass == RING_CLASS || otyp == MEAT_RING) && terrain == Terrain::Sink),
-            "dropping a ring down a sink is Phase 7.4.1"
+            "dropping a ring down a sink is Phase 9.1"
         );
-        assert!(
-            self.can_reach_floor(true),
-            "dropping out of reach of the floor is Phase 7.4"
-        );
+        if !self.can_reach_floor(true) {
+            if self.flags.verbose {
+                let name = self.doname(obj);
+                self.you(&format!("drop {name}."));
+            }
+            self.freeinv(obj);
+            self.hitfloor(obj, true);
+            return ECMD_TIME;
+        }
         if terrain != Terrain::Altar && self.flags.verbose {
             let name = self.doname(obj);
             self.you(&format!("drop {name}."));
@@ -792,7 +836,9 @@ impl Game {
             return;
         }
         self.place_object(obj, x, y);
-        assert!(!with_impact, "container_impact_dmg() is Phase 7.4");
+        if with_impact {
+            self.container_impact_dmg(obj);
+        }
         self.impact_disturbs_zombies(obj, with_impact);
         assert!(
             Some(obj) != self.uworn.uball,
@@ -804,12 +850,184 @@ impl Game {
             "dropping things in shops is Phase 8.6"
         );
         self.stackobj(obj);
-        assert!(
-            !(self.blind() && self.levitation()),
-            "dropping things while levitating blind is Phase 7.4"
-        );
+        if self.blind() && self.levitation() {
+            self.map_object(obj, false);
+        }
         self.newsym(x, y);
         self.encumber_msg();
+    }
+
+    /// Free `obj` falls to the floor under a hero who cannot reach it.
+    /// C: dothrow.c:hitfloor()
+    pub fn hitfloor(&mut self, obj: ObjectId, verbosely: bool) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let terrain = self.terrain_at(x, y);
+        if matches!(terrain, Terrain::Air | Terrain::Cloud)
+            || self.is_pool(x, y)
+            || self.hero.uinwater
+        {
+            self.dropz(obj, false);
+            return;
+        }
+        if terrain == Terrain::Altar {
+            self.doaltarobj(obj);
+        } else if verbosely {
+            let verb = if self.objs.get(obj).otyp == WAN_STRIKING {
+                "strike"
+            } else {
+                "hit"
+            };
+            let mut surf = self.surface(x, y);
+            if let Some(t) = self
+                .t_at(Coord { x, y })
+                .filter(|&t| self.level.traps[t].seen)
+            {
+                match i32::from(self.level.traps[t].ttyp) {
+                    TRAPDOOR => surf = "trap door",
+                    HOLE => surf = "edge of the hole",
+                    PIT | SPIKED_PIT => surf = "edge of the pit",
+                    _ => {}
+                }
+            }
+            let name = self.doname2(obj);
+            let verb = self.otense(obj, verb);
+            self.pline(&format!("{name} {verb} the {surf}."));
+        }
+        // C: hero_breaks()
+        if self.breaktest(obj) {
+            let in_view = !self.blind();
+            self.breakmsg(obj, in_view);
+            if self.breakobj(obj, x, y, true) {
+                return;
+            }
+        }
+        if self.ship_object(obj, x, y) {
+            return;
+        }
+        self.dropz(obj, true);
+    }
+
+    /// Says that `obj` breaks.
+    /// C: dothrow.c:breakmsg()
+    pub fn breakmsg(&mut self, obj: ObjectId, in_view: bool) {
+        // Which erode_obj() will say.
+        if self.is_crackable(obj) {
+            return;
+        }
+        let o = self.objs.get(obj);
+        match o.otyp {
+            EGG | MELON => self.pline("Splat!"),
+            CREAM_PIE => {
+                if in_view {
+                    self.pline("What a mess!");
+                }
+            }
+            ACID_VENOM | BLINDING_VENOM => self.pline("Splash!"),
+            _ if !in_view => self.you_hear("something shatter!"),
+            _ => {
+                let s = if o.quan == 1 { "s" } else { "" };
+                let pieces = if o.oclass == POTION_CLASS {
+                    ""
+                } else {
+                    " into a thousand pieces"
+                };
+                let name = self.doname2(obj);
+                self.pline(&format!("{name} shatter{s}{pieces}!"));
+            }
+        }
+    }
+
+    /// `obj` breaks at (`x`, `y`): false if it does not after all. Shops
+    /// are Phase 8.6.
+    /// C: dothrow.c:breakobj()
+    pub fn breakobj(&mut self, obj: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
+        use crate::erode::{EF_DESTROY, EF_VERBOSE, Erode, Eroded};
+        if self.is_crackable(obj) {
+            let name = self.armor_simple_name(obj);
+            return self.erode_obj(obj, Some(&name), Erode::Crack, EF_DESTROY | EF_VERBOSE)
+                == Eroded::Destroyed;
+        }
+        let o = self.objs.get(obj);
+        match o.otyp {
+            MIRROR if hero_caused => self.change_luck(-2),
+            EXPENSIVE_CAMERA => panic!("release_camera_demon() is Phase 8"),
+            EGG => {
+                assert!(
+                    o.corpsenm != i32::from(PM_PYROLISK),
+                    "an exploding egg is Phase 8.3"
+                );
+                if hero_caused && o.spe != 0 && o.corpsenm >= 0 {
+                    let n = o.quan.min(5) as i8;
+                    self.change_luck(-n);
+                }
+            }
+            otyp if o.oclass == POTION_CLASS => {
+                assert!(!o.lamplit, "explode_oil() is Phase 8.3");
+                self.objs.get_mut(obj).in_use = true;
+                let near =
+                    (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
+                if near {
+                    let towel = self.uworn.ublindf.is_some_and(|b| {
+                        let b = self.objs.get(b);
+                        b.otyp == TOWEL && b.spe > 0
+                    });
+                    if otyp != POT_WATER && !towel {
+                        self.you("smell a peculiar odor...");
+                    }
+                    self.potionbreathe(obj);
+                }
+            }
+            _ => {}
+        }
+        assert!(
+            self.hero.ushops[0] == 0 && !self.objs.get(obj).unpaid,
+            "breaking a shop's goods is Phase 8.6"
+        );
+        self.delobj(obj);
+        true
+    }
+
+    /// Breaks what is fragile in container `obj`, which lands hard. C
+    /// charges for a shop's goods (Phase 8.6).
+    /// C: dokick.c:container_impact_dmg()
+    pub fn container_impact_dmg(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        if !Self::is_container(o.otyp) || Self::is_mbag(o.otyp) {
+            return;
+        }
+        let mut changed = false;
+        for content in self.objs.nobj_chain(o.cobj) {
+            let c = self.objs.get(content);
+            let (otyp, oclass) = (c.otyp, c.oclass);
+            let (spe, corpsenm, quan) = (c.spe, c.corpsenm, c.quan);
+            let glass = self.objects.classes[otyp as usize].material == GLASS;
+            let result = if glass && oclass != GEM_CLASS && !self.obj_resists(content, 33, 100) {
+                "shatter"
+            } else if otyp == EGG && self.rng.rn2(3) == 0 {
+                "cracking"
+            } else {
+                continue;
+            };
+            if otyp == MIRROR {
+                self.change_luck(-2);
+            }
+            if otyp == EGG && spe != 0 && corpsenm >= 0 {
+                self.change_luck(-1);
+            }
+            self.you_hear(&format!("a muffled {result}."));
+            if quan > 1 {
+                self.useup(content);
+            } else {
+                self.obj_extract_self(content);
+                self.obfree(content, None);
+            }
+            self.objs.get_mut(obj).cknown = false;
+            changed = true;
+        }
+        if changed {
+            let wt = self.weight(obj) as u32;
+            self.objs.get_mut(obj).owt = wt;
+        }
     }
 
     /// What happens to free `obj` as it lands at (`x`, `y`): whether it
@@ -878,12 +1096,14 @@ impl Game {
         let o = self.objs.get(obj);
         let (blessed, cursed, coins) = (o.blessed, o.cursed, o.oclass == COIN_CLASS);
         if blessed || cursed {
-            assert!(!self.hallucination(), "hallucinated colors are Phase 7.4.2");
-            let color = if blessed { "an amber" } else { "a black" };
+            let color = self.hcolor(Some(if blessed { "amber" } else { "black" }));
+            let color = crate::objnam::an(color);
             let name = self.doname(obj);
             let hit = self.otense(obj, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
-            self.objs.get_mut(obj).bknown = true;
+            if !self.hallucination() {
+                self.objs.get_mut(obj).bknown = true;
+            }
         } else {
             let name = self.doname2(obj);
             let land = self.otense(obj, "land");

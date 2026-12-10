@@ -236,14 +236,14 @@ impl Game {
     }
 
     /// A random line of data file `name`, decrypted and unpadded, picked
-    /// with the core RNG.
+    /// with the core RNG, or with the display RNG if `display`.
     /// C: rumors.c:get_rnd_text()
-    pub fn get_rnd_text(&mut self, name: &str, padlength: usize) -> String {
+    pub fn get_rnd_text(&mut self, name: &str, padlength: usize, display: bool) -> String {
         let file = self.data_file(name);
         let mut pos = 0;
         // Skip the "don't edit" comment.
         fgets(&file, &mut pos, BUFSZ);
-        self.get_rnd_line(&file, pos, 0, padlength)
+        self.get_rnd_line(&file, pos, 0, padlength, display)
     }
 
     /// A random line between `startpos` and `endpos` (0 for the end) of
@@ -256,6 +256,7 @@ impl Game {
         startpos: usize,
         endpos: usize,
         padlength: usize,
+        display: bool,
     ) -> String {
         let endpos = if endpos == 0 { file.len() } else { endpos };
         let filechunksize = endpos.saturating_sub(startpos);
@@ -267,7 +268,11 @@ impl Game {
         // which evens out the choice.
         let mut pos = startpos;
         for _ in 0..10 {
-            let chunkoffset = self.rng.rn2(filechunksize as i32) as usize;
+            let chunkoffset = if display {
+                self.rng.rn2_on_display_rng(filechunksize as i32)
+            } else {
+                self.rng.rn2(filechunksize as i32)
+            } as usize;
             pos = startpos + chunkoffset;
             let partial = fgets(file, &mut pos, BUFSZ).unwrap_or_default();
             if padlength == 0 || partial.len() <= padlength + 1 {
@@ -328,7 +333,7 @@ impl Game {
             } else {
                 (false_start, false_start + false_size)
             };
-            rumor = self.get_rnd_line(&file, beginning, ending, MD_PAD_RUMORS);
+            rumor = self.get_rnd_line(&file, beginning, ending, MD_PAD_RUMORS, false);
             let again = count < 50 && exclude_cookie && rumor.starts_with(COOKIE_MARKER);
             count += 1;
             if !again {
@@ -356,7 +361,7 @@ impl Game {
             pristine = self.getrumor(0, true);
         }
         if pristine.is_empty() {
-            pristine = self.get_rnd_text("engrave", MD_PAD_RUMORS);
+            pristine = self.get_rnd_text("engrave", MD_PAD_RUMORS, false);
         }
         let mut outbuf = pristine.clone().into_bytes();
         let cnt = (outbuf.len() / 4) as i32;

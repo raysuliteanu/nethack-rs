@@ -207,7 +207,7 @@ pub fn percentage(val: i64, max: i64) -> i32 {
 }
 
 /// C `xlev_to_rank()`.
-fn xlev_to_rank(xlev: i32) -> usize {
+pub(crate) fn xlev_to_rank(xlev: i32) -> usize {
     if xlev <= 2 {
         0
     } else if xlev <= 30 {

@@ -551,7 +551,7 @@ impl Game {
         self.del_engr_at(x, y);
         let text = match text {
             Some(text) => text.to_owned(),
-            None => self.get_rnd_text("epitaph", crate::rumors::MD_PAD_RUMORS),
+            None => self.get_rnd_text("epitaph", crate::rumors::MD_PAD_RUMORS, false),
         };
         self.make_engr_at(x, y, &text, None, 0, crate::engrave::HEADSTONE);
     }

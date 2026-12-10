@@ -348,6 +348,10 @@ impl Oracle {
         u.set_uhandedness(hero.uhandedness.into());
         u.set_usick_type(hero.usick_type);
         u.set_uedibility(u32::from(hero.uedibility));
+        u.ulevelpeak = hero.ulevelpeak;
+        u.weapon_slots = hero.weapon_slots;
+        u.skills_advanced = hero.skills_advanced;
+        u.skill_record = hero.skill_record.0;
         u.uhitinc = hero.uhitinc;
         u.udaminc = hero.udaminc;
         u.uspellprot = hero.uspellprot;
@@ -492,6 +496,10 @@ impl Oracle {
             uhandedness: u.uhandedness() as u8,
             usick_type: u.usick_type(),
             uedibility: u.uedibility() != 0,
+            ulevelpeak: u.ulevelpeak,
+            weapon_slots: u.weapon_slots,
+            skills_advanced: u.skills_advanced,
+            skill_record: nethack_rs::u_init::SkillRecord(u.skill_record),
             uhitinc: u.uhitinc,
             udaminc: u.udaminc,
             uspellprot: u.uspellprot,

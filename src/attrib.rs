@@ -432,23 +432,29 @@ impl Game {
                         prop.intrinsic |= mask;
                     }
                     if prop.intrinsic & INTRINSIC & !mask == 0 && !abil.gainstr.is_empty() {
-                        panic!("adjabil() messages are not ported yet");
+                        self.you_feel(&format!("{}!", abil.gainstr));
                     }
                 } else if oldlevel >= abil.ulevel && newlevel < abil.ulevel {
                     prop.intrinsic &= !mask;
-                    if prop.intrinsic & INTRINSIC == 0
-                        && (!abil.losestr.is_empty() || !abil.gainstr.is_empty())
-                    {
-                        panic!("adjabil() messages are not ported yet");
+                    if prop.intrinsic & INTRINSIC == 0 {
+                        if !abil.losestr.is_empty() {
+                            self.you_feel(&format!("{}!", abil.losestr));
+                        } else if !abil.gainstr.is_empty() {
+                            self.you_feel(&format!("less {}!", abil.gainstr));
+                        }
                     }
                 }
-                if prevabil != prop.intrinsic {
+                if prevabil != self.hero.uprops[abil.ability].intrinsic {
                     self.postadjabil(abil.ability);
                 }
             }
         }
         if oldlevel > 0 {
-            panic!("weapon skill slots for level changes are not ported yet");
+            if newlevel > oldlevel {
+                self.add_weapon_skill(newlevel - oldlevel);
+            } else {
+                self.lose_weapon_skill(oldlevel - newlevel);
+            }
         }
     }
 
@@ -458,7 +464,7 @@ impl Game {
             return;
         }
         if ability == WARNING || ability == SEE_INVIS {
-            panic!("see_monsters() is not ported yet");
+            self.see_monsters();
         }
     }
 
@@ -934,8 +940,205 @@ impl Game {
 
     /// The hero gains a level; `incr` if by experience.
     /// C: exper.c:pluslvl()
-    pub fn pluslvl(&mut self, _incr: bool) {
-        panic!("pluslvl() is Phase 7.5");
+    pub fn pluslvl(&mut self, incr: bool) {
+        assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
+        if !incr {
+            self.you_feel("more experienced.");
+        }
+        let hpinc = self.newhp();
+        self.hero.uhp += hpinc;
+        self.setuhpmax(self.hero.uhpmax + hpinc);
+        let eninc = self.newpw();
+        self.hero.uenmax += eninc;
+        self.hero.uenpeak = self.hero.uenpeak.max(self.hero.uenmax);
+        self.hero.uen += eninc;
+        if (self.hero.ulevel as usize) < MAXULEV {
+            let oldrank = crate::botl::xlev_to_rank(self.hero.ulevel);
+            if incr {
+                let tmp = newuexp(self.hero.ulevel + 1);
+                self.hero.uexp = self.hero.uexp.min(tmp - 1);
+            } else {
+                self.hero.uexp = newuexp(self.hero.ulevel);
+            }
+            self.hero.ulevel += 1;
+            let ulevel = self.hero.ulevel;
+            let back = if self.hero.ulevelmax < ulevel {
+                ""
+            } else {
+                "back "
+            };
+            self.pline(&format!("Welcome {back}to experience level {ulevel}."));
+            self.hero.ulevelmax = self.hero.ulevelmax.max(ulevel);
+            self.adjabil(ulevel - 1, ulevel);
+            let newrank = crate::botl::xlev_to_rank(ulevel);
+            if newrank > oldrank {
+                // C: achieve_rank()
+                const ACH_RNK1: i8 = 23;
+                let achidx = newrank as i8 - 1 + ACH_RNK1;
+                self.record_achievement(if self.flags.female { -achidx } else { achidx });
+            }
+            self.hero.ulevelpeak = self.hero.ulevelpeak.max(ulevel);
+        }
+        self.disp.botl = true;
+    }
+
+    /// The hero loses a level; at level 1 that is death by `drainer`, or
+    /// just no experience.
+    /// C: exper.c:losexp()
+    pub fn losexp(&mut self, drainer: Option<&str>) {
+        // C: resists_drli(), which a hero's form gives (Phase 9.3), as
+        // artifacts do.
+        assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
+        if self.hero.uprops[DRAIN_RES].extrinsic != 0 || self.hero.ulycn >= 0 {
+            return;
+        }
+        if self.hero.ulevel > 1 || drainer.is_some() {
+            let bye = match self.urole.mnum {
+                PM_KNIGHT => "Fare thee well",
+                PM_SAMURAI => "Sayonara",
+                PM_TOURIST => "Aloha",
+                PM_VALKYRIE => "Farvel",
+                _ => "Goodbye",
+            };
+            self.pline(&format!("{bye} level {}.", self.hero.ulevel));
+        }
+        if self.hero.ulevel > 1 {
+            self.hero.ulevel -= 1;
+            self.adjabil(self.hero.ulevel + 1, self.hero.ulevel);
+        } else {
+            assert!(drainer.is_none(), "dying of level drain is Phase 10.6");
+            self.hero.uexp = 0;
+        }
+        let ulevel = self.hero.ulevel;
+        let olduhpmax = self.hero.uhpmax;
+        // C: minuhpmax(10)
+        let uhpmin = ulevel.max(10);
+        let num = i32::from(self.hero.uhpinc[ulevel as usize]);
+        self.hero.uhpmax -= num;
+        if self.hero.uhpmax < uhpmin {
+            self.setuhpmax(uhpmin);
+        }
+        if self.hero.uhpmax > olduhpmax {
+            self.setuhpmax(olduhpmax);
+        }
+        let h = &mut self.hero;
+        h.uhp = (h.uhp - num).max(1).min(h.uhpmax);
+        let num = i32::from(h.ueninc[ulevel as usize]);
+        h.uenmax = (h.uenmax - num).max(0);
+        h.uen = (h.uen - num).max(0).min(h.uenmax);
+        if h.uexp > 0 {
+            h.uexp = newuexp(ulevel) - 1;
+        }
+        self.disp.botl = true;
+    }
+
+    /// Random experience points for the hero's level; `gaining` if from a
+    /// potion.
+    /// C: exper.c:rndexp()
+    pub fn rndexp(&mut self, gaining: bool) -> i64 {
+        let ulevel = self.hero.ulevel;
+        let minexp = if ulevel == 1 { 0 } else { newuexp(ulevel - 1) };
+        let mut diff = newuexp(ulevel) - minexp;
+        let mut factor = 1;
+        while diff >= i64::from(i32::MAX) {
+            diff /= 2;
+            factor *= 2;
+        }
+        let mut result = minexp + factor * i64::from(self.rng.rn2(diff as i32));
+        if ulevel as usize == MAXULEV && gaining {
+            result = (result + self.hero.uexp - minexp).max(self.hero.uexp);
+        }
+        result
+    }
+
+    /// Says how poison affects attribute `typ`.
+    /// C: attrib.c:poisontell()
+    pub fn poisontell(&mut self, typ: usize, exclaim: bool) {
+        let acurr = i32::from(self.acurr(typ));
+        let end = if exclaim { '!' } else { '.' };
+        match typ {
+            // C STR19(25)
+            A_STR if acurr == 125 => self.you_feel(&format!("innately weaker{end}")),
+            A_STR => self.you_feel(&format!("weaker{end}")),
+            A_INT => self.your(&format!("brain is on fire{end}")),
+            A_WIS => self.your(&format!("judgement is impaired{end}")),
+            A_DEX => self.your(&format!("muscles won't obey you{end}")),
+            A_CON if acurr == 25 => self.you_feel(&format!("sick inside{end}")),
+            A_CON => self.you_feel(&format!("very sick{end}")),
+            _ => self.you(&format!("break out in hives{end}")),
+        }
+    }
+
+    /// The hero can train skills in `n` more slots.
+    /// C: weapon.c:add_weapon_skill()
+    fn add_weapon_skill(&mut self, n: i32) {
+        let before = self.skills_to_advance();
+        self.hero.weapon_slots += n;
+        if before < self.skills_to_advance() {
+            self.give_may_advance_msg(P_NONE);
+        }
+    }
+
+    /// How many skills the hero can advance.
+    fn skills_to_advance(&self) -> usize {
+        (0..P_NUM_SKILLS).filter(|&s| self.can_advance(s)).count()
+    }
+
+    /// The hero loses `n` skill slots, and skill if there is none unused.
+    /// C: weapon.c:lose_weapon_skill()
+    fn lose_weapon_skill(&mut self, n: i32) {
+        for _ in 0..n {
+            let h = &mut self.hero;
+            if h.weapon_slots != 0 {
+                h.weapon_slots -= 1;
+            } else if h.skills_advanced != 0 {
+                h.skills_advanced -= 1;
+                let skill = h.skill_record.0[h.skills_advanced as usize] as i8;
+                let s = &mut h.weapon_skills[skill as usize].skill;
+                assert!(*s > i16::from(P_UNSKILLED), "lose_weapon_skill ({skill})");
+                *s -= 1;
+                // What is left over of the slots it took.
+                self.hero.weapon_slots = self.slots_required(skill) - 1;
+            }
+        }
+    }
+
+    /// Whether the hero can advance skill `skill` now.
+    /// C: weapon.c:can_advance()
+    pub fn can_advance(&self, skill: i8) -> bool {
+        let s = &self.hero.weapon_skills[skill as usize];
+        s.skill != i16::from(P_ISRESTRICTED)
+            && s.skill < s.max_skill
+            && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
+            && i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
+            && self.hero.weapon_slots >= self.slots_required(skill)
+    }
+
+    /// The slots advancing skill `skill` takes.
+    /// C: weapon.c:slots_required()
+    fn slots_required(&self, skill: i8) -> i32 {
+        let tmp = i32::from(self.hero.weapon_skills[skill as usize].skill);
+        if skill <= P_UNICORN_HORN || skill == P_TWO_WEAPON_COMBAT {
+            tmp
+        } else {
+            (tmp + 1) / 2
+        }
+    }
+
+    /// Says that the hero can advance skill `skill`.
+    /// C: weapon.c:give_may_advance_msg()
+    pub fn give_may_advance_msg(&mut self, skill: i8) {
+        let kind = if skill == P_NONE {
+            ""
+        } else if skill <= P_UNICORN_HORN {
+            "weapon "
+        } else if skill <= P_MATTER_SPELL {
+            "spell casting "
+        } else {
+            "fighting "
+        };
+        self.you_feel(&format!("more confident in your {kind}skills."));
+        self.handle_tip(crate::getpos::TIP_ENHANCE);
     }
 
     /// Gains a level if the experience is enough.

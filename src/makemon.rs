@@ -851,7 +851,7 @@ impl Game {
     }
 
     /// C: do_wear.c:hard_helmet()
-    fn hard_helmet(&self, obj: Option<crate::game::ObjectId>) -> bool {
+    pub(crate) fn hard_helmet(&self, obj: Option<crate::game::ObjectId>) -> bool {
         let Some(obj) = obj else { return false };
         let o = self.objs.get(obj);
         let class = &self.objects.classes[o.otyp as usize];

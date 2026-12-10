@@ -433,7 +433,6 @@ impl Game {
             !(self.u_at(x, y) && self.hero.uswallow),
             "an engulfer's surface is Phase 8.3"
         );
-        assert!(!self.hallucination(), "hliquid() is not ported yet");
         let uz = self.hero.level;
         if matches!(levtyp, Terrain::Air | Terrain::Cloud) {
             if self.topology.is_named(uz, "water") {
@@ -444,6 +443,7 @@ impl Game {
                 "air"
             }
         } else if self.is_pool(x, y) {
+            assert!(!self.hallucination(), "strange liquids are Phase 9.1");
             if self.underwater() && !self.topology.is_named(uz, "water") {
                 "bottom"
             } else {
@@ -452,6 +452,7 @@ impl Game {
         } else if self.is_ice(x, y) {
             "ice"
         } else if self.is_lava(x, y) {
+            assert!(!self.hallucination(), "strange liquids are Phase 9.1");
             "lava"
         } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
             "bridge"
@@ -804,7 +805,6 @@ impl Game {
 
     /// Dries towel `obj`: to wetness `amt`, or by `-amt`.
     /// C: weapon.c:dry_a_towel()
-    /// C: weapon.c:finish_towel_change()
     pub fn dry_a_towel(&mut self, obj: ObjectId, amt: i8, verbose: bool) {
         let spe = self.objs.get(obj).spe;
         let newspe = if amt < 0 { spe + amt } else { amt };
@@ -816,6 +816,12 @@ impl Game {
             let out = if newspe == 0 { " out" } else { "" };
             self.pline(&format!("{name} dries{out}."));
         }
+        self.finish_towel_change(obj, newspe);
+    }
+
+    /// Makes towel `obj`'s wetness `newspe`.
+    /// C: weapon.c:finish_towel_change()
+    pub fn finish_towel_change(&mut self, obj: ObjectId, newspe: i8) {
         self.objs.get_mut(obj).spe = newspe.min(7);
         if self.carried(obj) {
             if Some(obj) == self.uworn.uwep {

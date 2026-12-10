@@ -479,10 +479,14 @@ exploding (8.3); and the `menustyle` option's other styles (11.2).
 
 What 7.1 leaves to later items, which the port panics at: traps and
 trap doors (Phase 9.1), water and ice (9.1), digging and cutting webs
-(9.1), confused or stunned movement (`confdir()`, with the potions that
-cause it in 7.4.2), falling down the stairs (`losehp()`, 7.5), and poison
-gas (7.5). The special-room and empty-shop entry messages are ported, but
+(9.1), falling down the stairs (7.5), and poison gas (7.5). The special-room and empty-shop entry messages are ported, but
 no replay reaches one yet: level 1 of 400 seeds has none.
+
+What 7.4.2 leaves to later items: dying of food, drink or illness (10.6);
+polymorph, lycanthropy and what polymorphed heroes eat (9.3); detecting
+things and enlightenment (9.4); monsters out of bottles and eggs, and waking
+monsters (8); fountains, sinks, pools and rings dropped down sinks (9.1); and
+dipping into polymorph (7.4.4) and burning oil (8.3).
 
 ## Phase 8: Monsters and combat
 

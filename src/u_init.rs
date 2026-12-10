@@ -97,6 +97,16 @@ impl Default for Skills {
     }
 }
 
+/// C `u.skill_record[]`: the skills advanced, in order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SkillRecord(pub [i16; 60]);
+
+impl Default for SkillRecord {
+    fn default() -> Self {
+        Self([0; 60])
+    }
+}
+
 impl std::ops::Deref for Skills {
     type Target = [Skill; P_NUM_SKILLS as usize];
     fn deref(&self) -> &Self::Target {

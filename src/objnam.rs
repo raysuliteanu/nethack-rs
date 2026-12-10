@@ -3108,8 +3108,8 @@ impl Game {
                         " (being worn)"
                     });
                     if Some(obj) == self.uworn.uarmg && self.glib() {
-                        // C: slippery gloves.
-                        panic!("slippery gloves are Phase 7.4.5");
+                        bp.pop();
+                        bp.push_str("; slippery)");
                     }
                     assert!(
                         !(o.lamplit && self.artifact_light(obj)),
@@ -4217,6 +4217,8 @@ const MV_KNOWS_EGG: u8 = 0x08;
 
 /// C `HAND` (`hack.h` body parts).
 pub const FINGER: usize = 3;
+pub const HEAD: usize = 8;
+pub const LEG: usize = 9;
 pub const FOOT: usize = 5;
 pub const HAND: usize = 6;
 pub const NECK: usize = 11;
