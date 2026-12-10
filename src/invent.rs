@@ -881,10 +881,14 @@ impl Game {
 
     /// Whether carried `obj` is in use.
     /// C: invent.c:is_inuse()
-    /// C: invent.c:is_worn()
     fn is_inuse(&self, obj: ObjectId) -> bool {
+        self.is_worn(obj) || self.tool_being_used(obj)
+    }
+
+    /// Whether `obj` is worn or wielded.
+    /// C: invent.c:is_worn()
+    pub fn is_worn(&self, obj: ObjectId) -> bool {
         self.objs.get(obj).owornmask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS) != 0
-            || self.tool_being_used(obj)
     }
 
     /// How `obj` sorts among things in use, most important highest, and
@@ -1877,7 +1881,7 @@ impl Game {
     }
 
     /// C: invent.c:splittable()
-    fn splittable(&mut self, obj: ObjectId) -> bool {
+    pub(crate) fn splittable(&mut self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         !((o.otyp == LOADSTONE && o.cursed) || self.welded(obj))
     }

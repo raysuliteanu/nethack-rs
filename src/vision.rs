@@ -875,14 +875,23 @@ impl Game {
         self.hero.uinwater
     }
 
-    /// C `Unaware`: asleep or fainted. Only a helpless hero (negative
-    /// `multi`) can be, and nothing ported makes the hero helpless yet.
+    /// C `Unaware`: asleep or fainted.
+    /// C: eat.c:is_fainted()
     pub fn unaware(&self) -> bool {
-        assert!(
-            self.multi >= 0,
-            "unconscious() and is_fainted() are Phase 7"
-        );
-        false
+        const FAINTED: u32 = 5;
+        self.unconscious() || (self.multi < 0 && self.hero.uhs == FAINTED)
+    }
+
+    /// Whether the hero is helpless and not aware of it.
+    /// C: trap.c:unconscious()
+    pub fn unconscious(&self) -> bool {
+        self.multi < 0
+            && (self.hero.usleep != 0
+                || self.ml.nomovemsg.as_deref().is_some_and(|m| {
+                    ["You awake", "You regain con", "You are consci"]
+                        .iter()
+                        .any(|p| m.starts_with(p))
+                }))
     }
 
     /// C `See_invisible`.

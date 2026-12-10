@@ -131,6 +131,9 @@ item-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
         --require lamp-lit,lamp-put-out,picked-up,pick-up-menu,heavy-load,cannot-lift,items-compared,label-read,dropped,drop-menu,drop-by-kind,cannot-drop,too-many,fell-downstairs,knocked-downstairs,put-in,took-out,looked-inside,locked-box,box-empty,tipped,named,called,item-actions,adjusted,in-use-list,kind-list,engraved,weapon-dulled,autopickup,altar-drop,encumbered \
         oracle/scripts/items
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
+        --require put-on,took-off,took-all-off,cursed-armor,welded,ring-worn,amulet-worn,levitated,floated-down,wielded,two-weapons,quivered \
+        oracle/scripts/wear
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

@@ -346,6 +346,8 @@ impl Oracle {
         u.xray_range = hero.xray_range;
         u.unblind_telepat_range = hero.unblind_telepat_range;
         u.set_uhandedness(hero.uhandedness.into());
+        u.uhitinc = hero.uhitinc;
+        u.udaminc = hero.udaminc;
         u.uspellprot = hero.uspellprot;
         u.mcham = hero.mcham;
         u.utrap = hero.utrap;
@@ -486,6 +488,8 @@ impl Oracle {
             xray_range: u.xray_range,
             unblind_telepat_range: u.unblind_telepat_range,
             uhandedness: u.uhandedness() as u8,
+            uhitinc: u.uhitinc,
+            udaminc: u.udaminc,
             uspellprot: u.uspellprot,
             // SAFETY: the oracle owns the C globals.
             youmonst_cham: unsafe { (*(&raw const g::gy)).youmonst.cham },

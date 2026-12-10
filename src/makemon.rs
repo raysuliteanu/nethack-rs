@@ -813,13 +813,6 @@ impl Game {
         }
     }
 
-    /// C macro: obj.h:is_sword()
-    fn is_sword(&self, obj: crate::game::ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        let skill = self.objects.classes[o.otyp as usize].subtyp;
-        o.oclass == WEAPON_CLASS && (P_SHORT_SWORD..=P_SABER).contains(&skill)
-    }
-
     /// Gives monster `mon` a stack of `otyp` to throw, 3 to `oquan` + 2.
     /// C: makemon.c:m_initthrow()
     fn m_initthrow(&mut self, mon: crate::game::MonsterId, otyp: i16, oquan: i32) {

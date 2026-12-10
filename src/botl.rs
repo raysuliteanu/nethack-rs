@@ -425,12 +425,9 @@ impl Game {
         tests[BL_STRNGL] = prop(STRANGLED);
         tests[BL_STUN] = prop(STUNNED);
         tests[BL_SUBMERGED] = self.underwater();
-        // The opt-in tests (barehanded, icy, slippery, wounded legs) and
-        // the always-false iron test are off.
-        assert!(
-            self.multi >= 0,
-            "the helpless hero's conditions are Phase 7"
-        );
+        // The opt-in tests (barehanded, icy, slippery, wounded legs, and
+        // how the hero is helpless) and the always-false iron test are
+        // off.
         let mut mask = 0;
         for (i, &test) in tests.iter().enumerate() {
             if CONDTEST_ENABLED[i] && test {

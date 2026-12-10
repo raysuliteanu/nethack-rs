@@ -3099,14 +3099,18 @@ impl Game {
             ARMOR_CLASS | WEAPON_CLASS => {
                 if class == ARMOR_CLASS && o.owornmask & W_ARMOR != 0 {
                     // C also says "(embedded in your skin)" for a hero's
-                    // dragon scales, which only polymorph makes, and
-                    // "(being doffed)" or "(being donned)" while armor is
-                    // taken off or put on over several turns (Phase 7.4.1).
-                    bp.push_str(" (being worn)");
-                    assert!(
-                        !(Some(obj) == self.uworn.uarmg && self.glib()),
-                        "slippery gloves are not ported yet"
-                    );
+                    // dragon scales, which only polymorph makes.
+                    bp.push_str(if self.doffing(obj) {
+                        " (being doffed)"
+                    } else if self.donning(obj) {
+                        " (being donned)"
+                    } else {
+                        " (being worn)"
+                    });
+                    if Some(obj) == self.uworn.uarmg && self.glib() {
+                        // C: slippery gloves.
+                        panic!("slippery gloves are Phase 7.4.5");
+                    }
                     assert!(
                         !(o.lamplit && self.artifact_light(obj)),
                         "lit artifact armor is not ported yet"

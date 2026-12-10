@@ -104,6 +104,9 @@ pub struct Hero {
     pub unblind_telepat_range: i32,
     /// C `u.uhandedness`: `RIGHT_HANDED` or `LEFT_HANDED`.
     pub uhandedness: u8,
+    /// C `u.uhitinc`, `u.udaminc`: bonuses to hit and to damage.
+    pub uhitinc: i8,
+    pub udaminc: i8,
     /// C `u.uspellprot`: protection from the protection spell.
     pub uspellprot: u8,
     /// C `gy.youmonst.cham` and `u.mcham`: the vampire the hero is when

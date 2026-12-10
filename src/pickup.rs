@@ -46,6 +46,8 @@ pub struct CategoryFlags {
     pub choose_all: bool,
     /// `BUCX_TYPES`: by blessed, cursed, uncursed and unknown.
     pub bucx: bool,
+    /// `WORN_TYPES`: only what is worn or wielded.
+    pub worn: bool,
     /// `JUSTPICKED`.
     pub justpicked: bool,
     pub include_venom: bool,
@@ -485,7 +487,7 @@ impl Game {
         flags: CategoryFlags,
         how: i32,
     ) -> Vec<(i32, i64)> {
-        let list = self.obj_list(head, flags.by_nexthere);
+        let mut list = self.obj_list(head, flags.by_nexthere);
         if list.is_empty() {
             return Vec::new();
         }
@@ -502,13 +504,16 @@ impl Game {
                     o.bknown = o.oclass != COIN_CLASS;
                 }
             }
+            if flags.worn {
+                list.retain(|&o| self.is_worn(o));
+            }
             for c in *b"BCUX" {
                 if list.iter().any(|&o| self.bucx_of(o) == c) {
                     bucx.push(c);
                 }
             }
         }
-        let just = if flags.justpicked {
+        let just: Vec<ObjectId> = if flags.justpicked {
             list.iter()
                 .copied()
                 .filter(|&o| self.objs.get(o).pickup_prev)
@@ -578,7 +583,11 @@ impl Game {
                 ALL_TYPES_SELECTED,
                 invlet,
                 0,
-                "All types",
+                if flags.worn {
+                    "All worn and wielded types"
+                } else {
+                    "All types"
+                },
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
             invlet += 1;

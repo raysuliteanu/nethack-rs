@@ -2,6 +2,7 @@
 //! does (`pickup.c`'s autopickup), as far as a new game reaches them.
 //! Moving, running and travel are Phase 7.1.
 
+use crate::allmain::AfterMove;
 use crate::game::Game;
 use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 
@@ -382,7 +383,11 @@ impl Game {
         self.ml.nomovemsg = None;
         self.hero.usleep = 0;
         self.ml.multi_reason = None;
-        assert!(self.ml.afternmv.is_none(), "afternmv is Phase 7.4");
+        match self.ml.afternmv.take() {
+            None => {}
+            Some(AfterMove::ArmorOn(slot)) => self.armor_on(slot),
+            Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
+        }
     }
 
     /// Stops running, and with `and_travel` traveling.
@@ -1532,10 +1537,9 @@ impl Game {
             self.hero.uprops[LEVITATION].blocked |= FROMOUTSIDE;
         } else if self.hero.uprops[LEVITATION].blocked != 0 {
             self.hero.uprops[LEVITATION].blocked &= !FROMOUTSIDE;
-            assert!(
-                !(self.levitation() || self.hero.uprops[LEVITATION].blocked != 0),
-                "float_up() is Phase 7.4"
-            );
+            if self.levitation() || self.hero.uprops[LEVITATION].blocked != 0 {
+                self.float_up();
+            }
         }
         if blocklev {
             if self.flying() {
@@ -1544,7 +1548,10 @@ impl Game {
             self.hero.uprops[FLYING].blocked |= FROMOUTSIDE;
         } else if self.hero.uprops[FLYING].blocked != 0 {
             self.hero.uprops[FLYING].blocked &= !FROMOUTSIDE;
-            panic!("float_vs_flight() is Phase 7.4");
+            self.float_vs_flight();
+            if self.flying() {
+                self.you("start flying.");
+            }
         }
         if self.levitation() != was_levitating || self.flying() != was_flying {
             self.disp.botl = true;

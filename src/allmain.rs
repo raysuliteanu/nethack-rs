@@ -657,6 +657,7 @@ impl Game {
             OccFn::Search => self.dosearch(),
             OccFn::Wait => self.donull(),
             OccFn::Engrave => self.engrave(),
+            OccFn::TakeOff => self.take_off(),
         };
         if !occupation.timed {
             return res;
@@ -719,6 +720,8 @@ pub struct Occupation {
 pub enum OccFn {
     /// C `dosearch()`.
     Search,
+    /// C `take_off()`.
+    TakeOff,
     /// C `engrave()`.
     Engrave,
     /// C `donull()`.
@@ -728,7 +731,12 @@ pub enum OccFn {
 /// What the hero does when a helpless spell ends; C keeps a function
 /// pointer in `ga.afternmv`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AfterMove {}
+pub enum AfterMove {
+    /// C `Armor_on()` and the like.
+    ArmorOn(crate::do_wear::ArmorSlot),
+    /// C `Armor_off()` and the like.
+    ArmorOff(crate::do_wear::ArmorSlot),
+}
 
 /// The move loop's state that C keeps in globals and statics outside
 /// `struct you` and the context.
@@ -795,6 +803,12 @@ pub struct LoopState {
     pub inuse_label: Option<&'static str>,
     /// The stylus of `context.engraving` is C's `&hands_obj`.
     pub engraving_by_hand: bool,
+    /// C `svc.context.takeoff.disrobing`.
+    pub disrobing: &'static str,
+    /// C `gi.item_action_in_progress`.
+    pub item_action: bool,
+    /// C `gw.wailmsg`: when the hero last heard they were dying.
+    pub wailmsg: i64,
     /// C `ga.A_first_hint`.
     pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.

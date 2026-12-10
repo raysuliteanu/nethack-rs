@@ -7,6 +7,7 @@
 //! and explore mode) are read in Phase 11; until then they are always off,
 //! as they are in the oracle, and the paths that only they reach panic.
 
+use crate::allmain::AfterMove;
 use crate::game::{Game, ObjectId};
 use crate::obj::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ids::*;
@@ -1170,7 +1171,7 @@ impl Game {
     /// Whether levitation blocks flying, and being stuck in the floor
     /// blocks levitation.
     /// C: polyself.c:float_vs_flight()
-    fn float_vs_flight(&mut self) {
+    pub(crate) fn float_vs_flight(&mut self) {
         let stuck_in_floor = self.hero.utrap != 0 && self.hero.utraptype != TT_PIT;
         let lev = self.hero.uprops[LEVITATION];
         let fly = self.hero.uprops[FLYING];
@@ -1655,7 +1656,7 @@ impl Game {
 
     /// The side effects of carrying `obj` once it is in the inventory.
     /// C: invent.c:addinv_core2()
-    fn addinv_core2(&mut self, obj: ObjectId) {
+    pub(crate) fn addinv_core2(&mut self, obj: ObjectId) {
         if self.confers_luck(obj) {
             self.set_moreluck();
         }
@@ -1855,16 +1856,19 @@ impl Game {
     }
 
     /// How much the hero can carry.
-    ///
-    /// C first suspends levitation from boots being put on (`Boots_on` as
-    /// the pending action); multi-turn actions come with `do_wear.c` in
-    /// Phase 7.4.1, so none can be pending.
     /// C: hack.c:weight_cap()
     pub fn weight_cap(&mut self) -> i32 {
         const WT_WEIGHTCAP_STRCON: i64 = 25;
         const WT_WEIGHTCAP_SPARE: i64 = 50;
         const MAX_CARR_CAP: i64 = 1000;
         const WT_WOUNDEDLEG_REDUCT: i64 = 100;
+        // Boots of levitation do not help until they are fully on.
+        let save_elev = self.hero.uprops[LEVITATION].extrinsic;
+        let boots_on = AfterMove::ArmorOn(crate::do_wear::ArmorSlot::Boots);
+        if self.ml.afternmv == Some(boots_on) && save_elev & W_ARMF != 0 {
+            self.hero.uprops[LEVITATION].extrinsic &= !W_ARMF;
+            self.float_vs_flight();
+        }
         let save_blev = self.hero.uprops[LEVITATION].blocked;
         self.hero.uprops[LEVITATION].blocked &= !I_SPECIAL;
         let mut carrcap = WT_WEIGHTCAP_STRCON
@@ -1896,7 +1900,9 @@ impl Game {
                 }
             }
         }
-        if self.hero.uprops[LEVITATION].blocked != save_blev {
+        let now = self.hero.uprops[LEVITATION];
+        if now.extrinsic != save_elev || now.blocked != save_blev {
+            self.hero.uprops[LEVITATION].extrinsic = save_elev;
             self.hero.uprops[LEVITATION].blocked = save_blev;
             self.float_vs_flight();
         }
@@ -2010,13 +2016,6 @@ impl Game {
         self.recalc_telepat_range();
     }
 
-    /// Stops putting on or taking off `obj`, which is leaving its slot.
-    /// Nothing can be in progress yet (Phase 7.4.1).
-    /// C: do_wear.c:cancel_doff()
-    fn cancel_doff(&mut self, _obj: ObjectId, slotmask: i64) {
-        self.context.takeoff.mask &= !slotmask;
-    }
-
     /// Whether `obj` is welded to the hero's hand, which the hero learns
     /// is a curse.
     /// C: wield.c:welded()
@@ -2024,15 +2023,21 @@ impl Game {
         if Some(obj) != self.uworn.uwep {
             return false;
         }
-        let o = self.objs.get(obj);
-        let will_weld = o.cursed
-            && (o.oclass == WEAPON_CLASS
-                || self.is_weptool(obj)
-                || matches!(o.otyp, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER));
-        if will_weld {
+        let welded = self.will_weld(obj);
+        if welded {
             self.set_bknown(obj, true);
         }
-        will_weld
+        welded
+    }
+
+    /// Whether `obj` welds itself to a hand that wields it.
+    /// C macro: wield.c:will_weld()
+    pub fn will_weld(&self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        o.cursed
+            && (o.oclass == WEAPON_CLASS
+                || self.is_weptool(obj)
+                || matches!(o.otyp, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
     }
 
     /// Says that welded `obj` cannot be let go.
@@ -2111,7 +2116,7 @@ impl Game {
     }
 
     /// C: wield.c:set_twoweap()
-    fn set_twoweap(&mut self, on_off: bool) {
+    pub(crate) fn set_twoweap(&mut self, on_off: bool) {
         if on_off != self.hero.twoweap {
             self.hero.twoweap = on_off;
             if self.flags.weaponstatus {
