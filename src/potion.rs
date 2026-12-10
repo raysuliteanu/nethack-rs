@@ -1892,7 +1892,7 @@ impl Game {
             }
             Chosen::Object(obj) => {
                 // What fits in the longest prompt there could be.
-                const LIMIT: usize = 49;
+                const LIMIT: usize = 50;
                 let name = self.short_oname(obj, Game::doname, Some(Game::thesimpleoname), LIMIT);
                 let many = self.is_plural(obj) || self.pair_of(obj);
                 (name, if many { "them" } else { "it" })
@@ -2011,7 +2011,7 @@ impl Game {
                 return ECMD_TIME;
             }
         } else if otyp == POT_POLYMORPH || ptyp == POT_POLYMORPH {
-            panic!("polymorphing objects (poly_obj()) is Phase 7.4.4");
+            return self.dip_polymorph(obj, potion);
         } else if oclass == POTION_CLASS && otyp != ptyp {
             self.mix_potions(obj, potion);
             return ECMD_TIME;
@@ -2127,6 +2127,32 @@ impl Game {
             return ECMD_TIME;
         }
         self.pline("Interesting...");
+        ECMD_TIME
+    }
+
+    /// Dips `obj` in potion `potion`, one of which is of polymorph.
+    /// C: potion.c:potion_dip()
+    fn dip_polymorph(&mut self, obj: ObjectId, potion: ObjectId) -> i32 {
+        let otyp = self.objs.get(obj).otyp;
+        let other = if otyp == POT_POLYMORPH { potion } else { obj };
+        if self.obj_unpolyable(other) {
+            self.pline("Nothing happens.");
+            self.objs.get_mut(potion).in_use = false;
+            return ECMD_TIME;
+        }
+        self.hero.uconduct.polypiles += 1;
+        match self.poly_obj(obj, STRANGE_OBJECT) {
+            None => self.makeknown(POT_POLYMORPH),
+            Some(new) if self.objs.get(new).otyp != otyp => {
+                self.makeknown(POT_POLYMORPH);
+                self.useup(potion);
+                self.prinv("", new, 0);
+            }
+            Some(_) => {
+                self.pline("Nothing seems to happen.");
+                self.poof(potion);
+            }
+        }
         ECMD_TIME
     }
 

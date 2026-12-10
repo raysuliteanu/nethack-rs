@@ -2130,12 +2130,18 @@ impl Game {
 
     /// Takes `obj` out of the inventory.
     /// C: invent.c:freeinv()
-    /// C: invent.c:freeinv_core()
     pub fn freeinv(&mut self, obj: ObjectId) {
-        use crate::tables::ids::*;
         let mut invent = self.invent;
         self.extract_nobj(obj, &mut invent);
         self.invent = invent;
+        self.freeinv_core(obj);
+        self.update_inventory();
+    }
+
+    /// The hero no longer carries `obj`.
+    /// C: invent.c:freeinv_core()
+    pub(crate) fn freeinv_core(&mut self, obj: ObjectId) {
+        use crate::tables::ids::*;
         let o = self.objs.get_mut(obj);
         o.pickup_prev = false;
         assert!(
@@ -2166,7 +2172,6 @@ impl Game {
             self.context.tin.tin = None;
             self.context.tin.o_id = 0;
         }
-        self.update_inventory();
     }
 }
 

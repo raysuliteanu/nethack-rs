@@ -758,6 +758,116 @@ impl Game {
         ECMD_OK
     }
 
+    /// Asks for a direction, as `prompt` says: false if there is none.
+    /// Sets the hero's `dx`, `dy` and `dz`. C's `_`, for a click, is
+    /// Phase 11.
+    /// C: cmd.c:getdir()
+    pub fn getdir(&mut self, prompt: Option<&str>) -> bool {
+        let mut queued = match self.cmdq_pop() {
+            Some(CmdqEntry::Dir(dx, dy, dz)) => Some(if dz != 0 {
+                self.cmd.dirchars[if dz > 0 { DIR_DOWN } else { DIR_UP }]
+            } else {
+                let dir = xytodir(i32::from(dx), i32::from(dy)).expect("a direction");
+                self.cmd.dirchars[dir]
+            }),
+            Some(CmdqEntry::Key(key)) => Some(key),
+            Some(_) => panic!("getdir: command queue had no dir?"),
+            None => None,
+        };
+        loop {
+            let sym = match queued.take() {
+                Some(key) => key,
+                None => {
+                    let query = prompt
+                        .filter(|p| !p.starts_with('^'))
+                        .unwrap_or("In what direction?");
+                    let sym = self.yn_function(query, "", 0, false);
+                    let win = self.windows.message;
+                    self.window.clear_window(win);
+                    const REDRAW: u8 = 0x12;
+                    if sym == REDRAW {
+                        self.docrt_flags(crate::display::DOCRT_REFRESH);
+                        continue;
+                    }
+                    if !self.ml.in_doagain {
+                        self.ml.repeat_queue.push_back(CmdqEntry::Key(sym));
+                    }
+                    sym
+                }
+            };
+            match sym {
+                b'.' | b's' => {
+                    self.hero.dx = 0;
+                    self.hero.dy = 0;
+                    self.hero.dz = 0;
+                }
+                b'_' => panic!("choosing a direction by clicking is Phase 11"),
+                _ => {
+                    if !self.movecmd(sym, MV_ANY) && self.hero.dz == 0 {
+                        if matches!(sym, b' ' | b'\r' | b'\n' | 0x1b) {
+                            return false;
+                        }
+                        let help = sym == b'?';
+                        if help || self.iflags.cmdassist {
+                            self.help_dir((!help).then_some("Invalid direction key!"));
+                            if help {
+                                continue;
+                            }
+                        } else {
+                            self.pline("What a strange direction!");
+                        }
+                        return false;
+                    }
+                }
+            }
+            if self.hero.dz == 0 {
+                self.confdir(false);
+            }
+            return true;
+        }
+    }
+
+    /// Shows the direction keys, with `msg` if the player did not ask.
+    /// C: cmd.c:help_dir()
+    /// C: cmd.c:show_direction_keys()
+    fn help_dir(&mut self, msg: Option<&str>) {
+        let win = self.window.create_window(crate::window::WindowKind::Text);
+        let put = |g: &mut Game, text: &str| {
+            g.window
+                .put_string(win, crate::window::TextAttribute::NONE, text);
+        };
+        if let Some(msg) = msg {
+            put(self, &format!("cmdassist: {msg}"));
+            put(self, "");
+        }
+        put(self, "Valid direction keys are:");
+        let key = |g: &Game, name: &str| visctrl(g.cmd.cmd_from_func(func_of(name)));
+        let [h, y, k, u, l, n, j, b] = MOVE_CMDS[..N_DIRS]
+            .iter()
+            .map(|funcs| key(self, funcs[0]))
+            .collect::<Vec<_>>()
+            .try_into()
+            .expect("eight directions");
+        put(self, &format!("          {y}  {k}  {u}"));
+        put(self, "           \\ | / ");
+        put(self, &format!("          {h}- . -{l}"));
+        put(self, "           / | \\ ");
+        put(self, &format!("          {b}  {j}  {n}"));
+        put(self, "");
+        put(self, "          <  up");
+        put(self, "          >  down");
+        put(self, "          .  direct at yourself");
+        if msg.is_some() {
+            put(self, "");
+            put(
+                self,
+                "(Suppress this message with !cmdassist in config file.)",
+            );
+        }
+        self.window.display_window(win, false);
+        self.window.destroy_window(win);
+    }
+
     /// Runs command `extcmd`'s function (C `ef_funct`).
     fn run_extcmd(&mut self, extcmd: usize) -> i32 {
         let name = EXTCMDLIST[extcmd].name;
@@ -812,6 +922,7 @@ impl Game {
             "alttakeoff" => self.ia_dotakeoff(),
             "altunwield" => self.remarm_swapwep(),
             "eat" => self.doeat(),
+            "zap" => self.dozap(),
             "read" => self.doread(),
             "cast" => self.docast(),
             "showspells" => self.dovspell(),

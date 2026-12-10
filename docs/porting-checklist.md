@@ -142,8 +142,8 @@ the linked phase before starting an item.
   - [x] 7.4.1 `do_wear.c`, `wield.c`, `worn.c`
   - [x] 7.4.2 `eat.c`, `potion.c`
   - [x] 7.4.3 `read.c`, `write.c`, `spell.c`
-  - [ ] 7.4.4 `zap.c` (hero side) (in progress: main)
-  - [ ] 7.4.5 `apply.c`, `weapon.c`
+  - [x] 7.4.4 `zap.c` (hero side)
+  - [ ] 7.4.5 `apply.c`, `weapon.c` (in progress: main)
 - [ ] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
 - [ ] 7.exit Monster-free replay scenarios pass for each milestone
 

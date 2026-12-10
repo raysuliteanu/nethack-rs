@@ -826,6 +826,12 @@ pub struct LoopState {
     pub item_action: bool,
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
+    /// C `gc.current_wand`: what the hero is zapping.
+    pub current_wand: Option<crate::game::ObjectId>,
+    /// C `go.obj_zapped`: polymorphing has destroyed something.
+    pub obj_zapped: bool,
+    /// C `gp.poly_zapped`: the material of what polymorphing destroyed.
+    pub poly_zapped: Option<u8>,
     /// C `gk.known`: a scroll did something telling.
     pub known: bool,
     /// C `gm.mentioned_water`: a message has said water is water.

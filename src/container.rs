@@ -556,7 +556,7 @@ impl Game {
     }
 
     /// C macro: obj.h:SchroedingersBox()
-    fn is_schroedingers_box(&self, obj: ObjectId) -> bool {
+    pub(crate) fn is_schroedingers_box(&self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         o.otyp == LARGE_BOX && o.spe == 1
     }

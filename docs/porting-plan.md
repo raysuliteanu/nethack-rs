@@ -500,6 +500,13 @@ explosions of fire (9.2); balls and chains, and losing gold to a book (9.1);
 detection, magic mapping, clairvoyance and novels (9.4); mail (11.4); spells
 that work as wands do (7.4.4); and jumping (7.4.5).
 
+What 7.4.4 leaves to later items: what wands and rays do to monsters,
+reviving corpses, animating statues and golems from polymorphed piles (8);
+traps, drawbridges, iron bars, water, ice and fountains, digging down, and
+balls and chains (9.1); explosions and teleporting the hero (9.2); polymorph
+(9.3); probing oneself and enlightenment (9.4); dying (10.6); and wishing
+(11.3).
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

@@ -1234,7 +1234,7 @@ pub fn glyph_is_invisible(glyph: i32) -> bool {
     glyph == GLYPH_INVISIBLE
 }
 
-fn glyph_is_trap(glyph: i32) -> bool {
+pub fn glyph_is_trap(glyph: i32) -> bool {
     let off = GLYPH_CMAP_B_OFF + (S_arrow_trap - S_grave) as i32;
     (off..off + MAXTCHARS as i32).contains(&glyph)
 }
@@ -2150,7 +2150,8 @@ impl Game {
             return;
         }
         if self.vision.cansee(x, y) {
-            for &s in &SHIELD_STATIC {
+            // C's array holds the sequence three times.
+            for &s in SHIELD_STATIC.repeat(3).iter() {
                 let g = self.cmap_to_glyph(s);
                 self.show_glyph(x, y, g);
                 self.flush_screen(true);

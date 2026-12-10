@@ -483,6 +483,19 @@ impl Game {
     }
 }
 
+/// C `blind_writing[]`: what a blind hero writes, encrypted.
+const BLIND_WRITING: [&str; 9] = [
+    "Dfmibe\"E{qemr",
+    "Qg`z!@qkqogc",
+    "Imsibe\"La|mg$Bilwg~",
+    "Kmlf0Lkh|o",
+    "Qgpzoghdq!Okm~r",
+    "Lcvaq!Hk{ugc$Eekke",
+    "Lghkxhmvzu!Oqzuow",
+    "Dfm|x!Pefel",
+    "Dfsibe\"V}civkf",
+];
+
 /// How suitable `obj` is to write with.
 /// C: engrave.c:stylus_ok()
 fn stylus_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
@@ -607,13 +620,18 @@ impl Game {
             WAN_POLYMORPH => {
                 if let Some(kind) = kind {
                     if blind {
-                        panic!("engraving blind is Phase 7.4.2");
+                        // The kind stays the same, to the touch.
+                        if kind != 0 {
+                            de.kind = kind;
+                        }
+                        // C: blengr()
+                        let i = self.rng.rn2(BLIND_WRITING.len() as i32) as usize;
+                        let text = crate::rumors::xcrypt(BLIND_WRITING[i].as_bytes());
+                        de.buf = String::from_utf8_lossy(&text).into_owned();
+                    } else {
+                        de.kind = 0;
+                        (de.buf, de.ebuf) = self.random_engraving();
                     }
-                    // C asks for a random kind with type 0, but keeps
-                    // the old one's when blind.
-                    let _ = kind;
-                    de.kind = 0;
-                    (de.buf, de.ebuf) = self.random_engraving();
                     de.dengr = true;
                 }
             }
@@ -1116,12 +1134,19 @@ impl Game {
             let text = de.post_engr_text.clone();
             self.pline(&text);
         }
-        assert!(!de.doblind, "being blinded by lightning is Phase 7.4.4");
+        if de.doblind {
+            self.you("are blinded by the flash!");
+            let n = self.rng.rnd(50);
+            self.make_blinded(i64::from(n), false);
+            if !self.blind() {
+                self.your("vision quickly clears.");
+            }
+        }
     }
 
     /// Moves engraving `index` to a random place.
     /// C: engrave.c:rloc_engr()
-    fn rloc_engr(&mut self, index: usize) {
+    pub(crate) fn rloc_engr(&mut self, index: usize) {
         let mut tryct = 200;
         let (tx, ty) = loop {
             tryct -= 1;

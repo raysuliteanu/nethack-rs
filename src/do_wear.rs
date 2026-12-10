@@ -1206,6 +1206,24 @@ impl Game {
         self.initial_don = false;
     }
 
+    /// Runs the put-on effects of worn `obj`.
+    /// C: do_wear.c:set_wear()
+    pub fn set_wear(&mut self, obj: ObjectId) {
+        let w = self.uworn;
+        if w.ublindf == Some(obj) {
+            self.blindf_on(obj);
+        } else if w.uright == Some(obj) || w.uleft == Some(obj) {
+            self.ring_on(obj);
+        } else if w.uamul == Some(obj) {
+            self.amulet_on(obj);
+        } else if let Some(slot) = ArmorSlot::ALL
+            .into_iter()
+            .find(|&s| self.armor_in(s) == Some(obj))
+        {
+            self.armor_on(slot);
+        }
+    }
+
     /// Whether armor `obj` is being put on or taken off.
     /// C: do_wear.c:donning()
     pub fn donning(&self, obj: ObjectId) -> bool {

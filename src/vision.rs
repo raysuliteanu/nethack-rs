@@ -127,6 +127,11 @@ impl Vision {
         self.tables[self.current].rows[y as usize][x as usize]
     }
 
+    /// Sets C `gv.viz_array[y][x]`.
+    pub fn set_viz(&mut self, x: i16, y: i16, seen: SeenV) {
+        self.tables[self.current].rows[y as usize][x as usize] = seen;
+    }
+
     /// C `couldsee(x, y)`.
     pub fn couldsee(&self, x: i16, y: i16) -> bool {
         self.viz(x, y) & COULD_SEE != 0

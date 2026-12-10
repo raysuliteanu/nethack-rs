@@ -1647,7 +1647,7 @@ impl Game {
 
     /// The side effects of carrying `obj`: special items and achievements.
     /// C: invent.c:addinv_core1()
-    fn addinv_core1(&mut self, obj: ObjectId) {
+    pub(crate) fn addinv_core1(&mut self, obj: ObjectId) {
         let o = self.objs.get(obj);
         if o.oclass == COIN_CLASS {
             self.disp.botl = true;

@@ -2042,11 +2042,11 @@ impl Game {
     /// reaches.
     /// C: shk.c:obfree()
     pub fn obfree(&mut self, obj: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
+        if self.obj(obj).cobj.is_some() {
+            self.delete_contents(obj);
+        }
         let o = self.dealloc_obj(obj);
-        assert!(
-            !o.unpaid && o.cobj.is_none(),
-            "freeing an object on a bill or with contents is not ported yet"
-        );
+        assert!(!o.unpaid, "freeing an object on a bill is Phase 8.6");
         let merge = merge?;
         if self.oid_price_adjustment(&o, o.o_id)
             > self.oid_price_adjustment(self.obj(merge), self.obj(merge).o_id)

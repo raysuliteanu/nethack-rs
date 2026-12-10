@@ -4216,6 +4216,7 @@ const DONAME_VAGUE_QUAN: u32 = 2;
 pub const MV_KNOWS_EGG: u8 = 0x08;
 
 /// C `HAND` (`hack.h` body parts).
+pub const ARM: usize = 0;
 pub const EYE: usize = 1;
 pub const FACE: usize = 2;
 pub const FINGER: usize = 3;

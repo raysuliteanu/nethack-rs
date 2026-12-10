@@ -813,13 +813,6 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Casts spell `pseudo`, which works as a wand does.
-    /// C: spell.c:spelleffects()
-    fn zap_spell(&mut self, pseudo: ObjectId, _atme: bool) {
-        let otyp = self.objs.get(pseudo).otyp;
-        panic!("casting spell {otyp} is Phase 7.4.4");
-    }
-
     /// The hero's use of skill `skill` trains it by `degree`.
     /// C: weapon.c:use_skill()
     pub fn use_skill(&mut self, skill: i8, degree: i32) {

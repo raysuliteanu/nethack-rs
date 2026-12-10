@@ -1,13 +1,227 @@
-//! Wands and rays (`zap.c`): so far only what engraving with a wand needs
-//! (the rest is Phase 7.4.4).
+//! Wands, rays and spells that work like them (`zap.c`). What they do to
+//! monsters is Phase 8.
 
+use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zapdir_to_glyph};
+use crate::erode::{EF_GREASE, Erode, Eroded};
 use crate::game::{Game, ObjectId};
+use crate::iactions::plural;
+use crate::invent::{Chosen, GetobjOk};
+use crate::level::{Coord, Terrain};
+use crate::obj::{OBJ_FLOOR, OBJ_INVENT};
+use crate::objects::{IMMEDIATE, NODIR};
+use crate::objnam::{ARM, FACE, FOOT, HEAD};
 use crate::tables::ids::*;
+use crate::timeout::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
 /// C `WAND_BACKFIRE_CHANCE`: one in this many zaps of a cursed wand.
 pub const WAND_BACKFIRE_CHANCE: i32 = 100;
 /// C `WAND_WREST_CHANCE`: one in this many tries gets a last charge.
 const WAND_WREST_CHANCE: i32 = 121;
+
+/// C `D_*` (`rm.h`): the state of a door.
+const D_NODOOR: u8 = 0;
+const D_BROKEN: u8 = 1;
+const D_ISOPEN: u8 = 2;
+const D_CLOSED: u8 = 4;
+const D_LOCKED: u8 = 8;
+const D_TRAPPED: u8 = 16;
+
+/// C `ZT_*`: kinds of ray, as remainders of a type by 10. Types 0 to 9
+/// are wands' and 10 to 19 spells'; monsters' and breath are Phase 8.
+const ZT_MAGIC_MISSILE: i32 = 0;
+const ZT_FIRE: i32 = 1;
+const ZT_COLD: i32 = 2;
+const ZT_SLEEP: i32 = 3;
+const ZT_DEATH: i32 = 4;
+const ZT_LIGHTNING: i32 = 5;
+
+/// C `flash_types[]`, of wands and spells.
+const FLASH_TYPES: [&str; 20] = [
+    "magic missile",
+    "bolt of fire",
+    "bolt of cold",
+    "sleep ray",
+    "death ray",
+    "bolt of lightning",
+    "",
+    "",
+    "",
+    "",
+    "magic missile",
+    "fireball",
+    "cone of cold",
+    "sleep ray",
+    "finger of death",
+    "bolt of lightning",
+    "",
+    "",
+    "",
+    "",
+];
+
+/// C `destroy_strings[]`: how one thing and several are destroyed, and
+/// what that kills.
+const DESTROY_STRINGS: [[&str; 3]; 7] = [
+    [
+        "freezes and shatters",
+        "freeze and shatter",
+        "shattered potion",
+    ],
+    ["boils and explodes", "boil and explode", "boiling potion"],
+    [
+        "ignites and explodes",
+        "ignite and explode",
+        "exploding potion",
+    ],
+    [
+        "catches fire and burns",
+        "catch fire and burn",
+        "burning scroll",
+    ],
+    ["catches fire and burns", "", "burning book"],
+    ["turns to dust and vanishes", "", ""],
+    ["breaks apart and explodes", "", "exploding wand"],
+];
+
+/// C `materialnm[]`.
+pub const MATERIALNM: [&str; 22] = [
+    "mysterious",
+    "liquid",
+    "wax",
+    "organic",
+    "flesh",
+    "paper",
+    "cloth",
+    "leather",
+    "wooden",
+    "bone",
+    "dragonhide",
+    "iron",
+    "metal",
+    "copper",
+    "silver",
+    "gold",
+    "platinum",
+    "mithril",
+    "plastic",
+    "glass",
+    "gemstone",
+    "stone",
+];
+
+/// C `hallublasts[]` (`mthrowu.c`).
+const HALLUBLASTS: [&str; 96] = [
+    "asteroids",
+    "beads",
+    "bubbles",
+    "butterflies",
+    "champagne",
+    "chaos",
+    "coins",
+    "cotton candy",
+    "crumbs",
+    "dark matter",
+    "darkness",
+    "data",
+    "dust specks",
+    "emoticons",
+    "emotions",
+    "entropy",
+    "flowers",
+    "foam",
+    "fog",
+    "gamma rays",
+    "gelatin",
+    "gemstones",
+    "ghosts",
+    "glass shards",
+    "glitter",
+    "good vibes",
+    "gravel",
+    "gravity",
+    "gravy",
+    "grawlixes",
+    "holy light",
+    "hornets",
+    "hot air",
+    "hyphens",
+    "hypnosis",
+    "infrared",
+    "insects",
+    "jargon",
+    "laser beams",
+    "leaves",
+    "lightening",
+    "logic gates",
+    "magma",
+    "marbles",
+    "mathematics",
+    "megabytes",
+    "metal shavings",
+    "metapatterns",
+    "meteors",
+    "mist",
+    "mud",
+    "music",
+    "nanites",
+    "needles",
+    "noise",
+    "nostalgia",
+    "oil",
+    "paint",
+    "photons",
+    "pixels",
+    "plasma",
+    "polarity",
+    "powder",
+    "powerups",
+    "prismatic light",
+    "pure logic",
+    "purple",
+    "radio waves",
+    "rainbows",
+    "rock music",
+    "rocket fuel",
+    "rope",
+    "sadness",
+    "salt",
+    "sand",
+    "scrolls",
+    "sludge",
+    "smileys",
+    "snowflakes",
+    "sparkles",
+    "specularity",
+    "spores",
+    "stars",
+    "steam",
+    "tetrahedrons",
+    "text",
+    "the past",
+    "tornadoes",
+    "toxic waste",
+    "ultraviolet light",
+    "viruses",
+    "water",
+    "waveforms",
+    "wind",
+    "X-rays",
+    "zorkmids",
+];
+
+/// C: zap.c:zap_ok()
+fn zap_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        Some(o) if game.objs.get(o).oclass == WAND_CLASS => GetobjOk::Suggest,
+        _ => GetobjOk::Exclude,
+    }
+}
+
+/// C `ZAP_POS()`: rays pass through.
+fn zap_pos(typ: Terrain) -> bool {
+    !typ.is_obstructed()
+}
 
 impl Game {
     /// Whether `wand` has a charge to zap, which is used up.
@@ -45,10 +259,2704 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Zaps wand `obj`, which needs no direction.
+    /// Zaps wand (or spell) `obj`, which needs no direction.
     /// C: zap.c:zapnodir()
     pub fn zapnodir(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let (otyp, dknown) = (o.otyp, o.dknown);
+        let mut known = false;
+        match otyp {
+            WAN_LIGHT | SPE_LIGHT => {
+                known = dknown && !self.blind();
+                self.litroom(true, Some(obj));
+                // C: lightdamage(), of gremlins (Phase 9.3)
+            }
+            WAN_SECRET_DOOR_DETECTION | SPE_DETECT_UNSEEN => {
+                known = dknown;
+                self.findit();
+            }
+            WAN_STASIS => {
+                let until = self.moves + i64::from(self.rng.rn1(21, 10));
+                self.level.stasis_until = self.level.stasis_until.max(until);
+            }
+            WAN_CREATE_MONSTER => {
+                let cnt = if self.rng.rn2(23) != 0 {
+                    1
+                } else {
+                    self.rng.rn1(7, 2)
+                };
+                if self.create_critters(cnt, None) {
+                    known = dknown;
+                }
+            }
+            WAN_WISHING => {
+                assert!(self.luck() + self.rng.rn2(5) < 0, "wishing is Phase 11.3");
+                self.pline("Unfortunately, nothing happens.");
+            }
+            WAN_ENLIGHTENMENT => panic!("enlightenment() is Phase 9.4"),
+            _ => {}
+        }
+        if known {
+            if !self.objects.classes[otyp as usize].name_known {
+                self.more_experienced(0, 10);
+            }
+            self.learnwand(obj);
+        }
+    }
+
+    /// Finds hidden things around the hero.
+    /// C: detect.c:findit()
+    /// C: detect.c:findone()
+    /// C: detect.c:detect_obj_traps()
+    fn findit(&mut self) -> i32 {
+        const BOLT_LIM: i32 = 8;
+        const FOUND_FLASH_COUNT: i32 = 6;
+        assert!(!self.hero.uswallow, "searching an engulfer is Phase 8.3");
+        // Secret doors, corridors and traps.
+        let mut found = [0; 3];
+        let mut cleared = 0;
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        self.do_clear_area(ux, uy, BOLT_LIM, false, |g, x, y| {
+            let at = Coord { x, y };
+            let cell = *g.level.cell(at).expect("on the map");
+            assert!(g.m_at(x, y).is_none(), "finding monsters is Phase 8");
+            if cell.terrain == Terrain::SecretDoor {
+                let sym = if cell.horizontal { S_hcdoor } else { S_vcdoor };
+                let glyph = g.cmap_to_glyph(sym);
+                g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
+                g.cvt_sdoor_to_door(at);
+                g.recalc_block_point(x, y);
+                g.magic_map_background(x, y, false);
+                let glyph = g.back_to_glyph(x, y);
+                g.foundone(x, y, glyph);
+                found[0] += 1;
+            } else if cell.terrain == Terrain::SecretCorridor {
+                let glyph = g.cmap_to_glyph(S_corr);
+                g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
+                g.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                g.unblock_point(x, y);
+                g.magic_map_background(x, y, false);
+                g.foundone(x, y, glyph);
+                found[1] += 1;
+            }
+            let trap = g.t_at(at).filter(|&t| {
+                let t = &g.level.traps[t];
+                !t.seen && i32::from(t.ttyp) != STATUE_TRAP
+            });
+            if let Some(t) = trap {
+                let ttyp = i32::from(g.level.traps[t].ttyp);
+                let glyph = g.cmap_to_glyph(S_arrow_trap + ttyp as u32 - 1);
+                g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
+                g.level.traps[t].seen = true;
+                // C: sense_trap()
+                assert!(!g.hallucination(), "hallucinated traps are Phase 9.4");
+                g.map_trap(t, true);
+                g.foundone(x, y, glyph);
+                found[2] += 1;
+            }
+            let cell = g.level.cell(at).expect("on the map");
+            assert!(
+                !(g.closed_door(x, y) && cell.doormask & D_TRAPPED != 0),
+                "finding trapped doors is Phase 9.1"
+            );
+            for o in g.all_boxes() {
+                assert!(
+                    !g.objs.get(o).otrapped || g.get_obj_location(o) != Some((x, y)),
+                    "finding trapped boxes is Phase 9.1"
+                );
+            }
+            if g.unmap_invisible(x, y) {
+                g.flash_glyph_at(x, y, crate::display::GLYPH_INVISIBLE, FOUND_FLASH_COUNT);
+                cleared += 1;
+            }
+        });
+        let mut what = Vec::new();
+        for (n, one, many) in [
+            (found[0], "a secret door", "secret doors"),
+            (found[1], "a secret corridor", "secret corridors"),
+            (found[2], "a trap", "traps"),
+        ] {
+            match n {
+                0 => {}
+                1 => what.push(one.to_owned()),
+                n => what.push(format!("{n} {many}")),
+            }
+        }
+        let num = found.iter().sum::<i32>();
+        if !what.is_empty() {
+            let what = match &what[..] {
+                [a, b, c] => format!("{a}, {b}, and {c}"),
+                list => list.join(" and "),
+            };
+            self.you(&format!("reveal {what}!"));
+        }
+        if cleared != 0 && num == 0 {
+            self.you_feel("less paranoid.");
+        }
+        if num + cleared == 0 {
+            self.you("don't find anything.");
+        }
+        num + cleared
+    }
+
+    /// The boxes on the floor and carried.
+    fn all_boxes(&self) -> Vec<ObjectId> {
+        let mut list = self.objs.nobj_chain(self.level.objlist);
+        list.extend(self.objs.nobj_chain(self.invent));
+        list.retain(|&o| matches!(self.objs.get(o).otyp, LARGE_BOX | CHEST));
+        list
+    }
+
+    /// Shows what was found at (`x`, `y`).
+    /// C: detect.c:foundone()
+    fn foundone(&mut self, x: i16, y: i16, glyph: i32) {
+        if crate::display::glyph_is_cmap(glyph) {
+            self.level.memory[crate::level::cell_index(x, y)].seenv = 0xff;
+        }
+        let blind = self.blind();
+        let save = self.vision.viz(x, y);
+        if !blind {
+            use crate::vision::{COULD_SEE, IN_SIGHT};
+            self.vision.set_viz(x, y, COULD_SEE | IN_SIGHT);
+        }
+        self.newsym(x, y);
+        self.vision.set_viz(x, y, save);
+    }
+
+    /// Casts spell `pseudo`, which works as a wand does.
+    /// C: spell.c:spelleffects()
+    pub fn zap_spell(&mut self, pseudo: ObjectId, atme: bool) {
+        let otyp = self.objs.get(pseudo).otyp;
+        if self.objects.classes[otyp as usize].dir == NODIR {
+            self.weffects(pseudo);
+            return;
+        }
+        if atme {
+            self.hero.dx = 0;
+            self.hero.dy = 0;
+            self.hero.dz = 0;
+        } else if !self.getdir(None) {
+            self.pline_the("magical energy is released!");
+        }
+        if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
+            let mut damage = self.zapyourself(pseudo, true);
+            if damage != 0 {
+                if otyp == SPE_FORCE_BOLT {
+                    damage = self.maybe_half_phys(damage);
+                }
+                self.losehp(damage, "zapping themselves with a spell");
+            }
+        } else {
+            self.weffects(pseudo);
+        }
+    }
+
+    /// The `z` command.
+    /// C: zap.c:dozap()
+    pub fn dozap(&mut self) -> i32 {
+        if self.monsters[self.hero.umonnum as usize].nohands() {
+            self.you("aren't able to zap anything in your current form.");
+            return ECMD_OK;
+        }
+        if self.check_capacity(None) {
+            return ECMD_OK;
+        }
+        let Some(Chosen::Object(obj)) = self.getobj("zap", zap_ok, false, false) else {
+            return ECMD_CANCEL;
+        };
+        let o = self.objs.get(obj);
+        let (otyp, cursed) = (o.otyp, o.cursed);
+        let need_dir = self.objects.classes[otyp as usize].dir != NODIR;
+        let mut wand = Some(obj);
+        if !self.zappable(obj) {
+            self.pline("Nothing happens.");
+        } else if cursed && self.rng.rn2(WAND_BACKFIRE_CHANCE) == 0 {
+            self.backfire(obj);
+            self.exercise(A_STR, false);
+            return ECMD_TIME;
+        } else if need_dir && !self.getdir(None) {
+            if !self.blind() {
+                let name = self.xname(obj);
+                let name = self.the_upper(&name);
+                self.pline(&format!("{name} glows and fades."));
+            }
+        } else if need_dir && (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
+            let damage = self.zapyourself(obj, true);
+            if damage != 0 {
+                let damage = self.maybe_half_phys(damage);
+                self.losehp(damage, "zapping themselves");
+            }
+        } else {
+            self.ml.current_wand = Some(obj);
+            self.weffects(obj);
+            wand = self.ml.current_wand.take();
+        }
+        match wand {
+            Some(obj) if self.objs.get(obj).spe < 0 => {
+                let name = self.tobjnam(obj, Some("turn"));
+                self.pline(&format!("{name} to dust."));
+                self.useupall(obj);
+            }
+            _ => self.update_inventory(),
+        }
+        ECMD_TIME
+    }
+
+    /// Cursed wand `obj` blows up.
+    /// C: zap.c:backfire()
+    fn backfire(&mut self, obj: ObjectId) {
+        self.objs.get_mut(obj).in_use = true;
+        let name = self.xname(obj);
+        let name = self.the_upper(&name);
+        self.pline(&format!("{name} suddenly explodes!"));
+        let n = i32::from(self.objs.get(obj).spe) + 2;
+        let dmg = self.rng.d(n, 6);
+        let dmg = self.maybe_half_phys(dmg);
+        self.losehp(dmg, "exploding wand");
+        self.useupall(obj);
+    }
+
+    /// Locks or unlocks the boxes the hero carries, with `obj`.
+    /// C: zap.c:boxlock_invent()
+    fn boxlock_invent(&mut self, obj: ObjectId) {
+        let mut boxing = false;
+        for o in self.objs.nobj_chain(self.invent) {
+            if matches!(self.objs.get(o).otyp, LARGE_BOX | CHEST) {
+                self.boxlock(o, obj);
+                boxing = true;
+            }
+        }
+        if boxing {
+            self.update_inventory();
+        }
+    }
+
+    /// Locks or unlocks `box_` with wand or spell `obj`: whether that
+    /// changed anything. C also gives up picking its lock (Phase 9.1).
+    /// C: lock.c:boxlock()
+    pub fn boxlock(&mut self, box_: ObjectId, obj: ObjectId) -> bool {
+        let lock = match self.objs.get(obj).otyp {
+            WAN_LOCKING | SPE_WIZARD_LOCK => true,
+            WAN_OPENING | SPE_KNOCK => false,
+            _ => return false,
+        };
+        let wizard = self.urole.mnum == PM_WIZARD;
+        let olocked = self.objs.get(box_).olocked;
+        if olocked == lock {
+            if !lock {
+                self.objs.get_mut(box_).obroken = false;
+            }
+            return false;
+        }
+        self.pline(if lock { "Klunk!" } else { "Klick!" });
+        let o = self.objs.get_mut(box_);
+        o.olocked = lock;
+        if lock {
+            o.obroken = false;
+        }
+        o.lknown = wizard;
+        true
+    }
+
+    /// Wand or spell `obj` acts on the door at (`x`, `y`): whether that
+    /// did anything.
+    /// C: lock.c:doorlock()
+    fn doorlock(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
+        let at = Coord { x, y };
+        let o = self.objs.get(obj);
+        let otyp = o.otyp;
+        let quietly = o.oclass == WAND_CLASS && !o.dknown;
+        let opening = matches!(otyp, WAN_OPENING | SPE_KNOCK);
+        let locking = matches!(otyp, WAN_LOCKING | SPE_WIZARD_LOCK);
+        let cell = *self.level.cell(at).expect("on the map");
+        if cell.terrain == Terrain::SecretDoor {
+            if locking {
+                return false;
+            }
+            let cell = self.level.cell_mut(at).expect("on the map");
+            cell.terrain = Terrain::Door;
+            cell.doormask = D_CLOSED | (cell.doormask & D_TRAPPED);
+            self.newsym(x, y);
+            if self.vision.cansee(x, y) {
+                self.pline("A door appears in the wall!");
+            }
+            if opening {
+                return true;
+            }
+        }
+        let mask = self.level.cell(at).expect("on the map").doormask;
+        let mut msg = None;
+        let mut res = true;
+        if locking {
+            assert!(
+                !self.topology.is_named(self.hero.level, "rogue"),
+                "locking the Rogue level's doorways is Phase 10.5"
+            );
+            // C: obstructed()
+            assert!(
+                self.m_at(x, y).is_none(),
+                "monsters in doorways are Phase 8"
+            );
+            if self.level.obj_at[crate::level::cell_index(x, y)].is_some() {
+                if !quietly {
+                    self.pline("Something's in the way.");
+                }
+                return false;
+            }
+            if self.t_at(at).is_some() {
+                self.pline("A cloud of dust springs up in the doorway, but quickly dissipates.");
+                return false;
+            }
+            match mask & !D_TRAPPED {
+                D_CLOSED => msg = Some("The door locks!"),
+                D_ISOPEN => msg = Some("The door swings shut, and locks!"),
+                D_BROKEN => msg = Some("The broken door reassembles and locks!"),
+                D_NODOOR => {
+                    msg = Some("A cloud of dust springs up and assembles itself into a door!");
+                }
+                _ => res = false,
+            }
+            self.block_point(x, y);
+            let cell = self.level.cell_mut(at).expect("on the map");
+            cell.doormask = D_LOCKED | (mask & D_TRAPPED);
+            self.newsym(x, y);
+        } else if opening {
+            if mask & D_LOCKED != 0 {
+                msg = Some("The door unlocks!");
+                let cell = self.level.cell_mut(at).expect("on the map");
+                cell.doormask = D_CLOSED | (mask & D_TRAPPED);
+            } else {
+                res = false;
+            }
+        } else if mask & (D_LOCKED | D_CLOSED) != 0 {
+            let sawit = self.vision.cansee(x, y);
+            let trapped = mask & D_TRAPPED != 0;
+            let cell = self.level.cell_mut(at).expect("on the map");
+            cell.doormask = if trapped { D_NODOOR } else { D_BROKEN };
+            if trapped {
+                assert!(self.m_at(x, y).is_none(), "mb_trapped() is Phase 8");
+                self.unblock_point(x, y);
+                self.newsym(x, y);
+            } else {
+                self.recalc_block_point(x, y);
+            }
+            let seeit = self.vision.cansee(x, y);
+            if !trapped {
+                self.newsym(x, y);
+            }
+            if self.flags.verbose {
+                if (sawit || seeit) && !self.unaware() {
+                    self.pline(if trapped {
+                        "KABOOM!!  You see a door explode."
+                    } else {
+                        "The door crashes open!"
+                    });
+                } else if !self.deaf() {
+                    let how = if !trapped {
+                        "crashing sound"
+                    } else if self.distu(x, y) > 7 * 7 {
+                        "distant explosion"
+                    } else {
+                        "nearby explosion"
+                    };
+                    self.you_hear(&format!("a {how}."));
+                }
+            }
+            if !trapped && self.vision.full_recalc {
+                self.vision_recalc(0);
+            }
+            // C: wake_nearto()
+            self.wake_nearby();
+        } else {
+            res = false;
+        }
+        if let Some(msg) = msg
+            && self.vision.cansee(x, y)
+        {
+            self.pline(msg);
+        }
+        // C stops the hero picking the lock (Phase 9.1).
+        res
+    }
+
+    /// The hero zaps themselves with `obj`: the damage.
+    /// C: zap.c:zapyourself()
+    pub fn zapyourself(&mut self, obj: ObjectId, ordinary: bool) -> i32 {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let o = self.objs.get(obj);
+        let (otyp, blessed, spe) = (o.otyp, o.blessed, i32::from(o.spe));
+        let mut learn_it = true;
+        let mut damage = 0;
+        // C: monstseesu() and monstunseesu() (Phase 8).
+        match otyp {
+            WAN_STRIKING | SPE_FORCE_BOLT => {
+                if self.has_prop(ANTIMAGIC) {
+                    self.shieldeff(x, y);
+                    self.pline("Boing!");
+                } else {
+                    if ordinary {
+                        self.you("bash yourself!");
+                        damage = self.rng.d(2, 12);
+                    } else {
+                        damage = self.rng.d(1 + spe, 6);
+                    }
+                    self.exercise(A_STR, false);
+                }
+            }
+            WAN_LIGHTNING => {
+                let orig = self.rng.d(12, 6);
+                if self.has_prop(SHOCK_RES) {
+                    self.shieldeff(x, y);
+                    self.you("zap yourself, but seem unharmed.");
+                } else {
+                    self.you("shock yourself!");
+                    damage = orig;
+                    self.exercise(A_CON, false);
+                }
+                self.destroy_items(AD_ELEC, orig);
+                let n = self.rng.rnd(100);
+                self.flashburn(i64::from(n));
+            }
+            SPE_FIREBALL => panic!("explode() is Phase 9.2"),
+            WAN_FIRE | FIRE_HORN => {
+                let orig = self.rng.d(12, 6);
+                if self.has_prop(FIRE_RES) {
+                    self.shieldeff(x, y);
+                    self.you_feel("rather warm.");
+                } else {
+                    self.pline("You've set yourself afire!");
+                    damage = orig;
+                }
+                self.burnarmor();
+                self.destroy_items(AD_FIRE, orig);
+                self.ignite_items(self.invent);
+            }
+            WAN_COLD | SPE_CONE_OF_COLD | FROST_HORN => {
+                let orig = self.rng.d(12, 6);
+                if self.has_prop(COLD_RES) {
+                    self.shieldeff(x, y);
+                    self.you_feel("a little chill.");
+                } else {
+                    self.you("imitate a popsicle!");
+                    damage = orig;
+                }
+                self.destroy_items(AD_COLD, orig);
+            }
+            WAN_MAGIC_MISSILE | SPE_MAGIC_MISSILE => {
+                if self.has_prop(ANTIMAGIC) {
+                    self.shieldeff(x, y);
+                    self.pline_the("missiles bounce!");
+                } else {
+                    damage = self.rng.d(4, 6);
+                    self.pline("Idiot!  You've shot yourself!");
+                }
+            }
+            WAN_POLYMORPH | SPE_POLYMORPH => {
+                assert!(self.unchanging(), "polymorphing is Phase 9.3");
+                learn_it = false;
+            }
+            WAN_CANCELLATION | SPE_CANCELLATION => {
+                // C: cancel_monst()
+                assert!(!self.upolyd(), "cancelling a form is Phase 9.3");
+                for o in self.objs.nobj_chain(self.invent) {
+                    self.cancel_item(o);
+                }
+                self.disp.botl = true;
+                self.find_ac();
+                learn_it = false;
+            }
+            SPE_DRAIN_LIFE => {
+                // C's Drain_resistance.
+                if self.has_prop(DRAIN_RES) {
+                    learn_it = false;
+                } else {
+                    self.losexp(Some("life drainage"));
+                }
+            }
+            WAN_MAKE_INVISIBLE => {
+                learn_it = false;
+                let blocked = self.hero.uprops[INVIS].blocked != 0;
+                let msg = !self.invis() && !self.blind() && !blocked;
+                if blocked
+                    && let Some(cloak) = self
+                        .uworn
+                        .uarmc
+                        .filter(|&c| self.objs.get(c).otyp == MUMMY_WRAPPING)
+                {
+                    let name = self.yname(cloak);
+                    self.you_feel(&format!("rather itchy under {name}."));
+                } else {
+                    let n = self.rng.rn1(15, 31);
+                    self.incr_itimeout(INVIS, i64::from(n));
+                    if msg {
+                        learn_it = true;
+                        self.newsym(x, y);
+                        self.self_invis_message();
+                    }
+                }
+            }
+            WAN_SPEED_MONSTER => {
+                let n = self.rng.rn1(25, 50);
+                self.speed_up(i64::from(n));
+            }
+            WAN_SLEEP | SPE_SLEEP => {
+                if self.has_prop(SLEEP_RES) {
+                    self.shieldeff(x, y);
+                    self.you("don't feel sleepy!");
+                } else {
+                    if ordinary {
+                        self.pline_the("sleep ray hits you!");
+                    } else {
+                        self.you("fall asleep!");
+                    }
+                    let n = self.rng.rnd(50);
+                    self.fall_asleep(-n, true);
+                }
+            }
+            WAN_SLOW_MONSTER | SPE_SLOW_MONSTER => {
+                let fast = self.hero.uprops[FAST].intrinsic;
+                if fast & (crate::attrib::TIMEOUT | INTRINSIC) != 0 {
+                    // C: u_slow_down()
+                    self.hero.uprops[FAST].intrinsic = 0;
+                    if self.fast() {
+                        self.your("quickness feels less natural.");
+                    } else {
+                        self.you("slow down.");
+                    }
+                    self.exercise(A_DEX, false);
+                } else {
+                    learn_it = false;
+                }
+            }
+            WAN_TELEPORTATION | SPE_TELEPORT_AWAY => panic!("teleportation is Phase 9.2"),
+            WAN_DEATH | SPE_FINGER_OF_DEATH => panic!("dying of a death ray is Phase 10.6"),
+            WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => {
+                // C: unturn_you()
+                self.unturn_dead();
+                self.you("shudder in dread.");
+            }
+            SPE_HEALING | SPE_EXTRA_HEALING => {
+                let extra = otyp == SPE_EXTRA_HEALING;
+                let n = self.rng.d(6, if extra { 8 } else { 4 });
+                self.healup(n, 0, false, blessed || extra);
+                let much = if extra { "much " } else { "" };
+                self.you_feel(&format!("{much}better."));
+            }
+            WAN_LIGHT | EXPENSIVE_CAMERA => {
+                let mut n = if otyp == WAN_LIGHT {
+                    self.rng.d(spe, 25)
+                } else {
+                    0
+                };
+                if n == 0 {
+                    n = 5;
+                }
+                n += self.rng.rnd(25);
+                learn_it = self.flashburn(i64::from(n));
+            }
+            WAN_OPENING | SPE_KNOCK => {
+                learn_it = false;
+                assert!(
+                    self.hero.ustuck.is_none()
+                        && self.uworn.uball.is_none()
+                        && self.hero.utrap == 0,
+                    "letting the hero go is Phase 9.1"
+                );
+                self.boxlock_invent(obj);
+                self.assert_no_trap_here();
+            }
+            WAN_LOCKING | SPE_WIZARD_LOCK => {
+                learn_it = false;
+                self.assert_no_trap_here();
+                self.boxlock_invent(obj);
+            }
+            WAN_DIGGING | SPE_DIG | SPE_DETECT_UNSEEN | WAN_NOTHING => learn_it = false,
+            WAN_PROBING => panic!("probing oneself (ustatusline()) is Phase 9.4"),
+            SPE_STONE_TO_FLESH => {
+                learn_it = false;
+                if self.hero.uprops[STONED].intrinsic != 0 {
+                    learn_it = true;
+                    self.fix_petrification();
+                }
+                for o in self.objs.nobj_chain(self.invent) {
+                    learn_it |= self.bhito(o, obj) != 0;
+                }
+                // Some things may be alike now.
+                while self.merge_some_inventory() {}
+            }
+            _ => panic!("zapyourself: object {otyp} used?"),
+        }
+        if learn_it {
+            self.learnwand(obj);
+        }
+        damage
+    }
+
+    /// Merges two of the hero's things that are now alike, if any are.
+    fn merge_some_inventory(&mut self) -> bool {
+        let list = self.objs.nobj_chain(self.invent);
+        for (i, &a) in list.iter().enumerate() {
+            if self.objs.get(a).owornmask != 0 {
+                continue;
+            }
+            for &b in &list[i + 1..] {
+                if self.merged(a, b).is_some() {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// There is no trap under the hero for magic to spring, which is
+    /// Phase 9.1.
+    fn assert_no_trap_here(&self) {
+        assert!(
+            self.t_at(self.hero.position).is_none(),
+            "springing traps by magic is Phase 9.1"
+        );
+    }
+
+    /// Undead turning acts on what the hero carries: corpses come alive
+    /// (Phase 8), and eggs hatch.
+    /// C: zap.c:unturn_dead()
+    /// C: zap.c:revive_egg()
+    fn unturn_dead(&mut self) {
+        for o in self.objs.nobj_chain(self.invent) {
+            match self.objs.get(o).otyp {
+                EGG => self.revive_egg(o),
+                CORPSE => panic!("reviving corpses is Phase 8"),
+                _ => {}
+            }
+        }
+    }
+
+    /// C: zap.c:revive_egg()
+    fn revive_egg(&mut self, obj: ObjectId) {
+        let mnum = self.objs.get(obj).corpsenm;
+        if mnum != i32::from(NON_PM) && !self.dead_species(mnum, true) {
+            self.attach_egg_hatch_timeout(obj, 0);
+        }
+    }
+
+    /// A flash blinds the hero for `duration` turns: whether it did.
+    /// C: zap.c:flashburn()
+    /// C: mondata.c:resists_blnd()
+    pub fn flashburn(&mut self, duration: i64) -> bool {
+        if self.blind() || self.unaware() {
+            return false;
+        }
+        self.you("are blinded by the flash!");
+        self.make_blinded(duration, false);
+        if !self.blind() {
+            self.your("vision quickly clears.");
+        }
+        true
+    }
+
+    /// Cancels `obj`.
+    /// C: zap.c:cancel_item()
+    pub fn cancel_item(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let (otyp, oclass, spe) = (o.otyp, o.oclass, o.spe);
+        let (worn, wet) = (o.owornmask, o.blessed || o.cursed);
+        if self.carried(obj) {
+            let ring = worn & W_RING != 0;
+            let mut abon: &[usize] = &[];
+            match otyp {
+                RIN_GAIN_STRENGTH if ring => abon = &[A_STR],
+                RIN_GAIN_CONSTITUTION if ring => abon = &[A_CON],
+                RIN_ADORNMENT if ring => abon = &[A_CHA],
+                RIN_INCREASE_ACCURACY if ring => self.hero.uhitinc -= spe,
+                RIN_INCREASE_DAMAGE if ring => self.hero.udaminc -= spe,
+                RIN_PROTECTION if ring => self.disp.botl = true,
+                GAUNTLETS_OF_DEXTERITY if worn & W_ARMG != 0 => abon = &[A_DEX],
+                HELM_OF_BRILLIANCE if worn & W_ARMH != 0 => abon = &[A_INT, A_WIS],
+                _ if worn & W_ARMOR != 0 => self.disp.botl = true,
+                _ => {}
+            }
+            for &a in abon {
+                self.hero.abon.a[a] -= spe;
+                self.disp.botl = true;
+            }
+        }
+        let enchanted =
+            spe != 0 && (oclass == ARMOR_CLASS || oclass == WEAPON_CLASS || self.is_weptool(obj));
+        if self.objects.classes[otyp as usize].magic
+            || enchanted
+            || otyp == POT_ACID
+            || otyp == POT_SICKNESS
+            || (otyp == POT_WATER && wet)
+            || otyp == SPE_NOVEL
+        {
+            let cancelled = if oclass == WAND_CLASS || otyp == CRYSTAL_BALL {
+                -1
+            } else {
+                0
+            };
+            let o = self.objs.get_mut(obj);
+            if !matches!(
+                otyp,
+                WAN_CANCELLATION | MAGIC_LAMP | CANDELABRUM_OF_INVOCATION
+            ) {
+                o.spe = cancelled;
+            }
+            match oclass {
+                SCROLL_CLASS => {
+                    o.otyp = SCR_BLANK_PAPER;
+                    o.spe = 0;
+                }
+                SPBOOK_CLASS if otyp != SPE_CANCELLATION && otyp != SPE_BOOK_OF_THE_DEAD => {
+                    o.otyp = SPE_BLANK_PAPER;
+                    if otyp == SPE_NOVEL {
+                        self.blank_novel(obj);
+                    }
+                }
+                POTION_CLASS => {
+                    if otyp == POT_SICKNESS || otyp == POT_SEE_INVISIBLE {
+                        o.otyp = POT_FRUIT_JUICE;
+                    } else {
+                        o.otyp = POT_WATER;
+                        // C `odiluted`
+                        o.oeroded = 0;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let o = self.objs.get(obj);
+        if o.otyp == CORPSE && o.timed != 0 && !self.monsters[o.corpsenm as usize].is_rider() {
+            let arg = TimerArg::Object(obj);
+            let timeout = self.peek_timer(REVIVE_MON, arg);
+            if timeout != 0 {
+                self.stop_timer(REVIVE_MON, arg);
+                self.start_timer(timeout, TIMER_OBJECT, ROT_CORPSE, arg);
+            }
+        }
+        self.unbless(obj);
+        self.uncurse(obj);
+    }
+
+    /// The hero zaps `obj` up or down: whether the effect gives away
+    /// what it is.
+    /// C: zap.c:zap_updown()
+    fn zap_updown(&mut self, obj: ObjectId) -> bool {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let dz = self.hero.dz;
         let otyp = self.objs.get(obj).otyp;
-        panic!("zapping object type {otyp} is Phase 7.4.4");
+        let uz = self.hero.level;
+        let on_planes = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
+        match otyp {
+            WAN_PROBING => {
+                let mut found = false;
+                if dz < 0 {
+                    let ceiling = self.ceiling(x, y);
+                    self.you(&format!("probe towards the {ceiling}."));
+                } else {
+                    let index = crate::level::cell_index(x, y);
+                    // C's update_mapseen_for() only adds to the overview.
+                    let remembered = self.level.memory[index].lastseentyp;
+                    found = self.bhitpile(obj, x, y, dz) != 0;
+                    let typ = self.surface_at(x, y);
+                    self.zap_map(x, y, obj);
+                    let surf = if typ == Terrain::Ice || typ.is_furniture() {
+                        found |= self.level.memory[index].lastseentyp != remembered;
+                        "it".to_owned()
+                    } else {
+                        format!("the {}", self.surface(x, y))
+                    };
+                    self.you(&format!("probe beneath {surf}."));
+                    // C: display_binventory()
+                    assert!(
+                        !self
+                            .objs
+                            .nobj_chain(self.level.buriedobjlist)
+                            .into_iter()
+                            .any(|o| {
+                                let o = self.objs.get(o);
+                                (o.ox, o.oy) == (x, y)
+                            }),
+                        "finding buried things is Phase 9.1"
+                    );
+                }
+                if !found {
+                    self.your("probe reveals nothing.");
+                }
+                return true;
+            }
+            WAN_OPENING | SPE_KNOCK => {
+                // C: the quest's stairs (Phase 10.5) and drawbridges.
+                if dz > 0 {
+                    assert!(self.hero.utrap == 0, "being trapped is Phase 9.1");
+                    self.assert_no_trap_here();
+                }
+            }
+            WAN_STRIKING | SPE_FORCE_BOLT | WAN_LOCKING | SPE_WIZARD_LOCK => {
+                let striking = matches!(otyp, WAN_STRIKING | SPE_FORCE_BOLT);
+                assert!(
+                    self.terrain_at(x, y) != Terrain::DrawbridgeDown,
+                    "drawbridges are Phase 9.1"
+                );
+                if striking && dz < 0 && self.rng.rn2(3) != 0 && !on_planes && !self.underwater() {
+                    let ceiling = self.ceiling(x, y);
+                    let head = self.body_part(HEAD);
+                    self.pline(&format!(
+                        "A rock is dislodged from the {ceiling} and falls on your {head}."
+                    ));
+                    self.rock_falls();
+                } else if dz > 0 {
+                    self.assert_no_trap_here();
+                }
+            }
+            SPE_STONE_TO_FLESH => {
+                if on_planes || self.underwater() {
+                    self.pline("Nothing happens.");
+                } else if dz < 0 {
+                    let face = self.body_part(FACE);
+                    self.pline(&format!("Blood drips on your {face}."));
+                } else if self.level.obj_at[crate::level::cell_index(x, y)].is_none() {
+                    let engraved = self
+                        .engr_at(x, y)
+                        .is_some_and(|e| self.level.engravings[e].kind == crate::engrave::ENGRAVE);
+                    if !engraved {
+                        assert!(
+                            !self.is_pool(x, y) && !self.is_ice(x, y) && !self.is_lava(x, y),
+                            "blood in water is Phase 9.1"
+                        );
+                        let place = if self.levitation() { "beneath" } else { "at" };
+                        let feet = plural(self.body_part(FOOT));
+                        self.pline(&format!("Blood pools {place} your {feet}."));
+                    }
+                }
+            }
+            _ => {}
+        }
+        if dz > 0 {
+            self.bhitpile(obj, x, y, dz);
+            self.zap_map(x, y, obj);
+        }
+        // C: hiding under something (Phase 9.3).
+        false
+    }
+
+    /// A rock falls on the hero's head.
+    fn rock_falls(&mut self) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let hard = self.hard_helmet(self.uworn.uarmh);
+        let dmg = self.rng.rnd(if hard { 2 } else { 6 });
+        let dmg = self.maybe_half_phys(dmg);
+        self.losehp(dmg, "falling rock");
+        let rock = self.mksobj_at(ROCK, x, y, false, false);
+        // C's xname() sees the rock.
+        self.xname(rock);
+        self.stackobj(rock);
+        self.newsym(x, y);
+    }
+
+    /// Wand or spell `obj` takes effect, in the direction chosen.
+    /// C: zap.c:weffects()
+    pub fn weffects(&mut self, obj: ObjectId) {
+        let otyp = self.objs.get(obj).otyp;
+        let ocl = self.objects.classes[otyp as usize];
+        let (dx, dy) = (self.hero.dx, self.hero.dy);
+        self.exercise(A_WIS, true);
+        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+        let mut disclose = false;
+        if ocl.dir == IMMEDIATE {
+            // C: zapsetup()
+            self.ml.obj_zapped = false;
+            assert!(!self.hero.uswallow, "zapping an engulfer is Phase 8.3");
+            if self.hero.dz != 0 {
+                disclose = self.zap_updown(obj);
+            } else {
+                let range = self.rng.rn1(8, 6);
+                self.bhit_wand(dx, dy, range, obj);
+            }
+            // C: zapwrapup()
+            if self.ml.obj_zapped {
+                self.you_feel("shuddering vibrations.");
+            }
+            self.ml.obj_zapped = false;
+        } else if ocl.dir == NODIR {
+            self.zapnodir(obj);
+        } else {
+            let level = self.hero.ulevel / 2 + 1;
+            match otyp {
+                WAN_DIGGING | SPE_DIG => self.zap_dig(),
+                SPE_MAGIC_MISSILE..=SPE_FINGER_OF_DEATH => {
+                    self.ubuzz(10 + i32::from(otyp - SPE_MAGIC_MISSILE), level);
+                }
+                _ => {
+                    let nd = if otyp == WAN_MAGIC_MISSILE { 2 } else { 6 };
+                    self.ubuzz(i32::from(otyp - WAN_MAGIC_MISSILE), nd);
+                }
+            }
+            disclose = true;
+        }
+        if disclose {
+            self.learnwand(obj);
+            if !ocl.name_known {
+                self.more_experienced(0, 10);
+            }
+        }
+    }
+
+    /// Wand or spell `obj` acts on what is along its way, for `range`
+    /// spots. Its effect on monsters is Phase 8.
+    /// C: zap.c:bhit()
+    fn bhit_wand(&mut self, dx: i32, dy: i32, range: i32, obj: ObjectId) {
+        let otyp = self.objs.get(obj).otyp;
+        let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
+        let mut range = range;
+        while range > 0 {
+            range -= 1;
+            x += dx as i16;
+            y += dy as i16;
+            if !crate::teleport::isok(x, y) {
+                break;
+            }
+            self.zap_map(x, y, obj);
+            let typ = self.terrain_at(x, y);
+            assert!(self.m_at(x, y).is_none(), "zapping monsters is Phase 8");
+            let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
+            if otyp == WAN_PROBING && crate::display::glyph_is_invisible(mem) {
+                self.unmap_object(x, y);
+                self.newsym(x, y);
+            }
+            if self.bhitpile(obj, x, y, 0) != 0 {
+                range -= 1;
+            }
+            let doorish = typ == Terrain::Door || typ == Terrain::SecretDoor;
+            if doorish
+                && matches!(
+                    otyp,
+                    WAN_OPENING
+                        | WAN_LOCKING
+                        | WAN_STRIKING
+                        | SPE_KNOCK
+                        | SPE_WIZARD_LOCK
+                        | SPE_FORCE_BOLT
+                )
+                && self.doorlock(obj, x, y)
+                && (self.vision.cansee(x, y) || (otyp == WAN_STRIKING && !self.deaf()))
+            {
+                self.learnwand(obj);
+            }
+            if !zap_pos(typ) || self.closed_door(x, y) {
+                break;
+            }
+        }
+    }
+
+    /// Wand or spell `obj` acts on the map at (`x`, `y`).
+    /// C: zap.c:zap_map()
+    /// C: zap.c:maybe_explode_trap()
+    fn zap_map(&mut self, x: i16, y: i16, obj: ObjectId) {
+        let at = Coord { x, y };
+        let otyp = self.objs.get(obj).otyp;
+        let trap = self.t_at(at);
+        let mut learn_it = false;
+        assert!(
+            trap.is_none() || !matches!(otyp, WAN_CANCELLATION | SPE_CANCELLATION),
+            "cancelling traps is Phase 9.1"
+        );
+        if self.hero.dz > 0 {
+            let engr = self
+                .engr_at(x, y)
+                .filter(|&e| self.level.engravings[e].kind != crate::engrave::HEADSTONE);
+            if let Some(e) = engr {
+                match otyp {
+                    WAN_POLYMORPH | SPE_POLYMORPH => {
+                        self.del_engr_at(x, y);
+                        let (text, pristine) = self.random_engraving();
+                        let moves = self.moves;
+                        self.make_engr_at(x, y, &text, Some(&pristine), moves, 0);
+                    }
+                    WAN_CANCELLATION | SPE_CANCELLATION | WAN_MAKE_INVISIBLE => {
+                        self.del_engr_at(x, y);
+                    }
+                    WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.rloc_engr(e),
+                    SPE_STONE_TO_FLESH => {
+                        if self.level.engravings[e].kind == crate::engrave::ENGRAVE {
+                            self.pline_the(if self.hallucination() {
+                                "floor runs like butter!"
+                            } else {
+                                "edges on the floor get smoother."
+                            });
+                            let n = self.rng.d(2, 4);
+                            self.wipe_engr_at(x, y, n as i16, true);
+                        }
+                    }
+                    WAN_STRIKING | SPE_FORCE_BOLT => {
+                        let n = self.rng.d(2, 4);
+                        self.wipe_engr_at(x, y, n as i16, true);
+                    }
+                    _ => {}
+                }
+            }
+        } else if self.hero.dz == 0 {
+            // C: find_drawbridge()
+            assert!(
+                !matches!(
+                    self.terrain_at(x, y),
+                    Terrain::DrawbridgeDown | Terrain::DrawbridgeUp | Terrain::DrawbridgeWall
+                ),
+                "drawbridges are Phase 9.1"
+            );
+        }
+        if otyp == WAN_PROBING {
+            let index = crate::level::cell_index(x, y);
+            let oldtyp = self.level.memory[index].lastseentyp;
+            let oldglyph = self.glyph_at(x, y);
+            self.show_map_spot(x, y, false);
+            if self.level.memory[index].lastseentyp != oldtyp || self.glyph_at(x, y) != oldglyph {
+                learn_it = true;
+            }
+            let typ = self.surface_at(x, y);
+            if typ == Terrain::SecretDoor {
+                self.cvt_sdoor_to_door(at);
+                self.recalc_block_point(x, y);
+                self.newsym(x, y);
+                if self.vision.cansee(x, y) {
+                    self.pline("Probing reveals a secret door.");
+                    learn_it = true;
+                }
+            } else if typ == Terrain::SecretCorridor {
+                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                self.unblock_point(x, y);
+                self.newsym(x, y);
+                self.pline("Probing exposes a secret corridor.");
+                learn_it = true;
+            } else if (typ == Terrain::Ice || typ.is_furniture()) && self.hero.dz > 0 {
+                self.describe_decor();
+                learn_it = true;
+            }
+            if let Some(t) = trap {
+                let ttyp = self.level.traps[t].ttyp;
+                let already = self.level.traps[t].seen;
+                self.level.traps[t].seen = true;
+                self.newsym(x, y);
+                let hallu = self.hallucination();
+                if !already || hallu {
+                    let name = self.trapname(ttyp, false);
+                    let the = hallu && self.rng.rn2(4) == 0;
+                    let name = if the {
+                        format!("{}!", self.the(&name))
+                    } else {
+                        format!("{}.", crate::objnam::an(&name))
+                    };
+                    self.you(&format!("find {name}"));
+                    learn_it = !hallu;
+                }
+            }
+        }
+        if learn_it {
+            self.learnwand(obj);
+        }
+    }
+
+    /// The map at (`x`, `y`) becomes known, unless `confused` misses it.
+    /// C: detect.c:show_map_spot()
+    pub fn show_map_spot(&mut self, x: i16, y: i16, confused: bool) {
+        if confused && self.rng.rn2(7) != 0 {
+            return;
+        }
+        let at = Coord { x, y };
+        let index = crate::level::cell_index(x, y);
+        self.level.memory[index].seenv = 0xff;
+        if self.terrain_at(x, y) == Terrain::SecretCorridor {
+            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+            self.unblock_point(x, y);
+        }
+        let oldglyph = self.glyph_at(x, y);
+        if self.level.hero_memory {
+            self.magic_map_background(x, y, false);
+            self.newsym(x, y);
+        } else {
+            self.magic_map_background(x, y, true);
+        }
+        if !self.terrain_at(x, y).is_furniture() {
+            let trap = self.t_at(at).filter(|&t| self.level.traps[t].seen);
+            if let Some(t) = trap {
+                self.map_trap(t, true);
+            } else if let Some(e) = self.engr_at(x, y).filter(|_| !confused) {
+                self.map_engraving(e, true);
+            } else if crate::display::glyph_is_trap(oldglyph)
+                || crate::getpos::glyph_is_object(oldglyph)
+            {
+                self.show_glyph(x, y, oldglyph);
+                if self.level.hero_memory {
+                    self.level.memory[index].glyph = oldglyph;
+                }
+            }
+        }
+        // C: room_discovered(), for the overview.
+    }
+
+    /// Wand or spell `wand` acts on the objects at (`x`, `y`): how many
+    /// it affected.
+    /// C: zap.c:bhitpile()
+    fn bhitpile(&mut self, wand: ObjectId, x: i16, y: i16, _zz: i32) -> i32 {
+        let index = crate::level::cell_index(x, y);
+        if self.level.obj_at[index].is_none() {
+            return 0;
+        }
+        let otyp = self.objs.get(wand).otyp;
+        if matches!(otyp, SPE_FORCE_BOLT | WAN_STRIKING) {
+            assert!(
+                self.t_at(Coord { x, y })
+                    .is_none_or(|t| i32::from(self.level.traps[t].ttyp) != STATUE_TRAP),
+                "activate_statue_trap() is Phase 9.1"
+            );
+        }
+        self.ml.poly_zapped = None;
+        let mut hit = 0;
+        let mut next = self.level.obj_at[index];
+        while let Some(obj) = next {
+            let o = self.objs.get(obj);
+            next = o.nexthere;
+            if o.where_ == OBJ_FLOOR && (o.ox, o.oy) == (x, y) {
+                hit += self.bhito(obj, wand);
+            }
+        }
+        if let Some(material) = self.ml.poly_zapped.take() {
+            self.create_polymon(index, material);
+        }
+        // Boulders belong on top.
+        let mut prevotyp = BOULDER;
+        let pile = self.objs.nexthere_chain(self.level.obj_at[index]);
+        for &o in &pile {
+            let otyp = self.objs.get(o).otyp;
+            if otyp == BOULDER && prevotyp != BOULDER {
+                // C: recreate_pile_at()
+                for &o in &pile {
+                    self.obj_extract_self(o);
+                }
+                for &o in pile.iter().rev() {
+                    self.place_object(o, x, y);
+                }
+                break;
+            }
+            prevotyp = otyp;
+        }
+        // C: fill_pit(), of a boulder in a pit (Phase 9.1).
+        hit
+    }
+
+    /// Wand or spell `wand` acts on `obj`: 1 if it has an effect.
+    /// C: zap.c:bhito()
+    fn bhito(&mut self, obj: ObjectId, wand: ObjectId) -> i32 {
+        if obj == wand {
+            return 0;
+        }
+        if self.objs.get(obj).bypass {
+            if self.context.bypasses {
+                return 0;
+            }
+            self.objs.get_mut(obj).bypass = false;
+        }
+        assert!(
+            Some(obj) != self.uworn.uball && Some(obj) != self.uworn.uchain,
+            "a ball and chain is Phase 9.1"
+        );
+        let o = self.objs.get(obj);
+        let (otyp, x, y) = (o.otyp, o.ox, o.oy);
+        let boxy = matches!(otyp, LARGE_BOX | CHEST);
+        let mut res = 1;
+        let mut learn_it = false;
+        match self.objs.get(wand).otyp {
+            WAN_POLYMORPH | SPE_POLYMORPH => {
+                if self.obj_unpolyable(obj) {
+                    res = 0;
+                } else {
+                    self.hero.uconduct.polypiles += 1;
+                    if self.obj_shudders(obj) {
+                        learn_it = self.vision.cansee(x, y);
+                        self.do_osshock(obj);
+                    } else {
+                        let new = self.poly_obj(obj, STRANGE_OBJECT);
+                        let o = self.objs.get(new.expect("on the floor"));
+                        let (x, y) = (o.ox, o.oy);
+                        self.newsym(x, y);
+                    }
+                }
+            }
+            WAN_PROBING => {
+                res = i32::from(!self.objs.get(obj).dknown);
+                self.observe_object(obj);
+                if Self::is_container(otyp) || otyp == STATUE {
+                    self.probe_container(obj);
+                    res = 1;
+                } else if otyp == TIN {
+                    let o = self.objs.get_mut(obj);
+                    if !o.known || !o.cknown {
+                        res = 1;
+                    }
+                    o.known = true;
+                    o.cknown = true;
+                } else if otyp == EGG {
+                    let o = self.objs.get_mut(obj);
+                    if !o.known && o.corpsenm != i32::from(NON_PM) {
+                        res = 1;
+                    }
+                    o.known = true;
+                }
+                learn_it = res != 0;
+            }
+            WAN_STRIKING | SPE_FORCE_BOLT => {
+                learn_it = self.vision.cansee(x, y) || !self.deaf();
+                if otyp == BOULDER {
+                    if self.vision.cansee(x, y) {
+                        self.pline_the("boulder falls apart.");
+                    } else {
+                        self.you_hear("a crumbling sound.");
+                    }
+                    self.fracture_rock(obj);
+                } else if otyp == STATUE {
+                    self.break_statue(obj);
+                    if !self.vision.cansee(x, y) {
+                        self.you_hear("a crumbling sound.");
+                    } else if self.hallucination() {
+                        let name = self.rndmonnam();
+                        self.pline_the(&format!("{name} shatters."));
+                    } else {
+                        self.pline_the("statue shatters.");
+                    }
+                } else {
+                    // C: hero_breaks()
+                    let mut broke = self.breaktest(obj);
+                    if broke {
+                        let in_view = !self.blind() && self.vision.cansee(x, y);
+                        self.breakmsg(obj, in_view);
+                        broke = self.breakobj(obj, x, y, true);
+                    }
+                    if broke {
+                        self.newsym_force(x, y);
+                    } else {
+                        learn_it = false;
+                    }
+                    res = 0;
+                }
+            }
+            WAN_CANCELLATION | SPE_CANCELLATION => {
+                self.cancel_item(obj);
+                self.newsym(x, y);
+            }
+            SPE_DRAIN_LIFE => {
+                self.drain_item(obj);
+            }
+            WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {
+                self.rloco(obj);
+            }
+            WAN_MAKE_INVISIBLE => {}
+            WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => match otyp {
+                EGG => self.revive_egg(obj),
+                CORPSE => panic!("reviving corpses is Phase 8"),
+                _ => {}
+            },
+            WAN_OPENING | SPE_KNOCK | WAN_LOCKING | SPE_WIZARD_LOCK => {
+                learn_it = boxy && self.boxlock(obj, wand);
+                res = i32::from(learn_it);
+            }
+            SPE_STONE_TO_FLESH => res = self.stone_to_flesh_obj(obj),
+            WAN_SLOW_MONSTER | SPE_SLOW_MONSTER | WAN_SPEED_MONSTER | WAN_NOTHING | SPE_HEALING
+            | SPE_EXTRA_HEALING => res = 0,
+            otyp => panic!("What an interesting effect ({otyp})"),
+        }
+        if learn_it {
+            self.learnwand(wand);
+        }
+        res
+    }
+
+    /// Probing shows what is in `obj`.
+    /// C: zap.c:bhito()
+    /// C: invent.c:display_cinventory()
+    fn probe_container(&mut self, obj: ObjectId) {
+        let o = self.objs.get_mut(obj);
+        o.cknown = true;
+        o.lknown = true;
+        let boxy = matches!(o.otyp, LARGE_BOX | CHEST);
+        let (tknown, otrapped, cobj) = (o.tknown, o.otrapped, o.cobj);
+        if boxy && !tknown {
+            if otrapped {
+                let name = self.tobjnam(obj, Some("are"));
+                self.pline(&format!("{name} trapped!"));
+            }
+            self.objs.get_mut(obj).tknown = true;
+        }
+        if cobj.is_none() {
+            let name = self.tobjnam(obj, Some("are"));
+            self.pline(&format!("{name} empty."));
+        } else if self.is_schroedingers_box(obj) {
+            let name = self.xname(obj);
+            let name = self.the(&name);
+            let cat = if self.hallucination() {
+                self.rndmonnam()
+            } else {
+                "cat".to_owned()
+            };
+            let cat = crate::objnam::an(&cat);
+            self.you(&format!(
+                "aren't sure whether {name} has {cat} or its corpse inside."
+            ));
+            self.objs.get_mut(obj).cknown = false;
+        } else {
+            let contents = self.objs.nobj_chain(cobj);
+            for &o in &contents {
+                self.observe_object(o);
+            }
+            assert!(!otrapped, "naming trapped boxes is Phase 9.1");
+            let name = self
+                .fit_name(
+                    obj,
+                    "Contents of :".len(),
+                    Game::doname,
+                    Game::ansimpleoname,
+                )
+                .unwrap_or_else(|| "that".to_owned());
+            let flags = crate::pickup::ObjlistFlags {
+                invorder_sort: true,
+                ..Default::default()
+            };
+            let prompt = format!("Contents of {name}:");
+            self.query_objlist(&prompt, &contents, flags, crate::windows::PICK_NONE);
+            self.objs.get_mut(obj).cknown = true;
+        }
+    }
+
+    /// Boulder or statue `obj` falls to rocks.
+    /// C: zap.c:fracture_rock()
+    pub fn fracture_rock(&mut self, obj: ObjectId) {
+        if self.objs.get(obj).otyp == BOULDER
+            && !self.context.mon_moving
+            && self.topology.in_sokoban(self.hero.level)
+        {
+            // C: sokoban_guilt()
+            self.hero.uconduct.sokocheat += 1;
+            self.change_luck(-1);
+        }
+        let quan = self.rng.rn1(60, 7);
+        let o = self.objs.get_mut(obj);
+        o.otyp = ROCK;
+        o.oclass = GEM_CLASS;
+        o.quan = i64::from(quan);
+        o.dknown = false;
+        o.bknown = false;
+        o.rknown = false;
+        o.oextra = None;
+        let (x, y, floor) = (o.ox, o.oy, o.where_ == OBJ_FLOOR);
+        let known = !self.objects.classes[ROCK as usize].uses_known;
+        let wt = self.weight(obj) as u32;
+        let o = self.objs.get_mut(obj);
+        o.owt = wt;
+        o.known = known;
+        if floor {
+            self.obj_extract_self(obj);
+            self.place_object(obj, x, y);
+            if self.does_block(x, y) == 0 {
+                self.unblock_point(x, y);
+                self.vision_recalc(0);
+            }
+            if self.vision.cansee(x, y) {
+                self.newsym(x, y);
+            }
+        }
+    }
+
+    /// Statue `obj` breaks, spilling what is in it.
+    /// C: zap.c:break_statue()
+    fn break_statue(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let (x, y, spe) = (o.ox, o.oy, o.spe);
+        while let Some(item) = self.objs.get(obj).cobj {
+            self.obj_extract_self(item);
+            self.place_object(item, x, y);
+        }
+        const CORPSTAT_HISTORIC: i8 = 0x04;
+        if self.urole.mnum == PM_ARCHEOLOGIST && spe & CORPSTAT_HISTORIC != 0 {
+            self.you_feel("guilty about damaging such a historic statue.");
+            self.adjalign(-1);
+        }
+        self.objs.get_mut(obj).spe = 0;
+        self.fracture_rock(obj);
+    }
+
+    /// Drains a point of enchantment or charge from `obj`.
+    /// C: zap.c:drain_item()
+    fn drain_item(&mut self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        let ocl = self.objects.classes[o.otyp as usize];
+        let weapon = matches!(o.oclass, WEAPON_CLASS | ARMOR_CLASS) || self.is_weptool(obj);
+        if (!ocl.charged && !weapon) || o.spe <= 0 || self.obj_resists(obj, 10, 90) {
+            return false;
+        }
+        assert!(
+            self.objs.get(obj).where_ != OBJ_INVENT,
+            "draining what the hero carries is Phase 8"
+        );
+        self.objs.get_mut(obj).spe -= 1;
+        true
+    }
+
+    /// Floor object `obj` goes to a random place.
+    /// C: teleport.c:rloco()
+    pub fn rloco(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        assert!(
+            o.otyp != CORPSE || !self.monsters[o.corpsenm as usize].is_rider(),
+            "reviving Riders is Phase 10.5"
+        );
+        let (ox, oy) = (o.ox, o.oy);
+        self.obj_extract_self(obj);
+        let mut try_limit = 4000;
+        let (x, y) = loop {
+            let x = self.rng.rn1(crate::level::COLNO as i32 - 3, 2) as i16;
+            let y = self.rng.rn2(crate::level::ROWNO as i32) as i16;
+            try_limit -= 1;
+            // C keeps things in or out of the Wizard's Tower (Phase 10.5).
+            if try_limit == 0 || self.goodpos(x, y, None, 0) {
+                break (x, y);
+            }
+        };
+        let gone = self.flooreffects(obj, x, y);
+        self.newsym(ox, oy);
+        if !gone {
+            self.place_object(obj, x, y);
+            self.newsym(x, y);
+        }
+    }
+
+    /// `obj` cannot be polymorphed.
+    /// C: zap.c:obj_unpolyable()
+    pub fn obj_unpolyable(&mut self, obj: ObjectId) -> bool {
+        // C macro: unpolyable()
+        matches!(
+            self.objs.get(obj).otyp,
+            WAN_POLYMORPH | SPE_POLYMORPH | POT_POLYMORPH | AMULET_OF_UNCHANGING
+        ) || Some(obj) == self.uworn.uball
+            || self.obj_resists(obj, 5, 95)
+    }
+
+    /// Whether polymorphing `obj` destroys it.
+    /// C: zap.c:obj_shudders()
+    fn obj_shudders(&mut self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        if self.context.bypasses && o.bypass {
+            return false;
+        }
+        let mut odds = if o.oclass == WAND_CLASS || o.cursed {
+            3
+        } else if o.blessed {
+            12
+        } else {
+            8
+        };
+        if o.quan > 4 {
+            odds /= 2;
+        }
+        self.rng.rn2(odds) == 0
+    }
+
+    /// Polymorphing destroys `obj`, or some of it.
+    /// C: zap.c:do_osshock()
+    fn do_osshock(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let (otyp, quan) = (o.otyp, o.quan);
+        if otyp == SCR_MAIL {
+            return;
+        }
+        self.ml.obj_zapped = true;
+        if self.ml.poly_zapped.is_none() {
+            let luck = self.luck();
+            for _ in 0..quan {
+                if self.rng.rn2(luck + 45) == 0 {
+                    self.ml.poly_zapped = Some(self.objects.classes[otyp as usize].material);
+                    break;
+                }
+            }
+        }
+        let obj = if quan > 1 {
+            let n = self.rng.rnd(quan as i32 - 1);
+            self.splitobj(obj, i64::from(n))
+        } else {
+            obj
+        };
+        self.delobj(obj);
+    }
+
+    /// Polymorphed things of `material` at cell `index` meld into a
+    /// golem, or the golem would if monsters could be made.
+    /// C: zap.c:create_polymon()
+    /// C: zap.c:polyuse()
+    fn create_polymon(&mut self, index: usize, material: u8) {
+        let pile = self.objs.nexthere_chain(self.level.obj_at[index]);
+        let bypasses = self.context.bypasses;
+        let pile: Vec<ObjectId> = pile
+            .into_iter()
+            .skip_while(|&o| bypasses && self.objs.get(o).bypass)
+            .collect();
+        match pile[..] {
+            [] => return,
+            [only] if self.objs.get(only).quan == 1 => return,
+            _ => {}
+        }
+        let pm = match material {
+            IRON | METAL | MITHRIL => PM_IRON_GOLEM,
+            COPPER | SILVER | PLATINUM | GEMSTONE | MINERAL => {
+                if self.rng.rn2(2) != 0 {
+                    PM_STONE_GOLEM
+                } else {
+                    PM_CLAY_GOLEM
+                }
+            }
+            0 | FLESH => PM_FLESH_GOLEM,
+            WOOD => PM_WOOD_GOLEM,
+            LEATHER => PM_LEATHER_GOLEM,
+            CLOTH => PM_ROPE_GOLEM,
+            BONE => PM_SKELETON,
+            GOLD => PM_GOLD_GOLEM,
+            GLASS => PM_GLASS_GOLEM,
+            PAPER => PM_PAPER_GOLEM,
+            _ => PM_STRAW_GOLEM,
+        };
+        let o = self.objs.get(pile[0]);
+        let (x, y) = (o.ox, o.oy);
+        let mon = self.makemon(Some(pm), x, y, MM_NOMSG);
+        assert!(mon.is_none(), "golems arising from piles are Phase 8");
+        let mut minwt = self.monsters[pm as usize].corpse_weight as i32;
+        for obj in pile {
+            if minwt <= 0 {
+                break;
+            }
+            let o = self.objs.get(obj);
+            let (otyp, quan) = (o.otyp, o.quan);
+            if (bypasses && o.bypass) || self.obj_resists(obj, 0, 0) || otyp == SCR_MAIL {
+                continue;
+            }
+            let same = self.objects.classes[otyp as usize].material == material;
+            if same == (self.rng.rn2(minwt + 1) != 0) {
+                minwt -= quan as i32;
+                self.delobj(obj);
+            }
+        }
+    }
+
+    /// Polymorphs `obj` into something like it, or into an `id`: what it
+    /// becomes, unless that is gone.
+    /// C: zap.c:poly_obj()
+    pub fn poly_obj(&mut self, obj: ObjectId, id: i16) -> Option<ObjectId> {
+        let o = self.objs.get(obj).clone();
+        let any = id == STRANGE_OBJECT;
+        if o.otyp == BOULDER && self.topology.in_sokoban(self.hero.level) {
+            self.hero.uconduct.sokocheat += 1;
+            self.change_luck(-1);
+        }
+        let new = if any {
+            let mut magic = self.objects.classes[o.otyp as usize].magic;
+            // C `degraded_horn`
+            if o.otyp == UNICORN_HORN && o.obroken {
+                magic = false;
+            }
+            let mut try_limit = 3;
+            loop {
+                let new = self.mkobj(o.oclass, false);
+                try_limit -= 1;
+                let otyp = self.objs.get(new).otyp;
+                if try_limit == 0 || self.objects.classes[otyp as usize].magic == magic {
+                    break new;
+                }
+                self.delobj(new);
+            }
+        } else {
+            let new = self.mksobj(id, false, false);
+            if matches!(o.otyp, CORPSE | STATUE | FIGURINE)
+                && matches!(id, CORPSE | STATUE | FIGURINE)
+            {
+                self.set_corpsenm(new, o.corpsenm);
+            }
+            new
+        };
+        let carried = o.where_ == OBJ_INVENT;
+        assert!(
+            carried || o.where_ == OBJ_FLOOR,
+            "polymorphing what monsters carry is Phase 8"
+        );
+        assert!(
+            !(o.otyp == EGG && o.spe != 0),
+            "polymorphing the hero's eggs is Phase 9.3"
+        );
+        let n = self.objs.get_mut(new);
+        n.quan = o.quan;
+        n.no_charge = o.no_charge;
+        if carried {
+            n.invlet = o.invlet;
+        }
+        if o.otyp == SCR_MAIL {
+            n.otyp = SCR_MAIL;
+            n.spe = 1;
+        }
+        if matches!(n.oclass, WAND_CLASS | WEAPON_CLASS | ARMOR_CLASS) {
+            n.spe = o.spe;
+        }
+        n.recharged = o.recharged;
+        n.cursed = o.cursed;
+        n.blessed = o.blessed;
+        if self.erosion_matters(new) {
+            if self.is_flammable(new) || self.is_rustprone(new) || self.is_crackable(new) {
+                self.objs.get_mut(new).oeroded = o.oeroded;
+            }
+            if self.is_corrodeable(new) || self.is_rottable(new) {
+                self.objs.get_mut(new).oeroded2 = o.oeroded2;
+            }
+            if self.is_damageable(new) {
+                self.objs.get_mut(new).oerodeproof = o.oerodeproof;
+            }
+        }
+        // C `otrapped` and `opoisoned`
+        let ntyp = self.objs.get(new).otyp;
+        if o.otrapped
+            && ((matches!(o.otyp, LARGE_BOX | CHEST) && matches!(ntyp, LARGE_BOX | CHEST))
+                || self.is_poisonable(new))
+        {
+            self.objs.get_mut(new).otrapped = true;
+        }
+        let n = self.objs.get_mut(new);
+        if any && o.otyp == CORPSE && o.corpsenm == i32::from(PM_CROCODILE) {
+            n.otyp = LOW_BOOTS;
+            n.oclass = ARMOR_CLASS;
+            n.spe = 0;
+            n.oeroded = 0;
+            n.oerodeproof = true;
+            n.quan = 1;
+            n.cursed = false;
+        }
+        assert!(
+            !(o.otyp == LEASH && o.corpsenm != 0),
+            "unleashing pets is Phase 8.5"
+        );
+        if self.objs.get(new).cobj.is_some() {
+            self.delete_contents(new);
+        }
+        let n = self.objs.get(new);
+        let (ntyp, nquan) = (n.otyp, n.quan);
+        if nquan > 1
+            && (!self.objects.classes[ntyp as usize].merge
+                || (any && nquan > i64::from(self.rng.rn2(1000))))
+        {
+            self.objs.get_mut(new).quan = 1;
+        }
+        match self.objs.get(new).oclass {
+            TOOL_CLASS => {
+                let n = self.objs.get_mut(new);
+                if n.otyp == MAGIC_LAMP {
+                    n.otyp = OIL_LAMP;
+                    n.age = 1500;
+                } else if n.otyp == MAGIC_MARKER {
+                    n.recharged = 1;
+                }
+            }
+            WAND_CLASS => {
+                while matches!(self.objs.get(new).otyp, WAN_WISHING | WAN_POLYMORPH) {
+                    let otyp = self.rnd_class(WAN_LIGHT, WAN_LIGHTNING);
+                    self.objs.get_mut(new).otyp = otyp;
+                }
+                if i32::from(self.objs.get(new).recharged) < self.rng.rn2(7) {
+                    self.objs.get_mut(new).recharged += 1;
+                }
+            }
+            POTION_CLASS => {
+                while self.objs.get(new).otyp == POT_POLYMORPH {
+                    let otyp = self.rnd_class(POT_GAIN_ABILITY, POT_WATER);
+                    self.objs.get_mut(new).otyp = otyp;
+                }
+                // C: fixup_oil()
+                const MAX_OIL_IN_FLASK: i64 = 400;
+                let moves = self.moves;
+                let n = self.objs.get_mut(new);
+                if n.otyp == POT_OIL {
+                    n.age = if o.otyp == POT_OIL {
+                        o.age
+                    } else {
+                        MAX_OIL_IN_FLASK
+                    };
+                } else if o.otyp == POT_OIL {
+                    if n.age == o.age {
+                        n.age = moves;
+                    }
+                    if o.age < MAX_OIL_IN_FLASK {
+                        // C `odiluted`
+                        n.oeroded = 1;
+                    }
+                }
+            }
+            SPBOOK_CLASS => {
+                while self.objs.get(new).otyp == SPE_POLYMORPH {
+                    let first = self.objects.bases[SPBOOK_CLASS as usize] as i16;
+                    let otyp = self.rnd_class(first, SPE_BLANK_PAPER);
+                    self.objs.get_mut(new).otyp = otyp;
+                }
+                let n = self.objs.get_mut(new);
+                if n.otyp != SPE_BLANK_PAPER && n.otyp != SPE_NOVEL {
+                    // C `spestudied`
+                    n.usecount = o.usecount + 1;
+                    const MAX_SPELL_STUDY: i32 = 3;
+                    if n.usecount > MAX_SPELL_STUDY {
+                        n.otyp = SPE_BLANK_PAPER;
+                        let studied = n.usecount;
+                        let studied = self.rng.rn2(studied);
+                        self.objs.get_mut(new).usecount = studied;
+                    }
+                }
+            }
+            GEM_CLASS => {
+                let quan = self.objs.get(new).quan;
+                let mineral =
+                    |g: &Game, otyp: i16| g.objects.classes[otyp as usize].material == MINERAL;
+                if quan > i64::from(self.rng.rnd(4))
+                    && mineral(self, o.otyp)
+                    && !mineral(self, self.objs.get(new).otyp)
+                {
+                    let n = self.objs.get_mut(new);
+                    n.otyp = ROCK;
+                    n.quan /= 2;
+                }
+            }
+            _ => {}
+        }
+        let wt = self.weight(new) as u32;
+        self.objs.get_mut(new).owt = wt;
+        let old_wornmask = o.owornmask & !(W_ART | W_ARTI);
+        self.replace_object(obj, new);
+        let mut result = Some(new);
+        if carried {
+            self.freeinv_core(obj);
+            self.addinv_core1(new);
+            self.addinv_core2(new);
+            if old_wornmask != 0 {
+                result = self.wear_polymorphed(obj, new, old_wornmask);
+            }
+        } else {
+            let (x, y) = (o.ox, o.oy);
+            let ntyp = self.objs.get(new).otyp;
+            if o.otyp == BOULDER && ntyp != BOULDER {
+                if self.does_block(x, y) == 0 {
+                    self.unblock_point(x, y);
+                }
+            } else if o.otyp != BOULDER && ntyp == BOULDER && self.does_block(x, y) != 0 {
+                self.block_point(x, y);
+            }
+        }
+        self.delobj(obj);
+        result
+    }
+
+    /// Worn `obj` has turned into `new`, which the hero now wears if it
+    /// goes in the same place: what it is, unless it is gone.
+    /// C: zap.c:poly_obj()
+    fn wear_polymorphed(
+        &mut self,
+        obj: ObjectId,
+        new: ObjectId,
+        old_wornmask: i64,
+    ) -> Option<ObjectId> {
+        let was_twohanded = self.bimanual(obj);
+        let was_twoweap = self.hero.twoweap;
+        let new_wornmask = if old_wornmask & (W_WEP | W_SWAPWEP | W_QUIVER) != 0 {
+            old_wornmask
+        } else {
+            self.wearslot(new) & old_wornmask
+        };
+        self.remove_worn_item(obj);
+        if new_wornmask & W_WEP != 0 {
+            if was_twohanded || !self.bimanual(new) || self.uworn.uarms.is_none() {
+                self.setuwep(Some(new));
+            }
+            if was_twoweap && self.uworn.uwep.is_some_and(|w| !self.bimanual(w)) {
+                self.set_twoweap(true);
+            }
+        } else if new_wornmask & W_SWAPWEP != 0 {
+            if was_twohanded || !self.bimanual(new) {
+                self.setuswapwep(Some(new));
+            }
+            if was_twoweap && self.uworn.uswapwep.is_some() {
+                self.set_twoweap(true);
+            }
+        } else if new_wornmask & W_QUIVER != 0 {
+            self.setuqwep(Some(new));
+        } else if new_wornmask != 0 {
+            self.setworn(Some(new), new_wornmask);
+            self.set_wear(new);
+            if self.objs.get(new).owornmask & new_wornmask == 0 {
+                return None;
+            }
+        }
+        Some(new)
+    }
+
+    /// Where `obj` can be worn; C `W_*`.
+    /// C: worn.c:wearslot()
+    fn wearslot(&self, obj: ObjectId) -> i64 {
+        let o = self.objs.get(obj);
+        let ocl = &self.objects.classes[o.otyp as usize];
+        match o.oclass {
+            AMULET_CLASS => W_AMUL,
+            RING_CLASS => W_RING,
+            ARMOR_CLASS => match ocl.subtyp {
+                ARM_SUIT => W_ARM,
+                ARM_SHIELD => W_ARMS,
+                ARM_HELM => W_ARMH,
+                ARM_GLOVES => W_ARMG,
+                ARM_BOOTS => W_ARMF,
+                ARM_CLOAK => W_ARMC,
+                ARM_SHIRT => W_ARMU,
+                _ => 0,
+            },
+            TOOL_CLASS if matches!(o.otyp, BLINDFOLD | TOWEL | LENSES) => W_TOOL,
+            FOOD_CLASS if o.otyp == MEAT_RING => W_RING,
+            // C also tells what can be wielded and quivered, which its
+            // callers handle themselves.
+            _ => 0,
+        }
+    }
+
+    /// `new` takes `obj`'s place.
+    /// C: mkobj.c:replace_object()
+    fn replace_object(&mut self, obj: ObjectId, new: ObjectId) {
+        let o = self.objs.get(obj);
+        let (where_, nobj, nexthere) = (o.where_, o.nobj, o.nexthere);
+        let (x, y) = (o.ox, o.oy);
+        let n = self.objs.get_mut(new);
+        n.where_ = where_;
+        n.nobj = nobj;
+        self.objs.get_mut(obj).nobj = Some(new);
+        if where_ == OBJ_INVENT {
+            let mut head = self.invent;
+            self.extract_nobj(obj, &mut head);
+            self.invent = head;
+        } else {
+            let n = self.objs.get_mut(new);
+            n.nexthere = nexthere;
+            n.ox = x;
+            n.oy = y;
+            self.objs.get_mut(obj).nexthere = Some(new);
+            let mut head = self.level.objlist;
+            self.extract_nobj(obj, &mut head);
+            self.level.objlist = head;
+            let index = crate::level::cell_index(x, y);
+            let mut head = self.level.obj_at[index];
+            self.extract_nexthere(obj, &mut head);
+            self.level.obj_at[index] = head;
+        }
+    }
+
+    /// Stone `obj` turns to flesh: 1 if it does.
+    /// C: zap.c:stone_to_flesh_obj()
+    fn stone_to_flesh_obj(&mut self, obj: ObjectId) -> i32 {
+        let o = self.objs.get(obj);
+        let otyp = o.otyp;
+        let ocl = self.objects.classes[otyp as usize];
+        if !matches!(ocl.material, MINERAL | GEMSTONE) || self.obj_resists(obj, 2, 98) {
+            return 0;
+        }
+        let loc = self.get_obj_location(obj);
+        let id = match ocl.class {
+            ROCK_CLASS | TOOL_CLASS => match otyp {
+                BOULDER => ENORMOUS_MEATBALL,
+                STATUE | FIGURINE => {
+                    let mnum = self.objs.get(obj).corpsenm;
+                    let pd = &self.monsters[mnum as usize];
+                    assert!(
+                        !pd.is_golem() && pd.vegetarian(),
+                        "animating statues is Phase 8"
+                    );
+                    MEATBALL
+                }
+                _ => return 0,
+            },
+            RING_CLASS => MEAT_RING,
+            WAND_CLASS => MEAT_STICK,
+            GEM_CLASS => MEATBALL,
+            _ => return 0,
+        };
+        self.poly_obj(obj, id);
+        let herb = self.urole.mnum == PM_MONK || self.hero.uconduct.unvegetarian == 0;
+        self.norep(if herb {
+            "You smell the odor of meat."
+        } else {
+            "You smell a delicious smell."
+        });
+        if let Some((x, y)) = loc {
+            self.newsym(x, y);
+        }
+        1
+    }
+
+    /// The hero digs with magic, in the direction chosen.
+    /// C: dig.c:zap_dig()
+    fn zap_dig(&mut self) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let uz = self.hero.level;
+        assert!(!self.hero.uswallow, "zapping an engulfer is Phase 8.3");
+        if self.hero.dz != 0 {
+            let planes = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
+            if planes || self.underwater() {
+                return;
+            }
+            let stairs = self.stairway_at(ux, uy);
+            if self.hero.dz > 0 && stairs.is_none() {
+                panic!("digging down is Phase 9.1");
+            }
+            let ceiling = self.ceiling(ux, uy);
+            if let Some(s) = stairs {
+                let what = if self.level.stairs[s].is_ladder {
+                    "ladder"
+                } else {
+                    "stairs"
+                };
+                self.pline_the(&format!(
+                    "beam bounces off the {what} and hits the {ceiling}."
+                ));
+            }
+            self.you(&format!("loosen a rock from the {ceiling}."));
+            let head = self.body_part(HEAD);
+            self.pline(&format!("It falls on your {head}!"));
+            self.rock_falls();
+            return;
+        }
+        assert!(self.hero.utrap == 0, "digging from a pit is Phase 9.1");
+        let maze_dig = self.level.is_maze_lev && !self.topology.is_named(uz, "earth");
+        let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+        let (mut x, mut y) = (ux + dx, uy + dy);
+        let mut digdepth = self.rng.rn1(18, 8);
+        let glyph = self.cmap_to_glyph(S_digbeam);
+        self.tmp_at(DISP_BEAM, glyph as i16);
+        loop {
+            digdepth -= 1;
+            if digdepth < 0 || !crate::teleport::isok(x, y) {
+                break;
+            }
+            let at = Coord { x, y };
+            let typ = self.terrain_at(x, y);
+            self.tmp_at(x, y);
+            self.window.delay_output();
+            assert!(
+                self.level
+                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                    .is_empty(),
+                "digging into shops is Phase 8.6"
+            );
+            let dug = |g: &mut Game, typ: Terrain| {
+                let cell = g.level.cell_mut(at).expect("on the map");
+                cell.terrain = typ;
+                cell.doormask = D_NODOOR;
+            };
+            // C: watch_dig(), of Minetown's watch (Phase 8).
+            if self.closed_door(x, y) || typ == Terrain::SecretDoor {
+                if typ != Terrain::SecretDoor && self.vision.cansee(x, y) {
+                    self.pline_the("door is razed!");
+                }
+                dug(self, Terrain::Door);
+                self.recalc_block_point(x, y);
+                digdepth -= 2;
+                if maze_dig {
+                    break;
+                }
+            } else if maze_dig {
+                let (new, safe) = if typ.is_wall() {
+                    (Terrain::Room, "wall glows then fades.")
+                } else if typ == Terrain::Tree {
+                    (Terrain::Room, "tree shudders but is unharmed.")
+                } else if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
+                    (Terrain::Corridor, "rock glows then fades.")
+                } else {
+                    x += dx;
+                    y += dy;
+                    continue;
+                };
+                const W_NONDIGGABLE: u8 = 0x08;
+                let flags = self.level.cell(at).expect("on the map").doormask;
+                if flags & W_NONDIGGABLE == 0 {
+                    dug(self, new);
+                    self.unblock_point(x, y);
+                } else if !self.blind() {
+                    self.pline_the(safe);
+                }
+                break;
+            } else if typ.is_obstructed() {
+                if !self.may_dig(x, y) {
+                    break;
+                }
+                if typ.is_wall() {
+                    if self.level.is_cavernous_lev && !self.level.in_town(at) {
+                        dug(self, Terrain::Corridor);
+                    } else {
+                        dug(self, Terrain::Door);
+                    }
+                    digdepth -= 2;
+                } else if typ == Terrain::Tree {
+                    dug(self, Terrain::Room);
+                    digdepth -= 2;
+                } else {
+                    dug(self, Terrain::Corridor);
+                    digdepth -= 1;
+                }
+                self.unblock_point(x, y);
+            }
+            x += dx;
+            y += dy;
+        }
+        self.tmp_at(DISP_END, 0);
+    }
+
+    /// What a ray of type `typ` is called.
+    /// C: zap.c:flash_str()
+    fn flash_str(&mut self, typ: i32) -> String {
+        if self.hallucination() {
+            // C: rnd_hallublast()
+            let i = self.rng.rn2(HALLUBLASTS.len() as i32) as usize;
+            format!("blast of {}", HALLUBLASTS[i])
+        } else {
+            FLASH_TYPES[typ as usize].to_owned()
+        }
+    }
+
+    /// The hero's ray of type `typ`, of `nd` dice, flies and bounces
+    /// about. What it does to monsters is Phase 8.
+    /// C: zap.c:ubuzz()
+    /// C: zap.c:dobuzz()
+    pub fn ubuzz(&mut self, typ: i32, nd: i32) {
+        let damgtype = typ % 10;
+        assert!(typ != 11, "explode() (fireballs) is Phase 9.2");
+        assert!(!self.hero.uswallow, "zapping an engulfer is Phase 8.3");
+        let (mut sx, mut sy) = (self.hero.position.x, self.hero.position.y);
+        let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
+        let hdmgtype = if self.hallucination() {
+            self.rng.rn2(6)
+        } else {
+            damgtype
+        };
+        let mut range = self.rng.rn1(7, 7);
+        if dx == 0 && dy == 0 {
+            range = 1;
+        }
+        let spot = |g: &Game, x: i16, y: i16| {
+            if crate::teleport::isok(x, y) {
+                g.terrain_at(x, y)
+            } else {
+                Terrain::Stone
+            }
+        };
+        let sees = |g: &Game, x: i16, y: i16| crate::teleport::isok(x, y) && g.vision.cansee(x, y);
+        self.tmp_at(DISP_BEAM, zapdir_to_glyph(dx, dy, hdmgtype) as i16);
+        while range > 0 {
+            range -= 1;
+            let (lsx, lsy) = (sx, sy);
+            sx += dx as i16;
+            sy += dy as i16;
+            let mut bounces = spot(self, sx, sy) == Terrain::Stone;
+            if !bounces {
+                assert!(self.m_at(sx, sy).is_none(), "zapping monsters is Phase 8");
+                if self.vision.cansee(sx, sy) {
+                    self.unmap_invisible(sx, sy);
+                    if zap_pos(self.terrain_at(sx, sy)) || sees(self, lsx, lsy) {
+                        self.tmp_at(sx, sy);
+                    }
+                    self.window.delay_output();
+                }
+                range += self.zap_over_floor(sx, sy, typ);
+                if self.u_at(sx, sy) && range >= 0 {
+                    self.nomul(0);
+                    if self.zap_hit(i32::from(self.hero.uac)) {
+                        range -= 2;
+                        let what = self.flash_str(typ);
+                        let what = self.the_upper(&what);
+                        self.pline(&format!("{what} hits you!"));
+                        if self.has_prop(REFLECTING) {
+                            if self.blind() {
+                                self.pline("For some reason you are not affected.");
+                            } else {
+                                self.ureflects("But it reflects from your");
+                            }
+                            dx = -dx;
+                            dy = -dy;
+                            self.shieldeff(sx, sy);
+                        } else {
+                            self.zhitu(typ, nd);
+                        }
+                    } else if !self.blind() {
+                        let what = self.flash_str(typ);
+                        let what = self.the_upper(&what);
+                        self.pline(&format!("{what} whizzes by you!"));
+                    } else if damgtype == ZT_LIGHTNING {
+                        let arm = self.body_part(ARM);
+                        self.your(&format!("{arm} tingles."));
+                    }
+                    if damgtype == ZT_LIGHTNING {
+                        let n = self.rng.d(nd, 50);
+                        self.flashburn(i64::from(n));
+                    }
+                    self.stop_occupation();
+                    self.nomul(0);
+                }
+                bounces =
+                    !zap_pos(self.terrain_at(sx, sy)) || (self.closed_door(sx, sy) && range >= 0);
+            }
+            if bounces {
+                let typ_here = spot(self, sx, sy);
+                let bchance = if typ_here == Terrain::Stone {
+                    10
+                } else if self.topology.in_mines(self.hero.level) && typ_here.is_wall() {
+                    20
+                } else {
+                    75
+                };
+                range -= 1;
+                if range > 0 && sees(self, lsx, lsy) {
+                    let what = self.flash_str(typ);
+                    if self.topology.is_named(self.hero.level, "air") {
+                        self.pline_the(&format!("{what} vanishes into the aether!"));
+                        break;
+                    }
+                    self.pline_the(&format!("{what} bounces!"));
+                }
+                (dx, dy) = self.bounce_dir(sx, sy, dx, dy, bchance);
+                self.tmp_at(DISP_CHANGE, zapdir_to_glyph(dx, dy, hdmgtype) as i16);
+            }
+        }
+        self.tmp_at(DISP_END, 0);
+    }
+
+    /// Whether a ray hits something with armor class `ac`.
+    /// C: zap.c:zap_hit()
+    fn zap_hit(&mut self, ac: i32) -> bool {
+        let chance = self.rng.rn2(20);
+        if chance == 0 {
+            return self.rng.rnd(10) < ac;
+        }
+        // C macro: AC_VALUE()
+        let ac = if ac >= 0 { ac } else { -self.rng.rnd(-ac) };
+        3 - chance < ac
+    }
+
+    /// The direction a ray going (`dx`, `dy`) bounces off (`sx`, `sy`).
+    /// C: zap.c:bounce_dir()
+    fn bounce_dir(&mut self, sx: i16, sy: i16, dx: i32, dy: i32, bounceback: i32) -> (i32, i32) {
+        if dx == 0 || dy == 0 || self.rng.rn2(bounceback) == 0 {
+            return (-dx, -dy);
+        }
+        let (lsx, lsy) = (sx - dx as i16, sy - dy as i16);
+        // Whether the ray could go on from (`x`, `y`), past it to
+        // (`x2`, `y2`).
+        let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
+            let passes = |x, y| crate::teleport::isok(x, y) && zap_pos(g.terrain_at(x, y));
+            passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
+        };
+        let mut bounce = 0;
+        if open(self, sx, lsy, sx + dx as i16, lsy) {
+            bounce = 1;
+        }
+        if open(self, lsx, sy, lsx, sy + dy as i16) && (bounce == 0 || self.rng.rn2(2) != 0) {
+            bounce = 2;
+        }
+        match bounce {
+            0 => (-dx, -dy),
+            1 => (dx, -dy),
+            _ => (-dx, dy),
+        }
+    }
+
+    /// Something of the hero's reflects an attack; says so after `msg`.
+    /// C: muse.c:ureflects()
+    fn ureflects(&mut self, msg: &str) {
+        let from = self.hero.uprops[REFLECTING].extrinsic;
+        if from & W_ARMS != 0 {
+            self.pline(&format!("{msg} shield!"));
+            self.makeknown(SHIELD_OF_REFLECTION);
+        } else if from & W_WEP != 0 {
+            self.pline(&format!("{msg} weapon!"));
+        } else if from & W_AMUL != 0 {
+            self.pline(&format!("{msg} medallion!"));
+            self.makeknown(AMULET_OF_REFLECTION);
+        } else if from & W_ARM != 0 {
+            self.pline(&format!("{msg} armor!"));
+        }
+    }
+
+    /// A ray of type `typ`, of `nd` dice, hits the hero.
+    /// C: zap.c:zhitu()
+    fn zhitu(&mut self, typ: i32, nd: i32) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let mut dam = 0;
+        match typ % 10 {
+            ZT_MAGIC_MISSILE => {
+                if self.has_prop(ANTIMAGIC) {
+                    self.shieldeff(x, y);
+                    self.pline_the("missiles bounce off!");
+                } else {
+                    dam = self.rng.d(nd, 6);
+                    self.exercise(A_STR, false);
+                }
+            }
+            ZT_FIRE => {
+                let orig = self.rng.d(nd, 6);
+                if self.has_prop(FIRE_RES) {
+                    self.shieldeff(x, y);
+                    self.you("don't feel hot!");
+                } else {
+                    dam = orig;
+                }
+                if self.burnarmor() {
+                    if self.rng.rn2(3) == 0 {
+                        self.destroy_items(AD_FIRE, orig);
+                    }
+                    if self.rng.rn2(3) == 0 {
+                        self.ignite_items(self.invent);
+                    }
+                }
+            }
+            ZT_COLD => {
+                let orig = self.rng.d(nd, 6);
+                if self.has_prop(COLD_RES) {
+                    self.shieldeff(x, y);
+                    self.you("don't feel cold.");
+                } else {
+                    dam = orig;
+                }
+                if self.rng.rn2(3) == 0 {
+                    self.destroy_items(AD_COLD, orig);
+                }
+            }
+            ZT_SLEEP => {
+                if self.has_prop(SLEEP_RES) {
+                    self.shieldeff(x, y);
+                    self.you("don't feel sleepy.");
+                } else {
+                    let n = self.rng.d(nd, 25);
+                    self.fall_asleep(-n, true);
+                }
+            }
+            ZT_DEATH => {
+                assert!(
+                    self.has_prop(ANTIMAGIC),
+                    "dying of a death ray is Phase 10.6"
+                );
+                self.shieldeff(x, y);
+                self.you("aren't affected.");
+            }
+            _ => {
+                let orig = self.rng.d(nd, 6);
+                if self.has_prop(SHOCK_RES) {
+                    self.shieldeff(x, y);
+                    self.you("aren't affected.");
+                } else {
+                    dam = orig;
+                    self.exercise(A_CON, false);
+                }
+                if self.rng.rn2(3) == 0 {
+                    self.destroy_items(AD_ELEC, orig);
+                }
+            }
+        }
+        if dam != 0 && self.has_prop(HALF_SPDAM) {
+            dam = (dam + 1) / 2;
+        }
+        self.losehp(dam, FLASH_TYPES[typ as usize]);
+    }
+
+    /// A ray of type `typ` passes over (`x`, `y`): the change to its
+    /// range.
+    /// C: zap.c:zap_over_floor()
+    fn zap_over_floor(&mut self, x: i16, y: i16, typ: i32) -> i32 {
+        let at = Coord { x, y };
+        let damgtype = typ % 10;
+        let see_it = self.vision.cansee(x, y);
+        let terrain = self.terrain_at(x, y);
+        match damgtype {
+            ZT_FIRE => assert!(
+                self.t_at(at)
+                    .is_none_or(|t| i32::from(self.level.traps[t].ttyp) != WEB)
+                    && !self.is_ice(x, y)
+                    && !self.is_pool(x, y)
+                    && terrain != Terrain::Fountain,
+                "fire on webs, ice and water is Phase 9.1"
+            ),
+            ZT_COLD => assert!(
+                !self.is_pool(x, y) && !self.is_lava(x, y) && !self.is_ice(x, y),
+                "freezing water and lava is Phase 9.1"
+            ),
+            ZT_LIGHTNING => assert!(
+                terrain != Terrain::IronBars,
+                "melting iron bars is Phase 9.1"
+            ),
+            _ => {}
+        }
+        let zapverb = if typ < 10 { "bolt" } else { "spell" };
+        if terrain == Terrain::SecretDoor {
+            self.cvt_sdoor_to_door(at);
+            self.recalc_block_point(x, y);
+            self.newsym(x, y);
+            if see_it {
+                self.pline(&format!("Your {zapverb} reveals a secret door."));
+            }
+        }
+        let mut rangemod = 0;
+        if self.closed_door(x, y) {
+            rangemod = -1000;
+            let broken = match damgtype {
+                ZT_FIRE => Some((
+                    D_NODOOR,
+                    "The door is consumed in flames!",
+                    "You smell smoke.",
+                )),
+                ZT_COLD => Some((
+                    D_NODOOR,
+                    "The door freezes and shatters!",
+                    "a deep cracking sound.",
+                )),
+                ZT_LIGHTNING => Some((D_BROKEN, "The door splinters!", "crackling.")),
+                _ => None,
+            };
+            match broken {
+                Some((mask, seen, sensed)) => {
+                    self.level.cell_mut(at).expect("on the map").doormask = mask;
+                    self.recalc_block_point(x, y);
+                    if see_it {
+                        self.pline(seen);
+                        self.newsym(x, y);
+                    } else if damgtype == ZT_FIRE {
+                        self.pline(sensed);
+                    } else {
+                        self.you_hear(sensed);
+                    }
+                    // C stops the hero picking the lock (Phase 9.1).
+                }
+                None if see_it => {
+                    self.pline_the(&format!("door absorbs your {zapverb}!"));
+                }
+                None => self.you_feel("vibrations."),
+            }
+        }
+        let objects = self.level.obj_at[crate::level::cell_index(x, y)].is_some();
+        if objects
+            && damgtype == ZT_FIRE
+            && self.burn_floor_objects(x, y)
+            && self.vision.couldsee(x, y)
+        {
+            self.newsym(x, y);
+            let how = if self.blind() {
+                "smell a whiff"
+            } else {
+                "see a puff"
+            };
+            self.you(&format!("{how} of smoke."));
+        }
+        rangemod
+    }
+
+    /// Fire burns paper on the floor at (`x`, `y`): whether any burned.
+    /// C: zap.c:burn_floor_objects()
+    fn burn_floor_objects(&mut self, x: i16, y: i16) -> bool {
+        let index = crate::level::cell_index(x, y);
+        let mut burned = false;
+        for obj in self.objs.nexthere_chain(self.level.obj_at[index]) {
+            let o = self.objs.get(obj);
+            let (otyp, quan) = (o.otyp, o.quan);
+            if !(matches!(o.oclass, SCROLL_CLASS | SPBOOK_CLASS) || otyp == GLOB_OF_GREEN_SLIME)
+                || otyp == SCR_FIRE
+                || otyp == SPE_FIREBALL
+                || self.obj_resists(obj, 2, 100)
+            {
+                continue;
+            }
+            let mut delquan = 0;
+            for _ in 0..quan {
+                if self.rng.rn2(3) == 0 {
+                    delquan += 1;
+                }
+            }
+            if delquan != 0 {
+                self.useupf(obj, delquan);
+                burned = true;
+            }
+        }
+        self.ignite_floor(index);
+        burned
+    }
+
+    /// Things on the floor at cell `index` that can burn catch fire.
+    fn ignite_floor(&mut self, index: usize) {
+        for obj in self.objs.nexthere_chain(self.level.obj_at[index]) {
+            self.catch_lit_if_free(obj);
+        }
+    }
+
+    /// Things in the list from `head` that can burn catch fire.
+    /// C: trap.c:ignite_items()
+    pub fn ignite_items(&mut self, head: Option<ObjectId>) {
+        for obj in self.objs.nobj_chain(head) {
+            self.catch_lit_if_free(obj);
+        }
+    }
+
+    fn catch_lit_if_free(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        if !o.lamplit && !o.in_use {
+            self.catch_lit(obj);
+        }
+    }
+
+    /// Lamp, candle or oil `obj` catches fire: whether it does.
+    /// C: apply.c:catch_lit()
+    pub fn catch_lit(&mut self, obj: ObjectId) -> bool {
+        let o = self.objs.get(obj);
+        let (otyp, spe, age, cursed) = (o.otyp, o.spe, o.age, o.cursed);
+        let carried = o.where_ == OBJ_INVENT;
+        let fueled = matches!(
+            otyp,
+            OIL_LAMP | CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE | POT_OIL
+        );
+        if o.lamplit || !(fueled || (otyp == MAGIC_LAMP && spe > 0)) {
+            return false;
+        }
+        let Some((x, y)) = self.get_obj_location(obj) else {
+            return false;
+        };
+        if (otyp == CANDELABRUM_OF_INVOCATION && (spe == 0 || cursed)) || (fueled && age == 0) {
+            return false;
+        }
+        if matches!(otyp, OIL_LAMP | MAGIC_LAMP) && cursed && self.rng.rn2(2) == 0 {
+            return false;
+        }
+        if carried || self.vision.cansee(x, y) {
+            let name = self.yname2(obj);
+            let msg = if self.blind() {
+                format!("{name} {} warm.", self.otense(obj, "feel"))
+            } else {
+                format!("{name} {} light!", self.otense(obj, "catch"))
+            };
+            self.pline(&msg);
+        }
+        if otyp == POT_OIL {
+            self.makeknown(POT_OIL);
+        }
+        self.begin_burn(obj, false);
+        true
+    }
+
+    /// Fire burns the hero's armor: whether it gets at what they carry.
+    /// C: trap.c:burnarmor()
+    pub fn burnarmor(&mut self) -> bool {
+        // It may dry a wet towel.
+        for towel in self.objs.nobj_chain(self.invent) {
+            let o = self.objs.get(towel);
+            if o.otyp == TOWEL && o.spe > 0 {
+                let old = o.spe;
+                let n = self.rng.rn2(i32::from(old) + 1);
+                self.dry_a_towel(towel, n as i8, true);
+                if self.objs.get(towel).spe != old {
+                    break;
+                }
+            }
+        }
+        loop {
+            let w = self.uworn;
+            let (item, name) = match self.rng.rn2(5) {
+                0 => {
+                    let name = w.uarmh.map_or_else(String::new, |h| {
+                        let otyp = self.objs.get(h).otyp;
+                        let material = self.objects.classes[otyp as usize].material;
+                        let helm = self.armor_simple_name(h);
+                        format!("{} {helm}", MATERIALNM[material as usize])
+                    });
+                    (w.uarmh, name)
+                }
+                1 => {
+                    if let Some(cloak) = w.uarmc {
+                        let name = self.armor_simple_name(cloak);
+                        self.erode_obj(cloak, Some(&name), Erode::Burn, EF_GREASE);
+                    } else if let Some(suit) = w.uarm {
+                        let name = self.xname(suit);
+                        self.erode_obj(suit, Some(&name), Erode::Burn, EF_GREASE);
+                    } else if let Some(shirt) = w.uarmu {
+                        self.erode_obj(shirt, Some("shirt"), Erode::Burn, EF_GREASE);
+                    }
+                    return true;
+                }
+                2 => (w.uarms, "wooden shield".to_owned()),
+                3 => (w.uarmg, "gloves".to_owned()),
+                _ => (w.uarmf, "boots".to_owned()),
+            };
+            let hit = item.is_some_and(|o| {
+                self.erode_obj(o, Some(&name), Erode::Burn, EF_GREASE) != Eroded::Nothing
+            });
+            if hit {
+                return false;
+            }
+        }
+    }
+
+    /// Damage `dmg_in` of kind `dmgtyp` destroys some of what the hero
+    /// carries.
+    /// C: zap.c:destroy_items()
+    /// C: zap.c:destroyable()
+    pub fn destroy_items(&mut self, dmgtyp: i32, dmg_in: i32) {
+        const DMG_DESTROY_SCALE: i32 = 5;
+        const MAX_ITEMS_DESTROYED: i32 = 20;
+        let mut limit = dmg_in / DMG_DESTROY_SCALE;
+        if dmg_in % DMG_DESTROY_SCALE > self.rng.rn2(DMG_DESTROY_SCALE) {
+            limit += 1;
+        }
+        let limit = limit.min(MAX_ITEMS_DESTROYED) as usize;
+        if limit < 1 {
+            return;
+        }
+        let mut doomed: Vec<ObjectId> = Vec::new();
+        let mut eligible = 0;
+        for obj in self.objs.nobj_chain(self.invent) {
+            let o = self.objs.get(obj);
+            if o.oartifact != 0 || (o.in_use && o.quan == 1) {
+                continue;
+            }
+            let destroyable = match dmgtyp {
+                AD_FIRE => {
+                    o.otyp != SCR_FIRE
+                        && o.otyp != SPE_FIREBALL
+                        && (o.otyp == GLOB_OF_GREEN_SLIME
+                            || matches!(o.oclass, POTION_CLASS | SCROLL_CLASS | SPBOOK_CLASS))
+                }
+                AD_COLD => o.oclass == POTION_CLASS && o.otyp != POT_OIL,
+                _ => {
+                    matches!(o.oclass, RING_CLASS | WAND_CLASS)
+                        && o.otyp != RIN_SHOCK_RESISTANCE
+                        && o.otyp != WAN_LIGHTNING
+                }
+            };
+            if !destroyable {
+                continue;
+            }
+            let i = if eligible < limit {
+                eligible
+            } else {
+                self.rng.rn2(eligible as i32) as usize
+            };
+            eligible += 1;
+            if i < doomed.len() {
+                doomed[i] = obj;
+            } else if i < limit {
+                doomed.push(obj);
+            }
+        }
+        // What keeps the hero up goes last.
+        let deferred = |g: &Game, obj: ObjectId| {
+            let o = g.objs.get(obj);
+            let prop = g.objects.classes[o.otyp as usize].oprop;
+            o.owornmask != 0 && (prop == LEVITATION || prop == FLYING)
+        };
+        let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));
+        for obj in first.into_iter().chain(last) {
+            if self.objs.nobj_chain(self.invent).contains(&obj) {
+                self.maybe_destroy_item(obj, dmgtyp);
+            }
+        }
+    }
+
+    /// Damage of kind `dmgtyp` may destroy some of `obj`.
+    /// C: zap.c:maybe_destroy_item()
+    fn maybe_destroy_item(&mut self, obj: ObjectId, dmgtyp: i32) {
+        if self.inventory_resistance_check(dmgtyp) {
+            return;
+        }
+        let o = self.objs.get(obj);
+        let (otyp, oclass, worn) = (o.otyp, o.oclass, o.owornmask);
+        let mut quan = o.quan;
+        let mut xresist = false;
+        let (dindx, dmg) = match (dmgtyp, oclass) {
+            (AD_COLD, _) => (0, self.rng.rnd(4)),
+            (AD_FIRE, _) => {
+                xresist = oclass != POTION_CLASS
+                    && otyp != GLOB_OF_GREEN_SLIME
+                    && self.has_prop(FIRE_RES);
+                match oclass {
+                    _ if otyp == SPE_BOOK_OF_THE_DEAD => {
+                        panic!("the Book of the Dead is Phase 10.5")
+                    }
+                    POTION_CLASS => (if otyp == POT_OIL { 2 } else { 1 }, self.rng.rnd(6)),
+                    SCROLL_CLASS => (3, 1),
+                    SPBOOK_CLASS => (4, 1),
+                    _ => (1, (self.objs.get(obj).owt as i32 + 19) / 20),
+                }
+            }
+            (_, RING_CLASS) => {
+                let shielded = worn & W_RING != 0
+                    && self.uworn.uarmg.is_some_and(|g| {
+                        let otyp = self.objs.get(g).otyp;
+                        let material = self.objects.classes[otyp as usize].material;
+                        !(IRON..=MITHRIL).contains(&material)
+                    });
+                if shielded {
+                    return;
+                }
+                if self.objects.classes[otyp as usize].charged && self.rng.rn2(3) != 0 {
+                    self.recharge(obj, 0);
+                    return;
+                }
+                (5, 0)
+            }
+            _ => {
+                xresist = self.has_prop(SHOCK_RES);
+                (6, self.rng.rnd(10))
+            }
+        };
+        if self.objs.get(obj).in_use {
+            quan -= 1;
+        }
+        let mut cnt = 0;
+        for _ in 0..quan {
+            if self.rng.rn2(3) == 0 {
+                cnt += 1;
+            }
+        }
+        if cnt == 0 {
+            return;
+        }
+        let mult = match (cnt, quan) {
+            (1, 1) => "",
+            (1, _) => "One of ",
+            _ if cnt < quan => "Some of ",
+            (_, 2) => "Both of ",
+            _ => "All of ",
+        };
+        let name = if mult.is_empty() {
+            self.yname2(obj)
+        } else {
+            self.yname(obj)
+        };
+        let how = DESTROY_STRINGS[dindx][usize::from(cnt > 1)];
+        self.pline(&format!("{mult}{name} {how}!"));
+        if oclass == POTION_CLASS && dmgtyp != AD_COLD {
+            self.potionbreathe(obj);
+        }
+        if worn != 0 {
+            if worn & W_RING != 0 {
+                self.ring_off(obj, true);
+            } else {
+                self.setnotworn(Some(obj));
+            }
+        }
+        if self.ml.current_wand == Some(obj) {
+            self.ml.current_wand = None;
+        }
+        for _ in 0..cnt {
+            self.useup(obj);
+        }
+        if dmg != 0 {
+            if xresist {
+                self.you("aren't hurt!");
+            } else {
+                self.losehp(dmg, DESTROY_STRINGS[dindx][2]);
+                self.exercise(A_STR, false);
+            }
+        }
     }
 }

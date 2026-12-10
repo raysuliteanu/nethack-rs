@@ -198,7 +198,7 @@ impl Game {
     /// Says what the hero is over, when out of reach of it. C also does
     /// so for every step with the mention_decor option (Phase 11.2).
     /// C: pickup.c:describe_decor()
-    fn describe_decor(&mut self) {
+    pub(crate) fn describe_decor(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         assert!(
             !self.flags.mention_decor && !self.is_ice(x, y) && !self.underwater(),
