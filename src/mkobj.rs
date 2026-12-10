@@ -1413,13 +1413,16 @@ impl Game {
             }
             return wt + cwt;
         }
-        assert!(
-            o.oeaten == 0 || o.oclass != FOOD_CLASS,
-            "partly eaten food is not ported yet"
-        );
         if o.otyp == CORPSE && ismnum {
             let long_wt = o.quan * i64::from(self.monsters[o.corpsenm as usize].corpse_weight);
-            return long_wt.min(LARGEST_INT) as i32;
+            let wt = long_wt.min(LARGEST_INT) as i32;
+            return if o.oeaten != 0 {
+                self.eaten_stat(wt, obj)
+            } else {
+                wt
+            };
+        } else if o.oclass == FOOD_CLASS && o.oeaten != 0 {
+            return self.eaten_stat(o.quan as i32 * wt, obj);
         } else if o.oclass == COIN_CLASS {
             return (((o.quan + 50) / 100) as i32).max(1);
         } else if o.otyp == HEAVY_IRON_BALL && o.owt != 0 {

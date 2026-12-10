@@ -580,12 +580,12 @@ impl Game {
 
     /// Starts occupation `func`, repeated `xtime` times if nonzero.
     /// C: cmd.c:set_occupation()
-    pub fn set_occupation(&mut self, func: crate::allmain::OccFn, txt: &'static str, xtime: i32) {
+    pub fn set_occupation(&mut self, func: crate::allmain::OccFn, txt: &str, xtime: i32) {
         self.ml.occupation = Some(crate::allmain::Occupation {
             func,
             timed: xtime != 0,
         });
-        self.ml.occtxt = Some(txt);
+        self.ml.occtxt = Some(txt.to_owned());
         self.ml.occtime = 0;
     }
 
@@ -811,6 +811,7 @@ impl Game {
             "takeoffall" => self.doddoremarm(),
             "alttakeoff" => self.ia_dotakeoff(),
             "altunwield" => self.remarm_swapwep(),
+            "eat" => self.doeat(),
             "pickup" => self.dopickup(),
             "drop" => self.dodrop(),
             "droptype" => self.doddrop(),

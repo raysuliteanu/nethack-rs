@@ -385,6 +385,8 @@ impl Game {
         self.ml.multi_reason = None;
         match self.ml.afternmv.take() {
             None => {}
+            Some(AfterMove::HearAgain) => self.hear_again(),
+            Some(AfterMove::Unfaint) => self.unfaint(),
             Some(AfterMove::ArmorOn(slot)) => self.armor_on(slot),
             Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
         }
@@ -1010,6 +1012,42 @@ impl Game {
         false
     }
 
+    /// Whether the hero, stunned or confused, moves just anywhere.
+    /// C: hack.c:u_maybe_impaired()
+    pub fn u_maybe_impaired(&mut self) -> bool {
+        self.stunned() || (self.confusion() && self.rng.rn2(5) == 0)
+    }
+
+    /// Picks a random direction, for an impaired hero.
+    /// C: cmd.c:confdir()
+    pub fn confdir(&mut self, force_impairment: bool) {
+        if force_impairment || self.u_maybe_impaired() {
+            assert!(!self.upolyd(), "moving as a grid bug is Phase 9.3");
+            let k = DIRS_ORD[self.rng.rn2(8) as usize];
+            self.hero.dx = i32::from(crate::cmd::XDIR[k]);
+            self.hero.dy = i32::from(crate::cmd::YDIR[k]);
+        }
+    }
+
+    /// Sends an impaired hero in a random direction: true if there is
+    /// none to go in.
+    /// C: hack.c:impaired_movement()
+    fn impaired_movement(&mut self) -> bool {
+        if !self.u_maybe_impaired() {
+            return false;
+        }
+        for _ in 0..=50 {
+            self.confdir(true);
+            let x = self.hero.position.x + self.hero.dx as i16;
+            let y = self.hero.position.y + self.hero.dy as i16;
+            if crate::teleport::isok(x, y) && !self.bad_rock(self.hero.umonnum, x, y) {
+                return false;
+            }
+        }
+        self.nomul(0);
+        true
+    }
+
     /// The hero's step, from the travel path to the arrival.
     /// C: hack.c:domove_core()
     fn domove_core(&mut self) {
@@ -1030,13 +1068,11 @@ impl Game {
         );
         self.slippery_ice_fumbling();
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        if self.impaired_movement() {
+            return;
+        }
         let x = ux + self.hero.dx as i16;
         let y = uy + self.hero.dy as i16;
-        // C: impaired_movement()
-        assert!(
-            !(self.stunned() || self.confusion()),
-            "confused movement (confdir()) is Phase 7.4.2"
-        );
         // C: water_turbulence()
         assert!(!self.hero.uinwater, "moving underwater is Phase 9.1");
         if self.move_out_of_bounds(x, y) {
@@ -2281,8 +2317,7 @@ impl Game {
             self.flags.paranoia_bits & PARANOID_CONFIRM == 0,
             "paranoid_confirm:confirm is Phase 11.2"
         );
-        // C: y_n()
-        self.yn_function(prompt, "yn", b'n', true) == b'y'
+        self.yn_function(prompt, "yn", b'n', false) == b'y'
     }
 }
 

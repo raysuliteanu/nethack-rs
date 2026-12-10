@@ -1,6 +1,7 @@
 //! The timer queue of `timeout.c`: events due on a later turn, attached to
 //! an object, a monster, a location or the game, kept in C's order.
 
+use crate::attrib::TIMEOUT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 
@@ -226,28 +227,47 @@ impl Game {
         } else {
             600
         };
-        assert!(
-            !(self.hero.uluck != baseluck && self.moves % period == 0),
-            "luck timing out (stone_luck()) is Phase 7.5"
-        );
+        if self.hero.uluck != baseluck && self.moves % period == 0 {
+            // Cursed luckstones stop bad luck from timing out, blessed
+            // ones good luck, others both.
+            let time_luck = self.stone_luck(false);
+            let nostone = self.carrying(LUCKSTONE).is_none() && self.stone_luck(true) == 0;
+            if self.hero.uluck > baseluck && (nostone || time_luck < 0) {
+                self.hero.uluck -= 1;
+            } else if self.hero.uluck < baseluck && (nostone || time_luck > 0) {
+                self.hero.uluck += 1;
+            }
+        }
         if self.hero.uinvulnerable {
             // Things past this point could kill the hero.
             return;
         }
-        let p = &self.hero.uprops;
-        let timed = |prop: u8| p[prop].intrinsic & crate::attrib::TIMEOUT != 0;
+        let p = self.hero.uprops;
+        let timed = |prop: u8| p[prop].intrinsic & TIMEOUT != 0;
         assert!(
-            p[STONED].intrinsic == 0
-                && p[SLIMED].intrinsic == 0
-                && p[VOMITING].intrinsic == 0
-                && p[STRANGLED].intrinsic == 0
-                && p[SICK].intrinsic == 0
-                && !timed(LEVITATION)
-                && !timed(PASSES_WALLS)
-                && !timed(MAGICAL_BREATHING)
-                && !timed(SLEEPY),
-            "the dialogues of timed troubles are Phase 7.2"
+            p[STONED].intrinsic == 0 && p[SLIMED].intrinsic == 0,
+            "turning to stone or slime is Phase 10.6"
         );
+        if p[VOMITING].intrinsic != 0 {
+            self.vomiting_dialogue();
+        }
+        if p[STRANGLED].intrinsic != 0 {
+            self.choke_dialogue();
+        }
+        if self.hero.uprops[SICK].intrinsic != 0 {
+            self.sickness_dialogue();
+        }
+        if timed(LEVITATION) {
+            self.levitation_dialogue();
+        }
+        assert!(
+            !timed(PASSES_WALLS) && !timed(MAGICAL_BREATHING),
+            "the dialogues of troubles fixed by prayer are Phase 9.4"
+        );
+        if self.hero.uprops[SLEEPY].intrinsic & TIMEOUT == 4 {
+            // C: sleep_dialogue()
+            self.you("yawn.");
+        }
         assert!(self.hero.mtimedone == 0, "polymorph timeouts are Phase 9.3");
         if self.hero.ucreamed != 0 {
             self.hero.ucreamed -= 1;
@@ -260,15 +280,15 @@ impl Game {
                 self.hero.uspellprot -= 1;
                 self.find_ac();
                 if !self.blind() {
+                    let color = self.hcolor(Some("golden"));
                     let msg = format!(
-                        "The golden haze around you {}.",
+                        "The {color} haze around you {}.",
                         if self.hero.uspellprot != 0 {
                             "becomes less dense"
                         } else {
                             "disappears"
                         }
                     );
-                    assert!(!self.hallucination(), "hcolor() is not ported yet");
                     self.norep(&msg);
                 }
             }
@@ -280,16 +300,466 @@ impl Game {
                 "galloping is Phase 9.2"
             );
         }
+        let was_flying = self.flying();
         for i in 0..self.hero.uprops.0.len() {
             let upp = &mut self.hero.uprops.0[i];
-            if upp.intrinsic & crate::attrib::TIMEOUT != 0 {
+            if upp.intrinsic & TIMEOUT != 0 {
                 upp.intrinsic -= 1;
-                if upp.intrinsic & crate::attrib::TIMEOUT == 0 {
-                    panic!("property {i} timing out is Phase 7.2");
+                if upp.intrinsic & TIMEOUT == 0 {
+                    self.prop_times_out(i as u8, was_flying);
                 }
             }
         }
         self.run_timers();
+    }
+
+    /// Timed property `prop` runs out.
+    /// C: timeout.c:nh_timeout()
+    fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
+        use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
+        use crate::tables::ids::*;
+        match prop {
+            STONED | SLIMED | STRANGLED => panic!("dying of property {prop} is Phase 10.6"),
+            VOMITING => self.make_vomiting(0, true),
+            SICK => {
+                // Only food poisoning can be survived.
+                assert!(
+                    self.hero.usick_type & SICK_NONVOMITABLE == 0
+                        && self.rng.rn2(100) < i32::from(self.acurr(A_CON)),
+                    "dying of an illness is Phase 10.6"
+                );
+                self.you("have recovered from your illness.");
+                self.make_sick(0, None, false, SICK_ALL);
+                self.exercise(A_CON, false);
+                self.adjattrib(A_CON, -1, 1);
+            }
+            FAST => {
+                if !self.very_fast() {
+                    let how = if self.fast() { " a bit" } else { "" };
+                    self.you_feel(&format!("yourself slow down{how}."));
+                }
+            }
+            CONFUSION => {
+                // For make_confused() to have something to end.
+                self.set_itimeout(CONFUSION, 1);
+                self.make_confused(0, true);
+                if !self.has_prop(CONFUSION) {
+                    self.stop_occupation();
+                }
+            }
+            STUNNED => {
+                self.set_itimeout(STUNNED, 1);
+                self.make_stunned(0, true);
+                if !self.has_prop(STUNNED) {
+                    self.stop_occupation();
+                }
+            }
+            BLINDED => {
+                let was_blind = self.blind();
+                self.set_itimeout(BLINDED, 1);
+                self.make_blinded(0, true);
+                if was_blind && !self.blind() {
+                    self.stop_occupation();
+                }
+            }
+            DEAF => {
+                self.set_itimeout(DEAF, 1);
+                self.make_deaf(0, true);
+                self.disp.botl = true;
+                if !self.deaf() {
+                    self.stop_occupation();
+                }
+            }
+            INVIS => {
+                self.newsym(self.hero.position.x, self.hero.position.y);
+                if !self.invis() && self.hero.uprops[INVIS].blocked == 0 && !self.blind() {
+                    self.you(if self.see_invisible() {
+                        "can no longer see through yourself."
+                    } else {
+                        "are no longer invisible."
+                    });
+                    self.stop_occupation();
+                }
+            }
+            SEE_INVIS => {
+                self.set_mimic_blocking();
+                self.see_monsters();
+                self.newsym(self.hero.position.x, self.hero.position.y);
+                self.stop_occupation();
+            }
+            WOUNDED_LEGS => {
+                self.heal_legs(0);
+                self.stop_occupation();
+            }
+            HALLUC => {
+                self.set_itimeout(HALLUC, 1);
+                self.make_hallucinated(0, true, 0);
+                if !self.hallucination() {
+                    self.stop_occupation();
+                }
+            }
+            SLEEPY => {
+                if self.unconscious() || self.has_prop(SLEEP_RES) {
+                    let n = self.rng.rnd(100);
+                    self.incr_itimeout(SLEEPY, i64::from(n));
+                } else if self.has_prop(SLEEPY) {
+                    self.you("fall asleep.");
+                    let sleeptime = self.rng.rnd(20);
+                    self.fall_asleep(-sleeptime, true);
+                    let n = sleeptime + self.rng.rnd(100);
+                    self.incr_itimeout(SLEEPY, i64::from(n));
+                }
+            }
+            LEVITATION => {
+                // Flying that ends with it ends first, unsaid.
+                if self.hero.uprops[FLYING].intrinsic & TIMEOUT == 1 {
+                    self.set_itimeout(FLYING, 0);
+                }
+                self.float_down(I_SPECIAL | TIMEOUT, 0);
+            }
+            FLYING => {
+                if was_flying && !self.flying() {
+                    self.disp.botl = true;
+                    self.you("land.");
+                    self.spoteffects(true);
+                }
+            }
+            ACID_RES | STONE_RES => {
+                if self.has_prop(prop) {
+                    return;
+                }
+                if self.eating_dangerous_corpse(prop) {
+                    // It lasts as long as the meal.
+                    self.set_itimeout(prop, 1);
+                    return;
+                }
+                if !self.unaware() {
+                    self.you(if prop == ACID_RES {
+                        "no longer feel safe from acid."
+                    } else {
+                        "no longer feel secure from petrification."
+                    });
+                }
+                // C: wielding_corpse(), of a cockatrice (Phase 10.6).
+            }
+            FIRE_RES => {
+                if !self.has_prop(FIRE_RES) {
+                    self.your("temporary ability to survive burning has ended.");
+                }
+            }
+            WWALKING => {
+                if !self.has_prop(WWALKING) {
+                    self.your("temporary ability to walk on liquid has ended.");
+                }
+            }
+            DISPLACED => {
+                if !self.has_prop(DISPLACED) {
+                    self.toggle_displacement(None, 0, false);
+                }
+            }
+            FUMBLING => {
+                if self.hero.umoved && !(self.levitation() || self.flying()) {
+                    self.slip_or_trip();
+                    self.nomul(-2);
+                    self.ml.multi_reason = Some("fumbling".to_owned());
+                    self.ml.nomovemsg = Some(String::new());
+                    const WT_NOISY_INV: i32 = 500;
+                    if self.inv_weight() > -WT_NOISY_INV {
+                        if !self.deaf() {
+                            self.you("make a lot of noise!");
+                        }
+                        self.wake_nearby();
+                    }
+                }
+                // Slippery ice's share of it.
+                self.hero.uprops[FUMBLING].intrinsic &= !FROMOUTSIDE;
+                if self.has_prop(FUMBLING) {
+                    let n = self.rng.rnd(20);
+                    self.incr_itimeout(FUMBLING, i64::from(n));
+                }
+                // C: deferred_decor(), for mention_decor (off).
+            }
+            DETECT_MONSTERS => self.see_monsters(),
+            GLIB => self.make_glib(0),
+            PROT_FROM_SHAPE_CHANGERS | WARN_OF_MON => {
+                panic!("property {prop} timing out takes wizard mode, Phase 11.3")
+            }
+            PASSES_WALLS | MAGICAL_BREATHING => {
+                panic!("property {prop} timing out is Phase 9.4")
+            }
+            _ => {}
+        }
+    }
+
+    /// The hero wakes the monsters near. C's is only done for nothing
+    /// to wake: the rest is Phase 8.
+    /// C: mon.c:wake_nearby()
+    pub fn wake_nearby(&mut self) {
+        assert!(self.level.monlist.is_none(), "waking monsters is Phase 8");
+    }
+
+    /// A fumbling hero trips.
+    /// C: timeout.c:slip_or_trip()
+    fn slip_or_trip(&mut self) {
+        use crate::tables::ids::*;
+        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let hallu = self.hallucination();
+        let obj = self
+            .vobj_at(x, y)
+            .filter(|_| self.hero.uinwater || !self.is_pool(x, y));
+        if let Some(obj) = obj {
+            let o = self.objs.get(obj);
+            let one = o.quan == 1;
+            let dknown = o.dknown;
+            let what = if self.iflags.last_msg == crate::invent::PLNMSG_ONE_ITEM_HERE {
+                if one {
+                    "it"
+                } else if hallu {
+                    "they"
+                } else {
+                    "them"
+                }
+                .to_owned()
+            } else if dknown || !self.blind() {
+                self.doname(obj)
+            } else {
+                match self.sobj_at_id(ROCK, x, y) {
+                    None => "something",
+                    Some(r) if self.objs.get(r).quan == 1 => "a rock",
+                    Some(_) => "some rocks",
+                }
+                .to_owned()
+            };
+            if hallu {
+                let what = crate::objnam::upstart_string(what);
+                let s = if one { "s" } else { "" };
+                let foot = self.body_part(crate::objnam::FOOT);
+                self.pline(&format!("Egads!  {what} bite{s} your {foot}!"));
+            } else {
+                self.you(&format!("trip over {what}."));
+            }
+            let o = self.objs.get(obj);
+            assert!(
+                self.uworn.uarmf.is_some()
+                    || o.otyp != CORPSE
+                    || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                    || self.has_prop(STONE_RES),
+                "turning to stone is Phase 10.6"
+            );
+            return;
+        }
+        let outside = self.hero.uprops[FUMBLING].intrinsic & FROMOUTSIDE != 0;
+        assert!(
+            !outside && !self.is_ice(x, y),
+            "slipping on ice is Phase 9.1"
+        );
+        match self.rng.rn2(4) {
+            1 => {
+                let what = if hallu {
+                    "elbow".to_owned()
+                } else {
+                    crate::iactions::plural(self.body_part(crate::objnam::FOOT))
+                };
+                self.you(&format!("trip over your own {what}."));
+            }
+            2 => self.you(if hallu {
+                "slip on a banana peel."
+            } else {
+                "slip and nearly fall."
+            }),
+            3 => self.you("flounder."),
+            _ => self.you("stumble."),
+        }
+    }
+
+    /// Vomiting draws nearer.
+    /// C: timeout.c:vomiting_dialogue()
+    fn vomiting_dialogue(&mut self) {
+        use crate::tables::ids::*;
+        let hallu = self.hallucination();
+        let cantvomit = self.monsters[self.hero.umonnum as usize].cantvomit();
+        let mut txt = None;
+        // This turn's count is still to come.
+        let v = self.itimeout_of(VOMITING) - 1;
+        match v {
+            14 => txt = Some("are feeling mildly nauseated."),
+            11 => {
+                txt = Some(if self.has_prop(CONFUSION) {
+                    "feel slightly more confused."
+                } else {
+                    "feel slightly confused."
+                });
+            }
+            6 | 9 => {
+                if v == 6 {
+                    let n = self.itimeout_of(STUNNED) + i64::from(self.rng.d(2, 4));
+                    self.make_stunned(n, false);
+                    // C Popeye(): the tin being opened might help.
+                    if !self.popeye_hopes() {
+                        self.stop_occupation();
+                    }
+                }
+                let n = self.itimeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
+                self.make_confused(n, false);
+                if self.multi > 0 {
+                    self.nomul(0);
+                }
+            }
+            8 => {
+                txt = Some(if self.has_prop(STUNNED) {
+                    "can't think straight."
+                } else {
+                    "can't seem to think straight."
+                });
+            }
+            5 => txt = Some("feel incredibly sick."),
+            2 => {
+                txt = Some(if cantvomit {
+                    "gag uncontrollably."
+                } else if hallu {
+                    "are about to hurl!"
+                } else {
+                    "are about to vomit."
+                });
+            }
+            0 => {
+                self.stop_occupation();
+                if !cantvomit {
+                    self.morehungry(20);
+                    if self.hero.uhs < FAINTING {
+                        self.you(if hallu { "hurl chunks!" } else { "vomit!" });
+                    }
+                }
+                self.vomit();
+            }
+            _ => {}
+        }
+        if let Some(txt) = txt {
+            self.you(txt);
+        }
+        self.exercise(A_CON, false);
+    }
+
+    /// Whether the hero is opening a tin that might cure vomiting: one
+    /// they do not know the contents of.
+    /// C: eat.c:Popeye()
+    fn popeye_hopes(&self) -> bool {
+        use crate::allmain::OccFn;
+        if !matches!(&self.ml.occupation, Some(o) if o.func == OccFn::OpenTin) {
+            return false;
+        }
+        let tin = self.context.tin.tin.expect("a tin");
+        (self.carried(tin) || (self.obj_here(tin) && self.can_reach_floor(true)))
+            && !self.objs.get(tin).known
+    }
+
+    /// The hero is being strangled.
+    /// C: timeout.c:choke_dialogue()
+    fn choke_dialogue(&mut self) {
+        use crate::tables::ids::*;
+        let i = self.itimeout_of(STRANGLED);
+        if (1..=5).contains(&i) {
+            if self.u_breathless() || self.rng.rn2(50) == 0 {
+                let neck = self.body_part(crate::objnam::NECK);
+                let msg = match i {
+                    5 => format!("Your {neck} is becoming constricted."),
+                    4 => "Your blood is having trouble reaching your brain.".to_owned(),
+                    3 => format!("The pressure on your {neck} increases."),
+                    2 => "Your consciousness is fading.".to_owned(),
+                    _ => "You suffocate.".to_owned(),
+                };
+                self.urgent_pline(&msg);
+            } else {
+                let msg = match i {
+                    5 => "You find it hard to breathe.".to_owned(),
+                    4 => "You're gasping for air.".to_owned(),
+                    3 => "You can no longer breathe.".to_owned(),
+                    2 => format!("You're turning {}.", self.hcolor(Some("blue"))),
+                    _ => "You suffocate.".to_owned(),
+                };
+                self.urgent_pline(&msg);
+                self.stop_occupation();
+            }
+        }
+        self.exercise(A_STR, false);
+    }
+
+    /// An illness gets worse.
+    /// C: timeout.c:sickness_dialogue()
+    fn sickness_dialogue(&mut self) {
+        use crate::tables::ids::*;
+        let j = self.itimeout_of(SICK);
+        let i = j / 2;
+        if (1..=3).contains(&i) && j % 2 != 0 {
+            let what = if self.hero.usick_type & crate::eat::SICK_NONVOMITABLE == 0 {
+                "sickness"
+            } else {
+                "illness"
+            };
+            let mut msg = match i {
+                3 => format!("Your {what} feels worse."),
+                2 => format!("Your {what} is severe."),
+                _ => "You are at Death's door.".to_owned(),
+            };
+            if i == 1 && self.hallucination() {
+                // C mhe(): a random pronoun.
+                let who = ["He is", "She is", "It is", "They are"]
+                    [self.rng.rn2_on_display_rng(4) as usize];
+                msg.push_str(&format!("  {who} inviting you in."));
+            }
+            self.urgent_pline(&msg);
+        }
+        self.exercise(A_CON, false);
+    }
+
+    /// Levitation nears its end.
+    /// C: timeout.c:levitation_dialogue()
+    fn levitation_dialogue(&mut self) {
+        use crate::tables::ids::*;
+        if self.hero.uprops[LEVITATION].extrinsic != 0 {
+            return;
+        }
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let wet = self.is_pool(x, y) || self.is_lava(x, y);
+        if !self.accessible(x, y) && !wet {
+            return;
+        }
+        let t = self.itimeout_of(LEVITATION);
+        let i = (t - 1) / 2;
+        if t % 2 == 0 || !(1..=2).contains(&i) {
+            return;
+        }
+        if i == 1 {
+            let danger = wet && !self.topology.is_named(self.hero.level, "water");
+            let spot = if danger {
+                format!("over the {}", self.surface(x, y))
+            } else {
+                "in the air".to_owned()
+            };
+            self.urgent_pline(&format!("You wobble unsteadily {spot}."));
+        } else {
+            self.pline("You float slightly lower.");
+        }
+        self.stop_occupation();
+    }
+
+    /// Whether the hero is eating a corpse that resistance `prop` makes
+    /// safe.
+    /// C: eat.c:eating_dangerous_corpse()
+    fn eating_dangerous_corpse(&self, prop: u8) -> bool {
+        use crate::allmain::OccFn;
+        use crate::tables::ids::*;
+        let eating = matches!(&self.ml.occupation, Some(o) if o.func == OccFn::Eat);
+        let Some(food) = self.context.victual.piece.filter(|_| eating) else {
+            return false;
+        };
+        let o = self.objs.get(food);
+        if o.otyp != CORPSE || o.corpsenm < 0 || !(self.carried(food) || self.obj_here(food)) {
+            return false;
+        }
+        let pd = &self.monsters[o.corpsenm as usize];
+        (prop == ACID_RES && pd.acidic()) || (prop == STONE_RES && pd.flesh_petrifies())
     }
 
     /// Runs the timers that are due, earliest first.

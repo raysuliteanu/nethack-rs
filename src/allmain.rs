@@ -399,7 +399,9 @@ impl Game {
 
         // Once-per-turn things.
         self.l_nhcore_call(crate::lua::nhcore::NHCORE_MOVELOOP_TURN);
-        assert!(!self.glib(), "glibr() is Phase 7.4");
+        if self.glib() {
+            self.glibr();
+        }
         self.nh_timeout();
         self.run_regions();
         if self.hero.ublesscnt != 0 {
@@ -637,7 +639,7 @@ impl Game {
     pub fn stop_occupation(&mut self) {
         if self.ml.occupation.is_some() {
             if !self.maybe_finished_meal(true) {
-                let txt = self.ml.occtxt.unwrap_or_default();
+                let txt = self.ml.occtxt.clone().unwrap_or_default();
                 self.you(&format!("stop {txt}."));
             }
             self.ml.occupation = None;
@@ -657,6 +659,8 @@ impl Game {
             OccFn::Search => self.dosearch(),
             OccFn::Wait => self.donull(),
             OccFn::Engrave => self.engrave(),
+            OccFn::Eat => self.eatfood(),
+            OccFn::OpenTin => self.opentin(),
             OccFn::TakeOff => self.take_off(),
         };
         if !occupation.timed {
@@ -722,6 +726,10 @@ pub enum OccFn {
     Search,
     /// C `take_off()`.
     TakeOff,
+    /// C `eatfood()`.
+    Eat,
+    /// C `opentin()`.
+    OpenTin,
     /// C `engrave()`.
     Engrave,
     /// C `donull()`.
@@ -734,6 +742,10 @@ pub enum OccFn {
 pub enum AfterMove {
     /// C `Armor_on()` and the like.
     ArmorOn(crate::do_wear::ArmorSlot),
+    /// C `Hear_again()`.
+    HearAgain,
+    /// C `unfaint()`.
+    Unfaint,
     /// C `Armor_off()` and the like.
     ArmorOff(crate::do_wear::ArmorSlot),
 }
@@ -744,7 +756,7 @@ pub enum AfterMove {
 pub struct LoopState {
     /// C `go.occupation`, `go.occtxt`, `go.occtime`.
     pub occupation: Option<Occupation>,
-    pub occtxt: Option<&'static str>,
+    pub occtxt: Option<String>,
     pub occtime: i32,
     /// C `gm.multi_reason`: why the hero cannot move.
     pub multi_reason: Option<String>,
@@ -809,6 +821,12 @@ pub struct LoopState {
     pub item_action: bool,
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
+    /// C `eat.c`'s `getobj_else` static.
+    pub getobj_else: bool,
+    /// C `maybe_cannibal()`'s `ate_brains` static.
+    pub ate_brains: i64,
+    /// C `svk.killer.next`: what delayed deaths are from, by property.
+    pub delayed_killers: Vec<(u8, String)>,
     /// C `ga.A_first_hint`.
     pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.

@@ -346,6 +346,8 @@ impl Oracle {
         u.xray_range = hero.xray_range;
         u.unblind_telepat_range = hero.unblind_telepat_range;
         u.set_uhandedness(hero.uhandedness.into());
+        u.set_usick_type(hero.usick_type);
+        u.set_uedibility(u32::from(hero.uedibility));
         u.uhitinc = hero.uhitinc;
         u.udaminc = hero.udaminc;
         u.uspellprot = hero.uspellprot;
@@ -488,6 +490,8 @@ impl Oracle {
             xray_range: u.xray_range,
             unblind_telepat_range: u.unblind_telepat_range,
             uhandedness: u.uhandedness() as u8,
+            usick_type: u.usick_type(),
+            uedibility: u.uedibility() != 0,
             uhitinc: u.uhitinc,
             udaminc: u.udaminc,
             uspellprot: u.uspellprot,

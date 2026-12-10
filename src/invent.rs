@@ -1601,7 +1601,7 @@ impl Game {
 }
 
 /// C `PLNMSG_ONE_ITEM_HERE`.
-const PLNMSG_ONE_ITEM_HERE: i32 = 1;
+pub const PLNMSG_ONE_ITEM_HERE: i32 = 1;
 
 /// How suitable `getobj()`'s callback finds an object; the original C
 /// type is `enum getobj_callback_returns`.
@@ -1973,6 +1973,18 @@ impl Game {
         } else {
             self.useupall(obj);
         }
+    }
+
+    /// Uses up `numused` of floor object `obj`. C charges for a shop's
+    /// goods (Phase 8.6).
+    /// C: invent.c:useupf()
+    pub fn useupf(&mut self, obj: ObjectId, numused: i64) {
+        let obj = if self.objs.get(obj).quan > numused {
+            self.splitobj(obj, numused)
+        } else {
+            obj
+        };
+        self.delobj(obj);
     }
 
     /// Adds free `obj` to the inventory, or drops it, saying `drop_msg`,

@@ -1983,7 +1983,7 @@ impl Game {
     }
 
     /// The first object of type `otyp` at (`x`, `y`).
-    fn sobj_at_id(&self, otyp: i16, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn sobj_at_id(&self, otyp: i16, x: i16, y: i16) -> Option<ObjectId> {
         let mut o = self.vobj_at(x, y);
         while let Some(id) = o {
             let obj = self.objs.get(id);

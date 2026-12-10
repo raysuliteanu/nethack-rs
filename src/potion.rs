@@ -207,6 +207,118 @@ impl Game {
         }
     }
 
+    /// Remembers that delayed death `prop` would be from `name`.
+    /// C: end.c:delayed_killer()
+    pub fn delayed_killer(&mut self, prop: u8, name: &str) {
+        self.dealloc_killer(prop);
+        self.ml.delayed_killers.push((prop, name.to_owned()));
+    }
+
+    /// Forgets the killer of delayed death `prop`.
+    /// C: end.c:dealloc_killer()
+    pub fn dealloc_killer(&mut self, prop: u8) {
+        self.ml.delayed_killers.retain(|k| k.0 != prop);
+    }
+
+    /// Makes the hero sick from `cause` for `xtime` turns, or 0 to cure
+    /// sickness of kind `kind` (C `SICK_*`).
+    /// C: potion.c:make_sick()
+    pub fn make_sick(&mut self, xtime: i64, cause: Option<&str>, talk: bool, kind: u32) {
+        let old = self.hero.uprops[SICK].intrinsic;
+        if xtime > 0 {
+            if self.has_prop(SICK_RES) {
+                return;
+            }
+            if old == 0 {
+                self.you_feel("deathly sick.");
+            } else if talk {
+                let how = if xtime <= old / 2 { "much" } else { "even" };
+                self.you_feel(&format!("{how} worse."));
+            }
+            self.set_itimeout(SICK, xtime);
+            self.hero.usick_type |= kind;
+            self.disp.botl = true;
+        } else if old != 0 && kind & self.hero.usick_type != 0 {
+            self.hero.usick_type &= !kind;
+            if self.hero.usick_type != 0 {
+                if talk {
+                    self.you_feel("somewhat better.");
+                }
+                self.set_itimeout(SICK, old * 2);
+            } else {
+                if talk {
+                    self.you_feel("cured.  What a relief!");
+                }
+                self.hero.uprops[SICK].intrinsic = 0;
+            }
+            self.disp.botl = true;
+        }
+        let known = self.ml.delayed_killers.iter().any(|k| k.0 == SICK);
+        if self.hero.uprops[SICK].intrinsic != 0 {
+            self.exercise(A_CON, false);
+            if xtime != 0 || old == 0 || !known {
+                self.delayed_killer(SICK, cause.unwrap_or_default());
+            }
+        } else {
+            self.dealloc_killer(SICK);
+        }
+    }
+
+    /// Makes the hero vomit in `xtime` turns, or 0 to stop it.
+    /// C: potion.c:make_vomiting()
+    pub fn make_vomiting(&mut self, xtime: i64, talk: bool) {
+        let old = self.hero.uprops[VOMITING].intrinsic;
+        let talk = talk && !self.unaware();
+        self.set_itimeout(VOMITING, xtime);
+        self.disp.botl = true;
+        if xtime == 0 && old != 0 && talk {
+            self.you_feel("much less nauseated now.");
+        }
+    }
+
+    /// Stops the hero turning to stone (`xtime` 0), saying `msg`.
+    /// Starting to is Phase 8.
+    /// C: potion.c:make_stoned()
+    pub fn make_stoned(&mut self, xtime: i64, msg: Option<&str>) {
+        let old = self.hero.uprops[STONED].intrinsic;
+        self.set_itimeout(STONED, xtime);
+        if (xtime != 0) != (old != 0) {
+            self.disp.botl = true;
+            if let Some(msg) = msg {
+                self.pline(msg);
+            }
+        }
+        if self.hero.uprops[STONED].intrinsic == 0 {
+            self.dealloc_killer(STONED);
+        }
+    }
+
+    /// A random monster's name, for a hallucinating hero.
+    /// C: do_name.c:rndmonnam()
+    /// C: do_name.c:bogusmon()
+    pub fn rndmonnam(&mut self) -> String {
+        const BOGUSMONSIZE: i32 = 100;
+        let name = loop {
+            let name = self
+                .rng
+                .rn2_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
+                + i32::from(LOW_PM);
+            if name >= i32::from(SPECIAL_PM) {
+                break name;
+            }
+            let pd = &self.monsters[name as usize];
+            if !pd.type_is_pname() && pd.geno & G_NOGEN == 0 {
+                break name;
+            }
+        };
+        if name >= i32::from(SPECIAL_PM) {
+            panic!("bogusmon() is Phase 8");
+        }
+        let gender = self.rng.rn2_on_display_rng(2) as usize;
+        let names = &self.monsters[name as usize].names;
+        names[gender].or(names[2]).expect("a name").to_owned()
+    }
+
     /// C: potion.c:self_invis_message()
     pub fn self_invis_message(&mut self) {
         let wow = if self.hallucination() {

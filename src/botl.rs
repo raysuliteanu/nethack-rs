@@ -105,6 +105,7 @@ const BL_BLIND: usize = 1;
 const BL_CONF: usize = 3;
 const BL_DEAF: usize = 4;
 const BL_FLY: usize = 6;
+const BL_FOODPOIS: usize = 7;
 const BL_GLOWHANDS: usize = 8;
 const BL_GRAB: usize = 9;
 const BL_HALLU: usize = 10;
@@ -117,6 +118,7 @@ const BL_STONE: usize = 20;
 const BL_STRNGL: usize = 21;
 const BL_STUN: usize = 22;
 const BL_SUBMERGED: usize = 23;
+const BL_TERMILL: usize = 24;
 const BL_TETHERED: usize = 25;
 const BL_TRAPPED: usize = 26;
 const BL_HOLDING: usize = 29;
@@ -126,10 +128,22 @@ const CONDITION_COUNT: usize = 30;
 const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
     let mut e = [false; CONDITION_COUNT];
     let opt_out = [
-        BL_BLIND, BL_CONF, BL_DEAF, 5, /* elf_iron */
-        BL_FLY, 7, /* foodpois */
-        BL_GRAB, BL_HALLU, BL_INLAVA, BL_LEV, BL_RIDE, BL_SLIME, BL_STONE, BL_STRNGL, BL_STUN,
-        24, /* termill */
+        BL_BLIND,
+        BL_CONF,
+        BL_DEAF,
+        5, /* elf_iron */
+        BL_FLY,
+        BL_FOODPOIS,
+        BL_GRAB,
+        BL_HALLU,
+        BL_INLAVA,
+        BL_LEV,
+        BL_RIDE,
+        BL_SLIME,
+        BL_STONE,
+        BL_STRNGL,
+        BL_STUN,
+        BL_TERMILL,
     ];
     let mut i = 0;
     while i < opt_out.len() {
@@ -380,7 +394,6 @@ impl Game {
             let q = self.hero.uprops[p];
             q.intrinsic != 0 || q.extrinsic != 0
         };
-        assert!(!prop(SICK), "the sickness conditions are not ported yet");
         let mut tests = [false; CONDITION_COUNT];
         if self.hero.utrap != 0 {
             const TT_LAVA: u32 = 3;
@@ -410,6 +423,11 @@ impl Game {
                     tests[BL_HELD] = !tests[BL_GRAB];
                 }
             }
+        }
+        if prop(SICK) {
+            use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+            tests[BL_FOODPOIS] = self.hero.usick_type & SICK_VOMITABLE != 0;
+            tests[BL_TERMILL] = self.hero.usick_type & SICK_NONVOMITABLE != 0;
         }
         tests[BL_BLIND] = self.blind();
         tests[BL_CONF] = prop(CONFUSION);

@@ -337,7 +337,10 @@ impl Game {
         }
         // C reports 50 cookies with impossible(); outside level creation it
         // exercises wisdom.
-        assert!(count >= 50 || self.in_mklev, "exercise() is not ported yet");
+        if count < 50 && !self.in_mklev {
+            const A_WIS: usize = 2;
+            self.exercise(A_WIS, adjtruth > 0);
+        }
         if !exclude_cookie && let Some(stripped) = rumor.strip_prefix(COOKIE_MARKER) {
             rumor = stripped.to_owned();
         }

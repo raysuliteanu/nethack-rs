@@ -4,8 +4,9 @@
 use crate::allmain::{AfterMove, OccFn};
 use crate::cmd::{CmdqEntry, ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
+use crate::iactions::plural;
 use crate::invent::{Chosen, GetobjOk};
-use crate::objnam::an;
+use crate::objnam::{FINGER, HAND, an};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjlistFlags};
 use crate::tables::ids::*;
 use crate::windows::PICK_ANY;
@@ -893,6 +894,184 @@ impl Game {
             }
             _ => {}
         }
+    }
+
+    /// What slips from the hero's slippery hands.
+    /// C: do_wear.c:glibr()
+    pub fn glibr(&mut self) {
+        // `welded_hand` is the one a welded weapon is really in.
+        let slips = |g: &mut Game, ring: Option<ObjectId>, welded_hand: bool| {
+            ring.filter(|&r| {
+                !g.objs.get(r).cursed
+                    && g.uworn
+                        .uwep
+                        .is_none_or(|w| !(g.welded(w) && welded_hand) || !g.bimanual(w))
+            })
+        };
+        let righty = self.urighty();
+        let left = slips(self, self.uworn.uleft, !righty);
+        let right = slips(self, self.uworn.uright, righty);
+        let mut also = "";
+        let nolimbs = self.monsters[self.hero.umonnum as usize].nolimbs();
+        if self.uworn.uarmg.is_none() && (left.is_some() || right.is_some()) && !nolimbs {
+            let msg = if left.is_some() && right.is_some() {
+                let fingers = self.fingers_or_gloves(false);
+                format!("rings slip off your {fingers}.")
+            } else {
+                format!("ring slips off your {}.", self.body_part(FINGER))
+            };
+            self.your(&msg);
+            also = "also ";
+            for ring in [left, right].into_iter().flatten() {
+                self.ring_off(ring, false);
+                self.dropx(ring);
+                self.ml.canned_queue.clear();
+            }
+        }
+        let hand = self.body_part(HAND);
+        let off_hand = if self.urighty() { "left " } else { "right " };
+        let main_hand = if self.urighty() { "right " } else { "left " };
+        let mut otherwep = None;
+        let wastwoweap = self.hero.twoweap && self.uworn.uswapwep.is_some();
+        if let Some(obj) = self.uworn.uswapwep.filter(|_| wastwoweap) {
+            let mut what = self.slipping_name(obj);
+            if self.objs.get(obj).quan > 1 {
+                what = plural(&what);
+            }
+            let slip = self.otense(obj, "slip");
+            self.your(&format!("{what} {also}{slip} from your {off_hand}{hand}."));
+            also = "also ";
+            otherwep = Some(what);
+            self.setuswapwep(None);
+            self.hero.twoweap = false;
+            self.ml.canned_queue.clear();
+            if self.canletgo(obj, "") {
+                self.dropx(obj);
+            }
+        }
+        let Some(obj) = self.uworn.uwep else { return };
+        if self.objs.get(obj).otyp == AKLYS || self.welded(obj) {
+            return;
+        }
+        let mut what = self.slipping_name(obj);
+        let other = if otherwep
+            .is_some_and(|o| crate::objnam::makesingular(o.as_bytes()) == what.as_bytes())
+        {
+            "other "
+        } else {
+            ""
+        };
+        let quan = self.objs.get(obj).quan;
+        if quan > 1 {
+            if what == "food" {
+                self.objs.get_mut(obj).quan = 1;
+            } else {
+                what = plural(&what);
+            }
+        }
+        let hand = if self.bimanual(obj) {
+            plural(hand)
+        } else if wastwoweap {
+            format!("{main_hand}{hand}")
+        } else {
+            hand.to_owned()
+        };
+        let whose = if what.starts_with("corpse") {
+            "The"
+        } else {
+            "Your"
+        };
+        let slip = self.otense(obj, "slip");
+        self.pline(&format!(
+            "{whose} {other}{what} {also}{slip} from your {hand}."
+        ));
+        self.objs.get_mut(obj).quan = quan;
+        self.setuwep(None);
+        self.ml.canned_queue.clear();
+        if self.canletgo(obj, "") {
+            self.dropx(obj);
+        }
+    }
+
+    /// The kind of thing `obj` is, as it slips away.
+    /// C: do_wear.c:glibr()
+    fn slipping_name(&self, obj: ObjectId) -> String {
+        if self.is_sword(obj) {
+            "sword".to_owned()
+        } else {
+            self.weapon_descr(obj)
+        }
+    }
+
+    /// The kind of weapon `obj` is, or else the kind of thing.
+    /// C: weapon.c:weapon_descr()
+    pub fn weapon_descr(&self, obj: ObjectId) -> String {
+        // C `skill_names_indices[]`, as far as weapons go, and
+        // `odd_skill_names[]` (the Errs).
+        const SKILL_NAMES: [Result<i16, &str>; 28] = [
+            Err("no skill"),
+            Ok(DAGGER),
+            Ok(KNIFE),
+            Ok(AXE),
+            Ok(PICK_AXE),
+            Ok(SHORT_SWORD),
+            Ok(BROADSWORD),
+            Ok(LONG_SWORD),
+            Ok(TWO_HANDED_SWORD),
+            Err("saber"),
+            Ok(CLUB),
+            Ok(MACE),
+            Ok(MORNING_STAR),
+            Ok(FLAIL),
+            Err("hammer"),
+            Ok(QUARTERSTAFF),
+            Err("polearms"),
+            Ok(SPEAR),
+            Ok(TRIDENT),
+            Ok(LANCE),
+            Ok(BOW),
+            Ok(SLING),
+            Ok(CROSSBOW),
+            Ok(DART),
+            Ok(SHURIKEN),
+            Ok(BOOMERANG),
+            Err("whip"),
+            Ok(UNICORN_HORN),
+        ];
+        let o = self.objs.get(obj);
+        let obj_name = |otyp: i16| self.objects.classes[otyp as usize].name.unwrap_or_default();
+        let class_name = crate::tables::DEF_OC_SYMS[o.oclass as usize]
+            .name
+            .unwrap_or_default();
+        let skill = self.weapon_type(Some(obj));
+        let ammo = self.is_ammo(obj);
+        let descr = match skill {
+            P_NONE
+                if matches!(
+                    o.otyp,
+                    CORPSE | TIN | EGG | STATUE | BOULDER | TOWEL | TIN_OPENER
+                ) =>
+            {
+                obj_name(o.otyp)
+            }
+            P_NONE if o.globby => "glob",
+            P_NONE => class_name,
+            P_SLING if ammo => {
+                if matches!(o.otyp, ROCK | LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
+                    "stone"
+                } else if o.oclass == GEM_CLASS {
+                    "gem"
+                } else {
+                    class_name
+                }
+            }
+            P_BOW if ammo => "arrow",
+            P_CROSSBOW if ammo => "bolt",
+            P_FLAIL if o.otyp == GRAPPLING_HOOK => "hook",
+            P_PICK_AXE if o.otyp == DWARVISH_MATTOCK => "mattock",
+            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, obj_name),
+        };
+        String::from_utf8_lossy(&crate::objnam::makesingular(descr.as_bytes())).into_owned()
     }
 
     /// Takes off ring `obj`.

@@ -180,6 +180,10 @@ pub struct Hero {
     pub utotype: i32,
     /// C `u.uinvault`: turns spent in a vault.
     pub uinvault: i32,
+    /// C `u.usick_type`: `SICK_*` bits.
+    pub usick_type: u32,
+    /// C `u.uedibility`: blessed food detection smells out bad food.
+    pub uedibility: bool,
     /// C `u.ucreamed`: turns of cream pie on the face.
     pub ucreamed: u32,
     /// C `u.usptime`, `u.uspmtime`: turns until the protection spell

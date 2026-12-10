@@ -160,7 +160,7 @@ impl Game {
     /// Gives `obj`, just split off a stack, its own inventory letter.
     /// C: wield.c:finish_splitting()
     /// C: invent.c:addinv_nomerge()
-    fn finish_splitting(&mut self, obj: ObjectId) {
+    pub(crate) fn finish_splitting(&mut self, obj: ObjectId) {
         self.freeinv(obj);
         let save = std::mem::replace(&mut self.objs.get_mut(obj).nomerge, true);
         self.addinv(obj);

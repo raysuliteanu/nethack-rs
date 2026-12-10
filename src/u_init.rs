@@ -1693,7 +1693,7 @@ impl Game {
 
     /// Which way the hero's luck stones go: -1, 0 or 1.
     /// C: attrib.c:stone_luck()
-    fn stone_luck(&self, include_uncursed: bool) -> i64 {
+    pub(crate) fn stone_luck(&self, include_uncursed: bool) -> i64 {
         let mut bonchance = 0;
         for obj in self.objs.nobj_chain(self.invent) {
             if self.confers_luck(obj) {
@@ -2167,7 +2167,7 @@ impl Game {
 
     /// The skill object `obj` is used with.
     /// C: weapon.c:weapon_type()
-    fn weapon_type(&self, obj: Option<ObjectId>) -> i8 {
+    pub(crate) fn weapon_type(&self, obj: Option<ObjectId>) -> i8 {
         let Some(obj) = obj else {
             return P_BARE_HANDED_COMBAT;
         };

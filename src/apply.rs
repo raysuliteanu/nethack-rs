@@ -91,6 +91,7 @@ impl Game {
                 self.use_lamp(obj);
                 ECMD_TIME
             }
+            TIN_OPENER => self.use_tin_opener(obj),
             LARGE_BOX | CHEST | ICE_BOX | SACK | BAG_OF_HOLDING | OILSKIN_SACK => {
                 self.use_container(obj, true, false)
             }
@@ -146,7 +147,10 @@ impl Game {
         }
         if o.cursed && self.rng.rn2(2) == 0 {
             if otyp != BRASS_LANTERN && lamp.is_some() && self.rng.rn2(3) == 0 {
-                panic!("a lamp spilling (make_glib()) is Phase 7.4.2");
+                let what = self.fingers_or_gloves(true);
+                self.pline_the(&format!("lamp spills and covers your {what} with oil."));
+                let n = self.itimeout_of(GLIB) + i64::from(self.rng.d(2, 10));
+                self.make_glib(n);
             } else if self.blind() {
                 self.pline("Nothing seems to happen.");
             } else {

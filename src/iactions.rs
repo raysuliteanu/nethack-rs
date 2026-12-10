@@ -17,7 +17,7 @@ use crate::windows::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_O
 /// item_action_actions`.
 type Keys = (Vec<&'static str>, Vec<u8>);
 
-fn plural(s: &str) -> String {
+pub(crate) fn plural(s: &str) -> String {
     String::from_utf8_lossy(&makeplural(s.as_bytes())).into_owned()
 }
 

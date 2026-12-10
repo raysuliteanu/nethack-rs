@@ -166,7 +166,7 @@ fn role_abil(r: i16) -> &'static [Innate] {
 
 impl Game {
     /// C `ATTRMAX(x)`.
-    fn attrmax(&self, ndx: usize) -> i32 {
+    pub(crate) fn attrmax(&self, ndx: usize) -> i32 {
         assert!(
             ndx != A_STR || self.hero.umonnum == self.hero.umonster,
             "uasmon_maxStr() for a polymorphed hero is not ported yet"
@@ -175,7 +175,7 @@ impl Game {
     }
 
     /// C `ATTRMIN(x)`.
-    fn attrmin(&self, ndx: usize) -> i32 {
+    pub(crate) fn attrmin(&self, ndx: usize) -> i32 {
         i32::from(self.urace.attrmin[ndx])
     }
 
@@ -588,7 +588,7 @@ pub fn newuexp(lev: i32) -> i64 {
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
     /// C `Hfoo || Efoo`: the hero has property `p` from any source.
-    fn has_prop(&self, p: u8) -> bool {
+    pub(crate) fn has_prop(&self, p: u8) -> bool {
         let prop = self.hero.uprops[p];
         prop.intrinsic != 0 || prop.extrinsic != 0
     }
@@ -932,11 +932,17 @@ impl Game {
         }
     }
 
+    /// The hero gains a level; `incr` if by experience.
+    /// C: exper.c:pluslvl()
+    pub fn pluslvl(&mut self, _incr: bool) {
+        panic!("pluslvl() is Phase 7.5");
+    }
+
     /// Gains a level if the experience is enough.
     /// C: exper.c:newexplevel()
     pub fn newexplevel(&mut self) {
         if (self.hero.ulevel as usize) < MAXULEV && self.hero.uexp >= newuexp(self.hero.ulevel) {
-            panic!("pluslvl() is Phase 7.5");
+            self.pluslvl(true);
         }
     }
 }
