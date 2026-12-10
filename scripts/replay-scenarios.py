@@ -209,6 +209,11 @@ MESSAGES = {
     "boulder-in-way": r"There is a boulder in your way",
     "no-leverage": r"enough leverage to push",
     "hero-fell": r"You fall down the stairs",
+    "exercised": r"You feel (tough|wise|strong|agile)!",
+    "abused": r"You feel (fragile|foolish|weak|clumsy)!",
+    "exercise-told": r"You must have been|You haven't been",
+    "gas-breathed": r"You cough",
+    "hunger": r"beginning to feel (hungry|weak)",
     "objects-seen": r"You see here|Things that are here",
 }
 

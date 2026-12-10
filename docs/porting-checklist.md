@@ -136,7 +136,7 @@ the linked phase before starting an item.
 ## [Phase 7: The move loop and the hero's actions](porting-plan.md#phase-7-the-move-loop-and-the-heros-actions)
 
 - [x] 7.1 Loop and movement (`allmain.c`, `cmd.c`, `hack.c`, `do.c`)
-- [ ] 7.2 Time (`timeout.c`, `light.c`, `region.c`, `track.c`) (in progress: main)
+- [x] 7.2 Time (`timeout.c`, `light.c`, `region.c`, `track.c`)
 - [x] 7.3 Inventory and objects (`invent.c`, `pickup.c`, `do_name.c`, `engrave.c`)
 - [x] 7.4 Using items
   - [x] 7.4.1 `do_wear.c`, `wield.c`, `worn.c`
@@ -144,7 +144,7 @@ the linked phase before starting an item.
   - [x] 7.4.3 `read.c`, `write.c`, `spell.c`
   - [x] 7.4.4 `zap.c` (hero side)
   - [x] 7.4.5 `apply.c`, `weapon.c`
-- [ ] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
+- [x] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
 - [ ] 7.exit Monster-free replay scenarios pass for each milestone
 
 ## [Phase 8: Monsters and combat](porting-plan.md#phase-8-monsters-and-combat)

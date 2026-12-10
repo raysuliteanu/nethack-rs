@@ -518,6 +518,16 @@ has the item within reach: the grappling hook, the horn of plenty, unicorn
 horns, royal jelly, the candelabrum, setting land mines and bear traps, and
 tinning a corpse. Wishing (Phase 9.5) reaches them: item 9.6.
 
+What 7.2 leaves to later items: eggs hatching, zombies rising, and what
+monsters do with light, regions and the hero's track (8); globs and melting
+ice (9.1); and turning to stone or slime (10.6). Replays do not reach
+figurines coming to life or corpses rotting while carried.
+
+What 7.5 leaves to later items: poison (`poisoned()`, 9.1 for traps and 8 for
+monsters), experience for kills (8.3), attributes changed by polymorph (9.3)
+and where intrinsics come from (9.4). Replays do not reach losing a level or
+passing out from exertion: the hero is too healthy without monsters.
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`
