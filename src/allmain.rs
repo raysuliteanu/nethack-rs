@@ -1,8 +1,4 @@
-//! The start of play (`allmain.c`): the end of a new game, the move loop's
-//! preamble and the first pass of the move loop up to the hero's first
-//! command. The display calls C makes along the way (`docrt()`,
-//! `flush_screen()`, `bot()`) and its messages are Phase 5.5.4 to 5.5.6;
-//! the rest of the move loop is Phase 7.1.
+//! The start of play and the move loop (`allmain.c`).
 
 use std::path::Path;
 
@@ -145,6 +141,8 @@ impl Game {
     /// C: allmain.c:moveloop_preamble()
     pub fn moveloop_preamble(&mut self, resuming: bool) {
         assert!(!resuming, "restoring a game is Phase 10");
+        // C starts `hero_seq` at this too, for turn 1.
+        self.ml.hero_seq = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
         self.flags.moonphase = phase_of_the_moon(&now) as u32;
         assert!(
@@ -665,6 +663,8 @@ impl Game {
             OccFn::OpenTin => self.opentin(),
             OccFn::Learn => self.learn(),
             OccFn::TakeOff => self.take_off(),
+            OccFn::SetTrap => self.set_trap(),
+            OccFn::WipeOff => self.wipeoff(),
         };
         if !occupation.timed {
             return res;
@@ -739,6 +739,10 @@ pub enum OccFn {
     Engrave,
     /// C `donull()`.
     Wait,
+    /// C `set_trap()`.
+    SetTrap,
+    /// C `wipeoff()`.
+    WipeOff,
 }
 
 /// What the hero does when a helpless spell ends; C keeps a function
@@ -826,6 +830,12 @@ pub struct LoopState {
     pub item_action: bool,
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
+    /// C `gt.trapinfo`: the trap the hero is setting.
+    pub trapinfo: crate::apply::TrapInfo,
+    /// C `gj.jumping_is_magic`.
+    pub jumping_is_magic: i32,
+    /// C `gp.polearm_range_min`, `gp.polearm_range_max`.
+    pub polearm_range: (i32, i32),
     /// C `gc.current_wand`: what the hero is zapping.
     pub current_wand: Option<crate::game::ObjectId>,
     /// C `go.obj_zapped`: polymorphing has destroyed something.

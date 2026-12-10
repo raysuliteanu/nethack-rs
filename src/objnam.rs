@@ -3143,10 +3143,16 @@ impl Game {
                     || o.otyp == WAX_CANDLE
                 {
                     if o.otyp == TALLOW_CANDLE || o.otyp == WAX_CANDLE {
-                        assert!(!o.lamplit, "lit candles in names are not ported yet");
                         let full_burn_time =
                             20 * i64::from(self.objects.classes[o.otyp as usize].cost);
-                        if o.age < full_burn_time {
+                        // While it is lit its timer has the rest.
+                        let mut turns_left = o.age;
+                        if o.lamplit {
+                            use crate::timeout::{BURN_OBJECT, TimerArg};
+                            turns_left +=
+                                self.peek_timer(BURN_OBJECT, TimerArg::Object(obj)) - self.moves;
+                        }
+                        if turns_left < full_burn_time {
                             prefix.push_str("partly used ");
                         }
                     }
@@ -3229,7 +3235,7 @@ impl Game {
         );
 
         // C `gm.mrg_to_wielded` is set only while merging into the
-        // wielded stack (Phase 7.3).
+        // wielded stack (Phase 9.2).
         if o.owornmask & W_WEP != 0 {
             let twoweap_primary = Some(obj) == self.uworn.uwep && self.hero.twoweap;
             let tethered = o.otyp == AKLYS;
@@ -3807,7 +3813,7 @@ impl Game {
             );
             assert!(
                 o.where_ != crate::obj::OBJ_MINVENT,
-                "monsters' ownership (mon_nam()) is Phase 7.3"
+                "monsters' ownership (mon_nam()) is Phase 8"
             );
             // C `the_your[carried(obj)]`
             if o.where_ == crate::obj::OBJ_INVENT {
@@ -4226,3 +4232,4 @@ pub const FOOT: usize = 5;
 pub const HAND: usize = 6;
 pub const NECK: usize = 11;
 pub const LUNG: usize = 16;
+pub const NOSE: usize = 17;

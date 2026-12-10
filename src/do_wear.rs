@@ -625,12 +625,16 @@ impl Game {
         let otyp = self.objs.get(obj).otyp;
         match otyp {
             AMULET_OF_MAGICAL_BREATHING => {
-                // C: region_danger(), in poison gas (Phase 7.5).
-                assert!(
-                    self.visible_region_at(self.hero.position.x, self.hero.position.y)
-                        .is_none(),
-                    "breathing in gas is Phase 7.5"
-                );
+                // Whether the hero was in danger with it off.
+                self.hero.uprops[MAGICAL_BREATHING].extrinsic &= !W_AMUL;
+                let danger = self.region_danger();
+                self.hero.uprops[MAGICAL_BREATHING].extrinsic |= W_AMUL;
+                if danger {
+                    self.makeknown(otyp);
+                    self.on_msg(obj);
+                    on_msg_done = true;
+                    self.you("are no longer bothered by the poison gas.");
+                }
             }
             AMULET_OF_UNCHANGING => {
                 assert!(
@@ -722,13 +726,11 @@ impl Game {
         match otyp {
             AMULET_OF_ESP => self.see_monsters(),
             AMULET_OF_MAGICAL_BREATHING => {
-                assert!(
-                    !self.hero.uinwater
-                        && self
-                            .visible_region_at(self.hero.position.x, self.hero.position.y)
-                            .is_none(),
-                    "drowning and breathing gas are Phases 9.1 and 7.5"
-                );
+                assert!(!self.hero.uinwater, "drowning is Phase 9.1");
+                if self.region_danger() {
+                    self.you("are breathing poison gas!");
+                    mkn = true;
+                }
             }
             AMULET_OF_STRANGULATION => {
                 if self.hero.uprops[STRANGLED].intrinsic != 0 {
@@ -1145,7 +1147,7 @@ impl Game {
 
     /// Puts on eyewear `obj`.
     /// C: do_wear.c:Blindf_on()
-    fn blindf_on(&mut self, obj: ObjectId) {
+    pub(crate) fn blindf_on(&mut self, obj: ObjectId) {
         let already_blind = self.blind();
         self.remove_worn_item(obj);
         self.setworn(Some(obj), W_TOOL);
@@ -1448,7 +1450,7 @@ impl Game {
 
     /// Whether worn `obj` is stuck by a curse, saying so.
     /// C: do_wear.c:cursed()
-    fn cursed(&mut self, obj: ObjectId) -> bool {
+    pub(crate) fn cursed(&mut self, obj: ObjectId) -> bool {
         let o = self.objs.get(obj);
         let (bknown, worn, quan, is_cursed) = (o.bknown, o.owornmask, o.quan, o.cursed);
         let stuck = if Some(obj) == self.uworn.uwep {

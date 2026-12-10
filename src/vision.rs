@@ -1450,15 +1450,14 @@ impl Game {
             ls.flags &= !LSF_SHOW;
             match ls.id {
                 crate::light::LightId::Object(obj) => {
-                    if ls.range == 0 {
-                        ls.flags |= LSF_SHOW;
-                    } else if let Some((x, y)) = self.get_obj_location(obj) {
+                    if let Some((x, y)) = self.get_obj_location(obj) {
                         (ls.x, ls.y) = (x, y);
                         ls.flags |= LSF_SHOW;
                     } else {
                         (ls.x, ls.y) = (0, 0);
                     }
                 }
+                crate::light::LightId::Flash => ls.flags |= LSF_SHOW,
                 crate::light::LightId::Monster(mon) => {
                     let m = self.monsts.get(mon);
                     if m.mx > 0 && !m.mburied {

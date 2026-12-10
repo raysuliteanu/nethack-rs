@@ -109,6 +109,20 @@ impl Default for Region {
 }
 
 impl Game {
+    /// Finds which regions the hero is in, after they moved some other
+    /// way than walking.
+    /// C: region.c:update_player_regions()
+    pub fn update_player_regions(&mut self) {
+        let crate::level::Coord { x, y } = self.hero.position;
+        for region in &mut self.level.regions {
+            if !region.attach_2_u && region.contains(x, y) {
+                region.player_flags |= REG_HERO_INSIDE;
+            } else {
+                region.player_flags &= !REG_HERO_INSIDE;
+            }
+        }
+    }
+
     /// Adds `region` to the level, with the monsters inside it.
     ///
     /// A visible one blocks sight.
@@ -163,6 +177,16 @@ impl Game {
             .regions
             .iter()
             .any(|r| r.player_flags & REG_HERO_INSIDE != 0 && r.inside_f == INSIDE_GAS_CLOUD)
+    }
+
+    /// Whether the hero is breathing poison gas.
+    /// C: region.c:region_danger()
+    pub fn region_danger(&self) -> bool {
+        use crate::tables::ids::MAGICAL_BREATHING;
+        // C: nonliving() forms (Phase 9.3).
+        self.is_hero_inside_gas_cloud()
+            && !self.has_prop(MAGICAL_BREATHING)
+            && !self.has_prop(POISON_RES)
     }
 
     /// Makes `cloud` a gas cloud doing `damage` and adds it to the level.

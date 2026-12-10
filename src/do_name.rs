@@ -112,7 +112,7 @@ impl Game {
 
     /// How the hero looks.
     /// C: apply.c:beautiful()
-    fn beautiful(&self) -> &'static str {
+    pub(crate) fn beautiful(&self) -> &'static str {
         const A_CHA: usize = 5;
         assert!(!self.upolyd(), "poly_gender() is Phase 9.3");
         match self.acurr(A_CHA) {
@@ -311,7 +311,7 @@ impl Game {
         }
         self.flush_screen(true);
         let otyp = self.objs.get(obj).otyp;
-        // C asks otherwise of a sink's water (Phase 7.4.2).
+        // C asks otherwise of a sink's water (Phase 9.1).
         let name = self
             .fit_name(obj, "Call :".len(), Game::docall_xname, Game::simpleonames)
             .unwrap_or_else(|| "thing".to_owned());

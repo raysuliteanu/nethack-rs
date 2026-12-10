@@ -146,6 +146,9 @@ item-sweep:
     ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
         --require zapped-self,ray-bounced,ray-missed-hero,ray-hit-hero,item-burned,item-froze,item-shocked,armor-burned,blinded-by-flash,door-locked-by-magic,door-unlocked-by-magic,door-broken-by-magic,hidden-revealed,rock-fell,stone-broke,things-polymorphed,probed,dreaded,direction-help,engraving-vanished,engraved-with-wand \
         oracle/scripts/wands
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
+        --require jumped,jump-refused,photographed,listened,listened-to-dead,hidden-heard,mirrored,whistled,rang-bell,leashed-nobody,towelled,whipped-self,cracked-whip,candle-lit,oil-lit,burning-oil-drunk,rubbed-lamp,stone-rubbed,greased,no-corpse-to-tin,figurine-broke,pied,polearm,pole-missed,bag-bit,book-flipped,coin-flipped,wand-broken,skills-listed,skill-advanced,skill-flagged,boulder-felt,boulder-in-way,no-leverage,hero-fell \
+        oracle/scripts/tools
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

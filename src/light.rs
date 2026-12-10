@@ -15,6 +15,8 @@ pub const LS_MONSTER: i16 = 2;
 pub enum LightId {
     Object(ObjectId),
     Monster(MonsterId),
+    /// A camera's flash (C's null object).
+    Flash,
 }
 
 /// One light source; the original C type is `light_source`.
@@ -70,6 +72,48 @@ impl Game {
 }
 
 impl Game {
+    /// A camera's flash lights (`x`, `y`) a moment. Lit things flying by
+    /// are Phase 9.2.
+    /// C: light.c:show_transient_light()
+    pub fn show_transient_light(&mut self, x: i16, y: i16) {
+        if self
+            .level
+            .cell(crate::level::Coord { x, y })
+            .expect("on the map")
+            .lit
+        {
+            return;
+        }
+        self.lights.insert(
+            0,
+            LightSource {
+                x,
+                y,
+                range: 0,
+                flags: 0,
+                type_: LS_OBJECT,
+                id: LightId::Flash,
+            },
+        );
+        self.vision.full_recalc = true;
+        self.vision_recalc(0);
+        self.flush_screen(false);
+    }
+
+    /// The flashes go out.
+    /// C: light.c:transient_light_cleanup()
+    /// C: light.c:discard_flashes()
+    pub fn transient_light_cleanup(&mut self) {
+        let n = self.lights.len();
+        self.lights.retain(|l| l.id != LightId::Flash);
+        if self.lights.len() != n {
+            self.vision.full_recalc = true;
+        }
+        if self.vision.full_recalc {
+            self.vision_recalc(0);
+        }
+    }
+
     /// Gives stack `dest`, split off lit stack `src`, its own light.
     /// C: light.c:obj_split_light_source()
     pub fn obj_split_light_source(&mut self, src: ObjectId, dest: ObjectId) {

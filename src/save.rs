@@ -23,6 +23,7 @@ impl Game {
         self.lights = lights
             .into_iter()
             .filter(|l| match l.id {
+                crate::light::LightId::Flash => true,
                 crate::light::LightId::Object(o) => !self.obj_is_local(o),
                 crate::light::LightId::Monster(m) => !self.mon_is_local(m),
             })
@@ -171,10 +172,8 @@ impl Game {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
         assert!(self.iflags.purge_monsters == 0, "dmonsfree() is Phase 8.1");
-        assert_eq!(
-            self.level.stasis_until, 0,
-            "wands of stasis are Phase 7.4.4"
-        );
+        // C: save_adjust_levelflags()
+        self.level.stasis_until -= self.moves;
         // Timers and light sources local to the level, in list order.
         let timers = std::mem::take(&mut self.timers);
         let (local, global): (Vec<_>, Vec<_>) =
@@ -183,6 +182,7 @@ impl Game {
         let lights = std::mem::take(&mut self.lights);
         let (local_lights, global_lights): (Vec<_>, Vec<_>) =
             lights.into_iter().partition(|l| match l.id {
+                crate::light::LightId::Flash => false,
                 crate::light::LightId::Object(o) => self.obj_is_local(o),
                 crate::light::LightId::Monster(m) => self.mon_is_local(m),
             });
@@ -257,6 +257,8 @@ impl Game {
             ep.skip_spaces();
             ep.time = moves;
         }
+        // C: rest_adjust_levelflags()
+        self.level.stasis_until += self.moves;
         self.level.damagelist.reverse();
         // C: rest_regions() ages the regions by the time away.
         for region in &mut self.level.regions {

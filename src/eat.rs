@@ -299,6 +299,24 @@ fn eat_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
     }
 }
 
+/// Whether `obj` is a corpse that can be tinned.
+/// C: apply.c:tinnable()
+fn tinnable(game: &Game, obj: ObjectId) -> bool {
+    let o = game.objs.get(obj);
+    o.otyp == CORPSE && o.oeaten == 0 && game.monsters[o.corpsenm as usize].corpse_nutrition != 0
+}
+
+/// C: eat.c:tin_ok()
+fn tin_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        None if game.ml.getobj_else => GetobjOk::ExcludeNoninvent,
+        None => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).oclass != FOOD_CLASS => GetobjOk::Exclude,
+        Some(o) if tinnable(game, o) => GetobjOk::Suggest,
+        Some(_) => GetobjOk::ExcludeSelectable,
+    }
+}
+
 /// C: eat.c:tinopen_ok()
 fn tinopen_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
     match obj {
@@ -2216,10 +2234,11 @@ impl Game {
         self.disp.botl = true;
     }
 
-    /// What to `verb` ("eat"), from the floor or the inventory. C's
-    /// other uses (sacrifice and tinning) come later.
+    /// What to `verb` ("eat" or "tin"), from the floor or the inventory.
+    /// C's other use (sacrifice) is Phase 9.3.
     /// C: eat.c:floorfood()
-    fn floorfood(&mut self, verb: &str) -> Option<ObjectId> {
+    pub fn floorfood(&mut self, verb: &str) -> Option<ObjectId> {
+        let tin = verb == "tin";
         self.ml.getobj_else = false;
         if !self.iflags.menu_requested && self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -2227,7 +2246,12 @@ impl Game {
                 .objs
                 .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
             {
-                if self.objs.get(obj).oclass == COIN_CLASS || !self.is_edible(obj) {
+                let ok = if tin {
+                    tinnable(self, obj)
+                } else {
+                    self.objs.get(obj).oclass != COIN_CLASS && self.is_edible(obj)
+                };
+                if !ok {
                     continue;
                 }
                 let one = self.objs.get(obj).quan == 1;
@@ -2249,9 +2273,14 @@ impl Game {
                 }
             }
         }
-        let chosen = self.getobj(verb, eat_ok, false, false);
+        let ok = if tin { tin_ok } else { eat_ok };
+        let chosen = self.getobj(verb, ok, false, false);
         self.ml.getobj_else = false;
         match chosen {
+            Some(Chosen::Object(obj)) if tin && !tinnable(self, obj) => {
+                self.you_cant("tin that!");
+                None
+            }
             Some(Chosen::Object(obj)) => Some(obj),
             _ => None,
         }

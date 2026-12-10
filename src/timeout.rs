@@ -506,6 +506,15 @@ impl Game {
         assert!(self.level.monlist.is_none(), "waking monsters is Phase 8");
     }
 
+    /// The hero's noise wakes the monsters near (`x`, `y`), which is
+    /// Phase 8.
+    /// C: mon.c:wake_nearto()
+    /// C: mon.c:wake_nearto_core()
+    pub fn wake_nearto(&mut self, x: i16, y: i16) {
+        self.wake_nearby();
+        self.disturb_buried_zombies(x, y);
+    }
+
     /// A fumbling hero trips.
     /// C: timeout.c:slip_or_trip()
     fn slip_or_trip(&mut self) {
@@ -786,6 +795,7 @@ impl Game {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
                 (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
+                (FIG_TRANSFORM, TimerArg::Object(o)) => self.fig_transform(o),
                 (func, _) => panic!("timer function {func} going off is not ported yet"),
             }
         }
@@ -793,6 +803,34 @@ impl Game {
 }
 
 impl Game {
+    /// Figurine `obj` comes to life.
+    /// C: apply.c:fig_transform()
+    fn fig_transform(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        let (carried, mnum) = (
+            matches!(o.where_, crate::obj::OBJ_INVENT | crate::obj::OBJ_MINVENT),
+            o.corpsenm as i16,
+        );
+        let mut spot = self.get_obj_location(obj);
+        if carried && let Some((x, y)) = spot {
+            spot = self.enexto(x, y, mnum).map(|c| (c.x, c.y));
+        }
+        let spot = spot.filter(|&(x, y)| self.figurine_obstacle(obj, x, y).is_none());
+        let Some((x, y)) = spot else {
+            let when = self.rng.rnd(5000);
+            let arg = TimerArg::Object(obj);
+            self.start_timer(when.into(), TIMER_OBJECT, FIG_TRANSFORM, arg);
+            return;
+        };
+        self.make_figurine_familiar(obj, x, y, true);
+        if self.carried(obj) {
+            self.useup(obj);
+        } else {
+            self.obj_extract_self(obj);
+            self.obfree(obj, None);
+        }
+    }
+
     /// An organic object rots away; its contents are buried.
     /// C: dig.c:rot_organic()
     pub fn rot_organic(&mut self, obj: ObjectId) {
@@ -816,12 +854,33 @@ impl Game {
         let on_floor = o.where_ == OBJ_FLOOR;
         let (x, y) = (o.ox, o.oy);
         match o.where_ {
-            OBJ_INVENT => panic!("a corpse rotting in the inventory is Phase 7.4.2"),
+            OBJ_INVENT => {
+                let worn = o.owornmask;
+                if self.flags.verbose {
+                    let wielded = self.uworn.uwep == Some(obj);
+                    let name = self.corpse_xname(obj, None, crate::objnam::CXN_NO_PFX);
+                    let rot = self.otense(obj, "rot");
+                    let (w, end) = if wielded {
+                        ("wielded ", '!')
+                    } else {
+                        ("", '.')
+                    };
+                    self.your(&format!("{w}{name} {rot} away{end}"));
+                }
+                if worn != 0 {
+                    self.remove_worn_item(obj);
+                    self.stop_occupation();
+                }
+            }
             OBJ_MINVENT => assert!(o.owornmask == 0, "setmnotwielded() is Phase 8"),
             OBJ_MIGRATING => self.objs.get_mut(obj).owornmask = 0,
             _ => {}
         }
+        let in_invent = self.objs.get(obj).where_ == OBJ_INVENT;
         self.rot_organic(obj);
+        if in_invent {
+            self.update_inventory();
+        }
         if on_floor {
             // A hiding monster may be exposed.
             assert!(self.m_at(x, y).is_none(), "hiding monsters are Phase 8");

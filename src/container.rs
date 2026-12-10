@@ -287,10 +287,17 @@ impl Game {
             return ECMD_OK;
         }
         self.objs.get_mut(cobj).lknown = true;
-        assert!(
-            self.objs.get(cobj).otyp != BAG_OF_TRICKS,
-            "a bag of tricks' bite is Phase 7.5"
-        );
+        if self.objs.get(cobj).otyp == BAG_OF_TRICKS {
+            let name = self.the_xname(cobj);
+            self.you(&format!("carefully open {name}..."));
+            self.pline("It develops a huge set of teeth and bites you!");
+            let dmg = self.rng.rnd(10);
+            let dmg = self.maybe_half_phys(dmg);
+            self.losehp(dmg, "carnivorous bag");
+            self.makeknown(BAG_OF_TRICKS);
+            self.ml.abort_looting = true;
+            return ECMD_TIME;
+        }
         self.use_container(cobj, false, more_containers)
     }
 
@@ -1332,10 +1339,12 @@ impl Game {
         target: Option<ObjectId>,
         allowempty: bool,
     ) -> TipCheck {
-        assert!(
-            target.is_none_or(|t| self.objs.get(t).otyp != BAG_OF_TRICKS),
-            "bags of tricks are Phase 7.4.5"
-        );
+        if let Some(t) = target
+            && self.objs.get(t).otyp == BAG_OF_TRICKS
+        {
+            self.bagotricks(t, false);
+            return TipCheck::No;
+        }
         let o = self.objs.get(box_);
         let carried = o.where_ == crate::obj::OBJ_INVENT;
         if !o.lknown {
@@ -1346,13 +1355,37 @@ impl Game {
         }
         let o = self.objs.get(box_);
         assert!(!o.otrapped || o.olocked, "trapped containers are Phase 9.1");
-        assert!(
-            o.olocked || (o.otyp != BAG_OF_TRICKS && o.otyp != HORN_OF_PLENTY),
-            "bags of tricks and horns of plenty are Phase 7.4.5"
-        );
+        let otyp = o.otyp;
         if o.olocked {
             let name = upstart_string(self.thesimpleoname(box_));
             self.pline(&format!("{name} is locked."));
+            TipCheck::No
+        } else if matches!(otyp, BAG_OF_TRICKS | HORN_OF_PLENTY) {
+            if let Some(t) = target
+                && self.tipcontainer_checks(t, None, true) != TipCheck::Ok
+            {
+                return TipCheck::No;
+            }
+            let bag = otyp == BAG_OF_TRICKS;
+            let old_spe = self.objs.get(box_).spe;
+            loop {
+                let made = if bag {
+                    self.bagotricks(box_, true)
+                } else {
+                    self.hornoplenty(box_, true, target)
+                };
+                if made == 0 || self.objs.get(box_).spe <= 0 {
+                    break;
+                }
+            }
+            if self.objs.get(box_).spe < old_spe {
+                if bag {
+                    self.pline("Nothing seems to happen.");
+                }
+                let o = self.objs.get_mut(box_);
+                o.spe = 0;
+                o.cknown = true;
+            }
             TipCheck::No
         } else if self.is_schroedingers_box(box_) {
             self.observe_quantum_cat(box_);

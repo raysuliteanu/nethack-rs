@@ -472,6 +472,19 @@ fix-up working.
   objects falling with the hero should not scatter.
 - **Port:** bug-compatible: `Game::obj_delivery()`.
 
+### UB-027: slippery fingers update the status line backwards
+
+- **Where:** `src/potion.c`, `make_glib()`.
+- **Bug:** `disp.botl |= (!Glib ^ !!xtime)` is true when the hero's fingers
+  stay as they were (slippery and slippery still, or neither), and false
+  when they change, because one side is negated and the other is not.
+- **Reproduction:** with the `cond_slippery` status condition on, apply an
+  uncursed can of grease to the hands (`-`).
+- **Symptom:** the condition does not appear until something else redraws
+  the status line, and the line is redrawn for nothing at other times.
+- **Fix:** `!Glib ^ !xtime`.
+- **Port:** bug-compatible: `Game::make_glib()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

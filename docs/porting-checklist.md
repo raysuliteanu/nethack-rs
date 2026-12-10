@@ -138,12 +138,12 @@ the linked phase before starting an item.
 - [x] 7.1 Loop and movement (`allmain.c`, `cmd.c`, `hack.c`, `do.c`)
 - [ ] 7.2 Time (`timeout.c`, `light.c`, `region.c`, `track.c`) (in progress: main)
 - [x] 7.3 Inventory and objects (`invent.c`, `pickup.c`, `do_name.c`, `engrave.c`)
-- [ ] 7.4 Using items
+- [x] 7.4 Using items
   - [x] 7.4.1 `do_wear.c`, `wield.c`, `worn.c`
   - [x] 7.4.2 `eat.c`, `potion.c`
   - [x] 7.4.3 `read.c`, `write.c`, `spell.c`
   - [x] 7.4.4 `zap.c` (hero side)
-  - [ ] 7.4.5 `apply.c`, `weapon.c` (in progress: main)
+  - [x] 7.4.5 `apply.c`, `weapon.c`
 - [ ] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
 - [ ] 7.exit Monster-free replay scenarios pass for each milestone
 
@@ -167,6 +167,8 @@ the linked phase before starting an item.
 - [ ] 9.3 Self and divine: `polyself.c`, `pray.c`, `artifact.c`, `music.c`, `sounds.c`
 - [ ] 9.4 Information: `detect.c`, `pager.c`, `insight.c`, `rumors.c`, `quest.c`, `questpgr.c`
 - [ ] 9.5 Wizard mode: `wizcmds.c`
+- [ ] 9.6 Replays that use wished-for items: what 7.4.5 ported that no
+  level 1 map has
 - [ ] 9.exit Every gameplay file fully covered; replays cover Gehennom, quest and endgame
 
 ## [Phase 10: Persistence and end of game](porting-plan.md#phase-10-persistence-and-end-of-game)

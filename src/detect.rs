@@ -9,6 +9,72 @@ use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::teleport::isok;
 
+/// C `halu_trapnames[]`.
+const HALU_TRAPNAMES: [&str; 62] = [
+    "bottomless pit",
+    "polymorphism trap",
+    "devil teleporter",
+    "falling boulder trap",
+    "anti-anti-magic field",
+    "weeping gas trap",
+    "queasy board",
+    "electrified web",
+    "owlbear trap",
+    "sand mine",
+    "vacillating triangle",
+    "death trap",
+    "disintegration trap",
+    "ice trap",
+    "monochrome trap",
+    "axeblade trap",
+    "pool of boiling oil",
+    "pool of quicksand",
+    "field of caltrops",
+    "buzzsaw trap",
+    "spiked floor",
+    "revolving wall",
+    "uneven floor",
+    "finger trap",
+    "jack-in-a-box",
+    "yellow snow",
+    "booby trap",
+    "rat trap",
+    "poisoned nail",
+    "snare",
+    "whirlpool",
+    "trip wire",
+    "roach motel (tm)",
+    "negative space",
+    "tensor field",
+    "singularity",
+    "imperial fleet",
+    "black hole",
+    "thermal detonator",
+    "event horizon",
+    "entoptic phenomenon",
+    "sweet-smelling gas vent",
+    "phone booth",
+    "exploding runes",
+    "never-ending elevator",
+    "slime pit",
+    "warp zone",
+    "illusory floor",
+    "pile of poo",
+    "honey trap",
+    "tourist trap",
+    "banana peel",
+    "garden rake",
+    "whoopie cushion",
+    "box and stick trap",
+    "fly trap",
+    "legal trap",
+    "pit of snakes",
+    "pollywog trap",
+    "slippery slope",
+    "thirst trap",
+    "suntrap",
+];
+
 impl Game {
     /// C `Luck`: luck with a luckstone's bonus.
     pub fn luck(&self) -> i32 {
@@ -180,10 +246,31 @@ impl Game {
     /// The name of trap type `ttyp`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
     pub fn trapname(&mut self, ttyp: u8, override_: bool) -> String {
-        assert!(
-            !self.hallucination() || override_,
-            "hallucinatory trap names are not ported yet"
-        );
+        let mut ttyp = ttyp;
+        if self.hallucination() && !override_ {
+            let real = TRAPNUM as usize;
+            let total = real + HALU_TRAPNAMES.len();
+            let i = self.rng.rn2_on_display_rng(total as i32 + 1) as usize;
+            if i == total {
+                // Like "tourist trap".
+                let role = if self.rng.rn2(3) != 0 {
+                    let name = &self.urole.name;
+                    name.female
+                        .filter(|_| self.flags.female)
+                        .or(name.male)
+                        .expect("a role name")
+                } else {
+                    self.rank_of(self.hero.ulevel, self.flags.female)
+                };
+                return format!("{role} trap").to_lowercase();
+            }
+            if i >= real {
+                return HALU_TRAPNAMES[i - real].to_owned();
+            }
+            if i != 0 {
+                ttyp = i as u8;
+            }
+        }
         // C: trap_to_defsym()
         let sym = S_arrow_trap + u32::from(ttyp) - 1;
         DEFSYMS[sym as usize]

@@ -26,7 +26,7 @@ impl Game {
         assert!(x > 0 && y >= 0, "get_adjacent_loc() is Phase 9.1");
         let cc = Coord { x, y };
         // Opening at the hero's own spot loots instead.
-        assert!(!self.u_at(x, y), "doloot() is Phase 7.3");
+        assert!(!self.u_at(x, y), "doloot() is Phase 9.1");
         if self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
             return ECMD_OK;

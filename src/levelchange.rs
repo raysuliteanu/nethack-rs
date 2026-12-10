@@ -1,7 +1,6 @@
 //! Changing levels without play: making each level as `goto_level()` does,
 //! so that a whole dungeon can be built in one game. The hero's arrival
-//! (placement, pets, migrating monsters) comes with the move loop in
-//! Phase 7.
+//! is in `do_c.rs`.
 
 use std::path::Path;
 

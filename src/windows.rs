@@ -204,8 +204,8 @@ impl Game {
         panic!("the input ended inside a prompt");
     }
 
-    /// Asks `query` for a line of text. C first takes queued keys (the
-    /// command queue is Phase 7.1); the status line is not redrawn
+    /// Asks `query` for a line of text. C first takes queued keys (for
+    /// Lua, Phase 11); the status line is not redrawn
     /// meanwhile.
     /// C: windows.c:getlin()
     pub fn getlin(&mut self, query: &str) -> String {

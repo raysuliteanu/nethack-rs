@@ -240,7 +240,7 @@ pub trait WindowPort {
     fn end_menu(&mut self, id: WindowId, prompt: Option<&str>);
 
     /// Equivalent to `win_select_menu`: the number of items picked, or -1
-    /// when the menu is dismissed. The picks themselves are Phase 7.3.
+    /// when the menu is dismissed.
     fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded>;
 
     /// Equivalent to `win_ctrl_nhwindow`, as `adjust_menu_promptstyle()`

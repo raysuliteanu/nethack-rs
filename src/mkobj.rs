@@ -2076,10 +2076,10 @@ impl Game {
         if o.timed != 0 {
             self.obj_stop_timers(obj);
         }
-        assert!(
-            !self.obj(obj).lamplit,
-            "light sources on objects are not ported yet"
-        );
+        if self.obj(obj).lamplit {
+            self.del_light_source(crate::light::LS_OBJECT, crate::light::LightId::Object(obj));
+            self.obj_mut(obj).lamplit = false;
+        }
         let o = self.obj_mut(obj);
         if o.otyp == BOULDER {
             o.corpsenm = 0; // C `next_boulder`

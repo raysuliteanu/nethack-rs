@@ -339,10 +339,9 @@ impl Game {
             return false;
         }
         let o = self.objs.get(otmp);
-        assert!(
-            !(o.lamplit && o.otyp != POT_OIL),
-            "end_burn() is not ported yet"
-        );
+        if o.lamplit && o.otyp != POT_OIL {
+            self.end_burn(otmp, true);
+        }
         self.obj_extract_self(otmp);
         let o = self.objs.get(otmp);
         let under_ice = self.is_ice(o.ox, o.oy);

@@ -911,7 +911,18 @@ impl Game {
     /// if the player escaped.
     /// C: getpos.c:getpos()
     pub fn getpos(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
-        // C first takes a direction from the command queue (Phase 7.1).
+        // A queued direction is the spot next to the hero.
+        if !self.ml.in_doagain
+            && let Some(queued) = self.cmdq_pop()
+        {
+            if let crate::cmd::CmdqEntry::Dir(dx, dy, 0) = queued {
+                ccp.x = self.hero.position.x + i16::from(dx);
+                ccp.y = self.hero.position.y + i16::from(dy);
+                return 0;
+            }
+            self.ml.canned_queue.clear();
+            return -1;
+        }
         const PICK_CHARS: [(u8, i32); 4] = [
             (keys::PICK, LOOK_TRADITIONAL),
             (keys::PICK_Q, LOOK_QUICK),

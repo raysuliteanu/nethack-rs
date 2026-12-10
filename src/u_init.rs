@@ -2261,7 +2261,7 @@ impl Game {
 
     /// A Wizard knows the spellbooks of the levels their skills reach.
     /// C: spell.c:skill_based_spellbook_id()
-    fn skill_based_spellbook_id(&mut self) {
+    pub(crate) fn skill_based_spellbook_id(&mut self) {
         if !self.role_if(PM_WIZARD) {
             return;
         }

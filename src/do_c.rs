@@ -494,7 +494,21 @@ impl Game {
                     ));
                 }
             } else if self.near_capacity() > crate::hack::UNENCUMBERED || self.fumbling() {
-                panic!("falling down the stairs is Phase 7.5");
+                let what = if at_ladder { "ladder" } else { "stairs" };
+                self.you(&format!("fall down the {what}."));
+                // C: a ball and chain (Phase 9.2).
+                assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+                let dmg = self.rng.rnd(3);
+                let dmg = self.maybe_half_phys(dmg);
+                self.losehp(
+                    dmg,
+                    if at_ladder {
+                        "falling off a ladder"
+                    } else {
+                        "tumbling down a flight of stairs"
+                    },
+                );
+                self.selftouch();
             } else if self.flags.verbose {
                 self.you(if at_ladder {
                     "climb down the ladder."
@@ -674,7 +688,7 @@ struct Fall {
 }
 
 /// C: invent.c:any_obj_ok()
-fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> GetobjOk {
+pub(crate) fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> GetobjOk {
     match obj {
         Some(_) => GetobjOk::Suggest,
         None => GetobjOk::Exclude,
@@ -1339,7 +1353,7 @@ impl Game {
         let o = self.objs.get(obj);
         assert!(!o.unpaid, "unpaid objects are Phase 8.6");
         let (otyp, oclass, worn) = (o.otyp, o.oclass, o.owornmask);
-        assert!(worn == 0, "a worn object falling is Phase 7.4.1");
+        assert!(worn == 0, "things are taken off before they fall");
         if self.breaktest(obj) {
             let o = self.objs.get(obj);
             let glass = self.objects.classes[otyp as usize].material == GLASS;

@@ -507,6 +507,17 @@ balls and chains (9.1); explosions and teleporting the hero (9.2); polymorph
 (9.3); probing oneself and enlightenment (9.4); dying (10.6); and wishing
 (11.3).
 
+What 7.4.5 leaves to later items: what tools do to monsters, pets' leashes
+and whistles, figurines and djinn (8); fighting skill (8.3); locks, digging,
+setting off a trap badly set and saddles (9.1, 9.2); wands exploding when
+broken (9.2); instruments (9.3); crystal balls and a stethoscope on oneself
+(9.4); and the Bell of Opening (10.5).
+
+Ported in 7.4.5 but not reached by any replay, because no level 1 map found
+has the item within reach: the grappling hook, the horn of plenty, unicorn
+horns, royal jelly, the candelabrum, setting land mines and bear traps, and
+tinning a corpse. Wishing (Phase 9.5) reaches them: item 9.6.
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

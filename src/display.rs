@@ -226,7 +226,7 @@ const NUL_GBUF: GbufEntry = GbufEntry {
 
 /// Whether `glyph` shows a monster (C `glyph_is_monster()`): ordinary,
 /// pet, detected or ridden.
-fn glyph_is_monster(glyph: i32) -> bool {
+pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
     (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
         || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
         || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)

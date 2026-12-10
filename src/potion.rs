@@ -205,7 +205,9 @@ impl Game {
     /// it.
     /// C: potion.c:make_glib()
     pub fn make_glib(&mut self, xtime: i64) {
-        if self.glib() != (xtime != 0) {
+        // UB-027: bug-compatible with C, which asks for a new status line
+        // only when the fingers stay as they were.
+        if self.glib() == (xtime != 0) {
             self.disp.botl = true;
         }
         self.set_itimeout(GLIB, xtime);
@@ -1046,15 +1048,22 @@ impl Game {
             POT_GAIN_ENERGY => self.peffect_gain_energy(cursed, blessed),
             POT_OIL => {
                 // C: peffect_oil()
-                assert!(
-                    !self.objs.get(obj).lamplit,
-                    "drinking burning oil is Phase 7.4.5"
-                );
-                self.pline(if cursed {
-                    "This tastes like castor oil."
+                if self.objs.get(obj).lamplit {
+                    // C: likes_fire() forms, and burn_away_slime()
+                    assert!(
+                        !self.upolyd() && self.hero.uprops[SLIMED].intrinsic == 0,
+                        "polymorphed or slimed heroes are Phase 9.3"
+                    );
+                    let face = self.body_part(crate::objnam::FACE);
+                    self.you(&format!("burn your {face}."));
+                    let vulnerable = !self.has_prop(FIRE_RES) || self.has_prop(COLD_RES);
+                    let dmg = self.rng.d(if vulnerable { 4 } else { 2 }, 4);
+                    self.losehp(dmg, "quaffing a burning potion of oil");
+                } else if cursed {
+                    self.pline("This tastes like castor oil.");
                 } else {
-                    "That was smooth!"
-                });
+                    self.pline("That was smooth!");
+                }
                 self.exercise(A_WIS, false);
             }
             POT_ACID => {
@@ -2077,7 +2086,7 @@ impl Game {
             let o = self.objs.get(obj);
             let (rust, corrosion) = (o.oeroded, o.oeroded2);
             if self.objs.get(potion).lamplit {
-                panic!("dipping into burning oil is Phase 7.4.5");
+                panic!("dipping into burning oil (explode()) is Phase 9.2");
             } else if pcursed {
                 let what = self.fingers_or_gloves(true);
                 self.pline_the(&format!("potion spills and covers your {what} with oil."));

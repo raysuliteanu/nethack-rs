@@ -1,6 +1,5 @@
 //! Commands and their key bindings: the default bindings, and reading and
-//! running the commands that take no game time. Counts, prefixes,
-//! movement and the binding options come with the move loop (Phase 7.1).
+//! running commands. The binding options are Phase 11.2.
 
 use crate::game::Game;
 use crate::tables::{EXTCMDLIST, ExtCmd};
@@ -923,6 +922,10 @@ impl Game {
             "altunwield" => self.remarm_swapwep(),
             "eat" => self.doeat(),
             "zap" => self.dozap(),
+            "enhance" => self.enhance_weapon_skill(),
+            "jump" => self.jump(0),
+            "rub" => self.dorub(),
+            "wipe" => self.dowipe(),
             "read" => self.doread(),
             "cast" => self.docast(),
             "showspells" => self.dovspell(),

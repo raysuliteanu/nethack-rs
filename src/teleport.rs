@@ -24,6 +24,52 @@ pub fn isok(x: i16, y: i16) -> bool {
 }
 
 impl Game {
+    /// Moves the hero to (`nux`, `nuy`), saying so if `teleport`.
+    /// Dragging or leaving a ball and chain is Phase 9.2.
+    /// C: teleport.c:teleds()
+    pub fn teleds(&mut self, nux: i16, nuy: i16, teleport: bool) {
+        assert!(
+            self.uworn.uball.is_none() && self.hero.utrap == 0,
+            "the ball and chain are Phase 9.2"
+        );
+        assert!(
+            !self.hero.uswallow && self.hero.ustuck.is_none() && self.level.monlist.is_none(),
+            "leaving monsters is Phase 8"
+        );
+        let (x0, y0) = (self.hero.position.x, self.hero.position.y);
+        self.hero.ux0 = x0;
+        self.hero.uy0 = y0;
+        self.u_hideunder();
+        self.u_on_newpos(nux, nuy);
+        // C: fill_pit()
+        let pit = self
+            .t_at(Coord { x: x0, y: y0 })
+            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        assert!(
+            !pit || !self.sobj_at(crate::tables::ids::BOULDER, x0, y0),
+            "boulders filling pits are Phase 9.1"
+        );
+        self.update_player_regions();
+        self.newsym(x0, y0);
+        self.see_monsters();
+        self.vision.full_recalc = true;
+        self.nomul(0);
+        self.vision_recalc(0);
+        if teleport && self.flags.verbose {
+            let what = if (nux, nuy) == (x0, y0) {
+                "the same"
+            } else {
+                "a different"
+            };
+            self.you(&format!("materialize in {what} location!"));
+        }
+        if self.terrain_at(nux, nuy) != self.terrain_at(x0, y0) {
+            self.switch_terrain();
+        }
+        self.spoteffects(true);
+        self.invocation_message();
+    }
+
     fn terrain(&self, x: i16, y: i16) -> Terrain {
         self.level
             .cell(Coord { x, y })

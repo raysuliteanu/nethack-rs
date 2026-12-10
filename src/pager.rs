@@ -42,7 +42,7 @@ fn append_str(buf: &mut String, new_str: &str) -> bool {
 
 /// C `glyph_to_obj()`: the object type an object, corpse or statue glyph
 /// shows.
-fn glyph_to_obj(glyph: i32) -> i16 {
+pub(crate) fn glyph_to_obj(glyph: i32) -> i16 {
     let n = i32::from(NUMMONS);
     let objs = i32::from(NUM_OBJECTS);
     let in_range = |off: i32, len: i32| (off..off + len).contains(&glyph);
@@ -85,8 +85,9 @@ impl Game {
         assert!(!self.upolyd(), "looking at a polymorphed self is Phase 9.3");
         let race = format!("{} ", self.urace.adj.expect("a race adjective"));
         let p = self.hero.uprops[INVIS];
-        let invis = (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0;
-        assert!(!invis, "looking at an invisible self is not ported yet");
+        let senseself = self.has_prop(TELEPAT) || self.has_prop(DETECT_MONSTERS);
+        let invis = self.has_prop(INVIS) && p.blocked == 0 && (senseself || !self.blind());
+        let invis = if invis { "invisible " } else { "" };
         let ugender = if self.flags.female { FEMALE } else { 0 };
         let ptr = &self.monsters[self.hero.umonnum as usize];
         let name = ptr.names[ugender as usize]
@@ -106,7 +107,7 @@ impl Game {
             Some(_) => ", in a cloud of vapor",
             None => "",
         };
-        format!("{race}{name} called {}{cloud}", self.plname)
+        format!("{invis}{race}{name} called {}{cloud}", self.plname)
     }
 
     /// Describes the object the map shows at (`x`, `y`).
@@ -644,26 +645,25 @@ impl Game {
 
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
-    pub fn waterbody_name(&self, x: i16, y: i16) -> String {
+    pub fn waterbody_name(&mut self, x: i16, y: i16) -> String {
         if !crate::teleport::isok(x, y) {
             return "drink".to_owned();
         }
-        assert!(
-            !self.hallucination() || self.program_state.gameover,
-            "hallucinated liquids (hliquid()) are not ported yet"
-        );
         self.waterbody_name_as(self.surface_at(x, y))
     }
 
-    /// [`Game::waterbody_name`] for terrain `ltyp`, not hallucinated.
-    fn waterbody_name_as(&self, ltyp: Terrain) -> String {
+    /// [`Game::waterbody_name`] for terrain `ltyp`.
+    fn waterbody_name_as(&mut self, ltyp: Terrain) -> String {
+        let hallu = self.hallucination() && !self.program_state.gameover;
         let uz = self.hero.level;
-        match ltyp {
-            Terrain::LavaPool => "molten lava",
-            Terrain::Ice => "ice",
-            Terrain::Pool => "pool of water",
+        let (what, liquid) = match ltyp {
+            Terrain::LavaPool => ("molten", "lava"),
+            Terrain::Ice if !hallu => return "ice".to_owned(),
+            Terrain::Ice => ("frozen", "water"),
+            Terrain::Pool => ("pool of", "water"),
+            Terrain::Moat if hallu => ("deep", "water"),
             Terrain::Moat => {
-                if self.topology.is_named(uz, "medusa") {
+                return if self.topology.is_named(uz, "medusa") {
                     "shallow sea"
                 } else if self.topology.is_named(uz, "juiblex") {
                     "swamp"
@@ -672,18 +672,17 @@ impl Game {
                 } else {
                     "moat"
                 }
+                .to_owned();
             }
-            Terrain::Water => {
-                if self.topology.is_named(uz, "water") {
-                    "limitless water"
-                } else {
-                    "wall of water"
-                }
+            Terrain::Water if self.topology.is_named(uz, "water") => {
+                return "limitless water".to_owned();
             }
-            Terrain::LavaWall => "wall of lava",
-            _ => "water",
-        }
-        .to_owned()
+            Terrain::Water => ("wall of", "water"),
+            Terrain::LavaWall => ("wall of", "lava"),
+            _ => return "water".to_owned(),
+        };
+        let liquid = self.hliquid(liquid);
+        format!("{what} {liquid}")
     }
 
     /// Ice described by how soon it melts, when the hero is near enough
@@ -751,7 +750,7 @@ impl Game {
     fn do_look(&mut self, mode: i32) -> i32 {
         let quick = mode == 1;
         assert!(quick, "the / command is Phase 9.4");
-        // C first takes a key from the command queue (Phase 7.1).
+        // C first takes a key from the command queue (Phase 9.4).
         let from_screen = true;
         let mut cc = self.hero.position;
 

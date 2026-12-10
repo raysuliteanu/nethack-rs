@@ -2012,12 +2012,18 @@ impl Game {
     /// Doing `word` with nothing.
     /// C: invent.c:mime_action()
     fn mime_action(&mut self, word: &str) {
-        assert!(
-            !word.contains(" on the ")
-                && !word.starts_with("rub the ")
-                && !word.starts_with("dip "),
-            "miming with two objects is Phase 7.4"
-        );
+        // "rub on the stone" and "rub the jelly on"
+        let (word, sfx) = match word.find(" on the ") {
+            Some(i) => word.split_at(i),
+            None => (word, ""),
+        };
+        let two = word
+            .strip_prefix("rub the ")
+            .is_some_and(|r| r.contains(" on"))
+            || word
+                .strip_prefix("dip ")
+                .is_some_and(|r| r.contains(" into"));
+        let (word, pfx) = if two { word.split_at(3) } else { (word, "") };
         let verb = match word.split_once(" or ") {
             Some((first, second)) => {
                 if self.rng.rn2(2) != 0 {
@@ -2030,7 +2036,7 @@ impl Game {
         };
         let ing = crate::hacklib::ing_suffix(verb.as_bytes());
         self.you(&format!(
-            "mime {} something.",
+            "mime {}{pfx} something{sfx}.",
             String::from_utf8_lossy(&ing)
         ));
     }
@@ -2200,9 +2206,14 @@ fn compactify(lets: &[u8]) -> Vec<u8> {
                 ilet = buf[i1];
                 continue;
             }
+        } else if ilet == b'#' {
+            // The overflow slot: three or more become "#-#".
+            if i2 >= 2 && buf[i2 - 2..i2] == *b"##" {
+                buf[i2 - 1] = b'-';
+            } else if i2 >= 3 && buf[i2 - 3..i2] == *b"#-#" {
+                i2 -= 1;
+            }
         }
-        // C also compacts runs of '#', the overflow slot.
-        assert!(ilet != b'#', "an overflowing inventory is Phase 7.3");
         ilet2 = ilet1;
         ilet1 = ilet;
         i2 += 1;

@@ -1,6 +1,5 @@
 //! The hero's position and load (`hack.c`), and what arriving at a spot
-//! does (`pickup.c`'s autopickup), as far as a new game reaches them.
-//! Moving, running and travel are Phase 7.1.
+//! does (`pickup.c`'s autopickup); moving, running and travel.
 
 use crate::allmain::AfterMove;
 use crate::game::Game;
@@ -448,7 +447,9 @@ impl Game {
             *hp -= 1;
             self.disp.botl = true;
         } else {
-            panic!("passing out from exertion (fall_asleep()) is Phase 7.5");
+            self.you("pass out from exertion!");
+            self.exercise(crate::tables::ids::A_CON, false);
+            self.fall_asleep(-10, false);
         }
     }
 
@@ -1396,7 +1397,7 @@ impl Game {
                 (inside && !hero_inside && region.can_enter_f == crate::region::NO_CALLBACK)
                     || (!inside && hero_inside && region.can_leave_f == crate::region::NO_CALLBACK)
                     || inside == hero_inside,
-                "a region's entry and exit checks are Phase 7.2"
+                "no region checks who enters or leaves"
             );
         }
         for region in &mut self.level.regions {
@@ -1409,7 +1410,7 @@ impl Game {
                 region.player_flags &= !crate::region::REG_HERO_INSIDE;
                 assert!(
                     region.leave_f == crate::region::NO_CALLBACK,
-                    "leaving a gas cloud is Phase 7.2"
+                    "no region acts on who leaves"
                 );
             }
         }
@@ -1423,7 +1424,7 @@ impl Game {
                 region.player_flags |= crate::region::REG_HERO_INSIDE;
                 assert!(
                     region.enter_f == crate::region::NO_CALLBACK,
-                    "entering a gas cloud is Phase 7.2"
+                    "no region acts on who enters"
                 );
             }
         }
@@ -1437,8 +1438,10 @@ impl Game {
         self.context.takeoff.what = 0;
         self.context.takeoff.mask = 0;
         self.context.takeoff.disrobing[0] = 0;
-        // C: lock.c:reset_pick() and apply.c:reset_trapset() clear state
-        // that the lock and trap commands (Phase 9) set.
+        // C: apply.c:reset_trapset()
+        self.ml.trapinfo.tobj = None;
+        // C: lock.c:reset_pick() clears what picking locks (Phase 9.1)
+        // sets.
     }
 
     /// Stepping near buried zombie corpses hurries them.
@@ -1471,7 +1474,7 @@ impl Game {
 
     /// The hero hides under an object, if the hero's form can.
     /// C: mon.c:hideunder()
-    fn u_hideunder(&mut self) {
+    pub(crate) fn u_hideunder(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monsters[self.hero.umonnum as usize];
         let at = crate::level::Coord { x, y };
@@ -1498,7 +1501,7 @@ impl Game {
 
     /// A clue when the hero is on the vibrating square.
     /// C: hack.c:invocation_message()
-    fn invocation_message(&mut self) {
+    pub(crate) fn invocation_message(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         // C: invocation_pos()
         assert!(
@@ -1557,7 +1560,7 @@ impl Game {
 
     /// Levitation and flight stop or resume as the terrain allows.
     /// C: hack.c:switch_terrain()
-    fn switch_terrain(&mut self) {
+    pub(crate) fn switch_terrain(&mut self) {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let typ = self.terrain_at(ux, uy);
         let blocklev = typ.is_obstructed()
@@ -1802,10 +1805,12 @@ impl Game {
         use crate::tables::ids::BOULDER;
         let mut firstboulder = true;
         while let Some(otmp) = self.boulder_at(sx, sy) {
-            assert!(
-                !self.blind(),
-                "feeling a boulder while blind is not ported yet"
-            );
+            if self.blind() && crate::pager::glyph_to_obj(self.glyph_at(sx, sy)) != BOULDER {
+                self.pline("That feels like a boulder.");
+                self.map_object(otmp, true);
+                self.nomul(0);
+                return -1;
+            }
             // "next boulder" in xname() for all but the first.
             self.objs.get_mut(otmp).corpsenm = i32::from(!firstboulder);
             firstboulder = false;
@@ -1817,9 +1822,30 @@ impl Game {
             let ry = self.hero.position.y + 2 * self.hero.dy as i16;
             self.nomul(0);
             if self.context.nopick {
-                panic!("m-moving onto a boulder is not ported yet");
+                let oldglyph = self.glyph_at(sx, sy);
+                self.feel_location(sx, sy);
+                assert!(
+                    !self.monsters[self.hero.umonnum as usize].throws_rocks(),
+                    "a giant hero and boulders are Phase 9.3"
+                );
+                if self.could_move_onto_boulder(sx, sy) {
+                    let how = if self.flying() { "over" } else { "against" };
+                    self.you(&format!("squeeze yourself {how} the boulder."));
+                    self.sokoban_guilt();
+                    return 0;
+                }
+                self.pline("There is a boulder in your way.");
+                if self.glyph_at(sx, sy) != oldglyph {
+                    // Learning something takes the move.
+                    self.context.door_opened = true;
+                    self.context.move_ = true;
+                }
+                return -1;
             }
             if self.levitation() || self.topology.is_named(self.hero.level, "air") {
+                if self.blind() {
+                    self.feel_location(sx, sy);
+                }
                 let what = self.xname(otmp);
                 let what = self.the(&what);
                 self.you(&format!("don't have enough leverage to push {what}."));
@@ -1844,7 +1870,14 @@ impl Game {
                 let costly = false;
                 // Sokoban boulders don't roll diagonally.
                 if self.topology.in_sokoban(self.hero.level) && dx != 0 && dy != 0 {
-                    panic!("Sokoban is Phase 9");
+                    if self.blind() {
+                        self.feel_location(sx, sy);
+                    }
+                    let what = self.xname(otmp);
+                    let what = self.the_upper(&what);
+                    let floor = self.surface(sx, sy);
+                    self.pline(&format!("{what} won't roll diagonally on this {floor}."));
+                    return self.cannot_push(otmp, sx, sy);
                 }
                 self.revive_nasty(rx, ry);
                 assert!(mtmp.is_none(), "a monster behind a boulder is Phase 8");
@@ -1971,13 +2004,27 @@ impl Game {
         }
     }
 
+    /// A falling hero touches the corpse they wield.
+    /// C: trap.c:selftouch()
+    pub fn selftouch(&self) {
+        let deadly = self.uworn.uwep.is_some_and(|w| {
+            let o = self.objs.get(w);
+            o.otyp == crate::tables::ids::CORPSE
+                && self.monsters[o.corpsenm as usize].touch_petrifies()
+        });
+        assert!(
+            !deadly || self.has_prop(crate::tables::ids::STONE_RES),
+            "turning to stone is Phase 10.6"
+        );
+    }
+
     /// Breaking Sokoban's rules costs luck.
     /// C: trap.c:sokoban_guilt()
     fn sokoban_guilt(&mut self) {
-        assert!(
-            !self.topology.in_sokoban(self.hero.level),
-            "Sokoban is Phase 9"
-        );
+        if self.topology.in_sokoban(self.hero.level) {
+            self.hero.uconduct.sokocheat += 1;
+            self.change_luck(-1);
+        }
     }
 
     /// Revives a Rider's corpse at (`x`, `y`) when a boulder would land

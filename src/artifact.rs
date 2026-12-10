@@ -186,7 +186,7 @@ impl Game {
     /// unique type never becomes one this way.
     ///
     /// C also makes divine gifts when given an alignment; that comes with
-    /// prayer (Phase 7), so `alignment` must be `A_NONE`.
+    /// prayer (Phase 9.3), so `alignment` must be `A_NONE`.
     /// C: artifact.c:mk_artifact()
     pub fn mk_artifact(
         &mut self,

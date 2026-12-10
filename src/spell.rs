@@ -4,6 +4,7 @@ use crate::allmain::OccFn;
 use crate::cmd::{CmdqEntry, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::erode::{EF_GREASE, EF_VERBOSE, Erode};
 use crate::game::{Game, ObjectId};
+use crate::level::{Coord, Terrain};
 use crate::objnam::{FACE, HEAD, an};
 use crate::tables::ids::*;
 use crate::u_init::{KEEN, MAXSPELL, NO_SPELL, Spell};
@@ -803,14 +804,109 @@ impl Game {
                 }
             }
             SPE_PROTECTION => self.cast_protection(),
-            SPE_JUMPING => panic!("jumping is Phase 7.4.5"),
-            SPE_CHAIN_LIGHTNING => panic!("chain lightning is Phase 7.4.4"),
+            SPE_JUMPING => {
+                if self.jump(role_skill.max(1)) & ECMD_TIME == 0 {
+                    self.pline("Nothing happens.");
+                }
+            }
+            SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
             _ => panic!("Unknown spell {otyp} attempted."),
         }
         let lev = self.spl_book[spell].sp_lev;
         self.use_skill(skill, lev.into());
         self.obfree(pseudo, None);
         ECMD_TIME
+    }
+
+    /// Chain lightning spreads from the hero. What it does to monsters,
+    /// and where that takes it, is Phase 8.
+    /// C: spell.c:cast_chain_lightning()
+    /// C: spell.c:propagate_chain_lightning()
+    fn cast_chain_lightning(&mut self) {
+        const CHAIN_LIGHTNING_LIMIT: usize = 100;
+        /// A bolt, with where it is going; the original C type is
+        /// `struct chain_lightning_zap`.
+        #[derive(Clone, Copy)]
+        struct Zap {
+            dir: usize,
+            x: i16,
+            y: i16,
+            strength: u8,
+        }
+        assert!(!self.hero.uswallow, "zapping an engulfer is Phase 8.3");
+        const ZT_LIGHTNING: i32 = 5;
+        let beam = if self.hallucination() {
+            self.rng.rn2_on_display_rng(6)
+        } else {
+            ZT_LIGHTNING
+        };
+        let propagate = |g: &mut Game, q: &mut Vec<Zap>, mut zap: Zap| {
+            let (dx, dy) = (crate::cmd::XDIR[zap.dir], crate::cmd::YDIR[zap.dir]);
+            zap.x += i16::from(dx);
+            zap.y += i16::from(dy);
+            if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
+                return;
+            }
+            let typ = g.terrain_at(zap.x, zap.y);
+            let open = typ > Terrain::Door
+                || (typ == Terrain::Door && !g.closed_door(zap.x, zap.y))
+                || matches!(
+                    typ,
+                    Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
+                );
+            if !open {
+                return;
+            }
+            assert!(
+                g.m_at(zap.x, zap.y).is_none(),
+                "lightning hitting monsters is Phase 8"
+            );
+            if zap.strength == 0 || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y)) {
+                return;
+            }
+            q.push(zap);
+            let glyph = crate::display::zapdir_to_glyph(dx.into(), dy.into(), beam);
+            g.tmp_at(crate::display::DISP_CHANGE, glyph as i16);
+            g.tmp_at(zap.x, zap.y);
+        };
+        let glyph = crate::display::zapdir_to_glyph(0, 1, beam);
+        self.tmp_at(crate::display::DISP_BEAM, glyph as i16);
+        let mut q = Vec::new();
+        let Coord { x, y } = self.hero.position;
+        for dir in 0..8 {
+            let strength = 2;
+            propagate(
+                self,
+                &mut q,
+                Zap {
+                    dir,
+                    x,
+                    y,
+                    strength,
+                },
+            );
+        }
+        self.window.delay_output();
+        let mut head = 0;
+        while head < q.len() {
+            let tail = q.len();
+            while head < tail {
+                let mut zap = q[head];
+                head += 1;
+                zap.strength -= 1;
+                propagate(self, &mut q, zap);
+                // To the sides, it would only go on from a monster.
+                zap.strength = 0;
+                for turn in [7, 1] {
+                    let dir = (zap.dir + turn) % 8;
+                    propagate(self, &mut q, Zap { dir, ..zap });
+                }
+            }
+            self.window.delay_output();
+        }
+        self.window.delay_output();
+        self.window.delay_output();
+        self.tmp_at(crate::display::DISP_END, 0);
     }
 
     /// The hero's use of skill `skill` trains it by `degree`.
