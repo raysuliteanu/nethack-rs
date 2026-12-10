@@ -176,7 +176,7 @@ fn glyph_is_monster(glyph: i32) -> bool {
         || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
         || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
 }
-fn glyph_is_object(glyph: i32) -> bool {
+pub(crate) fn glyph_is_object(glyph: i32) -> bool {
     (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
         || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)
         || (GLYPH_STATUE_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph)
@@ -771,6 +771,7 @@ impl Game {
         }
         let tmpwin = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(tmpwin, MENU_BEHAVE_STANDARD);
+        let mut spots = Vec::new();
         for c in &garr[1..] {
             let (found, _out, firstmatch) = self.do_screen_description(*c, true, 0);
             if found != 0 {
@@ -790,6 +791,7 @@ impl Game {
                     MENU_ITEMFLAGS_NONE,
                     true,
                 );
+                spots.push(*c);
             }
         }
         let prompt = format!(
@@ -805,11 +807,7 @@ impl Game {
         self.window.end_menu(tmpwin, Some(&prompt));
         let pick_cnt = self.select_menu(tmpwin, PICK_ONE);
         self.window.destroy_window(tmpwin);
-        assert!(
-            pick_cnt.is_none_or(|p| p.is_empty()),
-            "picking from menus is Phase 7.3"
-        );
-        None
+        pick_cnt.and_then(|p| p.first().map(|p| spots[p.line]))
     }
 
     /// `^R` in getpos: redraws the map, keeping the marking of valid

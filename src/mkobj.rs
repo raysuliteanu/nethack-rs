@@ -1997,14 +1997,24 @@ impl Game {
         if b.bypass {
             a.bypass = true;
         }
+        let carried = a.where_ == OBJ_INVENT;
         let tell = discovered
             && a.where_ == OBJ_INVENT
             && b.how_lost != LOST_THROWN
             && a.how_lost != LOST_THROWN;
-        assert!(
-            b.owornmask == 0,
-            "merging worn stacks (#adjust) is Phase 7.3"
-        );
+        if b.owornmask != 0 && carried {
+            // #adjust merging wielded stacks: the better slot wins.
+            let both = self.obj(otmp).owornmask | b.owornmask;
+            let wmask = [W_WEP, W_SWAPWEP, W_QUIVER]
+                .into_iter()
+                .find(|w| both & w != 0)
+                .expect("merging strangely worn items");
+            if self.obj(otmp).owornmask & !wmask != 0 {
+                self.setnotworn(Some(otmp));
+            }
+            self.setworn(Some(otmp), wmask);
+            self.setnotworn(Some(obj));
+        }
         if tell {
             self.pline("You learn more about your items by comparing them.");
         }

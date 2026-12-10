@@ -32,6 +32,8 @@ pub struct ObjlistFlags {
     pub invorder_sort: bool,
     /// `INCLUDE_VENOM`.
     pub include_venom: bool,
+    /// C `gt.this_title`: a first line.
+    pub title: Option<&'static str>,
 }
 
 /// What `query_category()` offers besides the classes, from its flags.
@@ -358,6 +360,10 @@ impl Game {
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The object each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = Vec::new();
+        if let Some(title) = flags.title {
+            self.add_menu_str(win, title);
+            lines.push(None);
+        }
         let mut first = true;
         let passes = self.class_passes(flags.invorder_sort, flags.include_venom);
         for class in passes {
@@ -404,7 +410,8 @@ impl Game {
                 first = false;
             }
         }
-        self.window.end_menu(win, Some(prompt));
+        self.window
+            .end_menu(win, (!prompt.is_empty()).then_some(prompt));
         let picks = self.select_menu(win, how);
         self.window.destroy_window(win);
         picks.map(|picks| {
@@ -629,7 +636,7 @@ impl Game {
     }
 
     /// What the hero knows of `obj`'s curse state, as a menu letter.
-    fn bucx_of(&self, obj: ObjectId) -> u8 {
+    pub(crate) fn bucx_of(&self, obj: ObjectId) -> u8 {
         let o = self.objs.get(obj);
         if o.oclass == COIN_CLASS {
             // C `flags.goldX`
@@ -709,12 +716,25 @@ impl Game {
                 obj = self.splitobj(obj, count);
             }
             let o = self.objs.get_mut(obj);
+            let quan = o.quan;
             if o.blessed {
                 o.blessed = false;
             } else if o.spe == 0 && !o.cursed {
                 o.spe = 1;
             } else {
-                panic!("a scare monster scroll turning to dust is Phase 7.3");
+                let s = if quan == 1 { "" } else { "s" };
+                let turn = self.otense(obj, "turn");
+                let verb = if telekinesis { "raise" } else { "pick" };
+                let it = if self.objs.get(obj).quan == 1 {
+                    "it"
+                } else {
+                    "them"
+                };
+                self.pline_the(&format!("scroll{s} {turn} to dust as you {verb} {it} up."));
+                self.trycall(obj);
+                // C: useupf(), all of it; shop goods are Phase 8.6.
+                self.delobj(obj);
+                return 1;
             }
         }
         let res = self.lift_object(obj, None, &mut count, telekinesis);

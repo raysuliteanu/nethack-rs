@@ -2,7 +2,7 @@
 """Replays every scenario in a directory and reports what each one reached.
 
 A scenario is a keystroke script named FEATURE-SEED.keys, made for the map
-that SEED gives. Every hero gets the same map for a seed, so it takes seeds,
+that SEED gives, or FEATURE.ROLE-SEED.keys to play ROLE. Every hero gets the same map for a seed, so it takes seeds,
 not heroes, to cover different maps. Each runs through compare-replay.sh
 with the options given before DIR. A replay that matches C shows nothing
 about a feature it never reaches, so this also counts, for each feature,
@@ -55,6 +55,12 @@ MESSAGES = {
     "locked-box": r"to be locked",
     "box-empty": r"(box|chest) is empty",
     "tipped": r"spills? out",
+    "named": r" named ss",
+    "called": r" called frob",
+    "item-actions": r"Do what with the",
+    "adjusted": r'"(?:Moving|Swapping|Merging|Collecting|Splitting)[a-z ]*: ',
+    "in-use-list": r"Inventory in use",
+    "kind-list": r"Items (?:known to be|that were)[a-z ]*:",
     "altar-drop": r"lands? on the altar",
     "encumbered": r"movements are slowed slightly",
     "objects-seen": r"You see here|Things that are here",
@@ -85,7 +91,9 @@ def moved_features(keys, states):
 
 
 def run(path, options):
-    seed = path.stem.rsplit("-", 1)[1]
+    feature, seed = path.stem.rsplit("-", 1)
+    if "." in feature:
+        options = ["--role", feature.rsplit(".", 1)[1], *options]
     result = subprocess.run(
         [ROOT / "scripts/compare-replay.sh", *options, path, seed],
         capture_output=True, text=True, stdin=subprocess.DEVNULL,

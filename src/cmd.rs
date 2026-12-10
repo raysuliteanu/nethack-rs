@@ -321,8 +321,8 @@ fn occupation_fn(extcmd: usize) -> crate::allmain::OccFn {
 pub(crate) const LARGEST_INT: i64 = 32767;
 /// C `get_count()` flags (`GC_*`).
 pub(crate) const GC_SAVEHIST: u32 = 0x01;
-const GC_CONDHIST: u32 = 0x02;
-const GC_ECHOFIRST: u32 = 0x04;
+pub(crate) const GC_CONDHIST: u32 = 0x02;
+pub(crate) const GC_ECHOFIRST: u32 = 0x04;
 
 /// C `'\033'`, the default `NHKF_ESC` key.
 const ESC: u8 = 0x1b;
@@ -787,6 +787,17 @@ impl Game {
             "inventory" => self.ddoinv(),
             "loot" => self.doloot(),
             "tip" => self.dotip(),
+            "call" | "name" => self.docallcmd(),
+            "adjust" => self.doorganize(),
+            "altadjust" => self.adjust_split(),
+            "inventtype" => self.dotypeinv(),
+            "seeamulet" => self.dopramulet(),
+            "seearmor" => self.doprarm(),
+            "showgold" => self.doprgold(),
+            "seerings" => self.doprring(),
+            "seetools" => self.doprtool(),
+            "seeweapon" => self.doprwep(),
+            "seeall" => self.doprinuse(),
             "pickup" => self.dopickup(),
             "drop" => self.dodrop(),
             "droptype" => self.doddrop(),

@@ -1,0 +1,387 @@
+//! Naming things (`do_name.c`): the `C` command (`#call`), which names a
+//! monster, an object, or a type of object.
+
+use crate::artifact::PL_PSIZ;
+use crate::cmd::{CmdqEntry, ECMD_OK};
+use crate::game::{Game, ObjectId};
+use crate::invent::{Chosen, GetobjOk};
+use crate::objnam::{an, upstart_string};
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowKind};
+use crate::windows::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
+
+/// Whether `obj` can be named.
+/// C: do_name.c:name_ok()
+pub fn name_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    let Some(obj) = obj else {
+        return GetobjOk::Exclude;
+    };
+    let o = game.objs.get(obj);
+    if o.oclass == COIN_CLASS {
+        GetobjOk::Exclude
+    } else if !o.dknown || o.oartifact != 0 || o.otyp == SPE_NOVEL {
+        GetobjOk::Downplay
+    } else {
+        GetobjOk::Suggest
+    }
+}
+
+/// Whether `obj`'s type can be named.
+/// C: do_name.c:call_ok()
+pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    let Some(obj) = obj else {
+        return GetobjOk::Exclude;
+    };
+    let o = game.objs.get(obj);
+    let named = game.objects.uname[o.otyp as usize].is_some();
+    if !game.objtyp_is_callable(o.otyp) {
+        GetobjOk::Exclude
+    } else if !o.dknown || (game.objects.classes[o.otyp as usize].name_known && !named) {
+        GetobjOk::Downplay
+    } else {
+        GetobjOk::Suggest
+    }
+}
+
+impl Game {
+    /// Whether the hero can name object type `otyp`.
+    /// C: do_name.c:objtyp_is_callable()
+    pub fn objtyp_is_callable(&self, otyp: i16) -> bool {
+        if self.objects.uname[otyp as usize].is_some() {
+            return true;
+        }
+        // The Amulet and its copies would give themselves away.
+        !matches!(otyp, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
+            && matches!(
+                self.objects.classes[otyp as usize].class,
+                AMULET_CLASS
+                    | SCROLL_CLASS
+                    | POTION_CLASS
+                    | WAND_CLASS
+                    | RING_CLASS
+                    | GEM_CLASS
+                    | SPBOOK_CLASS
+                    | ARMOR_CLASS
+                    | TOOL_CLASS
+                    | VENOM_CLASS
+            )
+            && self.objects.description(otyp as usize).is_some()
+    }
+
+    /// A name from the player for `prompt`, without extra spaces, or
+    /// `None`.
+    /// C: do_name.c:name_from_player()
+    fn name_from_player(&mut self, prompt: &str) -> Option<String> {
+        let buf = self.getlin(prompt);
+        if buf.is_empty() || buf.starts_with('\x1b') {
+            return None;
+        }
+        let mut name = crate::hacklib::mungspaces(buf.as_bytes());
+        name.truncate(PL_PSIZ - 1);
+        Some(String::from_utf8_lossy(&name).into_owned())
+    }
+
+    /// Names a monster picked on the map.
+    /// C: do_name.c:do_mgivenname()
+    fn do_mgivenname(&mut self) {
+        if self.hallucination() {
+            self.you("would never recognize it anyway.");
+            return;
+        }
+        let mut cc = self.hero.position;
+        if self.getpos(&mut cc, false, Some("the monster you want to name")) < 0
+            || !crate::teleport::isok(cc.x, cc.y)
+        {
+            return;
+        }
+        if self.u_at(cc.x, cc.y) {
+            let line = format!(
+                "This {} creature is called {} and cannot be renamed.",
+                self.beautiful(),
+                self.plname
+            );
+            self.pline(&line);
+            return;
+        }
+        assert!(
+            self.m_at(cc.x, cc.y).is_none() && !self.hero.uswallow,
+            "naming monsters is Phase 8"
+        );
+        self.pline("I see no monster there.");
+    }
+
+    /// How the hero looks.
+    /// C: apply.c:beautiful()
+    fn beautiful(&self) -> &'static str {
+        const A_CHA: usize = 5;
+        assert!(!self.upolyd(), "poly_gender() is Phase 9.3");
+        match self.acurr(A_CHA) {
+            25.. => "sublime",
+            19.. => "splendorous",
+            16.. if self.flags.female => "beautiful",
+            16.. => "handsome",
+            14.. if self.flags.female => "winsome",
+            14.. => "amiable",
+            11.. => "cute",
+            9.. => "plain",
+            6.. => "homely",
+            4.. => "ugly",
+            _ => "hideous",
+        }
+    }
+
+    /// Names carried `obj`.
+    /// C: do_name.c:do_oname()
+    fn do_oname(&mut self, obj: ObjectId) {
+        if self.objs.get(obj).otyp == SPE_NOVEL {
+            let name = self.ysimple_name2(obj);
+            self.pline(&format!("{name} already has a published name."));
+            return;
+        }
+        let which = if self.is_plural(obj) { "these" } else { "this" };
+        let start = format!("What do you want to name {which} ");
+        let name = self
+            .fit_name(obj, start.len() + 1, Game::xname, Game::simpleonames)
+            .unwrap_or_else(|| "item".to_owned());
+        let Some(mut buf) = self.name_from_player(&format!("{start}{name}?")) else {
+            return;
+        };
+        let o = self.objs.get(obj);
+        if o.oartifact != 0 {
+            let name = o.oname().unwrap_or("The artifact").to_owned();
+            self.pline(&format!("{name} resists the attempt."));
+            return;
+        }
+        let otyp = o.otyp;
+        if let Some((aname, objtyp)) =
+            crate::artifact::artifact_name(&self.artifacts.list, buf.as_bytes(), true)
+        {
+            if self.restrict_name(obj, aname.as_bytes()) || self.exist_artifact(otyp, aname) {
+                // The hero's hand slips on an artifact's name.
+                let skip = if crate::hacklib::strncmpi(aname.as_bytes(), b"the ", 4) == 0 {
+                    4
+                } else {
+                    0
+                };
+                let mut text = aname.as_bytes().to_vec();
+                while text == aname.as_bytes() {
+                    let mut tail = text.split_off(skip);
+                    let cnt = self.rng.rn2_on_display_rng(2) + 1;
+                    self.wipeout_text(&mut tail, cnt, 0);
+                    text.extend(tail);
+                }
+                buf = String::from_utf8_lossy(&text).into_owned();
+                self.pline("While engraving, your hand slips.");
+                let win = self.windows.message;
+                self.window.display_window(win, false);
+                self.you(&format!("engrave: \"{buf}\"."));
+                self.hero.uconduct.literate += 1;
+            } else if otyp == objtyp {
+                buf = aname.to_owned();
+            }
+        }
+        self.oname(obj, &buf, ONAME_VIA_NAMING | ONAME_KNOW_ARTI);
+    }
+
+    /// The `C` command: names a monster, an object or a type of object.
+    /// C: do_name.c:docallcmd()
+    pub fn docallcmd(&mut self) -> i32 {
+        let ch = match self.cmdq_pop() {
+            Some(CmdqEntry::Key(key)) => key,
+            Some(_) => {
+                self.ml.canned_queue.clear();
+                0
+            }
+            None => self.docallcmd_menu(),
+        };
+        match ch {
+            b'm' => self.do_mgivenname(),
+            b'i' => {
+                if let Some(Chosen::Object(obj)) = self.getobj("name", name_ok, false, true) {
+                    self.do_oname(obj);
+                }
+            }
+            b'o' => {
+                if let Some(Chosen::Object(obj)) = self.getobj("call", call_ok, false, false) {
+                    // As if examining it.
+                    self.xname(obj);
+                    if self.objs.get(obj).dknown {
+                        self.docall(obj);
+                    } else {
+                        self.you("would never recognize another one.");
+                    }
+                }
+            }
+            b'f' => self.namefloorobj(),
+            b'd' => panic!("naming from the discoveries is Phase 9.4"),
+            b'a' => panic!("annotating levels is Phase 9.4"),
+            _ => {}
+        }
+        ECMD_OK
+    }
+
+    /// Asks what the `C` command is to name, as a key in "miofda".
+    fn docallcmd_menu(&mut self) -> u8 {
+        let carrying = self.invent.is_some();
+        let items = [
+            (b'm', b'C', "a monster", true),
+            (b'i', b'y', "a particular object in inventory", carrying),
+            (b'o', b'n', "the type of an object in inventory", carrying),
+            (b'f', b',', "the type of an object upon the floor", true),
+            (
+                b'd',
+                b'\\',
+                "the type of an object on discoveries list",
+                true,
+            ),
+            (
+                b'a',
+                b'l',
+                "record an annotation for the current level",
+                true,
+            ),
+        ];
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        let mut lines = Vec::new();
+        for (ch, group, text, offered) in items {
+            if !offered {
+                continue;
+            }
+            let accel = if self.flags.lootabc { 0 } else { ch };
+            self.add_menu(
+                win,
+                crate::display::NO_GLYPH,
+                accel,
+                group,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                text,
+                MENU_ITEMFLAGS_NONE,
+                true,
+            );
+            lines.push(ch);
+        }
+        self.window.end_menu(win, Some("What do you want to name?"));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        picks
+            .and_then(|p| p.first().map(|p| lines[p.line]))
+            .unwrap_or(b'q')
+    }
+
+    /// `obj`'s type, for a prompt to name it.
+    /// C: do_name.c:docall_xname()
+    fn docall_xname(&mut self, obj: ObjectId) -> String {
+        let mut o = self.objs.get(obj).clone();
+        // The copy is not on any list.
+        o.o_id = 0;
+        o.oextra = None;
+        o.quan = 1;
+        o.blessed = false;
+        o.cursed = false;
+        if o.oclass == WEAPON_CLASS {
+            // C `opoisoned`, which shares `otrapped`.
+            o.otrapped = false;
+        } else if o.oclass == POTION_CLASS {
+            // C `odiluted`.
+            o.oeroded = 0;
+        } else if o.otyp == TOWEL || o.otyp == STATUE {
+            o.spe = 0;
+        } else if o.otyp == TIN {
+            o.known = false;
+        } else if o.otyp == FIGURINE {
+            o.corpsenm = i32::from(NON_PM);
+        } else if o.otyp == HEAVY_IRON_BALL {
+            o.owt = self.objects.classes[o.otyp as usize].weight;
+        } else if o.oclass == FOOD_CLASS && o.globby {
+            o.owt = 120;
+        }
+        let tmp = self.objs.insert(o);
+        let name = self.xname(tmp);
+        self.objs.remove(tmp);
+        an(&name)
+    }
+
+    /// Asks for a name for `obj`'s type.
+    /// C: do_name.c:docall()
+    pub fn docall(&mut self, obj: ObjectId) {
+        if !self.objs.get(obj).dknown {
+            return;
+        }
+        self.flush_screen(true);
+        let otyp = self.objs.get(obj).otyp;
+        // C asks otherwise of a sink's water (Phase 7.4.2).
+        let name = self
+            .fit_name(obj, "Call :".len(), Game::docall_xname, Game::simpleonames)
+            .unwrap_or_else(|| "thing".to_owned());
+        let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
+            return;
+        };
+        let had_name = self.objects.uname[otyp as usize].take().is_some();
+        if buf.is_empty() {
+            if had_name {
+                self.undiscover_object(otyp);
+            }
+        } else {
+            self.objects.uname[otyp as usize] = Some(buf);
+            self.discover_object(otyp, false, true, true);
+        }
+        if self.carried(obj) || self.carrying(otyp).is_some() {
+            self.update_inventory();
+        }
+    }
+
+    /// Asks for a name for `obj`'s type if it has none.
+    /// C: do.c:trycall()
+    pub fn trycall(&mut self, obj: ObjectId) {
+        let otyp = self.objs.get(obj).otyp as usize;
+        if !self.objects.classes[otyp].name_known && self.objects.uname[otyp].is_none() {
+            self.docall(obj);
+        }
+    }
+
+    /// Names the type of an object picked on the map.
+    /// C: do_name.c:namefloorobj()
+    fn namefloorobj(&mut self) {
+        let mut cc = self.hero.position;
+        // C says "over" to a hiding hero (Phase 9.3).
+        let goal = "object on map (or '.' for one under you)";
+        if self.getpos(&mut cc, false, Some(goal)) < 0 || cc.x <= 0 {
+            return;
+        }
+        let here = self.u_at(cc.x, cc.y);
+        let obj = if here {
+            self.vobj_at(cc.x, cc.y)
+        } else {
+            assert!(
+                !crate::getpos::glyph_is_object(self.glyph_at(cc.x, cc.y)),
+                "naming a distant object's type is Phase 9.4"
+            );
+            None
+        };
+        let Some(obj) = obj else {
+            let place = if here { "under you" } else { "there" };
+            self.there(&format!("doesn't seem to be any object {place}."));
+            return;
+        };
+        assert!(
+            !self.hallucination(),
+            "naming hallucinated objects is Phase 7.4.2"
+        );
+        let buf = self.simpleonames(obj);
+        let plural = self.objs.get(obj).quan > 1;
+        let that = if plural { "those" } else { "that" };
+        if call_ok(self, Some(obj)) == GetobjOk::Exclude {
+            let that = upstart_string(that.to_owned());
+            self.pline(&format!("{that} {buf} can't be assigned a type name."));
+        } else if !self.objs.get(obj).dknown {
+            let it = if plural { "them" } else { "it" };
+            self.you(&format!(
+                "don't know {that} {buf} well enough to name {it}."
+            ));
+        } else {
+            self.docall(obj);
+        }
+    }
+}

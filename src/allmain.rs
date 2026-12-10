@@ -787,6 +787,9 @@ pub struct LoopState {
     pub current_container: Option<crate::game::ObjectId>,
     /// C `ga.abort_looting`.
     pub abort_looting: bool,
+    /// C `inuse_headers[4]` when changed: what accessories are called in
+    /// a list of things in use.
+    pub inuse_label: Option<&'static str>,
     /// C `ga.A_first_hint`.
     pub a_first_hint: i32,
     /// C `gt.travelmap`: the spots travel has passed this time.

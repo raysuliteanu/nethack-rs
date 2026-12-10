@@ -1712,7 +1712,7 @@ impl Game {
 
     /// Gives `otmp` an inventory letter, keeping its own if that is free.
     /// C: invent.c:assigninvlet()
-    fn assigninvlet(&mut self, otmp: ObjectId) {
+    pub(crate) fn assigninvlet(&mut self, otmp: ObjectId) {
         if self.objs.get(otmp).oclass == COIN_CLASS {
             self.objs.get_mut(otmp).invlet = GOLD_SYM;
             return;
@@ -1762,7 +1762,7 @@ impl Game {
     /// Sorts the inventory by letter (C `inv_rank()`: the letter with
     /// case swapped).
     /// C: invent.c:reorder_invent()
-    fn reorder_invent(&mut self) {
+    pub(crate) fn reorder_invent(&mut self) {
         let rank = |g: &Game, o: ObjectId| g.objs.get(o).invlet ^ 0o40;
         loop {
             let mut need_more_sorting = false;
@@ -1794,7 +1794,7 @@ impl Game {
 
     /// The gold inside the containers the hero carries.
     /// C: vault.c:hidden_gold()
-    fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
+    pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
         let mut value = 0;
         let mut obj = self.invent;
         while let Some(o) = obj {
@@ -2137,7 +2137,7 @@ impl Game {
     }
 
     /// C `is_launcher()`.
-    fn is_launcher(&self, obj: ObjectId) -> bool {
+    pub(crate) fn is_launcher(&self, obj: ObjectId) -> bool {
         self.objs.get(obj).oclass == WEAPON_CLASS
             && (P_BOW..=P_CROSSBOW).contains(&self.obj_skill(obj))
     }

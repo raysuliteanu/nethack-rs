@@ -217,7 +217,10 @@ impl Game {
             std::fs::read(&path)
                 .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()))
         };
-        let file = if name == "rumors" {
+        let file = if name == "data.base" {
+            // The text C's "data" file is made from.
+            read(name)
+        } else if name == "rumors" {
             rumors_file(&read("rumors.tru"), &read("rumors.fal"))
         } else {
             let pad = if name == "bogusmon" {

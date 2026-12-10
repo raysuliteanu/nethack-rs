@@ -89,7 +89,7 @@ impl Game {
     }
 
     /// Whether a hand is free to use.
-    /// C: polyself.c:freehand()
+    /// C: engrave.c:freehand()
     fn freehand(&mut self) -> bool {
         match self.uworn.uwep {
             None => true,

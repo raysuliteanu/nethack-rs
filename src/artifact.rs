@@ -5,8 +5,8 @@
 use crate::game::{Game, ObjectId};
 use crate::tables::ids::{
     NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,
-    ONAME_RANDOM, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT, SPFX_LUCK, SPFX_NOGEN,
-    SPFX_RESTR,
+    ONAME_RANDOM, ONAME_SKIP_INVUPD, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT,
+    SPFX_LUCK, SPFX_NOGEN, SPFX_RESTR,
 };
 use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
 
@@ -247,9 +247,6 @@ impl Game {
     /// makes it the artifact of that name if there is one that does not
     /// exist yet. An artifact keeps its name.
     ///
-    /// C then also updates the hero's weapon slots, a shop bill, the
-    /// literacy conduct and the inventory window for a carried object; the
-    /// port has none of those yet, and creation never needs them.
     /// C: do_name.c:oname()
     pub fn oname(&mut self, obj: ObjectId, name: &str, oflgs: u32) -> ObjectId {
         let name = if name.len() + 1 > PL_PSIZ {
@@ -266,6 +263,19 @@ impl Game {
         oextra.oname = (!name.is_empty()).then(|| name.to_owned());
         if !name.is_empty() {
             self.artifact_exists(obj, name, true, oflgs);
+        }
+        if self.objs.get(obj).oartifact != 0 {
+            assert!(
+                Some(obj) != self.uworn.uswapwep && Some(obj) != self.uworn.uwep,
+                "naming a wielded weapon into an artifact is Phase 9.3"
+            );
+            // C: alter_cost(), for a shop's goods (Phase 8.6).
+            if oflgs & ONAME_VIA_NAMING != 0 {
+                self.hero.uconduct.literate += 1;
+            }
+        }
+        if self.carried(obj) && oflgs & ONAME_SKIP_INVUPD == 0 {
+            self.update_inventory();
         }
         obj
     }

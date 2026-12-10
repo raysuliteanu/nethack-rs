@@ -805,3 +805,106 @@ impl Game {
         self.do_look(1)
     }
 }
+
+impl Game {
+    /// Whether the game's database has an entry for `inp`. Showing it
+    /// (the `/` command) is Phase 9.4.
+    /// C: pager.c:checkfile()
+    pub fn checkfile_has(&mut self, inp: &str) -> bool {
+        let strip = |s: &mut String, prefixes: &[&str]| match prefixes
+            .iter()
+            .find_map(|p| s.strip_prefix(p).map(str::to_owned))
+        {
+            Some(rest) => {
+                *s = rest;
+                true
+            }
+            None => false,
+        };
+        let skip_digits = |s: &str| {
+            s.trim_start_matches(|c: char| c.is_ascii_digit())
+                .to_owned()
+        };
+        let mut s = inp.to_ascii_lowercase();
+        strip(&mut s, &["interior of "]);
+        if !strip(&mut s, &["a ", "an ", "the ", "some "])
+            && s.starts_with(|c: char| c.is_ascii_digit())
+        {
+            s = skip_digits(&s);
+            strip(&mut s, &[" "]);
+        }
+        strip(&mut s, &["pair of "]);
+        strip(&mut s, &["tame ", "peaceful "]);
+        strip(&mut s, &["invisible "]);
+        strip(&mut s, &["saddled "]);
+        strip(&mut s, &["blessed ", "uncursed ", "cursed "]);
+        strip(&mut s, &["empty "]);
+        strip(&mut s, &["partly used ", "partly eaten "]);
+        if s.starts_with("statue of ") {
+            s.truncate(6);
+        } else if s.starts_with("figurine of ") {
+            s.truncate(8);
+        }
+        if let [b'+' | b'-', b'0'..=b'9', ..] = s.as_bytes() {
+            s = skip_digits(&s[1..]);
+            strip(&mut s, &[" "]);
+        }
+        if let Some(rest) = s.strip_prefix("moist towel") {
+            s = format!("wet towel{rest}");
+        }
+        if s.is_empty() {
+            return false;
+        }
+        // A given name is another thing to look up.
+        let mut alt = None;
+        let end = match (s.find(" named "), s.find(" called ")) {
+            (Some(n), called) => {
+                alt = Some(s[n + 7..].to_owned());
+                Some(called.filter(|&c| c < n).unwrap_or(n))
+            }
+            (None, Some(c)) => {
+                alt = Some(s[c + 8..].to_owned());
+                Some(c)
+            }
+            (None, None) => s.find(", "),
+        };
+        if let Some(end) = end.filter(|&e| e > 0) {
+            s.truncate(end);
+        }
+        if let Some(a) = &mut alt {
+            strip(a, &["a ", "an ", "the "]);
+        }
+        for s in [Some(&mut s), alt.as_mut()].into_iter().flatten() {
+            if let Some(i) = s.find(" (").filter(|&i| i > 0) {
+                s.truncate(i);
+            }
+        }
+        let alt = alt.unwrap_or_else(|| {
+            if self.fruit_from_name(s.as_bytes(), true).is_ok() {
+                return "slime mold".to_owned();
+            }
+            let single = crate::objnam::makesingular(s.as_bytes());
+            String::from_utf8_lossy(&single).into_owned()
+        });
+        self.database_has(&alt) || (alt != s && self.database_has(&s))
+    }
+
+    /// Whether a key in the database matches `name`.
+    fn database_has(&mut self, name: &str) -> bool {
+        let file = self.data_file("data.base");
+        let matches = |key: &[u8]| crate::strutil::pmatch(key, name.as_bytes());
+        let mut skipping = false;
+        for line in file.split(|&c| c == b'\n') {
+            match line.first() {
+                Some(b'#') => {}
+                // An entry's text ends its keys.
+                None | Some(b'\t' | b' ') => skipping = false,
+                Some(_) if skipping => {}
+                Some(b'~') => skipping = matches(&line[1..]),
+                Some(_) if matches(line) => return true,
+                Some(_) => {}
+            }
+        }
+        false
+    }
+}

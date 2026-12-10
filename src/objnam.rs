@@ -2286,6 +2286,15 @@ pub fn an(s: &str) -> String {
     buf
 }
 
+/// Adds "`pfx` called `sfx`" to `buf`, at most `siz - 1` long in all.
+/// C: objnam.c:xcalled()
+fn xcalled(buf: &mut String, siz: usize, pfx: &str, sfx: &str) {
+    buf.push_str(pfx);
+    buf.push_str(" called ");
+    let room = (siz - 1).saturating_sub(buf.len());
+    buf.push_str(&sfx[..sfx.len().min(room)]);
+}
+
 /// [`an`] with its first letter capitalized.
 /// C: objnam.c:An()
 pub fn an_upper(s: &str) -> String {
@@ -2384,9 +2393,14 @@ pub fn plur(n: i64) -> &'static str {
 
 impl Game {
     /// The name of object type `otyp` the hero would see, with its
-    /// description; the type's `#call` name is not ported (Phase 7.3).
+    /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()
     pub fn obj_typename(&self, otyp: i16) -> String {
+        self.typename(otyp, self.objects.uname[otyp as usize].as_deref())
+    }
+
+    /// [`Game::obj_typename`] with the player's name `un`.
+    fn typename(&self, otyp: i16, un: Option<&str>) -> String {
         let ocl = &self.objects.classes[otyp as usize];
         let mut actualn = ocl.name;
         let mut dn = self.objects.description(otyp as usize);
@@ -2404,6 +2418,10 @@ impl Game {
         });
         let mut buf = String::new();
         let with_dn = |mut buf: String| {
+            if let Some(un) = un {
+                let room = dn.map_or(0, |dn| dn.len() + 3);
+                xcalled(&mut buf, crate::pline::BUFSZ - room, "", un);
+            }
             if let Some(dn) = dn {
                 buf.push_str(&format!(" ({dn})"));
             }
@@ -2450,6 +2468,9 @@ impl Game {
                         " gem"
                     });
                 }
+                if let Some(un) = un {
+                    xcalled(&mut buf, crate::pline::BUFSZ, "", un);
+                }
                 return buf;
             }
         }
@@ -2495,8 +2516,11 @@ impl Game {
         let omndx = o.corpsenm;
         let mut actualn = ocl.name;
         let mut dn = self.objects.description(typ as usize);
-        // The type's #call name (C `oc_uname`) is Phase 7.3.
-        let un: Option<&str> = None;
+        let un = self.objects.uname[typ as usize].clone();
+        let un = un.as_deref();
+        let called = |buf: &mut String, pfx: &str, un: &str| {
+            xcalled(buf, crate::pline::BUFSZ - PREFIX, pfx, un);
+        };
         let mut pluralize = o.quan != 1 && !singular;
 
         if self.urole.mnum == PM_SAMURAI {
@@ -2544,6 +2568,9 @@ impl Game {
                     (if known { actualn } else { dn }).to_owned()
                 } else if nn {
                     actualn.to_owned()
+                } else if let Some(un) = un {
+                    called(&mut buf, "amulet", un);
+                    buf
                 } else {
                     format!("{dn} amulet")
                 };
@@ -2558,7 +2585,10 @@ impl Game {
                 } else if wet_towel {
                     buf = (if o.spe < 3 { "moist " } else { "wet " }).to_owned();
                 }
-                buf.push_str(if !dknown || !nn { dn } else { actualn });
+                match un {
+                    Some(un) if dknown && !nn => called(&mut buf, dn, un),
+                    _ => buf.push_str(if !dknown || !nn { dn } else { actualn }),
+                }
                 if typ == FIGURINE && omndx != i32::from(NON_PM) {
                     let pm_name = self.obj_pmname(obj);
                     buf.push_str(&format!(" of {}{pm_name}", just_an(pm_name)));
@@ -2584,7 +2614,13 @@ impl Game {
                         && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ)
                             || typ == SHIELD_OF_REFLECTION))
                     {
-                        buf.push_str(if nn { actualn } else { dn });
+                        match un {
+                            Some(un) if !nn => {
+                                let name = self.armor_simple_name(obj);
+                                called(&mut buf, &name, un);
+                            }
+                            _ => buf.push_str(if nn { actualn } else { dn }),
+                        }
                     }
                 }
             }
@@ -2667,7 +2703,12 @@ impl Game {
                 }
                 if nn || un.is_some() || !dknown {
                     buf.push_str("potion");
-                    if dknown {
+                    if let Some(un) = un
+                        && dknown
+                        && !nn
+                    {
+                        called(&mut buf, "", un);
+                    } else if dknown {
                         buf.push_str(" of ");
                         if typ == POT_WATER && bknown && (o.blessed || o.cursed) {
                             buf.push_str(if o.blessed { "holy " } else { "unholy " });
@@ -2683,6 +2724,8 @@ impl Game {
                 if dknown {
                     if nn {
                         buf.push_str(&format!(" of {actualn}"));
+                    } else if let Some(un) = un {
+                        called(&mut buf, "", un);
                     } else if ocl.magic {
                         buf.push_str(&format!(" labeled {dn}"));
                     } else {
@@ -2695,6 +2738,9 @@ impl Game {
                     "wand".to_owned()
                 } else if nn {
                     format!("wand of {actualn}")
+                } else if let Some(un) = un {
+                    called(&mut buf, "wand", un);
+                    buf
                 } else {
                     format!("{dn} wand")
                 };
@@ -2705,6 +2751,9 @@ impl Game {
                         "book".to_owned()
                     } else if nn {
                         actualn.to_owned()
+                    } else if let Some(un) = un {
+                        called(&mut buf, "novel", un);
+                        buf
                     } else {
                         format!("{dn} book")
                     }
@@ -2716,6 +2765,9 @@ impl Game {
                     } else {
                         format!("spellbook of {actualn}")
                     }
+                } else if let Some(un) = un {
+                    called(&mut buf, "spellbook", un);
+                    buf
                 } else {
                     format!("{dn} spellbook")
                 };
@@ -2725,6 +2777,9 @@ impl Game {
                     "ring".to_owned()
                 } else if nn {
                     format!("ring of {actualn}")
+                } else if let Some(un) = un {
+                    called(&mut buf, "ring", un);
+                    buf
                 } else {
                     format!("{dn} ring")
                 };
@@ -2737,6 +2792,11 @@ impl Game {
                 };
                 buf = if !dknown {
                     rock.to_owned()
+                } else if let Some(un) = un
+                    && !nn
+                {
+                    called(&mut buf, rock, un);
+                    buf
                 } else if !nn {
                     format!("{dn} {rock}")
                 } else if gem_stone(typ, ocl.material) {
@@ -3554,7 +3614,7 @@ impl Game {
 
     /// C `is_plural()`: more than one, or the Eyes of the Overworld once
     /// known.
-    fn is_plural(&self, o: ObjectId) -> bool {
+    pub(crate) fn is_plural(&self, o: ObjectId) -> bool {
         let o = self.objs.get(o);
         o.quan != 1
             || (i16::from(o.oartifact) == ART_EYES_OF_THE_OVERWORLD
@@ -3577,6 +3637,7 @@ impl Game {
         let o = self.objs.get(obj).clone();
         let otyp = o.otyp;
         let save_nn = self.objects.classes[otyp as usize].name_known;
+        let save_un = self.objects.uname[otyp as usize].take();
         if self.iflags.override_id != 0 {
             self.objects.classes[otyp as usize].name_known = true;
         } else if !o.dknown {
@@ -3611,6 +3672,7 @@ impl Game {
             s = rest.to_owned();
         }
         self.objects.classes[otyp as usize].name_known = save_nn;
+        self.objects.uname[otyp as usize] = save_un;
         s
     }
 
@@ -3827,7 +3889,7 @@ impl Game {
     /// its description.
     /// C: objnam.c:simple_typename()
     pub fn simple_typename(&self, otyp: i16) -> String {
-        let s = self.obj_typename(otyp);
+        let s = self.typename(otyp, None);
         match s.find(" (") {
             Some(i) => s[..i].to_owned(),
             None => s,

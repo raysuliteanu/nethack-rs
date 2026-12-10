@@ -65,6 +65,8 @@ pub struct ObjectTypes {
     /// C `svd.disco[]`: the object types discovered, grouped by class from
     /// `bases[]`, in discovery order within a class.
     pub disco: Vec<i16>,
+    /// C `oc_uname` of each entry: what the player calls it.
+    pub uname: Vec<Option<String>>,
 }
 
 impl Default for ObjectTypes {
@@ -77,6 +79,7 @@ impl Default for ObjectTypes {
             oclass_prob_totals: [0; MAXOCLASSES],
             encountered: vec![false; OBJECTS.len()],
             disco: vec![0; NUM_OBJECTS],
+            uname: vec![None; OBJECTS.len()],
         }
     }
 }
@@ -380,6 +383,31 @@ impl crate::game::Game {
                 }
             }
         }
+    }
+
+    /// Forgets object type `oindx`, which the player no longer calls
+    /// anything, unless the hero has met one.
+    /// C: o_init.c:undiscover_object()
+    pub fn undiscover_object(&mut self, oindx: i16) {
+        let types = &mut self.objects;
+        let i = oindx as usize;
+        if types.classes[i].name_known || types.encountered[i] {
+            return;
+        }
+        let acls = types.classes[i].class;
+        let mut found = false;
+        let mut dindx = types.bases[acls as usize] as usize;
+        while dindx < NUM_OBJECTS && types.disco[dindx] != 0 && types.classes[dindx].class == acls {
+            if found {
+                types.disco[dindx - 1] = types.disco[dindx];
+            } else if types.disco[dindx] == oindx {
+                found = true;
+            }
+            dindx += 1;
+        }
+        assert!(found, "named object not in disco");
+        types.disco[dindx - 1] = 0;
+        // C: gem_learned(), for unpaid gems (Phase 8.6).
     }
 
     /// C `makeknown()`.
