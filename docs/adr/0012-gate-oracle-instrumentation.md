@@ -1,9 +1,10 @@
 # 0012. Gate C-oracle instrumentation behind an opt-in feature
 
-- Status: proposed
+- Status: superseded
 - Date: 2026-12-05
 - Deciders: project maintainer
 - Supersedes: none
+- Superseded by: [0013](0013-separate-compatibility-verification.md)
 
 ## Context
 
