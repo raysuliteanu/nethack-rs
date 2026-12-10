@@ -102,15 +102,19 @@ if [[ ${#seeds[@]} -eq 0 ]]; then
     seeds=(1)
 fi
 
-"$root/scripts/build-lua.sh"
-"$root/scripts/build-shim-oracle.sh"
+# replay-scenarios.py builds once, then runs many of these at a time with
+# REPLAY_BUILT set.
+if [[ -z ${REPLAY_BUILT:-} ]]; then
+    "$root/scripts/build-lua.sh"
+    "$root/scripts/build-shim-oracle.sh"
 
-mkdir -p "$root/reference/oracle"
-printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
-cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
-    "$root/reference/oracle/"
-: >"$root/reference/oracle/perm"
-cargo build --quiet --bin replay
+    mkdir -p "$root/reference/oracle"
+    printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
+    cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
+        "$root/reference/oracle/"
+    : >"$root/reference/oracle/perm"
+    cargo build --quiet --bin replay
+fi
 
 # The print_glyph events of a window trace, without their sequence numbers.
 map_events() {

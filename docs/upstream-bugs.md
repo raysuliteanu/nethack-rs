@@ -406,6 +406,25 @@ fix-up working.
   that order. The sites were found by scanning C's level-creation and
   object and monster code for calls with more than one drawing argument.
 
+### UB-023: a checkpoint brings back an engraving's worn-off start
+
+- **Where:** `src/engrave.c`, `save_engravings()`.
+- **Bug:** when wear leaves spaces at the start of an engraving,
+  `wipe_engr_at()` moves `engr_txt[actual_text]` past them. Before
+  writing, `save_engravings()` resets the three text pointers to the start
+  of their buffers, and does not move them back. A level being left is
+  freed next, and reading it skips the spaces again, but the checkpoint
+  `save_currentstate()` makes on starting a game or arriving on a level
+  leaves the engraving in play with its leading spaces back.
+- **Reproduction:** seed 268 (the oracle's monster-free replay), keys
+  `lkks:`. The worn "ad aerarium" reads `" d ae? rium"`, with a leading
+  space, although `wipe_engr_at()` had skipped it.
+- **Symptom:** the text shows leading spaces, and later wear draws
+  `rn2()` of a longer length, so the RNG sequence changes.
+- **Fix:** keep the pointers in locals while writing.
+- **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
+  back where C saves the current level.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

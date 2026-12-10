@@ -82,6 +82,9 @@ impl Game {
         if self.flags.ins_chkpt {
             // C: currentlevel_rewrite() flushes output before writing.
             self.window.mark_synch();
+            for ep in &mut self.level.engravings {
+                ep.unskip_spaces();
+            }
         }
         if self.flags.ins_chkpt {
             // savegamestate()'s save_msghistory() asks for each saved

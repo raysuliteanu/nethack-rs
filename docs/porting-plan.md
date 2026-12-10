@@ -463,12 +463,12 @@ made monster-free by a test-only switch rather than wizard mode, since
 
 A replay that matches C shows nothing about a feature it never reaches:
 the first stairs script matched on ten seeds without the hero ever finding
-the down stairs. So an item is ticked only when `just replay-features`
-shows its scenarios reaching each feature it covers, on the seeds
-`move-sweep` uses. For 7.1 that is opening doors, pushing boulders (moved,
-not just stuck), finding hidden doors and passages, running along
-corridors, travel, the stairs both ways and back to a kept level, and
-reading engravings.
+the down stairs. Nor do more heroes mean more maps: every role gets the same
+map for a seed. So an item is ticked only when `scripts/replay-scenarios.py`
+shows each feature it covers happening, on several seeds. For 7.1
+`just move-sweep` requires opening doors, pushing boulders, finding hidden
+doors and passages, running along corridors, travel, the stairs both ways
+and back to a kept level, and reading engravings.
 
 ## Phase 8: Monsters and combat
 

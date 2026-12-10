@@ -250,6 +250,13 @@ impl Game {
         }
         self.billobjs = saved.billobjs;
         self.level.engravings.reverse();
+        // C: engrave.c:rest_engravings()
+        let moves = self.moves;
+        for ep in &mut self.level.engravings {
+            ep.unskip_spaces();
+            ep.skip_spaces();
+            ep.time = moves;
+        }
         self.level.damagelist.reverse();
         // C: rest_regions() ages the regions by the time away.
         for region in &mut self.level.regions {

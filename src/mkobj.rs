@@ -1446,6 +1446,9 @@ impl Game {
         let mut top = self.level.obj_at[index];
         self.obj_no_longer_held(obj);
         let otyp = self.obj(obj).otyp;
+        if otyp == BOULDER && top.is_none_or(|t| self.obj(t).otyp != BOULDER) {
+            self.block_point(x, y);
+        }
         if let Some(t) = top
             && self.obj(t).otyp == BOULDER
             && otyp != BOULDER
@@ -1617,6 +1620,10 @@ impl Game {
         let mut fobj = self.level.objlist;
         self.extract_nobj(obj, &mut fobj);
         self.level.objlist = fobj;
+        if self.obj(obj).otyp == BOULDER {
+            let (x, y) = (self.obj(obj).ox, self.obj(obj).oy);
+            self.recalc_block_point(x, y);
+        }
         if self.obj(obj).timed != 0 {
             let (x, y) = (self.obj(obj).ox, self.obj(obj).oy);
             self.obj_timer_checks(obj, x, y, 0);

@@ -109,23 +109,19 @@ look-sweep count="20":
     ./scripts/replay-sweep.sh oracle/scripts/look-inventory.keys $(seq 1 {{count}})
     ./scripts/replay-sweep.sh oracle/scripts/farlook.keys $(seq 1 {{count}})
 
-# Replay the monster-free scripts that move the hero (Phase 7.1) for every
-# valid role, race, gender and alignment: no starting pet, and no monster
-# made from the start of newgame(). The seeds are fixed ones on which no
-# combination steps on a trap, whose effects are Phase 9.1.
-# travel-stairs.keys explores by travel, then takes the stairs down and back
-# up where it found them (seeds 6 and 7 reach level 2).
+# Replay the monster-free scripts that move the hero (Phase 7.1), with no
+# starting pet and no monster made from the start of newgame(). Every hero
+# gets the same map for a seed, so oracle/scripts/move covers many seeds
+# with one hero, and fails if no map reaches a required feature; the
+# sweeps then cover every hero on a few seeds where none steps on a trap.
 move-sweep:
-    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/walk.keys $(seq 1 15)
-    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/run.keys 1 2 6 7 8 12 13 14 15
-    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 1 2 3 4 6 7 8 9 10 11 12 13 14 15
-    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys $(seq 1 15)
-
-# Count, over every role combination, the C runs of a monster-free SCRIPT
-# that reach each feature (doors, boulders, stairs, searching, ...): a
-# matching replay shows nothing about a feature it never reaches.
-replay-features script *seeds:
-    ./scripts/replay-features.sh {{script}} {{seeds}}
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters \
+        --require door-opens,door-resists,boulder-pushed,boulder-stuck,stairs-down,stairs-up,hidden-found,engraving-read,ran,run-turned,travelled \
+        oracle/scripts/move
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/walk.keys 1 5
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/run.keys 1 2
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 6 7
+    ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys 1 2 3
 
 # The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.

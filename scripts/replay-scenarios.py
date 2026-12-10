@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Replays every scenario in a directory and reports what each one reached.
+
+A scenario is a keystroke script named FEATURE-SEED.keys, made for the map
+that SEED gives. Every hero gets the same map for a seed, so it takes seeds,
+not heroes, to cover different maps. Each runs through compare-replay.sh
+with the options given before DIR. A replay that matches C shows nothing
+about a feature it never reaches, so this also counts, for each feature,
+the distinct seeds whose C trace shows it happening, and with --require
+fails if a feature has none.
+"""
+
+import argparse
+import concurrent.futures
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Features shown by a message the C oracle prints.
+MESSAGES = {
+    "door-opens": r"The door opens",
+    "door-resists": r"The door resists|This door is locked",
+    "boulder-pushed": r"effort you move",
+    "boulder-stuck": r"but in vain",
+    "stairs-down": r"You descend the stairs|climb down the ladder",
+    "stairs-up": r"You climb up the stairs",
+    "hidden-found": r"You find a hidden",
+    "engraving-read": r'You read: \\"',
+    "objects-seen": r"You see here|Things that are here",
+}
+
+
+def moved_features(keys, states):
+    """Features shown by how far one key moved the hero."""
+    found = set()
+    for i, key in enumerate(keys):
+        if i + 1 >= len(states):
+            break
+        before, after = states[i], states[i + 1]
+        if before["uz"] != after["uz"]:
+            continue
+        dx = abs(after["ux"] - before["ux"])
+        dy = abs(after["uy"] - before["uy"])
+        char = chr(key)
+        running = char in "HJKL" or (i > 0 and keys[i - 1] == ord("G")) or key in (8, 10, 11, 12)
+        if running and max(dx, dy) >= 3:
+            found.add("ran")
+            # A straight run that ends off its line followed a corridor.
+            if dx and dy:
+                found.add("run-turned")
+        if char in ".," and max(dx, dy) >= 5:
+            found.add("travelled")
+    return found
+
+
+def run(path, options):
+    seed = path.stem.rsplit("-", 1)[1]
+    result = subprocess.run(
+        [ROOT / "scripts/compare-replay.sh", *options, path, seed],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL,
+        env={**os.environ, "REPLAY_BUILT": "1"}, timeout=120,
+    )
+    if result.returncode != 0:
+        return path, seed, None, result.stderr + result.stdout
+    playground = pathlib.Path(re.search(r"^Identical replay: (.*)$", result.stdout, re.M)[1])
+    trace = (playground / "startup.jsonl").read_text(encoding="utf-8")
+    states = [json.loads(line) for line in (playground / "state.jsonl").open()]
+    found = {name for name, pattern in MESSAGES.items() if re.search(pattern, trace)}
+    found |= moved_features(path.read_bytes(), states)
+    shutil.rmtree(playground)
+    return path, seed, found, ""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--options", default="")
+    parser.add_argument("--no-monsters", action="store_true")
+    parser.add_argument("--require", default="", help="comma-separated features")
+    parser.add_argument("dir", type=pathlib.Path)
+    args = parser.parse_args()
+    options = (["--options", args.options] if args.options else []) + (
+        ["--no-monsters"] if args.no_monsters else [])
+    paths = sorted(args.dir.resolve().glob("*.keys"))
+    if not paths:
+        sys.exit(f"no scenarios in {args.dir}")
+    # Build both sides once, by running one scenario with the build.
+    subprocess.run(
+        [ROOT / "scripts/compare-replay.sh", "--rng-through", "mklev",
+         ROOT / "oracle/scripts/empty.keys", "1"],
+        check=True, capture_output=True, stdin=subprocess.DEVNULL,
+    )
+    seeds, failed = {}, 0
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        for path, seed, found, error in pool.map(lambda p: run(p, options), paths):
+            if found is None:
+                failed += 1
+                print(f"{path.name} differs:\n{error}", file=sys.stderr)
+            for feature in found or ():
+                seeds.setdefault(feature, set()).add(seed)
+    print(f"Identical replays for {len(paths) - failed} of {len(paths)} scenarios")
+    for feature in sorted(seeds):
+        print(f"  {feature:16} {len(seeds[feature])} maps")
+    missing = [f for f in args.require.split(",") if f and f not in seeds]
+    if missing:
+        print(f"no scenario reaches: {', '.join(missing)}", file=sys.stderr)
+    sys.exit(1 if failed or missing else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -531,6 +531,41 @@ impl Oracle {
             dx: u.dx,
             dy: u.dy,
             dz: u.dz,
+            uevent: nethack_rs::game::UEvent {
+                minor_oracle: u.uevent.minor_oracle() != 0,
+                major_oracle: u.uevent.major_oracle() != 0,
+                read_tribute: u.uevent.read_tribute() != 0,
+                qcalled: u.uevent.qcalled() != 0,
+                qexpelled: u.uevent.qexpelled() != 0,
+                qcompleted: u.uevent.qcompleted() != 0,
+                uheard_tune: u.uevent.uheard_tune() as u8,
+                uopened_dbridge: u.uevent.uopened_dbridge() != 0,
+                invoked: u.uevent.invoked() != 0,
+                gehennom_entered: u.uevent.gehennom_entered() != 0,
+                uhand_of_elbereth: u.uevent.uhand_of_elbereth() as u8,
+                udemigod: u.uevent.udemigod() != 0,
+                uvibrated: u.uevent.uvibrated() != 0,
+                ascended: u.uevent.ascended() != 0,
+                amulet_wish: u.uevent.amulet_wish() != 0,
+            },
+            uinvulnerable: u.uinvulnerable() != 0,
+            usleep: u.usleep,
+            last_str_turn: u.last_str_turn,
+            utotype: i32::from(u.utotype),
+            uinvault: u.uinvault,
+            ucreamed: u.ucreamed,
+            usptime: u32::from(u.usptime),
+            uspmtime: u32::from(u.uspmtime),
+            ugallop: u.ugallop,
+            mtimedone: u.mtimedone,
+            mh: u.mh,
+            mhmax: u.mhmax,
+            ugangr: u.ugangr,
+            tx: u.tx,
+            ty: u.ty,
+            ucleansed: u.ucleansed,
+            urexp: u.urexp,
+            uachieved: u.uachieved,
             uconduct: {
                 let c = &u.uconduct;
                 nethack_rs::dog::UConduct {
@@ -794,6 +829,12 @@ impl Oracle {
                     .to_string_lossy()
                     .into_owned()
             };
+            // How far C has moved text `i`'s pointer into its buffer; the
+            // buffers follow the struct (C engr_text_space()).
+            let skip = |i: usize| {
+                let start = ep.wrapping_add(1) as usize + i * e.engr_szeach as usize;
+                e.engr_txt[i] as usize - start
+            };
             level.engravings.push(nethack_rs::engrave::Engraving {
                 x: e.engr_x,
                 y: e.engr_y,
@@ -806,6 +847,8 @@ impl Oracle {
                 nowipeout: e.nowipeout() != 0,
                 eread: e.eread() != 0,
                 erevealed: e.erevealed() != 0,
+                actual_skip: skip(0),
+                remembered_skip: skip(1),
             });
             ep = e.nxt_engr;
         }

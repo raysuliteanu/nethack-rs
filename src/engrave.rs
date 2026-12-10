@@ -31,6 +31,38 @@ pub struct Engraving {
     pub nowipeout: bool,
     pub eread: bool,
     pub erevealed: bool,
+    /// How many leading spaces of `actual` and `remembered` C has moved
+    /// its pointers past, which a checkpoint puts back (UB-023).
+    pub actual_skip: usize,
+    pub remembered_skip: usize,
+}
+
+impl Engraving {
+    /// Puts back the leading spaces passed over, as saving a level does.
+    /// C: engrave.c:save_engravings()
+    ///
+    /// Upstream bug UB-023 (docs/upstream-bugs.md): bug-compatible with C,
+    /// whose checkpoint resets the text pointers of engravings that stay
+    /// in play.
+    pub(crate) fn unskip_spaces(&mut self) {
+        self.actual
+            .insert_str(0, &" ".repeat(std::mem::take(&mut self.actual_skip)));
+        self.remembered
+            .insert_str(0, &" ".repeat(std::mem::take(&mut self.remembered_skip)));
+    }
+
+    /// Passes over the leading spaces again, as reading a level does.
+    /// C: engrave.c:rest_engravings()
+    pub(crate) fn skip_spaces(&mut self) {
+        for (text, skip) in [
+            (&mut self.actual, &mut self.actual_skip),
+            (&mut self.remembered, &mut self.remembered_skip),
+        ] {
+            let n = text.len() - text.trim_start_matches(' ').len();
+            text.drain(..n);
+            *skip += n;
+        }
+    }
 }
 
 /// C `rubouts[]`: what a wiped character can turn into.
@@ -218,7 +250,9 @@ impl Game {
             if text.is_empty() {
                 self.del_engr(index);
             } else {
-                self.level.engravings[index].actual = text;
+                let ep = &mut self.level.engravings[index];
+                ep.actual = text;
+                ep.actual_skip += start;
             }
         }
     }
@@ -356,7 +390,12 @@ impl Game {
         // Skip the period only for original punctuation, not a degraded
         // character.
         let endpunct = if elen < 2
-            || !(engr.pristine.as_bytes().get(elen - 1).copied() == last
+            || !(engr
+                .pristine
+                .as_bytes()
+                .get(engr.actual_skip + elen - 1)
+                .copied()
+                == last
                 && last.is_some_and(|c| b".!?".contains(&c)))
         {
             "."

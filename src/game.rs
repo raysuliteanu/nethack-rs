@@ -199,7 +199,7 @@ pub struct Hero {
     pub ucleansed: i64,
     /// C `u.uachieved[]`: the achievements (`ACH_*`) in the order reached;
     /// C ends the list with a zero.
-    pub uachieved: [i8; 31],
+    pub uachieved: [i8; 32],
 }
 
 /// What has happened to the hero; the original C type is `struct u_event`,
