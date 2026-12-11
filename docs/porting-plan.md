@@ -27,7 +27,7 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 6 are complete; Phase 7 is next.
+Phases 0 to 7 are complete; Phase 8 is next.
 
 | Area | State |
 | --- | --- |
@@ -40,9 +40,10 @@ Phases 0 to 6 are complete; Phase 7 is next.
 | Level generation | Done; every level of every dungeon matches C for 200 seeds: 15,556 levels made one at a time (every role's quest), and a whole dungeon built in one game by `goto_level()`'s level-building half (`just level-sweep`) |
 | Game state | `Game` with the RNG, topology, level, hero, options, default key bindings, object and monster types and stores, migrating monsters and objects, timers, light sources and artifacts; freeing a level as `savelev()` does |
 | Display, vision and messages | Done; `vision.c`, `display.c` with the glyph map and the built-in symbol sets, `pline.c`, `botl.c`'s status line, `objnam.c`'s names, `getpos.c`; the commands that take no time (`:`, `;`, `i`) match C for every role, race, gender and alignment (`just look-sweep`); option-driven parts are left to Phase 11.2 |
+| The hero's actions | Done on levels without monsters; the move loop, movement, travel and stairs, timers, inventory and containers, and wearing, eating, drinking, reading, casting, zapping and using tools match C in scripted replays (`just move-sweep`, `just item-sweep`); what each milestone left to later phases is listed under Phase 7 |
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 1,300 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 2,088 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that

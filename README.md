@@ -24,7 +24,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 6 of 12 are complete:
+The port is not yet playable. Phases 0 through 7 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -46,9 +46,12 @@ The port is not yet playable. Phases 0 through 6 of 12 are complete:
   messages, the status line, object names, and the commands that take no
   time: looking here (`:`), farlook with the getpos cursor (`;`) and the
   inventory (`i`) match C for every valid role, race, gender and alignment
+- the move loop and the hero's actions, on levels without monsters: moving,
+  travel and stairs, time passing, the inventory and containers, and wearing,
+  eating, drinking, reading, casting, zapping and using tools match C in
+  scripted replays; traps, digging, throwing and prayer come later
 
-Next is Phase 7, the move loop and the hero's actions. As of December 2026,
-1,300 of the 5,177 C functions are ported; run `just port-coverage` for the
+Next is Phase 8, monsters and combat. As of December 2026, 2,088 of the 5,177 C functions are ported; run `just port-coverage` for the
 current count.
 
 The phases and their exit criteria are described in
