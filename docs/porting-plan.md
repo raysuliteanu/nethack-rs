@@ -528,6 +528,12 @@ monsters), experience for kills (8.3), attributes changed by polymorph (9.3)
 and where intrinsics come from (9.4). Replays do not reach losing a level or
 passing out from exertion: the hero is too healthy without monsters.
 
+The same seed can make a different map on another lane, because ties in a
+`qsort()` fall differently. A script that depends on its map can then walk
+astray there and end up at a command not ported yet, which is not a
+divergence. Pin scripts that pass on both macOS and Linux, and give each
+feature more maps than it needs.
+
 ## Phase 8: Monsters and combat
 
 Goal: monster turns and every fight match C. Monster order (`fmon`

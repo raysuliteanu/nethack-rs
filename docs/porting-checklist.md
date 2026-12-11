@@ -145,7 +145,7 @@ the linked phase before starting an item.
   - [x] 7.4.4 `zap.c` (hero side)
   - [x] 7.4.5 `apply.c`, `weapon.c`
 - [x] 7.5 Hero state (`attrib.c`, `exper.c`, luck, alignment)
-- [ ] 7.exit Monster-free replay scenarios pass for each milestone
+- [ ] 7.exit Monster-free replay scenarios pass for each milestone (awaiting x86-64 CI)
 
 ## [Phase 8: Monsters and combat](porting-plan.md#phase-8-monsters-and-combat)
 
