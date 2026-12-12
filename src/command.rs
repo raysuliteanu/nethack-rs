@@ -234,7 +234,7 @@ impl Game {
             for mode in 0..3 {
                 let mut di = cmd.direction_keys[dir];
                 if mode == 1 {
-                    di = crate::util::highc(di);
+                    di = crate::util::upper_char(di);
                 } else if mode == 2 {
                     di = ctrl(di);
                 }
@@ -244,7 +244,7 @@ impl Game {
         for (i, funcs) in MOVE_CMDS.iter().enumerate() {
             let d = cmd.direction_keys[i];
             cmd.bind_key_fn(d, command_function(funcs[0]));
-            cmd.bind_key_fn(crate::util::highc(d), command_function(funcs[1]));
+            cmd.bind_key_fn(crate::util::upper_char(d), command_function(funcs[1]));
             cmd.bind_key_fn(ctrl(d), command_function(funcs[2]));
         }
         self.update_rest_on_space();
@@ -643,7 +643,7 @@ impl Game {
     /// C: cmd.c:dotravel_target()
     fn travel_target(&mut self) -> i32 {
         let cc = self.instance_flags.travelcc;
-        if !crate::teleport::isok(cc.x, cc.y) {
+        if !crate::teleport::is_on_map(cc.x, cc.y) {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
@@ -723,7 +723,7 @@ impl Game {
     fn extended_command(&mut self) -> i32 {
         let name = self
             .window
-            .get_ext_cmd()
+            .get_extended_command()
             .unwrap_or_else(|_| self.input_ended());
         let Some(idx) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
             return ECMD_OK;
@@ -920,8 +920,8 @@ impl Game {
             "apply" => self.apply_command(),
             "#" => self.extended_command(),
             "repeat" => self.do_repeat(),
-            "down" => self.dodown(),
-            "up" => self.doup(),
+            "down" => self.down_command(),
+            "up" => self.up_command(),
             "search" => self.search_command(),
             "wait" => self.wait_command(),
             "rush" => self.do_rush(),
@@ -946,32 +946,32 @@ impl Game {
             "seeall" => self.print_in_use_command(),
             "engrave" => self.engrave_command(),
             "autopickup" => self.toggle_autopickup_command(),
-            "wield" => self.dowield(),
-            "swap" => self.doswapweapon(),
-            "quiver" => self.dowieldquiver(),
-            "twoweapon" => self.dotwoweapon(),
-            "wear" => self.dowear(),
-            "takeoff" => self.dotakeoff(),
-            "puton" => self.doputon(),
-            "remove" => self.doremring(),
-            "takeoffall" => self.doddoremarm(),
-            "alttakeoff" => self.ia_dotakeoff(),
-            "altunwield" => self.remarm_swapwep(),
+            "wield" => self.wield_command(),
+            "swap" => self.swap_weapon_command(),
+            "quiver" => self.quiver_command(),
+            "twoweapon" => self.two_weapon_command(),
+            "wear" => self.wear_command(),
+            "takeoff" => self.take_off_command(),
+            "puton" => self.put_on_command(),
+            "remove" => self.remove_command(),
+            "takeoffall" => self.multi_take_off_command(),
+            "alttakeoff" => self.item_action_take_off(),
+            "altunwield" => self.take_off_swap_weapon(),
             "eat" => self.eat_command(),
-            "zap" => self.dozap(),
+            "zap" => self.zap_command(),
             "enhance" => self.enhance_weapon_skill(),
             "jump" => self.jump(0),
             "rub" => self.rub_command(),
             "wipe" => self.wipe_command(),
             "read" => self.read_command(),
-            "cast" => self.docast(),
-            "showspells" => self.dovspell(),
+            "cast" => self.cast_command(),
+            "showspells" => self.view_spells_command(),
             "quaff" => self.drink_command(),
             "dip" => self.dip_command(),
             "altdip" => self.dip_into(),
             "pickup" => self.pickup_command(),
-            "drop" => self.dodrop(),
-            "droptype" => self.doddrop(),
+            "drop" => self.drop_command(),
+            "droptype" => self.multi_drop_command(),
             name => panic!("the {name} command is not ported yet"),
         }
     }
@@ -1083,8 +1083,8 @@ impl Game {
             }
         };
         if gc_flags & GC_SAVEHIST != 0 || (gc_flags & GC_CONDHIST != 0 && count != first) {
-            let qbuf = format!("Count: {count} {}", crate::window_helpers::key2txt(key));
-            self.window.putmsghistory(&qbuf, false);
+            let qbuf = format!("Count: {count} {}", crate::window_helpers::key_text(key));
+            self.window.put_message_history(&qbuf, false);
         }
         (key, count)
     }
@@ -1098,7 +1098,7 @@ impl Game {
             hook(self);
             self.input_hook = Some(hook);
         }
-        let sym = self.window.nh_poskey();
+        let sym = self.window.poll_key();
         assert!(sym != 0, "mouse clicks are not ported yet");
         sym
     }

@@ -49,16 +49,16 @@ const SHK_TOOLS: usize = 8;
 const SHK_LIGHT: usize = 11;
 
 /// C: mkroom.c:isbig()
-fn isbig(room: &crate::level::Room) -> bool {
+fn is_big_room(room: &crate::level::Room) -> bool {
     (room.high_x - room.low_x + 1) * (room.high_y - room.low_y + 1) > 20
 }
 
 impl Game {
     /// Makes a room of type `roomtype`, or tries to; it is stocked later.
     /// C: mkroom.c:do_mkroom()
-    pub fn do_mkroom(&mut self, roomtype: RoomKind) {
+    pub fn make_special_room_of_kind(&mut self, roomtype: RoomKind) {
         match roomtype {
-            kind if kind >= RoomKind::Shop => self.mkshop(),
+            kind if kind >= RoomKind::Shop => self.make_shop(),
             RoomKind::Court
             | RoomKind::Zoo
             | RoomKind::Beehive
@@ -66,9 +66,9 @@ impl Game {
             | RoomKind::Barracks
             | RoomKind::Leprehall
             | RoomKind::Cocknest
-            | RoomKind::Anthole => self.mkzoo(roomtype),
-            RoomKind::Swamp => self.mkswamp(),
-            RoomKind::Temple => self.mktemple(),
+            | RoomKind::Anthole => self.make_zoo(roomtype),
+            RoomKind::Swamp => self.make_swamp(),
+            RoomKind::Temple => self.make_temple(),
             // C reports any other type with impossible().
             _ => {}
         }
@@ -76,7 +76,7 @@ impl Game {
 
     /// Turns a suitable ordinary room into a shop of a random type.
     /// C: mkroom.c:mkshop()
-    fn mkshop(&mut self) {
+    fn make_shop(&mut self) {
         // C also lets wizard mode pick the type with $SHOPTYPE.
         assert!(
             !(self.wizard_mode && std::env::var_os("SHOPTYPE").is_some()),
@@ -126,7 +126,9 @@ impl Game {
             i += 1;
         }
         // Big rooms cannot be wand or book shops; make them general stores.
-        if isbig(&room) && (SHTYPES[i].symbol == WAND_CLASS || SHTYPES[i].symbol == SPBOOK_CLASS) {
+        if is_big_room(&room)
+            && (SHTYPES[i].symbol == WAND_CLASS || SHTYPES[i].symbol == SPBOOK_CLASS)
+        {
             i = 0;
         }
         self.level.rooms[index].kind =
@@ -208,7 +210,7 @@ impl Game {
     }
 
     /// C: mkroom.c:mkzoo()
-    fn mkzoo(&mut self, kind: RoomKind) {
+    fn make_zoo(&mut self, kind: RoomKind) {
         if let Some(index) = self.pick_room(false) {
             let room = &mut self.level.rooms[index];
             room.kind = kind;
@@ -218,11 +220,11 @@ impl Game {
 
     /// Whether a door or secret door is at or next to (`sx`, `sy`).
     /// C: mkroom.c:nexttodoor()
-    fn nexttodoor(&self, sx: i16, sy: i16) -> bool {
+    fn adjacent_to_door(&self, sx: i16, sy: i16) -> bool {
         (-1..=1).any(|dx| {
             (-1..=1).any(|dy| {
                 let (x, y) = (sx + dx, sy + dy);
-                crate::teleport::isok(x, y)
+                crate::teleport::is_on_map(x, y)
                     && matches!(
                         self.level.cell(Coord { x, y }).expect("isok").terrain,
                         Terrain::Door | Terrain::SecretDoor
@@ -233,7 +235,7 @@ impl Game {
 
     /// Turns up to five rooms into swamps with eels and fungi.
     /// C: mkroom.c:mkswamp()
-    fn mkswamp(&mut self) {
+    fn make_swamp(&mut self) {
         let mut eelct = 0;
         for _ in 0..5 {
             let index = self.rng.rn2(self.level.rooms.len() as i32) as usize;
@@ -257,7 +259,7 @@ impl Game {
                     if self.level.objects_at[index].is_some()
                         || self.level.monster_at[index].is_some()
                         || self.t_at(position).is_some()
-                        || self.nexttodoor(sx, sy)
+                        || self.adjacent_to_door(sx, sy)
                     {
                         continue;
                     }
@@ -307,7 +309,7 @@ impl Game {
 
     /// Makes a temple with a shrine and its priest.
     /// C: mkroom.c:mktemple()
-    fn mktemple(&mut self) {
+    fn make_temple(&mut self) {
         let Some(index) = self.pick_room(true) else {
             return;
         };
@@ -317,7 +319,7 @@ impl Game {
         self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
         let altarmask = self.induced_align(80);
         self.level.cell_mut(spot).expect("in the room").door_flags = altarmask as u8;
-        self.priestini(index, spot, false);
+        self.init_priest(index, spot, false);
         self.level.cell_mut(spot).expect("in the room").door_flags |= AM_SHRINE;
         self.level.has_temple = true;
     }
@@ -325,7 +327,7 @@ impl Game {
     /// Makes the priest of the shrine at `shrine` in room `index`.
     /// C: priest.c:priestini()
     /// C: sp_lev.c:pm_good_location()
-    pub(crate) fn priestini(&mut self, index: usize, shrine: Coord, sanctum: bool) {
+    pub(crate) fn init_priest(&mut self, index: usize, shrine: Coord, sanctum: bool) {
         use crate::tables::ids::PM_ALIGNED_CLERIC;
         let si = self.rng.rn2(8) as usize;
         let prim = if sanctum {
@@ -349,7 +351,7 @@ impl Game {
         let (px, py) = (spot.x, spot.y);
         if let Some(m) = self.m_at(px, py) {
             // Insurance.
-            self.rloc(m);
+            self.relocate_monster(m);
         }
         let Some(priest) = self.make_monster(Some(prim), px, py, MM_EPRI) else {
             return;
@@ -402,7 +404,7 @@ impl Game {
 
     /// The monster for a throne room square.
     /// C: mkroom.c:courtmon()
-    fn courtmon(&mut self) -> Option<i16> {
+    fn court_monster(&mut self) -> Option<i16> {
         let i = self.rng.rn2(60) + self.rng.rn2(3 * self.level_difficulty());
         if i > 100 {
             self.random_species_of_class(S_DRAGON, 0)
@@ -427,7 +429,7 @@ impl Game {
 
     /// A soldier type for a barracks square.
     /// C: mkroom.c:squadmon()
-    fn squadmon(&mut self) -> Option<i16> {
+    fn squad_monster(&mut self) -> Option<i16> {
         const SQUADPROB: [(i16, i32); 4] = [
             (PM_SOLDIER, 80),
             (PM_SERGEANT, 15),
@@ -450,7 +452,7 @@ impl Game {
 
     /// An undead (or demon) for a graveyard square.
     /// C: mkroom.c:morguemon()
-    pub fn morguemon(&mut self) -> Option<i16> {
+    pub fn morgue_monster(&mut self) -> Option<i16> {
         let i = self.rng.rn2(100);
         let hd = self.rng.rn2(self.level_difficulty());
         if hd > 10 && i < 10 {
@@ -483,7 +485,7 @@ impl Game {
     /// The ant type for an anthole: the same on a level, varying between
     /// levels.
     /// C: mkroom.c:antholemon()
-    pub fn antholemon(&self) -> Option<i16> {
+    pub fn anthole_monster(&self) -> Option<i16> {
         let mut indx = (self.birthday % 3) as i32;
         indx += self.level_difficulty();
         let gone = |pm: i16| u16::from(self.monster_vitals[pm as usize].flags) & G_GONE != 0;
@@ -505,7 +507,7 @@ impl Game {
 
     /// The ruler of a throne room, asleep and hostile, with a mace.
     /// C: mkroom.c:mk_zoo_thronemon()
-    fn mk_zoo_thronemon(&mut self, x: i16, y: i16) {
+    fn make_throne_monster(&mut self, x: i16, y: i16) {
         let i = self.rng.rnd(self.level_difficulty());
         let pm = if i > 9 {
             PM_OGRE_TYRANT
@@ -531,7 +533,12 @@ impl Game {
     /// an empty one, without a draw when the file cannot be opened.
     /// C: mkobj.c:mk_tt_object()
     /// C: topten.c:tt_oname()
-    pub(crate) fn mk_tt_object(&mut self, objtype: i16, x: i16, y: i16) -> crate::game::ObjectId {
+    pub(crate) fn make_topten_object(
+        &mut self,
+        objtype: i16,
+        x: i16,
+        y: i16,
+    ) -> crate::game::ObjectId {
         // Player statues never contain books.
         let otmp = self.make_object_at(objtype, x, y, objtype != STATUE, false);
         let pm = self.rng.rn1(
@@ -601,7 +608,7 @@ impl Game {
                         }
                     }
                 }
-                self.mk_zoo_thronemon(tx, ty);
+                self.make_throne_monster(tx, ty);
             }
             K::Beehive => {
                 tx = sroom.low_x + (sroom.high_x - sroom.low_x + 1) / 2;
@@ -626,7 +633,8 @@ impl Game {
                 if sroom.irregular {
                     if cell.room_no != rmno
                         || cell.edge
-                        || (sroom.door_count != 0 && crate::util::distmin(sx, sy, d.x, d.y) <= 1)
+                        || (sroom.door_count != 0
+                            && crate::util::chebyshev_distance(sx, sy, d.x, d.y) <= 1)
                     {
                         continue;
                     }
@@ -644,9 +652,9 @@ impl Game {
                     continue;
                 }
                 let ptr = match kind {
-                    K::Court => self.courtmon(),
-                    K::Barracks => self.squadmon(),
-                    K::Morgue => self.morguemon(),
+                    K::Court => self.court_monster(),
+                    K::Barracks => self.squad_monster(),
+                    K::Morgue => self.morgue_monster(),
                     K::Beehive => Some(if (sx, sy) == (tx, ty) {
                         PM_QUEEN_BEE
                     } else {
@@ -654,7 +662,7 @@ impl Game {
                     }),
                     K::Leprehall => Some(PM_LEPRECHAUN),
                     K::Cocknest => Some(PM_COCKATRICE),
-                    K::Anthole => self.antholemon(),
+                    K::Anthole => self.anthole_monster(),
                     _ => None,
                 };
                 if let Some(mon) = self.make_monster(ptr, sx, sy, MM_ASLEEP | MM_NOGRP) {
@@ -667,7 +675,7 @@ impl Game {
                 match kind {
                     K::Zoo | K::Leprehall => {
                         let mut i = if sroom.door_count != 0 {
-                            let distval = crate::util::dist2(sx, sy, d.x, d.y);
+                            let distval = crate::util::distance_squared(sx, sy, d.x, d.y);
                             distval * distval
                         } else {
                             goldlim
@@ -681,7 +689,7 @@ impl Game {
                     }
                     K::Morgue => {
                         if self.rng.rn2(5) == 0 {
-                            self.mk_tt_object(CORPSE, sx, sy);
+                            self.make_topten_object(CORPSE, sx, sy);
                         }
                         // Lots of treasure buried with the dead.
                         if self.rng.rn2(10) == 0 {
@@ -712,7 +720,7 @@ impl Game {
                     }
                     K::Cocknest => {
                         if self.rng.rn2(3) == 0 {
-                            let sobj = self.mk_tt_object(STATUE, sx, sy);
+                            let sobj = self.make_topten_object(STATUE, sx, sy);
                             for _ in 0..self.rng.rn2(5) {
                                 let obj = self.make_random_object(RANDOM_CLASS, false);
                                 self.add_to_container(sobj, obj);
@@ -761,7 +769,7 @@ impl Game {
     pub fn stock_room(&mut self, shp_indx: usize, reference: crate::level::RoomRef) {
         let rmno = self.level.room_no(reference);
         // First, try to place a shopkeeper in the room.
-        let Some(sh) = self.shkinit(shp_indx, reference) else {
+        let Some(sh) = self.init_shopkeeper(shp_indx, reference) else {
             return;
         };
         // No doorways without doors, and no trapped doors, in shops.
@@ -771,7 +779,7 @@ impl Game {
             cell.door_flags = D_ISOPEN;
         }
         if cell.terrain == Terrain::SecretDoor {
-            self.cvt_sdoor_to_door(fdoor);
+            self.secret_door_to_door(fdoor);
         }
         let cell = self.level.cell_mut(fdoor).expect("door on the map");
         if cell.door_flags & D_TRAPPED != 0 {
@@ -816,7 +824,7 @@ impl Game {
             // Of the spots that will get stock, single out one at random.
             for sx in sroom.low_x..=sroom.high_x {
                 for sy in sroom.low_y..=sroom.high_y {
-                    if self.stock_room_goodpos(&sroom, rmno, sh, sx, sy) {
+                    if self.stock_room_good_position(&sroom, rmno, sh, sx, sy) {
                         stockcount += 1;
                     }
                 }
@@ -826,9 +834,9 @@ impl Game {
         }
         for sx in sroom.low_x..=sroom.high_x {
             for sy in sroom.low_y..=sroom.high_y {
-                if self.stock_room_goodpos(&sroom, rmno, sh, sx, sy) {
+                if self.stock_room_good_position(&sroom, rmno, sh, sx, sy) {
                     stockcount += 1;
-                    self.mkshobj_at(shp_indx, sx, sy, stockcount == specialspot);
+                    self.make_shop_object_at(shp_indx, sx, sy, stockcount == specialspot);
                 }
             }
         }
@@ -855,7 +863,7 @@ impl Game {
     }
 
     /// C: shknam.c:stock_room_goodpos()
-    fn stock_room_goodpos(
+    fn stock_room_good_position(
         &self,
         sroom: &crate::level::Room,
         rmno: u8,
@@ -866,7 +874,10 @@ impl Game {
         let cell = self.level.cell(Coord { x: sx, y: sy }).expect("in room");
         let d = self.level.doors[sh];
         if sroom.irregular {
-            if cell.edge || cell.room_no != rmno || crate::util::distmin(sx, sy, d.x, d.y) <= 1 {
+            if cell.edge
+                || cell.room_no != rmno
+                || crate::util::chebyshev_distance(sx, sy, d.x, d.y) <= 1
+            {
                 return false;
             }
         } else if (sx == sroom.low_x && d.x == sx - 1)
@@ -894,7 +905,7 @@ impl Game {
 
     /// Turns the secret door at `position` into a closed (or locked) door.
     /// C: detect.c:cvt_sdoor_to_door()
-    pub fn cvt_sdoor_to_door(&mut self, position: Coord) {
+    pub fn secret_door_to_door(&mut self, position: Coord) {
         const WM_MASK: u8 = 0x07;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         let cell = self.level.cell_mut(position).expect("on the map");
@@ -914,14 +925,14 @@ impl Game {
     /// The door of shop room `reference` a shopkeeper can stand inside: its
     /// index in `Level::doors` and the shopkeeper's spot.
     /// C: shknam.c:good_shopdoor()
-    fn good_shopdoor(&self, reference: crate::level::RoomRef) -> Option<(usize, Coord)> {
+    fn good_shop_door(&self, reference: crate::level::RoomRef) -> Option<(usize, Coord)> {
         let sroom = self.level.room(reference);
         let rmno = self.level.room_no(reference);
         for di in sroom.first_door..sroom.first_door + sroom.door_count {
             let Coord { mut x, mut y } = self.level.doors[di];
             if sroom.irregular {
                 let in_room = |x: i16, y: i16| {
-                    crate::teleport::isok(x, y)
+                    crate::teleport::is_on_map(x, y)
                         && self
                             .level
                             .cell(Coord { x, y })
@@ -956,11 +967,15 @@ impl Game {
 
     /// Makes the shopkeeper of shop room `reference`; the shop door's index.
     /// C: shknam.c:shkinit()
-    fn shkinit(&mut self, shp_indx: usize, reference: crate::level::RoomRef) -> Option<usize> {
-        let (sh, spot) = self.good_shopdoor(reference)?;
+    fn init_shopkeeper(
+        &mut self,
+        shp_indx: usize,
+        reference: crate::level::RoomRef,
+    ) -> Option<usize> {
+        let (sh, spot) = self.good_shop_door(reference)?;
         if let Some(m) = self.m_at(spot.x, spot.y) {
             // Insurance.
-            self.rloc(m);
+            self.relocate_monster(m);
         }
         let shk = self.make_monster(Some(PM_SHOPKEEPER), spot.x, spot.y, MM_ESHK)?;
         let rmno = self.level.room_no(reference);
@@ -998,14 +1013,14 @@ impl Game {
         {
             self.monster_gets(shk, SCR_CHARGING);
         }
-        self.nameshk(shk, shp_indx);
+        self.name_shopkeeper(shk, shp_indx);
         Some(sh)
     }
 
     /// Names shopkeeper `shk` from shop type `shp_indx`'s list: a name that
     /// varies with the game and level, or failing that a random unused one.
     /// C: shknam.c:nameshk()
-    fn nameshk(&mut self, shk: MonsterId, shp_indx: usize) {
+    fn name_shopkeeper(&mut self, shk: MonsterId, shp_indx: usize) {
         let uz = self.hero.level;
         let minetown = shp_indx == SHK_LIGHT
             && self.topology.in_mines(uz)
@@ -1093,7 +1108,7 @@ impl Game {
     /// Stock for a shop square: a mimic, the tribute novel, or an item the
     /// shop type sells.
     /// C: shknam.c:mkshobj_at()
-    fn mkshobj_at(&mut self, shp_indx: usize, sx: i16, sy: i16, mkspecl: bool) {
+    fn make_shop_object_at(&mut self, shp_indx: usize, sx: i16, sy: i16, mkspecl: bool) {
         let shp = &SHTYPES[shp_indx];
         // The 3.6 tribute.
         if mkspecl && (shp.name == "rare books" || shp.name == "second-hand bookstore") {
@@ -1110,7 +1125,7 @@ impl Game {
         }
         let atype = self.get_shop_item(shp_indx);
         if atype == VEGETARIAN_CLASS {
-            self.mkveggy_at(sx, sy);
+            self.make_veggy_object_at(sx, sy);
         } else if atype < 0 {
             self.make_object_at(-atype as i16, sx, sy, true, true);
         } else {
@@ -1154,7 +1169,7 @@ impl Game {
 
     /// A random vegetarian food type.
     /// C: shknam.c:shkveg()
-    fn shkveg(&mut self) -> usize {
+    fn shopkeeper_vegetarian_food(&mut self) -> usize {
         let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
         let ok: Vec<usize> = (base..crate::tables::ids::NUM_OBJECTS as usize)
             .take_while(|&i| self.object_types.types[i].class == FOOD_CLASS)
@@ -1181,8 +1196,8 @@ impl Game {
 
     /// A random item for a health food store.
     /// C: shknam.c:mkveggy_at()
-    fn mkveggy_at(&mut self, sx: i16, sy: i16) {
-        let otyp = self.shkveg() as i16;
+    fn make_veggy_object_at(&mut self, sx: i16, sy: i16) {
+        let otyp = self.shopkeeper_vegetarian_food() as i16;
         let obj = self.make_object_at(otyp, sx, sy, true, true);
         // Upstream bug UB-012 (docs/upstream-bugs.md): bug-compatible with
         // C, which makes corpses meat or not at random here.

@@ -8,7 +8,7 @@ use crate::tables::ids::{
     M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, PM_CLERIC, SPE_LIGHT,
 };
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
-use crate::util::strncmpi;
+use crate::util::compare_ignore_case_n;
 
 /// No choice made (C `ROLE_NONE`).
 pub const ROLE_NONE: i32 = -1;
@@ -72,13 +72,13 @@ fn index_ok_t<T>(index: i32, table: &[T]) -> bool {
 }
 
 /// C `strcmpi()`.
-fn strcmpi(s1: &str, s2: &str) -> bool {
-    strncmpi(s1.as_bytes(), s2.as_bytes(), -1) == 0
+fn equals_ignore_case(s1: &str, s2: &str) -> bool {
+    compare_ignore_case_n(s1.as_bytes(), s2.as_bytes(), -1) == 0
 }
 
 /// Whether `input` abbreviates `name`: C `!strncmpi(input, name, len)`.
 fn abbreviates(input: &str, name: &str) -> bool {
-    strncmpi(input.as_bytes(), name.as_bytes(), input.len() as i32) == 0
+    compare_ignore_case_n(input.as_bytes(), name.as_bytes(), input.len() as i32) == 0
 }
 
 /// Whether `input` asks for a random choice: `*`, `@` or an abbreviation
@@ -136,7 +136,9 @@ pub fn role_from_name(input: &str) -> i32 {
                 .name
                 .female
                 .is_some_and(|female| abbreviates(input, female))
-            || role.file_code.is_some_and(|code| strcmpi(input, code))
+            || role
+                .file_code
+                .is_some_and(|code| equals_ignore_case(input, code))
         {
             return i as i32;
         }
@@ -190,7 +192,9 @@ pub fn race_from_name(input: &str) -> i32 {
         let Some(noun) = race.noun else { break };
         if abbreviates(input, noun)
             || race.adjective.is_some_and(|adj| abbreviates(input, adj))
-            || race.file_code.is_some_and(|code| strcmpi(input, code))
+            || race
+                .file_code
+                .is_some_and(|code| equals_ignore_case(input, code))
         {
             return i as i32;
         }
@@ -229,7 +233,9 @@ pub fn gender_from_name(input: &str) -> i32 {
     }
     for (i, gender) in GENDERS[..ROLE_GENDERS as usize].iter().enumerate() {
         if gender.adjective.is_some_and(|adj| abbreviates(input, adj))
-            || gender.file_code.is_some_and(|code| strcmpi(input, code))
+            || gender
+                .file_code
+                .is_some_and(|code| equals_ignore_case(input, code))
         {
             return i as i32;
         }
@@ -268,7 +274,9 @@ pub fn alignment_from_name(input: &str) -> i32 {
     }
     for (i, align) in ALIGNS[..ROLE_ALIGNS as usize].iter().enumerate() {
         if align.adjective.is_some_and(|adj| abbreviates(input, adj))
-            || align.file_code.is_some_and(|code| strcmpi(input, code))
+            || align
+                .file_code
+                .is_some_and(|code| equals_ignore_case(input, code))
         {
             return i as i32;
         }

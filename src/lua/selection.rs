@@ -143,7 +143,7 @@ impl Selection {
         let mut points = Vec::new();
         for x in rect.low_x..=rect.high_x {
             for y in rect.low_y..=rect.high_y {
-                if crate::teleport::isok(x, y) && self.get(x, y) {
+                if crate::teleport::is_on_map(x, y) && self.get(x, y) {
                     points.push((x, y));
                 }
             }
@@ -368,7 +368,7 @@ impl Selection {
         let mut tmp = Selection::default();
         let mut stack = vec![(x, y)];
         while let Some((x, y)) = stack.pop() {
-            if crate::teleport::isok(x, y) {
+            if crate::teleport::is_on_map(x, y) {
                 self.set(x, y, true);
                 tmp.set(x, y, true);
             }
@@ -382,7 +382,7 @@ impl Selection {
                 ]);
             }
             for (mx, my) in dirs {
-                if crate::teleport::isok(mx, my)
+                if crate::teleport::is_on_map(mx, my)
                     && check(game, mx, my)
                     && !tmp.get(mx, my)
                     && !stack.contains(&(mx, my))
@@ -526,7 +526,8 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
                             .level
                             .cell(crate::level::Coord { x, y })
                             .expect("room cell");
-                        if crate::teleport::isok(x, y) && !cell.edge && cell.room_no == room_no {
+                        if crate::teleport::is_on_map(x, y) && !cell.edge && cell.room_no == room_no
+                        {
                             selection.set(x, y, true);
                         }
                     }
@@ -814,7 +815,7 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let mut s = Selection::default();
             let (x, y) = abs_coord(game, x, y);
-            if crate::teleport::isok(x, y) {
+            if crate::teleport::is_on_map(x, y) {
                 let under = game
                     .level
                     .cell(crate::level::Coord { x, y })
@@ -1007,7 +1008,7 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
             let s = selection_at(game(state), slot);
             let rect = s.bounds_of();
             let irregular = (rect.low_x..=rect.high_x).any(|x| {
-                (rect.low_y..=rect.high_y).any(|y| crate::teleport::isok(x, y) && !s.get(x, y))
+                (rect.low_y..=rect.high_y).any(|y| crate::teleport::is_on_map(x, y) && !s.get(x, y))
             });
             let (dx, dy) = (rect.high_x - rect.low_x + 1, rect.high_y - rect.low_y + 1);
             let shape = if irregular {

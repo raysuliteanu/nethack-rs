@@ -140,7 +140,7 @@ impl Game {
 
     /// Stops every timer of object `obj`.
     /// C: timeout.c:obj_stop_timers()
-    pub fn obj_stop_timers(&mut self, obj: ObjectId) {
+    pub fn object_stop_timers(&mut self, obj: ObjectId) {
         let arg = TimerArg::Object(obj);
         let burning = self
             .timers
@@ -179,7 +179,7 @@ impl Game {
 
     /// Gives object `dest` a copy of each timer of object `src`.
     /// C: timeout.c:obj_split_timers()
-    pub fn obj_split_timers(&mut self, src: ObjectId, dest: ObjectId) {
+    pub fn object_split_timers(&mut self, src: ObjectId, dest: ObjectId) {
         let copies: Vec<Timer> = self
             .timers
             .iter()
@@ -213,7 +213,7 @@ impl Game {
     /// Once a turn: luck times out, the hero's timed troubles count down
     /// and end, and the timers that are due go off.
     /// C: timeout.c:nh_timeout()
-    pub fn nh_timeout(&mut self) {
+    pub fn process_timeouts(&mut self) {
         use crate::tables::ids::*;
         let mut baseluck = i8::from(self.flags.moonphase == 4);
         if self.flags.friday13 {
@@ -352,14 +352,14 @@ impl Game {
             }
             CONFUSION => {
                 // For make_confused() to have something to end.
-                self.set_itimeout(CONFUSION, 1);
+                self.set_intrinsic_timeout(CONFUSION, 1);
                 self.make_confused(0, true);
                 if !self.has_property(CONFUSION) {
                     self.stop_occupation();
                 }
             }
             STUNNED => {
-                self.set_itimeout(STUNNED, 1);
+                self.set_intrinsic_timeout(STUNNED, 1);
                 self.make_stunned(0, true);
                 if !self.has_property(STUNNED) {
                     self.stop_occupation();
@@ -367,14 +367,14 @@ impl Game {
             }
             BLINDED => {
                 let was_blind = self.blind();
-                self.set_itimeout(BLINDED, 1);
+                self.set_intrinsic_timeout(BLINDED, 1);
                 self.make_blinded(0, true);
                 if was_blind && !self.blind() {
                     self.stop_occupation();
                 }
             }
             DEAF => {
-                self.set_itimeout(DEAF, 1);
+                self.set_intrinsic_timeout(DEAF, 1);
                 self.make_deaf(0, true);
                 self.display_state.update_status = true;
                 if !self.deaf() {
@@ -403,7 +403,7 @@ impl Game {
                 self.stop_occupation();
             }
             HALLUC => {
-                self.set_itimeout(HALLUC, 1);
+                self.set_intrinsic_timeout(HALLUC, 1);
                 self.make_hallucinated(0, true, 0);
                 if !self.hallucination() {
                     self.stop_occupation();
@@ -412,19 +412,19 @@ impl Game {
             SLEEPY => {
                 if self.unconscious() || self.has_property(SLEEP_RES) {
                     let n = self.rng.rnd(100);
-                    self.incr_itimeout(SLEEPY, i64::from(n));
+                    self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 } else if self.has_property(SLEEPY) {
                     self.you("fall asleep.");
                     let sleeptime = self.rng.rnd(20);
                     self.fall_asleep(-sleeptime, true);
                     let n = sleeptime + self.rng.rnd(100);
-                    self.incr_itimeout(SLEEPY, i64::from(n));
+                    self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 }
             }
             LEVITATION => {
                 // Flying that ends with it ends first, unsaid.
                 if self.hero.properties[FLYING].intrinsic & TIMEOUT == 1 {
-                    self.set_itimeout(FLYING, 0);
+                    self.set_intrinsic_timeout(FLYING, 0);
                 }
                 self.float_down(I_SPECIAL | TIMEOUT, 0);
             }
@@ -441,7 +441,7 @@ impl Game {
                 }
                 if self.eating_dangerous_corpse(prop) {
                     // It lasts as long as the meal.
-                    self.set_itimeout(prop, 1);
+                    self.set_intrinsic_timeout(prop, 1);
                     return;
                 }
                 if !self.unaware() {
@@ -486,7 +486,7 @@ impl Game {
                 self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
                 if self.has_property(FUMBLING) {
                     let n = self.rng.rnd(20);
-                    self.incr_itimeout(FUMBLING, i64::from(n));
+                    self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
                 // C: deferred_decor(), for mention_decor (off).
             }
@@ -521,7 +521,7 @@ impl Game {
     /// Phase 8.
     /// C: mon.c:wake_nearto()
     /// C: mon.c:wake_nearto_core()
-    pub fn wake_nearto(&mut self, x: i16, y: i16) {
+    pub fn wake_near_to(&mut self, x: i16, y: i16) {
         self.wake_nearby();
         self.disturb_buried_zombies(x, y);
     }
@@ -830,7 +830,7 @@ impl Game {
         );
         let mut spot = self.get_obj_location(obj);
         if carried && let Some((x, y)) = spot {
-            spot = self.enexto(x, y, mnum).map(|c| (c.x, c.y));
+            spot = self.nearby_position(x, y, mnum).map(|c| (c.x, c.y));
         }
         let spot = spot.filter(|&(x, y)| self.figurine_obstacle(obj, x, y).is_none());
         let Some((x, y)) = spot else {
@@ -1006,7 +1006,7 @@ impl Game {
 
     /// Sets when cursed `figurine`, being carried, comes to life.
     /// C: timeout.c:attach_fig_transform_timeout()
-    pub fn attach_fig_transform_timeout(&mut self, figurine: ObjectId) {
+    pub fn attach_figurine_transform_timeout(&mut self, figurine: ObjectId) {
         let arg = TimerArg::Object(figurine);
         self.stop_timer(FIG_TRANSFORM, arg);
         let i = self.rng.rnd(9000) + 200;
@@ -1078,7 +1078,8 @@ impl Game {
             "a monster's light going out is Phase 8"
         );
         let location = self.get_obj_location(obj);
-        let canseeit = location.is_some_and(|(x, y)| !self.blind() && self.vision.cansee(x, y));
+        let canseeit =
+            location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
         // The heat of a lit lamp or candle is felt, but not a lantern's.
         let bytouch = where_ == OBJ_INVENT && otyp != BRASS_LANTERN;

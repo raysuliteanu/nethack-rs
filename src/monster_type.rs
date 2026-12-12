@@ -1172,7 +1172,7 @@ impl MonsterType {
     /// C: mondata.c:locomotion()
     pub fn locomotion(&self, def: &'static str) -> &'static str {
         let first = def.bytes().next().unwrap_or(0);
-        let index = usize::from(first == crate::util::highc(first));
+        let index = usize::from(first == crate::util::upper_char(first));
         self.locomotion_verb(index, def)
     }
 
@@ -1181,7 +1181,7 @@ impl MonsterType {
     /// C: mondata.c:stagger()
     pub fn stagger(&self, def: &'static str) -> &'static str {
         let first = def.bytes().next().unwrap_or(0);
-        let index = 2 + usize::from(first == crate::util::highc(first));
+        let index = 2 + usize::from(first == crate::util::upper_char(first));
         self.locomotion_verb(index, def)
     }
 
@@ -1330,7 +1330,7 @@ pub fn name_to_monster_plus(
     in_str: &str,
     gender_name_var: Option<&mut i32>,
 ) -> (i16, Option<usize>) {
-    use crate::util::{strcmpi, strncmpi, strstri};
+    use crate::util::{compare_ignore_case, compare_ignore_case_n, find_substring_ignore_case};
     let mut buf: Vec<u8> = in_str.as_bytes().to_vec();
     let start = if buf.starts_with(b"a ") {
         2
@@ -1342,16 +1342,16 @@ pub fn name_to_monster_plus(
         0
     };
     let slen = buf.len() - start;
-    if let Some(s) = strstri(&buf[start..], b"vortices") {
+    if let Some(s) = find_substring_ignore_case(&buf[start..], b"vortices") {
         buf.truncate(start + s + 4);
         buf.extend_from_slice(b"ex");
     } else if slen > 3
-        && strcmpi(&buf[buf.len() - 3..], b"ies") == 0
-        && (slen < 7 || strcmpi(&buf[buf.len() - 7..], b"zombies") != 0)
+        && compare_ignore_case(&buf[buf.len() - 3..], b"ies") == 0
+        && (slen < 7 || compare_ignore_case(&buf[buf.len() - 7..], b"zombies") != 0)
     {
         buf.truncate(buf.len() - 3);
         buf.push(b'y');
-    } else if slen > 3 && strcmpi(&buf[buf.len() - 3..], b"ves") == 0 {
+    } else if slen > 3 && compare_ignore_case(&buf[buf.len() - 3..], b"ves") == 0 {
         buf.truncate(buf.len() - 3);
         buf.push(b'f');
     }
@@ -1360,7 +1360,7 @@ pub fn name_to_monster_plus(
 
     for (name, pm, gender) in ALT_SPELLINGS {
         let len = name.len();
-        if strncmpi(s, name.as_bytes(), len as i32) == 0
+        if compare_ignore_case_n(s, name.as_bytes(), len as i32) == 0
             && matches!(s.get(len), None | Some(b' ' | b'\''))
         {
             if let Some(g) = gender_name_var {
@@ -1374,15 +1374,16 @@ pub fn name_to_monster_plus(
     let mut len = 0;
     let mut matchgend = -1;
     // C compares the rest of the input as a string, so its end is a NUL.
-    let rest_is = |at: usize, word: &[u8]| strcmpi(&s[at..], word) == 0;
-    let rest_starts = |at: usize, word: &[u8]| strncmpi(&s[at..], word, word.len() as i32) == 0;
+    let rest_is = |at: usize, word: &[u8]| compare_ignore_case(&s[at..], word) == 0;
+    let rest_starts =
+        |at: usize, word: &[u8]| compare_ignore_case_n(&s[at..], word, word.len() as i32) == 0;
     'types: for i in LOW_PM..NUMMONS {
         for mgend in MALE..NUM_MGENDERS {
             let Some(name) = MONSTERS[i as usize].names[mgend as usize] else {
                 continue;
             };
             let m_i_len = name.len();
-            if m_i_len > len && strncmpi(name.as_bytes(), s, m_i_len as i32) == 0 {
+            if m_i_len > len && compare_ignore_case_n(name.as_bytes(), s, m_i_len as i32) == 0 {
                 if m_i_len == slen {
                     mntmp = i;
                     len = m_i_len;

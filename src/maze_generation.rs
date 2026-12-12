@@ -62,7 +62,7 @@ impl Game {
             && y >= 2
             && x < self.maze_max_x
             && y < self.maze_max_y
-            && crate::teleport::isok(x, y)
+            && crate::teleport::is_on_map(x, y)
     }
 
     /// Opens a wall at random next to dead ends.
@@ -291,7 +291,7 @@ impl Game {
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
-                || crate::util::distmin(x, y, st.x, st.y) <= INVPOS_DISTANCE
+                || crate::util::chebyshev_distance(x, y, st.x, st.y) <= INVPOS_DISTANCE
                 || typ <= Terrain::Door
                 || self.level.occupied(Coord { x, y });
             if !bad {
@@ -333,7 +333,7 @@ impl Game {
             self.make_gold(0, mm.x, mm.y);
         }
         for _ in 0..self.rng.rn1(6, 7) {
-            self.mktrap(0, crate::trap::MKTRAP_MAZEFLAG, None, None);
+            self.make_random_trap(0, crate::trap::MKTRAP_MAZEFLAG, None, None);
         }
     }
 

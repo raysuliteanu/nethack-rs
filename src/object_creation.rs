@@ -1055,7 +1055,7 @@ impl Game {
             if o.kind == EGG {
                 when = self.stop_timer(crate::timer::HATCH_EGG, TimerArg::Object(obj));
             } else {
-                self.obj_stop_timers(obj);
+                self.object_stop_timers(obj);
             }
         }
         let o = self.obj(obj);
@@ -1337,10 +1337,10 @@ impl Game {
         o.blessed = false;
         o.cursed = true;
         if self.worn.weapon == Some(obj) && self.bimanual(obj) {
-            self.reset_remarm();
+            self.reset_take_off();
         }
         if self.worn.swap_weapon == Some(obj) && self.hero.two_weapon {
-            self.drop_uswapwep();
+            self.drop_swap_weapon();
         }
         self.blessing_changed(obj);
         let o = self.obj(obj);
@@ -1349,7 +1349,7 @@ impl Game {
             && !self.dead_species(o.corpse_species, true)
             && matches!(self.obj(obj).location, OBJ_INVENT | OBJ_MINVENT)
         {
-            self.attach_fig_transform_timeout(obj);
+            self.attach_figurine_transform_timeout(obj);
         }
         if !already_cursed && self.obj(obj).class == SPBOOK_CLASS {
             self.book_cursed(obj);
@@ -1648,7 +1648,7 @@ impl Game {
         self.level.floor_objects = fobj;
         if self.obj(obj).kind == BOULDER {
             let (x, y) = (self.obj(obj).x, self.obj(obj).y);
-            self.recalc_block_point(x, y);
+            self.recalculate_block_point(x, y);
         }
         if self.obj(obj).timer_count != 0 {
             let (x, y) = (self.obj(obj).x, self.obj(obj).y);
@@ -2004,7 +2004,7 @@ impl Game {
             self.object_merge_light_sources(obj, otmp);
         }
         if b.timer_count != 0 {
-            self.obj_stop_timers(obj);
+            self.object_stop_timers(obj);
         }
         let cleric = self.role_is(PM_CLERIC);
         let a = self.obj_mut(otmp);
@@ -2107,7 +2107,7 @@ impl Game {
             "dealloc_obj: obj not free"
         );
         if o.timer_count != 0 {
-            self.obj_stop_timers(obj);
+            self.object_stop_timers(obj);
         }
         if self.obj(obj).lit {
             self.del_light_source(crate::light::LS_OBJECT, crate::light::LightId::Object(obj));
@@ -2291,7 +2291,7 @@ impl Game {
             x.monster_id = 0;
         }
         if o.timer_count != 0 {
-            self.obj_split_timers(obj, otmp);
+            self.object_split_timers(obj, otmp);
         }
         if o.lit {
             self.obj_split_light_source(obj, otmp);
@@ -2380,7 +2380,7 @@ impl Game {
             if self.obj(otmp).kind == CORPSE
                 && (self.zombify || special(self, old_corpsenm) || special(self, i32::from(ptr)))
             {
-                self.obj_stop_timers(otmp);
+                self.object_stop_timers(otmp);
                 self.start_corpse_timeout(otmp);
             }
         }

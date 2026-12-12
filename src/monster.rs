@@ -450,8 +450,8 @@ impl crate::game::Game {
             !self.monsters.get(id).is_guard,
             "dismissing vault guards (grddead()) is not ported yet"
         );
-        self.mdrop_special_objs(id);
-        self.discard_minvent(id, false);
+        self.monster_drop_special_objects(id);
+        self.discard_monster_inventory(id, false);
         let monster = self.monsters.get(id);
         let (next, x) = (monster.next, monster.x);
         // C: mon.c:m_detach()
@@ -467,7 +467,7 @@ impl crate::game::Game {
         }
         // C: mon.c:m_detach()
         if self.monsters.get(id).worm_number != 0 {
-            self.wormgone(id);
+            self.worm_gone(id);
         }
         let monster = self.monsters.get_mut(id);
         monster.hit_points = 0;
@@ -484,7 +484,7 @@ impl crate::game::Game {
         let (x, y) = (monster.x, monster.y);
         self.monsters.get_mut(id).trapped = false;
         let index = x as usize * crate::level::ROWNO + y as usize;
-        let onmap = crate::teleport::isok(x, y) && self.level.monster_at[index] == Some(id);
+        let onmap = crate::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
         if onmap {
             if self.monsters.get(id).worm_number != 0 {
                 self.remove_worm(id);
@@ -512,7 +512,7 @@ impl crate::game::Game {
                 )
             });
             assert!(
-                !(pit && self.sobj_at(crate::tables::ids::BOULDER, x, y)),
+                !(pit && self.object_kind_at(crate::tables::ids::BOULDER, x, y)),
                 "fill_pit() is not ported yet"
             );
         }

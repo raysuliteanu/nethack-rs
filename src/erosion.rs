@@ -55,7 +55,8 @@ impl Game {
         );
         let uvictim = self.carried(obj);
         let visobj = !uvictim
-            && spot.is_some_and(|c| self.vision.cansee(c.x, c.y) && !self.is_pool(c.x, c.y));
+            && spot
+                .is_some_and(|c| self.vision.can_see_location(c.x, c.y) && !self.is_pool(c.x, c.y));
         let print = flags & EF_VERBOSE != 0;
         let (action, msg, bythe) = match kind {
             ErosionType::Burn => ("smoulder", "burnt", "heat"),
@@ -94,7 +95,7 @@ impl Game {
             None => self.object_name_with_corpse(obj),
         };
         let mut ostr = ostr.as_str();
-        if visobj && crate::util::strncmpi(ostr.as_bytes(), b"the ", 4) == 0 {
+        if visobj && crate::util::compare_ignore_case_n(ostr.as_bytes(), b"the ", 4) == 0 {
             ostr = &ostr[4..];
         }
         let whose = if uvictim { "Your" } else { "The" };
@@ -168,7 +169,7 @@ impl Game {
             if self.objects.get(obj).worn_mask != 0 {
                 self.remove_worn_item(obj);
             }
-            self.delobj(obj);
+            self.destroy_object(obj);
             return ErosionOutcome::Destroyed;
         }
         if self.flags.verbose && print && (uvictim || visobj) {
@@ -311,7 +312,7 @@ impl Game {
             SPBOOK_CLASS => {
                 if otyp == SPE_BOOK_OF_THE_DEAD {
                     if let Some((x, y)) = self.get_obj_location(obj)
-                        && self.vision.cansee(x, y)
+                        && self.vision.can_see_location(x, y)
                     {
                         let name = self.object_name(obj);
                         let name = self.the(&name);
@@ -429,7 +430,7 @@ impl Game {
             }
         }
         self.set_not_worn(Some(obj));
-        self.delobj(obj);
+        self.destroy_object(obj);
         if in_invent {
             self.update_inventory();
         }

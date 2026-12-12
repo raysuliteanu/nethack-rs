@@ -93,7 +93,7 @@ fn assert_same_vision(game: &Game, context: &str) {
             for x in 0..COLNO {
                 assert_eq!(
                     *row.add(x),
-                    game.vision.viz(x as i16, y as i16),
+                    game.vision.vision_array(x as i16, y as i16),
                     "{context}: viz_array[{y}][{x}]"
                 );
             }
@@ -186,19 +186,19 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             place_hero(&mut game, spot.x, spot.y);
             // SAFETY: as above.
             unsafe { c::vision_recalc(0) };
-            game.vision_recalc(0);
+            game.recalculate_vision(0);
             assert_same_vision(&game, &format!("{context}, hero at {spot:?}"));
             if i % 5 == 0 {
                 variants_match(&mut game, &format!("{context}, hero at {spot:?}"));
             }
             // Not trivially equal: the hero always sees their own spot.
             assert!(
-                game.vision.cansee(spot.x, spot.y),
+                game.vision.can_see_location(spot.x, spot.y),
                 "{context}: hero not in sight"
             );
             seen_total += (0..COLNO as i16)
                 .flat_map(|x| (0..ROWNO as i16).map(move |y| (x, y)))
-                .filter(|&(x, y)| game.vision.cansee(x, y))
+                .filter(|&(x, y)| game.vision.can_see_location(x, y))
                 .count();
             recalcs += 1;
         }
@@ -247,7 +247,7 @@ fn variants_match(game: &mut Game, context: &str) {
     u.uprops[blinded as usize].intrinsic = 1;
     game.hero.properties[blinded].intrinsic = 1;
     unsafe { c::vision_recalc(0) };
-    game.vision_recalc(0);
+    game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, blind"));
     u.uprops[blinded as usize].intrinsic = 0;
     game.hero.properties[blinded].intrinsic = 0;
@@ -257,7 +257,7 @@ fn variants_match(game: &mut Game, context: &str) {
     game.hero.trap_turns = 1;
     game.hero.trap_type = TT_PIT;
     unsafe { c::vision_recalc(0) };
-    game.vision_recalc(0);
+    game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, in a pit"));
     u.utrap = 0;
     u.utraptype = 0;
@@ -268,12 +268,12 @@ fn variants_match(game: &mut Game, context: &str) {
     u.xray_range = 3;
     game.hero.xray_range = 3;
     unsafe { c::vision_recalc(0) };
-    game.vision_recalc(0);
+    game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, x-ray"));
     u.xray_range = save_xray;
     game.hero.xray_range = save_xray;
     unsafe { c::vision_recalc(0) };
-    game.vision_recalc(0);
+    game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, restored"));
 
     let (ux, uy) = (game.hero.position.x, game.hero.position.y);
@@ -385,10 +385,10 @@ fn rogue_level_vision_matches() {
                 place_hero(&mut game, x, y);
                 // SAFETY: as above.
                 unsafe { c::vision_recalc(0) };
-                game.vision_recalc(0);
+                game.recalculate_vision(0);
                 assert_same_vision(&game, &format!("{context}, hero at ({x}, {y})"));
                 assert!(
-                    game.vision.cansee(x, y),
+                    game.vision.can_see_location(x, y),
                     "{context}: hero at ({x}, {y}) not in sight"
                 );
                 recalcs += 1;
@@ -504,7 +504,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 c::vision_recalc(0);
                 c::docrt();
             }
-            game.vision_recalc(0);
+            game.recalculate_vision(0);
             game.redraw_screen();
             assert_same_vision(&game, &format!("{context}, hero at {spot:?}, under water"));
             unsafe { (*(&raw mut g::u)).set_uinwater(0) };
@@ -513,7 +513,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 c::vision_recalc(0);
                 c::docrt();
             }
-            game.vision_recalc(0);
+            game.recalculate_vision(0);
             game.redraw_screen();
 
             // Temporary glyphs: a beam, a flash and a tether that comes

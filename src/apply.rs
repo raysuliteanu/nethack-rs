@@ -17,7 +17,7 @@ use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, 
 use crate::tables::ids::*;
 use crate::throw::walk_path;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
-use crate::util::{isqrt, s_suffix};
+use crate::util::{integer_sqrt, s_suffix};
 use crate::window::WindowKind;
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 
@@ -110,7 +110,7 @@ fn touchstone_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 
 /// C: apply.c:get_valid_jump_position()
 fn get_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
-    crate::teleport::isok(x, y)
+    crate::teleport::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
             .jump_obstacle(x, y, game.loop_state.jumping_is_magic)
@@ -129,13 +129,13 @@ fn glyph_is_polearm_target(glyph: i32) -> bool {
 
 /// C: apply.c:get_valid_polearm_position()
 fn get_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
-    if !crate::teleport::isok(x, y) {
+    if !crate::teleport::is_on_map(x, y) {
         return false;
     }
     let (min, max) = game.loop_state.polearm_range;
     (min..=max).contains(&game.distance_to_hero(x, y))
-        && (game.vision.cansee(x, y)
-            || (game.vision.couldsee(x, y) && glyph_is_polearm_target(game.glyph_at(x, y))))
+        && (game.vision.can_see_location(x, y)
+            || (game.vision.could_see(x, y) && glyph_is_polearm_target(game.glyph_at(x, y))))
 }
 
 /// C: apply.c:display_polearm_positions()
@@ -145,8 +145,8 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 
 /// C: apply.c:can_grapple_location()
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
-    crate::teleport::isok(x, y)
-        && game.vision.cansee(x, y)
+    crate::teleport::is_on_map(x, y)
+        && game.vision.can_see_location(x, y)
         && game.distance_to_hero(x, y) <= game.grapple_range()
 }
 
@@ -272,10 +272,10 @@ impl Game {
                     Some(worn) if worn == obj => {
                         // C: cursed()
                         if !self.cursed(obj) {
-                            self.blindf_off(obj);
+                            self.blindfold_off(obj);
                         }
                     }
-                    None => self.blindf_on(obj),
+                    None => self.blindfold_on(obj),
                     Some(worn) => {
                         let how = match self.objects.get(worn).kind {
                             TOWEL => "covered by a towel",
@@ -357,7 +357,7 @@ impl Game {
             EXPENSIVE_CAMERA => self.use_camera(obj),
             TOWEL => self.use_towel(obj),
             CRYSTAL_BALL => panic!("crystal balls are Phase 9.4"),
-            MAGIC_MARKER => self.dowrite(obj),
+            MAGIC_MARKER => self.write_command(obj),
             TIN_OPENER => self.use_tin_opener(obj),
             FIGURINE => self.use_figurine(obj),
             UNICORN_HORN => {
@@ -561,7 +561,7 @@ impl Game {
             );
         }
         self.print_message("But nothing else happens...");
-        self.delobj(obj);
+        self.destroy_object(obj);
         self.set_multi_turn(0);
         ECMD_TIME
     }
@@ -641,7 +641,7 @@ impl Game {
             } else {
                 obj
             };
-            self.dropx(coin);
+            self.drop_carried(coin);
         } else if self.hallucination() {
             let msg = if self.rng.rn2(100) != 0 {
                 "Wow, a double header!"
@@ -698,7 +698,7 @@ impl Game {
         }
         self.set_not_worn(Some(obj));
         self.obj_extract_self(obj);
-        self.delobj(obj);
+        self.destroy_object(obj);
         ECMD_OK
     }
 
@@ -786,7 +786,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         let (rx, ry) = (ux + dx as i16, uy + dy as i16);
-        if !crate::teleport::isok(rx, ry) {
+        if !crate::teleport::is_on_map(rx, ry) {
             self.you("miss.");
             return ECMD_OK;
         }
@@ -838,7 +838,9 @@ impl Game {
                     }
                 }
             }
-            let dam = self.rng.rnd(2) + self.dbon() + i32::from(self.objects.get(obj).special);
+            let dam = self.rng.rnd(2)
+                + self.strength_damage_bonus()
+                + i32::from(self.objects.get(obj).special);
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
             let dam = self.maybe_half_physical_damage(dam.max(1));
@@ -846,7 +848,7 @@ impl Game {
         } else if (self.fumbling() || self.glib()) && self.rng.rn2(5) == 0 {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
-            self.dropx(obj);
+            self.drop_carried(obj);
         } else {
             assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
             let uz = self.hero.level;
@@ -873,7 +875,7 @@ impl Game {
 
     /// C: apply.c:grapple_range()
     fn grapple_range(&self) -> i32 {
-        let typ = self.uwep_skill_type();
+        let typ = self.wielded_weapon_skill_type();
         if typ == P_NONE || self.p_skill(typ) <= P_BASIC {
             4
         } else if self.p_skill(typ) == P_SKILLED {
@@ -894,14 +896,14 @@ impl Game {
         if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
-        let typ = self.uwep_skill_type();
+        let typ = self.wielded_weapon_skill_type();
         if self.distance_to_hero(cc.x, cc.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
-        } else if !self.vision.cansee(cc.x, cc.y) {
+        } else if !self.vision.can_see_location(cc.x, cc.y) {
             self.you(CANT_SEE_SPOT);
             return ECMD_OK;
-        } else if !self.vision.couldsee(cc.x, cc.y) {
+        } else if !self.vision.could_see(cc.x, cc.y) {
             self.you(CANT_REACH);
             return ECMD_OK;
         }
@@ -981,7 +983,7 @@ impl Game {
     fn find_polearm_target(&self) -> Option<Coord> {
         let impaired = self.confusion() || self.stunned() || self.hallucination();
         let at = self.hero.position;
-        let rt = isqrt(self.loop_state.polearm_range.1) as i16;
+        let rt = integer_sqrt(self.loop_state.polearm_range.1) as i16;
         let mut found = None;
         for x in at.x - rt..=at.x + rt {
             for y in at.y - rt..=at.y + rt {
@@ -1025,28 +1027,28 @@ impl Game {
         } else if self.distance_to_hero(x, y) < min_range {
             self.print_message("Too close!");
             return ECMD_FAIL;
-        } else if !self.vision.cansee(x, y) && !glyph_is_polearm_target(glyph) {
+        } else if !self.vision.can_see_location(x, y) && !glyph_is_polearm_target(glyph) {
             self.you(CANT_SEE_SPOT);
             return ECMD_FAIL;
-        } else if !self.vision.couldsee(x, y) {
+        } else if !self.vision.could_see(x, y) {
             self.you(CANT_REACH);
             return ECMD_FAIL;
         }
         self.assert_no_monster(x, y);
-        if glyph_is_statue(glyph) && self.sobj_at(STATUE, x, y) {
+        if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
             assert!(
                 self.t_at(cc)
                     .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
                 "activate_statue_trap() is Phase 9.1"
             );
             self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
-            self.wake_nearto(x, y);
+            self.wake_near_to(x, y);
         } else {
             self.unmap_invisible(x, y);
             let typ = self.terrain_at(x, y);
-            if glyph_to_obj(glyph) == BOULDER && self.sobj_at(BOULDER, x, y) {
+            if glyph_to_obj(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
-                self.wake_nearto(x, y);
+                self.wake_near_to(x, y);
             } else if !self.accessible(x, y) || typ.is_furniture() {
                 let what = if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
                     "stone".to_owned()
@@ -1177,17 +1179,17 @@ impl Game {
                 self.update_inventory();
             }
         } else if !self.can_reach_floor(true) {
-            self.hitfloor(obj, true);
+            self.hit_floor(obj, true);
         } else {
             if self.terrain_at(x, y) == Terrain::Altar {
-                self.doaltarobj(obj);
+                self.altar_object(obj);
             } else {
                 let name = self.full_object_name_capitalized(obj);
                 let drop = self.object_tense(obj, "drop");
                 let floor = self.surface(x, y);
                 self.print_message(&format!("{name} {drop} to the {floor}."));
             }
-            self.dropz(obj, false);
+            self.drop_free(obj, false);
         }
         if dknown {
             self.make_known(HORN_OF_PLENTY);
@@ -1201,7 +1203,7 @@ impl Game {
             let name = g.the_object_with_verb(obj, Some("slip"));
             let what = g.fingers_or_gloves(false);
             g.print_message(&format!("{name} from your {what}."));
-            g.dropx(obj);
+            g.drop_carried(obj);
             ECMD_TIME
         };
         if self.glib() {
@@ -1292,7 +1294,7 @@ impl Game {
             && cursed
             && oclass == GEM_CLASS
             && !is_gray_stone(otyp)
-            && !self.obj_resists(obj, 80, 100)
+            && !self.object_resists(obj, 80, 100)
         {
             if self.blind() {
                 self.you_feel("something shatter.");
@@ -1429,7 +1431,7 @@ impl Game {
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return ECMD_OK;
         }
         if self.u_at(x, y) {
@@ -1556,7 +1558,7 @@ impl Game {
             panic!("ustatusline() is Phase 9.4");
         }
         let (rx, ry) = (ux + self.hero.dx as i16, uy + self.hero.dy as i16);
-        if !crate::teleport::isok(rx, ry) {
+        if !crate::teleport::is_on_map(rx, ry) {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
@@ -1568,8 +1570,8 @@ impl Game {
         match self.terrain_at(rx, ry) {
             Terrain::SecretDoor => {
                 self.you_hear("a hollow sound.  This must be a secret door!");
-                self.cvt_sdoor_to_door(at);
-                self.recalc_block_point(rx, ry);
+                self.secret_door_to_door(at);
+                self.recalculate_block_point(rx, ry);
                 self.feel_or_update_location(rx, ry);
                 return res;
             }
@@ -1739,7 +1741,7 @@ impl Game {
         } else {
             // C: bhit(), for a monster to see itself.
             let (mut x, mut y) = (ux + dx as i16, uy + dy as i16);
-            while crate::teleport::isok(x, y) {
+            while crate::teleport::is_on_map(x, y) {
                 self.assert_no_monster(x, y);
                 if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
                     break;
@@ -1768,7 +1770,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
         if self.objects.get(obj).cursed && self.rng.rn2(2) == 0 {
-            self.zapyourself(obj, true);
+            self.zap_yourself(obj, true);
         } else if dz != 0 {
             let what = if dz > 0 {
                 self.surface(ux, uy)
@@ -1777,7 +1779,7 @@ impl Game {
             };
             self.you(&format!("take a picture of the {what}."));
         } else if (self.hero.dx, self.hero.dy) == (0, 0) {
-            self.zapyourself(obj, true);
+            self.zap_yourself(obj, true);
         } else {
             self.do_blinding_ray();
         }
@@ -1796,7 +1798,7 @@ impl Game {
         for _ in 0..crate::level::COLNO {
             x += dx;
             y += dy;
-            if !crate::teleport::isok(x, y) {
+            if !crate::teleport::is_on_map(x, y) {
                 break;
             }
             if !self.blind() {
@@ -1807,7 +1809,7 @@ impl Game {
                 break;
             }
             let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
-            if glyph_is_invisible(mem) && self.vision.cansee(x, y) {
+            if glyph_is_invisible(mem) && self.vision.can_see_location(x, y) {
                 self.unmap_object(x, y);
                 self.update_location(x, y);
             }
@@ -2095,7 +2097,7 @@ impl Game {
                 .iter()
                 .any(|s| s.id == SPE_JUMPING && s.retention > 0)
         {
-            return self.spelleffects(SPE_JUMPING, false);
+            return self.spell_effects(SPE_JUMPING, false);
         }
         assert!(
             !self.hero_polymorphed() && self.hero.steed.is_none(),
@@ -2163,7 +2165,7 @@ impl Game {
         if let Some(prev) = walk_path(src, cc, |x, y| self.hurtle_step(&mut range, x, y, true)) {
             cc = prev;
         }
-        self.teleds(cc.x, cc.y, false);
+        self.teleport_hero_to(cc.x, cc.y, false);
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());
@@ -2201,10 +2203,10 @@ impl Game {
         if dist > if magic != 0 { 6 + magic * 3 } else { 9 } {
             return Some("Too far!");
         }
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return Some("You cannot jump there!");
         }
-        if !self.vision.cansee(x, y) {
+        if !self.vision.can_see_location(x, y) {
             return Some("You cannot see where to land!");
         }
         let at = self.hero.position;
@@ -2247,7 +2249,7 @@ impl Game {
             typ > Terrain::DrawbridgeWall
                 && !(typ == Terrain::Door
                     && (self.closed_door(x, y) || (traj != ANY && door_blocks(Coord { x, y }))))
-                && !(self.sobj_at(BOULDER, x, y)
+                && !(self.object_kind_at(BOULDER, x, y)
                     && !self.monster_types[self.hero.current_species as usize].throws_rocks())
         };
         walk_path(at, Coord { x, y }, passes).map(|_| "There is an obstacle preventing that jump.")
@@ -2393,18 +2395,18 @@ impl Game {
     /// C: apply.c:figurine_location_checks()
     pub fn figurine_obstacle(&self, obj: ObjectId, x: i16, y: i16) -> Option<&'static str> {
         let ptr = &self.monster_types[self.objects.get(obj).corpse_species as usize];
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
         let typ = self.terrain_at(x, y);
-        if typ.is_obstructed() && !(ptr.passes_walls() && self.may_passwall(x, y)) {
+        if typ.is_obstructed() && !(ptr.passes_walls() && self.may_pass_wall(x, y)) {
             return Some(if typ == Terrain::Tree {
                 "cannot place a figurine in a tree!"
             } else {
                 "cannot place a figurine in solid rock!"
             });
         }
-        if self.sobj_at(BOULDER, x, y) && !ptr.passes_walls() && !ptr.throws_rocks() {
+        if self.object_kind_at(BOULDER, x, y) && !ptr.passes_walls() && !ptr.throws_rocks() {
             return Some("cannot fit the figurine on the boulder.");
         }
         None
@@ -2546,7 +2548,7 @@ impl Game {
             BEAR_TRAP
         };
         let at = self.hero.position;
-        if let Some(t) = self.maketrap(at, ttyp) {
+        if let Some(t) = self.make_trap(at, ttyp) {
             let trap = &mut self.level.traps[t];
             trap.made_by_hero = true;
             trap.seen = true;
@@ -2635,8 +2637,8 @@ impl Game {
                                 self.you(&format!("push your {what} {how}."));
                             } else {
                                 self.you(&format!("push your {what} off."));
-                                self.blindf_off(worn);
-                                self.dropx(worn);
+                                self.blindfold_off(worn);
+                                self.drop_carried(worn);
                             }
                         }
                     }
@@ -2656,7 +2658,7 @@ impl Game {
         }
         if self.hero.creamed != 0 {
             let n = i64::from(self.hero.creamed);
-            self.incr_itimeout(BLINDED, -n);
+            self.increment_intrinsic_timeout(BLINDED, -n);
             self.hero.creamed = 0;
             let p = self.hero.properties[BLINDED];
             if p.intrinsic == 0 || p.blocked != 0 {
@@ -2673,7 +2675,7 @@ impl Game {
     /// The hero's face is clean, and they can see.
     fn glop_off(&mut self) {
         self.print_message("You've got the glop off.");
-        self.set_itimeout(BLINDED, 1);
+        self.set_intrinsic_timeout(BLINDED, 1);
         self.make_blinded(0, true);
     }
 
@@ -2695,7 +2697,7 @@ impl Game {
     pub fn wipe_off(&mut self) -> i32 {
         self.hero.creamed -= self.hero.creamed.min(4);
         let n = self.intrinsic_timeout_of(BLINDED).min(4);
-        self.incr_itimeout(BLINDED, -n);
+        self.increment_intrinsic_timeout(BLINDED, -n);
         if self.hero.properties[BLINDED].intrinsic == 0 {
             self.hero.creamed = 0;
             self.glop_off();

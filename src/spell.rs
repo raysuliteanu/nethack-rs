@@ -55,7 +55,7 @@ const SORTBY_CURRENT: usize = 7;
 const SORTRETAINORDER: usize = 8;
 
 /// The letter spell `i` is cast with.
-fn spellet(i: usize) -> u8 {
+fn spell_letter(i: usize) -> u8 {
     if i < 26 {
         b'a' + i as u8
     } else {
@@ -149,14 +149,14 @@ impl Game {
                 }
                 return true;
             }
-            _ => self.rndcurse(),
+            _ => self.random_curse(),
         }
         false
     }
 
     /// Curses some of the hero's things.
     /// C: sit.c:rndcurse()
-    pub fn rndcurse(&mut self) {
+    pub fn random_curse(&mut self) {
         let antimagic = self.has_property(ANTIMAGIC);
         if antimagic {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
@@ -324,7 +324,7 @@ impl Game {
             if i == 0 {
                 self.you(&format!("learn {splname}."));
             } else {
-                let letter = char::from(spellet(i));
+                let letter = char::from(spell_letter(i));
                 self.you(&format!("add {splname} to your repertoire, as '{letter}'."));
             }
         }
@@ -460,7 +460,7 @@ impl Game {
 
     /// The hero forgets some spells.
     /// C: spell.c:losespells()
-    pub fn losespells(&mut self) {
+    pub fn lose_spells(&mut self) {
         self.forget_book();
         let n = self.spell_count() as i32;
         let mut nzap = self.rng.rn2(n + 1);
@@ -499,7 +499,7 @@ impl Game {
 
     /// Whether the hero cannot cast anything now.
     /// C: spell.c:rejectcasting()
-    fn rejectcasting(&mut self) -> bool {
+    fn reject_casting(&mut self) -> bool {
         if self.stunned() {
             self.you("are too impaired to cast a spell.");
             true
@@ -522,13 +522,13 @@ impl Game {
 
     /// The spell the player picks to cast.
     /// C: spell.c:getspell()
-    fn getspell(&mut self) -> Option<usize> {
+    fn get_spell(&mut self) -> Option<usize> {
         let nspells = self.spell_count();
         if nspells == 0 {
             self.you("don't know any spells right now.");
             return None;
         }
-        if self.rejectcasting() {
+        if self.reject_casting() {
             return None;
         }
         match self.pop_queued_command() {
@@ -540,7 +540,7 @@ impl Game {
         }
         // C's menustyle:traditional is Phase 11.2.
         let order: Vec<usize> = (0..MAXSPELL).collect();
-        match self.dospellmenu("Choose which spell to cast", SpellMenu::Cast, &order) {
+        match self.spell_menu("Choose which spell to cast", SpellMenu::Cast, &order) {
             Some(SpellPick::Spell(i)) => Some(i),
             _ => None,
         }
@@ -548,19 +548,19 @@ impl Game {
 
     /// The `Z` command.
     /// C: spell.c:docast()
-    pub fn docast(&mut self) -> i32 {
-        let Some(spell) = self.getspell() else {
+    pub fn cast_command(&mut self) -> i32 {
+        let Some(spell) = self.get_spell() else {
             return ECMD_FAIL;
         };
         self.loop_state
             .repeat_queue
-            .push_back(QueuedCommand::Key(spellet(spell)));
+            .push_back(QueuedCommand::Key(spell_letter(spell)));
         let otyp = self.spellbook[spell].id;
-        self.spelleffects(otyp, false)
+        self.spell_effects(otyp, false)
     }
 
     /// C: spell.c:spelltypemnemonic()
-    fn spelltypemnemonic(skill: i8) -> &'static str {
+    fn spell_type_mnemonic(skill: i8) -> &'static str {
         match skill {
             P_ATTACK_SPELL => "attack",
             P_HEALING_SPELL => "healing",
@@ -652,9 +652,9 @@ impl Game {
     /// Whether spell `spell` can be cast: the energy it takes, or what
     /// the failed attempt comes to (C `ECMD_*`).
     /// C: spell.c:spelleffects_check()
-    fn spelleffects_check(&mut self, spell: usize) -> Result<i32, i32> {
+    fn spell_effects_check(&mut self, spell: usize) -> Result<i32, i32> {
         let confused = self.confusion();
-        if self.rejectcasting() {
+        if self.reject_casting() {
             return Err(ECMD_OK);
         }
         let Spell {
@@ -736,11 +736,11 @@ impl Game {
     /// Casts spell type `otyp`, which the hero knows, at themselves if
     /// `atme`.
     /// C: spell.c:spelleffects()
-    pub fn spelleffects(&mut self, otyp: i16, atme: bool) -> i32 {
+    pub fn spell_effects(&mut self, otyp: i16, atme: bool) -> i32 {
         let Some(spell) = self.spell_idx(otyp) else {
             return ECMD_OK;
         };
-        let energy = match self.spelleffects_check(spell) {
+        let energy = match self.spell_effects_check(spell) {
             Ok(energy) => energy,
             Err(res) => return res,
         };
@@ -855,7 +855,7 @@ impl Game {
                 );
                 zap.x += i16::from(dx);
                 zap.y += i16::from(dy);
-                if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
+                if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::is_on_map(zap.x, zap.y) {
                     return;
                 }
                 let typ = g.terrain_at(zap.x, zap.y);
@@ -943,7 +943,7 @@ impl Game {
 
     /// The `+` command.
     /// C: spell.c:dovspell()
-    pub fn dovspell(&mut self) -> i32 {
+    pub fn view_spells_command(&mut self) -> i32 {
         if self.spell_count() == 0 {
             self.you("don't know any spells right now.");
             return ECMD_OK;
@@ -952,18 +952,18 @@ impl Game {
         // long as this command.
         let mut order: Vec<usize> = (0..MAXSPELL).collect();
         let mut sortmode = SORTBY_LETTER;
-        while let Some(pick) = self.dospellmenu("Currently known spells", SpellMenu::View, &order) {
+        while let Some(pick) = self.spell_menu("Currently known spells", SpellMenu::View, &order) {
             match pick {
                 SpellPick::Sort => {
-                    if let Some(choice) = self.spellsortmenu(sortmode) {
-                        sortmode = self.sortspells(choice, &mut order);
+                    if let Some(choice) = self.spell_sort_menu(sortmode) {
+                        sortmode = self.sort_spells(choice, &mut order);
                     }
                 }
                 SpellPick::Spell(i) => {
-                    let letter = char::from(spellet(i));
+                    let letter = char::from(spell_letter(i));
                     let prompt = format!("Reordering spells; swap '{letter}' with");
                     let Some(SpellPick::Spell(other)) =
-                        self.dospellmenu(&prompt, SpellMenu::Swap(i), &order)
+                        self.spell_menu(&prompt, SpellMenu::Swap(i), &order)
                     else {
                         break;
                     };
@@ -976,7 +976,7 @@ impl Game {
 
     /// Asks how to sort the spells, now in order `sortmode`.
     /// C: spell.c:spellsortmenu()
-    fn spellsortmenu(&mut self, sortmode: usize) -> Option<usize> {
+    fn spell_sort_menu(&mut self, sortmode: usize) -> Option<usize> {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for (i, text) in SORT_CHOICES.iter().enumerate() {
@@ -1011,7 +1011,7 @@ impl Game {
     /// the sort mode after that.
     /// C: spell.c:sortspells()
     /// C: spell.c:spell_cmp()
-    fn sortspells(&mut self, sortmode: usize, order: &mut [usize]) -> usize {
+    fn sort_spells(&mut self, sortmode: usize, order: &mut [usize]) -> usize {
         let n = self.spell_count();
         if sortmode == SORTBY_CURRENT || n < 2 {
             return sortmode;
@@ -1050,7 +1050,7 @@ impl Game {
 
     /// Lists the hero's spells in `order`, for the player to pick one.
     /// C: spell.c:dospellmenu()
-    fn dospellmenu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
+    fn spell_menu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         assert!(
@@ -1069,16 +1069,16 @@ impl Game {
             let line = format!(
                 "{:<20}  {sp_lev:2}   {:<12} {:3}% {:>9}",
                 self.spell_name(sp_id),
-                Self::spelltypemnemonic(self.spell_skill_type(sp_id)),
+                Self::spell_type_mnemonic(self.spell_skill_type(sp_id)),
                 100 - self.percent_success(i),
-                self.spellretention(i)
+                self.spell_retention(i)
             );
             let flags = if what == SpellMenu::Swap(i) {
                 MENU_ITEMFLAGS_SELECTED
             } else {
                 MENU_ITEMFLAGS_NONE
             };
-            self.add_choice(win, spellet(i), &line, flags);
+            self.add_choice(win, spell_letter(i), &line, flags);
         }
         let mut how = PICK_ONE;
         if what == SpellMenu::View {
@@ -1183,7 +1183,7 @@ impl Game {
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
-            chance -= crate::util::isqrt(900 * difficulty + 2000);
+            chance -= crate::util::integer_sqrt(900 * difficulty + 2000);
         } else {
             chance += (15 * -difficulty / sp_lev).min(20);
         }
@@ -1198,7 +1198,7 @@ impl Game {
 
     /// How well the hero remembers spell `spell`, as they can tell.
     /// C: spell.c:spellretention()
-    fn spellretention(&self, spell: usize) -> String {
+    fn spell_retention(&self, spell: usize) -> String {
         let Spell {
             id: sp_id,
             retention: sp_know,

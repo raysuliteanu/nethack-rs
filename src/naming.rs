@@ -76,11 +76,11 @@ impl Game {
     /// `None`.
     /// C: do_name.c:name_from_player()
     fn name_from_player(&mut self, prompt: &str) -> Option<String> {
-        let buf = self.getlin(prompt);
+        let buf = self.ask_line(prompt);
         if buf.is_empty() || buf.starts_with('\x1b') {
             return None;
         }
-        let mut name = crate::util::mungspaces(buf.as_bytes());
+        let mut name = crate::util::collapse_spaces(buf.as_bytes());
         name.truncate(PL_PSIZ - 1);
         Some(String::from_utf8_lossy(&name).into_owned())
     }
@@ -94,7 +94,7 @@ impl Game {
         }
         let mut cc = self.hero.position;
         if self.get_position(&mut cc, false, Some("the monster you want to name")) < 0
-            || !crate::teleport::isok(cc.x, cc.y)
+            || !crate::teleport::is_on_map(cc.x, cc.y)
         {
             return;
         }
@@ -167,7 +167,8 @@ impl Game {
         {
             if self.restrict_name(obj, aname.as_bytes()) || self.exist_artifact(otyp, aname) {
                 // The hero's hand slips on an artifact's name.
-                let skip = if crate::util::strncmpi(aname.as_bytes(), b"the ", 4) == 0 {
+                let skip = if crate::util::compare_ignore_case_n(aname.as_bytes(), b"the ", 4) == 0
+                {
                     4
                 } else {
                     0

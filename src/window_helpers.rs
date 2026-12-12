@@ -27,7 +27,7 @@ const HEXDD: &[u8] = b"00112233445566778899aAbBcCdDeEfF";
 impl Game {
     /// Text that stands for `glyph` in a message, for [`Game::putmixed`].
     /// C: windows.c:encglyph()
-    pub fn encglyph(&self, glyph: i32) -> String {
+    pub fn encode_glyph(&self, glyph: i32) -> String {
         format!(
             "\\G{:04X}{:04X}",
             self.action_context.random_encoding, glyph
@@ -101,7 +101,7 @@ impl Game {
 
     /// Shows text that may hold encoded glyphs in window `win`.
     /// C: windows.c:genl_putmixed()
-    pub fn putmixed(&mut self, win: WindowId, attr: TextAttribute, s: &str) {
+    pub fn put_mixed(&mut self, win: WindowId, attr: TextAttribute, s: &str) {
         let text = self.decode_mixed(s);
         self.window.put_string(win, attr, &text);
     }
@@ -191,7 +191,7 @@ pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
 
 /// How key `c` reads in the dumplog after a question.
 /// C: cmd.c:key2txt()
-pub fn key2txt(c: u8) -> String {
+pub fn key_text(c: u8) -> String {
     match c {
         b' ' => "<space>".to_owned(),
         0x1b => "<esc>".to_owned(),
@@ -215,13 +215,13 @@ impl Game {
     /// Lua, Phase 11); the status line is not redrawn
     /// meanwhile.
     /// C: windows.c:getlin()
-    pub fn getlin(&mut self, query: &str) -> String {
+    pub fn ask_line(&mut self, query: &str) -> String {
         self.program_state.in_getlin = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
         let s = self
             .window
-            .getlin(query)
+            .get_line(query)
             .unwrap_or_else(|_| self.input_ended());
         self.status_lines.disabled = old;
         self.program_state.in_getlin = false;
@@ -290,7 +290,7 @@ impl Game {
             }
         };
         if idx == self.message_state.saved_message_index {
-            let s = format!("{query} {}", key2txt(res));
+            let s = format!("{query} {}", key_text(res));
             self.dumplog_message(&s);
         }
         if !resp.is_empty() && res != 0 && !resp.as_bytes().contains(&res) {
@@ -307,7 +307,7 @@ impl Game {
 
     /// The window ports' `message_menu` fallback: shows `mesg`.
     /// C: windows.c:genl_message_menu()
-    pub fn genl_message_menu(&mut self, _let: u8, _how: i32, mesg: &str) -> u8 {
+    pub fn generic_message_menu(&mut self, _let: u8, _how: i32, mesg: &str) -> u8 {
         self.print_message(mesg);
         0
     }
@@ -315,7 +315,7 @@ impl Game {
     /// The `putmsghistory` fallback: shows a message that is not being
     /// restored.
     /// C: windows.c:genl_putmsghistory()
-    pub fn genl_putmsghistory(&mut self, msg: &str, is_restoring: bool) {
+    pub fn generic_put_message_history(&mut self, msg: &str, is_restoring: bool) {
         if !is_restoring {
             self.print_message(msg);
         }
@@ -323,20 +323,20 @@ impl Game {
 
     /// The map symbol `glyph` shows.
     /// C: windows.c:glyph2ttychar()
-    pub fn glyph2ttychar(&self, glyph: i32) -> u8 {
+    pub fn glyph_tty_char(&self, glyph: i32) -> u8 {
         self.glyph_info(0, 0, glyph, 0).tty_char
     }
 
     /// The symbol index `glyph` shows.
     /// C: windows.c:glyph2symidx()
-    pub fn glyph2symidx(&self, glyph: i32) -> u16 {
+    pub fn glyph_symbol_index(&self, glyph: i32) -> u16 {
         self.glyph_info(0, 0, glyph, 0).glyph_map.symbol_index
     }
 
     /// If `s` starts with an encoded glyph, how it is drawn and the rest
     /// of `s`; else `s` unchanged.
     /// C: windows.c:mixed_to_glyphinfo()
-    pub fn mixed_to_glyphinfo<'s>(
+    pub fn mixed_to_glyph_info<'s>(
         &self,
         s: &'s str,
     ) -> (Option<crate::display::GlyphInfo>, &'s str) {
@@ -366,26 +366,26 @@ impl Game {
 
 /// The `preference_update` fallback: nothing to update.
 /// C: windows.c:genl_preference_update()
-pub fn genl_preference_update(_pref: &str) {}
+pub fn generic_preference_update(_pref: &str) {}
 
 /// The `getmsghistory` fallback: no history to save.
 /// C: windows.c:genl_getmsghistory()
-pub fn genl_getmsghistory(_init: bool) -> Option<String> {
+pub fn generic_get_message_history(_init: bool) -> Option<String> {
     None
 }
 
 /// The `wait_synch` default: nothing to wait for.
 /// C: windows.c:def_wait_synch()
-pub fn def_wait_synch() {}
+pub fn default_wait_sync() {}
 
 /// The `can_suspend` answers of ports that cannot and can suspend.
 /// C: windows.c:genl_can_suspend_no()
-pub fn genl_can_suspend_no() -> bool {
+pub fn generic_can_suspend_no() -> bool {
     false
 }
 
 /// C: windows.c:genl_can_suspend_yes()
-pub fn genl_can_suspend_yes() -> bool {
+pub fn generic_can_suspend_yes() -> bool {
     true
 }
 
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(game.message_state.saved_messages[0], "Really quit? n");
         // An answer outside the choices falls back to the default.
         assert_eq!(game.yn_function("Pick?", "ab", b'z', false), b'z');
-        assert!(game.getlin("Call it:").is_empty());
+        assert!(game.ask_line("Call it:").is_empty());
         assert!(!game.status_lines.disabled && !game.program_state.in_getlin);
     }
 
@@ -419,11 +419,14 @@ mod tests {
         let mut game = Game::new(1, 1);
         game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         game.action_context.random_encoding = 7;
-        let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
-        let (gi, rest) = game.mixed_to_glyphinfo(&enc);
+        let enc = format!(
+            "{}:42",
+            game.encode_glyph(crate::tables::ids::GLYPH_MON_OFF)
+        );
+        let (gi, rest) = game.mixed_to_glyph_info(&enc);
         assert_eq!(gi.map(|g| g.tty_char), Some(b'a'));
         assert_eq!(rest, ":42");
-        assert_eq!(game.mixed_to_glyphinfo("plain").1, "plain");
+        assert_eq!(game.mixed_to_glyph_info("plain").1, "plain");
     }
 
     #[test]
@@ -432,7 +435,7 @@ mod tests {
         game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         game.action_context.random_encoding = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
-        let enc = game.encglyph(hero);
+        let enc = game.encode_glyph(hero);
         assert_eq!(game.decode_mixed(&format!("{enc}  x")), "a  x");
         // A wrong code is left as it is.
         assert_eq!(game.decode_mixed("\\G00000001y"), "\\G00000001y");

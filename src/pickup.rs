@@ -834,7 +834,7 @@ impl Game {
                 self.print_message_the(&format!("scroll{s} {turn} to dust as you {verb} {it} up."));
                 self.try_call(obj);
                 // C: useupf(), all of it; shop goods are Phase 8.6.
-                self.delobj(obj);
+                self.destroy_object(obj);
                 return 1;
             }
         }
@@ -998,7 +998,7 @@ impl Game {
         let gold_wt = |n: i64| ((n + 50) / 100) as i32;
         let is_gold = self.objects.get(obj).class == COIN_CLASS;
         let (savequan, saveowt) = (self.objects.get(obj).quantity, self.objects.get(obj).weight);
-        let umoney = self.money_cnt();
+        let umoney = self.money_count();
         // C: hack.c:max_capacity()
         let mut iw = self.inventory_weight() - 2 * self.weight_capacity;
         let before = iw;

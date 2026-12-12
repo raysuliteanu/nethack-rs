@@ -195,7 +195,7 @@ pub struct StatusLines {
 
 /// The lowest experience level of rank `rank`.
 /// C: botl.c:rank_to_xlev()
-pub fn rank_to_xlev(rank: i32) -> i32 {
+pub fn rank_to_level(rank: i32) -> i32 {
     if rank < 1 {
         1
     } else if rank < 2 {
@@ -218,7 +218,7 @@ pub fn percentage(val: i64, max: i64) -> i32 {
 }
 
 /// C `xlev_to_rank()`.
-pub(crate) fn xlev_to_rank(xlev: i32) -> usize {
+pub(crate) fn level_to_rank(xlev: i32) -> usize {
     if xlev <= 2 {
         0
     } else if xlev <= 30 {
@@ -234,7 +234,7 @@ impl Game {
     /// C: botl.c:xlev_to_rank()
     pub fn rank_of(&self, lev: i32, female: bool) -> &'static str {
         let role = &self.role;
-        for i in (0..=xlev_to_rank(lev)).rev() {
+        for i in (0..=level_to_rank(lev)).rev() {
             if female && let Some(f) = role.rank[i].female {
                 return f;
             }
@@ -316,7 +316,7 @@ impl Game {
             return;
         }
         if self.hero.hit_points != -1 && self.instance_flags.status_updates && !self.making_level {
-            self.bot_via_windowport();
+            self.update_status_via_window_port();
         }
         self.display_state.update_status = false;
         self.display_state.redraw_status = false;
@@ -324,7 +324,7 @@ impl Game {
     }
 
     /// C: botl.c:bot_via_windowport()
-    fn bot_via_windowport(&mut self) {
+    fn update_status_via_window_port(&mut self) {
         assert!(self.status_lines.initialized, "bot before init.");
         assert!(
             !self.hero_polymorphed(),
@@ -369,13 +369,13 @@ impl Game {
         stats[BL_HPMAX].raw_value = i64::from(self.hero.max_hit_points);
         stats[BL_HPMAX].value = i64::from(self.hero.max_hit_points.min(9999));
         stats[BL_LEVELDESC].text = self.describe_level();
-        let money = self.money_cnt().max(0);
+        let money = self.money_count().max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
         let goldsym = if self.instance_flags.in_dumplog || self.instance_flags.invis_goldsym {
             "$".to_owned()
         } else {
-            self.encglyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
+            self.encode_glyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
         };
         stats[BL_GOLD].text = format!("{goldsym}:{}", stats[BL_GOLD].value);
         stats[BL_ENE].raw_value = i64::from(self.hero.energy);
@@ -399,7 +399,7 @@ impl Game {
         stats[BL_TERRAIN].value = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
         stats[BL_CONDITION].value = self.condition_mask() as i64;
         self.status_lines.fields[idx] = stats;
-        self.evaluate_and_notify_windowport(idx);
+        self.evaluate_and_notify_status(idx);
     }
 
     /// The conditions the status line shows, as C's `BL_MASK_*` bits:
@@ -475,7 +475,7 @@ impl Game {
     }
 
     /// The symbol shown for gold (C `gs.showsyms[COIN_CLASS + SYM_OFF_O]`).
-    fn gold_showsym(&self) -> u8 {
+    fn gold_symbol(&self) -> u8 {
         self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
 
@@ -483,7 +483,7 @@ impl Game {
     /// line shows "$" instead.
     /// C: botl.c:check_gold_symbol()
     pub fn check_gold_symbol(&mut self) {
-        self.instance_flags.invis_goldsym = self.gold_showsym() <= b' ';
+        self.instance_flags.invis_goldsym = self.gold_symbol() <= b' ';
     }
 
     /// The hero's rank title.
@@ -494,7 +494,7 @@ impl Game {
 
     /// How far the hero is toward the next experience level, in percent.
     /// C: botl.c:exp_percentage()
-    pub fn exp_percentage(&self) -> i32 {
+    pub fn experience_percentage(&self) -> i32 {
         if self.hero.experience_level >= 30 {
             return 0;
         }
@@ -512,19 +512,19 @@ impl Game {
     /// Whether the experience percentage changed enough to pick another
     /// highlight rule; with no highlight rules, never.
     /// C: botl.c:exp_percent_changing()
-    pub fn exp_percent_changing(&self) -> bool {
+    pub fn experience_percent_changing(&self) -> bool {
         false
     }
 
     /// The encumbrance the status line shows.
     /// C: botl.c:stat_cap_indx()
-    pub fn stat_cap_indx(&self) -> i32 {
+    pub fn encumbrance_index(&self) -> i32 {
         self.status_lines.fields[self.status_lines.current_index][BL_CAP].value as i32
     }
 
     /// The hunger state the status line shows.
     /// C: botl.c:stat_hunger_indx()
-    pub fn stat_hunger_indx(&self) -> i32 {
+    pub fn hunger_index(&self) -> i32 {
         self.status_lines.fields[self.status_lines.current_index][BL_HUNGER].value as i32
     }
 
@@ -540,22 +540,22 @@ impl Game {
     /// has passed. C also skips this while the status display is
     /// disabled, which nothing ported does.
     /// C: botl.c:timebot()
-    pub fn timebot(&mut self) {
+    pub fn update_time_status(&mut self) {
         if self.status_lines.disabled {
             return;
         }
         if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
-            self.stat_update_time();
+            self.status_update_time();
         }
         self.display_state.update_status_time = false;
     }
 
     /// Reports the turn counter, then flushes the status window.
     /// C: botl.c:stat_update_time()
-    fn stat_update_time(&mut self) {
+    fn status_update_time(&mut self) {
         let idx = self.status_lines.current_index;
         self.status_lines.fields[idx][BL_TIME].value = self.moves;
-        self.eval_notify_windowport_field(BL_TIME, StatusValueKind::Long, idx);
+        self.evaluate_status_field(BL_TIME, StatusValueKind::Long, idx);
         // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
         self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
     }
@@ -563,7 +563,7 @@ impl Game {
     /// Sends the fields that changed (all of them after a full redraw)
     /// to the window port, then a reset or flush.
     /// C: botl.c:evaluate_and_notify_windowport()
-    fn evaluate_and_notify_windowport(&mut self, idx: usize) {
+    fn evaluate_and_notify_status(&mut self, idx: usize) {
         let mut updated = 0;
         for (fld, anytype) in INITBLSTATS {
             let f = &self.flags;
@@ -578,7 +578,7 @@ impl Game {
             if skip {
                 continue;
             }
-            if self.eval_notify_windowport_field(fld, anytype, idx) {
+            if self.evaluate_status_field(fld, anytype, idx) {
                 updated += 1;
             }
         }
@@ -599,12 +599,7 @@ impl Game {
     /// percentage 0.
     /// C: botl.c:eval_notify_windowport_field()
     /// C: botl.c:compare_blstats()
-    fn eval_notify_windowport_field(
-        &mut self,
-        fld: usize,
-        anytype: StatusValueKind,
-        idx: usize,
-    ) -> bool {
+    fn evaluate_status_field(&mut self, fld: usize, anytype: StatusValueKind, idx: usize) -> bool {
         let curr = &self.status_lines.fields[idx][fld];
         let prev = &self.status_lines.fields[1 - idx][fld];
         let mut chg = if self.status_lines.update_all {
@@ -632,11 +627,11 @@ impl Game {
         );
         if fld == BL_GOLD
             && (self.action_context.random_encoding != self.status_lines.old_random_encoding
-                || self.status_lines.old_gold_symbol != self.gold_showsym())
+                || self.status_lines.old_gold_symbol != self.gold_symbol())
         {
             self.status_lines.update_all = true;
             self.status_lines.old_random_encoding = self.action_context.random_encoding;
-            self.status_lines.old_gold_symbol = self.gold_showsym();
+            self.status_lines.old_gold_symbol = self.gold_symbol();
         }
         if self.status_lines.update_all {
             chg = 0;

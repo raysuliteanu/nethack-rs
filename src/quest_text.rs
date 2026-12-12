@@ -67,7 +67,7 @@ impl Game {
         }
         if let Some(synopsis) = synopsis {
             let out = self.convert_line(&synopsis);
-            self.window.putmsghistory(&out, false);
+            self.window.put_message_history(&out, false);
         }
         Ok(true)
     }
@@ -113,7 +113,7 @@ impl Game {
                         }
                         Some(b'C') => {
                             if let Some(first) = buf.first_mut() {
-                                *first = crate::util::highc(*first);
+                                *first = crate::util::upper_char(*first);
                             }
                             i += 1;
                         }
@@ -127,7 +127,7 @@ impl Game {
                             if m == b'P'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::util::highc(*first);
+                                *first = crate::util::upper_char(*first);
                             }
                             buf = crate::object_names::make_plural(&buf);
                             i += 1;
@@ -136,13 +136,13 @@ impl Game {
                             if m == b'S'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::util::highc(*first);
+                                *first = crate::util::upper_char(*first);
                             }
                             buf = crate::util::s_suffix(&buf);
                             i += 1;
                         }
                         Some(b't') => {
-                            if crate::util::strncmpi(&buf, b"the ", 4) == 0 {
+                            if crate::util::compare_ignore_case_n(&buf, b"the ", 4) == 0 {
                                 buf.drain(..4);
                             }
                             i += 1;
@@ -210,7 +210,7 @@ impl Game {
         if lwhich != which
             && let Some(first) = buf.first_mut()
         {
-            *first = crate::util::highc(*first);
+            *first = crate::util::upper_char(*first);
         }
         String::from_utf8_lossy(&buf).into_owned()
     }

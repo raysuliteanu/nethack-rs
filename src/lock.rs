@@ -103,7 +103,7 @@ impl Game {
             // The hero knows the door is open.
             self.feel_or_update_location(x, y);
             // Vision: a new view through there.
-            self.recalc_block_point(x, y);
+            self.recalculate_block_point(x, y);
         } else {
             self.exercise(A_STR, true);
             self.set_message_location(x, y);

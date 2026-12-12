@@ -13,7 +13,7 @@ impl Game {
     /// C: save.c:savelev(), in FREEING mode.
     /// C: timeout.c:save_timers(), releasing RANGE_LEVEL.
     /// C: light.c:save_light_sources(), releasing RANGE_LEVEL.
-    pub fn savelev_free(&mut self) {
+    pub fn save_level_and_free(&mut self) {
         let timers = std::mem::take(&mut self.timers);
         self.timers = timers
             .into_iter()
@@ -109,7 +109,7 @@ impl Game {
                 continue;
             }
             self.monsters.get_mut(mon).next = None;
-            self.discard_minvent(mon, false);
+            self.discard_monster_inventory(mon, false);
             if self.monster_types[self.monsters.get(mon).species as usize].emits_light() != 0 {
                 self.del_light_source(
                     crate::light::LS_MONSTER,
@@ -181,7 +181,7 @@ impl Game {
     /// C: save.c:savelev()
     /// C: save.c:savelev_core()
     /// C: track.c:save_track()
-    pub fn savelev_keep(&mut self) {
+    pub fn save_level_and_keep(&mut self) {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
         assert!(
@@ -228,7 +228,7 @@ impl Game {
     /// C: restore.c:getlev()
     /// C: restore.c:find_lev_obj()
     /// C: track.c:rest_track()
-    pub fn getlev(&mut self, ledger: i32) {
+    pub fn load_saved_level(&mut self, ledger: i32) {
         let saved = self
             .saved_levels
             .remove(&ledger)

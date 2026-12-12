@@ -19,7 +19,7 @@ const D_LOCKED: u8 = 0x08;
 const W_NONPASSWALL: u8 = 0x10;
 
 /// C `isok()`: inside the map (column 0 is not used).
-pub fn isok(x: i16, y: i16) -> bool {
+pub fn is_on_map(x: i16, y: i16) -> bool {
     x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
 }
 
@@ -27,7 +27,7 @@ impl Game {
     /// Moves the hero to (`nux`, `nuy`), saying so if `teleport`.
     /// Dragging or leaving a ball and chain is Phase 9.2.
     /// C: teleport.c:teleds()
-    pub fn teleds(&mut self, nux: i16, nuy: i16, teleport: bool) {
+    pub fn teleport_hero_to(&mut self, nux: i16, nuy: i16, teleport: bool) {
         assert!(
             self.worn.ball.is_none() && self.hero.trap_turns == 0,
             "the ball and chain are Phase 9.2"
@@ -46,7 +46,7 @@ impl Game {
             .t_at(Coord { x: x0, y: y0 })
             .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         assert!(
-            !pit || !self.sobj_at(crate::tables::ids::BOULDER, x0, y0),
+            !pit || !self.object_kind_at(crate::tables::ids::BOULDER, x0, y0),
             "boulders filling pits are Phase 9.1"
         );
         self.update_hero_regions();
@@ -54,7 +54,7 @@ impl Game {
         self.see_monsters();
         self.vision.full_recalc = true;
         self.set_multi_turn(0);
-        self.vision_recalc(0);
+        self.recalculate_vision(0);
         if teleport && self.flags.verbose {
             let what = if (nux, nuy) == (x0, y0) {
                 "the same"
@@ -95,7 +95,7 @@ impl Game {
 
     /// C: dbridge.c:is_moat()
     pub fn is_moat(&self, x: i16, y: i16) -> bool {
-        if !isok(x, y) {
+        if !is_on_map(x, y) {
             return false;
         }
         let ltyp = self.terrain(x, y);
@@ -106,7 +106,7 @@ impl Game {
 
     /// C: dbridge.c:is_pool()
     pub fn is_pool(&self, x: i16, y: i16) -> bool {
-        if !isok(x, y) {
+        if !is_on_map(x, y) {
             return false;
         }
         let ltyp = self.terrain(x, y);
@@ -115,7 +115,7 @@ impl Game {
 
     /// C: dbridge.c:is_lava()
     pub fn is_lava(&self, x: i16, y: i16) -> bool {
-        if !isok(x, y) {
+        if !is_on_map(x, y) {
             return false;
         }
         let ltyp = self.terrain(x, y);
@@ -124,8 +124,8 @@ impl Game {
     }
 
     /// C: dbridge.c:is_waterwall()
-    pub fn is_waterwall(&self, x: i16, y: i16) -> bool {
-        isok(x, y) && self.terrain(x, y) == Terrain::Water
+    pub fn is_water_wall(&self, x: i16, y: i16) -> bool {
+        is_on_map(x, y) && self.terrain(x, y) == Terrain::Water
     }
 
     /// C: monmove.c:closed_door()
@@ -154,7 +154,7 @@ impl Game {
     }
 
     /// C: hack.c:may_passwall()
-    pub fn may_passwall(&self, x: i16, y: i16) -> bool {
+    pub fn may_pass_wall(&self, x: i16, y: i16) -> bool {
         !(self.terrain(x, y) <= Terrain::DrawbridgeWall
             && self.cell_flags(x, y) & W_NONPASSWALL != 0)
     }
@@ -173,7 +173,7 @@ impl Game {
     }
 
     /// C `sobj_at()`: whether an object of type `otyp` lies at (`x`, `y`).
-    pub fn sobj_at(&self, otyp: i16, x: i16, y: i16) -> bool {
+    pub fn object_kind_at(&self, otyp: i16, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
@@ -183,7 +183,7 @@ impl Game {
 
     /// `onscary()` for a monster not made yet, from its species alone.
     /// C: teleport.c:goodpos_onscary()
-    fn goodpos_onscary(&self, x: i16, y: i16, mptr: i16) -> bool {
+    fn good_position_on_scary(&self, x: i16, y: i16, mptr: i16) -> bool {
         use crate::tables::ids::PM_MINOTAUR;
         let m = &self.monster_types[mptr as usize];
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
@@ -192,7 +192,7 @@ impl Game {
         if self.terrain(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
             return true;
         }
-        if self.sobj_at(SCR_SCARE_MONSTER, x, y) {
+        if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
             return true;
         }
         let uz = self.hero.level;
@@ -202,23 +202,23 @@ impl Game {
         if mptr == PM_MINOTAUR || !m.has_eyes() {
             return false;
         }
-        self.sengr_at_strict(x, y, "Elbereth")
+        self.engraving_text_at_strict(x, y, "Elbereth")
     }
 
     /// C: engrave.c:sengr_at(), strictly.
-    fn sengr_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
+    fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
         self.engraving_at(x, y).is_some_and(|i| {
             let ep = &self.level.engravings[i];
             ep.kind != crate::engrave::HEADSTONE
                 && ep.time <= self.moves
-                && crate::util::strcmpi(ep.actual.as_bytes(), s.as_bytes()) == 0
+                && crate::util::compare_ignore_case(ep.actual.as_bytes(), s.as_bytes()) == 0
         })
     }
 
     /// Whether monster `mon` is scared away from (`x`, `y`): by a scroll of
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
-    fn onscary(&self, x: i16, y: i16, mon: &Monster) -> bool {
+    fn on_scary_square(&self, x: i16, y: i16, mon: &Monster) -> bool {
         use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
         let ptr = &self.monster_types[mon.species as usize];
         // C: minion.h:is_lminion(), with mon_aligntyp()
@@ -247,8 +247,8 @@ impl Game {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
-        if (mon.is_shopkeeper && self.inhishop_mon(mon))
-            || (mon.is_priest && self.inhistemple_mon(mon))
+        if (mon.is_shopkeeper && self.monster_in_his_shop(mon))
+            || (mon.is_priest && self.monster_in_his_temple(mon))
         {
             return false;
         }
@@ -257,7 +257,7 @@ impl Game {
         {
             return true;
         }
-        if self.sobj_at(SCR_SCARE_MONSTER, x, y) {
+        if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
             return true;
         }
         // An engraved Elbereth, where the hero is or guarding objects; not
@@ -265,7 +265,7 @@ impl Game {
         let Some(ep) = self.engraving_at(x, y).map(|i| &self.level.engravings[i]) else {
             return false;
         };
-        let elbereth = self.sengr_at_strict(x, y, "Elbereth");
+        let elbereth = self.engraving_text_at_strict(x, y, "Elbereth");
         let uz = self.hero.level;
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
@@ -287,13 +287,13 @@ impl Game {
     /// that forbid monster creation; the callers ported so far pass only
     /// monsters not made yet, and levels have no such regions yet.
     /// C: teleport.c:goodpos()
-    pub fn goodpos(&mut self, x: i16, y: i16, mon: Option<&Monster>, gpflags: u32) -> bool {
+    pub fn good_position(&mut self, x: i16, y: i16, mon: Option<&Monster>, gpflags: u32) -> bool {
         let ignorewater = gpflags & MM_IGNOREWATER != 0;
         let ignorelava = gpflags & MM_IGNORELAVA != 0;
         let checkscary = gpflags & GP_CHECKSCARY != 0;
         let allow_u = gpflags & GP_ALLOW_U != 0;
         let avoid_monpos = gpflags & GP_AVOID_MONPOS != 0;
-        if !isok(x, y) {
+        if !is_on_map(x, y) {
             return false;
         }
         if !allow_u && self.u_at(x, y) {
@@ -314,7 +314,7 @@ impl Game {
             if self.is_pool(x, y) && !ignorewater {
                 return ptr.is_swimmer()
                     || (!self.topology.is_named(self.hero.level, "water")
-                        && !self.is_waterwall(x, y)
+                        && !self.is_water_wall(x, y)
                         && self.m_in_air(mon));
             } else if ptr.symbol == S_EEL && self.rng.rn2(13) != 0 && !ignorewater {
                 return false;
@@ -324,7 +324,7 @@ impl Game {
                 }
                 return self.m_in_air(mon) || ptr.likes_lava();
             }
-            if ptr.passes_walls() && self.may_passwall(x, y) {
+            if ptr.passes_walls() && self.may_pass_wall(x, y) {
                 return true;
             }
             if ptr.amorphous() && self.closed_door(x, y) {
@@ -332,9 +332,9 @@ impl Game {
             }
             if checkscary
                 && if mon.id != 0 {
-                    self.onscary(x, y, mon)
+                    self.on_scary_square(x, y, mon)
                 } else {
-                    self.goodpos_onscary(x, y, mon.species)
+                    self.good_position_on_scary(x, y, mon.species)
                 }
             {
                 return false;
@@ -346,7 +346,7 @@ impl Game {
         {
             return false;
         }
-        if self.sobj_at(BOULDER, x, y) && !mdat.is_some_and(|m| m.throws_rocks()) {
+        if self.object_kind_at(BOULDER, x, y) && !mdat.is_some_and(|m| m.throws_rocks()) {
             return false;
         }
         true
@@ -356,7 +356,7 @@ impl Game {
     /// out to `maxradius` (0 for the whole map), each ring in random
     /// order unless `CC_UNSHUFFLED`.
     /// C: teleport.c:collect_coords()
-    pub fn collect_coords(
+    pub fn collect_coordinates(
         &mut self,
         cx: i16,
         cy: i16,
@@ -438,7 +438,13 @@ impl Game {
     /// The good position for a monster of type `mdat` closest to
     /// (`xx`, `yy`), choosing at random among equally close ones.
     /// C: teleport.c:enexto_core()
-    pub fn enexto_core(&mut self, xx: i16, yy: i16, mdat: i16, entflags: u32) -> Option<Coord> {
+    pub fn nearby_position_core(
+        &mut self,
+        xx: i16,
+        yy: i16,
+        mdat: i16,
+        entflags: u32,
+    ) -> Option<Coord> {
         let allow_xx_yy = entflags & GP_ALLOW_XY != 0;
         let mut fakemon = Monster {
             species: -1,
@@ -451,34 +457,40 @@ impl Game {
             mdat
         };
         fakemon.set_mon_data(&self.monster_types, mdat);
-        let near = self.collect_coords(xx, yy, 3, CC_NO_FLAGS);
+        let near = self.collect_coordinates(xx, yy, 3, CC_NO_FLAGS);
         for cc in &near {
-            if self.goodpos(cc.x, cc.y, Some(&fakemon), entflags) {
+            if self.good_position(cc.x, cc.y, Some(&fakemon), entflags) {
                 return Some(*cc);
             }
         }
-        let all = self.collect_coords(xx, yy, 0, CC_NO_FLAGS);
+        let all = self.collect_coordinates(xx, yy, 0, CC_NO_FLAGS);
         for cc in &all[near.len()..] {
-            if self.goodpos(cc.x, cc.y, Some(&fakemon), entflags) {
+            if self.good_position(cc.x, cc.y, Some(&fakemon), entflags) {
                 return Some(*cc);
             }
         }
-        if allow_xx_yy && self.goodpos(xx, yy, Some(&fakemon), entflags) {
+        if allow_xx_yy && self.good_position(xx, yy, Some(&fakemon), entflags) {
             return Some(Coord { x: xx, y: yy });
         }
         None
     }
 
     /// C: teleport.c:enexto()
-    pub fn enexto(&mut self, xx: i16, yy: i16, mdat: i16) -> Option<Coord> {
-        self.enexto_core(xx, yy, mdat, GP_CHECKSCARY)
-            .or_else(|| self.enexto_core(xx, yy, mdat, NO_MM_FLAGS))
+    pub fn nearby_position(&mut self, xx: i16, yy: i16, mdat: i16) -> Option<Coord> {
+        self.nearby_position_core(xx, yy, mdat, GP_CHECKSCARY)
+            .or_else(|| self.nearby_position_core(xx, yy, mdat, NO_MM_FLAGS))
     }
 
     /// C: teleport.c:enexto_gpflags()
-    pub fn enexto_gpflags(&mut self, xx: i16, yy: i16, mdat: i16, entflags: u32) -> Option<Coord> {
-        self.enexto_core(xx, yy, mdat, GP_CHECKSCARY | entflags)
-            .or_else(|| self.enexto_core(xx, yy, mdat, entflags))
+    pub fn nearby_position_with_flags(
+        &mut self,
+        xx: i16,
+        yy: i16,
+        mdat: i16,
+        entflags: u32,
+    ) -> Option<Coord> {
+        self.nearby_position_core(xx, yy, mdat, GP_CHECKSCARY | entflags)
+            .or_else(|| self.nearby_position_core(xx, yy, mdat, entflags))
     }
 }
 
@@ -486,12 +498,12 @@ use crate::game::MonsterId;
 
 impl Game {
     /// C: shk.c:inhishop()
-    pub(crate) fn inhishop(&self, shk: MonsterId) -> bool {
-        self.inhishop_mon(self.monsters.get(shk))
+    pub(crate) fn in_his_shop(&self, shk: MonsterId) -> bool {
+        self.monster_in_his_shop(self.monsters.get(shk))
     }
 
     /// C: shk.c:inhishop(), for a monster by value.
-    fn inhishop_mon(&self, m: &Monster) -> bool {
+    fn monster_in_his_shop(&self, m: &Monster) -> bool {
         let Some(eshk) = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref()) else {
             return false;
         };
@@ -505,12 +517,12 @@ impl Game {
     /// C: priest.c:inhistemple()
     /// C: priest.c:histemple_at()
     /// C: priest.c:has_shrine()
-    pub(crate) fn inhistemple(&self, priest: MonsterId) -> bool {
-        self.inhistemple_mon(self.monsters.get(priest))
+    pub(crate) fn in_his_temple(&self, priest: MonsterId) -> bool {
+        self.monster_in_his_temple(self.monsters.get(priest))
     }
 
     /// C: priest.c:inhistemple(), for a monster by value.
-    fn inhistemple_mon(&self, m: &Monster) -> bool {
+    fn monster_in_his_temple(&self, m: &Monster) -> bool {
         const AM_SHRINE: u8 = 0x08;
         if !m.is_priest {
             return false;
@@ -546,7 +558,7 @@ impl Game {
     /// given the level's restricted arrival areas.
     /// C: teleport.c:tele_jump_ok()
     fn tele_jump_ok(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
-        if !isok(x2, y2) {
+        if !is_on_map(x2, y2) {
             return false;
         }
         let within = |x: i16, y: i16, lx: i16, ly: i16, hx: i16, hy: i16| {
@@ -579,9 +591,9 @@ impl Game {
     }
 
     /// C: teleport.c:rloc_pos_ok(), for a monster on the map.
-    fn rloc_pos_ok(&mut self, x: i16, y: i16, mon: MonsterId) -> bool {
+    fn relocate_position_ok(&mut self, x: i16, y: i16, mon: MonsterId) -> bool {
         let fake = self.monsters.get(mon).clone();
-        if !self.goodpos(x, y, Some(&fake), GP_CHECKSCARY) {
+        if !self.good_position(x, y, Some(&fake), GP_CHECKSCARY) {
             return false;
         }
         let m = self.monsters.get(mon);
@@ -589,7 +601,7 @@ impl Game {
         assert!(xx != 0, "migrating monster arrivals are not ported yet");
         // Keep shopkeepers and temple priests in their rooms.
         let room_no = self.level.cell(Coord { x, y }).expect("goodpos").room_no;
-        if m.is_shopkeeper && self.inhishop(mon) {
+        if m.is_shopkeeper && self.in_his_shop(mon) {
             let shoproom = m
                 .extensions
                 .as_ref()
@@ -599,7 +611,7 @@ impl Game {
             if room_no != shoproom as u8 {
                 return false;
             }
-        } else if m.is_priest && self.inhistemple(mon) {
+        } else if m.is_priest && self.in_his_temple(mon) {
             let shroom = m
                 .extensions
                 .as_ref()
@@ -617,7 +629,7 @@ impl Game {
     /// there is none. While a level is made there is no message, steed,
     /// Wizard of Yendor or wizard-mode control to handle.
     /// C: teleport.c:rloc()
-    pub(crate) fn rloc(&mut self, mon: MonsterId) -> bool {
+    pub(crate) fn relocate_monster(&mut self, mon: MonsterId) -> bool {
         use crate::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };
@@ -628,8 +640,8 @@ impl Game {
         for _ in 0..50 {
             let x = self.rng.rnd(COLNO as i32 - 1) as i16;
             let y = self.rng.rn2(ROWNO as i32) as i16;
-            if self.rloc_pos_ok(x, y, mon) {
-                self.rloc_to(mon, x, y);
+            if self.relocate_position_ok(x, y, mon) {
+                self.relocate_monster_to(mon, x, y);
                 return true;
             }
         }
@@ -638,7 +650,7 @@ impl Game {
         if !self.mon_data(mon).passes_walls() {
             cc_flags |= CC_SKIP_INACCS;
         }
-        let mut candy = self.collect_coords(COLNO as i16 / 2, ROWNO as i16 / 2, 0, cc_flags);
+        let mut candy = self.collect_coordinates(COLNO as i16 / 2, ROWNO as i16 / 2, 0, cc_flags);
         let mut backup = None;
         let n = candy.len();
         for i in 0..n {
@@ -647,12 +659,12 @@ impl Game {
                 candy.swap(i, i + j);
             }
             let Coord { x, y } = candy[i];
-            if self.rloc_pos_ok(x, y, mon) {
-                self.rloc_to(mon, x, y);
+            if self.relocate_position_ok(x, y, mon) {
+                self.relocate_monster_to(mon, x, y);
                 return true;
             }
             let fake = self.monsters.get(mon).clone();
-            if backup.is_none() && self.goodpos(x, y, Some(&fake), NO_MM_FLAGS) {
+            if backup.is_none() && self.good_position(x, y, Some(&fake), NO_MM_FLAGS) {
                 backup = Some(Coord { x, y });
             }
         }
@@ -660,7 +672,7 @@ impl Game {
         let Some(Coord { x, y }) = backup else {
             return false;
         };
-        self.rloc_to(mon, x, y);
+        self.relocate_monster_to(mon, x, y);
         true
     }
 
@@ -668,13 +680,13 @@ impl Game {
     /// C: teleport.c:rloc_to_core()
     /// C: region.c:update_monster_region()
     /// C: mon.c:maybe_unhide_at()
-    pub(crate) fn rloc_to(&mut self, mon: MonsterId, x: i16, y: i16) {
+    pub(crate) fn relocate_monster_to(&mut self, mon: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(mon);
         let (oldx, oldy) = (m.x, m.y);
         if (x, y) == (oldx, oldy) && self.m_at(x, y) == Some(mon) {
             return;
         }
-        let resident_shk = m.is_shopkeeper && self.inhishop(mon);
+        let resident_shk = m.is_shopkeeper && self.in_his_shop(mon);
         if oldx != 0 {
             if self.monsters.get(mon).worm_number != 0 {
                 self.remove_worm(mon);
@@ -718,9 +730,9 @@ impl Game {
             }
         }
         self.update_location(x, y);
-        self.set_apparxy(mon);
+        self.set_believed_hero_position(mon);
         assert!(
-            !(resident_shk && !self.inhishop(mon)),
+            !(resident_shk && !self.in_his_shop(mon)),
             "make_angry_shk() is not ported yet"
         );
         assert!(
@@ -743,7 +755,7 @@ impl Game {
     /// with draws that need vision (`couldsee()`, Phase 5.5.4); those cases
     /// panic until then. The hero is never underwater yet.
     /// C: monmove.c:set_apparxy()
-    pub fn set_apparxy(&mut self, mtmp: MonsterId) {
+    pub fn set_believed_hero_position(&mut self, mtmp: MonsterId) {
         let hero = self.hero.position;
         let m = self.monsters.get(mtmp);
         if m.tameness != 0 || (m.believed_hero_x == hero.x && m.believed_hero_y == hero.y) {
@@ -759,7 +771,7 @@ impl Game {
         let notseen = !m.can_see || (invis && !data.perceives());
         let notthere = displaced && data.species_index_of() != PM_DISPLACER_BEAST;
         let displ = if notseen {
-            let umoney = self.money_cnt();
+            let umoney = self.money_count();
             if data.species_index_of() == PM_XORN && umoney != 0 {
                 0
             } else {
@@ -780,7 +792,7 @@ impl Game {
 
     /// The gold the hero carries.
     /// C: hack.c:money_cnt()
-    pub fn money_cnt(&self) -> i64 {
+    pub fn money_count(&self) -> i64 {
         let mut otmp = self.inventory;
         while let Some(o) = otmp {
             let ob = self.objects.get(o);

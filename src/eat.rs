@@ -139,7 +139,7 @@ impl Game {
                     let duration = 10 - div10;
                     self.stop_occupation();
                     self.you("faint from lack of food.");
-                    self.incr_itimeout(DEAF, i64::from(duration));
+                    self.increment_intrinsic_timeout(DEAF, i64::from(duration));
                     self.display_state.update_status = true;
                     self.set_multi_turn(-duration);
                     self.loop_state.multi_reason = Some("fainted from lack of food".to_owned());
@@ -358,7 +358,7 @@ impl Game {
             self.clear_victual();
         }
         if self.objects.get(obj).timer_count != 0 {
-            self.obj_stop_timers(obj);
+            self.object_stop_timers(obj);
         }
     }
 
@@ -480,7 +480,7 @@ impl Game {
         if self.carried(obj) {
             if self.inventory_count(false) > 52 {
                 self.remove_from_inventory(obj);
-                self.dropz(obj, false);
+                self.drop_free(obj, false);
             } else {
                 self.finish_splitting(obj);
             }
@@ -737,7 +737,7 @@ impl Game {
                 self.you_feel(&format!("{how}."));
             }
             let n = self.rng.d(3, 6);
-            self.incr_itimeout(prop, i64::from(n));
+            self.increment_intrinsic_timeout(prop, i64::from(n));
             return;
         }
         if self.hero.properties[prop].intrinsic & FROMOUTSIDE != 0 {
@@ -817,7 +817,7 @@ impl Game {
                 if mnum == PM_STALKER {
                     if !self.invis() {
                         let n = self.rng.rn1(100, 50);
-                        self.set_itimeout(INVIS, i64::from(n));
+                        self.set_intrinsic_timeout(INVIS, i64::from(n));
                         if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
                             self.self_invisibility_message();
                         }
@@ -874,7 +874,7 @@ impl Game {
                     self.toggle_displacement(None, 0, true);
                 }
                 let n = self.rng.d(6, 6);
-                self.incr_itimeout(DISPLACED, i64::from(n));
+                self.increment_intrinsic_timeout(DISPLACED, i64::from(n));
             }
             PM_DISENCHANTER => panic!("attrcurse() is Phase 9.4"),
             PM_DEATH | PM_PESTILENCE | PM_FAMINE => {}
@@ -1180,7 +1180,7 @@ impl Game {
                             obj = self.split_object(obj, 1);
                         }
                         if self.carried(obj) {
-                            self.dropx(obj);
+                            self.drop_carried(obj);
                         } else {
                             self.stack_object(obj);
                         }
@@ -1248,7 +1248,7 @@ impl Game {
                 format!("you slap against the {}", self.surface(x, y))
             };
             self.print_message_the(&format!("world spins and {how}."));
-            self.incr_itimeout(DEAF, i64::from(duration));
+            self.increment_intrinsic_timeout(DEAF, i64::from(duration));
             self.display_state.update_status = true;
             self.set_multi_turn(-duration);
             self.loop_state.multi_reason = Some("unconscious from rotten food".to_owned());
@@ -1485,7 +1485,7 @@ impl Game {
             (_, _, true) => taste,
             _ => "terrible",
         };
-        let name = if crate::util::strncmpi(name.as_bytes(), b"the ", 4) == 0 {
+        let name = if crate::util::compare_ignore_case_n(name.as_bytes(), b"the ", 4) == 0 {
             &name[4..]
         } else {
             &name
@@ -2148,7 +2148,7 @@ impl Game {
                         Game::the_simple_object_name,
                     )
                     .unwrap_or_else(|| "that".to_owned());
-                if self.ynq(&format!("Really wield {name}?")) != b'y' {
+                if self.yes_no_quit(&format!("Really wield {name}?")) != b'y' {
                     return ECMD_OK;
                 }
             }

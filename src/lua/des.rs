@@ -159,7 +159,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     }
     // SPACE_POS(): everything after DOOR.
     if humidity & (DRY | SPACELOC) != 0 && typ > Terrain::Door {
-        let bould = game.sobj_at(crate::tables::ids::BOULDER, x, y);
+        let bould = game.object_kind_at(crate::tables::ids::BOULDER, x, y);
         if !bould || humidity & SOLID != 0 {
             return true;
         }
@@ -235,7 +235,7 @@ fn get_location(
             }
         }
     }
-    if humidity & ANY_LOC == 0 && !crate::teleport::isok(*x, *y) {
+    if humidity & ANY_LOC == 0 && !crate::teleport::is_on_map(*x, *y) {
         if humidity & NO_LOC_WARN == 0 {
             (*x, *y) = (game.maze_max_x, game.maze_max_y);
         } else {
@@ -642,8 +642,8 @@ pub(super) struct MapFragment {
 impl MapFragment {
     /// C: sp_lev.c:mapfrag_fromstr()
     pub(super) fn from_str(text: &[u8]) -> Option<Self> {
-        let data = crate::util::stripdigits(text);
-        let wid = crate::util::str_lines_maxlen(&data) as i16;
+        let data = crate::util::strip_digits(text);
+        let wid = crate::util::longest_line_length(&data) as i16;
         let mut hei = 0;
         let mut rest: &[u8] = &data;
         while !rest.is_empty() {
@@ -796,7 +796,7 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             };
                         }
                     }
-                    if !crate::teleport::isok(x, y) {
+                    if !crate::teleport::is_on_map(x, y) {
                         return raise_error(
                             state,
                             "Map requires either x,y or halign,valign params",
@@ -872,7 +872,7 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                     );
                     for yy in ystart - 1..yend + 1 {
                         for xx in xstart - 1..xend + 1 {
-                            let isokp = if !crate::teleport::isok(xx, yy) {
+                            let isokp = if !crate::teleport::is_on_map(xx, yy) {
                                 false
                             } else {
                                 let cell = game
@@ -1081,7 +1081,7 @@ pub(super) fn map_fragment_match(game: &Game, mf: &MapFragment, x: i16, y: i16) 
                     y: y + ry,
                 })
                 .ok()
-                .filter(|_| crate::teleport::isok(x + rx, y + ry))
+                .filter(|_| crate::teleport::is_on_map(x + rx, y + ry))
                 .map_or(Terrain::Stone, |cell| cell.terrain);
             if !match_map_types(mapc, levc) {
                 return false;
@@ -1337,7 +1337,8 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i
             LUA_TNUMBER => ffi::luaL_checkinteger(state, -1) as i32,
             _ => {
                 let text = ffi::luaL_checklstring(state, -1, std::ptr::null_mut());
-                if crate::util::strcmpi(CStr::from_ptr(text).to_bytes(), b"random") != 0 {
+                if crate::util::compare_ignore_case(CStr::from_ptr(text).to_bytes(), b"random") != 0
+                {
                     let message = format!(
                         "Expected integer or \"random\" for \"{}\", got \"{}\"",
                         name.to_string_lossy(),
@@ -1479,7 +1480,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 let mut pm = None;
                 let mut nonpmobj = false;
                 if let Some(montype) = table_str_opt(state, c"montype") {
-                    let is = |name: &[u8]| crate::util::strcmpi(&montype, name) == 0;
+                    let is = |name: &[u8]| crate::util::compare_ignore_case(&montype, name) == 0;
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
                     {
@@ -1826,7 +1827,7 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let croom = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
-                if !crate::teleport::isok(x, y) {
+                if !crate::teleport::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
                 selection_set_door(game, x, y, typ);
@@ -1875,7 +1876,7 @@ fn create_door(
     }
     let room = game.level.room(broom).clone();
     let obstructed = |game: &Game, x: i16, y: i16| {
-        !crate::teleport::isok(x, y)
+        !crate::teleport::is_on_map(x, y)
             || game
                 .level
                 .cell(crate::level::Coord { x, y })
@@ -1986,7 +1987,7 @@ fn selection_set_door(game: &mut Game, x: i16, y: i16, mut typ: i32) {
 /// C: sp_lev.c:set_door_orientation()
 pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
     let terrain = |x: i16, y: i16| {
-        crate::teleport::isok(x, y).then(|| {
+        crate::teleport::is_on_map(x, y).then(|| {
             game.level
                 .cell(crate::level::Coord { x, y })
                 .expect("isok")
@@ -2262,7 +2263,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 // C: sp_lev.c:spo_end_moninvent()
                 let game = self::game(state);
                 if let Some(mon) = game.inventory_carrying_monster.take() {
-                    game.m_dowear(mon, true);
+                    game.monster_wear(mon, true);
                 }
             }
         }
@@ -2358,7 +2359,7 @@ fn create_monster(
     }
     // Try to find a close place if someone else is already there.
     if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
-        && let Some(cc) = game.enexto(x, y, pm.unwrap_or(crate::tables::ids::NON_PM))
+        && let Some(cc) = game.nearby_position(x, y, pm.unwrap_or(crate::tables::ids::NON_PM))
     {
         (x, y) = (cc.x, cc.y);
     }
@@ -2481,7 +2482,7 @@ fn create_monster(
         let vampshifted =
             mon.is_vampire_shapeshifter() && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appearance_type != M_AP_MONSTER {
-            game.newcham(mtmp, Some(cham));
+            game.new_shape(mtmp, Some(cham));
         }
     }
     let mon = game.monsters.get_mut(mtmp);
@@ -2490,8 +2491,8 @@ fn create_monster(
     }
     if m.inventory_flags & DEFAULT_INVENT == 0 {
         // Quest nemeses and the like keep the Bell or artifact they need.
-        game.mdrop_special_objs(mtmp);
-        game.discard_minvent(mtmp, true);
+        game.monster_drop_special_objects(mtmp);
+        game.discard_monster_inventory(mtmp, true);
     }
     if m.inventory_flags & CUSTOM_INVENT != 0 {
         game.inventory_carrying_monster = Some(mtmp);
@@ -2624,7 +2625,7 @@ fn create_altar(
         return Ok(());
     }
     // A shrine or a sanctum.
-    game.priestini(index.expect("a temple room"), position, shrine > 1);
+    game.init_priest(index.expect("a temple room"), position, shrine > 1);
     let cell = game.level.cell_mut(position).expect("set above");
     cell.door_flags |= AM_SHRINE;
     if shrine == 2 {
@@ -2733,7 +2734,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
         let croom = script_current_room(game);
         let (x, y) = location_coord(game, DRY | WET | HOT, croom, ScriptCoord::pack(mx, my));
         // C tests the script's coordinates.
-        if !crate::teleport::isok(mx, my) {
+        if !crate::teleport::is_on_map(mx, my) {
             return raise_error(state, "drawbridge coord not ok");
         }
         if db_open == -1 {
@@ -3104,7 +3105,7 @@ unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         let croom = script_current_room(game);
         let (x, y) = location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
-        if crate::teleport::isok(x, y) && game.t_at(crate::level::Coord { x, y }).is_none() {
+        if crate::teleport::is_on_map(x, y) && game.t_at(crate::level::Coord { x, y }).is_none() {
             game.level
                 .cell_mut(crate::level::Coord { x, y })
                 .expect("isok")
@@ -3209,7 +3210,7 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let croom = script_current_room(game);
             let (mut x, mut y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(mx, my));
-            if !crate::teleport::isok(x, y) {
+            if !crate::teleport::is_on_map(x, y) {
                 return raise_error(state, "mazewalk coord not ok");
             }
             if ftyp < 1 {
@@ -3312,11 +3313,11 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                     if lit == BOOL_RANDOM {
                         lit = game.rng.rn2(2);
                     }
-                    game.lvlfill_solid(filling, lit as i8);
+                    game.fill_solid(filling, lit as i8);
                 }
                 1 => {
                     let (x2, y2) = (game.maze_max_x, game.maze_max_y);
-                    game.lvlfill_maze_grid(2, 0, x2, y2, terrain(bg).expect("a map character"));
+                    game.fill_maze_grid(2, 0, x2, y2, terrain(bg).expect("a map character"));
                 }
                 2 => game.create_maze(corrwid, wallthick, rm_deadends),
                 3 => {
@@ -3330,7 +3331,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                         lit = game.rng.rn2(2);
                     }
                     if filling > -1 {
-                        game.lvlfill_solid(filling, 0);
+                        game.fill_solid(filling, 0);
                     }
                     let icedpools = game.des_coder().iced_pools;
                     game.make_cave_map(&crate::cave_generation::LevelInit {
@@ -3347,7 +3348,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                     if lit == BOOL_RANDOM {
                         lit = game.rng.rn2(2);
                     }
-                    game.lvlfill_swamp(fg, bg, lit as i8);
+                    game.fill_swamp(fg, bg, lit as i8);
                 }
             }
         }
@@ -3368,7 +3369,7 @@ unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c_int {
             for i in 1..=argc {
                 let s = CStr::from_ptr(ffi::luaL_checklstring(state, i, std::ptr::null_mut()));
                 let s = s.to_bytes();
-                let is = |w: &[u8]| crate::util::strcmpi(s, w) == 0;
+                let is = |w: &[u8]| crate::util::compare_ignore_case(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
                 let coder = game.level_script.as_mut().expect("made above");
@@ -3698,7 +3699,7 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
             let croom = script_current_room(game);
             (x, y) = location_coord(game, humidity, croom, crd);
             // C: sp_lev.c:sel_set_feature(), which does not recount fountains.
-            if crate::teleport::isok(x, y) {
+            if crate::teleport::is_on_map(x, y) {
                 let cell = game
                     .level
                     .cell_mut(crate::level::Coord { x, y })
@@ -3805,7 +3806,7 @@ unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let croom = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
-                if !crate::teleport::isok(x, y) {
+                if !crate::teleport::is_on_map(x, y) {
                     return raise_error(state, "terrain coord not ok");
                 }
                 game.selection_set_terrain(x, y, ter, tlit);
@@ -3849,7 +3850,7 @@ const TRAP_TYPES: [(&[u8], i32); 24] = [
 fn trap_type_by_name(name: &[u8]) -> Option<i32> {
     TRAP_TYPES
         .iter()
-        .find(|(candidate, _)| crate::util::strcmpi(candidate, name) == 0)
+        .find(|(candidate, _)| crate::util::compare_ignore_case(candidate, name) == 0)
         .map(|&(_, ttyp)| ttyp)
 }
 
@@ -3935,7 +3936,7 @@ fn create_trap(
     use crate::trap::{MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN};
     if ttyp == crate::tables::ids::VIBRATING_SQUARE {
         let pos = game.pick_vibrating_square_location();
-        game.maketrap(pos, crate::tables::ids::VIBRATING_SQUARE);
+        game.make_trap(pos, crate::tables::ids::VIBRATING_SQUARE);
         return;
     }
     let (x, y) = if let Some(croom) = croom {
@@ -3968,7 +3969,7 @@ fn create_trap(
     if novictim {
         flags |= MKTRAP_NOVICTIM;
     }
-    game.mktrap(ttyp, flags, None, Some(crate::level::Coord { x, y }));
+    game.make_random_trap(ttyp, flags, None, Some(crate::level::Coord { x, y }));
 }
 
 /// A room floor spot for a script coordinate, retrying random ones.

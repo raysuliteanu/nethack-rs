@@ -952,7 +952,7 @@ impl Game {
                 self.display_state.update_status = true;
             }
             // A percentage highlight rule may depend on the points.
-            if !self.display_state.update_status && self.exp_percent_changing() {
+            if !self.display_state.update_status && self.experience_percent_changing() {
                 self.display_state.update_status = true;
             }
         }
@@ -987,7 +987,7 @@ impl Game {
         self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
         self.hero.energy += eninc;
         if (self.hero.experience_level as usize) < MAXULEV {
-            let oldrank = crate::status_line::xlev_to_rank(self.hero.experience_level);
+            let oldrank = crate::status_line::level_to_rank(self.hero.experience_level);
             if incr {
                 let tmp = experience_for_level(self.hero.experience_level + 1);
                 self.hero.experience = self.hero.experience.min(tmp - 1);
@@ -1004,7 +1004,7 @@ impl Game {
             self.print_message(&format!("Welcome {back}to experience level {ulevel}."));
             self.hero.max_experience_level = self.hero.max_experience_level.max(ulevel);
             self.adjust_abilities(ulevel - 1, ulevel);
-            let newrank = crate::status_line::xlev_to_rank(ulevel);
+            let newrank = crate::status_line::level_to_rank(ulevel);
             if newrank > oldrank {
                 // C: achieve_rank()
                 const ACH_RNK1: i8 = 23;

@@ -3,7 +3,7 @@
 //!
 //! C: strutil.c
 
-use crate::util::lowc;
+use crate::util::lower_char;
 
 /// The byte at `i`, or C's terminator past the end.
 fn at(s: &[u8], i: usize) -> u8 {
@@ -15,7 +15,7 @@ fn at(s: &[u8], i: usize) -> u8 {
 /// `pmatchz()`, which 5.0.0 declares but never defines (UB-005), so only
 /// the reachable modes are ported.
 /// C: strutil.c:pmatch_internal()
-fn pmatch_internal(pattern: &[u8], s: &[u8], ci: bool) -> bool {
+fn pattern_match_internal(pattern: &[u8], s: &[u8], ci: bool) -> bool {
     let (mut pi, mut si) = (0, 0);
     loop {
         let sc = at(s, si);
@@ -27,10 +27,14 @@ fn pmatch_internal(pattern: &[u8], s: &[u8], ci: bool) -> bool {
         }
         if pc == b'*' {
             return at(pattern, pi) == 0
-                || pmatch_internal(&pattern[pi..], &s[si - 1..], ci)
-                || (sc != 0 && pmatch_internal(&pattern[pi - 1..], &s[si..], ci));
+                || pattern_match_internal(&pattern[pi..], &s[si - 1..], ci)
+                || (sc != 0 && pattern_match_internal(&pattern[pi - 1..], &s[si..], ci));
         }
-        let differs = if ci { lowc(pc) != lowc(sc) } else { pc != sc };
+        let differs = if ci {
+            lower_char(pc) != lower_char(sc)
+        } else {
+            pc != sc
+        };
         if differs && (pc != b'?' || sc == 0) {
             return false;
         }
@@ -39,12 +43,12 @@ fn pmatch_internal(pattern: &[u8], s: &[u8], ci: bool) -> bool {
 
 /// Case-sensitive wildcard match.
 /// C: strutil.c:pmatch()
-pub fn pmatch(pattern: &[u8], s: &[u8]) -> bool {
-    pmatch_internal(pattern, s, false)
+pub fn pattern_match(pattern: &[u8], s: &[u8]) -> bool {
+    pattern_match_internal(pattern, s, false)
 }
 
 /// Case-insensitive wildcard match.
 /// C: strutil.c:pmatchi()
-pub fn pmatchi(pattern: &[u8], s: &[u8]) -> bool {
-    pmatch_internal(pattern, s, true)
+pub fn pattern_match_ignore_case(pattern: &[u8], s: &[u8]) -> bool {
+    pattern_match_internal(pattern, s, true)
 }

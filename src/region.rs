@@ -146,7 +146,7 @@ impl Game {
         self.level.regions.push(region.clone());
         for x in b.low_x..=b.high_x {
             for y in b.low_y..=b.high_y {
-                if !crate::teleport::isok(x, y) {
+                if !crate::teleport::is_on_map(x, y) {
                     continue;
                 }
                 let inside = region.contains(x, y);
@@ -154,7 +154,7 @@ impl Game {
                     if inside {
                         self.block_point(x, y);
                     }
-                    if self.vision.cansee(x, y) {
+                    if self.vision.can_see_location(x, y) {
                         self.update_location(x, y);
                     }
                 }
@@ -377,7 +377,7 @@ impl Game {
             for &(x, y) in &spots {
                 if self.u_at(x, y) {
                     *within = true;
-                } else if self.vision.cansee(x, y) {
+                } else if self.vision.can_see_location(x, y) {
                     *seen += 1;
                 }
             }
@@ -395,14 +395,14 @@ impl Game {
         let spots = region.spots();
         let uinwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
-            if crate::teleport::isok(x, y) && self.does_block(x, y) == 0 {
+            if crate::teleport::is_on_map(x, y) && self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
             }
         }
         self.hero.underwater = uinwater;
         if !self.blind() {
             for &(x, y) in &spots {
-                if crate::teleport::isok(x, y) && self.vision.cansee(x, y) {
+                if crate::teleport::is_on_map(x, y) && self.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
             }

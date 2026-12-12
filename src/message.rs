@@ -168,7 +168,7 @@ impl Game {
 
         if self.vision.full_recalc {
             self.message_state.showing_message = false;
-            self.vision_recalc(0);
+            self.recalculate_vision(0);
             self.message_state.showing_message = true;
         }
         if self.hero.position.x != 0 {
@@ -417,7 +417,7 @@ impl Game {
     /// `windowprocs`, and each port (tty, the oracle's shim) sets
     /// `iflags.window_inited` itself; here the core does it for every port.
     pub fn init_windows(&mut self) {
-        self.window.init_nhwindows();
+        self.window.init_window_port();
         self.instance_flags.window_inited = true;
     }
 }

@@ -36,7 +36,7 @@ impl Default for Worms {
 impl Game {
     /// A free worm number, or 0 if the level has the most it can hold.
     /// C: worm.c:get_wormno()
-    pub fn get_wormno(&self) -> u8 {
+    pub fn get_worm_number(&self) -> u8 {
         (1..MAX_NUM_WORMS)
             .find(|&n| self.level.worms.segments[n].is_none())
             .map_or(0, |n| n as u8)
@@ -46,7 +46,7 @@ impl Game {
     /// behind a head segment at the worm.
     /// C: worm.c:initworm()
     /// C: worm.c:create_worm_tail()
-    pub fn initworm(&mut self, worm: MonsterId, wseg_count: i32) {
+    pub fn init_worm(&mut self, worm: MonsterId, wseg_count: i32) {
         let m = self.monsters.get(worm);
         let wnum = m.worm_number as usize;
         let len = if wseg_count > 0 {
@@ -80,7 +80,7 @@ impl Game {
     /// grows or shrinks.
     /// C: worm.c:wormgone()
     /// C: worm.c:toss_wsegs()
-    pub fn wormgone(&mut self, worm: MonsterId) {
+    pub fn worm_gone(&mut self, worm: MonsterId) {
         let wnum = self.monsters.get(worm).worm_number as usize;
         // C reports a worm number of 0 with impossible().
         self.monsters.get_mut(worm).worm_number = 0;
@@ -103,7 +103,7 @@ impl Game {
 
     /// Redraws every segment of long worm `worm` but its head.
     /// C: worm.c:see_wsegs()
-    pub fn see_wsegs(&mut self, worm: MonsterId) {
+    pub fn see_worm_segments(&mut self, worm: MonsterId) {
         let wnum = self.monsters.get(worm).worm_number as usize;
         let segs = self.level.worms.segments[wnum].clone().unwrap_or_default();
         // The head is the last segment.
@@ -118,12 +118,12 @@ impl Game {
         let wnum = self.monsters.get(worm).worm_number as usize;
         self.level.worms.segments[wnum]
             .as_ref()
-            .is_some_and(|segs| segs.iter().any(|c| self.vision.cansee(c.x, c.y)))
+            .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
 
     /// The number of segments behind the head of long worm `mon`.
     /// C: worm.c:count_wsegs()
-    pub fn count_wsegs(&self, mon: MonsterId) -> i32 {
+    pub fn count_worm_segments(&self, mon: MonsterId) -> i32 {
         let wnum = self.monsters.get(mon).worm_number as usize;
         if wnum == 0 {
             return 0;
@@ -135,7 +135,12 @@ impl Game {
 
     /// A random good position next to (`x`, `y`) for monster `mon`.
     /// C: trap.c:rnd_nextto_goodpos()
-    pub fn rnd_nextto_goodpos(&mut self, x: i16, y: i16, mon: MonsterId) -> Option<Coord> {
+    pub fn random_good_position_next_to(
+        &mut self,
+        x: i16,
+        y: i16,
+        mon: MonsterId,
+    ) -> Option<Coord> {
         let mut dirs: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
         for i in (1..=8).rev() {
             let j = self.rng.rn2(i as i32) as usize;
@@ -144,7 +149,7 @@ impl Game {
         let m = self.monsters.get(mon).clone();
         for dir in dirs {
             let (nx, ny) = (x + XDIR[dir], y + YDIR[dir]);
-            if self.goodpos(nx, ny, Some(&m), 0) {
+            if self.good_position(nx, ny, Some(&m), 0) {
                 return Some(Coord { x: nx, y: ny });
             }
         }
@@ -177,7 +182,7 @@ impl Game {
         let (mut ox, mut oy) = (x, y);
         let mut tossed = Vec::new();
         for i in 0..rest.len() {
-            match self.rnd_nextto_goodpos(ox, oy, worm) {
+            match self.random_good_position_next_to(ox, oy, worm) {
                 Some(pos) => {
                     self.level.monster_at[pos.x as usize * ROWNO + pos.y as usize] = Some(worm);
                     ox = pos.x;

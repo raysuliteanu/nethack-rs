@@ -62,7 +62,7 @@ const NASTIES: [i16; 44] = [
 
 /// The shapechanger type monster type `mndx` changes as, or `NON_PM`.
 /// C: mon.c:pm_to_cham()
-pub fn pm_to_cham(mndx: i16) -> i16 {
+pub fn shapeshifter_of(mndx: i16) -> i16 {
     if (0..NUMMONS).contains(&mndx) && crate::tables::MONSTERS[mndx as usize].is_shapeshifter() {
         mndx
     } else {
@@ -70,7 +70,7 @@ pub fn pm_to_cham(mndx: i16) -> i16 {
     }
 }
 
-fn monsym_upper(ptr: &MonsterType) -> bool {
+fn monster_symbol_upper(ptr: &MonsterType) -> bool {
     (crate::tables::DEF_MONSYMS[ptr.symbol as usize].symbol as u8).is_ascii_uppercase()
 }
 
@@ -87,7 +87,7 @@ impl Game {
     /// C: wizard.c:pick_nasty()
     pub fn pick_nasty(&mut self, difcap: i32) -> i16 {
         let mut res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
-        if self.rogue_level() && !monsym_upper(&self.monster_types[res as usize]) {
+        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
             res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
         }
         let m = &self.monster_types[res as usize];
@@ -124,7 +124,7 @@ impl Game {
             .filter(|&i| self.monster_types[i as usize].is_animal())
             .collect();
         let mut res = animals[self.rng.rn2(animals.len() as i32) as usize];
-        if self.rogue_level() && !monsym_upper(&self.monster_types[res as usize]) {
+        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
             res = animals[self.rng.rn2(animals.len() as i32) as usize];
         }
         res
@@ -132,7 +132,7 @@ impl Game {
 
     /// Whether monster `mon` carries an item of the endgame quest.
     /// C: wizard.c:mon_has_special()
-    pub fn mon_has_special(&self, mon: MonsterId) -> bool {
+    pub fn monster_has_special_item(&self, mon: MonsterId) -> bool {
         self.objects
             .object_chain(self.monsters.get(mon).inventory)
             .into_iter()
@@ -152,7 +152,7 @@ impl Game {
     /// one from the high-score list 12 times in 13; that file is not
     /// ported yet, so the list is empty, as for C without a record file.
     /// C: topten.c:tt_doppel()
-    fn tt_doppel(&mut self) -> i16 {
+    fn doppelganger_topten_form(&mut self) -> i16 {
         let _ = self.rng.rn2(13);
         self.rng.rn1(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
@@ -163,7 +163,7 @@ impl Game {
     /// A vampire's next shape: a bat, a fog cloud, a wolf (for lords and
     /// Vlad), or its own.
     /// C: mon.c:pickvampshape()
-    fn pickvampshape(&mut self, mon: MonsterId) -> i16 {
+    fn pick_vampire_shape(&mut self, mon: MonsterId) -> i16 {
         let m = self.monsters.get(mon);
         let cham = m.shapeshifter_species;
         let in_own_form = m.species == cham;
@@ -173,7 +173,7 @@ impl Game {
         let mut mndx = cham;
         let mut stage = cham;
         if stage == PM_VLAD_THE_IMPALER {
-            if self.mon_has_special(mon) {
+            if self.monster_has_special_item(mon) {
                 stage = NON_PM;
             } else {
                 wolfchance = 3;
@@ -205,20 +205,20 @@ impl Game {
     }
 
     /// C: mon.c:isspecmon()
-    fn isspecmon(&self, mon: MonsterId) -> bool {
+    fn is_special_monster(&self, mon: MonsterId) -> bool {
         let m = self.monsters.get(mon);
         m.is_shopkeeper || m.is_priest || m.is_guard || m.id == self.quest_status.leader_id
     }
 
     /// C: mon.c:validspecmon()
-    fn validspecmon(&self, mon: MonsterId, mndx: i16) -> bool {
+    fn valid_special_monster(&self, mon: MonsterId, mndx: i16) -> bool {
         if mndx == NON_PM {
             return true;
         }
-        if self.accept_newcham_form(mon, mndx).is_none() {
+        if self.accept_new_form(mon, mndx).is_none() {
             return false;
         }
-        if self.isspecmon(mon) {
+        if self.is_special_monster(mon) {
             let ptr = &self.monster_types[mndx as usize];
             if ptr.cant_pick_up() || !ptr.has_head() {
                 return false;
@@ -231,7 +231,7 @@ impl Game {
     ///
     /// C lets a wizard-mode player choose the form; that is not ported.
     /// C: mon.c:select_newcham_form()
-    pub fn select_newcham_form(&mut self, mon: MonsterId) -> i16 {
+    pub fn select_new_form(&mut self, mon: MonsterId) -> i16 {
         let mut mndx = NON_PM;
         match self.monsters.get(mon).shapeshifter_species {
             PM_SANDESTIN => {
@@ -245,7 +245,7 @@ impl Game {
                     let cap = i32::from(self.monster_types[PM_JABBERWOCK as usize].difficulty) - 1;
                     mndx = self.pick_nasty(cap);
                 } else if self.rng.rn2(3) != 0 {
-                    mndx = self.tt_doppel();
+                    mndx = self.doppelganger_topten_form();
                 } else if self.rng.rn2(3) == 0 {
                     mndx = self.rng.rn1(
                         i32::from(PM_APPRENTICE - PM_STUDENT) + 1,
@@ -281,7 +281,7 @@ impl Game {
                 }
             }
             PM_VLAD_THE_IMPALER | PM_VAMPIRE_LEADER | PM_VAMPIRE => {
-                mndx = self.pickvampshape(mon);
+                mndx = self.pick_vampire_shape(mon);
             }
             NON_PM => {
                 assert!(
@@ -300,10 +300,10 @@ impl Game {
                     as i16;
                 tryct -= 1;
                 let retry = tryct > 0
-                    && !self.validspecmon(mon, mndx)
+                    && !self.valid_special_monster(mon, mndx)
                     && (tryct > 40
                         && self.rogue_level()
-                        && !monsym_upper(&self.monster_types[mndx as usize]));
+                        && !monster_symbol_upper(&self.monster_types[mndx as usize]));
                 if !retry {
                     break;
                 }
@@ -314,7 +314,7 @@ impl Game {
 
     /// Monster type `mndx` if shapechanger `mon` may take that form.
     /// C: mon.c:accept_newcham_form()
-    fn accept_newcham_form(&self, mon: MonsterId, mndx: i16) -> Option<i16> {
+    fn accept_new_form(&self, mon: MonsterId, mndx: i16) -> Option<i16> {
         if mndx == NON_PM || self.genocided(mndx) {
             return None;
         }
@@ -335,7 +335,7 @@ impl Game {
     /// Changes monster `mon`'s gender to suit form `mdat`, or sometimes at
     /// random.
     /// C: mon.c:mgender_from_permonst()
-    fn mgender_from_permonst(&mut self, mon: MonsterId, mdat: i16) {
+    fn gender_from_species(&mut self, mon: MonsterId, mdat: i16) {
         let ptr = self.monster_types[mdat as usize];
         let cham = self.monsters.get(mon).shapeshifter_species;
         let vampshifter = matches!(cham, PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER);
@@ -356,7 +356,7 @@ impl Game {
     /// and the effects on gear and on the hero; this is the part a new
     /// monster, without gear, needs.
     /// C: mon.c:newcham()
-    pub fn newcham(&mut self, mon: MonsterId, mdat: Option<i16>) -> bool {
+    pub fn new_shape(&mut self, mon: MonsterId, mdat: Option<i16>) -> bool {
         let m = self.monsters.get(mon);
         assert!(
             m.inventory.is_none() && m.worm_number == 0 && m.appearance_type == 0 && !m.leashed,
@@ -372,11 +372,12 @@ impl Game {
                 let mut mdat = None;
                 let rogue = self.rogue_level();
                 for tryct in (1..=20).rev() {
-                    let mndx = self.select_newcham_form(mon);
-                    mdat = self.accept_newcham_form(mon, mndx);
+                    let mndx = self.select_new_form(mon);
+                    mdat = self.accept_new_form(mon, mndx);
                     if tryct > 15
                         && rogue
-                        && mdat.is_some_and(|d| !monsym_upper(&self.monster_types[d as usize]))
+                        && mdat
+                            .is_some_and(|d| !monster_symbol_upper(&self.monster_types[d as usize]))
                     {
                         mdat = None;
                     }
@@ -399,7 +400,7 @@ impl Game {
         if mdat == olddata {
             return false;
         }
-        self.mgender_from_permonst(mon, mdat);
+        self.gender_from_species(mon, mdat);
         let m = self.monsters.get(mon);
         let (hpn, hpd) = (m.hit_points, m.max_hit_points);
         self.new_monster_hit_points(mon, mdat);
@@ -442,11 +443,11 @@ impl Game {
             self.hide_under(mon);
         }
         if mdat == PM_LONG_WORM {
-            let wormno = self.get_wormno();
+            let wormno = self.get_worm_number();
             self.monsters.get_mut(mon).worm_number = wormno;
             if wormno != 0 {
                 let segs = self.rng.rn2(5);
-                self.initworm(mon, segs);
+                self.init_worm(mon, segs);
                 let m = self.monsters.get(mon);
                 let (mx, my) = (m.x, m.y);
                 self.place_worm_tail_randomly(mon, mx, my);
@@ -456,7 +457,7 @@ impl Game {
         m.ever_seen = false;
         if m.shapeshifter_species == NON_PM && self.monster_types[mdat as usize].symbol == S_VAMPIRE
         {
-            m.shapeshifter_species = pm_to_cham(mdat);
+            m.shapeshifter_species = shapeshifter_of(mdat);
         }
         // possibly_unwield(), mon_break_armor() and mselftouch() have
         // nothing to act on for a monster without gear.

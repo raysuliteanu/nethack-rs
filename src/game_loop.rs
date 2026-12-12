@@ -88,7 +88,7 @@ impl Game {
             // savegamestate()'s save_msghistory() asks for each saved
             // message.
             let mut init = true;
-            while self.window.getmsghistory(init).is_some() {
+            while self.window.get_message_history(init).is_some() {
                 init = false;
             }
         }
@@ -188,7 +188,7 @@ impl Game {
     /// occupation, a count or a run.
     /// C: allmain.c:moveloop_core()
     pub fn move_loop_core(&mut self) {
-        self.window.get_nh_event();
+        self.window.get_event();
         assert!(
             !self.instance_flags.pending_customizations,
             "symbol customizations are not ported yet"
@@ -286,14 +286,14 @@ impl Game {
                 self.see_monsters();
             }
             if self.vision.full_recalc {
-                self.vision_recalc(0);
+                self.recalculate_vision(0);
             }
         }
         if self.display_state.update_status || self.display_state.redraw_status {
             self.bot();
             self.cursor_on_hero();
         } else if self.display_state.update_status_time {
-            self.timebot();
+            self.update_time_status();
             self.cursor_on_hero();
         }
         // m_everyturn_effect() matters only for a hero who is a fog cloud.
@@ -348,11 +348,11 @@ impl Game {
             self.deferred_goto();
         }
         if self.vision.full_recalc {
-            self.vision_recalc(0);
+            self.recalculate_vision(0);
         }
         // C: CLIPPING
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        self.window.cliparound(x, y);
+        self.window.clip_around(x, y);
         // When running in non-tport mode, domove() does this.
         if (self.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
             && self.multi_turn != 0
@@ -405,9 +405,9 @@ impl Game {
         // Once-per-turn things.
         self.core_call(crate::lua::core_state::NHCORE_MOVELOOP_TURN);
         if self.glib() {
-            self.glibr();
+            self.slippery_fingers();
         }
-        self.nh_timeout();
+        self.process_timeouts();
         self.run_regions();
         if self.hero.prayer_timeout != 0 {
             self.hero.prayer_timeout -= 1;
@@ -475,13 +475,13 @@ impl Game {
             self.loop_state.lycanthropy_changes == 0,
             "set_uasmon() is Phase 9.3"
         );
-        self.mkot_trap_warn();
-        self.dosounds();
+        self.master_key_trap_warning();
+        self.ambient_sounds();
         self.do_storms();
         self.get_hungry();
         self.age_spells();
         self.check_exercise();
-        self.invault();
+        self.in_vault();
         assert!(!self.hero.special_items.amulet, "amulet() is Phase 9");
         let dex = i32::from(self.current_attribute(crate::tables::ids::A_DEX));
         if self.rng.rn2(40 + dex * 3) == 0 {

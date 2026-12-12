@@ -7,7 +7,7 @@ use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::teleport::isok;
+use crate::teleport::is_on_map;
 
 /// C `halu_trapnames[]`.
 const HALU_TRAPNAMES: [&str; 62] = [
@@ -111,7 +111,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..ux + 2 {
             for y in uy - 1..uy + 2 {
-                if !isok(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.u_at(x, y) {
                     continue;
                 }
                 if !aflag && (self.blind() || self.visible_region_at(x, y).is_some()) {
@@ -124,8 +124,8 @@ impl Game {
                     if self.rng.rnl(7 - fund, luck) != 0 {
                         continue;
                     }
-                    self.cvt_sdoor_to_door(at);
-                    self.recalc_block_point(x, y);
+                    self.secret_door_to_door(at);
+                    self.recalculate_block_point(x, y);
                     self.exercise(A_WIS, true);
                     self.set_multi_turn(0);
                     // Make sure it shows up.
@@ -203,7 +203,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if !isok(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.u_at(x, y) {
                     continue;
                 }
                 assert!(

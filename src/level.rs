@@ -263,7 +263,9 @@ impl RoomKind {
     pub fn from_name(name: &[u8]) -> Option<Self> {
         ROOM_TYPE_NAMES
             .iter()
-            .find(|(candidate, _)| crate::util::strcmpi(candidate.to_bytes(), name) == 0)
+            .find(|(candidate, _)| {
+                crate::util::compare_ignore_case(candidate.to_bytes(), name) == 0
+            })
             .map(|&(_, kind)| kind)
     }
 }
@@ -1114,7 +1116,7 @@ impl Level {
             let (found, position) = self.random_room_spot(reference, rng);
             last = position;
             let okay = found
-                && crate::teleport::isok(position.x, position.y)
+                && crate::teleport::is_on_map(position.x, position.y)
                 && !self.occupied(position)
                 && self.cell(position).is_ok_and(|cell| {
                     matches!(
@@ -1717,7 +1719,7 @@ impl Level {
     /// corridor, off the map), otherwise 0.
     /// C: display.c:check_pos()
     fn check_pos(&self, x: i16, y: i16, which: u8) -> u8 {
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return which;
         }
         let typ = self.cell(Coord { x, y }).expect("isok").terrain;

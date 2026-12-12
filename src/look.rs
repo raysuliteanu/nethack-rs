@@ -14,7 +14,7 @@ use crate::object_names::an;
 use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
-use crate::util::strstri;
+use crate::util::find_substring_ignore_case;
 use crate::window::TextAttribute;
 
 /// C `what_is_a_location[]`.
@@ -25,7 +25,7 @@ pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
 /// C: pager.c:append_str()
 fn append_str(buf: &mut String, new_str: &str) -> bool {
     const SEP: &str = " or ";
-    if strstri(buf.as_bytes(), new_str.as_bytes()).is_some() {
+    if find_substring_ignore_case(buf.as_bytes(), new_str.as_bytes()).is_some() {
         return false;
     }
     let oldlen = buf.len();
@@ -148,7 +148,7 @@ impl Game {
             panic!("describing a remembered object that is gone is Phase 9.4");
         };
         // An object next to the hero is seen up close.
-        if crate::util::dist2(x, y, self.hero.position.x, self.hero.position.y) <= 2
+        if crate::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y) <= 2
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(otmp).location == crate::object::OBJ_FLOOR
@@ -290,7 +290,7 @@ impl Game {
         } else {
             sym
         };
-        let prefix = format!("{}        ", self.encglyph(glyph));
+        let prefix = format!("{}        ", self.encode_glyph(glyph));
         let mut out_str = String::new();
         let mut firstmatch = String::new();
         let mut found = 0;
@@ -487,7 +487,7 @@ impl Game {
                 } else {
                     found += i32::from(append_str(&mut out_str, x_str));
                 }
-                if looked && self.sobj_at(BOULDER, cc.x, cc.y) {
+                if looked && self.object_kind_at(BOULDER, cc.x, cc.y) {
                     out_str.push_str(" co-located with a boulder");
                 }
                 break;
@@ -613,7 +613,9 @@ impl Game {
                 ]
                 .iter()
                 .any(|w| mbuf.starts_with(w))
-                    || p.is_some_and(|p| crate::util::strcmpi(p.as_bytes(), b" ice") == 0)),
+                    || p.is_some_and(|p| {
+                        crate::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
+                    })),
             );
             x_str = mbuf;
         }
@@ -651,7 +653,7 @@ impl Game {
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
     pub fn water_body_name(&mut self, x: i16, y: i16) -> String {
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return "drink".to_owned();
         }
         self.water_body_name_as(self.surface_at(x, y))
@@ -708,7 +710,7 @@ impl Game {
             );
         }
         if self.distance_to_hero(x, y) > neardist
-            || (!self.vision.cansee(x, y) && (!self.u_at(x, y) || self.levitation()))
+            || (!self.vision.can_see_location(x, y) && (!self.u_at(x, y) || self.levitation()))
         {
             return self.water_body_name(x, y);
         }
@@ -778,7 +780,7 @@ impl Game {
             let (found, out_str, _firstmatch) = self.do_screen_description(cc, from_screen, 0);
             if found != 0 {
                 let win = self.windows.message;
-                self.putmixed(win, TextAttribute::NONE, &out_str);
+                self.put_mixed(win, TextAttribute::NONE, &out_str);
                 // C: DUMPLOG_CORE; putmixed() bypasses pline().
                 let mut dmpbuf = self.decode_mixed(&out_str).into_bytes();
                 if dmpbuf.first().is_some_and(|&c| !(b' '..127).contains(&c)) {
@@ -896,7 +898,7 @@ impl Game {
     /// Whether a key in the database matches `name`.
     fn database_has(&mut self, name: &str) -> bool {
         let file = self.data_file("data.base");
-        let matches = |key: &[u8]| crate::string_util::pmatch(key, name.as_bytes());
+        let matches = |key: &[u8]| crate::string_util::pattern_match(key, name.as_bytes());
         let mut skipping = false;
         for line in file.split(|&c| c == b'\n') {
             match line.first() {

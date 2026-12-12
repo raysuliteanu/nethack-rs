@@ -39,26 +39,26 @@ pub fn letter(c: u8) -> bool {
 }
 
 /// C: hacklib.c:highc()
-pub fn highc(c: u8) -> u8 {
+pub fn upper_char(c: u8) -> u8 {
     if c.is_ascii_lowercase() { c & !0o40 } else { c }
 }
 
 /// C: hacklib.c:lowc()
-pub fn lowc(c: u8) -> u8 {
+pub fn lower_char(c: u8) -> u8 {
     if c.is_ascii_uppercase() { c | 0o40 } else { c }
 }
 
 /// C: hacklib.c:lcase()
-pub fn lcase(s: &mut [u8]) {
+pub fn lowercase(s: &mut [u8]) {
     for c in s {
-        *c = lowc(*c);
+        *c = lower_char(*c);
     }
 }
 
 /// C: hacklib.c:ucase()
-pub fn ucase(s: &mut [u8]) {
+pub fn uppercase(s: &mut [u8]) {
     for c in s {
-        *c = highc(*c);
+        *c = upper_char(*c);
     }
 }
 
@@ -66,19 +66,19 @@ pub fn ucase(s: &mut [u8]) {
 /// C: hacklib.c:upstart()
 pub fn upstart(s: &mut [u8]) {
     if let Some(first) = s.first_mut() {
-        *first = highc(*first);
+        *first = upper_char(*first);
     }
 }
 
 /// Capitalizes the first letter of every space-separated word.
 /// C: hacklib.c:upwords()
-pub fn upwords(s: &mut [u8]) {
+pub fn capitalize_words(s: &mut [u8]) {
     let mut space = true;
     for c in s {
         if *c == b' ' {
             space = true;
         } else if space && letter(*c) {
-            *c = highc(*c);
+            *c = upper_char(*c);
             space = false;
         } else {
             space = false;
@@ -89,7 +89,7 @@ pub fn upwords(s: &mut [u8]) {
 /// Collapses runs of spaces and tabs to one space and drops leading and
 /// trailing ones; a newline ends the string.
 /// C: hacklib.c:mungspaces()
-pub fn mungspaces(s: &[u8]) -> Vec<u8> {
+pub fn collapse_spaces(s: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
     let mut was_space = true;
     for &byte in s {
@@ -110,7 +110,7 @@ pub fn mungspaces(s: &[u8]) -> Vec<u8> {
 
 /// Leading and trailing spaces and tabs removed.
 /// C: hacklib.c:trimspaces()
-pub fn trimspaces(s: &[u8]) -> &[u8] {
+pub fn trim_spaces(s: &[u8]) -> &[u8] {
     let blank = |c: &u8| *c == b' ' || *c == b'\t';
     let start = s.iter().position(|c| !blank(c)).unwrap_or(s.len());
     let end = s.iter().rposition(|c| !blank(c)).map_or(start, |i| i + 1);
@@ -133,7 +133,7 @@ pub fn str_start_is(s: &[u8], prefix: &[u8], caseblind: bool) -> bool {
     s.len() >= prefix.len()
         && s.iter().zip(prefix).all(|(&a, &b)| {
             if caseblind {
-                lowc(a) == lowc(b)
+                lower_char(a) == lower_char(b)
             } else {
                 a == b
             }
@@ -147,7 +147,7 @@ pub fn str_end_is(s: &[u8], suffix: &[u8]) -> bool {
 
 /// The length of the longest newline-separated line.
 /// C: hacklib.c:str_lines_maxlen()
-pub fn str_lines_maxlen(s: &[u8]) -> i32 {
+pub fn longest_line_length(s: &[u8]) -> i32 {
     s.split(|&c| c == b'\n')
         .map(|line| line.len() as i32)
         .max()
@@ -156,13 +156,13 @@ pub fn str_lines_maxlen(s: &[u8]) -> i32 {
 
 /// Appends one character.
 /// C: hacklib.c:strkitten()
-pub fn strkitten(s: &mut Vec<u8>, c: u8) {
+pub fn append_char(s: &mut Vec<u8>, c: u8) {
     s.push(c);
 }
 
 /// At most `n` characters of `src`, stopping at a newline.
 /// C: hacklib.c:copynchars()
-pub fn copynchars(src: &[u8], n: i32) -> Vec<u8> {
+pub fn copy_n_chars(src: &[u8], n: i32) -> Vec<u8> {
     src.iter()
         .take(n.max(0) as usize)
         .take_while(|&&c| c != b'\n')
@@ -172,7 +172,7 @@ pub fn copynchars(src: &[u8], n: i32) -> Vec<u8> {
 
 /// `new` in the case of `old`.
 /// C: hacklib.c:chrcasecpy()
-pub fn chrcasecpy(old: u8, new: u8) -> u8 {
+pub fn copy_char_case(old: u8, new: u8) -> u8 {
     if old.is_ascii_lowercase() {
         new.to_ascii_lowercase()
     } else if old.is_ascii_uppercase() {
@@ -187,14 +187,14 @@ pub fn chrcasecpy(old: u8, new: u8) -> u8 {
 /// C reads `dst[-1]` when `dst` starts empty, so `at` must then be past the
 /// start of `buf`.
 /// C: hacklib.c:strcasecpy()
-pub fn strcasecpy(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
+pub fn copy_case(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
     let mut dst = at;
     let mut exhausted = 0;
     for &new in src {
         if exhausted == 0 && dst >= buf.len() {
             exhausted = 1;
         }
-        let c = chrcasecpy(buf[dst - exhausted], new);
+        let c = copy_char_case(buf[dst - exhausted], new);
         if dst < buf.len() {
             buf[dst] = c;
         } else {
@@ -206,17 +206,17 @@ pub fn strcasecpy(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
 }
 
 /// C `strcmpi()`: `strncmpi()` with no length limit.
-pub fn strcmpi(s1: &[u8], s2: &[u8]) -> i32 {
-    strncmpi(s1, s2, -1)
+pub fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
+    compare_ignore_case_n(s1, s2, -1)
 }
 
 /// The possessive form of a name.
 /// C: hacklib.c:s_suffix()
 pub fn s_suffix(s: &[u8]) -> Vec<u8> {
     let mut buf = s.to_vec();
-    if strcmpi(&buf, b"it") == 0 {
+    if compare_ignore_case(&buf, b"it") == 0 {
         buf.push(b's');
-    } else if strcmpi(&buf, b"you") == 0 {
+    } else if compare_ignore_case(&buf, b"you") == 0 {
         buf.push(b'r');
     } else if buf.last() == Some(&b's') {
         // Upstream bug UB-006: C reads the byte before an empty name here;
@@ -234,7 +234,7 @@ pub fn s_suffix(s: &[u8]) -> Vec<u8> {
 pub fn ing_suffix(s: &[u8]) -> Vec<u8> {
     const VOWEL: &[u8] = b"aeiouwy";
     let tail_is = |buf: &[u8], tail: &[u8]| {
-        buf.len() >= tail.len() && strcmpi(&buf[buf.len() - tail.len()..], tail) == 0
+        buf.len() >= tail.len() && compare_ignore_case(&buf[buf.len() - tail.len()..], tail) == 0
     };
     let mut buf = s.to_vec();
     let mut onoff = Vec::new();
@@ -270,7 +270,7 @@ pub fn ing_suffix(s: &[u8]) -> Vec<u8> {
 
 /// The trivial text encryption of the rumors and other data files.
 /// C: hacklib.c:xcrypt()
-pub fn xcrypt(s: &[u8]) -> Vec<u8> {
+pub fn xor_crypt_bytes(s: &[u8]) -> Vec<u8> {
     let mut bitmask = 1;
     s.iter()
         .map(|&c| {
@@ -286,14 +286,14 @@ pub fn xcrypt(s: &[u8]) -> Vec<u8> {
 
 /// Whether `s` holds only spaces and tabs.
 /// C: hacklib.c:onlyspace()
-pub fn onlyspace(s: &[u8]) -> bool {
+pub fn only_spaces(s: &[u8]) -> bool {
     s.iter().all(|&c| c == b' ' || c == b'\t')
 }
 
 /// Tabs expanded to the next multiple of 8 columns, truncated to
 /// `BUFSZ - 1` characters.
 /// C: hacklib.c:tabexpand()
-pub fn tabexpand(s: &[u8]) -> Vec<u8> {
+pub fn expand_tabs(s: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(BUFSZ + 10);
     let mut idx = 0;
     for &c in s {
@@ -319,7 +319,7 @@ pub fn tabexpand(s: &[u8]) -> Vec<u8> {
 
 /// A printable form of a character: "^A", "M-x", "^?".
 /// C: hacklib.c:visctrl()
-pub fn visctrl(c: u8) -> Vec<u8> {
+pub fn visible_char(c: u8) -> Vec<u8> {
     let mut out = Vec::with_capacity(4);
     if c & 0o200 != 0 {
         out.extend_from_slice(b"M-");
@@ -337,7 +337,7 @@ pub fn visctrl(c: u8) -> Vec<u8> {
 
 /// `orig` without the characters in `strip`, at most `BUFSZ - 1` long.
 /// C: hacklib.c:stripchars()
-pub fn stripchars(strip: &[u8], orig: &[u8]) -> Vec<u8> {
+pub fn strip_chars(strip: &[u8], orig: &[u8]) -> Vec<u8> {
     orig.iter()
         .filter(|c| !strip.contains(c))
         .take(BUFSZ - 1)
@@ -346,13 +346,13 @@ pub fn stripchars(strip: &[u8], orig: &[u8]) -> Vec<u8> {
 }
 
 /// C: hacklib.c:stripdigits()
-pub fn stripdigits(s: &[u8]) -> Vec<u8> {
+pub fn strip_digits(s: &[u8]) -> Vec<u8> {
     s.iter().filter(|c| !c.is_ascii_digit()).copied().collect()
 }
 
 /// The first `orig` in `s` replaced by `replacement`.
 /// C: hacklib.c:strsubst()
-pub fn strsubst(s: &[u8], orig: &[u8], replacement: &[u8]) -> Vec<u8> {
+pub fn substitute(s: &[u8], orig: &[u8], replacement: &[u8]) -> Vec<u8> {
     match find(s, orig) {
         Some(at) => [&s[..at], replacement, &s[at + orig.len()..]].concat(),
         None => s.to_vec(),
@@ -373,7 +373,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// inserts before the `n`th character. Returns the result and the number
 /// of replacements; with none, `s` is unchanged.
 /// C: hacklib.c:strNsubst()
-pub fn str_n_subst(s: &[u8], orig: &[u8], replacement: &[u8], n: i32) -> (Vec<u8>, i32) {
+pub fn substitute_n(s: &[u8], orig: &[u8], replacement: &[u8], n: i32) -> (Vec<u8>, i32) {
     const LIMIT: usize = BUFSZ - 1;
     let mut out = Vec::with_capacity(BUFSZ);
     let (mut ocount, mut rcount) = (0, 0);
@@ -417,7 +417,7 @@ pub fn str_n_subst(s: &[u8], orig: &[u8], replacement: &[u8], n: i32) -> (Vec<u8
 
 /// The position of `word` in a space-separated `list`.
 /// C: hacklib.c:findword()
-pub fn findword(list: &[u8], word: &[u8], ignorecase: bool) -> Option<usize> {
+pub fn find_word(list: &[u8], word: &[u8], ignorecase: bool) -> Option<usize> {
     let mut p = 0;
     loop {
         while p < list.len() && list[p] == b' ' {
@@ -429,7 +429,7 @@ pub fn findword(list: &[u8], word: &[u8], ignorecase: bool) -> Option<usize> {
         let end = p + word.len();
         let matches = end <= list.len()
             && if ignorecase {
-                strncmpi(&list[p..end], word, word.len() as i32) == 0
+                compare_ignore_case_n(&list[p..end], word, word.len() as i32) == 0
             } else {
                 list[p..end] == *word
             };
@@ -442,7 +442,7 @@ pub fn findword(list: &[u8], word: &[u8], ignorecase: bool) -> Option<usize> {
 
 /// The ordinal suffix of a number: "st", "nd", "rd" or "th".
 /// C: hacklib.c:ordin()
-pub fn ordin(n: i32) -> &'static str {
+pub fn ordinal_suffix(n: i32) -> &'static str {
     let dd = n % 10;
     if dd == 0 || dd > 3 || (n % 100) / 10 == 1 {
         "th"
@@ -457,7 +457,7 @@ pub fn ordin(n: i32) -> &'static str {
 
 /// A number with its sign: "+3", "-2", "+0".
 /// C: hacklib.c:sitoa()
-pub fn sitoa(n: i32) -> String {
+pub fn signed_to_string(n: i32) -> String {
     if n < 0 {
         n.to_string()
     } else {
@@ -466,13 +466,13 @@ pub fn sitoa(n: i32) -> String {
 }
 
 /// C: hacklib.c:sgn()
-pub fn sgn(n: i32) -> i32 {
+pub fn sign_of(n: i32) -> i32 {
     n.signum()
 }
 
 /// The number of moves between two points.
 /// C: hacklib.c:distmin()
-pub fn distmin(
+pub fn chebyshev_distance(
     x0: crate::Coordxy,
     y0: crate::Coordxy,
     x1: crate::Coordxy,
@@ -486,7 +486,7 @@ pub fn distmin(
 
 /// The squared Euclidean distance between two points.
 /// C: hacklib.c:dist2()
-pub fn dist2(
+pub fn distance_squared(
     x0: crate::Coordxy,
     y0: crate::Coordxy,
     x1: crate::Coordxy,
@@ -499,7 +499,7 @@ pub fn dist2(
 
 /// The integer square root.
 /// C: hacklib.c:isqrt()
-pub fn isqrt(mut val: i32) -> i32 {
+pub fn integer_sqrt(mut val: i32) -> i32 {
     let (mut rt, mut odd) = (0, 1);
     while val >= odd {
         val -= odd;
@@ -511,7 +511,7 @@ pub fn isqrt(mut val: i32) -> i32 {
 
 /// Whether two points share a row, column or diagonal.
 /// C: hacklib.c:online2()
-pub fn online2(
+pub fn in_line_with(
     x0: crate::Coordxy,
     y0: crate::Coordxy,
     x1: crate::Coordxy,
@@ -525,7 +525,7 @@ pub fn online2(
 /// Case-insensitive comparison of at most `n` characters; a negative `n`
 /// has no limit. Bytes above 0x7f order as each lane's C `char` does.
 /// C: hacklib.c:strncmpi()
-pub fn strncmpi(s1: &[u8], s2: &[u8], n: i32) -> i32 {
+pub fn compare_ignore_case_n(s1: &[u8], s2: &[u8], n: i32) -> i32 {
     let limit = if n < 0 { usize::MAX } else { n as usize };
     let mut i = 0;
     while i < limit {
@@ -533,7 +533,7 @@ pub fn strncmpi(s1: &[u8], s2: &[u8], n: i32) -> i32 {
             (rest, None) => return i32::from(rest.is_some()),
             (None, Some(_)) => return -1,
             (Some(&a), Some(&b)) => {
-                let (t1, t2) = (lowc(a), lowc(b));
+                let (t1, t2) = (lower_char(a), lower_char(b));
                 if t1 != t2 {
                     return if c_char_value(t1) > c_char_value(t2) {
                         1
@@ -550,7 +550,7 @@ pub fn strncmpi(s1: &[u8], s2: &[u8], n: i32) -> i32 {
 
 /// The position of `sub` in `s`, ignoring case.
 /// C: hacklib.c:strstri()
-pub fn strstri(s: &[u8], sub: &[u8]) -> Option<usize> {
+pub fn find_substring_ignore_case(s: &[u8], sub: &[u8]) -> Option<usize> {
     if sub.is_empty() {
         return Some(0);
     }
@@ -579,14 +579,14 @@ pub fn strstri(s: &[u8], sub: &[u8]) -> Option<usize> {
         s[i..i + sub.len()]
             .iter()
             .zip(sub)
-            .all(|(&a, &b)| lowc(a) == lowc(b))
+            .all(|(&a, &b)| lower_char(a) == lower_char(b))
     })
 }
 
 /// Whether two strings are equal once the `ignore` characters are
 /// skipped, optionally ignoring case.
 /// C: hacklib.c:fuzzymatch()
-pub fn fuzzymatch(s1: &[u8], s2: &[u8], ignore: &[u8], caseblind: bool) -> bool {
+pub fn fuzzy_match(s1: &[u8], s2: &[u8], ignore: &[u8], caseblind: bool) -> bool {
     let mut a = s1.iter().copied().filter(|c| !ignore.contains(c));
     let mut b = s2.iter().copied().filter(|c| !ignore.contains(c));
     loop {
@@ -594,7 +594,7 @@ pub fn fuzzymatch(s1: &[u8], s2: &[u8], ignore: &[u8], caseblind: bool) -> bool 
             (None, None) => return true,
             (Some(c1), Some(c2)) => {
                 let same = if caseblind {
-                    lowc(c1) == lowc(c2)
+                    lower_char(c1) == lower_char(c2)
                 } else {
                     c1 == c2
                 };
@@ -609,7 +609,7 @@ pub fn fuzzymatch(s1: &[u8], s2: &[u8], ignore: &[u8], caseblind: bool) -> bool 
 
 /// `val` with bits `bita` and `bitb` swapped.
 /// C: hacklib.c:swapbits()
-pub fn swapbits(val: i32, bita: i32, bitb: i32) -> i32 {
+pub fn swap_bits(val: i32, bita: i32, bitb: i32) -> i32 {
     let tmp = ((val >> bita) & 1) ^ ((val >> bitb) & 1);
     val ^ (tmp.wrapping_shl(bita as u32) | tmp.wrapping_shl(bitb as u32))
 }
@@ -617,7 +617,7 @@ pub fn swapbits(val: i32, bita: i32, bitb: i32) -> i32 {
 /// The UTF-8 encoding of a code point, or `None` for surrogates and values
 /// past U+10FFFF. Like C, a negative value encodes as one truncated byte.
 /// C: hacklib.c:unicodeval_to_utf8str()
-pub fn unicodeval_to_utf8str(uval: i32) -> Option<Vec<u8>> {
+pub fn unicode_to_utf8(uval: i32) -> Option<Vec<u8>> {
     let u = uval as u32;
     Some(if uval < 0x80 {
         vec![uval as u8]
@@ -687,7 +687,7 @@ pub fn what_datamodel_is_this(
 
 /// The data model of this build, by name (`retidx` 0) or platform.
 /// C: hacklib.c:datamodel()
-pub fn datamodel(retidx: i32) -> &'static str {
+pub fn data_model(retidx: i32) -> &'static str {
     use std::ffi::{c_int, c_long, c_longlong, c_short};
     let size = |n: usize| n as i32;
     what_datamodel_is_this(

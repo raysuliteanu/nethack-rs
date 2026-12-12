@@ -53,7 +53,7 @@ impl Game {
     /// C: dothrow.c:hurtle_step()
     /// C: dothrow.c:hurtle_jump()
     pub fn hurtle_step(&mut self, range: &mut i32, x: i16, y: i16, jumping: bool) -> bool {
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             self.you_feel("the spirits holding you back.");
             return false;
         }
@@ -68,7 +68,7 @@ impl Game {
         let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy);
         let passes = self.has_property(PASSES_WALLS);
-        let may_pass = !passes || self.may_passwall(x, y);
+        let may_pass = !passes || self.may_pass_wall(x, y);
         if !passes || !may_pass {
             let doormask = self.level.cell(at).expect("on the map").door_flags;
             let odoor_diag = ltyp == Terrain::Door && doormask & D_ISOPEN != 0 && diagonal;
@@ -90,7 +90,7 @@ impl Game {
             } else if ltyp == Terrain::IronBars {
                 why = Some("crashing into iron bars");
                 self.you("crash into some iron bars.  Ouch!");
-            } else if self.sobj_at(BOULDER, x, y) {
+            } else if self.object_kind_at(BOULDER, x, y) {
                 why = Some("bumping into a boulder");
                 self.you("bump into a boulder.  Ouch!");
             } else if !may_pass {
@@ -114,7 +114,7 @@ impl Game {
                 let dmg = self.rng.rnd(2 + *range);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, why);
-                self.wake_nearto(x, y);
+                self.wake_near_to(x, y);
                 return false;
             }
         }
@@ -129,7 +129,7 @@ impl Game {
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         self.hero_on_new_position(x, y);
         self.update_location(ux, uy);
-        self.vision_recalc(1);
+        self.recalculate_vision(1);
         self.flush_screen(true);
         if ltyp != self.terrain_at(ux, uy) {
             self.switch_terrain();
@@ -137,7 +137,7 @@ impl Game {
         self.check_special_room(false);
         if self.is_pool(x, y) && !self.hero.underwater {
             assert!(
-                !self.is_waterwall(x, y)
+                !self.is_water_wall(x, y)
                     && (jumping || self.levitation() || self.flying() || self.water_walking()),
                 "falling into water is Phase 9.1"
             );

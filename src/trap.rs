@@ -92,7 +92,7 @@ impl Game {
     /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a
     /// random spot in `croom` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
-    pub fn mktrap(
+    pub fn make_random_trap(
         &mut self,
         num: i32,
         mktrapflags: u32,
@@ -113,19 +113,19 @@ impl Game {
         let kind = if num > NO_TRAP && num < TRAPNUM {
             num
         } else if self.topology.is_named(self.hero.level, "rogue") {
-            self.traptype_roguelvl()
+            self.rogue_level_trap_type()
         } else if self.topology.in_hell(self.hero.level) && self.rng.rn2(5) == 0 {
             // Bias the frequency of fire traps in Gehennom.
             FIRE_TRAP
         } else {
             loop {
-                let kind = self.traptype_rnd(mktrapflags);
+                let kind = self.random_trap_kind(mktrapflags);
                 if kind != NO_TRAP {
                     break kind;
                 }
             }
         };
-        let kind = if is_hole(kind) && !self.can_fall_thru(self.hero.level) {
+        let kind = if is_hole(kind) && !self.can_fall_through(self.hero.level) {
             ROCKTRAP
         } else {
             kind
@@ -151,7 +151,7 @@ impl Game {
                         m
                     };
                     if !self.level.occupied(m)
-                        && !(avoid_boulder && self.sobj_at(BOULDER, m.x, m.y))
+                        && !(avoid_boulder && self.object_kind_at(BOULDER, m.x, m.y))
                     {
                         break m;
                     }
@@ -159,7 +159,7 @@ impl Game {
             }
         };
 
-        let trap = self.maketrap(m, kind);
+        let trap = self.make_trap(m, kind);
         let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].kind));
         if kind == WEB && mktrapflags & MKTRAP_NOSPIDERONWEB == 0 {
             self.make_monster(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
@@ -198,14 +198,14 @@ impl Game {
                 self.level.traps[index].kind = PIT as u8;
                 self.level.traps[index].seen = true;
             }
-            self.mktrap_victim(index);
+            self.make_trap_victim(index);
         }
     }
 
     /// Makes a trap at `position`, or turns the trap already there into one
     /// of type `typ`. Returns its index in `Level::traps`.
     /// C: trap.c:maketrap()
-    pub fn maketrap(&mut self, position: Coord, typ: i32) -> Option<usize> {
+    pub fn make_trap(&mut self, position: Coord, typ: i32) -> Option<usize> {
         let (x, y) = (position.x, position.y);
         if typ == TRAPPED_DOOR || typ == TRAPPED_CHEST {
             return None;
@@ -242,12 +242,12 @@ impl Game {
         trap.seen = typ == HOLE;
         match typ {
             SQKY_BOARD => {
-                let tnote = self.choose_trapnote(existing) as i16;
+                let tnote = self.choose_trap_note(existing) as i16;
                 trap.launch_info[..2].copy_from_slice(&tnote.to_le_bytes());
             }
-            STATUE_TRAP => self.mk_trap_statue(position),
+            STATUE_TRAP => self.make_trap_statue(position),
             ROLLING_BOULDER_TRAP => {
-                let (launch, launch2) = self.mkroll_launch(position);
+                let (launch, launch2) = self.make_rolling_boulder_launch(position);
                 trap.launch = launch;
                 trap.launch_info[..2].copy_from_slice(&launch2.x.to_le_bytes());
                 trap.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
@@ -289,10 +289,10 @@ impl Game {
                     .cell_mut(position)
                     .expect("on the map")
                     .door_flags = 0;
-                self.unearth_objs(x, y);
+                self.unearth_objects(x, y);
                 // C also recalculates vision here; vision is not ported.
             }
-            TELEP_TRAP if crate::teleport::isok(self.launch_place.x, self.launch_place.y) => {
+            TELEP_TRAP if crate::teleport::is_on_map(self.launch_place.x, self.launch_place.y) => {
                 // C `teledest` is `launch`.
                 trap.launch = crate::level::Coord {
                     x: self.map_origin_x + self.launch_place.x,
@@ -318,7 +318,12 @@ impl Game {
     /// and Rider corpses, otherwise with `ochance` percent (`achance` for
     /// an artifact).
     /// C: zap.c:obj_resists()
-    pub fn obj_resists(&mut self, obj: crate::game::ObjectId, ochance: i32, achance: i32) -> bool {
+    pub fn object_resists(
+        &mut self,
+        obj: crate::game::ObjectId,
+        ochance: i32,
+        achance: i32,
+    ) -> bool {
         let o = self.objects.get(obj);
         if o.kind == AMULET_OF_YENDOR
             || o.kind == SPE_BOOK_OF_THE_DEAD
@@ -339,7 +344,7 @@ impl Game {
     /// C: dig.c:bury_an_obj()
     pub fn bury_an_obj(&mut self, otmp: crate::game::ObjectId) -> bool {
         use crate::tables::ids::{BOULDER, POT_OIL, POTION_CLASS, ROCK};
-        if self.obj_resists(otmp, 0, 0) {
+        if self.object_resists(otmp, 0, 0) {
             return false;
         }
         let o = self.objects.get(otmp);
@@ -364,7 +369,7 @@ impl Game {
             } else {
                 self.object_types.types[o.kind as usize].material <= WOOD
             };
-            if rots && !self.obj_resists(otmp, 5, 95) {
+            if rots && !self.object_resists(otmp, 5, 95) {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
                 self.start_timer(
                     when,
@@ -381,7 +386,7 @@ impl Game {
     /// A random trap type for a special level: no holes, and no trap
     /// that the level can't have.
     /// C: sp_lev.c:rndtrap()
-    pub(crate) fn rndtrap(&mut self) -> i32 {
+    pub(crate) fn random_trap_type(&mut self) -> i32 {
         use crate::tables::ids::{
             HOLE, LEVEL_TELEP, MAGIC_PORTAL, ROCKTRAP, ROLLING_BOULDER_TRAP, TELEP_TRAP, TRAPDOOR,
             TRAPNUM, VIBRATING_SQUARE,
@@ -406,7 +411,7 @@ impl Game {
     /// any engraving there. C also restores a buried ball and chain to a
     /// hero trapped by it, which cannot happen while a level is made.
     /// C: dig.c:unearth_objs()
-    pub fn unearth_objs(&mut self, x: i16, y: i16) {
+    pub fn unearth_objects(&mut self, x: i16, y: i16) {
         let mut next = self.level.buried_objects;
         while let Some(otmp) = next {
             let o = self.objects.get(otmp);
@@ -429,7 +434,7 @@ impl Game {
     /// A random trap type for the level, or `NO_TRAP` for one it may not
     /// have.
     /// C: mklev.c:traptype_rnd()
-    fn traptype_rnd(&mut self, mktrapflags: u32) -> i32 {
+    fn random_trap_kind(&mut self, mktrapflags: u32) -> i32 {
         use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
         let lvl = self.level_difficulty();
         let kind = self.rng.rnd(TRAPNUM - 1);
@@ -460,7 +465,7 @@ impl Game {
 
     /// A trap type for the Rogue level.
     /// C: mklev.c:traptype_roguelvl()
-    fn traptype_roguelvl(&mut self) -> i32 {
+    fn rogue_level_trap_type(&mut self) -> i32 {
         match self.rng.rn2(7) {
             1 => ARROW_TRAP,
             2 => DART_TRAP,
@@ -485,7 +490,7 @@ impl Game {
 
     /// Whether one can fall through level `lev`.
     /// C: dungeon.c:Can_fall_thru()
-    pub fn can_fall_thru(&self, lev: crate::dungeon::LevelAddress) -> bool {
+    pub fn can_fall_through(&self, lev: crate::dungeon::LevelAddress) -> bool {
         self.can_dig_down(lev) || self.topology.is_named(lev, "castle")
     }
 
@@ -526,7 +531,7 @@ impl Game {
 
     /// An unused squeaky-board note, or a random one if all are in use.
     /// C: trap.c:choose_trapnote()
-    fn choose_trapnote(&mut self, this: Option<usize>) -> i32 {
+    fn choose_trap_note(&mut self, this: Option<usize>) -> i32 {
         let mut tavail = [false; 12];
         for (index, trap) in self.level.traps.iter().enumerate() {
             if i32::from(trap.kind) == SQKY_BOARD && Some(index) != this {
@@ -544,7 +549,7 @@ impl Game {
 
     /// C: trap.c:find_random_launch_coord()
     /// C: trap.c:mkroll_launch()
-    fn mkroll_launch(&mut self, position: Coord) -> (Coord, Coord) {
+    fn make_rolling_boulder_launch(&mut self, position: Coord) -> (Coord, Coord) {
         const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
         const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
         // No random launch point in Sokoban: the trap has no boulder.
@@ -559,7 +564,7 @@ impl Game {
             y: position.y + self.launch_place.y,
         };
         assert!(
-            !(crate::teleport::isok(bcc.x, bcc.y) && bcc != position),
+            !(crate::teleport::is_on_map(bcc.x, bcc.y) && bcc != position),
             "rolling boulder launch points (linedup()) are not ported yet"
         );
         let mut distance = self.rng.rn1(5, 4);
@@ -648,7 +653,7 @@ impl Game {
     }
 
     /// C: mklev.c:mktrap_victim()
-    fn mktrap_victim(&mut self, trap_index: usize) {
+    fn make_trap_victim(&mut self, trap_index: usize) {
         let kind = self.level.traps[trap_index].kind;
         let position = self.level.traps[trap_index].position;
         let trap_object = match kind {
@@ -674,7 +679,7 @@ impl Game {
             };
             let object = self.make_random_object(class, false);
             self.curse(object);
-            if kind == PIT as u8 && self.breaktest(object) {
+            if kind == PIT as u8 && self.break_test(object) {
                 self.free_object(object);
             } else {
                 self.place_object(object, position.x, position.y);
@@ -727,7 +732,7 @@ impl Game {
     }
 
     /// C: dothrow.c:breaktest()
-    pub(crate) fn breaktest(&mut self, object: crate::game::ObjectId) -> bool {
+    pub(crate) fn break_test(&mut self, object: crate::game::ObjectId) -> bool {
         let o = self.objects.get(object);
         let special = o.kind == AMULET_OF_YENDOR
             || o.kind == SPE_BOOK_OF_THE_DEAD
@@ -763,7 +768,7 @@ impl Game {
     }
 
     /// C: trap.c:mk_trap_statue()
-    fn mk_trap_statue(&mut self, position: Coord) {
+    fn make_trap_statue(&mut self, position: Coord) {
         let mut tries = 10;
         let monster = loop {
             let monster = self.random_monster_species_adjusted(3, 6);

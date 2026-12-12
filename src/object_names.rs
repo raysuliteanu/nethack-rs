@@ -6,17 +6,20 @@
 use crate::game::{Game, ObjectId};
 use crate::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::tables::ids::*;
-use crate::util::{digit, fuzzymatch, lowc, strcasecpy, strcmpi, strncmpi, strstri};
+use crate::util::{
+    compare_ignore_case, compare_ignore_case_n, copy_case, digit, find_substring_ignore_case,
+    fuzzy_match, lower_char,
+};
 
 /// C `BSTRCMPI(base, ptr, str)`: true unless `s[at..]` exists and equals
 /// `word`, ignoring case.
 fn differs_at_ignore_case(s: &[u8], at: isize, word: &[u8]) -> bool {
-    at < 0 || strcmpi(&s[at as usize..], word) != 0
+    at < 0 || compare_ignore_case(&s[at as usize..], word) != 0
 }
 
 /// C `BSTRNCMPI(base, ptr, str, num)`.
 fn differs_at_ignore_case_n(s: &[u8], at: isize, word: &[u8], n: usize) -> bool {
-    at < 0 || strncmpi(&s[at as usize..], word, n as i32) != 0
+    at < 0 || compare_ignore_case_n(&s[at as usize..], word, n as i32) != 0
 }
 
 /// C `special_subjs[]`: words `makesingular()` leaves alone.
@@ -169,28 +172,30 @@ fn singular_plural_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[
     if baselen > 5 && ends(s, b"craft") {
         return true;
     }
-    if strcmpi(s, b"slice") == 0 || strcmpi(s, b"mongoose") == 0 {
+    if compare_ignore_case(s, b"slice") == 0 || compare_ignore_case(s, b"mongoose") == 0 {
         if to_plural {
-            strcasecpy(s, baselen, b"s");
+            copy_case(s, baselen, b"s");
         }
         return true;
     }
     if to_plural
         && baselen > 2
-        && strcmpi(&s[baselen - 2..], b"ox") == 0
-        && !(baselen > 5 && strcmpi(&s[baselen - 6..], b"muskox") == 0)
+        && compare_ignore_case(&s[baselen - 2..], b"ox") == 0
+        && !(baselen > 5 && compare_ignore_case(&s[baselen - 6..], b"muskox") == 0)
     {
-        strcasecpy(s, baselen, b"es");
+        copy_case(s, baselen, b"es");
         return true;
     }
     if to_plural {
-        if baselen > 2 && strcmpi(&s[baselen - 3..], b"man") == 0 && is_invariant_man_word(s, true)
+        if baselen > 2
+            && compare_ignore_case(&s[baselen - 3..], b"man") == 0
+            && is_invariant_man_word(s, true)
         {
-            strcasecpy(s, baselen, b"s");
+            copy_case(s, baselen, b"s");
             return true;
         }
     } else if baselen > 2
-        && strcmpi(&s[baselen - 3..], b"men") == 0
+        && compare_ignore_case(&s[baselen - 3..], b"men") == 0
         && is_invariant_man_word(s, false)
     {
         return true;
@@ -205,7 +210,7 @@ fn singular_plural_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[
             return true;
         }
         if ends(s, other) {
-            strcasecpy(s, baselen - other.len(), same);
+            copy_case(s, baselen - other.len(), same);
             return true;
         }
     }
@@ -239,7 +244,7 @@ fn singular_plural_compound(s: &[u8]) -> Option<usize> {
         matches!(s[p], b' ' | b'-')
             && COMPOUNDS[..17]
                 .iter()
-                .any(|c| strncmpi(&s[p..], c, c.len() as i32) == 0)
+                .any(|c| compare_ignore_case_n(&s[p..], c, c.len() as i32) == 0)
     })
 }
 
@@ -253,17 +258,18 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
         return Vec::new();
     }
     // makeplural() of pronouns isn't reversible; force a singular one.
-    let pronoun: Option<&[u8]> = if strcmpi(b"they", oldstr) == 0 || strcmpi(b"them", oldstr) == 0 {
-        Some(b"it")
-    } else if strcmpi(b"their", oldstr) == 0 {
-        Some(b"its")
-    } else {
-        None
-    };
+    let pronoun: Option<&[u8]> =
+        if compare_ignore_case(b"they", oldstr) == 0 || compare_ignore_case(b"them", oldstr) == 0 {
+            Some(b"it")
+        } else if compare_ignore_case(b"their", oldstr) == 0 {
+            Some(b"its")
+        } else {
+            None
+        };
     if let Some(pronoun) = pronoun {
         let mut s = pronoun.to_vec();
-        if oldstr[0] == crate::util::highc(oldstr[0]) {
-            s[0] = crate::util::highc(s[0]);
+        if oldstr[0] == crate::util::upper_char(oldstr[0]) {
+            s[0] = crate::util::upper_char(s[0]);
         }
         return s;
     }
@@ -278,7 +284,7 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
             break 'bottom;
         }
         let p = bp.len() as isize;
-        let at = |i: isize| lowc(bp[(p - i) as usize]);
+        let at = |i: isize| lower_char(bp[(p - i) as usize]);
         if p >= 1 && at(1) == b's' {
             if p >= 2 && at(2) == b'e' {
                 if p >= 3 && at(3) == b'i' {
@@ -291,7 +297,7 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
                         || !differs_at_ignore_case(&bp, p - 5, b"mbies")
                         || !differs_at_ignore_case(&bp, p - 5, b"yries");
                     if !mins {
-                        strcasecpy(&mut bp, (p - 3) as usize, b"y");
+                        copy_case(&mut bp, (p - 3) as usize, b"y");
                         break 'bottom;
                     }
                 } else {
@@ -303,7 +309,7 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
                         if differs_at_ignore_case(&bp, p - 6, b"cloves")
                             && differs_at_ignore_case(&bp, p - 6, b"nerves")
                         {
-                            strcasecpy(&mut bp, (p - 3) as usize, b"f");
+                            copy_case(&mut bp, (p - 3) as usize, b"f");
                             break 'bottom;
                         }
                     } else if [
@@ -335,7 +341,7 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
                 }
             } else if !differs_at_ignore_case(&bp, p - 2, b"ss")
                 || !differs_at_ignore_case(&bp, p - 5, b" lens")
-                || (p - 4 == 0 && strcmpi(&bp, b"lens") == 0)
+                || (p - 4 == 0 && compare_ignore_case(&bp, b"lens") == 0)
             {
                 break 'bottom;
             }
@@ -343,7 +349,7 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
             bp.truncate((p - 1) as usize);
         } else {
             if !differs_at_ignore_case(&bp, p - 3, b"men") && !is_invariant_man_word(&bp, false) {
-                strcasecpy(&mut bp, (p - 2) as usize, b"an");
+                copy_case(&mut bp, (p - 2) as usize, b"an");
                 break 'bottom;
             }
             // matzot -> matzo, algae -> alga
@@ -356,11 +362,11 @@ pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
             }
             // balactheria -> balactherium
             if p - 4 >= 0
-                && strcmpi(&bp[(p - 2) as usize..], b"ia") == 0
+                && compare_ignore_case(&bp[(p - 2) as usize..], b"ia") == 0
                 && b"lr".contains(&at(3))
                 && at(4) == b'e'
             {
-                strcasecpy(&mut bp, (p - 1) as usize, b"um");
+                copy_case(&mut bp, (p - 1) as usize, b"um");
             }
         }
     }
@@ -418,19 +424,19 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
         (b"it", b"it", b"its"),
     ];
     for (he, him, his) in GENDERS {
-        let plural: Option<&[u8]> = if strcmpi(he, oldstr) == 0 {
+        let plural: Option<&[u8]> = if compare_ignore_case(he, oldstr) == 0 {
             Some(b"they")
-        } else if strcmpi(him, oldstr) == 0 {
+        } else if compare_ignore_case(him, oldstr) == 0 {
             Some(b"them")
-        } else if strcmpi(his, oldstr) == 0 {
+        } else if compare_ignore_case(his, oldstr) == 0 {
             Some(b"their")
         } else {
             None
         };
         if let Some(plural) = plural {
             let mut s = plural.to_vec();
-            if oldstr[0] == crate::util::highc(oldstr[0]) {
-                s[0] = crate::util::highc(s[0]);
+            if oldstr[0] == crate::util::upper_char(oldstr[0]) {
+                s[0] = crate::util::upper_char(s[0]);
             }
             return s;
         }
@@ -453,7 +459,7 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
         let len = s.len();
         let spot = len as isize - 1;
         let ends = |s: &[u8], back: isize, word: &[u8]| {
-            spot - back >= 0 && strcmpi(&s[(spot - back) as usize..], word) == 0
+            spot - back >= 0 && compare_ignore_case(&s[(spot - back) as usize..], word) == 0
         };
         // Single letters.
         if len == 1 || !crate::util::letter(s[spot as usize]) {
@@ -465,26 +471,26 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
         if singular_plural_lookup(&mut s, true, Some(&ALREADY_PLURAL)) {
             break 'bottom;
         }
-        if (len == 2 && strcmpi(&s, b"ya") == 0) || (len >= 3 && ends(&s, 2, b" ya")) {
+        if (len == 2 && compare_ignore_case(&s, b"ya") == 0) || (len >= 3 && ends(&s, 2, b" ya")) {
             break 'bottom;
         }
         // man/men ("Wiped out all cavemen."), but not shamans or humans.
         if len >= 3 && ends(&s, 2, b"man") && !is_invariant_man_word(&s, true) {
-            strcasecpy(&mut s, len - 2, b"en");
+            copy_case(&mut s, len - 2, b"en");
             break 'bottom;
         }
-        if lowc(s[spot as usize]) == b'f' {
-            let lo_c = lowc(s[spot as usize - 1]);
+        if lower_char(s[spot as usize]) == b'f' {
+            let lo_c = lower_char(s[spot as usize - 1]);
             if len >= 3 && ends(&s, 2, b"erf") {
                 // "nerf" and "serf" just take "s".
             } else if b"lr".contains(&lo_c) || VOWELS.contains(&lo_c) {
-                strcasecpy(&mut s, len - 1, b"ves");
+                copy_case(&mut s, len - 1, b"ves");
                 break 'bottom;
             }
         }
         // ium/ia (mycelia, baluchitheria)
         if len >= 3 && ends(&s, 2, b"ium") {
-            strcasecpy(&mut s, len - 3, b"ia");
+            copy_case(&mut s, len - 3, b"ia");
             break 'bottom;
         }
         // algae, larvae, hyphae
@@ -493,7 +499,7 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
             || (len >= 6 && ends(&s, 5, b"amoeba"))
             || (len >= 8 && ends(&s, 7, b"vertebra"))
         {
-            strcasecpy(&mut s, len, b"e");
+            copy_case(&mut s, len, b"e");
             break 'bottom;
         }
         // fungus/fungi, but buses, lotuses, wumpuses
@@ -501,55 +507,55 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
             && ends(&s, 1, b"us")
             && !((len >= 5 && ends(&s, 4, b"lotus")) || (len >= 6 && ends(&s, 5, b"wumpus")))
         {
-            strcasecpy(&mut s, len - 2, b"i");
+            copy_case(&mut s, len - 2, b"i");
             break 'bottom;
         }
         // sis/ses (nemesis)
         if len >= 3 && ends(&s, 2, b"sis") {
-            strcasecpy(&mut s, len - 2, b"es");
+            copy_case(&mut s, len - 2, b"es");
             break 'bottom;
         }
         // -eau/-eaux, but bureaus
         if len >= 3 && ends(&s, 2, b"eau") && differs_at_ignore_case(&s, spot - 5, b"bureau") {
-            strcasecpy(&mut s, len, b"x");
+            copy_case(&mut s, len, b"x");
             break 'bottom;
         }
         // matzoh/matzot
         if len >= 6 && (ends(&s, 5, b"matzoh") || ends(&s, 5, b"matzah")) {
-            strcasecpy(&mut s, len - 2, b"ot");
+            copy_case(&mut s, len - 2, b"ot");
             break 'bottom;
         }
         if len >= 5 && (ends(&s, 4, b"matzo") || ends(&s, 4, b"matza")) {
-            strcasecpy(&mut s, len - 1, b"ot");
+            copy_case(&mut s, len - 1, b"ot");
             break 'bottom;
         }
-        let lo_c = lowc(s[spot as usize]);
+        let lo_c = lower_char(s[spot as usize]);
         // codex/spadix/neocortex, but indexes
         if len >= 5
             && (ends(&s, 2, b"dex") || ends(&s, 2, b"dix") || ends(&s, 2, b"tex"))
             && !ends(&s, 4, b"index")
         {
-            strcasecpy(&mut s, len - 2, b"ices");
+            copy_case(&mut s, len - 2, b"ices");
             break 'bottom;
         }
         // Ends in z, x, s, ch, sh: add "es".
         if b"zxs".contains(&lo_c)
             || (len >= 2
                 && lo_c == b'h'
-                && b"cs".contains(&lowc(s[spot as usize - 1]))
-                && !(len >= 4 && lowc(s[spot as usize - 1]) == b'c' && change_k_sound(&s)))
+                && b"cs".contains(&lower_char(s[spot as usize - 1]))
+                && !(len >= 4 && lower_char(s[spot as usize - 1]) == b'c' && change_k_sound(&s)))
             || (len >= 4 && ends(&s, 2, b"ato"))
             || (len >= 5 && ends(&s, 4, b"dingo"))
         {
-            strcasecpy(&mut s, len, b"es");
+            copy_case(&mut s, len, b"es");
             break 'bottom;
         }
         // y after a consonant: "ies".
-        if lo_c == b'y' && !VOWELS.contains(&lowc(s[spot as usize - 1])) {
-            strcasecpy(&mut s, len - 1, b"ies");
+        if lo_c == b'y' && !VOWELS.contains(&lower_char(s[spot as usize - 1])) {
+            copy_case(&mut s, len - 1, b"ies");
             break 'bottom;
         }
-        strcasecpy(&mut s, len, b"s");
+        copy_case(&mut s, len, b"s");
     }
     if let Some(excess) = excess {
         s.extend_from_slice(&excess);
@@ -574,7 +580,7 @@ pub struct Fruit {
 pub fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     const DETECT_SP: &[u8] = b"detect ";
     const SP_DETECTION: &[u8] = b" detection";
-    let fuzzy = |a: &[u8], b: &[u8]| fuzzymatch(a, b, b" -", true);
+    let fuzzy = |a: &[u8], b: &[u8]| fuzzy_match(a, b, b" -", true);
     if fuzzy(u_str, o_str) {
         return true;
     }
@@ -585,58 +591,65 @@ pub fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
             buf.extend_from_slice(&s[..of]);
             buf
         };
-        match (strstri(u_str, b" of "), strstri(o_str, b" of ")) {
+        match (
+            find_substring_ignore_case(u_str, b" of "),
+            find_substring_ignore_case(o_str, b" of "),
+        ) {
             (Some(u_of), None) if fuzzy(&inverted(u_str, u_of), o_str) => return true,
             (None, Some(o_of)) if fuzzy(u_str, &inverted(o_str, o_of)) => return true,
             _ => {}
         }
     }
     if o_str.starts_with(b"dwarvish ") {
-        if strncmpi(u_str, b"dwarven ", 8) == 0 {
+        if compare_ignore_case_n(u_str, b"dwarven ", 8) == 0 {
             return fuzzy(&u_str[8..], &o_str[9..]);
         }
     } else if o_str.starts_with(b"elven ") {
-        if strncmpi(u_str, b"elvish ", 7) == 0 {
+        if compare_ignore_case_n(u_str, b"elvish ", 7) == 0 {
             return fuzzy(&u_str[7..], &o_str[6..]);
-        } else if strncmpi(u_str, b"elfin ", 6) == 0 {
+        } else if compare_ignore_case_n(u_str, b"elfin ", 6) == 0 {
             return fuzzy(&u_str[6..], &o_str[6..]);
         }
-    } else if strstri(o_str, b"helm").is_some() && strstri(u_str, b"helmet").is_some() {
-        let buf = crate::util::strsubst(u_str, b"helmet", b"helm");
+    } else if find_substring_ignore_case(o_str, b"helm").is_some()
+        && find_substring_ignore_case(u_str, b"helmet").is_some()
+    {
+        let buf = crate::util::substitute(u_str, b"helmet", b"helm");
         return wish_match(&buf, o_str, true);
-    } else if strstri(o_str, b"gauntlets").is_some() && strstri(u_str, b"gloves").is_some() {
-        let buf = crate::util::strsubst(u_str, b"gloves", b"gauntlets");
+    } else if find_substring_ignore_case(o_str, b"gauntlets").is_some()
+        && find_substring_ignore_case(u_str, b"gloves").is_some()
+    {
+        let buf = crate::util::substitute(u_str, b"gloves", b"gauntlets");
         return wish_match(&buf, o_str, true);
     } else if o_str.starts_with(DETECT_SP) {
         // "<foo> detection" against "detect <foo>"
-        if let Some(p) = strstri(u_str, SP_DETECTION)
+        if let Some(p) = find_substring_ignore_case(u_str, SP_DETECTION)
             && p + SP_DETECTION.len() == u_str.len()
         {
             let mut buf = DETECT_SP.to_vec();
             buf.extend_from_slice(&u_str[..p]);
             // "detect monster" -> "detect monsters"
-            if strcmpi(&u_str[..p], b"monster") == 0 {
+            if compare_ignore_case(&u_str[..p], b"monster") == 0 {
                 buf.push(b's');
             }
             return fuzzy(&buf, o_str);
         }
-    } else if strstri(o_str, SP_DETECTION).is_some() {
+    } else if find_substring_ignore_case(o_str, SP_DETECTION).is_some() {
         // "detect <foo>s" against "<foo> detection"
-        if strncmpi(u_str, DETECT_SP, DETECT_SP.len() as i32) == 0 {
+        if compare_ignore_case_n(u_str, DETECT_SP, DETECT_SP.len() as i32) == 0 {
             let mut buf = make_singular(&u_str[DETECT_SP.len()..]);
             buf.extend_from_slice(SP_DETECTION);
             return fuzzy(&buf, o_str);
         }
-    } else if strstri(o_str, b"ability").is_some() {
+    } else if find_substring_ignore_case(o_str, b"ability").is_some() {
         // "{potion(s),ring} of {gain,restore,sustain} abilities"
-        if let Some(p) = strstri(u_str, b"abilities")
+        if let Some(p) = find_substring_ignore_case(u_str, b"abilities")
             && p + b"abilities".len() == u_str.len()
         {
             let mut buf = u_str[..p].to_vec();
             buf.extend_from_slice(b"ability");
             return fuzzy(&buf, o_str);
         }
-    } else if o_str == b"aluminum" && strcmpi(u_str, b"aluminium") == 0 {
+    } else if o_str == b"aluminum" && compare_ignore_case(u_str, b"aluminium") == 0 {
         return fuzzy(&u_str[9..], &o_str[8..]);
     }
     false
@@ -900,12 +913,12 @@ impl ObjectNameParse {
     }
 
     fn find_ignore_case(&self, at: usize, sub: &[u8]) -> Option<usize> {
-        strstri(self.s(at), sub).map(|i| at + i)
+        find_substring_ignore_case(self.s(at), sub).map(|i| at + i)
     }
 
     /// C `BSTRCMPI(bp, ptr, word)` for a `ptr` given as an index.
     fn differs_at_ignore_case(&self, ptr: isize, word: &[u8]) -> bool {
-        ptr < self.cursor as isize || strcmpi(self.s(ptr as usize), word) != 0
+        ptr < self.cursor as isize || compare_ignore_case(self.s(ptr as usize), word) != 0
     }
 
     /// Writes `src` and a NUL at `at`.
@@ -934,7 +947,7 @@ impl ObjectNameParse {
 
 /// C `strncmpi(s, word, strlen(word))`, as `!strncmpi(...)`.
 fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
-    strncmpi(s, word, word.len() as i32) == 0
+    compare_ignore_case_n(s, word, word.len() as i32) == 0
 }
 
 impl Game {
@@ -954,7 +967,7 @@ impl Game {
         if name.is_empty() {
             return STRANGE_OBJECT;
         }
-        let check_of = strstri(name, b" of ").is_none();
+        let check_of = find_substring_ignore_case(name, b" of ").is_none();
         let (lo, hi) = if oclass != 0 {
             (
                 self.object_types.bases[oclass as usize],
@@ -965,7 +978,7 @@ impl Game {
         };
         let partial = |zn: &str| {
             check_of
-                && strstri(zn.as_bytes(), b" of ")
+                && find_substring_ignore_case(zn.as_bytes(), b" of ")
                     .is_some_and(|of| wish_match(name, &zn.as_bytes()[of + 4..], false))
         };
         let mut validobjs = Vec::new();
@@ -1057,11 +1070,11 @@ impl Game {
         let mut next = match text {
             None => Next::Any,
             Some(text) => {
-                let text = crate::util::mungspaces(text);
+                let text = crate::util::collapse_spaces(text);
                 let text = &text[..text.len().min(BUFSZ - 1)];
                 if [&b"nothing"[..], b"nil", b"none"]
                     .iter()
-                    .any(|w| strcmpi(text, w) == 0)
+                    .any(|w| compare_ignore_case(text, w) == 0)
                 {
                     return Ok(Wish::NoWish);
                 }
@@ -1237,7 +1250,7 @@ impl Game {
             } else if pick(&[b"small "]) {
                 // Part of a monster name unless it is about a glob.
                 if !starts_with_ignore_case(&bp[l.get()..], b"glob")
-                    && strstri(&bp[l.get()..], b" glob").is_none()
+                    && find_substring_ignore_case(&bp[l.get()..], b" glob").is_none()
                 {
                     break;
                 }
@@ -1246,7 +1259,7 @@ impl Game {
                 d.glob_size = 2;
             } else if pick(&[b"large "]) {
                 if !starts_with_ignore_case(&bp[l.get()..], b"glob")
-                    && strstri(&bp[l.get()..], b" glob").is_none()
+                    && find_substring_ignore_case(&bp[l.get()..], b" glob").is_none()
                 {
                     break;
                 }
@@ -1266,7 +1279,7 @@ impl Game {
                 if save_bp.is_some() {
                     // Remove it from after "corpse/statue/figurine of".
                     let word = &bp[..l.get()];
-                    let rest = crate::util::strsubst(&bp, word, b"");
+                    let rest = crate::util::substitute(&bp, word, b"");
                     d.write_string_at(d.cursor, &rest);
                     l.set(0);
                 }
@@ -1308,7 +1321,10 @@ impl Game {
             d.mem[p] = 0;
             d.called = Some(p + 8);
             // "helmet called telepathy" is not "helmet" (a specific type)
-            if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.cursor), r.0) == 0) {
+            if let Some(r) = O_RANGES
+                .iter()
+                .find(|r| compare_ignore_case(d.s(d.cursor), r.0) == 0)
+            {
                 d.class = r.1;
                 return Ok(Next::Srch);
             }
@@ -1370,9 +1386,9 @@ impl Game {
         let i = d.s(d.cursor).len() as isize;
         let bp = d.cursor as isize;
         d.scan = None;
-        let mut globs = strcmpi(d.s(d.cursor), b"glob") == 0
+        let mut globs = compare_ignore_case(d.s(d.cursor), b"glob") == 0
             || !d.differs_at_ignore_case(bp + i - 5, b" glob")
-            || strcmpi(d.s(d.cursor), b"globs") == 0
+            || compare_ignore_case(d.s(d.cursor), b"globs") == 0
             || !d.differs_at_ignore_case(bp + i - 6, b" globs");
         if !globs {
             d.scan = d
@@ -1423,7 +1439,7 @@ impl Game {
         {
             d.scan = d.find_ignore_case(d.cursor, b"tin of ");
             if let Some(p) = d.scan {
-                if strcmpi(d.s(p + 7), b"spinach") == 0 {
+                if compare_ignore_case(d.s(p + 7), b"spinach") == 0 {
                     d.contents = TIN_SPINACH;
                     d.species = NON_PM;
                 } else {
@@ -1490,7 +1506,10 @@ impl Game {
         }
         // First change to singular if necessary.
         let bp = d.s(d.cursor).to_vec();
-        if !bp.is_empty() && strcmpi(&bp, b"tricks") != 0 && strcmpi(&bp, b"clothes") != 0 {
+        if !bp.is_empty()
+            && compare_ignore_case(&bp, b"tricks") != 0
+            && compare_ignore_case(&bp, b"clothes") != 0
+        {
             let sng = make_singular(&bp);
             if bp != sng {
                 if d.count == 1 {
@@ -1518,7 +1537,7 @@ impl Game {
             d.scan = Some(d.end_of_string(p));
         }
         // Dragon scales; assumes the order of dragons.
-        if strcmpi(d.s(d.cursor), b"scales") == 0
+        if compare_ignore_case(d.s(d.cursor), b"scales") == 0
             && (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&d.species)
         {
             d.kind = GRAY_DRAGON_SCALES + d.species - PM_GRAY_DRAGON;
@@ -1563,9 +1582,9 @@ impl Game {
         let bp = d.s(d.cursor);
         if !d.differs_at_ignore_case(p - 10, b"gold piece")
             || !d.differs_at_ignore_case(p - 7, b"zorkmid")
-            || strcmpi(bp, b"gold") == 0
-            || strcmpi(bp, b"money") == 0
-            || strcmpi(bp, b"coin") == 0
+            || compare_ignore_case(bp, b"gold") == 0
+            || compare_ignore_case(bp, b"money") == 0
+            || compare_ignore_case(bp, b"coin") == 0
             || bp.first() == Some(&b'$')
         {
             if d.count > 5000 && !self.wizard_mode {
@@ -1640,7 +1659,8 @@ impl Game {
                         if l > 0 && bp[(l - 1) as usize] == b' ' {
                             l -= 1;
                         }
-                        let amubuf = crate::util::copynchars(bp, l.min(BUFSZ as isize - 1) as i32);
+                        let amubuf =
+                            crate::util::copy_n_chars(bp, l.min(BUFSZ as isize - 1) as i32);
                         let k = self.random_type_by_name_or_description(&amubuf, AMULET_CLASS, 0);
                         if k != STRANGE_OBJECT {
                             d.kind = k;
@@ -1665,14 +1685,17 @@ impl Game {
     /// C: objnam.c:readobjnam_postparse2()
     fn read_object_name_postparse2(&mut self, d: &mut ObjectNameParse) -> Next {
         // "grey stone" must come before general "stone".
-        if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.cursor), r.0) == 0) {
+        if let Some(r) = O_RANGES
+            .iter()
+            .find(|r| compare_ignore_case(d.s(d.cursor), r.0) == 0)
+        {
             d.kind = self.rnd_class(r.2, r.3);
             return Next::Typfnd;
         }
         let p = d.scan.expect("set by postparse1") as isize;
         if !d.differs_at_ignore_case(p - 6, b" stone") || !d.differs_at_ignore_case(p - 4, b" gem")
         {
-            let cut = if strcmpi(d.s((p - 4) as usize), b" gem") == 0 {
+            let cut = if compare_ignore_case(d.s((p - 4) as usize), b" gem") == 0 {
                 4
             } else {
                 6
@@ -1682,10 +1705,10 @@ impl Game {
             d.description = Some(d.cursor);
             d.actual_name = Some(d.cursor);
             return Next::Srch;
-        } else if strcmpi(d.s(d.cursor), b"looking glass") == 0 {
+        } else if compare_ignore_case(d.s(d.cursor), b"looking glass") == 0 {
             // Avoid a false hit on "* glass".
         } else if !d.differs_at_ignore_case(p - 6, b" glass")
-            || strcmpi(d.s(d.cursor), b"glass") == 0
+            || compare_ignore_case(d.s(d.cursor), b"glass") == 0
         {
             let mut s = d.cursor;
             // "broken glass" doesn't exist.
@@ -1702,7 +1725,7 @@ impl Game {
             } else if starts_with_ignore_case(d.s(s), b"coloured ") {
                 s += 9;
             }
-            if strcmpi(d.s(s), b"glass") == 0 {
+            if compare_ignore_case(d.s(s), b"glass") == 0 {
                 // A random color, of 9.
                 d.kind = FIRST_GLASS_GEM
                     + self
@@ -1739,14 +1762,14 @@ impl Game {
             for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM) {
                 if self.object_types.types[i as usize]
                     .name
-                    .is_some_and(|zn| strcmpi(actual, zn.as_bytes()) == 0)
+                    .is_some_and(|zn| compare_ignore_case(actual, zn.as_bytes()) == 0)
                 {
                     d.kind = i as i16;
                     return Ok(Next::Typfnd);
                 }
             }
             // Plain "tin" could otherwise yield a "tin wand".
-            if strcmpi(actual, b"tin") == 0 {
+            if compare_ignore_case(actual, b"tin") == 0 {
                 d.kind = TIN;
                 return Ok(Next::Typfnd);
             }
@@ -1777,7 +1800,7 @@ impl Game {
         if let Some(actualn) = d.actual_name
             && let Some(&(item, _)) = JAPANESE_ITEMS
                 .iter()
-                .find(|(_, name)| strcmpi(d.s(actualn), name) == 0)
+                .find(|(_, name)| compare_ignore_case(d.s(actualn), name) == 0)
         {
             d.kind = item;
             return Ok(Next::Typfnd);
@@ -1788,7 +1811,7 @@ impl Game {
             d.write_string_at(end, b" mail");
             return Ok(Next::Retry);
         }
-        if strcmpi(d.s(d.cursor), b"spinach") == 0 {
+        if compare_ignore_case(d.s(d.cursor), b"spinach") == 0 {
             d.contents = TIN_SPINACH;
             d.kind = TIN;
             return Ok(Next::Typfnd);
@@ -2313,7 +2336,7 @@ fn gem_stone(typ: i16, material: u8) -> bool {
 /// C: objnam.c:just_an()
 pub fn just_an(s: &str) -> &'static str {
     let b = s.as_bytes();
-    let c0 = lowc(b.first().copied().unwrap_or(0));
+    let c0 = lower_char(b.first().copied().unwrap_or(0));
     if b.len() < 2 || b[1] == b' ' {
         // A single letter: a named fruit or a musical note.
         return if b"aefhilmnosx".contains(&c0) {
@@ -2322,14 +2345,14 @@ pub fn just_an(s: &str) -> &'static str {
             "a "
         };
     }
-    if strncmpi(b, b"the ", 4) == 0
-        || strcmpi(b, b"molten lava") == 0
-        || strcmpi(b, b"iron bars") == 0
-        || strcmpi(b, b"ice") == 0
+    if compare_ignore_case_n(b, b"the ", 4) == 0
+        || compare_ignore_case(b, b"molten lava") == 0
+        || compare_ignore_case(b, b"iron bars") == 0
+        || compare_ignore_case(b, b"ice") == 0
     {
         return "";
     }
-    let starts = |w: &[u8]| strncmpi(b, w, w.len() as i32) == 0;
+    let starts = |w: &[u8]| compare_ignore_case_n(b, w, w.len() as i32) == 0;
     if (VOWELS.contains(&c0)
         // 'wun' initial sound
         && (!starts(b"one") || (b.len() > 3 && !b"-_ ".contains(&b[3])))
@@ -2340,7 +2363,7 @@ pub fn just_an(s: &str) -> &'static str {
         && !starts(b"unicorn")
         && !starts(b"uranium")
         && !starts(b"useful"))
-        || (c0 == b'x' && !VOWELS.contains(&lowc(b[1])))
+        || (c0 == b'x' && !VOWELS.contains(&lower_char(b[1])))
     {
         "an "
     } else {
@@ -2379,7 +2402,7 @@ pub fn an_upper(s: &str) -> String {
 pub(crate) fn upstart_string(s: String) -> String {
     let mut b = s.into_bytes();
     if let Some(c) = b.first_mut() {
-        *c = crate::util::highc(*c);
+        *c = crate::util::upper_char(*c);
     }
     String::from_utf8(b).expect("ASCII stays UTF-8")
 }
@@ -2390,7 +2413,8 @@ pub(crate) fn upstart_string(s: String) -> String {
 pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
     if let Some(subj) = subj {
         let s = subj.as_bytes();
-        let singular = strncmpi(s, b"a ", 2) == 0 || strncmpi(s, b"an ", 3) == 0;
+        let singular =
+            compare_ignore_case_n(s, b"a ", 2) == 0 || compare_ignore_case_n(s, b"an ", 3) == 0;
         if !singular {
             let mut spot = None;
             for (i, &c) in s.iter().enumerate() {
@@ -2406,7 +2430,7 @@ pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
                     b" labeled ",
                 ]
                 .iter()
-                .any(|w| strncmpi(rest, w, w.len() as i32) == 0)
+                .any(|w| compare_ignore_case_n(rest, w, w.len() as i32) == 0)
                 {
                     if i != 0 {
                         spot = Some(i - 1);
@@ -2415,7 +2439,7 @@ pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
                 }
             }
             let spot = spot.unwrap_or(s.len().saturating_sub(1)) as isize;
-            let at = |i: isize| if i >= 0 { lowc(s[i as usize]) } else { 0 };
+            let at = |i: isize| if i >= 0 { lower_char(s[i as usize]) } else { 0 };
             if (at(spot) == b's' && spot != 0 && !b"us".contains(&at(spot - 1)))
                 || !differs_at_ignore_case_n(s, spot - 3, b"eeth", 4)
                 || !differs_at_ignore_case_n(s, spot - 3, b"feet", 4)
@@ -2426,15 +2450,15 @@ pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
                 let len = spot as usize + 1;
                 let special = SPECIAL_SUBJS.iter().any(|spec| {
                     let ltmp = spec.len();
-                    (len == ltmp && strncmpi(spec, s, len as i32) == 0)
+                    (len == ltmp && compare_ignore_case_n(spec, s, len as i32) == 0)
                         || (len > ltmp
                             && s[len - ltmp - 1] == b' '
-                            && strncmpi(spec, &s[len - ltmp..], ltmp as i32) == 0)
+                            && compare_ignore_case_n(spec, &s[len - ltmp..], ltmp as i32) == 0)
                 });
                 if !special {
                     return verb.to_owned();
                 }
-            } else if strcmpi(s, b"they") == 0 || strcmpi(s, b"you") == 0 {
+            } else if compare_ignore_case(s, b"they") == 0 || compare_ignore_case(s, b"you") == 0 {
                 return verb.to_owned();
             }
         }
@@ -2442,20 +2466,20 @@ pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
     // The singular.
     let mut buf = verb.as_bytes().to_vec();
     let len = buf.len();
-    let last = lowc(*buf.last().unwrap_or(&0));
-    if strcmpi(&buf, b"are") == 0 {
-        strcasecpy(&mut buf, 0, b"is");
-    } else if strcmpi(&buf, b"have") == 0 {
-        strcasecpy(&mut buf, len - 2, b"s");
+    let last = lower_char(*buf.last().unwrap_or(&0));
+    if compare_ignore_case(&buf, b"are") == 0 {
+        copy_case(&mut buf, 0, b"is");
+    } else if compare_ignore_case(&buf, b"have") == 0 {
+        copy_case(&mut buf, len - 2, b"s");
     } else if b"zxs".contains(&last)
-        || (len >= 2 && last == b'h' && b"cs".contains(&lowc(buf[len - 2])))
+        || (len >= 2 && last == b'h' && b"cs".contains(&lower_char(buf[len - 2])))
         || (len == 2 && last == b'o')
     {
-        strcasecpy(&mut buf, len, b"es");
-    } else if last == b'y' && len >= 2 && !VOWELS.contains(&lowc(buf[len - 2])) {
-        strcasecpy(&mut buf, len - 1, b"ies");
+        copy_case(&mut buf, len, b"es");
+    } else if last == b'y' && len >= 2 && !VOWELS.contains(&lower_char(buf[len - 2])) {
+        copy_case(&mut buf, len - 1, b"ies");
     } else {
-        strcasecpy(&mut buf, len, b"s");
+        copy_case(&mut buf, len, b"s");
     }
     String::from_utf8(buf).expect("ASCII stays UTF-8")
 }
@@ -2901,7 +2925,7 @@ impl Game {
             buf.push_str(" named ");
             return self.object_name_with_given_name(obj, buf, false);
         }
-        if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
+        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
             buf.drain(..4);
         }
         buf
@@ -2917,7 +2941,7 @@ impl Game {
         if o.artifact != 0 && buf[start..].starts_with("The ") {
             buf.replace_range(start..start + 1, "t");
         }
-        if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
+        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
             buf.drain(..4);
         }
         buf
@@ -3092,7 +3116,7 @@ impl Game {
             None
         };
         let fake_arti = aname.is_some();
-        let force_the = aname.is_some_and(|a| strncmpi(a.as_bytes(), b"the ", 4) == 0);
+        let force_the = aname.is_some_and(|a| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0);
 
         let mut prefix = String::new();
         if o.quantity != 1 {
@@ -3104,7 +3128,7 @@ impl Game {
         } else if o.kind == CORPSE {
             // No article: corpse_xname() supplies it.
         } else if force_the || self.object_is_proper_name(obj) || self.the_unique_obj(obj) {
-            if strncmpi(bp.as_bytes(), b"the ", 4) == 0 {
+            if compare_ignore_case_n(bp.as_bytes(), b"the ", 4) == 0 {
                 bp.drain(..4);
             }
             prefix = "the ".to_owned();
@@ -3498,16 +3522,16 @@ impl Game {
             return "the []".to_owned();
         }
         let b = s.as_bytes();
-        if strncmpi(b, b"the ", 4) == 0 {
+        if compare_ignore_case_n(b, b"the ", 4) == 0 {
             let mut out = s.to_owned();
-            out.replace_range(0..1, &(lowc(b[0]) as char).to_string());
+            out.replace_range(0..1, &(lower_char(b[0]) as char).to_string());
             return out;
         }
         let mut insert_the = false;
         let fruit_like_artifact = || {
             self.fruit_from_name(b, true).is_ok()
                 && crate::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
-                    .is_none_or(|(a, _)| strncmpi(a.as_bytes(), b"the ", 4) == 0)
+                    .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
         };
         if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capital_mon(s) {
             insert_the = true;
@@ -3523,9 +3547,9 @@ impl Game {
             } else if let Some(tmp) = last_space
                 && s.find(' ').is_some_and(|first| first < tmp)
             {
-                let of = strstri(b, b" of ");
-                let mut named = strstri(b, b" named ");
-                let called = strstri(b, b" called ");
+                let of = find_substring_ignore_case(b, b" of ");
+                let mut named = find_substring_ignore_case(b, b" named ");
+                let called = find_substring_ignore_case(b, b" called ");
                 if let Some(c) = called
                     && named.is_none_or(|n| c < n)
                 {
@@ -3613,7 +3637,7 @@ impl Game {
                 } else {
                     nambuf.push_str(&format!("{adj} {mnam}"));
                 }
-                nambuf = String::from_utf8_lossy(&crate::util::mungspaces(nambuf.as_bytes()))
+                nambuf = String::from_utf8_lossy(&crate::util::collapse_spaces(nambuf.as_bytes()))
                     .into_owned();
                 if adj.as_bytes()[0].is_ascii_digit() {
                     any_prefix = false;
@@ -3811,7 +3835,7 @@ impl Game {
             self.objects.get_mut(obj).id = 0;
         }
         let near = self.get_obj_location(obj).is_some_and(|(ox, oy)| {
-            self.vision.cansee(ox, oy)
+            self.vision.can_see_location(ox, oy)
                 && (self.objects.get(obj).artifact != 0
                     || self.distance_to_hero(ox, oy) <= neardist)
         });
@@ -4181,7 +4205,7 @@ impl Game {
     /// C: rumors.c:CapitalMon()
     pub fn capital_mon(&mut self, word: &str) -> bool {
         let w = word.as_bytes();
-        if w.is_empty() || w[0] == lowc(w[0]) {
+        if w.is_empty() || w[0] == lower_char(w[0]) {
             return false;
         }
         if self.capitalized_monsters.is_none() {
@@ -4213,7 +4237,7 @@ impl Game {
             }
             for nam in ptr.names.iter().flatten() {
                 let b = nam.as_bytes();
-                if b[0] != lowc(b[0]) {
+                if b[0] != lower_char(b[0]) {
                     names.push((*nam).to_owned());
                 }
             }
@@ -4234,7 +4258,7 @@ impl Game {
             // C: do_name.c:bogon_is_pname()
             let is_pname = code != 0 && b"-+=".contains(&code);
             if let Some(&c0) = start.first()
-                && c0 != lowc(c0)
+                && c0 != lower_char(c0)
                 && !is_pname
             {
                 names.push(String::from_utf8_lossy(start).into_owned());

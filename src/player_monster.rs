@@ -45,7 +45,7 @@ impl Game {
         }
         if let Some(m) = self.m_at(x, y) {
             // Insurance.
-            self.rloc(m);
+            self.relocate_monster(m);
         }
         let mtmp = self.make_monster(Some(ptr), x, y, NO_MM_FLAGS)?;
         let m_lev = self.rng.rnd(16);

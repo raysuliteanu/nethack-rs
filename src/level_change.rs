@@ -69,7 +69,7 @@ impl Game {
                 self.free_lua_themes(Some(astral), false);
             }
         }
-        self.savelev_free();
+        self.save_level_and_free();
         if cant_go_back {
             // C also deletes the level files and forgets their overview.
             self.discard_migrations();
@@ -111,11 +111,11 @@ impl Game {
     /// C: dungeon.c:u_on_newpos()
     pub fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
-            crate::teleport::isok(x, y),
+            crate::teleport::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
         self.hero.position = crate::level::Coord { x, y };
-        self.window.cliparound(x, y);
+        self.window.clip_around(x, y);
         self.hero.undetected = false;
         // A ridden steed shares the hero's spot.
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");

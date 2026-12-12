@@ -554,10 +554,10 @@ impl Game {
     pub fn bad_rock(&self, mdat: i16, x: i16, y: i16) -> bool {
         let ptr = &self.monster_types[mdat as usize];
         (self.topology.in_sokoban(self.hero.level)
-            && self.sobj_at(crate::tables::ids::BOULDER, x, y))
+            && self.object_kind_at(crate::tables::ids::BOULDER, x, y))
             || (self.terrain_at(x, y).is_obstructed()
                 && (!ptr.tunnels() || ptr.needs_pick() || !self.may_dig(x, y))
-                && !(ptr.passes_walls() && self.may_passwall(x, y)))
+                && !(ptr.passes_walls() && self.may_pass_wall(x, y)))
     }
 
     /// C: hack.c:may_dig()
@@ -604,7 +604,7 @@ impl Game {
         let x = ux + dx;
         let y = uy + dy;
         self.action_context.door_opened = false;
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return false;
         }
         let tmpr = *self
@@ -617,7 +617,7 @@ impl Game {
                 self.feel_location(x, y);
             }
             let you = self.hero.current_species as usize;
-            if self.hero_passes_walls() && self.may_passwall(x, y) {
+            if self.hero_passes_walls() && self.may_pass_wall(x, y) {
                 // Do nothing.
             } else if self.underwater() {
                 if mode == DO_MOVE {
@@ -662,7 +662,7 @@ impl Game {
                         "the drawbridge message is Phase 9.1"
                     );
                     if self.hero_passes_walls()
-                        && !self.may_passwall(x, y)
+                        && !self.may_pass_wall(x, y)
                         && self.topology.in_sokoban(self.hero.level)
                     {
                         self.print_message_the("Sokoban walls resist your ability.");
@@ -817,7 +817,7 @@ impl Game {
             }
             if self.level.seen_angles_at(at) != 0
                 && (self.is_pool(x, y) || self.is_lava(x, y))
-                && (self.is_waterwall(x, y)
+                && (self.is_water_wall(x, y)
                     || self.terrain_at(x, y) == Terrain::LavaWall
                     || !(self.levitation()
                         || self.flying()
@@ -849,7 +849,8 @@ impl Game {
             return false;
         }
         let sokoban = self.topology.in_sokoban(self.hero.level);
-        if self.sobj_at(crate::tables::ids::BOULDER, x, y) && (sokoban || !self.hero_passes_walls())
+        if self.object_kind_at(crate::tables::ids::BOULDER, x, y)
+            && (sokoban || !self.hero_passes_walls())
         {
             if mode != TEST_TRAV
                 && self.action_context.run_mode >= 2
@@ -883,7 +884,7 @@ impl Game {
                 }
                 // Don't pick two boulders in a row, unless there's a way
                 // through.
-                if self.sobj_at(crate::tables::ids::BOULDER, ux, uy)
+                if self.object_kind_at(crate::tables::ids::BOULDER, ux, uy)
                     && !self.hero_passes_walls()
                     && !self.could_move_onto_boulder(ux, uy)
                     && !(self.monster_types[you as usize].tunnels()
@@ -1009,7 +1010,7 @@ impl Game {
 
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             if self.action_context.force_fight {
                 return self.move_fight_empty(x, y);
             }
@@ -1019,9 +1020,9 @@ impl Game {
                 if dx != 0 && dy != 0 {
                     // Only as far as possible diagonally in the very
                     // corner; else whichever direction is at its limit.
-                    if crate::teleport::isok(x, uy) {
+                    if crate::teleport::is_on_map(x, uy) {
                         dx = 0;
-                    } else if crate::teleport::isok(ux, y) {
+                    } else if crate::teleport::is_on_map(ux, y) {
                         dy = 0;
                     }
                 }
@@ -1067,7 +1068,7 @@ impl Game {
             self.confused_direction(true);
             let x = self.hero.position.x + self.hero.dx as i16;
             let y = self.hero.position.y + self.hero.dy as i16;
-            if crate::teleport::isok(x, y) && !self.bad_rock(self.hero.current_species, x, y) {
+            if crate::teleport::is_on_map(x, y) && !self.bad_rock(self.hero.current_species, x, y) {
                 return false;
             }
         }
@@ -1225,7 +1226,7 @@ impl Game {
             // Clean the old position; vision_recalc() shows the new one.
             let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
             self.update_location(x0, y0);
-            self.vision_recalc(1);
+            self.recalculate_vision(1);
             self.invocation_message();
         }
         if self.hero.moved {
@@ -1349,7 +1350,7 @@ impl Game {
         if (in_air
             || self.known_lava_walking()
             || (self.is_pool(x, y) && self.known_water_walking()))
-            && !self.is_waterwall(x, y)
+            && !self.is_water_wall(x, y)
             && self.terrain_at(x, y) != Terrain::LavaWall
         {
             return false;
@@ -1394,7 +1395,7 @@ impl Game {
     /// C: hack.c:u_simple_floortyp()
     fn hero_simple_floor_type(&self, x: i16, y: i16) -> Terrain {
         let u_in_air = self.levitation() || self.flying() || !self.grounded_hero();
-        if self.is_waterwall(x, y) {
+        if self.is_water_wall(x, y) {
             return Terrain::Water;
         }
         if self.is_pool(x, y) {
@@ -1657,7 +1658,7 @@ impl Game {
         'outer: for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
                 let infront = x == ux + dx && y == uy + dy;
-                if !crate::teleport::isok(x, y) || self.u_at(x, y) {
+                if !crate::teleport::is_on_map(x, y) || self.u_at(x, y) {
                     continue;
                 }
                 let mtmp = self.m_at(x, y);
@@ -1730,11 +1731,11 @@ impl Game {
                     if self.terrain_at(ux, uy) != Terrain::Room {
                         if run == 1 || run == 3 || run == 8 {
                             // Distance to the spot being moved to.
-                            let i = crate::util::dist2(x, y, ux + dx, uy + dy);
+                            let i = crate::util::distance_squared(x, y, ux + dx, uy + dy);
                             if i > 2 {
                                 continue;
                             }
-                            if corrct == 1 && crate::util::dist2(x, y, x0, y0) != 1 {
+                            if corrct == 1 && crate::util::distance_squared(x, y, x0, y0) != 1 {
                                 noturn = 1;
                             }
                             if i < i0 {
@@ -1893,13 +1894,13 @@ impl Game {
                 panic!("a tiny hero pushing a boulder is Phase 9.3");
             }
             let (dx, dy) = (self.hero.dx, self.hero.dy);
-            if crate::teleport::isok(rx, ry)
+            if crate::teleport::is_on_map(rx, ry)
                 && !self.terrain_at(rx, ry).is_obstructed()
                 && self.terrain_at(rx, ry) != Terrain::IronBars
                 && (self.terrain_at(rx, ry) != Terrain::Door
                     || !(dx != 0 && dy != 0)
                     || self.doorless_door(rx, ry))
-                && !self.sobj_at(BOULDER, rx, ry)
+                && !self.object_kind_at(BOULDER, rx, ry)
             {
                 let ttmp = self.t_at(crate::level::Coord { x: rx, y: ry });
                 let mtmp = self.m_at(rx, ry);
@@ -2111,7 +2112,7 @@ impl Game {
     /// Whether the hero could stand at (`x`, `y`).
     /// C: teleport.c:goodpos(), for the hero with no flags.
     fn hero_good_position(&mut self, x: i16, y: i16) -> bool {
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return false;
         }
         if self.m_at(x, y).is_some() {
@@ -2123,7 +2124,7 @@ impl Game {
             return self.swimming()
                 || self.u_amphibious()
                 || (!self.topology.is_named(uz, "water")
-                    && !self.is_waterwall(x, y)
+                    && !self.is_water_wall(x, y)
                     && (self.levitation() || self.flying() || self.water_walking()));
         } else if you.symbol == crate::tables::ids::S_EEL {
             panic!("an eel hero's goodpos() is Phase 9.3");
@@ -2139,7 +2140,7 @@ impl Game {
                         .is_some_and(|o| self.objects.get(o).erodeproof))
                 || (self.hero_polymorphed() && you.likes_lava());
         }
-        if you.passes_walls() && self.may_passwall(x, y) {
+        if you.passes_walls() && self.may_pass_wall(x, y) {
             return true;
         }
         if you.amorphous() && self.closed_door(x, y) {
@@ -2149,7 +2150,7 @@ impl Game {
             return false;
         }
         // Boulders block most creatures.
-        !(self.sobj_at(crate::tables::ids::BOULDER, x, y) && !you.throws_rocks())
+        !(self.object_kind_at(crate::tables::ids::BOULDER, x, y) && !you.throws_rocks())
     }
 
     /// Whether the hero may step diagonally (or straight) to (`x`, `y`)
@@ -2196,7 +2197,7 @@ impl Game {
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
             && self.action_context.travel_first_step
-            && crate::util::dist2(hux, huy, utx, uty) <= 2
+            && crate::util::distance_squared(hux, huy, utx, uty) <= 2
             && self.crawl_destination(utx, uty)
         {
             self.end_running(false);
@@ -2251,13 +2252,13 @@ impl Game {
                         let ny = y + i16::from(crate::command::YDIR[d]);
                         // Guessing leaves out spots that would never be
                         // picked as a guess, so travel doesn't dither.
-                        if !crate::teleport::isok(nx, ny)
-                            || (mode == TRAVP_GUESS && !self.vision.couldsee(nx, ny))
+                        if !crate::teleport::is_on_map(nx, ny)
+                            || (mode == TRAVP_GUESS && !self.vision.could_see(nx, ny))
                         {
                             continue;
                         }
                         if (!self.hero_passes_walls() && self.closed_door(x, y))
-                            || (self.sobj_at(crate::tables::ids::BOULDER, x, y)
+                            || (self.object_kind_at(crate::tables::ids::BOULDER, x, y)
                                 && !self.could_move_onto_boulder(x, y))
                             || self.test_move(x, y, nx - x, ny - y, TEST_TRAP)
                         {
@@ -2276,7 +2277,7 @@ impl Game {
                                 .level
                                 .seen_angles_at(crate::level::Coord { x: nx, y: ny })
                                 != 0
-                                || (!self.blind() && self.vision.couldsee(nx, ny)))
+                                || (!self.blind() && self.vision.could_see(nx, ny)))
                         {
                             if nx == ux && ny == uy {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
@@ -2322,16 +2323,16 @@ impl Game {
             // Guessing: go to the best spot in the travel matrix.
             if mode == TRAVP_GUESS {
                 let (mut px, mut py) = (tx, ty);
-                let mut dist = crate::util::distmin(ux, uy, tx, ty);
-                let mut d2 = crate::util::dist2(ux, uy, tx, ty);
+                let mut dist = crate::util::chebyshev_distance(ux, uy, tx, ty);
+                let mut d2 = crate::util::distance_squared(ux, uy, tx, ty);
                 let mut ptrav = (COLNO * ROWNO) as i32;
                 for gx in 1..COLNO as i16 {
                     for gy in 0..ROWNO as i16 {
                         let ctrav = travel[idx(gx, gy)];
-                        if self.vision.couldsee(gx, gy) && ctrav > 0 {
-                            let nxtdist = crate::util::distmin(ux, uy, gx, gy);
+                        if self.vision.could_see(gx, gy) && ctrav > 0 {
+                            let nxtdist = crate::util::chebyshev_distance(ux, uy, gx, gy);
                             if nxtdist == dist && ctrav < ptrav {
-                                let nd2 = crate::util::dist2(ux, uy, gx, gy);
+                                let nd2 = crate::util::distance_squared(ux, uy, gx, gy);
                                 if nd2 < d2 {
                                     // Prefer a non-zigzag path.
                                     px = gx;
@@ -2343,7 +2344,7 @@ impl Game {
                                 px = gx;
                                 py = gy;
                                 dist = nxtdist;
-                                d2 = crate::util::dist2(ux, uy, gx, gy);
+                                d2 = crate::util::distance_squared(ux, uy, gx, gy);
                                 ptrav = ctrav;
                             }
                         }
@@ -2386,7 +2387,7 @@ impl Game {
         if self.u_at(x, y) {
             return true;
         }
-        if crate::teleport::isok(x, y)
+        if crate::teleport::is_on_map(x, y)
             && crate::display::glyph_is_map_symbol(glyph)
             && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_stone
             && self.level.seen_angles_at(crate::level::Coord { x, y }) == 0
@@ -2423,7 +2424,7 @@ impl Game {
     /// C: hack.c:domove_fight_empty()
     fn move_fight_empty(&mut self, x: i16, y: i16) -> bool {
         use crate::tables::ids::{BOULDER, STATUE};
-        let off_edge = !crate::teleport::isok(x, y);
+        let off_edge = !crate::teleport::is_on_map(x, y);
         let glyph = if off_edge {
             crate::display::GLYPH_UNEXPLORED
         } else {

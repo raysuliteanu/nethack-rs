@@ -97,7 +97,7 @@ impl Game {
             },
         );
         self.vision.full_recalc = true;
-        self.vision_recalc(0);
+        self.recalculate_vision(0);
         self.flush_screen(false);
     }
 
@@ -111,7 +111,7 @@ impl Game {
             self.vision.full_recalc = true;
         }
         if self.vision.full_recalc {
-            self.vision_recalc(0);
+            self.recalculate_vision(0);
         }
     }
 

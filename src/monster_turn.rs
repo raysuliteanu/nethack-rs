@@ -6,7 +6,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
-use crate::teleport::isok;
+use crate::teleport::is_on_map;
 
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
@@ -89,7 +89,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if isok(x, y) {
+                if is_on_map(x, y) {
                     assert!(
                         self.m_at(x, y).is_none(),
                         "see_monster_closeup() is Phase 8"
@@ -105,7 +105,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if !isok(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.u_at(x, y) {
                     continue;
                 }
                 assert!(
@@ -137,7 +137,7 @@ impl Game {
             self.level.buried_objects,
         ];
         for head in lists {
-            self.bypass_objlist(head, false);
+            self.bypass_object_list(head, false);
         }
         // C then clears monsters' objects (none: Phase 8) and polymorph
         // control of long worms.

@@ -23,7 +23,7 @@ impl Game {
     /// Whether any special room's monsters make a sound; the level has
     /// no monsters until Phase 8.
     /// C: mon.c:get_iter_mons()
-    fn get_iter_mons_sound(&self) -> bool {
+    fn iterated_monster_sound(&self) -> bool {
         assert!(
             self.level.monsters.is_none(),
             "monster sounds are Phase 9.3"
@@ -33,7 +33,7 @@ impl Game {
 
     /// Gives the level's ambient sounds.
     /// C: sounds.c:dosounds()
-    pub fn dosounds(&mut self) {
+    pub fn ambient_sounds(&mut self) {
         if self.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
             return;
         }
@@ -54,7 +54,7 @@ impl Game {
             let i = self.rng.rn2(2) as usize + hallu;
             self.you_hear(SINK_MSG[i]);
         }
-        if self.level.has_court && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+        if self.level.has_court && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
             return;
         }
         if self.level.has_swamp && self.rng.rn2(200) == 0 {
@@ -112,10 +112,10 @@ impl Game {
             }
             return;
         }
-        if self.level.has_beehive && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+        if self.level.has_beehive && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
             return;
         }
-        if self.level.has_morgue && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+        if self.level.has_morgue && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
             return;
         }
         if self.level.has_barracks && self.rng.rn2(200) == 0 {
@@ -124,7 +124,7 @@ impl Game {
                 "barracks sounds are Phase 9.3"
             );
         }
-        if self.level.has_zoo && self.rng.rn2(200) == 0 && self.get_iter_mons_sound() {
+        if self.level.has_zoo && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
             return;
         }
         if self.level.has_shop && self.rng.rn2(200) == 0 {
@@ -141,12 +141,12 @@ impl Game {
         if self.level.has_temple
             && self.rng.rn2(200) == 0
             && !(self.topology.is_named(uz, "astral") || self.topology.is_named(uz, "sanctum"))
-            && self.get_iter_mons_sound()
+            && self.iterated_monster_sound()
         {
             return;
         }
         if self.topology.is_named(uz, "oracle") && self.rng.rn2(400) == 0 {
-            self.get_iter_mons_sound();
+            self.iterated_monster_sound();
         }
     }
 
@@ -187,7 +187,7 @@ impl Game {
 
     /// The Master Key of Thievery, wielded bare-handed, warns of traps.
     /// C: artifact.c:mkot_trap_warn()
-    pub fn mkot_trap_warn(&mut self) {
+    pub fn master_key_trap_warning(&mut self) {
         let wields_mkot = self.worn.weapon.is_some_and(|w| {
             i16::from(self.objects.get(w).artifact)
                 == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
@@ -217,7 +217,7 @@ impl Game {
     /// Counts the hero's turns in a vault, and sends a guard after a
     /// while.
     /// C: vault.c:invault()
-    pub fn invault(&mut self) {
+    pub fn in_vault(&mut self) {
         let urooms = self.hero.rooms;
         let vaultroom = self.vault_occupied(&urooms);
         if vaultroom == 0 {

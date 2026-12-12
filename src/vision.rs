@@ -129,28 +129,28 @@ impl Default for Vision {
 
 impl Vision {
     /// C `gv.viz_array[y][x]`.
-    pub fn viz(&self, x: i16, y: i16) -> CouldSeeBits {
+    pub fn vision_array(&self, x: i16, y: i16) -> CouldSeeBits {
         self.tables[self.current].rows[y as usize][x as usize]
     }
 
     /// Sets C `gv.viz_array[y][x]`.
-    pub fn set_viz(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
+    pub fn set_vision_array(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
         self.tables[self.current].rows[y as usize][x as usize] = seen;
     }
 
     /// C `couldsee(x, y)`.
-    pub fn couldsee(&self, x: i16, y: i16) -> bool {
-        self.viz(x, y) & COULD_SEE != 0
+    pub fn could_see(&self, x: i16, y: i16) -> bool {
+        self.vision_array(x, y) & COULD_SEE != 0
     }
 
     /// C `cansee(x, y)`.
-    pub fn cansee(&self, x: i16, y: i16) -> bool {
-        self.viz(x, y) & IN_SIGHT != 0
+    pub fn can_see_location(&self, x: i16, y: i16) -> bool {
+        self.vision_array(x, y) & IN_SIGHT != 0
     }
 
     /// C `templit(x, y)`.
-    pub fn templit(&self, x: i16, y: i16) -> bool {
-        self.viz(x, y) & TEMP_LIT != 0
+    pub fn temporarily_lit_at(&self, x: i16, y: i16) -> bool {
+        self.vision_array(x, y) & TEMP_LIT != 0
     }
 
     /// C `gv.viz_rmin[row]`, `gv.viz_rmax[row]`.
@@ -165,8 +165,8 @@ impl Vision {
 
     /// Whether something blocks sight at (`x`, `y`), for sanity checks.
     /// C: vision.c:get_viz_clear()
-    pub fn get_viz_clear(&self, x: i16, y: i16) -> bool {
-        crate::teleport::isok(x, y) && self.clear[y as usize][x as usize] == 0
+    pub fn clear_map(&self, x: i16, y: i16) -> bool {
+        crate::teleport::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
@@ -182,7 +182,7 @@ impl Vision {
 
     /// Returns the other table, cleared with each row's bounds inverted.
     /// C: vision.c:get_unused_cs()
-    fn get_unused_cs(&mut self) -> usize {
+    fn unused_could_see_table(&mut self) -> usize {
         let next = 1 - self.current;
         let t = &mut self.tables[next];
         t.rows = [[0; COLNO]; ROWNO];
@@ -350,22 +350,22 @@ impl Vision {
     pub fn clear_path(&self, col1: i32, row1: i32, col2: i32, row2: i32) -> bool {
         if col1 < col2 {
             if row1 > row2 {
-                self.q1_path(row1, col1, row2, col2)
+                self.quadrant1_path(row1, col1, row2, col2)
             } else {
-                self.q4_path(row1, col1, row2, col2)
+                self.quadrant4_path(row1, col1, row2, col2)
             }
         } else if row1 > row2 {
-            self.q2_path(row1, col1, row2, col2)
+            self.quadrant2_path(row1, col1, row2, col2)
         } else if row1 == row2 && col1 == col2 {
             true
         } else {
-            self.q3_path(row1, col1, row2, col2)
+            self.quadrant3_path(row1, col1, row2, col2)
         }
     }
 
     /// Bresenham's line toward the upper right (quadrant I).
     /// C: vision.c:_q1_path()
-    fn q1_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
+    fn quadrant1_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
         let (mut x, mut y) = (scol, srow);
         let (dx, dy) = (x2 - x, y - y2);
         let (dxs, dys) = (dx << 1, dy << 1);
@@ -401,7 +401,7 @@ impl Vision {
 
     /// Quadrant IV: toward the lower right.
     /// C: vision.c:_q4_path()
-    fn q4_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
+    fn quadrant4_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
         let (mut x, mut y) = (scol, srow);
         let (dx, dy) = (x2 - x, y2 - y);
         let (dxs, dys) = (dx << 1, dy << 1);
@@ -437,7 +437,7 @@ impl Vision {
 
     /// Quadrant II: toward the upper left.
     /// C: vision.c:_q2_path()
-    fn q2_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
+    fn quadrant2_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
         let (mut x, mut y) = (scol, srow);
         let (dx, dy) = (x - x2, y - y2);
         let (dxs, dys) = (dx << 1, dy << 1);
@@ -473,7 +473,7 @@ impl Vision {
 
     /// Quadrant III: toward the lower left.
     /// C: vision.c:_q3_path()
-    fn q3_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
+    fn quadrant3_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
         let (mut x, mut y) = (scol, srow);
         let (dx, dy) = (x - x2, y2 - y);
         let (dxs, dys) = (dx << 1, dy << 1);
@@ -576,20 +576,20 @@ impl ViewState<'_, '_> {
     fn path_right(&self, row: i32, col: i32) -> bool {
         if self.step < 0 {
             self.vision
-                .q1_path(self.start_row, self.start_col, row, col)
+                .quadrant1_path(self.start_row, self.start_col, row, col)
         } else {
             self.vision
-                .q4_path(self.start_row, self.start_col, row, col)
+                .quadrant4_path(self.start_row, self.start_col, row, col)
         }
     }
 
     fn path_left(&self, row: i32, col: i32) -> bool {
         if self.step < 0 {
             self.vision
-                .q2_path(self.start_row, self.start_col, row, col)
+                .quadrant2_path(self.start_row, self.start_col, row, col)
         } else {
             self.vision
-                .q3_path(self.start_row, self.start_col, row, col)
+                .quadrant3_path(self.start_row, self.start_col, row, col)
         }
     }
 
@@ -1035,7 +1035,7 @@ impl Game {
     /// C: vision.c:block_point()
     pub fn block_point(&mut self, x: i16, y: i16) {
         self.vision.fill_point(y as usize, x as usize);
-        if self.vision.viz(x, y) != 0 {
+        if self.vision.vision_array(x, y) != 0 {
             self.vision.full_recalc = true;
         }
     }
@@ -1044,13 +1044,13 @@ impl Game {
     /// C: vision.c:unblock_point()
     pub fn unblock_point(&mut self, x: i16, y: i16) {
         self.vision.dig_point(y as usize, x as usize);
-        if self.vision.viz(x, y) != 0 {
+        if self.vision.vision_array(x, y) != 0 {
             self.vision.full_recalc = true;
         }
     }
 
     /// C: vision.c:recalc_block_point()
-    pub fn recalc_block_point(&mut self, x: i16, y: i16) {
+    pub fn recalculate_block_point(&mut self, x: i16, y: i16) {
         if self.does_block(x, y) != 0 {
             self.block_point(x, y);
         } else {
@@ -1065,12 +1065,12 @@ impl Game {
     /// which is the angle itself.
     /// C: vision.c:vision_recalc()
     /// C: vision.c:new_angle()
-    pub fn vision_recalc(&mut self, control: i32) {
+    pub fn recalculate_vision(&mut self, control: i32) {
         self.vision.full_recalc = false;
         if self.making_level || !self.vision.initialized {
             return;
         }
-        let next = self.vision.get_unused_cs();
+        let next = self.vision.unused_could_see_table();
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         // C also sees nothing while swallowed, which nothing ported does to
         // the hero yet (Phase 8).
@@ -1107,7 +1107,7 @@ impl Game {
                 let lo_col = (ux - 1).max(1);
                 for row in uy - 1..=uy + 1 {
                     for col in lo_col..=ux + 1 {
-                        if !crate::teleport::isok(col, row) || !self.is_pool(col, row) {
+                        if !crate::teleport::is_on_map(col, row) || !self.is_pool(col, row) {
                             continue;
                         }
                         let t = &mut self.vision.tables[next];
@@ -1166,7 +1166,7 @@ impl Game {
                                 y: row as i16,
                             };
                             let oldseenv = self.level.seen_angles_at(pos);
-                            self.level_seenv_set(col as i16, row as i16, SVALL);
+                            self.set_level_seen_angles(col as i16, row as i16, SVALL);
                             if old_row_val & IN_SIGHT == 0 || oldseenv != SVALL {
                                 self.update_location(col as i16, row as i16);
                             }
@@ -1177,7 +1177,7 @@ impl Game {
                     }
                 } else {
                     self.vision.tables[next].rows[uy as usize][ux as usize] |= IN_SIGHT;
-                    self.level_seenv_set(ux, uy, SVALL);
+                    self.set_level_seen_angles(ux, uy, SVALL);
                     let t = &mut self.vision.tables[next];
                     t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
                     t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
@@ -1189,7 +1189,7 @@ impl Game {
                 let t = &mut self.vision.tables[next];
                 if nv == 0 {
                     t.rows[uy as usize][ux as usize] |= IN_SIGHT;
-                    self.level_seenv_set(ux, uy, SVALL);
+                    self.set_level_seen_angles(ux, uy, SVALL);
                     let t = &mut self.vision.tables[next];
                     t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
                     t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
@@ -1250,7 +1250,7 @@ impl Game {
                 };
                 if next_v & IN_SIGHT != 0 {
                     let oldseenv = self.level.seen_angles_at(pos);
-                    self.level_seenv_or(col, row as i16, sv);
+                    self.or_seen_angles(col, row as i16, sv);
                     if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
                         self.update_location(col, row as i16);
                     }
@@ -1278,7 +1278,7 @@ impl Game {
                     if seen {
                         self.vision.tables[next].rows[row][c] |= IN_SIGHT;
                         let oldseenv = self.level.seen_angles_at(pos);
-                        self.level_seenv_or(col, row as i16, sv);
+                        self.or_seen_angles(col, row as i16, sv);
                         if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
                             self.update_location(col, row as i16);
                         }
@@ -1329,7 +1329,7 @@ impl Game {
                     if room.lit {
                         self.vision.tables[next].rows[zy as usize][zx as usize] =
                             COULD_SEE | IN_SIGHT;
-                        self.level_seenv_set(zx, zy, SVALL);
+                        self.set_level_seen_angles(zx, zy, SVALL);
                     } else {
                         self.vision.tables[next].rows[zy as usize][zx as usize] = COULD_SEE;
                     }
@@ -1387,7 +1387,7 @@ impl Game {
             "do_clear_area:  illegal range {range}"
         );
         if self.vision.full_recalc {
-            self.vision_recalc(0);
+            self.recalculate_vision(0);
         }
         let base = circle_ptr(range);
         let max_y = (i32::from(srow) + range).min(ROWNO as i32 - 1);
@@ -1397,7 +1397,7 @@ impl Game {
             let min_x = (i32::from(scol) - offset).max(1);
             let max_x = (i32::from(scol) + offset).min(COLNO as i32 - 1);
             for x in min_x..=max_x {
-                if self.vision.couldsee(x as i16, y as i16) || override_vision {
+                if self.vision.could_see(x as i16, y as i16) || override_vision {
                     func(self, x as i16, y as i16);
                 }
             }
@@ -1406,7 +1406,7 @@ impl Game {
 
     /// How the hero perceives monster `mon`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
-    pub fn howmonseen(&self, mon: crate::game::MonsterId) -> u32 {
+    pub fn how_monster_seen(&self, mon: crate::game::MonsterId) -> u32 {
         let useemon = self.can_see_monster(mon);
         let xray = self.hero.xray_range;
         let xraydist = if xray < 0 { -1 } else { xray * xray };
@@ -1415,7 +1415,7 @@ impl Game {
         let normally = if m.worm_number != 0 {
             self.worm_known(mon)
         } else {
-            self.vision.cansee(m.x, m.y) && self.vision.couldsee(m.x, m.y)
+            self.vision.can_see_location(m.x, m.y) && self.vision.could_see(m.x, m.y)
         };
         if normally && self.mon_visible(mon) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
@@ -1441,11 +1441,11 @@ impl Game {
         how_seen
     }
 
-    fn level_seenv_set(&mut self, x: i16, y: i16, sv: u8) {
+    fn set_level_seen_angles(&mut self, x: i16, y: i16, sv: u8) {
         self.level.set_seen_angles(crate::level::Coord { x, y }, sv);
     }
 
-    fn level_seenv_or(&mut self, x: i16, y: i16, sv: u8) {
+    fn or_seen_angles(&mut self, x: i16, y: i16, sv: u8) {
         let pos = crate::level::Coord { x, y };
         let old = self.level.seen_angles_at(pos);
         self.level.set_seen_angles(pos, old | sv);

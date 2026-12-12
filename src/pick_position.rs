@@ -593,7 +593,7 @@ impl Game {
             .terrain;
         let start = if here == Terrain::Door {
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-            ((dx != 0 || dy != 0) && crate::teleport::isok(ux + dx, uy + dy))
+            ((dx != 0 || dy != 0) && crate::teleport::is_on_map(ux + dx, uy + dy))
                 .then_some((ux + dx, uy + dy))
         } else {
             Some((ux, uy))
@@ -613,7 +613,10 @@ impl Game {
             // set it marks does not depend on the order it visits spots.
             let mut stack = vec![(sx, sy)];
             while let Some((x, y)) = stack.pop() {
-                if !crate::teleport::isok(x, y) || map[x as usize][y as usize] || !matches(x, y) {
+                if !crate::teleport::is_on_map(x, y)
+                    || map[x as usize][y as usize]
+                    || !matches(x, y)
+                {
                     continue;
                 }
                 map[x as usize][y as usize] = true;
@@ -645,12 +648,13 @@ impl Game {
         gloc: usize,
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
-        if self.instance_flags.getloc_filter == GFILTER_VIEW && !self.vision.cansee(x, y) {
+        if self.instance_flags.getloc_filter == GFILTER_VIEW && !self.vision.can_see_location(x, y)
+        {
             return false;
         }
         if self.instance_flags.getloc_filter == GFILTER_AREA {
             let same = |x: i16, y: i16| {
-                crate::teleport::isok(x, y) && area.is_some_and(|a| a[x as usize][y as usize])
+                crate::teleport::is_on_map(x, y) && area.is_some_and(|a| a[x as usize][y as usize])
             };
             if !same(x, y)
                 && !same(x - 1, y)
@@ -668,7 +672,7 @@ impl Game {
             u32::MAX
         };
         let unexplored = |x: i16, y: i16| {
-            crate::teleport::isok(x, y)
+            crate::teleport::is_on_map(x, y)
                 && self.level.memory[crate::level::cell_index(x, y)].glyph
                     == crate::display::GLYPH_UNEXPLORED
                 && self.level.seen_angles_at(Coord { x, y }) == 0
@@ -785,7 +789,7 @@ impl Game {
                 ),
             );
             let win_map = self.windows.map;
-            self.window.curs(win_map, cx, cy);
+            self.window.set_cursor(win_map, cx, cy);
             self.flush_screen(false);
         }
     }
@@ -1000,9 +1004,9 @@ impl Game {
         self.position_picker.x = cx;
         self.position_picker.y = cy;
         // C: CLIPPING
-        self.window.cliparound(cx, cy);
+        self.window.clip_around(cx, cy);
         let win_map = self.windows.map;
-        self.window.curs(win_map, cx, cy);
+        self.window.set_cursor(win_map, cx, cy);
         self.flush_screen(false);
         let run_key = self
             .key_bindings
@@ -1013,7 +1017,7 @@ impl Game {
         loop {
             if show_goal_msg {
                 self.print_message(&format!("Move cursor to {goal}:"));
-                self.window.curs(win_map, cx, cy);
+                self.window.set_cursor(win_map, cx, cy);
                 self.flush_screen(false);
                 show_goal_msg = false;
             } else if self.instance_flags.autodescribe && !msg_given {
@@ -1051,9 +1055,9 @@ impl Game {
                 let (dx, dy) = if self.instance_flags.getloc_moveskip {
                     let glyph = self.glyph_at(cx, cy);
                     let (mut dx, mut dy) = (sdx, sdy);
-                    while crate::teleport::isok(cx + dx, cy + dy)
+                    while crate::teleport::is_on_map(cx + dx, cy + dy)
                         && glyph == self.glyph_at(cx + dx, cy + dy)
-                        && crate::teleport::isok(cx + dx + sdx, cy + dy + sdy)
+                        && crate::teleport::is_on_map(cx + dx + sdx, cy + dy + sdy)
                         && glyph == self.glyph_at(cx + dx + sdx, cy + dy + sdy)
                     {
                         dx += sdx;
@@ -1070,12 +1074,12 @@ impl Game {
                     self.position_help(force, goal);
                 }
                 self.position_refresh();
-                self.window.curs(win_map, cx, cy);
+                self.window.set_cursor(win_map, cx, cy);
                 show_goal_msg = true;
             } else if c == keys::SHOWVALID {
                 if self.position_picker.highlight_valid_positions.is_some() {
                     self.toggle_position_highlight();
-                    self.window.curs(win_map, cx, cy);
+                    self.window.set_cursor(win_map, cx, cy);
                 }
                 show_goal_msg = true;
             } else if c == keys::AUTODESC {
@@ -1210,8 +1214,8 @@ impl Game {
             // C: nxtc
             self.position_picker.x = cx;
             self.position_picker.y = cy;
-            self.window.cliparound(cx, cy);
-            self.window.curs(win_map, cx, cy);
+            self.window.clip_around(cx, cy);
+            self.window.set_cursor(win_map, cx, cy);
             self.flush_screen(false);
         }
         if msg_given {

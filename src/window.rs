@@ -207,7 +207,7 @@ pub trait WindowPort {
     fn clear_window(&mut self, id: WindowId);
 
     /// Equivalent to `win_curs`.
-    fn curs(&mut self, id: WindowId, x: i16, y: i16);
+    fn set_cursor(&mut self, id: WindowId, x: i16, y: i16);
 
     /// Equivalent to `win_print_glyph`: draws `glyph`, shown as `ttychar`
     /// on a terminal, at (`x`, `y`) of map window `id`.
@@ -248,7 +248,7 @@ pub trait WindowPort {
     fn ctrl_window(&mut self, id: WindowId);
 
     /// Equivalent to `win_cliparound`: keep (`x`, `y`) in view.
-    fn cliparound(&mut self, x: i16, y: i16);
+    fn clip_around(&mut self, x: i16, y: i16);
 
     /// Equivalent to `win_status_update`. `value` is the field's text (for
     /// the conditions, their mask in hex), `None` for a reset or flush.
@@ -262,7 +262,7 @@ pub trait WindowPort {
     );
 
     /// Equivalent to `win_putmsghistory`.
-    fn putmsghistory(&mut self, text: &str, restoring: bool);
+    fn put_message_history(&mut self, text: &str, restoring: bool);
 
     /// Equivalent to `win_message_menu`: shows the only choice `let_` of
     /// a menu as a message, and returns it if picked, else 0.
@@ -275,18 +275,18 @@ pub trait WindowPort {
     fn wait_synch(&mut self);
 
     /// Equivalent to `win_getmsghistory`: the next saved message, if any.
-    fn getmsghistory(&mut self, init: bool) -> Option<String>;
+    fn get_message_history(&mut self, init: bool) -> Option<String>;
 
     /// Equivalent to `win_init_nhwindows`.
-    fn init_nhwindows(&mut self);
+    fn init_window_port(&mut self);
 
     /// Equivalent to `win_get_nh_event`: lets the port handle pending
     /// events.
-    fn get_nh_event(&mut self);
+    fn get_event(&mut self);
 
     /// Equivalent to `win_nh_poskey`: the next key, waiting for it. A port
     /// whose input ends finishes the run itself (ADR 0011).
-    fn nh_poskey(&mut self) -> u8;
+    fn poll_key(&mut self) -> u8;
 
     /// Equivalent to `win_player_selection`: the hero's role, race, gender
     /// and alignment are already settled by the options here.
@@ -309,11 +309,11 @@ pub trait WindowPort {
 
     /// Equivalent to `win_getlin`: asks `query` for a line of text.
     /// ESC answers "\x1b".
-    fn getlin(&mut self, query: &str) -> Result<String, InputEnded>;
+    fn get_line(&mut self, query: &str) -> Result<String, InputEnded>;
 
     /// Equivalent to `win_get_ext_cmd`: the name of an extended command,
     /// or `None`.
-    fn get_ext_cmd(&mut self) -> Result<Option<String>, InputEnded>;
+    fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded>;
 }
 
 /// A window port that records output and supplies scripted input. Its
@@ -501,7 +501,7 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::Clear { id });
     }
 
-    fn curs(&mut self, id: WindowId, x: i16, y: i16) {
+    fn set_cursor(&mut self, id: WindowId, x: i16, y: i16) {
         self.record(WindowEvent::Curs { id, x, y });
     }
 
@@ -585,7 +585,7 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::Ctrl { id });
     }
 
-    fn cliparound(&mut self, x: i16, y: i16) {
+    fn clip_around(&mut self, x: i16, y: i16) {
         self.record(WindowEvent::Cliparound { x, y });
     }
 
@@ -606,7 +606,7 @@ impl WindowPort for HeadlessWindowPort {
         });
     }
 
-    fn putmsghistory(&mut self, text: &str, restoring: bool) {
+    fn put_message_history(&mut self, text: &str, restoring: bool) {
         self.record(WindowEvent::PutMsgHistory {
             text: text.to_owned(),
             restoring,
@@ -628,12 +628,12 @@ impl WindowPort for HeadlessWindowPort {
     }
 
     /// The shim keeps no history, as this port does not.
-    fn getmsghistory(&mut self, init: bool) -> Option<String> {
+    fn get_message_history(&mut self, init: bool) -> Option<String> {
         self.record(WindowEvent::GetMsgHistory { init });
         None
     }
 
-    fn init_nhwindows(&mut self) {
+    fn init_window_port(&mut self) {
         self.record(WindowEvent::InitNhWindows);
     }
 
@@ -641,13 +641,13 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::PlayerSelection);
     }
 
-    fn get_nh_event(&mut self) {
+    fn get_event(&mut self) {
         self.record(WindowEvent::GetNhEvent);
     }
 
     /// The next queued key; running out is a bug in the caller's script
     /// (ADR 0011).
-    fn nh_poskey(&mut self) -> u8 {
+    fn poll_key(&mut self) -> u8 {
         let value = self
             .next_key()
             .expect("the headless window port ran out of input");
@@ -698,7 +698,7 @@ impl WindowPort for HeadlessWindowPort {
 
     /// Like the shim oracle's, answers with an empty line unless prompts
     /// are scripted.
-    fn getlin(&mut self, query: &str) -> Result<String, InputEnded> {
+    fn get_line(&mut self, query: &str) -> Result<String, InputEnded> {
         if !self.scripted_prompts {
             self.record(WindowEvent::Getlin { prompt: None });
             return Ok(String::new());
@@ -712,7 +712,7 @@ impl WindowPort for HeadlessWindowPort {
 
     /// Like the shim oracle's, names no command unless prompts are
     /// scripted.
-    fn get_ext_cmd(&mut self) -> Result<Option<String>, InputEnded> {
+    fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded> {
         let name = if self.scripted_prompts {
             Some(self.prompt_line()?)
         } else {

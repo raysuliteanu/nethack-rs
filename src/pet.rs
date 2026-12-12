@@ -209,8 +209,10 @@ impl Game {
     pub fn move_monster_next_to(&mut self, mtmp: MonsterId) {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let data = self.monsters.get(mtmp).species;
-        match self.enexto(ux, uy, data) {
-            Some(mm) if crate::teleport::isok(mm.x, mm.y) => self.rloc_to(mtmp, mm.x, mm.y),
+        match self.nearby_position(ux, uy, data) {
+            Some(mm) if crate::teleport::is_on_map(mm.x, mm.y) => {
+                self.relocate_monster_to(mtmp, mm.x, mm.y)
+            }
             _ => panic!("deal_with_overcrowding() is not ported yet"),
         }
     }

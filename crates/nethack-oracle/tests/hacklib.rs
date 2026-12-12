@@ -62,14 +62,18 @@ fn character_functions_match_c_for_every_byte() {
         unsafe {
             assert_eq!(c::digit(ch) != 0, h::digit(byte), "digit({byte})");
             assert_eq!(c::letter(ch) != 0, h::letter(byte), "letter({byte})");
-            assert_eq!(c::highc(ch) as u8, h::highc(byte), "highc({byte})");
-            assert_eq!(c::lowc(ch) as u8, h::lowc(byte), "lowc({byte})");
-            assert_eq!(read(c::visctrl(ch)), h::visctrl(byte), "visctrl({byte})");
+            assert_eq!(c::highc(ch) as u8, h::upper_char(byte), "highc({byte})");
+            assert_eq!(c::lowc(ch) as u8, h::lower_char(byte), "lowc({byte})");
+            assert_eq!(
+                read(c::visctrl(ch)),
+                h::visible_char(byte),
+                "visctrl({byte})"
+            );
             for other in 0..=u8::MAX {
                 let c_result = c::chrcasecpy(c_int::from(ch), c_int::from(other as c_char));
                 assert_eq!(
                     c_result as u8,
-                    h::chrcasecpy(byte, other),
+                    h::copy_char_case(byte, other),
                     "chrcasecpy({byte}, {other})"
                 );
             }
@@ -91,31 +95,31 @@ proptest! {
     fn string_transforms_match_c(s in text()) {
         claim();
         let mut rust = s.clone();
-        h::lcase(&mut rust);
+        h::lowercase(&mut rust);
         prop_assert_eq!(in_place(&s, c::lcase), rust);
         let mut rust = s.clone();
-        h::ucase(&mut rust);
+        h::uppercase(&mut rust);
         prop_assert_eq!(in_place(&s, c::ucase), rust);
         let mut rust = s.clone();
         h::upstart(&mut rust);
         prop_assert_eq!(in_place(&s, c::upstart), rust);
         let mut rust = s.clone();
-        h::upwords(&mut rust);
+        h::capitalize_words(&mut rust);
         prop_assert_eq!(in_place(&s, c::upwords), rust);
-        prop_assert_eq!(in_place(&s, c::mungspaces), h::mungspaces(&s));
-        prop_assert_eq!(in_place(&s, c::trimspaces), h::trimspaces(&s).to_vec());
+        prop_assert_eq!(in_place(&s, c::mungspaces), h::collapse_spaces(&s));
+        prop_assert_eq!(in_place(&s, c::trimspaces), h::trim_spaces(&s).to_vec());
         prop_assert_eq!(in_place(&s, c::strip_newline), h::strip_newline(&s).to_vec());
-        prop_assert_eq!(in_place(&s, c::stripdigits), h::stripdigits(&s));
-        prop_assert_eq!(in_place(&s, c::tabexpand), h::tabexpand(&s));
+        prop_assert_eq!(in_place(&s, c::stripdigits), h::strip_digits(&s));
+        prop_assert_eq!(in_place(&s, c::tabexpand), h::expand_tabs(&s));
 
         let cs = cstr(&s);
         let mut out = buf(&s);
         // SAFETY: C reads NUL-terminated strings and writes into `out`,
         // which is big enough; its static buffers hold short results.
         unsafe {
-            prop_assert_eq!(read(c::xcrypt(cs.as_ptr(), out.as_mut_ptr())), h::xcrypt(&s));
-            prop_assert_eq!(c::onlyspace(cs.as_ptr()) != 0, h::onlyspace(&s));
-            prop_assert_eq!(c::str_lines_maxlen(cs.as_ptr()), h::str_lines_maxlen(&s));
+            prop_assert_eq!(read(c::xcrypt(cs.as_ptr(), out.as_mut_ptr())), h::xor_crypt_bytes(&s));
+            prop_assert_eq!(c::onlyspace(cs.as_ptr()) != 0, h::only_spaces(&s));
+            prop_assert_eq!(c::str_lines_maxlen(cs.as_ptr()), h::longest_line_length(&s));
             prop_assert_eq!(read(c::ing_suffix(cs.as_ptr())), h::ing_suffix(&s));
             // C reads before the buffer for an empty name (UB-006).
             if !s.is_empty() {
@@ -130,20 +134,20 @@ proptest! {
         let (ca, cb) = (cstr(&a), cstr(&b));
         // SAFETY: C only reads these NUL-terminated strings.
         unsafe {
-            prop_assert_eq!(c::strncmpi(ca.as_ptr(), cb.as_ptr(), n), h::strncmpi(&a, &b, n));
+            prop_assert_eq!(c::strncmpi(ca.as_ptr(), cb.as_ptr(), n), h::compare_ignore_case_n(&a, &b, n));
             prop_assert_eq!(c::case_insensitive_comp(ca.as_ptr(), cb.as_ptr()), h::case_insensitive_comp(&a, &b));
             prop_assert_eq!(c::str_start_is(ca.as_ptr(), cb.as_ptr(), blind.into()) != 0, h::str_start_is(&a, &b, blind));
             prop_assert_eq!(c::str_end_is(ca.as_ptr(), cb.as_ptr()) != 0, h::str_end_is(&a, &b));
             let found = c::strstri(ca.as_ptr(), cb.as_ptr());
             let c_found = (!found.is_null()).then(|| found.offset_from(ca.as_ptr()) as usize);
-            prop_assert_eq!(c_found, h::strstri(&a, &b));
+            prop_assert_eq!(c_found, h::find_substring_ignore_case(&a, &b));
             let ignore = cstr(b" \t-");
             prop_assert_eq!(
                 c::fuzzymatch(ca.as_ptr(), cb.as_ptr(), ignore.as_ptr(), blind.into()) != 0,
-                h::fuzzymatch(&a, &b, b" \t-", blind)
+                h::fuzzy_match(&a, &b, b" \t-", blind)
             );
-            prop_assert_eq!(c::pmatch(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pmatch(&b, &a));
-            prop_assert_eq!(c::pmatchi(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pmatchi(&b, &a));
+            prop_assert_eq!(c::pmatch(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pattern_match(&b, &a));
+            prop_assert_eq!(c::pmatchi(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pattern_match_ignore_case(&b, &a));
         }
     }
 
@@ -156,21 +160,21 @@ proptest! {
         unsafe {
             let mut b = buf(&s);
             let count = c::strNsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr(), n);
-            prop_assert_eq!((read(b.as_ptr()), count), h::str_n_subst(&s, &orig, &repl, n));
+            prop_assert_eq!((read(b.as_ptr()), count), h::substitute_n(&s, &orig, &repl, n));
             let mut b = buf(&s);
-            prop_assert_eq!(read(c::strsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr())), h::strsubst(&s, &orig, &repl));
+            prop_assert_eq!(read(c::strsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr())), h::substitute(&s, &orig, &repl));
             let mut out = buf(&s);
-            prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::stripchars(&orig, &s));
+            prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::strip_chars(&orig, &s));
             let mut out = buf(&s);
             c::copynchars(out.as_mut_ptr(), cs.as_ptr(), n * 7);
-            prop_assert_eq!(read(out.as_ptr()), h::copynchars(&s, n * 7));
+            prop_assert_eq!(read(out.as_ptr()), h::copy_n_chars(&s, n * 7));
             let found = c::findword(cs.as_ptr(), corig.as_ptr(), orig.len() as c_int, blind.into());
             let c_found = (!found.is_null()).then(|| found.offset_from(cs.as_ptr()) as usize);
-            prop_assert_eq!(c_found, h::findword(&s, &orig, blind));
+            prop_assert_eq!(c_found, h::find_word(&s, &orig, blind));
             let mut b = buf(&s);
             c::strkitten(b.as_mut_ptr(), b'!' as c_char);
             let mut rust = s.clone();
-            h::strkitten(&mut rust, b'!');
+            h::append_char(&mut rust, b'!');
             prop_assert_eq!(read(b.as_ptr()), rust);
         }
     }
@@ -185,20 +189,20 @@ proptest! {
         n in 0..4_i32,
     ) {
         claim();
-        prop_assert_eq!(in_place(&s, c::tabexpand), h::tabexpand(&s));
-        prop_assert_eq!(in_place(&s, c::mungspaces), h::mungspaces(&s));
+        prop_assert_eq!(in_place(&s, c::tabexpand), h::expand_tabs(&s));
+        prop_assert_eq!(in_place(&s, c::mungspaces), h::collapse_spaces(&s));
         let (cs, corig, crepl) = (cstr(&s), cstr(&orig), cstr(&repl));
         // SAFETY: C bounds these copies to BUFSZ, and the buffers are
         // larger than that.
         unsafe {
             let mut out = buf(&s);
-            prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::stripchars(&orig, &s));
+            prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::strip_chars(&orig, &s));
             // With an empty `orig`, C can write its terminator one byte
             // past its work buffer (UB-007).
             if !orig.is_empty() {
                 let mut b = buf(&s);
                 let count = c::strNsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr(), n);
-                prop_assert_eq!((read(b.as_ptr()), count), h::str_n_subst(&s, &orig, &repl, n));
+                prop_assert_eq!((read(b.as_ptr()), count), h::substitute_n(&s, &orig, &repl, n));
             }
         }
     }
@@ -214,7 +218,7 @@ proptest! {
         // character before it, which C reads when it starts empty.
         unsafe { c::strcasecpy(b.as_mut_ptr().add(prefix.len()), csrc.as_ptr()) };
         let mut rust = whole.clone();
-        h::strcasecpy(&mut rust, prefix.len(), &src);
+        h::copy_case(&mut rust, prefix.len(), &src);
         prop_assert_eq!(read(b.as_ptr()), rust);
     }
 
@@ -224,22 +228,22 @@ proptest! {
         let [x0, y0, x1, y1] = xs;
         // SAFETY: these C functions only read their arguments.
         unsafe {
-            prop_assert_eq!(c::sgn(n), h::sgn(n));
-            prop_assert_eq!(read(c::sitoa(n)), h::sitoa(n).into_bytes());
-            prop_assert_eq!(read(c::ordin(small)), h::ordin(small).as_bytes().to_vec());
-            prop_assert_eq!(c::isqrt(small * small + small), h::isqrt(small * small + small));
-            prop_assert_eq!(c::swapbits(n, a, b), h::swapbits(n, a, b));
-            prop_assert_eq!(c::distmin(x0, y0, x1, y1), h::distmin(x0, y0, x1, y1));
-            prop_assert_eq!(c::dist2(x0, y0, x1, y1), h::dist2(x0, y0, x1, y1));
-            prop_assert_eq!(c::online2(x0, y0, x1, y1) != 0, h::online2(x0, y0, x1, y1));
+            prop_assert_eq!(c::sgn(n), h::sign_of(n));
+            prop_assert_eq!(read(c::sitoa(n)), h::signed_to_string(n).into_bytes());
+            prop_assert_eq!(read(c::ordin(small)), h::ordinal_suffix(small).as_bytes().to_vec());
+            prop_assert_eq!(c::isqrt(small * small + small), h::integer_sqrt(small * small + small));
+            prop_assert_eq!(c::swapbits(n, a, b), h::swap_bits(n, a, b));
+            prop_assert_eq!(c::distmin(x0, y0, x1, y1), h::chebyshev_distance(x0, y0, x1, y1));
+            prop_assert_eq!(c::dist2(x0, y0, x1, y1), h::distance_squared(x0, y0, x1, y1));
+            prop_assert_eq!(c::online2(x0, y0, x1, y1) != 0, h::in_line_with(x0, y0, x1, y1));
             let mut out = [0_u8; 8];
             let encoded = c::unicodeval_to_utf8str(n, out.as_mut_ptr(), out.len());
             let c_utf8 = (encoded != 0).then(|| read(out.as_ptr().cast()));
-            prop_assert_eq!(c_utf8, as_c_string(h::unicodeval_to_utf8str(n)));
+            prop_assert_eq!(c_utf8, as_c_string(h::unicode_to_utf8(n)));
             let mut out = [0_u8; 8];
             let encoded = c::unicodeval_to_utf8str(small * 1200, out.as_mut_ptr(), out.len());
             let c_utf8 = (encoded != 0).then(|| read(out.as_ptr().cast()));
-            prop_assert_eq!(c_utf8, as_c_string(h::unicodeval_to_utf8str(small * 1200)));
+            prop_assert_eq!(c_utf8, as_c_string(h::unicode_to_utf8(small * 1200)));
         }
     }
 }
@@ -257,7 +261,7 @@ fn data_models_match_c() {
     for retidx in 0..2 {
         // SAFETY: these C functions return static strings.
         unsafe {
-            assert_eq!(read(c::datamodel(retidx)), h::datamodel(retidx).as_bytes());
+            assert_eq!(read(c::datamodel(retidx)), h::data_model(retidx).as_bytes());
             for [s, i, l, ll, p] in models {
                 assert_eq!(
                     read(c::what_datamodel_is_this(retidx, s, i, l, ll, p)),

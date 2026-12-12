@@ -186,7 +186,7 @@ impl Game {
             self.terrain_at(x, y) != Terrain::Throne,
             "paying taxes is Phase 9.1"
         );
-        self.dropx(gold);
+        self.drop_carried(gold);
         // C: g_at()
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
         let here = self.objects.next_here_chain(head);
@@ -1298,11 +1298,11 @@ impl Game {
             }
             if highdrop {
                 self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
-                self.hitfloor(otmp, true);
+                self.hit_floor(otmp, true);
                 continue;
             }
             if altarizing {
-                self.doaltarobj(otmp);
+                self.altar_object(otmp);
             } else if !terse {
                 let name = self.full_object_name_capitalized(otmp);
                 let drop = self.object_tense(otmp, "drop");
@@ -1314,7 +1314,7 @@ impl Game {
                 self.instance_flags.last_msg = PLNMSG_OBJNAM_ONLY;
             }
             self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
-            self.dropz(otmp, false);
+            self.drop_free(otmp, false);
             if self.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
                 terse = false;
             }

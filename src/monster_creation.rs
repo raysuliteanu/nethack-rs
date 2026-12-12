@@ -893,7 +893,7 @@ impl Game {
         let coaligned = self.hero.alignment.kind == alignment;
         if let Some(m) = self.m_at(x, y) {
             // Insurance.
-            self.rloc(m);
+            self.relocate_monster(m);
         }
         let roamer = self.make_monster(ptr, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
         let m = self.monsters.get_mut(roamer);
@@ -1974,7 +1974,7 @@ impl Game {
             if self.peace_minded(&ptr) {
                 continue;
             }
-            if let Some(cc) = self.enexto_gpflags(mx, my, data, mmflags) {
+            if let Some(cc) = self.nearby_position_with_flags(mx, my, data, mmflags) {
                 mx = cc.x;
                 my = cc.y;
                 if let Some(new) = self.make_monster(Some(data), mx, my, mmflags | MM_NOGRP) {
@@ -2202,7 +2202,7 @@ impl Game {
             self.free_object_tree(content);
         }
         if self.objects.get(obj).timer_count != 0 {
-            self.obj_stop_timers(obj);
+            self.object_stop_timers(obj);
         }
         self.delete_object(obj, None);
     }
@@ -2339,7 +2339,7 @@ impl Game {
         loop {
             nx = self.rng.rn1(crate::level::COLNO as i32 - 3, 2) as i16;
             ny = self.rng.rn2(crate::level::ROWNO as i32) as i16;
-            let good = self.goodpos(nx, ny, mon, gpflags);
+            let good = self.good_position(nx, ny, mon, gpflags);
             tryct += 1;
             if good {
                 return Some(crate::level::Coord { x: nx, y: ny });
@@ -2358,7 +2358,7 @@ impl Game {
                 for dy in 0..crate::level::ROWNO as i32 {
                     let x = ((dx + xofs) % (crate::level::COLNO as i32 - 1)) + 1;
                     let y = ((dy + yofs) % (crate::level::ROWNO as i32 - 1)) + 1;
-                    if self.goodpos(x as i16, y as i16, mon, gpflags) {
+                    if self.good_position(x as i16, y as i16, mon, gpflags) {
                         return Some(crate::level::Coord {
                             x: x as i16,
                             y: y as i16,
@@ -2375,7 +2375,7 @@ impl Game {
                         break;
                     }
                 }
-                if self.goodpos(nx, ny, mon, gpflags) {
+                if self.good_position(nx, ny, mon, gpflags) {
                     return Some(crate::level::Coord { x: nx, y: ny });
                 }
             }
@@ -2428,10 +2428,14 @@ impl Game {
             y = cc.y;
         } else if byyou && !self.making_level {
             let pm = ptr.unwrap_or(0);
-            let cc = match self.enexto_core(self.hero.position.x, self.hero.position.y, pm, gpflags)
-            {
+            let cc = match self.nearby_position_core(
+                self.hero.position.x,
+                self.hero.position.y,
+                pm,
+                gpflags,
+            ) {
                 Some(cc) => cc,
-                None => self.enexto_core(
+                None => self.nearby_position_core(
                     self.hero.position.x,
                     self.hero.position.y,
                     pm,
@@ -2441,14 +2445,14 @@ impl Game {
             x = cc.x;
             y = cc.y;
         }
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             return None;
         }
         if self.m_at(x, y).is_some() {
             if mmflags & MM_ADJACENTOK == 0 {
                 return None;
             }
-            let cc = self.enexto_core(x, y, ptr.unwrap_or(0), gpflags)?;
+            let cc = self.nearby_position_core(x, y, ptr.unwrap_or(0), gpflags)?;
             x = cc.x;
             y = cc.y;
         }
@@ -2475,7 +2479,7 @@ impl Game {
                         && ((tryct == 1
                             && pm.throws_rocks()
                             && self.topology.in_sokoban(self.hero.level))
-                            || !self.goodpos(x, y, Some(&fakemon), gpflags));
+                            || !self.good_position(x, y, Some(&fakemon), gpflags));
                     if !retry {
                         break;
                     }
@@ -2643,10 +2647,10 @@ impl Game {
         self.mon_mut(mon).shapeshifter_species = NON_PM;
         // C also checks the hero's Protection_from_shape_changers; the
         // hero's intrinsics are not ported yet, so the hero has none.
-        let mcham = crate::shapechange::pm_to_cham(mndx);
+        let mcham = crate::shapechange::shapeshifter_of(mndx);
         if mcham != NON_PM {
             self.mon_mut(mon).shapeshifter_species = mcham;
-            if mndx != PM_VLAD_THE_IMPALER && self.newcham(mon, None) {
+            if mndx != PM_VLAD_THE_IMPALER && self.new_shape(mon, None) {
                 allow_minvent = false;
             }
         } else if mndx == PM_WIZARD_OF_YENDOR {
@@ -2682,7 +2686,7 @@ impl Game {
         } else if byyou {
             let (mx, my) = (self.mon(mon).x, self.mon(mon).y);
             self.update_location(mx, my);
-            self.set_apparxy(mon);
+            self.set_believed_hero_position(mon);
         }
         if pm.is_demon_prince() && pm.sound == MS_BRIBE {
             let m = self.mon_mut(mon);
@@ -2692,7 +2696,7 @@ impl Game {
             m.deserves_retaliation = false;
         }
         if mndx == PM_LONG_WORM {
-            let wormno = self.get_wormno();
+            let wormno = self.get_worm_number();
             self.mon_mut(mon).worm_number = wormno;
             if wormno != 0 {
                 let segs = if mmflags & MM_NOTAIL == 0 {
@@ -2700,8 +2704,8 @@ impl Game {
                 } else {
                     0
                 };
-                self.initworm(mon, segs);
-                if self.count_wsegs(mon) != 0 {
+                self.init_worm(mon, segs);
+                if self.count_worm_segments(mon) != 0 {
                     self.place_worm_tail_randomly(mon, x, y);
                 }
             }
@@ -2758,7 +2762,7 @@ impl Game {
                 self.give_monster_weapons(mon);
             }
             self.give_monster_inventory(mon);
-            self.m_dowear(mon, true);
+            self.monster_wear(mon, true);
             if self.rng.rn2(100) == 0
                 && pm.is_domestic()
                 && self.can_saddle(mon)
@@ -2911,7 +2915,7 @@ impl Game {
         let o = self.objects.get_mut(saddle);
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
-        self.update_mon_extrinsics(mon, saddle, true);
+        self.update_monster_extrinsics(mon, saddle, true);
     }
 
     /// The hero learns everything about object `obj`.

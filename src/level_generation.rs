@@ -358,7 +358,7 @@ impl Game {
             Some(RoomKind::Beehive)
         } else if u_depth > 11 && self.rng.rn2(6) == 0 {
             Some(RoomKind::Morgue)
-        } else if u_depth > 12 && self.rng.rn2(8) == 0 && self.antholemon().is_some() {
+        } else if u_depth > 12 && self.rng.rn2(8) == 0 && self.anthole_monster().is_some() {
             Some(RoomKind::Anthole)
         } else if u_depth > 14 && self.rng.rn2(4) == 0 && !gone(self, PM_SOLDIER) {
             Some(RoomKind::Barracks)
@@ -370,7 +370,7 @@ impl Game {
             None
         };
         if let Some(kind) = kind {
-            self.do_mkroom(kind);
+            self.make_special_room_of_kind(kind);
         }
     }
 
@@ -673,7 +673,7 @@ impl Game {
     /// C: mkmaze.c:mkportal()
     pub fn make_portal(&mut self, x: i16, y: i16, dest: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
-        if let Some(index) = self.maketrap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
+        if let Some(index) = self.make_trap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = dest;
         }
     }
@@ -811,7 +811,7 @@ impl Game {
                 && !self.level.occupied(pos)
             {
                 // Always put a web with a spider.
-                self.maketrap(pos, WEB);
+                self.make_trap(pos, WEB);
             }
         }
         // Traps and mimics.
@@ -822,7 +822,7 @@ impl Game {
             if trycnt >= 1000 {
                 break;
             }
-            self.mktrap(0, crate::trap::MKTRAP_NOFLAGS, Some(croom), None);
+            self.make_random_trap(0, crate::trap::MKTRAP_NOFLAGS, Some(croom), None);
         }
         if self.rng.rn2(3) == 0 {
             let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
@@ -1159,7 +1159,7 @@ impl Game {
     pub fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
         use crate::level::Terrain;
         assert!(
-            x != 0 && crate::teleport::isok(x, y),
+            x != 0 && crate::teleport::is_on_map(x, y),
             "mkstairs: bogus stair attempt at <{x},{y}>"
         );
         if force {

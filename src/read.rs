@@ -527,7 +527,7 @@ impl Game {
                 let pm = RED_MONS[o_id as usize % RED_MONS.len()];
                 let name = self.monster_types[pm as usize].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
-                crate::util::upwords(&mut name);
+                crate::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
                 self.print_message(&format!(
                     "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
@@ -892,7 +892,7 @@ impl Game {
     fn forget(&mut self, all_spells: bool) {
         assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
         if all_spells {
-            self.losespells();
+            self.lose_spells();
         }
         let n = self.rng.rnd(if all_spells { 5 } else { 3 });
         self.drain_weapon_skill(n);
@@ -978,7 +978,7 @@ impl Game {
             if i < 3 && resisted {
                 continue;
             }
-            if !self.obj_resists(o, 0, 90) {
+            if !self.object_resists(o, 0, 90) {
                 doomed = Some((i, o));
                 break;
             }
@@ -1149,7 +1149,12 @@ impl Game {
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
-                } else if crate::util::strncmpi(self.player_name.as_bytes(), b"Maud", 4) == 0 {
+                } else if crate::util::compare_ignore_case_n(
+                    self.player_name.as_bytes(),
+                    b"Maud",
+                    4,
+                ) == 0
+                {
                     self.print_message(
                         "As your mind turns inward on itself, you forget everything else.",
                     );
@@ -1358,7 +1363,7 @@ impl Game {
             let o = self.objects.get(obj);
             let (delta, known) = (o.special - oldspe, o.known);
             if delta != 0 {
-                self.adj_abon(obj, delta);
+                self.adjust_attribute_bonus(obj, delta);
             }
             self.loop_state.effect_known = known;
         }
@@ -1398,7 +1403,7 @@ impl Game {
                 self.print_message(&format!("{name}."));
                 if self.objects.get(obj).special >= -6 {
                     self.objects.get_mut(obj).special -= 1;
-                    self.adj_abon(obj, -1);
+                    self.adjust_attribute_bonus(obj, -1);
                 }
                 let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.rn1(10, 10));
                 self.make_stunned(n, true);
@@ -1839,7 +1844,7 @@ impl Game {
             }
         });
         if !blind {
-            self.vision_recalc(2);
+            self.recalculate_vision(2);
         }
         self.vision.full_recalc = true;
     }
@@ -1950,7 +1955,7 @@ impl Game {
         if !scursed {
             for x in ux - 1..=ux + 1 {
                 for y in uy - 1..=uy + 1 {
-                    if !crate::teleport::isok(x, y) || (x, y) == (ux, uy) {
+                    if !crate::teleport::is_on_map(x, y) || (x, y) == (ux, uy) {
                         continue;
                     }
                     let typ = self.terrain_at(x, y);
@@ -1989,7 +1994,7 @@ impl Game {
 
     /// Falling `obj` lands at (`x`, `y`).
     fn land_falling_rock(&mut self, obj: ObjectId, x: i16, y: i16) {
-        if !self.flooreffects(obj, x, y) {
+        if !self.floor_effects(obj, x, y) {
             self.place_object(obj, x, y);
             self.stack_object(obj);
             self.update_location(x, y);
@@ -2187,7 +2192,7 @@ impl Game {
     /// Whether gas can be at (`x`, `y`).
     /// C: read.c:valid_cloud_pos()
     pub fn valid_cloud_pos(&self, x: i16, y: i16) -> bool {
-        crate::teleport::isok(x, y) && {
+        crate::teleport::is_on_map(x, y) && {
             // C: ACCESSIBLE(), which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
         }
@@ -2196,7 +2201,9 @@ impl Game {
     /// Whether a stinking cloud can be put at (`x`, `y`).
     /// C: read.c:can_center_cloud()
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
-        self.valid_cloud_pos(x, y) && self.vision.cansee(x, y) && self.distance_to_hero(x, y) < 32
+        self.valid_cloud_pos(x, y)
+            && self.vision.can_see_location(x, y)
+            && self.distance_to_hero(x, y) < 32
     }
 
     /// Marks where a stinking cloud can be put, or stops marking it.

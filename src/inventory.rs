@@ -385,7 +385,7 @@ impl Game {
                             .expect("just made")
                             .as_bytes()
                     };
-                    let d = crate::util::strcmpi(name(a), name(b));
+                    let d = crate::util::compare_ignore_case(name(a), name(b));
                     if d != 0 {
                         return d;
                     }
@@ -807,7 +807,7 @@ impl Game {
     /// The `$` command: the hero's gold.
     /// C: invent.c:doprgold()
     pub fn print_gold_command(&mut self) -> i32 {
-        let umoney = self.money_cnt();
+        let umoney = self.money_count();
         let hmoney = self.hidden_gold(false);
         if self.flags.verbose {
             let mut buf = if umoney == 0 {
@@ -1594,7 +1594,7 @@ impl Game {
                 || df == "iron bars"
                 || df == "ice"
                 || df.starts_with("frozen ")
-                || p.is_some_and(|p| crate::util::strcmpi(p.as_bytes(), b" ice") == 0));
+                || p.is_some_and(|p| crate::util::compare_ignore_case(p.as_bytes(), b" ice") == 0));
             let df = if article { an(df) } else { df.to_owned() };
             fbuf = format!("There {} {df} here.", verb_tense(Some(&df), "are"));
         }
@@ -2113,7 +2113,7 @@ impl Game {
         } else {
             obj
         };
-        self.delobj(obj);
+        self.destroy_object(obj);
     }
 
     /// Adds free `obj` to the inventory, or drops it, saying `drop_msg`,
@@ -2167,10 +2167,10 @@ impl Game {
         }
         self.objects.get_mut(obj).no_merge = false;
         if self.can_reach_floor(true) {
-            self.dropx(obj);
+            self.drop_carried(obj);
         } else {
             self.remove_from_inventory(obj);
-            self.hitfloor(obj, false);
+            self.hit_floor(obj, false);
         }
         None
     }

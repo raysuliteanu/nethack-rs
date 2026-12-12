@@ -727,7 +727,7 @@ impl Game {
         if self.making_level {
             return;
         }
-        if !crate::teleport::isok(x, y) {
+        if !crate::teleport::is_on_map(x, y) {
             assert!(x == 0, "show_glyph: bad pos <{x},{y}> with glyph {glyph}");
             return;
         }
@@ -797,7 +797,7 @@ impl Game {
         !self.blind()
             && (p.intrinsic != 0 || p.extrinsic != 0)
             && self.monster_types[m.species as usize].flags3 & M3_INFRAVISIBLE != 0
-            && self.vision.couldsee(m.x, m.y)
+            && self.vision.could_see(m.x, m.y)
     }
 
     /// C `tp_sensemon()`: telepathy senses the monster.
@@ -830,7 +830,7 @@ impl Game {
         let seen = if m.worm_number != 0 {
             self.worm_known(mon)
         } else {
-            self.vision.cansee(m.x, m.y) || self.see_with_infrared(mon)
+            self.vision.can_see_location(m.x, m.y) || self.see_with_infrared(mon)
         };
         seen && self.mon_visible(mon)
     }
@@ -860,7 +860,8 @@ impl Game {
         let m = self.monsters.get(mon);
         let p = self.hero.properties[TELEPAT];
         m.invisible
-            && ((self.vision.cansee(m.x, m.y) && (self.see_invisible() || self.detect_monsters()))
+            && ((self.vision.can_see_location(m.x, m.y)
+                && (self.see_invisible() || self.detect_monsters()))
                 || (!self.blind()
                     && (p.intrinsic & !INTRINSIC) != 0
                     && self.distance_to_hero(m.x, m.y) <= BOLT_LIM * BOLT_LIM))
@@ -1507,7 +1508,7 @@ impl Game {
         let mut glyph = self.back_to_glyph(x, y);
         let pos = Coord { x, y };
         let typ = self.level.cell(pos).expect("on the map").terrain;
-        if !self.vision.cansee(x, y) && !self.level.was_lit_at(pos) {
+        if !self.vision.can_see_location(x, y) && !self.level.was_lit_at(pos) {
             if typ == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
                 glyph = if self.flags.dark_room && self.instance_flags.wc_color {
                     self.map_symbol_glyph(self.dark_room_symbol())
@@ -1589,7 +1590,10 @@ impl Game {
             (o.x, o.y, o.kind)
         };
         let mut glyph = self.obj_to_glyph(obj);
-        if glyph_is_generic_object(glyph) && self.vision.cansee(x, y) && !self.hallucination() {
+        if glyph_is_generic_object(glyph)
+            && self.vision.can_see_location(x, y)
+            && !self.hallucination()
+        {
             let r = if self.hero.xray_range > 2 {
                 self.hero.xray_range
             } else {
@@ -1626,7 +1630,7 @@ impl Game {
     /// Forgets a remembered unseen monster at (`x`, `y`), if any.
     /// C: display.c:unmap_invisible()
     pub fn unmap_invisible(&mut self, x: i16, y: i16) -> bool {
-        if crate::teleport::isok(x, y)
+        if crate::teleport::is_on_map(x, y)
             && glyph_is_invisible(self.level.memory[crate::level::cell_index(x, y)].glyph)
         {
             self.unmap_object(x, y);
@@ -1655,7 +1659,7 @@ impl Game {
                 && let Some(e) = self.engraving_at(x, y)
                 && !self.covers_objects(x, y)
             {
-                if self.vision.cansee(x, y) {
+                if self.vision.can_see_location(x, y) {
                     self.level.engravings[e].revealed = true;
                 }
                 self.map_engraving(e, false);
@@ -1714,7 +1718,7 @@ impl Game {
     fn show_mon_or_warn(&mut self, x: i16, y: i16, monglyph: i32) {
         if glyph_is_invisible(self.level.memory[crate::level::cell_index(x, y)].glyph) {
             self.unmap_object(x, y);
-            if self.vision.cansee(x, y)
+            if self.vision.can_see_location(x, y)
                 && let Some(o) = self.visible_object_at(x, y)
             {
                 self.map_object(o, false);
@@ -1867,7 +1871,7 @@ impl Game {
     /// next to it.
     /// C: display.c:feel_location()
     pub fn feel_location(&mut self, x: i16, y: i16) {
-        if self.suppress_map_output() || !crate::teleport::isok(x, y) {
+        if self.suppress_map_output() || !crate::teleport::is_on_map(x, y) {
             return;
         }
         let pos = Coord { x, y };
@@ -2031,7 +2035,7 @@ impl Game {
             return;
         }
         assert!(
-            crate::teleport::isok(x, y),
+            crate::teleport::is_on_map(x, y),
             "newsym: attempting screen update for <{x},{y}>"
         );
         if self.hero.swallowed {
@@ -2049,7 +2053,7 @@ impl Game {
         }
         let pos = Coord { x, y };
         let idx = crate::level::cell_index(x, y);
-        if self.vision.cansee(x, y) {
+        if self.vision.can_see_location(x, y) {
             let reg = self.visible_region_at(x, y);
             let lit = self.level.cell(pos).expect("on the map").lit;
             self.level.set_was_lit(pos, lit);
@@ -2179,7 +2183,7 @@ impl Game {
         if !self.flags.sparkle {
             return;
         }
-        if self.vision.cansee(x, y) {
+        if self.vision.can_see_location(x, y) {
             // C's array holds the sequence three times.
             for &s in SHIELD_STATIC.repeat(3).iter() {
                 let g = self.map_symbol_glyph(s);
@@ -2257,12 +2261,12 @@ impl Game {
                 self.display_statics.temporary_glyphs.pop();
             }
             _ => {
-                if !crate::teleport::isok(x, y) {
+                if !crate::teleport::is_on_map(x, y) {
                     return;
                 }
                 let style = tg.style;
                 if style == DISP_BEAM || style == DISP_ALL {
-                    if style != DISP_ALL && !self.vision.cansee(x, y) {
+                    if style != DISP_ALL && !self.vision.can_see_location(x, y) {
                         return;
                     }
                     if tg.saved.len() >= TMP_AT_MAX_GLYPHS {
@@ -2298,7 +2302,7 @@ impl Game {
                             .saved
                             .clear();
                     }
-                    if !self.vision.cansee(x, y) && style != DISP_ALWAYS {
+                    if !self.vision.can_see_location(x, y) && style != DISP_ALWAYS {
                         return;
                     }
                     let t = self
@@ -2364,7 +2368,7 @@ impl Game {
             let last = self.display_statics.swallow_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::teleport::isok(x, y) {
+                    if crate::teleport::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -2377,9 +2381,9 @@ impl Game {
         let swallower =
             self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let left_ok = crate::teleport::isok(ux - 1, uy);
-        let rght_ok = crate::teleport::isok(ux + 1, uy);
-        if crate::teleport::isok(ux, uy - 1) {
+        let left_ok = crate::teleport::is_on_map(ux - 1, uy);
+        let rght_ok = crate::teleport::is_on_map(ux + 1, uy);
+        if crate::teleport::is_on_map(ux, uy - 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_tl);
                 self.show_glyph(ux - 1, uy - 1, g);
@@ -2400,7 +2404,7 @@ impl Game {
             let g = self.swallow_to_glyph(swallower, S_sw_mr);
             self.show_glyph(ux + 1, uy, g);
         }
-        if crate::teleport::isok(ux, uy + 1) {
+        if crate::teleport::is_on_map(ux, uy + 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_bl);
                 self.show_glyph(ux - 1, uy + 1, g);
@@ -2432,7 +2436,7 @@ impl Game {
             let last = self.display_statics.water_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::teleport::isok(x, y) {
+                    if crate::teleport::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -2441,7 +2445,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if crate::teleport::isok(x, y)
+                if crate::teleport::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
                 {
                     if self.blind() && !self.u_at(x, y) {
@@ -2497,7 +2501,7 @@ impl Game {
             let (x, y, worm, data) = (mm.x, mm.y, mm.worm_number, mm.species);
             self.update_location(x, y);
             if worm != 0 {
-                self.see_wsegs(m);
+                self.see_worm_segments(m);
             }
             let p = self.hero.properties[WARN_OF_MON];
             if (p.intrinsic != 0 || p.extrinsic != 0)
@@ -2580,7 +2584,7 @@ impl Game {
         let neardist = i32::from(r * r) * 2 - i32::from(r);
         for iy in y - r..=y + r {
             for ix in x - r..=x + r {
-                if !crate::teleport::isok(ix, iy) {
+                if !crate::teleport::is_on_map(ix, iy) {
                     continue;
                 }
                 let Some(obj) = self.visible_object_at(ix, iy) else {
@@ -2589,7 +2593,8 @@ impl Game {
                 if self.objects.get(obj).description_known {
                     continue;
                 }
-                if !self.vision.cansee(ix, iy) || self.distance_to_hero(ix, iy) > neardist {
+                if !self.vision.can_see_location(ix, iy) || self.distance_to_hero(ix, iy) > neardist
+                {
                     continue;
                 }
                 self.observe_object(obj);
@@ -2649,7 +2654,7 @@ impl Game {
         } else if self.hero.buried {
             self.under_ground(1);
         } else {
-            self.vision_recalc(2);
+            self.recalculate_vision(2);
             if !nocls {
                 self.clear_screen();
             }
@@ -2659,7 +2664,7 @@ impl Game {
                     self.show_glyph(x, y, glyph);
                 }
             }
-            self.vision_recalc(0);
+            self.recalculate_vision(0);
             self.see_monsters();
         }
         if !maponly {
@@ -2700,7 +2705,7 @@ impl Game {
                 let pos = Coord { x, y };
                 let idx = crate::level::cell_index(x, y);
                 let waslit = self.level.was_lit_at(pos);
-                let cansee = self.vision.cansee(x, y);
+                let cansee = self.vision.can_see_location(x, y);
                 let seenv = self.level.seen_angles_at(pos);
                 let typ = self.level.cell(pos).expect("on the map").terrain;
                 let mut glyph = self.level.memory[idx].glyph;
@@ -2800,7 +2805,7 @@ impl Game {
         if self.display_state.update_status || self.display_state.redraw_status {
             self.bot();
         } else if self.display_state.update_status_time {
-            self.timebot();
+            self.update_time_status();
         }
         let win_map = self.windows.map;
         for y in 0..ROWNO {
@@ -2825,7 +2830,7 @@ impl Game {
         self.glyph_buffer.stop = [0; ROWNO];
         if cursor_on_u {
             let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.window.curs(win_map, ux, uy);
+            self.window.set_cursor(win_map, ux, uy);
         }
         self.window.display_window(win_map, false);
         self.flushing = false;
@@ -2895,7 +2900,7 @@ impl Game {
                 Terrain::LavaWall => S_lavawall,
                 _ => S_room,
             };
-            if !self.vision.cansee(x, y) && (!waslit || self.flags.dark_room) {
+            if !self.vision.can_see_location(x, y) && (!waslit || self.flags.dark_room) {
                 if typ == Terrain::Corridor && idx == S_litcorr {
                     idx = S_corr;
                 } else if idx == S_room {

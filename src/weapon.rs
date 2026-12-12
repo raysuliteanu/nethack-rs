@@ -67,7 +67,7 @@ impl Game {
 
     /// The skill the hero fights with.
     /// C: weapon.c:uwep_skill_type()
-    pub fn uwep_skill_type(&self) -> i8 {
+    pub fn wielded_weapon_skill_type(&self) -> i8 {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
@@ -238,7 +238,7 @@ impl Game {
 
     /// The hero's strength's bonus to damage.
     /// C: weapon.c:dbon()
-    pub fn dbon(&self) -> i32 {
+    pub fn strength_damage_bonus(&self) -> i32 {
         if self.hero_polymorphed() {
             return 0;
         }

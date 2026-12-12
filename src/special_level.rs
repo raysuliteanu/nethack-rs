@@ -126,7 +126,7 @@ impl Game {
             engine.load_file(&data_dir.join(name))?;
         }
         self.link_doors_rooms();
-        self.remove_boundary_syms();
+        self.remove_boundary_symbols();
         if self.des_coder().check_inaccessibles {
             self.ensure_way_out();
         }
@@ -150,7 +150,7 @@ impl Game {
 
     /// Fills the level with `filling`, lit or not.
     /// C: sp_lev.c:lvlfill_solid()
-    pub(crate) fn lvlfill_solid(&mut self, filling: i8, lit: i8) {
+    pub(crate) fn fill_solid(&mut self, filling: i8, lit: i8) {
         for x in 2..=self.maze_max_x {
             for y in 0..=self.maze_max_y {
                 if !self.set_terrain_and_lit_if_allowed(x, y, filling, lit) {
@@ -168,14 +168,7 @@ impl Game {
     /// The grid a maze is carved from: `filling` walls between stone
     /// cells.
     /// C: sp_lev.c:lvlfill_maze_grid()
-    pub(crate) fn lvlfill_maze_grid(
-        &mut self,
-        x1: i16,
-        y1: i16,
-        x2: i16,
-        y2: i16,
-        filling: Terrain,
-    ) {
+    pub(crate) fn fill_maze_grid(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, filling: Terrain) {
         for x in x1..=x2 {
             for y in y1..=y2 {
                 let typ = if self.level.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
@@ -193,8 +186,8 @@ impl Game {
 
     /// A swamp: a "relaxed blockwise maze" of `fg` in `bg`.
     /// C: sp_lev.c:lvlfill_swamp()
-    pub(crate) fn lvlfill_swamp(&mut self, fg: i8, bg: i8, lit: i8) {
-        self.lvlfill_solid(bg, lit);
+    pub(crate) fn fill_swamp(&mut self, fg: i8, bg: i8, lit: i8) {
+        self.fill_solid(bg, lit);
         let typ = |game: &Game, x: i16, y: i16| {
             game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
         };
@@ -223,7 +216,7 @@ impl Game {
     /// A random odd spot in the maze the script did not set, suiting
     /// `humidity`.
     /// C: sp_lev.c:maze1xy()
-    pub(crate) fn maze1xy(&mut self, humidity: i32) -> Coord {
+    pub(crate) fn random_maze_spot(&mut self, humidity: i32) -> Coord {
         let mut tryct = 2000;
         loop {
             let x = self.rng.rn1(i32::from(self.maze_max_x) - 3, 3) as i16;
@@ -263,7 +256,7 @@ impl Game {
         }
         let mapfact = (i64::from(mapcount) * 100 / i64::from(mapcountmax)) as i32;
         for _ in 0..self.rng.rnd(20 * mapfact / 100) {
-            let mm = self.maze1xy(DRY);
+            let mm = self.random_maze_spot(DRY);
             let class = if self.rng.rn2(2) != 0 {
                 GEM_CLASS
             } else {
@@ -272,7 +265,7 @@ impl Game {
             self.make_random_object_at(class, mm.x, mm.y, true);
         }
         for _ in 0..self.rng.rnd(12 * mapfact / 100) {
-            let mm = self.maze1xy(DRY);
+            let mm = self.random_maze_spot(DRY);
             if let Some(t) = self.t_at(mm) {
                 let ttyp = i32::from(self.level.traps[t].kind);
                 if crate::trap::is_pit(ttyp) || crate::trap::is_hole(ttyp) {
@@ -282,26 +275,26 @@ impl Game {
             self.make_object_at(BOULDER, mm.x, mm.y, true, false);
         }
         for _ in 0..self.rng.rn2(2) {
-            let mm = self.maze1xy(DRY);
+            let mm = self.random_maze_spot(DRY);
             self.make_monster(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.rnd(12 * mapfact / 100) {
-            let mm = self.maze1xy(DRY);
+            let mm = self.random_maze_spot(DRY);
             self.make_monster(None, mm.x, mm.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.rn2(15 * mapfact / 100) {
-            let mm = self.maze1xy(DRY);
+            let mm = self.random_maze_spot(DRY);
             self.make_gold(0, mm.x, mm.y);
         }
         for _ in 0..self.rng.rn2(15 * mapfact / 100) {
-            let mm = self.maze1xy(DRY);
-            let mut trytrap = self.rndtrap();
-            if self.sobj_at(BOULDER, mm.x, mm.y) {
+            let mm = self.random_maze_spot(DRY);
+            let mut trytrap = self.random_trap_type();
+            if self.object_kind_at(BOULDER, mm.x, mm.y) {
                 while crate::trap::is_pit(trytrap) || crate::trap::is_hole(trytrap) {
-                    trytrap = self.rndtrap();
+                    trytrap = self.random_trap_type();
                 }
             }
-            self.maketrap(mm, trytrap);
+            self.make_trap(mm, trytrap);
         }
     }
 
@@ -332,7 +325,7 @@ impl Game {
     /// Turns the invisible boundaries (cross walls) the script set into
     /// floor.
     /// C: sp_lev.c:remove_boundary_syms()
-    fn remove_boundary_syms(&mut self) {
+    fn remove_boundary_symbols(&mut self) {
         let has_bounds = (0..COLNO as i16 - 1).any(|x| {
             (0..ROWNO as i16 - 1).any(|y| {
                 self.level.cell(Coord { x, y }).expect("on the map").terrain == Terrain::CrossWall
@@ -463,7 +456,7 @@ impl Game {
     /// C: worm.c:flip_worm_segs_vertical()
     /// C: worm.c:flip_worm_segs_horizontal()
     fn flip_level(&mut self, flp: i32) {
-        use crate::util::swapbits;
+        use crate::util::swap_bits;
         if flp & 3 == 0 {
             return;
         }
@@ -494,14 +487,14 @@ impl Game {
         };
         let flip_encoded_dir_bits = |mut val: i32| {
             if fy {
-                val = swapbits(val, 1, 7);
-                val = swapbits(val, 2, 6);
-                val = swapbits(val, 3, 5);
+                val = swap_bits(val, 1, 7);
+                val = swap_bits(val, 2, 6);
+                val = swap_bits(val, 3, 5);
             }
             if fx {
-                val = swapbits(val, 1, 3);
-                val = swapbits(val, 0, 4);
-                val = swapbits(val, 7, 5);
+                val = swap_bits(val, 1, 3);
+                val = swap_bits(val, 0, 4);
+                val = swap_bits(val, 7, 5);
             }
             val
         };
@@ -775,7 +768,7 @@ impl Game {
     /// Puts what a level region of type `rtype` holds somewhere in `area`
     /// but not in `del`; an `area` starting at x 0 means the whole level.
     /// C: mkmaze.c:place_lregion()
-    pub(crate) fn place_lregion(
+    pub(crate) fn place_level_region(
         &mut self,
         area: [i16; 4],
         del: [i16; 4],
@@ -800,13 +793,13 @@ impl Game {
         for _ in 0..200 {
             let x = self.rng.rn1(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
             let y = self.rng.rn1(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
-            if self.put_lregion_here(x, y, del, rtype, oneshot, lev)? {
+            if self.put_level_region_here(x, y, del, rtype, oneshot, lev)? {
                 return Ok(());
             }
         }
         for x in lx..=hx {
             for y in ly..=hy {
-                if self.put_lregion_here(x, y, del, rtype, true, lev)? {
+                if self.put_level_region_here(x, y, del, rtype, true, lev)? {
                     return Ok(());
                 }
             }
@@ -816,7 +809,7 @@ impl Game {
     }
 
     /// C: mkmaze.c:put_lregion_here()
-    fn put_lregion_here(
+    fn put_level_region_here(
         &mut self,
         x: i16,
         y: i16,
@@ -887,7 +880,7 @@ impl Game {
             if let Some(w) =
                 self.make_monster(Some(wastyp as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
             {
-                if !self.resists_elem(w, STONE_RES) && !self.poly_when_stoned_now(wastyp) {
+                if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(wastyp) {
                     self.propagate(wastyp as i16, true, false);
                     was = Some(w);
                     break;
@@ -933,8 +926,8 @@ impl Game {
             let r = crate::level::RoomRef::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
             let y = self.level.random_y(r, &mut self.rng);
-            if self.goodpos(x, y, None, 0) {
-                let otmp = self.mk_tt_object(STATUE, x, y);
+            if self.good_position(x, y, None, 0) {
+                let otmp = self.make_topten_object(STATUE, x, y);
                 let mut tryct2 = 0;
                 loop {
                     tryct2 += 1;
@@ -949,7 +942,7 @@ impl Game {
         }
         let otmp = if self.rng.rn2(2) != 0 {
             let (x, y) = somexy(self);
-            self.mk_tt_object(STATUE, x, y)
+            self.make_topten_object(STATUE, x, y)
         } else {
             // Medusa's statues don't contain books.
             let (x, y) = somexy(self);
@@ -982,7 +975,7 @@ impl Game {
             .map(|s| s.position)
             .collect();
         for Coord { x, y } in stairs {
-            ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
+            ov.flood_fill(self, x, y, true, flood_fill_accessible);
         }
         let traps: Vec<(Coord, i32)> = self
             .level
@@ -994,16 +987,16 @@ impl Game {
             // C: trap.h:undestroyable_trap()
             let undestroyable = ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE;
             if (undestroyable || crate::trap::is_hole(ttyp)) && !ov.get(x, y) {
-                ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
+                ov.flood_fill(self, x, y, true, flood_fill_accessible);
             }
         }
         // One unconnected area at a time, until none is left.
         'again: loop {
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    if self.level_typ(x, y) >= Terrain::Door && !ov.get(x, y) {
+                    if self.level_terrain(x, y) >= Terrain::Door && !ov.get(x, y) {
                         if self.generate_way_out_method(x, y, &ov) {
-                            ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
+                            ov.flood_fill(self, x, y, true, flood_fill_accessible);
                         }
                         continue 'again;
                     }
@@ -1030,9 +1023,9 @@ impl Game {
             SCR_TELEPORTATION,
             RIN_TELEPORTATION,
         ];
-        let isok = crate::teleport::isok;
+        let isok = crate::teleport::is_on_map;
         let mut ov2 = Selection::default();
-        ov2.flood_fill(self, nx, ny, true, floodfillchk_match_accessible);
+        ov2.flood_fill(self, nx, ny, true, flood_fill_accessible);
         let mut ov3 = ov2.clone();
         // Try to make a secret door.
         while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
@@ -1041,10 +1034,10 @@ impl Game {
                 let (bx, by) = (x + 2 * dx, y + 2 * dy);
                 if isok(wx, wy)
                     && !ov.get(wx, wy)
-                    && self.level_typ(wx, wy).is_wall()
+                    && self.level_terrain(wx, wy).is_wall()
                     && isok(bx, by)
                     && ov.get(bx, by)
-                    && self.level_typ(bx, by) >= Terrain::Door
+                    && self.level_terrain(bx, by) >= Terrain::Door
                 {
                     self.level
                         .cell_mut(Coord { x: wx, y: wy })
@@ -1055,11 +1048,11 @@ impl Game {
             }
         }
         // Try to make a hole or a trap door.
-        if self.can_fall_thru(self.hero.level) {
+        if self.can_fall_through(self.hero.level) {
             let mut ov3 = ov2.clone();
             while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
                 let typ = if self.rng.rn2(2) != 0 { HOLE } else { TRAPDOOR };
-                if self.maketrap(Coord { x, y }, typ).is_some() {
+                if self.make_trap(Coord { x, y }, typ).is_some() {
                     return true;
                 }
             }
@@ -1073,14 +1066,14 @@ impl Game {
         false
     }
 
-    fn level_typ(&self, x: i16, y: i16) -> Terrain {
+    fn level_terrain(&self, x: i16, y: i16) -> Terrain {
         self.level.cell(Coord { x, y }).expect("on the map").terrain
     }
 
     /// Wallifies Baalzebub's lair, a level-sized beetle whose legs are
     /// walls in solid rock that ordinary wallification would remove.
     /// C: mkmaze.c:baalz_fixup()
-    fn baalz_fixup(&mut self) {
+    fn baalzebub_fixup(&mut self) {
         use crate::level::W_NONDIGGABLE;
         let wall_info = |game: &Game, x: i16, y: i16| {
             game.level
@@ -1141,18 +1134,18 @@ impl Game {
                             c.door_flags &= !W_NONDIGGABLE;
                         }
                     };
-                    if crate::teleport::isok(x - 1, y)
+                    if crate::teleport::is_on_map(x - 1, y)
                         && wall_info(self, x - 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x - 1, y);
-                        if crate::teleport::isok(x - 2, y) {
+                        if crate::teleport::is_on_map(x - 2, y) {
                             clear(self, x - 2, y);
                         }
-                    } else if crate::teleport::isok(x + 1, y)
+                    } else if crate::teleport::is_on_map(x + 1, y)
                         && wall_info(self, x + 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x + 1, y);
-                        if crate::teleport::isok(x + 2, y) {
+                        if crate::teleport::is_on_map(x + 2, y) {
                             clear(self, x + 2, y);
                         }
                     }
@@ -1188,7 +1181,7 @@ impl Game {
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
             if let Some(m) = self.m_at(x, y) {
-                self.rloc(m);
+                self.relocate_monster(m);
             }
         }
         if let Some(Coord { x, y }) = del2
@@ -1210,7 +1203,7 @@ impl Game {
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
             if let Some(m) = self.m_at(x, y) {
-                self.rloc(m);
+                self.relocate_monster(m);
             }
         }
         // Reset, so that no other level's wallification skips anything.
@@ -1232,7 +1225,7 @@ impl Game {
             match r.kind {
                 LR_BRANCH => {
                     added_branch = true;
-                    self.place_lregion(r.area, r.excluded_area, r.kind, None)?;
+                    self.place_level_region(r.area, r.excluded_area, r.kind, None)?;
                 }
                 LR_PORTAL => {
                     let name = r
@@ -1252,10 +1245,10 @@ impl Game {
                             .copied()
                             .expect("a portal goes to a known level")
                     };
-                    self.place_lregion(r.area, r.excluded_area, r.kind, Some(lev))?;
+                    self.place_level_region(r.area, r.excluded_area, r.kind, Some(lev))?;
                 }
                 LR_UPSTAIR | LR_DOWNSTAIR => {
-                    self.place_lregion(r.area, r.excluded_area, r.kind, None)?;
+                    self.place_level_region(r.area, r.excluded_area, r.kind, None)?;
                 }
                 LR_TELE | LR_UPTELE | LR_DOWNTELE => {
                     // Saved for goto_level().
@@ -1280,7 +1273,7 @@ impl Game {
             }
         }
         if !added_branch && self.topology.is_branch_level(uz).is_some() {
-            self.place_lregion([0; 4], [0; 4], LR_BRANCH, None)?;
+            self.place_level_region([0; 4], [0; 4], LR_BRANCH, None)?;
         }
         if self.topology.is_named(uz, "medusa") {
             self.fixup_medusa_statues();
@@ -1290,7 +1283,7 @@ impl Game {
         } else if self.topology.is_named(uz, "castle") {
             self.level.graveyard = true;
         } else if self.topology.is_named(uz, "baalz") {
-            self.baalz_fixup();
+            self.baalzebub_fixup();
         } else if uz.dungeon == self.topology.special_dungeons.mines && self.ransacked {
             self.stolen_booty();
         }
@@ -1302,7 +1295,7 @@ impl Game {
 }
 
 /// C: sp_lev.c:floodfillchk_match_accessible()
-fn floodfillchk_match_accessible(game: &Game, x: i16, y: i16) -> bool {
+fn flood_fill_accessible(game: &Game, x: i16, y: i16) -> bool {
     let typ = game.level.cell(Coord { x, y }).expect("isok").terrain;
     // C macro: rm.h:ACCESSIBLE()
     typ >= Terrain::Door || typ == Terrain::SecretDoor || typ == Terrain::SecretCorridor

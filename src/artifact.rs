@@ -298,7 +298,7 @@ pub fn artifact_name(list: &[Artifact], artinum: i32) -> &'static str {
 /// Strips a leading "the " (in any case), as C's artifact name matching
 /// does.
 fn skip_the(name: &[u8]) -> &[u8] {
-    if crate::util::strncmpi(name, b"the ", 4) == 0 {
+    if crate::util::compare_ignore_case_n(name, b"the ", 4) == 0 {
         &name[4..]
     } else {
         name
@@ -320,9 +320,9 @@ pub fn find_artifact_by_name(
         .find(|a| {
             let aname = skip_the(a.name.unwrap_or_default().as_bytes());
             if fuzzy {
-                crate::util::fuzzymatch(name, aname, b" -", true)
+                crate::util::fuzzy_match(name, aname, b" -", true)
             } else {
-                crate::util::strcmpi(name, aname) == 0
+                crate::util::compare_ignore_case(name, aname) == 0
             }
         })
         .map(|a| (a.name.unwrap_or_default(), a.object_type))

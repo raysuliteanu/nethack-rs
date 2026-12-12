@@ -622,7 +622,7 @@ impl Game {
             | WAN_STASIS
             | WAN_CREATE_MONSTER
             | WAN_WISHING
-            | WAN_ENLIGHTENMENT => self.zapnodir(obj),
+            | WAN_ENLIGHTENMENT => self.zap_no_direction(obj),
             WAN_STRIKING => {
                 de.post_engrave_text =
                     "The wand unsuccessfully fights your attempt to write!".to_owned();
@@ -954,7 +954,7 @@ impl Game {
         if de.identifies_stylus
             && let Some(o) = obj
         {
-            self.learnwand(o);
+            self.learn_wand(o);
             if self.object_types.types[self.objects.get(o).kind as usize].name_known {
                 self.more_experienced(0, 10);
             }
@@ -1102,8 +1102,8 @@ impl Game {
         };
         self.you(&format!("{everb} the {eloc} with {with}."));
         let query = format!("What do you want to {everb} the {eloc} here?");
-        let answer = self.getlin(&query);
-        let mut text = crate::util::mungspaces(answer.as_bytes());
+        let answer = self.ask_line(&query);
+        let mut text = crate::util::collapse_spaces(answer.as_bytes());
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match obj {
@@ -1178,7 +1178,7 @@ impl Game {
             }
             let tx = self.rng.rn2(crate::level::COLNO as i32 - 3) as i16 + 2;
             let ty = self.rng.rn2(crate::level::ROWNO as i32) as i16;
-            if self.engraving_at(tx, ty).is_none() && self.goodpos(tx, ty, None, 0) {
+            if self.engraving_at(tx, ty).is_none() && self.good_position(tx, ty, None, 0) {
                 break (tx, ty);
             }
         };

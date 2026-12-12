@@ -24,7 +24,7 @@ fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
-fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> &'a str {
+fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
     match s.get(..prefix.len()) {
         Some(p) if same(p, prefix) => &s[prefix.len()..],
         _ => s,
@@ -96,7 +96,7 @@ impl Game {
 
     /// Writes with magic marker `pen`.
     /// C: write.c:dowrite()
-    pub fn dowrite(&mut self, pen: ObjectId) -> i32 {
+    pub fn write_command(&mut self, pen: ObjectId) -> i32 {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("need hands to be able to write!");
             return ECMD_OK;
@@ -105,7 +105,7 @@ impl Game {
             let name = self.the_object_with_verb(pen, Some("slip"));
             let fingers = self.fingers_or_gloves(false);
             self.print_message(&format!("{name} from your {fingers}."));
-            self.dropx(pen);
+            self.drop_carried(pen);
             return ECMD_TIME;
         }
         let Some(Chosen::Object(paper)) = self.get_object("write on", write_ok, false, false)
@@ -142,19 +142,19 @@ impl Game {
         }
         self.make_known(SCR_BLANK_PAPER);
         let query = format!("What type of {typeword} do you want to write?");
-        let answer = self.getlin(&query);
-        let name = crate::util::mungspaces(answer.as_bytes());
+        let answer = self.ask_line(&query);
+        let name = crate::util::collapse_spaces(answer.as_bytes());
         let name = String::from_utf8_lossy(&name).into_owned();
         if name.is_empty() || name.starts_with('\x1b') {
             return ECMD_TIME;
         }
-        let mut nm = strip_prefix_ci(&name, "scroll ");
+        let mut nm = strip_prefix_ignore_case(&name, "scroll ");
         if nm.len() == name.len() {
-            nm = strip_prefix_ci(nm, "spellbook ");
+            nm = strip_prefix_ignore_case(nm, "spellbook ");
         }
-        let nm = strip_prefix_ci(nm, "of ");
+        let nm = strip_prefix_ignore_case(nm, "of ");
         let mut nm = nm.to_owned();
-        if let Some(i) = crate::util::strstri(nm.as_bytes(), b" armour") {
+        if let Some(i) = crate::util::find_substring_ignore_case(nm.as_bytes(), b" armour") {
             nm.replace_range(i..i + 7, " armor");
         }
         let oclass = if book { SPBOOK_CLASS } else { SCROLL_CLASS };

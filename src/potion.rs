@@ -33,7 +33,7 @@ impl Game {
         if (xtime != 0) != (old != 0) {
             self.display_state.update_status = true;
         }
-        self.set_itimeout(CONFUSION, xtime);
+        self.set_intrinsic_timeout(CONFUSION, xtime);
     }
 
     /// Stuns the hero for `xtime` turns, or 0 to stop it.
@@ -56,7 +56,7 @@ impl Game {
         if (xtime != 0) != (old != 0) {
             self.display_state.update_status = true;
         }
-        self.set_itimeout(STUNNED, xtime);
+        self.set_intrinsic_timeout(STUNNED, xtime);
     }
 
     /// Blinds the hero for `xtime` turns, or 0 to stop it.
@@ -65,9 +65,9 @@ impl Game {
         let old = self.intrinsic_timeout_of(BLINDED);
         // What it would do, for a hero whose eyewear decides.
         let u_could_see = !self.blind();
-        self.set_itimeout(BLINDED, i64::from(xtime != 0));
+        self.set_intrinsic_timeout(BLINDED, i64::from(xtime != 0));
         let can_see_now = !self.blind();
-        self.set_itimeout(BLINDED, old);
+        self.set_intrinsic_timeout(BLINDED, old);
         let talk = talk && !self.unaware();
         let hallu = self.hallucination();
         // How a change that changes nothing feels.
@@ -109,7 +109,7 @@ impl Game {
         } else if old == 0 && xtime != 0 && talk {
             itch(self, "twitch", ("dim", "happier"));
         }
-        self.set_itimeout(BLINDED, xtime);
+        self.set_intrinsic_timeout(BLINDED, xtime);
         if u_could_see != can_see_now {
             self.toggle_blindness();
         }
@@ -120,7 +120,7 @@ impl Game {
     pub fn toggle_blindness(&mut self) {
         self.display_state.update_status = true;
         self.vision.full_recalc = true;
-        self.vision_recalc(0);
+        self.recalculate_vision(0);
         let has = |g: &Game, p: u8| {
             let p = g.hero.properties[p];
             p.intrinsic != 0 || p.extrinsic != 0
@@ -155,7 +155,7 @@ impl Game {
             if self.hero.properties[HALLUC_RES].extrinsic == 0 && (old != 0) != (xtime != 0) {
                 changed = true;
             }
-            self.set_itimeout(HALLUC, xtime);
+            self.set_intrinsic_timeout(HALLUC, xtime);
             if !changed && self.hero.properties[HALLUC].intrinsic == 0 && old != 0 && talk {
                 self.your(if self.blind() {
                     "eyes momentarily itch."
@@ -188,7 +188,7 @@ impl Game {
     pub fn make_deaf(&mut self, xtime: i64, talk: bool) {
         let old = self.hero.properties[DEAF].intrinsic;
         let talk = talk && !self.unaware();
-        self.set_itimeout(DEAF, xtime);
+        self.set_intrinsic_timeout(DEAF, xtime);
         if (xtime != 0) != (old != 0) {
             self.display_state.update_status = true;
             if talk {
@@ -210,7 +210,7 @@ impl Game {
         if self.glib() == (xtime != 0) {
             self.display_state.update_status = true;
         }
-        self.set_itimeout(GLIB, xtime);
+        self.set_intrinsic_timeout(GLIB, xtime);
         if self.worn.gloves.is_some() {
             self.update_inventory();
         }
@@ -258,7 +258,7 @@ impl Game {
                 let how = if xtime <= old / 2 { "much" } else { "even" };
                 self.you_feel(&format!("{how} worse."));
             }
-            self.set_itimeout(SICK, xtime);
+            self.set_intrinsic_timeout(SICK, xtime);
             self.hero.sickness_type |= kind;
             self.display_state.update_status = true;
         } else if old != 0 && kind & self.hero.sickness_type != 0 {
@@ -267,7 +267,7 @@ impl Game {
                 if talk {
                     self.you_feel("somewhat better.");
                 }
-                self.set_itimeout(SICK, old * 2);
+                self.set_intrinsic_timeout(SICK, old * 2);
             } else {
                 if talk {
                     self.you_feel("cured.  What a relief!");
@@ -292,7 +292,7 @@ impl Game {
     pub fn make_vomiting(&mut self, xtime: i64, talk: bool) {
         let old = self.hero.properties[VOMITING].intrinsic;
         let talk = talk && !self.unaware();
-        self.set_itimeout(VOMITING, xtime);
+        self.set_intrinsic_timeout(VOMITING, xtime);
         self.display_state.update_status = true;
         if xtime == 0 && old != 0 && talk {
             self.you_feel("much less nauseated now.");
@@ -304,7 +304,7 @@ impl Game {
     /// C: potion.c:make_stoned()
     pub fn make_stoned(&mut self, xtime: i64, msg: Option<&str>) {
         let old = self.hero.properties[STONED].intrinsic;
-        self.set_itimeout(STONED, xtime);
+        self.set_intrinsic_timeout(STONED, xtime);
         if (xtime != 0) != (old != 0) {
             self.display_state.update_status = true;
             if let Some(msg) = msg {
@@ -1322,7 +1322,7 @@ impl Game {
         } else {
             let bc = self.blessing_sign(obj);
             let n = self.rng.d(6 - 3 * bc, 100) + 100;
-            self.incr_itimeout(INVIS, i64::from(n));
+            self.increment_intrinsic_timeout(INVIS, i64::from(n));
         }
         self.update_location(self.hero.position.x, self.hero.position.y);
         if cursed {
@@ -1350,7 +1350,7 @@ impl Game {
             .iter()
             .find(|f| f.id == self.action_context.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.name);
-        let of = crate::util::strstri(name, b" of ");
+        let of = crate::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
         let name = crate::object_names::make_singular(name);
         let juice = if juice { " juice" } else { "" };
@@ -1394,7 +1394,7 @@ impl Game {
             self.hero.properties[SEE_INVIS].intrinsic |= FROMOUTSIDE;
         } else {
             let n = self.rng.rn1(100, 750);
-            self.incr_itimeout(SEE_INVIS, i64::from(n));
+            self.increment_intrinsic_timeout(SEE_INVIS, i64::from(n));
         }
         self.set_mimic_blocking();
         self.see_monsters();
@@ -1533,7 +1533,7 @@ impl Game {
             self.you(&format!("are suddenly moving {much}faster."));
         }
         self.exercise(A_DEX, true);
-        self.incr_itimeout(FAST, duration);
+        self.increment_intrinsic_timeout(FAST, duration);
     }
 
     /// C: potion.c:peffect_gain_level()
@@ -1564,7 +1564,7 @@ impl Game {
         }
         let ceiling = self.ceiling(x, y);
         self.you(&format!("rise up, through the {ceiling}!"));
-        self.goto_level(newlevel, false, false, false);
+        self.go_to_level(newlevel, false, false, false);
     }
 
     /// Whether the hero could go up through the ceiling.
@@ -1622,7 +1622,7 @@ impl Game {
     fn potion_effect_levitation(&mut self, cursed: bool, blessed: bool, fb: &mut PotionFeedback) {
         let blocked = self.hero.properties[LEVITATION].blocked != 0;
         if !self.levitation() && !blocked {
-            self.set_itimeout(LEVITATION, 1);
+            self.set_intrinsic_timeout(LEVITATION, 1);
             self.float_up();
         } else {
             fb.nothing += 1;
@@ -1635,7 +1635,7 @@ impl Game {
                 .is_some_and(|s| self.level.stairs[s].up);
             if blocked {
             } else if upstairs {
-                self.doup();
+                self.up_command();
                 fb.nothing = 0;
             } else if !self.topology.in_endgame(self.hero.level)
                 || self.topology.is_named(self.hero.level, "earth")
@@ -1655,11 +1655,11 @@ impl Game {
             }
         } else if blessed {
             let n = self.rng.rn1(50, 250);
-            self.incr_itimeout(LEVITATION, i64::from(n));
+            self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
             self.hero.properties[LEVITATION].intrinsic |= I_SPECIAL;
         } else {
             let n = self.rng.rn1(140, 10);
-            self.incr_itimeout(LEVITATION, i64::from(n));
+            self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
         }
         let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
         if self.levitation() && here == Terrain::Sink {
@@ -1857,7 +1857,7 @@ impl Game {
                     self.your("knees seem more flexible now.");
                 }
                 let n = self.rng.rnd(5);
-                self.incr_itimeout(FAST, i64::from(n));
+                self.increment_intrinsic_timeout(FAST, i64::from(n));
                 self.exercise(A_DEX, true);
             }
             POT_BLINDNESS => {
@@ -2174,7 +2174,7 @@ impl Game {
     fn dip_polymorph(&mut self, obj: ObjectId, potion: ObjectId) -> i32 {
         let otyp = self.objects.get(obj).kind;
         let other = if otyp == POT_POLYMORPH { potion } else { obj };
-        if self.obj_unpolyable(other) {
+        if self.object_unpolymorphable(other) {
             self.print_message("Nothing happens.");
             self.objects.get_mut(potion).in_use = false;
             return ECMD_TIME;

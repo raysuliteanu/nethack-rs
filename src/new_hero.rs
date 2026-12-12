@@ -1751,7 +1751,7 @@ impl Game {
             && o.corpse_species != i32::from(NON_PM)
             && !self.dead_species(o.corpse_species, true)
         {
-            self.attach_fig_transform_timeout(obj);
+            self.attach_figurine_transform_timeout(obj);
         }
     }
 
@@ -1969,7 +1969,7 @@ impl Game {
                     let p = self.object_types.types[otyp as usize].property;
                     self.hero.properties[p].extrinsic &= !wmask;
                     // C: monstunseesu_prop(), for monsters (Phase 8).
-                    let p = self.w_blocks(oobj, mask);
+                    let p = self.worn_blocks(oobj, mask);
                     if p != 0 {
                         self.hero.properties[p].blocked &= !wmask;
                     }
@@ -1985,7 +1985,7 @@ impl Game {
                     if ob.class == WEAPON_CLASS || self.is_weapon_tool(o) || mask != W_WEP {
                         let p = self.object_types.types[ob.kind as usize].property;
                         self.hero.properties[p].extrinsic |= wmask;
-                        let p = self.w_blocks(o, mask);
+                        let p = self.worn_blocks(o, mask);
                         if p != 0 {
                             self.hero.properties[p].blocked |= wmask;
                         }
@@ -2034,7 +2034,7 @@ impl Game {
             let p = self.object_types.types[otyp as usize].property;
             self.hero.properties[p].extrinsic &= !wmask;
             assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
-            let p = self.w_blocks(o, wmask);
+            let p = self.worn_blocks(o, wmask);
             if p != 0 {
                 self.hero.properties[p].blocked &= !wmask;
             }
