@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use crate::game::Game;
+use crate::game::{Game, MonsterId};
 use crate::tables::ids::*;
 use crate::tables::{MONSTERS, MonsterType};
 
@@ -39,7 +39,7 @@ fn sgn(n: i32) -> i32 {
 /// sorted by class and then difficulty, and each class's highest
 /// frequency. They depend only on the compiled table, so they are computed
 /// once per process, as C does.
-struct MongenOrder {
+struct MonsterGenerationOrder {
     order: Vec<i32>,
     mclass_maxf: [i8; MAXMCLASSES],
 }
@@ -49,8 +49,8 @@ const C_INT_SIZE: usize = 4;
 
 /// C: makemon.c:init_mongen_order()
 /// C: makemon.c:cmp_init_mongen_order()
-fn mongen_order() -> &'static MongenOrder {
-    static ORDER: OnceLock<MongenOrder> = OnceLock::new();
+fn mongen_order() -> &'static MonsterGenerationOrder {
+    static ORDER: OnceLock<MonsterGenerationOrder> = OnceLock::new();
     ORDER.get_or_init(|| {
         let mut order: Vec<i32> = (0..i32::from(NUMMONS)).collect();
         let mut mclass_maxf = [0i8; MAXMCLASSES];
@@ -68,7 +68,7 @@ fn mongen_order() -> &'static MongenOrder {
         crate::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
             key(a) - key(b)
         });
-        MongenOrder { order, mclass_maxf }
+        MonsterGenerationOrder { order, mclass_maxf }
     })
 }
 
@@ -496,11 +496,11 @@ pub fn mbirth_limit(mndx: i16) -> i32 {
 }
 
 impl Game {
-    fn mon(&self, id: crate::game::MonsterId) -> &crate::monster::Monst {
+    fn mon(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
         self.monsts.get(id)
     }
 
-    fn mon_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monst {
+    fn mon_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monster {
         self.monsts.get_mut(id)
     }
 
@@ -1101,12 +1101,10 @@ impl Game {
     }
 }
 
-type MonId = crate::game::MonsterId;
-
 impl Game {
     /// Gives an armed monster its weapons (and some its armor).
     /// C: makemon.c:m_initweap()
-    fn m_initweap(&mut self, mon: MonId) {
+    fn m_initweap(&mut self, mon: MonsterId) {
         let ptr = self.mon_data(mon);
         let mm = ptr.monsndx();
         if self.topology.is_named(self.hero.level, "rogue") {
@@ -1425,7 +1423,7 @@ impl Game {
     }
 
     /// The human part of [`Game::m_initweap`].
-    fn m_initweap_human(&mut self, mon: MonId, ptr: &MonsterType, mm: i16) {
+    fn m_initweap_human(&mut self, mon: MonsterId, ptr: &MonsterType, mm: i16) {
         if ptr.is_mercenary() {
             let (mut w1, mut w2) = (0, 0);
             match mm {
@@ -1656,7 +1654,7 @@ impl Game {
 
     /// Gives a new monster its other starting items.
     /// C: makemon.c:m_initinv()
-    fn m_initinv(&mut self, mon: MonId) {
+    fn m_initinv(&mut self, mon: MonsterId) {
         let ptr = self.mon_data(mon);
         let mm = ptr.monsndx();
         if self.topology.is_named(self.hero.level, "rogue") {
@@ -1934,7 +1932,7 @@ impl Game {
     /// Makes a group of up to `n` more monsters like `mon` around
     /// (`x`, `y`).
     /// C: makemon.c:m_initgrp()
-    fn m_initgrp(&mut self, mon: MonId, x: i16, y: i16, n: i32, mmflags: u32) {
+    fn m_initgrp(&mut self, mon: MonsterId, x: i16, y: i16, n: i32, mmflags: u32) {
         let mut cnt = self.rng.rnd(n);
         let ulevel = self.hero.ulevel;
         cnt /= if ulevel < 3 {
@@ -1974,7 +1972,7 @@ impl Game {
     /// C also blocks vision at a spot the mimic now hides; vision is not
     /// ported yet.
     /// C: makemon.c:set_mimic_sym()
-    pub fn set_mimic_sym(&mut self, mon: MonId) {
+    pub fn set_mimic_sym(&mut self, mon: MonsterId) {
         let m = self.mon(mon);
         let (mx, my) = (m.mx, m.my);
         let cell = self
@@ -2108,7 +2106,7 @@ impl Game {
     /// The end of `set_mimic_sym()`: sets the disguise, and for one based
     /// on a monster type or the fruit, which one.
     /// C: makemon.c:set_mimic_sym()
-    fn finish_mimic_sym(&mut self, mon: MonId, ap_type: u8, appear: u32) {
+    fn finish_mimic_sym(&mut self, mon: MonsterId, ap_type: u8, appear: u32) {
         let m = self.mon_mut(mon);
         m.m_ap_type = ap_type;
         m.mappearance = appear;
@@ -2157,7 +2155,7 @@ impl Game {
 
     /// Gives monster `mon` an extension holding `mcorpsenm` (unset).
     /// C: makemon.c:newmcorpsenm()
-    fn newmcorpsenm(&mut self, mon: MonId) -> &mut crate::monster::MExtra {
+    fn newmcorpsenm(&mut self, mon: MonsterId) -> &mut crate::monster::MonsterExtensions {
         let x = self
             .mon_mut(mon)
             .mextra
@@ -2194,7 +2192,7 @@ impl Game {
     /// C also lets the hero hide this way and reports a monster seen
     /// hiding; neither happens during level creation.
     /// C: mon.c:hideunder()
-    pub fn hideunder(&mut self, mon: MonId) -> bool {
+    pub fn hideunder(&mut self, mon: MonsterId) -> bool {
         let m = self.mon(mon).clone();
         let ptr = self.monsters[m.data as usize];
         let (x, y) = (m.mx, m.my);
@@ -2279,7 +2277,7 @@ impl Game {
 
     /// Names monster `mon` `name` (cut to `PL_PSIZ - 1` bytes).
     /// C: do_name.c:christen_monst()
-    pub fn christen_monst(&mut self, mon: MonId, name: &str) {
+    pub fn christen_monst(&mut self, mon: MonsterId, name: &str) {
         let name = if name.len() + 1 > crate::artifact::PL_PSIZ {
             &name[..crate::artifact::PL_PSIZ - 1]
         } else {
@@ -2310,7 +2308,7 @@ impl Game {
     /// C: makemon.c:makemon_rnd_goodpos()
     fn makemon_rnd_goodpos(
         &mut self,
-        mon: Option<&crate::monster::Monst>,
+        mon: Option<&crate::monster::Monster>,
         gpflags: u32,
     ) -> Option<crate::level::Coord> {
         let mut gpflags = gpflags | GP_AVOID_MONPOS;
@@ -2372,7 +2370,7 @@ impl Game {
     /// monster next to the hero outside level creation. Messages and
     /// display updates come with the display.
     /// C: makemon.c:makemon()
-    pub fn makemon(&mut self, ptr: Option<i16>, x: i16, y: i16, mmflags: u32) -> Option<MonId> {
+    pub fn makemon(&mut self, ptr: Option<i16>, x: i16, y: i16, mmflags: u32) -> Option<MonsterId> {
         let anymon = ptr.is_none();
         let byyou = self.u_at(x, y);
         let mut allow_minvent = mmflags & NO_MINVENT == 0;
@@ -2387,7 +2385,7 @@ impl Game {
         }
         let (mut x, mut y) = (x, y);
         if x == 0 && y == 0 {
-            let mut fakemon = crate::monster::Monst {
+            let mut fakemon = crate::monster::Monster {
                 data: -1,
                 ..Default::default()
             };
@@ -2436,7 +2434,7 @@ impl Game {
                 let mut p;
                 loop {
                     p = self.rndmonst()?;
-                    let mut fakemon = crate::monster::Monst {
+                    let mut fakemon = crate::monster::Monster {
                         data: -1,
                         ..Default::default()
                     };
@@ -2459,7 +2457,7 @@ impl Game {
         self.propagate(mndx, countbirth, false);
 
         let m_id = self.next_ident();
-        let mut monst = crate::monster::Monst {
+        let mut monst = crate::monster::Monster {
             m_id,
             data: -1,
             nmon: self.level.monlist,
@@ -2469,11 +2467,11 @@ impl Game {
         // monster has its id, so parentmid stays 0: upstream bug UB-009,
         // kept bug-compatible.
         if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
-            monst.mextra = Some(Box::new(crate::monster::MExtra {
-                epri: (mmflags & MM_EPRI != 0).then(crate::monster::EPri::default),
-                eshk: (mmflags & MM_ESHK != 0).then(crate::monster::EShk::default),
-                emin: (mmflags & MM_EMIN != 0).then(crate::monster::EMin::default),
-                edog: (mmflags & MM_EDOG != 0).then(crate::monster::EDog::default),
+            monst.mextra = Some(Box::new(crate::monster::MonsterExtensions {
+                epri: (mmflags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
+                eshk: (mmflags & MM_ESHK != 0).then(crate::monster::ShopkeeperInfo::default),
+                emin: (mmflags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),
+                edog: (mmflags & MM_EDOG != 0).then(crate::monster::PetMemory::default),
                 ..Default::default()
             }));
         }
@@ -2690,7 +2688,7 @@ impl Game {
                 .mextra
                 .get_or_insert_with(Default::default)
                 .emin
-                .get_or_insert(crate::monster::EMin {
+                .get_or_insert(crate::monster::MinionInfo {
                     parentmid: m_id,
                     ..Default::default()
                 });
@@ -2772,7 +2770,7 @@ impl Game {
     /// its kind, as an orc gang's loot waits for the gang's orcs. C's
     /// other callers deliver several (`DF_RANDOM`, `DF_ALL`).
     /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE.
-    fn deliver_obj_to_mon(&mut self, mtmp: MonId) {
+    fn deliver_obj_to_mon(&mut self, mtmp: MonsterId) {
         const MIGR_TO_SPECIES: i64 = 4096;
         const DELIVER_PM: u64 = M2_UNDEAD
             | M2_WERE
@@ -2842,7 +2840,7 @@ const STEEDS: [i8; 6] = [
 impl Game {
     /// Whether monster `mon` can wear a saddle.
     /// C: steed.c:can_saddle()
-    pub fn can_saddle(&self, mon: MonId) -> bool {
+    pub fn can_saddle(&self, mon: MonsterId) -> bool {
         let ptr = self.mon_data(mon);
         STEEDS.contains(&ptr.symbol)
             && ptr.size >= MZ_MEDIUM
@@ -2856,7 +2854,7 @@ impl Game {
     /// Puts `saddle`, or a new, fully identified one, on monster `mon`, if
     /// it can wear one and has none.
     /// C: steed.c:put_saddle_on_mon()
-    pub fn put_saddle_on_mon(&mut self, saddle: Option<crate::game::ObjectId>, mon: MonId) {
+    pub fn put_saddle_on_mon(&mut self, saddle: Option<crate::game::ObjectId>, mon: MonsterId) {
         if !self.can_saddle(mon) || self.which_armor(mon, W_SADDLE).is_some() {
             // C reports a saddle that would be orphaned with impossible().
             return;

@@ -13,7 +13,7 @@ const M_AP_MONSTER: u8 = 3;
 /// What the hero's conduct records; the original C type is
 /// `struct u_conduct`. Each counts how often the hero did it.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct UConduct {
+pub struct Conduct {
     pub unvegetarian: i64,
     pub unvegan: i64,
     pub food: i64,

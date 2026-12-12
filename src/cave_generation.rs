@@ -29,7 +29,7 @@ const DIRS: [(i16, i16); 8] = [
 
 /// C `lev_init`: how a level script asks for a random map.
 #[derive(Clone, Copy, Debug)]
-pub struct LevInit {
+pub struct LevelInit {
     pub fg: Terrain,
     pub bg: Terrain,
     pub smoothed: bool,
@@ -296,7 +296,7 @@ impl Game {
     /// Fills the map with a random cave of `init_lev`'s terrain.
     /// C: mkmap.c:mkmap()
     /// C: mkmap.c:init_fill()
-    pub fn mkmap(&mut self, init_lev: &LevInit) {
+    pub fn mkmap(&mut self, init_lev: &LevelInit) {
         let (bg_typ, fg_typ) = (init_lev.bg, init_lev.fg);
         let depth = self.topology.depth(self.hero.level);
         let lit = crate::room_generation::litstate_rnd(init_lev.lit, depth, &mut self.rng);

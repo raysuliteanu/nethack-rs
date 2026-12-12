@@ -481,7 +481,7 @@ fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
         game,
         super::des::ANY_LOC,
         croom,
-        super::des::SpCoord::pack(x, y),
+        super::des::ScriptCoord::pack(x, y),
     )
 }
 
@@ -578,7 +578,7 @@ unsafe extern "C" fn selection_getpoint(state: *mut ffi::lua_State) -> c_int {
                 game,
                 super::des::ANY_LOC,
                 croom,
-                super::des::SpCoord::from_script(x, y),
+                super::des::ScriptCoord::from_script(x, y),
             );
             let val = sel(game, slot).get(x, y);
             ffi::lua_settop(state, 0);
@@ -623,7 +623,7 @@ unsafe extern "C" fn selection_setpoint(state: *mut ffi::lua_State) -> c_int {
                 game,
                 super::des::ANY_LOC,
                 croom,
-                super::des::SpCoord::from_script(x, y),
+                super::des::ScriptCoord::from_script(x, y),
             );
             sel(game, slot).set(x, y, val != 0);
             ffi::lua_settop(state, 1);

@@ -4,9 +4,9 @@
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::eat::SICK_ALL;
-use crate::erosion::{EF_GREASE, Erode, Eroded};
+use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{RoomKind, Terrain};
 use crate::object_names::an;
 use crate::tables::ids::*;
@@ -790,30 +790,30 @@ struct PotionFeedback {
 
 /// Which potion to drink or dip into.
 /// C: potion.c:drink_ok()
-fn drink_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn drink_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.ml.getobj_else => GetobjOk::ExcludeNoninvent,
-        Some(o) if game.objs.get(o).oclass == POTION_CLASS => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        None if game.ml.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        Some(o) if game.objs.get(o).oclass == POTION_CLASS => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
 /// What to dip.
 /// C: potion.c:dip_ok()
-fn dip_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn dip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None => GetobjOk::Downplay,
-        Some(o) if game.objs.get(o).oclass == COIN_CLASS => GetobjOk::Exclude,
-        Some(o) if game.inaccessible_equipment(o, false) => GetobjOk::ExcludeInaccess,
-        Some(_) => GetobjOk::Suggest,
+        None => ObjectSuitability::Downplay,
+        Some(o) if game.objs.get(o).oclass == COIN_CLASS => ObjectSuitability::Exclude,
+        Some(o) if game.inaccessible_equipment(o, false) => ObjectSuitability::ExcludeInaccess,
+        Some(_) => ObjectSuitability::Suggest,
     }
 }
 
 /// What to dip where there is water to wash hands in.
 /// C: potion.c:dip_hands_ok()
-fn dip_hands_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn dip_hands_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     if obj.is_none() && game.glib() && game.can_reach_floor(false) {
-        return GetobjOk::Suggest;
+        return ObjectSuitability::Suggest;
     }
     dip_ok(game, obj)
 }
@@ -2075,7 +2075,7 @@ impl Game {
             }
         }
         if ptyp == POT_ACID
-            && self.erode_obj(obj, None, Erode::Corrode, EF_GREASE) != Eroded::Nothing
+            && self.erode_obj(obj, None, ErosionType::Corrode, EF_GREASE) != ErosionOutcome::Nothing
         {
             self.poof(potion);
             return ECMD_TIME;
@@ -2411,8 +2411,8 @@ impl Game {
                 (_, true) if !o.cursed => (Game::curse, "black", true),
                 (false, false) => {
                     self.ml.mentioned_water = false;
-                    let damaged =
-                        self.carried(obj) && self.water_damage(obj, true) != Eroded::Nothing;
+                    let damaged = self.carried(obj)
+                        && self.water_damage(obj, true) != ErosionOutcome::Nothing;
                     if self.ml.mentioned_water {
                         self.makeknown(POT_WATER);
                     }

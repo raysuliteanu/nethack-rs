@@ -3,9 +3,9 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zapdir_to_glyph};
-use crate::erosion::{EF_GREASE, Erode, Eroded};
+use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
@@ -211,10 +211,10 @@ const HALLUBLASTS: [&str; 96] = [
 ];
 
 /// C: zap.c:zap_ok()
-fn zap_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn zap_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).oclass == WAND_CLASS => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).oclass == WAND_CLASS => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
@@ -1615,7 +1615,7 @@ impl Game {
                     Game::ansimpleoname,
                 )
                 .unwrap_or_else(|| "that".to_owned());
-            let flags = crate::pickup::ObjlistFlags {
+            let flags = crate::pickup::ObjectListFlags {
                 invorder_sort: true,
                 ..Default::default()
             };
@@ -2774,12 +2774,12 @@ impl Game {
                 1 => {
                     if let Some(cloak) = w.uarmc {
                         let name = self.armor_simple_name(cloak);
-                        self.erode_obj(cloak, Some(&name), Erode::Burn, EF_GREASE);
+                        self.erode_obj(cloak, Some(&name), ErosionType::Burn, EF_GREASE);
                     } else if let Some(suit) = w.uarm {
                         let name = self.xname(suit);
-                        self.erode_obj(suit, Some(&name), Erode::Burn, EF_GREASE);
+                        self.erode_obj(suit, Some(&name), ErosionType::Burn, EF_GREASE);
                     } else if let Some(shirt) = w.uarmu {
-                        self.erode_obj(shirt, Some("shirt"), Erode::Burn, EF_GREASE);
+                        self.erode_obj(shirt, Some("shirt"), ErosionType::Burn, EF_GREASE);
                     }
                     return true;
                 }
@@ -2788,7 +2788,8 @@ impl Game {
                 _ => (w.uarmf, "boots".to_owned()),
             };
             let hit = item.is_some_and(|o| {
-                self.erode_obj(o, Some(&name), Erode::Burn, EF_GREASE) != Eroded::Nothing
+                self.erode_obj(o, Some(&name), ErosionType::Burn, EF_GREASE)
+                    != ErosionOutcome::Nothing
             });
             if hit {
                 return false;

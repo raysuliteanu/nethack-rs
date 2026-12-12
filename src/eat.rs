@@ -2,8 +2,8 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::game_loop::{AfterMove, OccFn};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::game_loop::{AfterMove, OccupationAction};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::ids::*;
@@ -161,11 +161,9 @@ impl Game {
             } else if newhs < WEAK && self.hero.uhs >= WEAK {
                 self.hero.atemp.a[A_STR] = 0;
             }
-            let busy = self
-                .ml
-                .occupation
-                .as_ref()
-                .is_some_and(|o| !matches!(o.func, OccFn::Eat | OccFn::OpenTin));
+            let busy = self.ml.occupation.as_ref().is_some_and(|o| {
+                !matches!(o.func, OccupationAction::Eat | OccupationAction::OpenTin)
+            });
             match newhs {
                 HUNGRY => {
                     if self.hallucination() {
@@ -289,13 +287,13 @@ pub const SICK_ALL: u32 = 3;
 
 /// How suitable `obj` is to eat.
 /// C: eat.c:eat_ok()
-fn eat_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn eat_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.ml.getobj_else => GetobjOk::ExcludeNoninvent,
-        None => GetobjOk::Exclude,
-        Some(o) if game.is_edible(o) => GetobjOk::Suggest,
-        Some(o) if game.objs.get(o).oclass == COIN_CLASS => GetobjOk::Exclude,
-        Some(_) => GetobjOk::ExcludeSelectable,
+        None if game.ml.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None => ObjectSuitability::Exclude,
+        Some(o) if game.is_edible(o) => ObjectSuitability::Suggest,
+        Some(o) if game.objs.get(o).oclass == COIN_CLASS => ObjectSuitability::Exclude,
+        Some(_) => ObjectSuitability::ExcludeSelectable,
     }
 }
 
@@ -307,21 +305,21 @@ fn tinnable(game: &Game, obj: ObjectId) -> bool {
 }
 
 /// C: eat.c:tin_ok()
-fn tin_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn tin_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.ml.getobj_else => GetobjOk::ExcludeNoninvent,
-        None => GetobjOk::Exclude,
-        Some(o) if game.objs.get(o).oclass != FOOD_CLASS => GetobjOk::Exclude,
-        Some(o) if tinnable(game, o) => GetobjOk::Suggest,
-        Some(_) => GetobjOk::ExcludeSelectable,
+        None if game.ml.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None => ObjectSuitability::Exclude,
+        Some(o) if game.objs.get(o).oclass != FOOD_CLASS => ObjectSuitability::Exclude,
+        Some(o) if tinnable(game, o) => ObjectSuitability::Suggest,
+        Some(_) => ObjectSuitability::ExcludeSelectable,
     }
 }
 
 /// C: eat.c:tinopen_ok()
-fn tinopen_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn tinopen_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).otyp == TIN => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).otyp == TIN => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
@@ -1184,7 +1182,7 @@ impl Game {
         } else {
             self.context.tin.reqtime = tmp;
             self.context.tin.usedtime = 0;
-            self.set_occupation(OccFn::OpenTin, "opening the tin", 0);
+            self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
         }
     }
 
@@ -1531,7 +1529,7 @@ impl Game {
             return;
         }
         let name = self.food_xname(obj, true);
-        self.set_occupation(OccFn::Eat, &format!("eating {name}"), 0);
+        self.set_occupation(OccupationAction::Eat, &format!("eating {name}"), 0);
     }
 
     /// What food `obj`, not a corpse or a tin, does at the first bite:
@@ -2178,7 +2176,7 @@ impl Game {
         self.ml
             .occupation
             .as_ref()
-            .is_some_and(|o| o.func == OccFn::Eat)
+            .is_some_and(|o| o.func == OccupationAction::Eat)
     }
 
     /// The hero gets `num` nutrition, and might choke.
@@ -2198,7 +2196,7 @@ impl Game {
                     .ml
                     .occupation
                     .as_ref()
-                    .is_some_and(|o| o.func == OccFn::OpenTin);
+                    .is_some_and(|o| o.func == OccupationAction::OpenTin);
                 let food = self.context.tin.tin.filter(|_| opening);
                 self.choke(food);
             }

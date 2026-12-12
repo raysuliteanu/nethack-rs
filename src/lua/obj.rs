@@ -49,7 +49,7 @@ const MATERIALNM: [&str; 22] = [
 
 /// C `struct _lua_obj`, with a slot index for the object pointer.
 #[repr(C)]
-struct LuaObj {
+struct LuaObject {
     state: c_int,
     slot: usize,
 }
@@ -61,12 +61,12 @@ unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
 }
 
 /// C: nhlobj.c:l_obj_check()
-unsafe fn l_obj_check<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut LuaObj {
-    unsafe { &mut *ffi::luaL_checkudata(state, index, OBJ_META.as_ptr()).cast::<LuaObj>() }
+unsafe fn l_obj_check<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut LuaObject {
+    unsafe { &mut *ffi::luaL_checkudata(state, index, OBJ_META.as_ptr()).cast::<LuaObject>() }
 }
 
 /// The object `lo` refers to, if it is live (C `lobj_is_ok()`).
-fn lobj(game: &Game, lo: &LuaObj) -> Option<ObjectId> {
+fn lobj(game: &Game, lo: &LuaObject) -> Option<ObjectId> {
     game.lua_obj_slots[lo.slot].flatten()
 }
 
@@ -91,8 +91,8 @@ pub(super) unsafe fn l_obj_push(
         game.objs.get_mut(obj).lua_ref_cnt += 1;
     }
     unsafe {
-        let lo = ffi::lua_newuserdatauv(state, size_of::<LuaObj>(), 1).cast::<LuaObj>();
-        lo.write(LuaObj { state: 0, slot });
+        let lo = ffi::lua_newuserdatauv(state, size_of::<LuaObject>(), 1).cast::<LuaObject>();
+        lo.write(LuaObject { state: 0, slot });
         ffi::luaL_setmetatable(state, OBJ_META.as_ptr());
     }
 }

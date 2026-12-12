@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use crate::Coordxy;
 use crate::game::{MonsterId, ObjectId};
-use crate::monster::Monst;
+use crate::monster::Monster;
 
 /// C `sizeof(struct obj)` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codecs (Phase 10).
@@ -30,11 +30,11 @@ pub const OBJ_DELETED: i8 = 9;
 
 /// An object's extensions; the original C type is `struct oextra`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct OExtra {
+pub struct ObjectExtensions {
     /// C `oname`: the object's given name.
     pub oname: Option<String>,
     /// C `omonst`: the monster a corpse or statue was made from.
-    pub omonst: Option<Box<Monst>>,
+    pub omonst: Option<Box<Monster>>,
     /// C `omailcmd`: the command a scroll of mail runs.
     pub omailcmd: Option<String>,
     /// C `omid`: a corpse's ghost's id, or a glob's billed weight.
@@ -47,7 +47,7 @@ pub struct OExtra {
 /// according to `where`; the port keeps them apart, and code reads only the
 /// one that `where` selects, as C does.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Obj {
+pub struct Object {
     pub nobj: Option<ObjectId>,
     /// C `v.v_nexthere`: the next object at the same floor location.
     pub nexthere: Option<ObjectId>,
@@ -117,10 +117,10 @@ pub struct Obj {
     pub lua_ref_cnt: u32,
     pub omigr_from_dnum: i16,
     pub omigr_from_dlevel: i16,
-    pub oextra: Option<Box<OExtra>>,
+    pub oextra: Option<Box<ObjectExtensions>>,
 }
 
-impl Obj {
+impl Object {
     /// C `ONAME(obj)`, when the object has a name (C `has_oname()`).
     pub fn oname(&self) -> Option<&str> {
         self.oextra.as_ref().and_then(|e| e.oname.as_deref())
@@ -147,12 +147,12 @@ impl Obj {
 /// only looked up by id, never iterated for game logic.
 #[derive(Clone, Debug, Default)]
 pub struct ObjectStore {
-    objects: HashMap<ObjectId, Obj>,
+    objects: HashMap<ObjectId, Object>,
 }
 
 impl ObjectStore {
     /// Adds `obj`, which must have an id not in use.
-    pub fn insert(&mut self, obj: Obj) -> ObjectId {
+    pub fn insert(&mut self, obj: Object) -> ObjectId {
         let id = obj.id();
         let previous = self.objects.insert(id, obj);
         assert!(previous.is_none(), "object id {} is already in use", id.0);
@@ -160,7 +160,7 @@ impl ObjectStore {
     }
 
     /// Removes and returns the object `id` (C `dealloc_obj()` frees it).
-    pub fn remove(&mut self, id: ObjectId) -> Obj {
+    pub fn remove(&mut self, id: ObjectId) -> Object {
         self.objects
             .remove(&id)
             .unwrap_or_else(|| panic!("no object {}", id.0))
@@ -174,13 +174,13 @@ impl ObjectStore {
         self.insert(obj);
     }
 
-    pub fn get(&self, id: ObjectId) -> &Obj {
+    pub fn get(&self, id: ObjectId) -> &Object {
         self.objects
             .get(&id)
             .unwrap_or_else(|| panic!("no object {}", id.0))
     }
 
-    pub fn get_mut(&mut self, id: ObjectId) -> &mut Obj {
+    pub fn get_mut(&mut self, id: ObjectId) -> &mut Object {
         self.objects
             .get_mut(&id)
             .unwrap_or_else(|| panic!("no object {}", id.0))
@@ -205,7 +205,7 @@ impl ObjectStore {
 
     /// Copies of the objects of the `nobj` chain from `head`, each followed
     /// by its contents (as [`ObjectStore::tree`]), for comparisons.
-    pub fn nobj_trees(&self, head: Option<ObjectId>) -> Vec<Obj> {
+    pub fn nobj_trees(&self, head: Option<ObjectId>) -> Vec<Object> {
         self.nobj_chain(head)
             .into_iter()
             .flat_map(|id| self.tree(id))
@@ -214,7 +214,7 @@ impl ObjectStore {
 
     /// A copy of object `id` followed by everything inside it, depth first
     /// in `cobj` order.
-    pub fn tree(&self, id: ObjectId) -> Vec<Obj> {
+    pub fn tree(&self, id: ObjectId) -> Vec<Object> {
         let obj = self.get(id);
         let mut objects = vec![obj.clone()];
         objects.extend(self.nobj_trees(obj.cobj));

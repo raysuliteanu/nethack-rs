@@ -187,7 +187,7 @@ const WALLCOLORS: [u8; 5] = [CLR_GRAY; 5];
 /// position, and whether it changed since the last flush. The original C
 /// type is `gbuf_entry`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct GbufEntry {
+pub struct GlyphBufferEntry {
     pub glyph: i32,
     pub ttychar: u8,
     pub gm: GlyphMap,
@@ -197,7 +197,7 @@ pub struct GbufEntry {
 /// C `gg.gbuf`, `gg.gbuf_start`, `gg.gbuf_stop`.
 #[derive(Clone, Debug)]
 pub struct GlyphBuffer {
-    pub rows: [[GbufEntry; COLNO]; ROWNO],
+    pub rows: [[GlyphBufferEntry; COLNO]; ROWNO],
     pub start: [i16; ROWNO],
     pub stop: [i16; ROWNO],
 }
@@ -213,7 +213,7 @@ impl Default for GlyphBuffer {
 }
 
 /// C `nul_gbuf`: an unexplored spot drawn as a blank.
-const NUL_GBUF: GbufEntry = GbufEntry {
+const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
     glyph: GLYPH_UNEXPLORED,
     ttychar: b' ',
     gm: GlyphMap {
@@ -734,7 +734,7 @@ impl Game {
             || entry.gm.color != gi.gm.color
             || self.iflags.use_background_glyph
         {
-            *entry = GbufEntry {
+            *entry = GlyphBufferEntry {
                 glyph,
                 ttychar: gi.ttychar,
                 gm: gi.gm,
@@ -889,7 +889,7 @@ impl Game {
         let gnew = corner.ttychar != NUL_GBUF.ttychar
             || corner.gm.color != NUL_GBUF.gm.color
             || corner.gm.glyphflags != NUL_GBUF.gm.glyphflags;
-        let entry = GbufEntry { gnew, ..NUL_GBUF };
+        let entry = GlyphBufferEntry { gnew, ..NUL_GBUF };
         let g = &mut self.gbuf;
         g.rows = [[entry; COLNO]; ROWNO];
         g.start = [1; ROWNO];
@@ -1208,7 +1208,7 @@ const TMP_AT_MAX_GLYPHS: usize = COLNO * 2;
 /// One `tmp_at()` effect in progress; the original C type is
 /// `struct tmp_glyph` (C chains nested ones through `prev`).
 #[derive(Clone, Debug)]
-pub struct TmpGlyph {
+pub struct TemporaryGlyph {
     saved: Vec<Coord>,
     style: i16,
     glyph: i32,
@@ -1226,7 +1226,7 @@ pub struct DisplayStatics {
     ground_dela: bool,
     in_cls: bool,
     delay_flushing: bool,
-    tglyphs: Vec<TmpGlyph>,
+    tglyphs: Vec<TemporaryGlyph>,
 }
 
 /// C `glyph_is_invisible()`, `glyph_is_trap()`, `glyph_is_pet()`.
@@ -2177,7 +2177,7 @@ impl Game {
     pub fn tmp_at(&mut self, x: i16, y: i16) {
         match x {
             DISP_BEAM | DISP_ALL | DISP_TETHER | DISP_FLASH | DISP_ALWAYS => {
-                self.display_statics.tglyphs.push(TmpGlyph {
+                self.display_statics.tglyphs.push(TemporaryGlyph {
                     saved: Vec::new(),
                     style: x,
                     glyph: i32::from(y),

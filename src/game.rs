@@ -38,9 +38,9 @@ pub struct Hero {
     /// C `u.ulevel`: the experience level.
     pub ulevel: i32,
     /// C `u.ualign`.
-    pub ualign: UAlign,
+    pub ualign: HeroAlignment,
     /// C `u.uhave`.
-    pub uhave: UHave,
+    pub uhave: HeroSpecialItems,
     /// C `u.ualignbase`: the hero's current and original alignments,
     /// which `u_init()` sets.
     pub ualignbase: [i8; 2],
@@ -56,12 +56,12 @@ pub struct Hero {
     pub umonnum: i16,
     /// C `u.acurr` (the base values, `ABASE()`), `u.aexe`, `u.abon`,
     /// `u.amax`, `u.atemp` and `u.atime`.
-    pub acurr: crate::attributes::Attribs,
-    pub aexe: crate::attributes::Attribs,
-    pub abon: crate::attributes::Attribs,
-    pub amax: crate::attributes::Attribs,
-    pub atemp: crate::attributes::Attribs,
-    pub atime: crate::attributes::Attribs,
+    pub acurr: crate::attributes::Attributes,
+    pub aexe: crate::attributes::Attributes,
+    pub abon: crate::attributes::Attributes,
+    pub amax: crate::attributes::Attributes,
+    pub atemp: crate::attributes::Attributes,
+    pub atime: crate::attributes::Attributes,
     /// C `u.uhp`, `u.uhpmax`, `u.uhppeak`: hit points.
     pub uhp: i32,
     pub uhpmax: i32,
@@ -74,9 +74,9 @@ pub struct Hero {
     pub uhpinc: [i16; crate::tables::ids::MAXULEV],
     pub ueninc: [i16; crate::tables::ids::MAXULEV],
     /// C `u.uprops`: the hero's properties, by `prop_types` index.
-    pub uprops: crate::attributes::Props,
+    pub uprops: crate::attributes::Properties,
     /// C `u.uroleplay`: the options that change how the game starts.
-    pub uroleplay: crate::new_hero::URoleplay,
+    pub uroleplay: crate::new_hero::RoleplayOptions,
     /// C `u.uz0`, `u.utolev`: the level of the previous turn, and where a
     /// level change takes the hero.
     pub uz0: LevelAddress,
@@ -133,7 +133,7 @@ pub struct Hero {
     /// C `u.uac`: armor class.
     pub uac: i8,
     /// C `u.uconduct`.
-    pub uconduct: crate::pet::UConduct,
+    pub uconduct: crate::pet::Conduct,
     /// C `u.uluck`, `u.moreluck`: luck, and the bonus from a luckstone.
     pub uluck: i8,
     pub moreluck: i8,
@@ -176,7 +176,7 @@ pub struct Hero {
     pub dy: i32,
     pub dz: i32,
     /// C `u.uevent`: events that have happened to the hero.
-    pub uevent: UEvent,
+    pub uevent: HeroEvents,
     /// C `u.uinvulnerable`: praying; nothing can hurt the hero.
     pub uinvulnerable: bool,
     /// C `u.usleep`: the turn the hero fell asleep, or 0.
@@ -222,7 +222,7 @@ pub struct Hero {
 /// What has happened to the hero; the original C type is `struct u_event`,
 /// a set of bitfields.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct UEvent {
+pub struct HeroEvents {
     pub minor_oracle: bool,
     pub major_oracle: bool,
     pub read_tribute: bool,
@@ -244,7 +244,7 @@ pub struct UEvent {
 
 /// The hero's alignment; the original C type is `struct align`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct UAlign {
+pub struct HeroAlignment {
     /// C `type`: `A_CHAOTIC` (-1), `A_NEUTRAL` (0) or `A_LAWFUL` (1).
     pub type_: i8,
     /// C `record`: the alignment record.
@@ -256,7 +256,7 @@ pub struct UAlign {
 /// The special items the hero carries; the original C type is
 /// `struct u_have`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct UHave {
+pub struct HeroSpecialItems {
     pub amulet: bool,
     pub bell: bool,
     pub book: bool,
@@ -359,7 +359,7 @@ pub struct Game {
     /// C `iflags`: the options of this session only.
     pub iflags: crate::flags::InstanceFlags,
     /// C `svc.context`.
-    pub context: crate::action_context::ContextInfo,
+    pub context: crate::action_context::ActionContext,
     /// C `svm.moves`: the turn counter.
     pub moves: i64,
     /// C `objects[]` with `svb.bases` and `go.oclass_prob_totals`.
@@ -437,9 +437,9 @@ pub struct Game {
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
     /// The message state (`pline.c`).
-    pub pline_state: crate::message::PlineState,
+    pub pline_state: crate::message::MessageState,
     /// The status lines' state (`botl.c`).
-    pub botl: Box<crate::status_line::Botl>,
+    pub botl: Box<crate::status_line::StatusLines>,
     /// C `gg.gbuf`: what the map window shows.
     pub gbuf: Box<crate::display::GlyphBuffer>,
     /// C `flush_screen()`'s `flushing` static.
@@ -473,7 +473,7 @@ pub struct Game {
     /// for each `NHCB_*` event.
     pub nhcb_counts: [i32; crate::lua::core_state::NUM_NHCB],
     /// C `gc.Cmd`: the key bindings.
-    pub cmd: crate::command::Cmd,
+    pub cmd: crate::command::KeyBindings,
     /// The artifacts of this game.
     pub artifacts: crate::artifact::Artifacts,
     /// C `gi.in_mklev`: a level is being made.
@@ -508,9 +508,9 @@ pub struct Game {
     pub invent_carrying_monster: Option<MonsterId>,
     /// C `gc.coder` and its file-level companions while a level script
     /// runs; `None` otherwise.
-    pub sp_coder: Option<crate::special_level::SpCoder>,
+    pub sp_coder: Option<crate::special_level::LevelScriptState>,
     /// C `gl.lregions`: the level regions a level script asked for.
-    pub lregions: Vec<crate::special_level::LevRegion>,
+    pub lregions: Vec<crate::special_level::LevelRegion>,
     /// C `gl.lev_message`: shown when the hero arrives on the level.
     pub lev_message: Option<String>,
     /// C `gr.ransacked`: this Minetown is Orcish Town.
@@ -576,7 +576,7 @@ pub struct Game {
     /// "the", read when first needed.
     pub capmons: Option<Vec<String>>,
     /// `getpos.c`'s state.
-    pub getpos_state: crate::pick_position::GetposState,
+    pub getpos_state: crate::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub ml: crate::game_loop::LoopState,
     /// The levels the hero has left, by ledger number; C writes them to
@@ -655,7 +655,7 @@ impl Game {
             luacore: None,
             nhcore_call_available: [false; crate::lua::core_state::NUM_NHCORE_CALLS],
             nhcb_counts: [0; crate::lua::core_state::NUM_NHCB],
-            cmd: crate::command::Cmd::default(),
+            cmd: crate::command::KeyBindings::default(),
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
             in_mk_themerooms: false,

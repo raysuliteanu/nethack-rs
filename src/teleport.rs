@@ -4,7 +4,7 @@
 
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::monster::Monst;
+use crate::monster::Monster;
 use crate::tables::ids::*;
 
 /// C `drawbridgemask` values for what is under a raised drawbridge.
@@ -165,7 +165,7 @@ impl Game {
     }
 
     /// C: mon.c:m_in_air()
-    pub fn m_in_air(&self, mon: &Monst) -> bool {
+    pub fn m_in_air(&self, mon: &Monster) -> bool {
         let ptr = &self.monsters[mon.data as usize];
         ptr.is_flyer()
             || ptr.is_floater()
@@ -218,7 +218,7 @@ impl Game {
     /// Whether monster `mon` is scared away from (`x`, `y`): by a scroll of
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
-    fn onscary(&self, x: i16, y: i16, mon: &Monst) -> bool {
+    fn onscary(&self, x: i16, y: i16, mon: &Monster) -> bool {
         use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
         let ptr = &self.monsters[mon.data as usize];
         // C: minion.h:is_lminion(), with mon_aligntyp()
@@ -283,7 +283,7 @@ impl Game {
     /// that forbid monster creation; the callers ported so far pass only
     /// monsters not made yet, and levels have no such regions yet.
     /// C: teleport.c:goodpos()
-    pub fn goodpos(&mut self, x: i16, y: i16, mon: Option<&Monst>, gpflags: u32) -> bool {
+    pub fn goodpos(&mut self, x: i16, y: i16, mon: Option<&Monster>, gpflags: u32) -> bool {
         let ignorewater = gpflags & MM_IGNOREWATER != 0;
         let ignorelava = gpflags & MM_IGNORELAVA != 0;
         let checkscary = gpflags & GP_CHECKSCARY != 0;
@@ -436,9 +436,9 @@ impl Game {
     /// C: teleport.c:enexto_core()
     pub fn enexto_core(&mut self, xx: i16, yy: i16, mdat: i16, entflags: u32) -> Option<Coord> {
         let allow_xx_yy = entflags & GP_ALLOW_XY != 0;
-        let mut fakemon = Monst {
+        let mut fakemon = Monster {
             data: -1,
-            ..Monst::default()
+            ..Monster::default()
         };
         // No type: the hero's original one.
         let mdat = if mdat < 0 { self.hero.umonster } else { mdat };
@@ -483,7 +483,7 @@ impl Game {
     }
 
     /// C: shk.c:inhishop(), for a monster by value.
-    fn inhishop_mon(&self, m: &Monst) -> bool {
+    fn inhishop_mon(&self, m: &Monster) -> bool {
         let Some(eshk) = m.mextra.as_ref().and_then(|x| x.eshk.as_ref()) else {
             return false;
         };
@@ -502,7 +502,7 @@ impl Game {
     }
 
     /// C: priest.c:inhistemple(), for a monster by value.
-    fn inhistemple_mon(&self, m: &Monst) -> bool {
+    fn inhistemple_mon(&self, m: &Monster) -> bool {
         const AM_SHRINE: u8 = 0x08;
         if !m.ispriest {
             return false;

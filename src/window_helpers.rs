@@ -262,8 +262,8 @@ impl Game {
         );
         let queued = if addcmdq { self.cmdq_pop() } else { None };
         let mut res = match queued {
-            Some(crate::command::CmdqEntry::Key(key)) => key,
-            None | Some(crate::command::CmdqEntry::UserInput) => {
+            Some(crate::command::QueuedCommand::Key(key)) => key,
+            None | Some(crate::command::QueuedCommand::UserInput) => {
                 let res = self
                     .window
                     .yn_function(&query, resp, def)
@@ -271,7 +271,7 @@ impl Game {
                 if addcmdq {
                     self.ml
                         .repeat_queue
-                        .push_back(crate::command::CmdqEntry::Key(res));
+                        .push_back(crate::command::QueuedCommand::Key(res));
                 }
                 res
             }

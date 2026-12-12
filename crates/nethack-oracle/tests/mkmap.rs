@@ -5,7 +5,7 @@ use std::path::Path;
 
 use nethack_oracle::{Oracle, assert_same_draws, assert_same_level};
 use nethack_oracle_sys::boolean;
-use nethack_rs::cave_generation::LevInit;
+use nethack_rs::cave_generation::LevelInit;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::level::Terrain;
 use nethack_rs::startup::StartupOptions;
@@ -87,7 +87,7 @@ fn mkmap_matches_c() {
             // SAFETY: the oracle owns the C globals.
             let ((), c_draws) = oracle.call(|| unsafe { mkmap(&mut init) });
             rust.rng.start_trace();
-            rust.mkmap(&LevInit {
+            rust.mkmap(&LevelInit {
                 fg,
                 bg,
                 smoothed,

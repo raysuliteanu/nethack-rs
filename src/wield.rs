@@ -2,7 +2,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::object_names::{makeplural, vtense};
 use crate::tables::ids::*;
 
@@ -14,26 +14,26 @@ const INVLET_BASIC: usize = 52;
 
 /// How suitable `obj` is to wield.
 /// C: wield.c:wield_ok()
-fn wield_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn wield_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Suggest;
+        return ObjectSuitability::Suggest;
     };
     match game.objs.get(obj).oclass {
-        COIN_CLASS => GetobjOk::Exclude,
-        WEAPON_CLASS => GetobjOk::Suggest,
-        _ if game.is_weptool(obj) => GetobjOk::Suggest,
-        _ => GetobjOk::Downplay,
+        COIN_CLASS => ObjectSuitability::Exclude,
+        WEAPON_CLASS => ObjectSuitability::Suggest,
+        _ if game.is_weptool(obj) => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Downplay,
     }
 }
 
 /// How suitable `obj` is to ready for throwing or shooting.
 /// C: wield.c:ready_ok()
-fn ready_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn ready_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let suggest = |yes| {
         if yes {
-            GetobjOk::Suggest
+            ObjectSuitability::Suggest
         } else {
-            GetobjOk::Downplay
+            ObjectSuitability::Downplay
         }
     };
     let w = &game.uworn;

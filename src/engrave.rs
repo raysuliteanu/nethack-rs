@@ -3,7 +3,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
 use crate::message::BUFSZ;
 use crate::object_names::upstart_string;
@@ -498,24 +498,24 @@ const BLIND_WRITING: [&str; 9] = [
 
 /// How suitable `obj` is to write with.
 /// C: engrave.c:stylus_ok()
-fn stylus_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn stylus_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Suggest;
+        return ObjectSuitability::Suggest;
     };
     let o = game.objs.get(obj);
     if matches!(o.oclass, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS)
         || matches!(o.otyp, TOWEL | MAGIC_MARKER)
     {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     } else {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     }
 }
 
 /// How an engraving is being made; the original C type is `struct
 /// _doengrave_ctx`.
 #[derive(Debug, Default)]
-struct DoEngrave {
+struct EngravingAttempt {
     /// The engraving here is being destroyed.
     dengr: bool,
     /// The hero will be blinded by the flash.
@@ -591,7 +591,7 @@ impl Game {
 
     /// What engraving with wand `obj` does.
     /// C: engrave.c:doengrave_sfx_item_WAN()
-    fn doengrave_wand(&mut self, de: &mut DoEngrave, obj: ObjectId) {
+    fn doengrave_wand(&mut self, de: &mut EngravingAttempt, obj: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let blind = self.blind();
         let surface = self.surface(x, y);
@@ -705,7 +705,7 @@ impl Game {
 
     /// What engraving with `obj` does: whether to go on.
     /// C: engrave.c:doengrave_sfx_item()
-    fn doengrave_sfx_item(&mut self, de: &mut DoEngrave, obj: ObjectId) -> bool {
+    fn doengrave_sfx_item(&mut self, de: &mut EngravingAttempt, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objs.get(obj);
         let (otyp, oclass, spe, cursed) = (o.otyp, o.oclass, o.spe, o.cursed);
@@ -858,12 +858,12 @@ impl Game {
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         assert!(!self.upolyd(), "a form that writes in blood is Phase 9.3");
-        let mut de = DoEngrave {
+        let mut de = EngravingAttempt {
             ptext: true,
             kind: DUST,
             frosted: self.is_ice(x, y),
             ret: ECMD_OK,
-            ..DoEngrave::default()
+            ..EngravingAttempt::default()
         };
         self.multi = 0;
         self.ml.nomovemsg = None;
@@ -879,7 +879,7 @@ impl Game {
 
     /// The rest of [`Game::doengrave`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
-    fn doengrave_with(&mut self, de: &mut DoEngrave, stylus: Chosen) {
+    fn doengrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let obj = match stylus {
             Chosen::Object(obj) => Some(obj),
@@ -1129,7 +1129,7 @@ impl Game {
         engraving.pos = self.hero.position;
         engraving.actionct = 0;
         self.ml.engraving_by_hand = obj.is_none();
-        self.set_occupation(crate::game_loop::OccFn::Engrave, "engraving", 0);
+        self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
         if !de.post_engr_text.is_empty() {
             let text = de.post_engr_text.clone();
             self.pline(&text);

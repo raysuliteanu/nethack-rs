@@ -40,7 +40,7 @@ pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
 /// `in_pline` and the dumplog's `gs.saved_plines`).
 #[derive(Clone, Debug, Default)]
-pub struct PlineState {
+pub struct MessageState {
     /// C `gp.pline_flags`: how the next message is shown.
     pub flags: u32,
     /// C `in_pline`: a message is being shown.

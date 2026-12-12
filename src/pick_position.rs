@@ -115,7 +115,7 @@ const GLOC_FILTERTXT: [&str; 3] = ["", " in view", " in this area"];
 
 /// C `enum getposHiliteState`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum HiliteState {
+pub enum HighlightState {
     #[default]
     NormalMap = 0,
     GoodposSymbol = 1,
@@ -124,19 +124,19 @@ pub enum HiliteState {
 
 /// A caller's test of valid spots (C `getpos_getvalid`) and its way of
 /// marking them (C `getpos_hilitefunc`).
-pub type GetValid = fn(&Game, i16, i16) -> bool;
-pub type HiliteFunc = fn(&mut Game, bool);
+pub type ValidPositionTest = fn(&Game, i16, i16) -> bool;
+pub type HighlightValidPositions = fn(&mut Game, bool);
 
 /// `getpos.c`'s state: the caller's valid-spot test and marker, the
 /// marking state (C `getpos_hilite_state`, `defaultHiliteState`), the
 /// window port's map frame color (C `gw.wsettings.map_frame_color`) and
 /// C `gg.getposx`, `gg.getposy`.
 #[derive(Clone, Debug, Default)]
-pub struct GetposState {
-    pub getvalid: Option<GetValid>,
-    pub hilitefunc: Option<HiliteFunc>,
-    pub hilite_state: HiliteState,
-    pub default_hilite_state: HiliteState,
+pub struct PositionPickerState {
+    pub getvalid: Option<ValidPositionTest>,
+    pub hilitefunc: Option<HighlightValidPositions>,
+    pub hilite_state: HighlightState,
+    pub default_hilite_state: HighlightState,
     pub map_frame_color: Option<u8>,
     pub getposx: i16,
     pub getposy: i16,
@@ -269,13 +269,17 @@ impl Game {
     /// Sets the caller's way to mark valid spots and its test of them,
     /// redrawing the spots whose marking changes.
     /// C: getpos.c:getpos_sethilite()
-    pub fn getpos_sethilite(&mut self, hilitef: Option<HiliteFunc>, getvalidf: Option<GetValid>) {
+    pub fn getpos_sethilite(
+        &mut self,
+        hilitef: Option<HighlightValidPositions>,
+        getvalidf: Option<ValidPositionTest>,
+    ) {
         let old_getvalid = self.getpos_state.getvalid;
         let old_frame = self.getpos_state.map_frame_color;
         self.getpos_state.default_hilite_state = if self.iflags.bgcolors {
-            HiliteState::Background
+            HighlightState::Background
         } else {
-            HiliteState::NormalMap
+            HighlightState::NormalMap
         };
         let same = match (getvalidf, old_getvalid) {
             (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
@@ -291,7 +295,7 @@ impl Game {
         sel.extend(self.getpos_getvalids_selection(getvalidf));
         // C HI_ZAP for the background, else NO_COLOR.
         self.getpos_state.map_frame_color =
-            (self.getpos_state.hilite_state == HiliteState::Background).then_some(12);
+            (self.getpos_state.hilite_state == HighlightState::Background).then_some(12);
         if !same || self.getpos_state.map_frame_color != old_frame {
             // C: sp_lev.c:selection_force_newsyms(), column by column.
             sel.sort_by_key(|c| (c.x, c.y));
@@ -304,7 +308,7 @@ impl Game {
 
     /// The spots `validf` accepts.
     /// C: getpos.c:getpos_getvalids_selection()
-    fn getpos_getvalids_selection(&self, validf: Option<GetValid>) -> Vec<Coord> {
+    fn getpos_getvalids_selection(&self, validf: Option<ValidPositionTest>) -> Vec<Coord> {
         let Some(f) = validf else {
             return Vec::new();
         };
@@ -324,18 +328,18 @@ impl Game {
     /// C: getpos.c:getpos_toggle_hilite_state()
     fn getpos_toggle_hilite_state(&mut self) {
         let f = self.getpos_state.hilitefunc.expect("a marking function");
-        if self.getpos_state.hilite_state == HiliteState::GoodposSymbol {
+        if self.getpos_state.hilite_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
         let n = if self.iflags.bgcolors { 3 } else { 2 };
         self.getpos_state.hilite_state = match (self.getpos_state.hilite_state as i32 + 1) % n {
-            0 => HiliteState::NormalMap,
-            1 => HiliteState::GoodposSymbol,
-            _ => HiliteState::Background,
+            0 => HighlightState::NormalMap,
+            1 => HighlightState::GoodposSymbol,
+            _ => HighlightState::Background,
         };
         let (h, v) = (self.getpos_state.hilitefunc, self.getpos_state.getvalid);
         self.getpos_sethilite(h, v);
-        if self.getpos_state.hilite_state == HiliteState::GoodposSymbol {
+        if self.getpos_state.hilite_state == HighlightState::GoodposSymbol {
             f(self, true);
         }
     }
@@ -822,14 +826,14 @@ impl Game {
     /// C: getpos.c:getpos_refresh()
     fn getpos_refresh(&mut self) {
         if let Some(f) = self.getpos_state.hilitefunc
-            && self.getpos_state.hilite_state == HiliteState::GoodposSymbol
+            && self.getpos_state.hilite_state == HighlightState::GoodposSymbol
         {
             f(self, false);
             self.getpos_state.hilite_state = self.getpos_state.default_hilite_state;
         }
         self.docrt_flags(crate::display::DOCRT_REFRESH);
         if self.getpos_state.hilitefunc.is_some()
-            && self.getpos_state.hilite_state == HiliteState::Background
+            && self.getpos_state.hilite_state == HighlightState::Background
         {
             let (h, v) = (self.getpos_state.hilitefunc, self.getpos_state.getvalid);
             self.getpos_sethilite(h, v);
@@ -917,7 +921,7 @@ impl Game {
         if !self.ml.in_doagain
             && let Some(queued) = self.cmdq_pop()
         {
-            if let crate::command::CmdqEntry::Dir(dx, dy, 0) = queued {
+            if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
                 ccp.x = self.hero.position.x + i16::from(dx);
                 ccp.y = self.hero.position.y + i16::from(dy);
                 return 0;

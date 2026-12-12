@@ -65,7 +65,7 @@ pub fn c_iflags() -> InstanceFlags {
 }
 
 /// C `svc.context`, after [`load_option_defaults`].
-pub fn c_context() -> ContextInfo {
+pub fn c_context() -> ActionContext {
     // SAFETY: the oracle owns the C globals.
     context_info(unsafe { &(*(&raw const g::svc)).context })
 }
@@ -385,8 +385,8 @@ fn debug_flags(c: &cc::debug_flags) -> DebugFlags {
     DebugFlags { test: c.test != 0 }
 }
 
-fn context_info(c: &cc::context_info) -> ContextInfo {
-    ContextInfo {
+fn context_info(c: &cc::context_info) -> ActionContext {
+    ActionContext {
         ident: c.ident,
         no_of_wizards: c.no_of_wizards,
         run: c.run,
@@ -469,8 +469,8 @@ fn takeoff_info(c: &cc::takeoff_info) -> TakeoffInfo {
     }
 }
 
-fn victual_info(c: &cc::victual_info) -> VictualInfo {
-    VictualInfo {
+fn victual_info(c: &cc::victual_info) -> MealInfo {
+    MealInfo {
         piece: object_id(c.piece.cast()),
         o_id: c.o_id,
         usedtime: c.usedtime,
@@ -494,8 +494,8 @@ fn engrave_info(c: &cc::engrave_info) -> EngraveInfo {
     }
 }
 
-fn warntype_info(c: &cc::warntype_info) -> WarntypeInfo {
-    WarntypeInfo {
+fn warntype_info(c: &cc::warntype_info) -> WarningTypeInfo {
+    WarningTypeInfo {
         obj: c.obj,
         polyd: c.polyd,
         species: monster_index(c.species),
@@ -510,8 +510,8 @@ fn polearm_info(c: &cc::polearm_info) -> PolearmInfo {
     }
 }
 
-fn obj_split(c: &cc::obj_split) -> ObjSplit {
-    ObjSplit {
+fn obj_split(c: &cc::obj_split) -> ObjectSplit {
+    ObjectSplit {
         parent_oid: c.parent_oid,
         child_oid: c.child_oid,
     }

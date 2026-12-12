@@ -20,19 +20,19 @@ Porting, compatibility, and persistence vocabulary lives in
   constrains roles and supplies racial attributes and monster forms.
 - **Gender (`Gender`)** — A character-choice category whose availability can
   depend on role and race.
-- **Alignment (`Alignment`, `UAlign`)** — Lawful, neutral, chaotic, or
+- **Alignment (`Alignment`, `HeroAlignment`)** — Lawful, neutral, chaotic, or
   unaligned affiliation; the hero additionally has an alignment record and
   abuse counter.
 - **Quest (`QuestStatus`)** — The role-specific dungeon and storyline,
   including its leader, nemesis, artifact, and progress state.
 - **Turn (`Game::moves`)** — The game-time counter used by timers and ongoing
   actions; not necessarily equivalent to one hero command.
-- **Action Context (`ContextInfo`)** — Saved state for ongoing activities such
+- **Action Context (`ActionContext`)** — Saved state for ongoing activities such
   as eating, digging, reading, and engraving, plus other cross-subsystem
   context.
 - **Artifact (`Artifact`, `Artifacts`)** — A unique named object definition
   and its per-game existence, origin, and discovery state; an individual
-  artifact is still an `Obj`.
+  artifact is still an `Object`.
 
 ## Dungeon and topology
 
@@ -134,7 +134,7 @@ classDiagram
   distinctive 3×3 section layout.
 - **Selection (`Selection`)** — A set of map coordinates constructed and
   manipulated by Lua level-generation scripts.
-- **Level Region (`LevRegion`)** — A scripted area used to place stairs,
+- **Level Region (`LevelRegion`)** — A scripted area used to place stairs,
   branches, portals, teleports, or arrivals, optionally excluding an inner
   area.
 - **Destination Area (`DestArea`)** — The outer and inner rectangles
@@ -156,38 +156,37 @@ classDiagram
 
 ## Objects
 
-- **Object (`Obj`)** — An individual item instance with identity, type,
+- **Object (`Object`)** — An individual item instance with identity, type,
   quantity, condition, location, ownership, and optional extended data.
-- **Object Type (`ObjectClass`, `otyp`)** — The definition of a kind of
+- **Object Type (`ObjectType`, `otyp`)** — The definition of a kind of
   object, such as a particular potion or weapon; `ObjectTypes` holds the
   per-game table.
 - **Object Class (`oclass`)** — A broad item category such as armor, potion,
-  scroll, or wand. This deliberately differs from the Rust type name
-  `ObjectClass`.
+  scroll, or wand.
 - **Object Identity (`ObjectId`)** — The stable identifier used to reference
   an object without storing a pointer to it.
 - **Object Store (`ObjectStore`)** — The ID-keyed owner of all object
   instances; gameplay lists link objects by ID.
-- **Object Extension (`OExtra`)** — Optional object data such as an individual
+- **Object Extension (`ObjectExtensions`)** — Optional object data such as an individual
   name, associated corpse or statue monster, or mail command.
-- **Inventory (`Game::invent`, `Monst::minvent`)** — The ordered chain of
+- **Inventory (`Game::invent`, `Monster::minvent`)** — The ordered chain of
   objects carried by the hero or a monster.
 - **Object Stack (`nexthere`, `Level::obj_at`)** — The ordered chain of
   objects occupying the same floor coordinate.
-- **Container (`Obj::cobj`, `ocontainer`)** — An object that owns a chain of
+- **Container (`Object::cobj`, `ocontainer`)** — An object that owns a chain of
   contained objects, or the relationship identifying an object's container.
 - **Buried Object (`Level::buriedobjlist`)** — An object hidden beneath the
   map and kept on the active level's separate buried-object chain.
 - **Migrating Object (`Game::migrating_objs`)** — An object in transit between
   levels, held outside the active level's floor lists.
-- **Shop Bill (`BillX`, `Game::billobjs`)** — Records of unpaid or consumed
+- **Shop Bill (`BillEntry`, `Game::billobjs`)** — Records of unpaid or consumed
   merchandise and the objects associated with shop accounting.
 - **Object Discovery (`ObjectTypes::disco`)** — The per-game record of object
   types whose identities the hero has discovered.
 
 ## Monsters
 
-- **Monster (`Monst`)** — An individual creature instance with identity,
+- **Monster (`Monster`)** — An individual creature instance with identity,
   current form, health, position, status, inventory, and optional extended
   data.
 - **Monster Type (`MonsterType`, `mnum`)** — The species template containing
@@ -198,7 +197,7 @@ classDiagram
   instances; active and migrating lists link monsters by ID.
 - **Monster Vitals (`MonsterVitals`)** — Per-species records such as numbers
   born and killed, extinction or genocide flags, and observation state.
-- **Monster Extension (`MExtra`)** — Optional role-specific data, including a
+- **Monster Extension (`MonsterExtensions`)** — Optional role-specific data, including a
   given name or minion, priest, or shopkeeper state.
 - **Migrating Monster (`Game::migrating_mons`)** — A monster moving toward
   another level, held outside the active level's monster list.
@@ -219,9 +218,9 @@ classDiagram
   affect gameplay and dungeon generation.
 - **Display RNG Stream (`RngStream::Display`)** — The separate stream for
   presentation-only randomness, which must not alter gameplay outcomes.
-- **Command (`ExtCmd`)** — A named player command and its static properties.
-- **Key Binding (`CmdBind`, `Cmd`)** — The association between input keys and
-  commands.
+- **Command (`Command`)** — A named player command and its static properties.
+- **Key Binding (`KeyBinding`, `KeyBindings`)** — The association between
+  input keys and commands.
 - **Window Port (`WindowPort`)** — The engine-facing user-interface
   abstraction for windows, output, and input.
 - **Window Event (`WindowEvent`)** — A captured UI operation used by the

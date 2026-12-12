@@ -104,12 +104,12 @@ const SPACELOC: i32 = 0x40;
 /// coordinate masked to 8 bits (`SP_COORD_PACK()`), or a random spot
 /// satisfying `getloc` flags (`SP_COORD_PACK_RANDOM()`).
 #[derive(Clone, Copy, Debug)]
-pub(super) enum SpCoord {
+pub(super) enum ScriptCoord {
     At(i16, i16),
     Random(i32),
 }
 
-impl SpCoord {
+impl ScriptCoord {
     /// C `SP_COORD_PACK(x, y)`.
     pub(super) fn pack(x: i16, y: i16) -> Self {
         Self::At(x & 0xff, y & 0xff)
@@ -241,11 +241,11 @@ pub(super) fn get_location_coord(
     game: &mut Game,
     humidity: i32,
     croom: Option<crate::level::RoomRef>,
-    crd: SpCoord,
+    crd: ScriptCoord,
 ) -> (i16, i16) {
     let (mut x, mut y, flags, is_random) = match crd {
-        SpCoord::Random(flags) => (-1, -1, if flags == 0 { humidity } else { flags }, true),
-        SpCoord::At(x, y) => (x, y, humidity, false),
+        ScriptCoord::Random(flags) => (-1, -1, if flags == 0 { humidity } else { flags }, true),
+        ScriptCoord::At(x, y) => (x, y, humidity, false),
     };
     get_location(
         game,
@@ -1262,10 +1262,10 @@ pub(super) unsafe fn table_coord_at(
 }
 
 /// An object a level script asks for; the original C type is `object`.
-struct SpObject {
+struct ScriptObject {
     id: i16,
     class: i32,
-    coord: SpCoord,
+    coord: ScriptCoord,
     spe: i32,
     curse_state: i32,
     corpsenm: i32,
@@ -1332,10 +1332,10 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
         };
         unsafe {
             let argc = ffi::lua_gettop(state);
-            let mut o = SpObject {
+            let mut o = ScriptObject {
                 id: 0,
                 class: 0,
-                coord: SpCoord::Random(0),
+                coord: ScriptCoord::Random(0),
                 spe: -127,
                 curse_state: 0,
                 corpsenm: i32::from(NON_PM),
@@ -1355,7 +1355,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             };
             let (mut ox, mut oy) = (-1, -1);
             let mut maybe_contents = false;
-            let by_string = |o: &mut SpObject, paramstr: &[u8]| {
+            let by_string = |o: &mut ScriptObject, paramstr: &[u8]| {
                 if paramstr.len() == 1 {
                     o.class = i32::from(paramstr[0]);
                     o.id = STRANGE_OBJECT;
@@ -1427,7 +1427,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 o.class = class(state);
                 maybe_contents = true;
             }
-            o.coord = SpCoord::from_script(ox, oy);
+            o.coord = ScriptCoord::from_script(ox, oy);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
                 o.class = i32::from(game.objects.classes[o.id as usize].class);
@@ -1534,7 +1534,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:create_object()
 fn create_object(
     game: &mut Game,
-    o: &SpObject,
+    o: &ScriptObject,
     croom: Option<crate::level::RoomRef>,
 ) -> Result<Option<crate::game::ObjectId>, &'static str> {
     use crate::tables::ids::{COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS};
@@ -1781,7 +1781,7 @@ unsafe extern "C" fn lspo_door(state: *mut ffi::lua_State) -> c_int {
                 create_door(game, secret, msk, pos, wall, croom);
             } else {
                 let croom = coder_croom(game);
-                let (x, y) = get_location_coord(game, ANY_LOC, croom, SpCoord::pack(x, y));
+                let (x, y) = get_location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
                 if !crate::teleport::isok(x, y) {
                     return nhl_error(state, "door coord not ok");
                 }
@@ -1988,10 +1988,10 @@ const M_AP_MONSTER: u8 = 3;
 const BOOL_RANDOM: i32 = -1;
 
 /// A monster a level script asks for; the original C type is `monster`.
-struct SpMonster {
+struct ScriptMonster {
     id: i16,
     class: i32,
-    coord: SpCoord,
+    coord: ScriptCoord,
     peaceful: i32,
     asleep: i32,
     female: i32,
@@ -2050,10 +2050,10 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
         const NEUTRAL: i32 = 2;
         unsafe {
             let argc = ffi::lua_gettop(state);
-            let mut m = SpMonster {
+            let mut m = ScriptMonster {
                 id: crate::tables::ids::NON_PM,
                 class: -1,
-                coord: SpCoord::Random(0),
+                coord: ScriptCoord::Random(0),
                 peaceful: -1,
                 asleep: -1,
                 female: 0,
@@ -2077,7 +2077,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
             };
             let (mut mx, mut my) = (-1, -1);
             let game = game(state);
-            let mut by_string = |m: &mut SpMonster, paramstr: &[u8]| {
+            let mut by_string = |m: &mut ScriptMonster, paramstr: &[u8]| {
                 if paramstr.len() == 1 {
                     m.class = i32::from(paramstr[0]);
                     m.id = crate::tables::ids::NON_PM;
@@ -2194,7 +2194,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                     m.has_invent = NO_INVENT;
                 }
             }
-            m.coord = SpCoord::from_script(mx, my);
+            m.coord = ScriptCoord::from_script(mx, my);
             let game = self::game(state);
             if m.id != crate::tables::ids::NON_PM && m.class == -1 {
                 let symbol = game.monsters[m.id as usize].symbol;
@@ -2253,7 +2253,7 @@ pub(crate) fn pm_to_humidity(game: &Game, pm: Option<i16>) -> i32 {
 /// C: sp_lev.c:create_monster()
 fn create_monster(
     game: &mut Game,
-    m: &SpMonster,
+    m: &ScriptMonster,
     croom: Option<crate::level::RoomRef>,
 ) -> Result<(), &'static str> {
     use crate::tables::ids::{G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD};
@@ -2515,7 +2515,8 @@ unsafe extern "C" fn lspo_altar(state: *mut ffi::lua_State) -> c_int {
             let shrine = SHRINES2I[table_option(state, c"type", c"altar", &SHRINES) as usize];
             let game = game(state);
             let croom = coder_croom(game);
-            if let Err(message) = create_altar(game, SpCoord::from_script(x, y), al, shrine, croom)
+            if let Err(message) =
+                create_altar(game, ScriptCoord::from_script(x, y), al, shrine, croom)
             {
                 return nhl_error(state, message);
             }
@@ -2527,7 +2528,7 @@ unsafe extern "C" fn lspo_altar(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:create_altar()
 fn create_altar(
     game: &mut Game,
-    crd: SpCoord,
+    crd: ScriptCoord,
     sp_amask: i32,
     shrine: i32,
     croom: Option<crate::level::RoomRef>,
@@ -2601,7 +2602,7 @@ unsafe fn add_lregion(state: *mut ffi::lua_State, rtype: i16, rname: Option<Stri
             get_location(game, &mut d1, &mut e1, ANY_LOC, None);
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
-        game.lregions.push(crate::special_level::LevRegion {
+        game.lregions.push(crate::special_level::LevelRegion {
             inarea: [x1, y1, x2, y2],
             delarea: [d1, e1, d2, e2],
             rtype,
@@ -2670,7 +2671,7 @@ unsafe extern "C" fn lspo_drawbridge(state: *mut ffi::lua_State) -> c_int {
         let mut db_open = DBOPENS2I[table_option(state, c"state", c"random", &DBOPENS) as usize];
         let game = game(state);
         let croom = coder_croom(game);
-        let (x, y) = get_location_coord(game, DRY | WET | HOT, croom, SpCoord::pack(mx, my));
+        let (x, y) = get_location_coord(game, DRY | WET | HOT, croom, ScriptCoord::pack(mx, my));
         // C tests the script's coordinates.
         if !crate::teleport::isok(mx, my) {
             return nhl_error(state, "drawbridge coord not ok");
@@ -2751,7 +2752,7 @@ unsafe extern "C" fn lspo_gold(state: *mut ffi::lua_State) -> c_int {
         }
         let game = game(state);
         let croom = coder_croom(game);
-        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        let (x, y) = get_location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
         let amount = if amount < 0 {
             i64::from(game.rng.rnd(200))
         } else {
@@ -3042,7 +3043,7 @@ unsafe extern "C" fn lspo_grave(state: *mut ffi::lua_State) -> c_int {
         }
         let game = game(state);
         let croom = coder_croom(game);
-        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        let (x, y) = get_location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
         if crate::teleport::isok(x, y) && game.t_at(crate::level::Coord { x, y }).is_none() {
             game.level
                 .cell_mut(crate::level::Coord { x, y })
@@ -3147,7 +3148,8 @@ unsafe extern "C" fn lspo_mazewalk(state: *mut ffi::lua_State) -> c_int {
             }
             let game = game(state);
             let croom = coder_croom(game);
-            let (mut x, mut y) = get_location_coord(game, ANY_LOC, croom, SpCoord::pack(mx, my));
+            let (mut x, mut y) =
+                get_location_coord(game, ANY_LOC, croom, ScriptCoord::pack(mx, my));
             if !crate::teleport::isok(x, y) {
                 return nhl_error(state, "mazewalk coord not ok");
             }
@@ -3272,7 +3274,7 @@ unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
                         game.lvlfill_solid(filling, 0);
                     }
                     let icedpools = game.des_coder().icedpools;
-                    game.mkmap(&crate::cave_generation::LevInit {
+                    game.mkmap(&crate::cave_generation::LevelInit {
                         fg: terrain(fg).expect("a map character"),
                         bg: terrain(bg).expect("a map character"),
                         smoothed,
@@ -3422,7 +3424,7 @@ unsafe fn l_create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c
             game.des_coder().stair_locations = true;
         }
         let croom = coder_croom(game);
-        let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+        let (x, y) = get_location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
         if let Some(t) = game.t_at(crate::level::Coord { x, y }) {
             game.level.traps.remove(t);
@@ -3481,10 +3483,18 @@ unsafe extern "C" fn lspo_exclusion(state: *mut ffi::lua_State) -> c_int {
             let [x1, y1, x2, y2] = table_region(state, c"region", false).expect("not optional");
             let game = game(state);
             let croom = coder_croom(game);
-            let (lx, ly) =
-                get_location_coord(game, ANY_LOC | NO_LOC_WARN, croom, SpCoord::pack(x1, y1));
-            let (hx, hy) =
-                get_location_coord(game, ANY_LOC | NO_LOC_WARN, croom, SpCoord::pack(x2, y2));
+            let (lx, ly) = get_location_coord(
+                game,
+                ANY_LOC | NO_LOC_WARN,
+                croom,
+                ScriptCoord::pack(x1, y1),
+            );
+            let (hx, hy) = get_location_coord(
+                game,
+                ANY_LOC | NO_LOC_WARN,
+                croom,
+                ScriptCoord::pack(x2, y2),
+            );
             game.level.exclusion_zones.insert(
                 0,
                 crate::level::ExclusionZone {
@@ -3550,7 +3560,7 @@ unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
             }
             let game = game(state);
             let croom = coder_croom(game);
-            let (x, y) = get_location_coord(game, DRY, croom, SpCoord::from_script(x, y));
+            let (x, y) = get_location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
             game.make_engr_at(x, y, &txt, None, 0, etyp);
             if let Some(ep) = game.engr_at(x, y) {
                 let ep = &mut game.level.engravings[ep];
@@ -3620,10 +3630,10 @@ unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
             }
             let (crd, humidity) = if x == -1 && y == -1 {
                 // A regular space, no rock or other furniture.
-                (SpCoord::Random(0), DRY)
+                (ScriptCoord::Random(0), DRY)
             } else {
                 // Assume the author knows what they're doing.
-                (SpCoord::pack(x, y), ANY_LOC)
+                (ScriptCoord::pack(x, y), ANY_LOC)
             };
             let game = game(state);
             let croom = coder_croom(game);
@@ -3735,7 +3745,7 @@ unsafe extern "C" fn lspo_terrain(state: *mut ffi::lua_State) -> c_int {
                 }
             } else {
                 let croom = coder_croom(game);
-                let (x, y) = get_location_coord(game, ANY_LOC, croom, SpCoord::pack(x, y));
+                let (x, y) = get_location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
                 if !crate::teleport::isok(x, y) {
                     return nhl_error(state, "terrain coord not ok");
                 }
@@ -3844,7 +3854,7 @@ unsafe extern "C" fn lspo_trap(state: *mut ffi::lua_State) -> c_int {
                 spider_on_web,
                 seen,
                 novictim,
-                SpCoord::from_script(x, y),
+                ScriptCoord::from_script(x, y),
                 croom,
             );
             game.launchplace = crate::level::Coord { x: 0, y: 0 };
@@ -3860,7 +3870,7 @@ fn create_trap(
     spider_on_web: bool,
     seen: bool,
     novictim: bool,
-    crd: SpCoord,
+    crd: ScriptCoord,
     croom: Option<crate::level::RoomRef>,
 ) {
     use crate::trap::{MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN};
@@ -3904,7 +3914,11 @@ fn create_trap(
 
 /// A room floor spot for a script coordinate, retrying random ones.
 /// C: sp_lev.c:get_free_room_loc()
-fn get_free_room_loc(game: &mut Game, croom: crate::level::RoomRef, crd: SpCoord) -> (i16, i16) {
+fn get_free_room_loc(
+    game: &mut Game,
+    croom: crate::level::RoomRef,
+    crd: ScriptCoord,
+) -> (i16, i16) {
     let is_room = |game: &Game, x, y| {
         game.level
             .cell(crate::level::Coord { x, y })

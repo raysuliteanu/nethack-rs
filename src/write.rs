@@ -2,21 +2,21 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::new_hero::KEEN;
 use crate::tables::ids::*;
 
 /// C: write.c:write_ok()
-fn write_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn write_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(o) = obj.map(|o| game.objs.get(o)) else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     if o.oclass != SCROLL_CLASS && o.oclass != SPBOOK_CLASS {
-        GetobjOk::Exclude
+        ObjectSuitability::Exclude
     } else if o.otyp == SCR_BLANK_PAPER || o.otyp == SPE_BLANK_PAPER {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     } else {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     }
 }
 

@@ -11,7 +11,7 @@ use nethack_oracle::{Draw, Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
-use nethack_rs::object::Obj;
+use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
@@ -47,7 +47,7 @@ fn assert_same_creation(
 ) {
     assert_same_draws(c_draws, &game.rng.take_trace(), context);
     // SAFETY: mksobj() returns a live object.
-    let c_tree: Vec<Obj> = c_obj_tree(unsafe { &*c_obj });
+    let c_tree: Vec<Object> = c_obj_tree(unsafe { &*c_obj });
     assert_eq!(
         c_tree,
         game.objs.tree(rust_obj),
@@ -181,7 +181,7 @@ fn mkobj_matches_c_on_many_levels() {
 
 /// The floor objects (C `fobj`) in list order, each followed by its
 /// contents.
-fn c_floor() -> Vec<Obj> {
+fn c_floor() -> Vec<Object> {
     // SAFETY: the oracle owns the C globals; fobj links live objects.
     unsafe { nethack_oracle::things::c_nobj_chain((*(&raw const g::svl)).level.objlist) }
 }

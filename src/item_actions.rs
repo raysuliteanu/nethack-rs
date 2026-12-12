@@ -3,9 +3,9 @@
 //!
 //! C: iactions.c
 
-use crate::command::{CmdqEntry, ECMD_OK};
+use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Game, ObjectId};
-use crate::inventory::GetobjOk;
+use crate::inventory::ObjectSuitability;
 use crate::level::Terrain;
 use crate::naming::{call_ok, name_ok};
 use crate::object_names::{an, makeplural};
@@ -31,13 +31,13 @@ impl Game {
             .iter()
             .position(|e| e.name == name)
             .unwrap_or_else(|| panic!("no command {name}"));
-        self.ml.canned_queue.push_back(CmdqEntry::ExtCmd(ec));
+        self.ml.canned_queue.push_back(QueuedCommand::Command(ec));
     }
 
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
     pub fn cmdq_add_key(&mut self, key: u8) {
-        self.ml.canned_queue.push_back(CmdqEntry::Key(key));
+        self.ml.canned_queue.push_back(QueuedCommand::Key(key));
     }
 
     /// The menu's words for naming `obj` and its type.
@@ -45,7 +45,7 @@ impl Game {
     fn item_naming_classification(&mut self, obj: ObjectId) -> (Option<String>, Option<String>) {
         let unique = self.the_unique_obj(obj);
         let mut onamebuf = None;
-        if name_ok(self, Some(obj)) == GetobjOk::Suggest {
+        if name_ok(self, Some(obj)) == ObjectSuitability::Suggest {
             let verb = if self.objs.get(obj).oname().is_none() {
                 "Name"
             } else {
@@ -61,7 +61,7 @@ impl Game {
             onamebuf = Some(format!("{verb} {which} {}", self.simpleonames(obj)));
         }
         let mut ocallbuf = None;
-        if call_ok(self, Some(obj)) == GetobjOk::Suggest {
+        if call_ok(self, Some(obj)) == ObjectSuitability::Suggest {
             let mut callname = self.simpleonames(obj);
             if unique {
                 callname = self.the(&callname);

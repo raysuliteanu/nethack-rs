@@ -417,7 +417,7 @@ impl Oracle {
     }
 
     pub fn hero(&self) -> Hero {
-        use nethack_rs::attributes::{Attribs, Prop, Props};
+        use nethack_rs::attributes::{Attributes, Properties, Property};
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &*(&raw const g::u) };
         Hero {
@@ -427,12 +427,12 @@ impl Oracle {
             },
             position: Coord { x: u.ux, y: u.uy },
             ulevel: u.ulevel,
-            ualign: nethack_rs::game::UAlign {
+            ualign: nethack_rs::game::HeroAlignment {
                 type_: u.ualign.type_,
                 record: u.ualign.record,
                 abuse: u.ualign.abuse,
             },
-            uhave: nethack_rs::game::UHave {
+            uhave: nethack_rs::game::HeroSpecialItems {
                 amulet: u.uhave.amulet() != 0,
                 bell: u.uhave.bell() != 0,
                 book: u.uhave.book() != 0,
@@ -447,12 +447,12 @@ impl Oracle {
                 level: u.ucamefrom.dlevel,
             },
             umonnum: u.umonnum as i16,
-            acurr: Attribs { a: u.acurr.a },
-            aexe: Attribs { a: u.aexe.a },
-            abon: Attribs { a: u.abon.a },
-            amax: Attribs { a: u.amax.a },
-            atemp: Attribs { a: u.atemp.a },
-            atime: Attribs { a: u.atime.a },
+            acurr: Attributes { a: u.acurr.a },
+            aexe: Attributes { a: u.aexe.a },
+            abon: Attributes { a: u.abon.a },
+            amax: Attributes { a: u.amax.a },
+            atemp: Attributes { a: u.atemp.a },
+            atime: Attributes { a: u.atime.a },
             uhp: u.uhp,
             uhpmax: u.uhpmax,
             uhppeak: u.uhppeak,
@@ -460,12 +460,12 @@ impl Oracle {
             uenpeak: u.uenpeak,
             uhpinc: u.uhpinc,
             ueninc: u.ueninc,
-            uprops: Props(u.uprops.map(|p| Prop {
+            uprops: Properties(u.uprops.map(|p| Property {
                 extrinsic: p.extrinsic,
                 blocked: p.blocked,
                 intrinsic: p.intrinsic,
             })),
-            uroleplay: nethack_rs::new_hero::URoleplay {
+            uroleplay: nethack_rs::new_hero::RoleplayOptions {
                 blind: u.uroleplay.blind != 0,
                 nudist: u.uroleplay.nudist != 0,
                 deaf: u.uroleplay.deaf != 0,
@@ -549,7 +549,7 @@ impl Oracle {
             dx: u.dx,
             dy: u.dy,
             dz: u.dz,
-            uevent: nethack_rs::game::UEvent {
+            uevent: nethack_rs::game::HeroEvents {
                 minor_oracle: u.uevent.minor_oracle() != 0,
                 major_oracle: u.uevent.major_oracle() != 0,
                 read_tribute: u.uevent.read_tribute() != 0,
@@ -586,7 +586,7 @@ impl Oracle {
             uachieved: u.uachieved,
             uconduct: {
                 let c = &u.uconduct;
-                nethack_rs::pet::UConduct {
+                nethack_rs::pet::Conduct {
                     unvegetarian: c.unvegetarian,
                     unvegan: c.unvegan,
                     food: c.food,

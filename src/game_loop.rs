@@ -658,15 +658,15 @@ impl Game {
     /// C: cmd.c:timed_occupation()
     fn run_occupation(&mut self, occupation: Occupation) -> i32 {
         let res = match occupation.func {
-            OccFn::Search => self.dosearch(),
-            OccFn::Wait => self.donull(),
-            OccFn::Engrave => self.engrave(),
-            OccFn::Eat => self.eatfood(),
-            OccFn::OpenTin => self.opentin(),
-            OccFn::Learn => self.learn(),
-            OccFn::TakeOff => self.take_off(),
-            OccFn::SetTrap => self.set_trap(),
-            OccFn::WipeOff => self.wipeoff(),
+            OccupationAction::Search => self.dosearch(),
+            OccupationAction::Wait => self.donull(),
+            OccupationAction::Engrave => self.engrave(),
+            OccupationAction::Eat => self.eatfood(),
+            OccupationAction::OpenTin => self.opentin(),
+            OccupationAction::Learn => self.learn(),
+            OccupationAction::TakeOff => self.take_off(),
+            OccupationAction::SetTrap => self.set_trap(),
+            OccupationAction::WipeOff => self.wipeoff(),
         };
         if !occupation.timed {
             return res;
@@ -720,13 +720,13 @@ pub const RUN_CRAWL: i32 = 3;
 /// function in `timed_occ_fn` for one repeated by a count.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Occupation {
-    pub func: OccFn,
+    pub func: OccupationAction,
     pub timed: bool,
 }
 
 /// An occupation's function.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OccFn {
+pub enum OccupationAction {
     /// C `dosearch()`.
     Search,
     /// C `take_off()`.
@@ -793,8 +793,8 @@ pub struct LoopState {
     pub in_doagain: bool,
     /// C `gc.command_queue[]`, oldest first: what `^A` repeats
     /// (`CQ_REPEAT`), and commands to run next (`CQ_CANNED`).
-    pub repeat_queue: std::collections::VecDeque<crate::command::CmdqEntry>,
-    pub canned_queue: std::collections::VecDeque<crate::command::CmdqEntry>,
+    pub repeat_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
+    pub canned_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
     /// C `ge.ext_tlist`: the command `#` ran, by index in `EXTCMDLIST`.
     pub ext_tlist: Option<usize>,
     /// `u_entered_shop()`'s static `empty_shops`.
@@ -833,7 +833,7 @@ pub struct LoopState {
     /// C `gw.wailmsg`: when the hero last heard they were dying.
     pub wailmsg: i64,
     /// C `gt.trapinfo`: the trap the hero is setting.
-    pub trapinfo: crate::apply::TrapInfo,
+    pub trapinfo: crate::apply::TrapSetting,
     /// C `gj.jumping_is_magic`.
     pub jumping_is_magic: i32,
     /// C `gp.polearm_range_min`, `gp.polearm_range_max`.

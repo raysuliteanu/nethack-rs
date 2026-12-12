@@ -3,13 +3,13 @@
 //!
 //! C: do_wear.c
 
-use crate::command::{CmdqEntry, ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::game::{Game, ObjectId};
-use crate::game_loop::{AfterMove, OccFn};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::game_loop::{AfterMove, OccupationAction};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::object_names::{FINGER, HAND, an};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjlistFlags};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 
@@ -71,22 +71,22 @@ impl ArmorSlot {
 }
 
 /// C: do_wear.c:puton_ok()
-fn puton_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn puton_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     game.equip_ok(obj, false, true)
 }
 
 /// C: do_wear.c:remove_ok()
-fn remove_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn remove_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     game.equip_ok(obj, true, true)
 }
 
 /// C: do_wear.c:wear_ok()
-fn wear_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn wear_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     game.equip_ok(obj, false, false)
 }
 
 /// C: do_wear.c:takeoff_ok()
-fn takeoff_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn takeoff_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     game.equip_ok(obj, true, false)
 }
 
@@ -2072,7 +2072,7 @@ impl Game {
             delay -= 1;
         }
         self.context.takeoff.delay = delay;
-        self.set_occupation(OccFn::TakeOff, disrobing, 0);
+        self.set_occupation(OccupationAction::TakeOff, disrobing, 0);
         1
     }
 
@@ -2090,7 +2090,7 @@ impl Game {
         if self.context.takeoff.what != 0 || self.context.takeoff.mask != 0 {
             let disrobing = self.ml.disrobing;
             self.you(&format!("continue {disrobing}."));
-            self.set_occupation(OccFn::TakeOff, disrobing, 0);
+            self.set_occupation(OccupationAction::TakeOff, disrobing, 0);
             return ECMD_OK;
         }
         let w = self.uworn;
@@ -2123,7 +2123,7 @@ impl Game {
     /// The item action for unwielding the alternate weapon.
     /// C: do_wear.c:remarm_swapwep()
     pub fn remarm_swapwep(&mut self) -> i32 {
-        let hands = matches!(self.cmdq_pop(), Some(CmdqEntry::Key(b'-')));
+        let hands = matches!(self.cmdq_pop(), Some(QueuedCommand::Key(b'-')));
         let Some(swap) = self.uworn.uswapwep.filter(|_| hands) else {
             return ECMD_FAIL;
         };
@@ -2182,10 +2182,10 @@ impl Game {
             self.there("is nothing else you can remove or unwield.");
             return;
         }
-        let flags = ObjlistFlags {
+        let flags = ObjectListFlags {
             use_invlet: true,
             invorder_sort: true,
-            ..ObjlistFlags::default()
+            ..ObjectListFlags::default()
         };
         let picks = self.query_objlist("What do you want to take off?", &worn, flags, PICK_ANY);
         for (obj, _) in picks.unwrap_or_default() {
@@ -2212,33 +2212,38 @@ impl Game {
 
     /// How suitable `obj` is to wear or (`removing`) take off.
     /// C: do_wear.c:equip_ok()
-    fn equip_ok(&self, obj: Option<ObjectId>, removing: bool, accessory: bool) -> GetobjOk {
+    fn equip_ok(
+        &self,
+        obj: Option<ObjectId>,
+        removing: bool,
+        accessory: bool,
+    ) -> ObjectSuitability {
         let Some(obj) = obj else {
-            return GetobjOk::Exclude;
+            return ObjectSuitability::Exclude;
         };
         let o = self.objs.get(obj);
         let worn = o.owornmask & (W_ARMOR | W_ACCESSORY) != 0;
         if removing != worn {
-            return GetobjOk::ExcludeInaccess;
+            return ObjectSuitability::ExcludeInaccess;
         }
         if !matches!(o.oclass, ARMOR_CLASS | RING_CLASS | AMULET_CLASS)
             && !matches!(o.otyp, MEAT_RING | BLINDFOLD | TOWEL | LENSES)
         {
-            return GetobjOk::Exclude;
+            return ObjectSuitability::Exclude;
         }
         if accessory != (o.oclass != ARMOR_CLASS) {
-            return GetobjOk::Downplay;
+            return ObjectSuitability::Downplay;
         }
         if o.oclass == ARMOR_CLASS && !removing && self.canwearobj(obj).is_err() {
-            return GetobjOk::Downplay;
+            return ObjectSuitability::Downplay;
         }
         if removing
             && !self.ml.item_action
             && self.inaccessible_equipment(obj, o.oclass == RING_CLASS)
         {
-            return GetobjOk::ExcludeInaccess;
+            return ObjectSuitability::ExcludeInaccess;
         }
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     }
 
     /// Changes the hero's luck by `n`, within its bounds.

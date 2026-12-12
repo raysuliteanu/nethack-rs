@@ -45,7 +45,7 @@ fn main() -> std::io::Result<()> {
     module(
         &out,
         "objects.rs",
-        &[table("OBJECTS", "ObjectClass", &c_objects())],
+        &[table("OBJECTS", "ObjectType", &c_objects())],
     )?;
     module(
         &out,
@@ -60,7 +60,7 @@ fn main() -> std::io::Result<()> {
     module(
         &out,
         "commands.rs",
-        &[table("EXTCMDLIST", "ExtCmd", &c_extcmdlist())],
+        &[table("EXTCMDLIST", "Command", &c_extcmdlist())],
     )?;
     module(
         &out,
@@ -69,7 +69,7 @@ fn main() -> std::io::Result<()> {
             table("ROLES", "Role", &c_roles()),
             table("RACES", "Race", &c_races()),
             table("GENDERS", "Gender", &c_genders()),
-            table("ALIGNS", "Align", &c_aligns()),
+            table("ALIGNS", "AlignmentChoice", &c_aligns()),
         ],
     )?;
     module(
@@ -151,7 +151,7 @@ fn write_option_defaults(src: &Path) -> std::io::Result<()> {
          use crate::level::Coord;\n\n{}\n{}\n{}\n{}",
         function("flags", "Flags", &c_flags()),
         function("iflags", "InstanceFlags", &c_iflags()),
-        function("context", "ContextInfo", &c_context()),
+        function("context", "ActionContext", &c_context()),
         function("moves", "i64", &c_moves()),
     );
     std::fs::write(src.join("option_defaults.rs"), source)

@@ -2,13 +2,13 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::erosion::{EF_DESTROY, Erode, Eroded};
+use crate::erosion::{EF_DESTROY, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::object_names::{HAND, HEAD, an, vtense};
-use crate::pickup::ObjlistFlags;
+use crate::pickup::ObjectListFlags;
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 
@@ -193,49 +193,49 @@ const RED_MONS: [i16; 14] = [
 const SPE_LIM: i32 = 99;
 
 /// C: read.c:read_ok()
-fn read_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn read_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None => GetobjOk::Exclude,
+        None => ObjectSuitability::Exclude,
         Some(o) if matches!(game.objs.get(o).oclass, SCROLL_CLASS | SPBOOK_CLASS) => {
-            GetobjOk::Suggest
+            ObjectSuitability::Suggest
         }
-        Some(_) => GetobjOk::Downplay,
+        Some(_) => ObjectSuitability::Downplay,
     }
 }
 
 /// C: read.c:charge_ok()
-pub fn charge_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+pub fn charge_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     let ocl = &game.objects.classes[o.otyp as usize];
     let known = o.dknown && ocl.name_known;
     if o.oclass == WAND_CLASS || (o.oclass == RING_CLASS && ocl.charged && known) {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     } else if game.is_weptool(obj) {
-        GetobjOk::Exclude
+        ObjectSuitability::Exclude
     } else if o.oclass == TOOL_CLASS {
         if matches!(o.otyp, BRASS_LANTERN | OIL_LAMP)
             || (o.otyp == MAGIC_LAMP && !ocl.name_known)
             || (ocl.charged && known)
         {
-            GetobjOk::Suggest
+            ObjectSuitability::Suggest
         } else if ocl.charged {
-            GetobjOk::Downplay
+            ObjectSuitability::Downplay
         } else {
-            GetobjOk::Exclude
+            ObjectSuitability::Exclude
         }
     } else {
-        GetobjOk::ExcludeSelectable
+        ObjectSuitability::ExcludeSelectable
     }
 }
 
 /// C: do_wear.c:any_worn_armor_ok()
-fn any_worn_armor_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn any_worn_armor_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).owornmask & W_ARMOR != 0 => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).owornmask & W_ARMOR != 0 => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
@@ -1028,22 +1028,22 @@ impl Game {
                 continue;
             }
             let kind = if self.is_flammable(obj) {
-                Erode::Burn
+                ErosionType::Burn
             } else if self.is_rustprone(obj) {
-                Erode::Rust
+                ErosionType::Rust
             } else if self.is_crackable(obj) {
-                Erode::Crack
+                ErosionType::Crack
             } else if self.is_rottable(obj) {
-                Erode::Rot
+                ErosionType::Rot
             } else if self.is_corrodeable(obj) {
-                Erode::Corrode
+                ErosionType::Corrode
             } else {
                 continue;
             };
             let name = self.xname(obj);
             let r = self.erode_obj(obj, Some(&name), kind, EF_DESTROY);
-            ret |= r != Eroded::Nothing;
-            if r == Eroded::Destroyed {
+            ret |= r != ErosionOutcome::Nothing;
+            if r == ErosionOutcome::Destroyed {
                 break;
             }
         }
@@ -1398,7 +1398,7 @@ impl Game {
             let chosen = self.getobj("destroy", any_worn_armor_ok, false, true);
             let mut armor = armor;
             if let Some(Chosen::Object(o)) = chosen
-                && any_worn_armor_ok(self, Some(o)) == GetobjOk::Suggest
+                && any_worn_armor_ok(self, Some(o)) == ObjectSuitability::Suggest
             {
                 armor = Some(o);
             }
@@ -2095,10 +2095,10 @@ impl Game {
                 self.pline("That was all.");
                 break;
             }
-            let flags = ObjlistFlags {
+            let flags = ObjectListFlags {
                 use_invlet: true,
                 invorder_sort: true,
-                ..ObjlistFlags::default()
+                ..ObjectListFlags::default()
             };
             let Some(picks) = self.query_objlist(&prompt, &objs, flags, PICK_ANY) else {
                 break;

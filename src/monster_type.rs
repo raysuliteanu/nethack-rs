@@ -977,7 +977,7 @@ pub fn get_atkdam_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
     }
 }
 
-impl crate::monster::Monst {
+impl crate::monster::Monster {
     /// Changes the monster's form to `ptr` (an index into `monsters`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
@@ -1034,7 +1034,7 @@ impl crate::monster::Monst {
     }
 }
 
-impl crate::monster::Monst {
+impl crate::monster::Monster {
     /// A vampire in another shape.
     /// C macro: mondata.h:is_vampshifter()
     pub fn is_vampshifter(&self) -> bool {

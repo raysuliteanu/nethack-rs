@@ -4,9 +4,9 @@
 //! C: do_name.c
 
 use crate::artifact::PL_PSIZ;
-use crate::command::{CmdqEntry, ECMD_OK};
+use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::object_names::{an, upstart_string};
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
@@ -14,34 +14,34 @@ use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR,
 
 /// Whether `obj` can be named.
 /// C: do_name.c:name_ok()
-pub fn name_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+pub fn name_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     if o.oclass == COIN_CLASS {
-        GetobjOk::Exclude
+        ObjectSuitability::Exclude
     } else if !o.dknown || o.oartifact != 0 || o.otyp == SPE_NOVEL {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     } else {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     }
 }
 
 /// Whether `obj`'s type can be named.
 /// C: do_name.c:call_ok()
-pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     let named = game.objects.uname[o.otyp as usize].is_some();
     if !game.objtyp_is_callable(o.otyp) {
-        GetobjOk::Exclude
+        ObjectSuitability::Exclude
     } else if !o.dknown || (game.objects.classes[o.otyp as usize].name_known && !named) {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     } else {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     }
 }
 
@@ -189,7 +189,7 @@ impl Game {
     /// C: do_name.c:docallcmd()
     pub fn docallcmd(&mut self) -> i32 {
         let ch = match self.cmdq_pop() {
-            Some(CmdqEntry::Key(key)) => key,
+            Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
                 self.ml.canned_queue.clear();
                 0
@@ -338,7 +338,7 @@ impl Game {
     /// at hand.
     /// C: do_name.c:docall()
     pub fn docall_type(&mut self, otyp: i16) {
-        let tmp = self.objs.insert(crate::object::Obj {
+        let tmp = self.objs.insert(crate::object::Object {
             otyp,
             oclass: self.objects.classes[otyp as usize].class,
             dknown: true,
@@ -408,7 +408,7 @@ impl Game {
             return;
         }
         let that = if plural { "those" } else { "that" };
-        if call_ok(self, Some(obj)) == GetobjOk::Exclude {
+        if call_ok(self, Some(obj)) == ObjectSuitability::Exclude {
             let that = upstart_string(that.to_owned());
             self.pline(&format!("{that} {buf} can't be assigned a type name."));
         } else if !self.objs.get(obj).dknown {

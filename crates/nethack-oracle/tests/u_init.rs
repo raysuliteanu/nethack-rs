@@ -11,7 +11,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
-use nethack_rs::object::Obj;
+use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::worn::HeroWorn;
 
@@ -21,7 +21,7 @@ fn id(o: *mut c::obj) -> Option<ObjectId> {
 }
 
 /// C's inventory, in list order.
-fn c_invent() -> Vec<Obj> {
+fn c_invent() -> Vec<Object> {
     let mut out = Vec::new();
     // SAFETY: the oracle owns the C globals; the list ends with null.
     unsafe {
@@ -34,7 +34,7 @@ fn c_invent() -> Vec<Obj> {
     out
 }
 
-fn rust_invent(game: &Game) -> Vec<Obj> {
+fn rust_invent(game: &Game) -> Vec<Object> {
     let mut out = Vec::new();
     let mut o = game.invent;
     while let Some(obj) = o {

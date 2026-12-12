@@ -631,7 +631,7 @@ pub fn wishymatch(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
 
 /// C `BUFSZ`.
 const BUFSZ: usize = 256;
-/// Where C's three buffers sit in [`ReadObjNam::mem`]: the player's text,
+/// Where C's three buffers sit in [`ObjectNameParse::mem`]: the player's text,
 /// `globbuf` and `fruitbuf`.
 const BP_BUF: usize = 0;
 const GLOBBUF: usize = BUFSZ;
@@ -799,9 +799,9 @@ enum Next {
 }
 
 /// C `struct _readobjnam_data`. C's `char *` fields are indices into
-/// [`ReadObjNam::mem`], which holds C's three buffers, so C's pointer
+/// [`ObjectNameParse::mem`], which holds C's three buffers, so C's pointer
 /// comparisons and in-place edits carry over.
-struct ReadObjNam {
+struct ObjectNameParse {
     mem: Vec<u8>,
     bp: usize,
     origbp: usize,
@@ -845,7 +845,7 @@ struct ReadObjNam {
     ftype: i32,
 }
 
-impl ReadObjNam {
+impl ObjectNameParse {
     /// The C string at `at`.
     fn s(&self, at: usize) -> &[u8] {
         let end = self.mem[at..]
@@ -966,7 +966,7 @@ impl Game {
     /// C: objnam.c:readobjnam()
     /// C: objnam.c:readobjnam_init()
     pub fn readobjnam(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {
-        let mut d = ReadObjNam {
+        let mut d = ObjectNameParse {
             mem: vec![0; 3 * BUFSZ],
             bp: BP_BUF,
             origbp: BP_BUF,
@@ -1073,7 +1073,7 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_preparse()
-    fn readobjnam_preparse(&mut self, d: &mut ReadObjNam) -> bool {
+    fn readobjnam_preparse(&mut self, d: &mut ObjectNameParse) -> bool {
         let mut save_bp = None;
         let mut res = true;
         loop {
@@ -1247,7 +1247,7 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse1()
-    fn readobjnam_postparse1(&mut self, d: &mut ReadObjNam) -> Result<Next, &'static str> {
+    fn readobjnam_postparse1(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         d.p = d.strstri(d.bp, b" named ");
         if let Some(p) = d.p {
             d.mem[p] = 0;
@@ -1606,7 +1606,7 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse2()
-    fn readobjnam_postparse2(&mut self, d: &mut ReadObjNam) -> Next {
+    fn readobjnam_postparse2(&mut self, d: &mut ObjectNameParse) -> Next {
         // "grey stone" must come before general "stone".
         if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.bp), r.0) == 0) {
             d.typ = self.rnd_class(r.2, r.3);
@@ -1667,7 +1667,7 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse3()
-    fn readobjnam_postparse3(&mut self, d: &mut ReadObjNam) -> Result<Next, &'static str> {
+    fn readobjnam_postparse3(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         // Real names of gems first.
         if d.oclass == 0
             && let Some(actualn) = d.actualn
@@ -1689,8 +1689,9 @@ impl Game {
             }
         }
         // A null name matches nothing, without a draw.
-        let name =
-            |d: &ReadObjNam, at: Option<usize>| at.map(|at| d.s(at).to_vec()).unwrap_or_default();
+        let name = |d: &ObjectNameParse, at: Option<usize>| {
+            at.map(|at| d.s(at).to_vec()).unwrap_or_default()
+        };
         let oclass = d.oclass;
         d.typ = self.rnd_otyp_by_namedesc(&name(d, d.actualn), oclass, 1);
         if d.typ == STRANGE_OBJECT && d.dn != d.actualn {
@@ -1808,7 +1809,7 @@ impl Game {
     }
 
     /// Makes and adjusts the object `d` names (C's `any` and `typfnd`).
-    fn readobjnam_typfnd(&mut self, d: &mut ReadObjNam) -> Result<Wish, &'static str> {
+    fn readobjnam_typfnd(&mut self, d: &mut ObjectNameParse) -> Result<Wish, &'static str> {
         if d.typ != 0 {
             d.oclass = self.objects.classes[d.typ as usize].class;
         }
@@ -2052,7 +2053,7 @@ impl Game {
 }
 
 /// C: objnam.c:readobjnam_parse_charges()
-fn readobjnam_parse_charges(d: &mut ReadObjNam) {
+fn readobjnam_parse_charges(d: &mut ObjectNameParse) {
     let bp = d.s(d.bp);
     if bp.len() > 1
         && let Some(paren) = bp.iter().rposition(|&c| c == b'(')
@@ -3654,7 +3655,7 @@ impl Game {
         } else if !o.dknown {
             self.objects.classes[otyp as usize].name_known = false;
         }
-        let mut bare = crate::object::Obj {
+        let mut bare = crate::object::Object {
             otyp,
             oclass: o.oclass,
             dknown: o.dknown || self.iflags.override_id != 0,
@@ -3669,7 +3670,7 @@ impl Game {
             } else {
                 0
             },
-            ..crate::object::Obj::default()
+            ..crate::object::Object::default()
         };
         if otyp == SLIME_MOLD {
             bare.spe = o.spe;

@@ -6,7 +6,7 @@ use crate::level::Coord;
 
 /// The original C type is `context_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ContextInfo {
+pub struct ActionContext {
     pub ident: u32,
     pub no_of_wizards: u32,
     pub run: u32,
@@ -34,14 +34,14 @@ pub struct ContextInfo {
     pub resume_wish: bool,
     pub tips: u64,
     pub digging: DigInfo,
-    pub victual: VictualInfo,
+    pub victual: MealInfo,
     pub engraving: EngraveInfo,
     pub tin: TinInfo,
     pub spbook: BookInfo,
     pub takeoff: TakeoffInfo,
-    pub warntype: WarntypeInfo,
+    pub warntype: WarningTypeInfo,
     pub polearm: PolearmInfo,
-    pub objsplit: ObjSplit,
+    pub objsplit: ObjectSplit,
     pub tribute: TributeInfo,
     pub novel: NovelTracking,
     pub achieveo: AchievementTracking,
@@ -91,7 +91,7 @@ pub struct TakeoffInfo {
 
 /// The original C type is `victual_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct VictualInfo {
+pub struct MealInfo {
     pub piece: Option<ObjectId>,
     pub o_id: u32,
     pub usedtime: i32,
@@ -121,7 +121,7 @@ pub struct EngraveInfo {
 
 /// The original C type is `warntype_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WarntypeInfo {
+pub struct WarningTypeInfo {
     pub obj: u64,
     pub polyd: u64,
     pub species: Option<usize>,
@@ -137,7 +137,7 @@ pub struct PolearmInfo {
 
 /// The original C type is `obj_split`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ObjSplit {
+pub struct ObjectSplit {
     pub parent_oid: u32,
     pub child_oid: u32,
 }

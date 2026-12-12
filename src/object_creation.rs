@@ -210,15 +210,15 @@ fn nonrotting_corpse(mnum: i32) -> bool {
 }
 
 impl Game {
-    fn obj(&self, id: ObjectId) -> &Obj {
+    fn obj(&self, id: ObjectId) -> &Object {
         self.objs.get(id)
     }
 
-    fn obj_mut(&mut self, id: ObjectId) -> &mut Obj {
+    fn obj_mut(&mut self, id: ObjectId) -> &mut Object {
         self.objs.get_mut(id)
     }
 
-    fn otyp_class(&self, otyp: i16) -> &crate::tables::ObjectClass {
+    fn otyp_class(&self, otyp: i16) -> &crate::tables::ObjectType {
         &self.objects.classes[otyp as usize]
     }
 
@@ -946,14 +946,14 @@ impl Game {
     pub fn mksobj(&mut self, otyp: i16, init: bool, artif: bool) -> ObjectId {
         let let_ = self.otyp_class(otyp).class;
         let o_id = self.next_ident();
-        let obj = self.objs.insert(Obj {
+        let obj = self.objs.insert(Object {
             age: self.moves.max(1),
             o_id,
             quan: 1,
             oclass: let_,
             otyp,
             where_: OBJ_FREE,
-            ..Obj::default()
+            ..Object::default()
         });
         self.unknow_object(obj);
         let o = self.obj_mut(obj);
@@ -1896,15 +1896,15 @@ impl Game {
             return false;
         }
         assert!(!b.unpaid, "same_price() is not ported yet");
-        fn extra(o: &Obj) -> Option<&OExtra> {
+        fn extra(o: &Object) -> Option<&ObjectExtensions> {
             o.oextra.as_deref()
         }
-        let has_omonst = |o: &Obj| extra(o).is_some_and(|x| x.omonst.is_some());
-        let has_omid = |o: &Obj| extra(o).is_some_and(|x| x.omid != 0);
+        let has_omonst = |o: &Object| extra(o).is_some_and(|x| x.omonst.is_some());
+        let has_omid = |o: &Object| extra(o).is_some_and(|x| x.omid != 0);
         if has_omonst(b) || has_omid(b) || has_omonst(a) || has_omid(a) {
             return false;
         }
-        fn name(o: &Obj) -> &str {
+        fn name(o: &Object) -> &str {
             extra(o).and_then(|x| x.oname.as_deref()).unwrap_or("")
         }
         let (bname, aname) = (name(b), name(a));
@@ -1917,7 +1917,7 @@ impl Game {
         {
             return false;
         }
-        fn mailcmd(o: &Obj) -> Option<&str> {
+        fn mailcmd(o: &Object) -> Option<&str> {
             extra(o).and_then(|x| x.omailcmd.as_deref())
         }
         if mailcmd(b) != mailcmd(a) {
@@ -2067,7 +2067,7 @@ impl Game {
     /// none of those exist yet. C stages the memory on a deletion list,
     /// which has no visible effect.
     /// C: mkobj.c:dealloc_obj()
-    pub fn dealloc_obj(&mut self, obj: ObjectId) -> Obj {
+    pub fn dealloc_obj(&mut self, obj: ObjectId) -> Object {
         let o = self.obj(obj);
         assert!(
             (o.where_ == OBJ_FREE || o.where_ == OBJ_LUAFREE)
@@ -2107,7 +2107,7 @@ impl Game {
 
     /// 1 if a shop charges more for unidentified `obj` given id `oid`.
     /// C: shk.c:oid_price_adjustment()
-    pub fn oid_price_adjustment(&self, obj: &Obj, oid: u32) -> i32 {
+    pub fn oid_price_adjustment(&self, obj: &Object, oid: u32) -> i32 {
         let class = self.otyp_class(obj.otyp);
         if !(obj.dknown && class.name_known) && (obj.oclass != GEM_CLASS || class.material != GLASS)
         {
@@ -2291,7 +2291,7 @@ impl Game {
     /// The id for a stack split off `oldobj` that keeps its shop price,
     /// advancing the id counter past it.
     /// C: mkobj.c:nextoid()
-    fn nextoid(&mut self, oldobj: ObjectId, newobj: &Obj) -> u32 {
+    fn nextoid(&mut self, oldobj: ObjectId, newobj: &Object) -> u32 {
         let mut trylimit = 256;
         let mut oid = self.context.ident.wrapping_sub(1);
         let old = self.obj(oldobj);

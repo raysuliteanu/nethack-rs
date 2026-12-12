@@ -9,12 +9,12 @@ use crate::level::{COLNO, ROWNO, Terrain};
 use crate::tables::ids::*;
 
 /// C `seenV`: the could-see bits of one position.
-pub type SeenV = u8;
+pub type CouldSeeBits = u8;
 
 /// C `COULD_SEE`, `IN_SIGHT`, `TEMP_LIT` (`vision.h`).
-pub const COULD_SEE: SeenV = 0x1;
-pub const IN_SIGHT: SeenV = 0x2;
-pub const TEMP_LIT: SeenV = 0x4;
+pub const COULD_SEE: CouldSeeBits = 0x1;
+pub const IN_SIGHT: CouldSeeBits = 0x2;
+pub const TEMP_LIT: CouldSeeBits = 0x4;
 
 /// C `SV0`..`SV7`, `SVALL` (`rm.h`): the angles a wall was seen from.
 pub const SV0: u8 = 0x01;
@@ -69,13 +69,13 @@ pub fn circle_ptr(z: i32) -> usize {
 /// One could-see table with its row bounds: C `could_see[i]`,
 /// `cs_rmin<i>`, `cs_rmax<i>`.
 #[derive(Clone, Debug)]
-struct SeeTable {
-    rows: [[SeenV; COLNO]; ROWNO],
+struct CouldSeeTable {
+    rows: [[CouldSeeBits; COLNO]; ROWNO],
     rmin: [i16; ROWNO],
     rmax: [i16; ROWNO],
 }
 
-impl Default for SeeTable {
+impl Default for CouldSeeTable {
     fn default() -> Self {
         Self {
             rows: [[0; COLNO]; ROWNO],
@@ -90,7 +90,7 @@ impl Default for SeeTable {
 /// clear/blocked map and the line-of-sight pointers.
 #[derive(Clone, Debug)]
 pub struct Vision {
-    tables: [SeeTable; 2],
+    tables: [CouldSeeTable; 2],
     /// Which table is `gv.viz_array`.
     current: usize,
     /// C `viz_clear[][]`: nonzero where nothing blocks sight.
@@ -109,7 +109,7 @@ pub struct Vision {
 impl Default for Vision {
     fn default() -> Self {
         Self {
-            tables: [SeeTable::default(), SeeTable::default()],
+            tables: [CouldSeeTable::default(), CouldSeeTable::default()],
             current: 0,
             viz_clear: [[0; COLNO]; ROWNO],
             left_ptrs: [[0; COLNO]; ROWNO],
@@ -123,12 +123,12 @@ impl Default for Vision {
 
 impl Vision {
     /// C `gv.viz_array[y][x]`.
-    pub fn viz(&self, x: i16, y: i16) -> SeenV {
+    pub fn viz(&self, x: i16, y: i16) -> CouldSeeBits {
         self.tables[self.current].rows[y as usize][x as usize]
     }
 
     /// Sets C `gv.viz_array[y][x]`.
-    pub fn set_viz(&mut self, x: i16, y: i16, seen: SeenV) {
+    pub fn set_viz(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
         self.tables[self.current].rows[y as usize][x as usize] = seen;
     }
 
@@ -511,7 +511,7 @@ struct ViewState<'a, 'v> {
     start_row: i32,
     start_col: i32,
     step: i32,
-    target: &'a mut SeeTable,
+    target: &'a mut CouldSeeTable,
     visits: Option<&'a mut Vec<(i16, i16)>>,
 }
 
@@ -770,7 +770,7 @@ impl Vision {
         srow: i16,
         scol: i16,
         range: i32,
-        target: &mut SeeTable,
+        target: &mut CouldSeeTable,
         visits: Option<&mut Vec<(i16, i16)>>,
     ) {
         let (srow_i, scol_i) = (i32::from(srow), i32::from(scol));
@@ -1359,7 +1359,7 @@ impl Game {
     ) {
         if scol != self.hero.position.x || srow != self.hero.position.y {
             let mut visits = Vec::new();
-            let mut scratch = SeeTable::default();
+            let mut scratch = CouldSeeTable::default();
             self.vision
                 .view_from(srow, scol, range, &mut scratch, Some(&mut visits));
             for (x, y) in visits {

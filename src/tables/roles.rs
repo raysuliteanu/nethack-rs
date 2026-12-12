@@ -39,9 +39,9 @@ pub static GENDERS: [Gender; 4] = [
 ];
 
 #[rustfmt::skip]
-pub static ALIGNS: [Align; 4] = [
-    Align { noun: Some("law"), adj: Some("lawful"), filecode: Some("Law"), allow: 4, value: 1 },
-    Align { noun: Some("balance"), adj: Some("neutral"), filecode: Some("Neu"), allow: 2, value: 0 },
-    Align { noun: Some("chaos"), adj: Some("chaotic"), filecode: Some("Cha"), allow: 1, value: -1 },
-    Align { noun: Some("evil"), adj: Some("unaligned"), filecode: Some("Una"), allow: 0, value: -128 },
+pub static ALIGNS: [AlignmentChoice; 4] = [
+    AlignmentChoice { noun: Some("law"), adj: Some("lawful"), filecode: Some("Law"), allow: 4, value: 1 },
+    AlignmentChoice { noun: Some("balance"), adj: Some("neutral"), filecode: Some("Neu"), allow: 2, value: 0 },
+    AlignmentChoice { noun: Some("chaos"), adj: Some("chaotic"), filecode: Some("Cha"), allow: 1, value: -1 },
+    AlignmentChoice { noun: Some("evil"), adj: Some("unaligned"), filecode: Some("Una"), allow: 0, value: -128 },
 ];

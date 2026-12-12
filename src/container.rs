@@ -3,11 +3,11 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
 use crate::message::PLNMSG_OBJNAM_ONLY;
 use crate::object_names::{upstart_string, vtense};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjlistFlags};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowId, WindowKind};
 use crate::window_helpers::{
@@ -25,34 +25,34 @@ enum TipCheck {
 
 /// Whether `obj` can be stashed into the current container.
 /// C: pickup.c:stash_ok()
-fn stash_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn stash_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None => GetobjOk::Exclude,
+        None => ObjectSuitability::Exclude,
         // C: ck_bag()
         Some(_) if game.ml.current_container.is_none() || obj == game.ml.current_container => {
-            GetobjOk::ExcludeSelectable
+            ObjectSuitability::ExcludeSelectable
         }
-        Some(_) => GetobjOk::Suggest,
+        Some(_) => ObjectSuitability::Suggest,
     }
 }
 
 /// Whether `obj` can be tipped.
 /// C: pickup.c:tip_ok()
-fn tip_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn tip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     if o.oclass == COIN_CLASS {
-        GetobjOk::Exclude
+        ObjectSuitability::Exclude
     } else if Game::is_container(o.otyp)
         || (o.otyp == HORN_OF_PLENTY
             && o.dknown
             && game.objects.classes[o.otyp as usize].name_known)
     {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     } else {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     }
 }
 
@@ -893,11 +893,11 @@ impl Game {
                     allowed.push(obj);
                 }
             }
-            let flags = ObjlistFlags {
+            let flags = ObjectListFlags {
                 use_invlet: put_in && self.flags.invlet_constant,
                 invorder_sort: true,
                 include_venom: true,
-                ..ObjlistFlags::default()
+                ..ObjectListFlags::default()
             };
             let picks = self
                 .query_objlist(&format!("{action} what?"), &allowed, flags, PICK_ANY)

@@ -1,9 +1,9 @@
 //! Spells (`spell.c`): studying spellbooks, and casting.
 
-use crate::command::{CmdqEntry, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::erosion::{EF_GREASE, EF_VERBOSE, Erode};
+use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
+use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::game::{Game, ObjectId};
-use crate::game_loop::OccFn;
+use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
 use crate::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
 use crate::object_names::{FACE, HEAD, an};
@@ -111,7 +111,7 @@ impl Game {
                     self.erode_obj(
                         gloves,
                         Some("gloves"),
-                        Erode::Corrode,
+                        ErosionType::Corrode,
                         EF_GREASE | EF_VERBOSE,
                     );
                     return false;
@@ -219,7 +219,7 @@ impl Game {
     /// `book` has become cursed, which stops the hero reading it.
     /// C: spell.c:book_cursed()
     pub fn book_cursed(&mut self, book: ObjectId) {
-        let reading = matches!(&self.ml.occupation, Some(o) if o.func == OccFn::Learn);
+        let reading = matches!(&self.ml.occupation, Some(o) if o.func == OccupationAction::Learn);
         if self.objs.get(book).cursed
             && self.multi >= 0
             && reading
@@ -448,7 +448,7 @@ impl Game {
         }
         self.context.spbook.book = Some(book);
         self.context.spbook.o_id = self.objs.get(book).o_id;
-        self.set_occupation(OccFn::Learn, "studying", 0);
+        self.set_occupation(OccupationAction::Learn, "studying", 0);
         true
     }
 
@@ -526,7 +526,7 @@ impl Game {
             return None;
         }
         match self.cmdq_pop() {
-            Some(CmdqEntry::Key(key)) => {
+            Some(QueuedCommand::Key(key)) => {
                 return spell_let_to_idx(key).filter(|&i| i < nspells);
             }
             Some(_) => return None,
@@ -548,7 +548,7 @@ impl Game {
         };
         self.ml
             .repeat_queue
-            .push_back(CmdqEntry::Key(spellet(spell)));
+            .push_back(QueuedCommand::Key(spellet(spell)));
         let otyp = self.spl_book[spell].sp_id;
         self.spelleffects(otyp, false)
     }
@@ -827,7 +827,7 @@ impl Game {
         /// A bolt, with where it is going; the original C type is
         /// `struct chain_lightning_zap`.
         #[derive(Clone, Copy)]
-        struct Zap {
+        struct ChainLightningBolt {
             dir: usize,
             x: i16,
             y: i16,
@@ -840,35 +840,36 @@ impl Game {
         } else {
             ZT_LIGHTNING
         };
-        let propagate = |g: &mut Game, q: &mut Vec<Zap>, mut zap: Zap| {
-            let (dx, dy) = (crate::command::XDIR[zap.dir], crate::command::YDIR[zap.dir]);
-            zap.x += i16::from(dx);
-            zap.y += i16::from(dy);
-            if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
-                return;
-            }
-            let typ = g.terrain_at(zap.x, zap.y);
-            let open = typ > Terrain::Door
-                || (typ == Terrain::Door && !g.closed_door(zap.x, zap.y))
-                || matches!(
-                    typ,
-                    Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
+        let propagate =
+            |g: &mut Game, q: &mut Vec<ChainLightningBolt>, mut zap: ChainLightningBolt| {
+                let (dx, dy) = (crate::command::XDIR[zap.dir], crate::command::YDIR[zap.dir]);
+                zap.x += i16::from(dx);
+                zap.y += i16::from(dy);
+                if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
+                    return;
+                }
+                let typ = g.terrain_at(zap.x, zap.y);
+                let open = typ > Terrain::Door
+                    || (typ == Terrain::Door && !g.closed_door(zap.x, zap.y))
+                    || matches!(
+                        typ,
+                        Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
+                    );
+                if !open {
+                    return;
+                }
+                assert!(
+                    g.m_at(zap.x, zap.y).is_none(),
+                    "lightning hitting monsters is Phase 8"
                 );
-            if !open {
-                return;
-            }
-            assert!(
-                g.m_at(zap.x, zap.y).is_none(),
-                "lightning hitting monsters is Phase 8"
-            );
-            if zap.strength == 0 || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y)) {
-                return;
-            }
-            q.push(zap);
-            let glyph = crate::display::zapdir_to_glyph(dx.into(), dy.into(), beam);
-            g.tmp_at(crate::display::DISP_CHANGE, glyph as i16);
-            g.tmp_at(zap.x, zap.y);
-        };
+                if zap.strength == 0 || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y)) {
+                    return;
+                }
+                q.push(zap);
+                let glyph = crate::display::zapdir_to_glyph(dx.into(), dy.into(), beam);
+                g.tmp_at(crate::display::DISP_CHANGE, glyph as i16);
+                g.tmp_at(zap.x, zap.y);
+            };
         let glyph = crate::display::zapdir_to_glyph(0, 1, beam);
         self.tmp_at(crate::display::DISP_BEAM, glyph as i16);
         let mut q = Vec::new();
@@ -878,7 +879,7 @@ impl Game {
             propagate(
                 self,
                 &mut q,
-                Zap {
+                ChainLightningBolt {
                     dir,
                     x,
                     y,
@@ -899,7 +900,7 @@ impl Game {
                 zap.strength = 0;
                 for turn in [7, 1] {
                     let dir = (zap.dir + turn) % 8;
-                    propagate(self, &mut q, Zap { dir, ..zap });
+                    propagate(self, &mut q, ChainLightningBolt { dir, ..zap });
                 }
             }
             self.window.delay_output();

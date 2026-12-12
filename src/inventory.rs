@@ -49,7 +49,7 @@ const SORTLOOT_ITEM_C_SIZE: usize = 32;
 /// One object being sorted; the original C type is `struct sortloot_item`
 /// (`Loot`).
 #[derive(Clone, Copy, Debug)]
-struct Loot {
+struct SortLootItem {
     obj: ObjectId,
     indx: i32,
     orderclass: i16,
@@ -70,17 +70,17 @@ fn invletter_value(c: u8) -> i32 {
 }
 
 /// C: invent.c:adjust_ok()
-fn adjust_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn adjust_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).oclass != COIN_CLASS => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).oclass != COIN_CLASS => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
 impl Game {
     /// Sets how `obj` sorts: by class, subclass and discovery state.
     /// C: invent.c:loot_classify()
-    fn loot_classify(&mut self, item: &mut Loot) {
+    fn loot_classify(&mut self, item: &mut SortLootItem) {
         // C `def_srt_order[]`, used without the sortpack option.
         const DEF_SRT_ORDER: [i8; 15] = [
             COIN_CLASS,
@@ -290,14 +290,14 @@ impl Game {
     /// C: invent.c:sortloot_cmp()
     fn loot_quality_cmp(&self, obj1: ObjectId, obj2: ObjectId) -> i32 {
         let (o1, o2) = (self.objs.get(obj1), self.objs.get(obj2));
-        let bucx = |o: &crate::object::Obj| match (o.bknown, o.blessed, o.cursed) {
+        let bucx = |o: &crate::object::Object| match (o.bknown, o.blessed, o.cursed) {
             (false, ..) => 0,
             (_, true, _) => 3,
             (_, _, false) => 2,
             _ => 1,
         };
-        let erosion = |o: &crate::object::Obj| i32::from(o.oeroded.max(o.oeroded2));
-        let proof = |o: &crate::object::Obj| i32::from(o.rknown && o.oerodeproof);
+        let erosion = |o: &crate::object::Object| i32::from(o.oeroded.max(o.oeroded2));
+        let proof = |o: &crate::object::Object| i32::from(o.rknown && o.oerodeproof);
         let diffs = [
             bucx(o2) - bucx(o1),
             i32::from(o2.greased) - i32::from(o1.greased),
@@ -308,7 +308,7 @@ impl Game {
             return d;
         }
         if self.objects.classes[o1.otyp as usize].uses_known && o1.oclass != FOOD_CLASS {
-            let spe = |o: &crate::object::Obj| if o.known { i32::from(o.spe) } else { -1000 };
+            let spe = |o: &crate::object::Object| if o.known { i32::from(o.spe) } else { -1000 };
             return spe(o2) - spe(o1);
         }
         0
@@ -318,10 +318,10 @@ impl Game {
     /// C: invent.c:sortloot()
     /// C: invent.c:sortloot_cmp()
     fn sortloot(&mut self, objs: &[ObjectId], mode: u32) -> Vec<ObjectId> {
-        let mut items: Vec<Loot> = objs
+        let mut items: Vec<SortLootItem> = objs
             .iter()
             .enumerate()
-            .map(|(i, &obj)| Loot {
+            .map(|(i, &obj)| SortLootItem {
                 obj,
                 indx: i as i32,
                 orderclass: 0,
@@ -335,9 +335,9 @@ impl Game {
             // The comparison classifies each object the first time it
             // compares it, which observes it then; C's qsort() decides
             // that order.
-            let classes = std::cell::RefCell::new(vec![None::<Loot>; items.len()]);
+            let classes = std::cell::RefCell::new(vec![None::<SortLootItem>; items.len()]);
             let game = std::cell::RefCell::new(&mut *self);
-            let classify = |item: &Loot| -> Loot {
+            let classify = |item: &SortLootItem| -> SortLootItem {
                 let mut classes = classes.borrow_mut();
                 *classes[item.indx as usize].get_or_insert_with(|| {
                     let mut it = *item;
@@ -374,7 +374,7 @@ impl Game {
                     for item in [a, b] {
                         names[item.indx as usize].get_or_insert_with(|| g.loot_xname(item.obj));
                     }
-                    let name = |item: &Loot| {
+                    let name = |item: &SortLootItem| {
                         names[item.indx as usize]
                             .as_ref()
                             .expect("just made")
@@ -663,7 +663,7 @@ impl Game {
         if let Some(entry) = self.cmdq_pop() {
             // C takes `lets` for class symbols here, but is only called
             // with a queue without them.
-            if let crate::command::CmdqEntry::Key(key) = entry
+            if let crate::command::QueuedCommand::Key(key) = entry
                 && self.invent_at(key).is_some()
             {
                 return key;
@@ -1081,7 +1081,7 @@ impl Game {
                 None => i32::from(self.objs.get(o).oclass) == kind,
             })
             .collect();
-        let flags = crate::pickup::ObjlistFlags {
+        let flags = crate::pickup::ObjectListFlags {
             use_invlet: self.flags.invlet_constant,
             invorder_sort: true,
             include_venom: true,
@@ -1692,7 +1692,7 @@ pub const PLNMSG_ONE_ITEM_HERE: i32 = 1;
 /// How suitable `getobj()`'s callback finds an object; the original C
 /// type is `enum getobj_callback_returns`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd)]
-pub enum GetobjOk {
+pub enum ObjectSuitability {
     Exclude,
     ExcludeNoninvent,
     ExcludeInaccess,
@@ -1717,16 +1717,21 @@ impl Game {
     pub fn getobj(
         &mut self,
         word: &str,
-        obj_ok: fn(&Game, Option<ObjectId>) -> GetobjOk,
+        obj_ok: fn(&Game, Option<ObjectId>) -> ObjectSuitability,
         allowcnt: bool,
         prompt: bool,
     ) -> Option<Chosen> {
-        use crate::command::CmdqEntry;
-        let usable = |g: &Game, o| matches!(obj_ok(g, o), GetobjOk::Suggest | GetobjOk::Downplay);
+        use crate::command::QueuedCommand;
+        let usable = |g: &Game, o| {
+            matches!(
+                obj_ok(g, o),
+                ObjectSuitability::Suggest | ObjectSuitability::Downplay
+            )
+        };
         // A queued answer, perhaps after a queued count.
         let mut queued = self.cmdq_pop();
         let mut queued_count = None;
-        if let Some(CmdqEntry::Int(n)) = queued {
+        if let Some(QueuedCommand::Int(n)) = queued {
             if !allowcnt {
                 self.ml.canned_queue.clear();
                 return None;
@@ -1736,7 +1741,7 @@ impl Game {
             match queued {
                 None => return None,
                 // A second count.
-                Some(CmdqEntry::Int(_)) => {
+                Some(QueuedCommand::Int(_)) => {
                     self.ml.canned_queue.clear();
                     return None;
                 }
@@ -1744,8 +1749,8 @@ impl Game {
             }
         }
         match queued {
-            None | Some(CmdqEntry::UserInput) => {}
-            Some(CmdqEntry::Key(key)) => {
+            None | Some(QueuedCommand::UserInput) => {}
+            Some(QueuedCommand::Key(key)) => {
                 let found = if key == b'-' {
                     usable(self, None).then_some(Chosen::Hands)
                 } else {
@@ -1777,18 +1782,20 @@ impl Game {
         let mut inaccess = false;
         let mut buf = Vec::new();
         match obj_ok(self, None) {
-            GetobjOk::Suggest => {
+            ObjectSuitability::Suggest => {
                 allownone = true;
                 buf.extend(b"- ");
             }
-            GetobjOk::Downplay | GetobjOk::ExcludeInaccess | GetobjOk::ExcludeSelectable => {
+            ObjectSuitability::Downplay
+            | ObjectSuitability::ExcludeInaccess
+            | ObjectSuitability::ExcludeSelectable => {
                 allownone = true;
             }
-            GetobjOk::ExcludeNoninvent => {
+            ObjectSuitability::ExcludeNoninvent => {
                 forceprompt = false;
                 inaccess = true;
             }
-            GetobjOk::Exclude => {}
+            ObjectSuitability::Exclude => {}
         }
         let mut lets = Vec::new();
         // Choices only offered when nothing better is.
@@ -1799,12 +1806,12 @@ impl Game {
         let invent = self.objs.nobj_chain(self.invent);
         for o in self.sortloot(&invent, SORTLOOT_INVLET) {
             match obj_ok(self, Some(o)) {
-                GetobjOk::Suggest => lets.push(self.objs.get(o).invlet as u8),
-                GetobjOk::Downplay => {
+                ObjectSuitability::Suggest => lets.push(self.objs.get(o).invlet as u8),
+                ObjectSuitability::Downplay => {
                     forceprompt = true;
                     altlets.push(self.objs.get(o).invlet as u8);
                 }
-                GetobjOk::ExcludeInaccess => inaccess = true,
+                ObjectSuitability::ExcludeInaccess => inaccess = true,
                 _ => {}
             }
         }
@@ -1902,7 +1909,7 @@ impl Game {
                 .find(|&o| self.objs.get(o).invlet as u8 == ilet);
             let gold = otmp.is_some_and(|o| self.objs.get(o).oclass == COIN_CLASS);
             if (ilet == b'$' || gold)
-                && otmp.is_some_and(|o| obj_ok(self, Some(o)) == GetobjOk::Exclude)
+                && otmp.is_some_and(|o| obj_ok(self, Some(o)) == ObjectSuitability::Exclude)
             {
                 self.you(&format!("cannot {word} gold."));
                 return None;
@@ -1920,9 +1927,9 @@ impl Game {
                 if let Some(n) = cnt
                     && n > 0
                 {
-                    self.ml.repeat_queue.push_back(CmdqEntry::Int(n as i32));
+                    self.ml.repeat_queue.push_back(QueuedCommand::Int(n as i32));
                 }
-                self.ml.repeat_queue.push_back(CmdqEntry::Key(ilet));
+                self.ml.repeat_queue.push_back(QueuedCommand::Key(ilet));
             }
             match otmp {
                 Some(o) if cnt.is_some_and(|n| n > self.objs.get(o).quan) => {
@@ -1941,7 +1948,7 @@ impl Game {
                 }
             }
         };
-        if obj_ok(self, Some(chosen)) == GetobjOk::Exclude {
+        if obj_ok(self, Some(chosen)) == ObjectSuitability::Exclude {
             // C: silly_thing()
             self.pline(&format!("That is a silly thing to {word}."));
             return None;

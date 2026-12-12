@@ -4,7 +4,7 @@
 
 use crate::rng::GameRng;
 use crate::tables::ids;
-use crate::tables::{OBJECTS, ObjectClass};
+use crate::tables::{OBJECTS, ObjectType};
 
 /// The object classes this file names, as indexes.
 const ILLOBJ_CLASS: usize = ids::ILLOBJ_CLASS as usize;
@@ -50,7 +50,7 @@ pub struct ObjectTypes {
     /// C `objects[]`. The `name` and `description` of each entry stay the
     /// strings of its own `obj_descr[]` entry; [`ObjectTypes::description`]
     /// gives the shuffled description.
-    pub classes: Vec<ObjectClass>,
+    pub classes: Vec<ObjectType>,
     /// C `oc_descr_idx` of each entry: the `obj_descr[]` entry whose
     /// description it shows. C `oc_name_idx` is always the entry's own
     /// index once `init_objects()` has run, so it is not kept.

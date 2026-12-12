@@ -21,7 +21,7 @@ pub const LOST_EXPLODING: u8 = 4;
 
 /// What an object menu lists, from C's `query_objlist()` flags.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ObjlistFlags {
+pub struct ObjectListFlags {
     /// `BY_NEXTHERE`: a pile on the floor, not a `nobj` list.
     pub by_nexthere: bool,
     /// `AUTOSELECT_SINGLE`: take the only choice without asking.
@@ -304,11 +304,11 @@ impl Game {
                 self.flags.menu_style != MENU_TRADITIONAL || self.iflags.menu_requested,
                 "the menustyle:traditional option is Phase 11.2"
             );
-            let flags = ObjlistFlags {
+            let flags = ObjectListFlags {
                 by_nexthere: true,
                 autoselect_single: true,
                 invorder_sort: self.flags.sortpack,
-                ..ObjlistFlags::default()
+                ..ObjectListFlags::default()
             };
             if count != 0 {
                 let enough: Vec<ObjectId> = self
@@ -431,7 +431,7 @@ impl Game {
         &mut self,
         prompt: &str,
         objs: &[ObjectId],
-        flags: ObjlistFlags,
+        flags: ObjectListFlags,
         how: i32,
     ) -> Option<Vec<(ObjectId, i64)>> {
         if objs.is_empty() {

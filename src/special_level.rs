@@ -15,7 +15,7 @@ use crate::tables::ids::{HOLE, MAGIC_PORTAL, TRAPDOOR, VIBRATING_SQUARE};
 /// C `struct sp_coder` and the file-level state `sp_lev.c` keeps with it
 /// while a level script runs.
 #[derive(Clone, Debug)]
-pub struct SpCoder {
+pub struct LevelScriptState {
     pub premapped: bool,
     pub solidify: bool,
     pub check_inaccessibles: bool,
@@ -44,7 +44,7 @@ pub const LR_DOWNTELE: i16 = 6;
 /// C `lev_region`: an area of a special level where stairs, a branch, a
 /// portal or arrivals go, avoiding an inner area.
 #[derive(Clone, Debug)]
-pub struct LevRegion {
+pub struct LevelRegion {
     pub inarea: [i16; 4],
     pub delarea: [i16; 4],
     pub rtype: i16,
@@ -69,7 +69,7 @@ impl Game {
     /// The level script's coder, made on first use.
     /// C: sp_lev.c:create_des_coder()
     /// C: sp_lev.c:sp_level_coder_init()
-    pub(crate) fn des_coder(&mut self) -> &mut SpCoder {
+    pub(crate) fn des_coder(&mut self) -> &mut LevelScriptState {
         if self.sp_coder.is_none() {
             self.current_room = None;
             self.container_obj.clear();
@@ -79,7 +79,7 @@ impl Game {
             self.level.rndmongen = true;
             self.level.deathdrops = true;
             self.reset_xystart_size();
-            self.sp_coder = Some(SpCoder {
+            self.sp_coder = Some(LevelScriptState {
                 premapped: false,
                 solidify: false,
                 check_inaccessibles: false,

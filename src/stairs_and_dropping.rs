@@ -7,9 +7,9 @@
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjlistFlags};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;
@@ -690,10 +690,10 @@ struct Fall {
 }
 
 /// C: invent.c:any_obj_ok()
-pub(crate) fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> GetobjOk {
+pub(crate) fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(_) => GetobjOk::Suggest,
-        None => GetobjOk::Exclude,
+        Some(_) => ObjectSuitability::Suggest,
+        None => ObjectSuitability::Exclude,
     }
 }
 
@@ -957,11 +957,15 @@ impl Game {
     /// are Phase 8.6.
     /// C: dothrow.c:breakobj()
     pub fn breakobj(&mut self, obj: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
-        use crate::erosion::{EF_DESTROY, EF_VERBOSE, Erode, Eroded};
+        use crate::erosion::{EF_DESTROY, EF_VERBOSE, ErosionOutcome, ErosionType};
         if self.is_crackable(obj) {
             let name = self.armor_simple_name(obj);
-            return self.erode_obj(obj, Some(&name), Erode::Crack, EF_DESTROY | EF_VERBOSE)
-                == Eroded::Destroyed;
+            return self.erode_obj(
+                obj,
+                Some(&name),
+                ErosionType::Crack,
+                EF_DESTROY | EF_VERBOSE,
+            ) == ErosionOutcome::Destroyed;
         }
         let o = self.objs.get(obj);
         match o.otyp {
@@ -1223,11 +1227,11 @@ impl Game {
                     allowed.push(obj);
                 }
             }
-            let flags = ObjlistFlags {
+            let flags = ObjectListFlags {
                 use_invlet: true,
                 invorder_sort: true,
                 include_venom: true,
-                ..ObjlistFlags::default()
+                ..ObjectListFlags::default()
             };
             let picks = self
                 .query_objlist("What would you like to drop?", &allowed, flags, PICK_ANY)

@@ -664,8 +664,8 @@ impl Game {
     /// they do not know the contents of.
     /// C: eat.c:Popeye()
     fn popeye_hopes(&self) -> bool {
-        use crate::game_loop::OccFn;
-        if !matches!(&self.ml.occupation, Some(o) if o.func == OccFn::OpenTin) {
+        use crate::game_loop::OccupationAction;
+        if !matches!(&self.ml.occupation, Some(o) if o.func == OccupationAction::OpenTin) {
             return false;
         }
         let tin = self.context.tin.tin.expect("a tin");
@@ -767,9 +767,9 @@ impl Game {
     /// safe.
     /// C: eat.c:eating_dangerous_corpse()
     fn eating_dangerous_corpse(&self, prop: u8) -> bool {
-        use crate::game_loop::OccFn;
+        use crate::game_loop::OccupationAction;
         use crate::tables::ids::*;
-        let eating = matches!(&self.ml.occupation, Some(o) if o.func == OccFn::Eat);
+        let eating = matches!(&self.ml.occupation, Some(o) if o.func == OccupationAction::Eat);
         let Some(food) = self.context.victual.piece.filter(|_| eating) else {
             return false;
         };

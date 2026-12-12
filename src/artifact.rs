@@ -19,7 +19,7 @@ const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR as usize;
 /// What the game knows of one artifact; the original C type is
 /// `struct arti_info`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct ArtiInfo {
+pub struct ArtifactState {
     pub exists: bool,
     pub found: bool,
     pub gift: bool,
@@ -38,7 +38,7 @@ pub struct Artifacts {
     /// C `artilist[]`, entry 0 and the terminator included.
     pub list: Vec<Artifact>,
     /// C `artiexist[]`, indexed by artifact number (entry 0 unused).
-    pub exist: Vec<ArtiInfo>,
+    pub exist: Vec<ArtifactState>,
     /// C `artidisco[]`: the artifacts discovered, in discovery order.
     pub disco: Vec<i16>,
 }
@@ -48,7 +48,7 @@ impl Default for Artifacts {
     fn default() -> Self {
         Self {
             list: ARTIFACTS.to_vec(),
-            exist: vec![ArtiInfo::default(); NROFARTIFACTS as usize + 1],
+            exist: vec![ArtifactState::default(); NROFARTIFACTS as usize + 1],
             disco: vec![0; NROFARTIFACTS as usize],
         }
     }
@@ -81,7 +81,7 @@ impl Game {
     /// Forgets every artifact, then adjusts them for the hero's role.
     /// C: artifact.c:init_artifacts()
     pub fn init_artifacts(&mut self) {
-        self.artifacts.exist.fill(ArtiInfo::default());
+        self.artifacts.exist.fill(ArtifactState::default());
         self.artifacts.disco.fill(0);
         self.hack_artifacts();
     }
@@ -153,7 +153,7 @@ impl Game {
             }
             self.artifact_origin(obj, flgs);
         } else {
-            self.artifacts.exist[m] = ArtiInfo::default();
+            self.artifacts.exist[m] = ArtifactState::default();
         }
     }
 
@@ -168,7 +168,7 @@ impl Game {
             return;
         }
         let has = |flag: u32| aflags & flag != 0;
-        self.artifacts.exist[a as usize] = ArtiInfo {
+        self.artifacts.exist[a as usize] = ArtifactState {
             exists: true,
             found: has(ONAME_KNOW_ARTI),
             wish: has(ONAME_WISH),

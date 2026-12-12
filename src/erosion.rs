@@ -19,7 +19,7 @@ const MAX_ERODE: u8 = 3;
 
 /// C `ERODE_*`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Erode {
+pub enum ErosionType {
     Burn,
     Rust,
     Rot,
@@ -29,7 +29,7 @@ pub enum Erode {
 
 /// What became of an object; C `ER_*`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Eroded {
+pub enum ErosionOutcome {
     Nothing,
     Greased,
     Damaged,
@@ -44,9 +44,9 @@ impl Game {
         &mut self,
         obj: ObjectId,
         ostr: Option<&str>,
-        kind: Erode,
+        kind: ErosionType,
         flags: u32,
-    ) -> Eroded {
+    ) -> ErosionOutcome {
         let spot = self.ml.erode_spot;
         let o = self.objs.get(obj);
         assert!(
@@ -58,35 +58,35 @@ impl Game {
             && spot.is_some_and(|c| self.vision.cansee(c.x, c.y) && !self.is_pool(c.x, c.y));
         let print = flags & EF_VERBOSE != 0;
         let (action, msg, bythe) = match kind {
-            Erode::Burn => ("smoulder", "burnt", "heat"),
-            Erode::Rust => ("rust", "rusted", "oxidation"),
-            Erode::Rot => ("rot", "rotten", "decay"),
-            Erode::Corrode => ("corrode", "corroded", "corrosion"),
-            Erode::Crack => ("crack", "cracked", "impact"),
+            ErosionType::Burn => ("smoulder", "burnt", "heat"),
+            ErosionType::Rust => ("rust", "rusted", "oxidation"),
+            ErosionType::Rot => ("rot", "rotten", "decay"),
+            ErosionType::Corrode => ("corrode", "corroded", "corrosion"),
+            ErosionType::Crack => ("crack", "cracked", "impact"),
         };
         let mut check_grease = flags & EF_GREASE != 0;
         let vulnerable = match kind {
-            Erode::Burn => {
+            ErosionType::Burn => {
                 if uvictim && self.inventory_resistance_check(AD_FIRE) {
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 check_grease = false;
                 self.is_flammable(obj)
             }
-            Erode::Rust => self.is_rustprone(obj),
-            Erode::Rot => {
+            ErosionType::Rust => self.is_rustprone(obj),
+            ErosionType::Rot => {
                 check_grease = false;
                 self.is_rottable(obj)
             }
-            Erode::Corrode => {
+            ErosionType::Corrode => {
                 if uvictim && self.inventory_resistance_check(AD_ACID) {
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 self.is_corrodeable(obj)
             }
-            Erode::Crack => self.is_crackable(obj),
+            ErosionType::Crack => self.is_crackable(obj),
         };
-        let primary = !matches!(kind, Erode::Rot | Erode::Corrode);
+        let primary = !matches!(kind, ErosionType::Rot | ErosionType::Corrode);
         let o = self.objs.get(obj);
         let erosion = if primary { o.oeroded } else { o.oeroded2 };
         let ostr = match ostr {
@@ -101,10 +101,10 @@ impl Game {
         let o = self.objs.get(obj);
         if check_grease && o.greased {
             self.grease_protect(obj, Some(ostr));
-            return Eroded::Greased;
+            return ErosionOutcome::Greased;
         }
         if !self.erosion_matters(obj) {
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         let o = self.objs.get(obj);
         if !vulnerable || (o.oerodeproof && o.rknown) {
@@ -112,7 +112,7 @@ impl Game {
                 let are = vtense(Some(ostr), "are");
                 self.pline(&format!("Your {ostr} {are} not affected by {bythe}."));
             }
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         let proof = o.oerodeproof;
         let luck = self.luck();
@@ -130,7 +130,7 @@ impl Game {
                     self.update_inventory();
                 }
             }
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         if erosion < MAX_ERODE {
             let adverb = if erosion + 1 == MAX_ERODE {
@@ -153,12 +153,12 @@ impl Game {
             if uvictim {
                 self.update_inventory();
             }
-            return Eroded::Damaged;
+            return ErosionOutcome::Damaged;
         }
         if flags & EF_DESTROY != 0 {
             self.objs.get_mut(obj).in_use = true;
             if uvictim || visobj {
-                let act = if kind == Erode::Crack {
+                let act = if kind == ErosionType::Crack {
                     "shatters".to_owned()
                 } else {
                     format!("{} away", vtense(Some(ostr), action))
@@ -169,7 +169,7 @@ impl Game {
                 self.remove_worn_item(obj);
             }
             self.delobj(obj);
-            return Eroded::Destroyed;
+            return ErosionOutcome::Destroyed;
         }
         if self.flags.verbose && print && (uvictim || visobj) {
             let verb = if uvictim && self.blind() {
@@ -180,7 +180,7 @@ impl Game {
             let look = vtense(Some(ostr), verb);
             self.pline(&format!("{whose} {ostr} {look} completely {msg}."));
         }
-        Eroded::Nothing
+        ErosionOutcome::Nothing
     }
 
     /// The grease on the hero's `obj`, called `ostr`, protects it, and
@@ -237,22 +237,22 @@ impl Game {
 
     /// `obj` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
-    pub fn water_damage(&mut self, obj: ObjectId, force: bool) -> Eroded {
+    pub fn water_damage(&mut self, obj: ObjectId, force: bool) -> ErosionOutcome {
         let in_invent = self.carried(obj);
         if self.splash_lit(obj) {
-            return Eroded::Damaged;
+            return ErosionOutcome::Damaged;
         }
         let ostr = self.cxname(obj);
         let o = self.objs.get(obj);
         let (otyp, oclass, spe, cursed) = (o.otyp, o.oclass, o.spe, o.cursed);
         let waterproof = matches!(otyp, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
         if otyp == CAN_OF_GREASE && spe > 0 {
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         if otyp == TOWEL && spe < 7 {
             let n = self.rng.rnd(7 - i32::from(spe)) as i8;
             self.wet_a_towel(obj, -n, true);
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         if o.greased {
             if self.rng.rn2(2) == 0 {
@@ -264,10 +264,10 @@ impl Game {
                 }
                 if otyp == POT_ACID {
                     self.pot_acid_damage(obj, in_invent, in_invent);
-                    return Eroded::Destroyed;
+                    return ErosionOutcome::Destroyed;
                 }
             }
-            return Eroded::Greased;
+            return ErosionOutcome::Greased;
         }
         if Self::is_container(otyp) && (!waterproof || (cursed && self.rng.rn2(3) == 0)) {
             if in_invent {
@@ -277,7 +277,7 @@ impl Game {
             }
             let contents = self.objs.get(obj).cobj;
             self.water_damage_chain(contents, false);
-            return Eroded::Damaged;
+            return ErosionOutcome::Damaged;
         }
         if waterproof {
             if in_invent && !self.blind() && !self.underwater() {
@@ -286,10 +286,10 @@ impl Game {
                 self.ml.mentioned_water = !self.hallucination();
                 self.makeknown(otyp);
             }
-            return Eroded::Damaged;
+            return ErosionOutcome::Damaged;
         }
         if !force && self.luck() + 5 > self.rng.rn2(20) {
-            return Eroded::Nothing;
+            return ErosionOutcome::Nothing;
         }
         let fade = |g: &mut Game| {
             if in_invent {
@@ -300,7 +300,7 @@ impl Game {
         match oclass {
             SCROLL_CLASS => {
                 if otyp == SCR_BLANK_PAPER || otyp == SCR_MAIL {
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 fade(self);
                 let o = self.objs.get_mut(obj);
@@ -317,10 +317,10 @@ impl Game {
                         let name = self.the(&name);
                         self.pline(&format!("Steam rises from {name}."));
                     }
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 if otyp == SPE_BLANK_PAPER {
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 fade(self);
                 self.objs.get_mut(obj).otyp = SPE_BLANK_PAPER;
@@ -340,9 +340,9 @@ impl Game {
                 let diluted = self.objs.get(obj).oeroded != 0;
                 if otyp == POT_ACID {
                     self.pot_acid_damage(obj, in_invent, false);
-                    return Eroded::Destroyed;
+                    return ErosionOutcome::Destroyed;
                 } else if !diluted && otyp == POT_WATER {
-                    return Eroded::Nothing;
+                    return ErosionOutcome::Nothing;
                 }
                 if in_invent {
                     let dilute = vtense(Some(&ostr), "dilute");
@@ -360,12 +360,12 @@ impl Game {
                     o.oeroded = 1;
                 }
             }
-            _ => return self.erode_obj(obj, Some(&ostr), Erode::Rust, EF_NONE),
+            _ => return self.erode_obj(obj, Some(&ostr), ErosionType::Rust, EF_NONE),
         }
         if in_invent {
             self.update_inventory();
         }
-        Eroded::Damaged
+        ErosionOutcome::Damaged
     }
 
     /// Objects from `head` on get wet: those lying together, if `here`,

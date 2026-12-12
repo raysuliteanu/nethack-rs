@@ -48,7 +48,7 @@ pub const NO_COLOR: i32 = 8;
 /// How a status field's value compares (C `enum any_types` as
 /// `initblstats[]` uses them).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum AnyType {
+enum StatusValueKind {
     Int,
     Long,
     Str,
@@ -57,34 +57,34 @@ enum AnyType {
 
 /// C `initblstats[]`: each field and its type, in C's order (which is the
 /// order fields are reported in).
-const INITBLSTATS: [(usize, AnyType); MAXBLSTATS] = [
-    (BL_TITLE, AnyType::Str),
-    (BL_STR, AnyType::Int),
-    (BL_DX, AnyType::Int),
-    (BL_CO, AnyType::Int),
-    (BL_IN, AnyType::Int),
-    (BL_WI, AnyType::Int),
-    (BL_CH, AnyType::Int),
-    (BL_ALIGN, AnyType::Str),
-    (BL_SCORE, AnyType::Long),
-    (BL_CAP, AnyType::Int),
-    (BL_GOLD, AnyType::Long),
-    (BL_ENE, AnyType::Int),
-    (BL_ENEMAX, AnyType::Int),
-    (BL_XP, AnyType::Int),
-    (BL_AC, AnyType::Int),
-    (BL_HD, AnyType::Int),
-    (BL_TIME, AnyType::Long),
-    (BL_HUNGER, AnyType::Int),
-    (BL_HP, AnyType::Int),
-    (BL_HPMAX, AnyType::Int),
-    (BL_LEVELDESC, AnyType::Str),
-    (BL_EXP, AnyType::Long),
-    (BL_CONDITION, AnyType::Mask32),
-    (BL_VERS, AnyType::Str),
-    (BL_WEAPON, AnyType::Str),
-    (BL_ARMOR, AnyType::Str),
-    (BL_TERRAIN, AnyType::Str),
+const INITBLSTATS: [(usize, StatusValueKind); MAXBLSTATS] = [
+    (BL_TITLE, StatusValueKind::Str),
+    (BL_STR, StatusValueKind::Int),
+    (BL_DX, StatusValueKind::Int),
+    (BL_CO, StatusValueKind::Int),
+    (BL_IN, StatusValueKind::Int),
+    (BL_WI, StatusValueKind::Int),
+    (BL_CH, StatusValueKind::Int),
+    (BL_ALIGN, StatusValueKind::Str),
+    (BL_SCORE, StatusValueKind::Long),
+    (BL_CAP, StatusValueKind::Int),
+    (BL_GOLD, StatusValueKind::Long),
+    (BL_ENE, StatusValueKind::Int),
+    (BL_ENEMAX, StatusValueKind::Int),
+    (BL_XP, StatusValueKind::Int),
+    (BL_AC, StatusValueKind::Int),
+    (BL_HD, StatusValueKind::Int),
+    (BL_TIME, StatusValueKind::Long),
+    (BL_HUNGER, StatusValueKind::Int),
+    (BL_HP, StatusValueKind::Int),
+    (BL_HPMAX, StatusValueKind::Int),
+    (BL_LEVELDESC, StatusValueKind::Str),
+    (BL_EXP, StatusValueKind::Long),
+    (BL_CONDITION, StatusValueKind::Mask32),
+    (BL_VERS, StatusValueKind::Str),
+    (BL_WEAPON, StatusValueKind::Str),
+    (BL_ARMOR, StatusValueKind::Str),
+    (BL_TERRAIN, StatusValueKind::Str),
 ];
 
 /// C `enc_stat[]` and `hu_stat[]` (`eat.c`).
@@ -159,7 +159,7 @@ const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
 /// One status field's value; the original C type is `struct istat_s`,
 /// without what highlighting needs.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct Stat {
+struct StatusField {
     /// C `a`: the numeric value (or mask).
     a: i64,
     /// C `rawval`: before capping, for hit points, energy and gold.
@@ -172,8 +172,8 @@ struct Stat {
 /// `gu.update_all`, `gb.blinit` and `eval_notify_windowport_field()`'s
 /// statics.
 #[derive(Clone, Debug, Default)]
-pub struct Botl {
-    stats: [[Stat; MAXBLSTATS]; 2],
+pub struct StatusLines {
+    stats: [[StatusField; MAXBLSTATS]; 2],
     now_or_before_idx: usize,
     pub update_all: bool,
     pub blinit: bool,
@@ -318,7 +318,7 @@ impl Game {
         let idx = 1 - self.botl.now_or_before_idx;
         self.botl.now_or_before_idx = idx;
 
-        let mut stats: [Stat; MAXBLSTATS] = Default::default();
+        let mut stats: [StatusField; MAXBLSTATS] = Default::default();
         let mut name = self.plname.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
@@ -536,7 +536,7 @@ impl Game {
     fn stat_update_time(&mut self) {
         let idx = self.botl.now_or_before_idx;
         self.botl.stats[idx][BL_TIME].a = self.moves;
-        self.eval_notify_windowport_field(BL_TIME, AnyType::Long, idx);
+        self.eval_notify_windowport_field(BL_TIME, StatusValueKind::Long, idx);
         // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
         self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
     }
@@ -580,7 +580,12 @@ impl Game {
     /// percentage 0.
     /// C: botl.c:eval_notify_windowport_field()
     /// C: botl.c:compare_blstats()
-    fn eval_notify_windowport_field(&mut self, fld: usize, anytype: AnyType, idx: usize) -> bool {
+    fn eval_notify_windowport_field(
+        &mut self,
+        fld: usize,
+        anytype: StatusValueKind,
+        idx: usize,
+    ) -> bool {
         let curr = &self.botl.stats[idx][fld];
         let prev = &self.botl.stats[1 - idx][fld];
         let mut chg = if self.botl.update_all {
@@ -593,13 +598,13 @@ impl Game {
                 (prev.a, curr.a)
             };
             match anytype {
-                AnyType::Int | AnyType::Long => (a2 - a1).signum() as i32,
-                AnyType::Str => match prev.val.cmp(&curr.val) {
+                StatusValueKind::Int | StatusValueKind::Long => (a2 - a1).signum() as i32,
+                StatusValueKind::Str => match prev.val.cmp(&curr.val) {
                     std::cmp::Ordering::Less => -1,
                     std::cmp::Ordering::Equal => 0,
                     std::cmp::Ordering::Greater => 1,
                 },
-                AnyType::Mask32 => i32::from(a1 != a2),
+                StatusValueKind::Mask32 => i32::from(a1 != a2),
             }
         };
         assert!(
@@ -622,8 +627,8 @@ impl Game {
             // bot_via_windowport() left unset.
             let curr = &self.botl.stats[idx][fld];
             let value = match anytype {
-                AnyType::Mask32 => format!("{:x}", curr.a),
-                AnyType::Int | AnyType::Long
+                StatusValueKind::Mask32 => format!("{:x}", curr.a),
+                StatusValueKind::Int | StatusValueKind::Long
                     if !matches!(fld, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
                 {
                     curr.a.to_string()

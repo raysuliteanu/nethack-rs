@@ -16,7 +16,7 @@ use crate::tables::ids::*;
 
 /// One kind of starting object; the original C type is `struct trobj`.
 #[derive(Clone, Copy, Debug)]
-struct Trobj {
+struct StartingItem {
     trotyp: i16,
     trspe: i8,
     trclass: i8,
@@ -32,8 +32,8 @@ const fn trobj(
     trquan_min: i8,
     trquan_max: i8,
     trbless: i8,
-) -> Trobj {
-    Trobj {
+) -> StartingItem {
+    StartingItem {
         trotyp,
         trspe,
         trclass,
@@ -125,7 +125,7 @@ impl std::ops::DerefMut for Skills {
 /// The options that change how a game starts; the original C type is
 /// `struct u_roleplay`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct URoleplay {
+pub struct RoleplayOptions {
     pub blind: bool,
     pub nudist: bool,
     pub deaf: bool,
@@ -136,7 +136,7 @@ pub struct URoleplay {
 }
 
 /// C `Archeologist[]`.
-static INI_ARCHEOLOGIST: [Trobj; 8] = [
+static INI_ARCHEOLOGIST: [StartingItem; 8] = [
     trobj(BULLWHIP, 2, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LEATHER_JACKET, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(FEDORA, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -148,7 +148,7 @@ static INI_ARCHEOLOGIST: [Trobj; 8] = [
 ];
 
 /// C `Barbarian_0[]`.
-static INI_BARBARIAN_0: [Trobj; 4] = [
+static INI_BARBARIAN_0: [StartingItem; 4] = [
     trobj(TWO_HANDED_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(AXE, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(RING_MAIL, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -156,7 +156,7 @@ static INI_BARBARIAN_0: [Trobj; 4] = [
 ];
 
 /// C `Barbarian_1[]`.
-static INI_BARBARIAN_1: [Trobj; 4] = [
+static INI_BARBARIAN_1: [StartingItem; 4] = [
     trobj(BATTLE_AXE, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(RING_MAIL, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -164,7 +164,7 @@ static INI_BARBARIAN_1: [Trobj; 4] = [
 ];
 
 /// C `Cave_man[]`.
-static INI_CAVE_MAN: [Trobj; 5] = [
+static INI_CAVE_MAN: [StartingItem; 5] = [
     trobj(CLUB, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SLING, 2, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(FLINT, 0, GEM_CLASS, 10, 20, UNDEF_BLESS),
@@ -173,7 +173,7 @@ static INI_CAVE_MAN: [Trobj; 5] = [
 ];
 
 /// C `Healer[]`.
-static INI_HEALER: [Trobj; 10] = [
+static INI_HEALER: [StartingItem; 10] = [
     trobj(SCALPEL, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LEATHER_GLOVES, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(STETHOSCOPE, 0, TOOL_CLASS, 1, 1, 0),
@@ -187,7 +187,7 @@ static INI_HEALER: [Trobj; 10] = [
 ];
 
 /// C `Knight[]`.
-static INI_KNIGHT: [Trobj; 8] = [
+static INI_KNIGHT: [StartingItem; 8] = [
     trobj(LONG_SWORD, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LANCE, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(RING_MAIL, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -199,7 +199,7 @@ static INI_KNIGHT: [Trobj; 8] = [
 ];
 
 /// C `Monk[]`.
-static INI_MONK: [Trobj; 8] = [
+static INI_MONK: [StartingItem; 8] = [
     trobj(LEATHER_GLOVES, 2, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(ROBE, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(UNDEF_TYP, UNDEF_SPE, SCROLL_CLASS, 1, 1, UNDEF_BLESS),
@@ -211,7 +211,7 @@ static INI_MONK: [Trobj; 8] = [
 ];
 
 /// C `Priest[]`.
-static INI_PRIEST: [Trobj; 7] = [
+static INI_PRIEST: [StartingItem; 7] = [
     trobj(MACE, 1, WEAPON_CLASS, 1, 1, 1),
     trobj(ROBE, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SMALL_SHIELD, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -222,7 +222,7 @@ static INI_PRIEST: [Trobj; 7] = [
 ];
 
 /// C `Ranger[]`.
-static INI_RANGER: [Trobj; 6] = [
+static INI_RANGER: [StartingItem; 6] = [
     trobj(DAGGER, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(BOW, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(ARROW, 2, WEAPON_CLASS, 50, 59, UNDEF_BLESS),
@@ -232,7 +232,7 @@ static INI_RANGER: [Trobj; 6] = [
 ];
 
 /// C `Rogue[]`.
-static INI_ROGUE: [Trobj; 6] = [
+static INI_ROGUE: [StartingItem; 6] = [
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(DAGGER, 0, WEAPON_CLASS, 6, 15, 0),
     trobj(LEATHER_ARMOR, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -242,7 +242,7 @@ static INI_ROGUE: [Trobj; 6] = [
 ];
 
 /// C `Samurai[]`.
-static INI_SAMURAI: [Trobj; 5] = [
+static INI_SAMURAI: [StartingItem; 5] = [
     trobj(KATANA, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(YUMI, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -251,7 +251,7 @@ static INI_SAMURAI: [Trobj; 5] = [
 ];
 
 /// C `Tourist[]`.
-static INI_TOURIST: [Trobj; 7] = [
+static INI_TOURIST: [StartingItem; 7] = [
     trobj(DART, 2, WEAPON_CLASS, 21, 40, UNDEF_BLESS),
     trobj(UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 10, 10, 0),
     trobj(POT_EXTRA_HEALING, 0, POTION_CLASS, 2, 2, UNDEF_BLESS),
@@ -262,7 +262,7 @@ static INI_TOURIST: [Trobj; 7] = [
 ];
 
 /// C `Valkyrie[]`.
-static INI_VALKYRIE: [Trobj; 4] = [
+static INI_VALKYRIE: [StartingItem; 4] = [
     trobj(SPEAR, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(DAGGER, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SMALL_SHIELD, 3, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -270,7 +270,7 @@ static INI_VALKYRIE: [Trobj; 4] = [
 ];
 
 /// C `Wizard[]`.
-static INI_WIZARD: [Trobj; 9] = [
+static INI_WIZARD: [StartingItem; 9] = [
     trobj(QUARTERSTAFF, 1, WEAPON_CLASS, 1, 1, 1),
     trobj(CLOAK_OF_MAGIC_RESISTANCE, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(UNDEF_TYP, UNDEF_SPE, WAND_CLASS, 1, 1, UNDEF_BLESS),
@@ -283,41 +283,42 @@ static INI_WIZARD: [Trobj; 9] = [
 ];
 
 /// C `Healing_book[]`.
-static INI_HEALING_BOOK: [Trobj; 1] = [trobj(SPE_HEALING, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
+static INI_HEALING_BOOK: [StartingItem; 1] = [trobj(SPE_HEALING, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
 /// C `Protection_book[]`.
-static INI_PROTECTION_BOOK: [Trobj; 1] = [trobj(SPE_PROTECTION, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
+static INI_PROTECTION_BOOK: [StartingItem; 1] =
+    [trobj(SPE_PROTECTION, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
 /// C `Confuse_monster_book[]`.
-static INI_CONFUSE_MONSTER_BOOK: [Trobj; 1] =
+static INI_CONFUSE_MONSTER_BOOK: [StartingItem; 1] =
     [trobj(SPE_CONFUSE_MONSTER, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
 /// C `Tinopener[]`.
-static INI_TINOPENER: [Trobj; 1] = [trobj(TIN_OPENER, 0, TOOL_CLASS, 1, 1, 0)];
+static INI_TINOPENER: [StartingItem; 1] = [trobj(TIN_OPENER, 0, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Magicmarker[]`.
-static INI_MAGICMARKER: [Trobj; 1] = [trobj(MAGIC_MARKER, 19, TOOL_CLASS, 1, 1, 0)];
+static INI_MAGICMARKER: [StartingItem; 1] = [trobj(MAGIC_MARKER, 19, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Lamp[]`.
-static INI_LAMP: [Trobj; 1] = [trobj(OIL_LAMP, 1, TOOL_CLASS, 1, 1, 0)];
+static INI_LAMP: [StartingItem; 1] = [trobj(OIL_LAMP, 1, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Blindfold[]`.
-static INI_BLINDFOLD: [Trobj; 1] = [trobj(BLINDFOLD, 0, TOOL_CLASS, 1, 1, 0)];
+static INI_BLINDFOLD: [StartingItem; 1] = [trobj(BLINDFOLD, 0, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Xtra_food[]`.
-static INI_XTRA_FOOD: [Trobj; 1] = [trobj(UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 2, 2, 0)];
+static INI_XTRA_FOOD: [StartingItem; 1] = [trobj(UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 2, 2, 0)];
 
 /// C `Leash[]`.
-static INI_LEASH: [Trobj; 1] = [trobj(LEASH, 0, TOOL_CLASS, 1, 1, 0)];
+static INI_LEASH: [StartingItem; 1] = [trobj(LEASH, 0, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Towel[]`.
-static INI_TOWEL: [Trobj; 1] = [trobj(TOWEL, 0, TOOL_CLASS, 1, 1, 0)];
+static INI_TOWEL: [StartingItem; 1] = [trobj(TOWEL, 0, TOOL_CLASS, 1, 1, 0)];
 
 /// C `Wishing[]`.
-static INI_WISHING: [Trobj; 1] = [trobj(WAN_WISHING, 3, WAND_CLASS, 1, 1, 0)];
+static INI_WISHING: [StartingItem; 1] = [trobj(WAN_WISHING, 3, WAND_CLASS, 1, 1, 0)];
 
 /// C `Money[]`.
-static INI_MONEY: [Trobj; 1] = [trobj(GOLD_PIECE, 0, COIN_CLASS, 1, 1, 0)];
+static INI_MONEY: [StartingItem; 1] = [trobj(GOLD_PIECE, 0, COIN_CLASS, 1, 1, 0)];
 
 /// C `Skill_A[]`.
 static SKILL_A: [(i8, i8); 19] = [
@@ -806,7 +807,7 @@ impl Game {
                 self.hero.uprops[JUMPING].intrinsic |= FROMOUTSIDE;
             }
             PM_MONK => {
-                let m_spell: [&[Trobj]; 3] = [
+                let m_spell: [&[StartingItem]; 3] = [
                     &INI_HEALING_BOOK,
                     &INI_PROTECTION_BOOK,
                     &INI_CONFUSE_MONSTER_BOOK,
@@ -1236,7 +1237,7 @@ impl Game {
 
     /// The quantity of a starting object.
     /// C: u_init.c:trquan()
-    fn trquan(&mut self, trop: &Trobj) -> i64 {
+    fn trquan(&mut self, trop: &StartingItem) -> i64 {
         if trop.trquan_min == 0 {
             return 1;
         }
@@ -1341,7 +1342,7 @@ impl Game {
     /// Makes a starting object known and sets its quantity, enchantment
     /// and blessing; true to stop making more like it.
     /// C: u_init.c:ini_inv_adjust_obj()
-    fn ini_inv_adjust_obj(&mut self, trop: &Trobj, obj: ObjectId) -> bool {
+    fn ini_inv_adjust_obj(&mut self, trop: &StartingItem, obj: ObjectId) -> bool {
         let mut stop = false;
         if trop.trclass == COIN_CLASS {
             self.objs.get_mut(obj).quan = self.hero.umoney0;
@@ -1451,7 +1452,7 @@ impl Game {
 
     /// Gives the hero the objects `trops` describe.
     /// C: u_init.c:ini_inv()
-    fn ini_inv(&mut self, trops: &[Trobj]) {
+    fn ini_inv(&mut self, trops: &[StartingItem]) {
         if self.hero.uroleplay.pauper {
             return;
         }

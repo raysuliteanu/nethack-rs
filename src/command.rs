@@ -4,7 +4,7 @@
 //! C: cmd.c
 
 use crate::game::Game;
-use crate::tables::{EXTCMDLIST, ExtCmd};
+use crate::tables::{Command, EXTCMDLIST};
 
 /// C `INTERNALCMD`: a command no key may be bound to.
 const INTERNALCMD: u32 = 0x0040;
@@ -23,7 +23,7 @@ const fn meta(c: u8) -> u8 {
 /// keeps a parameter for commands that take one and whether the player
 /// bound it, which only binding options set.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CmdBind {
+pub struct KeyBinding {
     pub key: u8,
     /// The command's index in `EXTCMDLIST`; `None` for a key bound to no
     /// command, as space is while `rest_on_space` is off.
@@ -34,9 +34,9 @@ pub struct CmdBind {
 /// fields (special keys, `number_pad` variants, the extended command
 /// key) come with the options and commands that use them.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Cmd {
+pub struct KeyBindings {
     /// C `cmdbinds`, newest first.
-    pub binds: Vec<CmdBind>,
+    pub binds: Vec<KeyBinding>,
     /// C `num_pad`.
     pub num_pad: bool,
     /// C `dirchars`: the keys for the ten directions.
@@ -71,7 +71,7 @@ pub(crate) fn func_of(name: &str) -> u16 {
         .func
 }
 
-impl Cmd {
+impl KeyBindings {
     /// C: cmd.c:cmdbind_get()
     pub(crate) fn get(&self, key: u8) -> Option<usize> {
         if key == 0 {
@@ -90,7 +90,7 @@ impl Cmd {
         match (extcmd, bind) {
             (None, Some(_)) => self.remove(key),
             (_, Some(i)) => self.binds[i].cmd = extcmd,
-            (_, None) => self.binds.insert(0, CmdBind { key, cmd: extcmd }),
+            (_, None) => self.binds.insert(0, KeyBinding { key, cmd: extcmd }),
         }
     }
 
@@ -261,7 +261,7 @@ impl Game {
     /// command.
     /// C: cmd.c:cmd_from_ecname()
     pub fn cmd_from_ecname(&self, ecname: &str) -> String {
-        let Some(extcmd) = EXTCMDLIST.iter().find(|e: &&ExtCmd| e.name == ecname) else {
+        let Some(extcmd) = EXTCMDLIST.iter().find(|e: &&Command| e.name == ecname) else {
             return String::new();
         };
         match self.cmd.cmd_from_func(extcmd.func) {
@@ -274,9 +274,9 @@ impl Game {
 /// One entry of a command queue; the original C type is
 /// `struct _cmd_queue`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CmdqEntry {
+pub enum QueuedCommand {
     /// A command, by index in `EXTCMDLIST`.
-    ExtCmd(usize),
+    Command(usize),
     Key(u8),
     Dir(i8, i8, i8),
     /// The player answers here.
@@ -311,10 +311,10 @@ fn occupation_text(extcmd: usize) -> Option<&'static str> {
 }
 
 /// The occupation function of a command with occupation text.
-fn occupation_fn(extcmd: usize) -> crate::game_loop::OccFn {
+fn occupation_fn(extcmd: usize) -> crate::game_loop::OccupationAction {
     match EXTCMDLIST[extcmd].name {
-        "search" => crate::game_loop::OccFn::Search,
-        _ => crate::game_loop::OccFn::Wait,
+        "search" => crate::game_loop::OccupationAction::Search,
+        _ => crate::game_loop::OccupationAction::Wait,
     }
 }
 
@@ -382,8 +382,8 @@ impl Game {
             let mut cmdq_ec = None;
             if let Some(entry) = self.cmdq_pop() {
                 match entry {
-                    CmdqEntry::ExtCmd(ec) => cmdq_ec = Some(ec),
-                    CmdqEntry::Key(k) => key = k,
+                    QueuedCommand::Command(ec) => cmdq_ec = Some(ec),
+                    QueuedCommand::Key(k) => key = k,
                     _ => key = 0,
                 }
             } else if firsttime {
@@ -473,7 +473,9 @@ impl Game {
                     if prefix_seen.is_none() {
                         self.ml.repeat_queue.clear();
                     }
-                    self.ml.repeat_queue.push_back(CmdqEntry::ExtCmd(tlist));
+                    self.ml
+                        .repeat_queue
+                        .push_back(QueuedCommand::Command(tlist));
                 } else if name == "#" {
                     self.ml.repeat_queue.clear();
                 }
@@ -487,7 +489,9 @@ impl Game {
                     // what ^A repeats.
                     tlist = ext;
                     flags = EXTCMDLIST[tlist].flags;
-                    self.ml.repeat_queue.push_front(CmdqEntry::ExtCmd(tlist));
+                    self.ml
+                        .repeat_queue
+                        .push_front(QueuedCommand::Command(tlist));
                 }
                 if flags & PREFIXCMD != 0 {
                     // A prefix: mark it and read another command.
@@ -581,7 +585,12 @@ impl Game {
 
     /// Starts occupation `func`, repeated `xtime` times if nonzero.
     /// C: cmd.c:set_occupation()
-    pub fn set_occupation(&mut self, func: crate::game_loop::OccFn, txt: &str, xtime: i32) {
+    pub fn set_occupation(
+        &mut self,
+        func: crate::game_loop::OccupationAction,
+        txt: &str,
+        xtime: i32,
+    ) {
         self.ml.occupation = Some(crate::game_loop::Occupation {
             func,
             timed: xtime != 0,
@@ -659,7 +668,7 @@ impl Game {
     /// The next entry of the queue commands come from: what is being
     /// repeated, or canned commands.
     /// C: cmd.c:cmdq_pop()
-    pub fn cmdq_pop(&mut self) -> Option<CmdqEntry> {
+    pub fn cmdq_pop(&mut self) -> Option<QueuedCommand> {
         if self.ml.in_doagain {
             self.ml.repeat_queue.pop_front()
         } else {
@@ -765,13 +774,13 @@ impl Game {
     /// C: cmd.c:getdir()
     pub fn getdir(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.cmdq_pop() {
-            Some(CmdqEntry::Dir(dx, dy, dz)) => Some(if dz != 0 {
+            Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
                 self.cmd.dirchars[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
                 let dir = xytodir(i32::from(dx), i32::from(dy)).expect("a direction");
                 self.cmd.dirchars[dir]
             }),
-            Some(CmdqEntry::Key(key)) => Some(key),
+            Some(QueuedCommand::Key(key)) => Some(key),
             Some(_) => panic!("getdir: command queue had no dir?"),
             None => None,
         };
@@ -791,7 +800,7 @@ impl Game {
                         continue;
                     }
                     if !self.ml.in_doagain {
-                        self.ml.repeat_queue.push_back(CmdqEntry::Key(sym));
+                        self.ml.repeat_queue.push_back(QueuedCommand::Key(sym));
                     }
                     sym
                 }

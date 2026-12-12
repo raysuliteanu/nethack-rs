@@ -6,8 +6,8 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END, glyph_is_cmap, glyph_is_invisible, glyph_to_cmap};
 use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::game::{Game, ObjectId};
-use crate::game_loop::OccFn;
-use crate::inventory::{Chosen, GetobjOk};
+use crate::game_loop::OccupationAction;
+use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::look::{glyph_is_statue, glyph_to_obj};
@@ -48,7 +48,7 @@ const CANT_REACH: &str = "can't reach that spot from here.";
 
 /// A trap the hero is setting; the original C type is `struct trapinfo`.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct TrapInfo {
+pub struct TrapSetting {
     pub tobj: Option<ObjectId>,
     pub tx: i16,
     pub ty: i16,
@@ -62,42 +62,44 @@ fn is_graystone(otyp: i16) -> bool {
 }
 
 /// C: apply.c:rub_ok()
-fn rub_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn rub_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj.map(|o| game.objs.get(o).otyp) {
-        Some(OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | LUMP_OF_ROYAL_JELLY) => GetobjOk::Suggest,
-        Some(otyp) if is_graystone(otyp) => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | LUMP_OF_ROYAL_JELLY) => {
+            ObjectSuitability::Suggest
+        }
+        Some(otyp) if is_graystone(otyp) => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
 /// C: apply.c:jelly_ok()
-fn jelly_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn jelly_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).otyp == EGG => GetobjOk::Suggest,
-        _ => GetobjOk::Exclude,
+        Some(o) if game.objs.get(o).otyp == EGG => ObjectSuitability::Suggest,
+        _ => ObjectSuitability::Exclude,
     }
 }
 
 /// C: apply.c:grease_ok()
-fn grease_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn grease_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).oclass == COIN_CLASS => GetobjOk::Exclude,
-        Some(o) if game.inaccessible_equipment(o, false) => GetobjOk::ExcludeInaccess,
-        _ => GetobjOk::Suggest,
+        Some(o) if game.objs.get(o).oclass == COIN_CLASS => ObjectSuitability::Exclude,
+        Some(o) if game.inaccessible_equipment(o, false) => ObjectSuitability::ExcludeInaccess,
+        _ => ObjectSuitability::Suggest,
     }
 }
 
 /// C: apply.c:touchstone_ok()
-fn touchstone_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn touchstone_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     let known = o.dknown && game.objects.classes[o.otyp as usize].name_known;
     if o.oclass == COIN_CLASS || (o.oclass == GEM_CLASS && !known) {
-        GetobjOk::Suggest
+        ObjectSuitability::Suggest
     } else {
-        GetobjOk::Downplay
+        ObjectSuitability::Downplay
     }
 }
 
@@ -172,15 +174,15 @@ fn display_positions(
 
 /// How suitable `obj` is to apply.
 /// C: apply.c:apply_ok()
-fn apply_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
+fn apply_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
-        return GetobjOk::Exclude;
+        return ObjectSuitability::Exclude;
     };
     let o = game.objs.get(obj);
     let class = &game.objects.classes[o.otyp as usize];
     match o.oclass {
-        TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return GetobjOk::Suggest,
-        COIN_CLASS => return GetobjOk::Downplay,
+        TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
+        COIN_CLASS => return ObjectSuitability::Downplay,
         // C: is_pick(), is_axe(), is_pole()
         WEAPON_CLASS
             if i32::from(class.subtyp) == i32::from(P_PICK_AXE)
@@ -189,33 +191,33 @@ fn apply_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
                 || i32::from(class.subtyp) == i32::from(P_LANCE)
                 || o.otyp == BULLWHIP =>
         {
-            return GetobjOk::Suggest;
+            return ObjectSuitability::Suggest;
         }
         POTION_CLASS => {
             if !o.dknown || !class.name_known {
-                return GetobjOk::Downplay;
+                return ObjectSuitability::Downplay;
             }
             if o.otyp == POT_OIL {
-                return GetobjOk::Suggest;
+                return ObjectSuitability::Suggest;
             }
         }
         _ => {}
     }
     match o.otyp {
-        CREAM_PIE | EUCALYPTUS_LEAF | LUMP_OF_ROYAL_JELLY => GetobjOk::Suggest,
-        BANANA if game.hallucination() => GetobjOk::Downplay,
+        CREAM_PIE | EUCALYPTUS_LEAF | LUMP_OF_ROYAL_JELLY => ObjectSuitability::Suggest,
+        BANANA if game.hallucination() => ObjectSuitability::Downplay,
         // C: is_graystone(); only one known not to be a touchstone is out.
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.dknown
                 && o.otyp != TOUCHSTONE
                 && (game.objects.classes[TOUCHSTONE as usize].name_known || class.name_known)
             {
-                GetobjOk::ExcludeSelectable
+                ObjectSuitability::ExcludeSelectable
             } else {
-                GetobjOk::Suggest
+                ObjectSuitability::Suggest
             }
         }
-        _ => GetobjOk::ExcludeSelectable,
+        _ => ObjectSuitability::ExcludeSelectable,
     }
 }
 
@@ -2455,7 +2457,7 @@ impl Game {
                     _ => 4,
                 };
             }
-            self.ml.trapinfo = TrapInfo {
+            self.ml.trapinfo = TrapSetting {
                 tobj: Some(obj),
                 tx: ux,
                 ty: uy,
@@ -2467,7 +2469,7 @@ impl Game {
             // C: use_unpaid_trapobj()
             assert!(!self.objs.get(obj).unpaid, "unpaid objects are Phase 8.6");
         }
-        self.set_occupation(OccFn::SetTrap, "setting the trap", 0);
+        self.set_occupation(OccupationAction::SetTrap, "setting the trap", 0);
     }
 
     /// The hero goes on setting a trap: 0 when done.
@@ -2632,7 +2634,7 @@ impl Game {
         let face = self.body_part(FACE);
         if self.hero.ucreamed != 0 {
             let text = format!("wiping off your {face}");
-            self.set_occupation(OccFn::WipeOff, &text, 0);
+            self.set_occupation(OccupationAction::WipeOff, &text, 0);
         } else {
             self.your(&format!("{face} is already clean."));
         }

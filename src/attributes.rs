@@ -12,13 +12,13 @@ use crate::tables::ids::*;
 
 /// The six attributes; the original C type is `struct attribs`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Attribs {
+pub struct Attributes {
     pub a: [i8; A_MAX],
 }
 
 /// One property of the hero; the original C type is `struct prop`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Prop {
+pub struct Property {
     /// C `extrinsic`: `W_*` bits of the objects that give it.
     pub extrinsic: i64,
     /// C `blocked`: `W_*` bits of the objects that block it.
@@ -29,23 +29,23 @@ pub struct Prop {
 
 /// C `u.uprops[]`, by `prop_types` index.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Props(pub [Prop; LAST_PROP as usize + 1]);
+pub struct Properties(pub [Property; LAST_PROP as usize + 1]);
 
-impl Default for Props {
+impl Default for Properties {
     fn default() -> Self {
-        Self([Prop::default(); LAST_PROP as usize + 1])
+        Self([Property::default(); LAST_PROP as usize + 1])
     }
 }
 
-impl std::ops::Index<u8> for Props {
-    type Output = Prop;
-    fn index(&self, prop: u8) -> &Prop {
+impl std::ops::Index<u8> for Properties {
+    type Output = Property;
+    fn index(&self, prop: u8) -> &Property {
         &self.0[prop as usize]
     }
 }
 
-impl std::ops::IndexMut<u8> for Props {
-    fn index_mut(&mut self, prop: u8) -> &mut Prop {
+impl std::ops::IndexMut<u8> for Properties {
+    fn index_mut(&mut self, prop: u8) -> &mut Property {
         &mut self.0[prop as usize]
     }
 }
@@ -60,7 +60,7 @@ pub const fn str19(x: i32) -> i32 {
 
 /// One intrinsic that a role or race gains at an experience level; the
 /// original C type is `struct innate`.
-struct Innate {
+struct InnateIntrinsic {
     ulevel: i32,
     /// The property, whose intrinsic field C points at.
     ability: u8,
@@ -68,8 +68,13 @@ struct Innate {
     losestr: &'static str,
 }
 
-const fn innate(ulevel: i32, ability: u8, gainstr: &'static str, losestr: &'static str) -> Innate {
-    Innate {
+const fn innate(
+    ulevel: i32,
+    ability: u8,
+    gainstr: &'static str,
+    losestr: &'static str,
+) -> InnateIntrinsic {
+    InnateIntrinsic {
         ulevel,
         ability,
         gainstr,
@@ -77,26 +82,26 @@ const fn innate(ulevel: i32, ability: u8, gainstr: &'static str, losestr: &'stat
     }
 }
 
-static ARC_ABIL: [Innate; 3] = [
+static ARC_ABIL: [InnateIntrinsic; 3] = [
     innate(1, SEARCHING, "", ""),
     innate(5, STEALTH, "stealthy", ""),
     innate(10, FAST, "quick", "slow"),
 ];
-static BAR_ABIL: [Innate; 3] = [
+static BAR_ABIL: [InnateIntrinsic; 3] = [
     innate(1, POISON_RES, "", ""),
     innate(7, FAST, "quick", "slow"),
     innate(15, STEALTH, "stealthy", ""),
 ];
-static CAV_ABIL: [Innate; 2] = [
+static CAV_ABIL: [InnateIntrinsic; 2] = [
     innate(7, FAST, "quick", "slow"),
     innate(15, WARNING, "sensitive", ""),
 ];
-static HEA_ABIL: [Innate; 2] = [
+static HEA_ABIL: [InnateIntrinsic; 2] = [
     innate(1, POISON_RES, "", ""),
     innate(15, WARNING, "sensitive", ""),
 ];
-static KNI_ABIL: [Innate; 1] = [innate(7, FAST, "quick", "slow")];
-static MON_ABIL: [Innate; 11] = [
+static KNI_ABIL: [InnateIntrinsic; 1] = [innate(7, FAST, "quick", "slow")];
+static MON_ABIL: [InnateIntrinsic; 11] = [
     innate(1, FAST, "", ""),
     innate(1, SLEEP_RES, "", ""),
     innate(1, SEE_INVIS, "", ""),
@@ -109,45 +114,46 @@ static MON_ABIL: [Innate; 11] = [
     innate(15, SHOCK_RES, "insulated", "conductive"),
     innate(17, TELEPORT_CONTROL, "controlled", "uncontrolled"),
 ];
-static PRI_ABIL: [Innate; 2] = [
+static PRI_ABIL: [InnateIntrinsic; 2] = [
     innate(15, WARNING, "sensitive", ""),
     innate(20, FIRE_RES, "cool", "warmer"),
 ];
-static RAN_ABIL: [Innate; 3] = [
+static RAN_ABIL: [InnateIntrinsic; 3] = [
     innate(1, SEARCHING, "", ""),
     innate(7, STEALTH, "stealthy", ""),
     innate(15, SEE_INVIS, "", ""),
 ];
-static ROG_ABIL: [Innate; 2] = [
+static ROG_ABIL: [InnateIntrinsic; 2] = [
     innate(1, STEALTH, "", ""),
     innate(10, SEARCHING, "perceptive", ""),
 ];
-static SAM_ABIL: [Innate; 2] = [innate(1, FAST, "", ""), innate(15, STEALTH, "stealthy", "")];
-static TOU_ABIL: [Innate; 2] = [
+static SAM_ABIL: [InnateIntrinsic; 2] =
+    [innate(1, FAST, "", ""), innate(15, STEALTH, "stealthy", "")];
+static TOU_ABIL: [InnateIntrinsic; 2] = [
     innate(10, SEARCHING, "perceptive", ""),
     innate(20, POISON_RES, "hardy", ""),
 ];
-static VAL_ABIL: [Innate; 3] = [
+static VAL_ABIL: [InnateIntrinsic; 3] = [
     innate(1, COLD_RES, "", ""),
     innate(3, STEALTH, "stealthy", ""),
     innate(7, FAST, "quick", "slow"),
 ];
-static WIZ_ABIL: [Innate; 2] = [
+static WIZ_ABIL: [InnateIntrinsic; 2] = [
     innate(15, WARNING, "sensitive", ""),
     innate(17, TELEPORT_CONTROL, "controlled", "uncontrolled"),
 ];
-static ELF_ABIL: [Innate; 2] = [
+static ELF_ABIL: [InnateIntrinsic; 2] = [
     innate(1, INFRAVISION, "", ""),
     innate(4, SLEEP_RES, "awake", "tired"),
 ];
-static ORC_ABIL: [Innate; 2] = [
+static ORC_ABIL: [InnateIntrinsic; 2] = [
     innate(1, INFRAVISION, "", ""),
     innate(1, POISON_RES, "", ""),
 ];
 
 /// The innate abilities of role `r`.
 /// C: attrib.c:role_abil()
-fn role_abil(r: i16) -> &'static [Innate] {
+fn role_abil(r: i16) -> &'static [InnateIntrinsic] {
     match r {
         PM_ARCHEOLOGIST => &ARC_ABIL,
         PM_BARBARIAN => &BAR_ABIL,
@@ -418,7 +424,7 @@ impl Game {
     pub fn adjabil(&mut self, oldlevel: i32, newlevel: i32) {
         // C has no race list for dwarves and gnomes here (their infravision
         // comes from their monster form).
-        let rabil: &[Innate] = match self.urace.mnum {
+        let rabil: &[InnateIntrinsic] = match self.urace.mnum {
             PM_ELF => &ELF_ABIL,
             PM_ORC => &ORC_ABIL,
             _ => &[],

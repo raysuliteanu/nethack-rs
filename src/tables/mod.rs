@@ -33,7 +33,7 @@ pub use symbols::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS
 /// `oc_uname`, `oc_encountered` and the shop price observations) hold the
 /// same initial values in every entry and are not part of the table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ObjectClass {
+pub struct ObjectType {
     /// C `oc_name`: the actual name.
     pub name: Option<&'static str>,
     /// C `oc_descr`: the description shown while the name is unknown.
@@ -259,7 +259,7 @@ pub struct Gender {
 /// An alignment; an entry of C `aligns[]`, the original C type
 /// `struct Align`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Align {
+pub struct AlignmentChoice {
     pub noun: Option<&'static str>,
     pub adj: Option<&'static str>,
     pub filecode: Option<&'static str>,
@@ -336,7 +336,7 @@ pub struct ShopItemProb {
 /// original C type is `struct ext_func_tab`. The descriptions are left
 /// out until the help commands need them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ExtCmd {
+pub struct Command {
     /// C `key`: the key bound to it by default, or 0.
     pub key: u8,
     /// C `ef_txt`: the command's name.

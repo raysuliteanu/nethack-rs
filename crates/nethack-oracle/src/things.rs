@@ -1,4 +1,4 @@
-//! C objects and monsters as the port's [`Obj`] and [`Monst`], with C's
+//! C objects and monsters as the port's [`Object`] and [`Monster`], with C's
 //! pointers turned into ids, and the C lists they are on.
 
 use std::ffi::{CStr, c_char};
@@ -7,8 +7,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::level::Coord;
-use nethack_rs::monster::{EMin, MExtra, Monst};
-use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, OExtra, Obj};
+use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions};
+use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
 
 use crate::tables::c_char_value;
 
@@ -37,8 +37,8 @@ fn coord(c: c::coord) -> Coord {
     Coord { x: c.x, y: c.y }
 }
 
-/// C object `o` as an [`Obj`].
-pub fn c_obj(o: &c::obj) -> Obj {
+/// C object `o` as an [`Object`].
+pub fn c_obj(o: &c::obj) -> Object {
     let where_ = o.where_;
     // SAFETY: the union member that `where` names is the one C set.
     let (nexthere, ocontainer, ocarry) = unsafe {
@@ -52,7 +52,7 @@ pub fn c_obj(o: &c::obj) -> Obj {
     let oextra = (!o.oextra.is_null()).then(|| {
         // SAFETY: a non-null oextra points to C's extension record.
         let x = unsafe { &*o.oextra };
-        Box::new(OExtra {
+        Box::new(ObjectExtensions {
             oname: c_text(x.oname),
             // SAFETY: as above.
             omonst: (!x.omonst.is_null()).then(|| Box::new(c_monst(unsafe { &*x.omonst }))),
@@ -60,7 +60,7 @@ pub fn c_obj(o: &c::obj) -> Obj {
             omid: x.omid,
         })
     });
-    Obj {
+    Object {
         nobj: obj_id(o.nobj),
         nexthere,
         ocontainer,
@@ -118,8 +118,8 @@ pub fn c_obj(o: &c::obj) -> Obj {
     }
 }
 
-/// C monster `m` as a [`Monst`].
-pub fn c_monst(m: &c::monst) -> Monst {
+/// C monster `m` as a [`Monster`].
+pub fn c_monst(m: &c::monst) -> Monster {
     let data = if m.data.is_null() {
         -1
     } else {
@@ -137,12 +137,12 @@ pub fn c_monst(m: &c::monst) -> Monst {
             "monster {} has an extension the port does not model yet",
             m.m_id
         );
-        Box::new(MExtra {
+        Box::new(MonsterExtensions {
             mgivenname: c_text(x.mgivenname),
             // SAFETY: as above.
             edog: (!x.edog.is_null()).then(|| {
                 let e = unsafe { &*x.edog };
-                nethack_rs::monster::EDog {
+                nethack_rs::monster::PetMemory {
                     parentmid: e.parentmid,
                     droptime: e.droptime,
                     dropdist: e.dropdist,
@@ -159,7 +159,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above.
             emin: (!x.emin.is_null()).then(|| {
                 let e = unsafe { &*x.emin };
-                EMin {
+                MinionInfo {
                     parentmid: e.parentmid,
                     min_align: e.min_align,
                     renegade: e.renegade != 0,
@@ -168,7 +168,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above.
             epri: (!x.epri.is_null()).then(|| {
                 let e = unsafe { &*x.epri };
-                nethack_rs::monster::EPri {
+                nethack_rs::monster::PriestInfo {
                     parentmid: e.parentmid,
                     shralign: e.shralign,
                     shroom: e.shroom,
@@ -184,7 +184,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above; bill_p points at bill or is null.
             eshk: (!x.eshk.is_null()).then(|| {
                 let e = unsafe { &*x.eshk };
-                nethack_rs::monster::EShk {
+                nethack_rs::monster::ShopkeeperInfo {
                     parentmid: e.parentmid,
                     robbed: e.robbed,
                     credit: e.credit,
@@ -199,7 +199,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
                     shd: coord(e.shd),
                     shoplevel: level_address(e.shoplevel),
                     billct: e.billct,
-                    bill: Box::new(e.bill.map(|b| nethack_rs::monster::BillX {
+                    bill: Box::new(e.bill.map(|b| nethack_rs::monster::BillEntry {
                         bo_id: b.bo_id,
                         useup: b.useup != 0,
                         price: b.price,
@@ -216,7 +216,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             mcorpsenm: x.mcorpsenm,
         })
     });
-    Monst {
+    Monster {
         nmon: mon_id(m.nmon),
         data,
         m_id: m.m_id,
@@ -296,7 +296,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
 /// # Safety
 ///
 /// `head` is null or the first object of a C list of live objects.
-pub unsafe fn c_nobj_chain(head: *const c::obj) -> Vec<Obj> {
+pub unsafe fn c_nobj_chain(head: *const c::obj) -> Vec<Object> {
     let mut objects = Vec::new();
     let mut next = head;
     while !next.is_null() {
@@ -309,7 +309,7 @@ pub unsafe fn c_nobj_chain(head: *const c::obj) -> Vec<Obj> {
 }
 
 /// `o` followed by everything inside it, depth first in `cobj` order.
-pub fn c_obj_tree(o: &c::obj) -> Vec<Obj> {
+pub fn c_obj_tree(o: &c::obj) -> Vec<Object> {
     let mut objects = vec![c_obj(o)];
     // SAFETY: a container's contents are a list of live objects.
     objects.extend(unsafe { c_nobj_chain(o.cobj) });
@@ -321,7 +321,7 @@ pub fn c_obj_tree(o: &c::obj) -> Vec<Obj> {
 /// # Safety
 ///
 /// `head` is null or the first monster of a C list of live monsters.
-pub unsafe fn c_nmon_chain(head: *const c::monst) -> Vec<Monst> {
+pub unsafe fn c_nmon_chain(head: *const c::monst) -> Vec<Monster> {
     let mut monsters = Vec::new();
     let mut next = head;
     while !next.is_null() {

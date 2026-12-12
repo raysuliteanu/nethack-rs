@@ -9,8 +9,8 @@ use std::ffi::{CStr, c_char};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
-    Align, Artifact, Attack, ClassSymbol, ExtCmd, Gender, MonsterType, ObjectClass, Race, Role,
-    RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    AlignmentChoice, Artifact, Attack, ClassSymbol, Command, Gender, MonsterType, ObjectType, Race,
+    Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -68,7 +68,7 @@ fn c_string(text: *const c_char) -> Option<&'static str> {
 
 /// C `objects[]` with names from `obj_descr[]`, after
 /// [`load_compiled_tables`].
-pub fn c_objects() -> Vec<ObjectClass> {
+pub fn c_objects() -> Vec<ObjectType> {
     // SAFETY: the tables are initialized and not written after that.
     let (objects, descriptions) =
         unsafe { (&*(&raw const g::objects), &*(&raw const g::obj_descr)) };
@@ -77,7 +77,7 @@ pub fn c_objects() -> Vec<ObjectClass> {
         .iter()
         .zip(descriptions)
         .map(|(o, d)| {
-            // The per-game fields that ObjectClass leaves out hold their
+            // The per-game fields that ObjectType leaves out hold their
             // OBJECT() initial values: no user name, not encountered, and
             // price observations empty (minimums at ULONG_MAX, or 0 in the
             // zeroed sentinel entry).
@@ -86,7 +86,7 @@ pub fn c_objects() -> Vec<ObjectClass> {
                 assert!(minimum == std::ffi::c_ulong::MAX || minimum == 0);
             }
             assert!(o.oc_sell_maxseen == 0 && o.oc_buy_maxseen == 0);
-            ObjectClass {
+            ObjectType {
                 name: c_string(d.oc_name),
                 description: c_string(d.oc_descr),
                 name_known: o.oc_name_known() != 0,
@@ -274,11 +274,11 @@ pub fn c_genders() -> Vec<Gender> {
 }
 
 /// C `aligns[]`: role.c defines four, the last unaligned.
-pub fn c_aligns() -> Vec<Align> {
+pub fn c_aligns() -> Vec<AlignmentChoice> {
     let aligns = c_array((&raw const g::aligns).cast::<c::Align>(), 4);
     aligns
         .iter()
-        .map(|align| Align {
+        .map(|align| AlignmentChoice {
             noun: c_string(align.noun),
             adj: c_string(align.adj),
             filecode: c_string(align.filecode),
@@ -325,13 +325,13 @@ pub fn c_artidisco() -> Vec<i16> {
 }
 
 /// C `artiexist[]`, indexed by artifact number.
-pub fn c_artiexist() -> Vec<nethack_rs::artifact::ArtiInfo> {
+pub fn c_artiexist() -> Vec<nethack_rs::artifact::ArtifactState> {
     let count = c::misc_arti_nums_NROFARTIFACTS as usize + 1;
     // SAFETY: the accessor returns artiexist, which has NROFARTIFACTS + 1
     // entries.
     c_array(unsafe { nhrs_artiexist() }, count)
         .iter()
-        .map(|a| nethack_rs::artifact::ArtiInfo {
+        .map(|a| nethack_rs::artifact::ArtifactState {
             exists: a.exists() != 0,
             found: a.found() != 0,
             gift: a.gift() != 0,
@@ -588,7 +588,7 @@ unsafe extern "C" {
 
 /// C `extcmdlist[]`, up to its terminating entry with no name, with each
 /// function as the index of its first command.
-pub fn c_extcmdlist() -> Vec<ExtCmd> {
+pub fn c_extcmdlist() -> Vec<Command> {
     let mut out = Vec::new();
     let mut funcs: Vec<usize> = Vec::new();
     // SAFETY: extcmdlist ends with an entry whose name is null.
@@ -598,7 +598,7 @@ pub fn c_extcmdlist() -> Vec<ExtCmd> {
             let x = &*e;
             let f = x.ef_funct.map_or(0, |f| f as usize);
             funcs.push(f);
-            out.push(ExtCmd {
+            out.push(Command {
                 key: x.key,
                 name: c_string(x.ef_txt).expect("not null"),
                 func: funcs.iter().position(|&g| g == f).expect("just pushed") as u16,

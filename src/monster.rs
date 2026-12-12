@@ -24,7 +24,7 @@ pub const MON_LIMBO: i64 = 0x08;
 
 /// A minion's extension; the original C type is `struct emin`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct EMin {
+pub struct MinionInfo {
     pub parentmid: u32,
     /// C `aligntyp`.
     pub min_align: i8,
@@ -39,7 +39,7 @@ pub const EPRI_C_SIZE: usize = 56;
 
 /// A temple priest's extension; the original C type is `struct epri`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct EPri {
+pub struct PriestInfo {
     pub parentmid: u32,
     /// C `aligntyp`: the shrine's alignment.
     pub shralign: i8,
@@ -68,7 +68,7 @@ pub const ESHK_C_SIZE: usize = 4960;
 
 /// One entry of a shopkeeper's bill; the original C type is `struct bill_x`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct BillX {
+pub struct BillEntry {
     pub bo_id: u32,
     pub useup: bool,
     pub price: i64,
@@ -78,7 +78,7 @@ pub struct BillX {
 /// A shopkeeper's extension; the original C type is `struct eshk`. C's
 /// `bill_p` points at `bill` or is null; `bill_active` says which.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EShk {
+pub struct ShopkeeperInfo {
     pub parentmid: u32,
     pub robbed: i64,
     pub credit: i64,
@@ -96,7 +96,7 @@ pub struct EShk {
     pub shd: Coord,
     pub shoplevel: crate::dungeon::LevelAddress,
     pub billct: i32,
-    pub bill: Box<[BillX; BILLSZ]>,
+    pub bill: Box<[BillEntry; BILLSZ]>,
     pub bill_active: bool,
     pub break_seq: i64,
     pub seq_peaceful: bool,
@@ -105,7 +105,7 @@ pub struct EShk {
     pub shknam: String,
 }
 
-impl Default for EShk {
+impl Default for ShopkeeperInfo {
     /// C `neweshk()`: all zero.
     fn default() -> Self {
         Self {
@@ -123,7 +123,7 @@ impl Default for EShk {
             shd: Coord::default(),
             shoplevel: crate::dungeon::LevelAddress::default(),
             billct: 0,
-            bill: Box::new([BillX::default(); BILLSZ]),
+            bill: Box::new([BillEntry::default(); BILLSZ]),
             bill_active: false,
             break_seq: 0,
             seq_peaceful: false,
@@ -136,7 +136,7 @@ impl Default for EShk {
 
 /// What a pet remembers; the original C type is `struct edog`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct EDog {
+pub struct PetMemory {
     pub parentmid: u32,
     pub droptime: i64,
     pub dropdist: u32,
@@ -154,18 +154,18 @@ pub struct EDog {
 /// guard and bones extensions (`egd`, `ebones`) come with the code that
 /// creates them.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MExtra {
+pub struct MonsterExtensions {
     /// C `mgivenname`.
     pub mgivenname: Option<String>,
-    pub emin: Option<EMin>,
-    pub epri: Option<EPri>,
-    pub eshk: Option<EShk>,
-    pub edog: Option<EDog>,
+    pub emin: Option<MinionInfo>,
+    pub epri: Option<PriestInfo>,
+    pub eshk: Option<ShopkeeperInfo>,
+    pub edog: Option<PetMemory>,
     /// C `mcorpsenm`: what a mimic poses as (`NON_PM` when unset).
     pub mcorpsenm: i32,
 }
 
-impl Default for MExtra {
+impl Default for MonsterExtensions {
     /// C `init_mextra()`.
     fn default() -> Self {
         Self {
@@ -183,7 +183,7 @@ impl Default for MExtra {
 /// C's. C's `data` pointer is the index `mnum` names after `set_mon_data()`,
 /// kept here as `data` (an index into `Game::monsters`).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Monst {
+pub struct Monster {
     pub nmon: Option<MonsterId>,
     /// C `data`: the current form, an index into `mons[]`.
     pub data: i16,
@@ -267,10 +267,10 @@ pub struct Monst {
     pub misc_worn_check: i64,
     pub weapon_check: i16,
     pub meating: i32,
-    pub mextra: Option<Box<MExtra>>,
+    pub mextra: Option<Box<MonsterExtensions>>,
 }
 
-impl Monst {
+impl Monster {
     /// The monster's id.
     pub fn id(&self) -> MonsterId {
         MonsterId(self.m_id)
@@ -286,12 +286,12 @@ impl Monst {
 /// game logic. Lists are kept by `nmon` and the list heads.
 #[derive(Clone, Debug, Default)]
 pub struct MonsterStore {
-    monsters: HashMap<MonsterId, Monst>,
+    monsters: HashMap<MonsterId, Monster>,
 }
 
 impl MonsterStore {
     /// Adds `mon`, which must have an id not in use.
-    pub fn insert(&mut self, mon: Monst) -> MonsterId {
+    pub fn insert(&mut self, mon: Monster) -> MonsterId {
         let id = mon.id();
         let previous = self.monsters.insert(id, mon);
         assert!(previous.is_none(), "monster id {} is already in use", id.0);
@@ -299,19 +299,19 @@ impl MonsterStore {
     }
 
     /// Removes and returns the monster `id`.
-    pub fn remove(&mut self, id: MonsterId) -> Monst {
+    pub fn remove(&mut self, id: MonsterId) -> Monster {
         self.monsters
             .remove(&id)
             .unwrap_or_else(|| panic!("no monster {}", id.0))
     }
 
-    pub fn get(&self, id: MonsterId) -> &Monst {
+    pub fn get(&self, id: MonsterId) -> &Monster {
         self.monsters
             .get(&id)
             .unwrap_or_else(|| panic!("no monster {}", id.0))
     }
 
-    pub fn get_mut(&mut self, id: MonsterId) -> &mut Monst {
+    pub fn get_mut(&mut self, id: MonsterId) -> &mut Monster {
         self.monsters
             .get_mut(&id)
             .unwrap_or_else(|| panic!("no monster {}", id.0))
@@ -539,12 +539,12 @@ mod tests {
         // fmon: 5 (dead) -> 4 (alive) -> 3 (dead guard) -> 2 (dead)
         let mut next = None;
         for (m_id, mhp, isgd) in [(2, 0, false), (3, -1, true), (4, 7, false), (5, 0, false)] {
-            game.monsts.insert(Monst {
+            game.monsts.insert(Monster {
                 m_id,
                 mhp,
                 isgd,
                 nmon: next,
-                ..Monst::default()
+                ..Monster::default()
             });
             next = Some(MonsterId(m_id));
         }
