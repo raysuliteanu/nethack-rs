@@ -146,8 +146,8 @@ impl Game {
             return;
         }
         let pos = self.hero.position;
-        let typ = self.level.cell(pos).expect("on the map").terrain;
-        if typ != crate::level::Terrain::Corridor && typ != crate::level::Terrain::Room {
+        let terrain = self.level.cell(pos).expect("on the map").terrain;
+        if terrain != crate::level::Terrain::Corridor && terrain != crate::level::Terrain::Room {
             return;
         }
         let buried_here = self

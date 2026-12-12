@@ -152,7 +152,7 @@ Settled answers are marked in bold.
     `ux`, `uy` and `ptr`. Others remain (`typ`, `pm`, `mx`/`my`, `ox`/`oy`,
     `xx`/`yy`, `nx`/`ny`, `buf`, `tmp`, ...). Another pass, and for which?
     let's discuss
-   **Open: to discuss.**
+   **Done: `typ`, `pm`, `mx`/`my`, `ox`/`oy` and `nx`/`ny` are renamed by what each holds (`terrain`, `species`, `monster_x`, `object_x`, `next_x`, `mid_x`, `origin_x`, ...); the few whose meaning is local (maze cell widths, some parameters) keep their names. `xx`/`yy`, `buf` and `tmp` stay.**
  2. Constants mirror C macro families (`PM_*`, `S_*`, `AD_*`, `AT_*`,
     `D_*`, `W_*`, `MS_*`, `MM_*`, `G_*`, `M1_*`, `SPFX_*`, `BL_*`, ...;
     about 2600 outside the generated tables). Only `M_AP_*` became

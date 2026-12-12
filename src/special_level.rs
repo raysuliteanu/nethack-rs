@@ -171,7 +171,7 @@ impl Game {
     pub(crate) fn fill_maze_grid(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, filling: Terrain) {
         for x in x1..=x2 {
             for y in y1..=y2 {
-                let typ = if self.level.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
+                let terrain = if self.level.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
                     Terrain::Stone
                 } else {
                     filling
@@ -179,7 +179,7 @@ impl Game {
                 self.level
                     .cell_mut(Coord { x, y })
                     .expect("on the map")
-                    .terrain = typ;
+                    .terrain = terrain;
             }
         }
     }
@@ -188,7 +188,7 @@ impl Game {
     /// C: sp_lev.c:lvlfill_swamp()
     pub(crate) fn fill_swamp(&mut self, fg: i8, bg: i8, lit: i8) {
         self.fill_solid(bg, lit);
-        let typ = |game: &Game, x: i16, y: i16| {
+        let terrain = |game: &Game, x: i16, y: i16| {
             game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
         };
         let mut x = 2;
@@ -198,7 +198,7 @@ impl Game {
                 self.set_terrain_and_lit_if_allowed(x, y, fg, lit);
                 let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
                     .iter()
-                    .filter(|&&(cx, cy)| typ(self, cx, cy) == bg)
+                    .filter(|&&(cx, cy)| terrain(self, cx, cy) == bg)
                     .count();
                 if c == 3 {
                     match self.rng.below(3) {
@@ -1052,12 +1052,12 @@ impl Game {
         if self.can_fall_through(self.hero.level) {
             let mut ov3 = ov2.clone();
             while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
-                let typ = if self.rng.below(2) != 0 {
+                let trap_type = if self.rng.below(2) != 0 {
                     HOLE
                 } else {
                     TRAPDOOR
                 };
-                if self.make_trap(Coord { x, y }, typ).is_some() {
+                if self.make_trap(Coord { x, y }, trap_type).is_some() {
                     return true;
                 }
             }
@@ -1165,16 +1165,16 @@ impl Game {
         );
         // The rearmost legs' first joints get a bogus connection to the
         // room area; separate them again.
-        let typ =
+        let terrain =
             |game: &Game, x: i16, y: i16| game.level.cell(Coord { x, y }).ok().map(|c| c.terrain);
         if let Some(Coord { x, y }) = del1
             && matches!(
-                typ(self, x, y),
+                terrain(self, x, y),
                 Some(Terrain::TLeftWall | Terrain::TRightWall)
             )
-            && typ(self, x, y + 1) == Some(Terrain::TUpWall)
+            && terrain(self, x, y + 1) == Some(Terrain::TUpWall)
         {
-            let corner = if typ(self, x, y) == Some(Terrain::TLeftWall) {
+            let corner = if terrain(self, x, y) == Some(Terrain::TLeftWall) {
                 Terrain::BottomRightCorner
             } else {
                 Terrain::BottomLeftCorner
@@ -1191,12 +1191,12 @@ impl Game {
         }
         if let Some(Coord { x, y }) = del2
             && matches!(
-                typ(self, x, y),
+                terrain(self, x, y),
                 Some(Terrain::TLeftWall | Terrain::TRightWall)
             )
-            && typ(self, x, y - 1) == Some(Terrain::TDownWall)
+            && terrain(self, x, y - 1) == Some(Terrain::TDownWall)
         {
-            let corner = if typ(self, x, y) == Some(Terrain::TLeftWall) {
+            let corner = if terrain(self, x, y) == Some(Terrain::TLeftWall) {
                 Terrain::TopRightCorner
             } else {
                 Terrain::TopLeftCorner
@@ -1301,7 +1301,7 @@ impl Game {
 
 /// C: sp_lev.c:floodfillchk_match_accessible()
 fn flood_fill_accessible(game: &Game, x: i16, y: i16) -> bool {
-    let typ = game.level.cell(Coord { x, y }).expect("isok").terrain;
+    let terrain = game.level.cell(Coord { x, y }).expect("isok").terrain;
     // C macro: rm.h:ACCESSIBLE()
-    typ >= Terrain::Door || typ == Terrain::SecretDoor || typ == Terrain::SecretCorridor
+    terrain >= Terrain::Door || terrain == Terrain::SecretDoor || terrain == Terrain::SecretCorridor
 }

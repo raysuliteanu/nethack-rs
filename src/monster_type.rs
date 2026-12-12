@@ -22,8 +22,8 @@ fn distance_attack_type(aatyp: i32) -> bool {
 }
 
 impl MonsterType {
-    fn is(&self, pm: i16) -> bool {
-        self.index == i32::from(pm)
+    fn is(&self, species: i16) -> bool {
+        self.index == i32::from(species)
     }
 
     fn has_flag1(&self, mask: u64) -> bool {
@@ -47,8 +47,8 @@ impl MonsterType {
         self.size >= MZ_LARGE
     }
     /// C macro: mondata.h:pm_resistance()
-    pub fn species_resistance(&self, typ: u8) -> bool {
-        self.resists & typ != 0
+    pub fn species_resistance(&self, resistance: u8) -> bool {
+        self.resists & resistance != 0
     }
     /// C macro: mondata.h:immune_poisongas()
     pub fn immune_poison_gas(&self) -> bool {

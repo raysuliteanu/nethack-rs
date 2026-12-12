@@ -135,7 +135,7 @@ fn script_current_room(game: &Game) -> Option<crate::level::RoomRef> {
 /// C: sp_lev.c:is_ok_location()
 /// C: sp_lev.c:good_stair_loc()
 pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
-    let typ = game
+    let terrain = game
         .level
         .cell(crate::level::Coord { x, y })
         .expect("get_location() keeps to the map")
@@ -149,16 +149,16 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
         .as_ref()
         .is_some_and(|c| c.stair_locations)
     {
-        return matches!(typ, Terrain::Room | Terrain::Corridor | Terrain::Ice);
+        return matches!(terrain, Terrain::Room | Terrain::Corridor | Terrain::Ice);
     }
     if humidity & ANY_LOC != 0 {
         return true;
     }
-    if humidity & SOLID != 0 && typ.is_obstructed() {
+    if humidity & SOLID != 0 && terrain.is_obstructed() {
         return true;
     }
     // SPACE_POS(): everything after DOOR.
-    if humidity & (DRY | SPACELOC) != 0 && typ > Terrain::Door {
+    if humidity & (DRY | SPACELOC) != 0 && terrain > Terrain::Door {
         let bould = game.object_kind_at(crate::tables::ids::BOULDER, x, y);
         if !bould || humidity & SOLID != 0 {
             return true;
@@ -180,7 +180,7 @@ fn get_location(
     humidity: i32,
     current_room: Option<crate::level::RoomRef>,
 ) {
-    let (mx, my, sx, sy) = if let Some(current_room) = current_room {
+    let (map_x, map_y, sx, sy) = if let Some(current_room) = current_room {
         let room = game.level.room(current_room);
         (
             room.low_x,
@@ -197,8 +197,8 @@ fn get_location(
         )
     };
     if *x >= 0 {
-        *x += mx;
-        *y += my;
+        *x += map_x;
+        *y += map_y;
     } else {
         let mut cpt = 0;
         loop {
@@ -206,8 +206,8 @@ fn get_location(
                 let (_, position) = game.level.random_room_spot(current_room, &mut game.rng);
                 (*x, *y) = (position.x, position.y);
             } else {
-                *x = mx + game.rng.below(i32::from(sx)) as i16;
-                *y = my + game.rng.below(i32::from(sy)) as i16;
+                *x = map_x + game.rng.below(i32::from(sx)) as i16;
+                *y = map_y + game.rng.below(i32::from(sy)) as i16;
             }
             if is_ok_location(game, *x, *y, humidity) {
                 break;
@@ -222,7 +222,7 @@ fn get_location(
             let mut found = false;
             'last_try: for xx in 0..sx {
                 for yy in 0..sy {
-                    (*x, *y) = (mx + xx, my + yy);
+                    (*x, *y) = (map_x + xx, map_y + yy);
                     if is_ok_location(game, *x, *y, humidity) {
                         found = true;
                         break 'last_try;
@@ -305,12 +305,12 @@ unsafe fn table_map_char(state: *mut ffi::lua_State, name: &CStr) -> i8 {
     unsafe {
         ffi::lua_getfield(state, -1, name.as_ptr());
         let ter = CStr::from_ptr(ffi::luaL_checklstring(state, -1, std::ptr::null_mut()));
-        let typ = check_map_char(ter.to_str().ok());
+        let terrain = check_map_char(ter.to_str().ok());
         ffi::lua_settop(state, -2);
-        if typ == INVALID_TYPE {
+        if terrain == INVALID_TYPE {
             raise_error(state, "Erroneous map char");
         }
-        typ
+        terrain
     }
 }
 
@@ -319,11 +319,11 @@ unsafe fn table_map_char_opt(state: *mut ffi::lua_State, name: &CStr, defval: i8
     unsafe {
         match table_string_opt(state, name) {
             Some(ter) if !ter.is_empty() => {
-                let typ = check_map_char(std::str::from_utf8(&ter).ok());
-                if typ == INVALID_TYPE {
+                let terrain = check_map_char(std::str::from_utf8(&ter).ok());
+                if terrain == INVALID_TYPE {
                     raise_error(state, "Erroneous map char");
                 }
-                typ
+                terrain
             }
             _ => defval,
         }
@@ -585,8 +585,8 @@ const TOP: i16 = 1;
 const BOTTOM: i16 = 5;
 
 /// C `TYP_CANNOT_MATCH()`.
-fn terrain_cannot_match(typ: i8) -> bool {
-    typ == MAX_TYPE || typ == INVALID_TYPE
+fn terrain_cannot_match(terrain: i8) -> bool {
+    terrain == MAX_TYPE || terrain == INVALID_TYPE
 }
 
 /// The location type a map character stands for.
@@ -1051,13 +1051,13 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                     let matched = if let Some(mf) = &mf {
                         map_fragment_match(game, mf, x, y)
                     } else {
-                        let typ = game
+                        let terrain = game
                             .level
                             .cell(crate::level::Coord { x, y })
                             .expect("selection in bounds")
                             .terrain;
-                        (fromtyp == MATCH_WALL && typ <= Terrain::DrawbridgeWall)
-                            || typ as i8 == fromtyp
+                        (fromtyp == MATCH_WALL && terrain <= Terrain::DrawbridgeWall)
+                            || terrain as i8 == fromtyp
                     };
                     if matched && game.rng.below(100) < chance {
                         game.set_terrain_and_lit_if_allowed(x, y, totyp, tolit);
@@ -1092,11 +1092,11 @@ pub(super) fn map_fragment_match(game: &Game, mf: &MapFragment, x: i16, y: i16) 
 }
 
 /// C: sp_lev.c:match_maptyps()
-pub(super) fn match_map_types(typ: i8, levltyp: Terrain) -> bool {
-    if typ == MATCH_WALL && levltyp > Terrain::DrawbridgeWall {
+pub(super) fn match_map_types(terrain: i8, levltyp: Terrain) -> bool {
+    if terrain == MATCH_WALL && levltyp > Terrain::DrawbridgeWall {
         return false;
     }
-    !(typ < MAX_TYPE && typ != levltyp as i8)
+    !(terrain < MAX_TYPE && terrain != levltyp as i8)
 }
 
 /// C: sp_lev.c:lspo_region()
@@ -1390,7 +1390,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 achievement: false,
                 containment: 0,
             };
-            let (mut ox, mut oy) = (-1, -1);
+            let (mut object_x, mut object_y) = (-1, -1);
             let mut maybe_contents = false;
             let by_string = |o: &mut ScriptObject, paramstr: &[u8]| {
                 if paramstr.len() == 1 {
@@ -1414,15 +1414,15 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 && ffi::lua_type(state, 2) == LUA_TTABLE
             {
                 let paramstr = checkstring(1);
-                (ox, oy) = table_coord_at(state, 2).unwrap_or((ox, oy));
+                (object_x, object_y) = table_coord_at(state, 2).unwrap_or((object_x, object_y));
                 by_string(&mut o, &paramstr);
             } else if argc == 3
                 && ffi::lua_type(state, 2) == LUA_TNUMBER
                 && ffi::lua_type(state, 3) == LUA_TNUMBER
             {
                 let paramstr = checkstring(1);
-                ox = ffi::luaL_checkinteger(state, 2) as i16;
-                oy = ffi::luaL_checkinteger(state, 3) as i16;
+                object_x = ffi::luaL_checkinteger(state, 2) as i16;
+                object_y = ffi::luaL_checkinteger(state, 3) as i16;
                 by_string(&mut o, &paramstr);
             } else {
                 check_param_table(state);
@@ -1451,7 +1451,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 o.greased = table_boolean(state, c"greased", false);
                 o.broken = table_boolean(state, c"broken", false);
                 o.achievement = table_boolean(state, c"achievement", false);
-                (ox, oy) = table_xy_or_coord(state);
+                (object_x, object_y) = table_xy_or_coord(state);
                 // C: sp_lev.c:get_table_objtype() and get_table_objclass()
                 let class = |state| match table_string_opt(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
@@ -1468,7 +1468,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 o.class = class(state);
                 maybe_contents = true;
             }
-            o.coord = ScriptCoord::from_script(ox, oy);
+            o.coord = ScriptCoord::from_script(object_x, object_y);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
                 o.class = i32::from(game.object_types.types[o.id as usize].class);
@@ -1477,7 +1477,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
             }
 
             if matches!(o.id, STATUE | EGG | CORPSE | TIN | FIGURINE) {
-                let mut pm = None;
+                let mut species = None;
                 let mut nonpmobj = false;
                 if let Some(montype) = table_string_opt(state, c"montype") {
                     let is = |name: &[u8]| crate::util::compare_ignore_case(&montype, name) == 0;
@@ -1490,12 +1490,12 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                     } else if montype.len() == 1
                         && monster_class_from_char(montype[0]) != crate::tables::ids::MAXMCLASSES
                     {
-                        pm = game.random_species_of_class(
+                        species = game.random_species_of_class(
                             monster_class_from_char(montype[0]),
                             G_NOGEN | G_IGNORE,
                         );
                     } else {
-                        pm = (LOW_PM..NUMMONS).find(|&i| {
+                        species = (LOW_PM..NUMMONS).find(|&i| {
                             game.monster_types[i as usize]
                                 .names
                                 .iter()
@@ -1503,8 +1503,8 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                                 .any(|name| is(name.as_bytes()))
                         });
                     }
-                    match pm {
-                        Some(pm) => o.corpse_species = i32::from(pm),
+                    match species {
+                        Some(species) => o.corpse_species = i32::from(species),
                         None if !nonpmobj => return raise_error(state, "Unknown montype"),
                         None => {}
                     }
@@ -1811,13 +1811,13 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             // C: rnddoor()
             const RNDDOOR: [i32; 5] = [D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED];
-            let typ = if msk == -1 {
+            let door_flags = if msk == -1 {
                 RNDDOOR[game.rng.below(RNDDOOR.len() as i32) as usize]
             } else {
                 msk
             };
             if x == -1 && y == -1 {
-                let secret = typ == D_SECRET;
+                let secret = door_flags == D_SECRET;
                 let pos = table_int(state, c"pos", -1);
                 let wall = WALLDIRS2I[table_option(state, c"wall", c"all", &WALLDIRS) as usize];
                 let game = self::game(state);
@@ -1830,7 +1830,7 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 if !crate::teleport::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
-                selection_set_door(game, x, y, typ);
+                selection_set_door(game, x, y, door_flags);
             }
         }
         0
@@ -1946,12 +1946,12 @@ fn create_door(
         // C: impossible("create_door: Can't find a proper place!")
         return;
     }
-    let typ = if secret {
+    let terrain = if secret {
         Terrain::SecretDoor
     } else {
         Terrain::Door
     };
-    if !game.set_terrain_if_allowed(x, y, typ as i8) {
+    if !game.set_terrain_if_allowed(x, y, terrain as i8) {
         return;
     }
     // C's levl[][].doormask is a 5-bit field, which drops D_SECRET from a
@@ -1963,24 +1963,24 @@ fn create_door(
 }
 
 /// C: sp_lev.c:sel_set_door()
-fn selection_set_door(game: &mut Game, x: i16, y: i16, mut typ: i32) {
+fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
     let position = crate::level::Coord { x, y };
     let cell = game.level.cell_mut(position).expect("isok");
     if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
-        cell.terrain = if typ & D_SECRET != 0 {
+        cell.terrain = if door_flags & D_SECRET != 0 {
             Terrain::SecretDoor
         } else {
             Terrain::Door
         };
     }
-    if typ & D_SECRET != 0 {
-        typ &= !D_SECRET;
-        if typ < D_CLOSED {
-            typ = D_CLOSED;
+    if door_flags & D_SECRET != 0 {
+        door_flags &= !D_SECRET;
+        if door_flags < D_CLOSED {
+            door_flags = D_CLOSED;
         }
     }
     set_door_orientation(game, x, y);
-    game.level.cell_mut(position).expect("isok").door_flags = typ as u8;
+    game.level.cell_mut(position).expect("isok").door_flags = door_flags as u8;
 }
 
 /// Makes a door horizontal if a wall or door is beside it.
@@ -2127,7 +2127,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 inventory_flags: DEFAULT_INVENT,
                 creation_flags: NO_MM_FLAGS,
             };
-            let (mut mx, mut my) = (-1, -1);
+            let (mut monster_x, mut monster_y) = (-1, -1);
             let game = game(state);
             let mut by_string = |m: &mut ScriptMonster, paramstr: &[u8]| {
                 if paramstr.len() == 1 {
@@ -2157,12 +2157,12 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 && ffi::lua_type(state, 2) == LUA_TTABLE
             {
                 let paramstr = checkstring(1);
-                (mx, my) = table_coord_at(state, 2).unwrap_or((mx, my));
+                (monster_x, monster_y) = table_coord_at(state, 2).unwrap_or((monster_x, monster_y));
                 by_string(&mut m, &paramstr);
             } else if argc == 3 {
                 let paramstr = checkstring(1);
-                mx = ffi::luaL_checkinteger(state, 2) as i16;
-                my = ffi::luaL_checkinteger(state, 3) as i16;
+                monster_x = ffi::luaL_checkinteger(state, 2) as i16;
+                monster_y = ffi::luaL_checkinteger(state, 3) as i16;
                 by_string(&mut m, &paramstr);
             } else {
                 check_param_table(state);
@@ -2211,7 +2211,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                     };
                     m.appearance = Some(String::from_utf8_lossy(&mappear[4..]).into_owned());
                 }
-                (mx, my) = table_xy_or_coord(state);
+                (monster_x, monster_y) = table_xy_or_coord(state);
                 // C: sp_lev.c:get_table_montype()
                 let mut mgend = NEUTRAL;
                 if let Some(id) = table_string_opt(state, c"id") {
@@ -2246,7 +2246,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                     m.inventory_flags = NO_INVENT;
                 }
             }
-            m.coord = ScriptCoord::from_script(mx, my);
+            m.coord = ScriptCoord::from_script(monster_x, monster_y);
             let game = self::game(state);
             if m.id != crate::tables::ids::NON_PM && m.class == -1 {
                 let symbol = game.monster_types[m.id as usize].symbol;
@@ -2279,22 +2279,25 @@ fn monster_class_from_char(ch: u8) -> i8 {
 }
 
 /// C: sp_lev.c:pm_to_humidity()
-pub(crate) fn monster_humidity(game: &Game, pm: Option<i16>) -> i32 {
-    let Some(pm) = pm else {
+pub(crate) fn monster_humidity(game: &Game, monster_type: Option<i16>) -> i32 {
+    let Some(monster_type) = monster_type else {
         return DRY;
     };
-    let pm = &game.monster_types[pm as usize];
+    let monster_type = &game.monster_types[monster_type as usize];
     let mut loc = DRY;
-    if pm.symbol == crate::tables::ids::S_EEL || pm.amphibious() || pm.is_swimmer() {
+    if monster_type.symbol == crate::tables::ids::S_EEL
+        || monster_type.amphibious()
+        || monster_type.is_swimmer()
+    {
         loc = WET;
     }
-    if pm.is_flyer() || pm.is_floater() {
+    if monster_type.is_flyer() || monster_type.is_floater() {
         loc |= HOT | WET;
     }
-    if pm.passes_walls() || pm.noncorporeal() {
+    if monster_type.passes_walls() || monster_type.noncorporeal() {
         loc |= SOLID;
     }
-    if pm.likes_fire() {
+    if monster_type.likes_fire() {
         loc |= HOT;
     }
     loc
@@ -2320,7 +2323,7 @@ fn create_monster(
         m.class as u8 as char
     );
     let amask = script_alignment_mask(game, m.alignment_mask)?;
-    let mut pm = if class == 0 {
+    let mut species = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
         let g_mvflags = u16::from(game.monster_vitals[m.id as usize].flags);
@@ -2335,19 +2338,21 @@ fn create_monster(
         game.random_species_of_class(class, G_NOGEN)
     };
     if game.topology.in_mines(game.hero.level)
-        && pm.is_some_and(|pm| game.monster_types[pm as usize].your_race(game.race.self_mask))
+        && species.is_some_and(|species| {
+            game.monster_types[species as usize].your_race(game.race.self_mask)
+        })
         && matches!(
             game.race.species,
             crate::tables::ids::PM_DWARF | crate::tables::ids::PM_GNOME
         )
         && game.rng.below(3) != 0
     {
-        pm = None;
+        species = None;
     }
 
     let (mut x, mut y);
-    if pm.is_some() {
-        let mut loc = monster_humidity(game, pm);
+    if species.is_some() {
+        let mut loc = monster_humidity(game, species);
         // A water-liking monster's first try is without DRY.
         (x, y) = location_coord(game, loc | NO_LOC_WARN, room, m.coord);
         if x == -1 && y == -1 {
@@ -2359,7 +2364,7 @@ fn create_monster(
     }
     // Try to find a close place if someone else is already there.
     if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
-        && let Some(cc) = game.nearby_position(x, y, pm.unwrap_or(crate::tables::ids::NON_PM))
+        && let Some(cc) = game.nearby_position(x, y, species.unwrap_or(crate::tables::ids::NON_PM))
     {
         (x, y) = (cc.x, cc.y);
     }
@@ -2375,11 +2380,11 @@ fn create_monster(
             4 => 1,
             mask => mask as i8 - 2,
         };
-        game.make_roamer(pm, alignment, x, y, m.peaceful != 0)
+        game.make_roamer(species, alignment, x, y, m.peaceful != 0)
     } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
         game.make_player_monster(m.id, x, y)
     } else {
-        game.make_monster(pm, x, y, m.creation_flags)
+        game.make_monster(species, x, y, m.creation_flags)
     };
     let Some(monster) = made else {
         return Ok(());
@@ -3939,12 +3944,12 @@ fn create_trap(
         let mut trycnt = 0;
         loop {
             let (x, y) = location_coord(game, DRY, room, crd);
-            let typ = game
+            let terrain = game
                 .level
                 .cell(crate::level::Coord { x, y })
                 .expect("get_location() keeps to the map")
                 .terrain;
-            if !matches!(typ, Terrain::Stairs | Terrain::Ladder) {
+            if !matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
                 break (x, y);
             }
             trycnt += 1;

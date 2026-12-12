@@ -169,7 +169,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let cham = m.shapeshifter_species;
         let in_own_form = m.species == cham;
-        let (mx, my) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.x, m.y);
         let uppercase_only = self.rogue_level();
         let mut wolfchance = 10;
         let mut species = cham;
@@ -185,7 +185,7 @@ impl Game {
         if stage == PM_VAMPIRE_LEADER {
             if self.rng.below(wolfchance) == 0
                 && !uppercase_only
-                && !(self.is_pool(mx, my) || self.is_lava(mx, my))
+                && !(self.is_pool(monster_x, monster_y) || self.is_lava(monster_x, monster_y))
             {
                 species = PM_WOLF;
                 stage = NON_PM;
@@ -460,8 +460,8 @@ impl Game {
                 let segs = self.rng.below(5);
                 self.init_worm(monster, segs);
                 let m = self.monsters.get(monster);
-                let (mx, my) = (m.x, m.y);
-                self.place_worm_tail_randomly(monster, mx, my);
+                let (monster_x, monster_y) = (m.x, m.y);
+                self.place_worm_tail_randomly(monster, monster_x, monster_y);
             }
         }
         let m = self.monsters.get_mut(monster);

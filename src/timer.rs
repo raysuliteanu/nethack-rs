@@ -855,10 +855,10 @@ impl Game {
     pub fn rot_organic(&mut self, object: ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
             // The contents need the map position, not to be placed.
-            let (ox, oy) = (self.objects.get(object).x, self.objects.get(object).y);
+            let (object_x, object_y) = (self.objects.get(object).x, self.objects.get(object).y);
             let c = self.objects.get_mut(content);
-            c.x = ox;
-            c.y = oy;
+            c.x = object_x;
+            c.y = object_y;
             self.bury_an_object(content);
         }
         self.extract_object(object);

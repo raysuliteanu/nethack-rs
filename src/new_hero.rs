@@ -768,8 +768,8 @@ impl Game {
     }
 
     /// C `Role_if()`.
-    fn role_if(&self, pm: i16) -> bool {
-        self.role.species == pm
+    fn role_if(&self, species: i16) -> bool {
+        self.role.species == species
     }
 
     /// The role's starting inventory and the object types it knows. C

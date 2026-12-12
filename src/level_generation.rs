@@ -336,8 +336,9 @@ impl Game {
         use crate::tables::ids::{G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER};
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
-        let gone =
-            |game: &Game, pm: i16| u16::from(game.monster_vitals[pm as usize].flags) & G_GONE != 0;
+        let gone = |game: &Game, species: i16| {
+            u16::from(game.monster_vitals[species as usize].flags) & G_GONE != 0
+        };
         let nroom = self.level.rooms.len() as i32;
         let kind = if (self.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
             || (u_depth > 1
@@ -1250,12 +1251,12 @@ impl Game {
             return;
         }
         let water_level = self.topology.is_named(uz, "water");
-        let typ = |game: &Game, x: i16, y: i16| {
+        let terrain = |game: &Game, x: i16, y: i16| {
             game.level.cell(Coord { x, y }).expect("on the map").terrain
         };
         for x in 2..crate::level::COLNO as i16 - 2 {
             for y in 1..crate::level::ROWNO as i16 - 1 {
-                let t = typ(self, x, y);
+                let t = terrain(self, x, y);
                 let has_kelp = (kelp_pool != 0
                     && (t == Terrain::Pool || (t == Terrain::Water && !water_level))
                     && self.rng.below(kelp_pool) == 0)
@@ -1300,10 +1301,10 @@ impl Game {
         for x in 2..crate::level::COLNO as i16 - 2 {
             let mut y = 1;
             while y < crate::level::ROWNO as i16 - 1 {
-                if typ(self, x, y + 1) != Terrain::Stone {
+                if terrain(self, x, y + 1) != Terrain::Stone {
                     // Nor are the next two spots eligible.
                     y += 2;
-                } else if typ(self, x, y) != Terrain::Stone {
+                } else if terrain(self, x, y) != Terrain::Stone {
                     // Nor is the next spot.
                     y += 1;
                 } else if self
@@ -1323,7 +1324,7 @@ impl Game {
                         (x - 1, y + 1),
                     ]
                     .into_iter()
-                    .all(|(x, y)| typ(self, x, y) == Terrain::Stone)
+                    .all(|(x, y)| terrain(self, x, y) == Terrain::Stone)
                 {
                     if self.rng.below(1000) < goldprob {
                         let object = self.make_object(GOLD_PIECE, false, false);

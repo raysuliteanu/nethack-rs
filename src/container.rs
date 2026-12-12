@@ -1243,7 +1243,7 @@ impl Game {
             return;
         }
         let o = self.objects.get(box_);
-        let (ox, oy) = (o.x, o.y);
+        let (object_x, object_y) = (o.x, o.y);
         let srcheld = o.location == crate::object::OBJ_INVENT;
         let icebox = o.kind == ICE_BOX;
         let cursed_mbag = Self::is_magic_bag(o.kind) && o.cursed;
@@ -1280,8 +1280,8 @@ impl Game {
             let last = i + 1 == contents.len();
             self.extract_object(object);
             let o = self.objects.get_mut(object);
-            o.x = ox;
-            o.y = oy;
+            o.x = object_x;
+            o.y = object_y;
             if icebox {
                 self.removed_from_icebox(object);
             } else if cursed_mbag && self.is_bag_of_holding_item_gone() {
@@ -1308,7 +1308,7 @@ impl Game {
             } else if !terse {
                 let name = self.full_object_name_capitalized(object);
                 let drop = self.object_tense(object, "drop");
-                let floor = self.surface(ox, oy);
+                let floor = self.surface(object_x, object_y);
                 self.print_message(&format!("{name} {drop} to the {floor}."));
             } else {
                 let name = self.full_object_name(object);

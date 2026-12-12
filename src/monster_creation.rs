@@ -605,8 +605,8 @@ impl Game {
     /// The quest artifact (0) or the role's leader, nemesis or guardian
     /// monster type (`MS_*`).
     /// C: questpgr.c:quest_info()
-    pub fn quest_info(&self, typ: u8) -> i16 {
-        match typ {
+    pub fn quest_info(&self, kind: u8) -> i16 {
+        match kind {
             0 => self.role.quest_artifact,
             MS_LEADER => self.role.leader_species,
             MS_NEMESIS => self.role.nemesis_species,
@@ -1163,17 +1163,17 @@ impl Game {
             S_HUMAN => self.give_human_weapons(monster, &monster_type, mm),
             S_ANGEL => {
                 if monster_type.humanoid() {
-                    let typ = if self.rng.below(3) != 0 {
+                    let weapon_type = if self.rng.below(3) != 0 {
                         LONG_SWORD
                     } else {
                         SILVER_MACE
                     };
-                    let nam = if typ == LONG_SWORD {
+                    let nam = if weapon_type == LONG_SWORD {
                         "Sunsword"
                     } else {
                         "Demonbane"
                     };
-                    let mut object = self.make_object(typ, false, false);
+                    let mut object = self.make_object(weapon_type, false, false);
                     let m = self.monster(monster);
                     let mal = if m.is_minion {
                         m.extensions
@@ -1189,7 +1189,7 @@ impl Game {
                         object = self.name_object(object, nam, ONAME_RANDOM);
                     }
                     self.bless(object);
-                    let spe = self.rng.below(4) + if typ == SILVER_MACE { 3 } else { 0 };
+                    let spe = self.rng.below(4) + if weapon_type == SILVER_MACE { 3 } else { 0 };
                     let o = self.objects.get_mut(object);
                     o.erodeproof = true;
                     o.special = spe as i8;
@@ -2005,16 +2005,18 @@ impl Game {
         }
         let data = self.monster(monster).species;
         let monster_type = self.monster_types[data as usize];
-        let (mut mx, mut my) = (x, y);
+        let (mut monster_x, mut monster_y) = (x, y);
         while count > 0 {
             count -= 1;
             if self.peace_minded(&monster_type) {
                 continue;
             }
-            if let Some(cc) = self.nearby_position_with_flags(mx, my, data, mmflags) {
-                mx = cc.x;
-                my = cc.y;
-                if let Some(new) = self.make_monster(Some(data), mx, my, mmflags | MM_NOGRP) {
+            if let Some(cc) = self.nearby_position_with_flags(monster_x, monster_y, data, mmflags) {
+                monster_x = cc.x;
+                monster_y = cc.y;
+                if let Some(new) =
+                    self.make_monster(Some(data), monster_x, monster_y, mmflags | MM_NOGRP)
+                {
                     let m = self.monster_mut(new);
                     m.peaceful = false;
                     m.deserves_retaliation = false;
@@ -2032,13 +2034,16 @@ impl Game {
     /// C: makemon.c:set_mimic_sym()
     pub fn set_mimic_appearance(&mut self, monster: MonsterId) {
         let m = self.monster(monster);
-        let (mx, my) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.x, m.y);
         let cell = self
             .level
-            .cell(crate::level::Coord { x: mx, y: my })
+            .cell(crate::level::Coord {
+                x: monster_x,
+                y: monster_y,
+            })
             .copied()
             .expect("mimic on the map");
-        let typ = cell.terrain;
+        let terrain = cell.terrain;
         let roomno = i32::from(cell.room_no) - i32::from(crate::level::ROOM_OFFSET);
         let rt = if roomno >= 0 {
             self.level
@@ -2048,26 +2053,33 @@ impl Game {
             0
         };
         let rogue = self.topology.is_named(self.hero.level, "rogue");
-        let index = mx as usize * crate::level::ROWNO + my as usize;
+        let index = monster_x as usize * crate::level::ROWNO + monster_y as usize;
         let obj_here = self.level.objects_at[index];
-        let is_wall =
-            typ != crate::level::Terrain::Stone && typ <= crate::level::Terrain::DrawbridgeWall;
+        let is_wall = terrain != crate::level::Terrain::Stone
+            && terrain <= crate::level::Terrain::DrawbridgeWall;
         use crate::level::Terrain as T;
         let (ap_type, appear): (u8, u32);
         let mut s_sym: Option<i8> = None;
         if let Some(obj) = obj_here {
             ap_type = APPEARANCE_OBJECT;
             appear = self.objects.get(obj).kind as u32;
-        } else if typ == T::Door || is_wall || typ == T::SecretDoor || typ == T::SecretCorridor {
+        } else if terrain == T::Door
+            || is_wall
+            || terrain == T::SecretDoor
+            || terrain == T::SecretCorridor
+        {
             ap_type = APPEARANCE_FURNITURE;
-            let left = if mx != 0 {
+            let left = if monster_x != 0 {
                 self.level
-                    .cell(crate::level::Coord { x: mx - 1, y: my })
+                    .cell(crate::level::Coord {
+                        x: monster_x - 1,
+                        y: monster_y,
+                    })
                     .map_or(T::Stone, |c| c.terrain)
             } else {
                 T::Stone
             };
-            let horizontal = mx != 0
+            let horizontal = monster_x != 0
                 && matches!(
                     left,
                     T::HorizontalWall
@@ -2091,7 +2103,14 @@ impl Game {
         {
             ap_type = APPEARANCE_OBJECT;
             appear = STATUE as u32;
-        } else if roomno < 0 && self.t_at(crate::level::Coord { x: mx, y: my }).is_none() {
+        } else if roomno < 0
+            && self
+                .t_at(crate::level::Coord {
+                    x: monster_x,
+                    y: monster_y,
+                })
+                .is_none()
+        {
             ap_type = APPEARANCE_OBJECT;
             appear = BOULDER as u32;
         } else if rt == crate::tables::ids::ZOO || rt == crate::tables::ids::VAULT {
@@ -2472,18 +2491,18 @@ impl Game {
             x = cc.x;
             y = cc.y;
         } else if byyou && !self.making_level {
-            let pm = monster_type.unwrap_or(0);
+            let chosen_species = monster_type.unwrap_or(0);
             let cc = match self.nearby_position_core(
                 self.hero.position.x,
                 self.hero.position.y,
-                pm,
+                chosen_species,
                 gpflags,
             ) {
                 Some(cc) => cc,
                 None => self.nearby_position_core(
                     self.hero.position.x,
                     self.hero.position.y,
-                    pm,
+                    chosen_species,
                     gpflags & !GP_CHECKSCARY,
                 )?,
             };
@@ -2519,10 +2538,10 @@ impl Game {
                     };
                     fakemon.set_monster_species(&self.monster_types, p);
                     tryct += 1;
-                    let pm = self.monster_types[p as usize];
+                    let chosen_species = self.monster_types[p as usize];
                     let retry = tryct <= 50
                         && ((tryct == 1
-                            && pm.throws_rocks()
+                            && chosen_species.throws_rocks()
                             && self.topology.in_sokoban(self.hero.level))
                             || !self.good_position(x, y, Some(&fakemon), gpflags));
                     if !retry {
@@ -2532,7 +2551,7 @@ impl Game {
                 (p, p)
             }
         };
-        let pm = self.monster_types[monster_type as usize];
+        let chosen_species = self.monster_types[monster_type as usize];
         self.propagate(species_index, countbirth, false);
 
         let m_id = self.next_id();
@@ -2560,21 +2579,22 @@ impl Game {
         monst.set_monster_species(&self.monster_types, monster_type);
         let monster = self.monsters.insert(monst);
         self.level.monsters = Some(monster);
-        if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+        if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
             self.quest_status.leader_id = m_id;
         }
         self.monster_mut(monster).species_index = species_index;
         self.new_monster_hit_points(monster, species_index);
 
-        let femaleok = !pm.is_male() && !pm.is_neuter();
-        let maleok = !pm.is_female() && !pm.is_neuter();
-        let female = if pm.is_female() || (mmflags & MM_FEMALE != 0 && femaleok) {
+        let femaleok = !chosen_species.is_male() && !chosen_species.is_neuter();
+        let maleok = !chosen_species.is_female() && !chosen_species.is_neuter();
+        let female = if chosen_species.is_female() || (mmflags & MM_FEMALE != 0 && femaleok) {
             true
-        } else if pm.is_male() || (mmflags & MM_MALE != 0 && maleok) {
+        } else if chosen_species.is_male() || (mmflags & MM_MALE != 0 && maleok) {
             false
-        } else if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+        } else if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
             self.quest_status.leader_gender != 0
-        } else if pm.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == species_index {
+        } else if chosen_species.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == species_index
+        {
             self.quest_status.nemesis_gender != 0
         } else {
             femaleok && self.rng.below(2) != 0
@@ -2582,14 +2602,14 @@ impl Game {
         self.monster_mut(monster).female = female;
 
         let uz = self.hero.level;
-        if self.topology.in_sokoban(uz) && !pm.mindless() {
+        if self.topology.in_sokoban(uz) && !chosen_species.mindless() {
             self.monster_mut(monster).monster_learns_traps(PIT);
             self.monster_mut(monster).monster_learns_traps(HOLE);
         }
-        if self.topology.is_named(uz, "castle") && !pm.mindless() {
+        if self.topology.is_named(uz, "castle") && !chosen_species.mindless() {
             self.monster_mut(monster).monster_learns_traps(TRAPDOOR);
         }
-        if pm.sound == MS_LEADER || pm.sound == MS_NEMESIS {
+        if chosen_species.sound == MS_LEADER || chosen_species.sound == MS_NEMESIS {
             self.monster_mut(monster).monster_learns_traps(ALL_TRAPS);
         }
         if self.topology.is_named(uz, "castle")
@@ -2612,7 +2632,7 @@ impl Game {
         let peaceful = if mmflags & MM_ANGRY != 0 {
             false
         } else {
-            self.peace_minded(&pm)
+            self.peace_minded(&chosen_species)
         };
         self.monster_mut(monster).peaceful = peaceful;
         if mmflags & MM_MINVIS != 0 {
@@ -2623,7 +2643,7 @@ impl Game {
             }
         }
 
-        match pm.symbol {
+        match chosen_species.symbol {
             S_MIMIC => self.set_mimic_appearance(monster),
             S_SPIDER | S_SNAKE => {
                 if self.making_level {
@@ -2662,13 +2682,14 @@ impl Game {
                 }
             }
             S_UNICORN => {
-                if pm.is_unicorn()
-                    && sign(i32::from(self.hero.alignment.kind)) == sign(i32::from(pm.alignment))
+                if chosen_species.is_unicorn()
+                    && sign(i32::from(self.hero.alignment.kind))
+                        == sign(i32::from(chosen_species.alignment))
                 {
                     self.monster_mut(monster).peaceful = true;
                 }
             }
-            S_BAT if self.hero_in_gehennom() && pm.is_bat() => {
+            S_BAT if self.hero_in_gehennom() && chosen_species.is_bat() => {
                 self.monster_adjust_speed(monster, 2);
             }
             _ => {}
@@ -2676,10 +2697,10 @@ impl Game {
         let ct = self.monster_types[self.monster(monster).species as usize].emits_light();
         if ct > 0 {
             let m = self.monster(monster);
-            let (mx, my) = (m.x, m.y);
+            let (monster_x, monster_y) = (m.x, m.y);
             self.new_light_source(
-                mx,
-                my,
+                monster_x,
+                monster_y,
                 ct as i16,
                 crate::light::LS_MONSTER,
                 crate::light::LightId::Monster(monster),
@@ -2709,7 +2730,7 @@ impl Game {
             self.name_monster(monster, &name);
         } else if species_index == PM_CROESUS {
             mitem = TWO_HANDED_SWORD;
-        } else if pm.sound == MS_NEMESIS {
+        } else if chosen_species.sound == MS_NEMESIS {
             mitem = BELL_OF_OPENING;
         } else if species_index == PM_PESTILENCE {
             mitem = POT_SICKNESS;
@@ -2719,7 +2740,7 @@ impl Game {
         }
 
         if self.making_level {
-            if (pm.is_ordinary_demon()
+            if (chosen_species.is_ordinary_demon()
                 || species_index == PM_WUMPUS
                 || species_index == PM_LONG_WORM
                 || species_index == PM_GIANT_EEL)
@@ -2729,11 +2750,11 @@ impl Game {
                 self.monster_mut(monster).sleeping = true;
             }
         } else if byyou {
-            let (mx, my) = (self.monster(monster).x, self.monster(monster).y);
-            self.update_location(mx, my);
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            self.update_location(monster_x, monster_y);
             self.set_believed_hero_position(monster);
         }
-        if pm.is_demon_prince() && pm.sound == MS_BRIBE {
+        if chosen_species.is_demon_prince() && chosen_species.sound == MS_BRIBE {
             let m = self.monster_mut(monster);
             m.peaceful = true;
             m.invisible = true;
@@ -2790,26 +2811,26 @@ impl Game {
         }
         self.set_malign(monster);
         if anymon && mmflags & MM_NOGRP == 0 {
-            let (mx, my) = (self.monster(monster).x, self.monster(monster).y);
-            if pm.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
-                self.make_group(monster, mx, my, 3, mmflags);
-            } else if pm.generation_flags & G_LGROUP != 0 {
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            if chosen_species.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
+                self.make_group(monster, monster_x, monster_y, 3, mmflags);
+            } else if chosen_species.generation_flags & G_LGROUP != 0 {
                 if self.rng.below(3) != 0 {
-                    self.make_group(monster, mx, my, 10, mmflags);
+                    self.make_group(monster, monster_x, monster_y, 10, mmflags);
                 } else {
-                    self.make_group(monster, mx, my, 3, mmflags);
+                    self.make_group(monster, monster_x, monster_y, 3, mmflags);
                 }
             }
         }
 
         if allow_minvent {
-            if pm.is_armed() {
+            if chosen_species.is_armed() {
                 self.give_monster_weapons(monster);
             }
             self.give_monster_inventory(monster);
             self.monster_wear(monster, true);
             if self.rng.below(100) == 0
-                && pm.is_domestic()
+                && chosen_species.is_domestic()
                 && self.can_saddle(monster)
                 && self.which_armor(monster, W_SADDLE).is_none()
             {
@@ -2822,15 +2843,15 @@ impl Game {
             );
             allow_minvent = false;
         }
-        if pm.flags3 != 0 && mmflags & MM_NOWAIT == 0 {
+        if chosen_species.flags3 != 0 && mmflags & MM_NOWAIT == 0 {
             let m = self.monster_mut(monster);
-            if pm.flags3 & M3_WAITFORU != 0 {
+            if chosen_species.flags3 & M3_WAITFORU != 0 {
                 m.strategy |= STRAT_WAITFORU;
             }
-            if pm.flags3 & M3_CLOSE != 0 {
+            if chosen_species.flags3 & M3_CLOSE != 0 {
                 m.strategy |= STRAT_CLOSE;
             }
-            if pm.flags3 & (M3_WAITMASK | M3_COVETOUS) != 0 {
+            if chosen_species.flags3 & (M3_WAITMASK | M3_COVETOUS) != 0 {
                 m.strategy |= STRAT_APPEARMSG;
             }
         }
@@ -2839,8 +2860,8 @@ impl Game {
             self.deliver_object_to_monster(monster);
         }
         if !self.making_level {
-            let (mx, my) = (self.monster(monster).x, self.monster(monster).y);
-            self.update_location(mx, my);
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            self.update_location(monster_x, monster_y);
             // C then says the monster appears if the hero can see or sense
             // it, and stops an occupation. A new game makes its pet before
             // the hero's vision is first computed, so C says nothing then;

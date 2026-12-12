@@ -167,14 +167,14 @@ impl Game {
         } else {
             "strange object".to_owned()
         };
-        let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         if self.objects.get(object).location == crate::object::OBJ_BURIED {
             buf.push_str(" (buried)");
-        } else if typ == Terrain::Tree {
+        } else if terrain == Terrain::Tree {
             panic!("objects in trees are Phase 9.4");
-        } else if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
+        } else if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
             buf.push_str(" embedded in stone");
-        } else if typ.is_wall() || typ == Terrain::SecretDoor {
+        } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
             buf.push_str(" embedded in a wall");
         } else if self.closed_door(x, y) {
             buf.push_str(" embedded in a door");
@@ -580,7 +580,7 @@ impl Game {
             || idx == S_ice
         {
             // Named as the terrain being matched, never hallucinated.
-            let typ = if idx == S_pool {
+            let terrain = if idx == S_pool {
                 if moat { Terrain::Moat } else { Terrain::Pool }
             } else if idx == S_water {
                 Terrain::Water
@@ -591,7 +591,7 @@ impl Game {
             } else {
                 Terrain::Ice
             };
-            let mut mbuf = self.water_body_name_as(typ);
+            let mut mbuf = self.water_body_name_as(terrain);
             if mbuf == "pool of water" {
                 mbuf.truncate(4);
             } else if mbuf == "molten lava" {

@@ -217,26 +217,27 @@ impl Selection {
         if rough > span {
             rough = span;
         }
-        let (mx, my) = if rough < 2 {
+        let (mid_x, mid_y) = if rough < 2 {
             ((x1 + x2) / 2, (y1 + y2) / 2)
         } else {
             loop {
                 let dx = rng.below(rough) - rough / 2;
                 let dy = rng.below(rough) - rough / 2;
-                let mx = (x1 + x2) / 2 + dx as i16;
-                let my = (y1 + y2) / 2 + dy as i16;
-                if !(mx > COLNO as i16 - 1 || mx < 0 || my < 0 || my > ROWNO as i16 - 1) {
-                    break (mx, my);
+                let mid_x = (x1 + x2) / 2 + dx as i16;
+                let mid_y = (y1 + y2) / 2 + dy as i16;
+                if !(mid_x > COLNO as i16 - 1 || mid_x < 0 || mid_y < 0 || mid_y > ROWNO as i16 - 1)
+                {
+                    break (mid_x, mid_y);
                 }
             }
         };
-        if !self.get(mx, my) {
-            self.set(mx, my, true);
+        if !self.get(mid_x, mid_y) {
+            self.set(mid_x, mid_y, true);
         }
         rough = (rough * 2) / 3;
         rec -= 1;
-        self.random_line(rng, x1, y1, mx, my, rough, rec);
-        self.random_line(rng, mx, my, x2, y2, rough, rec);
+        self.random_line(rng, x1, y1, mid_x, mid_y, rough, rec);
+        self.random_line(rng, mid_x, mid_y, x2, y2, rough, rec);
         self.set(x2, y2, true);
     }
 
@@ -1109,13 +1110,13 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
         unsafe {
             let slot = check(state, 1);
             let mapchr = CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()));
-            let typ = super::des::check_map_char(mapchr.to_str().ok());
+            let terrain = super::des::check_map_char(mapchr.to_str().ok());
             let lit = if ffi::lua_type(state, 3) <= 0 {
                 -2
             } else {
                 ffi::luaL_checkinteger(state, 3) as i32
             };
-            if typ == super::des::INVALID_TYPE {
+            if terrain == super::des::INVALID_TYPE {
                 return raise_error(state, "Erroneous map char");
             }
             let game = game(state);
@@ -1128,7 +1129,7 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                         .level
                         .cell(crate::level::Coord { x, y })
                         .expect("map cell");
-                    if !source.get(x, y) || !super::des::match_map_types(typ, cell.terrain) {
+                    if !source.get(x, y) || !super::des::match_map_types(terrain, cell.terrain) {
                         continue;
                     }
                     match lit {

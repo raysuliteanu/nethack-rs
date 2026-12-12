@@ -220,9 +220,9 @@ impl Game {
             // off.
             return;
         }
-        let typ = self.terrain_at(x, y);
+        let terrain = self.terrain_at(x, y);
         // C's iflags.prev_decor, always stone with the option off.
-        if typ != Terrain::Stone
+        if terrain != Terrain::Stone
             && let Some(df) = self
                 .feature_at(x, y)
                 .filter(|d| d != "open door" && d != "doorway")
@@ -873,10 +873,10 @@ impl Game {
     pub fn pick_object(&mut self, object: ObjectId) -> ObjectId {
         let o = self.objects.get(object);
         let fromfloor = o.location == crate::object::OBJ_FLOOR;
-        let (ox, oy) = (o.x, o.y);
+        let (object_x, object_y) = (o.x, o.y);
         self.extract_object(object);
         if fromfloor {
-            self.update_location(ox, oy);
+            self.update_location(object_x, object_y);
         }
         // C then bills the hero for a shop's goods (Phase 8.6).
         self.add_to_inventory(object)

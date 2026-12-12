@@ -29,11 +29,11 @@ impl Game {
         self.level.cell(Coord { x, y }).expect("on the map").terrain
     }
 
-    fn set_level_terrain(&mut self, x: i16, y: i16, typ: Terrain) {
+    fn set_level_terrain(&mut self, x: i16, y: i16, terrain: Terrain) {
         self.level
             .cell_mut(Coord { x, y })
             .expect("on the map")
-            .terrain = typ;
+            .terrain = terrain;
     }
 
     /// Whether the maze can grow two steps from (`x`, `y`) in `dir`.
@@ -67,7 +67,7 @@ impl Game {
 
     /// Opens a wall at random next to dead ends.
     /// C: mkmaze.c:maze_remove_deadends()
-    fn maze_remove_dead_ends(&mut self, typ: Terrain) {
+    fn maze_remove_dead_ends(&mut self, terrain: Terrain) {
         // C ACCESSIBLE()
         let accessible = |t: Terrain| t >= Terrain::Door;
         for x in 2..self.maze_max_x {
@@ -102,7 +102,7 @@ impl Game {
                     let dir = dirok[self.rng.below(dirok.len() as i32) as usize];
                     let (mut dx, mut dy) = (x, y);
                     maze_move(&mut dx, &mut dy, dir);
-                    self.set_level_terrain(dx, dy, typ);
+                    self.set_level_terrain(dx, dy, terrain);
                 }
             }
         }
@@ -135,12 +135,12 @@ impl Game {
         } else {
             for x in 2..=rdx2 {
                 for y in 2..=rdy2 {
-                    let typ = if x % 2 != 0 && y % 2 != 0 {
+                    let terrain = if x % 2 != 0 && y % 2 != 0 {
                         Terrain::Stone
                     } else {
                         Terrain::HorizontalWall
                     };
-                    self.set_level_terrain(x, y, typ);
+                    self.set_level_terrain(x, y, terrain);
                 }
             }
         }
@@ -209,8 +209,8 @@ impl Game {
     /// maze for `None`) from (`x`, `y`). Like C's, it recurses, and each
     /// call carries on from where its last recursion started.
     /// C: mkmaze.c:walkfrom()
-    pub fn walk_from(&mut self, mut x: i16, mut y: i16, typ: Option<Terrain>) {
-        let typ = typ.unwrap_or(if self.level.corridor_maze {
+    pub fn walk_from(&mut self, mut x: i16, mut y: i16, terrain: Option<Terrain>) {
+        let terrain = terrain.unwrap_or(if self.level.corridor_maze {
             Terrain::Corridor
         } else {
             Terrain::Room
@@ -218,7 +218,7 @@ impl Game {
         let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
         // It might still be on the edge of a map; don't overwrite.
         if cell.terrain != Terrain::Door {
-            cell.terrain = typ;
+            cell.terrain = terrain;
             cell.door_flags = 0;
         }
         loop {
@@ -228,9 +228,9 @@ impl Game {
             }
             let dir = dirs[self.rng.below(dirs.len() as i32) as usize];
             maze_move(&mut x, &mut y, dir);
-            self.set_level_terrain(x, y, typ);
+            self.set_level_terrain(x, y, terrain);
             maze_move(&mut x, &mut y, dir);
-            self.walk_from(x, y, Some(typ));
+            self.walk_from(x, y, Some(terrain));
         }
     }
 
@@ -287,12 +287,12 @@ impl Game {
             let Some(st) = self.level.stairs.iter().find(|s| s.up).map(|s| s.position) else {
                 break;
             };
-            let typ = self.level_terrain_at(x, y);
+            let terrain = self.level_terrain_at(x, y);
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
                 || crate::util::chebyshev_distance(x, y, st.x, st.y) <= INVPOS_DISTANCE
-                || typ <= Terrain::Door
+                || terrain <= Terrain::Door
                 || self.level.occupied(Coord { x, y });
             if !bad {
                 break;
@@ -654,12 +654,12 @@ impl Game {
         let xmax = 78.min(COLNO as i16 - 2);
         let ymax = 20.min(ROWNO as i16 - 1);
         self.level.bubble_area = [3, 1, xmax, ymax];
-        let typ = if water { Terrain::Water } else { Terrain::Air };
+        let terrain = if water { Terrain::Water } else { Terrain::Air };
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::Stone {
-                    cell.terrain = typ;
+                    cell.terrain = terrain;
                 }
             }
         }

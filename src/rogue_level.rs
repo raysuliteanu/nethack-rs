@@ -105,12 +105,12 @@ impl Game {
     /// room's wall on the side `side` picks, or from its crossing.
     fn rogue_end(&mut self, r: &Sections, x: usize, y: usize, wall: (i16, i16)) -> (i16, i16) {
         let s = r[x][y];
-        let (ox, oy) = (1 + 26 * x as i16, 7 * y as i16);
+        let (origin_x, origin_y) = (1 + 26 * x as i16, 7 * y as i16);
         if !s.real {
-            return (s.floor_x + ox, s.floor_y + oy);
+            return (s.floor_x + origin_x, s.floor_y + origin_y);
         }
         let (dx, dy) = wall;
-        let (fx, fy) = (dx + ox, dy + oy);
+        let (fx, fy) = (dx + origin_x, dy + origin_y);
         self.rogue_door(fx, fy, s.room_index);
         (fx, fy)
     }

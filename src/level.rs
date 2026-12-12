@@ -1399,12 +1399,12 @@ impl Level {
                     if !wall_there {
                         return 0;
                     }
-                    let nx = (1 + dx) as usize;
-                    let ny = (1 + dy) as usize;
+                    let next_x = (1 + dx) as usize;
+                    let next_y = (1 + dy) as usize;
                     let surrounded = if dx != 0 {
-                        locale[1][0] && locale[1][2] && locale[nx][0] && locale[nx][2]
+                        locale[1][0] && locale[1][2] && locale[next_x][0] && locale[next_x][2]
                     } else {
-                        locale[0][1] && locale[2][1] && locale[0][ny] && locale[2][ny]
+                        locale[0][1] && locale[2][1] && locale[0][next_y] && locale[2][next_y]
                     };
                     usize::from(!surrounded)
                 };
@@ -1615,8 +1615,8 @@ impl crate::game::Game {
     /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `typ`
     /// is a C location type; values outside `STONE..MAX_TYPE` are refused.
     /// C: mkmaze.c:set_levltyp()
-    pub(crate) fn set_terrain_if_allowed(&mut self, x: i16, y: i16, typ: i8) -> bool {
-        let Some(new) = u8::try_from(typ).ok().and_then(Terrain::from_c) else {
+    pub(crate) fn set_terrain_if_allowed(&mut self, x: i16, y: i16, terrain: i8) -> bool {
+        let Some(new) = u8::try_from(terrain).ok().and_then(Terrain::from_c) else {
             return false;
         };
         let Ok(cell) = self.level.cell_mut(Coord { x, y }) else {
@@ -1655,12 +1655,12 @@ impl crate::game::Game {
         &mut self,
         x: i16,
         y: i16,
-        typ: i8,
+        terrain: i8,
         lit: i8,
     ) -> bool {
-        let set = self.set_terrain_if_allowed(x, y, typ);
+        let set = self.set_terrain_if_allowed(x, y, terrain);
         if set && lit != SET_LIT_NOCHANGE {
-            let lit = if typ == Terrain::LavaPool as i8 || typ == Terrain::LavaWall as i8 {
+            let lit = if terrain == Terrain::LavaPool as i8 || terrain == Terrain::LavaWall as i8 {
                 true
             } else if lit == SET_LIT_RANDOM {
                 self.rng.below(2) != 0
@@ -1673,8 +1673,8 @@ impl crate::game::Game {
     }
 
     /// C: sp_lev.c:sel_set_ter()
-    pub(crate) fn selection_set_terrain(&mut self, x: i16, y: i16, typ: i8, lit: i8) {
-        if !self.set_terrain_and_lit_if_allowed(x, y, typ, lit) {
+    pub(crate) fn selection_set_terrain(&mut self, x: i16, y: i16, terrain: i8, lit: i8) {
+        if !self.set_terrain_and_lit_if_allowed(x, y, terrain, lit) {
             return;
         }
         let horizontal_left = x != 0
@@ -1722,10 +1722,10 @@ impl Level {
         if !crate::teleport::is_on_map(x, y) {
             return which;
         }
-        let typ = self.cell(Coord { x, y }).expect("isok").terrain;
-        if typ <= Terrain::DrawbridgeWall
+        let terrain = self.cell(Coord { x, y }).expect("isok").terrain;
+        if terrain <= Terrain::DrawbridgeWall
             || matches!(
-                typ,
+                terrain,
                 Terrain::Corridor | Terrain::SecretCorridor | Terrain::SecretDoor
             )
         {
@@ -1863,7 +1863,7 @@ impl Level {
     /// The edges of what is not solid rock: (left, top, right, bottom).
     /// C: mkmaze.c:get_level_extends()
     pub(crate) fn level_extents(&self) -> (i16, i16, i16, i16) {
-        let typ = |x: i16, y: i16| {
+        let terrain = |x: i16, y: i16| {
             self.cell(Coord { x, y })
                 .map_or(Terrain::Stone, |cell| cell.terrain)
         };
@@ -1871,7 +1871,7 @@ impl Level {
         let scan_column = |x: i16| {
             let (mut found, mut nonwall) = (false, false);
             for y in 0..ROWNO as i16 {
-                let t = typ(x, y);
+                let t = terrain(x, y);
                 if t != Terrain::Stone {
                     found = true;
                     if !t.is_wall() {
@@ -1905,7 +1905,7 @@ impl Level {
         let scan_row = |y: i16| {
             let (mut found, mut nonwall) = (false, false);
             for x in xmin..=xmax {
-                let t = typ(x, y);
+                let t = terrain(x, y);
                 if t != Terrain::Stone {
                     found = true;
                     if !t.is_wall() {

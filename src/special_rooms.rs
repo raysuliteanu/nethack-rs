@@ -510,7 +510,7 @@ impl Game {
     /// C: mkroom.c:mk_zoo_thronemon()
     fn make_throne_monster(&mut self, x: i16, y: i16) {
         let i = self.rng.roll(self.level_difficulty());
-        let pm = if i > 9 {
+        let species = if i > 9 {
             PM_OGRE_TYRANT
         } else if i > 5 {
             PM_ELVEN_MONARCH
@@ -519,7 +519,7 @@ impl Game {
         } else {
             PM_GNOME_RULER
         };
-        if let Some(monster) = self.make_monster(Some(pm), x, y, NO_MM_FLAGS) {
+        if let Some(monster) = self.make_monster(Some(species), x, y, NO_MM_FLAGS) {
             let m = self.monsters.get_mut(monster);
             m.sleeping = true;
             m.peaceful = false;
@@ -542,11 +542,11 @@ impl Game {
     ) -> crate::game::ObjectId {
         // Player statues never contain books.
         let object = self.make_object_at(objtype, x, y, objtype != STATUE, false);
-        let pm = self.rng.range(
+        let species = self.rng.range(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
             i32::from(PM_ARCHEOLOGIST),
         );
-        self.set_corpse_species(object, pm);
+        self.set_corpse_species(object, species);
         object
     }
 

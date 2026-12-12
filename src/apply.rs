@@ -878,10 +878,10 @@ impl Game {
 
     /// C: apply.c:grapple_range()
     fn grapple_range(&self) -> i32 {
-        let typ = self.wielded_weapon_skill_type();
-        if typ == P_NONE || self.p_skill(typ) <= P_BASIC {
+        let skill = self.wielded_weapon_skill_type();
+        if skill == P_NONE || self.p_skill(skill) <= P_BASIC {
             4
-        } else if self.p_skill(typ) == P_SKILLED {
+        } else if self.p_skill(skill) == P_SKILLED {
             5
         } else {
             8
@@ -899,7 +899,7 @@ impl Game {
         if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
-        let typ = self.wielded_weapon_skill_type();
+        let skill = self.wielded_weapon_skill_type();
         if self.distance_to_hero(cc.x, cc.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
@@ -912,7 +912,7 @@ impl Game {
         }
         let surface = self.surface(cc.x, cc.y);
         let mut tohit = self.rng.below(5);
-        if typ != P_NONE && self.p_skill(typ) >= P_SKILLED {
+        if skill != P_NONE && self.p_skill(skill) >= P_SKILLED {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
             for text in [
@@ -926,7 +926,11 @@ impl Game {
             tohit = self.rng.below(4);
             let picks = self.select_menu(win, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
-                let odds = if self.p_skill(typ) > P_SKILLED { 20 } else { 2 };
+                let odds = if self.p_skill(skill) > P_SKILLED {
+                    20
+                } else {
+                    2
+                };
                 if self.rng.below(odds) != 0 {
                     tohit = pick.line as i32 + 1;
                 }
@@ -961,7 +965,7 @@ impl Game {
                 }
                 return ECMD_TIME;
             }
-            4 if self.p_skill(typ) <= P_BASIC => {
+            4 if self.p_skill(skill) <= P_BASIC => {
                 self.you("hook yourself!");
                 let dmg = self.rng.range(10, 10);
                 let dmg = self.maybe_half_physical_damage(dmg);
@@ -1048,12 +1052,12 @@ impl Game {
             self.wake_near_to(x, y);
         } else {
             self.unmap_invisible(x, y);
-            let typ = self.terrain_at(x, y);
+            let terrain = self.terrain_at(x, y);
             if glyph_object(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
                 self.wake_near_to(x, y);
-            } else if !self.accessible(x, y) || typ.is_furniture() {
-                let what = if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
+            } else if !self.accessible(x, y) || terrain.is_furniture() {
+                let what = if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     "stone".to_owned()
                 } else if glyph_is_map_symbol(glyph) {
                     let symbol = &crate::tables::DEFSYMS[glyph_map_symbol(glyph) as usize];
@@ -1160,11 +1164,11 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if !tipping {
             let uz = self.hero.level;
-            let typ = self.terrain_at(x, y);
+            let terrain = self.terrain_at(x, y);
             let away = self.topology.is_named(uz, "air")
                 || self.topology.is_named(uz, "water")
-                || typ < Terrain::IronBars
-                || typ >= Terrain::Ice;
+                || terrain < Terrain::IronBars
+                || terrain >= Terrain::Ice;
             let name = self.object_name_with_verb(object, Some("slip"));
             let name = self.the_upper(&name);
             let where_ = if away {
@@ -1848,9 +1852,9 @@ impl Game {
                 .iter()
                 .all(|&n| self.monster_vitals[n as usize].flags & G_GONE == 0)
         {
-            let pm = self.random_species_of_class(S_NYMPH, 0);
+            let species = self.random_species_of_class(S_NYMPH, 0);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let monster = self.make_monster(pm, x, y, NO_MINVENT | MM_NOMSG);
+            let monster = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
             assert!(monster.is_none(), "summoning nymphs is Phase 8");
         }
         self.wake_nearby();
@@ -2253,9 +2257,9 @@ impl Game {
             if self.has_property(PASSES_WALLS) {
                 return true;
             }
-            let typ = self.terrain_at(x, y);
-            typ > Terrain::DrawbridgeWall
-                && !(typ == Terrain::Door
+            let terrain = self.terrain_at(x, y);
+            terrain > Terrain::DrawbridgeWall
+                && !(terrain == Terrain::Door
                     && (self.closed_door(x, y) || (traj != ANY && door_blocks(Coord { x, y }))))
                 && !(self.object_kind_at(BOULDER, x, y)
                     && !self.monster_types[self.hero.current_species as usize].throws_rocks())
@@ -2406,9 +2410,9 @@ impl Game {
         if !crate::teleport::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
-        let typ = self.terrain_at(x, y);
-        if typ.is_obstructed() && !(monster_type.passes_walls() && self.may_pass_wall(x, y)) {
-            return Some(if typ == Terrain::Tree {
+        let terrain = self.terrain_at(x, y);
+        if terrain.is_obstructed() && !(monster_type.passes_walls() && self.may_pass_wall(x, y)) {
+            return Some(if terrain == Terrain::Tree {
                 "cannot place a figurine in a tree!"
             } else {
                 "cannot place a figurine in solid rock!"
@@ -2448,7 +2452,7 @@ impl Game {
     /// C: apply.c:use_trap()
     fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let typ = self.terrain_at(hero_x, hero_y);
+        let terrain = self.terrain_at(hero_x, hero_y);
         let uz = self.hero.level;
         let planes = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
         let what = if self.stunned() {
@@ -2467,14 +2471,14 @@ impl Game {
             } else {
                 "on the stairs"
             })
-        } else if typ.is_furniture()
-            || typ.is_obstructed()
+        } else if terrain.is_furniture()
+            || terrain.is_obstructed()
             || self.closed_door(hero_x, hero_y)
             || self.t_at(self.hero.position).is_some()
         {
             Some("here")
         } else if planes {
-            Some(match typ {
+            Some(match terrain {
                 Terrain::Air => "in midair",
                 Terrain::Cloud => "in a cloud",
                 _ => "in this place",

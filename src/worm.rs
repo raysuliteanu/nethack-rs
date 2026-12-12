@@ -148,9 +148,12 @@ impl Game {
         }
         let m = self.monsters.get(monster).clone();
         for dir in dirs {
-            let (nx, ny) = (x + XDIR[dir], y + YDIR[dir]);
-            if self.good_position(nx, ny, Some(&m), 0) {
-                return Some(Coord { x: nx, y: ny });
+            let (next_x, next_y) = (x + XDIR[dir], y + YDIR[dir]);
+            if self.good_position(next_x, next_y, Some(&m), 0) {
+                return Some(Coord {
+                    x: next_x,
+                    y: next_y,
+                });
             }
         }
         None
@@ -165,12 +168,15 @@ impl Game {
     pub fn place_worm_tail_randomly(&mut self, worm: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(worm);
         let wnum = m.worm_number as usize;
-        let (mx, my) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.x, m.y);
         let Some(old) = self.level.worms.segments[wnum].clone() else {
             return;
         };
         if old.len() == 1 {
-            self.level.worms.segments[wnum] = Some(vec![Coord { x: mx, y: my }]);
+            self.level.worms.segments[wnum] = Some(vec![Coord {
+                x: monster_x,
+                y: monster_y,
+            }]);
             return;
         }
         // The old tail end becomes the head at (x, y); the old head (the

@@ -1455,16 +1455,16 @@ impl Game {
             if healer {
                 self.print_message("Fortunately, you have been immunized.");
             } else {
-                let typ = self.rng.below(A_MAX as i32) as usize;
+                let attribute = self.rng.below(A_MAX as i32) as usize;
                 let contaminant = format!(
                     "{}contaminated {}",
                     if resists { "mildly " } else { "" },
                     if fromsink { "tap water" } else { "potion" }
                 );
                 if self.hero.properties[FIXED_ABIL].extrinsic == 0 {
-                    self.poison_message(typ, false);
+                    self.poison_message(attribute, false);
                     let loss = if resists { 1 } else { self.rng.range(4, 3) };
-                    self.adjust_attribute(typ, -loss, 1);
+                    self.adjust_attribute(attribute, -loss, 1);
                 }
                 let dmg = if resists {
                     1 + self.rng.below(2)
@@ -1589,7 +1589,7 @@ impl Game {
     /// What is above (`x`, `y`).
     /// C: dungeon.c:ceiling()
     pub fn ceiling(&self, x: i16, y: i16) -> &'static str {
-        let typ = self.terrain_at(x, y);
+        let terrain = self.terrain_at(x, y);
         let uz = self.hero.level;
         if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {
             "vault's ceiling"
@@ -1599,7 +1599,7 @@ impl Game {
             "shop's ceiling"
         } else if self.topology.is_named(uz, "water") {
             "water above"
-        } else if typ == Terrain::Air || typ == Terrain::Cloud {
+        } else if terrain == Terrain::Air || terrain == Terrain::Cloud {
             "sky"
         } else if self.topology.is_named(uz, "fire") {
             "flames above"
@@ -1607,10 +1607,10 @@ impl Game {
             "expanse above"
         } else if self.underwater() {
             "water's surface"
-        } else if (typ >= Terrain::Room && !self.topology.is_named(uz, "earth"))
-            || typ.is_wall()
-            || typ == Terrain::Door
-            || typ == Terrain::SecretDoor
+        } else if (terrain >= Terrain::Room && !self.topology.is_named(uz, "earth"))
+            || terrain.is_wall()
+            || terrain == Terrain::Door
+            || terrain == Terrain::SecretDoor
         {
             "ceiling"
         } else {

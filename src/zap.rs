@@ -219,8 +219,8 @@ fn zap_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 /// C `ZAP_POS()`: rays pass through.
-fn zap_position(typ: Terrain) -> bool {
-    !typ.is_obstructed()
+fn zap_position(terrain: Terrain) -> bool {
+    !terrain.is_obstructed()
 }
 
 impl Game {
@@ -1070,9 +1070,9 @@ impl Game {
                     // C's update_mapseen_for() only adds to the overview.
                     let remembered = self.level.memory[index].last_seen_terrain;
                     found = self.beam_hit_pile(object, x, y, dz) != 0;
-                    let typ = self.surface_at(x, y);
+                    let surface = self.surface_at(x, y);
                     self.zap_map(x, y, object);
-                    let surf = if typ == Terrain::Ice || typ.is_furniture() {
+                    let surf = if surface == Terrain::Ice || surface.is_furniture() {
                         found |= self.level.memory[index].last_seen_terrain != remembered;
                         "it".to_owned()
                     } else {
@@ -1234,7 +1234,7 @@ impl Game {
                 break;
             }
             self.zap_map(x, y, object);
-            let typ = self.terrain_at(x, y);
+            let terrain = self.terrain_at(x, y);
             assert!(
                 self.monster_at_position(x, y).is_none(),
                 "zapping monsters is Phase 8"
@@ -1247,7 +1247,7 @@ impl Game {
             if self.beam_hit_pile(object, x, y, 0) != 0 {
                 range -= 1;
             }
-            let doorish = typ == Terrain::Door || typ == Terrain::SecretDoor;
+            let doorish = terrain == Terrain::Door || terrain == Terrain::SecretDoor;
             if doorish
                 && matches!(
                     object_type,
@@ -1264,7 +1264,7 @@ impl Game {
             {
                 self.learn_wand(object);
             }
-            if !zap_position(typ) || self.closed_door(x, y) {
+            if !zap_position(terrain) || self.closed_door(x, y) {
                 break;
             }
         }
@@ -1336,8 +1336,8 @@ impl Game {
             {
                 learn_it = true;
             }
-            let typ = self.surface_at(x, y);
-            if typ == Terrain::SecretDoor {
+            let surface = self.surface_at(x, y);
+            if surface == Terrain::SecretDoor {
                 self.secret_door_to_door(at);
                 self.recalculate_block_point(x, y);
                 self.update_location(x, y);
@@ -1345,13 +1345,13 @@ impl Game {
                     self.print_message("Probing reveals a secret door.");
                     learn_it = true;
                 }
-            } else if typ == Terrain::SecretCorridor {
+            } else if surface == Terrain::SecretCorridor {
                 self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
                 self.unblock_point(x, y);
                 self.update_location(x, y);
                 self.print_message("Probing exposes a secret corridor.");
                 learn_it = true;
-            } else if (typ == Terrain::Ice || typ.is_furniture()) && self.hero.dz > 0 {
+            } else if (surface == Terrain::Ice || surface.is_furniture()) && self.hero.dz > 0 {
                 self.describe_decor();
                 learn_it = true;
             }
@@ -1731,7 +1731,7 @@ impl Game {
             o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].is_rider(),
             "reviving Riders is Phase 10.5"
         );
-        let (ox, oy) = (o.x, o.y);
+        let (object_x, object_y) = (o.x, o.y);
         self.extract_object(object);
         let mut try_limit = 4000;
         let (x, y) = loop {
@@ -1744,7 +1744,7 @@ impl Game {
             }
         };
         let gone = self.floor_effects(object, x, y);
-        self.update_location(ox, oy);
+        self.update_location(object_x, object_y);
         if !gone {
             self.place_object(object, x, y);
             self.update_location(x, y);
@@ -1826,7 +1826,7 @@ impl Game {
             [only] if self.objects.get(only).quantity == 1 => return,
             _ => {}
         }
-        let pm = match material {
+        let species = match material {
             IRON | METAL | MITHRIL => PM_IRON_GOLEM,
             COPPER | SILVER | PLATINUM | GEMSTONE | MINERAL => {
                 if self.rng.below(2) != 0 {
@@ -1847,9 +1847,9 @@ impl Game {
         };
         let o = self.objects.get(pile[0]);
         let (x, y) = (o.x, o.y);
-        let monster = self.make_monster(Some(pm), x, y, MM_NOMSG);
+        let monster = self.make_monster(Some(species), x, y, MM_NOMSG);
         assert!(monster.is_none(), "golems arising from piles are Phase 8");
-        let mut minwt = self.monster_types[pm as usize].corpse_weight as i32;
+        let mut minwt = self.monster_types[species as usize].corpse_weight as i32;
         for object in pile {
             if minwt <= 0 {
                 break;
@@ -2266,7 +2266,7 @@ impl Game {
                 break;
             }
             let at = Coord { x, y };
-            let typ = self.terrain_at(x, y);
+            let terrain = self.terrain_at(x, y);
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
             assert!(
@@ -2275,14 +2275,14 @@ impl Game {
                     .is_empty(),
                 "digging into shops is Phase 8.6"
             );
-            let dug = |g: &mut Game, typ: Terrain| {
+            let dug = |g: &mut Game, terrain: Terrain| {
                 let cell = g.level.cell_mut(at).expect("on the map");
-                cell.terrain = typ;
+                cell.terrain = terrain;
                 cell.door_flags = D_NODOOR;
             };
             // C: watch_dig(), of Minetown's watch (Phase 8).
-            if self.closed_door(x, y) || typ == Terrain::SecretDoor {
-                if typ != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
+            if self.closed_door(x, y) || terrain == Terrain::SecretDoor {
+                if terrain != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
                     self.print_message_the("door is razed!");
                 }
                 dug(self, Terrain::Door);
@@ -2292,11 +2292,11 @@ impl Game {
                     break;
                 }
             } else if maze_dig {
-                let (new, safe) = if typ.is_wall() {
+                let (new, safe) = if terrain.is_wall() {
                     (Terrain::Room, "wall glows then fades.")
-                } else if typ == Terrain::Tree {
+                } else if terrain == Terrain::Tree {
                     (Terrain::Room, "tree shudders but is unharmed.")
-                } else if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
+                } else if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     (Terrain::Corridor, "rock glows then fades.")
                 } else {
                     x += dx;
@@ -2312,18 +2312,18 @@ impl Game {
                     self.print_message_the(safe);
                 }
                 break;
-            } else if typ.is_obstructed() {
+            } else if terrain.is_obstructed() {
                 if !self.may_dig(x, y) {
                     break;
                 }
-                if typ.is_wall() {
+                if terrain.is_wall() {
                     if self.level.is_cavernous && !self.level.in_town(at) {
                         dug(self, Terrain::Corridor);
                     } else {
                         dug(self, Terrain::Door);
                     }
                     digdepth -= 2;
-                } else if typ == Terrain::Tree {
+                } else if terrain == Terrain::Tree {
                     dug(self, Terrain::Room);
                     digdepth -= 2;
                 } else {
@@ -2340,13 +2340,13 @@ impl Game {
 
     /// What a ray of type `typ` is called.
     /// C: zap.c:flash_str()
-    fn flash_text(&mut self, typ: i32) -> String {
+    fn flash_text(&mut self, beam_type: i32) -> String {
         if self.hallucination() {
             // C: rnd_hallublast()
             let i = self.rng.below(HALLUBLASTS.len() as i32) as usize;
             format!("blast of {}", HALLUBLASTS[i])
         } else {
-            FLASH_TYPES[typ as usize].to_owned()
+            FLASH_TYPES[beam_type as usize].to_owned()
         }
     }
 
@@ -2354,9 +2354,9 @@ impl Game {
     /// about. What it does to monsters is Phase 8.
     /// C: zap.c:ubuzz()
     /// C: zap.c:dobuzz()
-    pub fn hero_buzz(&mut self, typ: i32, nd: i32) {
-        let damgtype = typ % 10;
-        assert!(typ != 11, "explode() (fireballs) is Phase 9.2");
+    pub fn hero_buzz(&mut self, beam_type: i32, nd: i32) {
+        let damgtype = beam_type % 10;
+        assert!(beam_type != 11, "explode() (fireballs) is Phase 9.2");
         assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
         let (mut sx, mut sy) = (self.hero.position.x, self.hero.position.y);
         let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
@@ -2398,12 +2398,12 @@ impl Game {
                     }
                     self.window.delay_output();
                 }
-                range += self.zap_over_floor(sx, sy, typ);
+                range += self.zap_over_floor(sx, sy, beam_type);
                 if self.hero_at(sx, sy) && range >= 0 {
                     self.set_multi_turn(0);
                     if self.zap_hit(i32::from(self.hero.armor_class)) {
                         range -= 2;
-                        let what = self.flash_text(typ);
+                        let what = self.flash_text(beam_type);
                         let what = self.the_upper(&what);
                         self.print_message(&format!("{what} hits you!"));
                         if self.has_property(REFLECTING) {
@@ -2416,10 +2416,10 @@ impl Game {
                             dy = -dy;
                             self.shield_effect(sx, sy);
                         } else {
-                            self.zap_hit_hero(typ, nd);
+                            self.zap_hit_hero(beam_type, nd);
                         }
                     } else if !self.blind() {
-                        let what = self.flash_text(typ);
+                        let what = self.flash_text(beam_type);
                         let what = self.the_upper(&what);
                         self.print_message(&format!("{what} whizzes by you!"));
                     } else if damgtype == ZT_LIGHTNING {
@@ -2447,7 +2447,7 @@ impl Game {
                 };
                 range -= 1;
                 if range > 0 && sees(self, lsx, lsy) {
-                    let what = self.flash_text(typ);
+                    let what = self.flash_text(beam_type);
                     if self.topology.is_named(self.hero.level, "air") {
                         self.print_message_the(&format!("{what} vanishes into the aether!"));
                         break;
@@ -2527,10 +2527,10 @@ impl Game {
 
     /// A ray of type `typ`, of `nd` dice, hits the hero.
     /// C: zap.c:zhitu()
-    fn zap_hit_hero(&mut self, typ: i32, nd: i32) {
+    fn zap_hit_hero(&mut self, beam_type: i32, nd: i32) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let mut dam = 0;
-        match typ % 10 {
+        match beam_type % 10 {
             ZT_MAGIC_MISSILE => {
                 if self.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
@@ -2603,15 +2603,15 @@ impl Game {
         if dam != 0 && self.has_property(HALF_SPDAM) {
             dam = (dam + 1) / 2;
         }
-        self.lose_hit_points(dam, FLASH_TYPES[typ as usize]);
+        self.lose_hit_points(dam, FLASH_TYPES[beam_type as usize]);
     }
 
     /// A ray of type `typ` passes over (`x`, `y`): the change to its
     /// range.
     /// C: zap.c:zap_over_floor()
-    fn zap_over_floor(&mut self, x: i16, y: i16, typ: i32) -> i32 {
+    fn zap_over_floor(&mut self, x: i16, y: i16, beam_type: i32) -> i32 {
         let at = Coord { x, y };
-        let damgtype = typ % 10;
+        let damgtype = beam_type % 10;
         let see_it = self.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
         match damgtype {
@@ -2633,7 +2633,7 @@ impl Game {
             ),
             _ => {}
         }
-        let zapverb = if typ < 10 { "bolt" } else { "spell" };
+        let zapverb = if beam_type < 10 { "bolt" } else { "spell" };
         if terrain == Terrain::SecretDoor {
             self.secret_door_to_door(at);
             self.recalculate_block_point(x, y);

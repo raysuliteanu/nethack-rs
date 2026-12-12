@@ -598,12 +598,12 @@ impl Game {
                     "casting while engulfed or in water is Phase 8.3"
                 );
                 use crate::level::Terrain;
-                let typ = self.terrain_at(self.hero.position.x, self.hero.position.y);
-                let atmosphere = if typ == Terrain::Cloud {
+                let terrain = self.terrain_at(self.hero.position.x, self.hero.position.y);
+                let atmosphere = if terrain == Terrain::Cloud {
                     "cloud"
-                } else if typ == Terrain::Tree {
+                } else if terrain == Terrain::Tree {
                     "vegetation"
-                } else if typ <= Terrain::DrawbridgeWall {
+                } else if terrain <= Terrain::DrawbridgeWall {
                     "stone"
                 } else {
                     "air"
@@ -861,11 +861,11 @@ impl Game {
                 if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::is_on_map(zap.x, zap.y) {
                     return;
                 }
-                let typ = g.terrain_at(zap.x, zap.y);
-                let open = typ > Terrain::Door
-                    || (typ == Terrain::Door && !g.closed_door(zap.x, zap.y))
+                let terrain = g.terrain_at(zap.x, zap.y);
+                let open = terrain > Terrain::Door
+                    || (terrain == Terrain::Door && !g.closed_door(zap.x, zap.y))
                     || matches!(
-                        typ,
+                        terrain,
                         Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
                     );
                 if !open {

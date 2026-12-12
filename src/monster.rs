@@ -581,7 +581,7 @@ impl crate::game::Game {
                 .any(|n| self.topology.is_named(uz, n)),
             "migrating from the Wizard's Tower is not ported yet"
         );
-        let (mx, my) = (self.monsters.get(id).x, self.monsters.get(id).y);
+        let (monster_x, monster_y) = (self.monsters.get(id).x, self.monsters.get(id).y);
         let num_segs = self.monster_leave(id);
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
@@ -595,7 +595,10 @@ impl crate::game::Game {
             x: uz.dungeon,
             y: uz.level,
         };
-        m.track[1] = crate::level::Coord { x: mx, y: my };
+        m.track[1] = crate::level::Coord {
+            x: monster_x,
+            y: monster_y,
+        };
         m.track[0] = crate::level::Coord {
             x: xyloc,
             y: xyflags,

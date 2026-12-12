@@ -205,9 +205,9 @@ impl Game {
     /// Makes a trap at `position`, or turns the trap already there into one
     /// of type `typ`. Returns its index in `Level::traps`.
     /// C: trap.c:maketrap()
-    pub fn make_trap(&mut self, position: Coord, typ: i32) -> Option<usize> {
+    pub fn make_trap(&mut self, position: Coord, terrain: i32) -> Option<usize> {
         let (x, y) = (position.x, position.y);
-        if typ == TRAPPED_DOOR || typ == TRAPPED_CHEST {
+        if terrain == TRAPPED_DOOR || terrain == TRAPPED_CHEST {
             return None;
         }
         let level = *self.level.cell(position).expect("trap on the map");
@@ -223,24 +223,24 @@ impl Game {
             || self.is_pool(x, y)
             || self.is_lava(x, y)
             || ((Terrain::Stairs..=Terrain::Altar).contains(&level.terrain)
-                && typ != PIT
-                && typ != HOLE)
-            || (level.terrain == Terrain::DrawbridgeUp && typ == MAGIC_PORTAL)
-            || (matches!(level.terrain, Terrain::Air | Terrain::Cloud) && typ != MAGIC_PORTAL)
+                && terrain != PIT
+                && terrain != HOLE)
+            || (level.terrain == Terrain::DrawbridgeUp && terrain == MAGIC_PORTAL)
+            || (matches!(level.terrain, Terrain::Air | Terrain::Cloud) && terrain != MAGIC_PORTAL)
         {
             return None;
         }
         // C: dungeon.c:single_level_branch(), which assumes Fort Ludios is
         // the only single-level branch.
         if existing.is_none()
-            && typ == LEVEL_TELEP
+            && terrain == LEVEL_TELEP
             && self.topology.is_named(self.hero.level, "knox")
         {
             return None;
         }
-        let mut trap = Trap::new(position, typ as u8);
-        trap.seen = typ == HOLE;
-        match typ {
+        let mut trap = Trap::new(position, terrain as u8);
+        trap.seen = terrain == HOLE;
+        match terrain {
             SQKY_BOARD => {
                 let tnote = self.choose_trap_note(existing) as i16;
                 trap.launch_info[..2].copy_from_slice(&tnote.to_le_bytes());
@@ -253,7 +253,7 @@ impl Game {
                 trap.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
             }
             PIT | SPIKED_PIT | HOLE | TRAPDOOR => {
-                if is_hole(typ) {
+                if is_hole(terrain) {
                     trap.destination = self.hole_destination();
                 }
                 let door_or_wall = level.terrain == Terrain::Door || level.terrain.is_wall();
@@ -261,7 +261,7 @@ impl Game {
                     .level
                     .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
                     .is_empty()
-                    && (is_hole(typ) || door_or_wall)
+                    && (is_hole(terrain) || door_or_wall)
                 {
                     // Schedule the repair.
                     let cost = if door_or_wall && !self.action_context.monster_moving {
@@ -278,12 +278,12 @@ impl Game {
                 } else if matches!(level.terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     self.set_terrain_if_allowed(x, y, Terrain::Corridor as i8);
                 } else if level.terrain.is_wall() || level.terrain == Terrain::SecretDoor {
-                    let typ = if self.level.is_maze {
+                    let terrain = if self.level.is_maze {
                         Terrain::Room
                     } else {
                         Terrain::Door
                     };
-                    self.set_terrain_if_allowed(x, y, typ as i8);
+                    self.set_terrain_if_allowed(x, y, terrain as i8);
                 }
                 self.level
                     .cell_mut(position)

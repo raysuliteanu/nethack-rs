@@ -524,8 +524,8 @@ impl Game {
                 if verbose {
                     self.print_message("It reads:");
                 }
-                let pm = RED_MONS[o_id as usize % RED_MONS.len()];
-                let name = self.monster_types[pm as usize].names[2].expect("a name");
+                let species = RED_MONS[o_id as usize % RED_MONS.len()];
+                let name = self.monster_types[species as usize].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
                 crate::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
@@ -1781,19 +1781,19 @@ impl Game {
             return;
         }
         const G_GONE: u8 = 0x03;
-        let pm = if scursed {
+        let species = if scursed {
             PM_BLACK_LIGHT
         } else {
             PM_YELLOW_LIGHT
         };
-        if self.monster_vitals[pm as usize].flags & G_GONE != 0 {
+        if self.monster_vitals[species as usize].flags & G_GONE != 0 {
             self.print_message("Tiny lights sparkle in the air momentarily.");
             return;
         }
         let numlights = self.rng.range(2, 3) + if sblessed { 2 } else { 0 };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..numlights {
-            let monster = self.make_monster(Some(pm), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
+            let monster = self.make_monster(Some(species), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
             assert!(monster.is_none(), "taming lights is Phase 8");
         }
     }
@@ -1968,10 +1968,10 @@ impl Game {
                     if !crate::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
                         continue;
                     }
-                    let typ = self.terrain_at(x, y);
+                    let terrain = self.terrain_at(x, y);
                     if !self.closed_door(x, y)
-                        && !typ.is_obstructed()
-                        && !matches!(typ, Terrain::Air | Terrain::Cloud)
+                        && !terrain.is_obstructed()
+                        && !matches!(terrain, Terrain::Air | Terrain::Cloud)
                     {
                         // C: drop_boulder_on_monster()
                         assert!(

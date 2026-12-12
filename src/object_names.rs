@@ -2324,16 +2324,16 @@ fn japanese_item_name(i: i16, ordinaryname: &'static str) -> &'static str {
 }
 
 /// C `GemStone(typ)`: a gem whose name needs " stone" after it.
-fn gem_stone(typ: i16, material: u8) -> bool {
-    typ == FLINT
+fn gem_stone(object_type: i16, material: u8) -> bool {
+    object_type == FLINT
         || (material == GEMSTONE
-            && typ != DILITHIUM_CRYSTAL
-            && typ != RUBY
-            && typ != DIAMOND
-            && typ != SAPPHIRE
-            && typ != BLACK_OPAL
-            && typ != EMERALD
-            && typ != OPAL)
+            && object_type != DILITHIUM_CRYSTAL
+            && object_type != RUBY
+            && object_type != DIAMOND
+            && object_type != SAPPHIRE
+            && object_type != BLACK_OPAL
+            && object_type != EMERALD
+            && object_type != OPAL)
 }
 
 /// The article for `s`: "a ", "an " or none.
@@ -2617,13 +2617,13 @@ impl Game {
     /// C: objnam.c:xname_flags()
     fn object_name_with_flags(&mut self, object: ObjectId, singular: bool) -> String {
         let o = self.objects.get(object);
-        let typ = o.kind;
-        let ocl = self.object_types.types[typ as usize];
+        let object_type = o.kind;
+        let ocl = self.object_types.types[object_type as usize];
         let mut nn = ocl.name_known;
         let omndx = o.corpse_species;
         let mut actualn = ocl.name;
-        let mut dn = self.object_types.description(typ as usize);
-        let un = self.object_types.called_names[typ as usize].clone();
+        let mut dn = self.object_types.description(object_type as usize);
+        let un = self.object_types.called_names[object_type as usize].clone();
         let un = un.as_deref();
         let called = |buf: &mut String, pfx: &str, un: &str| {
             called_name(buf, crate::message::BUFSZ - PREFIX, pfx, un);
@@ -2631,16 +2631,18 @@ impl Game {
         let mut pluralize = o.quantity != 1 && !singular;
 
         if self.role.species == PM_SAMURAI {
-            actualn = actualn.map(|n| japanese_item_name(typ, n));
-            if typ == WOODEN_HARP || typ == MAGIC_HARP {
+            actualn = actualn.map(|n| japanese_item_name(object_type, n));
+            if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
                 dn = Some("koto");
             }
         }
-        let actualn = actualn.unwrap_or(if typ > 0 && (typ as usize) < MAXOCLASSES as usize {
-            "generic"
-        } else {
-            "object?"
-        });
+        let actualn = actualn.unwrap_or(
+            if object_type > 0 && (object_type as usize) < MAXOCLASSES as usize {
+                "generic"
+            } else {
+                "object?"
+            },
+        );
         let dn = dn.unwrap_or(actualn);
 
         if !nn && ocl.uses_known && ocl.unique {
@@ -2671,7 +2673,7 @@ impl Game {
             AMULET_CLASS => {
                 buf = if !dknown {
                     "amulet".to_owned()
-                } else if typ == AMULET_OF_YENDOR || typ == FAKE_AMULET_OF_YENDOR {
+                } else if object_type == AMULET_OF_YENDOR || object_type == FAKE_AMULET_OF_YENDOR {
                     (if known { actualn } else { dn }).to_owned()
                 } else if nn {
                     actualn.to_owned()
@@ -2686,8 +2688,8 @@ impl Game {
                 if o.class == WEAPON_CLASS && self.is_poisonable(object) && o.poisoned() {
                     buf.push_str("poisoned ");
                 }
-                let wet_towel = typ == TOWEL && o.special > 0;
-                if typ == LENSES {
+                let wet_towel = object_type == TOWEL && o.special > 0;
+                if object_type == LENSES {
                     buf = "pair of ".to_owned();
                 } else if wet_towel {
                     buf = (if o.special < 3 { "moist " } else { "wet " }).to_owned();
@@ -2696,7 +2698,7 @@ impl Game {
                     Some(un) if dknown && !nn => called(&mut buf, dn, un),
                     _ => buf.push_str(if !dknown || !nn { dn } else { actualn }),
                 }
-                if typ == FIGURINE && omndx != i32::from(NON_PM) {
+                if object_type == FIGURINE && omndx != i32::from(NON_PM) {
                     let pm_name = self.object_monster_name(object);
                     buf.push_str(&format!(" of {}{pm_name}", just_an(pm_name)));
                 } else if wet_towel && self.wizard_mode {
@@ -2704,22 +2706,22 @@ impl Game {
                 }
             }
             ARMOR_CLASS => {
-                if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&typ) {
+                if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
                     buf = format!("set of {actualn}");
                 } else {
                     if ocl.subtype == ARM_BOOTS || ocl.subtype == ARM_GLOVES {
                         buf.push_str("pair of ");
                     } else if ocl.subtype == ARM_SHIELD && !dknown {
-                        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ) {
+                        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type) {
                             buf.push_str("shield");
-                        } else if typ == SHIELD_OF_REFLECTION {
+                        } else if object_type == SHIELD_OF_REFLECTION {
                             buf.push_str("smooth shield");
                         }
                     }
                     if !(ocl.subtype == ARM_SHIELD
                         && !dknown
-                        && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ)
-                            || typ == SHIELD_OF_REFLECTION))
+                        && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type)
+                            || object_type == SHIELD_OF_REFLECTION))
                     {
                         match un {
                             Some(un) if !nn => {
@@ -2732,7 +2734,7 @@ impl Game {
                 }
             }
             FOOD_CLASS => {
-                if typ == SLIME_MOLD {
+                if object_type == SLIME_MOLD {
                     let f = self.fruits.iter().find(|f| f.id == i32::from(o.special));
                     match f {
                         None => buf.push_str("fruit"),
@@ -2762,7 +2764,7 @@ impl Game {
                         buf.push_str(&format!("{size} {actualn}"));
                     } else {
                         buf.push_str(actualn);
-                        if typ == TIN && known {
+                        if object_type == TIN && known {
                             self.tin_details(object, omndx, &mut buf);
                         }
                     }
@@ -2770,7 +2772,7 @@ impl Game {
             }
             COIN_CLASS | CHAIN_CLASS => buf = actualn.to_owned(),
             ROCK_CLASS => {
-                if typ == STATUE && omndx != i32::from(NON_PM) {
+                if object_type == STATUE && omndx != i32::from(NON_PM) {
                     const CORPSTAT_HISTORIC: i8 = 0x04;
                     let statue_pmname = self.object_monster_name(object);
                     let monster_type = &self.monster_types[omndx as usize];
@@ -2791,7 +2793,7 @@ impl Game {
                             ""
                         }
                     );
-                } else if typ == BOULDER && o.corpse_species == 1 {
+                } else if object_type == BOULDER && o.corpse_species == 1 {
                     // C `next_boulder`, which shares `corpse_species`.
                     buf = format!("next {actualn}");
                     self.objects.get_mut(object).corpse_species = 0;
@@ -2819,7 +2821,7 @@ impl Game {
                         called(&mut buf, "", un);
                     } else if dknown {
                         buf.push_str(" of ");
-                        if typ == POT_WATER && bknown && (o.blessed || o.cursed) {
+                        if object_type == POT_WATER && bknown && (o.blessed || o.cursed) {
                             buf.push_str(if o.blessed { "holy " } else { "unholy " });
                         }
                         buf.push_str(actualn);
@@ -2855,7 +2857,7 @@ impl Game {
                 };
             }
             SPBOOK_CLASS => {
-                buf = if typ == SPE_NOVEL {
+                buf = if object_type == SPE_NOVEL {
                     if !dknown {
                         "book".to_owned()
                     } else if nn {
@@ -2869,7 +2871,7 @@ impl Game {
                 } else if !dknown {
                     "spellbook".to_owned()
                 } else if nn {
-                    if typ == SPE_BOOK_OF_THE_DEAD {
+                    if object_type == SPE_BOOK_OF_THE_DEAD {
                         actualn.to_owned()
                     } else {
                         format!("spellbook of {actualn}")
@@ -2908,13 +2910,16 @@ impl Game {
                     buf
                 } else if !nn {
                     format!("{dn} {rock}")
-                } else if gem_stone(typ, ocl.material) {
+                } else if gem_stone(object_type, ocl.material) {
                     format!("{actualn} stone")
                 } else {
                     actualn.to_owned()
                 };
             }
-            _ => panic!("xname_flags: glorkum {} {} {}", o.class, typ, o.special),
+            _ => panic!(
+                "xname_flags: glorkum {} {} {}",
+                o.class, object_type, o.special
+            ),
         }
         assert!(
             buf.len() < crate::message::BUFSZ - PREFIX,

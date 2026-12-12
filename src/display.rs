@@ -1480,10 +1480,10 @@ impl Game {
     /// C `covers_objects()`, `covers_traps()`: water (unless the hero is
     /// in it) and lava hide what is under them.
     fn covers_objects(&self, x: i16, y: i16) -> bool {
-        let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         (self.is_pool(x, y) && !self.underwater())
-            || typ == Terrain::LavaPool
-            || typ == Terrain::LavaWall
+            || terrain == Terrain::LavaPool
+            || terrain == Terrain::LavaWall
     }
 
     /// C `spot_shows_engravings()`.
@@ -1507,15 +1507,15 @@ impl Game {
     pub fn magic_map_background(&mut self, x: i16, y: i16, show: bool) {
         let mut glyph = self.back_to_glyph(x, y);
         let pos = Coord { x, y };
-        let typ = self.level.cell(pos).expect("on the map").terrain;
+        let terrain = self.level.cell(pos).expect("on the map").terrain;
         if !self.vision.can_see_location(x, y) && !self.level.was_lit_at(pos) {
-            if typ == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
+            if terrain == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
                 glyph = if self.flags.dark_room && self.instance_flags.wc_color {
                     self.map_symbol_glyph(self.dark_room_symbol())
                 } else {
                     GLYPH_NOTHING_OFF
                 };
-            } else if typ == Terrain::Corridor && glyph == self.map_symbol_glyph(S_litcorr) {
+            } else if terrain == Terrain::Corridor && glyph == self.map_symbol_glyph(S_litcorr) {
                 glyph = self.map_symbol_glyph(S_corr);
             }
         }
@@ -1566,9 +1566,9 @@ impl Game {
     pub fn map_engraving(&mut self, engraving: usize, show: bool) {
         let ep = &self.level.engravings[engraving];
         let (x, y) = (ep.x, ep.y);
-        let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         // C: engrave.h:engraving_to_defsym()
-        let symbol = if typ == Terrain::Corridor {
+        let symbol = if terrain == Terrain::Corridor {
             S_engrcorr
         } else {
             S_engroom
@@ -1666,10 +1666,10 @@ impl Game {
             } else {
                 self.map_background(x, y, false);
             }
-            let typ = self.level.cell(pos).expect("on the map").terrain;
+            let terrain = self.level.cell(pos).expect("on the map").terrain;
             if !self.level.was_lit_at(pos)
                 && self.level.memory[idx].glyph == self.map_symbol_glyph(S_room)
-                && typ == Terrain::Room
+                && terrain == Terrain::Room
             {
                 self.level.memory[idx].glyph = self.map_symbol_glyph(S_stone);
             }
@@ -1836,13 +1836,21 @@ impl Game {
     /// Whether monster `monster` (or a remembered unseen one) shows through a
     /// gas cloud at (`mx`, `my`).
     /// C: display.c:mon_overrides_region()
-    fn monster_overrides_region(&self, monster: Option<MonsterId>, mx: i16, my: i16) -> bool {
+    fn monster_overrides_region(
+        &self,
+        monster: Option<MonsterId>,
+        monster_x: i16,
+        monster_y: i16,
+    ) -> bool {
         if self.hero.swallowed && (monster.is_none() || monster != self.hero.stuck_to) {
             return false;
         }
         if let Some(m) = monster {
             let mm = self.monsters.get(m);
-            if mx == mm.x && my == mm.y && (self.senses_monster(m) || self.monster_warning(m)) {
+            if monster_x == mm.x
+                && monster_y == mm.y
+                && (self.senses_monster(m) || self.monster_warning(m))
+            {
                 return true;
             }
             let r = self.hero.xray_range.max(1);
@@ -1850,12 +1858,12 @@ impl Game {
                 && self.monster_visible(m)
                 && mm.appearance_type != APPEARANCE_FURNITURE
                 && mm.appearance_type != APPEARANCE_OBJECT
-                && self.distance_to_hero(mx, my) <= r * (r + 1)
+                && self.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
             {
                 return true;
             }
         }
-        glyph_is_invisible(self.level.memory[crate::level::cell_index(mx, my)].glyph)
+        glyph_is_invisible(self.level.memory[crate::level::cell_index(monster_x, monster_y)].glyph)
     }
 
     /// Redraws (`x`, `y`) by touch if the hero is blind, else by sight.
@@ -2066,9 +2074,10 @@ impl Game {
                 self.level.engravings[e].revealed = true;
             }
             if let Some(r) = reg {
-                let typ = self.level.cell(pos).expect("on the map").terrain;
+                let terrain = self.level.cell(pos).expect("on the map").terrain;
                 let visible = self.level.regions[r].visible;
-                if (typ >= Terrain::Door || (visible && (self.is_pool(x, y) || self.is_lava(x, y))))
+                if (terrain >= Terrain::Door
+                    || (visible && (self.is_pool(x, y) || self.is_lava(x, y))))
                     && !self.monster_overrides_region(monster, x, y)
                 {
                     // C: region.c:show_region()
@@ -2146,21 +2155,23 @@ impl Game {
             // The hero remembers lit floor and corridors that are out of
             // sight as dark if they were not lit when last seen.
             let glyph = self.level.memory[idx].glyph;
-            let typ = self.level.cell(pos).expect("on the map").terrain;
+            let terrain = self.level.cell(pos).expect("on the map").terrain;
             let waslit = self.level.was_lit_at(pos);
             let darken = if self.topology.is_named(self.hero.level, "rogue") {
-                if glyph == self.map_symbol_glyph(S_litcorr) && typ == Terrain::Corridor {
+                if glyph == self.map_symbol_glyph(S_litcorr) && terrain == Terrain::Corridor {
                     Some(S_corr)
-                } else if glyph == self.map_symbol_glyph(S_room) && typ == Terrain::Room && !waslit
+                } else if glyph == self.map_symbol_glyph(S_room)
+                    && terrain == Terrain::Room
+                    && !waslit
                 {
                     Some(S_stone)
                 } else {
                     None
                 }
             } else if !waslit || (self.flags.dark_room && self.instance_flags.wc_color) {
-                if glyph == self.map_symbol_glyph(S_litcorr) && typ == Terrain::Corridor {
+                if glyph == self.map_symbol_glyph(S_litcorr) && terrain == Terrain::Corridor {
                     Some(S_corr)
-                } else if glyph == self.map_symbol_glyph(S_room) && typ == Terrain::Room {
+                } else if glyph == self.map_symbol_glyph(S_room) && terrain == Terrain::Room {
                     Some(self.dark_room_symbol())
                 } else {
                     None
@@ -2716,7 +2727,7 @@ impl Game {
                 let waslit = self.level.was_lit_at(pos);
                 let cansee = self.vision.can_see_location(x, y);
                 let seenv = self.level.seen_angles_at(pos);
-                let typ = self.level.cell(pos).expect("on the map").terrain;
+                let terrain = self.level.cell(pos).expect("on the map").terrain;
                 let mut glyph = self.level.memory[idx].glyph;
                 if !self.flags.dark_room {
                     if glyph == self.map_symbol_glyph(S_corr) && waslit {
@@ -2737,7 +2748,10 @@ impl Game {
                     && seenv != 0
                     && waslit
                     && !cansee)
-                    || (glyph == GLYPH_NOTHING_OFF && typ == Terrain::Room && seenv != 0 && !cansee)
+                    || (glyph == GLYPH_NOTHING_OFF
+                        && terrain == Terrain::Room
+                        && seenv != 0
+                        && !cansee)
                 {
                     glyph = self.map_symbol_glyph(S_darkroom);
                 }
@@ -2882,9 +2896,9 @@ impl Game {
             && self.level.seen_angles_at(pos) != 0
             && self.glyph_buffer.rows[y as usize][x as usize].glyph != GLYPH_UNEXPLORED
         {
-            let typ = self.level.cell(pos).expect("on the map").terrain;
+            let terrain = self.level.cell(pos).expect("on the map").terrain;
             let waslit = self.level.was_lit_at(pos);
-            let mut idx = match typ {
+            let mut idx = match terrain {
                 Terrain::SecretCorridor | Terrain::Stone => {
                     if self.level.arboreal {
                         S_tree
@@ -2910,7 +2924,7 @@ impl Game {
                 _ => S_room,
             };
             if !self.vision.can_see_location(x, y) && (!waslit || self.flags.dark_room) {
-                if typ == Terrain::Corridor && idx == S_litcorr {
+                if terrain == Terrain::Corridor && idx == S_litcorr {
                     idx = S_corr;
                 } else if idx == S_room {
                     idx = if self.flags.dark_room && self.instance_flags.wc_color {

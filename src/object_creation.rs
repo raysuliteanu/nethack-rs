@@ -186,15 +186,15 @@ pub fn undead_to_corpse(species: i32) -> i32 {
 
 /// The zombie a corpse of monster type `pm` rises as, or `NON_PM`.
 /// C: mon.c:zombie_form()
-pub fn zombie_form(pm: &crate::tables::MonsterType) -> i32 {
-    let zombie = match pm.symbol {
+pub fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
+    let zombie = match monster_type.symbol {
         S_KOBOLD => PM_KOBOLD_ZOMBIE,
         S_ORC => PM_ORC_ZOMBIE,
-        S_GIANT if pm.index == i32::from(PM_ETTIN) => PM_ETTIN_ZOMBIE,
+        S_GIANT if monster_type.index == i32::from(PM_ETTIN) => PM_ETTIN_ZOMBIE,
         S_GIANT => PM_GIANT_ZOMBIE,
-        S_HUMAN | S_KOP if pm.is_elf() => PM_ELF_ZOMBIE,
+        S_HUMAN | S_KOP if monster_type.is_elf() => PM_ELF_ZOMBIE,
         S_HUMAN | S_KOP => PM_HUMAN_ZOMBIE,
-        S_HUMANOID if pm.is_dwarf() => PM_DWARF_ZOMBIE,
+        S_HUMANOID if monster_type.is_dwarf() => PM_DWARF_ZOMBIE,
         S_GNOME => PM_GNOME_ZOMBIE,
         _ => NON_PM,
     };
@@ -229,8 +229,8 @@ impl Game {
     }
 
     /// C `Role_if()`.
-    fn role_is(&self, pm: i16) -> bool {
-        self.role.species == pm
+    fn role_is(&self, species: i16) -> bool {
+        self.role.species == species
     }
 
     /// Whether `object` is Grimtooth, which is always poisoned.

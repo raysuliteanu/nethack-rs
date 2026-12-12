@@ -1613,11 +1613,11 @@ impl Game {
     /// C: hack.c:switch_terrain()
     pub(crate) fn switch_terrain(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let typ = self.terrain_at(hero_x, hero_y);
-        let blocklev = typ.is_obstructed()
+        let terrain = self.terrain_at(hero_x, hero_y);
+        let blocklev = terrain.is_obstructed()
             || self.closed_door(hero_x, hero_y)
-            || typ == Terrain::Water
-            || typ == Terrain::LavaWall;
+            || terrain == Terrain::Water
+            || terrain == Terrain::LavaWall;
         let (was_levitating, was_flying) = (self.levitation(), self.flying());
         use crate::tables::ids::{FLYING, FROMOUTSIDE, LEVITATION};
         if blocklev {
@@ -1678,9 +1678,9 @@ impl Game {
                 }
                 let monster = self.monster_at_position(x, y);
                 assert!(monster.is_none(), "running past monsters is Phase 8");
-                let typ = self.terrain_at(x, y);
+                let terrain = self.terrain_at(x, y);
                 // Stone is never interesting.
-                if typ == Terrain::Stone {
+                if terrain == Terrain::Stone {
                     continue;
                 }
                 // Ignore the square being left.
@@ -1698,10 +1698,10 @@ impl Game {
                     }
                 }
                 if !bcorr {
-                    if typ.is_obstructed()
-                        || typ == Terrain::Room
-                        || typ == Terrain::Air
-                        || typ == Terrain::Ice
+                    if terrain.is_obstructed()
+                        || terrain == Terrain::Room
+                        || terrain == Terrain::Air
+                        || terrain == Terrain::Ice
                     {
                         continue;
                     } else if self.closed_door(x, y) {
@@ -1719,7 +1719,7 @@ impl Game {
                         }
                         // Orthogonal to a closed door, it is a corridor.
                         bcorr = true;
-                    } else if typ == Terrain::Corridor {
+                    } else if terrain == Terrain::Corridor {
                         bcorr = true;
                     } else if self.is_pool(x, y) || self.is_lava(x, y) {
                         if infront && self.avoid_moving_on_liquid(x, y, true) {
@@ -1971,8 +1971,9 @@ impl Game {
                 // order is kept when the level is restored.
                 if Some(object) != self.level.floor_objects {
                     self.remove_object(object);
-                    let (ox, oy) = (self.objects.get(object).x, self.objects.get(object).y);
-                    self.place_object(object, ox, oy);
+                    let (object_x, object_y) =
+                        (self.objects.get(object).x, self.objects.get(object).y);
+                    self.place_object(object, object_x, object_y);
                 }
                 self.push_command(sx, sy, rx, ry, object, costly);
             } else {
@@ -2093,9 +2094,9 @@ impl Game {
         for o in self.objects.next_here_chain(head) {
             let object = self.objects.get(o);
             if object.kind == crate::tables::ids::CORPSE {
-                let pm = object.corpse_species as usize;
+                let species = object.corpse_species as usize;
                 assert!(
-                    !(self.monster_types[pm].is_rider()
+                    !(self.monster_types[species].is_rider()
                         || object.corpse_species
                             == i32::from(crate::tables::ids::PM_WIZARD_OF_YENDOR)),
                     "reviving a Rider is Phase 9"
@@ -2270,19 +2271,19 @@ impl Game {
                     };
                     let mut alreadyrepeated = false;
                     for &d in DIRS_ORD.iter().take(dirmax) {
-                        let nx = x + i16::from(crate::command::XDIR[d]);
-                        let ny = y + i16::from(crate::command::YDIR[d]);
+                        let next_x = x + i16::from(crate::command::XDIR[d]);
+                        let next_y = y + i16::from(crate::command::YDIR[d]);
                         // Guessing leaves out spots that would never be
                         // picked as a guess, so travel doesn't dither.
-                        if !crate::teleport::is_on_map(nx, ny)
-                            || (mode == TRAVP_GUESS && !self.vision.could_see(nx, ny))
+                        if !crate::teleport::is_on_map(next_x, next_y)
+                            || (mode == TRAVP_GUESS && !self.vision.could_see(next_x, next_y))
                         {
                             continue;
                         }
                         if (!self.hero_passes_walls() && self.closed_door(x, y))
                             || (self.object_kind_at(crate::tables::ids::BOULDER, x, y)
                                 && !self.could_move_onto_boulder(x, y))
-                            || self.test_move(x, y, nx - x, ny - y, TEST_TRAP)
+                            || self.test_move(x, y, next_x - x, next_y - y, TEST_TRAP)
                         {
                             // Closed doors and boulders usually delay, so
                             // prefer another path.
@@ -2294,14 +2295,14 @@ impl Game {
                                 continue;
                             }
                         }
-                        if self.test_move(x, y, nx - x, ny - y, TEST_TRAV)
-                            && (self
-                                .level
-                                .seen_angles_at(crate::level::Coord { x: nx, y: ny })
-                                != 0
-                                || (!self.blind() && self.vision.could_see(nx, ny)))
+                        if self.test_move(x, y, next_x - x, next_y - y, TEST_TRAV)
+                            && (self.level.seen_angles_at(crate::level::Coord {
+                                x: next_x,
+                                y: next_y,
+                            }) != 0
+                                || (!self.blind() && self.vision.could_see(next_x, next_y)))
                         {
-                            if nx == hero_x && ny == hero_y {
+                            if next_x == hero_x && next_y == hero_y {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
                                     let visited = self
                                         .loop_state
@@ -2331,9 +2332,9 @@ impl Game {
                                     }
                                     return true;
                                 }
-                            } else if travel[idx(nx, ny)] == 0 {
-                                next.push((nx, ny));
-                                travel[idx(nx, ny)] = radius;
+                            } else if travel[idx(next_x, next_y)] == 0 {
+                                next.push((next_x, next_y));
+                                travel[idx(next_x, next_y)] = radius;
                             }
                         }
                     }
@@ -2499,13 +2500,13 @@ impl Game {
                 self.map_object(b, true);
             }
             self.update_location(x, y);
-            let typ = self.terrain_at(x, y);
+            let terrain = self.terrain_at(x, y);
             target = if let Some(b) = boulder {
                 self.a_simple_object_name(b)
             } else if solid {
                 if self.level.seen_angles_at(crate::level::Coord { x, y }) != 0
-                    || typ <= Terrain::DrawbridgeWall
-                    || matches!(typ, Terrain::SecretDoor | Terrain::SecretCorridor)
+                    || terrain <= Terrain::DrawbridgeWall
+                    || matches!(terrain, Terrain::SecretDoor | Terrain::SecretCorridor)
                 {
                     let symbol = crate::display::glyph_map_symbol(self.back_to_glyph(x, y));
                     let name = crate::tables::DEFSYMS[symbol as usize]

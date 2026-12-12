@@ -48,8 +48,8 @@ impl Level {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 
-    fn set_terrain_of(&mut self, x: i16, y: i16, typ: Terrain) {
-        self.cell_mut(Coord { x, y }).expect("on the map").terrain = typ;
+    fn set_terrain_of(&mut self, x: i16, y: i16, terrain: Terrain) {
+        self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
     }
 
     /// C: mkmap.c:init_map()

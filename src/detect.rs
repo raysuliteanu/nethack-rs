@@ -118,8 +118,8 @@ impl Game {
                     self.feel_location(x, y);
                 }
                 let at = Coord { x, y };
-                let typ = self.level.cell(at).expect("on the map").terrain;
-                if typ == Terrain::SecretDoor {
+                let terrain = self.level.cell(at).expect("on the map").terrain;
+                if terrain == Terrain::SecretDoor {
                     let luck = self.luck();
                     if self.rng.luck_adjusted(7 - fund, luck) != 0 {
                         continue;
@@ -132,7 +132,7 @@ impl Game {
                     self.feel_location(x, y);
                     self.set_message_location(x, y);
                     self.you("find a hidden door.");
-                } else if typ == Terrain::SecretCorridor {
+                } else if terrain == Terrain::SecretCorridor {
                     let luck = self.luck();
                     if self.rng.luck_adjusted(7 - fund, luck) != 0 {
                         continue;

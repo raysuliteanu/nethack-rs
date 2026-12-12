@@ -927,15 +927,16 @@ impl Game {
         const D_CLOSED: u8 = 0x04;
         const D_LOCKED: u8 = 0x08;
         const D_TRAPPED: u8 = 0x10;
-        let typ = cell.terrain;
-        if typ.is_obstructed()
-            || typ == Terrain::Tree
-            || (typ == Terrain::Door && cell.door_flags & (D_CLOSED | D_LOCKED | D_TRAPPED) != 0)
+        let terrain = cell.terrain;
+        if terrain.is_obstructed()
+            || terrain == Terrain::Tree
+            || (terrain == Terrain::Door
+                && cell.door_flags & (D_CLOSED | D_LOCKED | D_TRAPPED) != 0)
         {
             return 1;
         }
         // C also blocks moat for an underwater hero, who cannot be yet.
-        if typ == Terrain::Cloud || typ == Terrain::Water || typ == Terrain::LavaWall {
+        if terrain == Terrain::Cloud || terrain == Terrain::Water || terrain == Terrain::LavaWall {
             return 1;
         }
         let mut object = self.level.objects_at[x as usize * ROWNO + y as usize];
@@ -983,8 +984,8 @@ impl Game {
                     x: x as i16,
                     y: y as i16,
                 };
-                let typ = self.level.cell(pos).expect("a map position").terrain;
-                *b = typ.is_obstructed() || self.does_block(x as i16, y as i16) != 0;
+                let terrain = self.level.cell(pos).expect("a map position").terrain;
+                *b = terrain.is_obstructed() || self.does_block(x as i16, y as i16) != 0;
             }
         }
         let v = &mut self.vision;
@@ -1258,9 +1259,11 @@ impl Game {
                 } else if next_v & COULD_SEE != 0
                     && (self.level.cell(pos).expect("on the map").lit || next_v & TEMP_LIT != 0)
                 {
-                    let typ = self.level.cell(pos).expect("on the map").terrain;
+                    let terrain = self.level.cell(pos).expect("on the map").terrain;
                     let mut seen = true;
-                    if (typ == Terrain::Door || typ == Terrain::SecretDoor || typ.is_wall())
+                    if (terrain == Terrain::Door
+                        || terrain == Terrain::SecretDoor
+                        || terrain.is_wall())
                         && self.vision.clear[row][c] == 0
                     {
                         let dx = (i32::from(hero_x) - i32::from(col)).signum();

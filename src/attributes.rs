@@ -1094,10 +1094,10 @@ impl Game {
 
     /// Says how poison affects attribute `typ`.
     /// C: attrib.c:poisontell()
-    pub fn poison_message(&mut self, typ: usize, exclaim: bool) {
-        let acurr = i32::from(self.current_attribute(typ));
+    pub fn poison_message(&mut self, attribute: usize, exclaim: bool) {
+        let acurr = i32::from(self.current_attribute(attribute));
         let end = if exclaim { '!' } else { '.' };
-        match typ {
+        match attribute {
             // C STR19(25)
             A_STR if acurr == 125 => self.you_feel(&format!("innately weaker{end}")),
             A_STR => self.you_feel(&format!("weaker{end}")),
