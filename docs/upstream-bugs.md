@@ -438,7 +438,7 @@ fix-up working.
 - **Symptom:** "This shop is deserted." can be missing.
 - **Fix:** copy the first result before the second call, and compare the
   strings.
-- **Port:** bug-compatible: `Game::u_entered_shop()` compares the counts.
+- **Port:** bug-compatible: `Game::hero_entered_shop()` compares the counts.
 
 ### UB-025: objects falling with the hero and before the hero swap places
 
@@ -455,7 +455,7 @@ fix-up working.
   timers have run, the display is drawn and the room's entry message is
   given, instead of before.
 - **Fix:** drop the `!`.
-- **Port:** bug-compatible: `Game::obj_delivery()`.
+- **Port:** bug-compatible: `Game::deliver_objects()`.
 
 ### UB-026: objects that fell down stairs never scatter
 
@@ -470,7 +470,7 @@ fix-up working.
 - **Symptom:** fallen objects never spread around the stairs.
 - **Fix:** test `MIGR_NOSCATTER`, and `where == MIGR_WITH_HERO` if
   objects falling with the hero should not scatter.
-- **Port:** bug-compatible: `Game::obj_delivery()`.
+- **Port:** bug-compatible: `Game::deliver_objects()`.
 
 ### UB-027: slippery fingers update the status line backwards
 

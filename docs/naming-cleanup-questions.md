@@ -65,3 +65,51 @@ revisited. This file is deleted once every question is settled.
     positive, turns the hero is helpless if negative). Better name?
 16. `Hero::youmonst_cham` and `Hero::mcham` became `shapeshifter_species`
     and `vampire_species`. OK?
+
+## Functions
+
+17. Commands (C `do*()`) take a `_command` suffix: `doapply()` is
+    `apply_command()`, `dodown()` is `down_command()`, `ddoinv()` is
+    `inventory_command()`. OK, or another convention?
+18. Object names (`objnam.c`): `xname` is `object_name`, `doname` is
+    `full_object_name`, `yname` is `your_object_name`, `aobjnam` is
+    `object_name_with_verb`, `tobjnam` is `the_object_with_verb`, and C's
+    capitalizing variants (`Doname2()`, `Yname2()`, ...) take a
+    `_capitalized` suffix. OK?
+19. `pline()` and its family became `print_message()`,
+    `print_message_the()`, `print_message_at()`, `urgent_message()`, ...
+    OK?
+20. The window port trait methods were renamed too (`getlin` is
+    `get_line`, `curs` is `set_cursor`, `nh_poskey` is `poll_key`,
+    `init_nhwindows` is `init_window_port`). OK?
+21. Lua callbacks: `lspo_*` (the `des.*` functions) are `des_*`, and
+    `l_obj_*` are `obj_*`, after the Lua names scripts use. OK?
+22. `mondata.h` predicates: `nohands` is `has_no_hands`, `bigmonst` is
+    `is_big`, `notake` is `cant_pick_up`, `polyok` is
+    `can_polymorph_into`, `attacktype` is `has_attack_type`, ... OK?
+23. The dice helpers `rn2`, `rnd`, `rn1`, `rnl`, `rne`, `rnz` and `d` keep
+    their names: they are NetHack's own vocabulary and appear in the RNG
+    trace tooling. Rename them?
+24. `special_level.rs`'s `mkgrave()` became `make_room_grave()` because
+    `special_rooms.rs` already has `make_grave()`; several such pairs got
+    a qualifier (`make_level_corridors()` next to `Level::make_corridors()`,
+    `set_terrain_of()`, `level_terrain_at()`). Worth merging or
+    distinguishing better post-port?
+
+## Variables and constants
+
+25. Only the common C local names were renamed: `otmp`, `obj`, `mtmp`,
+    `mon`, `croom`, `mndx`, `mnum`, `cnt`, `otyp`, `oclass`, `lev`, `sym`,
+    `ux`, `uy` and `ptr`. Others remain (`typ`, `pm`, `mx`/`my`, `ox`/`oy`,
+    `xx`/`yy`, `nx`/`ny`, `buf`, `tmp`, ...). Another pass, and for which?
+26. Constants mirror C macro families (`PM_*`, `S_*`, `AD_*`, `AT_*`,
+    `D_*`, `W_*`, `MS_*`, `MM_*`, `G_*`, `M1_*`, `SPFX_*`, `BL_*`, ...;
+    about 2600 outside the generated tables). Only `M_AP_*` became
+    `APPEARANCE_*`. Which families, if any, should be expanded?
+27. `Monster::species` (C `data`) and `Monster::species_index` (C `mnum`)
+    hold the same index, as C's pointer and number do. Keep both until
+    the save codec (Phase 10) settles it?
+28. Comments that name C items keep the C names. Some backticked names in
+    comments were left alone because they are ambiguous (`otyp`, `mnum`,
+    `spe` mean different things in different places). Those can be
+    reviewed by hand if you want.

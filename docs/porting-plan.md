@@ -330,7 +330,7 @@ screen through a window port.
 5. Starting pet (`dog.c:makedog`), the welcome messages, `u_on_upstairs`,
    and the vision and display initialization calls, in order. In parts that
    follow `newgame()`'s order:
-   1. **The sequence up to level 1.** `Game::newgame()` runs C's steps from
+   1. **The sequence up to level 1.** `Game::new_game()` runs C's steps from
       `init_artifacts()` through `u_init_misc()`, `l_nhcore_init()`,
       `mklev()` and `u_on_upstairs()`; the replay driver starts a real game
       and the level sweep's stand-ins for `u_init` are removed. Verified by

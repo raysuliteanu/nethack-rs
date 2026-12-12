@@ -55,14 +55,14 @@ def table(name, kind):
     return [
         (m.group(1), int(m.group(2)))
         for m in re.finditer(
-            kind + r" \{.*?filecode: Some\(\"(\w+)\"\).*?allow: (\d+)", body
+            kind + r" \{.*?file_code: Some\(\"(\w+)\"\).*?allow: (\d+)", body
         )
     ]
 
 roles = table("ROLES", "Role")
 races = table("RACES", "Race")
 genders = table("GENDERS", "Gender")
-aligns = table("ALIGNS", "Align")
+aligns = table("ALIGNS", "AlignmentChoice")
 ROLE_RACEMASK = 0x0FF8
 for role, rallow in roles:
     for race, callow in races:
