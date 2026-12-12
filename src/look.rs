@@ -84,7 +84,10 @@ impl Game {
     /// What the hero looks like to themself.
     /// C: pager.c:self_lookat()
     fn look_at_self(&self) -> String {
-        assert!(!self.upolyd(), "looking at a polymorphed self is Phase 9.3");
+        assert!(
+            !self.hero_polymorphed(),
+            "looking at a polymorphed self is Phase 9.3"
+        );
         let race = format!("{} ", self.race.adjective.expect("a race adjective"));
         let p = self.hero.properties[INVIS];
         let senseself = self.has_property(TELEPAT) || self.has_property(DETECT_MONSTERS);
@@ -119,7 +122,7 @@ impl Game {
         let glyphotyp = glyph_to_obj(glyph);
         let at = |g: &Self, head: Option<crate::game::ObjectId>| {
             g.objects
-                .nexthere_chain(head)
+                .next_here_chain(head)
                 .into_iter()
                 .find(|&o| g.objects.get(o).kind == glyphotyp)
         };
@@ -130,7 +133,7 @@ impl Game {
         if otmp.is_none() {
             otmp = self
                 .objects
-                .nobj_chain(self.level.buried_objects)
+                .object_chain(self.level.buried_objects)
                 .into_iter()
                 .find(|&o| {
                     let ob = self.objects.get(o);
@@ -156,9 +159,9 @@ impl Game {
         let mut buf = if self.objects.get(otmp).kind != STRANGE_OBJECT {
             let func: fn(&mut Game, crate::game::ObjectId) -> String =
                 if self.objects.get(otmp).description_known {
-                    Game::doname_with_price
+                    Game::full_object_name_with_price
                 } else {
-                    Game::doname_vague_quan
+                    Game::full_object_name_vague_quantity
                 };
             self.distant_name(otmp, func)
         } else {
@@ -326,7 +329,7 @@ impl Game {
         if sym == DEF_MONSYMS[S_HUMAN as usize].symbol as u8
             && cc == self.hero.position
             && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
-            && !self.upolyd()
+            && !self.hero_polymorphed()
         {
             found += i32::from(append_str(&mut out_str, "you"));
         }
@@ -683,7 +686,7 @@ impl Game {
             Terrain::LavaWall => ("wall of", "lava"),
             _ => return "water".to_owned(),
         };
-        let liquid = self.hliquid(liquid);
+        let liquid = self.hallucination_liquid(liquid);
         format!("{what} {liquid}")
     }
 
@@ -762,11 +765,11 @@ impl Game {
             let mut ans = 0;
             if from_screen {
                 if self.flags.verbose {
-                    self.pline(&format!("Please move the cursor to {WHAT_IS_A_LOCATION}."));
+                    self.print_message(&format!("Please move the cursor to {WHAT_IS_A_LOCATION}."));
                 } else {
-                    self.pline(&format!("Pick {WHAT_IS_A_LOCATION}."));
+                    self.print_message(&format!("Pick {WHAT_IS_A_LOCATION}."));
                 }
-                ans = self.getpos(&mut cc, quick, Some(WHAT_IS_A_LOCATION));
+                ans = self.get_position(&mut cc, quick, Some(WHAT_IS_A_LOCATION));
                 if ans < 0 || cc.x < 0 {
                     break;
                 }
@@ -781,7 +784,7 @@ impl Game {
                 if dmpbuf.first().is_some_and(|&c| !(b' '..127).contains(&c)) {
                     dmpbuf[0] = b' ';
                 }
-                self.dumplogmsg(&String::from_utf8_lossy(&dmpbuf));
+                self.dumplog_message(&String::from_utf8_lossy(&dmpbuf));
                 assert!(
                     !(found == 1
                         && ans != LOOK_QUICK
@@ -790,7 +793,7 @@ impl Game {
                     "the data file lookup is Phase 9.4"
                 );
             } else {
-                self.pline("I've never heard of such things.");
+                self.print_message("I've never heard of such things.");
             }
             if !(from_screen && !quick && ans != LOOK_ONCE) {
                 break;
@@ -884,7 +887,7 @@ impl Game {
             if self.fruit_from_name(s.as_bytes(), true).is_ok() {
                 return "slime mold".to_owned();
             }
-            let single = crate::object_names::makesingular(s.as_bytes());
+            let single = crate::object_names::make_singular(s.as_bytes());
             String::from_utf8_lossy(&single).into_owned()
         });
         self.database_has(&alt) || (alt != s && self.database_has(&s))

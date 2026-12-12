@@ -129,7 +129,7 @@ impl ObjectTypes {
             }
             self.bases[oclass as usize] = first as i32;
             if oclass as usize == GEM_CLASS {
-                self.setgemprobs(0);
+                self.set_gem_probabilities(0);
                 self.randomize_gem_colors(rng);
             }
             first = last;
@@ -154,7 +154,7 @@ impl ObjectTypes {
                 self.types[otyp].name_known = !known;
             }
         }
-        self.init_oclass_probs();
+        self.init_class_probabilities();
         self.shuffle_all(rng);
         self.types[WAN_NOTHING].direction = if rng.rn2(2) != 0 { NODIR } else { IMMEDIATE };
     }
@@ -162,7 +162,7 @@ impl ObjectTypes {
     /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
     /// the start of a game): the cheapest gems only appear deeper.
     /// C: o_init.c:setgemprobs()
-    pub(crate) fn setgemprobs(&mut self, lev: i32) {
+    pub(crate) fn set_gem_probabilities(&mut self, lev: i32) {
         let gems = self.bases[GEM_CLASS] as usize;
         let mut j = 0;
         while (j as i32) < 9 - lev / 3 {
@@ -208,7 +208,7 @@ impl ObjectTypes {
     /// Sums each class's probabilities, giving each member of a class
     /// whose total is not positive probability 1.
     /// C: o_init.c:init_oclass_probs()
-    pub fn init_oclass_probs(&mut self) {
+    pub fn init_class_probabilities(&mut self) {
         for oclass in 0..MAXOCLASSES {
             let members = self.bases[oclass] as usize..self.bases[oclass + 1] as usize;
             // C sums into a short.
@@ -419,7 +419,7 @@ impl crate::game::Game {
     }
 
     /// C `makeknown()`.
-    pub fn makeknown(&mut self, otyp: i16) {
+    pub fn make_known(&mut self, otyp: i16) {
         self.discover_object(otyp, true, true, true);
     }
 

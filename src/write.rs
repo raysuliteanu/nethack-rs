@@ -97,14 +97,14 @@ impl Game {
     /// Writes with magic marker `pen`.
     /// C: write.c:dowrite()
     pub fn dowrite(&mut self, pen: ObjectId) -> i32 {
-        if self.monster_types[self.hero.current_species as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("need hands to be able to write!");
             return ECMD_OK;
         }
         if self.glib() {
-            let name = self.tobjnam(pen, Some("slip"));
+            let name = self.the_object_with_verb(pen, Some("slip"));
             let fingers = self.fingers_or_gloves(false);
-            self.pline(&format!("{name} from your {fingers}."));
+            self.print_message(&format!("{name} from your {fingers}."));
             self.dropx(pen);
             return ECMD_TIME;
         }
@@ -129,18 +129,18 @@ impl Game {
                 ));
                 return ECMD_OK;
             } else if book {
-                let name = self.simpleonames(pen);
-                self.pline(&format!("Your {name} can't create braille text."));
+                let name = self.simple_object_names(pen);
+                self.print_message(&format!("Your {name} can't create braille text."));
                 return ECMD_OK;
             }
         }
         self.observe_object(paper);
         if ptyp != SCR_BLANK_PAPER && ptyp != SPE_BLANK_PAPER {
-            self.pline(&format!("That {typeword} is not blank!"));
+            self.print_message(&format!("That {typeword} is not blank!"));
             self.exercise(A_WIS, false);
             return ECMD_TIME;
         }
-        self.makeknown(SCR_BLANK_PAPER);
+        self.make_known(SCR_BLANK_PAPER);
         let query = format!("What type of {typeword} do you want to write?");
         let answer = self.getlin(&query);
         let name = crate::util::mungspaces(answer.as_bytes());
@@ -165,7 +165,7 @@ impl Game {
         match otyp {
             SCR_BLANK_PAPER | SPE_BLANK_PAPER => {
                 self.you_cant("write that!");
-                self.pline("It's obscene!");
+                self.print_message("It's obscene!");
                 return ECMD_TIME;
             }
             SPE_NOVEL => {
@@ -192,40 +192,40 @@ impl Game {
                 return ECMD_TIME;
             }
             SPE_BOOK_OF_THE_DEAD => {
-                self.pline("No mere dungeon adventurer could write that.");
+                self.print_message("No mere dungeon adventurer could write that.");
                 return ECMD_TIME;
             }
             _ if by_descr && book && !self.object_types.types[otyp as usize].name_known => {
-                self.pline("Unfortunately you don't have enough information to go on.");
+                self.print_message("Unfortunately you don't have enough information to go on.");
                 return ECMD_TIME;
             }
             _ => {}
         }
         self.hero.conduct.literate += 1;
-        let new_obj = self.mksobj(otyp, false, false);
+        let new_obj = self.make_object(otyp, false, false);
         let bknown = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;
         self.objects.get_mut(new_obj).buc_known = bknown;
         let basecost = self.writing_cost(otyp);
         let ink = i32::from(self.objects.get(pen).special);
         if ink < basecost / 2 {
             self.your("marker is too dry to write that!");
-            self.obfree(new_obj, None);
+            self.delete_object(new_obj, None);
             return ECMD_TIME;
         }
         let actualcost = self.rng.rn1(basecost / 2, basecost / 2);
-        let curseval = self.bcsign(pen) + self.bcsign(paper);
+        let curseval = self.blessing_sign(pen) + self.blessing_sign(paper);
         self.exercise(A_WIS, true);
         if ink < actualcost {
             self.objects.get_mut(pen).special = 0;
             self.your("marker dries out!");
             if book {
-                self.pline_the("spellbook is left unfinished and your writing fades.");
+                self.print_message_the("spellbook is left unfinished and your writing fades.");
                 self.update_inventory();
             } else {
-                self.pline_the("scroll is now useless and disappears!");
+                self.print_message_the("scroll is now useless and disappears!");
                 self.use_up(paper);
             }
-            self.obfree(new_obj, None);
+            self.delete_object(new_obj, None);
             return ECMD_TIME;
         }
         self.objects.get_mut(pen).special -= actualcost as i8;
@@ -261,7 +261,7 @@ impl Game {
                     self.you(&format!("write \"{text}\" and the scroll disappears."));
                     self.use_up(paper);
                 }
-                self.obfree(new_obj, None);
+                self.delete_object(new_obj, None);
                 return ECMD_TIME;
             }
         }
@@ -269,7 +269,7 @@ impl Game {
         if self.blind() && self.rng.rnl(3, luck) != 0 {
             self.you("fail to write the scroll correctly and it disappears.");
             self.use_up(paper);
-            self.obfree(new_obj, None);
+            self.delete_object(new_obj, None);
             return ECMD_TIME;
         }
         self.use_up(paper);
@@ -284,7 +284,7 @@ impl Game {
             } else {
                 ""
             };
-            self.pline_the(&format!(
+            self.print_message_the(&format!(
                 "spellbook warps strangely, then turns {into}{descr}."
             ));
         }
@@ -298,7 +298,7 @@ impl Game {
         if self.object_types.types[otyp as usize].name_known || by_descr {
             self.observe_object(new_obj);
         }
-        let name = self.tobjnam(new_obj, Some("slip"));
+        let name = self.the_object_with_verb(new_obj, Some("slip"));
         self.hold_another_object(
             new_obj,
             Some(&format!("Oops!  {name} out of your grasp!")),

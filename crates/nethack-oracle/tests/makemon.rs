@@ -87,7 +87,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let c_inv = unsafe { c_nobj_chain(minvent) };
         assert_eq!(
             c_inv,
-            game.objects.nobj_trees(rust_minvent),
+            game.objects.object_trees(rust_minvent),
             "{context}: inventory of {m_id}"
         );
         cmon = next;

@@ -95,7 +95,7 @@ impl Game {
             _ => {}
         }
         let minvent = m.inventory;
-        let boots = self.objects.nobj_chain(minvent).into_iter().any(|o| {
+        let boots = self.objects.object_chain(minvent).into_iter().any(|o| {
             let obj = self.objects.get(o);
             obj.worn_mask != 0 && self.object_types.types[obj.kind as usize].property == FAST
         });
@@ -130,7 +130,7 @@ impl Game {
         }
         // From what it wears or carries; monsters wield only weapons.
         let slotmask = W_ARMOR | W_ACCESSORY | W_WEP;
-        for id in self.objects.nobj_chain(m.inventory) {
+        for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             if (o.worn_mask & slotmask != 0
                 && self.object_types.types[o.kind as usize].property == propindx)
@@ -174,7 +174,7 @@ impl Game {
             // Wear other gear next move, without waiting for a pickup.
             m.worn_mask |= I_SPECIAL;
         }
-        self.obj_no_longer_held(obj);
+        self.object_no_longer_held(obj);
         if unwornmask & W_WEP != 0
             && let Some(mwep) = self.monsters.get(mon).weapon
         {
@@ -216,7 +216,7 @@ impl Game {
     /// C: steal.c:mdrop_special_objs()
     pub fn mdrop_special_objs(&mut self, mon: MonsterId) {
         let minvent = self.monsters.get(mon).inventory;
-        for obj in self.objects.nobj_chain(minvent) {
+        for obj in self.objects.object_chain(minvent) {
             let quest_artifact = {
                 let a = self.objects.get(obj).artifact;
                 a != 0 && i16::from(a) == self.role.quest_artifact
@@ -264,7 +264,7 @@ impl Game {
                         FAST => self.mon_adjust_speed(mon, 0),
                         FIRE_RES..=STONE_RES => {
                             let minvent = self.monsters.get(mon).inventory;
-                            let still = self.objects.nobj_chain(minvent).into_iter().any(|o| {
+                            let still = self.objects.object_chain(minvent).into_iter().any(|o| {
                                 let other = self.objects.get(o);
                                 let oprop = self.object_types.types[other.kind as usize].property;
                                 let alt = if other.kind == ALCHEMY_SMOCK {
@@ -333,7 +333,7 @@ impl Game {
     /// C: worn.c:m_dowear()
     pub fn m_dowear(&mut self, mon: MonsterId, creation: bool) {
         let ptr = self.monster_types[self.monsters.get(mon).species as usize];
-        if ptr.verysmall() || ptr.nohands() || ptr.is_animal() {
+        if ptr.is_very_small() || ptr.has_no_hands() || ptr.is_animal() {
             return;
         }
         if ptr.mindless()
@@ -342,7 +342,7 @@ impl Game {
             return;
         }
         self.m_dowear_type(mon, W_AMUL, creation, false);
-        let can_wear_armor = !ptr.cantweararm();
+        let can_wear_armor = !ptr.cant_wear_armor();
         if can_wear_armor && self.monsters.get(mon).worn_mask & W_ARM == 0 {
             self.m_dowear_type(mon, W_ARMU, creation, false);
         }
@@ -395,7 +395,7 @@ impl Game {
             }
         }
         let mut best = old;
-        for obj in self.objects.nobj_chain(m.inventory) {
+        for obj in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(obj);
             let armcat = self.armcat(obj);
             match flag {

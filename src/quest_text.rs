@@ -19,8 +19,8 @@ const QTEXT_FILE: &str = "quest.lua";
 impl Game {
     /// Shows the common text `msgid` from `quest.lua`.
     /// C: questpgr.c:com_pager()
-    pub fn com_pager(&mut self, data_dir: &Path, msgid: &str) -> Result<bool, LuaError> {
-        self.com_pager_core(data_dir, "common", msgid)
+    pub fn show_quest_text(&mut self, data_dir: &Path, msgid: &str) -> Result<bool, LuaError> {
+        self.show_quest_text_core(data_dir, "common", msgid)
     }
 
     /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
@@ -29,7 +29,7 @@ impl Game {
     /// nothing when the text is missing; false here.
     /// C: questpgr.c:com_pager_core()
     /// C: questpgr.c:skip_pager()
-    fn com_pager_core(
+    fn show_quest_text_core(
         &mut self,
         data_dir: &Path,
         section: &str,
@@ -56,7 +56,7 @@ impl Game {
             }
         }
         if output == 0 || output == 1 {
-            self.deliver_by_pline(&text);
+            self.deliver_by_message(&text);
         } else {
             let kind = if output == 3 {
                 WindowKind::Menu
@@ -74,10 +74,10 @@ impl Game {
 
     /// Shows each line of `msg` as a message.
     /// C: questpgr.c:deliver_by_pline()
-    pub(crate) fn deliver_by_pline(&mut self, msg: &str) {
+    pub(crate) fn deliver_by_message(&mut self, msg: &str) {
         for line in text_lines(msg) {
             let out = self.convert_line(line);
-            self.pline(&out);
+            self.print_message(&out);
         }
     }
 
@@ -104,7 +104,7 @@ impl Game {
                 b'\r' | b'\n' => break,
                 b'%' if i + 1 < c.len() => {
                     let arg = c[i + 1];
-                    let mut buf = self.convert_arg(arg).into_bytes();
+                    let mut buf = self.convert_argument(arg).into_bytes();
                     i += 2;
                     let modifier = c.get(i).copied();
                     match modifier {
@@ -120,7 +120,7 @@ impl Game {
                         Some(m @ (b'h' | b'H' | b'i' | b'I' | b'j' | b'J'))
                             if b"dlno".contains(&arg.to_ascii_lowercase()) =>
                         {
-                            buf = self.qtext_pronoun(arg, m).into_bytes();
+                            buf = self.quest_text_pronoun(arg, m).into_bytes();
                             i += 1;
                         }
                         Some(m @ (b'P' | b'p')) => {
@@ -129,7 +129,7 @@ impl Game {
                             {
                                 *first = crate::util::highc(*first);
                             }
-                            buf = crate::object_names::makeplural(&buf);
+                            buf = crate::object_names::make_plural(&buf);
                             i += 1;
                         }
                         Some(m @ (b'S' | b's')) => {
@@ -162,7 +162,7 @@ impl Game {
 
     /// The text escape `%c` stands for.
     /// C: questpgr.c:convert_arg()
-    fn convert_arg(&self, c: u8) -> String {
+    fn convert_argument(&self, c: u8) -> String {
         let female = self.flags.female;
         let original = self.hero.base_alignments[1];
         match c {
@@ -175,11 +175,11 @@ impl Game {
             b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
-            b'G' => crate::role::align_gtitle(&self.role, original).to_owned(),
+            b'G' => crate::role::alignment_god_title(&self.role, original).to_owned(),
             b'a' => align_str(original).to_owned(),
             b'A' => align_str(self.hero.alignment.kind).to_owned(),
-            b'd' => self.align_gname(original).to_owned(),
-            b'D' => self.align_gname(1).to_owned(),
+            b'd' => self.alignment_god_name(original).to_owned(),
+            b'D' => self.alignment_god_name(1).to_owned(),
             b'C' => "chaotic".to_owned(),
             b'N' => "neutral".to_owned(),
             b'L' => "lawful".to_owned(),
@@ -195,7 +195,7 @@ impl Game {
 
     /// The pronoun for the deity (or another quest figure) in its case.
     /// C: questpgr.c:qtext_pronoun()
-    fn qtext_pronoun(&self, who: u8, which: u8) -> String {
+    fn quest_text_pronoun(&self, who: u8, which: u8) -> String {
         assert!(who == b'd', "pronouns for quest figures are not ported yet");
         let gender = &GENDERS[usize::from(self.quest_status.god_gender)];
         let lwhich = which.to_ascii_lowercase();
@@ -217,7 +217,7 @@ impl Game {
 
     /// The name of the god of `alignment` in the hero's pantheon.
     /// C: pray.c:align_gname()
-    pub fn align_gname(&self, alignment: i8) -> &'static str {
+    pub fn alignment_god_name(&self, alignment: i8) -> &'static str {
         let name = match alignment {
             -128 => Some("Moloch"),
             1 => self.role.lawful_god,

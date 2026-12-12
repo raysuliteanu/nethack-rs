@@ -60,7 +60,7 @@ impl Game {
 
     /// Makes the hero's starting pet next to the hero, named and tame.
     /// C: dog.c:makedog()
-    pub fn makedog(&mut self) -> Option<MonsterId> {
+    pub fn make_starting_pet(&mut self) -> Option<MonsterId> {
         if self.preferred_pet == b'n' {
             self.action_context.starting_pet_species = i32::from(NON_PM);
             return None;
@@ -100,7 +100,7 @@ impl Game {
             self.projectile_position = crate::level::Coord { x: m.x, y: m.y };
             self.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
-            self.see_monster_closeup(mtmp, photo);
+            self.see_monster_close_up(mtmp, photo);
         } else {
             panic!("makedog() when startingpet_mid is already non-zero?");
         }
@@ -110,14 +110,14 @@ impl Game {
         if used == 0 && !petname.is_empty() {
             self.name_monster(mtmp, &petname);
         }
-        self.initedog(mtmp, true);
+        self.init_pet_memory(mtmp, true);
         Some(mtmp)
     }
 
     /// Makes `mtmp` a tame pet; with `everything`, also resets what it
     /// has learned.
     /// C: dog.c:initedog()
-    pub fn initedog(&mut self, mtmp: MonsterId, everything: bool) {
+    pub fn init_pet_memory(&mut self, mtmp: MonsterId, everything: bool) {
         let minhungry = self.moves + 1000;
         let domestic = self.mon_data(mtmp).is_domestic();
         let minimumtame = if domestic { 10 } else { 5 };
@@ -161,14 +161,14 @@ impl Game {
     /// Records that the hero has seen monster `mtmp` up close, and with
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
-    pub fn see_monster_closeup(&mut self, mtmp: MonsterId, photo: bool) {
+    pub fn see_monster_close_up(&mut self, mtmp: MonsterId, photo: bool) {
         let p = &self.hero.properties;
         assert!(
             !self.hero.roleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
             "a blind or hallucinating hero is not ported yet"
         );
         let m = self.monsters.get(mtmp);
-        let mut mndx = self.mon_data(mtmp).monsndx();
+        let mut mndx = self.mon_data(mtmp).species_index_of();
         assert!(
             m.appearance_type != M_AP_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
@@ -195,7 +195,7 @@ impl Game {
             assert!(
                 self.role.species != PM_TOURIST
                     || is_starting_pet
-                    || mndx != self.mon_data(mtmp).monsndx(),
+                    || mndx != self.mon_data(mtmp).species_index_of(),
                 "a Tourist's experience for photographs is not ported yet"
             );
         }
@@ -206,7 +206,7 @@ impl Game {
     /// C first keeps a steed with the hero and lets wizard mode choose the
     /// spot; the hero has no steed and the oracle no wizard mode yet.
     /// C: mon.c:mnexto()
-    pub fn mnexto(&mut self, mtmp: MonsterId) {
+    pub fn move_monster_next_to(&mut self, mtmp: MonsterId) {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let data = self.monsters.get(mtmp).species;
         match self.enexto(ux, uy, data) {

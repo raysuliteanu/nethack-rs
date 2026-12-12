@@ -956,9 +956,9 @@ impl<'g> LuaEngine<'g> {
         state.initialize_u(cell)?;
         // SAFETY: the state is new and its cell outlives it.
         unsafe {
-            des::l_register_des(state.pointer, cell);
+            des::register_des(state.pointer, cell);
             selection::register(state.pointer, cell);
-            obj::l_obj_register(state.pointer, cell);
+            obj::register_obj(state.pointer, cell);
         }
         Ok(Self {
             state,
@@ -1279,7 +1279,7 @@ unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 
         if argc == 2 {
             let x = ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16;
             let y = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
-            let (x, y) = obj::cvt_to_abscoord(game, x, y);
+            let (x, y) = obj::to_absolute_coord(game, x, y);
             ffi::lua_pushinteger(state, i64::from(x));
             ffi::lua_pushinteger(state, i64::from(y));
             2
@@ -1292,7 +1292,7 @@ unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 
                 v
             };
             let (x, y) = (required(c"x"), required(c"y"));
-            let (x, y) = obj::cvt_to_abscoord(game, x, y);
+            let (x, y) = obj::to_absolute_coord(game, x, y);
             ffi::lua_createtable(state, 0, 2);
             for (name, value) in [(c"x", x), (c"y", y)] {
                 ffi::lua_pushinteger(state, i64::from(value));

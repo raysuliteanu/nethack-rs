@@ -887,7 +887,7 @@ impl crate::game::Game {
                             // Upstream bug UB-011 (docs/upstream-bugs.md):
                             // bug-compatible with C, which passes TRUE, that
                             // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.
-                            self.mkcorpstat(
+                            self.make_corpse_or_statue(
                                 crate::tables::ids::CORPSE,
                                 ptr,
                                 xx,
@@ -897,10 +897,10 @@ impl crate::game::Game {
                         }
                     }
                     if !self.level.no_teleport {
-                        self.mksobj_at(SCR_TELEPORTATION, xx, yy + dy, true, false);
+                        self.make_object_at(SCR_TELEPORTATION, xx, yy + dy, true, false);
                     }
                     if self.rng.rn2(3) == 0 {
-                        self.mkobj_at(RANDOM_CLASS, xx, yy + dy, true);
+                        self.make_random_object_at(RANDOM_CLASS, xx, yy + dy, true);
                     }
                 }
             }

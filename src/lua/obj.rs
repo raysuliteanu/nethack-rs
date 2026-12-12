@@ -61,22 +61,18 @@ unsafe fn game<'a>(state: *mut ffi::lua_State) -> &'a mut Game {
 }
 
 /// C: nhlobj.c:l_obj_check()
-unsafe fn l_obj_check<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut LuaObject {
+unsafe fn check_obj<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut LuaObject {
     unsafe { &mut *ffi::luaL_checkudata(state, index, OBJ_META.as_ptr()).cast::<LuaObject>() }
 }
 
 /// The object `lo` refers to, if it is live (C `lobj_is_ok()`).
-fn lobj(game: &Game, lo: &LuaObject) -> Option<ObjectId> {
+fn lua_object(game: &Game, lo: &LuaObject) -> Option<ObjectId> {
     game.lua_object_slots[lo.slot].flatten()
 }
 
 /// Pushes a new reference to `obj` (possibly none).
 /// C: nhlobj.c:l_obj_push()
-pub(super) unsafe fn l_obj_push(
-    state: *mut ffi::lua_State,
-    game: &mut Game,
-    obj: Option<ObjectId>,
-) {
+pub(super) unsafe fn push_obj(state: *mut ffi::lua_State, game: &mut Game, obj: Option<ObjectId>) {
     let slot = match game.lua_object_slots.iter().position(Option::is_none) {
         Some(free) => {
             game.lua_object_slots[free] = Some(obj);
@@ -98,11 +94,11 @@ pub(super) unsafe fn l_obj_push(
 }
 
 /// C: nhlobj.c:l_obj_gc()
-unsafe extern "C" fn l_obj_gc(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_gc(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
-        if let Some(obj) = lobj(game, lo) {
+        if let Some(obj) = lua_object(game, lo) {
             let o = game.objects.get_mut(obj);
             if o.lua_reference_count > 0 {
                 o.lua_reference_count -= 1;
@@ -110,9 +106,9 @@ unsafe extern "C" fn l_obj_gc(state: *mut ffi::lua_State) -> c_int {
             if o.lua_reference_count == 0 && o.location == OBJ_FREE {
                 while let Some(content) = game.objects.get(obj).contents {
                     game.obj_extract_self(content);
-                    game.dealloc_obj(content);
+                    game.free_object(content);
                 }
-                game.dealloc_obj(obj);
+                game.free_object(obj);
             }
         }
         game.lua_object_slots[lo.slot] = None;
@@ -121,26 +117,26 @@ unsafe extern "C" fn l_obj_gc(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_getcontents()
-unsafe extern "C" fn l_obj_getcontents(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_contents(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
-        let Some(obj) = lobj(game, lo) else {
+        let Some(obj) = lua_object(game, lo) else {
             return raise_error(state, "l_obj_getcontents: no obj");
         };
         let cobj = game.objects.get(obj).contents;
-        l_obj_push(state, game, cobj);
+        push_obj(state, game, cobj);
     }
     1
 }
 
 /// C: nhlobj.c:l_obj_add_to_container()
-unsafe extern "C" fn l_obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lobox = l_obj_check(state, 1);
-        let lo = l_obj_check(state, 2);
+        let lobox = check_obj(state, 1);
+        let lo = check_obj(state, 2);
         let game = game(state);
-        let (Some(boxobj), Some(obj)) = (lobj(game, lobox), lobj(game, lo)) else {
+        let (Some(boxobj), Some(obj)) = (lua_object(game, lobox), lua_object(game, lo)) else {
             return 0;
         };
         let refs = game.objects.get(obj).lua_reference_count;
@@ -184,7 +180,7 @@ unsafe fn set_char(state: *mut ffi::lua_State, name: &CStr, value: u8) {
 }
 
 /// C: nhlobj.c:l_obj_objects_to_table()
-unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
             return raise_error(state, "l_obj_objects_to_table: Wrong args");
@@ -194,7 +190,7 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
         match ffi::lua_type(state, 1) {
             LUA_TNUMBER => otyp = ffi::luaL_checkinteger(state, 1),
             LUA_TUSERDATA => {
-                let lo = l_obj_check(state, 1);
+                let lo = check_obj(state, 1);
                 if let Some(obj) = game.lua_object_slots[lo.slot].flatten() {
                     otyp = i64::from(game.objects.get(obj).kind);
                 }
@@ -246,12 +242,12 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
 }
 
 /// C: nhlobj.c:l_obj_to_table()
-unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
         ffi::lua_createtable(state, 0, 0);
-        let Some(id) = lobj(game, lo) else {
+        let Some(id) = lua_object(game, lo) else {
             set_int(state, c"NO_OBJ", 1);
             return 1;
         };
@@ -366,7 +362,7 @@ pub(super) unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Op
 
 /// The class whose symbol is `ch`, or `MAXOCLASSES`.
 /// C: drawing.c:def_char_to_objclass()
-pub(crate) fn def_char_to_objclass(ch: i8) -> i8 {
+pub(crate) fn object_class_from_char(ch: i8) -> i8 {
     (1..MAXOCLASSES)
         .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].symbol == ch)
         .unwrap_or(MAXOCLASSES)
@@ -375,7 +371,7 @@ pub(crate) fn def_char_to_objclass(ch: i8) -> i8 {
 /// The object type named `s` (by name, or failing that by its current
 /// description), within class `oclass` (a symbol) if given.
 /// C: sp_lev.c:find_objtype()
-pub(super) unsafe fn find_objtype(
+pub(super) unsafe fn find_object_type(
     state: *mut ffi::lua_State,
     game: &Game,
     s: Option<&str>,
@@ -391,7 +387,7 @@ pub(super) unsafe fn find_objtype(
         ("spellbook of ", SPBOOK_CLASS),
         ("wand of ", WAND_CLASS),
     ];
-    let mut class = def_char_to_objclass(oclass);
+    let mut class = object_class_from_char(oclass);
     if class == MAXOCLASSES {
         class = 0;
     }
@@ -424,7 +420,7 @@ pub(super) unsafe fn find_objtype(
 /// `obj.new({ id = ..., class = ... })`; a name string needs the wish
 /// parser, `readobjnam()`, which is not ported yet.
 /// C: nhlobj.c:l_obj_new_readobjnam()
-unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let argc = ffi::lua_gettop(state);
         let game = game(state);
@@ -434,12 +430,12 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
                     .to_bytes()
                     .to_vec();
             ffi::lua_settop(state, -2);
-            let otmp = match game.readobjnam(Some(&name)) {
+            let otmp = match game.read_object_name(Some(&name)) {
                 Ok(crate::object_names::Wish::Object(otmp)) => Some(otmp),
                 Ok(_) => None,
                 Err(message) => return raise_error(state, message),
             };
-            l_obj_push(state, game, otmp);
+            push_obj(state, game, otmp);
             return 1;
         }
         if argc != 1 || ffi::lua_type(state, 1) != LUA_TTABLE {
@@ -452,18 +448,18 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
             Some([c]) => *c as i8,
             _ => -1,
         };
-        let id = find_objtype(state, game, id_name.as_deref(), oclass);
+        let id = find_object_type(state, game, id_name.as_deref(), oclass);
         let otmp = if id >= FIRST_OBJECT {
-            game.mksobj(id, true, false)
+            game.make_object(id, true, false)
         } else {
-            let mut class = def_char_to_objclass(oclass);
+            let mut class = object_class_from_char(oclass);
             if class >= MAXOCLASSES {
                 class = crate::object_creation::RANDOM_CLASS;
             }
-            game.mkobj(class, false)
+            game.make_random_object(class, false)
         };
         ffi::lua_settop(state, -2);
-        l_obj_push(state, game, Some(otmp));
+        push_obj(state, game, Some(otmp));
     }
     1
 }
@@ -471,7 +467,7 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
 /// Converts coordinates relative to the room whose contents are being made,
 /// or else to the map being placed, to map ones.
 /// C: sp_lev.c:cvt_to_abscoord()
-pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
+pub(crate) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
     match game.level_script.as_ref().and(game.current_room) {
         Some(croom) => {
             let room = game.level.room(croom);
@@ -482,7 +478,7 @@ pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
 }
 
 /// C: nhlobj.c:l_obj_at()
-unsafe extern "C" fn l_obj_at(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_at_location(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
             return raise_error(state, "l_obj_at: Wrong args");
@@ -490,28 +486,28 @@ unsafe extern "C" fn l_obj_at(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         let x = ffi::luaL_checkinteger(state, 1) as i16;
         let y = ffi::luaL_checkinteger(state, 2) as i16;
-        let (x, y) = cvt_to_abscoord(game, x, y);
+        let (x, y) = to_absolute_coord(game, x, y);
         ffi::lua_settop(state, -3);
         let top = game.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
-        l_obj_push(state, game, top);
+        push_obj(state, game, top);
     }
     1
 }
 
 /// C: nhlobj.c:l_obj_placeobj()
-unsafe extern "C" fn l_obj_placeobj(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_place(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let argc = ffi::lua_gettop(state);
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         if argc != 3 {
             return raise_error(state, "l_obj_placeobj: Wrong args");
         }
         let game = game(state);
         let x = ffi::luaL_checkinteger(state, 2) as i16;
         let y = ffi::luaL_checkinteger(state, 3) as i16;
-        let (x, y) = cvt_to_abscoord(game, x, y);
+        let (x, y) = to_absolute_coord(game, x, y);
         ffi::lua_settop(state, -4);
-        if let Some(obj) = lobj(game, lo) {
+        if let Some(obj) = lua_object(game, lo) {
             game.obj_extract_self(obj);
             game.place_object(obj, x, y);
         }
@@ -520,24 +516,24 @@ unsafe extern "C" fn l_obj_placeobj(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_nextobj()
-unsafe extern "C" fn l_obj_nextobj(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_next(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let argc = ffi::lua_gettop(state);
         let game = game(state);
         if argc == 0 {
             let fobj = game.level.floor_objects;
-            l_obj_push(state, game, fobj);
+            push_obj(state, game, fobj);
         } else {
-            let lo = l_obj_check(state, 1);
+            let lo = check_obj(state, 1);
             let use_nexthere = argc == 2 && ffi::lua_toboolean(state, 2) != 0;
-            if let Some(obj) = lobj(game, lo) {
+            if let Some(obj) = lua_object(game, lo) {
                 let o = game.objects.get(obj);
                 let next = if use_nexthere && o.location == OBJ_FLOOR {
                     o.next_here
                 } else {
                     o.next
                 };
-                l_obj_push(state, game, next);
+                push_obj(state, game, next);
             }
         }
     }
@@ -545,34 +541,34 @@ unsafe extern "C" fn l_obj_nextobj(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_container()
-unsafe extern "C" fn l_obj_container(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_container(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
-        let container = lobj(game, lo).and_then(|obj| {
+        let container = lua_object(game, lo).and_then(|obj| {
             let o = game.objects.get(obj);
             (o.location == OBJ_CONTAINED)
                 .then_some(o.container)
                 .flatten()
         });
-        l_obj_push(state, game, container);
+        push_obj(state, game, container);
     }
     1
 }
 
 /// C: nhlobj.c:l_obj_isnull()
-unsafe extern "C" fn l_obj_isnull(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_is_null(state: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
-        ffi::lua_pushboolean(state, c_int::from(lobj(game, lo).is_none()));
+        ffi::lua_pushboolean(state, c_int::from(lua_object(game, lo).is_none()));
     }
     1
 }
 
 /// The timer type named by argument `index`.
 /// C: nhlua.c:nhl_get_timertype()
-unsafe fn timertype(state: *mut ffi::lua_State, index: c_int) -> i16 {
+unsafe fn timer_type(state: *mut ffi::lua_State, index: c_int) -> i16 {
     const NAMES: [&CStr; 9] = [
         c"rot-organic",
         c"rot-corpse",
@@ -605,15 +601,15 @@ fn timer_is_obj(t: i16) -> bool {
 }
 
 /// C: nhlobj.c:l_obj_timer_has()
-unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_timer_has(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
             return raise_error(state, "l_obj_timer_has: Wrong args");
         }
-        let lo = l_obj_check(state, 1);
-        let t = timertype(state, 2);
+        let lo = check_obj(state, 1);
+        let t = timer_type(state, 2);
         let game = game(state);
-        let has = match lobj(game, lo) {
+        let has = match lua_object(game, lo) {
             Some(obj) if timer_is_obj(t) => {
                 game.peek_timer(t, crate::timer::TimerArg::Object(obj)) != 0
             }
@@ -625,15 +621,15 @@ unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_timer_peek()
-unsafe extern "C" fn l_obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
             return raise_error(state, "l_obj_timer_peek: Wrong args");
         }
-        let lo = l_obj_check(state, 1);
-        let t = timertype(state, 2);
+        let lo = check_obj(state, 1);
+        let t = timer_type(state, 2);
         let game = game(state);
-        let when = match lobj(game, lo) {
+        let when = match lua_object(game, lo) {
             Some(obj) if timer_is_obj(t) => game.peek_timer(t, crate::timer::TimerArg::Object(obj)),
             _ => 0,
         };
@@ -643,21 +639,21 @@ unsafe extern "C" fn l_obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_timer_stop()
-unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let argc = ffi::lua_gettop(state);
-        let lo = l_obj_check(state, 1);
+        let lo = check_obj(state, 1);
         let game = game(state);
         match argc {
             1 => {
-                if let Some(obj) = lobj(game, lo) {
+                if let Some(obj) = lua_object(game, lo) {
                     game.obj_stop_timers(obj);
                 }
                 0
             }
             2 => {
-                let t = timertype(state, 2);
-                let left = match lobj(game, lo) {
+                let t = timer_type(state, 2);
+                let left = match lua_object(game, lo) {
                     Some(obj) if timer_is_obj(t) => {
                         game.stop_timer(t, crate::timer::TimerArg::Object(obj))
                     }
@@ -672,16 +668,16 @@ unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlobj.c:l_obj_timer_start()
-unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 3 {
             return raise_error(state, "l_obj_timer_start: Wrong args");
         }
-        let lo = l_obj_check(state, 1);
-        let t = timertype(state, 2);
+        let lo = check_obj(state, 1);
+        let t = timer_type(state, 2);
         let when = ffi::luaL_checkinteger(state, 3);
         let game = game(state);
-        if let Some(obj) = lobj(game, lo)
+        if let Some(obj) = lua_object(game, lo)
             && timer_is_obj(t)
             && when > 0
         {
@@ -697,31 +693,31 @@ unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
 
 /// `o:bury()` needs `bury_an_obj()` (`dig.c`), not ported yet.
 /// C: nhlobj.c:l_obj_bury()
-unsafe extern "C" fn l_obj_bury(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
     unsafe { raise_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }
 }
 
 /// Registers the global `obj` table and the `obj` userdata metatable.
 /// C passes no upvalue; the port passes the game.
 /// C: nhlobj.c:l_obj_register()
-pub(super) unsafe fn l_obj_register(state: *mut ffi::lua_State, game: *mut super::GameCell) {
+pub(super) unsafe fn register_obj(state: *mut ffi::lua_State, game: *mut super::GameCell) {
     type F = unsafe extern "C" fn(*mut ffi::lua_State) -> c_int;
     let methods: [(&CStr, F); 15] = [
-        (c"new", l_obj_new_readobjnam),
-        (c"isnull", l_obj_isnull),
-        (c"at", l_obj_at),
-        (c"next", l_obj_nextobj),
-        (c"totable", l_obj_to_table),
-        (c"class", l_obj_objects_to_table),
-        (c"placeobj", l_obj_placeobj),
-        (c"container", l_obj_container),
-        (c"contents", l_obj_getcontents),
-        (c"addcontent", l_obj_add_to_container),
-        (c"has_timer", l_obj_timer_has),
-        (c"peek_timer", l_obj_timer_peek),
-        (c"stop_timer", l_obj_timer_stop),
-        (c"start_timer", l_obj_timer_start),
-        (c"bury", l_obj_bury),
+        (c"new", obj_new_from_name),
+        (c"isnull", obj_is_null),
+        (c"at", obj_at_location),
+        (c"next", obj_next),
+        (c"totable", obj_to_table),
+        (c"class", obj_objects_to_table),
+        (c"placeobj", obj_place),
+        (c"container", obj_container),
+        (c"contents", obj_contents),
+        (c"addcontent", obj_add_to_container),
+        (c"has_timer", obj_timer_has),
+        (c"peek_timer", obj_timer_peek),
+        (c"stop_timer", obj_timer_stop),
+        (c"start_timer", obj_timer_start),
+        (c"bury", obj_bury),
     ];
     let mut regs: Vec<ffi::luaL_Reg> = methods
         .iter()
@@ -737,7 +733,7 @@ pub(super) unsafe fn l_obj_register(state: *mut ffi::lua_State, game: *mut super
     let meta = [
         ffi::luaL_Reg {
             name: c"__gc".as_ptr(),
-            func: Some(l_obj_gc as F),
+            func: Some(obj_gc as F),
         },
         ffi::luaL_Reg {
             name: std::ptr::null(),

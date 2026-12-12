@@ -2,7 +2,7 @@
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
-use crate::object_names::plur;
+use crate::object_names::plural_suffix;
 use crate::tables::ids::*;
 use crate::window::{WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE};
@@ -199,7 +199,7 @@ impl Game {
             } else {
                 "if skill slots become available"
             };
-            let s = plur(eventually as i64);
+            let s = plural_suffix(eventually as i64);
             self.add_menu_str(
                 win,
                 &format!("(Skill{s} flagged by \"*\" may be enhanced {when}.)"),
@@ -207,7 +207,7 @@ impl Game {
             legend += 1;
         }
         if maxxed > 0 {
-            let s = plur(maxxed as i64);
+            let s = plural_suffix(maxxed as i64);
             self.add_menu_str(
                 win,
                 &format!("(Skill{s} flagged by \"#\" cannot be enhanced any further.)"),
@@ -239,7 +239,7 @@ impl Game {
     /// The hero's strength's bonus to damage.
     /// C: weapon.c:dbon()
     pub fn dbon(&self) -> i32 {
-        if self.upolyd() {
+        if self.hero_polymorphed() {
             return 0;
         }
         // C STR18(x) is 18 + x.

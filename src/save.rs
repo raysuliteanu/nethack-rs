@@ -29,13 +29,13 @@ impl Game {
             })
             .collect();
         for mon in self.monsters.monster_chain(self.level.monsters) {
-            for obj in self.objects.nobj_chain(self.monsters.get(mon).inventory) {
+            for obj in self.objects.object_chain(self.monsters.get(mon).inventory) {
                 self.free_obj_tree(obj);
             }
             self.monsters.remove(mon);
         }
         for head in [self.level.floor_objects, self.level.buried_objects] {
-            for obj in self.objects.nobj_chain(head) {
+            for obj in self.objects.object_chain(head) {
                 self.free_obj_tree(obj);
             }
         }
@@ -46,7 +46,7 @@ impl Game {
 
     /// Frees object `obj` and its contents.
     fn free_obj_tree(&mut self, obj: ObjectId) {
-        for content in self.objects.nobj_chain(self.objects.get(obj).contents) {
+        for content in self.objects.object_chain(self.objects.get(obj).contents) {
             self.free_obj_tree(content);
         }
         self.objects.remove(obj);
@@ -127,7 +127,7 @@ impl Game {
         }
 
         let mut kept: Vec<ObjectId> = Vec::new();
-        for obj in self.objects.nobj_chain(self.migrating_objects) {
+        for obj in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(obj);
             if endgame(self, o.x, o.y) {
                 kept.push(obj);
@@ -251,7 +251,7 @@ impl Game {
         );
         self.level.traps.reverse();
         // C: find_lev_obj() places the floor objects again in list order.
-        let objs = self.objects.nobj_chain(self.level.floor_objects);
+        let objs = self.objects.object_chain(self.level.floor_objects);
         self.level.objects_at.iter_mut().for_each(|o| *o = None);
         self.level.floor_objects = None;
         for &o in objs.iter().rev() {

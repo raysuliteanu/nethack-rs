@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // the C oracle's, one window per level.
     game.rng.start_trace();
     // C's startup before newgame(): the status line must exist for bot().
-    game.init_nhwindows();
+    game.init_windows();
     game.init_sound_display_windows();
     game.new_game(data_dir, false, seed)?;
     let first = LevelAddress {

@@ -192,7 +192,7 @@ impl Game {
                 WEAK => {
                     let role = self.role.species;
                     if self.hallucination() {
-                        self.pline(if !incr {
+                        self.print_message(if !incr {
                             "You still have the munchies."
                         } else {
                             "The munchies are interfering with your motor capabilities."
@@ -205,7 +205,7 @@ impl Game {
                         } else {
                             "Elf"
                         };
-                        self.pline(&format!("{who} needs food, badly!"));
+                        self.print_message(&format!("{who} needs food, badly!"));
                     } else {
                         let what = if !incr {
                             "are still"
@@ -226,7 +226,7 @@ impl Game {
             self.hero.hunger_state = newhs;
             self.display_state.update_status = true;
             self.bot();
-            let hp = if self.upolyd() {
+            let hp = if self.hero_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -394,12 +394,12 @@ impl Game {
         let o = self.objects.get(food);
         let mut the_pfx = the_pfx;
         let name = if o.kind == CORPSE {
-            let pname = self.monster_types[o.corpse_species as usize].type_is_pname();
+            let pname = self.monster_types[o.corpse_species as usize].type_is_proper_name();
             let flags = CXN_SINGULAR | if the_pfx { CXN_PFX_THE } else { 0 };
             the_pfx &= !pname;
-            self.corpse_xname(food, None, flags)
+            self.corpse_name(food, None, flags)
         } else {
-            self.singular(food, Game::xname)
+            self.singular(food, Game::object_name)
         };
         if the_pfx { self.the(&name) } else { name }
     }
@@ -413,7 +413,7 @@ impl Game {
                 return;
             }
         } else if self.role.species == PM_KNIGHT && self.hero.alignment.kind == 1 {
-            self.adjalign(-1);
+            self.adjust_alignment(-1);
             self.you_feel("like a glutton!");
         }
         self.exercise(A_CON, false);
@@ -467,9 +467,9 @@ impl Game {
         let quan = self.objects.get(obj).quantity;
         if quan > 1 {
             if self.carried(obj) {
-                obj = self.splitobj(obj, 1);
+                obj = self.split_object(obj, 1);
             } else {
-                self.splitobj(obj, quan - 1);
+                self.split_object(obj, quan - 1);
             }
         }
         if self.objects.get(obj).nutrition_left == 0 {
@@ -478,7 +478,7 @@ impl Game {
             self.objects.get_mut(obj).nutrition_left = nut;
         }
         if self.carried(obj) {
-            if self.inv_cnt(false) > 52 {
+            if self.inventory_count(false) > 52 {
                 self.remove_from_inventory(obj);
                 self.dropz(obj, false);
             } else {
@@ -513,7 +513,7 @@ impl Game {
     pub fn obj_here(&self, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.objects
-            .nexthere_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+            .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             .contains(&obj)
     }
 
@@ -550,7 +550,7 @@ impl Game {
         self.update_hunger_state(false);
         if let Some(msg) = self.loop_state.can_move_message.take() {
             if message {
-                self.pline(&msg);
+                self.print_message(&msg);
             }
         } else if message {
             let name = self.food_name(piece, true);
@@ -590,7 +590,7 @@ impl Game {
         self.hero.conduct.unvegetarian += 1;
         if self.role.species == PM_MONK {
             self.you_feel("guilty.");
-            self.adjalign(-1);
+            self.adjust_alignment(-1);
         }
     }
 
@@ -819,7 +819,7 @@ impl Game {
                         let n = self.rng.rn1(100, 50);
                         self.set_itimeout(INVIS, i64::from(n));
                         if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
-                            self.self_invis_message();
+                            self.self_invisibility_message();
                         }
                     } else {
                         if self.hero.properties[INVIS].intrinsic & INTRINSIC == 0 {
@@ -832,7 +832,7 @@ impl Game {
                 }
                 let times = if mnum == PM_BAT { 1 } else { 2 };
                 for _ in 0..times {
-                    let n = self.itimeout_of(STUNNED) + 30;
+                    let n = self.intrinsic_timeout_of(STUNNED) + 30;
                     self.make_stunned(n, false);
                 }
             }
@@ -853,10 +853,10 @@ impl Game {
                 }
             }
             PM_LIZARD => {
-                if self.itimeout_of(STUNNED) > 2 {
+                if self.intrinsic_timeout_of(STUNNED) > 2 {
                     self.make_stunned(2, false);
                 }
-                if self.itimeout_of(CONFUSION) > 2 {
+                if self.intrinsic_timeout_of(CONFUSION) > 2 {
                     self.make_confused(2, false);
                 }
                 check_intrinsics = true;
@@ -884,12 +884,12 @@ impl Game {
                     if i32::from(self.hero.attributes.values[A_INT]) < self.attribute_maximum(A_INT)
                     {
                         if self.rng.rn2(2) == 0 {
-                            self.pline("Yum!  That was real brain food!");
+                            self.print_message("Yum!  That was real brain food!");
                             self.adjust_attribute(A_INT, 1, 0);
                             check_intrinsics = false;
                         }
                     } else {
-                        self.pline("For some reason, that tasted bland.");
+                        self.print_message("For some reason, that tasted bland.");
                     }
                 }
             }
@@ -898,11 +898,12 @@ impl Game {
             return;
         }
         let pd = &self.monster_types[mnum as usize];
-        let trippy = pd.dmgtype(AD_STUN) || pd.dmgtype(AD_HALU) || mnum == PM_VIOLET_FUNGUS;
-        let magical = pd.attacktype(AT_MAGC) || mnum == PM_NEWT;
+        let trippy =
+            pd.has_damage_type(AD_STUN) || pd.has_damage_type(AD_HALU) || mnum == PM_VIOLET_FUNGUS;
+        let magical = pd.has_attack_type(AT_MAGC) || mnum == PM_NEWT;
         if trippy {
-            self.pline("Oh wow!  Great stuff!");
-            let n = self.itimeout_of(HALLUC) + 200;
+            self.print_message("Oh wow!  Great stuff!");
+            let n = self.intrinsic_timeout_of(HALLUC) + 200;
             self.make_hallucinated(n, false, 0);
         }
         if magical {
@@ -962,18 +963,18 @@ impl Game {
             self.use_up_tin(tin);
             return;
         }
-        self.pline(mesg);
+        self.print_message(mesg);
         let hallu = self.hallucination();
         if r == SPINACH_TIN {
             if cursed {
                 let color = if self.blind() {
                     String::new()
                 } else {
-                    format!(" {}", self.hcolor(Some("green")))
+                    format!(" {}", self.hallucination_color(Some("green")))
                 };
-                self.pline(&format!("It contains some decaying{color} substance."));
+                self.print_message(&format!("It contains some decaying{color} substance."));
             } else {
-                self.pline("It contains spinach.");
+                self.print_message("It contains spinach.");
                 self.observe_object(tin);
                 self.objects.get_mut(tin).known = true;
             }
@@ -995,7 +996,7 @@ impl Game {
                 } else {
                     "Bluto"
                 };
-                self.pline(&format!("This makes you feel like {who}!"));
+                self.print_message(&format!("This makes you feel like {who}!"));
             }
             self.gain_strength(Some(tin), 0, false);
             let nut = if blessed {
@@ -1016,9 +1017,9 @@ impl Game {
                 } else {
                     "dehydrated water"
                 };
-                self.pline(&format!("It's full of {what}."));
+                self.print_message(&format!("It's full of {what}."));
             } else {
-                self.pline("It turns out to be empty.");
+                self.print_message("It turns out to be empty.");
             }
             self.observe_object(tin);
             self.objects.get_mut(tin).known = true;
@@ -1031,16 +1032,16 @@ impl Game {
         let what = if chicken && (hallu || self.has_property(STONE_RES)) {
             "chicken".to_owned()
         } else if hallu {
-            let name = self.rndmonnam();
+            let name = self.random_monster_name();
             plural(&name)
-        } else if crate::object_names::the_unique_pm(&self.monster_types[mnum as usize]) {
+        } else if crate::object_names::the_unique_monster(&self.monster_types[mnum as usize]) {
             self.the(name)
-        } else if self.monster_types[mnum as usize].type_is_pname() {
+        } else if self.monster_types[mnum as usize].type_is_proper_name() {
             name.to_owned()
         } else {
             plural(name)
         };
-        self.pline(&format!("It smells like {what}."));
+        self.print_message(&format!("It smells like {what}."));
         if self.y_n("Eat it?") == b'n' {
             if self.flags.verbose {
                 self.you("discard the open tin.");
@@ -1081,12 +1082,12 @@ impl Game {
             self.less_hungry(nut);
         }
         if greasy {
-            let already = self.itimeout_of(GLIB);
+            let already = self.intrinsic_timeout_of(GLIB);
             let n = self.rng.rn1(11, 5);
             self.make_glib(already + i64::from(n));
             let what = self.fingers_or_gloves(true);
             let very = if already != 0 { "even more" } else { "very" };
-            self.pline(&format!(
+            self.print_message(&format!(
                 "Eating {how} food made your {what} {very} slippery."
             ));
         }
@@ -1123,7 +1124,7 @@ impl Game {
     /// Starts opening tin `obj`.
     /// C: eat.c:start_tin()
     fn start_tin(&mut self, obj: ObjectId) {
-        if self.monster_types[self.hero.current_species as usize].cantwield() {
+        if self.monster_types[self.hero.current_species as usize].cant_wield() {
             self.you("cannot handle the tin properly to open it.");
             return;
         }
@@ -1138,7 +1139,7 @@ impl Game {
             if tmp == 0 {
                 mesg = Some("The tin opens like magic!");
             } else {
-                self.pline_the("tin seems easy to open.");
+                self.print_message_the("tin seems easy to open.");
             }
             tmp
         } else {
@@ -1165,23 +1166,23 @@ impl Game {
             };
             match (tmp, opener) {
                 (Some(tmp), Some((w, ..))) => {
-                    let name = self.yobjnam(w, None);
-                    self.pline(&format!("Using {name} you try to open the tin."));
+                    let name = self.your_object_with_verb(w, None);
+                    self.print_message(&format!("Using {name} you try to open the tin."));
                     tmp
                 }
                 _ => {
-                    self.pline("It is not so easy to open this tin.");
+                    self.print_message("It is not so easy to open this tin.");
                     if self.glib() {
                         let what = self.fingers_or_gloves(false);
-                        self.pline_the(&format!("tin slips from your {what}."));
+                        self.print_message_the(&format!("tin slips from your {what}."));
                         let mut obj = obj;
                         if self.objects.get(obj).quantity > 1 {
-                            obj = self.splitobj(obj, 1);
+                            obj = self.split_object(obj, 1);
                         }
                         if self.carried(obj) {
                             self.dropx(obj);
                         } else {
-                            self.stackobj(obj);
+                            self.stack_object(obj);
                         }
                         return;
                     }
@@ -1220,7 +1221,7 @@ impl Game {
             "Awful"
         };
         let what = self.food_word(obj);
-        self.pline(&format!("Blecch!  {how} {what}!"));
+        self.print_message(&format!("Blecch!  {how} {what}!"));
         if self.rng.rn2(4) == 0 {
             self.you_feel(if self.hallucination() {
                 "rather trippy."
@@ -1230,8 +1231,8 @@ impl Game {
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.d(2, 4));
             self.make_confused(n, false);
         } else if self.rng.rn2(4) == 0 && !self.blind() {
-            self.pline("Everything suddenly goes dark.");
-            let n = self.itimeout_of(BLINDED) + i64::from(self.rng.d(2, 10));
+            self.print_message("Everything suddenly goes dark.");
+            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.d(2, 10));
             self.make_blinded(n, false);
             if !self.blind() {
                 self.your("vision quickly clears.");
@@ -1246,7 +1247,7 @@ impl Game {
             } else {
                 format!("you slap against the {}", self.surface(x, y))
             };
-            self.pline_the(&format!("world spins and {how}."));
+            self.print_message_the(&format!("world spins and {how}."));
             self.incr_itimeout(DEAF, i64::from(duration));
             self.display_state.update_status = true;
             self.set_multi_turn(-duration);
@@ -1291,7 +1292,7 @@ impl Game {
         let (otyp, gem, dknown) = (o.kind, o.class == GEM_CLASS, o.description_known);
         let material = self.object_types.types[otyp as usize].material;
         if gem && material == GLASS && dknown {
-            self.makeknown(otyp);
+            self.make_known(otyp);
         }
         FOODWORDS[material as usize]
     }
@@ -1351,17 +1352,17 @@ impl Game {
                 "meat"
             };
             let you = if cannibal { ", you cannibal" } else { "" };
-            self.pline(&format!("Ulch - that {what} was tainted{you}!"));
+            self.print_message(&format!("Ulch - that {what} was tainted{you}!"));
             if sick_res {
-                self.pline("It doesn't seem at all sickening, though...");
+                self.print_message("It doesn't seem at all sickening, though...");
             } else {
                 let mut time = i64::from(self.rng.rn1(10, 10));
                 if sick != 0 && time > sick {
                     time = (sick - 1).max(1);
                 }
-                let name = self.corpse_xname(obj, Some("rotted"), CXN_NORMAL);
+                let name = self.corpse_name(obj, Some("rotted"), CXN_NORMAL);
                 self.make_sick(time, Some(&name), true, SICK_VOMITABLE);
-                self.pline("(It must have died too long ago to be safe to eat.)");
+                self.print_message("(It must have died too long ago to be safe to eat.)");
             }
             self.use_up_food(obj);
             return 2;
@@ -1369,10 +1370,10 @@ impl Game {
             told = true;
             self.you("have a very bad case of stomach acid.");
             let n = self.rng.rnd(15);
-            self.losehp(n, if glob { "acidic glob" } else { "acidic corpse" });
+            self.lose_hit_points(n, if glob { "acidic glob" } else { "acidic corpse" });
         } else if poisonous && self.rng.rn2(5) != 0 {
             told = true;
-            self.pline("Ecch - that must have been poisonous!");
+            self.print_message("Ecch - that must have been poisonous!");
             if self.has_property(POISON_RES) {
                 self.you("seem unaffected by the poison.");
             } else {
@@ -1393,7 +1394,7 @@ impl Game {
             let very = if sick != 0 { "very " } else { "" };
             self.you_feel(&format!("{very}sick."));
             let n = self.rng.rnd(8);
-            self.losehp(n, if glob { "rotted glob" } else { "cadaver" });
+            self.lose_hit_points(n, if glob { "rotted glob" } else { "cadaver" });
         }
         let weight = if glob {
             self.objects.get(obj).weight
@@ -1414,7 +1415,7 @@ impl Game {
             }
             if nutrition == 0 {
                 if retcode == 0 {
-                    self.pline_the("corpse rots away completely.");
+                    self.print_message_the("corpse rots away completely.");
                 }
                 self.use_up_food(obj);
                 retcode = 2;
@@ -1425,7 +1426,7 @@ impl Game {
         } else if (mnum == i32::from(PM_COCKATRICE) || mnum == i32::from(PM_CHICKATRICE))
             && (self.has_property(STONE_RES) || self.hallucination())
         {
-            self.pline("This tastes just like chicken!");
+            self.print_message("This tastes just like chicken!");
         } else if !told {
             self.taste_corpse(obj, rotted);
         }
@@ -1448,7 +1449,10 @@ impl Game {
         let (carn, herb) = (you.carnivorous(), you.herbivorous());
         let pd = &self.monster_types[mnum];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
-        let (pname, unique) = (pd.type_is_pname(), crate::object_names::the_unique_pm(pd));
+        let (pname, unique) = (
+            pd.type_is_proper_name(),
+            crate::object_names::the_unique_monster(pd),
+        );
         let yummy = if vegan { !carn && herb } else { carn && !herb };
         let palatable = (if vegetarian { herb } else { carn })
             && self.rng.rn2(10) != 0
@@ -1487,7 +1491,7 @@ impl Game {
             &name
         };
         let end = if yummy || !palatable { '!' } else { '.' };
-        self.pline(&format!("{this}{name} {verb} {how}{end}"));
+        self.print_message(&format!("{this}{name} {verb} {how}{end}"));
     }
 
     /// `rnd(a)` and `rnd(b)`, both arguments of one C call, in the order
@@ -1569,8 +1573,8 @@ impl Game {
                 );
                 // C stale_egg()
                 if self.moves - age > 2 * 200 {
-                    self.pline("Ugh.  Rotten egg.");
-                    let n = self.itimeout_of(VOMITING) + i64::from(self.rng.d(10, 4));
+                    self.print_message("Ugh.  Rotten egg.");
+                    let n = self.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.d(10, 4));
                     self.make_vomiting(n, true);
                 } else {
                     self.food_feedback(obj);
@@ -1578,24 +1582,24 @@ impl Game {
             }
             FOOD_RATION => {
                 if self.hero.nutrition <= 200 {
-                    self.pline(if hallu {
+                    self.print_message(if hallu {
                         "Oh wow, like, superior, man!"
                     } else {
                         "This food really hits the spot!"
                     });
                 } else if self.hero.nutrition < 700 {
-                    self.pline("This satiates your stomach!");
+                    self.print_message("This satiates your stomach!");
                 }
             }
             TRIPE_RATION => {
                 if race == PM_ORC {
-                    self.pline(if hallu {
+                    self.print_message(if hallu {
                         "Tastes great!  Less filling!"
                     } else {
                         "Mmm, tripe... not bad!"
                     });
                 } else {
-                    self.pline("Yak - dog food!");
+                    self.print_message("Yak - dog food!");
                     self.more_experienced(1, 0);
                     self.check_new_experience_level();
                     if self.rng.rn2(2) != 0 && !self.cannibal_allowed() {
@@ -1604,21 +1608,21 @@ impl Game {
                     }
                 }
             }
-            LEMBAS_WAFER if race == PM_ORC => self.pline("!#?&* elf kibble!"),
-            LEMBAS_WAFER if race == PM_ELF => self.pline("A little goes a long way."),
+            LEMBAS_WAFER if race == PM_ORC => self.print_message("!#?&* elf kibble!"),
+            LEMBAS_WAFER if race == PM_ELF => self.print_message("A little goes a long way."),
             LEMBAS_WAFER | MEATBALL | MEAT_STICK | ENORMOUS_MEATBALL | MEAT_RING => {
                 self.food_feedback(obj);
             }
             // C: garlic scares monsters near (Phase 8).
             SLIME_MOLD if !cursed && i32::from(spe) == self.action_context.current_fruit => {
-                let name = self.singular(obj, Game::xname);
+                let name = self.singular(obj, Game::object_name);
                 let how = if hallu { "primo" } else { "yummy" };
-                self.pline(&format!("My, this is a {how} {name}!"));
+                self.print_message(&format!("My, this is a {how} {name}!"));
             }
             APPLE if cursed && !self.has_property(SLEEP_RES) => {}
             // Only a Mac's C prints this.
             APPLE if cfg!(target_os = "macos") => {
-                self.pline("Delicious!  Must be a Macintosh!");
+                self.print_message("Delicious!  Must be a Macintosh!");
             }
             APPLE | PEAR => {
                 if hallu {
@@ -1630,9 +1634,9 @@ impl Game {
                     } else {
                         "Yo' mama"
                     };
-                    self.pline(&format!("{what} -- core dumped."));
+                    self.print_message(&format!("{what} -- core dumped."));
                 } else {
-                    self.pline("Core dumped.");
+                    self.print_message("Core dumped.");
                 }
             }
             _ => self.food_feedback(obj),
@@ -1653,8 +1657,8 @@ impl Game {
         } else {
             "delicious!"
         };
-        let name = self.singular(obj, Game::xname);
-        self.pline(&format!("This {name} is {how}"));
+        let name = self.singular(obj, Game::object_name);
+        self.print_message(&format!("This {name} is {how}"));
     }
 
     /// What food `obj`, not a corpse, does when it is all eaten.
@@ -1671,7 +1675,7 @@ impl Game {
                 self.make_blinded(n, true);
             }
             FORTUNE_COOKIE => {
-                let truth = self.bcsign(obj);
+                let truth = self.blessing_sign(obj);
                 self.read_fortune_cookie(truth);
                 if !self.blind() {
                     self.hero.conduct.literate += 1;
@@ -1737,17 +1741,17 @@ impl Game {
         if self.hero.hunger_state == FAINTED {
             return;
         }
-        self.pline(FORTUNE);
+        self.print_message(FORTUNE);
         if self.blind() {
-            self.pline("What a pity that you cannot read it!");
+            self.print_message("What a pity that you cannot read it!");
             return;
         }
         let line = {
             // C works out the rumor before it says anything.
-            self.getrumor(truth, false)
+            self.get_rumor(truth, false)
         };
-        self.pline("It reads:");
-        self.pline(&line);
+        self.print_message("It reads:");
+        self.print_message(&line);
     }
 
     /// The hero falls asleep for `-how_long` turns.
@@ -1796,7 +1800,10 @@ impl Game {
     /// Sets the hero's most hit points.
     /// C: attrib.c:setuhpmax()
     pub fn set_max_hit_points(&mut self, newmax: i32) {
-        assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
+        assert!(
+            !self.hero_polymorphed(),
+            "a form's hit points are Phase 9.3"
+        );
         if newmax != self.hero.max_hit_points {
             self.hero.max_hit_points = newmax;
             self.hero.peak_hit_points = self.hero.peak_hit_points.max(newmax);
@@ -1849,7 +1856,7 @@ impl Game {
             dmg += self.rng.rn1(4, 3);
         }
         if dmg != 0 {
-            self.losehp(dmg, killer);
+            self.lose_hit_points(dmg, killer);
             if self.hero.max_hit_points > uhpmin {
                 self.set_max_hit_points((self.hero.max_hit_points - dmg).max(uhpmin));
             }
@@ -1863,7 +1870,7 @@ impl Game {
     /// C: attrib.c:poison_strdmg()
     pub fn poison_strength_damage(&mut self, strloss: i32, dmg: i32, killer: &str) {
         self.lose_strength(strloss, killer);
-        self.losehp(dmg, killer);
+        self.lose_hit_points(dmg, killer);
     }
 
     /// Something the hero opened, `item`, explodes.
@@ -1872,15 +1879,15 @@ impl Game {
         let lvl = self.level_difficulty();
         let dmg = self.rng.rnd(5 + if lvl < 5 { lvl } else { 2 + lvl / 2 });
         let the = self.the_upper(item);
-        self.pline(&format!("KABOOM!!  {the} was booby-trapped!"));
+        self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
         // C: wake_nearby() (Phase 8)
         let dmg = self.maybe_half_physical_damage(dmg);
-        self.losehp(dmg, "explosion");
+        self.lose_hit_points(dmg, "explosion");
         self.exercise(A_STR, false);
         if bodypart {
             self.exercise(A_CON, false);
         }
-        let n = self.itimeout_of(STUNNED) + i64::from(dmg);
+        let n = self.intrinsic_timeout_of(STUNNED) + i64::from(dmg);
         self.make_stunned(n, true);
     }
 
@@ -1902,7 +1909,7 @@ impl Game {
         let (otyp, mnum, quan) = (o.kind, o.corpse_species, o.quantity);
         let (cursed, blessed, orotten) = (o.cursed, o.blessed, o.erosion != 0);
         let material = self.object_types.types[otyp as usize].material;
-        let smell = self.tobjnam(obj, Some("smell"));
+        let smell = self.the_object_with_verb(obj, Some("smell"));
         let it = if quan == 1 { "it" } else { "they" };
         let cadaver = otyp == CORPSE;
         let pd = (mnum >= 0).then(|| &self.monster_types[mnum as usize]);
@@ -1964,7 +1971,7 @@ impl Game {
     /// C: eat.c:doeat()
     pub fn eat_command(&mut self) -> i32 {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
-            self.pline("If you can't breathe air, how can you consume solids?");
+            self.print_message("If you can't breathe air, how can you consume solids?");
             return ECMD_OK;
         }
         let Some(obj) = self.floor_food("eat") else {
@@ -2116,7 +2123,7 @@ impl Game {
             } else {
                 "begin eating"
             };
-            let name = self.doname(obj);
+            let name = self.full_object_name(obj);
             self.you(&format!("{verb} {name}."));
         }
         true
@@ -2137,8 +2144,8 @@ impl Game {
                     .fit_name(
                         obj,
                         "Really wield ?".len(),
-                        Game::doname,
-                        Game::thesimpleoname,
+                        Game::full_object_name,
+                        Game::the_simple_object_name,
                     )
                     .unwrap_or_else(|| "that".to_owned());
                 if self.ynq(&format!("Really wield {name}?")) != b'y' {
@@ -2229,7 +2236,7 @@ impl Game {
             if !v.eating || !v.full_warning {
                 let eating = v.eating;
                 let ask = v.can_choke && v.required_time - v.used_time > 1;
-                self.pline("You're having a hard time getting all of it down.");
+                self.print_message("You're having a hard time getting all of it down.");
                 self.loop_state.can_move_message = Some("You're finally finished.".to_owned());
                 if !eating {
                     self.multi_turn = -2;
@@ -2266,7 +2273,7 @@ impl Game {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             for obj in self
                 .objects
-                .nexthere_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+                .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             {
                 let ok = if tin {
                     tinnable(self, obj)
@@ -2281,11 +2288,16 @@ impl Game {
                     !(self.blind() && self.objects.get(obj).kind == CORPSE),
                     "feeling for a cockatrice corpse is Phase 10.6"
                 );
-                let are = self.otense(obj, "are");
+                let are = self.object_tense(obj, "are");
                 let it = if one { "it" } else { "one" };
                 let rest = format!("There {are}  here; {verb} {it}?").len();
                 let name = self
-                    .fit_name(obj, rest, Game::doname, Game::ansimpleoname)
+                    .fit_name(
+                        obj,
+                        rest,
+                        Game::full_object_name,
+                        Game::a_simple_object_name,
+                    )
                     .unwrap_or_else(|| if one { "something" } else { "things" }.to_owned());
                 let query = format!("There {are} {name} here; {verb} {it}?");
                 match self.yn_function(&query, "ynq", b'n', true) {
@@ -2311,7 +2323,7 @@ impl Game {
     /// The hero vomits.
     /// C: eat.c:vomit()
     pub fn vomit(&mut self) {
-        if self.monster_types[self.hero.current_species as usize].cantvomit() {
+        if self.monster_types[self.hero.current_species as usize].cant_vomit() {
             self.your("jaw gapes convulsively.");
         } else {
             if self.hero.properties[SICK].intrinsic != 0

@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }));
 
     // C's Unix startup before newgame(), as far as it is ported.
-    game.init_nhwindows();
+    game.init_windows();
     game.init_sound_display_windows();
     // C: role.c:player_selection(), through the window port; the oracle's
     // options settle every choice.

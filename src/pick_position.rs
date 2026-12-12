@@ -151,34 +151,34 @@ pub struct PositionPickerState {
 }
 
 /// C's `is_cmap_*()` tests (`sym.h`).
-fn is_cmap_room(c: u32) -> bool {
+fn is_map_symbol_room(c: u32) -> bool {
     (S_room..=S_darkroom).contains(&c)
 }
-fn is_cmap_furniture(c: u32) -> bool {
+fn is_map_symbol_furniture(c: u32) -> bool {
     (S_upstair..=S_fountain).contains(&c)
 }
-fn is_cmap_wall(c: u32) -> bool {
+fn is_map_symbol_wall(c: u32) -> bool {
     c <= S_trwall
 }
-fn is_cmap_corr(c: u32) -> bool {
+fn is_map_symbol_corridor(c: u32) -> bool {
     (S_corr..=S_litcorr).contains(&c)
 }
-fn is_cmap_water(c: u32) -> bool {
+fn is_map_symbol_water(c: u32) -> bool {
     c == S_pool || c == S_water
 }
-fn is_cmap_lava(c: u32) -> bool {
+fn is_map_symbol_lava(c: u32) -> bool {
     c == S_lava || c == S_lavawall
 }
-fn is_cmap_door(c: u32) -> bool {
+fn is_map_symbol_door(c: u32) -> bool {
     (S_vodoor..=S_hcdoor).contains(&c)
 }
-fn is_cmap_drawbridge(c: u32) -> bool {
+fn is_map_symbol_drawbridge(c: u32) -> bool {
     (S_vodbridge..=S_hcdbridge).contains(&c)
 }
-fn is_cmap_trap(c: u32) -> bool {
+fn is_map_symbol_trap(c: u32) -> bool {
     (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&c)
 }
-fn is_cmap_engraving(c: u32) -> bool {
+fn is_map_symbol_engraving(c: u32) -> bool {
     c == S_engroom || c == S_engrcorr
 }
 
@@ -220,7 +220,7 @@ fn truncate_to_map(cx: &mut i16, cy: &mut i16, dx: i16, dy: i16) {
 /// How far and which way (`dx`, `dy`) is: "here", a compass direction,
 /// or "3n,5e" (full words with `fulldir`).
 /// C: getpos.c:dxdy_to_dist_descr()
-pub fn dxdy_to_dist_descr(dx: i16, dy: i16, fulldir: bool) -> String {
+pub fn distance_description(dx: i16, dy: i16, fulldir: bool) -> String {
     if dx == 0 && dy == 0 {
         return "here".to_owned();
     }
@@ -265,7 +265,7 @@ impl Game {
                     self.core_call(crate::lua::core_state::NHCORE_GETPOS_TIP);
                 }
                 TIP_ENHANCE => {
-                    self.pline("(Tip: use the #enhance command to advance them.)");
+                    self.print_message("(Tip: use the #enhance command to advance them.)");
                 }
                 _ => panic!("tip {tip} is not ported yet"),
             }
@@ -277,7 +277,7 @@ impl Game {
     /// Sets the caller's way to mark valid spots and its test of them,
     /// redrawing the spots whose marking changes.
     /// C: getpos.c:getpos_sethilite()
-    pub fn getpos_sethilite(
+    pub fn set_position_highlight(
         &mut self,
         hilitef: Option<HighlightValidPositions>,
         getvalidf: Option<ValidPositionTest>,
@@ -297,10 +297,10 @@ impl Game {
         if !same {
             self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
-        let mut sel = self.getpos_getvalids_selection(old_getvalid);
+        let mut sel = self.valid_positions_selection(old_getvalid);
         self.position_picker.highlight_valid_positions = hilitef;
         self.position_picker.valid_position_test = getvalidf;
-        sel.extend(self.getpos_getvalids_selection(getvalidf));
+        sel.extend(self.valid_positions_selection(getvalidf));
         // C HI_ZAP for the background, else NO_COLOR.
         self.position_picker.map_frame_color =
             (self.position_picker.highlight_state == HighlightState::Background).then_some(12);
@@ -316,7 +316,7 @@ impl Game {
 
     /// The spots `validf` accepts.
     /// C: getpos.c:getpos_getvalids_selection()
-    fn getpos_getvalids_selection(&self, validf: Option<ValidPositionTest>) -> Vec<Coord> {
+    fn valid_positions_selection(&self, validf: Option<ValidPositionTest>) -> Vec<Coord> {
         let Some(f) = validf else {
             return Vec::new();
         };
@@ -334,7 +334,7 @@ impl Game {
     /// Steps the marking of valid spots: none, the goodpos symbol, and
     /// (with `bgcolors`) a background color.
     /// C: getpos.c:getpos_toggle_hilite_state()
-    fn getpos_toggle_hilite_state(&mut self) {
+    fn toggle_position_highlight(&mut self) {
         let f = self
             .position_picker
             .highlight_valid_positions
@@ -353,7 +353,7 @@ impl Game {
             self.position_picker.highlight_valid_positions,
             self.position_picker.valid_position_test,
         );
-        self.getpos_sethilite(h, v);
+        self.set_position_highlight(h, v);
         if self.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, true);
         }
@@ -361,7 +361,7 @@ impl Game {
 
     /// Whether the caller accepts (`x`, `y`).
     /// C: getpos.c:mapxy_valid()
-    pub fn mapxy_valid(&self, x: i16, y: i16) -> bool {
+    pub fn map_position_valid(&self, x: i16, y: i16) -> bool {
         self.position_picker
             .valid_position_test
             .is_some_and(|f| f(self, x, y))
@@ -369,7 +369,7 @@ impl Game {
 
     /// One help line for a pair of jump keys.
     /// C: getpos.c:getpos_help_keyxhelp()
-    fn getpos_help_keyxhelp(&mut self, tmpwin: WindowId, k1: u8, k2: u8, gloc: usize) {
+    fn position_key_help(&mut self, tmpwin: WindowId, k1: u8, k2: u8, gloc: usize) {
         let mut move_cursor_to = "move the cursor to ";
         let mut filtertxt = GLOC_FILTERTXT[self.instance_flags.getloc_filter as usize].to_owned();
         if gloc == GLOC_EXPLORE {
@@ -395,7 +395,7 @@ impl Game {
 
     /// The `?` help in getpos.
     /// C: getpos.c:getpos_help()
-    fn getpos_help(&mut self, force: bool, goal: &str) {
+    fn position_help(&mut self, force: bool, goal: &str) {
         const FASTMOVEMODE: [&str; 2] = ["8 units at a time", "skipping same glyphs"];
         const TER_MAP: u32 = 0x02;
         const TER_OBJ: u32 = 0x04;
@@ -437,19 +437,19 @@ impl Game {
         put(self, &s);
         let tm = self.instance_flags.terrainmode;
         if tm == 0 || tm & TER_MON != 0 {
-            self.getpos_help_keyxhelp(tmpwin, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
+            self.position_key_help(tmpwin, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
         }
         // C compares the goal pointer with what_is_a_location.
         let doing_what_is = goal == crate::look::WHAT_IS_A_LOCATION;
         let not_mons = goal != "a monster";
         if not_mons {
             if tm == 0 || tm & TER_OBJ != 0 {
-                self.getpos_help_keyxhelp(tmpwin, keys::OBJ_NEXT, keys::OBJ_PREV, GLOC_OBJS);
+                self.position_key_help(tmpwin, keys::OBJ_NEXT, keys::OBJ_PREV, GLOC_OBJS);
             }
             if tm == 0 || tm & TER_MAP != 0 {
-                self.getpos_help_keyxhelp(tmpwin, keys::DOOR_NEXT, keys::DOOR_PREV, GLOC_DOOR);
-                self.getpos_help_keyxhelp(tmpwin, keys::UNEX_NEXT, keys::UNEX_PREV, GLOC_EXPLORE);
-                self.getpos_help_keyxhelp(
+                self.position_key_help(tmpwin, keys::DOOR_NEXT, keys::DOOR_PREV, GLOC_DOOR);
+                self.position_key_help(tmpwin, keys::UNEX_NEXT, keys::UNEX_PREV, GLOC_EXPLORE);
+                self.position_key_help(
                     tmpwin,
                     keys::INTERESTING_NEXT,
                     keys::INTERESTING_PREV,
@@ -554,20 +554,20 @@ impl Game {
     /// The kind of terrain glyph `glyph` shows, for the area filter:
     /// floor, wall, corridor, water, lava, or 0.
     /// C: getpos.c:gloc_filter_classify_glyph()
-    fn gloc_filter_classify_glyph(glyph: i32) -> i32 {
+    fn location_filter_classify_glyph(glyph: i32) -> i32 {
         if !glyph_is_map_symbol(glyph) {
             return 0;
         }
         let c = glyph_map_symbol(glyph);
-        if is_cmap_room(c) || is_cmap_furniture(c) {
+        if is_map_symbol_room(c) || is_map_symbol_furniture(c) {
             1
-        } else if is_cmap_wall(c) || c == S_tree {
+        } else if is_map_symbol_wall(c) || c == S_tree {
             2
-        } else if is_cmap_corr(c) {
+        } else if is_map_symbol_corridor(c) {
             3
-        } else if is_cmap_water(c) {
+        } else if is_map_symbol_water(c) {
             4
-        } else if is_cmap_lava(c) {
+        } else if is_map_symbol_lava(c) {
             5
         } else {
             0
@@ -580,7 +580,7 @@ impl Game {
     /// C: getpos.c:gloc_filter_floodfill()
     /// C: getpos.c:gloc_filter_floodfill_matcharea()
     /// C: getpos.c:gloc_filter_done()
-    fn gloc_filter_init(&self) -> Option<Vec<Vec<bool>>> {
+    fn init_location_filter(&self) -> Option<Vec<Vec<bool>>> {
         if self.instance_flags.getloc_filter != GFILTER_AREA {
             return None;
         }
@@ -606,8 +606,8 @@ impl Game {
                 }
                 let glyph = self.back_to_glyph(x, y);
                 glyph == match_glyph
-                    || Self::gloc_filter_classify_glyph(glyph)
-                        == Self::gloc_filter_classify_glyph(match_glyph)
+                    || Self::location_filter_classify_glyph(glyph)
+                        == Self::location_filter_classify_glyph(match_glyph)
             };
             // C: sp_lev.c:selection_floodfill() without diagonals; the
             // set it marks does not depend on the order it visits spots.
@@ -638,7 +638,7 @@ impl Game {
     /// Whether (`x`, `y`) is a spot of kind `gloc` for the jump keys,
     /// within the filter in effect (`area` for the area filter).
     /// C: getpos.c:gather_locs_interesting()
-    fn gather_locs_interesting(
+    fn location_is_interesting(
         &self,
         x: i16,
         y: i16,
@@ -681,39 +681,39 @@ impl Game {
             }
             GLOC_DOOR => {
                 glyph_is_map_symbol(glyph)
-                    && (is_cmap_door(sym) || is_cmap_drawbridge(sym) || sym == S_ndoor)
+                    && (is_map_symbol_door(sym) || is_map_symbol_drawbridge(sym) || sym == S_ndoor)
             }
             GLOC_EXPLORE => {
                 // C also tests glyph_is_nothing() on the symbol, which is
                 // never true.
                 glyph_is_map_symbol(glyph)
-                    && (is_cmap_door(sym)
-                        || is_cmap_drawbridge(sym)
+                    && (is_map_symbol_door(sym)
+                        || is_map_symbol_drawbridge(sym)
                         || sym == S_ndoor
-                        || is_cmap_room(sym)
-                        || is_cmap_corr(sym))
+                        || is_map_symbol_room(sym)
+                        || is_map_symbol_corridor(sym))
                     && (unexplored(x + 1, y)
                         || unexplored(x - 1, y)
                         || unexplored(x, y + 1)
                         || unexplored(x, y - 1))
             }
             GLOC_VALID if self.position_picker.valid_position_test.is_some() => {
-                self.mapxy_valid(x, y)
+                self.map_position_valid(x, y)
             }
             GLOC_VALID | GLOC_INTERESTING => {
-                self.gather_locs_interesting(x, y, GLOC_DOOR, area)
+                self.location_is_interesting(x, y, GLOC_DOOR, area)
                     || !((glyph_is_map_symbol(glyph)
-                        && (is_cmap_wall(sym)
+                        && (is_map_symbol_wall(sym)
                             || sym == S_tree
                             || sym == S_bars
                             || sym == S_ice
                             || sym == S_air
                             || sym == S_cloud
-                            || is_cmap_lava(sym)
-                            || is_cmap_water(sym)
+                            || is_map_symbol_lava(sym)
+                            || is_map_symbol_water(sym)
                             || sym == S_ndoor
-                            || is_cmap_room(sym)
-                            || is_cmap_corr(sym)))
+                            || is_map_symbol_room(sym)
+                            || is_map_symbol_corridor(sym)))
                         || glyph == GLYPH_NOTHING_OFF
                         || glyph == crate::display::GLYPH_UNEXPLORED)
                     || self.known_vibrating_square_at(x, y)
@@ -729,12 +729,12 @@ impl Game {
     /// The hero's spot and the spots of kind `gloc`, nearest first.
     /// C: getpos.c:gather_locs()
     /// C: getpos.c:cmp_coord_distu()
-    fn gather_locs(&self, gloc: usize) -> Vec<Coord> {
-        let area = self.gloc_filter_init();
+    fn gather_locations(&self, gloc: usize) -> Vec<Coord> {
+        let area = self.init_location_filter();
         let mut out = Vec::new();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                if self.u_at(x, y) || self.gather_locs_interesting(x, y, gloc, area.as_ref()) {
+                if self.u_at(x, y) || self.location_is_interesting(x, y, gloc, area.as_ref()) {
                     out.push(Coord { x, y });
                 }
             }
@@ -747,13 +747,13 @@ impl Game {
 
     /// (`x`, `y`) as the `whatis_coord` option `cmode` describes it.
     /// C: getpos.c:coord_desc()
-    pub fn coord_desc(&self, x: i16, y: i16, cmode: u8) -> String {
+    pub fn coordinate_description(&self, x: i16, y: i16, cmode: u8) -> String {
         match cmode {
             GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
                 let (dx, dy) = (x - self.hero.position.x, y - self.hero.position.y);
                 format!(
                     "({})",
-                    dxdy_to_dist_descr(dx, dy, cmode == GPCOORDS_COMFULL)
+                    distance_description(dx, dy, cmode == GPCOORDS_COMFULL)
                 )
             }
             GPCOORDS_MAP => format!("<{x},{y}>"),
@@ -768,13 +768,14 @@ impl Game {
         let cc = Coord { x: cx, y: cy };
         let (found, _out, firstmatch) = self.do_screen_description(cc, true, 0);
         if found != 0 {
-            let tmpbuf = self.coord_desc(cx, cy, self.instance_flags.getpos_coords as u8);
+            let tmpbuf =
+                self.coordinate_description(cx, cy, self.instance_flags.getpos_coords as u8);
             let invalid = self.instance_flags.autodescribe
                 && self.position_picker.valid_position_test.is_some()
-                && !self.mapxy_valid(cx, cy);
+                && !self.map_position_valid(cx, cy);
             let no_path =
                 self.instance_flags.getloc_travelmode && !self.is_valid_travel_point(cx, cy);
-            self.custompline(
+            self.custom_message(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
                     "{firstmatch}{}{tmpbuf}{}{}",
@@ -791,8 +792,8 @@ impl Game {
 
     /// A menu of the spots of kind `gloc` to jump to.
     /// C: getpos.c:getpos_menu()
-    fn getpos_menu(&mut self, gloc: usize) -> Option<Coord> {
-        let garr = self.gather_locs(gloc);
+    fn position_menu(&mut self, gloc: usize) -> Option<Coord> {
+        let garr = self.gather_locations(gloc);
         if garr.len() < 2 {
             let verb = if self.instance_flags.getloc_filter == GFILTER_VIEW {
                 "see"
@@ -808,7 +809,8 @@ impl Game {
         for c in &garr[1..] {
             let (found, _out, firstmatch) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let tmpbuf = self.coord_desc(c.x, c.y, self.instance_flags.getpos_coords as u8);
+                let tmpbuf =
+                    self.coordinate_description(c.x, c.y, self.instance_flags.getpos_coords as u8);
                 let full = format!(
                     "{firstmatch}{}{tmpbuf}",
                     if tmpbuf.is_empty() { "" } else { " " }
@@ -846,7 +848,7 @@ impl Game {
     /// `^R` in getpos: redraws the map, keeping the marking of valid
     /// spots.
     /// C: getpos.c:getpos_refresh()
-    fn getpos_refresh(&mut self) {
+    fn position_refresh(&mut self) {
         if let Some(f) = self.position_picker.highlight_valid_positions
             && self.position_picker.highlight_state == HighlightState::GoodposSymbol
         {
@@ -861,14 +863,14 @@ impl Game {
                 self.position_picker.highlight_valid_positions,
                 self.position_picker.valid_position_test,
             );
-            self.getpos_sethilite(h, v);
+            self.set_position_highlight(h, v);
         }
     }
 
     /// Moves the cursor to the next spot (right then down, wrapping)
     /// showing map symbol `c`, or says there is none. `None` if `c` is no
     /// map symbol.
-    fn getpos_find_symbol(
+    fn find_symbol_position(
         &mut self,
         c: u8,
         cx: &mut i16,
@@ -878,18 +880,19 @@ impl Game {
         let mut matching = [0u8; MAXPCHARS as usize];
         let mut k = 0u8;
         for sidx in 0..MAXPCHARS {
-            if is_cmap_wall(sidx)
-                || is_cmap_room(sidx)
-                || is_cmap_corr(sidx)
-                || is_cmap_door(sidx)
+            if is_map_symbol_wall(sidx)
+                || is_map_symbol_room(sidx)
+                || is_map_symbol_corridor(sidx)
+                || is_map_symbol_door(sidx)
                 || sidx == S_ndoor
             {
                 continue;
             }
             if c == DEFSYMS[sidx as usize].symbol
                 || c == self.symbols.shown_symbols[sidx as usize]
-                || (c == b'^' && is_cmap_trap(sidx))
-                || (c == self.symbols.shown_symbols[S_engroom as usize] && is_cmap_engraving(sidx))
+                || (c == b'^' && is_map_symbol_trap(sidx))
+                || (c == self.symbols.shown_symbols[S_engroom as usize]
+                    && is_map_symbol_engraving(sidx))
             {
                 k += 1;
                 matching[sidx as usize] = k;
@@ -932,7 +935,7 @@ impl Game {
                 }
             }
         }
-        self.pline(&format!("Can't find dungeon feature '{}'.", c as char));
+        self.print_message(&format!("Can't find dungeon feature '{}'.", c as char));
         *msg_given = true;
         Some(false)
     }
@@ -942,7 +945,7 @@ impl Game {
     /// insists on a pick. Returns how it was picked (C `LOOK_*`), or -1
     /// if the player escaped.
     /// C: getpos.c:getpos()
-    pub fn getpos(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
+    pub fn get_position(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.loop_state.repeating_command
             && let Some(queued) = self.pop_queued_command()
@@ -987,7 +990,7 @@ impl Game {
         let mut show_goal_msg = self.handle_tip(TIP_GETPOS);
         let goal = goal.unwrap_or("desired location");
         if self.flags.verbose {
-            self.pline(&format!(
+            self.print_message(&format!(
                 "(For instructions type a '{}')",
                 visible_control(keys::HELP)
             ));
@@ -1009,7 +1012,7 @@ impl Game {
             .command_by_function(command_function("rush"));
         loop {
             if show_goal_msg {
-                self.pline(&format!("Move cursor to {goal}:"));
+                self.print_message(&format!("Move cursor to {goal}:"));
                 self.window.curs(win_map, cx, cy);
                 self.flush_screen(false);
                 show_goal_msg = false;
@@ -1064,20 +1067,20 @@ impl Game {
             } else if c == keys::HELP || c == 0x12 {
                 // '?' or ^R (C redraw_cmd()); both redraw.
                 if c == keys::HELP {
-                    self.getpos_help(force, goal);
+                    self.position_help(force, goal);
                 }
-                self.getpos_refresh();
+                self.position_refresh();
                 self.window.curs(win_map, cx, cy);
                 show_goal_msg = true;
             } else if c == keys::SHOWVALID {
                 if self.position_picker.highlight_valid_positions.is_some() {
-                    self.getpos_toggle_hilite_state();
+                    self.toggle_position_highlight();
                     self.window.curs(win_map, cx, cy);
                 }
                 show_goal_msg = true;
             } else if c == keys::AUTODESC {
                 self.instance_flags.autodescribe = !self.instance_flags.autodescribe;
-                self.pline(&format!(
+                self.print_message(&format!(
                     "Automatic description {}is {}.",
                     if self.flags.verbose {
                         "of features under cursor "
@@ -1104,14 +1107,14 @@ impl Game {
                     (self.instance_flags.getloc_filter + 1) % NUM_GFILTER;
                 garr = Default::default();
                 gidx = [0; NUM_GLOCS];
-                self.pline(&format!(
+                self.print_message(&format!(
                     "{}.",
                     VIEW_FILTERS[self.instance_flags.getloc_filter as usize]
                 ));
                 msg_given = true;
             } else if c == keys::MENU {
                 self.instance_flags.getloc_usemenu = !self.instance_flags.getloc_usemenu;
-                self.pline(&format!(
+                self.print_message(&format!(
                     "{} a menu to show possible targets{}.",
                     if self.instance_flags.getloc_usemenu {
                         "Using"
@@ -1131,7 +1134,7 @@ impl Game {
                 cy = self.hero.position.y;
             } else if c == keys::MOVESKIP {
                 self.instance_flags.getloc_moveskip = !self.instance_flags.getloc_moveskip;
-                self.pline(&format!(
+                self.print_message(&format!(
                     "{}kipping over similar terrain when fastmoving the cursor.",
                     if self.instance_flags.getloc_moveskip {
                         "S"
@@ -1143,13 +1146,13 @@ impl Game {
             } else if let Some(gtmp) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
                 let gloc = gtmp >> 1;
                 if self.instance_flags.getloc_usemenu {
-                    if let Some(tmpcrd) = self.getpos_menu(gloc) {
+                    if let Some(tmpcrd) = self.position_menu(gloc) {
                         cx = tmpcrd.x;
                         cy = tmpcrd.y;
                     }
                 } else {
                     if garr[gloc].is_none() {
-                        garr[gloc] = Some(self.gather_locs(gloc));
+                        garr[gloc] = Some(self.gather_locations(gloc));
                         gidx[gloc] = 0;
                     }
                     let arr = garr[gloc].as_ref().expect("gathered");
@@ -1167,7 +1170,7 @@ impl Game {
             } else {
                 let mut moved_on = false;
                 if !QUITCHARS.contains(&c) {
-                    match self.getpos_find_symbol(c, &mut cx, &mut cy, &mut msg_given) {
+                    match self.find_symbol_position(c, &mut cx, &mut cy, &mut msg_given) {
                         Some(_) => moved_on = true,
                         None => {
                             let note = if !force {
@@ -1187,7 +1190,7 @@ impl Game {
                                     visible_control(keys::PICK)
                                 )
                             };
-                            self.pline(&format!(
+                            self.print_message(&format!(
                                 "Unknown direction: '{}' ({note}).",
                                 visible_control(c)
                             ));
@@ -1196,7 +1199,7 @@ impl Game {
                     }
                 }
                 if !moved_on && !force {
-                    self.pline("Done.");
+                    self.print_message("Done.");
                     msg_given = false;
                     cx = -1;
                     cy = 0;
@@ -1219,7 +1222,7 @@ impl Game {
         ccp.y = cy;
         self.position_picker.x = 0;
         self.position_picker.y = 0;
-        self.getpos_sethilite(None, None);
+        self.set_position_highlight(None, None);
         self.hero.dx = udx;
         self.hero.dy = udy;
         self.hero.dz = udz;
@@ -1243,9 +1246,9 @@ mod tests {
 
     #[test]
     fn distances_are_described_like_c() {
-        assert_eq!(dxdy_to_dist_descr(0, 0, false), "here");
-        assert_eq!(dxdy_to_dist_descr(-1, -1, true), "northwest");
-        assert_eq!(dxdy_to_dist_descr(3, -5, false), "5n,3e");
-        assert_eq!(dxdy_to_dist_descr(-2, 7, true), "7south,2west");
+        assert_eq!(distance_description(0, 0, false), "here");
+        assert_eq!(distance_description(-1, -1, true), "northwest");
+        assert_eq!(distance_description(3, -5, false), "5n,3e");
+        assert_eq!(distance_description(-2, 7, true), "7south,2west");
     }
 }

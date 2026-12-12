@@ -291,7 +291,7 @@ impl Game {
         };
         if idx == self.message_state.saved_message_index {
             let s = format!("{query} {}", key2txt(res));
-            self.dumplogmsg(&s);
+            self.dumplog_message(&s);
         }
         if !resp.is_empty() && res != 0 && !resp.as_bytes().contains(&res) {
             let altres = if def != 0 { def } else { 0x1b };
@@ -308,7 +308,7 @@ impl Game {
     /// The window ports' `message_menu` fallback: shows `mesg`.
     /// C: windows.c:genl_message_menu()
     pub fn genl_message_menu(&mut self, _let: u8, _how: i32, mesg: &str) -> u8 {
-        self.pline(mesg);
+        self.print_message(mesg);
         0
     }
 
@@ -317,7 +317,7 @@ impl Game {
     /// C: windows.c:genl_putmsghistory()
     pub fn genl_putmsghistory(&mut self, msg: &str, is_restoring: bool) {
         if !is_restoring {
-            self.pline(msg);
+            self.print_message(msg);
         }
     }
 

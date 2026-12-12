@@ -86,7 +86,7 @@ impl Game {
                 if odoor_diag {
                     self.you("hit the door frame!");
                 }
-                self.pline("Ouch!");
+                self.print_message("Ouch!");
             } else if ltyp == Terrain::IronBars {
                 why = Some("crashing into iron bars");
                 self.you("crash into some iron bars.  Ouch!");
@@ -99,8 +99,8 @@ impl Game {
             } else if squeezing {
                 const WT_TOOMUCH_DIAGONAL: i32 = 600;
                 let too_much = self.inventory.is_some()
-                    && self.inv_weight() + self.weight_cap() > WT_TOOMUCH_DIAGONAL;
-                if too_much || self.monster_types[you as usize].bigmonst() {
+                    && self.inventory_weight() + self.weight_cap() > WT_TOOMUCH_DIAGONAL;
+                if too_much || self.monster_types[you as usize].is_big() {
                     why = Some("wedging into a narrow crevice");
                     let all = if too_much {
                         "and all your belongings "
@@ -113,7 +113,7 @@ impl Game {
             if let Some(why) = why {
                 let dmg = self.rng.rnd(2 + *range);
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.losehp(dmg, why);
+                self.lose_hit_points(dmg, why);
                 self.wake_nearto(x, y);
                 return false;
             }
@@ -143,10 +143,10 @@ impl Game {
             );
             if !stopping_short {
                 let what = an(if self.is_moat(x, y) { "moat" } else { "pool" });
-                self.norep(&format!("You move over {what}."));
+                self.message_no_repeat(&format!("You move over {what}."));
             }
         } else if self.is_lava(x, y) && !stopping_short {
-            self.norep("You move over some lava.");
+            self.message_no_repeat("You move over some lava.");
         }
         if let Some(t) = self.t_at(at).filter(|_| !stopping_short) {
             let ttyp = self.level.traps[t].kind;

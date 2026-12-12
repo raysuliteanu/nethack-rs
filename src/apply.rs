@@ -13,7 +13,7 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::look::{glyph_is_statue, glyph_to_obj};
-use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plur, vtense};
+use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::tables::ids::*;
 use crate::throw::walk_path;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
@@ -236,7 +236,7 @@ impl Game {
             return false;
         }
         match msg {
-            Some(msg) => self.pline(msg),
+            Some(msg) => self.print_message(msg),
             None => self.you_cant("do that while carrying so much stuff."),
         }
         true
@@ -245,7 +245,7 @@ impl Game {
     /// The `a` command.
     /// C: apply.c:doapply()
     pub fn apply_command(&mut self) -> i32 {
-        if self.monster_types[self.hero.current_species as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
             return ECMD_OK;
         }
@@ -320,10 +320,10 @@ impl Game {
                     self.use_magic_whistle(obj);
                     if self.rng.rn2(49) == 0 {
                         if !self.blind() {
-                            let glows = self.yobjnam2(obj, Some("glow"));
-                            let color = self.hcolor(Some("brown"));
-                            self.pline(&format!("{glows} {color}."));
-                            self.set_bknown(obj, true);
+                            let glows = self.your_object_with_verb_capitalized(obj, Some("glow"));
+                            let color = self.hallucination_color(Some("brown"));
+                            self.print_message(&format!("{glows} {color}."));
+                            self.set_buc_known(obj, true);
                         }
                         self.unbless(obj);
                     }
@@ -378,7 +378,7 @@ impl Game {
             }
             FLINT | LUCKSTONE | LOADSTONE | TOUCHSTONE => self.use_stone(obj),
             BANANA if self.hallucination() => {
-                self.pline("It rings! ... But no-one answers.");
+                self.print_message("It rings! ... But no-one answers.");
                 ECMD_TIME
             }
             _ => {
@@ -392,7 +392,7 @@ impl Game {
                     P_POLEARMS | P_LANCE => self.use_pole(obj),
                     P_PICK_AXE | P_AXE => panic!("digging is Phase 9.1"),
                     _ => {
-                        self.pline("Sorry, I don't know how to use that.");
+                        self.print_message("Sorry, I don't know how to use that.");
                         ECMD_FAIL
                     }
                 }
@@ -415,14 +415,14 @@ impl Game {
             if let Some(lamp) = lamp {
                 self.your(&format!("{lamp} is now off."));
             } else {
-                let name = self.yname(obj);
+                let name = self.your_object_name(obj);
                 self.you(&format!("snuff out {name}."));
             }
             self.end_burn(obj, true);
             return;
         }
         if self.underwater() {
-            self.pline(if candle {
+            self.print_message(if candle {
                 "Sorry, fire and water don't mix."
             } else {
                 "This is not a diving lamp."
@@ -432,28 +432,28 @@ impl Game {
         if (!candle && o.age == 0) || (otyp == MAGIC_LAMP && o.special == 0) {
             if otyp == BRASS_LANTERN {
                 if self.blind() {
-                    self.pline("Nothing seems to happen.");
+                    self.print_message("Nothing seems to happen.");
                 } else {
                     self.your("lantern is out of power.");
                 }
             } else {
-                let name = self.xname(obj);
-                self.pline(&format!("This {name} has no oil."));
+                let name = self.object_name(obj);
+                self.print_message(&format!("This {name} has no oil."));
             }
             return;
         }
         if o.cursed && self.rng.rn2(2) == 0 {
             if otyp != BRASS_LANTERN && lamp.is_some() && self.rng.rn2(3) == 0 {
                 let what = self.fingers_or_gloves(true);
-                self.pline_the(&format!("lamp spills and covers your {what} with oil."));
-                let n = self.itimeout_of(GLIB) + i64::from(self.rng.d(2, 10));
+                self.print_message_the(&format!("lamp spills and covers your {what} with oil."));
+                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.d(2, 10));
                 self.make_glib(n);
             } else if self.blind() {
-                self.pline("Nothing seems to happen.");
+                self.print_message("Nothing seems to happen.");
             } else {
-                let flickers = self.tobjnam(obj, Some("flicker"));
-                let dies = self.otense(obj, "die");
-                self.pline(&format!("{flickers} for a moment, then {dies}."));
+                let flickers = self.the_object_with_verb(obj, Some("flicker"));
+                let dies = self.object_tense(obj, "die");
+                self.print_message(&format!("{flickers} for a moment, then {dies}."));
             }
             return;
         }
@@ -465,12 +465,12 @@ impl Game {
         match lamp {
             Some(lamp) => self.your(&format!("{lamp} is now on.")),
             None => {
-                let name = self.yname2(obj);
+                let name = self.your_object_name_capitalized(obj);
                 let whose = String::from_utf8_lossy(&s_suffix(name.as_bytes())).into_owned();
-                let flames = plur(self.objects.get(obj).quantity);
-                let burn = self.otense(obj, "burn");
+                let flames = plural_suffix(self.objects.get(obj).quantity);
+                let burn = self.object_tense(obj, "burn");
                 let end = if self.blind() { "." } else { " brightly!" };
-                self.pline(&format!("{whose} flame{flames} {burn}{end}"));
+                self.print_message(&format!("{whose} flame{flames} {burn}{end}"));
             }
         }
         self.begin_burn(obj, false);
@@ -513,25 +513,30 @@ impl Game {
             return ECMD_OK;
         }
         if self.current_attribute(A_STR) < if fragile { 5 } else { 10 } {
-            let name = self.yname(obj);
+            let name = self.your_object_name(obj);
             self.you(&format!("don't have the strength to break {name}!"));
             return ECMD_OK;
         }
         const ASK: &str = "Are you really sure you want to break ";
         let name = self
-            .fit_name(obj, ASK.len() + 1, Game::yname, Game::ysimple_name)
+            .fit_name(
+                obj,
+                ASK.len() + 1,
+                Game::your_object_name,
+                Game::your_simple_name,
+            )
             .unwrap_or_else(|| "the wand".to_owned());
         if !self.paranoid_query(&format!("{ASK}{name}?")) {
             return ECMD_OK;
         }
-        let name = self.yname(obj);
+        let name = self.your_object_name(obj);
         let head = self.body_part(HEAD);
         let how = if fragile { "snap" } else { "break" };
-        self.pline(&format!(
+        self.print_message(&format!(
             "Raising {name} high above your {head}, you {how} it in two!"
         ));
         self.remove_from_inventory(obj);
-        self.setnotworn(Some(obj));
+        self.set_not_worn(Some(obj));
         if self.zappable(obj) {
             // Put the charge it used back.
             let o = self.objects.get_mut(obj);
@@ -555,7 +560,7 @@ impl Game {
                 "wands exploding (explode()) is Phase 9.2"
             );
         }
-        self.pline("But nothing else happens...");
+        self.print_message("But nothing else happens...");
         self.delobj(obj);
         self.set_multi_turn(0);
         ECMD_TIME
@@ -567,7 +572,7 @@ impl Game {
             self.you("don't want to get the pages even more soggy, do you?");
             return ECMD_OK;
         }
-        let name = self.thesimpleoname(obj);
+        let name = self.the_simple_object_name(obj);
         self.you(&format!("flip through the pages of {name}."));
         let o = self.objects.get(obj);
         let (otyp, studied) = (o.kind, o.use_count);
@@ -582,19 +587,19 @@ impl Game {
             } else {
                 "rough and dry"
             };
-            self.pline(&format!("The pages feel {how}."));
+            self.print_message(&format!("The pages feel {how}."));
         } else if otyp == SPE_BLANK_PAPER {
             let how = if hallu {
                 "doesn't have much of a plot"
             } else {
                 "has nothing written in it"
             };
-            self.pline(&format!("This spellbook {how}."));
-            self.makeknown(otyp);
+            self.print_message(&format!("This spellbook {how}."));
+            self.make_known(otyp);
         } else if hallu {
             self.you("enjoy the animated initials.");
         } else if otyp == SPE_NOVEL {
-            self.pline("This looks like it might be interesting to read.");
+            self.print_message("This looks like it might be interesting to read.");
         } else {
             const FADENESS: [&str; 5] = [
                 "fresh",
@@ -610,29 +615,29 @@ impl Game {
             } else {
                 ""
             };
-            self.pline(&format!("The{magical} ink in this spellbook is {fade}."));
+            self.print_message(&format!("The{magical} ink in this spellbook is {fade}."));
         }
         ECMD_TIME
     }
 
     /// C: apply.c:flip_coin()
     fn flip_coin(&mut self, obj: ObjectId) -> i32 {
-        let name = an(&self.singular(obj, Game::xname));
+        let name = an(&self.singular(obj, Game::object_name));
         self.you(&format!("flip {name}."));
         let dex = i32::from(self.current_attribute(A_DEX));
         let lose = if self.underwater() {
-            self.pline("It tumbles away.");
+            self.print_message("It tumbles away.");
             true
         } else if self.glib() || self.fumbling() || (dex < 10 && self.rng.rn2(dex) == 0) {
             let what = self.fingers_or_gloves(false);
-            self.pline(&format!("It slips between your {what}."));
+            self.print_message(&format!("It slips between your {what}."));
             true
         } else {
             false
         };
         if lose {
             let coin = if self.objects.get(obj).quantity > 1 {
-                self.splitobj(obj, 1)
+                self.split_object(obj, 1)
             } else {
                 obj
             };
@@ -643,14 +648,14 @@ impl Game {
             } else {
                 "The coin miraculously lands on its edge!"
             };
-            self.pline(msg);
+            self.print_message(msg);
         } else {
             let side = if self.rng.rn2(2) != 0 {
                 "heads"
             } else {
                 "tails"
             };
-            self.pline(&format!("It comes up {side}."));
+            self.print_message(&format!("It comes up {side}."));
         }
         ECMD_TIME
     }
@@ -660,12 +665,16 @@ impl Game {
         let was_blind = self.blind();
         let was_creamed = self.hero.creamed != 0;
         let several = self.objects.get(obj).quantity > 1;
-        let obj = if several { self.splitobj(obj, 1) } else { obj };
+        let obj = if several {
+            self.split_object(obj, 1)
+        } else {
+            obj
+        };
         let face = self.body_part(FACE);
         if self.hallucination() {
             self.you("give yourself a facial.");
         } else {
-            let name = self.xname(obj);
+            let name = self.object_name(obj);
             let name = self.the(&name);
             let what = if several {
                 format!("one of {}", plural(&name))
@@ -678,16 +687,16 @@ impl Game {
         if self.hero.properties[BLINDED].extrinsic == 0 {
             let inc = self.rng.rnd(25);
             self.hero.creamed += inc as u32;
-            let n = self.itimeout_of(BLINDED) + i64::from(inc);
+            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(inc);
             self.make_blinded(n, false);
             if !self.blind() || was_blind {
                 let more = if was_creamed { "more " } else { "" };
-                self.pline(&format!("There's {more}sticky goop all over your {face}."));
+                self.print_message(&format!("There's {more}sticky goop all over your {face}."));
             } else {
                 self.you_cant(&format!("see through all the sticky goop on your {face}."));
             }
         }
-        self.setnotworn(Some(obj));
+        self.set_not_worn(Some(obj));
         self.obj_extract_self(obj);
         self.delobj(obj);
         ECMD_OK
@@ -698,29 +707,33 @@ impl Game {
     /// C: timeout.c:kill_egg()
     fn use_royal_jelly(&mut self, obj: ObjectId) -> i32 {
         let split = self.objects.get(obj).quantity > 1;
-        let obj = if split { self.splitobj(obj, 1) } else { obj };
+        let obj = if split {
+            self.split_object(obj, 1)
+        } else {
+            obj
+        };
         // So that it is not offered to rub on itself.
         self.remove_from_inventory(obj);
         let egg = match self.get_object("rub the royal jelly on", jelly_ok, false, true) {
             Some(Chosen::Object(o)) => o,
             _ => {
                 if split {
-                    self.unsplitobj(obj);
+                    self.unsplit_object(obj);
                     self.update_inventory();
                 } else {
                     self.objects.get_mut(obj).no_merge = true;
-                    let obj = self.addinv(obj);
+                    let obj = self.add_to_inventory(obj);
                     self.objects.get_mut(obj).no_merge = false;
                 }
                 return ECMD_CANCEL;
             }
         };
-        let name = self.yname(egg);
+        let name = self.your_object_name(egg);
         self.you(&format!("smear royal jelly all over {name}."));
         let jelly = self.objects.get(obj);
         let (cursed, blessed) = (jelly.cursed, jelly.blessed);
         if self.objects.get(egg).kind != EGG {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
         } else {
             let o = self.objects.get_mut(egg);
             let (oldnm, was_timed) = (o.corpse_species, o.timer_count != 0);
@@ -745,19 +758,19 @@ impl Game {
                 (o.timer_count != 0 && !was_timed) || o.special == 2 || changed
             };
             if quivers {
-                let name = self.xname(egg);
-                let quiver = self.otense(egg, "quiver");
+                let name = self.object_name(egg);
+                let quiver = self.object_tense(egg, "quiver");
                 let how = if cursed { "feebly" } else { "briefly" };
-                self.pline(&format!("The {name} {quiver} {how}."));
+                self.print_message(&format!("The {name} {quiver} {how}."));
             } else {
-                self.pline("Nothing seems to happen.");
+                self.print_message("Nothing seems to happen.");
             }
             if cursed {
                 self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
             }
         }
-        self.setnotworn(Some(obj));
-        self.obfree(obj, None);
+        self.set_not_worn(Some(obj));
+        self.delete_object(obj, None);
         ECMD_TIME
     }
 
@@ -793,7 +806,7 @@ impl Game {
         let liquid = matches!(self.terrain_at(rx, ry), Terrain::Water | Terrain::LavaWall);
         let here_wet = self.is_pool(ux, uy) || self.is_lava(ux, uy);
         if self.underwater() {
-            self.pline("There is too much resistance to flick your bullwhip.");
+            self.print_message("There is too much resistance to flick your bullwhip.");
         } else if dz < 0 {
             let ceiling = self.ceiling(ux, uy);
             self.you(&format!("flick a bug off of the {ceiling}."));
@@ -810,16 +823,16 @@ impl Game {
                     let o = self.objects.get(top);
                     let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(i32::from);
                     if o.kind == CORPSE && horse.contains(&o.corpse_species) {
-                        self.pline("Why beat a dead horse?");
+                        self.print_message("Why beat a dead horse?");
                         return ECMD_TIME;
                     }
                     if proficient != 0 {
-                        let name = an(&self.singular(top, Game::xname));
+                        let name = an(&self.singular(top, Game::object_name));
                         let floor = self.surface(ux, uy);
                         self.you(&format!("wrap your bullwhip around {name} on the {floor}."));
                         let luck = self.luck();
                         if self.rng.rnl(6, luck) != 0 || self.pickup_object(top, 1, true) < 1 {
-                            self.pline("The bullwhip slips free.");
+                            self.print_message("The bullwhip slips free.");
                         }
                         return ECMD_TIME;
                     }
@@ -829,10 +842,10 @@ impl Game {
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
             let dam = self.maybe_half_physical_damage(dam.max(1));
-            self.losehp(dam, "hitting themselves with a bullwhip");
+            self.lose_hit_points(dam, "hitting themselves with a bullwhip");
         } else if (self.fumbling() || self.glib()) && self.rng.rn2(5) == 0 {
             let hand = self.body_part(HAND);
-            self.pline_the(&format!("bullwhip slips out of your {hand}."));
+            self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.dropx(obj);
         } else {
             assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
@@ -840,7 +853,7 @@ impl Game {
             if self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water") {
                 self.you("snap your whip through thin air.");
             } else {
-                self.pline("Snap!");
+                self.print_message("Snap!");
             }
         }
         ECMD_TIME
@@ -875,15 +888,15 @@ impl Game {
         if Some(obj) != self.worn.weapon {
             return self.wield_to_apply(obj, "cast");
         }
-        self.pline(WHERE_TO_HIT);
+        self.print_message(WHERE_TO_HIT);
         let mut cc = self.hero.position;
-        self.getpos_sethilite(Some(display_grapple_positions), Some(can_grapple_location));
-        if self.getpos(&mut cc, true, Some("the spot to hit")) < 0 {
+        self.set_position_highlight(Some(display_grapple_positions), Some(can_grapple_location));
+        if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
         let typ = self.uwep_skill_type();
         if self.distance_to_hero(cc.x, cc.y) > self.grapple_range() {
-            self.pline("Too far!");
+            self.print_message("Too far!");
             return ECMD_OK;
         } else if !self.vision.cansee(cc.x, cc.y) {
             self.you(CANT_SEE_SPOT);
@@ -933,7 +946,7 @@ impl Game {
             3 => {
                 let air = matches!(self.terrain_at(cc.x, cc.y), Terrain::Air | Terrain::Cloud);
                 if air || self.is_pool(cc.x, cc.y) {
-                    self.pline_the(&format!("hook slices through the {surface}."));
+                    self.print_message_the(&format!("hook slices through the {surface}."));
                 } else {
                     self.you(&format!("are yanked toward the {surface}!"));
                     let at = self.hero.position;
@@ -947,12 +960,12 @@ impl Game {
                 self.you("hook yourself!");
                 let dmg = self.rng.rn1(10, 10);
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.losehp(dmg, "a grappling hook");
+                self.lose_hit_points(dmg, "a grappling hook");
                 return ECMD_TIME;
             }
             _ => {}
         }
-        self.pline("Nothing happens.");
+        self.print_message("Nothing happens.");
         ECMD_TIME
     }
 
@@ -995,22 +1008,22 @@ impl Game {
         }
         self.polearm_range();
         let (min_range, max_range) = self.loop_state.polearm_range;
-        self.pline(WHERE_TO_HIT);
+        self.print_message(WHERE_TO_HIT);
         let mut cc = self.find_polearm_target().unwrap_or(self.hero.position);
-        self.getpos_sethilite(
+        self.set_position_highlight(
             Some(display_polearm_positions),
             Some(get_valid_polearm_position),
         );
-        if self.getpos(&mut cc, true, Some("the spot to hit")) < 0 {
+        if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
         let Coord { x, y } = cc;
         let glyph = self.glyph_at(x, y);
         if self.distance_to_hero(x, y) > max_range {
-            self.pline("Too far!");
+            self.print_message("Too far!");
             return ECMD_FAIL;
         } else if self.distance_to_hero(x, y) < min_range {
-            self.pline("Too close!");
+            self.print_message("Too close!");
             return ECMD_FAIL;
         } else if !self.vision.cansee(x, y) && !glyph_is_polearm_target(glyph) {
             self.you(CANT_SEE_SPOT);
@@ -1026,13 +1039,13 @@ impl Game {
                     .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
                 "activate_statue_trap() is Phase 9.1"
             );
-            self.pline("Thump!  Your blow bounces harmlessly off the statue.");
+            self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
             self.wake_nearto(x, y);
         } else {
             self.unmap_invisible(x, y);
             let typ = self.terrain_at(x, y);
             if glyph_to_obj(glyph) == BOULDER && self.sobj_at(BOULDER, x, y) {
-                self.pline("Thump!  Your blow bounces harmlessly off the boulder.");
+                self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
                 self.wake_nearto(x, y);
             } else if !self.accessible(x, y) || typ.is_furniture() {
                 let what = if matches!(typ, Terrain::Stone | Terrain::SecretCorridor) {
@@ -1058,7 +1071,7 @@ impl Game {
         if o.special < 1 {
             let empty = tipping && o.contents_known;
             let (dknown, otyp) = (o.description_known, o.kind);
-            self.pline(if empty {
+            self.print_message(if empty {
                 "It's empty."
             } else {
                 "Nothing happens."
@@ -1080,7 +1093,7 @@ impl Game {
             assert!(mon.is_none(), "monsters from a bag are Phase 8");
         }
         if !tipping {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
         }
         0
     }
@@ -1095,7 +1108,7 @@ impl Game {
         target: Option<ObjectId>,
     ) -> i32 {
         if self.objects.get(horn).special < 1 {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
             if !self.objects.get(horn).contents_known {
                 self.objects.get_mut(horn).contents_known = true;
                 self.update_inventory();
@@ -1104,7 +1117,7 @@ impl Game {
         }
         self.consume_obj_charge(horn);
         let (obj, what) = if self.rng.rn2(13) == 0 {
-            let obj = self.mkobj(POTION_CLASS, false);
+            let obj = self.make_random_object(POTION_CLASS, false);
             let otyp = self.objects.get(obj).kind;
             if self.object_types.types[otyp as usize].magic {
                 let otyp = loop {
@@ -1124,14 +1137,14 @@ impl Game {
             let many = self.objects.get(obj).quantity > 1;
             (obj, if many { "Some potions" } else { "A potion" })
         } else {
-            let obj = self.mkobj(FOOD_CLASS, false);
+            let obj = self.make_random_object(FOOD_CLASS, false);
             if self.objects.get(obj).kind == FOOD_RATION && self.rng.rn2(7) == 0 {
                 self.objects.get_mut(obj).kind = LUMP_OF_ROYAL_JELLY;
             }
             (obj, "Some food")
         };
-        let spill = vtense(Some(what), "spill");
-        self.pline(&format!("{what} {spill} out."));
+        let spill = verb_tense(Some(what), "spill");
+        self.print_message(&format!("{what} {spill} out."));
         let h = self.objects.get(horn);
         let (blessed, cursed, dknown) = (h.blessed, h.cursed, h.description_known);
         let o = self.objects.get_mut(obj);
@@ -1147,7 +1160,7 @@ impl Game {
                 || self.topology.is_named(uz, "water")
                 || typ < Terrain::IronBars
                 || typ >= Terrain::Ice;
-            let name = self.aobjnam(obj, Some("slip"));
+            let name = self.object_name_with_verb(obj, Some("slip"));
             let name = self.the_upper(&name);
             let where_ = if away {
                 "away from you"
@@ -1169,15 +1182,15 @@ impl Game {
             if self.terrain_at(x, y) == Terrain::Altar {
                 self.doaltarobj(obj);
             } else {
-                let name = self.doname2(obj);
-                let drop = self.otense(obj, "drop");
+                let name = self.full_object_name_capitalized(obj);
+                let drop = self.object_tense(obj, "drop");
                 let floor = self.surface(x, y);
-                self.pline(&format!("{name} {drop} to the {floor}."));
+                self.print_message(&format!("{name} {drop} to the {floor}."));
             }
             self.dropz(obj, false);
         }
         if dknown {
-            self.makeknown(HORN_OF_PLENTY);
+            self.make_known(HORN_OF_PLENTY);
         }
         1
     }
@@ -1185,9 +1198,9 @@ impl Game {
     /// C: apply.c:use_grease()
     fn use_grease(&mut self, obj: ObjectId) -> i32 {
         let slips = |g: &mut Game| {
-            let name = g.tobjnam(obj, Some("slip"));
+            let name = g.the_object_with_verb(obj, Some("slip"));
             let what = g.fingers_or_gloves(false);
-            g.pline(&format!("{name} from your {what}."));
+            g.print_message(&format!("{name} from your {what}."));
             g.dropx(obj);
             ECMD_TIME
         };
@@ -1210,17 +1223,19 @@ impl Game {
                 return ECMD_OK;
             }
             self.consume_obj_charge(obj);
-            let oldglib = self.itimeout_of(GLIB);
+            let oldglib = self.intrinsic_timeout_of(GLIB);
             match chosen {
                 Chosen::Object(o) => {
-                    let name = self.yname(o);
+                    let name = self.your_object_name(o);
                     self.you(&format!("cover {name} with a thick layer of grease."));
                     self.objects.get_mut(o).greased = true;
                     if cursed {
                         let n = self.rng.rn1(6, 10);
                         self.make_glib(oldglib + i64::from(n));
                         let what = self.fingers_or_gloves(true);
-                        self.pline(&format!("Some of the grease gets all over your {what}."));
+                        self.print_message(&format!(
+                            "Some of the grease gets all over your {what}."
+                        ));
                     }
                 }
                 Chosen::Hands => {
@@ -1231,11 +1246,11 @@ impl Game {
                 }
             }
         } else if known {
-            let name = self.tobjnam(obj, Some("are"));
-            self.pline(&format!("{name} empty."));
+            let name = self.the_object_with_verb(obj, Some("are"));
+            self.print_message(&format!("{name} empty."));
         } else {
-            let name = self.tobjnam(obj, Some("seem"));
-            self.pline(&format!("{name} to be empty."));
+            let name = self.the_object_with_verb(obj, Some("seem"));
+            self.print_message(&format!("{name} to be empty."));
         }
         self.update_inventory();
         ECMD_TIME
@@ -1254,7 +1269,7 @@ impl Game {
         let known = touchstone
             && t.description_known
             && self.object_types.types[TOUCHSTONE as usize].name_known;
-        let stones = format!("stone{}", plur(t.quantity));
+        let stones = format!("stone{}", plural_suffix(t.quantity));
         let ok = if known {
             touchstone_ok
         } else {
@@ -1268,7 +1283,7 @@ impl Game {
         let o = self.objects.get(obj);
         let (otyp, oclass, quan, okn) = (o.kind, o.class, o.quantity, o.known);
         if obj == tstone && quan == 1 {
-            let name = self.xname(obj);
+            let name = self.object_name(obj);
             let name = self.the(&name);
             self.you_cant(&format!("rub {name} on itself."));
             return ECMD_OK;
@@ -1282,21 +1297,21 @@ impl Game {
             if self.blind() {
                 self.you_feel("something shatter.");
             } else if self.hallucination() {
-                self.pline("Oh, wow, look at the pretty shards.");
+                self.print_message("Oh, wow, look at the pretty shards.");
             } else {
-                let name = self.xname(obj);
+                let name = self.object_name(obj);
                 let name = self.the(&name);
                 let one = if quan > 1 { "one of " } else { "" };
-                self.pline(&format!("A sharp crack shatters {one}{name}."));
+                self.print_message(&format!("A sharp crack shatters {one}{name}."));
             }
             self.use_up(obj);
             return ECMD_TIME;
         }
         if self.blind() {
-            self.pline(SCRITCH);
+            self.print_message(SCRITCH);
             return ECMD_TIME;
         } else if self.hallucination() {
-            self.pline("Oh wow, man: Fractals!");
+            self.print_message("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
         let ocl = self.object_types.types[otyp as usize];
@@ -1311,8 +1326,8 @@ impl Game {
                     || (!cursed
                         && (self.role.species == PM_ARCHEOLOGIST || self.race.species == PM_GNOME)))
             {
-                self.makeknown(TOUCHSTONE);
-                self.makeknown(otyp);
+                self.make_known(TOUCHSTONE);
+                self.make_known(otyp);
                 self.print_inventory_item("", obj, 0);
                 return ECMD_TIME;
             } else if ocl.material == GLASS {
@@ -1323,14 +1338,14 @@ impl Game {
         } else {
             match ocl.material {
                 CLOTH => {
-                    let name = self.tobjnam(tstone, Some("look"));
-                    self.pline(&format!("{name} a little more polished now."));
+                    let name = self.the_object_with_verb(tstone, Some("look"));
+                    self.print_message(&format!("{name} a little more polished now."));
                     return ECMD_TIME;
                 }
                 LIQUID => {
                     if okn {
-                        let name = self.tobjnam(tstone, Some("are"));
-                        self.pline(&format!("{name} a little wetter now."));
+                        let name = self.the_object_with_verb(tstone, Some("are"));
+                        self.print_message(&format!("{name} a little wetter now."));
                     } else {
                         self.you("must think this is a wetstone, do you?");
                     }
@@ -1351,7 +1366,7 @@ impl Game {
             }
             (true, None) => self.you(&format!("make scratch marks on the {stones}.")),
             (false, Some(color)) => self.you_see(&format!("{color} streaks on the {stones}.")),
-            (false, None) => self.pline(SCRITCH),
+            (false, None) => self.print_message(SCRITCH),
         }
         ECMD_TIME
     }
@@ -1379,11 +1394,11 @@ impl Game {
         );
         assert!(!ptr.is_rider(), "the Riders are Phase 10.5");
         if ptr.corpse_nutrition == 0 {
-            self.pline("That's too insubstantial to tin.");
+            self.print_message("That's too insubstantial to tin.");
             return;
         }
         self.consume_obj_charge(obj);
-        let can = self.mksobj(TIN, false, false);
+        let can = self.make_object(TIN, false, false);
         let kit = self.objects.get(obj);
         let (cursed, blessed) = (kit.cursed, kit.blessed);
         let o = self.objects.get_mut(can);
@@ -1400,7 +1415,7 @@ impl Game {
         } else {
             self.use_up_count(corpse, 1);
         }
-        let name = self.doname(can);
+        let name = self.full_object_name(can);
         let msg = format!("You make, but cannot pick up, {name}.");
         self.hold_another_object(can, Some(&msg), None);
     }
@@ -1409,7 +1424,7 @@ impl Game {
     /// C: cmd.c:get_adjacent_loc()
     fn use_leash(&mut self) -> i32 {
         if !self.get_direction(None) {
-            self.pline("Never mind.");
+            self.print_message("Never mind.");
             return ECMD_OK;
         }
         let x = self.hero.position.x + self.hero.dx as i16;
@@ -1418,11 +1433,11 @@ impl Game {
             return ECMD_OK;
         }
         if self.u_at(x, y) {
-            self.pline("Leash yourself?  Very funny...");
+            self.print_message("Leash yourself?  Very funny...");
             return ECMD_OK;
         }
         assert!(self.m_at(x, y).is_none(), "leashing pets is Phase 8.5");
-        self.pline("There is no creature there.");
+        self.print_message("There is no creature there.");
         self.unmap_invisible(x, y);
         ECMD_TIME
     }
@@ -1434,7 +1449,7 @@ impl Game {
             // C: can_blow()
             self.you("are incapable of using the whistle.");
         } else if self.underwater() {
-            let name = self.yname(obj);
+            let name = self.your_object_name(obj);
             self.you(&format!("blow bubbles through {name}."));
         } else {
             if self.deaf() {
@@ -1528,7 +1543,7 @@ impl Game {
                 self.you_hear("the crackling of hellfire.");
             } else {
                 let floor = self.surface(ux, uy);
-                self.pline_the(&format!("{floor} seems healthy enough."));
+                self.print_message_the(&format!("{floor} seems healthy enough."));
             }
             return res;
         }
@@ -1547,7 +1562,7 @@ impl Game {
         }
         self.assert_no_monster(rx, ry);
         if self.unmap_invisible(rx, ry) {
-            self.pline_the("invisible monster must have moved.");
+            self.print_message_the("invisible monster must have moved.");
         }
         let at = Coord { x: rx, y: ry };
         match self.terrain_at(rx, ry) {
@@ -1581,7 +1596,7 @@ impl Game {
     fn its_dead(&mut self, rx: i16, ry: i16, res: &mut i32) -> bool {
         let pile = self
             .objects
-            .nexthere_chain(self.level.objects_at[crate::level::cell_index(rx, ry)]);
+            .next_here_chain(self.level.objects_at[crate::level::cell_index(rx, ry)]);
         let reaches = self.can_reach_floor(true);
         let tiny = |g: &Game, o: ObjectId| {
             g.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
@@ -1648,8 +1663,8 @@ impl Game {
                 let kind = if pd.humanoid() { "person" } else { "creature" };
                 format!("{that} {kind}")
             } else {
-                let pname = pd.type_is_pname();
-                let name = self.obj_pmname(obj);
+                let pname = pd.type_is_proper_name();
+                let name = self.object_monster_name(obj);
                 if pname {
                     name.to_owned()
                 } else {
@@ -1666,7 +1681,7 @@ impl Game {
             } else {
                 "fine"
             };
-            self.pline(&format!("{what} is in {how} health for a statue."));
+            self.print_message(&format!("{what} is in {how} health for a statue."));
         }
         true
     }
@@ -1678,24 +1693,24 @@ impl Game {
         }
         let useeit = !self.blind() && (!self.invis() || self.see_invisible());
         let visage = self.beautiful();
-        let mirror = self.simpleonames(obj);
+        let mirror = self.simple_object_names(obj);
         if self.objects.get(obj).cursed && self.rng.rn2(2) == 0 {
             if self.blind() {
-                self.pline("Nothing seems to happen.");
+                self.print_message("Nothing seems to happen.");
             } else {
-                self.pline_the(&format!("{mirror} fogs up and doesn't reflect!"));
+                self.print_message_the(&format!("{mirror} fogs up and doesn't reflect!"));
             }
             return ECMD_TIME;
         }
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
-        assert!(!self.upolyd(), "a form's reflection is Phase 9.3");
+        assert!(!self.hero_polymorphed(), "a form's reflection is Phase 9.3");
         if (dx, dy, dz) == (0, 0, 0) {
             if !useeit {
                 let face = self.body_part(FACE);
                 self.you_cant(&format!("see your {visage} {face}."));
             } else if self.hallucination() {
-                let color = self.hcolor(None);
+                let color = self.hallucination_color(None);
                 self.you(&format!("look {color}."));
             } else if self.hero.properties[SICK].intrinsic != 0 {
                 self.you("look peaked.");
@@ -1739,14 +1754,14 @@ impl Game {
     /// C: apply.c:use_camera()
     fn use_camera(&mut self, obj: ObjectId) -> i32 {
         if self.underwater() {
-            self.pline("Using your camera underwater would void the warranty.");
+            self.print_message("Using your camera underwater would void the warranty.");
             return ECMD_OK;
         }
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
         if self.objects.get(obj).special <= 0 {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
             return ECMD_TIME;
         }
         self.consume_obj_charge(obj);
@@ -1808,11 +1823,11 @@ impl Game {
         let o = self.objects.get(obj);
         let (cursed, special) = (o.cursed, o.kind == BELL_OF_OPENING);
         assert!(!special, "the Bell of Opening is Phase 10.5");
-        let name = self.xname(obj);
+        let name = self.object_name(obj);
         let name = self.the(&name);
         self.you(&format!("ring {name}."));
         if self.underwater() {
-            self.pline("But the sound is muffled.");
+            self.print_message("But the sound is muffled.");
             return;
         }
         const G_GONE: u8 = 0x03;
@@ -1843,16 +1858,16 @@ impl Game {
             return;
         }
         if spe <= 0 {
-            let name = self.xname(obj);
-            self.pline(&format!("This {name} has no {s}."));
+            let name = self.object_name(obj);
+            self.print_message(&format!("This {name} has no {s}."));
             let candles = self
                 .objects
-                .nobj_chain(self.inventory)
+                .object_chain(self.inventory)
                 .into_iter()
                 .any(|o| Game::is_candle(self.objects.get(o).kind));
             if candles {
-                let name = self.xname(obj);
-                self.pline(&format!(
+                let name = self.object_name(obj);
+                self.print_message(&format!(
                     "To attach candles, apply them instead of the {name}."
                 ));
             }
@@ -1864,33 +1879,33 @@ impl Game {
         }
         if cursed {
             if !blind {
-                let flicker = vtense(Some(s), "flicker");
-                let die = vtense(Some(s), "die");
-                self.pline_the(&format!("{s} {flicker} for a moment, then {die}."));
+                let flicker = verb_tense(Some(s), "flicker");
+                let die = verb_tense(Some(s), "die");
+                self.print_message_the(&format!("{s} {flicker} for a moment, then {die}."));
             }
             return;
         }
-        let name = self.xname(obj);
+        let name = self.object_name(obj);
         if spe < 7 {
-            let are = vtense(Some(s), "are");
+            let are = verb_tense(Some(s), "are");
             let name = self.the(&name);
-            self.pline(&format!("There {are} only {spe} {s} in {name}."));
+            self.print_message(&format!("There {are} only {spe} {s} in {name}."));
             if !blind {
                 let lit = if spe == 1 { "It is" } else { "They are" };
-                let shines = self.tobjnam(obj, Some("shine"));
-                self.pline(&format!("{lit} lit.  {shines} dimly."));
+                let shines = self.the_object_with_verb(obj, Some("shine"));
+                self.print_message(&format!("{lit} lit.  {shines} dimly."));
             }
         } else {
             let name = self.the_upper(&name);
             let end = if blind { "." } else { " brightly!" };
-            self.pline(&format!("{name}'s {s} burn{end}"));
+            self.print_message(&format!("{name}'s {s} burn{end}"));
         }
         assert!(
             self.level.invocation_position != Some(self.hero.position),
             "the invocation is Phase 10.5"
         );
-        let are = vtense(Some(s), "are");
-        self.pline_the(&format!("{s} {are} being rapidly consumed!"));
+        let are = verb_tense(Some(s), "are");
+        self.print_message_the(&format!("{s} {are} being rapidly consumed!"));
         let o = self.objects.get_mut(obj);
         o.age = (o.age + 1) / 2;
         self.begin_burn(obj, false);
@@ -1906,15 +1921,15 @@ impl Game {
             self.use_lamp(obj);
             return;
         };
-        let name = self.yname(obj);
-        let to = self.yname(holder);
+        let name = self.your_object_name(obj);
+        let to = self.your_object_name(holder);
         if self.y_n(&format!("Attach {name} to {to}?")) == b'n' {
             self.use_lamp(obj);
             return;
         }
         let spe = i64::from(self.objects.get(holder).special);
         let obj = if spe + self.objects.get(obj).quantity > 7 {
-            self.splitobj(obj, 7 - spe)
+            self.split_object(obj, 7 - spe)
         } else {
             obj
         };
@@ -1927,7 +1942,7 @@ impl Game {
         let (quan, age) = (o.quantity, o.age);
         let s = if quan == 1 { "candle" } else { "candles" };
         let more = if spe == 0 { "" } else { " more" };
-        let name = self.xname(holder);
+        let name = self.object_name(holder);
         let the = self.the(&name);
         self.you(&format!("attach {quan}{more} {s} to {the}."));
         let h = self.objects.get_mut(holder);
@@ -1937,17 +1952,17 @@ impl Game {
         h.special += quan as i8;
         let (lit, full) = (h.lit, h.special == 7);
         if lit && !was_lamplit {
-            let ignite = vtense(Some(s), "ignite");
-            self.pline_the(&format!("new {s} magically {ignite}!"));
+            let ignite = verb_tense(Some(s), "ignite");
+            self.print_message_the(&format!("new {s} magically {ignite}!"));
         } else if !lit && was_lamplit {
             let go = if quan > 1 { "They go" } else { "It goes" };
-            self.pline(&format!("{go} out."));
+            self.print_message(&format!("{go} out."));
         }
         if quan < 7 && full {
-            let name = self.xname(holder);
+            let name = self.object_name(holder);
             let the = self.the_upper(&name);
             let lit = if lit { " lit" } else { "" };
-            self.pline(&format!("{the} now has seven{lit} candles attached."));
+            self.print_message(&format!("{the} now has seven{lit} candles attached."));
         }
         if lit {
             self.object_merge_light_sources(holder, holder);
@@ -1967,17 +1982,21 @@ impl Game {
             if self.objects.get(obj).worn_mask == 0 {
                 // It may merge again.
                 self.remove_from_inventory(obj);
-                self.addinv(obj);
+                self.add_to_inventory(obj);
             }
             return;
         }
         if self.underwater() {
-            self.pline("There is not enough oxygen to sustain a fire.");
+            self.print_message("There is not enough oxygen to sustain a fire.");
             return;
         }
         let split = self.objects.get(obj).quantity > 1;
-        let obj = if split { self.splitobj(obj, 1) } else { obj };
-        let your = self.shk_your(obj);
+        let obj = if split {
+            self.split_object(obj, 1)
+        } else {
+            obj
+        };
+        let your = self.shopkeeper_your(obj);
         let dim = if self.blind() {
             ""
         } else {
@@ -1988,12 +2007,12 @@ impl Game {
             !self.objects.get(obj).unpaid,
             "unpaid objects are Phase 8.6"
         );
-        self.makeknown(POT_OIL);
+        self.make_known(POT_OIL);
         self.begin_burn(obj, false);
         if split {
             self.obj_extract_self(obj);
             self.objects.get_mut(obj).no_merge = true;
-            let name = self.doname(obj);
+            let name = self.full_object_name(obj);
             let held = self.hold_another_object(obj, Some(&format!("You drop {name}!")), None);
             if let Some(obj) = held {
                 self.objects.get_mut(obj).no_merge = false;
@@ -2015,7 +2034,7 @@ impl Game {
             } else if otyp == LUMP_OF_ROYAL_JELLY {
                 return self.use_royal_jelly(obj);
             }
-            self.pline("Sorry, I don't know how to use that.");
+            self.print_message("Sorry, I don't know how to use that.");
             return ECMD_OK;
         }
         if Some(obj) != self.worn.weapon {
@@ -2041,8 +2060,8 @@ impl Game {
                 let (x, y) = (self.hero.position.x, self.hero.position.y);
                 let mon = self.make_monster(Some(PM_DJINNI), x, y, MM_NOMSG);
                 assert!(mon.is_none(), "a djinni in a lamp is Phase 8");
-                self.pline("It turns out to be empty.");
-                self.makeknown(MAGIC_LAMP);
+                self.print_message("It turns out to be empty.");
+                self.make_known(MAGIC_LAMP);
                 self.update_inventory();
             } else if self.rng.rn2(2) != 0 {
                 let how = if self.blind() {
@@ -2052,13 +2071,13 @@ impl Game {
                 };
                 self.you(&format!("{how} smoke."));
             } else {
-                self.pline("Nothing happens.");
+                self.print_message("Nothing happens.");
             }
         } else if otyp == BRASS_LANTERN {
-            self.pline("Rubbing the electric lamp is not particularly rewarding.");
-            self.pline("Anyway, nothing exciting happens.");
+            self.print_message("Rubbing the electric lamp is not particularly rewarding.");
+            self.print_message("Anyway, nothing exciting happens.");
         } else {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
         }
         ECMD_TIME
     }
@@ -2079,7 +2098,7 @@ impl Game {
             return self.spelleffects(SPE_JUMPING, false);
         }
         assert!(
-            !self.upolyd() && self.hero.steed.is_none(),
+            !self.hero_polymorphed() && self.hero.steed.is_none(),
             "a polymorphed or riding hero is Phase 9"
         );
         assert!(
@@ -2112,15 +2131,15 @@ impl Game {
             self.legs_in_no_shape("jumping");
             return ECMD_OK;
         }
-        self.pline("Where do you want to jump?");
+        self.print_message("Where do you want to jump?");
         let mut cc = self.hero.position;
         self.loop_state.jumping_is_magic = magic;
-        self.getpos_sethilite(Some(display_jump_positions), Some(get_valid_jump_position));
-        if self.getpos(&mut cc, true, Some("the desired position")) < 0 {
+        self.set_position_highlight(Some(display_jump_positions), Some(get_valid_jump_position));
+        if self.get_position(&mut cc, true, Some("the desired position")) < 0 {
             return ECMD_CANCEL;
         }
         if let Some(msg) = self.jump_obstacle(cc.x, cc.y, magic) {
-            self.pline(msg);
+            self.print_message(msg);
             return ECMD_FAIL;
         }
         assert!(
@@ -2242,18 +2261,18 @@ impl Game {
             let lcount = i64::from(self.rng.rn1(90, 10));
             match self.rng.rn2(13) / 2 {
                 0 => {
-                    let sick = self.itimeout_of(SICK);
+                    let sick = self.intrinsic_timeout_of(SICK);
                     let n = if sick != 0 {
                         sick / 3 + 1
                     } else {
                         let con = i32::from(self.current_attribute(A_CON));
                         i64::from(self.rng.rn1(con, 20))
                     };
-                    let name = self.xname(obj);
+                    let name = self.object_name(obj);
                     self.make_sick(n, Some(&name), true, SICK_NONVOMITABLE);
                 }
                 1 => {
-                    let n = self.itimeout_of(BLINDED) + lcount;
+                    let n = self.intrinsic_timeout_of(BLINDED) + lcount;
                     self.make_blinded(n, true);
                 }
                 2 => {
@@ -2265,11 +2284,11 @@ impl Game {
                         };
                         self.you(&format!("suddenly feel {how}."));
                     }
-                    let n = self.itimeout_of(CONFUSION) + lcount;
+                    let n = self.intrinsic_timeout_of(CONFUSION) + lcount;
                     self.make_confused(n, true);
                 }
                 3 => {
-                    let n = self.itimeout_of(STUNNED) + lcount;
+                    let n = self.intrinsic_timeout_of(STUNNED) + lcount;
                     self.make_stunned(n, true);
                 }
                 4 => {
@@ -2280,14 +2299,14 @@ impl Game {
                     }
                 }
                 5 => {
-                    let n = self.itimeout_of(HALLUC) + lcount;
+                    let n = self.intrinsic_timeout_of(HALLUC) + lcount;
                     self.make_hallucinated(n, true, 0);
                 }
                 _ => {
                     if self.deaf() {
-                        self.pline("Nothing seems to happen.");
+                        self.print_message("Nothing seems to happen.");
                     }
-                    let n = self.itimeout_of(DEAF) + lcount;
+                    let n = self.intrinsic_timeout_of(DEAF) + lcount;
                     self.make_deaf(n, true);
                 }
             }
@@ -2303,7 +2322,7 @@ impl Game {
             }
         }
         if troubles.is_empty() {
-            self.pline("Nothing happens.");
+            self.print_message("Nothing happens.");
             return;
         }
         if troubles.len() > 1 {
@@ -2328,7 +2347,7 @@ impl Game {
         if limit > 0 {
             self.display_state.update_status = true;
         } else {
-            self.pline("Nothing seems to happen.");
+            self.print_message("Nothing seems to happen.");
         }
     }
 
@@ -2408,7 +2427,7 @@ impl Game {
         let mon = self.make_monster(Some(mnum), x, y, flags);
         assert!(mon.is_none(), "familiars are Phase 8.5");
         if !quietly {
-            self.pline_the("figurine writhes and then shatters into pieces!");
+            self.print_message_the("figurine writhes and then shatters into pieces!");
         }
     }
 
@@ -2460,7 +2479,7 @@ impl Game {
         } else {
             BEAR_TRAP
         };
-        let your = self.shk_your(obj);
+        let your = self.shopkeeper_your(obj);
         let info = self.loop_state.trap_setting;
         if info.object == Some(obj) && self.u_at(info.x, info.y) {
             let name = self.trap_name(ttyp as u8, false);
@@ -2577,7 +2596,7 @@ impl Game {
         if self.objects.get(obj).cursed {
             match self.rng.rn2(3) {
                 2 => {
-                    let old = self.itimeout_of(GLIB);
+                    let old = self.intrinsic_timeout_of(GLIB);
                     let n = self.rng.rn1(10, 3);
                     self.make_glib(old + i64::from(n));
                     let how = if old != 0 {
@@ -2595,8 +2614,8 @@ impl Game {
                             let n = self.rng.rn1(10, 3);
                             self.hero.creamed += n as u32;
                             let how = if old != 0 { "has more" } else { "now has" };
-                            self.pline(&format!("Yecch!  Your {face} {how} gunk on it!"));
-                            let n = self.itimeout_of(BLINDED) + i64::from(n);
+                            self.print_message(&format!("Yecch!  Your {face} {how} gunk on it!"));
+                            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(n);
                             self.make_blinded(n, true);
                         }
                         Some(worn) => {
@@ -2653,7 +2672,7 @@ impl Game {
 
     /// The hero's face is clean, and they can see.
     fn glop_off(&mut self) {
-        self.pline("You've got the glop off.");
+        self.print_message("You've got the glop off.");
         self.set_itimeout(BLINDED, 1);
         self.make_blinded(0, true);
     }
@@ -2675,7 +2694,7 @@ impl Game {
     /// C: do.c:wipeoff()
     pub fn wipe_off(&mut self) -> i32 {
         self.hero.creamed -= self.hero.creamed.min(4);
-        let n = self.itimeout_of(BLINDED).min(4);
+        let n = self.intrinsic_timeout_of(BLINDED).min(4);
         self.incr_itimeout(BLINDED, -n);
         if self.hero.properties[BLINDED].intrinsic == 0 {
             self.hero.creamed = 0;

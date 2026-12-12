@@ -4,7 +4,7 @@
 
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
-use crate::object_names::vtense;
+use crate::object_names::verb_tense;
 use crate::tables::ids::*;
 
 /// C `EF_*`: how `erode_obj()` behaves. C's `EF_PAY` charges for a
@@ -73,7 +73,7 @@ impl Game {
                 check_grease = false;
                 self.is_flammable(obj)
             }
-            ErosionType::Rust => self.is_rustprone(obj),
+            ErosionType::Rust => self.is_rust_prone(obj),
             ErosionType::Rot => {
                 check_grease = false;
                 self.is_rottable(obj)
@@ -91,7 +91,7 @@ impl Game {
         let erosion = if primary { o.erosion } else { o.corrosion };
         let ostr = match ostr {
             Some(s) => s.to_owned(),
-            None => self.cxname(obj),
+            None => self.object_name_with_corpse(obj),
         };
         let mut ostr = ostr.as_str();
         if visobj && crate::util::strncmpi(ostr.as_bytes(), b"the ", 4) == 0 {
@@ -109,8 +109,8 @@ impl Game {
         let o = self.objects.get(obj);
         if !vulnerable || (o.erodeproof && o.erodeproof_known) {
             if self.flags.verbose && print && uvictim {
-                let are = vtense(Some(ostr), "are");
-                self.pline(&format!("Your {ostr} {are} not affected by {bythe}."));
+                let are = verb_tense(Some(ostr), "are");
+                self.print_message(&format!("Your {ostr} {are} not affected by {bythe}."));
             }
             return ErosionOutcome::Nothing;
         }
@@ -119,8 +119,8 @@ impl Game {
         if proof || (o.blessed && self.rng.rnl(4, luck) == 0) {
             if self.flags.verbose && (print || proof) && (uvictim || visobj) {
                 let whose = if uvictim { "your" } else { "the" };
-                let are = vtense(Some(ostr), "are");
-                self.pline(&format!(
+                let are = verb_tense(Some(ostr), "are");
+                self.print_message(&format!(
                     "Somehow, {whose} {ostr} {are} not affected by the {bythe}."
                 ));
             }
@@ -141,8 +141,8 @@ impl Game {
                 ""
             };
             if uvictim || visobj {
-                let action = vtense(Some(ostr), action);
-                self.pline(&format!("{whose} {ostr} {action}{adverb}!"));
+                let action = verb_tense(Some(ostr), action);
+                self.print_message(&format!("{whose} {ostr} {action}{adverb}!"));
             }
             let o = self.objects.get_mut(obj);
             if primary {
@@ -161,9 +161,9 @@ impl Game {
                 let act = if kind == ErosionType::Crack {
                     "shatters".to_owned()
                 } else {
-                    format!("{} away", vtense(Some(ostr), action))
+                    format!("{} away", verb_tense(Some(ostr), action))
                 };
-                self.pline(&format!("{whose} {ostr} {act}!"));
+                self.print_message(&format!("{whose} {ostr} {act}!"));
             }
             if self.objects.get(obj).worn_mask != 0 {
                 self.remove_worn_item(obj);
@@ -177,8 +177,8 @@ impl Game {
             } else {
                 "look"
             };
-            let look = vtense(Some(ostr), verb);
-            self.pline(&format!("{whose} {ostr} {look} completely {msg}."));
+            let look = verb_tense(Some(ostr), verb);
+            self.print_message(&format!("{whose} {ostr} {look} completely {msg}."));
         }
         ErosionOutcome::Nothing
     }
@@ -189,17 +189,17 @@ impl Game {
     pub fn grease_protect(&mut self, obj: ObjectId, ostr: Option<&str>) -> bool {
         if self.carried(obj) {
             let what = match ostr {
-                Some(s) => format!("Your {s} {}", vtense(Some(s), "are")),
-                None => self.yobjnam2(obj, Some("are")),
+                Some(s) => format!("Your {s} {}", verb_tense(Some(s), "are")),
+                None => self.your_object_with_verb_capitalized(obj, Some("are")),
             };
-            self.pline(&format!("{what} protected by the layer of grease!"));
+            self.print_message(&format!("{what} protected by the layer of grease!"));
         }
         if self.rng.rn2(2) != 0 {
             return false;
         }
         self.objects.get_mut(obj).greased = false;
         if self.carried(obj) {
-            self.pline_the("grease dissolves.");
+            self.print_message_the("grease dissolves.");
             self.update_inventory();
         }
         true
@@ -242,7 +242,7 @@ impl Game {
         if self.splash_lit(obj) {
             return ErosionOutcome::Damaged;
         }
-        let ostr = self.cxname(obj);
+        let ostr = self.object_name_with_corpse(obj);
         let o = self.objects.get(obj);
         let (otyp, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
         let waterproof = matches!(otyp, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
@@ -258,8 +258,8 @@ impl Game {
             if self.rng.rn2(2) == 0 {
                 self.objects.get_mut(obj).greased = false;
                 if in_invent {
-                    let name = self.yname(obj);
-                    self.pline_the(&format!("grease on {name} washes off."));
+                    let name = self.your_object_name(obj);
+                    self.print_message_the(&format!("grease on {name} washes off."));
                     self.update_inventory();
                 }
                 if otyp == POT_ACID {
@@ -271,8 +271,8 @@ impl Game {
         }
         if Self::is_container(otyp) && (!waterproof || (cursed && self.rng.rn2(3) == 0)) {
             if in_invent {
-                let water = self.hliquid("water");
-                self.pline(&format!("Some {water} gets into your {ostr}!"));
+                let water = self.hallucination_liquid("water");
+                self.print_message(&format!("Some {water} gets into your {ostr}!"));
                 self.loop_state.mentioned_water = !self.hallucination();
             }
             let contents = self.objects.get(obj).contents;
@@ -281,10 +281,10 @@ impl Game {
         }
         if waterproof {
             if in_invent && !self.blind() && !self.underwater() {
-                let water = self.hliquid("water");
-                self.pline_the(&format!("{water} cannot get into your {ostr}."));
+                let water = self.hallucination_liquid("water");
+                self.print_message_the(&format!("{water} cannot get into your {ostr}."));
                 self.loop_state.mentioned_water = !self.hallucination();
-                self.makeknown(otyp);
+                self.make_known(otyp);
             }
             return ErosionOutcome::Damaged;
         }
@@ -293,7 +293,7 @@ impl Game {
         }
         let fade = |g: &mut Game| {
             if in_invent {
-                let fade = vtense(Some(&ostr), "fade");
+                let fade = verb_tense(Some(&ostr), "fade");
                 g.your(&format!("{ostr} {fade}."));
             }
         };
@@ -313,9 +313,9 @@ impl Game {
                     if let Some((x, y)) = self.get_obj_location(obj)
                         && self.vision.cansee(x, y)
                     {
-                        let name = self.xname(obj);
+                        let name = self.object_name(obj);
                         let name = self.the(&name);
-                        self.pline(&format!("Steam rises from {name}."));
+                        self.print_message(&format!("Steam rises from {name}."));
                     }
                     return ErosionOutcome::Nothing;
                 }
@@ -345,7 +345,7 @@ impl Game {
                     return ErosionOutcome::Nothing;
                 }
                 if in_invent {
-                    let dilute = vtense(Some(&ostr), "dilute");
+                    let dilute = verb_tense(Some(&ostr), "dilute");
                     let further = if diluted { " further" } else { "" };
                     self.your(&format!("{ostr} {dilute}{further}."));
                 }
@@ -383,9 +383,9 @@ impl Game {
             self.loop_state.erode_spot = Some(Coord { x, y });
         }
         let list = if here {
-            self.objects.nexthere_chain(head)
+            self.objects.next_here_chain(head)
         } else {
-            self.objects.nobj_chain(head)
+            self.objects.object_chain(head)
         };
         for obj in list {
             self.water_damage(obj, false);
@@ -408,18 +408,18 @@ impl Game {
             .is_some_and(|(seen, unseen)| if dknown { seen } else { unseen } > 0);
         if described {
             let s = if one { "" } else { "s" };
-            let explode = self.otense(obj, "explode");
-            self.pline_the(&format!("potion{s} {explode}!"));
+            let explode = self.object_tense(obj, "explode");
+            self.print_message_the(&format!("potion{s} {explode}!"));
         } else {
-            let name = self.simpleonames(obj);
+            let name = self.simple_object_names(obj);
             let which = match (before, one) {
                 (false, true) => "A",
                 (false, false) => "Some",
                 (true, true) => "Another",
                 (true, false) => "More",
             };
-            let explode = vtense(Some(&name), "explode");
-            self.pline(&format!("{which} {name} {explode}!"));
+            let explode = verb_tense(Some(&name), "explode");
+            self.print_message(&format!("{which} {name} {explode}!"));
         }
         if let Some((seen, unseen)) = &mut self.loop_state.acid_booms {
             if dknown {
@@ -428,7 +428,7 @@ impl Game {
                 *unseen += 1;
             }
         }
-        self.setnotworn(Some(obj));
+        self.set_not_worn(Some(obj));
         self.delobj(obj);
         if in_invent {
             self.update_inventory();
@@ -446,13 +446,13 @@ impl Game {
             );
             let (see, hear) = (!self.blind(), !self.deaf());
             if see || hear {
-                let name = self.yname2(obj);
+                let name = self.your_object_name_capitalized(obj);
                 let how = match (hear, see) {
                     (true, true) => "crackles and flickers",
                     (true, false) => "crackles",
                     _ => "flickers",
                 };
-                self.pline(&format!("{name} {how}."));
+                self.print_message(&format!("{name} {how}."));
             }
             return false;
         }
@@ -471,8 +471,8 @@ impl Game {
                 (false, true) => "wet",
                 (false, false) => "wetter",
             };
-            let name = self.yobjnam2(obj, None);
-            self.pline(&format!("{name} gets {wetness}."));
+            let name = self.your_object_with_verb_capitalized(obj, None);
+            self.print_message(&format!("{name} gets {wetness}."));
         }
         if newspe != spe {
             self.finish_towel_change(obj, newspe);

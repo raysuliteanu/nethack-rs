@@ -135,7 +135,7 @@ impl Game {
     /// A dwarf senses buried objects underfoot.
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
-        if self.race.species != crate::tables::ids::PM_DWARF || self.upolyd() {
+        if self.race.species != crate::tables::ids::PM_DWARF || self.hero_polymorphed() {
             return;
         }
         let lev = self.hero.properties[crate::tables::ids::LEVITATION];
@@ -152,7 +152,7 @@ impl Game {
         }
         let buried_here = self
             .objects
-            .nobj_chain(self.level.buried_objects)
+            .object_chain(self.level.buried_objects)
             .into_iter()
             .any(|o| {
                 let ob = self.objects.get(o);

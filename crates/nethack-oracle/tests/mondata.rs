@@ -7,7 +7,7 @@ use std::ffi::c_int;
 use nethack_oracle::tables::load_compiled_tables;
 use nethack_oracle_sys as c;
 use nethack_rs::monster_type::{
-    big_little_match, big_to_little, cvt_adtyp_to_mseenres, little_to_big, same_race,
+    big_little_match, big_to_little, damage_type_seen_resistance, little_to_big, same_race,
 };
 use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{AD_ANY, AT_ANY, NUMMONS};
@@ -156,9 +156,9 @@ macro_rules! assert_bool_macros {
 fn mondata_macros_match_c() {
     load_compiled_tables();
     assert_bool_macros!(
-        (nhrs_verysmall, verysmall),
-        (nhrs_bigmonst, bigmonst),
-        (nhrs_immune_poisongas, immune_poisongas),
+        (nhrs_verysmall, is_very_small),
+        (nhrs_bigmonst, is_big),
+        (nhrs_immune_poisongas, immune_poison_gas),
         (nhrs_is_flyer, is_flyer),
         (nhrs_is_floater, is_floater),
         (nhrs_is_clinger, is_clinger),
@@ -170,14 +170,14 @@ fn mondata_macros_match_c() {
         (nhrs_amorphous, amorphous),
         (nhrs_noncorporeal, noncorporeal),
         (nhrs_tunnels, tunnels),
-        (nhrs_needspick, needspick),
+        (nhrs_needspick, needs_pick),
         (nhrs_hides_under, hides_under),
         (nhrs_is_hider, is_hider),
         (nhrs_ceiling_hider, ceiling_hider),
-        (nhrs_haseyes, haseyes),
-        (nhrs_nohands, nohands),
-        (nhrs_nolimbs, nolimbs),
-        (nhrs_notake, notake),
+        (nhrs_haseyes, has_eyes),
+        (nhrs_nohands, has_no_hands),
+        (nhrs_nolimbs, has_no_limbs),
+        (nhrs_notake, cant_pick_up),
         (nhrs_has_head, has_head),
         (nhrs_has_horns, has_horns),
         (nhrs_is_whirly, is_whirly),
@@ -207,7 +207,7 @@ fn mondata_macros_match_c() {
         (nhrs_carnivorous, carnivorous),
         (nhrs_herbivorous, herbivorous),
         (nhrs_metallivorous, metallivorous),
-        (nhrs_polyok, polyok),
+        (nhrs_polyok, can_polymorph_into),
         (nhrs_is_shapeshifter, is_shapeshifter),
         (nhrs_is_undead, is_undead),
         (nhrs_is_were, is_were),
@@ -230,38 +230,38 @@ fn mondata_macros_match_c() {
         (nhrs_always_hostile, always_hostile),
         (nhrs_always_peaceful, always_peaceful),
         (nhrs_extra_nasty, extra_nasty),
-        (nhrs_strongmonst, strongmonst),
+        (nhrs_strongmonst, is_strong),
         (nhrs_can_breathe, can_breathe),
-        (nhrs_cantwield, cantwield),
-        (nhrs_could_twoweap, could_twoweap),
-        (nhrs_cantweararm, cantweararm),
+        (nhrs_cantwield, cant_wield),
+        (nhrs_could_twoweap, could_two_weapon),
+        (nhrs_cantweararm, cant_wear_armor),
         (nhrs_throws_rocks, throws_rocks),
-        (nhrs_type_is_pname, type_is_pname),
+        (nhrs_type_is_pname, type_is_proper_name),
         (nhrs_is_lord, is_lord),
         (nhrs_is_prince, is_prince),
-        (nhrs_is_ndemon, is_ndemon),
-        (nhrs_is_dlord, is_dlord),
-        (nhrs_is_dprince, is_dprince),
+        (nhrs_is_ndemon, is_ordinary_demon),
+        (nhrs_is_dlord, is_demon_lord),
+        (nhrs_is_dprince, is_demon_prince),
         (nhrs_is_minion, is_minion),
         (nhrs_likes_gold, likes_gold),
         (nhrs_likes_gems, likes_gems),
-        (nhrs_likes_objs, likes_objs),
+        (nhrs_likes_objs, likes_objects),
         (nhrs_likes_magic, likes_magic),
         (nhrs_webmaker, webmaker),
         (nhrs_is_unicorn, is_unicorn),
-        (nhrs_is_longworm, is_longworm),
+        (nhrs_is_longworm, is_long_worm),
         (nhrs_is_covetous, is_covetous),
         (nhrs_infravision, infravision),
         (nhrs_infravisible, infravisible),
         (nhrs_is_displacer, is_displacer),
-        (nhrs_is_mplayer, is_mplayer),
+        (nhrs_is_mplayer, is_player_monster),
         (nhrs_is_watch, is_watch),
         (nhrs_is_rider, is_rider),
         (nhrs_is_placeholder, is_placeholder),
         (nhrs_is_reviver, is_reviver),
-        (nhrs_unique_corpstat, unique_corpstat),
+        (nhrs_unique_corpstat, unique_corpse_statue),
         (nhrs_likes_lava, likes_lava),
-        (nhrs_pm_invisible, pm_invisible),
+        (nhrs_pm_invisible, species_invisible),
         (nhrs_likes_fire, likes_fire),
         (nhrs_touch_petrifies, touch_petrifies),
         (nhrs_flesh_petrifies, flesh_petrifies),
@@ -269,11 +269,11 @@ fn mondata_macros_match_c() {
         (nhrs_is_mind_flayer, is_mind_flayer),
         (nhrs_is_vampire, is_vampire),
         (nhrs_hates_light, hates_light),
-        (nhrs_weirdnonliving, weirdnonliving),
+        (nhrs_weirdnonliving, is_weird_nonliving),
         (nhrs_nonliving, nonliving),
-        (nhrs_completelyburns, completelyburns),
-        (nhrs_completelyrots, completelyrots),
-        (nhrs_completelyrusts, completelyrusts),
+        (nhrs_completelyburns, completely_burns),
+        (nhrs_completelyrots, completely_rots),
+        (nhrs_completelyrusts, completely_rusts),
         (nhrs_vegan, vegan),
         (nhrs_vegetarian, vegetarian),
         (nhrs_corpse_eater, corpse_eater),
@@ -283,7 +283,7 @@ fn mondata_macros_match_c() {
         let mndx = c_int::from(mndx);
         // SAFETY: as above.
         unsafe {
-            assert_eq!(nhrs_eyecount(mndx), ptr.eyecount(), "eyecount({mndx})");
+            assert_eq!(nhrs_eyecount(mndx), ptr.eye_count(), "eyecount({mndx})");
             assert_eq!(
                 nhrs_emits_light(mndx),
                 ptr.emits_light(),
@@ -307,20 +307,20 @@ fn mondata_functions_match_c() {
             for atyp in AT_ANY..=255 {
                 assert_eq!(
                     c::attacktype(ptr, atyp) != 0,
-                    rust.attacktype(atyp),
+                    rust.has_attack_type(atyp),
                     "{context} attacktype {atyp}"
                 );
             }
             for dtyp in AD_ANY..=255 {
                 assert_eq!(
                     c::dmgtype(ptr, dtyp) != 0,
-                    rust.dmgtype(dtyp),
+                    rust.has_damage_type(dtyp),
                     "{context} dmgtype {dtyp}"
                 );
             }
             assert_eq!(
                 c::noattacks(ptr) != 0,
-                rust.noattacks(),
+                rust.has_no_attacks(),
                 "{context} noattacks"
             );
             assert_eq!(
@@ -330,7 +330,7 @@ fn mondata_functions_match_c() {
             );
             assert_eq!(
                 c::ranged_attk(ptr) != 0,
-                rust.ranged_attk(),
+                rust.has_ranged_attack(),
                 "{context} ranged_attk"
             );
             assert_eq!(
@@ -349,14 +349,18 @@ fn mondata_functions_match_c() {
                 "{context} passes_bars"
             );
             assert_eq!(c::sliparm(ptr) != 0, rust.sliparm(), "{context} sliparm");
-            assert_eq!(c::breakarm(ptr) != 0, rust.breakarm(), "{context} breakarm");
+            assert_eq!(
+                c::breakarm(ptr) != 0,
+                rust.breaks_armor(),
+                "{context} breakarm"
+            );
             assert_eq!(c::sticks(ptr) != 0, rust.sticks(), "{context} sticks");
             assert_eq!(
                 c::cantvomit(ptr) != 0,
-                rust.cantvomit(),
+                rust.cant_vomit(),
                 "{context} cantvomit"
             );
-            assert_eq!(c::num_horns(ptr), rust.num_horns(), "{context} num_horns");
+            assert_eq!(c::num_horns(ptr), rust.horn_count(), "{context} num_horns");
         }
     }
 }
@@ -394,7 +398,7 @@ fn mondata_pairs_and_growth_match_c() {
         // SAFETY: a pure conversion.
         assert_eq!(
             unsafe { c::cvt_adtyp_to_mseenres(adtyp) },
-            cvt_adtyp_to_mseenres(adtyp)
+            damage_type_seen_resistance(adtyp)
         );
     }
 }
@@ -417,7 +421,11 @@ fn mondata_strength_and_verbs_match_c() {
         // SAFETY: these functions only read the loaded tables.
         unsafe {
             let ptr = mons.add(mndx as usize);
-            assert_eq!(c::mstrength(ptr), rust.mstrength(), "{context} mstrength");
+            assert_eq!(
+                c::mstrength(ptr),
+                rust.monster_strength(),
+                "{context} mstrength"
+            );
             for def in ["walk", "Walk", "run", "Run"] {
                 let cdef = std::ffi::CString::new(def).expect("no NUL");
                 assert_eq!(
@@ -443,7 +451,7 @@ fn mondata_strength_and_verbs_match_c() {
             let what = c_text(c::msummon_environ(ptr, &mut cloud));
             assert_eq!(
                 (what.as_str(), c_text(cloud).as_str()),
-                rust.msummon_environ(),
+                rust.summon_environment(),
                 "{context} msummon_environ"
             );
         }
@@ -452,7 +460,7 @@ fn mondata_strength_and_verbs_match_c() {
         // SAFETY: a pure conversion.
         assert_eq!(
             unsafe { c::cvt_prop_to_mseenres(prop) },
-            nethack_rs::monster_type::cvt_prop_to_mseenres(prop),
+            nethack_rs::monster_type::property_seen_resistance(prop),
             "cvt_prop_to_mseenres({prop})"
         );
     }
@@ -530,7 +538,8 @@ fn name_to_monplus_matches_c() {
             let c_offset =
                 (!c_rest.is_null()).then(|| unsafe { c_rest.offset_from(cname.as_ptr()) } as usize);
             let mut gender = initial;
-            let (pm, offset) = nethack_rs::monster_type::name_to_monplus(&name, Some(&mut gender));
+            let (pm, offset) =
+                nethack_rs::monster_type::name_to_monster_plus(&name, Some(&mut gender));
             assert_eq!(
                 (c_pm, c_offset, c_gender),
                 (i32::from(pm), offset, gender),

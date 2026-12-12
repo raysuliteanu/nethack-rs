@@ -168,17 +168,17 @@ pub struct Object {
 
 impl Object {
     /// C `ONAME(obj)`, when the object has a name (C `has_oname()`).
-    pub fn oname(&self) -> Option<&str> {
+    pub fn given_name(&self) -> Option<&str> {
         self.extensions.as_ref().and_then(|e| e.name.as_deref())
     }
 
     /// C `obj->opoisoned`, which shares `otrapped`.
-    pub fn opoisoned(&self) -> bool {
+    pub fn poisoned(&self) -> bool {
         self.trapped
     }
 
     /// Sets C `obj->opoisoned`.
-    pub fn set_opoisoned(&mut self, on: bool) {
+    pub fn set_poisoned(&mut self, on: bool) {
         self.trapped = on;
     }
 
@@ -245,14 +245,14 @@ impl ObjectStore {
     }
 
     /// The ids of a `nobj` chain from `head`, in list order.
-    pub fn nobj_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
+    pub fn object_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 
     /// Copies of the objects of the `nobj` chain from `head`, each followed
     /// by its contents (as [`ObjectStore::tree`]), for comparisons.
-    pub fn nobj_trees(&self, head: Option<ObjectId>) -> Vec<Object> {
-        self.nobj_chain(head)
+    pub fn object_trees(&self, head: Option<ObjectId>) -> Vec<Object> {
+        self.object_chain(head)
             .into_iter()
             .flat_map(|id| self.tree(id))
             .collect()
@@ -263,12 +263,12 @@ impl ObjectStore {
     pub fn tree(&self, id: ObjectId) -> Vec<Object> {
         let obj = self.get(id);
         let mut objects = vec![obj.clone()];
-        objects.extend(self.nobj_trees(obj.contents));
+        objects.extend(self.object_trees(obj.contents));
         objects
     }
 
     /// The ids of a `nexthere` chain from `head`, in list order.
-    pub fn nexthere_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
+    pub fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next_here).collect()
     }
 }

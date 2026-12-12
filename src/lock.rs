@@ -19,7 +19,7 @@ impl Game {
     /// C: lock.c:doopen_indir()
     pub fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
         let mut res = ECMD_OK;
-        if self.monster_types[self.hero.current_species as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you_cant("open anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -74,16 +74,16 @@ impl Game {
                 D_ISOPEN => (" is already open", false),
                 _ => (" is locked", true),
             };
-            self.set_msg_xy(x, y);
-            self.pline(&format!("This door{mesg}."));
+            self.set_message_location(x, y);
+            self.print_message(&format!("This door{mesg}."));
             assert!(
                 !(locked && self.would_auto_unlock()),
                 "opening a door with a key is Phase 9.1"
             );
             return res;
         }
-        if self.monster_types[self.hero.current_species as usize].verysmall() {
-            self.pline("You're too small to pull the door open.");
+        if self.monster_types[self.hero.current_species as usize].is_very_small() {
+            self.print_message("You're too small to pull the door open.");
             return res;
         }
         // The door is known to be closed.
@@ -93,8 +93,8 @@ impl Game {
             + i32::from(self.current_attribute(A_CON)))
             / 3;
         if self.rng.rnl(20, luck) < stat {
-            self.set_msg_xy(x, y);
-            self.pline_the("door opens.");
+            self.set_message_location(x, y);
+            self.print_message_the("door opens.");
             assert!(
                 door.door_flags & D_TRAPPED == 0,
                 "trapped doors are Phase 9.1"
@@ -106,8 +106,8 @@ impl Game {
             self.recalc_block_point(x, y);
         } else {
             self.exercise(A_STR, true);
-            self.set_msg_xy(x, y);
-            self.pline_the("door resists!");
+            self.set_message_location(x, y);
+            self.print_message_the("door resists!");
         }
         ECMD_TIME
     }

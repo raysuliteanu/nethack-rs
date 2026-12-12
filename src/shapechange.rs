@@ -134,7 +134,7 @@ impl Game {
     /// C: wizard.c:mon_has_special()
     pub fn mon_has_special(&self, mon: MonsterId) -> bool {
         self.objects
-            .nobj_chain(self.monsters.get(mon).inventory)
+            .object_chain(self.monsters.get(mon).inventory)
             .into_iter()
             .any(|o| {
                 let o = self.objects.get(o);
@@ -220,7 +220,7 @@ impl Game {
         }
         if self.isspecmon(mon) {
             let ptr = &self.monster_types[mndx as usize];
-            if ptr.notake() || !ptr.has_head() {
+            if ptr.cant_pick_up() || !ptr.has_head() {
                 return false;
             }
         }
@@ -262,7 +262,7 @@ impl Game {
                             .rn1(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
                             as i16;
                         let m = &self.monster_types[mndx as usize];
-                        if m.humanoid() && m.polyok() {
+                        if m.humanoid() && m.can_polymorph_into() {
                             break;
                         }
                         tryct -= 1;
@@ -322,14 +322,14 @@ impl Game {
         if mdat.is_placeholder() {
             return None;
         }
-        if mdat.is_mplayer() {
+        if mdat.is_player_monster() {
             return Some(mndx);
         }
         let cham = self.monsters.get(mon).shapeshifter_species;
         if mdat.is_shapeshifter() && (0..NUMMONS).contains(&cham) && cham == mndx {
             return Some(mndx);
         }
-        mdat.polyok().then_some(mndx)
+        mdat.can_polymorph_into().then_some(mndx)
     }
 
     /// Changes monster `mon`'s gender to suit form `mdat`, or sometimes at
@@ -427,8 +427,8 @@ impl Game {
                 self.new_light_source(x, y, new_light as i16, LS_MONSTER, LightId::Monster(mon));
             }
         }
-        let new_invisible = self.monster_types[mdat as usize].pm_invisible();
-        let old_invisible = self.monster_types[olddata as usize].pm_invisible();
+        let new_invisible = self.monster_types[mdat as usize].species_invisible();
+        let old_invisible = self.monster_types[olddata as usize].species_invisible();
         let m = self.monsters.get_mut(mon);
         if !m.permanently_invisible || old_invisible {
             m.permanently_invisible = new_invisible;

@@ -333,7 +333,7 @@ impl Game {
         } else {
             PM_ALIGNED_CLERIC
         };
-        let humidity = crate::lua::des::pm_to_humidity(self, Some(prim));
+        let humidity = crate::lua::des::monster_humidity(self, Some(prim));
         let mut spot = shrine;
         let found = (0..8).any(|i| {
             let d = (i + si) % 8;
@@ -372,7 +372,7 @@ impl Game {
         epri.shrine_alignment = shralign;
         epri.shrine_position = shrine;
         epri.shrine_level = uz;
-        m.mon_learns_traps(ALL_TRAPS);
+        m.monster_learns_traps(ALL_TRAPS);
         m.peaceful = true;
         m.is_priest = true;
         m.is_minion = false;
@@ -384,7 +384,7 @@ impl Game {
         }
         // 2 to 4 spellbooks.
         for _ in 0..self.rng.rn1(3, 2) {
-            let book = self.mkobj(crate::object_creation::SPBOOK_NO_NOVEL, false);
+            let book = self.make_random_object(crate::object_creation::SPBOOK_NO_NOVEL, false);
             self.monster_pick_up(priest, book);
         }
         // The robe, from makemon().
@@ -533,12 +533,12 @@ impl Game {
     /// C: topten.c:tt_oname()
     pub(crate) fn mk_tt_object(&mut self, objtype: i16, x: i16, y: i16) -> crate::game::ObjectId {
         // Player statues never contain books.
-        let otmp = self.mksobj_at(objtype, x, y, objtype != STATUE, false);
+        let otmp = self.make_object_at(objtype, x, y, objtype != STATUE, false);
         let pm = self.rng.rn1(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
             i32::from(PM_ARCHEOLOGIST),
         );
-        self.set_corpsenm(otmp, pm);
+        self.set_corpse_species(otmp, pm);
         otmp
     }
 
@@ -677,7 +677,7 @@ impl Game {
                         }
                         goldlim -= i;
                         let amount = self.rng.rn1(i, 10);
-                        self.mkgold(i64::from(amount), sx, sy);
+                        self.make_gold(i64::from(amount), sx, sy);
                     }
                     K::Morgue => {
                         if self.rng.rn2(5) == 0 {
@@ -690,14 +690,14 @@ impl Game {
                             } else {
                                 CHEST
                             };
-                            self.mksobj_at(box_, sx, sy, true, false);
+                            self.make_object_at(box_, sx, sy, true, false);
                         }
                         if self.rng.rn2(5) == 0 {
                             self.make_grave(sx, sy, None);
                         }
                     }
                     K::Beehive if self.rng.rn2(3) == 0 => {
-                        self.mksobj_at(LUMP_OF_ROYAL_JELLY, sx, sy, true, false);
+                        self.make_object_at(LUMP_OF_ROYAL_JELLY, sx, sy, true, false);
                     }
                     K::Barracks => {
                         // The payroll and some loot.
@@ -707,21 +707,21 @@ impl Game {
                             } else {
                                 CHEST
                             };
-                            self.mksobj_at(box_, sx, sy, true, false);
+                            self.make_object_at(box_, sx, sy, true, false);
                         }
                     }
                     K::Cocknest => {
                         if self.rng.rn2(3) == 0 {
                             let sobj = self.mk_tt_object(STATUE, sx, sy);
                             for _ in 0..self.rng.rn2(5) {
-                                let obj = self.mkobj(RANDOM_CLASS, false);
+                                let obj = self.make_random_object(RANDOM_CLASS, false);
                                 self.add_to_container(sobj, obj);
                             }
                             self.objects.get_mut(sobj).weight = self.weight(sobj) as u32;
                         }
                     }
                     K::Anthole if self.rng.rn2(3) == 0 => {
-                        self.mkobj_at(FOOD_CLASS, sx, sy, false);
+                        self.make_random_object_at(FOOD_CLASS, sx, sy, false);
                     }
                     _ => {}
                 }
@@ -734,12 +734,12 @@ impl Game {
                     .expect("in room")
                     .terrain = Terrain::Throne;
                 let (_, mm) = self.level.random_room_free_spot(reference, &mut self.rng);
-                let gold = self.mksobj(GOLD_PIECE, true, false);
+                let gold = self.make_object(GOLD_PIECE, true, false);
                 let quan = self.rng.rn1(50 * self.level_difficulty(), 10);
                 self.objects.get_mut(gold).quantity = i64::from(quan);
                 self.objects.get_mut(gold).weight = self.weight(gold) as u32;
                 // The royal coffers.
-                let chest = self.mksobj_at(CHEST, mm.x, mm.y, true, false);
+                let chest = self.make_object_at(CHEST, mm.x, mm.y, true, false);
                 self.add_to_container(chest, gold);
                 self.objects.get_mut(chest).weight = self.weight(chest) as u32;
                 // So it can be found later.
@@ -974,7 +974,7 @@ impl Game {
         let m = self.monsters.get_mut(shk);
         m.sleeping = false;
         // We know all the traps already.
-        m.mon_learns_traps(ALL_TRAPS);
+        m.monster_learns_traps(ALL_TRAPS);
         let eshk = m
             .extensions
             .as_mut()
@@ -1097,7 +1097,7 @@ impl Game {
         let shp = &SHTYPES[shp_indx];
         // The 3.6 tribute.
         if mkspecl && (shp.name == "rare books" || shp.name == "second-hand bookstore") {
-            self.mksobj_at(SPE_NOVEL, sx, sy, false, false);
+            self.make_object_at(SPE_NOVEL, sx, sy, false, false);
             self.action_context.tribute.book_stocked = true;
             return;
         }
@@ -1112,9 +1112,9 @@ impl Game {
         if atype == VEGETARIAN_CLASS {
             self.mkveggy_at(sx, sy);
         } else if atype < 0 {
-            self.mksobj_at(-atype as i16, sx, sy, true, true);
+            self.make_object_at(-atype as i16, sx, sy, true, true);
         } else {
-            self.mkobj_at(atype as i8, sx, sy, true);
+            self.make_random_object_at(atype as i8, sx, sy, true);
         }
     }
 
@@ -1183,7 +1183,7 @@ impl Game {
     /// C: shknam.c:mkveggy_at()
     fn mkveggy_at(&mut self, sx: i16, sy: i16) {
         let otyp = self.shkveg() as i16;
-        let obj = self.mksobj_at(otyp, sx, sy, true, true);
+        let obj = self.make_object_at(otyp, sx, sy, true, true);
         // Upstream bug UB-012 (docs/upstream-bugs.md): bug-compatible with
         // C, which makes corpses meat or not at random here.
         if self.objects.get(obj).kind == TIN {

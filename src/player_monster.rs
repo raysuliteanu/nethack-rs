@@ -39,8 +39,8 @@ impl Game {
     /// the endgame's special ones (C `special`), with their names,
     /// fake Amulets, armor and riches.
     /// C: mplayer.c:mk_mplayer()
-    pub(crate) fn mk_mplayer(&mut self, ptr: i16, x: i16, y: i16) -> Option<MonsterId> {
-        if !self.monster_types[ptr as usize].is_mplayer() {
+    pub(crate) fn make_player_monster(&mut self, ptr: i16, x: i16, y: i16) -> Option<MonsterId> {
+        if !self.monster_types[ptr as usize].is_player_monster() {
             return None;
         }
         if let Some(m) = self.m_at(x, y) {
@@ -194,7 +194,7 @@ impl Game {
             _ => unreachable!("is_mplayer() admits only the roles"),
         }
         if weapon != STRANGE_OBJECT {
-            let otmp = self.mksobj(weapon, true, false);
+            let otmp = self.make_object(weapon, true, false);
             let spe = self.rng.rn2(4) as i8;
             let o = self.objects.get_mut(otmp);
             (o.erosion, o.corrosion) = (0, 0);

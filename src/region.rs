@@ -122,7 +122,7 @@ impl Game {
     /// Finds which regions the hero is in, after they moved some other
     /// way than walking.
     /// C: region.c:update_player_regions()
-    pub fn update_player_regions(&mut self) {
+    pub fn update_hero_regions(&mut self) {
         let crate::level::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
@@ -288,7 +288,7 @@ impl Game {
         damage: i32,
     ) -> usize {
         let inside_cloud = self.is_hero_inside_gas_cloud();
-        let r = sel.clone().getbounds();
+        let r = sel.clone().bounds_of();
         let mut cloud = Region::new();
         for x in r.low_x..=r.high_x {
             for y in r.low_y..=r.high_y {
@@ -340,7 +340,7 @@ impl Game {
             }
         }
         if diss_within {
-            self.pline_the("gas cloud around you dissipates.");
+            self.print_message_the("gas cloud around you dissipates.");
             // Normally no more dissipation shows from within.
             if self.hero.xray_range <= 1 {
                 diss_seen = 0;
@@ -435,7 +435,7 @@ impl Game {
             return;
         }
         let lungs = crate::item_actions::plural(self.body_part(crate::object_names::LUNG));
-        self.pline(&format!("Something is burning your {lungs}!"));
+        self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         self.wake_nearby();
         let dam = self.rng.rnd(dam) + 5;
@@ -447,12 +447,12 @@ impl Game {
         if towel {
             dam = (dam + 1) / 2;
         }
-        self.losehp(dam, "gas cloud");
+        self.lose_hit_points(dam, "gas cloud");
     }
 
     /// The damage region `reg` does each turn.
     /// C: region.c:reg_damg()
-    pub fn reg_damg(&self, reg: usize) -> i32 {
+    pub fn region_damage(&self, reg: usize) -> i32 {
         let region = &self.level.regions[reg];
         if !region.visible || region.time_to_live == -2 {
             0
@@ -463,7 +463,7 @@ impl Game {
 
     /// What visible region `reg` is a cloud of.
     pub(crate) fn cloud_kind(&self, reg: usize) -> &'static str {
-        if self.reg_damg(reg) > 0 {
+        if self.region_damage(reg) > 0 {
             "poison gas"
         } else {
             "vapor"

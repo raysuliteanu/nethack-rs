@@ -166,12 +166,12 @@ fn unused_des_functions_match_c() {
         };
         assert_eq!(
             c_floor,
-            rust.objects.nobj_trees(rust.level.floor_objects),
+            rust.objects.object_trees(rust.level.floor_objects),
             "{context}: floor"
         );
         assert_eq!(
             c_buried,
-            rust.objects.nobj_trees(rust.level.buried_objects),
+            rust.objects.object_trees(rust.level.buried_objects),
             "{context}: buried"
         );
         // The script did something with each function.

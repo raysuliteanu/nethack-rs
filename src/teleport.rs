@@ -49,7 +49,7 @@ impl Game {
             !pit || !self.sobj_at(crate::tables::ids::BOULDER, x0, y0),
             "boulders filling pits are Phase 9.1"
         );
-        self.update_player_regions();
+        self.update_hero_regions();
         self.update_location(x0, y0);
         self.see_monsters();
         self.vision.full_recalc = true;
@@ -176,7 +176,7 @@ impl Game {
     pub fn sobj_at(&self, otyp: i16, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
-            .nexthere_chain(head)
+            .next_here_chain(head)
             .into_iter()
             .any(|o| self.objects.get(o).kind == otyp)
     }
@@ -186,7 +186,7 @@ impl Game {
     fn goodpos_onscary(&self, x: i16, y: i16, mptr: i16) -> bool {
         use crate::tables::ids::PM_MINOTAUR;
         let m = &self.monster_types[mptr as usize];
-        if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpstat() {
+        if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
         }
         if self.terrain(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
@@ -199,7 +199,7 @@ impl Game {
         if self.topology.in_hell(uz) || self.topology.in_endgame(uz) {
             return false;
         }
-        if mptr == PM_MINOTAUR || !m.haseyes() {
+        if mptr == PM_MINOTAUR || !m.has_eyes() {
             return false;
         }
         self.sengr_at_strict(x, y, "Elbereth")
@@ -243,7 +243,7 @@ impl Game {
         }
         // Resistant to magical scaring: humans and uniques. (<0,0> is
         // musical scaring, which goodpos() never asks about.)
-        if ptr.symbol == S_HUMAN || ptr.unique_corpstat() {
+        if ptr.symbol == S_HUMAN || ptr.unique_corpse_statue() {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
@@ -252,7 +252,8 @@ impl Game {
         {
             return false;
         }
-        if self.terrain(x, y) == Terrain::Altar && (ptr.symbol == S_VAMPIRE || mon.is_vampshifter())
+        if self.terrain(x, y) == Terrain::Altar
+            && (ptr.symbol == S_VAMPIRE || mon.is_vampire_shapeshifter())
         {
             return true;
         }
@@ -724,7 +725,7 @@ impl Game {
         );
         assert!(
             self.objects
-                .nobj_chain(self.monsters.get(mon).inventory)
+                .object_chain(self.monsters.get(mon).inventory)
                 .into_iter()
                 .all(|o| !self.objects.get(o).no_charge),
             "costly_spot() for a monster's goods is not ported yet"
@@ -756,10 +757,10 @@ impl Game {
         let displaced = p[DISPLACED].intrinsic != 0 || p[DISPLACED].extrinsic != 0;
         let data = self.mon_data(mtmp);
         let notseen = !m.can_see || (invis && !data.perceives());
-        let notthere = displaced && data.monsndx() != PM_DISPLACER_BEAST;
+        let notthere = displaced && data.species_index_of() != PM_DISPLACER_BEAST;
         let displ = if notseen {
             let umoney = self.money_cnt();
-            if data.monsndx() == PM_XORN && umoney != 0 {
+            if data.species_index_of() == PM_XORN && umoney != 0 {
                 0
             } else {
                 1

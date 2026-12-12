@@ -314,11 +314,11 @@ impl Game {
             } else {
                 crate::object_creation::RANDOM_CLASS
             };
-            self.mkobj_at(class, mm.x, mm.y, true);
+            self.make_random_object_at(class, mm.x, mm.y, true);
         }
         for _ in 0..self.rng.rn1(10, 2) {
             let mm = self.random_maze_position();
-            self.mksobj_at(BOULDER, mm.x, mm.y, true, false);
+            self.make_object_at(BOULDER, mm.x, mm.y, true, false);
         }
         for _ in 0..self.rng.rn2(3) {
             let mm = self.random_maze_position();
@@ -330,7 +330,7 @@ impl Game {
         }
         for _ in 0..self.rng.rn1(6, 7) {
             let mm = self.random_maze_position();
-            self.mkgold(0, mm.x, mm.y);
+            self.make_gold(0, mm.x, mm.y);
         }
         for _ in 0..self.rng.rn1(6, 7) {
             self.mktrap(0, crate::trap::MKTRAP_MAZEFLAG, None, None);
@@ -440,27 +440,27 @@ impl Game {
         let goldprob = if is_captain { 600 } else { 300 };
         let gemprob = goldprob / 4;
         if self.rng.rn2(1000) < goldprob {
-            let otmp = self.mksobj(GOLD_PIECE, true, false);
+            let otmp = self.make_object(GOLD_PIECE, true, false);
             let quan = 1 + i64::from(self.rng.rnd(goldprob));
             self.objects.get_mut(otmp).quantity = quan;
             let owt = self.weight(otmp) as u32;
             self.objects.get_mut(otmp).weight = owt;
-            self.add_to_minv(mtmp, otmp);
+            self.add_to_monster_inventory(mtmp, otmp);
         }
         if self.rng.rn2(1000) < gemprob {
-            let otmp = self.mkobj(GEM_CLASS, false);
+            let otmp = self.make_random_object(GEM_CLASS, false);
             if self.objects.get(otmp).kind == ROCK {
-                self.dealloc_obj(otmp);
+                self.free_object(otmp);
             } else {
-                self.add_to_minv(mtmp, otmp);
+                self.add_to_monster_inventory(mtmp, otmp);
             }
         }
         if is_captain || self.rng.rn2(8) == 0 {
             // C: objnam.c:shiny_obj()
-            let otyp = self.rnd_otyp_by_namedesc(b"shiny", RING_CLASS, 0);
+            let otyp = self.random_type_by_name_or_description(b"shiny", RING_CLASS, 0);
             if otyp != STRANGE_OBJECT {
-                let otmp = self.mksobj(otyp, true, false);
-                self.add_to_minv(mtmp, otmp);
+                let otmp = self.make_object(otyp, true, false);
+                self.add_to_monster_inventory(mtmp, otmp);
             }
         }
     }
@@ -508,7 +508,7 @@ impl Game {
     /// Makes an object of the gang's loot, for orcs below to carry.
     /// C: mkmaze.c:migr_booty_item()
     fn migrate_booty_item(&mut self, otyp: i16, gang: &[u8]) {
-        let otmp = self.mksobj_migr_to_species(otyp, M2_ORC, true, false);
+        let otmp = self.make_object_migrating_to_species(otyp, M2_ORC, true, false);
         // C: new_oname(), then the name copied in.
         self.objects
             .get_mut(otmp)
@@ -518,7 +518,7 @@ impl Game {
         if self.object_types.types[otyp as usize].class == FOOD_CLASS {
             if otyp == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.rn2(ORCFRUIT.len() as i32) as usize];
-                let fid = self.fruitadd(fruit);
+                let fid = self.add_fruit(fruit);
                 self.objects.get_mut(otmp).special = fid as i8;
             }
             let more = i64::from(self.rng.rn2(3));

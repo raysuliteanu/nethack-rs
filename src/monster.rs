@@ -529,7 +529,7 @@ impl crate::game::Game {
             "migrating shopkeepers (set_residency()) is not ported yet"
         );
         assert!(m.worm_number == 0, "migrating long worms is not ported yet");
-        for obj in self.objects.nobj_chain(m.inventory) {
+        for obj in self.objects.object_chain(m.inventory) {
             assert!(
                 self.objects.get(obj).contents.is_none(),
                 "picked_container() is not ported yet"

@@ -242,7 +242,7 @@ impl Game {
                 }
             }
         }
-        if self.permapoisoned(obj) {
+        if self.permanently_poisoned(obj) {
             self.objects.get_mut(obj).trapped = true;
         }
         obj

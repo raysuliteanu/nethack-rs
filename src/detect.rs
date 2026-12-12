@@ -87,7 +87,7 @@ impl Game {
     pub fn search(&mut self, aflag: bool) -> i32 {
         if self.hero.swallowed {
             if !aflag {
-                self.norep("What are you looking for?  The exit?");
+                self.message_no_repeat("What are you looking for?  The exit?");
             }
             return 1;
         }
@@ -130,7 +130,7 @@ impl Game {
                     self.set_multi_turn(0);
                     // Make sure it shows up.
                     self.feel_location(x, y);
-                    self.set_msg_xy(x, y);
+                    self.set_message_location(x, y);
                     self.you("find a hidden door.");
                 } else if typ == Terrain::SecretCorridor {
                     let luck = self.luck();
@@ -142,7 +142,7 @@ impl Game {
                     self.exercise(A_WIS, true);
                     self.set_multi_turn(0);
                     self.feel_or_update_location(x, y);
-                    self.set_msg_xy(x, y);
+                    self.set_message_location(x, y);
                     self.you("find a hidden passage.");
                 } else {
                     // Be careful not to find anything in a secret door or
@@ -233,7 +233,7 @@ impl Game {
             self.display_self();
             cleared = true;
         }
-        self.set_msg_xy(x, y);
+        self.set_message_location(x, y);
         let name = self.trap_name(ttyp, false);
         self.you(&format!("find {}.", crate::object_names::an(&name)));
         if cleared {
@@ -304,10 +304,10 @@ impl Game {
                 );
             }
             if self.monster_nearby() {
-                self.norep(&format!("{act}{buf}"));
+                self.message_no_repeat(&format!("{act}{buf}"));
                 return true;
             } else if self.dangerous_properties() {
-                self.norep(&format!(
+                self.message_no_repeat(&format!(
                     "{ucverb} doesn't feel like a good idea right now."
                 ));
                 return true;

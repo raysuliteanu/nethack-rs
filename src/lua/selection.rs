@@ -87,7 +87,7 @@ impl Selection {
     }
 
     /// C: selvar.c:selection_recalc_bounds()
-    fn recalc_bounds(&mut self) {
+    fn recalculate_bounds(&mut self) {
         if !self.bounds_dirty {
             return;
         }
@@ -122,8 +122,8 @@ impl Selection {
 
     /// The bounds of the set points, or the whole map when none is set.
     /// C: selvar.c:selection_getbounds()
-    pub(crate) fn getbounds(&mut self) -> Rect {
-        self.recalc_bounds();
+    pub(crate) fn bounds_of(&mut self) -> Rect {
+        self.recalculate_bounds();
         if self.bounds.low_x >= COLNO as i16 {
             Rect {
                 low_x: 0,
@@ -139,7 +139,7 @@ impl Selection {
     /// The points C `selection_iterate()` visits, in its order.
     /// C: selvar.c:selection_iterate()
     pub(crate) fn iterate(&mut self) -> Vec<(i16, i16)> {
-        let rect = self.getbounds();
+        let rect = self.bounds_of();
         let mut points = Vec::new();
         for x in rect.low_x..=rect.high_x {
             for y in rect.low_y..=rect.high_y {
@@ -199,7 +199,7 @@ impl Selection {
     /// C: selvar.c:selection_do_randline()
     // C's own parameters, and the RNG.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn do_randline(
+    pub(crate) fn random_line(
         &mut self,
         rng: &mut crate::rng::GameRng,
         x1: i16,
@@ -235,8 +235,8 @@ impl Selection {
         }
         rough = (rough * 2) / 3;
         rec -= 1;
-        self.do_randline(rng, x1, y1, mx, my, rough, rec);
-        self.do_randline(rng, mx, my, x2, y2, rough, rec);
+        self.random_line(rng, x1, y1, mx, my, rough, rec);
+        self.random_line(rng, mx, my, x2, y2, rough, rec);
         self.set(x2, y2, true);
     }
 
@@ -326,7 +326,7 @@ impl Selection {
         const W_EAST: i32 = 4;
         const W_WEST: i32 = 8;
         let mut tmp = Selection::default();
-        let rect = self.getbounds();
+        let rect = self.bounds_of();
         let has = |dirs: i32| dir & dirs == dirs;
         for x in (rect.low_x - 1).max(0)..=(rect.high_x + 1).min(COLNO as i16 - 1) {
             for y in (rect.low_y - 1).max(0)..=(rect.high_y + 1).min(ROWNO as i16 - 1) {
@@ -344,7 +344,7 @@ impl Selection {
                 }
             }
         }
-        let rect = tmp.getbounds();
+        let rect = tmp.bounds_of();
         for x in rect.low_x..=rect.high_x {
             for y in rect.low_y..=rect.high_y {
                 if tmp.get(x, y) {
@@ -357,7 +357,7 @@ impl Selection {
     /// Adds the area around (`x`, `y`) that `check` accepts, flooding in
     /// the cardinal directions and, with `diagonals`, the diagonal ones.
     /// C: selvar.c:selection_floodfill()
-    pub(crate) fn floodfill(
+    pub(crate) fn flood_fill(
         &mut self,
         game: &Game,
         x: i16,
@@ -395,12 +395,12 @@ impl Selection {
 
     /// A random point of the selection, removed with `removeit`.
     /// C: selvar.c:selection_rndcoord()
-    pub(crate) fn rndcoord(
+    pub(crate) fn random_coord(
         &mut self,
         rng: &mut crate::rng::GameRng,
         removeit: bool,
     ) -> Option<(i16, i16)> {
-        let bounds = self.getbounds();
+        let bounds = self.bounds_of();
         let points: Vec<(i16, i16)> = (bounds.low_x..=bounds.high_x)
             .flat_map(|x| (bounds.low_y..=bounds.high_y).map(move |y| (x, y)))
             .filter(|&(x, y)| self.get(x, y))
@@ -423,7 +423,7 @@ impl Selection {
                 self.set(x, y, v);
             }
         }
-        self.getbounds();
+        self.bounds_of();
     }
 }
 
@@ -468,21 +468,21 @@ pub(super) unsafe fn push(state: *mut ffi::lua_State, game: &mut Game, selection
 }
 
 /// The selection in `slot`.
-fn sel(game: &mut Game, slot: usize) -> &mut Selection {
+fn selection_at(game: &mut Game, slot: usize) -> &mut Selection {
     game.lua_selection_slots[slot]
         .as_mut()
         .expect("live selection")
 }
 
 /// C `gc.coder ? gc.coder->croom : NULL`.
-fn coder_croom(game: &Game) -> Option<crate::level::RoomRef> {
+fn selection_current_room(game: &Game) -> Option<crate::level::RoomRef> {
     game.level_script.as_ref().and(game.current_room)
 }
 
 /// A script coordinate made absolute, as C does with `ANY_LOC`.
 fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
-    let croom = coder_croom(game);
-    super::des::get_location_coord(
+    let croom = selection_current_room(game);
+    super::des::location_coord(
         game,
         super::des::ANY_LOC,
         croom,
@@ -491,8 +491,8 @@ fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
 }
 
 /// C: sp_lev.c:cvt_to_relcoord()
-fn cvt_to_relcoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match coder_croom(game) {
+fn to_relative_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
+    match selection_current_room(game) {
         Some(room) => {
             let room = game.level.room(room);
             (x - room.low_x, y - room.low_y)
@@ -552,7 +552,7 @@ unsafe extern "C" fn selection_clone(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let slot = check(state, 1);
             let game = game(state);
-            let copy = sel(game, slot).clone();
+            let copy = selection_at(game, slot).clone();
             push(state, game, copy);
         }
         1
@@ -560,7 +560,7 @@ unsafe extern "C" fn selection_clone(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_getpoint()
-unsafe extern "C" fn selection_getpoint(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_get_point(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
@@ -578,14 +578,14 @@ unsafe extern "C" fn selection_getpoint(state: *mut ffi::lua_State) -> c_int {
                 _ => return raise_error(state, "l_selection_getpoint: Incorrect params"),
             };
             let game = game(state);
-            let croom = coder_croom(game);
-            let (x, y) = super::des::get_location_coord(
+            let croom = selection_current_room(game);
+            let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
                 croom,
                 super::des::ScriptCoord::from_script(x, y),
             );
-            let val = sel(game, slot).get(x, y);
+            let val = selection_at(game, slot).get(x, y);
             ffi::lua_settop(state, 0);
             ffi::lua_pushinteger(state, i64::from(val));
         }
@@ -594,7 +594,7 @@ unsafe extern "C" fn selection_getpoint(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_setpoint()
-unsafe extern "C" fn selection_setpoint(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_set_point(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let argc = ffi::lua_gettop(state);
@@ -623,14 +623,14 @@ unsafe extern "C" fn selection_setpoint(state: *mut ffi::lua_State) -> c_int {
                     ffi::luaL_checkinteger(state, 4)
                 };
             }
-            let croom = coder_croom(game);
-            let (x, y) = super::des::get_location_coord(
+            let croom = selection_current_room(game);
+            let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
                 croom,
                 super::des::ScriptCoord::from_script(x, y),
             );
-            sel(game, slot).set(x, y, val != 0);
+            selection_at(game, slot).set(x, y, val != 0);
             ffi::lua_settop(state, 1);
         }
         1
@@ -640,7 +640,10 @@ unsafe extern "C" fn selection_setpoint(state: *mut ffi::lua_State) -> c_int {
 /// A selection to draw on with two coordinates: a copy of the given one,
 /// or a new one (C `params_sel_2coords()` followed by a clone).
 /// C: nhlsel.c:params_sel_2coords()
-unsafe fn sel_2coords(state: *mut ffi::lua_State, what: &str) -> Option<(Selection, [i16; 4])> {
+unsafe fn selection_two_coords(
+    state: *mut ffi::lua_State,
+    what: &str,
+) -> Option<(Selection, [i16; 4])> {
     unsafe {
         let argc = ffi::lua_gettop(state);
         let int = |i| ffi::luaL_checkinteger(state, i) as i16;
@@ -649,7 +652,10 @@ unsafe fn sel_2coords(state: *mut ffi::lua_State, what: &str) -> Option<(Selecti
             4 => (Selection::default(), [int(1), int(2), int(3), int(4)]),
             5 => {
                 let slot = check(state, 1);
-                (sel(game, slot).clone(), [int(2), int(3), int(4), int(5)])
+                (
+                    selection_at(game, slot).clone(),
+                    [int(2), int(3), int(4), int(5)],
+                )
             }
             _ => {
                 raise_error(state, &format!("selection.{what}: illegal arguments"));
@@ -666,7 +672,7 @@ unsafe fn sel_2coords(state: *mut ffi::lua_State, what: &str) -> Option<(Selecti
 unsafe extern "C" fn selection_line(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
-            let Some((mut s, [x1, y1, x2, y2])) = sel_2coords(state, "line") else {
+            let Some((mut s, [x1, y1, x2, y2])) = selection_two_coords(state, "line") else {
                 return 0;
             };
             s.do_line(x1, y1, x2, y2);
@@ -680,7 +686,7 @@ unsafe extern "C" fn selection_line(state: *mut ffi::lua_State) -> c_int {
 unsafe extern "C" fn selection_rect(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
-            let Some((mut s, [x1, y1, x2, y2])) = sel_2coords(state, "rect") else {
+            let Some((mut s, [x1, y1, x2, y2])) = selection_two_coords(state, "rect") else {
                 return 0;
             };
             s.do_line(x1, y1, x2, y1);
@@ -694,10 +700,10 @@ unsafe extern "C" fn selection_rect(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_fillrect()
-unsafe extern "C" fn selection_fillrect(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_fill_rect(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
-            let Some((mut s, [x1, y1, x2, y2])) = sel_2coords(state, "fillrect") else {
+            let Some((mut s, [x1, y1, x2, y2])) = selection_two_coords(state, "fillrect") else {
                 return 0;
             };
             if x1 == x2 {
@@ -716,7 +722,7 @@ unsafe extern "C" fn selection_fillrect(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_randline()
-unsafe extern "C" fn selection_randline(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_random_line(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let argc = ffi::lua_gettop(state);
@@ -725,7 +731,7 @@ unsafe extern "C" fn selection_randline(state: *mut ffi::lua_State) -> c_int {
             let (mut s, c, roughness) = if argc == 6 {
                 let slot = check(state, 1);
                 (
-                    sel(game, slot).clone(),
+                    selection_at(game, slot).clone(),
                     [int(2), int(3), int(4), int(5)],
                     int(6),
                 )
@@ -738,11 +744,11 @@ unsafe extern "C" fn selection_randline(state: *mut ffi::lua_State) -> c_int {
             } else {
                 // C goes on with a zero line on the selection given.
                 let slot = check(state, 1);
-                (sel(game, slot).clone(), [0; 4], 7)
+                (selection_at(game, slot).clone(), [0; 4], 7)
             };
             let (x1, y1) = abs_coord(game, c[0], c[1]);
             let (x2, y2) = abs_coord(game, c[2], c[3]);
-            s.do_randline(
+            s.random_line(
                 &mut game.rng,
                 x1,
                 y1,
@@ -777,12 +783,12 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
             let mut s = Selection::default();
             for y in 0..=ROWNO as i16 {
                 for x in 1..COLNO as i16 {
-                    let m = super::des::mapfrag_match(game, &mf, x, y);
+                    let m = super::des::map_fragment_match(game, &mf, x, y);
                     s.set(x, y, m);
                 }
             }
             // Unless (0, 1) matched, the bounds would be empty.
-            s.recalc_bounds();
+            s.recalculate_bounds();
             ffi::lua_settop(state, 0);
             push(state, game, s);
         }
@@ -821,7 +827,7 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
                         .terrain
                         == under
                 };
-                s.floodfill(game, x, y, diagonals, check);
+                s.flood_fill(game, x, y, diagonals, check);
             }
             push(state, game, s);
         }
@@ -873,7 +879,7 @@ unsafe fn ellipse(state: *mut ffi::lua_State, circle: bool) -> c_int {
             return raise_error(state, "wrong parameters");
         }
         let (x, y) = abs_coord(game, x as i16, y as i16);
-        sel(game, slot).do_ellipse(i32::from(x), i32::from(y), r1, r2, filled != 0);
+        selection_at(game, slot).do_ellipse(i32::from(x), i32::from(y), r1, r2, filled != 0);
         ffi::lua_settop(state, 1);
     }
     1
@@ -898,7 +904,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             if !(ffi::lua_gettop(state) == 1 && ffi::lua_type(state, 1) == super::LUA_TTABLE) {
                 return raise_error(state, "selection.gradient requires table argument");
             }
-            super::des::lcheck_param_table(state);
+            super::des::check_param_table(state);
             let square = super::des::table_option(state, c"type", c"radial", &GRADTYPES) == 1;
             let required = |name: &CStr| {
                 ffi::lua_getfield(state, 1, name.as_ptr());
@@ -911,7 +917,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             let y2 = super::des::table_int(state, c"y2", -1);
             let game = game(state);
             // C: sp_lev.c:cvt_to_abscoord()
-            let abs = |game: &Game, x: i16, y: i16| match coder_croom(game) {
+            let abs = |game: &Game, x: i16, y: i16| match selection_current_room(game) {
                 Some(room) => {
                     let room = game.level.room(room);
                     (x + room.low_x, y + room.low_y)
@@ -976,7 +982,7 @@ unsafe extern "C" fn selection_bounds(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
-            let rect = sel(game(state), slot).getbounds();
+            let rect = selection_at(game(state), slot).bounds_of();
             ffi::lua_settop(state, 0);
             ffi::lua_createtable(state, 0, 4);
             super::des::set_int(state, c"lx", i64::from(rect.low_x));
@@ -998,8 +1004,8 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
                 return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
-            let s = sel(game(state), slot);
-            let rect = s.getbounds();
+            let s = selection_at(game(state), slot);
+            let rect = s.bounds_of();
             let irregular = (rect.low_x..=rect.high_x).any(|x| {
                 (rect.low_y..=rect.high_y).any(|y| crate::teleport::isok(x, y) && !s.get(x, y))
             });
@@ -1024,11 +1030,11 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
 /// C: nhlsel.c:l_selection_or()
 /// C: nhlsel.c:l_selection_xor()
 /// C: nhlsel.c:l_selection_sub()
-unsafe fn binop(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind: u8) -> c_int {
+unsafe fn binary_op(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind: u8) -> c_int {
     unsafe {
         let (a, b) = (check(state, 1), check(state, 2));
         let game = game(state);
-        let (sa, sb) = (sel(game, a).clone(), sel(game, b).clone());
+        let (sa, sb) = (selection_at(game, a).clone(), selection_at(game, b).clone());
         // C: rect.c:rect_bounds()
         let rect = Rect {
             low_x: sa.bounds.low_x.min(sb.bounds.low_x),
@@ -1046,7 +1052,7 @@ unsafe fn binop(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind: u8
             // or
             1 => r.bounds = rect,
             // xor and sub
-            2 => r.recalc_bounds(),
+            2 => r.recalculate_bounds(),
             _ => {}
         }
         ffi::lua_settop(state, 0);
@@ -1056,19 +1062,19 @@ unsafe fn binop(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind: u8
 }
 
 unsafe extern "C" fn selection_and(state: *mut ffi::lua_State) -> c_int {
-    super::guard(state, || unsafe { binop(state, |a, b| a & b, 0) })
+    super::guard(state, || unsafe { binary_op(state, |a, b| a & b, 0) })
 }
 
 unsafe extern "C" fn selection_or(state: *mut ffi::lua_State) -> c_int {
-    super::guard(state, || unsafe { binop(state, |a, b| a | b, 1) })
+    super::guard(state, || unsafe { binary_op(state, |a, b| a | b, 1) })
 }
 
 unsafe extern "C" fn selection_xor(state: *mut ffi::lua_State) -> c_int {
-    super::guard(state, || unsafe { binop(state, |a, b| a ^ b, 2) })
+    super::guard(state, || unsafe { binary_op(state, |a, b| a ^ b, 2) })
 }
 
 unsafe extern "C" fn selection_sub(state: *mut ffi::lua_State) -> c_int {
-    super::guard(state, || unsafe { binop(state, |a, b| (a ^ b) & a, 2) })
+    super::guard(state, || unsafe { binary_op(state, |a, b| (a ^ b) & a, 2) })
 }
 
 /// C: nhlsel.c:l_selection_filter_percent()
@@ -1079,8 +1085,8 @@ unsafe extern "C" fn selection_percentage(state: *mut ffi::lua_State) -> c_int {
             let slot = check(state, 1);
             let percent = ffi::luaL_checkinteger(state, 2) as i32;
             let game = game(state);
-            let bounds = sel(game, slot).getbounds();
-            let source = sel(game, slot).clone();
+            let bounds = selection_at(game, slot).bounds_of();
+            let source = selection_at(game, slot).clone();
             let mut result = Selection::default();
             for x in bounds.low_x..=bounds.high_x {
                 for y in bounds.low_y..=bounds.high_y {
@@ -1097,12 +1103,12 @@ unsafe extern "C" fn selection_percentage(state: *mut ffi::lua_State) -> c_int {
 
 /// C: nhlsel.c:l_selection_filter_mapchar()
 /// C: selvar.c:selection_filter_mapchar()
-unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
             let mapchr = CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()));
-            let typ = super::des::check_mapchr(mapchr.to_str().ok());
+            let typ = super::des::check_map_char(mapchr.to_str().ok());
             let lit = if ffi::lua_type(state, 3) <= 0 {
                 -2
             } else {
@@ -1112,8 +1118,8 @@ unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_i
                 return raise_error(state, "Erroneous map char");
             }
             let game = game(state);
-            let bounds = sel(game, slot).getbounds();
-            let source = sel(game, slot).clone();
+            let bounds = selection_at(game, slot).bounds_of();
+            let source = selection_at(game, slot).clone();
             let mut result = Selection::default();
             for x in bounds.low_x..=bounds.high_x {
                 for y in bounds.low_y..=bounds.high_y {
@@ -1121,7 +1127,7 @@ unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_i
                         .level
                         .cell(crate::level::Coord { x, y })
                         .expect("map cell");
-                    if !source.get(x, y) || !super::des::match_maptyps(typ, cell.terrain) {
+                    if !source.get(x, y) || !super::des::match_map_types(typ, cell.terrain) {
                         continue;
                     }
                     match lit {
@@ -1156,7 +1162,7 @@ unsafe extern "C" fn selection_negate(state: *mut ffi::lua_State) -> c_int {
                 s
             } else {
                 let slot = check(state, 1);
-                let mut s = sel(game, slot).clone();
+                let mut s = selection_at(game, slot).clone();
                 s.not();
                 s
             };
@@ -1192,7 +1198,7 @@ unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
             let mut dir = GROWDIRS2I
                 [ffi::luaL_checkoption(state, 2, c"all".as_ptr(), GROWDIRS.as_ptr()) as usize];
             let game = game(state);
-            let mut ov = sel(game, slot).clone();
+            let mut ov = selection_at(game, slot).clone();
             if dir == W_RANDOM {
                 // C: sp_lev.c:random_wdir()
                 dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.rn2(4) as usize];
@@ -1205,12 +1211,12 @@ unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_numpoints()
-unsafe extern "C" fn selection_numpoints(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_point_count(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
-            let s = sel(game(state), slot);
-            let rect = s.getbounds();
+            let s = selection_at(game(state), slot);
+            let rect = s.bounds_of();
             let count = (rect.low_x..=rect.high_x)
                 .flat_map(|x| (rect.low_y..=rect.high_y).map(move |y| (x, y)))
                 .filter(|&(x, y)| s.get(x, y))
@@ -1224,17 +1230,17 @@ unsafe extern "C" fn selection_numpoints(state: *mut ffi::lua_State) -> c_int {
 
 /// C: nhlsel.c:l_selection_rndcoord()
 /// C: selvar.c:selection_rndcoord()
-unsafe extern "C" fn selection_rndcoord(state: *mut ffi::lua_State) -> c_int {
+unsafe extern "C" fn selection_random_coord(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
             let remove = ffi::lua_gettop(state) >= 2 && ffi::luaL_checkinteger(state, 2) != 0;
             let game = game(state);
-            let mut picked = sel(game, slot).clone();
-            let selected = picked.rndcoord(&mut game.rng, remove);
-            *sel(game, slot) = picked;
+            let mut picked = selection_at(game, slot).clone();
+            let selected = picked.random_coord(&mut game.rng, remove);
+            *selection_at(game, slot) = picked;
             let (x, y) = match selected {
-                Some((x, y)) => cvt_to_relcoord(game, x, y),
+                Some((x, y)) => to_relative_coord(game, x, y),
                 None => (-1, -1),
             };
             ffi::lua_settop(state, 0);
@@ -1254,14 +1260,14 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
-            let bounds = sel(game(state), slot).getbounds();
-            let selection = sel(game(state), slot).clone();
+            let bounds = selection_at(game(state), slot).bounds_of();
+            let selection = selection_at(game(state), slot).clone();
             for y in bounds.low_y..=bounds.high_y {
                 for x in bounds.low_x.max(1)..=bounds.high_x {
                     if !selection.get(x, y) {
                         continue;
                     }
-                    let relative = cvt_to_relcoord(game(state), x, y);
+                    let relative = to_relative_coord(game(state), x, y);
                     ffi::lua_pushvalue(state, 2);
                     ffi::lua_pushinteger(state, i64::from(relative.0));
                     ffi::lua_pushinteger(state, i64::from(relative.1));
@@ -1290,7 +1296,7 @@ unsafe extern "C" fn selection_gc(state: *mut ffi::lua_State) -> c_int {
 
 type F = unsafe extern "C" fn(*mut ffi::lua_State) -> c_int;
 
-fn regs(list: &[(&'static CStr, F)]) -> Vec<ffi::luaL_Reg> {
+fn registrations(list: &[(&'static CStr, F)]) -> Vec<ffi::luaL_Reg> {
     let mut regs: Vec<ffi::luaL_Reg> = list
         .iter()
         .map(|(name, function)| ffi::luaL_Reg {
@@ -1307,22 +1313,22 @@ fn regs(list: &[(&'static CStr, F)]) -> Vec<ffi::luaL_Reg> {
 
 /// C: nhlsel.c:l_selection_register()
 pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut super::GameCell) {
-    let methods = regs(&[
+    let methods = registrations(&[
         (c"new", selection_new),
         (c"clone", selection_clone),
-        (c"get", selection_getpoint),
-        (c"set", selection_setpoint),
-        (c"numpoints", selection_numpoints),
+        (c"get", selection_get_point),
+        (c"set", selection_set_point),
+        (c"numpoints", selection_point_count),
         (c"negate", selection_negate),
         (c"percentage", selection_percentage),
-        (c"rndcoord", selection_rndcoord),
+        (c"rndcoord", selection_random_coord),
         (c"line", selection_line),
-        (c"randline", selection_randline),
+        (c"randline", selection_random_line),
         (c"rect", selection_rect),
-        (c"fillrect", selection_fillrect),
-        (c"area", selection_fillrect),
+        (c"fillrect", selection_fill_rect),
+        (c"area", selection_fill_rect),
         (c"grow", selection_grow),
-        (c"filter_mapchar", selection_filter_mapchar),
+        (c"filter_mapchar", selection_filter_map_char),
         (c"match", selection_match),
         (c"floodfill", selection_flood),
         (c"circle", selection_circle),
@@ -1333,7 +1339,7 @@ pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut super::Game
         (c"room", selection_room),
         (c"describe_size", selection_size_description),
     ]);
-    let meta = regs(&[
+    let meta = registrations(&[
         (c"__gc", selection_gc),
         (c"__unm", selection_negate),
         (c"__band", selection_and),

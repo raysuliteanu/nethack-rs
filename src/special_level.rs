@@ -269,7 +269,7 @@ impl Game {
             } else {
                 crate::object_creation::RANDOM_CLASS
             };
-            self.mkobj_at(class, mm.x, mm.y, true);
+            self.make_random_object_at(class, mm.x, mm.y, true);
         }
         for _ in 0..self.rng.rnd(12 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
@@ -279,7 +279,7 @@ impl Game {
                     continue;
                 }
             }
-            self.mksobj_at(BOULDER, mm.x, mm.y, true, false);
+            self.make_object_at(BOULDER, mm.x, mm.y, true, false);
         }
         for _ in 0..self.rng.rn2(2) {
             let mm = self.maze1xy(DRY);
@@ -291,7 +291,7 @@ impl Game {
         }
         for _ in 0..self.rng.rn2(15 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
-            self.mkgold(0, mm.x, mm.y);
+            self.make_gold(0, mm.x, mm.y);
         }
         for _ in 0..self.rng.rn2(15 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
@@ -373,7 +373,7 @@ impl Game {
                 }
                 while let Some(otmp) = self
                     .objects
-                    .nexthere_chain(self.level.objects_at[cell_index(x, y)])
+                    .next_here_chain(self.level.objects_at[cell_index(x, y)])
                     .into_iter()
                     .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
@@ -552,7 +552,7 @@ impl Game {
         }
         // Objects on the floor and buried.
         for list in [self.level.floor_objects, self.level.buried_objects] {
-            for o in self.objects.nobj_chain(list) {
+            for o in self.objects.object_chain(list) {
                 let o = self.objects.get_mut(o);
                 if !in_area(o.x, o.y) {
                     continue;
@@ -881,7 +881,7 @@ impl Game {
         // Bounded in case makemon always fails.
         for i in 0..1000 {
             if i > 0 {
-                wastyp = self.rndmonnum();
+                wastyp = self.random_monster_species();
             }
             // makemon without rndmonst() might make a group.
             if let Some(w) =
@@ -896,7 +896,7 @@ impl Game {
             }
         }
         if let Some(w) = was {
-            self.set_corpsenm(otmp, wastyp);
+            self.set_corpse_species(otmp, wastyp);
             while let Some(obj) = self.monsters.get(w).inventory {
                 self.objects.get_mut(obj).worn_mask = 0;
                 self.obj_extract_self(obj);
@@ -942,8 +942,8 @@ impl Game {
                     if !(tryct2 < 100 && (self.poly_when_stoned_now(pm) || resists(self, pm))) {
                         break;
                     }
-                    let n = self.rndmonnum();
-                    self.set_corpsenm(otmp, n);
+                    let n = self.random_monster_species();
+                    self.set_corpse_species(otmp, n);
                 }
             }
         }
@@ -953,7 +953,7 @@ impl Game {
         } else {
             // Medusa's statues don't contain books.
             let (x, y) = somexy(self);
-            self.mkcorpstat(STATUE, None, x, y, crate::tables::ids::CORPSTAT_NONE)
+            self.make_corpse_or_statue(STATUE, None, x, y, crate::tables::ids::CORPSTAT_NONE)
         };
         let mut tryct = 0;
         loop {
@@ -962,8 +962,8 @@ impl Game {
             if !(tryct < 100 && (resists(self, pm) || self.poly_when_stoned_now(pm))) {
                 break;
             }
-            let n = self.rndmonnum();
-            self.set_corpsenm(otmp, n);
+            let n = self.random_monster_species();
+            self.set_corpse_species(otmp, n);
         }
     }
 
@@ -982,7 +982,7 @@ impl Game {
             .map(|s| s.position)
             .collect();
         for Coord { x, y } in stairs {
-            ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+            ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
         }
         let traps: Vec<(Coord, i32)> = self
             .level
@@ -994,7 +994,7 @@ impl Game {
             // C: trap.h:undestroyable_trap()
             let undestroyable = ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE;
             if (undestroyable || crate::trap::is_hole(ttyp)) && !ov.get(x, y) {
-                ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+                ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
             }
         }
         // One unconnected area at a time, until none is left.
@@ -1003,7 +1003,7 @@ impl Game {
                 for y in 0..ROWNO as i16 {
                     if self.level_typ(x, y) >= Terrain::Door && !ov.get(x, y) {
                         if self.generate_way_out_method(x, y, &ov) {
-                            ov.floodfill(self, x, y, true, floodfillchk_match_accessible);
+                            ov.flood_fill(self, x, y, true, floodfillchk_match_accessible);
                         }
                         continue 'again;
                     }
@@ -1032,10 +1032,10 @@ impl Game {
         ];
         let isok = crate::teleport::isok;
         let mut ov2 = Selection::default();
-        ov2.floodfill(self, nx, ny, true, floodfillchk_match_accessible);
+        ov2.flood_fill(self, nx, ny, true, floodfillchk_match_accessible);
         let mut ov3 = ov2.clone();
         // Try to make a secret door.
-        while let Some((x, y)) = ov3.rndcoord(&mut self.rng, true) {
+        while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let (wx, wy) = (x + dx, y + dy);
                 let (bx, by) = (x + 2 * dx, y + 2 * dy);
@@ -1057,7 +1057,7 @@ impl Game {
         // Try to make a hole or a trap door.
         if self.can_fall_thru(self.hero.level) {
             let mut ov3 = ov2.clone();
-            while let Some((x, y)) = ov3.rndcoord(&mut self.rng, true) {
+            while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
                 let typ = if self.rng.rn2(2) != 0 { HOLE } else { TRAPDOOR };
                 if self.maketrap(Coord { x, y }, typ).is_some() {
                     return true;
@@ -1065,9 +1065,9 @@ impl Game {
             }
         }
         // Make one of the escape items.
-        if let Some((x, y)) = ov2.rndcoord(&mut self.rng, false) {
+        if let Some((x, y)) = ov2.random_coord(&mut self.rng, false) {
             let otyp = ESCAPEITEMS[self.rng.rn2(ESCAPEITEMS.len() as i32) as usize];
-            self.mksobj_at(otyp, x, y, true, false);
+            self.make_object_at(otyp, x, y, true, false);
             return true;
         }
         false

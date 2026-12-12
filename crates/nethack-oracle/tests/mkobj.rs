@@ -82,7 +82,7 @@ fn mksobj_every_type(role: &str) {
                 let (c_obj, c_draws) =
                     oracle.call(|| unsafe { c::mksobj(otyp.into(), 1, artif.into()) });
                 game.rng.start_trace();
-                let rust_obj = game.mksobj(otyp, true, artif);
+                let rust_obj = game.make_object(otyp, true, artif);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
         }
@@ -125,7 +125,7 @@ fn mkobj_matches_c_for_every_class() {
                 // SAFETY: as above.
                 let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(oclass.into(), 1) });
                 game.rng.start_trace();
-                let rust_obj = game.mkobj(oclass, true);
+                let rust_obj = game.make_random_object(oclass, true);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
         }
@@ -173,7 +173,7 @@ fn mkobj_matches_c_on_many_levels() {
                 // SAFETY: as above.
                 let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(0, 1) });
                 game.rng.start_trace();
-                let rust_obj = game.mkobj(0, true);
+                let rust_obj = game.make_random_object(0, true);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
         }
@@ -213,7 +213,7 @@ fn splitobj_matches_c() {
                 obj
             });
             game.rng.start_trace();
-            let obj = game.mksobj_at(otyp, x, y, true, false);
+            let obj = game.make_object_at(otyp, x, y, true, false);
             game.objects.get_mut(obj).quantity = 20;
             game.objects.get_mut(obj).weight = game.weight(obj) as u32;
             assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
@@ -228,11 +228,11 @@ fn splitobj_matches_c() {
                     c::splitobj(c_obj, num);
                 });
                 game.rng.start_trace();
-                game.splitobj(obj, num);
+                game.split_object(obj, num);
                 assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
                 assert_eq!(
                     c_floor(),
-                    game.objects.nobj_trees(game.level.floor_objects),
+                    game.objects.object_trees(game.level.floor_objects),
                     "{context}: fobj"
                 );
                 let (c_timers, c_timer_id) = c_timers();
@@ -280,13 +280,13 @@ fn mkcorpstat_matches_c_for_every_monster() {
                 )
             });
             game.rng.start_trace();
-            let obj = game.mkcorpstat(objtype, Some(mndx), 7, 7, flags as i8);
+            let obj = game.make_corpse_or_statue(objtype, Some(mndx), 7, 7, flags as i8);
             assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
         }
     }
     assert_eq!(
         c_floor(),
-        game.objects.nobj_trees(game.level.floor_objects),
+        game.objects.object_trees(game.level.floor_objects),
         "fobj"
     );
 }

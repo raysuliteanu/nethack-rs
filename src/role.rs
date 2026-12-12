@@ -88,13 +88,13 @@ fn is_random(input: &str) -> bool {
 }
 
 /// C: role.c:validrole()
-pub fn validrole(rolenum: i32) -> bool {
+pub fn valid_role(rolenum: i32) -> bool {
     index_ok_t(rolenum, &ROLES)
 }
 
 /// A random role; with `for_display`, from the display stream.
 /// C: role.c:randrole()
-pub fn randrole(rng: &mut GameRng, for_display: bool) -> i32 {
+pub fn random_role(rng: &mut GameRng, for_display: bool) -> i32 {
     let count = ROLES.len() as i32 - 1;
     if for_display {
         rng.rn2_on_display_rng(count)
@@ -106,17 +106,17 @@ pub fn randrole(rng: &mut GameRng, for_display: bool) -> i32 {
 /// A random role that the filter allows with some race, gender and
 /// alignment, or any role if there is none.
 /// C: role.c:randrole_filtered()
-pub fn randrole_filtered(rfilter: &RoleFilter, rng: &mut GameRng) -> i32 {
+pub fn random_role_filtered(rfilter: &RoleFilter, rng: &mut GameRng) -> i32 {
     let set: Vec<i32> = (0..ROLES.len() as i32 - 1)
         .filter(|&i| {
             ok_role(rfilter, i, ROLE_NONE, ROLE_NONE, ROLE_NONE)
                 && ok_race(rfilter, i, ROLE_RANDOM, ROLE_NONE, ROLE_NONE)
-                && ok_gend(rfilter, i, ROLE_NONE, ROLE_RANDOM)
+                && ok_gender(rfilter, i, ROLE_NONE, ROLE_RANDOM)
                 && ok_align(rfilter, i, ROLE_NONE, ROLE_RANDOM)
         })
         .collect();
     if set.is_empty() {
-        randrole(rng, false)
+        random_role(rng, false)
     } else {
         set[rng.rn2(set.len() as i32) as usize]
     }
@@ -125,7 +125,7 @@ pub fn randrole_filtered(rfilter: &RoleFilter, rng: &mut GameRng) -> i32 {
 /// The role that `input` abbreviates (by male or female name) or names
 /// by file code, `ROLE_RANDOM`, or `ROLE_NONE`.
 /// C: role.c:str2role()
-pub fn str2role(input: &str) -> i32 {
+pub fn role_from_name(input: &str) -> i32 {
     if input.is_empty() {
         return ROLE_NONE;
     }
@@ -150,14 +150,14 @@ pub fn str2role(input: &str) -> i32 {
 
 /// Whether `rolenum` (assumed valid) allows the race `racenum`.
 /// C: role.c:validrace()
-pub fn validrace(rolenum: i32, racenum: i32) -> bool {
+pub fn valid_race(rolenum: i32, racenum: i32) -> bool {
     index_ok_t(racenum, &RACES)
         && ROLES[rolenum as usize].allow & RACES[racenum as usize].allow & ROLE_RACEMASK != 0
 }
 
 /// A random race that `rolenum` allows.
 /// C: role.c:randrace()
-pub fn randrace(rolenum: i32, rng: &mut GameRng) -> i32 {
+pub fn random_race(rolenum: i32, rng: &mut GameRng) -> i32 {
     let allowed = |race: &crate::tables::Race| {
         ROLES[rolenum as usize].allow & race.allow & ROLE_RACEMASK != 0
     };
@@ -182,7 +182,7 @@ pub fn randrace(rolenum: i32, rng: &mut GameRng) -> i32 {
 /// The race that `input` abbreviates (by noun or adjective) or names by
 /// file code, `ROLE_RANDOM`, or `ROLE_NONE`.
 /// C: role.c:str2race()
-pub fn str2race(input: &str) -> i32 {
+pub fn race_from_name(input: &str) -> i32 {
     if input.is_empty() {
         return ROLE_NONE;
     }
@@ -204,7 +204,7 @@ pub fn str2race(input: &str) -> i32 {
 
 /// Whether the (valid) role and race allow the gender `gendnum`.
 /// C: role.c:validgend()
-pub fn validgend(rolenum: i32, racenum: i32, gendnum: i32) -> bool {
+pub fn valid_gender(rolenum: i32, racenum: i32, gendnum: i32) -> bool {
     (0..ROLE_GENDERS).contains(&gendnum)
         && ROLES[rolenum as usize].allow
             & RACES[racenum as usize].allow
@@ -215,15 +215,15 @@ pub fn validgend(rolenum: i32, racenum: i32, gendnum: i32) -> bool {
 
 /// A random gender that the role and race allow.
 /// C: role.c:randgend()
-pub fn randgend(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
-    let allowed = |i: i32| validgend(rolenum, racenum, i);
+pub fn random_gender(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
+    let allowed = |i: i32| valid_gender(rolenum, racenum, i);
     pick_nth_allowed(ROLE_GENDERS, allowed, rng).unwrap_or_else(|| rng.rn2(ROLE_GENDERS))
 }
 
 /// The gender that `input` abbreviates or names by file code,
 /// `ROLE_RANDOM`, or `ROLE_NONE`.
 /// C: role.c:str2gend()
-pub fn str2gend(input: &str) -> i32 {
+pub fn gender_from_name(input: &str) -> i32 {
     if input.is_empty() {
         return ROLE_NONE;
     }
@@ -243,7 +243,7 @@ pub fn str2gend(input: &str) -> i32 {
 
 /// Whether the (valid) role and race allow the alignment `alignnum`.
 /// C: role.c:validalign()
-pub fn validalign(rolenum: i32, racenum: i32, alignnum: i32) -> bool {
+pub fn valid_alignment(rolenum: i32, racenum: i32, alignnum: i32) -> bool {
     (0..ROLE_ALIGNS).contains(&alignnum)
         && ROLES[rolenum as usize].allow
             & RACES[racenum as usize].allow
@@ -254,15 +254,15 @@ pub fn validalign(rolenum: i32, racenum: i32, alignnum: i32) -> bool {
 
 /// A random alignment that the role and race allow.
 /// C: role.c:randalign()
-pub fn randalign(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
-    let allowed = |i: i32| validalign(rolenum, racenum, i);
+pub fn random_alignment(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
+    let allowed = |i: i32| valid_alignment(rolenum, racenum, i);
     pick_nth_allowed(ROLE_ALIGNS, allowed, rng).unwrap_or_else(|| rng.rn2(ROLE_ALIGNS))
 }
 
 /// The alignment that `input` abbreviates or names by file code,
 /// `ROLE_RANDOM`, or `ROLE_NONE`.
 /// C: role.c:str2align()
-pub fn str2align(input: &str) -> i32 {
+pub fn alignment_from_name(input: &str) -> i32 {
     if input.is_empty() {
         return ROLE_NONE;
     }
@@ -312,7 +312,7 @@ pub fn ok_role(
     alignnum: i32,
 ) -> bool {
     let ok = |i: usize| !rfilter.roles[i] && compatible(ROLES[i].allow, racenum, gendnum, alignnum);
-    if validrole(rolenum) {
+    if valid_role(rolenum) {
         ok(rolenum as usize)
     } else {
         (0..ROLES.len() - 1).any(ok)
@@ -335,7 +335,7 @@ pub fn pick_role(
         .filter(|&i| {
             ok_role(rfilter, i, racenum, gendnum, alignnum)
                 && ok_race(rfilter, i, or_random(racenum), gendnum, alignnum)
-                && ok_gend(rfilter, i, racenum, or_random(gendnum))
+                && ok_gender(rfilter, i, racenum, or_random(gendnum))
                 && ok_align(rfilter, i, racenum, or_random(alignnum))
         })
         .collect();
@@ -358,7 +358,7 @@ pub fn ok_race(
     let ok = |i: usize| {
         let race = &RACES[i];
         rfilter.mask & race.self_mask == 0
-            && !(validrole(rolenum)
+            && !(valid_role(rolenum)
                 && race.allow & ROLES[rolenum as usize].allow & ROLE_RACEMASK == 0)
             && compatible(race.allow, ROLE_NONE, gendnum, alignnum)
     };
@@ -402,11 +402,11 @@ pub fn pick_race(
 /// passes the filter and suits the role and race. Alignment does not
 /// constrain gender, so C's `alignnum` argument is left out.
 /// C: role.c:ok_gend()
-pub fn ok_gend(rfilter: &RoleFilter, rolenum: i32, racenum: i32, gendnum: i32) -> bool {
+pub fn ok_gender(rfilter: &RoleFilter, rolenum: i32, racenum: i32, gendnum: i32) -> bool {
     let ok = |i: usize| {
         let allow = GENDERS[i].allow;
         rfilter.mask & allow == 0
-            && !(validrole(rolenum) && allow & ROLES[rolenum as usize].allow & ROLE_GENDMASK == 0)
+            && !(valid_role(rolenum) && allow & ROLES[rolenum as usize].allow & ROLE_GENDMASK == 0)
             && !(index_ok_t(racenum, &RACES)
                 && allow & RACES[racenum as usize].allow & ROLE_GENDMASK == 0)
     };
@@ -420,14 +420,14 @@ pub fn ok_gend(rfilter: &RoleFilter, rolenum: i32, racenum: i32, gendnum: i32) -
 /// A random gender compatible with the role and race; with
 /// [`Pick::Rigid`], only if it is the only one.
 /// C: role.c:pick_gend()
-pub fn pick_gend(
+pub fn pick_gender(
     rfilter: &RoleFilter,
     rolenum: i32,
     racenum: i32,
     pickhow: Pick,
     rng: &mut GameRng,
 ) -> i32 {
-    let ok = |i: usize| ok_gend(rfilter, rolenum, racenum, i as i32);
+    let ok = |i: usize| ok_gender(rfilter, rolenum, racenum, i as i32);
     pick_among(ROLE_GENDERS as usize, ok, pickhow, rng)
 }
 
@@ -439,7 +439,7 @@ pub fn ok_align(rfilter: &RoleFilter, rolenum: i32, racenum: i32, alignnum: i32)
     let ok = |i: usize| {
         let allow = ALIGNS[i].allow;
         rfilter.mask & allow == 0
-            && !(validrole(rolenum) && allow & ROLES[rolenum as usize].allow & ROLE_ALIGNMASK == 0)
+            && !(valid_role(rolenum) && allow & ROLES[rolenum as usize].allow & ROLE_ALIGNMASK == 0)
             && !(index_ok_t(racenum, &RACES)
                 && allow & RACES[racenum as usize].allow & ROLE_ALIGNMASK == 0)
     };
@@ -467,7 +467,7 @@ pub fn pick_align(
 /// The god title for `alignment` (C `aligntyp`) in the hero's pantheon:
 /// "goddess" if the god's name starts with `_`, else "god".
 /// C: pray.c:align_gtitle()
-pub fn align_gtitle(urole: &Role, alignment: i8) -> &'static str {
+pub fn alignment_god_title(urole: &Role, alignment: i8) -> &'static str {
     let name = match alignment {
         1 => urole.lawful_god,
         0 => urole.neutral_god,
@@ -499,7 +499,7 @@ impl Game {
                 rng,
             );
             if flags.initrole < 0 {
-                flags.initrole = randrole_filtered(&rfilter, rng);
+                flags.initrole = random_role_filtered(&rfilter, rng);
             }
         }
         if flags.initrace == ROLE_RANDOM {
@@ -522,7 +522,7 @@ impl Game {
             }
         }
         if flags.initgend == ROLE_RANDOM {
-            let gend = pick_gend(&rfilter, flags.initrole, flags.initrace, Pick::Random, rng);
+            let gend = pick_gender(&rfilter, flags.initrole, flags.initrace, Pick::Random, rng);
             if gend != ROLE_NONE {
                 flags.initgend = gend;
             }
@@ -544,7 +544,7 @@ impl Game {
             }
             if flags.initgend == ROLE_NONE {
                 flags.initgend =
-                    pick_gend(&rfilter, flags.initrole, flags.initrace, Pick::Rigid, rng);
+                    pick_gender(&rfilter, flags.initrole, flags.initrace, Pick::Rigid, rng);
             }
         }
     }
@@ -557,27 +557,27 @@ impl Game {
     /// yet, so the name must already be set. C's `gp.plnamelen` (a dash
     /// offset for system user names) is 0 for such a name.
     /// C: role.c:plnamesuffix()
-    pub fn plnamesuffix(&mut self) {
+    pub fn player_name_suffix(&mut self) {
         let mut tokens = self.player_name.split('-');
         let name = tokens.next().unwrap_or_default().to_owned();
         for token in tokens {
             let flags = &mut self.flags;
-            let mut i = str2role(token);
+            let mut i = role_from_name(token);
             if i != ROLE_NONE {
                 flags.initrole = i;
                 continue;
             }
-            i = str2race(token);
+            i = race_from_name(token);
             if i != ROLE_NONE {
                 flags.initrace = i;
                 continue;
             }
-            i = str2gend(token);
+            i = gender_from_name(token);
             if i != ROLE_NONE {
                 flags.initgend = i;
                 continue;
             }
-            i = str2align(token);
+            i = alignment_from_name(token);
             if i != ROLE_NONE {
                 flags.initalign = i;
             }
@@ -590,34 +590,34 @@ impl Game {
     /// guardians and nemesis and the pantheon.
     /// C: role.c:role_init()
     pub fn role_init(&mut self) {
-        self.plnamesuffix();
+        self.player_name_suffix();
 
         let flags = &mut self.flags;
-        if !validrole(flags.initrole) {
-            flags.initrole = str2role(&self.role_name);
+        if !valid_role(flags.initrole) {
+            flags.initrole = role_from_name(&self.role_name);
             if flags.initrole < 0 {
-                flags.initrole = randrole_filtered(&self.role_filter, &mut self.rng);
+                flags.initrole = random_role_filtered(&self.role_filter, &mut self.rng);
             }
         }
         let role = &ROLES[flags.initrole as usize];
         // C copies at most PL_CSIZ - 1 bytes; every role name is shorter.
         self.role_name = role.name.male.unwrap_or_default().to_owned();
 
-        if !validrace(flags.initrole, flags.initrace) {
-            flags.initrace = randrace(flags.initrole, &mut self.rng);
+        if !valid_race(flags.initrole, flags.initrace) {
+            flags.initrace = random_race(flags.initrole, &mut self.rng);
         }
         // A new game checks both the gender option and `female`; a
         // restored game trusts `female`.
         if flags.pantheon == -1
-            && !validgend(flags.initrole, flags.initrace, i32::from(flags.female))
+            && !valid_gender(flags.initrole, flags.initrace, i32::from(flags.female))
         {
             flags.female = !flags.female;
         }
-        if !validgend(flags.initrole, flags.initrace, flags.initgend) {
+        if !valid_gender(flags.initrole, flags.initrace, flags.initgend) {
             flags.initgend = i32::from(flags.female);
         }
-        if !validalign(flags.initrole, flags.initrace, flags.initalign) {
-            flags.initalign = randalign(flags.initrole, flags.initrace, &mut self.rng);
+        if !valid_alignment(flags.initrole, flags.initrace, flags.initalign) {
+            flags.initalign = random_alignment(flags.initrole, flags.initrace, &mut self.rng);
         }
         let alignment = ALIGNS[flags.initalign as usize].value;
 
@@ -659,7 +659,7 @@ impl Game {
                 trycnt += 1;
                 trycnt < 100
             } {
-                flags.pantheon = randrole(&mut self.rng, false);
+                flags.pantheon = random_role(&mut self.rng, false);
             }
             if ROLES[flags.pantheon as usize].lawful_god.is_none()
                 && let Some(i) = ROLES[..ROLES.len() - 1]
@@ -675,7 +675,8 @@ impl Game {
             self.role.neutral_god = pantheon.neutral_god;
             self.role.chaotic_god = pantheon.chaotic_god;
         }
-        self.quest_status.god_gender = u8::from(align_gtitle(&self.role, alignment) == "goddess");
+        self.quest_status.god_gender =
+            u8::from(alignment_god_title(&self.role, alignment) == "goddess");
 
         if self.role.species == PM_CLERIC {
             self.object_types.types[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL;
@@ -703,16 +704,16 @@ mod tests {
 
     #[test]
     fn names_match_roles_races_genders_and_alignments() {
-        assert_eq!(str2role("Arc"), 0);
-        assert_eq!(str2role("val"), str2role("Valkyrie"));
-        assert_eq!(str2role("priestess"), str2role("Priest"));
-        assert_eq!(str2role("@"), ROLE_RANDOM);
+        assert_eq!(role_from_name("Arc"), 0);
+        assert_eq!(role_from_name("val"), role_from_name("Valkyrie"));
+        assert_eq!(role_from_name("priestess"), role_from_name("Priest"));
+        assert_eq!(role_from_name("@"), ROLE_RANDOM);
         // "ran" abbreviates Ranger before it can mean random.
-        assert_eq!(str2role("ran"), str2role("Ranger"));
-        assert_eq!(str2role("random"), ROLE_RANDOM);
-        assert_eq!(str2role("xyzzy"), ROLE_NONE);
-        assert_eq!(str2race("elven"), str2race("elf"));
-        assert_eq!(str2gend("fem"), 1);
-        assert_eq!(str2align("cha"), 2);
+        assert_eq!(role_from_name("ran"), role_from_name("Ranger"));
+        assert_eq!(role_from_name("random"), ROLE_RANDOM);
+        assert_eq!(role_from_name("xyzzy"), ROLE_NONE);
+        assert_eq!(race_from_name("elven"), race_from_name("elf"));
+        assert_eq!(gender_from_name("fem"), 1);
+        assert_eq!(alignment_from_name("cha"), 2);
     }
 }

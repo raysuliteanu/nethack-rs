@@ -89,7 +89,7 @@ fn restricted_names_match_c() {
             // SAFETY: the game is set up for object creation.
             let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 0, 0) });
             game.rng.start_trace();
-            let obj = game.mksobj(otyp, false, false);
+            let obj = game.make_object(otyp, false, false);
             assert_same_draws(&draws, &game.rng.take_trace(), "mksobj");
             for quan in [1, 2] {
                 // SAFETY: c_obj is live.
@@ -134,7 +134,7 @@ fn existence_and_discoveries_match_c() {
                 c::mk_artifact(o, -128, 99, 1)
             });
             game.rng.start_trace();
-            let obj = game.mksobj(otyp, false, false);
+            let obj = game.make_object(otyp, false, false);
             let obj = game.make_artifact(obj, nethack_rs::artifact::A_NONE, 99, true);
             assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
@@ -151,7 +151,7 @@ fn existence_and_discoveries_match_c() {
         }
         // SAFETY: the game is set up for object creation.
         let luck = unsafe { c::mksobj(LUCKSTONE.into(), 0, 0) };
-        let rust_luck = game.mksobj(LUCKSTONE, false, false);
+        let rust_luck = game.make_object(LUCKSTONE, false, false);
         // SAFETY: luck is live.
         assert!(unsafe { c::confers_luck(luck) } != 0 && game.confers_luck(rust_luck));
         assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: found");

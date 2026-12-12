@@ -13,7 +13,7 @@ pub const MKROOM_C_SIZE: usize = 224;
 
 /// Orders rooms by `lx` alone, as C does.
 /// C: mklev.c:mkroom_cmp()
-fn mkroom_cmp(a: &Room, b: &Room) -> i32 {
+fn room_order(a: &Room, b: &Room) -> i32 {
     if a.low_x < b.low_x {
         -1
     } else {
@@ -116,7 +116,7 @@ impl RectList {
     }
 
     /// C: rect.c:split_rects()
-    fn split_rects(&mut self, first: &Rect, second: &Rect) {
+    fn split_rectangles(&mut self, first: &Rect, second: &Rect) {
         let old = *first;
         self.remove_rect(first);
         // Upstream bug UB-003 (docs/upstream-bugs.md): bug-compatible with C,
@@ -124,7 +124,7 @@ impl RectList {
         // list, so it can read slots past `count`.
         for index in (0..self.count).rev() {
             if let Some(intersection) = intersect(self.rects[index], *second) {
-                self.split_rects(&self.rects[index].clone(), &intersection);
+                self.split_rectangles(&self.rects[index].clone(), &intersection);
             }
         }
 
@@ -228,7 +228,7 @@ pub(crate) enum CreatedRoom {
 }
 
 /// C: mkmap.c:litstate_rnd()
-pub(crate) fn litstate_rnd(litstate: i16, depth: i32, rng: &mut GameRng) -> bool {
+pub(crate) fn random_lit_state(litstate: i16, depth: i32, rng: &mut GameRng) -> bool {
     if litstate < 0 {
         rng.rnd(1 + depth.abs()) < 11 && rng.rn2(77) != 0
     } else {
@@ -347,7 +347,7 @@ impl Level {
         if y + h + 1 == height {
             y += 1;
         }
-        let lit = litstate_rnd(spec.lit, depth, rng);
+        let lit = random_lit_state(spec.lit, depth, rng);
         let (lx, ly) = (parent_room.low_x + x, parent_room.low_y + y);
         let (hx, hy) = (lx + w - 1, ly + h - 1);
         for xx in lx - 1..=hx + 1 {
@@ -522,7 +522,7 @@ impl Level {
         const TOP: i16 = 1;
         const BOTTOM: i16 = 5;
 
-        let lit = litstate_rnd(spec.lit, depth, rng);
+        let lit = random_lit_state(spec.lit, depth, rng);
         let xlim = XLIM + i16::from(vault);
         let ylim = YLIM + i16::from(vault);
         let mut candidate = None;
@@ -665,7 +665,7 @@ impl Level {
         let Some((xabs, width, yabs, height, first, second)) = candidate else {
             return Ok(None);
         };
-        self.rects.split_rects(&first, &second);
+        self.rects.split_rectangles(&first, &second);
         if vault {
             return Ok(Some(CreatedRoom::Vault(Coord { x: xabs, y: yabs })));
         }
@@ -902,7 +902,7 @@ impl Level {
         // Upstream bug UB-002 (docs/upstream-bugs.md): bug-compatible with
         // C, which qsort()s by lx alone, so rooms with equal lx come out in
         // the platform's qsort() order (ADR 0007).
-        crate::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, mkroom_cmp);
+        crate::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
         // ri[old index] = new index, as C builds it.
         let mut ri = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {

@@ -60,7 +60,7 @@ fn c_object_list(mut object: *mut c::obj) -> Vec<Object> {
 }
 
 fn rust_object_list(rust: &Game, head: Option<ObjectId>) -> Vec<Object> {
-    rust.objects.nobj_trees(head)
+    rust.objects.object_trees(head)
 }
 
 /// Makes and finalizes level `level` of dungeon `dungeon` in both engines from the same

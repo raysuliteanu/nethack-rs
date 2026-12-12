@@ -10,12 +10,12 @@ use crate::util::{digit, fuzzymatch, lowc, strcasecpy, strcmpi, strncmpi, strstr
 
 /// C `BSTRCMPI(base, ptr, str)`: true unless `s[at..]` exists and equals
 /// `word`, ignoring case.
-fn bstrcmpi(s: &[u8], at: isize, word: &[u8]) -> bool {
+fn differs_at_ignore_case(s: &[u8], at: isize, word: &[u8]) -> bool {
     at < 0 || strcmpi(&s[at as usize..], word) != 0
 }
 
 /// C `BSTRNCMPI(base, ptr, str, num)`.
-fn bstrncmpi(s: &[u8], at: isize, word: &[u8], n: usize) -> bool {
+fn differs_at_ignore_case_n(s: &[u8], at: isize, word: &[u8], n: usize) -> bool {
     at < 0 || strncmpi(&s[at as usize..], word, n as i32) != 0
 }
 
@@ -101,7 +101,7 @@ const AS_IS: [&[u8]; 33] = [
 /// Whether `basestr` ends in a "man" or "men" word that does not change
 /// between singular and plural.
 /// C: objnam.c:badman()
-fn badman(basestr: &[u8], to_plural: bool) -> bool {
+fn is_invariant_man_word(basestr: &[u8], to_plural: bool) -> bool {
     const NO_MEN: [&[u8]; 36] = [
         b"albu",
         b"antihu",
@@ -151,7 +151,7 @@ fn badman(basestr: &[u8], to_plural: bool) -> bool {
     let list: &[&[u8]] = if to_plural { &NO_MEN } else { &NO_MAN };
     list.iter().any(|word| {
         let spot = basestr.len() as isize - (word.len() as isize + 3);
-        !bstrncmpi(basestr, spot, word, word.len())
+        !differs_at_ignore_case_n(basestr, spot, word, word.len())
             && (spot == 0 || basestr[spot as usize - 1] == b' ')
     })
 }
@@ -159,10 +159,10 @@ fn badman(basestr: &[u8], to_plural: bool) -> bool {
 /// Singular or plural forms that the formulas get wrong; may change `s`,
 /// which ends at the end of the word being changed. True if decided.
 /// C: objnam.c:singplur_lookup()
-fn singplur_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[&[u8]]>) -> bool {
+fn singular_plural_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[&[u8]]>) -> bool {
     let end = s.len() as isize;
     let baselen = s.len();
-    let ends = |s: &[u8], word: &[u8]| !bstrcmpi(s, end - word.len() as isize, word);
+    let ends = |s: &[u8], word: &[u8]| !differs_at_ignore_case(s, end - word.len() as isize, word);
     if AS_IS.iter().any(|w| ends(s, w)) || alt_as_is.is_some_and(|l| l.iter().any(|w| ends(s, w))) {
         return true;
     }
@@ -184,11 +184,15 @@ fn singplur_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[&[u8]]>
         return true;
     }
     if to_plural {
-        if baselen > 2 && strcmpi(&s[baselen - 3..], b"man") == 0 && badman(s, true) {
+        if baselen > 2 && strcmpi(&s[baselen - 3..], b"man") == 0 && is_invariant_man_word(s, true)
+        {
             strcasecpy(s, baselen, b"s");
             return true;
         }
-    } else if baselen > 2 && strcmpi(&s[baselen - 3..], b"men") == 0 && badman(s, false) {
+    } else if baselen > 2
+        && strcmpi(&s[baselen - 3..], b"men") == 0
+        && is_invariant_man_word(s, false)
+    {
         return true;
     }
     for &(sing, plur) in &ONE_OFF {
@@ -210,7 +214,7 @@ fn singplur_lookup(s: &mut Vec<u8>, to_plural: bool, alt_as_is: Option<&[&[u8]]>
 
 /// Where a compound phrase such as " of " starts in `s`.
 /// C: objnam.c:singplur_compound()
-fn singplur_compound(s: &[u8]) -> Option<usize> {
+fn singular_plural_compound(s: &[u8]) -> Option<usize> {
     const COMPOUNDS: [&[u8]; 18] = [
         b" of ",
         b" labeled ",
@@ -241,7 +245,7 @@ fn singplur_compound(s: &[u8]) -> Option<usize> {
 
 /// The singular of `oldstr`; for "foo of bar", only "foo" changes.
 /// C: objnam.c:makesingular()
-pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
+pub fn make_singular(oldstr: &[u8]) -> Vec<u8> {
     let start = oldstr.iter().take_while(|&&c| c == b' ').count();
     let oldstr = &oldstr[start..];
     // C reports an empty string with impossible().
@@ -264,13 +268,13 @@ pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
         return s;
     }
     let mut bp = oldstr.to_vec();
-    let excess = singplur_compound(&bp).map(|p| {
+    let excess = singular_plural_compound(&bp).map(|p| {
         let excess = oldstr[p..].to_vec();
         bp.truncate(p);
         excess
     });
     'bottom: {
-        if singplur_lookup(&mut bp, false, Some(&SPECIAL_SUBJS)) {
+        if singular_plural_lookup(&mut bp, false, Some(&SPECIAL_SUBJS)) {
             break 'bottom;
         }
         let p = bp.len() as isize;
@@ -279,21 +283,26 @@ pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
             if p >= 2 && at(2) == b'e' {
                 if p >= 3 && at(3) == b'i' {
                     // "ies"
-                    let mins = !bstrcmpi(&bp, p - 7, b"cookies")
-                        || (!bstrcmpi(&bp, p - 4, b"pies")
+                    let mins = !differs_at_ignore_case(&bp, p - 7, b"cookies")
+                        || (!differs_at_ignore_case(&bp, p - 4, b"pies")
                             && (p - 4 == 0 || bp[(p - 5) as usize] == b' '))
-                        || (!bstrcmpi(&bp, p - 6, b"genies")
+                        || (!differs_at_ignore_case(&bp, p - 6, b"genies")
                             && (p - 6 == 0 || bp[(p - 7) as usize] == b' '))
-                        || !bstrcmpi(&bp, p - 5, b"mbies")
-                        || !bstrcmpi(&bp, p - 5, b"yries");
+                        || !differs_at_ignore_case(&bp, p - 5, b"mbies")
+                        || !differs_at_ignore_case(&bp, p - 5, b"yries");
                     if !mins {
                         strcasecpy(&mut bp, (p - 3) as usize, b"y");
                         break 'bottom;
                     }
                 } else {
                     // Wolves, but f to ves isn't fully reversible.
-                    if p - 4 >= 0 && b"lraeiou".contains(&at(4)) && !bstrcmpi(&bp, p - 3, b"ves") {
-                        if bstrcmpi(&bp, p - 6, b"cloves") && bstrcmpi(&bp, p - 6, b"nerves") {
+                    if p - 4 >= 0
+                        && b"lraeiou".contains(&at(4))
+                        && !differs_at_ignore_case(&bp, p - 3, b"ves")
+                    {
+                        if differs_at_ignore_case(&bp, p - 6, b"cloves")
+                            && differs_at_ignore_case(&bp, p - 6, b"nerves")
+                        {
                             strcasecpy(&mut bp, (p - 3) as usize, b"f");
                             break 'bottom;
                         }
@@ -310,20 +319,22 @@ pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
                         (7, b"Aleaxes"),
                     ]
                     .iter()
-                    .any(|&(n, w)| !bstrcmpi(&bp, p - n, w))
+                    .any(|&(n, w)| !differs_at_ignore_case(&bp, p - n, w))
                     {
                         // Drop "es".
                         bp.truncate((p - 2) as usize);
                         break 'bottom;
                     }
                 }
-            } else if !bstrcmpi(&bp, p - 2, b"us") {
+            } else if !differs_at_ignore_case(&bp, p - 2, b"us") {
                 // Lotus, fungus, but not tengus or hezrous.
-                if bstrcmpi(&bp, p - 6, b"tengus") && bstrcmpi(&bp, p - 7, b"hezrous") {
+                if differs_at_ignore_case(&bp, p - 6, b"tengus")
+                    && differs_at_ignore_case(&bp, p - 7, b"hezrous")
+                {
                     break 'bottom;
                 }
-            } else if !bstrcmpi(&bp, p - 2, b"ss")
-                || !bstrcmpi(&bp, p - 5, b" lens")
+            } else if !differs_at_ignore_case(&bp, p - 2, b"ss")
+                || !differs_at_ignore_case(&bp, p - 5, b" lens")
                 || (p - 4 == 0 && strcmpi(&bp, b"lens") == 0)
             {
                 break 'bottom;
@@ -331,14 +342,14 @@ pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
             // mins: drop "s".
             bp.truncate((p - 1) as usize);
         } else {
-            if !bstrcmpi(&bp, p - 3, b"men") && !badman(&bp, false) {
+            if !differs_at_ignore_case(&bp, p - 3, b"men") && !is_invariant_man_word(&bp, false) {
                 strcasecpy(&mut bp, (p - 2) as usize, b"an");
                 break 'bottom;
             }
             // matzot -> matzo, algae -> alga
-            if !bstrcmpi(&bp, p - 6, b"matzot")
-                || !bstrcmpi(&bp, p - 2, b"ae")
-                || !bstrcmpi(&bp, p - 4, b"eaux")
+            if !differs_at_ignore_case(&bp, p - 6, b"matzot")
+                || !differs_at_ignore_case(&bp, p - 2, b"ae")
+                || !differs_at_ignore_case(&bp, p - 4, b"eaux")
             {
                 bp.truncate((p - 1) as usize);
                 break 'bottom;
@@ -362,7 +373,7 @@ pub fn makesingular(oldstr: &[u8]) -> Vec<u8> {
 /// Whether `basestr` ends in a "ch" word said with a k-sound, which takes
 /// "s" rather than "es".
 /// C: objnam.c:ch_ksound()
-fn ch_ksound(basestr: &[u8]) -> bool {
+fn change_k_sound(basestr: &[u8]) -> bool {
     const CH_K: [&[u8]; 19] = [
         b"monarch",
         b"poch",
@@ -387,12 +398,12 @@ fn ch_ksound(basestr: &[u8]) -> bool {
     basestr.len() >= 4
         && CH_K
             .iter()
-            .any(|w| !bstrcmpi(basestr, basestr.len() as isize - w.len() as isize, w))
+            .any(|w| !differs_at_ignore_case(basestr, basestr.len() as isize - w.len() as isize, w))
 }
 
 /// The plural of `oldstr`; for "foo of bar", only "foo" changes.
 /// C: objnam.c:makeplural()
-pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
+pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
     const VOWELS: &[u8] = b"aeiouAEIOU";
     let start = oldstr.iter().take_while(|&&c| c == b' ').count();
     let oldstr = &oldstr[start..];
@@ -426,10 +437,10 @@ pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
     }
     let mut s = oldstr.to_vec();
     // "pair of" stays.
-    if starts_with_ci(&s, b"pair of ") {
+    if starts_with_ignore_case(&s, b"pair of ") {
         return s;
     }
-    let excess = singplur_compound(&s).map(|spot| {
+    let excess = singular_plural_compound(&s).map(|spot| {
         let excess = oldstr[spot..].to_vec();
         s.truncate(spot);
         excess
@@ -451,14 +462,14 @@ pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
         }
         // Words that need no change.
         const ALREADY_PLURAL: [&[u8]; 3] = [b"ae", b"eaux", b"matzot"];
-        if singplur_lookup(&mut s, true, Some(&ALREADY_PLURAL)) {
+        if singular_plural_lookup(&mut s, true, Some(&ALREADY_PLURAL)) {
             break 'bottom;
         }
         if (len == 2 && strcmpi(&s, b"ya") == 0) || (len >= 3 && ends(&s, 2, b" ya")) {
             break 'bottom;
         }
         // man/men ("Wiped out all cavemen."), but not shamans or humans.
-        if len >= 3 && ends(&s, 2, b"man") && !badman(&s, true) {
+        if len >= 3 && ends(&s, 2, b"man") && !is_invariant_man_word(&s, true) {
             strcasecpy(&mut s, len - 2, b"en");
             break 'bottom;
         }
@@ -499,7 +510,7 @@ pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
             break 'bottom;
         }
         // -eau/-eaux, but bureaus
-        if len >= 3 && ends(&s, 2, b"eau") && bstrcmpi(&s, spot - 5, b"bureau") {
+        if len >= 3 && ends(&s, 2, b"eau") && differs_at_ignore_case(&s, spot - 5, b"bureau") {
             strcasecpy(&mut s, len, b"x");
             break 'bottom;
         }
@@ -526,7 +537,7 @@ pub fn makeplural(oldstr: &[u8]) -> Vec<u8> {
             || (len >= 2
                 && lo_c == b'h'
                 && b"cs".contains(&lowc(s[spot as usize - 1]))
-                && !(len >= 4 && lowc(s[spot as usize - 1]) == b'c' && ch_ksound(&s)))
+                && !(len >= 4 && lowc(s[spot as usize - 1]) == b'c' && change_k_sound(&s)))
             || (len >= 4 && ends(&s, 2, b"ato"))
             || (len >= 5 && ends(&s, 4, b"dingo"))
         {
@@ -560,7 +571,7 @@ pub struct Fruit {
 /// ignoring case, spaces and hyphens, with some variant spellings and,
 /// with `retry_inverted`, "foo of bar" against "bar foo".
 /// C: objnam.c:wishymatch()
-pub fn wishymatch(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
+pub fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     const DETECT_SP: &[u8] = b"detect ";
     const SP_DETECTION: &[u8] = b" detection";
     let fuzzy = |a: &[u8], b: &[u8]| fuzzymatch(a, b, b" -", true);
@@ -592,10 +603,10 @@ pub fn wishymatch(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
         }
     } else if strstri(o_str, b"helm").is_some() && strstri(u_str, b"helmet").is_some() {
         let buf = crate::util::strsubst(u_str, b"helmet", b"helm");
-        return wishymatch(&buf, o_str, true);
+        return wish_match(&buf, o_str, true);
     } else if strstri(o_str, b"gauntlets").is_some() && strstri(u_str, b"gloves").is_some() {
         let buf = crate::util::strsubst(u_str, b"gloves", b"gauntlets");
-        return wishymatch(&buf, o_str, true);
+        return wish_match(&buf, o_str, true);
     } else if o_str.starts_with(DETECT_SP) {
         // "<foo> detection" against "detect <foo>"
         if let Some(p) = strstri(u_str, SP_DETECTION)
@@ -612,7 +623,7 @@ pub fn wishymatch(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     } else if strstri(o_str, SP_DETECTION).is_some() {
         // "detect <foo>s" against "<foo> detection"
         if strncmpi(u_str, DETECT_SP, DETECT_SP.len() as i32) == 0 {
-            let mut buf = makesingular(&u_str[DETECT_SP.len()..]);
+            let mut buf = make_singular(&u_str[DETECT_SP.len()..]);
             buf.extend_from_slice(SP_DETECTION);
             return fuzzy(&buf, o_str);
         }
@@ -884,21 +895,21 @@ impl ObjectNameParse {
     }
 
     /// C `eos()` of the string at `at`.
-    fn eos(&self, at: usize) -> usize {
+    fn end_of_string(&self, at: usize) -> usize {
         at + self.s(at).len()
     }
 
-    fn strstri(&self, at: usize, sub: &[u8]) -> Option<usize> {
+    fn find_ignore_case(&self, at: usize, sub: &[u8]) -> Option<usize> {
         strstri(self.s(at), sub).map(|i| at + i)
     }
 
     /// C `BSTRCMPI(bp, ptr, word)` for a `ptr` given as an index.
-    fn bstrcmpi(&self, ptr: isize, word: &[u8]) -> bool {
+    fn differs_at_ignore_case(&self, ptr: isize, word: &[u8]) -> bool {
         ptr < self.cursor as isize || strcmpi(self.s(ptr as usize), word) != 0
     }
 
     /// Writes `src` and a NUL at `at`.
-    fn strcpy(&mut self, at: usize, src: &[u8]) {
+    fn write_string_at(&mut self, at: usize, src: &[u8]) {
         self.mem[at..at + src.len()].copy_from_slice(src);
         self.mem[at + src.len()] = 0;
     }
@@ -922,7 +933,7 @@ impl ObjectNameParse {
 }
 
 /// C `strncmpi(s, word, strlen(word))`, as `!strncmpi(...)`.
-fn starts_with_ci(s: &[u8], word: &[u8]) -> bool {
+fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
     strncmpi(s, word, word.len() as i32) == 0
 }
 
@@ -934,7 +945,12 @@ impl Game {
     /// C also matches names the hero has called object types, which the
     /// port does not keep yet.
     /// C: objnam.c:rnd_otyp_by_namedesc()
-    pub fn rnd_otyp_by_namedesc(&mut self, name: &[u8], oclass: i8, xtra_prob: i32) -> i16 {
+    pub fn random_type_by_name_or_description(
+        &mut self,
+        name: &[u8],
+        oclass: i8,
+        xtra_prob: i32,
+    ) -> i16 {
         if name.is_empty() {
             return STRANGE_OBJECT;
         }
@@ -950,7 +966,7 @@ impl Game {
         let partial = |zn: &str| {
             check_of
                 && strstri(zn.as_bytes(), b" of ")
-                    .is_some_and(|of| wishymatch(name, &zn.as_bytes()[of + 4..], false))
+                    .is_some_and(|of| wish_match(name, &zn.as_bytes()[of + 4..], false))
         };
         let mut validobjs = Vec::new();
         let mut maxprob = 0;
@@ -960,11 +976,11 @@ impl Game {
             };
             let descr = self.object_types.description(i as usize);
             let i16_ = i as i16;
-            if wishymatch(name, zn.as_bytes(), true)
+            if wish_match(name, zn.as_bytes(), true)
                 || (i16_ != BELL_OF_OPENING
                     && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&i16_)
                     && partial(zn))
-                || descr.is_some_and(|d| wishymatch(name, d.as_bytes(), false))
+                || descr.is_some_and(|d| wish_match(name, d.as_bytes(), false))
                 || descr.is_some_and(partial)
             {
                 validobjs.push(i16_);
@@ -994,7 +1010,7 @@ impl Game {
     /// it is 0 until play changes it.
     /// C: objnam.c:readobjnam()
     /// C: objnam.c:readobjnam_init()
-    pub fn readobjnam(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {
+    pub fn read_object_name(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {
         let mut d = ObjectNameParse {
             mem: vec![0; 3 * BUFSZ],
             cursor: BP_BUF,
@@ -1049,27 +1065,27 @@ impl Game {
                 {
                     return Ok(Wish::NoWish);
                 }
-                d.strcpy(BP_BUF, text);
-                d.strcpy(FRUITBUF, text);
-                if self.readobjnam_preparse(&mut d) {
+                d.write_string_at(BP_BUF, text);
+                d.write_string_at(FRUITBUF, text);
+                if self.read_object_name_preparse(&mut d) {
                     Next::Any
                 } else {
                     if d.count == 0 {
                         // 2 if makesingular() changes the string.
                         d.count = 1;
                     }
-                    readobjnam_parse_charges(&mut d);
-                    self.readobjnam_postparse1(&mut d)?
+                    read_object_name_parse_charges(&mut d);
+                    self.read_object_name_postparse1(&mut d)?
                 }
             }
         };
         loop {
             next = match next {
-                Next::Fallthrough | Next::Retry => match self.readobjnam_postparse2(&mut d) {
+                Next::Fallthrough | Next::Retry => match self.read_object_name_postparse2(&mut d) {
                     Next::Fallthrough => Next::Srch,
                     other => other,
                 },
-                Next::Srch => match self.readobjnam_postparse3(&mut d)? {
+                Next::Srch => match self.read_object_name_postparse3(&mut d)? {
                     Next::Fallthrough => Next::Wiztrap,
                     other => other,
                 },
@@ -1079,7 +1095,9 @@ impl Game {
                     }
                     if d.class == 0 && d.kind == 0 {
                         let bp = d.s(d.cursor);
-                        if starts_with_ci(bp, b"polearm") || starts_with_ci(bp, b"hammer") {
+                        if starts_with_ignore_case(bp, b"polearm")
+                            || starts_with_ignore_case(bp, b"hammer")
+                        {
                             return Err("rnd_otyp_by_wpnskill() is not ported yet");
                         }
                     }
@@ -1098,11 +1116,11 @@ impl Game {
                 Next::Return(wish) => return Ok(wish),
             };
         }
-        self.readobjnam_typfnd(&mut d)
+        self.read_object_name_type_found(&mut d)
     }
 
     /// C: objnam.c:readobjnam_preparse()
-    fn readobjnam_preparse(&mut self, d: &mut ObjectNameParse) -> bool {
+    fn read_object_name_preparse(&mut self, d: &mut ObjectNameParse) -> bool {
         let mut save_bp = None;
         let mut res = true;
         loop {
@@ -1111,7 +1129,7 @@ impl Game {
                 break;
             }
             res = false;
-            let is = |w: &[u8]| starts_with_ci(&bp, w);
+            let is = |w: &[u8]| starts_with_ignore_case(&bp, w);
             // C sets `l` to the length of the word it matched.
             let l = std::cell::Cell::new(0);
             let pick = |words: &[&[u8]]| {
@@ -1218,7 +1236,7 @@ impl Game {
                 d.contents = TIN_EMPTY;
             } else if pick(&[b"small "]) {
                 // Part of a monster name unless it is about a glob.
-                if !starts_with_ci(&bp[l.get()..], b"glob")
+                if !starts_with_ignore_case(&bp[l.get()..], b"glob")
                     && strstri(&bp[l.get()..], b" glob").is_none()
                 {
                     break;
@@ -1227,7 +1245,7 @@ impl Game {
             } else if pick(&[b"medium "]) {
                 d.glob_size = 2;
             } else if pick(&[b"large "]) {
-                if !starts_with_ci(&bp[l.get()..], b"glob")
+                if !starts_with_ignore_case(&bp[l.get()..], b"glob")
                     && strstri(&bp[l.get()..], b" glob").is_none()
                 {
                     break;
@@ -1249,17 +1267,17 @@ impl Game {
                     // Remove it from after "corpse/statue/figurine of".
                     let word = &bp[..l.get()];
                     let rest = crate::util::strsubst(&bp, word, b"");
-                    d.strcpy(d.cursor, &rest);
+                    d.write_string_at(d.cursor, &rest);
                     l.set(0);
                 }
             } else if (pick(&[b"corpse ", b"statue "]) || pick(&[b"figurine "]))
-                && starts_with_ci(&bp[l.get()..], b"of ")
+                && starts_with_ignore_case(&bp[l.get()..], b"of ")
             {
                 // Skip "statue of [a ]" to read gender words after it.
                 save_bp = Some(d.cursor);
                 l.set(l.get() + 3);
                 for article in [&b"a "[..], b"an ", b"the "] {
-                    if starts_with_ci(&bp[l.get()..], article) {
+                    if starts_with_ignore_case(&bp[l.get()..], article) {
                         l.set(l.get() + article.len());
                         break;
                     }
@@ -1276,13 +1294,16 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse1()
-    fn readobjnam_postparse1(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
-        d.scan = d.strstri(d.cursor, b" named ");
+    fn read_object_name_postparse1(
+        &mut self,
+        d: &mut ObjectNameParse,
+    ) -> Result<Next, &'static str> {
+        d.scan = d.find_ignore_case(d.cursor, b" named ");
         if let Some(p) = d.scan {
             d.mem[p] = 0;
             d.name = Some(p + 7);
         }
-        d.scan = d.strstri(d.cursor, b" called ");
+        d.scan = d.find_ignore_case(d.cursor, b" called ");
         if let Some(p) = d.scan {
             d.mem[p] = 0;
             d.called = Some(p + 8);
@@ -1292,18 +1313,18 @@ impl Game {
                 return Ok(Next::Srch);
             }
         }
-        d.scan = d.strstri(d.cursor, b" labeled ");
+        d.scan = d.find_ignore_case(d.cursor, b" labeled ");
         if let Some(p) = d.scan {
             d.mem[p] = 0;
             d.description = Some(p + 9);
         } else {
-            d.scan = d.strstri(d.cursor, b" labelled ");
+            d.scan = d.find_ignore_case(d.cursor, b" labelled ");
             if let Some(p) = d.scan {
                 d.mem[p] = 0;
                 d.description = Some(p + 10);
             }
         }
-        d.scan = d.strstri(d.cursor, b" of spinach");
+        d.scan = d.find_ignore_case(d.cursor, b" of spinach");
         if let Some(p) = d.scan {
             d.mem[p] = 0;
             d.contents = TIN_SPINACH;
@@ -1312,13 +1333,13 @@ impl Game {
             .object_types
             .description(AMULET_OF_YENDOR as usize)
             .expect("the Amulet has a description");
-        d.scan = d.strstri(d.cursor, yendor.as_bytes());
+        d.scan = d.find_ignore_case(d.cursor, yendor.as_bytes());
         if let Some(p) = d.scan
             && (p == d.cursor || d.mem[p - 1] == b' ')
         {
             let mut s = d.cursor;
             for prefix in [&b"cheap "[..], b"plastic ", b"imitation "] {
-                if starts_with_ci(d.s(s), prefix) {
+                if starts_with_ignore_case(d.s(s), prefix) {
                     d.fake = true;
                     s += prefix.len();
                 }
@@ -1332,17 +1353,17 @@ impl Game {
             return Ok(Next::Typfnd);
         }
         // Skip "pair of", "pairs of", "set of" and "sets of".
-        if starts_with_ci(d.s(d.cursor), b"pair of ") {
+        if starts_with_ignore_case(d.s(d.cursor), b"pair of ") {
             d.cursor += 8;
             d.count *= 2;
-        } else if starts_with_ci(d.s(d.cursor), b"pairs of ") {
+        } else if starts_with_ignore_case(d.s(d.cursor), b"pairs of ") {
             d.cursor += 9;
             if d.count > 1 {
                 d.count *= 2;
             }
-        } else if starts_with_ci(d.s(d.cursor), b"set of ") {
+        } else if starts_with_ignore_case(d.s(d.cursor), b"set of ") {
             d.cursor += 7;
-        } else if starts_with_ci(d.s(d.cursor), b"sets of ") {
+        } else if starts_with_ignore_case(d.s(d.cursor), b"sets of ") {
             d.cursor += 8;
         }
         // Pudding globs, which must not be read as corpses.
@@ -1350,20 +1371,20 @@ impl Game {
         let bp = d.cursor as isize;
         d.scan = None;
         let mut globs = strcmpi(d.s(d.cursor), b"glob") == 0
-            || !d.bstrcmpi(bp + i - 5, b" glob")
+            || !d.differs_at_ignore_case(bp + i - 5, b" glob")
             || strcmpi(d.s(d.cursor), b"globs") == 0
-            || !d.bstrcmpi(bp + i - 6, b" globs");
+            || !d.differs_at_ignore_case(bp + i - 6, b" globs");
         if !globs {
             d.scan = d
-                .strstri(d.cursor, b"glob of ")
-                .or_else(|| d.strstri(d.cursor, b"globs of "));
+                .find_ignore_case(d.cursor, b"glob of ")
+                .or_else(|| d.find_ignore_case(d.cursor, b"globs of "));
             globs = d.scan.is_some();
         }
         if globs {
             let monster = match d.scan {
                 None => d.s(d.cursor).to_vec(),
                 Some(p) => {
-                    let of = d.strstri(p, b" of ").expect("found above");
+                    let of = d.find_ignore_case(p, b" of ").expect("found above");
                     d.s(of + 4).to_vec()
                 }
             };
@@ -1374,13 +1395,13 @@ impl Game {
                     i32::from(PM_GRAY_OOZE),
                 ) as i16;
             }
-            if d.count < 2 && d.strstri(d.cursor, b"globs").is_some() {
+            if d.count < 2 && d.find_ignore_case(d.cursor, b"globs").is_some() {
                 d.count = 2;
             }
             let name = self.monster_types[d.species as usize].names[NEUTRAL as usize]
                 .expect("every monster has a neuter name");
             let glob = format!("glob of {name}");
-            d.strcpy(GLOBBUF, glob.as_bytes());
+            d.write_string_at(GLOBBUF, glob.as_bytes());
             d.cursor = GLOBBUF;
             d.species = NON_PM;
             d.class = FOOD_CLASS;
@@ -1398,9 +1419,9 @@ impl Game {
             b"finger ",
         ]
         .iter()
-        .all(|w| d.strstri(d.cursor, w).is_none())
+        .all(|w| d.find_ignore_case(d.cursor, w).is_none())
         {
-            d.scan = d.strstri(d.cursor, b"tin of ");
+            d.scan = d.find_ignore_case(d.cursor, b"tin of ");
             if let Some(p) = d.scan {
                 if strcmpi(d.s(p + 7), b"spinach") == 0 {
                     d.contents = TIN_SPINACH;
@@ -1411,7 +1432,7 @@ impl Game {
                 d.kind = TIN;
                 return Ok(Next::Typfnd);
             } else if let Some(p) = {
-                d.scan = d.strstri(d.cursor, b" of ");
+                d.scan = d.find_ignore_case(d.cursor, b" of ");
                 d.scan
             } {
                 let name = String::from_utf8_lossy(d.s(p + 4)).into_owned();
@@ -1432,13 +1453,13 @@ impl Game {
             b"magenta",
         ]
         .iter()
-        .any(|w| starts_with_ci(bp, w))
+        .any(|w| starts_with_ignore_case(bp, w))
             && d.species < LOW_PM
             && bp.len() > 2
         {
             let name = String::from_utf8_lossy(bp).into_owned();
             let (mntmp, rest) =
-                crate::monster_type::name_to_monplus(&name, Some(&mut d.monster_gender));
+                crate::monster_type::name_to_monster_plus(&name, Some(&mut d.monster_gender));
             d.species = mntmp;
             if mntmp >= LOW_PM {
                 let obp = d.cursor;
@@ -1446,11 +1467,14 @@ impl Game {
                 let rest = d.s(d.cursor);
                 if rest.first() == Some(&b' ') {
                     d.cursor += 1;
-                } else if starts_with_ci(rest, b"s ")
-                    || (d.cursor > d.original_start && starts_with_ci(d.s(d.cursor - 1), b"s' "))
+                } else if starts_with_ignore_case(rest, b"s ")
+                    || (d.cursor > d.original_start
+                        && starts_with_ignore_case(d.s(d.cursor - 1), b"s' "))
                 {
                     d.cursor += 2;
-                } else if starts_with_ci(rest, b"es ") || starts_with_ci(rest, b"'s ") {
+                } else if starts_with_ignore_case(rest, b"es ")
+                    || starts_with_ignore_case(rest, b"'s ")
+                {
                     d.cursor += 3;
                 } else if rest.is_empty()
                     && d.actual_name.is_none()
@@ -1467,31 +1491,31 @@ impl Game {
         // First change to singular if necessary.
         let bp = d.s(d.cursor).to_vec();
         if !bp.is_empty() && strcmpi(&bp, b"tricks") != 0 && strcmpi(&bp, b"clothes") != 0 {
-            let sng = makesingular(&bp);
+            let sng = make_singular(&bp);
             if bp != sng {
                 if d.count == 1 {
                     d.count = 2;
                 }
-                d.strcpy(d.cursor, &sng);
+                d.write_string_at(d.cursor, &sng);
             }
         }
         // Alternate spellings (pick-ax, silver sabre, &c).
         if let Some(&(_, ob)) = SPELLINGS
             .iter()
-            .find(|(sp, _)| wishymatch(d.s(d.cursor), sp, true))
+            .find(|(sp, _)| wish_match(d.s(d.cursor), sp, true))
         {
             d.kind = ob;
             return Ok(Next::Typfnd);
         }
-        if starts_with_ci(d.s(d.cursor), b"grey spell") {
+        if starts_with_ignore_case(d.s(d.cursor), b"grey spell") {
             d.mem[d.cursor + 2] = b'a';
         }
-        d.scan = d.strstri(d.cursor, b"armour");
+        d.scan = d.find_ignore_case(d.cursor, b"armour");
         if let Some(p) = d.scan {
             // Drop the "u"; C leaves `p` at the new end.
             let rest = d.s(p + 5).to_vec();
-            d.strcpy(p + 4, &rest);
-            d.scan = Some(d.eos(p));
+            d.write_string_at(p + 4, &rest);
+            d.scan = Some(d.end_of_string(p));
         }
         // Dragon scales; assumes the order of dragons.
         if strcmpi(d.s(d.cursor), b"scales") == 0
@@ -1501,11 +1525,12 @@ impl Game {
             d.species = NON_PM;
             return Ok(Next::Typfnd);
         }
-        let p = d.eos(d.cursor);
+        let p = d.end_of_string(d.cursor);
         d.scan = Some(p);
         let p = p as isize;
-        if !d.bstrcmpi(p - 10, b"holy water") {
-            if p - 12 >= d.cursor as isize && starts_with_ci(d.s((p - 12) as usize), b"un") {
+        if !d.differs_at_ignore_case(p - 10, b"holy water") {
+            if p - 12 >= d.cursor as isize && starts_with_ignore_case(d.s((p - 12) as usize), b"un")
+            {
                 (d.cursed, d.blessed, d.uncursed) = (true, false, false);
             } else {
                 (d.blessed, d.cursed, d.uncursed) = (true, false, false);
@@ -1514,30 +1539,30 @@ impl Game {
             return Ok(Next::Typfnd);
         }
         // "paperback" or "paperback book", but not "paperback spellbook".
-        if starts_with_ci(d.s(d.cursor), b"paperback") {
+        if starts_with_ignore_case(d.s(d.cursor), b"paperback") {
             let rest = d.s(d.cursor + 9);
-            if rest.is_empty() || starts_with_ci(rest, b" book") {
+            if rest.is_empty() || starts_with_ignore_case(rest, b" book") {
                 d.kind = SPE_NOVEL;
                 return Ok(Next::Typfnd);
             }
             return Ok(Next::Return(Wish::Nothing));
         }
-        if d.unlabeled && !d.bstrcmpi(p - 6, b"scroll") {
+        if d.unlabeled && !d.differs_at_ignore_case(p - 6, b"scroll") {
             d.kind = SCR_BLANK_PAPER;
             return Ok(Next::Typfnd);
         }
-        if d.unlabeled && !d.bstrcmpi(p - 9, b"spellbook") {
+        if d.unlabeled && !d.differs_at_ignore_case(p - 9, b"spellbook") {
             d.kind = SPE_BLANK_PAPER;
             return Ok(Next::Typfnd);
         }
         // Food rather than the color of a gem, potion or spellbook.
-        if !d.bstrcmpi(p - 6, b"orange") && d.species == NON_PM {
+        if !d.differs_at_ignore_case(p - 6, b"orange") && d.species == NON_PM {
             d.kind = ORANGE;
             return Ok(Next::Typfnd);
         }
         let bp = d.s(d.cursor);
-        if !d.bstrcmpi(p - 10, b"gold piece")
-            || !d.bstrcmpi(p - 7, b"zorkmid")
+        if !d.differs_at_ignore_case(p - 10, b"gold piece")
+            || !d.differs_at_ignore_case(p - 7, b"zorkmid")
             || strcmpi(bp, b"gold") == 0
             || strcmpi(bp, b"money") == 0
             || strcmpi(bp, b"coin") == 0
@@ -1548,14 +1573,14 @@ impl Game {
             } else if d.count < 1 {
                 d.count = 1;
             }
-            let otmp = self.mksobj(GOLD_PIECE, false, false);
+            let otmp = self.make_object(GOLD_PIECE, false, false);
             self.objects.get_mut(otmp).quantity = i64::from(d.count);
             self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
             return Ok(Next::Return(Wish::Object(otmp)));
         }
         // A single-character class ("/" for wand, &c).
         if bp.len() == 1 {
-            let i = crate::lua::obj::def_char_to_objclass(bp[0] as i8);
+            let i = crate::lua::obj::object_class_from_char(bp[0] as i8);
             if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.wizard_mode) {
                 d.class = i;
                 return Ok(Next::Any);
@@ -1576,16 +1601,16 @@ impl Game {
             b"meat ring",
         ]
         .iter()
-        .any(|w| starts_with_ci(bp, w))
+        .any(|w| starts_with_ignore_case(bp, w))
         {
             for &(wrp, sym) in &WRP {
                 let j = wrp.len();
                 // "<class> [ of ] something"
-                if starts_with_ci(d.s(d.cursor), wrp) {
+                if starts_with_ignore_case(d.s(d.cursor), wrp) {
                     d.class = sym;
                     if sym != AMULET_CLASS {
                         d.cursor += j;
-                        if starts_with_ci(d.s(d.cursor), b" of ") {
+                        if starts_with_ignore_case(d.s(d.cursor), b" of ") {
                             d.actual_name = Some(d.cursor + 4);
                         }
                     } else {
@@ -1595,7 +1620,7 @@ impl Game {
                 }
                 // "something <class>"
                 let p = d.scan.expect("set above");
-                if !d.bstrcmpi(p as isize - j as isize, wrp) {
+                if !d.differs_at_ignore_case(p as isize - j as isize, wrp) {
                     d.class = sym;
                     if sym != AMULET_CLASS {
                         let p = p - j;
@@ -1605,7 +1630,7 @@ impl Game {
                             d.mem[p - 1] = 0;
                         }
                     } else {
-                        if starts_with_ci(d.s(d.cursor), b"versus poison ") {
+                        if starts_with_ignore_case(d.s(d.cursor), b"versus poison ") {
                             d.kind = AMULET_VERSUS_POISON;
                             return Ok(Next::Typfnd);
                         }
@@ -1616,7 +1641,7 @@ impl Game {
                             l -= 1;
                         }
                         let amubuf = crate::util::copynchars(bp, l.min(BUFSZ as isize - 1) as i32);
-                        let k = self.rnd_otyp_by_namedesc(&amubuf, AMULET_CLASS, 0);
+                        let k = self.random_type_by_name_or_description(&amubuf, AMULET_CLASS, 0);
                         if k != STRANGE_OBJECT {
                             d.kind = k;
                             return Ok(Next::Typfnd);
@@ -1629,7 +1654,8 @@ impl Game {
             }
         }
         if self.wizard_mode
-            && (starts_with_ci(d.s(d.cursor), b"bear") || starts_with_ci(d.s(d.cursor), b"land"))
+            && (starts_with_ignore_case(d.s(d.cursor), b"bear")
+                || starts_with_ignore_case(d.s(d.cursor), b"land"))
         {
             return Err("wizard-mode trap wishes are not ported yet");
         }
@@ -1637,14 +1663,15 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse2()
-    fn readobjnam_postparse2(&mut self, d: &mut ObjectNameParse) -> Next {
+    fn read_object_name_postparse2(&mut self, d: &mut ObjectNameParse) -> Next {
         // "grey stone" must come before general "stone".
         if let Some(r) = O_RANGES.iter().find(|r| strcmpi(d.s(d.cursor), r.0) == 0) {
             d.kind = self.rnd_class(r.2, r.3);
             return Next::Typfnd;
         }
         let p = d.scan.expect("set by postparse1") as isize;
-        if !d.bstrcmpi(p - 6, b" stone") || !d.bstrcmpi(p - 4, b" gem") {
+        if !d.differs_at_ignore_case(p - 6, b" stone") || !d.differs_at_ignore_case(p - 4, b" gem")
+        {
             let cut = if strcmpi(d.s((p - 4) as usize), b" gem") == 0 {
                 4
             } else {
@@ -1657,20 +1684,22 @@ impl Game {
             return Next::Srch;
         } else if strcmpi(d.s(d.cursor), b"looking glass") == 0 {
             // Avoid a false hit on "* glass".
-        } else if !d.bstrcmpi(p - 6, b" glass") || strcmpi(d.s(d.cursor), b"glass") == 0 {
+        } else if !d.differs_at_ignore_case(p - 6, b" glass")
+            || strcmpi(d.s(d.cursor), b"glass") == 0
+        {
             let mut s = d.cursor;
             // "broken glass" doesn't exist.
-            if d.broken || d.strstri(s, b"broken").is_some() {
+            if d.broken || d.find_ignore_case(s, b"broken").is_some() {
                 return Next::Return(Wish::Nothing);
             }
             for prefix in [&b"worthless "[..], b"piece of "] {
-                if starts_with_ci(d.s(s), prefix) {
+                if starts_with_ignore_case(d.s(s), prefix) {
                     s += prefix.len();
                 }
             }
-            if starts_with_ci(d.s(s), b"colored ") {
+            if starts_with_ignore_case(d.s(s), b"colored ") {
                 s += 8;
-            } else if starts_with_ci(d.s(s), b"coloured ") {
+            } else if starts_with_ignore_case(d.s(s), b"coloured ") {
                 s += 9;
             }
             if strcmpi(d.s(s), b"glass") == 0 {
@@ -1687,7 +1716,7 @@ impl Game {
             } else {
                 let mut tbuf = b"worthless piece of ".to_vec();
                 tbuf.extend_from_slice(d.s(s));
-                d.strcpy(d.cursor, &tbuf);
+                d.write_string_at(d.cursor, &tbuf);
             }
         }
         d.actual_name = Some(d.cursor);
@@ -1698,7 +1727,10 @@ impl Game {
     }
 
     /// C: objnam.c:readobjnam_postparse3()
-    fn readobjnam_postparse3(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
+    fn read_object_name_postparse3(
+        &mut self,
+        d: &mut ObjectNameParse,
+    ) -> Result<Next, &'static str> {
         // Real names of gems first.
         if d.class == 0
             && let Some(actualn) = d.actual_name
@@ -1724,15 +1756,19 @@ impl Game {
             at.map(|at| d.s(at).to_vec()).unwrap_or_default()
         };
         let oclass = d.class;
-        d.kind = self.rnd_otyp_by_namedesc(&name(d, d.actual_name), oclass, 1);
+        d.kind = self.random_type_by_name_or_description(&name(d, d.actual_name), oclass, 1);
         if d.kind == STRANGE_OBJECT && d.description != d.actual_name {
-            d.kind = self.rnd_otyp_by_namedesc(&name(d, d.description), oclass, 1);
+            d.kind = self.random_type_by_name_or_description(&name(d, d.description), oclass, 1);
         }
         if d.kind == STRANGE_OBJECT {
-            d.kind = self.rnd_otyp_by_namedesc(&name(d, d.called), oclass, 1);
+            d.kind = self.random_type_by_name_or_description(&name(d, d.called), oclass, 1);
         }
         if d.kind == STRANGE_OBJECT && Some(d.original_start) != d.actual_name {
-            d.kind = self.rnd_otyp_by_namedesc(&name(d, Some(d.original_start)), oclass, 1);
+            d.kind = self.random_type_by_name_or_description(
+                &name(d, Some(d.original_start)),
+                oclass,
+                1,
+            );
         }
         if d.kind != STRANGE_OBJECT {
             return Ok(Next::Typfnd);
@@ -1747,9 +1783,9 @@ impl Game {
             return Ok(Next::Typfnd);
         }
         // "plate armor" with "armor" stripped: try "plate mail".
-        if d.class == ARMOR_CLASS && d.strstri(d.cursor, b"mail").is_none() {
-            let end = d.eos(d.cursor);
-            d.strcpy(end, b" mail");
+        if d.class == ARMOR_CLASS && d.find_ignore_case(d.cursor, b"mail").is_none() {
+            let end = d.end_of_string(d.cursor);
+            d.write_string_at(end, b" mail");
             return Ok(Next::Retry);
         }
         if strcmpi(d.s(d.cursor), b"spinach") == 0 {
@@ -1768,9 +1804,9 @@ impl Game {
                 break;
             }
             let l;
-            if starts_with_ci(f, b"an ") {
+            if starts_with_ignore_case(f, b"an ") {
                 (cntf, l) = (1, 3);
-            } else if starts_with_ci(f, b"a ") {
+            } else if starts_with_ignore_case(f, b"a ") {
                 (cntf, l) = (1, 2);
             } else if cntf == 0 && digit(f[0]) {
                 cntf = d.atoi(fp);
@@ -1781,15 +1817,15 @@ impl Game {
                     fp += 1;
                 }
                 l = 0;
-            } else if starts_with_ci(f, b"blessed ") {
+            } else if starts_with_ignore_case(f, b"blessed ") {
                 (blessedf, l) = (true, 8);
-            } else if starts_with_ci(f, b"cursed ") {
+            } else if starts_with_ignore_case(f, b"cursed ") {
                 (iscursedf, l) = (true, 7);
-            } else if starts_with_ci(f, b"uncursed ") {
+            } else if starts_with_ignore_case(f, b"uncursed ") {
                 (uncursedf, l) = (true, 9);
-            } else if starts_with_ci(f, b"partly eaten ") {
+            } else if starts_with_ignore_case(f, b"partly eaten ") {
                 (halfeatenf, l) = (true, 13);
-            } else if starts_with_ci(f, b"partially eaten ") {
+            } else if starts_with_ignore_case(f, b"partially eaten ") {
                 (halfeatenf, l) = (true, 16);
             } else {
                 break;
@@ -1801,9 +1837,9 @@ impl Game {
             // 1 exact, 2 singular, 3 plural; case matters.
             let ftyp = if fp == fruit.name {
                 1
-            } else if fp == makesingular(&fruit.name) {
+            } else if fp == make_singular(&fruit.name) {
                 2
-            } else if fp == makeplural(&fruit.name) {
+            } else if fp == make_plural(&fruit.name) {
                 3
             } else {
                 continue;
@@ -1830,7 +1866,7 @@ impl Game {
             let oclass = d.class;
             if let Some(&(_, ob)) = SPELLINGS.iter().find(|(sp, ob)| {
                 self.object_types.types[*ob as usize].class == oclass
-                    && wishymatch(d.s(d.cursor), sp, true)
+                    && wish_match(d.s(d.cursor), sp, true)
             }) {
                 d.kind = ob;
                 return Ok(Next::Typfnd);
@@ -1840,7 +1876,10 @@ impl Game {
     }
 
     /// Makes and adjusts the object `d` names (C's `any` and `typfnd`).
-    fn readobjnam_typfnd(&mut self, d: &mut ObjectNameParse) -> Result<Wish, &'static str> {
+    fn read_object_name_type_found(
+        &mut self,
+        d: &mut ObjectNameParse,
+    ) -> Result<Wish, &'static str> {
         if d.kind != 0 {
             d.class = self.object_types.types[d.kind as usize].class;
         }
@@ -1865,9 +1904,9 @@ impl Game {
             d.species = NON_PM;
         }
         let otmp = if d.kind != 0 {
-            self.mksobj(d.kind, true, false)
+            self.make_object(d.kind, true, false)
         } else {
-            self.mkobj(d.class, false)
+            self.make_random_object(d.class, false)
         };
         let o = self.objects.get(otmp);
         (d.kind, d.class) = (o.kind, o.class);
@@ -1988,7 +2027,7 @@ impl Game {
         }
         if self.erosion_matters(otmp) {
             let flammable_etc =
-                self.is_flammable(otmp) || self.is_rustprone(otmp) || self.is_crackable(otmp);
+                self.is_flammable(otmp) || self.is_rust_prone(otmp) || self.is_crackable(otmp);
             let corrodeable_etc = self.is_corrodeable(otmp) || self.is_rottable(otmp);
             let damageable = self.is_damageable(otmp) || self.objects.get(otmp).kind == CRYSKNIFE;
             let wizard = self.wizard_mode;
@@ -2066,7 +2105,7 @@ impl Game {
         if d.name.is_some() {
             return Err("naming wished-for objects (artifact_name()) is not ported yet");
         }
-        if self.permapoisoned(otmp) {
+        if self.permanently_poisoned(otmp) {
             self.objects.get_mut(otmp).trapped = true;
         }
         // mksobj() without artif never makes an artifact, and only a name
@@ -2086,7 +2125,7 @@ impl Game {
 }
 
 /// C: objnam.c:readobjnam_parse_charges()
-fn readobjnam_parse_charges(d: &mut ObjectNameParse) {
+fn read_object_name_parse_charges(d: &mut ObjectNameParse) {
     let bp = d.s(d.cursor);
     if bp.len() > 1
         && let Some(paren) = bp.iter().rposition(|&c| c == b'(')
@@ -2100,7 +2139,7 @@ fn readobjnam_parse_charges(d: &mut ObjectNameParse) {
         };
         d.mem[idx] = 0;
         p += 1;
-        if starts_with_ci(d.s(p), b"lit)") {
+        if starts_with_ignore_case(d.s(p), b"lit)") {
             d.lit = true;
             p += 3;
         } else {
@@ -2127,8 +2166,8 @@ fn readobjnam_parse_charges(d: &mut ObjectNameParse) {
         if keeptrailingchars {
             // Move what follows ')' to the end of bp.
             let rest = d.s(p + 1).to_vec();
-            let end = d.eos(d.cursor);
-            d.strcpy(end, &rest);
+            let end = d.end_of_string(d.cursor);
+            d.write_string_at(end, &rest);
         }
         d.scan = Some(p);
     }
@@ -2188,7 +2227,7 @@ impl Game {
             }
         }
         if found.is_none() {
-            let alt = makesingular(fname);
+            let alt = make_singular(fname);
             found = self.fruits.iter().position(|f| f.name == alt);
         }
         if found.is_none() && !exact {
@@ -2199,7 +2238,7 @@ impl Game {
                 if fname_k >= k
                     && let Some(sp) = fname[k..].iter().position(|&c| c == b' ')
                 {
-                    let alt = makesingular(&fname[..k + sp]);
+                    let alt = make_singular(&fname[..k + sp]);
                     if f.name == alt {
                         found = longest(found, i, alt.len());
                     }
@@ -2212,7 +2251,7 @@ impl Game {
     /// The id of fruit name `s`, from a bones file or an orc gang rather
     /// than the player, added if new.
     /// C: options.c:fruitadd()
-    pub(crate) fn fruitadd(&mut self, s: &[u8]) -> i32 {
+    pub(crate) fn add_fruit(&mut self, s: &[u8]) -> i32 {
         let mut altname = s[..s.len().min(PL_FSIZ - 1)].to_vec();
         sanitize_name(&mut altname);
         self.flags.made_fruit = true;
@@ -2323,7 +2362,7 @@ pub fn an(s: &str) -> String {
 
 /// Adds "`pfx` called `sfx`" to `buf`, at most `siz - 1` long in all.
 /// C: objnam.c:xcalled()
-fn xcalled(buf: &mut String, siz: usize, pfx: &str, sfx: &str) {
+fn called_name(buf: &mut String, siz: usize, pfx: &str, sfx: &str) {
     buf.push_str(pfx);
     buf.push_str(" called ");
     let room = (siz - 1).saturating_sub(buf.len());
@@ -2348,7 +2387,7 @@ pub(crate) fn upstart_string(s: String) -> String {
 /// The present tense of `verb` (given in the plural) for subject `subj`,
 /// or for a singular subject when there is none.
 /// C: objnam.c:vtense()
-pub fn vtense(subj: Option<&str>, verb: &str) -> String {
+pub fn verb_tense(subj: Option<&str>, verb: &str) -> String {
     if let Some(subj) = subj {
         let s = subj.as_bytes();
         let singular = strncmpi(s, b"a ", 2) == 0 || strncmpi(s, b"an ", 3) == 0;
@@ -2378,10 +2417,10 @@ pub fn vtense(subj: Option<&str>, verb: &str) -> String {
             let spot = spot.unwrap_or(s.len().saturating_sub(1)) as isize;
             let at = |i: isize| if i >= 0 { lowc(s[i as usize]) } else { 0 };
             if (at(spot) == b's' && spot != 0 && !b"us".contains(&at(spot - 1)))
-                || !bstrncmpi(s, spot - 3, b"eeth", 4)
-                || !bstrncmpi(s, spot - 3, b"feet", 4)
-                || !bstrncmpi(s, spot - 1, b"ia", 2)
-                || !bstrncmpi(s, spot - 1, b"ae", 2)
+                || !differs_at_ignore_case_n(s, spot - 3, b"eeth", 4)
+                || !differs_at_ignore_case_n(s, spot - 3, b"feet", 4)
+                || !differs_at_ignore_case_n(s, spot - 1, b"ia", 2)
+                || !differs_at_ignore_case_n(s, spot - 1, b"ae", 2)
             {
                 // Check for special cases to avoid false matches.
                 let len = spot as usize + 1;
@@ -2422,7 +2461,7 @@ pub fn vtense(subj: Option<&str>, verb: &str) -> String {
 }
 
 /// C `plur(n)`: "s" unless `n` is 1.
-pub fn plur(n: i64) -> &'static str {
+pub fn plural_suffix(n: i64) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
 
@@ -2430,15 +2469,15 @@ impl Game {
     /// The name of object type `otyp` the hero would see, with its
     /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()
-    pub fn obj_typename(&self, otyp: i16) -> String {
-        self.typename(
+    pub fn object_type_name(&self, otyp: i16) -> String {
+        self.type_name(
             otyp,
             self.object_types.called_names[otyp as usize].as_deref(),
         )
     }
 
     /// [`Game::obj_typename`] with the player's name `un`.
-    fn typename(&self, otyp: i16, un: Option<&str>) -> String {
+    fn type_name(&self, otyp: i16, un: Option<&str>) -> String {
         let ocl = &self.object_types.types[otyp as usize];
         let mut actualn = ocl.name;
         let mut dn = self.object_types.description(otyp as usize);
@@ -2458,7 +2497,7 @@ impl Game {
         let with_dn = |mut buf: String| {
             if let Some(un) = un {
                 let room = dn.map_or(0, |dn| dn.len() + 3);
-                xcalled(&mut buf, crate::message::BUFSZ - room, "", un);
+                called_name(&mut buf, crate::message::BUFSZ - room, "", un);
             }
             if let Some(dn) = dn {
                 buf.push_str(&format!(" ({dn})"));
@@ -2507,7 +2546,7 @@ impl Game {
                     });
                 }
                 if let Some(un) = un {
-                    xcalled(&mut buf, crate::message::BUFSZ, "", un);
+                    called_name(&mut buf, crate::message::BUFSZ, "", un);
                 }
                 return buf;
             }
@@ -2526,9 +2565,9 @@ impl Game {
     /// Whether `obj`'s name is a proper name: an artifact's, once it is
     /// identified.
     /// C: objnam.c:obj_is_pname()
-    pub fn obj_is_pname(&self, obj: ObjectId) -> bool {
+    pub fn object_is_proper_name(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
-        if o.artifact == 0 || o.oname().is_none() {
+        if o.artifact == 0 || o.given_name().is_none() {
             return false;
         }
         if !self.program_state.gameover && self.instance_flags.override_id == 0 {
@@ -2540,13 +2579,13 @@ impl Game {
     /// The name of `obj` without its count, curse state, enchantment or
     /// what the hero does with it.
     /// C: objnam.c:xname()
-    pub fn xname(&mut self, obj: ObjectId) -> String {
-        self.xname_flags(obj, false)
+    pub fn object_name(&mut self, obj: ObjectId) -> String {
+        self.object_name_with_flags(obj, false)
     }
 
     /// [`Game::xname`], always singular when `singular` (C `CXN_SINGULAR`).
     /// C: objnam.c:xname_flags()
-    fn xname_flags(&mut self, obj: ObjectId, singular: bool) -> String {
+    fn object_name_with_flags(&mut self, obj: ObjectId, singular: bool) -> String {
         let o = self.objects.get(obj);
         let typ = o.kind;
         let ocl = self.object_types.types[typ as usize];
@@ -2557,7 +2596,7 @@ impl Game {
         let un = self.object_types.called_names[typ as usize].clone();
         let un = un.as_deref();
         let called = |buf: &mut String, pfx: &str, un: &str| {
-            xcalled(buf, crate::message::BUFSZ - PREFIX, pfx, un);
+            called_name(buf, crate::message::BUFSZ - PREFIX, pfx, un);
         };
         let mut pluralize = o.quantity != 1 && !singular;
 
@@ -2593,8 +2632,8 @@ impl Game {
         if o.artifact != 0 && o.description_known {
             self.find_artifact(obj);
         }
-        if self.obj_is_pname(obj) {
-            return self.xname_named(obj, String::new(), true);
+        if self.object_is_proper_name(obj) {
+            return self.object_name_with_given_name(obj, String::new(), true);
         }
 
         let mut buf = String::new();
@@ -2614,7 +2653,7 @@ impl Game {
                 };
             }
             WEAPON_CLASS | VENOM_CLASS | TOOL_CLASS => {
-                if o.class == WEAPON_CLASS && self.is_poisonable(obj) && o.opoisoned() {
+                if o.class == WEAPON_CLASS && self.is_poisonable(obj) && o.poisoned() {
                     buf.push_str("poisoned ");
                 }
                 let wet_towel = typ == TOWEL && o.special > 0;
@@ -2628,7 +2667,7 @@ impl Game {
                     _ => buf.push_str(if !dknown || !nn { dn } else { actualn }),
                 }
                 if typ == FIGURINE && omndx != i32::from(NON_PM) {
-                    let pm_name = self.obj_pmname(obj);
+                    let pm_name = self.object_monster_name(obj);
                     buf.push_str(&format!(" of {}{pm_name}", just_an(pm_name)));
                 } else if wet_towel && self.wizard_mode {
                     buf.push_str(&format!(" ({})", o.special));
@@ -2670,8 +2709,8 @@ impl Game {
                         Some(f) => {
                             buf = String::from_utf8_lossy(&f.name).into_owned();
                             if pluralize {
-                                let s = makesingular(buf.as_bytes());
-                                buf = String::from_utf8_lossy(&makeplural(&s)).into_owned();
+                                let s = make_singular(buf.as_bytes());
+                                buf = String::from_utf8_lossy(&make_plural(&s)).into_owned();
                                 pluralize = false;
                             }
                         }
@@ -2703,11 +2742,11 @@ impl Game {
             ROCK_CLASS => {
                 if typ == STATUE && omndx != i32::from(NON_PM) {
                     const CORPSTAT_HISTORIC: i8 = 0x04;
-                    let statue_pmname = self.obj_pmname(obj);
+                    let statue_pmname = self.object_monster_name(obj);
                     let ptr = &self.monster_types[omndx as usize];
-                    let article = if ptr.type_is_pname() {
+                    let article = if ptr.type_is_proper_name() {
                         ""
-                    } else if the_unique_pm(ptr) {
+                    } else if the_unique_monster(ptr) {
                         "the "
                     } else {
                         just_an(statue_pmname)
@@ -2852,15 +2891,15 @@ impl Game {
             "xname: buffer overflow before appending name."
         );
         if pluralize {
-            buf = String::from_utf8_lossy(&makeplural(buf.as_bytes())).into_owned();
+            buf = String::from_utf8_lossy(&make_plural(buf.as_bytes())).into_owned();
         }
         assert!(
             !self.program_state.gameover,
             "the end of game's extra object text is Phase 10.6"
         );
-        if o.oname().is_some() && dknown {
+        if o.given_name().is_some() && dknown {
             buf.push_str(" named ");
-            return self.xname_named(obj, buf, false);
+            return self.object_name_with_given_name(obj, buf, false);
         }
         if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
             buf.drain(..4);
@@ -2870,10 +2909,10 @@ impl Game {
 
     /// The end of `xname_flags()` (its `nameit` label): `buf` with `obj`'s
     /// name added.
-    fn xname_named(&self, obj: ObjectId, mut buf: String, _pname: bool) -> String {
+    fn object_name_with_given_name(&self, obj: ObjectId, mut buf: String, _pname: bool) -> String {
         let o = self.objects.get(obj);
         let start = buf.len();
-        buf.push_str(o.oname().expect("a named object"));
+        buf.push_str(o.given_name().expect("a named object"));
         // Downcase "The" in "<quest-artifact-item> named The ...".
         if o.artifact != 0 && buf[start..].starts_with("The ") {
             buf.replace_range(start..start + 1, "t");
@@ -2968,7 +3007,7 @@ impl Game {
         };
         if o.erosion != 0 && !iscrys {
             prefix.push_str(degree(o.erosion));
-            prefix.push_str(if self.is_rustprone(obj) {
+            prefix.push_str(if self.is_rust_prone(obj) {
                 "rusty "
             } else if self.is_crackable(obj) {
                 "cracked "
@@ -2987,7 +3026,7 @@ impl Game {
         if rknown && o.erodeproof {
             prefix.push_str(if iscrys {
                 "fixed "
-            } else if self.is_rustprone(obj) {
+            } else if self.is_rust_prone(obj) {
                 "rustproof "
             } else if self.is_corrodeable(obj) {
                 "corrodeproof "
@@ -3006,27 +3045,27 @@ impl Game {
     /// The full name of `obj`: its count or article, curse state,
     /// enchantment and what the hero does with it.
     /// C: objnam.c:doname()
-    pub fn doname(&mut self, obj: ObjectId) -> String {
-        self.doname_base(obj, 0)
+    pub fn full_object_name(&mut self, obj: ObjectId) -> String {
+        self.full_object_name_base(obj, 0)
     }
 
     /// [`Game::doname`] with a shop price for an object for sale.
     /// C: objnam.c:doname_with_price()
-    pub fn doname_with_price(&mut self, obj: ObjectId) -> String {
-        self.doname_base(obj, DONAME_WITH_PRICE)
+    pub fn full_object_name_with_price(&mut self, obj: ObjectId) -> String {
+        self.full_object_name_base(obj, DONAME_WITH_PRICE)
     }
 
     /// [`Game::doname`] with "some" for a count the hero has not seen.
     /// C: objnam.c:doname_vague_quan()
-    pub fn doname_vague_quan(&mut self, obj: ObjectId) -> String {
-        self.doname_base(obj, DONAME_VAGUE_QUAN)
+    pub fn full_object_name_vague_quantity(&mut self, obj: ObjectId) -> String {
+        self.full_object_name_base(obj, DONAME_VAGUE_QUAN)
     }
 
     /// C: objnam.c:doname_base()
-    fn doname_base(&mut self, obj: ObjectId, doname_flags: u32) -> String {
+    fn full_object_name_base(&mut self, obj: ObjectId, doname_flags: u32) -> String {
         let with_price = doname_flags & DONAME_WITH_PRICE != 0;
         let vague_quan = doname_flags & DONAME_VAGUE_QUAN != 0;
-        let mut bp = self.xname(obj);
+        let mut bp = self.object_name(obj);
         let o = self.objects.get(obj).clone();
         let (known, dknown, cknown, bknown, lknown) = if self.instance_flags.override_id != 0 {
             (true, true, true, true, true)
@@ -3041,7 +3080,7 @@ impl Game {
         };
 
         let mut ispoisoned = false;
-        if bp.starts_with("poisoned ") && o.opoisoned() {
+        if bp.starts_with("poisoned ") && o.poisoned() {
             bp.drain(..9);
             ispoisoned = true;
         }
@@ -3064,7 +3103,7 @@ impl Game {
             }
         } else if o.kind == CORPSE {
             // No article: corpse_xname() supplies it.
-        } else if force_the || self.obj_is_pname(obj) || self.the_unique_obj(obj) {
+        } else if force_the || self.object_is_proper_name(obj) || self.the_unique_obj(obj) {
             if strncmpi(bp.as_bytes(), b"the ", 4) == 0 {
                 bp.drain(..4);
             }
@@ -3127,10 +3166,13 @@ impl Game {
         }
         if cknown && has_contents {
             let itemcount = self.count_contents(obj, false, false, true, false);
-            bp.push_str(&format!(" containing {itemcount} item{}", plur(itemcount)));
+            bp.push_str(&format!(
+                " containing {itemcount} item{}",
+                plural_suffix(itemcount)
+            ));
         }
 
-        let class = if self.is_weptool(obj) {
+        let class = if self.is_weapon_tool(obj) {
             WEAPON_CLASS
         } else {
             o.class
@@ -3179,7 +3221,7 @@ impl Game {
                     bp.push_str(&format!(
                         " ({} of 7 candle{}{})",
                         o.special,
-                        plur(i64::from(o.special)),
+                        plural_suffix(i64::from(o.special)),
                         if o.lit { ", lit" } else { " attached" }
                     ));
                 } else if o.kind == OIL_LAMP
@@ -3226,7 +3268,7 @@ impl Game {
                 }
                 if o.kind == CORPSE {
                     let cxarg = (if o.quantity != 1 { 0 } else { CXN_ARTICLE }) | CXN_NOCORPSE;
-                    let cxstr = self.corpse_xname(obj, Some(&prefix), cxarg);
+                    let cxstr = self.corpse_name(obj, Some(&prefix), cxarg);
                     prefix = format!("{cxstr} ");
                 } else if o.kind == EGG {
                     if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
@@ -3292,7 +3334,7 @@ impl Game {
                 || if o.class == WEAPON_CLASS {
                     self.is_ammo(obj) || self.is_missile(obj)
                 } else {
-                    !self.is_weptool(obj)
+                    !self.is_weapon_tool(obj)
                 })
                 && !twoweap_primary
             {
@@ -3300,9 +3342,16 @@ impl Game {
             } else {
                 let hand = self.body_part(HAND);
                 let hand_s = if self.bimanual(obj) {
-                    String::from_utf8_lossy(&makeplural(hand.as_bytes())).into_owned()
+                    String::from_utf8_lossy(&make_plural(hand.as_bytes())).into_owned()
                 } else {
-                    format!("{} {hand}", if self.urighty() { "right" } else { "left" })
+                    format!(
+                        "{} {hand}",
+                        if self.hero_right_handed() {
+                            "right"
+                        } else {
+                            "left"
+                        }
+                    )
                 };
                 bp.push_str(&format!(
                     " ({} {hand_s})",
@@ -3324,13 +3373,17 @@ impl Game {
             if self.hero.two_weapon {
                 bp.push_str(&format!(
                     " (wielded in {} {})",
-                    if self.urighty() { "left" } else { "right" },
+                    if self.hero_right_handed() {
+                        "left"
+                    } else {
+                        "right"
+                    },
                     self.body_part(HAND)
                 ));
             } else {
                 bp.push_str(&format!(
                     " (alternate weapon{}; not wielded)",
-                    plur(o.quantity)
+                    plural_suffix(o.quantity)
                 ));
             }
         }
@@ -3412,7 +3465,7 @@ impl Game {
         if o.erodeproof_known
             || (o.class != ARMOR_CLASS
                 && o.class != WEAPON_CLASS
-                && !self.is_weptool(otmp)
+                && !self.is_weapon_tool(otmp)
                 && o.class != BALL_CLASS)
         {
             false
@@ -3425,9 +3478,9 @@ impl Game {
     /// `xname()` becomes its `cxname()`.
     /// C: objnam.c:singular()
     pub fn singular(&mut self, otmp: ObjectId, func: fn(&mut Game, ObjectId) -> String) -> String {
-        let xname: fn(&mut Game, ObjectId) -> String = Game::xname;
+        let xname: fn(&mut Game, ObjectId) -> String = Game::object_name;
         let func = if self.objects.get(otmp).kind == CORPSE && std::ptr::fn_addr_eq(func, xname) {
-            Game::cxname as fn(&mut Game, ObjectId) -> String
+            Game::object_name_with_corpse as fn(&mut Game, ObjectId) -> String
         } else {
             func
         };
@@ -3510,7 +3563,7 @@ impl Game {
     /// `adjective` (C's curse state, "partly eaten" and the like) placed
     /// to suit the name, and the article `cxn_flags` asks for.
     /// C: objnam.c:corpse_xname()
-    pub fn corpse_xname(&self, otmp: ObjectId, adjective: Option<&str>, cxn_flags: u32) -> String {
+    pub fn corpse_name(&self, otmp: ObjectId, adjective: Option<&str>, cxn_flags: u32) -> String {
         let o = self.objects.get(otmp);
         let omndx = o.corpse_species;
         let ignore_quan = cxn_flags & CXN_SINGULAR != 0;
@@ -3528,15 +3581,15 @@ impl Game {
         } else if omndx == i32::from(NON_PM) {
             "thing".to_owned()
         } else {
-            let mut mnam = self.obj_pmname(otmp).to_owned();
+            let mut mnam = self.object_monster_name(otmp).to_owned();
             let ptr = &self.monster_types[omndx as usize];
-            if the_unique_pm(ptr) || ptr.type_is_pname() {
+            if the_unique_monster(ptr) || ptr.type_is_proper_name() {
                 mnam =
                     String::from_utf8_lossy(&crate::util::s_suffix(mnam.as_bytes())).into_owned();
                 possessive = true;
-                if ptr.type_is_pname() {
+                if ptr.type_is_proper_name() {
                     no_prefix = true;
-                } else if the_unique_pm(ptr) && !no_prefix {
+                } else if the_unique_monster(ptr) && !no_prefix {
                     the_prefix = true;
                 }
             }
@@ -3582,28 +3635,28 @@ impl Game {
 
     /// [`Game::xname`] with a corpse's monster type.
     /// C: objnam.c:cxname()
-    pub fn cxname(&mut self, obj: ObjectId) -> String {
+    pub fn object_name_with_corpse(&mut self, obj: ObjectId) -> String {
         if self.objects.get(obj).kind == CORPSE {
-            return self.corpse_xname(obj, None, CXN_NORMAL);
+            return self.corpse_name(obj, None, CXN_NORMAL);
         }
-        self.xname(obj)
+        self.object_name(obj)
     }
 
     /// [`Game::cxname`] as if there were only one.
     /// C: objnam.c:cxname_singular()
-    pub fn cxname_singular(&mut self, obj: ObjectId) -> String {
+    pub fn object_name_with_corpse_singular(&mut self, obj: ObjectId) -> String {
         if self.objects.get(obj).kind == CORPSE {
-            return self.corpse_xname(obj, None, CXN_SINGULAR);
+            return self.corpse_name(obj, None, CXN_SINGULAR);
         }
-        self.xname_flags(obj, true)
+        self.object_name_with_flags(obj, true)
     }
 
     /// The name of `obj` as the cause of the hero's death: fully known,
     /// without its curse state, erosion proofing, grease or poison.
     /// C: objnam.c:killer_xname()
-    pub fn killer_xname(&mut self, obj: ObjectId) -> String {
+    pub fn killer_object_name(&mut self, obj: ObjectId) -> String {
         if self.objects.get(obj).artifact != 0 {
-            return self.bare_artifactname(obj);
+            return self.bare_artifact_name(obj);
         }
         let save_obj = self.objects.get(obj).clone();
         {
@@ -3619,7 +3672,7 @@ impl Game {
             } else {
                 o.buc_known = true;
             }
-            o.set_opoisoned(false);
+            o.set_poisoned(false);
             if let Some(e) = o.extensions.as_mut() {
                 e.name = None;
             }
@@ -3628,14 +3681,14 @@ impl Game {
         let save_ocknown = self.object_types.types[otyp as usize].name_known;
         self.object_types.types[otyp as usize].name_known = true;
         let mut buf = if otyp == CORPSE {
-            self.corpse_xname(obj, None, CXN_NORMAL)
+            self.corpse_name(obj, None, CXN_NORMAL)
         } else if otyp == SLIME_MOLD {
-            format!("deadly slime mold{}", plur(save_obj.quantity))
+            format!("deadly slime mold{}", plural_suffix(save_obj.quantity))
         } else {
-            self.xname(obj)
+            self.object_name(obj)
         };
         if save_obj.quantity == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
-            buf = if self.obj_is_pname(obj) || self.the_unique_obj(obj) {
+            buf = if self.object_is_proper_name(obj) || self.the_unique_obj(obj) {
                 self.the(&buf)
             } else {
                 an(&buf)
@@ -3649,27 +3702,27 @@ impl Game {
     /// "N name verbs" for `otmp`: its count (if more than one), its
     /// `cxname()` and `verb` in the right tense.
     /// C: objnam.c:aobjnam()
-    pub fn aobjnam(&mut self, otmp: ObjectId, verb: Option<&str>) -> String {
+    pub fn object_name_with_verb(&mut self, otmp: ObjectId, verb: Option<&str>) -> String {
         let quan = self.objects.get(otmp).quantity;
-        let mut bp = self.cxname(otmp);
+        let mut bp = self.object_name_with_corpse(otmp);
         if quan != 1 {
             bp = format!("{quan} {bp}");
         }
         if let Some(verb) = verb {
             bp.push(' ');
-            bp.push_str(&self.otense(otmp, verb));
+            bp.push_str(&self.object_tense(otmp, verb));
         }
         bp
     }
 
     /// "The name verbs" for `otmp`.
     /// C: objnam.c:Tobjnam()
-    pub fn tobjnam(&mut self, otmp: ObjectId, verb: Option<&str>) -> String {
-        let x = self.xname(otmp);
+    pub fn the_object_with_verb(&mut self, otmp: ObjectId, verb: Option<&str>) -> String {
+        let x = self.object_name(otmp);
         let mut bp = self.the_upper(&x);
         if let Some(verb) = verb {
             bp.push(' ');
-            bp.push_str(&self.otense(otmp, verb));
+            bp.push_str(&self.object_tense(otmp, verb));
         }
         bp
     }
@@ -3685,9 +3738,9 @@ impl Game {
 
     /// `verb` (given in the plural) in the tense `otmp` takes.
     /// C: objnam.c:otense()
-    pub fn otense(&self, otmp: ObjectId, verb: &str) -> String {
+    pub fn object_tense(&self, otmp: ObjectId, verb: &str) -> String {
         if !self.is_plural(otmp) {
-            return vtense(None, verb);
+            return verb_tense(None, verb);
         }
         verb.to_owned()
     }
@@ -3695,7 +3748,7 @@ impl Game {
     /// The most basic name of `obj`: its type's description or, if
     /// discovered, its name, without the hero's own name for it.
     /// C: objnam.c:minimal_xname()
-    pub fn minimal_xname(&mut self, obj: ObjectId) -> String {
+    pub fn minimal_object_name(&mut self, obj: ObjectId) -> String {
         let o = self.objects.get(obj).clone();
         let otyp = o.kind;
         let save_nn = self.object_types.types[otyp as usize].name_known;
@@ -3728,7 +3781,7 @@ impl Game {
         // C formats a zeroed object on its stack (o_id 0, on no list).
         bare.id = 0;
         let tmp = self.objects.insert(bare);
-        let mut s = self.distant_name(tmp, Game::xname);
+        let mut s = self.distant_name(tmp, Game::object_name);
         self.objects.remove(tmp);
         if let Some(rest) = s.strip_prefix("uncursed ") {
             s = rest.to_owned();
@@ -3776,10 +3829,10 @@ impl Game {
 
     /// [`Game::minimal_xname`], plural if there are several.
     /// C: objnam.c:simpleonames()
-    pub fn simpleonames(&mut self, obj: ObjectId) -> String {
-        let s = self.minimal_xname(obj);
+    pub fn simple_object_names(&mut self, obj: ObjectId) -> String {
+        let s = self.minimal_object_name(obj);
         if self.objects.get(obj).quantity != 1 {
-            return String::from_utf8_lossy(&makeplural(s.as_bytes())).into_owned();
+            return String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned();
         }
         s
     }
@@ -3787,8 +3840,8 @@ impl Game {
     /// [`Game::simpleonames`] with "a", "an" or (for a unique object
     /// known as such) "the".
     /// C: objnam.c:ansimpleoname()
-    pub fn ansimpleoname(&mut self, obj: ObjectId) -> String {
-        let s = self.simpleonames(obj);
+    pub fn a_simple_object_name(&mut self, obj: ObjectId) -> String {
+        let s = self.simple_object_names(obj);
         let mut otyp = self.objects.get(obj).kind;
         if otyp == FAKE_AMULET_OF_YENDOR {
             otyp = AMULET_OF_YENDOR;
@@ -3805,23 +3858,23 @@ impl Game {
 
     /// [`Game::simpleonames`] with "the".
     /// C: objnam.c:thesimpleoname()
-    pub fn thesimpleoname(&mut self, obj: ObjectId) -> String {
-        let s = self.simpleonames(obj);
+    pub fn the_simple_object_name(&mut self, obj: ObjectId) -> String {
+        let s = self.simple_object_names(obj);
         self.the(&s)
     }
 
     /// The actual name of `obj`'s type, discovered or not.
     /// C: objnam.c:actualoname()
-    pub fn actualoname(&mut self, obj: ObjectId) -> String {
+    pub fn actual_object_name(&mut self, obj: ObjectId) -> String {
         self.instance_flags.override_id = 1;
-        let res = self.minimal_xname(obj);
+        let res = self.minimal_object_name(obj);
         self.instance_flags.override_id = 0;
         res
     }
 
     /// An artifact's name without "The", or else [`Game::xname`].
     /// C: objnam.c:bare_artifactname()
-    pub fn bare_artifactname(&mut self, obj: ObjectId) -> String {
+    pub fn bare_artifact_name(&mut self, obj: ObjectId) -> String {
         let art = self.objects.get(obj).artifact;
         if art != 0 {
             let mut out =
@@ -3831,7 +3884,7 @@ impl Game {
             }
             out
         } else {
-            self.xname(obj)
+            self.object_name(obj)
         }
     }
 
@@ -3840,13 +3893,15 @@ impl Game {
     /// shops and in monsters' inventories (which need shop and monster
     /// names) are Phases 8.6 and 7.3.
     /// C: shk.c:shk_your()
-    pub fn shk_your(&self, obj: ObjectId) -> String {
+    pub fn shopkeeper_your(&self, obj: ObjectId) -> String {
         let o = self.objects.get(obj);
         let chk_pm = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
-        if chk_pm && self.monster_types[o.corpse_species as usize].type_is_pname() {
+        if chk_pm && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
             return String::new();
         }
-        let mut buf = if chk_pm && the_unique_pm(&self.monster_types[o.corpse_species as usize]) {
+        let mut buf = if chk_pm
+            && the_unique_monster(&self.monster_types[o.corpse_species as usize])
+        {
             "the".to_owned()
         } else {
             // C: shk.c:shk_owns() and mon_owns()
@@ -3888,11 +3943,11 @@ impl Game {
     /// "your name" for `obj` (or "the name"); a carried, identified
     /// artifact keeps its own name.
     /// C: objnam.c:yname()
-    pub fn yname(&mut self, obj: ObjectId) -> String {
-        let s = self.cxname(obj);
+    pub fn your_object_name(&mut self, obj: ObjectId) -> String {
+        let s = self.object_name_with_corpse(obj);
         let oart = i16::from(self.objects.get(obj).artifact);
-        if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
-            let mut out = self.shk_your(obj);
+        if !self.carried(obj) || !self.object_is_proper_name(obj) || oart >= ART_ORB_OF_DETECTION {
+            let mut out = self.shopkeeper_your(obj);
             let room = crate::message::BUFSZ - 1 - out.len();
             out.push_str(&s[..s.len().min(room)]);
             return out;
@@ -3902,17 +3957,17 @@ impl Game {
 
     /// [`Game::yname`] capitalized.
     /// C: objnam.c:Yname2()
-    pub fn yname2(&mut self, obj: ObjectId) -> String {
-        upstart_string(self.yname(obj))
+    pub fn your_object_name_capitalized(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.your_object_name(obj))
     }
 
     /// "your name verbs" for `obj`.
     /// C: objnam.c:yobjnam()
-    pub fn yobjnam(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
-        let s = self.aobjnam(obj, verb);
+    pub fn your_object_with_verb(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
+        let s = self.object_name_with_verb(obj, verb);
         let oart = i16::from(self.objects.get(obj).artifact);
-        if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
-            let mut out = self.shk_your(obj);
+        if !self.carried(obj) || !self.object_is_proper_name(obj) || oart >= ART_ORB_OF_DETECTION {
+            let mut out = self.shopkeeper_your(obj);
             let room = crate::message::BUFSZ - 1 - out.len();
             out.push_str(&s[..s.len().min(room)]);
             return out;
@@ -3922,15 +3977,19 @@ impl Game {
 
     /// [`Game::yobjnam`] capitalized.
     /// C: objnam.c:Yobjnam2()
-    pub fn yobjnam2(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
-        upstart_string(self.yobjnam(obj, verb))
+    pub fn your_object_with_verb_capitalized(
+        &mut self,
+        obj: ObjectId,
+        verb: Option<&str>,
+    ) -> String {
+        upstart_string(self.your_object_with_verb(obj, verb))
     }
 
     /// "your simple name" for `obj`.
     /// C: objnam.c:ysimple_name()
-    pub fn ysimple_name(&mut self, obj: ObjectId) -> String {
-        let mut out = self.shk_your(obj);
-        let s = self.minimal_xname(obj);
+    pub fn your_simple_name(&mut self, obj: ObjectId) -> String {
+        let mut out = self.shopkeeper_your(obj);
+        let s = self.minimal_object_name(obj);
         let room = crate::message::BUFSZ - 1 - out.len();
         out.push_str(&s[..s.len().min(room)]);
         out
@@ -3938,21 +3997,21 @@ impl Game {
 
     /// [`Game::ysimple_name`] capitalized.
     /// C: objnam.c:Ysimple_name2()
-    pub fn ysimple_name2(&mut self, obj: ObjectId) -> String {
-        upstart_string(self.ysimple_name(obj))
+    pub fn your_simple_name_capitalized(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.your_simple_name(obj))
     }
 
     /// [`Game::doname`] capitalized.
     /// C: objnam.c:Doname2()
-    pub fn doname2(&mut self, obj: ObjectId) -> String {
-        upstart_string(self.doname(obj))
+    pub fn full_object_name_capitalized(&mut self, obj: ObjectId) -> String {
+        upstart_string(self.full_object_name(obj))
     }
 
     /// The name of the type of `otyp` without the hero's name for it or
     /// its description.
     /// C: objnam.c:simple_typename()
-    pub fn simple_typename(&self, otyp: i16) -> String {
-        let s = self.typename(otyp, None);
+    pub fn simple_type_name(&self, otyp: i16) -> String {
+        let s = self.type_name(otyp, None);
         match s.find(" (") {
             Some(i) => s[..i].to_owned(),
             None => s,
@@ -3962,7 +4021,7 @@ impl Game {
     /// [`Game::simple_typename`] as if the type were discovered, for
     /// debugging feedback.
     /// C: objnam.c:safe_typename()
-    pub fn safe_typename(&mut self, otyp: i16) -> String {
+    pub fn safe_type_name(&mut self, otyp: i16) -> String {
         if !(0..NUM_OBJECTS).contains(&otyp)
             || self.object_types.types[otyp as usize].name.is_none()
         {
@@ -3970,7 +4029,7 @@ impl Game {
         }
         let save = self.object_types.types[otyp as usize].name_known;
         self.object_types.types[otyp as usize].name_known = true;
-        let res = self.simple_typename(otyp);
+        let res = self.simple_type_name(otyp);
         self.object_types.types[otyp as usize].name_known = save;
         res
     }
@@ -3978,7 +4037,7 @@ impl Game {
     /// The monster type named by corpse, statue or figurine `obj`, in its
     /// recorded gender.
     /// C: do_name.c:obj_pmname()
-    pub fn obj_pmname(&self, obj: ObjectId) -> &'static str {
+    pub fn object_monster_name(&self, obj: ObjectId) -> &'static str {
         const CORPSTAT_GENDER: i8 = 0x03;
         const CORPSTAT_FEMALE: i8 = 0x01;
         const CORPSTAT_MALE: i8 = 0x02;
@@ -4095,7 +4154,7 @@ impl Game {
             // C: objnam.c:shirt_simple_name()
             ARM_SHIRT => "shirt".to_owned(),
             _ => {
-                let s = self.simpleonames(armor);
+                let s = self.simple_object_names(armor);
                 panic!("unknown armor category ({s} => {})", ocl.subtype);
             }
         }
@@ -4111,7 +4170,7 @@ impl Game {
                 return "gold".to_owned();
             }
             if m.appearance != STRANGE_OBJECT as u32 {
-                return self.simple_typename(m.appearance as i16);
+                return self.simple_type_name(m.appearance as i16);
             }
         }
         "whatcha-may-callit".to_owned()
@@ -4126,7 +4185,7 @@ impl Game {
             return false;
         }
         if self.capitalized_monsters.is_none() {
-            self.init_capmons();
+            self.init_capitalized_monsters();
         }
         self.capitalized_monsters
             .as_ref()
@@ -4143,13 +4202,13 @@ impl Game {
     /// The capitalized monster names that take "the": those in `mons[]`
     /// (but personal names) and those in the `bogusmon` file.
     /// C: rumors.c:init_CapMons()
-    fn init_capmons(&mut self) {
+    fn init_capitalized_monsters(&mut self) {
         let mut names = Vec::new();
         for (i, ptr) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
             if i >= NUMMONS as usize {
                 break;
             }
-            if ptr.generation_flags & G_UNIQ != 0 && !the_unique_pm(ptr) {
+            if ptr.generation_flags & G_UNIQ != 0 && !the_unique_monster(ptr) {
                 continue;
             }
             for nam in ptr.names.iter().flatten() {
@@ -4163,7 +4222,7 @@ impl Game {
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {
-            let mut x = crate::rumors::xcrypt(line);
+            let mut x = crate::rumors::xor_crypt(line);
             // C: rumors.c:unpadline()
             while x.last() == Some(&b'_') {
                 x.pop();
@@ -4195,11 +4254,11 @@ pub const CXN_NOCORPSE: u32 = 16;
 
 /// Whether monster type `ptr` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
-pub fn the_unique_pm(ptr: &crate::tables::MonsterType) -> bool {
-    if ptr.type_is_pname() {
+pub fn the_unique_monster(ptr: &crate::tables::MonsterType) -> bool {
+    if ptr.type_is_proper_name() {
         return false;
     }
-    let idx = ptr.monsndx();
+    let idx = ptr.species_index_of();
     let mut uniq = ptr.generation_flags & G_UNIQ != 0;
     if idx == PM_HIGH_CLERIC || idx == PM_LONG_WORM_TAIL {
         uniq = false;
@@ -4240,7 +4299,7 @@ impl Game {
         ];
         let ptr = &self.monster_types[self.hero.current_species as usize];
         assert!(
-            ptr.humanoid() && !self.monsters_is_special_body(self.hero.current_species),
+            ptr.humanoid() && !self.has_special_body(self.hero.current_species),
             "body parts of polymorphed heroes are Phase 9.3"
         );
         HUMANOID_PARTS[part]
@@ -4248,7 +4307,7 @@ impl Game {
 
     /// The forms whose body parts `mbodypart()` special-cases before its
     /// humanoid test; a new hero is never one of them.
-    fn monsters_is_special_body(&self, mnum: i16) -> bool {
+    fn has_special_body(&self, mnum: i16) -> bool {
         let ptr = &self.monster_types[mnum as usize];
         mnum == PM_MIND_FLAYER
             || mnum == PM_MASTER_MIND_FLAYER
@@ -4259,7 +4318,7 @@ impl Game {
     }
 
     /// C `URIGHTY`: the hero is right-handed.
-    pub fn urighty(&self) -> bool {
+    pub fn hero_right_handed(&self) -> bool {
         self.hero.handedness == crate::new_hero::RIGHT_HANDED
     }
 

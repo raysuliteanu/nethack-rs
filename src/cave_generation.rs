@@ -312,7 +312,7 @@ impl Game {
     pub fn make_cave_map(&mut self, init_lev: &LevelInit) {
         let (bg_typ, fg_typ) = (init_lev.background, init_lev.foreground);
         let depth = self.topology.depth(self.hero.level);
-        let lit = crate::room_generation::litstate_rnd(init_lev.lit, depth, &mut self.rng);
+        let lit = crate::room_generation::random_lit_state(init_lev.lit, depth, &mut self.rng);
         self.level.init_map(bg_typ);
         // C: mkmap.c:init_fill()
         let limit = (i32::from(WIDTH) * i32::from(HEIGHT) * 2) / 5;

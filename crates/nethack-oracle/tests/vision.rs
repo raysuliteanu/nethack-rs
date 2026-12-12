@@ -164,7 +164,7 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             c::clear_glyph_buffer();
         });
         game.rng.start_trace();
-        game.u_init_misc();
+        game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
@@ -358,7 +358,7 @@ fn rogue_level_vision_matches() {
             c::clear_glyph_buffer();
         });
         game.rng.start_trace();
-        game.u_init_misc();
+        game.hero_init_misc();
         game.hero.level = rogue;
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
@@ -444,7 +444,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
             c::clear_glyph_buffer();
         });
         game.rng.start_trace();
-        game.u_init_misc();
+        game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.reset_glyph_map(nethack_rs::display::GlyphmapTrigger::NewGame);
         game.make_level(data_dir, None).expect("Rust mklev");

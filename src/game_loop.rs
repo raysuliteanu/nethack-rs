@@ -45,7 +45,7 @@ impl Game {
     /// C has no `reroll` or wizard-mode kit here unless the options ask.
     /// C: allmain.c:newgame()
     pub(crate) fn new_game_after_pet(&mut self, data_dir: &Path) -> Result<(), NewGameError> {
-        self.u_init_inventory_attrs();
+        self.hero_init_inventory_attributes();
         self.redraw_screen();
         self.flush_screen(true);
         self.bot();
@@ -53,7 +53,7 @@ impl Game {
             !self.hero.roleplay.reroll,
             "reroll_menu() is not ported yet"
         );
-        self.u_init_skills_discoveries();
+        self.hero_init_skills_discoveries();
         assert!(!self.wizard_mode, "read_wizkit() is not ported yet");
         if self.flags.legacy {
             let msgid = if self.hero.roleplay.pauper {
@@ -61,7 +61,7 @@ impl Game {
             } else {
                 "legacy"
             };
-            self.com_pager(data_dir, msgid)?;
+            self.show_quest_text(data_dir, msgid)?;
         }
         self.save_current_state();
         self.program_state.something_worth_saving = true;
@@ -101,7 +101,7 @@ impl Game {
         assert!(new_game, "restoring a game is Phase 10");
         self.core_call(NHCORE_START_NEW_GAME);
         if self.hallucination() {
-            self.pline("NetHack is filmed in front of an undead studio audience.");
+            self.print_message("NetHack is filmed in front of an undead studio audience.");
         }
         let female = self.flags.female;
         let mut buf = format!(
@@ -136,7 +136,7 @@ impl Game {
             "{hello} {}, welcome to NetHack!  You are a{buf}.",
             self.player_name
         );
-        self.pline(&msg);
+        self.print_message(&msg);
         // C's livelog entry is not kept by the oracle build.
     }
 
@@ -193,7 +193,7 @@ impl Game {
             !self.instance_flags.pending_customizations,
             "symbol customizations are not ported yet"
         );
-        self.dobjsfree();
+        self.free_dead_objects();
         if self.action_context.bypasses {
             self.clear_bypasses();
         }
@@ -210,7 +210,7 @@ impl Game {
                 self.action_context.monster_moving = true;
                 let mut monscanmove;
                 loop {
-                    monscanmove = self.movemon();
+                    monscanmove = self.move_monsters();
                     if self.hero.movement >= NORMAL_SPEED as i16 {
                         break; // it's now the hero's turn
                     }
@@ -380,11 +380,11 @@ impl Game {
     /// C: allmain.c:moveloop_core()
     fn new_turn(&mut self) {
         self.loop_state.lycanthropy_changes = 0;
-        self.mcalcdistress();
+        self.monster_distress();
         // Reallocate movement to the monsters.
         let mut mtmp = self.level.monsters;
         while let Some(m) = mtmp {
-            let mv = self.mcalcmove(m, true);
+            let mv = self.monster_movement(m, true);
             self.monsters.get_mut(m).movement += mv;
             mtmp = self.monsters.get(m).next;
         }
@@ -415,7 +415,7 @@ impl Game {
         if self.hero.invulnerable {
             // In tip-top shape for now.
             self.loop_state.encumbrance = crate::hero_movement::UNENCUMBERED;
-        } else if if !self.upolyd() {
+        } else if if !self.hero_polymorphed() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
             self.hero.polymorph_hit_points < self.hero.polymorph_max_hit_points
@@ -454,7 +454,7 @@ impl Game {
             if self.polymorph() && self.rng.rn2(100) == 0 {
                 self.loop_state.change = 1;
             } else if self.hero.lycanthropy >= crate::tables::ids::LOW_PM
-                && !self.upolyd()
+                && !self.hero_polymorphed()
                 && self.rng.rn2(80 - 20 * i32::from(self.night())) == 0
             {
                 self.loop_state.change = 2;
@@ -574,7 +574,10 @@ impl Game {
     fn regenerate_hit_points(&mut self, wtcap: i32) {
         let encumbrance_ok = wtcap < crate::hero_movement::MOD_ENCUMBER || !self.hero.moved;
         let mut reached_full = false;
-        assert!(!self.upolyd(), "a polymorphed hero's healing is Phase 9.3");
+        assert!(
+            !self.hero_polymorphed(),
+            "a polymorphed hero's healing is Phase 9.3"
+        );
         if self.hero.hit_points < self.hero.max_hit_points
             && (encumbrance_ok || self.hero_can_regenerate())
         {
@@ -642,7 +645,7 @@ impl Game {
         if self.multi_turn > 0 && !self.action_context.travel && self.action_context.run_mode == 0 {
             self.set_multi_turn(0);
             if self.flags.verbose {
-                self.norep(msg);
+                self.message_no_repeat(msg);
             }
         }
     }

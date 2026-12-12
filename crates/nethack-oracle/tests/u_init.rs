@@ -181,21 +181,21 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         // SAFETY: the game is set up as newgame() leaves it here.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_misc() });
         game.rng.start_trace();
-        game.u_init_misc();
+        game.hero_init_misc();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
         assert_same_state(&oracle, &game, &format!("{context}, u_init_misc"));
 
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_inventory_attrs() });
         game.rng.start_trace();
-        game.u_init_inventory_attrs();
+        game.hero_init_inventory_attributes();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
         assert_same_state(&oracle, &game, &format!("{context}, inventory"));
 
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_skills_discoveries() });
         game.rng.start_trace();
-        game.u_init_skills_discoveries();
+        game.hero_init_skills_discoveries();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
         assert_same_state(&oracle, &game, &format!("{context}, skills"));
     }

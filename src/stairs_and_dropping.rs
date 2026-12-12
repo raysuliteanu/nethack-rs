@@ -129,7 +129,7 @@ impl Game {
             return ECMD_OK;
         }
         assert!(
-            !(self.upolyd() && self.hero.undetected),
+            !(self.hero_polymorphed() && self.hero.undetected),
             "a hiding hero is Phase 9.3"
         );
         if self.u_stuck_cannot_go("down") {
@@ -293,7 +293,7 @@ impl Game {
             // goto_level() zeroes u.utotype.
             let typmask = self.hero.level_change_flags;
             if let Some(m) = self.loop_state.deferred_pre_message.clone() {
-                self.pline(&m);
+                self.print_message(&m);
             }
             self.goto_level(
                 dest,
@@ -308,7 +308,7 @@ impl Game {
             if let Some(m) = self.loop_state.deferred_post_message.clone()
                 && self.hero.level != oldlev
             {
-                self.pline(&m);
+                self.print_message(&m);
             }
         }
         self.hero.level_change_flags = UTOTYPE_NONE;
@@ -475,7 +475,7 @@ impl Game {
                 let great_effort = false;
                 if self.flags.verbose || great_effort {
                     let climb = self.u_locomotion("climb");
-                    self.pline(&format!(
+                    self.print_message(&format!(
                         "You {climb} up{} the {}.",
                         if self.flying() && at_ladder {
                             " along"
@@ -505,7 +505,7 @@ impl Game {
                 assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
                 let dmg = self.rng.rnd(3);
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.losehp(
+                self.lose_hit_points(
                     dmg,
                     if at_ladder {
                         "falling off a ladder"
@@ -556,7 +556,7 @@ impl Game {
         );
         // C: questpgr.c:deliver_splev_message()
         if let Some(msg) = self.level_message.take() {
-            self.deliver_by_pline(&msg);
+            self.deliver_by_message(&msg);
         }
         assert!(
             self.topology.in_hell(self.hero.previous_level) || !self.topology.in_hell(uz),
@@ -632,7 +632,7 @@ impl Game {
                 } else {
                     "is"
                 };
-                self.pline_the(&format!("heat {what} gone."));
+                self.print_message_the(&format!("heat {what} gone."));
             } else if prev_temperature < 0 {
                 self.you("are out of the cold.");
             }
@@ -726,14 +726,14 @@ impl Game {
         );
         if worn & (W_ARMOR | W_ACCESSORY) != 0 {
             if !word.is_empty() {
-                self.norep(&format!("You cannot {word} something you are wearing."));
+                self.message_no_repeat(&format!("You cannot {word} something you are wearing."));
             }
             return false;
         }
         if self.welded(obj) {
             if !word.is_empty() {
                 let hand = if self.bimanual(obj) { "hands" } else { "hand" };
-                self.norep(&format!(
+                self.message_no_repeat(&format!(
                     "You cannot {word} something welded to your {hand}."
                 ));
             }
@@ -744,17 +744,17 @@ impl Game {
                 // getobj() leaves the count asked for in corpsenm.
                 let any = if some { " any of" } else { "" };
                 let s = if quan == 1 { "" } else { "s" };
-                self.pline(&format!(
+                self.print_message(&format!(
                     "For some reason, you cannot {word}{any} the stone{s}!"
                 ));
             }
             self.objects.get_mut(obj).corpse_species = 0;
-            self.set_bknown(obj, true);
+            self.set_buc_known(obj, true);
             return false;
         }
         if otyp == LEASH && self.objects.get(obj).corpse_species > 0 {
             if !word.is_empty() {
-                self.pline_the("leash is tied around your hand.");
+                self.print_message_the("leash is tied around your hand.");
             }
             return false;
         }
@@ -795,7 +795,7 @@ impl Game {
         );
         if !self.can_reach_floor(true) {
             if self.flags.verbose {
-                let name = self.doname(obj);
+                let name = self.full_object_name(obj);
                 self.you(&format!("drop {name}."));
             }
             self.remove_from_inventory(obj);
@@ -803,7 +803,7 @@ impl Game {
             return ECMD_TIME;
         }
         if terrain != Terrain::Altar && self.flags.verbose {
-            let name = self.doname(obj);
+            let name = self.full_object_name(obj);
             self.you(&format!("drop {name}."));
         }
         self.objects.get_mut(obj).how_lost = crate::pickup::LOST_DROPPED;
@@ -814,13 +814,13 @@ impl Game {
     /// Takes `obj` out of the hero's hands and quiver.
     fn unwield_dropped(&mut self, obj: ObjectId) {
         if Some(obj) == self.worn.weapon {
-            self.setuwep(None);
+            self.set_weapon(None);
         }
         if Some(obj) == self.worn.quiver {
-            self.setuqwep(None);
+            self.set_quiver(None);
         }
         if Some(obj) == self.worn.swap_weapon {
-            self.setuswapwep(None);
+            self.set_swap_weapon(None);
         }
     }
 
@@ -867,7 +867,7 @@ impl Game {
             !self.level.has_shop || self.hero.shops[0] == 0,
             "dropping things in shops is Phase 8.6"
         );
-        self.stackobj(obj);
+        self.stack_object(obj);
         if self.blind() && self.levitation() {
             self.map_object(obj, false);
         }
@@ -907,9 +907,9 @@ impl Game {
                     _ => {}
                 }
             }
-            let name = self.doname2(obj);
-            let verb = self.otense(obj, verb);
-            self.pline(&format!("{name} {verb} the {surf}."));
+            let name = self.full_object_name_capitalized(obj);
+            let verb = self.object_tense(obj, verb);
+            self.print_message(&format!("{name} {verb} the {surf}."));
         }
         // C: hero_breaks()
         if self.breaktest(obj) {
@@ -934,13 +934,13 @@ impl Game {
         }
         let o = self.objects.get(obj);
         match o.kind {
-            EGG | MELON => self.pline("Splat!"),
+            EGG | MELON => self.print_message("Splat!"),
             CREAM_PIE => {
                 if in_view {
-                    self.pline("What a mess!");
+                    self.print_message("What a mess!");
                 }
             }
-            ACID_VENOM | BLINDING_VENOM => self.pline("Splash!"),
+            ACID_VENOM | BLINDING_VENOM => self.print_message("Splash!"),
             _ if !in_view => self.you_hear("something shatter!"),
             _ => {
                 let s = if o.quantity == 1 { "s" } else { "" };
@@ -949,8 +949,8 @@ impl Game {
                 } else {
                     " into a thousand pieces"
                 };
-                let name = self.doname2(obj);
-                self.pline(&format!("{name} shatter{s}{pieces}!"));
+                let name = self.full_object_name_capitalized(obj);
+                self.print_message(&format!("{name} shatter{s}{pieces}!"));
             }
         }
     }
@@ -996,7 +996,7 @@ impl Game {
                     if otyp != POT_WATER && !towel {
                         self.you("smell a peculiar odor...");
                     }
-                    self.potionbreathe(obj);
+                    self.potion_vapors(obj);
                 }
             }
             _ => {}
@@ -1014,11 +1014,11 @@ impl Game {
     /// C: dokick.c:container_impact_dmg()
     pub fn container_impact_dmg(&mut self, obj: ObjectId) {
         let o = self.objects.get(obj);
-        if !Self::is_container(o.kind) || Self::is_mbag(o.kind) {
+        if !Self::is_container(o.kind) || Self::is_magic_bag(o.kind) {
             return;
         }
         let mut changed = false;
-        for content in self.objects.nobj_chain(o.contents) {
+        for content in self.objects.object_chain(o.contents) {
             let c = self.objects.get(content);
             let (otyp, oclass) = (c.kind, c.class);
             let (spe, corpsenm, quan) = (c.special, c.corpse_species, c.quantity);
@@ -1041,7 +1041,7 @@ impl Game {
                 self.use_up(content);
             } else {
                 self.obj_extract_self(content);
-                self.obfree(content, None);
+                self.delete_object(content, None);
             }
             self.objects.get_mut(obj).contents_known = false;
             changed = true;
@@ -1091,7 +1091,7 @@ impl Game {
             return;
         }
         let (x, y) = (o.x, o.y);
-        for z in self.objects.nobj_chain(self.level.buried_objects) {
+        for z in self.objects.object_chain(self.level.buried_objects) {
             let b = self.objects.get(z);
             let near = (b.x - x).abs() <= 1 && (b.y - y).abs() <= 1;
             if !(b.kind == CORPSE && b.timer_count != 0 && near) {
@@ -1121,18 +1121,18 @@ impl Game {
         let o = self.objects.get(obj);
         let (blessed, cursed, coins) = (o.blessed, o.cursed, o.class == COIN_CLASS);
         if blessed || cursed {
-            let color = self.hcolor(Some(if blessed { "amber" } else { "black" }));
+            let color = self.hallucination_color(Some(if blessed { "amber" } else { "black" }));
             let color = crate::object_names::an(color);
-            let name = self.doname(obj);
-            let hit = self.otense(obj, "hit");
+            let name = self.full_object_name(obj);
+            let hit = self.object_tense(obj, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
             if !self.hallucination() {
                 self.objects.get_mut(obj).buc_known = true;
             }
         } else {
-            let name = self.doname2(obj);
-            let land = self.otense(obj, "land");
-            self.pline(&format!("{name} {land} on the altar."));
+            let name = self.full_object_name_capitalized(obj);
+            let land = self.object_tense(obj, "land");
+            self.print_message(&format!("{name} {land} on the altar."));
             if !coins {
                 self.objects.get_mut(obj).buc_known = true;
             }
@@ -1164,7 +1164,7 @@ impl Game {
                 // For canletgo()'s message.
                 o.corpse_species = cnt as i32;
             } else {
-                obj = self.splitobj(obj, cnt);
+                obj = self.split_object(obj, cnt);
             }
         }
         self.drop_obj(obj)
@@ -1209,7 +1209,7 @@ impl Game {
                 drop_everything = false;
             }
         }
-        let invent = self.objects.nobj_chain(self.inventory);
+        let invent = self.objects.object_chain(self.inventory);
         let just: Vec<ObjectId> = invent
             .iter()
             .copied()
@@ -1240,13 +1240,13 @@ impl Game {
                 ..ObjectListFlags::default()
             };
             let picks = self
-                .query_objlist("What would you like to drop?", &allowed, flags, PICK_ANY)
+                .query_object_list("What would you like to drop?", &allowed, flags, PICK_ANY)
                 .unwrap_or_default();
             if !picks.is_empty() {
                 // What is still in the inventory, and was there before.
                 self.bypass_objlist(self.inventory, true);
                 for (obj, count) in picks {
-                    let still = self.objects.nobj_chain(self.inventory).contains(&obj)
+                    let still = self.objects.object_chain(self.inventory).contains(&obj)
                         && self.objects.get(obj).bypass;
                     if still {
                         n_dropped += self.menudrop_split(obj, count) & ECMD_TIME;
@@ -1264,7 +1264,7 @@ impl Game {
         if on && head.is_some() {
             self.action_context.bypasses = true;
         }
-        for obj in self.objects.nobj_chain(head) {
+        for obj in self.objects.object_chain(head) {
             self.objects.get_mut(obj).bypass = on;
         }
     }
@@ -1276,7 +1276,7 @@ impl Game {
     pub fn nxt_unbypassed_obj(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
         let obj = self
             .objects
-            .nobj_chain(head)
+            .object_chain(head)
             .into_iter()
             .find(|&o| !self.objects.get(o).bypass)?;
         self.objects.get_mut(obj).bypass = true;
@@ -1343,7 +1343,7 @@ impl Game {
         let mut chainthere = false;
         let mut n = 0;
         let here = self.level.objects_at[crate::level::cell_index(x, y)];
-        for o in self.objects.nexthere_chain(here) {
+        for o in self.objects.next_here_chain(here) {
             if Some(o) == self.worn.chain {
                 chainthere = true;
             } else if o != obj {
@@ -1383,7 +1383,7 @@ impl Game {
                 "splat"
             };
             self.you_hear(&format!("a muffled {result}."));
-            self.obfree(obj, None);
+            self.delete_object(obj, None);
             return true;
         }
         if oclass != COIN_CLASS {
@@ -1422,17 +1422,17 @@ impl Game {
     ) {
         let name = if self.objects.get(obj).kind == CORPSE {
             let mut name = self
-                .corpse_xname(obj, None, crate::object_names::CXN_PFX_THE)
+                .corpse_name(obj, None, crate::object_names::CXN_PFX_THE)
                 .into_bytes();
             crate::util::upstart(&mut name);
             String::from_utf8_lossy(&name).into_owned()
         } else {
-            self.tobjnam(obj, None)
+            self.the_object_with_verb(obj, None)
         };
-        let fall = self.otense(obj, "fall");
+        let fall = self.object_tense(obj, "fall");
         if num != 0 || chainthere {
             let what = if num != 0 {
-                let hit = self.otense(obj, "hit");
+                let hit = self.object_tense(obj, "hit");
                 let objects = if num == 1 {
                     "another object"
                 } else {
@@ -1440,16 +1440,16 @@ impl Game {
                 };
                 format!("{hit} {objects}")
             } else {
-                format!("{} your chain", self.otense(obj, "rattle"))
+                format!("{} your chain", self.object_tense(obj, "rattle"))
             };
             let end = if nodrop {
                 ".".to_owned()
             } else {
                 format!(" and {fall} {gate}.")
             };
-            self.pline(&format!("{name} {what}{end}"));
+            self.print_message(&format!("{name} {what}{end}"));
         } else if !nodrop {
-            self.pline(&format!("{name} {fall} {gate}."));
+            self.print_message(&format!("{name} {fall} {gate}."));
         }
     }
 
@@ -1464,7 +1464,7 @@ impl Game {
         // C: shop goods are charged for (Phase 8.6).
         let isrock = missile.is_some_and(|m| self.objects.get(m).kind == ROCK);
         let (mut oct, mut dct) = (0, 0);
-        for obj in self.objects.nexthere_chain(head) {
+        for obj in self.objects.next_here_chain(head) {
             if Some(obj) == missile {
                 continue;
             }
@@ -1503,7 +1503,7 @@ impl Game {
                 (None, 1) => format!("One of the adjacent objects falls {gate}."),
                 (None, _) => format!("Some of the adjacent {what} {gate}."),
             };
-            self.pline(&line);
+            self.print_message(&line);
         }
     }
 
@@ -1512,7 +1512,7 @@ impl Game {
     /// C: dokick.c:obj_delivery()
     fn obj_delivery(&mut self, near_hero: bool) {
         let uz = self.hero.level;
-        for obj in self.objects.nobj_chain(self.migrating_objects) {
+        for obj in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(obj);
             if o.x != uz.dungeon || o.y != uz.level {
                 continue;
@@ -1560,7 +1560,7 @@ impl Game {
                     continue;
                 }
             }
-            self.stackobj(obj);
+            self.stack_object(obj);
             // Bug-compatible with C (UB-026): nothing scatters, since
             // every `how` with a spot shares a bit with MIGR_WITH_HERO,
             // which C tests instead of MIGR_NOSCATTER.
@@ -1583,6 +1583,6 @@ impl Game {
         if on_floor {
             self.update_location(x, y);
         }
-        self.obfree(obj, None);
+        self.delete_object(obj, None);
     }
 }

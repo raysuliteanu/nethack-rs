@@ -327,7 +327,7 @@ impl Game {
     fn bot_via_windowport(&mut self) {
         assert!(self.status_lines.initialized, "bot before init.");
         assert!(
-            !self.upolyd(),
+            !self.hero_polymorphed(),
             "a polymorphed hero's status is not ported yet"
         );
         let idx = 1 - self.status_lines.current_index;
@@ -429,7 +429,7 @@ impl Game {
         if let Some(stuck) = self.hero.stuck_to {
             if self.hero.swallowed {
                 tests[BL_HELD] = CONDTEST_ENABLED[BL_HELD];
-            } else if self.upolyd()
+            } else if self.hero_polymorphed()
                 && self.monster_types[self.hero.current_species as usize].sticks()
             {
                 tests[BL_HOLDING] = CONDTEST_ENABLED[BL_HOLDING];

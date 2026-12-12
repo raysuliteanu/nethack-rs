@@ -215,7 +215,7 @@ fn assert_same_things(game: &Game, context: &str) {
     let c_floor = unsafe { c_nobj_chain((*(&raw const g::svl)).level.objlist) };
     assert_eq!(
         c_floor,
-        game.objects.nobj_trees(game.level.floor_objects),
+        game.objects.object_trees(game.level.floor_objects),
         "{context}: floor objects (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
@@ -264,7 +264,7 @@ fn obj_api_matches_c() {
         drop(engine);
         assert_same_things(&game, &format!("{context}, after close"));
         // Every object left is on the floor: the free ones were freed.
-        let floor = game.objects.nobj_trees(game.level.floor_objects).len();
+        let floor = game.objects.object_trees(game.level.floor_objects).len();
         assert_eq!(game.objects.len(), floor, "{context}: objects left");
     }
 }

@@ -246,8 +246,8 @@ impl Game {
         }
         self.making_level = true;
         if rogue_level {
-            self.makeroguerooms();
-            self.makerogueghost();
+            self.make_rogue_rooms();
+            self.make_rogue_ghost();
             return self.generate_rooms_level_rest(address, true);
         }
         self.make_rooms(data_dir)?;
@@ -380,7 +380,7 @@ impl Game {
             .topology
             .ledger_no(self.hero.level)
             .min(self.topology.max_ledger_number());
-        self.object_types.setgemprobs(lev);
+        self.object_types.set_gem_probabilities(lev);
     }
 
     /// Starts a new, empty level. The level's object and monster records
@@ -532,7 +532,7 @@ impl Game {
                     for x in room.low_x..=room.high_x {
                         for y in room.low_y..=room.high_y {
                             let amount = self.rng.rn1(depth.abs() * 100, 51);
-                            self.mkgold(i64::from(amount), x, y);
+                            self.make_gold(i64::from(amount), x, y);
                         }
                     }
                 }
@@ -759,7 +759,7 @@ impl Game {
         // Possibly fill it with objects.
         if self.rng.rn2(3) == 0 {
             // A loose stack, easily buried, not mkgold()'s amount.
-            let gold = self.mksobj(GOLD_PIECE, true, false);
+            let gold = self.make_object(GOLD_PIECE, true, false);
             let quan = self.rng.rnd(20) + self.level_difficulty() * self.rng.rnd(5);
             self.objects.get_mut(gold).quantity = i64::from(quan);
             let owt = self.weight(gold) as u32;
@@ -769,7 +769,7 @@ impl Game {
             self.add_to_buried(gold);
         }
         for _ in 0..self.rng.rn2(5) {
-            let otmp = self.mkobj(RANDOM_CLASS, true);
+            let otmp = self.make_random_object(RANDOM_CLASS, true);
             self.curse(otmp);
             let o = self.objects.get_mut(otmp);
             (o.x, o.y) = (m.x, m.y);
@@ -777,7 +777,7 @@ impl Game {
         }
         // A bell, in case someone was buried alive.
         if dobell {
-            self.mksobj_at(BELL, m.x, m.y, true, false);
+            self.make_object_at(BELL, m.x, m.y, true, false);
         }
     }
 
@@ -827,7 +827,7 @@ impl Game {
         if self.rng.rn2(3) == 0 {
             let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
             if found {
-                self.mkgold(0, pos.x, pos.y);
+                self.make_gold(0, pos.x, pos.y);
             }
         }
         let rogue = self.topology.is_named(self.hero.level, "rogue");
@@ -849,7 +849,7 @@ impl Game {
             if self.rng.rn2(20) == 0 {
                 let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                 if found {
-                    self.mkcorpstat(
+                    self.make_corpse_or_statue(
                         STATUE,
                         None,
                         pos.x,
@@ -876,7 +876,7 @@ impl Game {
                     } else {
                         CHEST
                     };
-                    self.mksobj_at(box_, pos.x, pos.y, true, false);
+                    self.make_object_at(box_, pos.x, pos.y, true, false);
                 }
             }
             // Maybe some graffiti.
@@ -914,7 +914,7 @@ impl Game {
         if self.rng.rn2(3) == 0 {
             let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
             if found {
-                self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
+                self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
                 let mut trycnt = 0;
                 while self.rng.rn2(5) == 0 {
                     trycnt += 1;
@@ -924,7 +924,7 @@ impl Game {
                     }
                     let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                     if found {
-                        self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
+                        self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
                     }
                 }
             }
@@ -960,7 +960,7 @@ impl Game {
             } else {
                 LEMBAS_WAFER
             };
-            self.mksobj_at(otyp, pos.x, pos.y, true, false);
+            self.make_object_at(otyp, pos.x, pos.y, true, false);
             return false;
         }
         if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.rn2(3) != 0) {
@@ -972,7 +972,7 @@ impl Game {
         } else {
             LARGE_BOX
         };
-        let supply_chest = self.mksobj_at(box_, pos.x, pos.y, false, false);
+        let supply_chest = self.make_object_at(box_, pos.x, pos.y, false, false);
         let locked = self.rng.rn2(6) != 0;
         self.objects.get_mut(supply_chest).locked = locked;
         const SUPPLY_ITEMS: [i16; 9] = [
@@ -994,7 +994,7 @@ impl Game {
             } else {
                 SUPPLY_ITEMS[self.rng.rn2(SUPPLY_ITEMS.len() as i32) as usize]
             };
-            let otmp = self.mksobj(otyp, true, false);
+            let otmp = self.make_object(otyp, true, false);
             if otyp == POT_HEALING && self.rng.rn2(2) != 0 {
                 self.objects.get_mut(otmp).quantity = 2;
                 self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
@@ -1027,19 +1027,19 @@ impl Game {
                 SPBOOK_NO_NOVEL,
             ];
             let oclass = EXTRA_CLASSES[self.rng.rn2(EXTRA_CLASSES.len() as i32) as usize];
-            let mut otmp = self.mkobj(oclass, false);
+            let mut otmp = self.make_random_object(oclass, false);
             if oclass == SPBOOK_NO_NOVEL {
                 // Keep the lower-level of several books.
                 let maxpass = if self.topology.depth(uz) > 2 { 2 } else { 3 };
                 for _ in 0..maxpass {
-                    let otmp2 = self.mkobj(oclass, false);
+                    let otmp2 = self.make_random_object(oclass, false);
                     let level = |game: &Game, o| {
                         game.object_types.types[game.objects.get(o).kind as usize].oc2
                     };
                     if level(self, otmp) <= level(self, otmp2) {
-                        self.dealloc_obj(otmp2);
+                        self.free_object(otmp2);
                     } else {
-                        self.dealloc_obj(otmp);
+                        self.free_object(otmp);
                         otmp = otmp2;
                     }
                 }
@@ -1089,7 +1089,7 @@ impl Game {
         let mut level = self.level.clone();
         level.objects.clear();
         let mut text = level.dump(address);
-        for obj in self.objects.nobj_chain(self.level.floor_objects) {
+        for obj in self.objects.object_chain(self.level.floor_objects) {
             let o = self.objects.get(obj);
             let name = self.object_types.types[o.kind as usize]
                 .name
@@ -1245,7 +1245,7 @@ impl Game {
                     && self.rng.rn2(kelp_pool) == 0)
                     || (kelp_moat != 0 && t == Terrain::Moat && self.rng.rn2(kelp_moat) == 0);
                 if has_kelp {
-                    self.mksobj_at(KELP_FROND, x, y, true, false);
+                    self.make_object_at(KELP_FROND, x, y, true, false);
                 }
             }
         }
@@ -1310,7 +1310,7 @@ impl Game {
                     .all(|(x, y)| typ(self, x, y) == Terrain::Stone)
                 {
                     if self.rng.rn2(1000) < goldprob {
-                        let otmp = self.mksobj(GOLD_PIECE, false, false);
+                        let otmp = self.make_object(GOLD_PIECE, false, false);
                         let quan = 1 + self.rng.rnd(goldprob * 3);
                         let o = self.objects.get_mut(otmp);
                         (o.x, o.y) = (x, y);
@@ -1325,10 +1325,10 @@ impl Game {
                     }
                     if self.rng.rn2(1000) < gemprob {
                         for _ in 0..self.rng.rnd(2 + i32::from(uz.level) / 3) {
-                            let otmp = self.mkobj(GEM_CLASS, false);
+                            let otmp = self.make_random_object(GEM_CLASS, false);
                             if self.objects.get(otmp).kind == ROCK {
                                 // Discard it.
-                                self.dealloc_obj(otmp);
+                                self.free_object(otmp);
                             } else {
                                 let o = self.objects.get_mut(otmp);
                                 (o.x, o.y) = (x, y);
@@ -1350,7 +1350,7 @@ impl Game {
 impl crate::corridor::CorridorHooks for Game {
     fn boulder(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         std::mem::swap(&mut self.rng, rng);
-        let boulder = self.mksobj(crate::tables::ids::BOULDER, true, false);
+        let boulder = self.make_object(crate::tables::ids::BOULDER, true, false);
         std::mem::swap(&mut self.rng, rng);
         self.place_corridor_boulder(level, boulder, position.x, position.y);
     }

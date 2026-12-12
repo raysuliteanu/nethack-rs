@@ -424,13 +424,13 @@ impl Game {
 
     /// C `hero_glyph`.
     fn hero_glyph(&self) -> i32 {
-        let mnum = if self.upolyd() || !self.flags.showrace {
+        let mnum = if self.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
             self.race.species
         };
         assert!(
-            !self.upolyd(),
+            !self.hero_polymorphed(),
             "a polymorphed hero's gender is not ported yet"
         );
         monster_glyph(mnum, self.flags.female)
@@ -499,7 +499,10 @@ impl Game {
         let is_you = self.u_at(x, y) && glyph_is_monster(glyph);
         let mut gm = self.glyph_map[glyph as usize];
         if is_you {
-            if !self.instance_flags.wc_color || self.upolyd() || glyph != self.hero_glyph() {
+            if !self.instance_flags.wc_color
+                || self.hero_polymorphed()
+                || glyph != self.hero_glyph()
+            {
                 // No color tweak.
             } else if self.flags.showrace {
                 // C first gives the Rogue level's IBM graphics their
@@ -1396,7 +1399,10 @@ impl Game {
     /// `detected_mon_to_glyph()`: offset `male_off`/`female_off`.
     fn mon_glyph_at(&mut self, mon: MonsterId, male_off: i32, female_off: i32) -> i32 {
         let m = self.monsters.get(mon);
-        let (mndx, female) = (self.monster_types[m.species as usize].monsndx(), m.female);
+        let (mndx, female) = (
+            self.monster_types[m.species as usize].species_index_of(),
+            m.female,
+        );
         i32::from(self.what_mon(mndx)) + if female { female_off } else { male_off }
     }
 
@@ -2368,7 +2374,8 @@ impl Game {
             .hero
             .stuck_to
             .expect("a swallowed hero has an engulfer");
-        let swallower = self.monster_types[self.monsters.get(stuck).species as usize].monsndx();
+        let swallower =
+            self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let left_ok = crate::teleport::isok(ux - 1, uy);
         let rght_ok = crate::teleport::isok(ux + 1, uy);

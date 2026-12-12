@@ -291,7 +291,7 @@ impl Game {
                 self.hero.spell_protection -= 1;
                 self.find_ac();
                 if !self.blind() {
-                    let color = self.hcolor(Some("golden"));
+                    let color = self.hallucination_color(Some("golden"));
                     let msg = format!(
                         "The {color} haze around you {}.",
                         if self.hero.spell_protection != 0 {
@@ -300,7 +300,7 @@ impl Game {
                             "disappears"
                         }
                     );
-                    self.norep(&msg);
+                    self.message_no_repeat(&msg);
                 }
             }
         }
@@ -475,7 +475,7 @@ impl Game {
                     self.loop_state.multi_reason = Some("fumbling".to_owned());
                     self.loop_state.can_move_message = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
-                    if self.inv_weight() > -WT_NOISY_INV {
+                    if self.inventory_weight() > -WT_NOISY_INV {
                         if !self.deaf() {
                             self.you("make a lot of noise!");
                         }
@@ -550,7 +550,7 @@ impl Game {
                 }
                 .to_owned()
             } else if dknown || !self.blind() {
-                self.doname(obj)
+                self.full_object_name(obj)
             } else {
                 match self.object_kind_id_at(ROCK, x, y) {
                     None => "something",
@@ -563,7 +563,7 @@ impl Game {
                 let what = crate::object_names::upstart_string(what);
                 let s = if one { "s" } else { "" };
                 let foot = self.body_part(crate::object_names::FOOT);
-                self.pline(&format!("Egads!  {what} bite{s} your {foot}!"));
+                self.print_message(&format!("Egads!  {what} bite{s} your {foot}!"));
             } else {
                 self.you(&format!("trip over {what}."));
             }
@@ -606,10 +606,10 @@ impl Game {
     fn vomiting_dialogue(&mut self) {
         use crate::tables::ids::*;
         let hallu = self.hallucination();
-        let cantvomit = self.monster_types[self.hero.current_species as usize].cantvomit();
+        let cantvomit = self.monster_types[self.hero.current_species as usize].cant_vomit();
         let mut txt = None;
         // This turn's count is still to come.
-        let v = self.itimeout_of(VOMITING) - 1;
+        let v = self.intrinsic_timeout_of(VOMITING) - 1;
         match v {
             14 => txt = Some("are feeling mildly nauseated."),
             11 => {
@@ -621,14 +621,14 @@ impl Game {
             }
             6 | 9 => {
                 if v == 6 {
-                    let n = self.itimeout_of(STUNNED) + i64::from(self.rng.d(2, 4));
+                    let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.d(2, 4));
                     self.make_stunned(n, false);
                     // C Popeye(): the tin being opened might help.
                     if !self.popeye_hopes() {
                         self.stop_occupation();
                     }
                 }
-                let n = self.itimeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
+                let n = self.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
                 self.make_confused(n, false);
                 if self.multi_turn > 0 {
                     self.set_multi_turn(0);
@@ -687,7 +687,7 @@ impl Game {
     /// C: timeout.c:choke_dialogue()
     fn choke_dialogue(&mut self) {
         use crate::tables::ids::*;
-        let i = self.itimeout_of(STRANGLED);
+        let i = self.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
             if self.u_breathless() || self.rng.rn2(50) == 0 {
                 let neck = self.body_part(crate::object_names::NECK);
@@ -698,16 +698,16 @@ impl Game {
                     2 => "Your consciousness is fading.".to_owned(),
                     _ => "You suffocate.".to_owned(),
                 };
-                self.urgent_pline(&msg);
+                self.urgent_message(&msg);
             } else {
                 let msg = match i {
                     5 => "You find it hard to breathe.".to_owned(),
                     4 => "You're gasping for air.".to_owned(),
                     3 => "You can no longer breathe.".to_owned(),
-                    2 => format!("You're turning {}.", self.hcolor(Some("blue"))),
+                    2 => format!("You're turning {}.", self.hallucination_color(Some("blue"))),
                     _ => "You suffocate.".to_owned(),
                 };
-                self.urgent_pline(&msg);
+                self.urgent_message(&msg);
                 self.stop_occupation();
             }
         }
@@ -718,7 +718,7 @@ impl Game {
     /// C: timeout.c:sickness_dialogue()
     fn sickness_dialogue(&mut self) {
         use crate::tables::ids::*;
-        let j = self.itimeout_of(SICK);
+        let j = self.intrinsic_timeout_of(SICK);
         let i = j / 2;
         if (1..=3).contains(&i) && j % 2 != 0 {
             let what = if self.hero.sickness_type & crate::eat::SICK_NONVOMITABLE == 0 {
@@ -737,7 +737,7 @@ impl Game {
                     [self.rng.rn2_on_display_rng(4) as usize];
                 msg.push_str(&format!("  {who} inviting you in."));
             }
-            self.urgent_pline(&msg);
+            self.urgent_message(&msg);
         }
         self.exercise(A_CON, false);
     }
@@ -754,7 +754,7 @@ impl Game {
         if self.terrain_at(x, y) < crate::level::Terrain::Door && !wet {
             return;
         }
-        let t = self.itimeout_of(LEVITATION);
+        let t = self.intrinsic_timeout_of(LEVITATION);
         let i = (t - 1) / 2;
         if t % 2 == 0 || !(1..=2).contains(&i) {
             return;
@@ -766,9 +766,9 @@ impl Game {
             } else {
                 "in the air".to_owned()
             };
-            self.urgent_pline(&format!("You wobble unsteadily {spot}."));
+            self.urgent_message(&format!("You wobble unsteadily {spot}."));
         } else {
-            self.pline("You float slightly lower.");
+            self.print_message("You float slightly lower.");
         }
         self.stop_occupation();
     }
@@ -844,7 +844,7 @@ impl Game {
             self.use_up(obj);
         } else {
             self.obj_extract_self(obj);
-            self.obfree(obj, None);
+            self.delete_object(obj, None);
         }
     }
 
@@ -860,7 +860,7 @@ impl Game {
             self.bury_an_obj(content);
         }
         self.obj_extract_self(obj);
-        self.obfree(obj, None);
+        self.delete_object(obj, None);
     }
 
     /// A corpse rots away completely.
@@ -875,8 +875,8 @@ impl Game {
                 let worn = o.worn_mask;
                 if self.flags.verbose {
                     let wielded = self.worn.weapon == Some(obj);
-                    let name = self.corpse_xname(obj, None, crate::object_names::CXN_NO_PFX);
-                    let rot = self.otense(obj, "rot");
+                    let name = self.corpse_name(obj, None, crate::object_names::CXN_NO_PFX);
+                    let rot = self.object_tense(obj, "rot");
                     let (w, end) = if wielded {
                         ("wielded ", '!')
                     } else {
@@ -983,7 +983,7 @@ impl Game {
     pub fn end_burn(&mut self, obj: ObjectId, timer_attached: bool) {
         let o = self.objects.get(obj);
         if !o.lit {
-            let name = self.xname(obj);
+            let name = self.object_name(obj);
             self.impossible(&format!("end_burn: obj {name} not lit"));
             return;
         }
@@ -1033,7 +1033,7 @@ impl Game {
                 self.level.monsters.is_none(),
                 "maybe_unhide_at() is Phase 8"
             );
-            self.obfree(obj, None);
+            self.delete_object(obj, None);
         }
     }
 
@@ -1091,7 +1091,7 @@ impl Game {
             POT_OIL => {
                 if canseeit && held {
                     need_invupdate = true;
-                    self.pline(&format!("{whose}potion of oil has burnt away."));
+                    self.print_message(&format!("{whose}potion of oil has burnt away."));
                 } else if canseeit && where_ == OBJ_FLOOR {
                     self.you_see("a burning potion of oil go out.");
                     need_newsym = true;
@@ -1107,20 +1107,20 @@ impl Game {
                             if held {
                                 self.your("lantern is getting dim.");
                                 if self.hallucination() {
-                                    self.pline("Batteries have not been invented yet.");
+                                    self.print_message("Batteries have not been invented yet.");
                                 }
                             } else {
                                 self.you_see("a lantern getting dim.");
                             }
                         } else if held {
-                            let name = self.yname2(obj);
-                            self.pline(&match age {
+                            let name = self.your_object_name_capitalized(obj);
+                            self.print_message(&match age {
                                 25 => format!("{name} seems about to go out."),
                                 50 => format!("{name} flickers considerably."),
                                 _ => format!("{name} flickers."),
                             });
                         } else {
-                            let name = an(&self.xname(obj));
+                            let name = an(&self.object_name(obj));
                             self.you_see(&match age {
                                 25 => format!("{name} about to go out."),
                                 50 => format!("{name} flicker considerably."),
@@ -1134,15 +1134,17 @@ impl Game {
                             if held {
                                 need_invupdate = true;
                                 if lantern {
-                                    self.pline(&format!("{whose}lantern has run out of power."));
+                                    self.print_message(&format!(
+                                        "{whose}lantern has run out of power."
+                                    ));
                                 } else {
-                                    let name = self.yname2(obj);
-                                    self.pline(&format!("{name} has gone out."));
+                                    let name = self.your_object_name_capitalized(obj);
+                                    self.print_message(&format!("{name} has gone out."));
                                 }
                             } else if lantern {
                                 self.you_see("a lantern run out of power.");
                             } else {
-                                let name = an(&self.xname(obj));
+                                let name = an(&self.object_name(obj));
                                 self.you_see(&format!("{name} go out."));
                             }
                         }
@@ -1169,7 +1171,9 @@ impl Game {
                     75 if canseeit => {
                         if held {
                             let s = if many { "s are" } else { " is" };
-                            self.pline(&format!("{whose}{candelabrums}candle{s} getting short."));
+                            self.print_message(&format!(
+                                "{whose}{candelabrums}candle{s} getting short."
+                            ));
                         } else {
                             let s = if many { "s" } else { "" };
                             self.you_see(&format!("{floor}candle{s} getting short."));
@@ -1180,7 +1184,7 @@ impl Game {
                         let s = if many { "s" } else { "" };
                         if held {
                             let v = if many { "" } else { "s" };
-                            self.pline(&format!(
+                            self.print_message(&format!(
                                 "{whose}{candelabrums}candle{poss} flame{s} flicker{v} low!"
                             ));
                         } else {
@@ -1193,18 +1197,18 @@ impl Game {
                                 if held {
                                     need_invupdate = true;
                                     let s = if many { "s die" } else { " dies" };
-                                    self.pline(&format!("{whose}candelabrum's flame{s}."));
+                                    self.print_message(&format!("{whose}candelabrum's flame{s}."));
                                 } else {
                                     let s = if many { "s" } else { "" };
                                     self.you_see(&format!("a candelabrum's flame{s} die."));
                                 }
                             } else {
                                 if held {
-                                    let name = self.yname2(obj);
+                                    let name = self.your_object_name_capitalized(obj);
                                     let are = if many { "are" } else { "is" };
-                                    self.pline(&format!("{name} {are} consumed!"));
+                                    self.print_message(&format!("{name} {are} consumed!"));
                                 } else {
-                                    let name = self.xname(obj);
+                                    let name = self.object_name(obj);
                                     let name = if many {
                                         format!("some {name}")
                                     } else {
@@ -1220,7 +1224,7 @@ impl Game {
                                     (_, _, true) => "Their flames die.",
                                     (_, _, false) => "Its flame dies.",
                                 };
-                                self.pline(msg);
+                                self.print_message(msg);
                             }
                         }
                         self.end_burn(obj, false);
@@ -1240,7 +1244,7 @@ impl Game {
                 }
             }
             _ => {
-                let name = self.xname(obj);
+                let name = self.object_name(obj);
                 self.impossible(&format!("burn_object: unexpected obj {name}"));
             }
         }

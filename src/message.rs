@@ -90,7 +90,7 @@ fn truncate_message(line: &str) -> String {
 impl Game {
     /// Keeps `line` among the dumplog's last messages.
     /// C: pline.c:dumplogmsg()
-    pub(crate) fn dumplogmsg(&mut self, line: &str) {
+    pub(crate) fn dumplog_message(&mut self, line: &str) {
         if line.starts_with("Unknown command") {
             return;
         }
@@ -105,7 +105,7 @@ impl Game {
 
     /// Sends a message to the message window.
     /// C: pline.c:putmesg()
-    fn putmesg(&mut self, line: &str) {
+    fn put_message(&mut self, line: &str) {
         if self.instance_flags.debug_prevent_pline {
             return;
         }
@@ -123,7 +123,7 @@ impl Game {
     /// The `MSGTYPE` handling for `msg`: with no patterns set, a
     /// `Norep()` message is not repeated and others are normal.
     /// C: options.c:msgtype_type()
-    fn msgtype_type(&self, _msg: &str, norepeat: bool) -> i32 {
+    fn message_type(&self, _msg: &str, norepeat: bool) -> i32 {
         if norepeat {
             MSGTYP_NOREP
         } else {
@@ -134,7 +134,7 @@ impl Game {
     /// Shows message `line`.
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
-    pub fn pline(&mut self, line: &str) {
+    pub fn print_message(&mut self, line: &str) {
         // C puts a11y.msg_loc's location in front for the `accessiblemsg`
         // option, which is off by default, and always resets it.
         self.message_state.message_location = crate::level::Coord { x: 0, y: 0 };
@@ -145,7 +145,7 @@ impl Game {
         let mut msgtyp = MSGTYP_NORMAL;
 
         if self.message_state.flags & SUPPRESS_HISTORY == 0 {
-            self.dumplogmsg(&line);
+            self.dumplog_message(&line);
         }
         if self.message_state.showing_message || !self.instance_flags.window_inited {
             self.window.raw_print(&line);
@@ -156,7 +156,7 @@ impl Game {
 
         let no_repeat = self.message_state.flags & PLINE_NOREPEAT != 0;
         if self.message_state.flags & OVERRIDE_MSGTYPE == 0 {
-            msgtyp = self.msgtype_type(&line, no_repeat);
+            msgtyp = self.message_type(&line, no_repeat);
             if self.message_state.flags & URGENT_MESSAGE == 0
                 && (msgtyp == MSGTYP_NOSHOW
                     || (msgtyp == MSGTYP_NOREP && line == self.message_state.previous_message))
@@ -174,9 +174,9 @@ impl Game {
         if self.hero.position.x != 0 {
             self.flush_screen(self.message_state.flags & NO_CURS_ON_U == 0);
         }
-        self.putmesg(&line);
+        self.put_message(&line);
 
-        self.execplinehandler(&line);
+        self.exec_message_handler(&line);
         self.instance_flags.last_msg = PLNMSG_UNKNOWN;
         self.message_state.previous_message = line;
         if msgtyp == MSGTYP_STOP {
@@ -189,7 +189,7 @@ impl Game {
     /// Sets where the next message happens: direction `dir` from the
     /// hero.
     /// C: pline.c:set_msg_dir()
-    pub fn set_msg_dir(&mut self, dir: usize) {
+    pub fn set_message_direction(&mut self, dir: usize) {
         const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
         const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
         let mut loc = crate::level::Coord { x: 0, y: 0 };
@@ -207,48 +207,48 @@ impl Game {
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
-    pub fn set_msg_xy(&mut self, x: i16, y: i16) {
+    pub fn set_message_location(&mut self, x: i16, y: i16) {
         self.message_state.message_location = crate::level::Coord { x, y };
     }
 
     /// [`Game::pline`] for something in direction `dir`.
     /// C: pline.c:pline_dir()
-    pub fn pline_dir(&mut self, dir: usize, line: &str) {
-        self.set_msg_dir(dir);
-        self.pline(line);
+    pub fn print_message_direction(&mut self, dir: usize, line: &str) {
+        self.set_message_direction(dir);
+        self.print_message(line);
     }
 
     /// [`Game::pline`] for something at (`x`, `y`).
     /// C: pline.c:pline_xy()
-    pub fn pline_xy(&mut self, x: i16, y: i16, line: &str) {
-        self.set_msg_xy(x, y);
-        self.pline(line);
+    pub fn print_message_at(&mut self, x: i16, y: i16, line: &str) {
+        self.set_message_location(x, y);
+        self.print_message(line);
     }
 
     /// [`Game::pline`] for something monster `mon` (the hero when `None`)
     /// does.
     /// C: pline.c:pline_mon()
-    pub fn pline_mon(&mut self, mon: Option<crate::game::MonsterId>, line: &str) {
+    pub fn print_monster_message(&mut self, mon: Option<crate::game::MonsterId>, line: &str) {
         match mon {
-            None => self.set_msg_xy(0, 0),
+            None => self.set_message_location(0, 0),
             Some(m) => {
                 let mm = self.monsters.get(m);
                 let (x, y) = (mm.x, mm.y);
-                self.set_msg_xy(x, y);
+                self.set_message_location(x, y);
             }
         }
-        self.pline(line);
+        self.print_message(line);
     }
 
     /// Shows `line` outside the windows, cut to `BUFSZ - 1`.
     /// C: pline.c:raw_printf()
     /// C: pline.c:vraw_printf()
-    pub fn raw_printf(&mut self, line: &str) {
+    pub fn raw_print_message(&mut self, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let line = String::from_utf8_lossy(&b).into_owned();
         self.window.raw_print(&line);
-        self.execplinehandler(&line);
+        self.exec_message_handler(&line);
         if !self.program_state.beyond_savefile_load {
             self.message_state.early_raw_messages += 1;
         }
@@ -268,13 +268,13 @@ impl Game {
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let pbuf = String::from_utf8_lossy(&b).into_owned();
-        self.urgent_pline(&pbuf);
+        self.urgent_message(&pbuf);
         let mut pbuf2 = "Program in disorder!".to_owned();
         if self.program_state.something_worth_saving {
             pbuf2.push_str("  (Saving and reloading may fix this problem.)");
         }
-        self.pline(&pbuf2);
-        self.pline("Please report these messages to devteam@nethack.org.");
+        self.print_message(&pbuf2);
+        self.print_message("Please report these messages to devteam@nethack.org.");
         // C then names sysopt.support, which the oracle's sysconf leaves
         // unset.
         self.message_state.in_impossible = false;
@@ -282,7 +282,7 @@ impl Game {
 
     /// Reports a failed `nhassert()`.
     /// C: pline.c:nhassert_failed()
-    pub fn nhassert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
+    pub fn assert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
         let filename = filepath.rsplit(['/', '\\']).next().unwrap_or(filepath);
         self.impossible(&format!(
             "nhassert({expression}) failed in file '{filename}' at line {line}"
@@ -292,7 +292,7 @@ impl Game {
     /// Adds `s` to the game's chronicle with flags `glflags` at turn
     /// `gltime`.
     /// C: pline.c:gamelog_add()
-    pub fn gamelog_add(&mut self, glflags: i64, gltime: i64, s: &str) {
+    pub fn game_log_add(&mut self, glflags: i64, gltime: i64, s: &str) {
         self.message_state
             .game_log
             .push((glflags, gltime, s.to_owned()));
@@ -302,21 +302,21 @@ impl Game {
     /// log file (C `livelog_add()`) is written only when sysconf's
     /// LIVELOG asks for the event's type, which the oracle's does not.
     /// C: pline.c:livelog_printf()
-    pub fn livelog_printf(&mut self, ll_type: i64, line: &str) {
+    pub fn live_log(&mut self, ll_type: i64, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
-        self.gamelog_add(ll_type, self.moves, &text);
+        self.game_log_add(ll_type, self.moves, &text);
     }
 
     /// Runs sysconf's MSGHANDLER program on each message; the oracle's
     /// empty sysconf names none, so there is nothing to run.
     /// C: pline.c:execplinehandler()
-    fn execplinehandler(&self, _line: &str) {}
+    fn exec_message_handler(&self, _line: &str) {}
 
     /// Forgets the dumplog's messages.
     /// C: pline.c:dumplogfreemessages()
-    pub fn dumplogfreemessages(&mut self) {
+    pub fn free_dumplog_messages(&mut self) {
         self.message_state.saved_messages.clear();
         self.message_state.saved_message_index = 0;
     }
@@ -324,32 +324,32 @@ impl Game {
     /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
     /// ...) in effect.
     /// C: pline.c:custompline()
-    pub fn custompline(&mut self, pflags: u32, line: &str) {
+    pub fn custom_message(&mut self, pflags: u32, line: &str) {
         self.message_state.flags = pflags;
-        self.pline(line);
+        self.print_message(line);
         self.message_state.flags = 0;
     }
 
     /// Shows `line` even if the player dismissed messages with ESC.
     /// C: pline.c:urgent_pline()
-    pub fn urgent_pline(&mut self, line: &str) {
-        self.custompline(URGENT_MESSAGE, line);
+    pub fn urgent_message(&mut self, line: &str) {
+        self.custom_message(URGENT_MESSAGE, line);
     }
 
     /// Shows `line` unless it is the message shown last.
     /// C: pline.c:Norep()
-    pub fn norep(&mut self, line: &str) {
-        self.custompline(PLINE_NOREPEAT, line);
+    pub fn message_no_repeat(&mut self, line: &str) {
+        self.custom_message(PLINE_NOREPEAT, line);
     }
 
     /// C: pline.c:You()
     pub fn you(&mut self, line: &str) {
-        self.pline(&format!("You {line}"));
+        self.print_message(&format!("You {line}"));
     }
 
     /// C: pline.c:Your()
     pub fn your(&mut self, line: &str) {
-        self.pline(&format!("Your {line}"));
+        self.print_message(&format!("Your {line}"));
     }
 
     /// C: pline.c:You_feel()
@@ -359,22 +359,22 @@ impl Game {
         } else {
             "You feel "
         };
-        self.pline(&format!("{prefix}{line}"));
+        self.print_message(&format!("{prefix}{line}"));
     }
 
     /// C: pline.c:You_cant()
     pub fn you_cant(&mut self, line: &str) {
-        self.pline(&format!("You can't {line}"));
+        self.print_message(&format!("You can't {line}"));
     }
 
     /// C: pline.c:pline_The()
-    pub fn pline_the(&mut self, line: &str) {
-        self.pline(&format!("The {line}"));
+    pub fn print_message_the(&mut self, line: &str) {
+        self.print_message(&format!("The {line}"));
     }
 
     /// C: pline.c:There()
     pub fn there(&mut self, line: &str) {
-        self.pline(&format!("There {line}"));
+        self.print_message(&format!("There {line}"));
     }
 
     /// Shows what the hero hears, if the hero can hear.
@@ -390,7 +390,7 @@ impl Game {
         } else {
             "You hear "
         };
-        self.pline(&format!("{prefix}{line}"));
+        self.print_message(&format!("{prefix}{line}"));
     }
 
     /// C: pline.c:You_see()
@@ -402,21 +402,21 @@ impl Game {
         } else {
             "You see "
         };
-        self.pline(&format!("{prefix}{line}"));
+        self.print_message(&format!("{prefix}{line}"));
     }
 
     /// Shows `line` in double quotes, as speech.
     /// C: pline.c:verbalize()
     pub fn verbalize(&mut self, line: &str) {
         self.message_state.flags |= PLINE_VERBALIZE;
-        self.pline(&format!("\"{line}\""));
+        self.print_message(&format!("\"{line}\""));
         self.message_state.flags &= !PLINE_VERBALIZE;
     }
 
     /// Starts the window port. C's `init_nhwindows` is a call through
     /// `windowprocs`, and each port (tty, the oracle's shim) sets
     /// `iflags.window_inited` itself; here the core does it for every port.
-    pub fn init_nhwindows(&mut self) {
+    pub fn init_windows(&mut self) {
         self.window.init_nhwindows();
         self.instance_flags.window_inited = true;
     }
@@ -432,7 +432,7 @@ mod tests {
         let port = HeadlessWindowPort::new();
         let log = port.event_log();
         game.window = Box::new(port);
-        game.init_nhwindows();
+        game.init_windows();
         log.borrow_mut().clear();
         (game, log)
     }
@@ -452,9 +452,9 @@ mod tests {
     #[test]
     fn norep_skips_a_repeat_of_the_last_message_only() {
         let (mut game, log) = game_with_port();
-        game.norep("You hear a sound.");
-        game.norep("You hear a sound.");
-        game.pline("You hear a sound.");
+        game.message_no_repeat("You hear a sound.");
+        game.message_no_repeat("You hear a sound.");
+        game.print_message("You hear a sound.");
         assert_eq!(
             texts(&log),
             [
@@ -470,7 +470,7 @@ mod tests {
         game.you("see no objects here.");
         game.there("is a staircase up here.");
         game.verbalize("Hello!");
-        game.custompline(SUPPRESS_HISTORY, "Unknown command 'x'.");
+        game.custom_message(SUPPRESS_HISTORY, "Unknown command 'x'.");
         assert_eq!(
             texts(&log),
             [
@@ -509,12 +509,12 @@ mod tests {
     fn message_locations_reset_after_each_message() {
         let (mut game, _log) = game_with_port();
         game.hero.position = crate::level::Coord { x: 10, y: 5 };
-        game.set_msg_dir(2);
+        game.set_message_direction(2);
         assert_eq!(
             game.message_state.message_location,
             crate::level::Coord { x: 10, y: 4 }
         );
-        game.pline("x");
+        game.print_message("x");
         assert_eq!(
             game.message_state.message_location,
             crate::level::Coord { x: 0, y: 0 }

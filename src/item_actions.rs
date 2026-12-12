@@ -8,7 +8,7 @@ use crate::game::{Game, ObjectId};
 use crate::inventory::ObjectSuitability;
 use crate::level::Terrain;
 use crate::naming::{call_ok, name_ok};
-use crate::object_names::{an, makeplural};
+use crate::object_names::{an, make_plural};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
@@ -20,7 +20,7 @@ use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR,
 type Keys = (Vec<&'static str>, Vec<u8>);
 
 pub(crate) fn plural(s: &str) -> String {
-    String::from_utf8_lossy(&makeplural(s.as_bytes())).into_owned()
+    String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned()
 }
 
 impl Game {
@@ -50,7 +50,7 @@ impl Game {
         let unique = self.the_unique_obj(obj);
         let mut onamebuf = None;
         if name_ok(self, Some(obj)) == ObjectSuitability::Suggest {
-            let verb = if self.objects.get(obj).oname().is_none() {
+            let verb = if self.objects.get(obj).given_name().is_none() {
                 "Name"
             } else {
                 "Rename or un-name"
@@ -62,11 +62,11 @@ impl Game {
             } else {
                 "this stack of"
             };
-            onamebuf = Some(format!("{verb} {which} {}", self.simpleonames(obj)));
+            onamebuf = Some(format!("{verb} {which} {}", self.simple_object_names(obj)));
         }
         let mut ocallbuf = None;
         if call_ok(self, Some(obj)) == ObjectSuitability::Suggest {
-            let mut callname = self.simpleonames(obj);
+            let mut callname = self.simple_object_names(obj);
             if unique {
                 callname = self.the(&callname);
             } else if !self.is_plural(obj) {
@@ -113,7 +113,7 @@ impl Game {
                     "Study"
                 };
                 let what = if novel {
-                    self.simpleonames(obj)
+                    self.simple_object_names(obj)
                 } else if tome {
                     "tome".to_owned()
                 } else {
@@ -166,7 +166,7 @@ impl Game {
                         let light = if lit { "extinguish" } else { "light" };
                         format!("Attach {these} to your candelabrum, or {light} {them}")
                     } else {
-                        format!("{light} {these} {}", self.simpleonames(obj))
+                        format!("{light} {these} {}", self.simple_object_names(obj))
                     },
                 ));
             }
@@ -211,7 +211,7 @@ impl Game {
     /// C: eat.c:is_edible()
     pub fn is_edible(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
-        assert!(!self.upolyd(), "a form's diet is Phase 9.3");
+        assert!(!self.hero_polymorphed(), "a form's diet is Phase 9.3");
         !self.object_types.types[o.kind as usize].unique && o.class == FOOD_CLASS
     }
 
@@ -233,7 +233,7 @@ impl Game {
         let is_uwep = Some(obj) == uwep;
         let is_swap = Some(obj) == self.worn.swap_weapon;
         let is_quiver = Some(obj) == self.worn.quiver;
-        let weptool = self.is_weptool(obj);
+        let weptool = self.is_weapon_tool(obj);
         let already_worn = o.worn_mask & (W_ARMOR | W_ACCESSORY) != 0;
         let stack = if one { "item" } else { "stack" };
         let mut add = |g: &mut Game, cmds: &[&'static str], keys: &[u8], ch: u8, text: &str| {
@@ -344,7 +344,10 @@ impl Game {
             let which = if one { "this" } else { "one of these" };
             let mut text = format!("{shoot_verb} {which}");
             if let (true, Some(w)) = (shoot, uwep) {
-                text.push_str(&format!(" with your wielded {}", self.simpleonames(w)));
+                text.push_str(&format!(
+                    " with your wielded {}",
+                    self.simple_object_names(w)
+                ));
             }
             add(self, &["fire"], &[], b'f', &text);
         }
@@ -433,7 +436,7 @@ impl Game {
             add(self, &["alttakeoff"], &[il], b'R', &text);
         }
         if matches!(otyp, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN) {
-            let text = format!("Rub this {}", self.simpleonames(obj));
+            let text = format!("Rub this {}", self.simple_object_names(obj));
             add(self, &["rub"], &[il], b'R', &text);
         } else if matches!(otyp, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
             add(self, &["rub"], &[il], b'R', "Rub something on this stone");
@@ -472,7 +475,7 @@ impl Game {
             add(self, &["invoke"], &[il], b'V', text);
         }
         let form = &self.monster_types[self.hero.current_species as usize];
-        let (cantwield, twoweap) = (form.cantwield(), form.could_twoweap());
+        let (cantwield, twoweap) = (form.cant_wield(), form.could_two_weapon());
         if is_uwep || cantwield {
             // Already wielded, or never.
         } else if oclass == WEAPON_CLASS
@@ -525,7 +528,7 @@ impl Game {
                 (if g.objects.get(w).class == WEAPON_CLASS {
                     !(g.is_launcher(w) || g.is_ammo(w) || g.is_missile(w))
                 } else {
-                    g.is_weptool(w)
+                    g.is_weapon_tool(w)
                 }) && !g.bimanual(w)
             })
         };
@@ -545,13 +548,13 @@ impl Game {
             add(self, &["zap"], &[il], b'z', text);
         }
         // C: pager.c:ia_checkfile()
-        let itemnam = self.singular(obj, Game::xname);
+        let itemnam = self.singular(obj, Game::object_name);
         if self.check_file_has(&itemnam) {
             let which = if one { "this" } else { "these" };
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', il], b'/', &text);
         }
-        let name = self.cxname(obj);
+        let name = self.object_name_with_corpse(obj);
         let name = self.the(&name);
         self.window
             .end_menu(win, Some(&format!("Do what with {name}?")));

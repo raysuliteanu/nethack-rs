@@ -368,7 +368,7 @@ impl Game {
         );
         let ec = &EXTCMDLIST[extcmd];
         if !self.wizard_mode && ec.flags & WIZMODECMD != 0 {
-            self.pline(&format!("Unavailable command '{}'.", ec.name));
+            self.print_message(&format!("Unavailable command '{}'.", ec.name));
             return false;
         }
         // C then refuses most commands to a buried hero, which nothing
@@ -417,7 +417,7 @@ impl Game {
                     .and_then(|b| self.key_bindings.bindings[b].command)
             });
             let Some(mut tlist) = bound else {
-                self.custompline(
+                self.custom_message(
                     crate::message::SUPPRESS_HISTORY,
                     &format!("Unknown command '{}'.", visible_control(key)),
                 );
@@ -455,7 +455,7 @@ impl Game {
                     EXTCMDLIST[prefix].name.to_owned()
                 };
                 if was_m_prefix {
-                    self.custompline(
+                    self.custom_message(
                         crate::message::SUPPRESS_HISTORY,
                         &format!(
                             "The {} command does not accept '{which}' prefix.",
@@ -467,7 +467,7 @@ impl Game {
                     let func = EXTCMDLIST[tlist].function;
                     let up = ch == b'<' || func == command_function("up");
                     let down = ch == b'>' || func == command_function("down");
-                    self.pline(&format!(
+                    self.print_message(&format!(
                         "The '{which}' prefix should be followed by a movement command{}.",
                         if up || down {
                             " other than up or down"
@@ -627,8 +627,8 @@ impl Game {
         if self.instance_flags.menu_requested {
             panic!("travel with a menu (getpos_menu()) is not ported yet");
         }
-        self.pline("Where do you want to travel to?");
-        if self.getpos(&mut cc, true, Some("the desired destination")) < 0 {
+        self.print_message("Where do you want to travel to?");
+        if self.get_position(&mut cc, true, Some("the desired destination")) < 0 {
             // ESC.
             self.instance_flags.getloc_travelmode = false;
             return ECMD_CANCEL;
@@ -645,7 +645,7 @@ impl Game {
         let cc = self.instance_flags.travelcc;
         if !crate::teleport::isok(cc.x, cc.y) {
             // <0,0>, set when travel reaches its destination.
-            self.pline("No travel destination set.");
+            self.print_message("No travel destination set.");
             return ECMD_OK;
         } else if self.u_at(cc.x, cc.y) {
             self.you("are already here.");
@@ -676,7 +676,7 @@ impl Game {
                 self.key_bindings
                     .command_by_function(command_function("reqmenu")),
             );
-            self.norep(&format!("Double {key} prefix, canceled."));
+            self.message_no_repeat(&format!("Double {key} prefix, canceled."));
             self.instance_flags.menu_requested = false;
             return ECMD_CANCEL;
         }
@@ -702,7 +702,7 @@ impl Game {
             return ECMD_OK;
         }
         if self.loop_state.repeat_queue.is_empty() {
-            self.norep("There is no command available to repeat.");
+            self.message_no_repeat("There is no command available to repeat.");
             return ECMD_FAIL;
         }
         let copy = self.loop_state.repeat_queue.clone();
@@ -737,7 +737,7 @@ impl Game {
                 self.key_bindings
                     .command_by_function(command_function("reqmenu")),
             );
-            self.pline(&format!(
+            self.print_message(&format!(
                 "'{key}' prefix has no effect for the {} command.",
                 EXTCMDLIST[idx].name
             ));
@@ -752,7 +752,7 @@ impl Game {
     /// C: cmd.c:do_rush()
     fn do_rush(&mut self) -> i32 {
         if self.move_attempt & DOMOVE_RUSH != 0 {
-            self.norep("Double rush prefix, canceled.");
+            self.message_no_repeat("Double rush prefix, canceled.");
             self.action_context.run_mode = 0;
             self.move_attempt = 0;
             return ECMD_CANCEL;
@@ -766,7 +766,7 @@ impl Game {
     /// C: cmd.c:do_run()
     fn do_run(&mut self) -> i32 {
         if self.move_attempt & DOMOVE_RUSH != 0 {
-            self.norep("Double run prefix, canceled.");
+            self.message_no_repeat("Double run prefix, canceled.");
             self.action_context.run_mode = 0;
             self.move_attempt = 0;
             return ECMD_CANCEL;
@@ -780,7 +780,7 @@ impl Game {
     /// C: cmd.c:do_fight()
     fn do_fight(&mut self) -> i32 {
         if self.action_context.force_fight {
-            self.norep("Double fight prefix, canceled.");
+            self.message_no_repeat("Double fight prefix, canceled.");
             self.action_context.force_fight = false;
             self.move_attempt = 0;
             return ECMD_CANCEL;
@@ -848,7 +848,7 @@ impl Game {
                                 continue;
                             }
                         } else {
-                            self.pline("What a strange direction!");
+                            self.print_message("What a strange direction!");
                         }
                         return false;
                     }
@@ -933,7 +933,7 @@ impl Game {
             "inventory" => self.inventory_command(),
             "loot" => self.loot_command(),
             "tip" => self.tip_command(),
-            "call" | "name" => self.docallcmd(),
+            "call" | "name" => self.call_command(),
             "adjust" => self.organize_command(),
             "altadjust" => self.adjust_split(),
             "inventtype" => self.type_inventory_command(),
@@ -945,7 +945,7 @@ impl Game {
             "seeweapon" => self.print_weapon_command(),
             "seeall" => self.print_in_use_command(),
             "engrave" => self.engrave_command(),
-            "autopickup" => self.dotogglepickup(),
+            "autopickup" => self.toggle_autopickup_command(),
             "wield" => self.dowield(),
             "swap" => self.doswapweapon(),
             "quiver" => self.dowieldquiver(),
@@ -963,13 +963,13 @@ impl Game {
             "jump" => self.jump(0),
             "rub" => self.rub_command(),
             "wipe" => self.wipe_command(),
-            "read" => self.doread(),
+            "read" => self.read_command(),
             "cast" => self.docast(),
             "showspells" => self.dovspell(),
-            "quaff" => self.dodrink(),
-            "dip" => self.dodip(),
+            "quaff" => self.drink_command(),
+            "dip" => self.dip_command(),
             "altdip" => self.dip_into(),
-            "pickup" => self.dopickup(),
+            "pickup" => self.pickup_command(),
             "drop" => self.dodrop(),
             "droptype" => self.doddrop(),
             name => panic!("the {name} command is not ported yet"),
@@ -1078,7 +1078,7 @@ impl Game {
                     backspaced = false;
                     format!("Count: {cnt}")
                 };
-                self.custompline(crate::message::SUPPRESS_HISTORY, &qbuf);
+                self.custom_message(crate::message::SUPPRESS_HISTORY, &qbuf);
                 self.window.mark_synch();
             }
         };

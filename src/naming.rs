@@ -36,7 +36,7 @@ pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     };
     let o = game.objects.get(obj);
     let named = game.object_types.called_names[o.kind as usize].is_some();
-    if !game.objtyp_is_callable(o.kind) {
+    if !game.object_type_is_callable(o.kind) {
         ObjectSuitability::Exclude
     } else if !o.description_known
         || (game.object_types.types[o.kind as usize].name_known && !named)
@@ -50,7 +50,7 @@ pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// Whether the hero can name object type `otyp`.
     /// C: do_name.c:objtyp_is_callable()
-    pub fn objtyp_is_callable(&self, otyp: i16) -> bool {
+    pub fn object_type_is_callable(&self, otyp: i16) -> bool {
         if self.object_types.called_names[otyp as usize].is_some() {
             return true;
         }
@@ -87,13 +87,13 @@ impl Game {
 
     /// Names a monster picked on the map.
     /// C: do_name.c:do_mgivenname()
-    fn do_mgivenname(&mut self) {
+    fn call_monster(&mut self) {
         if self.hallucination() {
             self.you("would never recognize it anyway.");
             return;
         }
         let mut cc = self.hero.position;
-        if self.getpos(&mut cc, false, Some("the monster you want to name")) < 0
+        if self.get_position(&mut cc, false, Some("the monster you want to name")) < 0
             || !crate::teleport::isok(cc.x, cc.y)
         {
             return;
@@ -104,21 +104,21 @@ impl Game {
                 self.beautiful(),
                 self.player_name
             );
-            self.pline(&line);
+            self.print_message(&line);
             return;
         }
         assert!(
             self.m_at(cc.x, cc.y).is_none() && !self.hero.swallowed,
             "naming monsters is Phase 8"
         );
-        self.pline("I see no monster there.");
+        self.print_message("I see no monster there.");
     }
 
     /// How the hero looks.
     /// C: apply.c:beautiful()
     pub(crate) fn beautiful(&self) -> &'static str {
         const A_CHA: usize = 5;
-        assert!(!self.upolyd(), "poly_gender() is Phase 9.3");
+        assert!(!self.hero_polymorphed(), "poly_gender() is Phase 9.3");
         match self.current_attribute(A_CHA) {
             25.. => "sublime",
             19.. => "splendorous",
@@ -136,24 +136,29 @@ impl Game {
 
     /// Names carried `obj`.
     /// C: do_name.c:do_oname()
-    fn do_oname(&mut self, obj: ObjectId) {
+    fn call_object(&mut self, obj: ObjectId) {
         if self.objects.get(obj).kind == SPE_NOVEL {
-            let name = self.ysimple_name2(obj);
-            self.pline(&format!("{name} already has a published name."));
+            let name = self.your_simple_name_capitalized(obj);
+            self.print_message(&format!("{name} already has a published name."));
             return;
         }
         let which = if self.is_plural(obj) { "these" } else { "this" };
         let start = format!("What do you want to name {which} ");
         let name = self
-            .fit_name(obj, start.len() + 1, Game::xname, Game::simpleonames)
+            .fit_name(
+                obj,
+                start.len() + 1,
+                Game::object_name,
+                Game::simple_object_names,
+            )
             .unwrap_or_else(|| "item".to_owned());
         let Some(mut buf) = self.name_from_player(&format!("{start}{name}?")) else {
             return;
         };
         let o = self.objects.get(obj);
         if o.artifact != 0 {
-            let name = o.oname().unwrap_or("The artifact").to_owned();
-            self.pline(&format!("{name} resists the attempt."));
+            let name = o.given_name().unwrap_or("The artifact").to_owned();
+            self.print_message(&format!("{name} resists the attempt."));
             return;
         }
         let otyp = o.kind;
@@ -175,7 +180,7 @@ impl Game {
                     text.extend(tail);
                 }
                 buf = String::from_utf8_lossy(&text).into_owned();
-                self.pline("While engraving, your hand slips.");
+                self.print_message("While engraving, your hand slips.");
                 let win = self.windows.message;
                 self.window.display_window(win, false);
                 self.you(&format!("engrave: \"{buf}\"."));
@@ -189,34 +194,34 @@ impl Game {
 
     /// The `C` command: names a monster, an object or a type of object.
     /// C: do_name.c:docallcmd()
-    pub fn docallcmd(&mut self) -> i32 {
+    pub fn call_command(&mut self) -> i32 {
         let ch = match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
                 self.loop_state.canned_queue.clear();
                 0
             }
-            None => self.docallcmd_menu(),
+            None => self.call_command_menu(),
         };
         match ch {
-            b'm' => self.do_mgivenname(),
+            b'm' => self.call_monster(),
             b'i' => {
                 if let Some(Chosen::Object(obj)) = self.get_object("name", name_ok, false, true) {
-                    self.do_oname(obj);
+                    self.call_object(obj);
                 }
             }
             b'o' => {
                 if let Some(Chosen::Object(obj)) = self.get_object("call", call_ok, false, false) {
                     // As if examining it.
-                    self.xname(obj);
+                    self.object_name(obj);
                     if self.objects.get(obj).description_known {
-                        self.docall(obj);
+                        self.call_object_type(obj);
                     } else {
                         self.you("would never recognize another one.");
                     }
                 }
             }
-            b'f' => self.namefloorobj(),
+            b'f' => self.name_floor_object(),
             b'd' => panic!("naming from the discoveries is Phase 9.4"),
             b'a' => panic!("annotating levels is Phase 9.4"),
             _ => {}
@@ -225,7 +230,7 @@ impl Game {
     }
 
     /// Asks what the `C` command is to name, as a key in "miofda".
-    fn docallcmd_menu(&mut self) -> u8 {
+    fn call_command_menu(&mut self) -> u8 {
         let carrying = self.inventory.is_some();
         let items = [
             (b'm', b'C', "a monster", true),
@@ -276,7 +281,7 @@ impl Game {
 
     /// `obj`'s type, for a prompt to name it.
     /// C: do_name.c:docall_xname()
-    fn docall_xname(&mut self, obj: ObjectId) -> String {
+    fn call_type_name(&mut self, obj: ObjectId) -> String {
         let mut o = self.objects.get(obj).clone();
         // The copy is not on any list.
         o.id = 0;
@@ -302,14 +307,14 @@ impl Game {
             o.weight = 120;
         }
         let tmp = self.objects.insert(o);
-        let name = self.xname(tmp);
+        let name = self.object_name(tmp);
         self.objects.remove(tmp);
         an(&name)
     }
 
     /// Asks for a name for `obj`'s type.
     /// C: do_name.c:docall()
-    pub fn docall(&mut self, obj: ObjectId) {
+    pub fn call_object_type(&mut self, obj: ObjectId) {
         if !self.objects.get(obj).description_known {
             return;
         }
@@ -317,7 +322,12 @@ impl Game {
         let otyp = self.objects.get(obj).kind;
         // C asks otherwise of a sink's water (Phase 9.1).
         let name = self
-            .fit_name(obj, "Call :".len(), Game::docall_xname, Game::simpleonames)
+            .fit_name(
+                obj,
+                "Call :".len(),
+                Game::call_type_name,
+                Game::simple_object_names,
+            )
             .unwrap_or_else(|| "thing".to_owned());
         let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
             return;
@@ -341,35 +351,35 @@ impl Game {
     /// Asks for a name for object type `otyp`, of which the hero has none
     /// at hand.
     /// C: do_name.c:docall()
-    pub fn docall_type(&mut self, otyp: i16) {
+    pub fn call_object_type_by_kind(&mut self, otyp: i16) {
         let tmp = self.objects.insert(crate::object::Object {
             kind: otyp,
             class: self.object_types.types[otyp as usize].class,
             description_known: true,
             ..Default::default()
         });
-        self.docall(tmp);
+        self.call_object_type(tmp);
         self.objects.remove(tmp);
     }
 
     /// Asks for a name for `obj`'s type if it has none.
     /// C: do.c:trycall()
-    pub fn trycall(&mut self, obj: ObjectId) {
+    pub fn try_call(&mut self, obj: ObjectId) {
         let otyp = self.objects.get(obj).kind as usize;
         if !self.object_types.types[otyp].name_known
             && self.object_types.called_names[otyp].is_none()
         {
-            self.docall(obj);
+            self.call_object_type(obj);
         }
     }
 
     /// Names the type of an object picked on the map.
     /// C: do_name.c:namefloorobj()
-    fn namefloorobj(&mut self) {
+    fn name_floor_object(&mut self) {
         let mut cc = self.hero.position;
         // C says "over" to a hiding hero (Phase 9.3).
         let goal = "object on map (or '.' for one under you)";
-        if self.getpos(&mut cc, false, Some(goal)) < 0 || cc.x <= 0 {
+        if self.get_position(&mut cc, false, Some(goal)) < 0 || cc.x <= 0 {
             return;
         }
         let here = self.u_at(cc.x, cc.y);
@@ -387,7 +397,7 @@ impl Game {
             self.there(&format!("doesn't seem to be any object {place}."));
             return;
         };
-        let buf = self.simpleonames(obj);
+        let buf = self.simple_object_names(obj);
         let plural = self.objects.get(obj).quantity > 1;
         if self.hallucination() {
             let female = self.flags.female;
@@ -397,7 +407,7 @@ impl Game {
             };
             let lev = self.rng.rn2_on_display_rng(30) + 1;
             let rank = self.rank_of(lev, female);
-            let bogus = self.bogusmon();
+            let bogus = self.bogus_monster_name();
             // C: roguename()
             let rogue = if self.rng.rn2(3) == 0 {
                 "Glenn Wichman"
@@ -410,20 +420,20 @@ impl Game {
             let name = names[self.rng.rn2_on_display_rng(6) as usize];
             let buf = self.the_upper(&buf);
             let s = if plural { "" } else { "s" };
-            self.pline(&format!("{buf} decide{s} to call you \"{name}.\""));
+            self.print_message(&format!("{buf} decide{s} to call you \"{name}.\""));
             return;
         }
         let that = if plural { "those" } else { "that" };
         if call_ok(self, Some(obj)) == ObjectSuitability::Exclude {
             let that = upstart_string(that.to_owned());
-            self.pline(&format!("{that} {buf} can't be assigned a type name."));
+            self.print_message(&format!("{that} {buf} can't be assigned a type name."));
         } else if !self.objects.get(obj).description_known {
             let it = if plural { "them" } else { "it" };
             self.you(&format!(
                 "don't know {that} {buf} well enough to name {it}."
             ));
         } else {
-            self.docall(obj);
+            self.call_object_type(obj);
         }
     }
 }

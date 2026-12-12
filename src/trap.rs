@@ -420,7 +420,7 @@ impl Game {
                     );
                 }
                 self.place_object(otmp, x, y);
-                self.stackobj(otmp);
+                self.stack_object(otmp);
             }
         }
         self.delete_engraving_at(x, y);
@@ -598,12 +598,12 @@ impl Game {
             }
         }
         if success {
-            let boulder = self.mksobj(BOULDER, true, false);
+            let boulder = self.make_object(BOULDER, true, false);
             self.objects.get_mut(boulder).quantity = 1;
             let weight = self.weight(boulder) as u32;
             self.objects.get_mut(boulder).weight = weight;
             self.place_object(boulder, launch.x, launch.y);
-            self.stackobj(boulder);
+            self.stack_object(boulder);
         } else {
             launch = position;
         }
@@ -653,13 +653,13 @@ impl Game {
         let position = self.level.traps[trap_index].position;
         let trap_object = match kind {
             t if t == ARROW_TRAP as u8 => {
-                let arrow = self.mksobj(ARROW, true, false);
+                let arrow = self.make_object(ARROW, true, false);
                 // C `opoisoned`, which shares `otrapped`.
                 self.objects.get_mut(arrow).trapped = false;
                 Some(arrow)
             }
-            t if t == DART_TRAP as u8 => Some(self.mksobj(DART, true, false)),
-            t if t == ROCKTRAP as u8 => Some(self.mksobj(ROCK, true, false)),
+            t if t == DART_TRAP as u8 => Some(self.make_object(DART, true, false)),
+            t if t == ROCKTRAP as u8 => Some(self.make_object(ROCK, true, false)),
             _ => None,
         };
         if let Some(object) = trap_object {
@@ -672,10 +672,10 @@ impl Game {
                 2 => FOOD_CLASS,
                 _ => GEM_CLASS,
             };
-            let object = self.mkobj(class, false);
+            let object = self.make_random_object(class, false);
             self.curse(object);
             if kind == PIT as u8 && self.breaktest(object) {
-                self.dealloc_obj(object);
+                self.free_object(object);
             } else {
                 self.place_object(object, position.x, position.y);
             }
@@ -701,7 +701,7 @@ impl Game {
                     } else {
                         WAX_CANDLE
                     };
-                    let candle = self.mksobj(candle, true, false);
+                    let candle = self.make_object(candle, true, false);
                     self.objects.get_mut(candle).quantity = 1;
                     let weight = self.weight(candle) as u32;
                     self.objects.get_mut(candle).weight = weight;
@@ -721,7 +721,8 @@ impl Game {
                 i32::from(PM_ARCHEOLOGIST),
             ) as i16;
         }
-        let corpse = self.mkcorpstat(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
+        let corpse =
+            self.make_corpse_or_statue(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
         self.objects.get_mut(corpse).age -= 51; // TAINT_AGE + 1
     }
 
@@ -765,7 +766,7 @@ impl Game {
     fn mk_trap_statue(&mut self, position: Coord) {
         let mut tries = 10;
         let monster = loop {
-            let monster = self.rndmonnum_adj(3, 6);
+            let monster = self.random_monster_species_adjusted(3, 6);
             let data = self.monster_types[monster as usize];
             tries -= 1;
             if !(tries > 0
@@ -775,7 +776,7 @@ impl Game {
                 break monster;
             }
         };
-        let statue = self.mkcorpstat(
+        let statue = self.make_corpse_or_statue(
             STATUE,
             Some(monster as i16),
             position.x,

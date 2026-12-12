@@ -47,7 +47,7 @@ type Sections = [[RogueSection; 3]; 3];
 impl Game {
     /// Makes a corridor square, now and then a hidden one.
     /// C: extralev.c:corr()
-    fn corr(&mut self, x: i16, y: i16) {
+    fn make_corridor_square(&mut self, x: i16, y: i16) {
         let terrain = if self.rng.rn2(50) != 0 {
             Terrain::Corridor
         } else {
@@ -61,28 +61,28 @@ impl Game {
 
     /// Joins two points by a corridor with one bend in its middle.
     /// C: extralev.c:roguejoin()
-    fn roguejoin(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horiz: bool) {
+    fn rogue_join(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horiz: bool) {
         if horiz {
             let middle = x1 + self.rng.rn2(i32::from(x2 - x1 + 1)) as i16;
             for x in x1.min(middle)..=x1.max(middle) {
-                self.corr(x, y1);
+                self.make_corridor_square(x, y1);
             }
             for y in y1.min(y2)..=y1.max(y2) {
-                self.corr(middle, y);
+                self.make_corridor_square(middle, y);
             }
             for x in middle.min(x2)..=middle.max(x2) {
-                self.corr(x, y2);
+                self.make_corridor_square(x, y2);
             }
         } else {
             let middle = y1 + self.rng.rn2(i32::from(y2 - y1 + 1)) as i16;
             for y in y1.min(middle)..=y1.max(middle) {
-                self.corr(x1, y);
+                self.make_corridor_square(x1, y);
             }
             for x in x1.min(x2)..=x1.max(x2) {
-                self.corr(x, middle);
+                self.make_corridor_square(x, middle);
             }
             for y in middle.min(y2)..=middle.max(y2) {
-                self.corr(x2, y);
+                self.make_corridor_square(x2, y);
             }
         }
     }
@@ -117,7 +117,7 @@ impl Game {
 
     /// Makes the corridor from section `(x, y)` down or right.
     /// C: extralev.c:roguecorr()
-    fn roguecorr(&mut self, r: &mut Sections, x: usize, y: usize, dir: u8) {
+    fn rogue_corridor(&mut self, r: &mut Sections, x: usize, y: usize, dir: u8) {
         if dir == XL_DOWN {
             r[x][y].corridor_directions &= !XL_DOWN;
             let (fromx, mut fromy);
@@ -155,7 +155,7 @@ impl Game {
             if s.real {
                 toy -= 1;
             }
-            self.roguejoin(fromx, fromy, tox, toy, false);
+            self.rogue_join(fromx, fromy, tox, toy, false);
         } else if dir == XL_RIGHT {
             r[x][y].corridor_directions &= !XL_RIGHT;
             let (mut fromx, fromy);
@@ -193,7 +193,7 @@ impl Game {
             if s.real {
                 tox -= 1;
             }
-            self.roguejoin(fromx, fromy, tox, toy, true);
+            self.rogue_join(fromx, fromy, tox, toy, true);
         }
         // C reports any other direction with impossible().
     }
@@ -202,7 +202,7 @@ impl Game {
     /// with a few extra connections. C recurses here, and so does the
     /// port, so that its draws come in the same order.
     /// C: extralev.c:miniwalk()
-    fn miniwalk(&mut self, r: &mut Sections, mut x: usize, mut y: usize) {
+    fn mini_walk(&mut self, r: &mut Sections, mut x: usize, mut y: usize) {
         loop {
             let mut dirs = [0usize; 4];
             let mut q = 0;
@@ -260,7 +260,7 @@ impl Game {
                     r[x][y].corridor_directions |= XL_UP;
                 }
             }
-            self.miniwalk(r, x, y);
+            self.mini_walk(r, x, y);
         }
     }
 
@@ -269,7 +269,7 @@ impl Game {
     /// C: extralev.c:makeroguerooms()
     // C visits `r[x][y]` row by row, which these index loops keep.
     #[allow(clippy::needless_range_loop)]
-    pub(crate) fn makeroguerooms(&mut self) {
+    pub(crate) fn make_rogue_rooms(&mut self) {
         let mut r: Sections = Default::default();
         let mut nroom = 0;
         for y in 0..3 {
@@ -305,7 +305,7 @@ impl Game {
             let x = self.rng.rn2(3) as usize;
             (x, self.rng.rn2(3) as usize)
         };
-        self.miniwalk(&mut r, x, y);
+        self.mini_walk(&mut r, x, y);
         let mut nroom = 0;
         for y in 0..3 {
             for x in 0..3 {
@@ -338,10 +338,10 @@ impl Game {
         for y in 0..3 {
             for x in 0..3 {
                 if r[x][y].corridor_directions & XL_DOWN != 0 {
-                    self.roguecorr(&mut r, x, y, XL_DOWN);
+                    self.rogue_corridor(&mut r, x, y, XL_DOWN);
                 }
                 if r[x][y].corridor_directions & XL_RIGHT != 0 {
-                    self.roguecorr(&mut r, x, y, XL_RIGHT);
+                    self.rogue_corridor(&mut r, x, y, XL_RIGHT);
                 }
             }
         }
@@ -351,7 +351,7 @@ impl Game {
     /// random room.
     /// C: extralev.c:makerogueghost()
     /// C: do_name.c:roguename()
-    pub(crate) fn makerogueghost(&mut self) {
+    pub(crate) fn make_rogue_ghost(&mut self) {
         let nroom = self.level.rooms.len();
         if nroom == 0 {
             return;
@@ -377,7 +377,7 @@ impl Game {
         self.name_monster(ghost, name);
 
         if self.rng.rn2(4) != 0 {
-            let o = self.mksobj_at(FOOD_RATION, x, y, false, false);
+            let o = self.make_object_at(FOOD_RATION, x, y, false, false);
             let quan = i64::from(self.rng.rnd(7));
             self.objects.get_mut(o).quantity = quan;
             self.reweigh(o);
@@ -387,7 +387,7 @@ impl Game {
         } else {
             (TWO_HANDED_SWORD, 1)
         };
-        let o = self.mksobj_at(weapon, x, y, false, false);
+        let o = self.make_object_at(weapon, x, y, false, false);
         let spe = if spe_of == 0 {
             self.rng.rnd(3)
         } else {
@@ -396,11 +396,11 @@ impl Game {
         self.objects.get_mut(o).special = spe as i8;
         self.maybe_curse(o);
 
-        let o = self.mksobj_at(BOW, x, y, false, false);
+        let o = self.make_object_at(BOW, x, y, false, false);
         self.objects.get_mut(o).special = 1;
         self.maybe_curse(o);
 
-        let o = self.mksobj_at(ARROW, x, y, false, false);
+        let o = self.make_object_at(ARROW, x, y, false, false);
         self.objects.get_mut(o).special = 0;
         let quan = i64::from(self.rng.rn1(10, 25));
         self.objects.get_mut(o).quantity = quan;
@@ -412,7 +412,7 @@ impl Game {
         } else {
             (PLATE_MAIL, false)
         };
-        let o = self.mksobj_at(armor, x, y, false, false);
+        let o = self.make_object_at(armor, x, y, false, false);
         let spe = if ring {
             self.rng.rn2(3)
         } else {
@@ -425,7 +425,7 @@ impl Game {
         self.maybe_curse(o);
 
         if self.rng.rn2(2) != 0 {
-            let o = self.mksobj_at(FAKE_AMULET_OF_YENDOR, x, y, true, false);
+            let o = self.make_object_at(FAKE_AMULET_OF_YENDOR, x, y, true, false);
             self.objects.get_mut(o).known = true;
         }
     }

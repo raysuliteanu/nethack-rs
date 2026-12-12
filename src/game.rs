@@ -921,7 +921,7 @@ impl Game {
         self.strong_seed = strong_seed;
         self.new_game_prelude(data_dir, wizard)?;
         self.init_artifacts();
-        self.u_init_misc();
+        self.hero_init_misc();
         self.core_init(data_dir)?;
         self.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         self.make_level(data_dir, strong_seed)?;
@@ -930,9 +930,9 @@ impl Game {
         self.check_special_room(false);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         if let Some(mtmp) = self.m_at(ux, uy) {
-            self.mnexto(mtmp);
+            self.move_monster_next_to(mtmp);
         }
-        self.makedog();
+        self.make_starting_pet();
         self.new_game_after_pet(data_dir)
     }
 

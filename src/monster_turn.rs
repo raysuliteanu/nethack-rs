@@ -11,7 +11,7 @@ use crate::teleport::isok;
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
     /// C: mon.c:movemon()
-    pub fn movemon(&mut self) -> bool {
+    pub fn move_monsters(&mut self) -> bool {
         self.loop_state.somebody_can_move = false;
         // C: iter_mons_safe(movemon_singlemon)
         assert!(
@@ -40,7 +40,7 @@ impl Game {
 
     /// Updates each monster's timed troubles for the new turn.
     /// C: mon.c:mcalcdistress()
-    pub fn mcalcdistress(&mut self) {
+    pub fn monster_distress(&mut self) {
         assert!(self.level.monsters.is_none(), "m_calcdistress() is Phase 8");
     }
 
@@ -48,7 +48,7 @@ impl Game {
     /// slowed or hasted, and with `m_moving` randomly rounded to a
     /// multiple of `NORMAL_SPEED`.
     /// C: mon.c:mcalcmove()
-    pub fn mcalcmove(&mut self, mon: MonsterId, m_moving: bool) -> i16 {
+    pub fn monster_movement(&mut self, mon: MonsterId, m_moving: bool) -> i16 {
         let m = self.monsters.get(mon);
         let mut mmove = i32::from(self.monster_types[m.species as usize].speed);
         if m.speed == crate::worn::MSLOW {
@@ -83,7 +83,7 @@ impl Game {
     /// Notes the monsters the hero sees up close for the first time.
     /// C: mon.c:see_nearby_monsters()
     pub fn see_nearby_monsters(&mut self) {
-        if self.hallucination() || (self.blind() && !self.blind_telepat()) {
+        if self.hallucination() || (self.blind() && !self.blind_telepathy()) {
             return;
         }
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
@@ -118,14 +118,14 @@ impl Game {
     }
 
     /// C `Blind_telepat`.
-    pub fn blind_telepat(&self) -> bool {
+    pub fn blind_telepathy(&self) -> bool {
         let p = self.hero.properties[crate::tables::ids::TELEPAT];
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
     /// Frees objects whose deletion was deferred; nothing defers one yet.
     /// C: mkobj.c:dobjsfree()
-    pub fn dobjsfree(&mut self) {}
+    pub fn free_dead_objects(&mut self) {}
 
     /// Clears the objects' bypass bits.
     /// C: worn.c:clear_bypasses()

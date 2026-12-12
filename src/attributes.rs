@@ -318,7 +318,7 @@ impl Game {
                 if self.hero.attributes.values[ndx] == old_abase
                     && self.hero.attribute_max.values[ndx] == old_amax
                 {
-                    self.pline(&format!(
+                    self.print_message(&format!(
                         "You're {} as {attrstr} as you can get.",
                         if abonflg { "currently" } else { "already" }
                     ));
@@ -794,7 +794,7 @@ impl Game {
             return;
         }
         // No physical exercise while polymorphed; the body's temporary.
-        if self.upolyd() && i != A_WIS {
+        if self.hero_polymorphed() && i != A_WIS {
             return;
         }
         if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
@@ -905,7 +905,7 @@ impl Game {
                 let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if ax < 0 { base <= lolim } else { base >= hilim })
                     // No exercise but Wisdom while polymorphed.
-                    || (self.upolyd() && i != A_WIS)
+                    || (self.hero_polymorphed() && i != A_WIS)
                     // Not always a gain.
                     || self.rng.rn2(AVAL)
                         > if i != A_WIS {
@@ -972,7 +972,10 @@ impl Game {
     /// The hero gains a level; `incr` if by experience.
     /// C: exper.c:pluslvl()
     pub fn gain_experience_level(&mut self, incr: bool) {
-        assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
+        assert!(
+            !self.hero_polymorphed(),
+            "a form's hit points are Phase 9.3"
+        );
         if !incr {
             self.you_feel("more experienced.");
         }
@@ -998,7 +1001,7 @@ impl Game {
             } else {
                 "back "
             };
-            self.pline(&format!("Welcome {back}to experience level {ulevel}."));
+            self.print_message(&format!("Welcome {back}to experience level {ulevel}."));
             self.hero.max_experience_level = self.hero.max_experience_level.max(ulevel);
             self.adjust_abilities(ulevel - 1, ulevel);
             let newrank = crate::status_line::xlev_to_rank(ulevel);
@@ -1019,7 +1022,10 @@ impl Game {
     pub fn lose_experience_level(&mut self, drainer: Option<&str>) {
         // C: resists_drli(), which a hero's form gives (Phase 9.3), as
         // artifacts do.
-        assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
+        assert!(
+            !self.hero_polymorphed(),
+            "a form's hit points are Phase 9.3"
+        );
         if self.hero.properties[DRAIN_RES].extrinsic != 0 || self.hero.lycanthropy >= 0 {
             return;
         }
@@ -1031,7 +1037,7 @@ impl Game {
                 PM_VALKYRIE => "Farvel",
                 _ => "Goodbye",
             };
-            self.pline(&format!("{bye} level {}.", self.hero.experience_level));
+            self.print_message(&format!("{bye} level {}.", self.hero.experience_level));
         }
         if self.hero.experience_level > 1 {
             self.hero.experience_level -= 1;

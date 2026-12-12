@@ -7,7 +7,7 @@ use std::path::Path;
 use nethack_oracle::things::c_obj_tree;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::object_names::{Wish, makeplural, makesingular};
+use nethack_rs::object_names::{Wish, make_plural, make_singular};
 use nethack_rs::startup::StartupOptions;
 
 #[test]
@@ -61,7 +61,7 @@ fn makesingular_matches_c() {
         // SAFETY: makesingular() returns one of its NUL-terminated buffers.
         let c_word = unsafe { CStr::from_ptr(c::makesingular(text.as_ptr())) };
         assert_eq!(
-            String::from_utf8_lossy(&makesingular(word.as_bytes())),
+            String::from_utf8_lossy(&make_singular(word.as_bytes())),
             c_word.to_string_lossy(),
             "{word}"
         );
@@ -118,7 +118,7 @@ fn makeplural_matches_c() {
         // SAFETY: makeplural() returns one of its NUL-terminated buffers.
         let c_word = unsafe { CStr::from_ptr(c::makeplural(text.as_ptr())) };
         assert_eq!(
-            String::from_utf8_lossy(&makeplural(word.as_bytes())),
+            String::from_utf8_lossy(&make_plural(word.as_bytes())),
             c_word.to_string_lossy(),
             "{word}"
         );
@@ -202,7 +202,7 @@ fn readobjnam_matches_c() {
                 oracle.call(|| unsafe { c::readobjnam(buf.as_mut_ptr(), std::ptr::null_mut()) });
             rust.rng.start_trace();
             let wish = rust
-                .readobjnam(Some(wish.as_bytes()))
+                .read_object_name(Some(wish.as_bytes()))
                 .unwrap_or_else(|e| panic!("{context}: {e}"));
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             match wish {
@@ -260,7 +260,7 @@ fn object_names_match_c() {
             // SAFETY: mksobj() makes a free object.
             let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 1, 0) });
             rust.rng.start_trace();
-            let r_obj = rust.mksobj(otyp, true, false);
+            let r_obj = rust.make_object(otyp, true, false);
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             for variant in ["as made", "identified", "stacked"] {
                 let ctx = format!("{context} {variant}");
@@ -292,22 +292,22 @@ fn object_names_match_c() {
                 }
                 let names = |rust: &mut nethack_rs::game::Game| {
                     vec![
-                        rust.xname(r_obj),
-                        rust.doname(r_obj),
-                        rust.cxname(r_obj),
-                        rust.killer_xname(r_obj),
-                        rust.aobjnam(r_obj, Some("bump")),
-                        rust.ansimpleoname(r_obj),
-                        rust.thesimpleoname(r_obj),
-                        rust.bare_artifactname(r_obj),
-                        rust.yname(r_obj),
-                        rust.yname2(r_obj),
-                        rust.yobjnam(r_obj, Some("bump")),
-                        rust.ysimple_name2(r_obj),
-                        rust.doname2(r_obj),
-                        rust.tobjnam(r_obj, Some("bump")),
+                        rust.object_name(r_obj),
+                        rust.full_object_name(r_obj),
+                        rust.object_name_with_corpse(r_obj),
+                        rust.killer_object_name(r_obj),
+                        rust.object_name_with_verb(r_obj, Some("bump")),
+                        rust.a_simple_object_name(r_obj),
+                        rust.the_simple_object_name(r_obj),
+                        rust.bare_artifact_name(r_obj),
+                        rust.your_object_name(r_obj),
+                        rust.your_object_name_capitalized(r_obj),
+                        rust.your_object_with_verb(r_obj, Some("bump")),
+                        rust.your_simple_name_capitalized(r_obj),
+                        rust.full_object_name_capitalized(r_obj),
+                        rust.the_object_with_verb(r_obj, Some("bump")),
                         {
-                            let x = rust.xname(r_obj);
+                            let x = rust.object_name(r_obj);
                             rust.the(&x)
                         },
                     ]
