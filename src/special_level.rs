@@ -70,16 +70,16 @@ impl Game {
     /// C: sp_lev.c:create_des_coder()
     /// C: sp_lev.c:sp_level_coder_init()
     pub(crate) fn des_coder(&mut self) -> &mut LevelScriptState {
-        if self.sp_coder.is_none() {
+        if self.level_script.is_none() {
             self.current_room = None;
-            self.container_obj.clear();
-            self.invent_carrying_monster = None;
+            self.filling_containers.clear();
+            self.inventory_carrying_monster = None;
             self.level.is_maze_lev = false;
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
             self.level.rndmongen = true;
             self.level.deathdrops = true;
             self.reset_xystart_size();
-            self.sp_coder = Some(LevelScriptState {
+            self.level_script = Some(LevelScriptState {
                 premapped: false,
                 solidify: false,
                 check_inaccessibles: false,
@@ -91,7 +91,7 @@ impl Game {
                 stair_locations: false,
             });
         }
-        self.sp_coder.as_mut().expect("just made")
+        self.level_script.as_mut().expect("just made")
     }
 
     /// Loads and runs level file `name` and finishes its level. C reports
@@ -130,15 +130,15 @@ impl Game {
         if self.des_coder().premapped {
             self.premap_detect();
         }
-        self.sp_coder = None;
+        self.level_script = None;
         Ok(())
     }
 
     /// Fills the level with `filling`, lit or not.
     /// C: sp_lev.c:lvlfill_solid()
     pub(crate) fn lvlfill_solid(&mut self, filling: i8, lit: i8) {
-        for x in 2..=self.x_maze_max {
-            for y in 0..=self.y_maze_max {
+        for x in 2..=self.maze_max_x {
+            for y in 0..=self.maze_max_y {
                 if !self.set_levltyp_lit(x, y, filling, lit) {
                     continue;
                 }
@@ -185,9 +185,9 @@ impl Game {
             game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
         };
         let mut x = 2;
-        while x <= self.x_maze_max.min(COLNO as i16 - 2) {
+        while x <= self.maze_max_x.min(COLNO as i16 - 2) {
             let mut y = 0;
-            while y <= self.y_maze_max.min(ROWNO as i16 - 2) {
+            while y <= self.maze_max_y.min(ROWNO as i16 - 2) {
                 self.set_levltyp_lit(x, y, fg, lit);
                 let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
                     .iter()
@@ -212,8 +212,8 @@ impl Game {
     pub(crate) fn maze1xy(&mut self, humidity: i32) -> Coord {
         let mut tryct = 2000;
         loop {
-            let x = self.rng.rn1(i32::from(self.x_maze_max) - 3, 3) as i16;
-            let y = self.rng.rn1(i32::from(self.y_maze_max) - 3, 3) as i16;
+            let x = self.rng.rn1(i32::from(self.maze_max_x) - 3, 3) as i16;
+            let y = self.rng.rn1(i32::from(self.maze_max_y) - 3, 3) as i16;
             tryct -= 1;
             if tryct < 0 {
                 return Coord { x, y };
@@ -235,10 +235,10 @@ impl Game {
     pub(crate) fn fill_empty_maze(&mut self) {
         use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
         const DRY: i32 = 0x01;
-        let mut mapcount = (i32::from(self.x_maze_max) - 2) * (i32::from(self.y_maze_max) - 2);
+        let mut mapcount = (i32::from(self.maze_max_x) - 2) * (i32::from(self.maze_max_y) - 2);
         let mapcountmax = mapcount / 2;
-        for x in 2..self.x_maze_max {
-            for y in 0..self.y_maze_max {
+        for x in 2..self.maze_max_x {
+            for y in 0..self.maze_max_y {
                 if self.des_coder().splev_map[cell_index(x, y)] {
                     mapcount -= 1;
                 }
@@ -327,8 +327,8 @@ impl Game {
         if !has_bounds {
             return;
         }
-        for x in 0..self.x_maze_max {
-            for y in 0..self.y_maze_max {
+        for x in 0..self.maze_max_x {
+            for y in 0..self.maze_max_y {
                 let marked = self.des_coder().splev_map[cell_index(x, y)];
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::CrossWall && marked {
@@ -358,10 +358,10 @@ impl Game {
                     continue;
                 }
                 while let Some(otmp) = self
-                    .objs
+                    .objects
                     .nexthere_chain(self.level.obj_at[cell_index(x, y)])
                     .into_iter()
-                    .find(|&o| self.objs.get(o).otyp == BOULDER)
+                    .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
                     self.obj_extract_self(otmp);
                     self.obfree_tree(otmp);
@@ -538,16 +538,16 @@ impl Game {
         }
         // Objects on the floor and buried.
         for list in [self.level.objlist, self.level.buriedobjlist] {
-            for o in self.objs.nobj_chain(list) {
-                let o = self.objs.get_mut(o);
-                if !in_area(o.ox, o.oy) {
+            for o in self.objects.nobj_chain(list) {
+                let o = self.objects.get_mut(o);
+                if !in_area(o.x, o.y) {
                     continue;
                 }
                 if fy {
-                    o.oy = flip_y(o.oy);
+                    o.y = flip_y(o.y);
                 }
                 if fx {
-                    o.ox = flip_x(o.ox);
+                    o.x = flip_x(o.x);
                 }
             }
         }
@@ -562,32 +562,32 @@ impl Game {
             }
         }
         // Monsters.
-        for id in self.monsts.nmon_chain(self.level.monlist) {
-            let m = self.monsts.get_mut(id);
-            if m.isgd && m.mx == 0 {
+        for id in self.monsters.nmon_chain(self.level.monlist) {
+            let m = self.monsters.get_mut(id);
+            if m.is_guard && m.x == 0 {
                 continue;
             }
             // The occasional earth elemental outside the area stays.
-            if !in_area(m.mx, m.my) {
+            if !in_area(m.x, m.y) {
                 continue;
             }
             if fy {
-                m.my = flip_y(m.my);
+                m.y = flip_y(m.y);
             }
             if fx {
-                m.mx = flip_x(m.mx);
+                m.x = flip_x(m.x);
             }
-            flip_coord(&mut m.mgoal);
-            let wormno = m.wormno as usize;
-            let (ispriest, isshk) = (m.ispriest, m.isshk);
-            if let Some(x) = m.mextra.as_mut() {
+            flip_coord(&mut m.goal);
+            let wormno = m.worm_number as usize;
+            let (ispriest, isshk) = (m.is_priest, m.is_shopkeeper);
+            if let Some(x) = m.extensions.as_mut() {
                 if ispriest {
-                    if let Some(epri) = x.epri.as_mut() {
-                        flip_coord(&mut epri.shrpos);
+                    if let Some(epri) = x.priest.as_mut() {
+                        flip_coord(&mut epri.shrine_position);
                     }
-                } else if isshk && let Some(eshk) = x.eshk.as_mut() {
-                    flip_coord(&mut eshk.shk);
-                    flip_coord(&mut eshk.shd);
+                } else if isshk && let Some(eshk) = x.shopkeeper.as_mut() {
+                    flip_coord(&mut eshk.usual_position);
+                    flip_coord(&mut eshk.door);
                 }
             }
             if !ispriest
@@ -615,7 +615,7 @@ impl Game {
             }
         }
         // Level (teleport) regions.
-        for r in &mut self.lregions {
+        for r in &mut self.level_regions {
             for area in [&mut r.inarea, &mut r.delarea] {
                 let [x1, y1, x2, y2] = area;
                 if fy {
@@ -822,7 +822,7 @@ impl Game {
                     && ttyp != crate::tables::ids::VIBRATING_SQUARE
                 {
                     if let Some(m) = self.level.mon_at[cell_index(x, y)] {
-                        self.monsts.get_mut(m).mtrapped = false;
+                        self.monsters.get_mut(m).trapped = false;
                     }
                     self.level.traps.remove(t);
                 }
@@ -852,8 +852,9 @@ impl Game {
     /// C: mondata.c:poly_when_stoned()
     fn poly_when_stoned_now(&self, mndx: i32) -> bool {
         use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
-        let genocided = u16::from(self.mvitals[PM_STONE_GOLEM as usize].mvflags) & G_GENOD != 0;
-        self.monsters[mndx as usize].poly_when_stoned(genocided)
+        let genocided =
+            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        self.monster_types[mndx as usize].poly_when_stoned(genocided)
     }
 
     /// Makes statue `otmp` on Medusa's level a petrified monster: of a type
@@ -862,7 +863,7 @@ impl Game {
     pub(crate) fn medusa_statue(&mut self, otmp: crate::game::ObjectId) {
         use crate::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
         let mut was = None;
-        let mut wastyp = self.objs.get(otmp).corpsenm;
+        let mut wastyp = self.objects.get(otmp).corpse_species;
         // Bounded in case makemon always fails.
         for i in 0..1000 {
             if i > 0 {
@@ -880,13 +881,13 @@ impl Game {
         }
         if let Some(w) = was {
             self.set_corpsenm(otmp, wastyp);
-            while let Some(obj) = self.monsts.get(w).minvent {
-                self.objs.get_mut(obj).owornmask = 0;
+            while let Some(obj) = self.monsters.get(w).inventory {
+                self.objects.get_mut(obj).worn_mask = 0;
                 self.obj_extract_self(obj);
                 self.add_to_container(otmp, obj);
             }
             let owt = self.weight(otmp) as u32;
-            self.objs.get_mut(otmp).owt = owt;
+            self.objects.get_mut(otmp).weight = owt;
             self.mongone(w);
         }
     }
@@ -909,7 +910,8 @@ impl Game {
                 (x, game.level.somey(r, &mut game.rng))
             }
         };
-        let resists = |game: &Game, mndx: i32| game.monsters[mndx as usize].resists & MR_STONE != 0;
+        let resists =
+            |game: &Game, mndx: i32| game.monster_types[mndx as usize].resists & MR_STONE != 0;
         for _ in 0..self.rng.rnd(4) {
             // Separate statements in C, so always x first.
             let r = crate::level::RoomRef::Room(0);
@@ -920,7 +922,7 @@ impl Game {
                 let mut tryct2 = 0;
                 loop {
                     tryct2 += 1;
-                    let pm = self.objs.get(otmp).corpsenm;
+                    let pm = self.objects.get(otmp).corpse_species;
                     if !(tryct2 < 100 && (self.poly_when_stoned_now(pm) || resists(self, pm))) {
                         break;
                     }
@@ -940,7 +942,7 @@ impl Game {
         let mut tryct = 0;
         loop {
             tryct += 1;
-            let pm = self.objs.get(otmp).corpsenm;
+            let pm = self.objects.get(otmp).corpse_species;
             if !(tryct < 100 && (resists(self, pm) || self.poly_when_stoned_now(pm))) {
                 break;
             }
@@ -1210,7 +1212,7 @@ impl Game {
             self.setup_waterlevel();
         }
         let mut added_branch = false;
-        for r in std::mem::take(&mut self.lregions) {
+        for r in std::mem::take(&mut self.level_regions) {
             match r.rtype {
                 LR_BRANCH => {
                     added_branch = true;
@@ -1249,10 +1251,10 @@ impl Game {
                         nhy: r.delarea[3],
                     };
                     if r.rtype == LR_TELE || r.rtype == LR_UPTELE {
-                        self.updest = area;
+                        self.up_destination = area;
                     }
                     if r.rtype == LR_TELE || r.rtype == LR_DOWNTELE {
-                        self.dndest = area;
+                        self.down_destination = area;
                     }
                 }
                 _ => {}
@@ -1263,7 +1265,7 @@ impl Game {
         }
         if self.topology.is_named(uz, "medusa") {
             self.fixup_medusa_statues();
-        } else if self.topology.in_quest(uz) && self.urole.mnum == crate::tables::ids::PM_CLERIC {
+        } else if self.topology.in_quest(uz) && self.role.mnum == crate::tables::ids::PM_CLERIC {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;
         } else if self.topology.is_named(uz, "castle") {

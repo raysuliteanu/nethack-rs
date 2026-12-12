@@ -130,7 +130,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         assert!(!c_pet.is_null(), "{context}: C made a pet");
         // SAFETY: makedog() returned a live monster.
         let c_pet = unsafe { &*c_pet };
-        assert_eq!(c_monst(c_pet), *game.monsts.get(pet), "{context}: pet");
+        assert_eq!(c_monst(c_pet), *game.monsters.get(pet), "{context}: pet");
         let c_minvent = if c_pet.minvent.is_null() {
             Vec::new()
         } else {
@@ -138,10 +138,10 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             c_obj_tree(unsafe { &*c_pet.minvent })
         };
         let rust_minvent = game
-            .monsts
+            .monsters
             .get(pet)
-            .minvent
-            .map(|o| game.objs.tree(o))
+            .inventory
+            .map(|o| game.objects.tree(o))
             .unwrap_or_default();
         assert_eq!(c_minvent, rust_minvent, "{context}: pet inventory");
         assert_eq!(oracle.hero(), game.hero, "{context}: hero");
@@ -151,9 +151,9 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             assert_eq!(
                 (svc.startingpet_mid, svc.startingpet_typ, svc.ident),
                 (
-                    game.context.startingpet_mid,
-                    game.context.startingpet_typ,
-                    game.context.ident
+                    game.action_context.startingpet_mid,
+                    game.action_context.startingpet_typ,
+                    game.action_context.ident
                 ),
                 "{context}: starting pet records"
             );
@@ -163,13 +163,13 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                     svc.lifelist.total_photographed
                 ),
                 (
-                    game.context.lifelist.total_seen_upclose,
-                    game.context.lifelist.total_photographed
+                    game.action_context.lifelist.total_seen_upclose,
+                    game.action_context.lifelist.total_photographed
                 ),
                 "{context}: life list"
             );
             let svm = &*(&raw const g::svm);
-            for (i, v) in game.mvitals.iter().enumerate() {
+            for (i, v) in game.monster_vitals.iter().enumerate() {
                 let cv = &svm.mvitals[i];
                 assert_eq!(
                     (
@@ -179,13 +179,13 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                         cv.seen_close() != 0,
                         cv.photographed() != 0
                     ),
-                    (v.born, v.died, v.mvflags, v.seen_close, v.photographed),
+                    (v.born, v.died, v.flags, v.seen_up_close, v.photographed),
                     "{context}: mvitals[{i}]"
                 );
             }
             assert_eq!(
                 (*(&raw const g::gp)).petname_used,
-                game.petname_used,
+                game.pet_name_used,
                 "{context}: petname_used"
             );
         }

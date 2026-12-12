@@ -40,7 +40,7 @@ impl Game {
     /// fake Amulets, armor and riches.
     /// C: mplayer.c:mk_mplayer()
     pub(crate) fn mk_mplayer(&mut self, ptr: i16, x: i16, y: i16) -> Option<MonsterId> {
-        if !self.monsters[ptr as usize].is_mplayer() {
+        if !self.monster_types[ptr as usize].is_mplayer() {
             return None;
         }
         if let Some(m) = self.m_at(x, y) {
@@ -50,10 +50,10 @@ impl Game {
         let mtmp = self.makemon(Some(ptr), x, y, NO_MM_FLAGS)?;
         let m_lev = self.rng.rnd(16);
         let hp = self.rng.d(m_lev, 10) + 30;
-        let m = self.monsts.get_mut(mtmp);
-        m.m_lev = m_lev as u8;
-        (m.mhp, m.mhpmax) = (hp, hp);
-        m.mpeaceful = false;
+        let m = self.monsters.get_mut(mtmp);
+        m.level = m_lev as u8;
+        (m.hit_points, m.max_hit_points) = (hp, hp);
+        m.peaceful = false;
         // Peaceful may have changed again.
         self.set_malign(mtmp);
 
@@ -196,29 +196,29 @@ impl Game {
         if weapon != STRANGE_OBJECT {
             let otmp = self.mksobj(weapon, true, false);
             let spe = self.rng.rn2(4) as i8;
-            let o = self.objs.get_mut(otmp);
-            (o.oeroded, o.oeroded2) = (0, 0);
-            o.spe = spe;
+            let o = self.objects.get_mut(otmp);
+            (o.erosion, o.corrosion) = (0, 0);
+            o.special = spe;
             if self.rng.rn2(3) == 0 {
-                self.objs.get_mut(otmp).oerodeproof = true;
+                self.objects.get_mut(otmp).erodeproof = true;
             } else if self.rng.rn2(2) == 0 {
-                self.objs.get_mut(otmp).greased = true;
+                self.objects.get_mut(otmp).greased = true;
             }
             // Usually more of a stackable weapon.
-            let o = self.objs.get(otmp);
-            let class = &self.objects.classes[o.otyp as usize];
-            if class.merge && o.oartifact == 0 && RWEP.contains(&o.otyp) {
+            let o = self.objects.get(otmp);
+            let class = &self.object_types.classes[o.kind as usize];
+            if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
                 // C: obj.h:is_spear()
-                let spear = o.oclass == WEAPON_CLASS && class.subtyp == P_SPEAR;
+                let spear = o.class == WEAPON_CLASS && class.subtyp == P_SPEAR;
                 let more = self.rng.rn2(if spear { 4 } else { 8 });
-                self.objs.get_mut(otmp).quan += i64::from(more);
+                self.objects.get_mut(otmp).quantity += i64::from(more);
             }
             let owt = self.weight(otmp) as u32;
-            self.objs.get_mut(otmp).owt = owt;
+            self.objects.get_mut(otmp).weight = owt;
             // Player monsters know better than to overenchant Magicbane.
-            if self.objs.get(otmp).oartifact == ART_MAGICBANE as i8 {
+            if self.objects.get(otmp).artifact == ART_MAGICBANE as i8 {
                 let spe = self.rng.rnd(4) as i8;
-                self.objs.get_mut(otmp).spe = spe;
+                self.objects.get_mut(otmp).special = spe;
             }
             self.mpickobj(mtmp, otmp);
         }

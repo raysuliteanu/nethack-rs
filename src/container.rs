@@ -29,7 +29,10 @@ fn stash_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
         None => ObjectSuitability::Exclude,
         // C: ck_bag()
-        Some(_) if game.ml.current_container.is_none() || obj == game.ml.current_container => {
+        Some(_)
+            if game.loop_state.current_container.is_none()
+                || obj == game.loop_state.current_container =>
+        {
             ObjectSuitability::ExcludeSelectable
         }
         Some(_) => ObjectSuitability::Suggest,
@@ -42,13 +45,13 @@ fn tip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
         return ObjectSuitability::Exclude;
     };
-    let o = game.objs.get(obj);
-    if o.oclass == COIN_CLASS {
+    let o = game.objects.get(obj);
+    if o.class == COIN_CLASS {
         ObjectSuitability::Exclude
-    } else if Game::is_container(o.otyp)
-        || (o.otyp == HORN_OF_PLENTY
-            && o.dknown
-            && game.objects.classes[o.otyp as usize].name_known)
+    } else if Game::is_container(o.kind)
+        || (o.kind == HORN_OF_PLENTY
+            && o.description_known
+            && game.object_types.classes[o.kind as usize].name_known)
     {
         ObjectSuitability::Suggest
     } else {
@@ -81,22 +84,22 @@ impl Game {
     /// The containers at (`x`, `y`), top first.
     /// C: pickup.c:container_at()
     fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
-        self.objs
+        self.objects
             .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
             .into_iter()
-            .filter(|&o| Self::is_container(self.objs.get(o).otyp))
+            .filter(|&o| Self::is_container(self.objects.get(o).kind))
             .collect()
     }
 
     /// Whether a hand is free to use.
     /// C: engrave.c:freehand()
     pub(crate) fn freehand(&mut self) -> bool {
-        match self.uworn.uwep {
+        match self.worn.uwep {
             None => true,
             Some(uwep) => {
                 !self.welded(uwep)
                     || (!self.bimanual(uwep)
-                        && self.uworn.uarms.is_none_or(|s| !self.objs.get(s).cursed))
+                        && self.worn.uarms.is_none_or(|s| !self.objects.get(s).cursed))
             }
         }
     }
@@ -104,7 +107,7 @@ impl Game {
     /// Whether the hero has hands to open things with, saying why not.
     /// C: pickup.c:u_handsy()
     fn u_handsy(&mut self) -> bool {
-        if self.monsters[self.hero.umonnum as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].nohands() {
             self.you("have no hands!");
             false
         } else if !self.freehand() {
@@ -124,7 +127,7 @@ impl Game {
             .t_at(self.hero.position)
             .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
         if !self.can_reach_floor(pit) {
-            assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             self.cant_reach_floor(x, y, true, false);
             return false;
         }
@@ -132,7 +135,7 @@ impl Game {
             !self.is_pool(x, y) && !self.is_lava(x, y),
             "looting in water is Phase 9.1"
         );
-        if self.monsters[self.hero.umonnum as usize].nolimbs() {
+        if self.monster_types[self.hero.current_species as usize].nolimbs() {
             self.pline(&format!("Without limbs, you cannot {verb} anything."));
             return false;
         }
@@ -146,9 +149,9 @@ impl Game {
     /// The `#loot` command.
     /// C: pickup.c:doloot()
     pub fn doloot(&mut self) -> i32 {
-        self.loot_reset_justpicked = true;
+        self.loot_reset_just_picked = true;
         let res = self.doloot_core();
-        self.loot_reset_justpicked = false;
+        self.loot_reset_just_picked = false;
         res
     }
 
@@ -157,7 +160,7 @@ impl Game {
     fn reverse_loot(&mut self) -> bool {
         if self.rng.rn2(3) == 0 {
             let mut n = self.inv_cnt(true) as i32;
-            for obj in self.objs.nobj_chain(self.invent) {
+            for obj in self.objects.nobj_chain(self.inventory) {
                 if self.rng.rn2(n + 1) == 0 {
                     self.prinv("You find old loot:", obj, 0);
                     return true;
@@ -167,12 +170,12 @@ impl Game {
             return false;
         }
         let gold = self
-            .objs
-            .nobj_chain(self.invent)
+            .objects
+            .nobj_chain(self.inventory)
             .into_iter()
-            .find(|&o| self.objs.get(o).oclass == COIN_CLASS);
+            .find(|&o| self.objects.get(o).class == COIN_CLASS);
         let Some(mut gold) = gold else { return false };
-        let quan = self.objs.get(gold).quan;
+        let quan = self.objects.get(gold).quantity;
         let contribution = (i64::from(self.rng.rnd(5)) * quan + 4) / 5;
         if contribution < quan {
             gold = self.splitobj(gold, contribution);
@@ -186,8 +189,11 @@ impl Game {
         self.dropx(gold);
         // C: g_at()
         let head = self.level.obj_at[crate::level::cell_index(x, y)];
-        let here = self.objs.nexthere_chain(head);
-        if here.iter().any(|&o| self.objs.get(o).oclass == COIN_CLASS) {
+        let here = self.objects.nexthere_chain(head);
+        if here
+            .iter()
+            .any(|&o| self.objects.get(o).class == COIN_CLASS)
+        {
             self.pline("Ok, now there is loot here.");
         }
         true
@@ -195,11 +201,11 @@ impl Game {
 
     /// C: pickup.c:doloot_core()
     fn doloot_core(&mut self) -> i32 {
-        self.ml.abort_looting = false;
+        self.loop_state.abort_looting = false;
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        if self.monsters[self.hero.umonnum as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].nohands() {
             self.you("have no hands!");
             return ECMD_OK;
         }
@@ -213,7 +219,7 @@ impl Game {
             }
         }
         assert!(
-            !self.iflags.menu_requested,
+            !self.instance_flags.menu_requested,
             "looting in a direction is Phase 8"
         );
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -260,7 +266,7 @@ impl Game {
         let n = chosen.len();
         for (i, cobj) in chosen.into_iter().enumerate() {
             timepassed |= self.do_loot_cont(cobj, i + 1 < n);
-            if self.ml.abort_looting {
+            if self.loop_state.abort_looting {
                 break;
             }
         }
@@ -270,24 +276,24 @@ impl Game {
     /// Opens floor container `cobj` to loot it.
     /// C: pickup.c:do_loot_cont()
     fn do_loot_cont(&mut self, cobj: ObjectId, more_containers: bool) -> i32 {
-        let o = self.objs.get(cobj);
-        if o.olocked {
-            let lknown = o.lknown;
+        let o = self.objects.get(cobj);
+        if o.locked {
+            let lknown = o.lock_known;
             let name = self.the_xname(cobj);
             if lknown {
                 self.pline(&format!("{} is locked.", upstart_string(name)));
             } else {
                 self.pline(&format!("Hmmm, {name} turns out to be locked."));
             }
-            self.objs.get_mut(cobj).lknown = true;
+            self.objects.get_mut(cobj).lock_known = true;
             assert!(
                 !self.would_autounlock(),
                 "opening a container with a key is Phase 9.1"
             );
             return ECMD_OK;
         }
-        self.objs.get_mut(cobj).lknown = true;
-        if self.objs.get(cobj).otyp == BAG_OF_TRICKS {
+        self.objects.get_mut(cobj).lock_known = true;
+        if self.objects.get(cobj).kind == BAG_OF_TRICKS {
             let name = self.the_xname(cobj);
             self.you(&format!("carefully open {name}..."));
             self.pline("It develops a huge set of teeth and bites you!");
@@ -295,7 +301,7 @@ impl Game {
             let dmg = self.maybe_half_phys(dmg);
             self.losehp(dmg, "carnivorous bag");
             self.makeknown(BAG_OF_TRICKS);
-            self.ml.abort_looting = true;
+            self.loop_state.abort_looting = true;
             return ECMD_TIME;
         }
         self.use_container(cobj, false, more_containers)
@@ -319,8 +325,8 @@ impl Game {
     /// Whether putting `obj` into a magic bag makes it explode.
     /// C: pickup.c:mbag_explodes()
     fn mbag_explodes(&mut self, obj: ObjectId, depthin: i32) -> bool {
-        let o = self.objs.get(obj);
-        let (otyp, spe, cobj) = (o.otyp, o.spe, o.cobj);
+        let o = self.objects.get(obj);
+        let (otyp, spe, cobj) = (o.kind, o.special, o.contents);
         if (otyp == WAN_CANCELLATION || otyp == BAG_OF_TRICKS) && spe <= 0 {
             return false;
         }
@@ -329,7 +335,7 @@ impl Game {
         {
             return true;
         }
-        self.objs
+        self.objects
             .nobj_chain(cobj)
             .into_iter()
             .any(|o| self.mbag_explodes(o, depthin + 1))
@@ -343,7 +349,10 @@ impl Game {
     /// Loses some of what cursed magic bag `container` holds.
     /// C: pickup.c:boh_loss()
     fn boh_loss(&mut self, container: ObjectId) {
-        for obj in self.objs.nobj_chain(self.objs.get(container).cobj) {
+        for obj in self
+            .objects
+            .nobj_chain(self.objects.get(container).contents)
+        {
             if self.is_boh_item_gone() {
                 self.obj_extract_self(obj);
                 self.mbag_item_gone(obj);
@@ -355,7 +364,7 @@ impl Game {
     /// for a shop's goods (Phase 8.6).
     /// C: pickup.c:mbag_item_gone()
     fn mbag_item_gone(&mut self, item: ObjectId) {
-        if self.objs.get(item).dknown {
+        if self.objects.get(item).description_known {
             let name = self.doname2(item);
             let have = self.otense(item, "have");
             self.pline(&format!("{name} {have} vanished!"));
@@ -371,11 +380,14 @@ impl Game {
     /// if not, -1 to stop.
     /// C: pickup.c:in_container()
     fn in_container(&mut self, obj: ObjectId) -> i32 {
-        let cont = self.ml.current_container.expect("using a container");
-        let o = self.objs.get(obj);
-        let (otyp, worn, cursed, quan) = (o.otyp, o.owornmask, o.cursed, o.quan);
-        let icebox = self.objs.get(cont).otyp == ICE_BOX;
-        if Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain {
+        let cont = self
+            .loop_state
+            .current_container
+            .expect("using a container");
+        let o = self.objects.get(obj);
+        let (otyp, worn, cursed, quan) = (o.kind, o.worn_mask, o.cursed, o.quantity);
+        let icebox = self.objects.get(cont).kind == ICE_BOX;
+        if Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain {
             self.you("must be kidding.");
             return 0;
         } else if obj == cont {
@@ -397,26 +409,26 @@ impl Game {
             let name = upstart_string(self.the_xname(obj));
             self.pline(&format!("{name} cannot be confined in such trappings."));
             return 0;
-        } else if otyp == LEASH && self.objs.get(obj).corpsenm > 0 {
+        } else if otyp == LEASH && self.objects.get(obj).corpse_species > 0 {
             let name = self.tobjnam(obj, Some("are"));
             self.pline(&format!("{name} attached to your pet."));
             return 0;
-        } else if Some(obj) == self.uworn.uwep {
+        } else if Some(obj) == self.worn.uwep {
             if self.welded(obj) {
                 self.weldmsg(obj);
                 return 0;
             }
             self.setuwep(None);
-        } else if Some(obj) == self.uworn.uswapwep {
+        } else if Some(obj) == self.worn.uswapwep {
             self.setuswapwep(None);
-        } else if Some(obj) == self.uworn.uquiver {
+        } else if Some(obj) == self.worn.uquiver {
             self.setuqwep(None);
         }
         self.check_not_fatal_corpse(obj);
         // Boxes, boulders and big statues fit in nothing.
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         if matches!(otyp, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
-            || (otyp == STATUE && self.monsters[o.corpsenm as usize].bigmonst())
+            || (otyp == STATUE && self.monster_types[o.corpse_species as usize].bigmonst())
         {
             let name = self.the_xname(obj);
             let into = self.the_xname(cont);
@@ -425,20 +437,17 @@ impl Game {
         }
         self.freeinv(obj);
         // C: obj_is_burning(); a lit magic or artifact light is not.
-        let o = self.objs.get(obj);
-        if o.lamplit && o.otyp != MAGIC_LAMP {
+        let o = self.objects.get(obj);
+        if o.lit && o.kind != MAGIC_LAMP {
             self.snuff_lit(obj);
         }
         // C then offers a floor container's shopkeeper the thing.
-        assert!(
-            self.hero.ushops[0] == 0,
-            "containers in shops are Phase 8.6"
-        );
+        assert!(self.hero.shops[0] == 0, "containers in shops are Phase 8.6");
         if icebox && !Self::age_is_relative(otyp) {
             let moves = self.moves;
-            let o = self.objs.get_mut(obj);
+            let o = self.objects.get_mut(obj);
             o.age = moves - o.age;
-            let (timed, globby) = (o.timed != 0, o.globby);
+            let (timed, globby) = (o.timer_count != 0, o.globby);
             let arg = crate::timer::TimerArg::Object(obj);
             if otyp == CORPSE && timed {
                 // Corpses do not rot in the cold.
@@ -447,14 +456,14 @@ impl Game {
             } else if globby && timed {
                 self.stop_timer(crate::timer::SHRINK_GLOB, arg);
             }
-        } else if Self::is_mbag(self.objs.get(cont).otyp) && self.mbag_explodes(obj, 0) {
+        } else if Self::is_mbag(self.objects.get(cont).kind) && self.mbag_explodes(obj, 0) {
             panic!("a bag of holding exploding is Phase 8.3");
         }
         let into = self.the_xname(cont);
         let name = self.doname(obj);
         self.you(&format!("put {name} into {into}."));
         self.add_to_container(cont, obj);
-        self.objs.get_mut(cont).owt = self.weight(cont) as u32;
+        self.objects.get_mut(cont).weight = self.weight(cont) as u32;
         self.bot();
         1
     }
@@ -463,29 +472,32 @@ impl Game {
     /// not, -1 to stop.
     /// C: pickup.c:out_container()
     fn out_container(&mut self, obj: ObjectId) -> i32 {
-        let cont = self.ml.current_container.expect("using a container");
-        let is_gold = self.objs.get(obj).oclass == COIN_CLASS;
+        let cont = self
+            .loop_state
+            .current_container
+            .expect("using a container");
+        let is_gold = self.objects.get(obj).class == COIN_CLASS;
         if is_gold {
-            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
         }
         assert!(
-            self.objs.get(obj).oartifact == 0,
+            self.objects.get(obj).artifact == 0,
             "touch_artifact() is Phase 9.3"
         );
         self.check_not_fatal_corpse(obj);
-        let mut count = self.objs.get(obj).quan;
+        let mut count = self.objects.get(obj).quantity;
         let res = self.lift_object(obj, Some(cont), &mut count, false);
         if res <= 0 {
             return res;
         }
         let mut obj = obj;
-        let o = self.objs.get(obj);
-        if o.quan != count && o.otyp != LOADSTONE {
+        let o = self.objects.get(obj);
+        if o.quantity != count && o.kind != LOADSTONE {
             obj = self.splitobj(obj, count);
         }
         self.obj_extract_self(obj);
-        self.objs.get_mut(cont).owt = self.weight(cont) as u32;
-        if self.objs.get(cont).otyp == ICE_BOX {
+        self.objects.get_mut(cont).weight = self.weight(cont) as u32;
+        if self.objects.get(cont).kind == ICE_BOX {
             self.removed_from_icebox(obj);
         }
         let otmp = self.addinv(obj);
@@ -500,19 +512,19 @@ impl Game {
     /// C: pickup.c:removed_from_icebox()
     fn removed_from_icebox(&mut self, obj: ObjectId) {
         let moves = self.moves;
-        let o = self.objs.get_mut(obj);
-        if Self::age_is_relative(o.otyp) {
+        let o = self.objects.get_mut(obj);
+        if Self::age_is_relative(o.kind) {
             return;
         }
         o.age = moves - o.age;
-        if o.otyp == CORPSE {
+        if o.kind == CORPSE {
             assert!(
-                o.oextra.as_ref().is_none_or(|x| x.omonst.is_none()),
+                o.extensions.as_ref().is_none_or(|x| x.monster.is_none()),
                 "a monster's own corpse is Phase 8"
             );
             // Only an ice troll's revives.
             // C `norevive`.
-            o.oeroded2 = u8::from(o.corpsenm != i32::from(PM_ICE_TROLL));
+            o.corrosion = u8::from(o.corpse_species != i32::from(PM_ICE_TROLL));
             self.start_corpse_timeout(obj);
         } else if o.globby {
             self.start_glob_timeout(obj, 0);
@@ -537,24 +549,27 @@ impl Game {
     fn observe_quantum_cat(&mut self, box_: ObjectId) {
         let itsalive = self.rng.rn2(2) == 0;
         if let Some((x, y)) = self.get_obj_location(box_) {
-            let o = self.objs.get_mut(box_);
-            o.ox = x;
-            o.oy = y;
+            let o = self.objects.get_mut(box_);
+            o.x = x;
+            o.y = y;
         }
         if itsalive {
             // No monster is made then, and the cat stays undecided.
-            assert!(self.iflags.debug_mongen, "a live cat in a box is Phase 8.5");
+            assert!(
+                self.instance_flags.debug_mongen,
+                "a live cat in a box is Phase 8.5"
+            );
             return;
         }
-        self.objs.get_mut(box_).spe = 0;
+        self.objects.get_mut(box_).special = 0;
         let cat = if self.hallucination() {
             self.rndmonnam()
         } else {
             "housecat".to_owned()
         };
         self.pline_the(&format!("{cat} inside the box is dead!"));
-        if let Some(cat) = self.objs.get(box_).cobj {
-            self.objs.get_mut(cat).age = self.moves;
+        if let Some(cat) = self.objects.get(box_).contents {
+            self.objects.get_mut(cat).age = self.moves;
             self.set_corpsenm(cat, i32::from(PM_HOUSECAT));
             self.oname(cat, "Schroedinger's Cat", 0);
             self.more_experienced(20, 10);
@@ -564,14 +579,14 @@ impl Game {
 
     /// C macro: obj.h:SchroedingersBox()
     pub(crate) fn is_schroedingers_box(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        o.otyp == LARGE_BOX && o.spe == 1
+        let o = self.objects.get(obj);
+        o.kind == LARGE_BOX && o.special == 1
     }
 
     /// Whether the hero carries something besides `container`.
     fn carries_besides(&self, container: ObjectId) -> bool {
-        self.invent
-            .is_some_and(|o| o != container || self.objs.get(o).nobj.is_some())
+        self.inventory
+            .is_some_and(|o| o != container || self.objects.get(o).next.is_some())
     }
 
     /// Uses container `obj`, `held` or on the floor. C's other menu
@@ -579,18 +594,18 @@ impl Game {
     /// C: pickup.c:use_container()
     pub fn use_container(&mut self, obj: ObjectId, held: bool, more_containers: bool) -> i32 {
         let mut used = ECMD_OK;
-        self.ml.abort_looting = false;
+        self.loop_state.abort_looting = false;
         if !self.u_handsy() {
             return ECMD_OK;
         }
-        if !self.objs.get(obj).lknown {
-            self.objs.get_mut(obj).lknown = true;
+        if !self.objects.get(obj).lock_known {
+            self.objects.get_mut(obj).lock_known = true;
             if held {
                 self.update_inventory();
             }
         }
-        let o = self.objs.get(obj);
-        if o.olocked {
+        let o = self.objects.get(obj);
+        if o.locked {
             let name = self.tobjnam(obj, Some("are"));
             self.pline(&format!("{name} locked."));
             if held {
@@ -598,21 +613,21 @@ impl Game {
             }
             return ECMD_OK;
         }
-        assert!(!o.otrapped, "trapped containers are Phase 9.1");
-        self.ml.current_container = Some(obj);
+        assert!(!o.trapped, "trapped containers are Phase 9.1");
+        self.loop_state.current_container = Some(obj);
         let quantum_cat = self.is_schroedingers_box(obj);
         if quantum_cat {
             self.observe_quantum_cat(obj);
             used = ECMD_TIME;
         }
-        let o = self.objs.get(obj);
-        let cursed_mbag = Self::is_mbag(o.otyp) && o.cursed && o.cobj.is_some();
+        let o = self.objects.get(obj);
+        let cursed_mbag = Self::is_mbag(o.kind) && o.cursed && o.contents.is_some();
         if cursed_mbag {
             // C works out the weight again only if it lost shop goods.
             self.boh_loss(obj);
         }
         let mut inokay = self.carries_besides(obj);
-        let outokay = self.objs.get(obj).cobj.is_some();
+        let outokay = self.objects.get(obj).contents.is_some();
         let mut emptymsg = String::new();
         if !outokay {
             let now = if quantum_cat || cursed_mbag {
@@ -627,7 +642,7 @@ impl Game {
             "the menustyle option is Phase 11.2"
         );
         let c = loop {
-            let outmaybe = outokay || !self.objs.get(obj).cknown;
+            let outmaybe = outokay || !self.objects.get(obj).contents_known;
             let qbuf = if outmaybe {
                 let name = self.fit_name(
                     obj,
@@ -662,13 +677,13 @@ impl Game {
             if c != b':' {
                 break c;
             }
-            if !self.objs.get(obj).cknown {
+            if !self.objects.get(obj).contents_known {
                 used = ECMD_TIME;
             }
             self.container_contents(obj);
         };
         if c == b'q' {
-            self.ml.abort_looting = true;
+            self.loop_state.abort_looting = true;
         }
         if c != b'n' && c != b'q' {
             let loot_out = matches!(c, b'o' | b'b' | b'r');
@@ -679,16 +694,20 @@ impl Game {
                 inokay = self.carries_besides(obj);
             }
             if (loot_in || stash_one) && !inokay {
-                let else_ = if self.invent.is_some() { " else" } else { "" };
+                let else_ = if self.inventory.is_some() {
+                    " else"
+                } else {
+                    ""
+                };
                 let verb = if stash_one { "stash" } else { "put in" };
                 self.you(&format!("don't have anything{else_} to {verb}."));
                 loot_in = false;
                 stash_one = false;
             }
             if loot_in {
-                self.ml.menu_classes.add(0);
+                self.loop_state.menu_classes.add(0);
                 used |= i32::from(self.menu_loot(true) > 0);
-                self.ml.menu_classes.add(0);
+                self.loop_state.menu_classes.add(0);
             } else if stash_one
                 && let Some(Chosen::Object(otmp)) = self.getobj("stash", stash_ok, true, true)
             {
@@ -703,25 +722,25 @@ impl Game {
             }
         }
         if used != ECMD_OK {
-            self.objs.get_mut(obj).cknown = true;
+            self.objects.get_mut(obj).contents_known = true;
             self.update_inventory();
         }
-        self.ml.current_container = None;
+        self.loop_state.current_container = None;
         used
     }
 
     /// Takes things out of container `obj`, or says it is empty.
     fn loot_out(&mut self, obj: ObjectId, emptymsg: &str) -> i32 {
-        if self.objs.get(obj).cobj.is_none() {
+        if self.objects.get(obj).contents.is_none() {
             self.pline(emptymsg);
-            let o = self.objs.get_mut(obj);
-            let learned = !o.cknown;
-            o.cknown = true;
+            let o = self.objects.get_mut(obj);
+            let learned = !o.contents_known;
+            o.contents_known = true;
             return i32::from(learned);
         }
-        self.ml.menu_classes.add(0);
+        self.loop_state.menu_classes.add(0);
         let used = i32::from(self.menu_loot(false) > 0);
-        self.ml.menu_classes.add(0);
+        self.loop_state.menu_classes.add(0);
         used
     }
 
@@ -761,13 +780,13 @@ impl Game {
             b.extend_from_slice(b"...");
             Some(String::from_utf8_lossy(&b).into_owned())
         };
-        let otyp = self.objs.get(obj).otyp as usize;
-        let uname = self.objects.uname[otyp].clone();
-        let oname = self.objs.get(obj).oname().map(str::to_owned);
+        let otyp = self.objects.get(obj).kind as usize;
+        let uname = self.object_types.uname[otyp].clone();
+        let oname = self.objects.get(obj).oname().map(str::to_owned);
         let (short_u, short_o) = (short(&uname), short(&oname));
         let set_oname = |g: &mut Game, name: &Option<String>| {
-            if let Some(extra) = &mut g.objs.get_mut(obj).oextra {
-                extra.oname.clone_from(name);
+            if let Some(extra) = &mut g.objects.get_mut(obj).extensions {
+                extra.name.clone_from(name);
             }
         };
         let mut tries = Vec::new();
@@ -782,7 +801,7 @@ impl Game {
         }
         let mut found = None;
         for (u, o) in tries {
-            self.objects.uname[otyp].clone_from(u);
+            self.object_types.uname[otyp].clone_from(u);
             set_oname(self, o);
             let name = func(self, obj);
             if name.len() <= limit {
@@ -792,24 +811,42 @@ impl Game {
         }
         // C's last tries restore the names first unless it shortened both.
         if found.is_none() && !(short_u.is_some() && short_o.is_some()) {
-            self.objects.uname[otyp].clone_from(&uname);
+            self.object_types.uname[otyp].clone_from(&uname);
             set_oname(self, &oname);
         }
         let name = found.unwrap_or_else(|| {
-            let o = self.objs.get_mut(obj);
-            let save = (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2);
-            (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2) = (false, false, false, 0, 0);
+            let o = self.objects.get_mut(obj);
+            let save = (
+                o.buc_known,
+                o.erodeproof_known,
+                o.greased,
+                o.erosion,
+                o.corrosion,
+            );
+            (
+                o.buc_known,
+                o.erodeproof_known,
+                o.greased,
+                o.erosion,
+                o.corrosion,
+            ) = (false, false, false, 0, 0);
             let mut name = func(self, obj);
             if name.len() > limit
                 && let Some(altfunc) = altfunc
             {
                 name = altfunc(self, obj);
             }
-            let o = self.objs.get_mut(obj);
-            (o.bknown, o.rknown, o.greased, o.oeroded, o.oeroded2) = save;
+            let o = self.objects.get_mut(obj);
+            (
+                o.buc_known,
+                o.erodeproof_known,
+                o.greased,
+                o.erosion,
+                o.corrosion,
+            ) = save;
             name
         });
-        self.objects.uname[otyp] = uname;
+        self.object_types.uname[otyp] = uname;
         set_oname(self, &oname);
         name
     }
@@ -818,14 +855,17 @@ impl Game {
     /// things in, as picked from menus.
     /// C: pickup.c:menu_loot()
     fn menu_loot(&mut self, put_in: bool) -> i32 {
-        let cont = self.ml.current_container.expect("using a container");
+        let cont = self
+            .loop_state
+            .current_container
+            .expect("using a container");
         let action = if put_in { "Put in" } else { "Take out" };
-        self.ml.pickup_encumbrance = 0;
+        self.loop_state.pickup_encumbrance = 0;
         let head = |g: &Game| {
             if put_in {
-                g.invent
+                g.inventory
             } else {
-                g.objs.get(cont).cobj
+                g.objects.get(cont).contents
             }
         };
         let flags = CategoryFlags {
@@ -852,20 +892,20 @@ impl Game {
                 if put_in && id == i32::from(b'P') {
                     justpicked = Some(count.max(0));
                 }
-                self.ml.menu_classes.add(id);
+                self.loop_state.menu_classes.add(id);
                 everything = false;
             }
         }
-        let list = self.objs.nobj_chain(head(self));
+        let list = self.objects.nobj_chain(head(self));
         let just: Vec<ObjectId> = list
             .iter()
             .copied()
-            .filter(|&o| self.objs.get(o).pickup_prev)
+            .filter(|&o| self.objects.get(o).previously_picked_up)
             .collect();
         let mut n_looted = 0;
         if autopick {
             if !put_in {
-                self.objs.get_mut(cont).cknown = true;
+                self.objects.get_mut(cont).contents_known = true;
             }
             for obj in list {
                 if everything || all || self.allow_category(obj) {
@@ -879,13 +919,13 @@ impl Game {
         } else if let (Some(count), [only]) = (justpicked, &just[..]) {
             n_looted = 1;
             let mut obj = *only;
-            if count > 0 && count < self.objs.get(obj).quan {
+            if count > 0 && count < self.objects.get(obj).quantity {
                 obj = self.splitobj(obj, count);
             }
             self.in_container(obj);
         } else {
             if !put_in {
-                self.objs.get_mut(cont).cknown = true;
+                self.objects.get_mut(cont).contents_known = true;
             }
             let mut allowed = Vec::new();
             for obj in list {
@@ -905,7 +945,7 @@ impl Game {
             n_looted = picks.len() as i32;
             for (picked, count) in picks {
                 let mut obj = picked;
-                if count > 0 && count < self.objs.get(obj).quan {
+                if count > 0 && count < self.objects.get(obj).quantity {
                     obj = self.splitobj(obj, count);
                 }
                 let res = self.move_item(obj, put_in);
@@ -1005,15 +1045,15 @@ impl Game {
     /// everything the hero carries at the end of the game (Phase 10.6).
     /// C: end.c:container_contents()
     fn container_contents(&mut self, box_: ObjectId) {
-        if !self.objs.get(box_).cknown {
-            self.objs.get_mut(box_).cknown = true;
+        if !self.objects.get(box_).contents_known {
+            self.objects.get_mut(box_).contents_known = true;
             self.update_inventory();
         }
-        let o = self.objs.get(box_);
-        if o.otyp == BAG_OF_TRICKS {
+        let o = self.objects.get(box_);
+        if o.kind == BAG_OF_TRICKS {
             return;
         }
-        let contents = self.objs.nobj_chain(o.cobj);
+        let contents = self.objects.nobj_chain(o.contents);
         if contents.is_empty() {
             let name = upstart_string(self.thesimpleoname(box_));
             self.pline(&format!("{name} is empty."));
@@ -1045,7 +1085,7 @@ impl Game {
     pub fn dotip(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let boxes = self.containers_at(x, y);
-        if !boxes.is_empty() && !self.iflags.menu_requested {
+        if !boxes.is_empty() && !self.instance_flags.menu_requested {
             let what = if !self.flags.verbose {
                 "a container"
             } else if boxes.len() > 1 {
@@ -1081,24 +1121,24 @@ impl Game {
             Some(Chosen::Object(cobj)) => cobj,
             _ => return ECMD_CANCEL,
         };
-        let o = self.objs.get(cobj);
-        let otyp = o.otyp;
+        let o = self.objects.get(cobj);
+        let otyp = o.kind;
         if Self::is_container(otyp) || otyp == HORN_OF_PLENTY {
             self.tipcontainer(cobj);
             return ECMD_TIME;
         }
-        let spillage = if Self::is_candle(otyp) && o.lamplit {
+        let spillage = if Self::is_candle(otyp) && o.lit {
             Some("wax")
-        } else if (otyp == POT_OIL && o.lamplit)
+        } else if (otyp == POT_OIL && o.lit)
             || (otyp == OIL_LAMP && o.age != 0)
-            || (otyp == MAGIC_LAMP && o.spe != 0)
+            || (otyp == MAGIC_LAMP && o.special != 0)
         {
             Some("oil")
-        } else if otyp == CAN_OF_GREASE && o.spe > 0 {
+        } else if otyp == CAN_OF_GREASE && o.special > 0 {
             Some("grease")
         } else if matches!(otyp, FOOD_RATION | CRAM_RATION | LEMBAS_WAFER) {
             Some("crumbs")
-        } else if o.oclass == VENOM_CLASS {
+        } else if o.class == VENOM_CLASS {
             Some("venom")
         } else {
             None
@@ -1117,16 +1157,16 @@ impl Game {
             self.pline(&format!("Some {spillage} {spill} onto the {floor}{more}."));
             if otyp == CAN_OF_GREASE {
                 // C: consume_obj_charge(); shops' fees are Phase 8.6.
-                self.objs.get_mut(cobj).spe -= 1;
+                self.objects.get_mut(cobj).special -= 1;
                 self.update_inventory();
             }
             return ECMD_TIME;
         }
-        if self.objs.get(cobj).oclass == POTION_CLASS {
+        if self.objects.get(cobj).class == POTION_CLASS {
             let name = self.xname(cobj);
             let are = self.otense(cobj, "are");
             self.pline_the(&format!("{name} {are} securely sealed."));
-        } else if Some(cobj) == self.uworn.uarmh {
+        } else if Some(cobj) == self.worn.uarmh {
             panic!("tipping a hat is Phase 8");
         } else if otyp == STATUE {
             self.pline("Nothing interesting happens.");
@@ -1146,7 +1186,7 @@ impl Game {
             let name = self.doname(b);
             self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
         }
-        if self.invent.is_some() {
+        if self.inventory.is_some() {
             self.add_menu_str(win, "");
             let ch = if boxes.len() <= usize::from(b'i' - b'a') && !self.flags.lootabc {
                 b'i'
@@ -1179,17 +1219,14 @@ impl Game {
     /// C: pickup.c:tipcontainer()
     fn tipcontainer(&mut self, box_: ObjectId) {
         if let Some((x, y)) = self.get_obj_location(box_) {
-            let o = self.objs.get_mut(box_);
-            o.ox = x;
-            o.oy = y;
+            let o = self.objects.get_mut(box_);
+            o.x = x;
+            o.y = y;
         }
         let Some(target) = self.tipcontainer_gettarget(box_) else {
             return;
         };
-        assert!(
-            self.hero.ushops[0] == 0,
-            "containers in shops are Phase 8.6"
-        );
+        assert!(self.hero.shops[0] == 0, "containers in shops are Phase 8.6");
         if self.tipcontainer_checks(box_, target, false) != TipCheck::Ok {
             return;
         }
@@ -1198,12 +1235,12 @@ impl Game {
         {
             return;
         }
-        let o = self.objs.get(box_);
-        let (ox, oy) = (o.ox, o.oy);
-        let srcheld = o.where_ == crate::object::OBJ_INVENT;
-        let icebox = o.otyp == ICE_BOX;
-        let cursed_mbag = Self::is_mbag(o.otyp) && o.cursed;
-        let contents = self.objs.nobj_chain(o.cobj);
+        let o = self.objects.get(box_);
+        let (ox, oy) = (o.x, o.y);
+        let srcheld = o.location == crate::object::OBJ_INVENT;
+        let icebox = o.kind == ICE_BOX;
+        let cursed_mbag = Self::is_mbag(o.kind) && o.cursed;
+        let contents = self.objects.nobj_chain(o.contents);
         // Only a carried container can be the target.
         let dstheld = target.is_some();
         let highdrop = !self.can_reach_floor(true);
@@ -1214,7 +1251,7 @@ impl Game {
             .terrain
             == Terrain::Altar;
         let mut terse = !(highdrop || altarizing);
-        self.objs.get_mut(box_).cknown = true;
+        self.objects.get_mut(box_).contents_known = true;
         let many = contents.len() > 1;
         if let Some(t) = target {
             let into = self.the_xname(t);
@@ -1235,9 +1272,9 @@ impl Game {
         for (i, &otmp) in contents.iter().enumerate() {
             let last = i + 1 == contents.len();
             self.obj_extract_self(otmp);
-            let o = self.objs.get_mut(otmp);
-            o.ox = ox;
-            o.oy = oy;
+            let o = self.objects.get_mut(otmp);
+            o.x = ox;
+            o.y = oy;
             if icebox {
                 self.removed_from_icebox(otmp);
             } else if cursed_mbag && self.is_boh_item_gone() {
@@ -1246,14 +1283,14 @@ impl Game {
                 continue;
             }
             if let Some(t) = target {
-                if Self::is_mbag(self.objs.get(t).otyp) && self.mbag_explodes(otmp, 0) {
+                if Self::is_mbag(self.objects.get(t).kind) && self.mbag_explodes(otmp, 0) {
                     panic!("a bag of holding exploding is Phase 8.3");
                 }
                 self.add_to_container(t, otmp);
                 continue;
             }
             if highdrop {
-                self.objs.get_mut(otmp).how_lost = LOST_DROPPED;
+                self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
                 self.hitfloor(otmp, true);
                 continue;
             }
@@ -1267,17 +1304,17 @@ impl Game {
             } else {
                 let name = self.doname(otmp);
                 self.pline(&format!("{name}{}", if last { '.' } else { ',' }));
-                self.iflags.last_msg = PLNMSG_OBJNAM_ONLY;
+                self.instance_flags.last_msg = PLNMSG_OBJNAM_ONLY;
             }
-            self.objs.get_mut(otmp).how_lost = LOST_DROPPED;
+            self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
             self.dropz(otmp, false);
-            if self.iflags.last_msg != PLNMSG_OBJNAM_ONLY {
+            if self.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
                 terse = false;
             }
         }
-        self.objs.get_mut(box_).owt = self.weight(box_) as u32;
+        self.objects.get_mut(box_).weight = self.weight(box_) as u32;
         if let Some(t) = target {
-            self.objs.get_mut(t).owt = self.weight(t) as u32;
+            self.objects.get_mut(t).weight = self.weight(t) as u32;
         }
         if srcheld || dstheld {
             self.encumber_msg();
@@ -1296,14 +1333,14 @@ impl Game {
         // The container each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = vec![None, None];
         let mut hands = None;
-        for otmp in self.objs.nobj_chain(self.invent) {
-            let o = self.objs.get(otmp);
-            let otyp = o.otyp;
+        for otmp in self.objects.nobj_chain(self.inventory) {
+            let o = self.objects.get(otmp);
+            let otyp = o.kind;
             if otmp == box_
                 || !Self::is_container(otyp)
                 || (otyp == BAG_OF_TRICKS
-                    && o.dknown
-                    && self.objects.classes[otyp as usize].name_known)
+                    && o.description_known
+                    && self.object_types.classes[otyp as usize].name_known)
             {
                 continue;
             }
@@ -1311,9 +1348,9 @@ impl Game {
                 Some(h) => h,
                 None => *hands.insert(self.u_handsy()),
             };
-            let o = self.objs.get(otmp);
-            let excluded = !hands_available || (o.olocked && o.lknown);
-            let invlet = o.invlet as u8;
+            let o = self.objects.get(otmp);
+            let excluded = !hands_available || (o.locked && o.lock_known);
+            let invlet = o.inventory_letter as u8;
             let name = self.doname(otmp);
             if excluded {
                 self.add_menu_str(win, &format!("    {name}"));
@@ -1340,23 +1377,23 @@ impl Game {
         allowempty: bool,
     ) -> TipCheck {
         if let Some(t) = target
-            && self.objs.get(t).otyp == BAG_OF_TRICKS
+            && self.objects.get(t).kind == BAG_OF_TRICKS
         {
             self.bagotricks(t, false);
             return TipCheck::No;
         }
-        let o = self.objs.get(box_);
-        let carried = o.where_ == crate::object::OBJ_INVENT;
-        if !o.lknown {
-            self.objs.get_mut(box_).lknown = true;
+        let o = self.objects.get(box_);
+        let carried = o.location == crate::object::OBJ_INVENT;
+        if !o.lock_known {
+            self.objects.get_mut(box_).lock_known = true;
             if carried {
                 self.update_inventory();
             }
         }
-        let o = self.objs.get(box_);
-        assert!(!o.otrapped || o.olocked, "trapped containers are Phase 9.1");
-        let otyp = o.otyp;
-        if o.olocked {
+        let o = self.objects.get(box_);
+        assert!(!o.trapped || o.locked, "trapped containers are Phase 9.1");
+        let otyp = o.kind;
+        if o.locked {
             let name = upstart_string(self.thesimpleoname(box_));
             self.pline(&format!("{name} is locked."));
             TipCheck::No
@@ -1367,35 +1404,35 @@ impl Game {
                 return TipCheck::No;
             }
             let bag = otyp == BAG_OF_TRICKS;
-            let old_spe = self.objs.get(box_).spe;
+            let old_spe = self.objects.get(box_).special;
             loop {
                 let made = if bag {
                     self.bagotricks(box_, true)
                 } else {
                     self.hornoplenty(box_, true, target)
                 };
-                if made == 0 || self.objs.get(box_).spe <= 0 {
+                if made == 0 || self.objects.get(box_).special <= 0 {
                     break;
                 }
             }
-            if self.objs.get(box_).spe < old_spe {
+            if self.objects.get(box_).special < old_spe {
                 if bag {
                     self.pline("Nothing seems to happen.");
                 }
-                let o = self.objs.get_mut(box_);
-                o.spe = 0;
-                o.cknown = true;
+                let o = self.objects.get_mut(box_);
+                o.special = 0;
+                o.contents_known = true;
             }
             TipCheck::No
         } else if self.is_schroedingers_box(box_) {
             self.observe_quantum_cat(box_);
-            let o = self.objs.get_mut(box_);
-            o.cknown = true;
+            let o = self.objects.get_mut(box_);
+            o.contents_known = true;
             // A live cat leaves the box empty, but only where one can be
             // made (Phase 8.5).
             TipCheck::Ok
-        } else if !allowempty && o.cobj.is_none() {
-            self.objs.get_mut(box_).cknown = true;
+        } else if !allowempty && o.contents.is_none() {
+            self.objects.get_mut(box_).contents_known = true;
             let name = upstart_string(self.thesimpleoname(box_));
             self.pline(&format!("{name} is empty."));
             TipCheck::No
@@ -1408,9 +1445,9 @@ impl Game {
     /// C: apply.c:snuff_lit()
     /// C: apply.c:snuff_candle()
     pub fn snuff_lit(&mut self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        let otyp = o.otyp;
-        if !o.lamplit {
+        let o = self.objects.get(obj);
+        let otyp = o.kind;
+        if !o.lit {
             return false;
         }
         if matches!(otyp, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL) {
@@ -1427,8 +1464,12 @@ impl Game {
             return false;
         }
         if !self.blind() {
-            let o = self.objs.get(obj);
-            let many = if candle { o.quan > 1 } else { o.spe > 1 };
+            let o = self.objects.get(obj);
+            let many = if candle {
+                o.quantity > 1
+            } else {
+                o.special > 1
+            };
             let your = upstart_string(self.shk_your(obj));
             let holder = if candle { "" } else { "candelabrum's " };
             let (s, are) = if many { ("s'", "s are") } else { ("'s", " is") };

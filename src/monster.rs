@@ -25,9 +25,11 @@ pub const MON_LIMBO: i64 = 0x08;
 /// A minion's extension; the original C type is `struct emin`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MinionInfo {
-    pub parentmid: u32,
+    /// C: parentmid
+    pub owner_id: u32,
     /// C `aligntyp`.
-    pub min_align: i8,
+    /// C: min_align
+    pub alignment: i8,
     pub renegade: bool,
 }
 
@@ -40,13 +42,18 @@ pub const EPRI_C_SIZE: usize = 56;
 /// A temple priest's extension; the original C type is `struct epri`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PriestInfo {
-    pub parentmid: u32,
+    /// C: parentmid
+    pub owner_id: u32,
     /// C `aligntyp`: the shrine's alignment.
-    pub shralign: i8,
+    /// C: shralign
+    pub shrine_alignment: i8,
     /// The shrine's room, as a C `roomno`.
-    pub shroom: i8,
-    pub shrpos: Coord,
-    pub shrlevel: crate::dungeon::LevelAddress,
+    /// C: shroom
+    pub shrine_room: i8,
+    /// C: shrpos
+    pub shrine_position: Coord,
+    /// C: shrlevel
+    pub shrine_level: crate::dungeon::LevelAddress,
     pub cheapskate_count: u32,
     pub intone_time: i64,
     pub enter_time: i64,
@@ -69,67 +76,81 @@ pub const ESHK_C_SIZE: usize = 4960;
 /// One entry of a shopkeeper's bill; the original C type is `struct bill_x`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct BillEntry {
-    pub bo_id: u32,
-    pub useup: bool,
+    /// C: bo_id
+    pub object_id: u32,
+    /// C: useup
+    pub used_up: bool,
     pub price: i64,
-    pub bquan: i64,
+    /// C: bquan
+    pub quantity: i64,
 }
 
 /// A shopkeeper's extension; the original C type is `struct eshk`. C's
 /// `bill_p` points at `bill` or is null; `bill_active` says which.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShopkeeperInfo {
-    pub parentmid: u32,
+    /// C: parentmid
+    pub owner_id: u32,
     pub robbed: i64,
     pub credit: i64,
     pub debit: i64,
     pub loan: i64,
-    pub shoptype: i32,
+    /// C: shoptype
+    pub shop_type: i32,
     /// The shop's room, as a C `roomno`.
-    pub shoproom: i8,
+    /// C: shoproom
+    pub shop_room: i8,
     pub following: bool,
     pub surcharge: bool,
     pub dismiss_kops: bool,
     /// Where the shopkeeper usually stands.
-    pub shk: Coord,
+    /// C: shk
+    pub usual_position: Coord,
     /// The shop door.
-    pub shd: Coord,
-    pub shoplevel: crate::dungeon::LevelAddress,
-    pub billct: i32,
+    /// C: shd
+    pub door: Coord,
+    /// C: shoplevel
+    pub shop_level: crate::dungeon::LevelAddress,
+    /// C: billct
+    pub bill_count: i32,
     pub bill: Box<[BillEntry; BILLSZ]>,
     pub bill_active: bool,
-    pub break_seq: i64,
-    pub seq_peaceful: bool,
-    pub visitct: i32,
+    /// C: break_seq
+    pub break_turn: i64,
+    /// C: seq_peaceful
+    pub peaceful_at_break: bool,
+    /// C: visitct
+    pub visit_count: i32,
     pub customer: String,
-    pub shknam: String,
+    /// C: shknam
+    pub name: String,
 }
 
 impl Default for ShopkeeperInfo {
     /// C `neweshk()`: all zero.
     fn default() -> Self {
         Self {
-            parentmid: 0,
+            owner_id: 0,
             robbed: 0,
             credit: 0,
             debit: 0,
             loan: 0,
-            shoptype: 0,
-            shoproom: 0,
+            shop_type: 0,
+            shop_room: 0,
             following: false,
             surcharge: false,
             dismiss_kops: false,
-            shk: Coord::default(),
-            shd: Coord::default(),
-            shoplevel: crate::dungeon::LevelAddress::default(),
-            billct: 0,
+            usual_position: Coord::default(),
+            door: Coord::default(),
+            shop_level: crate::dungeon::LevelAddress::default(),
+            bill_count: 0,
             bill: Box::new([BillEntry::default(); BILLSZ]),
             bill_active: false,
-            break_seq: 0,
-            seq_peaceful: false,
-            visitct: 0,
+            break_turn: 0,
+            peaceful_at_break: false,
+            visit_count: 0,
             customer: String::new(),
-            shknam: String::new(),
+            name: String::new(),
         }
     }
 }
@@ -137,17 +158,26 @@ impl Default for ShopkeeperInfo {
 /// What a pet remembers; the original C type is `struct edog`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PetMemory {
-    pub parentmid: u32,
-    pub droptime: i64,
-    pub dropdist: u32,
-    pub apport: i32,
-    pub whistletime: i64,
-    pub hungrytime: i64,
-    pub ogoal: Coord,
+    /// C: parentmid
+    pub owner_id: u32,
+    /// C: droptime
+    pub drop_time: i64,
+    /// C: dropdist
+    pub drop_distance: u32,
+    /// C: apport
+    pub training: i32,
+    /// C: whistletime
+    pub whistle_time: i64,
+    /// C: hungrytime
+    pub hungry_time: i64,
+    /// C: ogoal
+    pub previous_goal: Coord,
     pub abuse: i32,
     pub revivals: i32,
-    pub mhpmax_penalty: i32,
-    pub killed_by_u: bool,
+    /// C: mhpmax_penalty
+    pub max_hit_points_penalty: i32,
+    /// C: killed_by_u
+    pub killed_by_hero: bool,
 }
 
 /// A monster's extensions; the original C type is `struct mextra`. The
@@ -155,130 +185,202 @@ pub struct PetMemory {
 /// creates them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonsterExtensions {
-    /// C `mgivenname`.
-    pub mgivenname: Option<String>,
-    pub emin: Option<MinionInfo>,
-    pub epri: Option<PriestInfo>,
-    pub eshk: Option<ShopkeeperInfo>,
-    pub edog: Option<PetMemory>,
-    /// C `mcorpsenm`: what a mimic poses as (`NON_PM` when unset).
-    pub mcorpsenm: i32,
+    /// C: mgivenname
+    pub given_name: Option<String>,
+    /// C: emin
+    pub minion: Option<MinionInfo>,
+    /// C: epri
+    pub priest: Option<PriestInfo>,
+    /// C: eshk
+    pub shopkeeper: Option<ShopkeeperInfo>,
+    /// C: edog
+    pub pet: Option<PetMemory>,
+    /// What a mimic poses as (`NON_PM` when unset).
+    /// C: mcorpsenm
+    pub corpse_species: i32,
 }
 
 impl Default for MonsterExtensions {
     /// C `init_mextra()`.
     fn default() -> Self {
         Self {
-            mgivenname: None,
-            emin: None,
-            epri: None,
-            eshk: None,
-            edog: None,
-            mcorpsenm: -1,
+            given_name: None,
+            minion: None,
+            priest: None,
+            shopkeeper: None,
+            pet: None,
+            corpse_species: -1,
         }
     }
 }
 
-/// One monster; the original C type is `struct monst`. Field names are
-/// C's. C's `data` pointer is the index `mnum` names after `set_mon_data()`,
-/// kept here as `data` (an index into `Game::monsters`).
+/// One monster. Each field names the C field it ports. C's `data` pointer
+/// is kept as `species`, an index into `Game::monsters`.
+/// C: struct monst
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Monster {
-    pub nmon: Option<MonsterId>,
-    /// C `data`: the current form, an index into `mons[]`.
-    pub data: i16,
-    pub m_id: u32,
-    /// The permanent monster index.
-    pub mnum: i16,
-    pub cham: i16,
+    /// C: nmon
+    pub next: Option<MonsterId>,
+    /// The current form, an index into `mons[]`. C keeps a pointer.
+    /// C: data
+    pub species: i16,
+    /// C: m_id
+    pub id: u32,
+    /// The monster index C saves for `data`.
+    /// C: mnum
+    pub species_index: i16,
+    /// C: cham
+    pub shapeshifter_species: i16,
     pub movement: i16,
-    pub m_lev: u8,
+    /// C: m_lev
+    pub level: u8,
     /// C `aligntyp`.
-    pub malign: i8,
-    pub mx: Coordxy,
-    pub my: Coordxy,
-    pub mux: Coordxy,
-    pub muy: Coordxy,
-    pub mtrack: [Coord; MTSZ],
-    pub mhp: i32,
-    pub mhpmax: i32,
-    pub mappearance: u32,
-    pub m_ap_type: u8,
-    pub mtame: i8,
-    pub mintrinsics: u16,
-    pub mextrinsics: u16,
+    /// C: malign
+    pub alignment: i8,
+    /// C: mx
+    pub x: Coordxy,
+    /// C: my
+    pub y: Coordxy,
+    /// C: mux
+    pub believed_hero_x: Coordxy,
+    /// C: muy
+    pub believed_hero_y: Coordxy,
+    /// C: mtrack
+    pub track: [Coord; MTSZ],
+    /// C: mhp
+    pub hit_points: i32,
+    /// C: mhpmax
+    pub max_hit_points: i32,
+    /// C: mappearance
+    pub appearance: u32,
+    /// C: m_ap_type
+    pub appearance_type: u8,
+    /// C: mtame
+    pub tameness: i8,
+    /// C: mintrinsics
+    pub intrinsics: u16,
+    /// C: mextrinsics
+    pub extrinsics: u16,
     /// C `unsigned long`.
-    pub seen_resistance: u64,
-    pub mspec_used: i32,
+    /// C: seen_resistance
+    pub seen_resistances: u64,
+    /// C: mspec_used
+    pub special_attack_timeout: i32,
     pub female: bool,
-    pub minvis: bool,
-    pub invis_blkd: bool,
-    pub perminvis: bool,
-    pub mcan: bool,
-    pub mburied: bool,
-    pub mundetected: bool,
-    pub mcansee: bool,
+    /// C: minvis
+    pub invisible: bool,
+    /// C: invis_blkd
+    pub invisibility_blocked: bool,
+    /// C: perminvis
+    pub permanently_invisible: bool,
+    /// C: mcan
+    pub cancelled: bool,
+    /// C: mburied
+    pub buried: bool,
+    /// C: mundetected
+    pub undetected: bool,
+    /// C: mcansee
+    pub can_see: bool,
     /// 2-bit fields.
-    pub mspeed: u8,
-    pub permspeed: u8,
-    pub mrevived: bool,
-    pub mcloned: bool,
-    pub mavenge: bool,
-    pub mflee: bool,
+    /// C: mspeed
+    pub speed: u8,
+    /// C: permspeed
+    pub permanent_speed: u8,
+    /// C: mrevived
+    pub revived: bool,
+    /// C: mcloned
+    pub cloned: bool,
+    /// C: mavenge
+    pub deserves_retaliation: bool,
+    /// C: mflee
+    pub fleeing: bool,
     /// A 7-bit field.
-    pub mfleetim: u8,
-    pub msleeping: bool,
+    /// C: mfleetim
+    pub flee_timeout: u8,
+    /// C: msleeping
+    pub sleeping: bool,
     /// A 7-bit field.
-    pub mblinded: u8,
-    pub mstun: bool,
+    /// C: mblinded
+    pub blinded_timeout: u8,
+    /// C: mstun
+    pub stunned: bool,
     /// A 7-bit field.
-    pub mfrozen: u8,
-    pub mcanmove: bool,
-    pub mconf: bool,
-    pub mpeaceful: bool,
-    pub mtrapped: bool,
-    pub mleashed: bool,
-    pub isshk: bool,
-    pub isminion: bool,
-    pub isgd: bool,
-    pub ispriest: bool,
-    pub iswiz: bool,
+    /// C: mfrozen
+    pub frozen_timeout: u8,
+    /// C: mcanmove
+    pub can_move: bool,
+    /// C: mconf
+    pub confused: bool,
+    /// C: mpeaceful
+    pub peaceful: bool,
+    /// C: mtrapped
+    pub trapped: bool,
+    /// C: mleashed
+    pub leashed: bool,
+    /// C: isshk
+    pub is_shopkeeper: bool,
+    /// C: isminion
+    pub is_minion: bool,
+    /// C: isgd
+    pub is_guard: bool,
+    /// C: ispriest
+    pub is_priest: bool,
+    /// C: iswiz
+    pub is_wizard: bool,
     /// A 5-bit field.
-    pub wormno: u8,
-    pub mtemplit: bool,
-    pub meverseen: bool,
-    pub mspotted: bool,
-    pub mwandexp: bool,
-    pub mgenmklev: bool,
+    /// C: wormno
+    pub worm_number: u8,
+    /// C: mtemplit
+    pub temporarily_lit: bool,
+    /// C: meverseen
+    pub ever_seen: bool,
+    /// C: mspotted
+    pub spotted: bool,
+    /// C: mwandexp
+    pub wand_experienced: bool,
+    /// C: mgenmklev
+    pub made_by_level_generation: bool,
     /// C `unsigned long`.
-    pub mstrategy: u64,
-    pub mgoal: Coord,
+    /// C: mstrategy
+    pub strategy: u64,
+    /// C: mgoal
+    pub goal: Coord,
     /// C `long` fields.
-    pub mtrapseen: i64,
-    pub mlstmv: i64,
-    pub mstate: i64,
-    pub migflags: i64,
-    pub mspare1: i64,
-    /// C `minvent`: the first object carried.
-    pub minvent: Option<ObjectId>,
-    /// C `mw`: the wielded weapon.
-    pub mw: Option<ObjectId>,
+    /// C: mtrapseen
+    pub traps_seen: i64,
+    /// C: mlstmv
+    pub last_move: i64,
+    /// C: mstate
+    pub state: i64,
+    /// C: migflags
+    pub migration_flags: i64,
+    /// C: mspare1
+    pub spare1: i64,
+    /// The first object carried.
+    /// C: minvent
+    pub inventory: Option<ObjectId>,
+    /// The wielded weapon.
+    /// C: mw
+    pub weapon: Option<ObjectId>,
     /// C `long`.
-    pub misc_worn_check: i64,
+    /// C: misc_worn_check
+    pub worn_mask: i64,
     pub weapon_check: i16,
-    pub meating: i32,
-    pub mextra: Option<Box<MonsterExtensions>>,
+    /// C: meating
+    pub eating_timeout: i32,
+    /// C: mextra
+    pub extensions: Option<Box<MonsterExtensions>>,
 }
 
 impl Monster {
     /// The monster's id.
     pub fn id(&self) -> MonsterId {
-        MonsterId(self.m_id)
+        MonsterId(self.id)
     }
 
     /// C `DEADMONSTER()`.
     pub fn is_dead(&self) -> bool {
-        self.mhp < 1
+        self.hit_points < 1
     }
 }
 
@@ -331,7 +433,7 @@ impl MonsterStore {
 
     /// The ids of an `nmon` chain from `head`, in list order.
     pub fn nmon_chain(&self, head: Option<MonsterId>) -> Vec<MonsterId> {
-        std::iter::successors(head, |&id| self.get(id).nmon).collect()
+        std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 }
 
@@ -343,33 +445,33 @@ impl crate::game::Game {
     /// C: mon.c:mongone()
     pub fn mongone(&mut self, id: crate::game::MonsterId) {
         // Dead now, which skips some inventory bookkeeping.
-        self.monsts.get_mut(id).mhp = 0;
+        self.monsters.get_mut(id).hit_points = 0;
         assert!(
-            !self.monsts.get(id).isgd,
+            !self.monsters.get(id).is_guard,
             "dismissing vault guards (grddead()) is not ported yet"
         );
         self.mdrop_special_objs(id);
         self.discard_minvent(id, false);
-        let monster = self.monsts.get(id);
-        let (next, x) = (monster.nmon, monster.mx);
+        let monster = self.monsters.get(id);
+        let (next, x) = (monster.next, monster.x);
         // C: mon.c:m_detach()
-        if x > 0 && self.monsters[monster.data as usize].emits_light() != 0 {
+        if x > 0 && self.monster_types[monster.species as usize].emits_light() != 0 {
             self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Monster(id));
         }
         self.mon_leaving_level(id);
-        if self.migrating_mons == Some(id) {
-            self.migrating_mons = next;
+        if self.migrating_monsters == Some(id) {
+            self.migrating_monsters = next;
         }
-        if self.mydogs == Some(id) {
-            self.mydogs = next;
+        if self.following_pets == Some(id) {
+            self.following_pets = next;
         }
         // C: mon.c:m_detach()
-        if self.monsts.get(id).wormno != 0 {
+        if self.monsters.get(id).worm_number != 0 {
             self.wormgone(id);
         }
-        let monster = self.monsts.get_mut(id);
-        monster.mhp = 0;
-        monster.mstate = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
+        let monster = self.monsters.get_mut(id);
+        monster.hit_points = 0;
+        monster.state = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
     }
 
     /// Takes monster `id` off the map, which C does for every monster
@@ -378,29 +480,29 @@ impl crate::game::Game {
     /// target, neither of which exists while a level is made.
     /// C: mon.c:mon_leaving_level()
     pub(crate) fn mon_leaving_level(&mut self, id: crate::game::MonsterId) {
-        let monster = self.monsts.get(id);
-        let (x, y) = (monster.mx, monster.my);
-        self.monsts.get_mut(id).mtrapped = false;
+        let monster = self.monsters.get(id);
+        let (x, y) = (monster.x, monster.y);
+        self.monsters.get_mut(id).trapped = false;
         let index = x as usize * crate::level::ROWNO + y as usize;
         let onmap = crate::teleport::isok(x, y) && self.level.mon_at[index] == Some(id);
         if onmap {
-            if self.monsts.get(id).wormno != 0 {
+            if self.monsters.get(id).worm_number != 0 {
                 self.remove_worm(id);
             } else {
                 self.level.mon_at[index] = None;
             }
-            let monster = self.monsts.get_mut(id);
-            monster.mundetected = false;
+            let monster = self.monsters.get_mut(id);
+            monster.undetected = false;
             // C: display.c:seemimic(); vision is not ported.
             const M_AP_NOTHING: u8 = 0;
             const M_AP_MONSTER: u8 = 3;
-            if monster.m_ap_type != M_AP_NOTHING && monster.m_ap_type != M_AP_MONSTER {
+            if monster.appearance_type != M_AP_NOTHING && monster.appearance_type != M_AP_MONSTER {
                 // C: mon.c:freemcorpsenm()
-                if let Some(x) = monster.mextra.as_mut() {
-                    x.mcorpsenm = i32::from(crate::tables::ids::NON_PM);
+                if let Some(x) = monster.extensions.as_mut() {
+                    x.corpse_species = i32::from(crate::tables::ids::NON_PM);
                 }
-                monster.m_ap_type = M_AP_NOTHING;
-                monster.mappearance = 0;
+                monster.appearance_type = M_AP_NOTHING;
+                monster.appearance = 0;
             }
             // C's fill_pit() drops a boulder into a pit the monster held up.
             let pit = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
@@ -421,18 +523,18 @@ impl crate::game::Game {
     /// a long worm's segments, which nothing migrates yet).
     /// C: dog.c:mon_leave()
     fn mon_leave(&mut self, id: crate::game::MonsterId) -> u8 {
-        let m = self.monsts.get(id);
+        let m = self.monsters.get(id);
         assert!(
-            !m.isshk,
+            !m.is_shopkeeper,
             "migrating shopkeepers (set_residency()) is not ported yet"
         );
-        assert!(m.wormno == 0, "migrating long worms is not ported yet");
-        for obj in self.objs.nobj_chain(m.minvent) {
+        assert!(m.worm_number == 0, "migrating long worms is not ported yet");
+        for obj in self.objects.nobj_chain(m.inventory) {
             assert!(
-                self.objs.get(obj).cobj.is_none(),
+                self.objects.get(obj).contents.is_none(),
                 "picked_container() is not ported yet"
             );
-            self.objs.get_mut(obj).no_charge = false;
+            self.objects.get_mut(obj).no_charge = false;
         }
         0
     }
@@ -442,20 +544,20 @@ impl crate::game::Game {
     /// C: mon.c:relmon()
     fn relmon_to_migrating(&mut self, id: crate::game::MonsterId) {
         self.mon_leaving_level(id);
-        let next = self.monsts.get(id).nmon;
+        let next = self.monsters.get(id).next;
         if self.level.monlist == Some(id) {
             self.level.monlist = next;
         } else {
             let prev = self
-                .monsts
+                .monsters
                 .nmon_chain(self.level.monlist)
                 .into_iter()
-                .find(|&m| self.monsts.get(m).nmon == Some(id))
+                .find(|&m| self.monsters.get(m).next == Some(id))
                 .expect("relmon: mon not in list");
-            self.monsts.get_mut(prev).nmon = next;
+            self.monsters.get_mut(prev).next = next;
         }
-        self.monsts.get_mut(id).nmon = self.migrating_mons;
-        self.migrating_mons = Some(id);
+        self.monsters.get_mut(id).next = self.migrating_monsters;
+        self.migrating_monsters = Some(id);
     }
 
     /// Sends monster `id` to level `tolev`, to arrive at a place of kind
@@ -477,29 +579,29 @@ impl crate::game::Game {
                 .any(|n| self.topology.is_named(uz, n)),
             "migrating from the Wizard's Tower is not ported yet"
         );
-        let (mx, my) = (self.monsts.get(id).mx, self.monsts.get(id).my);
+        let (mx, my) = (self.monsters.get(id).x, self.monsters.get(id).y);
         let num_segs = self.mon_leave(id);
         self.relmon_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
         let xyflags = i16::from(self.topology.depth(tolev) < self.topology.depth(uz));
         let moves = self.moves;
-        let m = self.monsts.get_mut(id);
-        m.mstate |= MON_MIGRATING;
-        m.wormno = num_segs;
-        m.mlstmv = moves;
-        m.mtrack[2] = crate::level::Coord {
+        let m = self.monsters.get_mut(id);
+        m.state |= MON_MIGRATING;
+        m.worm_number = num_segs;
+        m.last_move = moves;
+        m.track[2] = crate::level::Coord {
             x: uz.dungeon,
             y: uz.level,
         };
-        m.mtrack[1] = crate::level::Coord { x: mx, y: my };
-        m.mtrack[0] = crate::level::Coord {
+        m.track[1] = crate::level::Coord { x: mx, y: my };
+        m.track[0] = crate::level::Coord {
             x: xyloc,
             y: xyflags,
         };
-        m.mux = tolev.dungeon;
-        m.muy = tolev.level;
+        m.believed_hero_x = tolev.dungeon;
+        m.believed_hero_y = tolev.level;
         // mx == 0 means migrating.
-        (m.mx, m.my) = (0, 0);
+        (m.x, m.y) = (0, 0);
     }
 
     /// Removes the dead monsters (other than vault guards, which C keeps
@@ -512,19 +614,19 @@ impl crate::game::Game {
         let mut previous: Option<MonsterId> = None;
         let mut next = self.level.monlist;
         while let Some(id) = next {
-            let mon = self.monsts.get(id);
-            next = mon.nmon;
-            if mon.is_dead() && !mon.isgd {
+            let mon = self.monsters.get(id);
+            next = mon.next;
+            if mon.is_dead() && !mon.is_guard {
                 match previous {
                     None => self.level.monlist = next,
-                    Some(previous) => self.monsts.get_mut(previous).nmon = next,
+                    Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
-                self.monsts.remove(id);
+                self.monsters.remove(id);
             } else {
                 previous = Some(id);
             }
         }
-        self.iflags.purge_monsters = 0;
+        self.instance_flags.purge_monsters = 0;
     }
 }
 
@@ -539,23 +641,23 @@ mod tests {
         // fmon: 5 (dead) -> 4 (alive) -> 3 (dead guard) -> 2 (dead)
         let mut next = None;
         for (m_id, mhp, isgd) in [(2, 0, false), (3, -1, true), (4, 7, false), (5, 0, false)] {
-            game.monsts.insert(Monster {
-                m_id,
-                mhp,
-                isgd,
-                nmon: next,
+            game.monsters.insert(Monster {
+                id: m_id,
+                hit_points: mhp,
+                is_guard: isgd,
+                next,
                 ..Monster::default()
             });
             next = Some(MonsterId(m_id));
         }
         game.level.monlist = next;
-        game.iflags.purge_monsters = 2;
+        game.instance_flags.purge_monsters = 2;
         game.dmonsfree();
         assert_eq!(
-            game.monsts.nmon_chain(game.level.monlist),
+            game.monsters.nmon_chain(game.level.monlist),
             [MonsterId(4), MonsterId(3)]
         );
-        assert_eq!(game.monsts.len(), 2);
-        assert_eq!(game.iflags.purge_monsters, 0);
+        assert_eq!(game.monsters.len(), 2);
+        assert_eq!(game.instance_flags.purge_monsters, 0);
     }
 }

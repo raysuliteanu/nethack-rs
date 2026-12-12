@@ -13,87 +13,87 @@ impl Game {
     /// hunger, conflict, a heavy load, rings and amulets.
     /// C: eat.c:gethungry()
     pub fn gethungry(&mut self) {
-        if self.hero.uinvulnerable || self.iflags.debug_hunger {
+        if self.hero.invulnerable || self.instance_flags.debug_hunger {
             return;
         }
-        let ptr = &self.monsters[self.hero.umonnum as usize];
+        let ptr = &self.monster_types[self.hero.current_species as usize];
         let eats = ptr.carnivorous() || ptr.herbivorous() || ptr.metallivorous();
         // A slow metabolic rate while asleep.
         if (!self.unaware() || self.rng.rn2(10) == 0) && eats && !self.slow_digestion() {
-            self.hero.uhunger -= 1;
+            self.hero.nutrition -= 1;
         }
         // 5.0: a random trigger instead of (moves % 20).
         let accessorytime = self.rng.rn2(20);
-        let otyp = |g: &Self, o: Option<crate::game::ObjectId>| o.map(|o| g.objs.get(o).otyp);
+        let otyp = |g: &Self, o: Option<crate::game::ObjectId>| o.map(|o| g.objects.get(o).kind);
         if accessorytime % 2 != 0 {
             // Regeneration uses up food, unless due to an artifact.
-            let regen = self.hero.uprops[REGENERATION];
+            let regen = self.hero.properties[REGENERATION];
             if regen.intrinsic & !FROMFORM != 0 || regen.extrinsic & !(W_ARTI | W_WEP) != 0 {
-                self.hero.uhunger -= 1;
+                self.hero.nutrition -= 1;
             }
             if self.near_capacity() > crate::hero_movement::SLT_ENCUMBER {
-                self.hero.uhunger -= 1;
+                self.hero.nutrition -= 1;
             }
         } else {
             if self.hunger() {
-                self.hero.uhunger -= 1;
+                self.hero.nutrition -= 1;
             }
-            let conflict = self.hero.uprops[CONFLICT];
+            let conflict = self.hero.properties[CONFLICT];
             if conflict.intrinsic != 0 || conflict.extrinsic & !W_ARTI != 0 {
-                self.hero.uhunger -= 1;
+                self.hero.nutrition -= 1;
             }
-            let (uleft, uright) = (self.uworn.uleft, self.uworn.uright);
+            let (uleft, uright) = (self.worn.uleft, self.worn.uright);
             match accessorytime {
                 0 => {
                     if self.slow_digestion()
                         && otyp(self, uright) != Some(RIN_SLOW_DIGESTION)
                         && otyp(self, uleft) != Some(RIN_SLOW_DIGESTION)
                     {
-                        self.hero.uhunger -= 1;
+                        self.hero.nutrition -= 1;
                     }
                 }
                 4 => {
                     if let Some(l) = uleft {
-                        let ring = self.objs.get(l);
-                        let eprot = self.hero.uprops[PROTECTION].extrinsic;
-                        if ring.otyp != MEAT_RING
-                            && (ring.spe != 0
-                                || !self.objects.classes[ring.otyp as usize].charged
-                                || (ring.otyp == RIN_PROTECTION
+                        let ring = self.objects.get(l);
+                        let eprot = self.hero.properties[PROTECTION].extrinsic;
+                        if ring.kind != MEAT_RING
+                            && (ring.special != 0
+                                || !self.object_types.classes[ring.kind as usize].charged
+                                || (ring.kind == RIN_PROTECTION
                                     && (eprot & !W_RINGL == 0
                                         || (eprot & !W_RINGL == W_RINGR
                                             && uright.is_some_and(|r| {
-                                                let r = self.objs.get(r);
-                                                r.otyp == RIN_PROTECTION && r.spe == 0
+                                                let r = self.objects.get(r);
+                                                r.kind == RIN_PROTECTION && r.special == 0
                                             })))))
                         {
-                            self.hero.uhunger -= 1;
+                            self.hero.nutrition -= 1;
                         }
                     }
                 }
                 8 => {
                     if self
-                        .uworn
+                        .worn
                         .uamul
-                        .is_some_and(|a| self.objs.get(a).otyp != FAKE_AMULET_OF_YENDOR)
+                        .is_some_and(|a| self.objects.get(a).kind != FAKE_AMULET_OF_YENDOR)
                     {
-                        self.hero.uhunger -= 1;
+                        self.hero.nutrition -= 1;
                     }
                 }
                 12 => {
                     if let Some(r) = uright {
-                        let ring = self.objs.get(r);
-                        let eprot = self.hero.uprops[PROTECTION].extrinsic;
-                        if ring.otyp != MEAT_RING
-                            && (ring.spe != 0
-                                || !self.objects.classes[ring.otyp as usize].charged
-                                || (ring.otyp == RIN_PROTECTION && eprot & !W_RINGR == 0))
+                        let ring = self.objects.get(r);
+                        let eprot = self.hero.properties[PROTECTION].extrinsic;
+                        if ring.kind != MEAT_RING
+                            && (ring.special != 0
+                                || !self.object_types.classes[ring.kind as usize].charged
+                                || (ring.kind == RIN_PROTECTION && eprot & !W_RINGR == 0))
                         {
-                            self.hero.uhunger -= 1;
+                            self.hero.nutrition -= 1;
                         }
                     }
                 }
-                16 if self.hero.uhave.amulet => self.hero.uhunger -= 1,
+                16 if self.hero.special_items.amulet => self.hero.nutrition -= 1,
                 _ => {}
             }
         }
@@ -104,7 +104,7 @@ impl Game {
     /// `incr` is true when getting hungrier.
     /// C: eat.c:newuhs()
     pub fn newuhs(&mut self, incr: bool) {
-        let h = self.hero.uhunger;
+        let h = self.hero.nutrition;
         let newhs = if h > 1000 {
             SATIATED
         } else if h > 150 {
@@ -117,32 +117,34 @@ impl Game {
             FAINTING
         };
         // The state of hunger at the start of a meal is kept for its end.
-        if self.eating_now() || self.ml.force_save_hs {
-            self.ml.save_hs.get_or_insert(self.hero.uhs);
-            self.hero.uhs = newhs;
+        if self.eating_now() || self.loop_state.force_save_hs {
+            self.loop_state
+                .save_hs
+                .get_or_insert(self.hero.hunger_state);
+            self.hero.hunger_state = newhs;
             return;
         }
-        if let Some(save_hs) = self.ml.save_hs.take() {
-            self.hero.uhs = save_hs;
+        if let Some(save_hs) = self.loop_state.save_hs.take() {
+            self.hero.hunger_state = save_hs;
         }
         let mut newhs = newhs;
         if newhs == FAINTING {
             let div10 = h.signum() * ((h.abs() + 5) / 10);
-            let fainted = self.hero.uhs == FAINTED;
+            let fainted = self.hero.hunger_state == FAINTED;
             if fainted {
                 newhs = FAINTED;
             }
-            if self.hero.uhs <= WEAK || self.rng.rn2(20 - div10) >= 19 {
-                if !fainted && self.multi >= 0 {
+            if self.hero.hunger_state <= WEAK || self.rng.rn2(20 - div10) >= 19 {
+                if !fainted && self.multi_turn >= 0 {
                     let duration = 10 - div10;
                     self.stop_occupation();
                     self.you("faint from lack of food.");
                     self.incr_itimeout(DEAF, i64::from(duration));
-                    self.disp.botl = true;
+                    self.display_state.update_status = true;
                     self.nomul(-duration);
-                    self.ml.multi_reason = Some("fainted from lack of food".to_owned());
-                    self.ml.nomovemsg = Some("You regain consciousness.".to_owned());
-                    self.ml.afternmv = Some(AfterMove::Unfaint);
+                    self.loop_state.multi_reason = Some("fainted from lack of food".to_owned());
+                    self.loop_state.nomovemsg = Some("You regain consciousness.".to_owned());
+                    self.loop_state.afternmv = Some(AfterMove::Unfaint);
                     newhs = FAINTED;
                     // C: selftouch(), of a wielded cockatrice corpse.
                 }
@@ -153,15 +155,15 @@ impl Game {
                 );
             }
         }
-        if newhs != self.hero.uhs {
-            if newhs >= WEAK && self.hero.uhs < WEAK {
+        if newhs != self.hero.hunger_state {
+            if newhs >= WEAK && self.hero.hunger_state < WEAK {
                 // Overrides Fixed_abil; the status line waits for the
                 // message.
-                self.hero.atemp.a[A_STR] = -1;
-            } else if newhs < WEAK && self.hero.uhs >= WEAK {
-                self.hero.atemp.a[A_STR] = 0;
+                self.hero.attribute_temporary.a[A_STR] = -1;
+            } else if newhs < WEAK && self.hero.hunger_state >= WEAK {
+                self.hero.attribute_temporary.a[A_STR] = 0;
             }
-            let busy = self.ml.occupation.as_ref().is_some_and(|o| {
+            let busy = self.loop_state.occupation.as_ref().is_some_and(|o| {
                 !matches!(o.func, OccupationAction::Eat | OccupationAction::OpenTin)
             });
             match newhs {
@@ -175,7 +177,7 @@ impl Game {
                     } else {
                         let what = if !incr {
                             "only feel hungry now"
-                        } else if self.hero.uhunger < 145 {
+                        } else if self.hero.nutrition < 145 {
                             "feel hungry"
                         } else {
                             "are beginning to feel hungry"
@@ -188,7 +190,7 @@ impl Game {
                     self.end_running(true);
                 }
                 WEAK => {
-                    let role = self.urole.mnum;
+                    let role = self.role.mnum;
                     if self.hallucination() {
                         self.pline(if !incr {
                             "You still have the munchies."
@@ -196,10 +198,10 @@ impl Game {
                             "The munchies are interfering with your motor capabilities."
                         });
                     } else if incr
-                        && (role == PM_WIZARD || self.urace.mnum == PM_ELF || role == PM_VALKYRIE)
+                        && (role == PM_WIZARD || self.race.mnum == PM_ELF || role == PM_VALKYRIE)
                     {
                         let who = if role == PM_WIZARD || role == PM_VALKYRIE {
-                            self.urole.name.male.unwrap_or_default()
+                            self.role.name.male.unwrap_or_default()
                         } else {
                             "Elf"
                         };
@@ -207,7 +209,7 @@ impl Game {
                     } else {
                         let what = if !incr {
                             "are still"
-                        } else if self.hero.uhunger < 45 {
+                        } else if self.hero.nutrition < 45 {
                             "feel"
                         } else {
                             "are beginning to feel"
@@ -221,13 +223,13 @@ impl Game {
                 }
                 _ => {}
             }
-            self.hero.uhs = newhs;
-            self.disp.botl = true;
+            self.hero.hunger_state = newhs;
+            self.display_state.update_status = true;
             self.bot();
             let hp = if self.upolyd() {
-                self.hero.mh
+                self.hero.polymorph_hit_points
             } else {
-                self.hero.uhp
+                self.hero.hit_points
             };
             assert!(hp >= 1, "dying of hunger is Phase 10.6");
         }
@@ -236,7 +238,7 @@ impl Game {
     /// Marks an interrupted meal to be reset.
     /// C: eat.c:reset_eat()
     pub fn reset_eat(&mut self) {
-        let v = &mut self.context.victual;
+        let v = &mut self.action_context.victual;
         if v.eating && !v.doreset {
             v.doreset = true;
         }
@@ -246,12 +248,12 @@ impl Game {
     /// true if it did.
     /// C: eat.c:maybe_finished_meal()
     pub fn maybe_finished_meal(&mut self, stopping: bool) -> bool {
-        let v = &self.context.victual;
+        let v = &self.action_context.victual;
         if !self.eating_now() || v.usedtime < v.reqtime {
             return false;
         }
         if stopping {
-            self.ml.occupation = None;
+            self.loop_state.occupation = None;
         }
         self.eatfood();
         true
@@ -289,10 +291,10 @@ pub const SICK_ALL: u32 = 3;
 /// C: eat.c:eat_ok()
 fn eat_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.ml.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None if game.loop_state.getobj_else => ObjectSuitability::ExcludeNoninvent,
         None => ObjectSuitability::Exclude,
         Some(o) if game.is_edible(o) => ObjectSuitability::Suggest,
-        Some(o) if game.objs.get(o).oclass == COIN_CLASS => ObjectSuitability::Exclude,
+        Some(o) if game.objects.get(o).class == COIN_CLASS => ObjectSuitability::Exclude,
         Some(_) => ObjectSuitability::ExcludeSelectable,
     }
 }
@@ -300,16 +302,18 @@ fn eat_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 /// Whether `obj` is a corpse that can be tinned.
 /// C: apply.c:tinnable()
 fn tinnable(game: &Game, obj: ObjectId) -> bool {
-    let o = game.objs.get(obj);
-    o.otyp == CORPSE && o.oeaten == 0 && game.monsters[o.corpsenm as usize].corpse_nutrition != 0
+    let o = game.objects.get(obj);
+    o.kind == CORPSE
+        && o.nutrition_left == 0
+        && game.monster_types[o.corpse_species as usize].corpse_nutrition != 0
 }
 
 /// C: eat.c:tin_ok()
 fn tin_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.ml.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None if game.loop_state.getobj_else => ObjectSuitability::ExcludeNoninvent,
         None => ObjectSuitability::Exclude,
-        Some(o) if game.objs.get(o).oclass != FOOD_CLASS => ObjectSuitability::Exclude,
+        Some(o) if game.objects.get(o).class != FOOD_CLASS => ObjectSuitability::Exclude,
         Some(o) if tinnable(game, o) => ObjectSuitability::Suggest,
         Some(_) => ObjectSuitability::ExcludeSelectable,
     }
@@ -318,7 +322,7 @@ fn tin_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 /// C: eat.c:tinopen_ok()
 fn tinopen_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).otyp == TIN => ObjectSuitability::Suggest,
+        Some(o) if game.objects.get(o).kind == TIN => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
     }
 }
@@ -327,7 +331,7 @@ fn tinopen_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 fn nonrotting_corpse(g: &Game, mnum: i32) -> bool {
     mnum == i32::from(PM_LIZARD)
         || mnum == i32::from(PM_LICHEN)
-        || g.monsters[mnum as usize].is_rider()
+        || g.monster_types[mnum as usize].is_rider()
         || mnum == i32::from(PM_ACID_BLOB)
 }
 
@@ -335,7 +339,7 @@ fn nonrotting_corpse(g: &Game, mnum: i32) -> bool {
 impl Game {
     /// No meal is under way (C `zero_victual`).
     fn clear_victual(&mut self) {
-        let v = &mut self.context.victual;
+        let v = &mut self.action_context.victual;
         v.piece = None;
         v.o_id = 0;
         v.usedtime = 0;
@@ -350,10 +354,10 @@ impl Game {
     /// Forgets a meal of `obj`, which is going away.
     /// C: eat.c:food_disappears()
     pub fn food_disappears(&mut self, obj: ObjectId) {
-        if self.context.victual.piece == Some(obj) {
+        if self.action_context.victual.piece == Some(obj) {
             self.clear_victual();
         }
-        if self.objs.get(obj).timed != 0 {
+        if self.objects.get(obj).timer_count != 0 {
             self.obj_stop_timers(obj);
         }
     }
@@ -361,13 +365,13 @@ impl Game {
     /// The nutrition of `obj`.
     /// C: eat.c:obj_nutrition()
     pub fn obj_nutrition(&self, obj: ObjectId) -> u32 {
-        let o = self.objs.get(obj);
-        if o.otyp == CORPSE {
-            u32::from(self.monsters[o.corpsenm as usize].corpse_nutrition)
+        let o = self.objects.get(obj);
+        if o.kind == CORPSE {
+            u32::from(self.monster_types[o.corpse_species as usize].corpse_nutrition)
         } else if o.globby {
-            o.owt
+            o.weight
         } else {
-            u32::from(self.objects.classes[o.otyp as usize].nutrition)
+            u32::from(self.object_types.classes[o.kind as usize].nutrition)
         }
     }
 
@@ -375,7 +379,7 @@ impl Game {
     /// C: eat.c:eaten_stat()
     pub fn eaten_stat(&self, base: i32, obj: ObjectId) -> i32 {
         let full = i64::from(self.obj_nutrition(obj));
-        let uneaten = i64::from(self.objs.get(obj).oeaten).min(full);
+        let uneaten = i64::from(self.objects.get(obj).nutrition_left).min(full);
         let left = if full == 0 {
             0
         } else {
@@ -387,10 +391,10 @@ impl Game {
     /// The name of `food`, with "the" if `the_pfx`.
     /// C: eat.c:food_xname()
     fn food_xname(&mut self, food: ObjectId, the_pfx: bool) -> String {
-        let o = self.objs.get(food);
+        let o = self.objects.get(food);
         let mut the_pfx = the_pfx;
-        let name = if o.otyp == CORPSE {
-            let pname = self.monsters[o.corpsenm as usize].type_is_pname();
+        let name = if o.kind == CORPSE {
+            let pname = self.monster_types[o.corpse_species as usize].type_is_pname();
             let flags = CXN_SINGULAR | if the_pfx { CXN_PFX_THE } else { 0 };
             the_pfx &= !pname;
             self.corpse_xname(food, None, flags)
@@ -403,25 +407,29 @@ impl Game {
     /// The hero, satiated, chokes on `food`.
     /// C: eat.c:choke()
     fn choke(&mut self, food: Option<ObjectId>) {
-        let strangler = food.is_some_and(|f| self.objs.get(f).otyp == AMULET_OF_STRANGULATION);
-        if self.hero.uhs != SATIATED {
+        let strangler = food.is_some_and(|f| self.objects.get(f).kind == AMULET_OF_STRANGULATION);
+        if self.hero.hunger_state != SATIATED {
             if !strangler {
                 return;
             }
-        } else if self.urole.mnum == PM_KNIGHT && self.hero.ualign.type_ == 1 {
+        } else if self.role.mnum == PM_KNIGHT && self.hero.alignment.kind == 1 {
             self.adjalign(-1);
             self.you_feel("like a glutton!");
         }
         self.exercise(A_CON, false);
         let hunger = self.hunger();
-        let strangled = self.hero.uprops[STRANGLED].intrinsic != 0;
+        let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
         if self.u_breathless() || hunger || (!strangled && self.rng.rn2(20) == 0) {
             if strangler {
                 self.you("choke, but recover your composure.");
                 return;
             }
             self.you("stuff yourself and then vomit voluminously.");
-            let n = if hunger { self.hero.uhunger - 60 } else { 1000 };
+            let n = if hunger {
+                self.hero.nutrition - 60
+            } else {
+                1000
+            };
             self.morehungry(n);
             self.vomit();
         } else {
@@ -432,17 +440,17 @@ impl Game {
     /// Works out the weight of the meal again.
     /// C: eat.c:recalc_wt()
     fn recalc_wt(&mut self) {
-        if let Some(piece) = self.context.victual.piece {
-            self.objs.get_mut(piece).owt = self.weight(piece) as u32;
+        if let Some(piece) = self.action_context.victual.piece {
+            self.objects.get_mut(piece).weight = self.weight(piece) as u32;
         }
     }
 
     /// The nutrition of the next bite, for the hero's race.
     /// C: eat.c:adj_victual_nutrition()
     fn adj_victual_nutrition(&self) -> i32 {
-        let piece = self.context.victual.piece.expect("a meal");
-        let mut nut = -self.context.victual.nmod;
-        match (self.objs.get(piece).otyp, self.urace.mnum) {
+        let piece = self.action_context.victual.piece.expect("a meal");
+        let mut nut = -self.action_context.victual.nmod;
+        match (self.objects.get(piece).kind, self.race.mnum) {
             (LEMBAS_WAFER, PM_ELF) => nut += (nut + 2) / 4,
             (LEMBAS_WAFER, PM_ORC) => nut -= (nut + 2) / 4,
             (CRAM_RATION, PM_DWARF) => nut += (nut + 3) / 6,
@@ -456,7 +464,7 @@ impl Game {
     /// C: eat.c:touchfood()
     fn touchfood(&mut self, obj: ObjectId) -> Option<ObjectId> {
         let mut obj = obj;
-        let quan = self.objs.get(obj).quan;
+        let quan = self.objects.get(obj).quantity;
         if quan > 1 {
             if self.carried(obj) {
                 obj = self.splitobj(obj, 1);
@@ -464,10 +472,10 @@ impl Game {
                 self.splitobj(obj, quan - 1);
             }
         }
-        if self.objs.get(obj).oeaten == 0 {
+        if self.objects.get(obj).nutrition_left == 0 {
             // C: costly_alteration(), in a shop (Phase 8.6).
             let nut = self.obj_nutrition(obj);
-            self.objs.get_mut(obj).oeaten = nut;
+            self.objects.get_mut(obj).nutrition_left = nut;
         }
         if self.carried(obj) {
             if self.inv_cnt(false) > 52 {
@@ -483,16 +491,16 @@ impl Game {
     /// Ends an interrupted meal.
     /// C: eat.c:do_reset_eat()
     fn do_reset_eat(&mut self) {
-        if let Some(piece) = self.context.victual.piece {
-            self.context.victual.o_id = 0;
+        if let Some(piece) = self.action_context.victual.piece {
+            self.action_context.victual.o_id = 0;
             let obj = self.touchfood(piece);
-            self.context.victual.piece = obj;
+            self.action_context.victual.piece = obj;
             if let Some(o) = obj {
-                self.context.victual.o_id = self.objs.get(o).o_id;
+                self.action_context.victual.o_id = self.objects.get(o).id;
                 self.recalc_wt();
             }
         }
-        let v = &mut self.context.victual;
+        let v = &mut self.action_context.victual;
         v.fullwarn = false;
         v.eating = false;
         v.doreset = false;
@@ -504,7 +512,7 @@ impl Game {
     /// C: invent.c:obj_here()
     pub fn obj_here(&self, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        self.objs
+        self.objects
             .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
             .contains(&obj)
     }
@@ -513,7 +521,7 @@ impl Game {
     /// C: eat.c:eatfood()
     pub fn eatfood(&mut self) -> i32 {
         let food = self
-            .context
+            .action_context
             .victual
             .piece
             .filter(|&f| self.carried(f) || self.obj_here(f));
@@ -521,11 +529,11 @@ impl Game {
             self.do_reset_eat();
             return 0;
         }
-        if !self.context.victual.eating {
+        if !self.action_context.victual.eating {
             return 0;
         }
-        self.context.victual.usedtime += 1;
-        if self.context.victual.usedtime <= self.context.victual.reqtime {
+        self.action_context.victual.usedtime += 1;
+        if self.action_context.victual.usedtime <= self.action_context.victual.reqtime {
             i32::from(!self.bite())
         } else {
             self.done_eating(true);
@@ -536,11 +544,11 @@ impl Game {
     /// The meal is over.
     /// C: eat.c:done_eating()
     fn done_eating(&mut self, message: bool) {
-        let piece = self.context.victual.piece.expect("a meal");
-        self.objs.get_mut(piece).in_use = true;
-        self.ml.occupation = None;
+        let piece = self.action_context.victual.piece.expect("a meal");
+        self.objects.get_mut(piece).in_use = true;
+        self.loop_state.occupation = None;
         self.newuhs(false);
-        if let Some(msg) = self.ml.nomovemsg.take() {
+        if let Some(msg) = self.loop_state.nomovemsg.take() {
             if message {
                 self.pline(&msg);
             }
@@ -548,9 +556,9 @@ impl Game {
             let name = self.food_xname(piece, true);
             self.you(&format!("finish eating {name}."));
         }
-        let o = self.objs.get(piece);
-        if o.otyp == CORPSE || o.globby {
-            let mnum = o.corpsenm;
+        let o = self.objects.get(piece);
+        if o.kind == CORPSE || o.globby {
+            let mnum = o.corpse_species;
             self.cpostfx(mnum as i16);
         } else {
             self.fpostfx(piece);
@@ -566,11 +574,11 @@ impl Game {
     /// The conducts eating a `mnum` breaks.
     /// C: eat.c:eating_conducts()
     fn eating_conducts(&mut self, mnum: i16) {
-        self.hero.uconduct.food += 1;
-        let pd = &self.monsters[mnum as usize];
+        self.hero.conduct.food += 1;
+        let pd = &self.monster_types[mnum as usize];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
         if !vegan {
-            self.hero.uconduct.unvegan += 1;
+            self.hero.conduct.unvegan += 1;
         }
         if !vegetarian {
             self.violated_vegetarian();
@@ -579,8 +587,8 @@ impl Game {
 
     /// C: eat.c:violated_vegetarian()
     fn violated_vegetarian(&mut self) {
-        self.hero.uconduct.unvegetarian += 1;
-        if self.urole.mnum == PM_MONK {
+        self.hero.conduct.unvegetarian += 1;
+        if self.role.mnum == PM_MONK {
             self.you_feel("guilty.");
             self.adjalign(-1);
         }
@@ -588,25 +596,25 @@ impl Game {
 
     /// C `CANNIBAL_ALLOWED()`.
     fn cannibal_allowed(&self) -> bool {
-        self.urole.mnum == PM_CAVE_DWELLER || self.urace.mnum == PM_ORC
+        self.role.mnum == PM_CAVE_DWELLER || self.race.mnum == PM_ORC
     }
 
     /// Whether eating a `mnum` was eating the hero's own kind, which has
     /// its price.
     /// C: eat.c:maybe_cannibal()
     fn maybe_cannibal(&mut self, mnum: i16, allowmsg: bool) -> bool {
-        if self.moves == self.ml.ate_brains {
+        if self.moves == self.loop_state.ate_brains {
             return false;
         }
-        self.ml.ate_brains = self.moves;
-        let own = self.monsters[mnum as usize].your_race(self.urace.selfmask);
+        self.loop_state.ate_brains = self.moves;
+        let own = self.monster_types[mnum as usize].your_race(self.race.selfmask);
         if self.cannibal_allowed() || !own {
             return false;
         }
         if allowmsg {
             self.you("cannibal!  You will regret this!");
         }
-        self.hero.uprops[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
+        self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
         let n = self.rng.rn1(4, 2);
         self.change_luck(-n as i8);
         true
@@ -616,7 +624,7 @@ impl Game {
     /// C: eat.c:cprefx()
     fn cprefx(&mut self, mnum: i16) {
         self.maybe_cannibal(mnum, true);
-        let pd = &self.monsters[mnum as usize];
+        let pd = &self.monster_types[mnum as usize];
         let (acidic, stone) = (pd.acidic(), pd.flesh_petrifies());
         assert!(
             !stone || self.has_prop(STONE_RES),
@@ -625,20 +633,20 @@ impl Game {
         match mnum {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
                 if !self.cannibal_allowed() {
-                    let name = self.monsters[mnum as usize].names[2].expect("a name");
+                    let name = self.monster_types[mnum as usize].names[2].expect("a name");
                     self.you_feel(&format!("that eating the {name} was a bad idea."));
-                    self.hero.uprops[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
+                    self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
                 }
             }
             PM_LIZARD => {
-                if self.hero.uprops[STONED].intrinsic != 0 {
+                if self.hero.properties[STONED].intrinsic != 0 {
                     self.fix_petrification();
                 }
             }
             PM_DEATH | PM_PESTILENCE | PM_FAMINE => panic!("eating a Rider is Phase 10.6"),
             PM_GREEN_SLIME => panic!("turning to slime is Phase 10.6"),
             _ => {
-                if acidic && self.hero.uprops[STONED].intrinsic != 0 {
+                if acidic && self.hero.properties[STONED].intrinsic != 0 {
                     self.fix_petrification();
                 }
             }
@@ -660,7 +668,7 @@ impl Game {
     /// Whether eating a `mnum` can give property `prop`.
     /// C: eat.c:intrinsic_possible()
     fn intrinsic_possible(&self, prop: u8, mnum: i16) -> bool {
-        let pd = &self.monsters[mnum as usize];
+        let pd = &self.monster_types[mnum as usize];
         let conveys = |mr: u8| pd.conveys & mr != 0;
         match prop {
             FIRE_RES => conveys(MR_FIRE),
@@ -694,7 +702,7 @@ impl Game {
             TELEPAT => 1,
             _ => 15,
         };
-        i32::from(self.monsters[mnum as usize].level) > self.rng.rn2(chance)
+        i32::from(self.monster_types[mnum as usize].level) > self.rng.rn2(chance)
     }
 
     /// C: eat.c:temp_givit()
@@ -704,7 +712,7 @@ impl Game {
             ACID_RES => 3,
             _ => return false,
         };
-        i32::from(self.monsters[mnum as usize].level) > self.rng.rn2(chance)
+        i32::from(self.monster_types[mnum as usize].level) > self.rng.rn2(chance)
     }
 
     /// Perhaps gives the hero property `prop` from eating a `mnum`.
@@ -728,7 +736,7 @@ impl Game {
             self.incr_itimeout(prop, i64::from(n));
             return;
         }
-        if self.hero.uprops[prop].intrinsic & FROMOUTSIDE != 0 {
+        if self.hero.properties[prop].intrinsic & FROMOUTSIDE != 0 {
             return;
         }
         let pick = |trippy: &'static str, sober: &'static str| if hallu { trippy } else { sober };
@@ -758,7 +766,7 @@ impl Game {
             )),
             _ => return,
         }
-        self.hero.uprops[prop].intrinsic |= FROMOUTSIDE;
+        self.hero.properties[prop].intrinsic |= FROMOUTSIDE;
         if prop == TELEPAT && self.blind() {
             self.see_monsters();
         }
@@ -767,21 +775,21 @@ impl Game {
     /// A small magical boost.
     /// C: eat.c:eye_of_newt_buzz()
     fn eye_of_newt_buzz(&mut self) {
-        if self.rng.rn2(3) == 0 && 3 * self.hero.uen > 2 * self.hero.uenmax {
+        if self.rng.rn2(3) == 0 && 3 * self.hero.energy > 2 * self.hero.max_energy {
             return;
         }
-        let old = self.hero.uen;
-        self.hero.uen += self.rng.rnd(3);
-        if self.hero.uen > self.hero.uenmax {
+        let old = self.hero.energy;
+        self.hero.energy += self.rng.rnd(3);
+        if self.hero.energy > self.hero.max_energy {
             if self.rng.rn2(3) == 0 {
-                self.hero.uenmax += 1;
-                self.hero.uenpeak = self.hero.uenpeak.max(self.hero.uenmax);
+                self.hero.max_energy += 1;
+                self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
             }
-            self.hero.uen = self.hero.uenmax;
+            self.hero.energy = self.hero.max_energy;
         }
-        if old != self.hero.uen {
+        if old != self.hero.energy {
             self.you_feel("a mild buzz.");
-            self.disp.botl = true;
+            self.display_state.update_status = true;
         }
     }
 
@@ -795,10 +803,10 @@ impl Game {
                 panic!("lycanthropy is Phase 9.3")
             }
             PM_NURSE => {
-                self.hero.uhp = self.hero.uhpmax;
-                let talk = self.hero.ucreamed == 0;
+                self.hero.hit_points = self.hero.max_hit_points;
+                let talk = self.hero.creamed == 0;
                 self.make_blinded(0, talk);
-                self.disp.botl = true;
+                self.display_state.update_status = true;
                 check_intrinsics = true;
             }
             PM_STALKER | PM_YELLOW_LIGHT | PM_GIANT_BAT | PM_BAT => {
@@ -806,15 +814,15 @@ impl Game {
                     if !self.invis() {
                         let n = self.rng.rn1(100, 50);
                         self.set_itimeout(INVIS, i64::from(n));
-                        if !self.blind() && self.hero.uprops[INVIS].blocked == 0 {
+                        if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
                             self.self_invis_message();
                         }
                     } else {
-                        if self.hero.uprops[INVIS].intrinsic & INTRINSIC == 0 {
+                        if self.hero.properties[INVIS].intrinsic & INTRINSIC == 0 {
                             self.you_feel("hidden!");
                         }
-                        self.hero.uprops[INVIS].intrinsic |= FROMOUTSIDE;
-                        self.hero.uprops[SEE_INVIS].intrinsic |= FROMOUTSIDE;
+                        self.hero.properties[INVIS].intrinsic |= FROMOUTSIDE;
+                        self.hero.properties[SEE_INVIS].intrinsic |= FROMOUTSIDE;
                     }
                     self.newsym(self.hero.position.x, self.hero.position.y);
                 }
@@ -831,7 +839,7 @@ impl Game {
             }
             PM_QUANTUM_MECHANIC => {
                 self.your("velocity suddenly seems very uncertain!");
-                let fast = &mut self.hero.uprops[FAST].intrinsic;
+                let fast = &mut self.hero.properties[FAST].intrinsic;
                 if *fast & INTRINSIC != 0 {
                     *fast &= !INTRINSIC;
                     self.you("seem slower.");
@@ -857,7 +865,7 @@ impl Game {
                 }
             }
             PM_DISPLACER_BEAST => {
-                let p = self.hero.uprops[DISPLACED];
+                let p = self.hero.properties[DISPLACED];
                 if p.intrinsic == 0 && p.extrinsic == 0 {
                     self.toggle_displacement(None, 0, true);
                 }
@@ -869,7 +877,7 @@ impl Game {
             _ => {
                 check_intrinsics = true;
                 if mnum == PM_MIND_FLAYER || mnum == PM_MASTER_MIND_FLAYER {
-                    if i32::from(self.hero.acurr.a[A_INT]) < self.attrmax(A_INT) {
+                    if i32::from(self.hero.attributes.a[A_INT]) < self.attrmax(A_INT) {
                         if self.rng.rn2(2) == 0 {
                             self.pline("Yum!  That was real brain food!");
                             self.adjattrib(A_INT, 1, 0);
@@ -884,7 +892,7 @@ impl Game {
         if !check_intrinsics {
             return;
         }
-        let pd = &self.monsters[mnum as usize];
+        let pd = &self.monster_types[mnum as usize];
         let trippy = pd.dmgtype(AD_STUN) || pd.dmgtype(AD_HALU) || mnum == PM_VIOLET_FUNGUS;
         let magical = pd.attacktype(AT_MAGC) || mnum == PM_NEWT;
         if trippy {
@@ -906,7 +914,7 @@ impl Game {
     /// (`Some(None)`).
     /// C: eat.c:corpse_intrinsic()
     fn corpse_intrinsic(&mut self, mnum: i16) -> Option<Option<u8>> {
-        let strong = self.monsters[mnum as usize].is_giant();
+        let strong = self.monster_types[mnum as usize].is_giant();
         let mut count = i32::from(strong);
         let mut prop = strong.then_some(None);
         for i in 1..=LAST_PROP {
@@ -932,19 +940,19 @@ impl Game {
         } else {
             self.useupf(tin, 1);
         }
-        self.context.tin.tin = None;
-        self.context.tin.o_id = 0;
+        self.action_context.tin.tin = None;
+        self.action_context.tin.o_id = 0;
     }
 
     /// The hero opens the tin they have been opening, and perhaps eats
     /// what is in it.
     /// C: eat.c:consume_tin()
     fn consume_tin(&mut self, mesg: &str) {
-        let tin = self.context.tin.tin.expect("a tin");
+        let tin = self.action_context.tin.tin.expect("a tin");
         let r = self.tin_variety(tin, false);
-        let o = self.objs.get(tin);
-        let (cursed, blessed, mnum) = (o.cursed, o.blessed, o.corpsenm);
-        if o.otrapped || (cursed && r != HOMEMADE_TIN && self.rng.rn2(8) == 0) {
+        let o = self.objects.get(tin);
+        let (cursed, blessed, mnum) = (o.cursed, o.blessed, o.corpse_species);
+        if o.trapped || (cursed && r != HOMEMADE_TIN && self.rng.rn2(8) == 0) {
             self.b_trapped("tin", false);
             self.use_up_tin(tin);
             return;
@@ -962,7 +970,7 @@ impl Game {
             } else {
                 self.pline("It contains spinach.");
                 self.observe_object(tin);
-                self.objs.get_mut(tin).known = true;
+                self.objects.get_mut(tin).known = true;
             }
             if self.y_n("Eat it?") == b'n' {
                 if self.flags.verbose {
@@ -971,11 +979,11 @@ impl Game {
                 self.use_up_tin(tin);
                 return;
             }
-            self.hero.uconduct.food += 1;
+            self.hero.conduct.food += 1;
             if !cursed {
                 let who = if hallu {
                     "Swee'pea"
-                } else if self.hero.uprops[FIXED_ABIL].extrinsic == 0 {
+                } else if self.hero.properties[FIXED_ABIL].extrinsic == 0 {
                     "Popeye"
                 } else if self.flags.female {
                     "Olive Oyl"
@@ -1008,21 +1016,21 @@ impl Game {
                 self.pline("It turns out to be empty.");
             }
             self.observe_object(tin);
-            self.objs.get_mut(tin).known = true;
+            self.objects.get_mut(tin).known = true;
             self.use_up_tin(tin);
             return;
         }
         let mnum = mnum as i16;
-        let name = self.monsters[mnum as usize].names[2].expect("a name");
+        let name = self.monster_types[mnum as usize].names[2].expect("a name");
         let chicken = mnum == PM_COCKATRICE || mnum == PM_CHICKATRICE;
         let what = if chicken && (hallu || self.has_prop(STONE_RES)) {
             "chicken".to_owned()
         } else if hallu {
             let name = self.rndmonnam();
             plural(&name)
-        } else if crate::object_names::the_unique_pm(&self.monsters[mnum as usize]) {
+        } else if crate::object_names::the_unique_pm(&self.monster_types[mnum as usize]) {
             self.the(name)
-        } else if self.monsters[mnum as usize].type_is_pname() {
+        } else if self.monster_types[mnum as usize].type_is_pname() {
             name.to_owned()
         } else {
             plural(name)
@@ -1034,7 +1042,7 @@ impl Game {
             }
             if !hallu {
                 self.observe_object(tin);
-                self.objs.get_mut(tin).known = true;
+                self.objects.get_mut(tin).known = true;
             }
             self.use_up_tin(tin);
             return;
@@ -1044,12 +1052,12 @@ impl Game {
         self.you(&format!("consume {how} {name}."));
         self.eating_conducts(mnum);
         self.observe_object(tin);
-        self.objs.get_mut(tin).known = true;
+        self.objects.get_mut(tin).known = true;
         self.cprefx(mnum);
-        if self.context.tin.tin.is_some() {
+        if self.action_context.tin.tin.is_some() {
             self.cpostfx(mnum);
         }
-        if self.context.tin.tin.is_none() {
+        if self.action_context.tin.tin.is_none() {
             return;
         }
         let mut gone = false;
@@ -1059,7 +1067,9 @@ impl Game {
         } else {
             let mut nut = nut;
             if r == HOMEMADE_TIN {
-                nut = nut.min(i32::from(self.monsters[mnum as usize].corpse_nutrition));
+                nut = nut.min(i32::from(
+                    self.monster_types[mnum as usize].corpse_nutrition,
+                ));
             }
             self.use_up_tin(tin);
             gone = true;
@@ -1088,17 +1098,17 @@ impl Game {
     /// Goes on opening a tin, as an occupation: 1 if it is not open yet.
     /// C: eat.c:opentin()
     pub fn opentin(&mut self) -> i32 {
-        let tin = self.context.tin.tin.expect("a tin");
+        let tin = self.action_context.tin.tin.expect("a tin");
         if !self.carried(tin) && (!self.obj_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
-        let used = self.context.tin.usedtime;
-        self.context.tin.usedtime += 1;
+        let used = self.action_context.tin.usedtime;
+        self.action_context.tin.usedtime += 1;
         if used >= 50 {
             self.you("give up your attempt to open the tin.");
             return 0;
         }
-        if self.context.tin.usedtime < self.context.tin.reqtime {
+        if self.action_context.tin.usedtime < self.action_context.tin.reqtime {
             return 1;
         }
         self.consume_tin("You succeed in opening the tin.");
@@ -1108,16 +1118,16 @@ impl Game {
     /// Starts opening tin `obj`.
     /// C: eat.c:start_tin()
     fn start_tin(&mut self, obj: ObjectId) {
-        if self.monsters[self.hero.umonnum as usize].cantwield() {
+        if self.monster_types[self.hero.current_species as usize].cantwield() {
             self.you("cannot handle the tin properly to open it.");
             return;
         }
-        let opener = self.uworn.uwep.map(|w| {
-            let o = self.objs.get(w);
-            (w, o.otyp, o.blessed, o.cursed)
+        let opener = self.worn.uwep.map(|w| {
+            let o = self.objects.get(w);
+            (w, o.kind, o.blessed, o.cursed)
         });
         let mut mesg = None;
-        let tmp = if self.objs.get(obj).blessed {
+        let tmp = if self.objects.get(obj).blessed {
             let sure = matches!(opener, Some((_, TIN_OPENER, true, _)));
             let tmp = if sure { 0 } else { self.rng.rn2(2) };
             if tmp == 0 {
@@ -1160,7 +1170,7 @@ impl Game {
                         let what = self.fingers_or_gloves(false);
                         self.pline_the(&format!("tin slips from your {what}."));
                         let mut obj = obj;
-                        if self.objs.get(obj).quan > 1 {
+                        if self.objects.get(obj).quantity > 1 {
                             obj = self.splitobj(obj, 1);
                         }
                         if self.carried(obj) {
@@ -1175,13 +1185,13 @@ impl Game {
                 }
             }
         };
-        self.context.tin.tin = Some(obj);
-        self.context.tin.o_id = self.objs.get(obj).o_id;
+        self.action_context.tin.tin = Some(obj);
+        self.action_context.tin.o_id = self.objects.get(obj).id;
         if tmp == 0 {
             self.consume_tin(mesg.expect("opened at once"));
         } else {
-            self.context.tin.reqtime = tmp;
-            self.context.tin.usedtime = 0;
+            self.action_context.tin.reqtime = tmp;
+            self.action_context.tin.usedtime = 0;
             self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
         }
     }
@@ -1191,7 +1201,7 @@ impl Game {
     pub fn hear_again(&mut self) {
         if self.rng.rn2(2) == 0 {
             self.make_deaf(0, false);
-            self.disp.botl = true;
+            self.display_state.update_status = true;
         }
     }
 
@@ -1211,7 +1221,7 @@ impl Game {
             } else {
                 "rather light headed."
             });
-            let n = self.hero.uprops[CONFUSION].intrinsic + i64::from(self.rng.d(2, 4));
+            let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.d(2, 4));
             self.make_confused(n, false);
         } else if self.rng.rn2(4) == 0 && !self.blind() {
             self.pline("Everything suddenly goes dark.");
@@ -1232,11 +1242,11 @@ impl Game {
             };
             self.pline_the(&format!("world spins and {how}."));
             self.incr_itimeout(DEAF, i64::from(duration));
-            self.disp.botl = true;
+            self.display_state.update_status = true;
             self.nomul(-duration);
-            self.ml.multi_reason = Some("unconscious from rotten food".to_owned());
-            self.ml.nomovemsg = Some("You are conscious again.".to_owned());
-            self.ml.afternmv = Some(AfterMove::HearAgain);
+            self.loop_state.multi_reason = Some("unconscious from rotten food".to_owned());
+            self.loop_state.nomovemsg = Some("You are conscious again.".to_owned());
+            self.loop_state.afternmv = Some(AfterMove::HearAgain);
             return true;
         }
         false
@@ -1268,12 +1278,12 @@ impl Game {
             "rich food",
             "stone",
         ];
-        let o = self.objs.get(obj);
-        if o.oclass == FOOD_CLASS {
+        let o = self.objects.get(obj);
+        if o.class == FOOD_CLASS {
             return "food";
         }
-        let (otyp, gem, dknown) = (o.otyp, o.oclass == GEM_CLASS, o.dknown);
-        let material = self.objects.classes[otyp as usize].material;
+        let (otyp, gem, dknown) = (o.kind, o.class == GEM_CLASS, o.description_known);
+        let material = self.object_types.classes[otyp as usize].material;
         if gem && material == GLASS && dknown {
             self.makeknown(otyp);
         }
@@ -1284,9 +1294,9 @@ impl Game {
     /// C: mkobj.c:peek_at_iced_corpse_age()
     pub fn peek_at_iced_corpse_age(&self, obj: ObjectId) -> i64 {
         const ROT_ICE_ADJUSTMENT: i64 = 2;
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         let mut age = o.age;
-        if o.otyp == CORPSE && o.recharged != 0 {
+        if o.kind == CORPSE && o.recharge_count != 0 {
             age += (self.moves - o.age) * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
         }
         age
@@ -1296,9 +1306,9 @@ impl Game {
     /// is used up.
     /// C: eat.c:eatcorpse()
     fn eatcorpse(&mut self, obj: ObjectId) -> i32 {
-        let o = self.objs.get(obj);
-        let (mnum, glob, cursed, blessed) = (o.corpsenm, o.globby, o.cursed, o.blessed);
-        let pd = &self.monsters[mnum as usize];
+        let o = self.objects.get(obj);
+        let (mnum, glob, cursed, blessed) = (o.corpse_species, o.globby, o.cursed, o.blessed);
+        let pd = &self.monster_types[mnum as usize];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
         let (acidic, poisonous) = (pd.acidic(), pd.poisonous());
         let (fungus, weight) = (pd.symbol == S_FUNGUS, pd.corpse_weight);
@@ -1307,7 +1317,7 @@ impl Game {
         let slimeable = mnum == i32::from(PM_GREEN_SLIME);
         let nonrotting = nonrotting_corpse(self, mnum);
         if !vegan {
-            self.hero.uconduct.unvegan += 1;
+            self.hero.conduct.unvegan += 1;
         }
         if !vegetarian {
             self.violated_vegetarian();
@@ -1323,7 +1333,7 @@ impl Game {
             }
         }
         let sick_res = self.has_prop(SICK_RES);
-        let sick = self.hero.uprops[SICK].intrinsic;
+        let sick = self.hero.properties[SICK].intrinsic;
         let mut told = false;
         if !glob && !stoneable && !slimeable && rotted > 5 {
             let cannibal = self.maybe_cannibal(mnum as i16, false);
@@ -1379,13 +1389,17 @@ impl Game {
             let n = self.rng.rnd(8);
             self.losehp(n, if glob { "rotted glob" } else { "cadaver" });
         }
-        let weight = if glob { self.objs.get(obj).owt } else { weight };
-        self.context.victual.reqtime = 3 + (weight >> 6) as i32;
+        let weight = if glob {
+            self.objects.get(obj).weight
+        } else {
+            weight
+        };
+        self.action_context.victual.reqtime = 3 + (weight >> 6) as i32;
         let mut retcode = 0;
-        if !told && !nonrotting && (self.objs.get(obj).oeroded != 0 || self.rng.rn2(7) == 0) {
+        if !told && !nonrotting && (self.objects.get(obj).erosion != 0 || self.rng.rn2(7) == 0) {
             let mut obj = obj;
             if self.rottenfood(obj) {
-                self.objs.get_mut(obj).oeroded = 1;
+                self.objects.get_mut(obj).erosion = 1;
                 match self.touchfood(obj) {
                     Some(o) => obj = o,
                     None => return 1,
@@ -1423,10 +1437,10 @@ impl Game {
             (true, "fatty"),
             (true, "tough"),
         ];
-        let mnum = self.objs.get(obj).corpsenm as usize;
-        let you = &self.monsters[self.hero.umonnum as usize];
+        let mnum = self.objects.get(obj).corpse_species as usize;
+        let you = &self.monster_types[self.hero.current_species as usize];
         let (carn, herb) = (you.carnivorous(), you.herbivorous());
-        let pd = &self.monsters[mnum];
+        let pd = &self.monster_types[mnum];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
         let (pname, unique) = (pd.type_is_pname(), crate::object_names::the_unique_pm(pd));
         let yummy = if vegan { !carn && herb } else { carn && !herb };
@@ -1494,37 +1508,37 @@ impl Game {
     /// Starts eating `obj`.
     /// C: eat.c:start_eating()
     fn start_eating(&mut self, obj: ObjectId, already_partly_eaten: bool) {
-        let v = &mut self.context.victual;
+        let v = &mut self.action_context.victual;
         v.fullwarn = false;
         v.doreset = false;
         v.eating = true;
-        let o = self.objs.get(obj);
-        if o.otyp == CORPSE || o.globby {
-            let mnum = o.corpsenm as i16;
+        let o = self.objects.get(obj);
+        if o.kind == CORPSE || o.globby {
+            let mnum = o.corpse_species as i16;
             self.cprefx(mnum);
-            if self.context.victual.piece.is_none() || !self.context.victual.eating {
+            if self.action_context.victual.piece.is_none() || !self.action_context.victual.eating {
                 return;
             }
         }
-        let had_nomovemsg = self.ml.nomovemsg.is_some();
+        let had_nomovemsg = self.loop_state.nomovemsg.is_some();
         if self.bite() {
             // Choked and lived: finish what is nearly done.
-            self.context.victual.usedtime += 1;
-            if self.context.victual.usedtime >= self.context.victual.reqtime {
-                let save = self.ml.nomovemsg.clone();
+            self.action_context.victual.usedtime += 1;
+            if self.action_context.victual.usedtime >= self.action_context.victual.reqtime {
+                let save = self.loop_state.nomovemsg.clone();
                 if !had_nomovemsg {
-                    self.ml.nomovemsg = None;
+                    self.loop_state.nomovemsg = None;
                 }
                 self.done_eating(false);
                 if !had_nomovemsg {
-                    self.ml.nomovemsg = save;
+                    self.loop_state.nomovemsg = save;
                 }
             }
             return;
         }
-        self.context.victual.usedtime += 1;
-        if self.context.victual.usedtime >= self.context.victual.reqtime {
-            let message = self.context.victual.reqtime > 1 || already_partly_eaten;
+        self.action_context.victual.usedtime += 1;
+        if self.action_context.victual.usedtime >= self.action_context.victual.reqtime {
+            let message = self.action_context.victual.reqtime > 1 || already_partly_eaten;
             self.done_eating(message);
             return;
         }
@@ -1536,11 +1550,11 @@ impl Game {
     /// false to stop.
     /// C: eat.c:fprefx()
     fn fprefx(&mut self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        let (otyp, cursed, spe) = (o.otyp, o.cursed, o.spe);
-        let (age, mnum) = (o.age, o.corpsenm);
+        let o = self.objects.get(obj);
+        let (otyp, cursed, spe) = (o.kind, o.cursed, o.special);
+        let (age, mnum) = (o.age, o.corpse_species);
         let hallu = self.hallucination();
-        let race = self.urace.mnum;
+        let race = self.race.mnum;
         match otyp {
             EGG => {
                 assert!(
@@ -1557,13 +1571,13 @@ impl Game {
                 }
             }
             FOOD_RATION => {
-                if self.hero.uhunger <= 200 {
+                if self.hero.nutrition <= 200 {
                     self.pline(if hallu {
                         "Oh wow, like, superior, man!"
                     } else {
                         "This food really hits the spot!"
                     });
-                } else if self.hero.uhunger < 700 {
+                } else if self.hero.nutrition < 700 {
                     self.pline("This satiates your stomach!");
                 }
             }
@@ -1579,7 +1593,7 @@ impl Game {
                     self.more_experienced(1, 0);
                     self.newexplevel();
                     if self.rng.rn2(2) != 0 && !self.cannibal_allowed() {
-                        let n = self.rng.rn1(self.context.victual.reqtime, 14);
+                        let n = self.rng.rn1(self.action_context.victual.reqtime, 14);
                         self.make_vomiting(i64::from(n), false);
                     }
                 }
@@ -1590,7 +1604,7 @@ impl Game {
                 self.food_feedback(obj);
             }
             // C: garlic scares monsters near (Phase 8).
-            SLIME_MOLD if !cursed && i32::from(spe) == self.context.current_fruit => {
+            SLIME_MOLD if !cursed && i32::from(spe) == self.action_context.current_fruit => {
                 let name = self.singular(obj, Game::xname);
                 let how = if hallu { "primo" } else { "yummy" };
                 self.pline(&format!("My, this is a {how} {name}!"));
@@ -1622,11 +1636,11 @@ impl Game {
 
     /// How food `obj` tastes.
     fn food_feedback(&mut self, obj: ObjectId) {
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         let hallu = self.hallucination();
         let how = if o.cursed {
             if hallu { "grody!" } else { "terrible!" }
-        } else if matches!(o.otyp, CRAM_RATION | K_RATION | C_RATION) {
+        } else if matches!(o.kind, CRAM_RATION | K_RATION | C_RATION) {
             "bland."
         } else if hallu {
             "gnarly!"
@@ -1640,35 +1654,38 @@ impl Game {
     /// What food `obj`, not a corpse, does when it is all eaten.
     /// C: eat.c:fpostfx()
     fn fpostfx(&mut self, obj: ObjectId) {
-        let o = self.objs.get(obj);
-        let (otyp, cursed, mnum) = (o.otyp, o.cursed, o.corpsenm);
+        let o = self.objects.get(obj);
+        let (otyp, cursed, mnum) = (o.kind, o.cursed, o.corpse_species);
         match otyp {
             SPRIG_OF_WOLFSBANE => {
-                assert!(self.hero.ulycn < 0, "lycanthropy is Phase 9.3");
+                assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3");
             }
             CARROT => {
-                let n = i64::from(self.hero.ucreamed);
+                let n = i64::from(self.hero.creamed);
                 self.make_blinded(n, true);
             }
             FORTUNE_COOKIE => {
                 let truth = self.bcsign(obj);
                 self.read_cookie(truth);
                 if !self.blind() {
-                    self.hero.uconduct.literate += 1;
+                    self.hero.conduct.literate += 1;
                 }
             }
             LUMP_OF_ROYAL_JELLY => {
                 self.gainstr(Some(obj), 1, true);
                 let n = self.rng.rnd(20);
-                self.hero.uhp += if cursed { -n } else { n };
-                self.disp.botl = true;
-                if self.hero.uhp > self.hero.uhpmax {
+                self.hero.hit_points += if cursed { -n } else { n };
+                self.display_state.update_status = true;
+                if self.hero.hit_points > self.hero.max_hit_points {
                     if self.rng.rn2(17) == 0 {
-                        self.setuhpmax(self.hero.uhpmax + 1);
+                        self.setuhpmax(self.hero.max_hit_points + 1);
                     }
-                    self.hero.uhp = self.hero.uhpmax;
+                    self.hero.hit_points = self.hero.max_hit_points;
                 } else {
-                    assert!(self.hero.uhp > 0, "dying of royal jelly is Phase 10.6");
+                    assert!(
+                        self.hero.hit_points > 0,
+                        "dying of royal jelly is Phase 10.6"
+                    );
                 }
                 if !cursed {
                     self.heal_legs(0);
@@ -1677,16 +1694,16 @@ impl Game {
             EGG => {
                 assert!(
                     mnum < 0
-                        || !self.monsters[mnum as usize].flesh_petrifies()
+                        || !self.monster_types[mnum as usize].flesh_petrifies()
                         || self.has_prop(STONE_RES),
                     "turning to stone is Phase 10.6"
                 );
             }
             EUCALYPTUS_LEAF => {
-                if self.hero.uprops[SICK].intrinsic != 0 && !cursed {
+                if self.hero.properties[SICK].intrinsic != 0 && !cursed {
                     self.make_sick(0, None, true, SICK_ALL);
                 }
-                if self.hero.uprops[VOMITING].intrinsic != 0 && !cursed {
+                if self.hero.properties[VOMITING].intrinsic != 0 && !cursed {
                     self.make_vomiting(0, true);
                 }
             }
@@ -1695,7 +1712,7 @@ impl Game {
                     self.you("fall asleep.");
                 } else {
                     assert!(
-                        !(self.urace.mnum == PM_DWARF && self.hallucination()),
+                        !(self.race.mnum == PM_DWARF && self.hallucination()),
                         "verbalize() is Phase 8"
                     );
                     self.you_hear("sinister laughter as you fall asleep...");
@@ -1711,7 +1728,7 @@ impl Game {
     /// C: rumors.c:outrumor()
     pub(crate) fn read_cookie(&mut self, truth: i32) {
         const FORTUNE: &str = "This cookie has a scrap of paper inside.";
-        if self.hero.uhs == FAINTED {
+        if self.hero.hunger_state == FAINTED {
             return;
         }
         self.pline(FORTUNE);
@@ -1732,9 +1749,9 @@ impl Game {
     pub fn fall_asleep(&mut self, how_long: i32, wakeup_msg: bool) {
         self.stop_occupation();
         self.nomul(how_long);
-        self.ml.multi_reason = Some("sleeping".to_owned());
-        self.hero.usleep = self.moves;
-        self.ml.nomovemsg = Some(
+        self.loop_state.multi_reason = Some("sleeping".to_owned());
+        self.hero.fell_asleep_at = self.moves;
+        self.loop_state.nomovemsg = Some(
             if wakeup_msg {
                 "You wake up."
             } else {
@@ -1747,13 +1764,13 @@ impl Game {
     /// Heals the hero's wounded legs.
     /// C: do.c:heal_legs()
     pub fn heal_legs(&mut self, how: i32) {
-        let legs = self.hero.uprops[WOUNDED_LEGS];
+        let legs = self.hero.properties[WOUNDED_LEGS];
         if legs.intrinsic == 0 && legs.extrinsic == 0 {
             return;
         }
-        self.disp.botl = true;
-        if self.hero.atemp.a[A_DEX] < 0 {
-            self.hero.atemp.a[A_DEX] += 1;
+        self.display_state.update_status = true;
+        if self.hero.attribute_temporary.a[A_DEX] < 0 {
+            self.hero.attribute_temporary.a[A_DEX] += 1;
         }
         if how != 2 {
             let both = W_RINGL | W_RINGR;
@@ -1763,8 +1780,8 @@ impl Game {
                 "leg feels better."
             });
         }
-        self.hero.uprops[WOUNDED_LEGS].intrinsic = 0;
-        self.hero.uprops[WOUNDED_LEGS].extrinsic = 0;
+        self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
+        self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
         if how == 0 {
             self.encumber_msg();
         }
@@ -1774,14 +1791,14 @@ impl Game {
     /// C: attrib.c:setuhpmax()
     pub fn setuhpmax(&mut self, newmax: i32) {
         assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
-        if newmax != self.hero.uhpmax {
-            self.hero.uhpmax = newmax;
-            self.hero.uhppeak = self.hero.uhppeak.max(newmax);
-            self.disp.botl = true;
+        if newmax != self.hero.max_hit_points {
+            self.hero.max_hit_points = newmax;
+            self.hero.peak_hit_points = self.hero.peak_hit_points.max(newmax);
+            self.display_state.update_status = true;
         }
-        if self.hero.uhp > self.hero.uhpmax {
-            self.hero.uhp = self.hero.uhpmax;
-            self.disp.botl = true;
+        if self.hero.hit_points > self.hero.max_hit_points {
+            self.hero.hit_points = self.hero.max_hit_points;
+            self.display_state.update_status = true;
         }
     }
 
@@ -1789,7 +1806,7 @@ impl Game {
     /// to cursed `obj`.
     /// C: attrib.c:gainstr()
     pub fn gainstr(&mut self, obj: Option<ObjectId>, incr: i32, givemsg: bool) {
-        let str = i32::from(self.hero.acurr.a[A_STR]);
+        let str = i32::from(self.hero.attributes.a[A_STR]);
         let mut num = incr;
         if num == 0 {
             // C STR18(85)
@@ -1805,7 +1822,7 @@ impl Game {
                 1
             };
         }
-        if obj.is_some_and(|o| self.objs.get(o).cursed) {
+        if obj.is_some_and(|o| self.objects.get(o).cursed) {
             num = -num;
         }
         self.adjattrib(A_STR, num, if givemsg { -1 } else { 1 });
@@ -1817,8 +1834,8 @@ impl Game {
     pub fn losestr(&mut self, num: i32, killer: &str) {
         let mut num = num;
         let min = self.attrmin(A_STR);
-        let uhpmin = self.hero.ulevel.max(1);
-        let mut str = i32::from(self.hero.acurr.a[A_STR]) - num;
+        let uhpmin = self.hero.experience_level.max(1);
+        let mut str = i32::from(self.hero.attributes.a[A_STR]) - num;
         let mut dmg = 0;
         while str < min {
             str += 1;
@@ -1827,10 +1844,10 @@ impl Game {
         }
         if dmg != 0 {
             self.losehp(dmg, killer);
-            if self.hero.uhpmax > uhpmin {
-                self.setuhpmax((self.hero.uhpmax - dmg).max(uhpmin));
+            if self.hero.max_hit_points > uhpmin {
+                self.setuhpmax((self.hero.max_hit_points - dmg).max(uhpmin));
             }
-            self.disp.botl = true;
+            self.display_state.update_status = true;
         }
         if num > 0 {
             self.adjattrib(A_STR, -num, 1);
@@ -1875,14 +1892,14 @@ impl Game {
     /// finds wanting: `Some` if it does, whether to eat it anyway.
     /// C: eat.c:edibility_prompts()
     fn edibility_prompts(&mut self, obj: ObjectId) -> Option<bool> {
-        let o = self.objs.get(obj);
-        let (otyp, mnum, quan) = (o.otyp, o.corpsenm, o.quan);
-        let (cursed, blessed, orotten) = (o.cursed, o.blessed, o.oeroded != 0);
-        let material = self.objects.classes[otyp as usize].material;
+        let o = self.objects.get(obj);
+        let (otyp, mnum, quan) = (o.kind, o.corpse_species, o.quantity);
+        let (cursed, blessed, orotten) = (o.cursed, o.blessed, o.erosion != 0);
+        let material = self.object_types.classes[otyp as usize].material;
         let smell = self.tobjnam(obj, Some("smell"));
         let it = if quan == 1 { "it" } else { "they" };
         let cadaver = otyp == CORPSE;
-        let pd = (mnum >= 0).then(|| &self.monsters[mnum as usize]);
+        let pd = (mnum >= 0).then(|| &self.monster_types[mnum as usize]);
         let is = |f: fn(&crate::tables::MonsterType) -> bool| pd.is_some_and(f);
         let mut dangerous = false;
         let mut rotted = 0;
@@ -1901,7 +1918,7 @@ impl Game {
             }
         }
         let sick_res = self.has_prop(SICK_RES);
-        let conduct = &self.hero.uconduct;
+        let conduct = &self.hero.conduct;
         let animal = matches!(material, LEATHER | BONE | DRAGON_HIDE);
         let what = if cadaver && rotted > 5 && !sick_res {
             format!("like {it} could be tainted!")
@@ -1918,7 +1935,7 @@ impl Game {
         } else if cadaver
             && !is(|p| p.vegetarian())
             && conduct.unvegetarian == 0
-            && self.urole.mnum == PM_MONK
+            && self.role.mnum == PM_MONK
         {
             "unhealthy.".to_owned()
         } else if cadaver && is(|p| p.acidic()) && !self.has_prop(ACID_RES) {
@@ -1940,7 +1957,7 @@ impl Game {
     /// The `e` command.
     /// C: eat.c:doeat()
     pub fn doeat(&mut self) -> i32 {
-        if self.hero.uprops[STRANGLED].intrinsic != 0 {
+        if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.pline("If you can't breathe air, how can you consume solids?");
             return ECMD_OK;
         }
@@ -1950,11 +1967,11 @@ impl Game {
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        if self.hero.uedibility
+        if self.hero.senses_edibility
             && let Some(eat) = self.edibility_prompts(obj)
         {
             self.your("nose stops tingling and your sense of smell returns to normal.");
-            self.hero.uedibility = false;
+            self.hero.senses_edibility = false;
             if !eat {
                 return ECMD_OK;
             }
@@ -1963,23 +1980,24 @@ impl Game {
             self.you("cannot eat that!");
             return ECMD_OK;
         }
-        if self.objs.get(obj).owornmask & (W_ARMOR | W_TOOL | W_AMUL | W_SADDLE) != 0 {
+        if self.objects.get(obj).worn_mask & (W_ARMOR | W_TOOL | W_AMUL | W_SADDLE) != 0 {
             self.you_cant("eat something you're wearing.");
             return ECMD_OK;
         }
         // Only food, for a hero in their own form: C's doeat_nonfood()
         // and eatspecial() are for polymorphed ones (Phase 9.3).
-        if self.context.victual.piece == Some(obj) {
-            let one_bite_left = self.context.victual.usedtime + 1 >= self.context.victual.reqtime;
-            if self.hero.uhs != SATIATED {
-                self.context.victual.canchoke = false;
+        if self.action_context.victual.piece == Some(obj) {
+            let one_bite_left =
+                self.action_context.victual.usedtime + 1 >= self.action_context.victual.reqtime;
+            if self.hero.hunger_state != SATIATED {
+                self.action_context.victual.canchoke = false;
             }
-            self.context.victual.o_id = 0;
+            self.action_context.victual.o_id = 0;
             let obj = self.touchfood(obj);
             match obj {
                 Some(o) => {
-                    self.context.victual.piece = Some(o);
-                    self.context.victual.o_id = self.objs.get(o).o_id;
+                    self.action_context.victual.piece = Some(o);
+                    self.action_context.victual.o_id = self.objects.get(o).id;
                 }
                 None => self.do_reset_eat(),
             }
@@ -1994,22 +2012,22 @@ impl Game {
             }
             return ECMD_TIME;
         }
-        if self.objs.get(obj).otyp == TIN {
+        if self.objects.get(obj).kind == TIN {
             self.start_tin(obj);
             return ECMD_TIME;
         }
-        self.hero.uconduct.food += 1;
-        let already_partly_eaten = self.objs.get(obj).oeaten != 0;
+        self.hero.conduct.food += 1;
+        let already_partly_eaten = self.objects.get(obj).nutrition_left != 0;
         let Some(obj) = self.touchfood(obj) else {
             self.do_reset_eat();
             return ECMD_TIME;
         };
-        self.context.victual.piece = Some(obj);
-        self.context.victual.o_id = self.objs.get(obj).o_id;
-        self.context.victual.usedtime = 0;
-        let o = self.objs.get(obj);
+        self.action_context.victual.piece = Some(obj);
+        self.action_context.victual.o_id = self.objects.get(obj).id;
+        self.action_context.victual.usedtime = 0;
+        let o = self.objects.get(obj);
         let mut dont_start = false;
-        if o.otyp == CORPSE || o.globby {
+        if o.kind == CORPSE || o.globby {
             match self.eatcorpse(obj) {
                 2 => {
                     self.clear_victual();
@@ -2022,10 +2040,10 @@ impl Game {
             self.do_reset_eat();
             return ECMD_TIME;
         }
-        let obj = self.context.victual.piece.unwrap_or(obj);
+        let obj = self.action_context.victual.piece.unwrap_or(obj);
         let basenutrit = self.obj_nutrition(obj) as i32;
-        let oeaten = self.objs.get(obj).oeaten as i32;
-        let v = &mut self.context.victual;
+        let oeaten = self.objects.get(obj).nutrition_left as i32;
+        let v = &mut self.action_context.victual;
         v.reqtime = if basenutrit == 0 {
             0
         } else {
@@ -2038,9 +2056,9 @@ impl Game {
         } else {
             v.reqtime % oeaten
         };
-        v.canchoke = self.hero.uhs == SATIATED;
+        v.canchoke = self.hero.hunger_state == SATIATED;
         if dont_start {
-            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
         } else {
             self.start_eating(obj, already_partly_eaten);
         }
@@ -2055,12 +2073,12 @@ impl Game {
         already_partly_eaten: bool,
         dont_start: &mut bool,
     ) -> bool {
-        let o = self.objs.get(obj);
-        let (otyp, cursed, blessed) = (o.otyp, o.cursed, o.blessed);
-        let (age, orotten) = (o.age, o.oeroded != 0);
-        let ocl = self.objects.classes[otyp as usize];
+        let o = self.objects.get(obj);
+        let (otyp, cursed, blessed) = (o.kind, o.cursed, o.blessed);
+        let (age, orotten) = (o.age, o.erosion != 0);
+        let ocl = self.object_types.classes[otyp as usize];
         if ocl.material == FLESH {
-            self.hero.uconduct.unvegan += 1;
+            self.hero.conduct.unvegan += 1;
             if otyp != EGG {
                 self.violated_vegetarian();
             }
@@ -2068,9 +2086,9 @@ impl Game {
             otyp,
             PANCAKE | FORTUNE_COOKIE | CREAM_PIE | CANDY_BAR | LUMP_OF_ROYAL_JELLY
         ) {
-            self.hero.uconduct.unvegan += 1;
+            self.hero.conduct.unvegan += 1;
         }
-        self.context.victual.reqtime = i32::from(ocl.delay);
+        self.action_context.victual.reqtime = i32::from(ocl.delay);
         // C nonrotting_food()
         let keeps = otyp == LEMBAS_WAFER || otyp == CRAM_RATION;
         if otyp != FORTUNE_COOKIE
@@ -2080,14 +2098,14 @@ impl Game {
                     && (orotten || self.rng.rn2(7) == 0)))
         {
             if self.rottenfood(obj) {
-                self.objs.get_mut(obj).oeroded = 1;
+                self.objects.get_mut(obj).erosion = 1;
                 *dont_start = true;
             }
             self.consume_oeaten(obj, 1);
         } else if !already_partly_eaten {
             return self.fprefx(obj);
         } else {
-            let verb = if self.context.victual.reqtime == 1 {
+            let verb = if self.action_context.victual.reqtime == 1 {
                 "eat"
             } else {
                 "begin eating"
@@ -2106,9 +2124,9 @@ impl Game {
             return ECMD_OK;
         }
         let mut res = ECMD_OK;
-        if self.uworn.uwep != Some(obj) {
-            let o = self.objs.get(obj);
-            if o.cursed && o.bknown {
+        if self.worn.uwep != Some(obj) {
+            let o = self.objects.get(obj);
+            if o.cursed && o.buc_known {
                 let name = self
                     .fit_name(
                         obj,
@@ -2138,8 +2156,8 @@ impl Game {
     /// Takes one bite: whether the hero choked on it.
     /// C: eat.c:bite()
     fn bite(&mut self) -> bool {
-        let v = &self.context.victual;
-        if v.canchoke && self.hero.uhunger >= 2000 {
+        let v = &self.action_context.victual;
+        if v.canchoke && self.hero.nutrition >= 2000 {
             let piece = v.piece;
             self.choke(piece);
             return true;
@@ -2150,7 +2168,7 @@ impl Game {
         }
         let (nmod, usedtime) = (v.nmod, v.usedtime);
         let piece = v.piece.expect("a meal");
-        self.ml.force_save_hs = true;
+        self.loop_state.force_save_hs = true;
         if nmod < 0 {
             let nut = self.adj_victual_nutrition();
             self.lesshungry(nut);
@@ -2159,7 +2177,7 @@ impl Game {
             self.lesshungry(1);
             self.consume_oeaten(piece, -1);
         }
-        self.ml.force_save_hs = false;
+        self.loop_state.force_save_hs = false;
         self.recalc_wt();
         false
     }
@@ -2167,13 +2185,13 @@ impl Game {
     /// The hero gets hungrier by `num`.
     /// C: eat.c:morehungry()
     pub fn morehungry(&mut self, num: i32) {
-        self.hero.uhunger -= num;
+        self.hero.nutrition -= num;
         self.newuhs(true);
     }
 
     /// The hero is eating (C's `go.occupation == eatfood`).
     fn eating_now(&self) -> bool {
-        self.ml
+        self.loop_state
             .occupation
             .as_ref()
             .is_some_and(|o| o.func == OccupationAction::Eat)
@@ -2182,38 +2200,38 @@ impl Game {
     /// The hero gets `num` nutrition, and might choke.
     /// C: eat.c:lesshungry()
     pub fn lesshungry(&mut self, num: i32) {
-        let iseating = self.eating_now() || self.ml.force_save_hs;
-        self.hero.uhunger += num;
-        if self.hero.uhunger >= 2000 {
+        let iseating = self.eating_now() || self.loop_state.force_save_hs;
+        self.hero.nutrition += num;
+        if self.hero.nutrition >= 2000 {
             if iseating {
-                if self.context.victual.canchoke {
-                    let piece = self.context.victual.piece;
+                if self.action_context.victual.canchoke {
+                    let piece = self.action_context.victual.piece;
                     self.choke(piece);
                     self.reset_eat();
                 }
             } else {
                 let opening = self
-                    .ml
+                    .loop_state
                     .occupation
                     .as_ref()
                     .is_some_and(|o| o.func == OccupationAction::OpenTin);
-                let food = self.context.tin.tin.filter(|_| opening);
+                let food = self.action_context.tin.tin.filter(|_| opening);
                 self.choke(food);
             }
-        } else if self.hero.uhunger >= 1500 && !self.hunger() {
-            let v = &self.context.victual;
+        } else if self.hero.nutrition >= 1500 && !self.hunger() {
+            let v = &self.action_context.victual;
             if !v.eating || !v.fullwarn {
                 let eating = v.eating;
                 let ask = v.canchoke && v.reqtime - v.usedtime > 1;
                 self.pline("You're having a hard time getting all of it down.");
-                self.ml.nomovemsg = Some("You're finally finished.".to_owned());
+                self.loop_state.nomovemsg = Some("You're finally finished.".to_owned());
                 if !eating {
-                    self.multi = -2;
+                    self.multi_turn = -2;
                 } else {
-                    self.context.victual.fullwarn = true;
+                    self.action_context.victual.fullwarn = true;
                     if ask && !self.paranoid_query("Continue eating?") {
                         self.reset_eat();
-                        self.ml.nomovemsg = None;
+                        self.loop_state.nomovemsg = None;
                     }
                 }
             }
@@ -2225,11 +2243,11 @@ impl Game {
     /// C: eat.c:unfaint()
     pub fn unfaint(&mut self) {
         self.hear_again();
-        if self.hero.uhs > FAINTING {
-            self.hero.uhs = FAINTING;
+        if self.hero.hunger_state > FAINTING {
+            self.hero.hunger_state = FAINTING;
         }
         self.stop_occupation();
-        self.disp.botl = true;
+        self.display_state.update_status = true;
     }
 
     /// What to `verb` ("eat" or "tin"), from the floor or the inventory.
@@ -2237,24 +2255,24 @@ impl Game {
     /// C: eat.c:floorfood()
     pub fn floorfood(&mut self, verb: &str) -> Option<ObjectId> {
         let tin = verb == "tin";
-        self.ml.getobj_else = false;
-        if !self.iflags.menu_requested && self.can_reach_floor(true) {
+        self.loop_state.getobj_else = false;
+        if !self.instance_flags.menu_requested && self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             for obj in self
-                .objs
+                .objects
                 .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
             {
                 let ok = if tin {
                     tinnable(self, obj)
                 } else {
-                    self.objs.get(obj).oclass != COIN_CLASS && self.is_edible(obj)
+                    self.objects.get(obj).class != COIN_CLASS && self.is_edible(obj)
                 };
                 if !ok {
                     continue;
                 }
-                let one = self.objs.get(obj).quan == 1;
+                let one = self.objects.get(obj).quantity == 1;
                 assert!(
-                    !(self.blind() && self.objs.get(obj).otyp == CORPSE),
+                    !(self.blind() && self.objects.get(obj).kind == CORPSE),
                     "feeling for a cockatrice corpse is Phase 10.6"
                 );
                 let are = self.otense(obj, "are");
@@ -2267,13 +2285,13 @@ impl Game {
                 match self.yn_function(&query, "ynq", b'n', true) {
                     b'y' => return Some(obj),
                     b'q' => return None,
-                    _ => self.ml.getobj_else = true,
+                    _ => self.loop_state.getobj_else = true,
                 }
             }
         }
         let ok = if tin { tin_ok } else { eat_ok };
         let chosen = self.getobj(verb, ok, false, false);
-        self.ml.getobj_else = false;
+        self.loop_state.getobj_else = false;
         match chosen {
             Some(Chosen::Object(obj)) if tin && !tinnable(self, obj) => {
                 self.you_cant("tin that!");
@@ -2287,13 +2305,15 @@ impl Game {
     /// The hero vomits.
     /// C: eat.c:vomit()
     pub fn vomit(&mut self) {
-        if self.monsters[self.hero.umonnum as usize].cantvomit() {
+        if self.monster_types[self.hero.current_species as usize].cantvomit() {
             self.your("jaw gapes convulsively.");
         } else {
-            if self.hero.uprops[SICK].intrinsic != 0 && self.hero.usick_type & SICK_VOMITABLE != 0 {
+            if self.hero.properties[SICK].intrinsic != 0
+                && self.hero.sickness_type & SICK_VOMITABLE != 0
+            {
                 self.make_sick(0, None, true, SICK_VOMITABLE);
             }
-            if self.hero.uhs >= FAINTING {
+            if self.hero.hunger_state >= FAINTING {
                 self.your("stomach heaves convulsively!");
             } else {
                 let altar = self
@@ -2303,10 +2323,10 @@ impl Game {
                 assert!(!altar, "altar_wrath() is Phase 9.4");
             }
         }
-        if self.multi >= -2 {
+        if self.multi_turn >= -2 {
             self.nomul(-2);
-            self.ml.multi_reason = Some("vomiting".to_owned());
-            self.ml.nomovemsg = Some("You can move again.".to_owned());
+            self.loop_state.multi_reason = Some("vomiting".to_owned());
+            self.loop_state.nomovemsg = Some("You can move again.".to_owned());
         }
     }
 
@@ -2318,16 +2338,16 @@ impl Game {
             self.obj_nutrition(obj) != 0,
             "oeaten: attempting to set 0 nutrition food partially eaten"
         );
-        let o = self.objs.get_mut(obj);
+        let o = self.objects.get_mut(obj);
         if amt > 0 {
-            o.oeaten >>= amt;
+            o.nutrition_left >>= amt;
         } else {
-            o.oeaten = o.oeaten.saturating_sub(amt.unsigned_abs());
+            o.nutrition_left = o.nutrition_left.saturating_sub(amt.unsigned_abs());
         }
-        if o.oeaten == 0 {
-            o.oeaten = 1;
-            if self.context.victual.piece == Some(obj) {
-                self.context.victual.reqtime = self.context.victual.usedtime;
+        if o.nutrition_left == 0 {
+            o.nutrition_left = 1;
+            if self.action_context.victual.piece == Some(obj) {
+                self.action_context.victual.reqtime = self.action_context.victual.usedtime;
             }
         }
     }

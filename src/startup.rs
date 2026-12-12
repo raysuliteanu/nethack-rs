@@ -117,16 +117,16 @@ impl StartupOptions {
         // C's initoptions_finish() adds the player's fruit, "slime mold"
         // until the port reads the fruit option, which becomes the current
         // fruit. Its check against food names does nothing then (UB-015).
-        game.ffruit = vec![crate::object_names::Fruit {
+        game.fruits = vec![crate::object_names::Fruit {
             fname: b"slime mold".to_vec(),
             fid: 1,
         }];
-        game.context.current_fruit = 1;
+        game.action_context.current_fruit = 1;
         // Then it renames the slime mold, so that wishing for "fruit" gives
         // the player's fruit.
-        game.objects.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
-        game.plname.clone_from(&self.plname);
-        game.ubirthday = self.birthday;
+        game.object_types.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
+        game.player_name.clone_from(&self.plname);
+        game.birthday = self.birthday;
         game.now = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".
         let role = str2role(&self.role);
@@ -152,7 +152,7 @@ impl StartupOptions {
                 game.preferred_pet = b'n';
             }
         }
-        game.iflags.debug_mongen = self.no_monsters;
+        game.instance_flags.debug_mongen = self.no_monsters;
         game
     }
 }
@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(game.flags.initalign, ROLE_NONE);
 
         let game = StartupOptions::default().game();
-        assert_eq!(game.plname, "Oracle");
+        assert_eq!(game.player_name, "Oracle");
         assert_eq!(game.flags.initrace, str2race("human"));
         assert_eq!((game.flags.initgend, game.flags.female), (0, false));
         assert_eq!(game.flags.initalign, str2align("lawful"));

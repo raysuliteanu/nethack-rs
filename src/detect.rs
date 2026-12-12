@@ -78,14 +78,14 @@ const HALU_TRAPNAMES: [&str; 62] = [
 impl Game {
     /// C `Luck`: luck with a luckstone's bonus.
     pub fn luck(&self) -> i32 {
-        i32::from(self.hero.uluck) + i32::from(self.hero.moreluck)
+        i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
     }
 
     /// Searches the spots next to the hero; `aflag` is true for the
     /// automatic search of a hero with the searching intrinsic.
     /// C: detect.c:dosearch0()
     pub fn dosearch0(&mut self, aflag: bool) -> i32 {
-        if self.hero.uswallow {
+        if self.hero.swallowed {
             if !aflag {
                 self.norep("What are you looking for?  The exit?");
             }
@@ -93,16 +93,16 @@ impl Game {
         }
         assert!(
             !self
-                .uworn
+                .worn
                 .uwep
-                .is_some_and(|w| self.objs.get(w).oartifact != 0),
+                .is_some_and(|w| self.objects.get(w).artifact != 0),
             "an artifact's search bonus (spec_ability()) is Phase 9.3"
         );
         let mut fund = 0;
         if self
-            .uworn
+            .worn
             .ublindf
-            .is_some_and(|b| self.objs.get(b).otyp == LENSES)
+            .is_some_and(|b| self.objects.get(b).kind == LENSES)
             && !self.blind()
         {
             // Lenses help searching.
@@ -179,14 +179,14 @@ impl Game {
     /// The `s` command.
     /// C: detect.c:dosearch()
     pub fn dosearch(&mut self) -> i32 {
-        let mut flag = self.ml.already_found_flag;
+        let mut flag = self.loop_state.already_found_flag;
         let prevented = self.cmd_safety_prevention(
             "Searching",
             "another search",
             "You already found a monster.",
             &mut flag,
         );
-        self.ml.already_found_flag = flag;
+        self.loop_state.already_found_flag = flag;
         if prevented {
             return ECMD_OK;
         }
@@ -254,13 +254,13 @@ impl Game {
             if i == total {
                 // Like "tourist trap".
                 let role = if self.rng.rn2(3) != 0 {
-                    let name = &self.urole.name;
+                    let name = &self.role.name;
                     name.female
                         .filter(|_| self.flags.female)
                         .or(name.male)
                         .expect("a role name")
                 } else {
-                    self.rank_of(self.hero.ulevel, self.flags.female)
+                    self.rank_of(self.hero.experience_level, self.flags.female)
                 };
                 return format!("{role} trap").to_lowercase();
             }
@@ -290,12 +290,14 @@ impl Game {
         act: &str,
         flagcounter: &mut i32,
     ) -> bool {
-        if self.flags.safe_wait && !self.iflags.menu_requested && self.multi == 0 {
+        if self.flags.safe_wait && !self.instance_flags.menu_requested && self.multi_turn == 0 {
             let mut buf = String::new();
             let first = *flagcounter == 0;
             *flagcounter += 1;
-            if self.iflags.cmdassist || first {
-                let key = self.cmd.cmd_from_func(crate::command::func_of("reqmenu"));
+            if self.instance_flags.cmdassist || first {
+                let key = self
+                    .key_bindings
+                    .cmd_from_func(crate::command::func_of("reqmenu"));
                 buf = format!(
                     "  Use '{}' prefix to force {cmddesc}.",
                     crate::command::visctrl(key)
@@ -317,7 +319,7 @@ impl Game {
 
     /// C: do.c:danger_uprops()
     fn danger_uprops(&self) -> bool {
-        let p = &self.hero.uprops;
+        let p = &self.hero.properties;
         p[STONED].intrinsic != 0
             || p[SLIMED].intrinsic != 0
             || p[STRANGLED].intrinsic != 0
@@ -327,14 +329,14 @@ impl Game {
     /// The `.` command: rest a move.
     /// C: do.c:donull()
     pub fn donull(&mut self) -> i32 {
-        let mut flag = self.ml.did_nothing_flag;
+        let mut flag = self.loop_state.did_nothing_flag;
         let prevented = self.cmd_safety_prevention(
             "Waiting",
             "a no-op (to rest)",
             "Are you waiting to get hit?",
             &mut flag,
         );
-        self.ml.did_nothing_flag = flag;
+        self.loop_state.did_nothing_flag = flag;
         if prevented {
             return ECMD_OK;
         }

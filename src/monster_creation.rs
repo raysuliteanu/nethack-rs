@@ -136,11 +136,11 @@ impl Game {
     /// Whether monster type `mndx` is too rare for random generation here.
     /// C: makemon.c:uncommon()
     fn uncommon(&self, mndx: usize) -> bool {
-        let m = &self.monsters[mndx];
+        let m = &self.monster_types[mndx];
         if m.geno & (G_NOGEN | G_UNIQ) != 0 {
             return true;
         }
-        if u16::from(self.mvitals[mndx].mvflags) & G_GONE != 0 {
+        if u16::from(self.monster_vitals[mndx].flags) & G_GONE != 0 {
             return true;
         }
         if self.inhell() {
@@ -210,7 +210,7 @@ impl Game {
         }
         let zlevel = self.level_difficulty();
         let minmlev = monmin_difficulty(zlevel) + minadj;
-        let maxmlev = monmax_difficulty(zlevel, self.hero.ulevel) + maxadj;
+        let maxmlev = monmax_difficulty(zlevel, self.hero.experience_level) + maxadj;
         let upper = self.topology.is_named(uz, "rogue");
         let elemlevel = self.topology.in_endgame(uz) && !self.topology.is_named(uz, "astral");
         let inhell = self.inhell();
@@ -218,7 +218,7 @@ impl Game {
         let mut totalweight = 0;
         let mut selected = None;
         for mndx in LOW_PM as usize..SPECIAL_PM as usize {
-            let ptr = self.monsters[mndx];
+            let ptr = self.monster_types[mndx];
             if ptr.montooweak(minmlev) || ptr.montoostrong(maxmlev) {
                 continue;
             }
@@ -278,7 +278,7 @@ impl Game {
         let zero_freq_for_entire_class = mongen.mclass_maxf[class as usize] == 0;
         let special = SPECIAL_PM as usize;
         let mut first = LOW_PM as usize;
-        while first < special && self.monsters[monsi(first)].symbol != class {
+        while first < special && self.monster_types[monsi(first)].symbol != class {
             first += 1;
         }
         if first == special {
@@ -294,10 +294,10 @@ impl Game {
         let mut nums = vec![0i32; special + 1];
         let mut num = 0;
         let mut last = first;
-        while last < special && self.monsters[monsi(last)].symbol == class {
+        while last < special && self.monster_types[monsi(last)].symbol == class {
             let m = monsi(last);
             if atyp != crate::artifact::A_NONE
-                && sgn(i32::from(self.monsters[m].alignment)) != sgn(i32::from(atyp))
+                && sgn(i32::from(self.monster_types[m].alignment)) != sgn(i32::from(atyp))
             {
                 last += 1;
                 continue;
@@ -309,19 +309,21 @@ impl Game {
             gn_mask &= !spc;
             if self.mk_gen_ok(m, mv_mask, gn_mask) {
                 if num != 0
-                    && self.monsters[m].montoostrong(maxmlev)
-                    && self.monsters[m].difficulty > self.monsters[monsi(last - 1)].difficulty
+                    && self.monster_types[m].montoostrong(maxmlev)
+                    && self.monster_types[m].difficulty
+                        > self.monster_types[monsi(last - 1)].difficulty
                     && self.rng.rn2(2) != 0
                 {
                     break;
                 }
-                let mut k = i32::from(self.monsters[m].geno & G_FREQ);
+                let mut k = i32::from(self.monster_types[m].geno & G_FREQ);
                 if k == 0 && zero_freq_for_entire_class {
                     k = 1;
                 }
                 if k > 0 {
-                    let ptr = self.monsters[m];
-                    nums[m] = k + 1 - i32::from(self.adj_lev(&ptr) > self.hero.ulevel * 2);
+                    let ptr = self.monster_types[m];
+                    nums[m] =
+                        k + 1 - i32::from(self.adj_lev(&ptr) > self.hero.experience_level * 2);
                     num += nums[m];
                 }
             }
@@ -344,8 +346,8 @@ impl Game {
     /// Whether `mkclass()` may pick monster type `mndx`.
     /// C: makemon.c:mk_gen_ok()
     fn mk_gen_ok(&self, mndx: usize, mvflagsmask: u16, genomask: u16) -> bool {
-        let ptr = &self.monsters[mndx];
-        u16::from(self.mvitals[mndx].mvflags) & mvflagsmask == 0
+        let ptr = &self.monster_types[mndx];
+        u16::from(self.monster_vitals[mndx].flags) & mvflagsmask == 0
             && ptr.geno & genomask == 0
             && !ptr.is_placeholder()
             && ptr.index != i32::from(PM_MAIL_DAEMON)
@@ -357,7 +359,7 @@ impl Game {
     pub fn adj_lev(&self, ptr: &MonsterType) -> i32 {
         let mlevel = i32::from(ptr.level);
         if ptr.index == i32::from(PM_WIZARD_OF_YENDOR) {
-            let died = i32::from(self.mvitals[PM_WIZARD_OF_YENDOR as usize].died);
+            let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR as usize].died);
             return (mlevel + died).min(49);
         }
         if mlevel > 49 {
@@ -370,7 +372,7 @@ impl Game {
         } else {
             tmp += tmp2 / 5;
         }
-        let tmp2 = self.hero.ulevel - mlevel;
+        let tmp2 = self.hero.experience_level - mlevel;
         if tmp2 > 0 {
             tmp += tmp2 / 4;
         }
@@ -382,13 +384,13 @@ impl Game {
     /// C: questpgr.c:qt_montype()
     pub fn qt_montype(&mut self) -> Option<i16> {
         let (num, sym) = if self.rng.rn2(5) != 0 {
-            (self.urole.enemy1num, self.urole.enemy1sym)
+            (self.role.enemy1num, self.role.enemy1sym)
         } else {
-            (self.urole.enemy2num, self.urole.enemy2sym)
+            (self.role.enemy2num, self.role.enemy2sym)
         };
         if num != NON_PM
             && self.rng.rn2(5) != 0
-            && u16::from(self.mvitals[num as usize].mvflags) & G_GENOD == 0
+            && u16::from(self.monster_vitals[num as usize].flags) & G_GENOD == 0
         {
             return Some(num);
         }
@@ -497,15 +499,15 @@ pub fn mbirth_limit(mndx: i16) -> i32 {
 
 impl Game {
     fn mon(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
-        self.monsts.get(id)
+        self.monsters.get(id)
     }
 
     fn mon_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monster {
-        self.monsts.get_mut(id)
+        self.monsters.get_mut(id)
     }
 
     pub(crate) fn mon_data(&self, id: crate::game::MonsterId) -> MonsterType {
-        self.monsters[self.mon(id).data as usize]
+        self.monster_types[self.mon(id).species as usize]
     }
 
     /// Counts a birth of monster type `mndx` (with `tally`) and makes it
@@ -515,20 +517,20 @@ impl Game {
     pub fn propagate(&mut self, mndx: i16, tally: bool, ghostly: bool) -> bool {
         let lim = mbirth_limit(mndx);
         let i = mndx as usize;
-        let gone = u16::from(self.mvitals[i].mvflags) & G_GONE != 0;
-        let result = i32::from(self.mvitals[i].born) < lim && !gone;
-        let geno = self.monsters[i].geno;
+        let gone = u16::from(self.monster_vitals[i].flags) & G_GONE != 0;
+        let result = i32::from(self.monster_vitals[i].born) < lim && !gone;
+        let geno = self.monster_types[i].geno;
         if geno & G_UNIQ != 0 && mndx != PM_HIGH_CLERIC {
-            self.mvitals[i].mvflags |= G_EXTINCT as u8;
+            self.monster_vitals[i].flags |= G_EXTINCT as u8;
         }
-        if self.mvitals[i].born < 255 && tally && (!ghostly || result) {
-            self.mvitals[i].born += 1;
+        if self.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
+            self.monster_vitals[i].born += 1;
         }
-        if i32::from(self.mvitals[i].born) >= lim
+        if i32::from(self.monster_vitals[i].born) >= lim
             && geno & G_NOGEN == 0
-            && u16::from(self.mvitals[i].mvflags) & G_EXTINCT == 0
+            && u16::from(self.monster_vitals[i].flags) & G_EXTINCT == 0
         {
-            self.mvitals[i].mvflags |= G_EXTINCT as u8;
+            self.monster_vitals[i].flags |= G_EXTINCT as u8;
         }
         result
     }
@@ -536,7 +538,7 @@ impl Game {
     /// Sets a new monster's level and hit points for type `mndx`.
     /// C: makemon.c:newmonhp()
     pub fn newmonhp(&mut self, mon: crate::game::MonsterId, mndx: i16) {
-        let ptr = self.monsters[mndx as usize];
+        let ptr = self.monster_types[mndx as usize];
         let m_lev = self.adj_lev(&ptr);
         let mut basehp = 0;
         let mut m_lev = m_lev;
@@ -567,19 +569,19 @@ impl Game {
             }
         }
         let m = self.mon_mut(mon);
-        m.m_lev = m_lev as u8;
-        m.mhp = hp;
-        m.mhpmax = hp;
-        if m.mhpmax == basehp {
-            m.mhpmax += 1;
-            m.mhp = m.mhpmax;
+        m.level = m_lev as u8;
+        m.hit_points = hp;
+        m.max_hit_points = hp;
+        if m.max_hit_points == basehp {
+            m.max_hit_points += 1;
+            m.hit_points = m.max_hit_points;
         }
     }
 
     /// C `quest_mon_represents_role()`.
     fn quest_mon_represents_role(&self, ptr: &MonsterType, role_pm: i16) -> bool {
         ptr.symbol == S_HUMAN
-            && self.urole.mnum == role_pm
+            && self.role.mnum == role_pm
             && (ptr.sound == MS_LEADER || ptr.sound == MS_NEMESIS)
     }
 
@@ -588,10 +590,10 @@ impl Game {
     /// C: questpgr.c:quest_info()
     pub fn quest_info(&self, typ: u8) -> i16 {
         match typ {
-            0 => self.urole.questarti,
-            MS_LEADER => self.urole.ldrnum,
-            MS_NEMESIS => self.urole.neminum,
-            MS_GUARDIAN => self.urole.guardnum,
+            0 => self.role.questarti,
+            MS_LEADER => self.role.ldrnum,
+            MS_NEMESIS => self.role.neminum,
+            MS_GUARDIAN => self.role.guardnum,
             _ => 0,
         }
     }
@@ -600,7 +602,7 @@ impl Game {
     /// C: makemon.c:peace_minded()
     pub fn peace_minded(&mut self, ptr: &MonsterType) -> bool {
         let mal = i32::from(ptr.alignment);
-        let ual = i32::from(self.hero.ualign.type_);
+        let ual = i32::from(self.hero.alignment.kind);
         if ptr.always_peaceful() {
             return true;
         }
@@ -614,24 +616,24 @@ impl Game {
             return false;
         }
         if ptr.index == i32::from(PM_ERINYS) {
-            return self.hero.ualign.abuse == 0;
+            return self.hero.alignment.abuse == 0;
         }
-        if ptr.race_peaceful(self.urace.lovemask) {
+        if ptr.race_peaceful(self.race.lovemask) {
             return true;
         }
-        if ptr.race_hostile(self.urace.hatemask) {
+        if ptr.race_hostile(self.race.hatemask) {
             return false;
         }
         if sgn(mal) != sgn(ual) {
             return false;
         }
-        if mal < i32::from(A_NEUTRAL) && self.hero.uhave.amulet {
+        if mal < i32::from(A_NEUTRAL) && self.hero.special_items.amulet {
             return false;
         }
         if ptr.is_minion() {
-            return self.hero.ualign.record >= 0;
+            return self.hero.alignment.record >= 0;
         }
-        let record = self.hero.ualign.record.max(-15);
+        let record = self.hero.alignment.record.max(-15);
         self.rng.rn2(16 + record) != 0 && self.rng.rn2(2 + mal.abs()) != 0
     }
 
@@ -639,27 +641,27 @@ impl Game {
     /// C: makemon.c:set_malign()
     pub fn set_malign(&mut self, mon: crate::game::MonsterId) {
         let m = self.mon(mon);
-        let ptr = self.monsters[m.data as usize];
+        let ptr = self.monster_types[m.species as usize];
         let mut mal = i32::from(ptr.alignment);
-        if m.ispriest || m.isminion {
+        if m.is_priest || m.is_minion {
             // Some monsters have individual alignments.
-            let extra = m.mextra.as_ref();
-            if m.ispriest
-                && let Some(epri) = extra.and_then(|x| x.epri)
+            let extra = m.extensions.as_ref();
+            if m.is_priest
+                && let Some(epri) = extra.and_then(|x| x.priest)
             {
-                mal = i32::from(epri.shralign);
-            } else if m.isminion
-                && let Some(emin) = extra.and_then(|x| x.emin)
+                mal = i32::from(epri.shrine_alignment);
+            } else if m.is_minion
+                && let Some(emin) = extra.and_then(|x| x.minion)
             {
-                mal = i32::from(emin.min_align);
+                mal = i32::from(emin.alignment);
             }
             // Unless the alignment is none, -5, 0 or 5.
             if mal != i32::from(crate::artifact::A_NONE) {
                 mal *= 5;
             }
         }
-        let coaligned = sgn(mal) == sgn(i32::from(self.hero.ualign.type_));
-        let peaceful = m.mpeaceful;
+        let coaligned = sgn(mal) == sgn(i32::from(self.hero.alignment.kind));
+        let peaceful = m.peaceful;
         let absmal = mal.abs();
         let malign = if ptr.sound == MS_LEADER {
             -20
@@ -682,7 +684,7 @@ impl Game {
         } else {
             absmal
         };
-        self.mon_mut(mon).malign = malign as i8;
+        self.mon_mut(mon).alignment = malign as i8;
     }
 
     /// Puts monster `mon` at (`x`, `y`) on the map.
@@ -691,9 +693,9 @@ impl Game {
     /// C: steed.c:place_monster()
     pub fn place_monster(&mut self, mon: crate::game::MonsterId, x: i16, y: i16) {
         let m = self.mon_mut(mon);
-        m.mx = x;
-        m.my = y;
-        m.mstate = crate::monster::MON_FLOOR;
+        m.x = x;
+        m.y = y;
+        m.state = crate::monster::MON_FLOOR;
         self.level.mon_at[x as usize * crate::level::ROWNO + y as usize] = Some(mon);
     }
 
@@ -705,15 +707,15 @@ impl Game {
     /// all unseen (vision is not ported yet) and their objects new.
     /// C: steal.c:mpickobj()
     pub fn mpickobj(&mut self, mon: crate::game::MonsterId, obj: crate::game::ObjectId) -> bool {
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         assert!(
-            !o.unpaid && !o.lamplit,
+            !o.unpaid && !o.lit,
             "picking up unpaid or lit objects is not ported yet"
         );
-        self.objs.get_mut(obj).no_charge = false;
-        if self.mon(mon).mtame == 0 {
+        self.objects.get_mut(obj).no_charge = false;
+        if self.mon(mon).tameness == 0 {
             self.unknow_object(obj);
-            let o = self.objs.get_mut(obj);
+            let o = self.objects.get_mut(obj);
             const LOST_THROWN: u8 = 1;
             const LOST_DROPPED: u8 = 2;
             const LOST_STOLEN: u8 = 3;
@@ -741,28 +743,28 @@ impl Game {
         let ptr = self.mon_data(mon);
         let lminion = ptr.is_minion() && self.mon_aligntyp(mon) == A_LAWFUL as i8;
         if ptr.symbol == S_DEMON {
-            if self.objs.get(obj).blessed {
+            if self.objects.get(obj).blessed {
                 self.curse(obj);
             }
         } else if lminion {
-            let o = self.objs.get_mut(obj);
+            let o = self.objects.get_mut(obj);
             o.cursed = false;
-            if o.spe < 0 {
-                o.spe = 0;
+            if o.special < 0 {
+                o.special = 0;
             }
-            o.oerodeproof = true;
-            o.oeroded = 0;
-            o.oeroded2 = 0;
+            o.erodeproof = true;
+            o.erosion = 0;
+            o.corrosion = 0;
         } else if ptr.is_mplayer() && self.is_sword(obj) {
             let spe = 3 + self.rng.rn2(4);
-            self.objs.get_mut(obj).spe = spe as i8;
+            self.objects.get_mut(obj).special = spe as i8;
         }
-        let o = self.objs.get_mut(obj);
-        match o.otyp {
+        let o = self.objects.get_mut(obj);
+        match o.kind {
             CANDELABRUM_OF_INVOCATION => {
-                o.spe = 0;
+                o.special = 0;
                 o.age = 0;
-                o.lamplit = false;
+                o.lit = false;
                 o.blessed = false;
                 o.cursed = false;
             }
@@ -777,10 +779,10 @@ impl Game {
             _ => {}
         }
         if ptr.is_prince() {
-            if o.oclass == WEAPON_CLASS && o.spe < 1 {
-                o.spe = 1;
-            } else if o.oclass == ARMOR_CLASS && o.spe < 0 {
-                o.spe = 0;
+            if o.class == WEAPON_CLASS && o.special < 1 {
+                o.special = 1;
+            } else if o.class == ARMOR_CLASS && o.special < 0 {
+                o.special = 0;
             }
         }
         if self.mpickobj(mon, obj) {
@@ -794,19 +796,19 @@ impl Game {
     /// it is one.
     pub fn mon_aligntyp(&self, mon: crate::game::MonsterId) -> i8 {
         let m = self.mon(mon);
-        let extra = m.mextra.as_ref();
-        let algn = if m.ispriest {
+        let extra = m.extensions.as_ref();
+        let algn = if m.is_priest {
             extra
-                .and_then(|x| x.epri)
+                .and_then(|x| x.priest)
                 .expect("a priest has EPRI")
-                .shralign
-        } else if m.isminion {
+                .shrine_alignment
+        } else if m.is_minion {
             extra
-                .and_then(|x| x.emin)
+                .and_then(|x| x.minion)
                 .expect("a minion has EMIN")
-                .min_align
+                .alignment
         } else {
-            self.monsters[m.data as usize].alignment
+            self.monster_types[m.species as usize].alignment
         };
         if algn == crate::artifact::A_NONE {
             crate::artifact::A_NONE
@@ -820,10 +822,10 @@ impl Game {
     fn m_initthrow(&mut self, mon: crate::game::MonsterId, otyp: i16, oquan: i32) {
         let obj = self.mksobj(otyp, true, false);
         let quan = i64::from(self.rng.rn1(oquan, 3));
-        self.objs.get_mut(obj).quan = quan;
-        self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+        self.objects.get_mut(obj).quantity = quan;
+        self.objects.get_mut(obj).weight = self.weight(obj) as u32;
         if otyp == ORCISH_ARROW {
-            self.objs.get_mut(obj).otrapped = true;
+            self.objects.get_mut(obj).trapped = true;
         }
         self.mpickobj(mon, obj);
     }
@@ -833,8 +835,8 @@ impl Game {
     pub fn mkmonmoney(&mut self, mon: crate::game::MonsterId, amount: i64) {
         if amount > 0 {
             let gold = self.mksobj(GOLD_PIECE, false, false);
-            self.objs.get_mut(gold).quan = amount;
-            self.objs.get_mut(gold).owt = self.weight(gold) as u32;
+            self.objects.get_mut(gold).quantity = amount;
+            self.objects.get_mut(gold).weight = self.weight(gold) as u32;
             self.add_to_minv(mon, gold);
         }
     }
@@ -846,18 +848,18 @@ impl Game {
         mon: crate::game::MonsterId,
         flag: i64,
     ) -> Option<crate::game::ObjectId> {
-        self.objs
-            .nobj_chain(self.mon(mon).minvent)
+        self.objects
+            .nobj_chain(self.mon(mon).inventory)
             .into_iter()
-            .find(|&o| self.objs.get(o).owornmask & flag != 0)
+            .find(|&o| self.objects.get(o).worn_mask & flag != 0)
     }
 
     /// C: do_wear.c:hard_helmet()
     pub(crate) fn hard_helmet(&self, obj: Option<crate::game::ObjectId>) -> bool {
         let Some(obj) = obj else { return false };
-        let o = self.objs.get(obj);
-        let class = &self.objects.classes[o.otyp as usize];
-        let is_helmet = o.oclass == ARMOR_CLASS && class.subtyp == ARM_HELM;
+        let o = self.objects.get(obj);
+        let class = &self.object_types.classes[o.kind as usize];
+        let is_helmet = o.class == ARMOR_CLASS && class.subtyp == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(obj))
     }
 
@@ -873,25 +875,25 @@ impl Game {
         peaceful: bool,
     ) -> Option<crate::game::MonsterId> {
         use crate::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
-        let coaligned = self.hero.ualign.type_ == alignment;
+        let coaligned = self.hero.alignment.kind == alignment;
         if let Some(m) = self.m_at(x, y) {
             // Insurance.
             self.rloc(m);
         }
         let roamer = self.makemon(ptr, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
-        let m = self.monsts.get_mut(roamer);
+        let m = self.monsters.get_mut(roamer);
         let emin = m
-            .mextra
+            .extensions
             .as_mut()
-            .and_then(|x| x.emin.as_mut())
+            .and_then(|x| x.minion.as_mut())
             .expect("MM_EMIN made EMIN");
-        emin.min_align = alignment;
+        emin.alignment = alignment;
         emin.renegade = coaligned && !peaceful;
-        m.ispriest = false;
-        m.isminion = true;
+        m.is_priest = false;
+        m.is_minion = true;
         m.mon_learns_traps(crate::tables::ids::ALL_TRAPS);
-        m.mpeaceful = peaceful;
-        m.msleeping = false;
+        m.peaceful = peaceful;
+        m.sleeping = false;
         // Peaceful may have changed.
         self.set_malign(roamer);
         Some(roamer)
@@ -919,16 +921,16 @@ impl Game {
         // The demon court in Gehennom keeps others from teleporting.
         if self.inhell() && !(ptr.is_dlord() || ptr.is_dprince()) {
             let blocked = self
-                .monsts
+                .monsters
                 .nmon_chain(self.level.monlist)
                 .into_iter()
                 .any(|id| {
-                    let m = self.monsts.get(id);
+                    let m = self.monsters.get(id);
                     // C DEADMONSTER() and mon_offmap()
-                    let on_floor = m.mhp >= 1 && m.mstate == 0;
+                    let on_floor = m.hit_points >= 1 && m.state == 0;
                     on_floor
-                        && (self.monsters[m.data as usize].is_dlord()
-                            || self.monsters[m.data as usize].is_dprince())
+                        && (self.monster_types[m.species as usize].is_dlord()
+                            || self.monster_types[m.species as usize].is_dprince())
                 });
             if blocked {
                 return true;
@@ -950,7 +952,7 @@ impl Game {
     /// C: muse.c:rnd_defensive_item()
     pub fn rnd_defensive_item(&mut self, mon: crate::game::MonsterId) -> i16 {
         let ptr = self.mon_data(mon);
-        let difficulty = i32::from(self.monsters[ptr.index as usize].difficulty);
+        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
         if !self.monster_uses_items(&ptr) {
             return 0;
         }
@@ -996,7 +998,7 @@ impl Game {
                         continue;
                     }
                     let m = self.mon(mon);
-                    if ptr.is_floater() || m.isshk || m.isgd || m.ispriest {
+                    if ptr.is_floater() || m.is_shopkeeper || m.is_guard || m.is_priest {
                         return 0;
                     }
                     return WAN_DIGGING;
@@ -1010,7 +1012,7 @@ impl Game {
     /// C: muse.c:rnd_offensive_item()
     pub fn rnd_offensive_item(&mut self, mon: crate::game::MonsterId) -> i16 {
         let ptr = self.mon_data(mon);
-        let difficulty = i32::from(self.monsters[ptr.index as usize].difficulty);
+        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
         if !self.monster_uses_items(&ptr) {
             return 0;
         }
@@ -1056,7 +1058,7 @@ impl Game {
     /// C: muse.c:rnd_misc_item()
     pub fn rnd_misc_item(&mut self, mon: crate::game::MonsterId) -> i16 {
         let ptr = self.mon_data(mon);
-        let difficulty = i32::from(self.monsters[ptr.index as usize].difficulty);
+        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
         if !self.monster_uses_items(&ptr) {
             return 0;
         }
@@ -1068,8 +1070,11 @@ impl Game {
             };
         }
         let m = self.mon(mon);
-        let vampshifter = matches!(m.cham, PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER);
-        let (isgd, peaceful) = (m.isgd, m.mpeaceful);
+        let vampshifter = matches!(
+            m.shapeshifter_species,
+            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
+        );
+        let (isgd, peaceful) = (m.is_guard, m.peaceful);
         if self.rng.rn2(40) == 0 && !ptr.nonliving() && !vampshifter {
             return AMULET_OF_LIFE_SAVING;
         }
@@ -1140,11 +1145,11 @@ impl Game {
                     };
                     let mut otmp = self.mksobj(typ, false, false);
                     let m = self.mon(mon);
-                    let mal = if m.isminion {
-                        m.mextra
+                    let mal = if m.is_minion {
+                        m.extensions
                             .as_ref()
-                            .and_then(|x| x.emin)
-                            .map_or(0, |e| e.min_align)
+                            .and_then(|x| x.minion)
+                            .map_or(0, |e| e.alignment)
                     } else {
                         ptr.alignment
                     };
@@ -1153,9 +1158,9 @@ impl Game {
                     }
                     self.bless(otmp);
                     let spe = self.rng.rn2(4) + if typ == SILVER_MACE { 3 } else { 0 };
-                    let o = self.objs.get_mut(otmp);
-                    o.oerodeproof = true;
-                    o.spe = spe as i8;
+                    let o = self.objects.get_mut(otmp);
+                    o.erodeproof = true;
+                    o.special = spe as i8;
                     self.mpickobj(mon, otmp);
                     let shield = if self.rng.rn2(4) == 0 || ptr.is_lord() {
                         SHIELD_OF_REFLECTION
@@ -1163,9 +1168,9 @@ impl Game {
                         LARGE_SHIELD
                     };
                     let otmp = self.mksobj(shield, false, false);
-                    let o = self.objs.get_mut(otmp);
-                    o.oerodeproof = true;
-                    o.spe = 0;
+                    let o = self.objects.get_mut(otmp);
+                    o.erodeproof = true;
+                    o.special = 0;
                     self.mpickobj(mon, otmp);
                 }
             }
@@ -1416,7 +1421,7 @@ impl Game {
                 _ => {}
             }
         }
-        if i32::from(self.mon(mon).m_lev) > self.rng.rn2(75) {
+        if i32::from(self.mon(mon).level) > self.rng.rn2(75) {
             let otyp = self.rnd_offensive_item(mon);
             self.mongets(mon, otyp);
         }
@@ -1434,7 +1439,7 @@ impl Game {
                                 .rng
                                 .rn1(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
                                 as i16;
-                            if self.objects.classes[w1 as usize].subtyp == P_POLEARMS {
+                            if self.object_types.classes[w1 as usize].subtyp == P_POLEARMS {
                                 break;
                             }
                         }
@@ -1523,7 +1528,7 @@ impl Game {
             }
             if mm == PM_ELVEN_MONARCH {
                 if self.rng.rn2(3) != 0
-                    || (self.in_mklev && self.topology.is_named(self.hero.level, "earth"))
+                    || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
                 {
                     self.mongets(mon, PICK_AXE);
                 }
@@ -1534,7 +1539,7 @@ impl Game {
         } else if ptr.sound == MS_PRIEST || self.quest_mon_represents_role(ptr, PM_CLERIC) {
             let otmp = self.mksobj(MACE, false, false);
             let spe = self.rng.rnd(3);
-            self.objs.get_mut(otmp).spe = spe as i8;
+            self.objects.get_mut(otmp).special = spe as i8;
             if self.rng.rn2(2) == 0 {
                 self.curse(otmp);
             }
@@ -1647,9 +1652,9 @@ impl Game {
 
     /// C `ARM_BONUS()`: what a piece of armor adds to armor class.
     pub(crate) fn arm_bonus(&self, obj: crate::game::ObjectId) -> i32 {
-        let o = self.objs.get(obj);
-        let a_ac = i32::from(self.objects.classes[o.otyp as usize].oc1);
-        a_ac + i32::from(o.spe) - i32::from(o.oeroded.max(o.oeroded2)).min(a_ac)
+        let o = self.objects.get(obj);
+        let a_ac = i32::from(self.object_types.classes[o.kind as usize].oc1);
+        a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
     }
 
     /// Gives a new monster its other starting items.
@@ -1782,18 +1787,18 @@ impl Game {
             S_GIANT => {
                 if mm == PM_MINOTAUR {
                     if self.rng.rn2(8) == 0
-                        || (self.in_mklev && self.topology.is_named(self.hero.level, "earth"))
+                        || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
                     {
                         self.mongets(mon, WAN_DIGGING);
                     }
                 } else if ptr.is_giant() {
-                    let mut cnt = self.rng.rn2(i32::from(self.mon(mon).m_lev / 2));
+                    let mut cnt = self.rng.rn2(i32::from(self.mon(mon).level / 2));
                     while cnt > 0 {
                         let otyp = self.rnd_class(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
                         let otmp = self.mksobj(otyp, false, false);
                         let quan = i64::from(self.rng.rn1(2, 3));
-                        self.objs.get_mut(otmp).quan = quan;
-                        self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+                        self.objects.get_mut(otmp).quantity = quan;
+                        self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
                         self.mpickobj(mon, otmp);
                         cnt -= 1;
                     }
@@ -1832,12 +1837,12 @@ impl Game {
                         (otyp, self.rng.rn2(13) == 0)
                     };
                     let otmp = self.mksobj(otyp, true, artif);
-                    if self.objs.get(otmp).spe < 2 {
+                    if self.objects.get(otmp).special < 2 {
                         let spe = self.rng.rnd(3);
-                        self.objs.get_mut(otmp).spe = spe as i8;
+                        self.objects.get_mut(otmp).special = spe as i8;
                     }
                     if self.rng.rn2(4) == 0 {
-                        self.objs.get_mut(otmp).oerodeproof = true;
+                        self.objects.get_mut(otmp).erodeproof = true;
                     }
                     self.mpickobj(mon, otmp);
                 }
@@ -1851,14 +1856,14 @@ impl Game {
                 if self.rng.rn2(20) == 0 && mm == PM_QUANTUM_MECHANIC {
                     let otmp = self.mksobj(LARGE_BOX, false, false);
                     let catcorpse = self.mksobj(CORPSE, true, false);
-                    self.objs.get_mut(otmp).spe = 1;
+                    self.objects.get_mut(otmp).special = 1;
                     self.set_corpsenm(catcorpse, i32::from(PM_HOUSECAT));
                     self.stop_timer(
                         crate::timer::ROT_CORPSE,
                         crate::timer::TimerArg::Object(catcorpse),
                     );
                     self.add_to_container(otmp, catcorpse);
-                    self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+                    self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
                     self.mpickobj(mon, otmp);
                 }
             }
@@ -1876,7 +1881,7 @@ impl Game {
                 }
             }
             S_GNOME => {
-                let chance = if self.topology.in_mines(self.hero.level) && self.in_mklev {
+                let chance = if self.topology.in_mines(self.hero.level) && self.making_level {
                     20
                 } else {
                     60
@@ -1888,12 +1893,12 @@ impl Game {
                         WAX_CANDLE
                     };
                     let otmp = self.mksobj(otyp, true, false);
-                    self.objs.get_mut(otmp).quan = 1;
-                    self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+                    self.objects.get_mut(otmp).quantity = 1;
+                    self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
                     let m = self.mon(mon);
                     let lit = self
                         .level
-                        .cell(crate::level::Coord { x: m.mx, y: m.my })
+                        .cell(crate::level::Coord { x: m.x, y: m.y })
                         .is_ok_and(|c| c.lit);
                     if !self.mpickobj(mon, otmp) && !lit {
                         self.begin_burn(otmp, false);
@@ -1905,20 +1910,20 @@ impl Game {
         if mm == PM_SOLDIER && self.rng.rn2(13) != 0 {
             return;
         }
-        if i32::from(self.mon(mon).m_lev) > self.rng.rn2(50) {
+        if i32::from(self.mon(mon).level) > self.rng.rn2(50) {
             let otyp = self.rnd_defensive_item(mon);
             self.mongets(mon, otyp);
         }
-        if i32::from(self.mon(mon).m_lev) > self.rng.rn2(100) {
+        if i32::from(self.mon(mon).level) > self.rng.rn2(100) {
             let otyp = self.rnd_misc_item(mon);
             self.mongets(mon, otyp);
         }
-        let minvent = self.mon(mon).minvent;
+        let minvent = self.mon(mon).inventory;
         let has_gold = self
-            .objs
+            .objects
             .nobj_chain(minvent)
             .into_iter()
-            .any(|o| self.objs.get(o).otyp == GOLD_PIECE);
+            .any(|o| self.objects.get(o).kind == GOLD_PIECE);
         if ptr.likes_gold() && !has_gold && self.rng.rn2(5) == 0 {
             let difficulty = self.level_difficulty();
             let amount = i64::from(
@@ -1934,7 +1939,7 @@ impl Game {
     /// C: makemon.c:m_initgrp()
     fn m_initgrp(&mut self, mon: MonsterId, x: i16, y: i16, n: i32, mmflags: u32) {
         let mut cnt = self.rng.rnd(n);
-        let ulevel = self.hero.ulevel;
+        let ulevel = self.hero.experience_level;
         cnt /= if ulevel < 3 {
             4
         } else if ulevel < 5 {
@@ -1945,8 +1950,8 @@ impl Game {
         if cnt == 0 {
             cnt += 1;
         }
-        let data = self.mon(mon).data;
-        let ptr = self.monsters[data as usize];
+        let data = self.mon(mon).species;
+        let ptr = self.monster_types[data as usize];
         let (mut mx, mut my) = (x, y);
         while cnt > 0 {
             cnt -= 1;
@@ -1958,8 +1963,8 @@ impl Game {
                 my = cc.y;
                 if let Some(new) = self.makemon(Some(data), mx, my, mmflags | MM_NOGRP) {
                     let m = self.mon_mut(new);
-                    m.mpeaceful = false;
-                    m.mavenge = false;
+                    m.peaceful = false;
+                    m.deserves_retaliation = false;
                     self.set_malign(new);
                 }
             }
@@ -1974,7 +1979,7 @@ impl Game {
     /// C: makemon.c:set_mimic_sym()
     pub fn set_mimic_sym(&mut self, mon: MonsterId) {
         let m = self.mon(mon);
-        let (mx, my) = (m.mx, m.my);
+        let (mx, my) = (m.x, m.y);
         let cell = self
             .level
             .cell(crate::level::Coord { x: mx, y: my })
@@ -1999,7 +2004,7 @@ impl Game {
         let mut s_sym: Option<i8> = None;
         if let Some(obj) = obj_here {
             ap_type = M_AP_OBJECT;
-            appear = self.objs.get(obj).otyp as u32;
+            appear = self.objects.get(obj).kind as u32;
         } else if typ == T::Door || is_wall || typ == T::SecretDoor || typ == T::SecretCorridor {
             ap_type = M_AP_FURNITURE;
             let left = if mx != 0 {
@@ -2095,7 +2100,7 @@ impl Game {
             Some(COIN_CLASS) => (M_AP_OBJECT, GOLD_PIECE as u32),
             Some(class) => {
                 let otmp = self.mkobj(class, false);
-                let otyp = self.objs.get(otmp).otyp;
+                let otyp = self.objects.get(otmp).kind;
                 self.obfree_tree(otmp);
                 (M_AP_OBJECT, otyp as u32)
             }
@@ -2108,12 +2113,12 @@ impl Game {
     /// C: makemon.c:set_mimic_sym()
     fn finish_mimic_sym(&mut self, mon: MonsterId, ap_type: u8, appear: u32) {
         let m = self.mon_mut(mon);
-        m.m_ap_type = ap_type;
-        m.mappearance = appear;
+        m.appearance_type = ap_type;
+        m.appearance = appear;
         let appear16 = appear as i16;
         if ap_type == M_AP_OBJECT && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN) {
             let mut mndx = self.rndmonnum();
-            let nocorpse = u16::from(self.mvitals[mndx as usize].mvflags) & G_NOCORPSE != 0;
+            let nocorpse = u16::from(self.monster_vitals[mndx as usize].flags) & G_NOCORPSE != 0;
             if appear16 == CORPSE && nocorpse {
                 mndx = self.rng.rn1(
                     i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
@@ -2126,10 +2131,10 @@ impl Game {
             {
                 mndx = i32::from(NON_PM);
             }
-            self.newmcorpsenm(mon).mcorpsenm = mndx;
+            self.newmcorpsenm(mon).corpse_species = mndx;
         } else if ap_type == M_AP_OBJECT && appear16 == SLIME_MOLD {
-            let fruit = self.context.current_fruit;
-            self.newmcorpsenm(mon).mcorpsenm = fruit;
+            let fruit = self.action_context.current_fruit;
+            self.newmcorpsenm(mon).corpse_species = fruit;
             self.flags.made_fruit = true;
         } else if ap_type == M_AP_FURNITURE && appear == S_altar {
             let algn = self.rng.rn2(3) - 1;
@@ -2142,9 +2147,9 @@ impl Game {
                     _ => AM_LAWFUL,
                 }
             };
-            self.newmcorpsenm(mon).mcorpsenm = mask;
-        } else if let Some(x) = self.mon_mut(mon).mextra.as_mut() {
-            x.mcorpsenm = i32::from(NON_PM);
+            self.newmcorpsenm(mon).corpse_species = mask;
+        } else if let Some(x) = self.mon_mut(mon).extensions.as_mut() {
+            x.corpse_species = i32::from(NON_PM);
         }
     }
 
@@ -2158,16 +2163,16 @@ impl Game {
     fn newmcorpsenm(&mut self, mon: MonsterId) -> &mut crate::monster::MonsterExtensions {
         let x = self
             .mon_mut(mon)
-            .mextra
+            .extensions
             .get_or_insert_with(Default::default);
-        x.mcorpsenm = i32::from(NON_PM);
+        x.corpse_species = i32::from(NON_PM);
         x
     }
 
     /// Frees everything in container `obj`.
     /// C: shk.c:delete_contents()
     pub fn delete_contents(&mut self, obj: crate::game::ObjectId) {
-        while let Some(content) = self.objs.get(obj).cobj {
+        while let Some(content) = self.objects.get(obj).contents {
             self.obj_extract_self(content);
             self.obfree_tree(content);
         }
@@ -2176,11 +2181,11 @@ impl Game {
     /// Frees free object `obj` and everything in it (C `obfree()` with
     /// `delete_contents()`).
     pub(crate) fn obfree_tree(&mut self, obj: crate::game::ObjectId) {
-        while let Some(content) = self.objs.get(obj).cobj {
+        while let Some(content) = self.objects.get(obj).contents {
             self.obj_extract_self(content);
             self.obfree_tree(content);
         }
-        if self.objs.get(obj).timed != 0 {
+        if self.objects.get(obj).timer_count != 0 {
             self.obj_stop_timers(obj);
         }
         self.obfree(obj, None);
@@ -2194,8 +2199,8 @@ impl Game {
     /// C: mon.c:hideunder()
     pub fn hideunder(&mut self, mon: MonsterId) -> bool {
         let m = self.mon(mon).clone();
-        let ptr = self.monsters[m.data as usize];
-        let (x, y) = (m.mx, m.my);
+        let ptr = self.monster_types[m.species as usize];
+        let (x, y) = (m.x, m.y);
         let mut undetected = false;
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
@@ -2204,60 +2209,61 @@ impl Game {
                 crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
             )
         });
-        if m.mtrapped || on_trap {
+        if m.trapped || on_trap {
         } else if ptr.symbol == S_EEL {
             undetected = self.is_pool(x, y) && !self.topology.is_named(self.hero.level, "water");
         } else if ptr.hides_under() {
             let index = x as usize * crate::level::ROWNO + y as usize;
             if let Some(top) = self.level.obj_at[index]
                 && self.can_hide_under_obj(top)
-                && (m.mtame == 0 || !self.cursed_object_at(x, y))
+                && (m.tameness == 0 || !self.cursed_object_at(x, y))
                 && !(self.is_pool(x, y) || self.is_lava(x, y))
             {
                 assert!(
-                    m.minvent.is_none(),
+                    m.inventory.is_none(),
                     "resists_ston() with items is not ported yet"
                 );
                 // C mon_resistancebits(), with no worn items yet.
-                let resists_ston = (u16::from(ptr.resists) | m.mextrinsics | m.mintrinsics)
+                let resists_ston = (u16::from(ptr.resists) | m.extrinsics | m.intrinsics)
                     & u16::from(MR_STONE)
                     != 0;
                 let mut otmp = Some(top);
                 if !resists_ston {
                     while let Some(o) = otmp
-                        && self.objs.get(o).otyp == CORPSE
-                        && self.monsters[self.objs.get(o).corpsenm as usize].touch_petrifies()
+                        && self.objects.get(o).kind == CORPSE
+                        && self.monster_types[self.objects.get(o).corpse_species as usize]
+                            .touch_petrifies()
                     {
-                        otmp = self.objs.get(o).nexthere;
+                        otmp = self.objects.get(o).next_here;
                     }
                 }
                 undetected = otmp.is_some();
             }
         }
-        self.mon_mut(mon).mundetected = undetected;
+        self.mon_mut(mon).undetected = undetected;
         undetected
     }
 
     /// C: monmove.c:can_hide_under_obj()
     fn can_hide_under_obj(&self, obj: crate::game::ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        if o.where_ != crate::object::OBJ_FLOOR {
+        let o = self.objects.get(obj);
+        if o.location != crate::object::OBJ_FLOOR {
             return false;
         }
-        if o.oclass == COIN_CLASS {
+        if o.class == COIN_CLASS {
             let mut coinquan = 0;
             let mut cur = Some(obj);
             loop {
                 let Some(c) = cur else { return false };
-                let o = self.objs.get(c);
-                if o.oclass != COIN_CLASS {
+                let o = self.objects.get(c);
+                if o.class != COIN_CLASS {
                     break;
                 }
-                coinquan += o.quan;
+                coinquan += o.quantity;
                 if coinquan >= 10 {
                     break;
                 }
-                cur = o.nexthere;
+                cur = o.next_here;
                 if cur.is_none() {
                     return false;
                 }
@@ -2269,10 +2275,10 @@ impl Game {
     /// C: dogmove.c:cursed_object_at()
     fn cursed_object_at(&self, x: i16, y: i16) -> bool {
         let head = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
-        self.objs
+        self.objects
             .nexthere_chain(head)
             .into_iter()
-            .any(|o| self.objs.get(o).cursed)
+            .any(|o| self.objects.get(o).cursed)
     }
 
     /// Names monster `mon` `name` (cut to `PL_PSIZ - 1` bytes).
@@ -2285,9 +2291,9 @@ impl Game {
         };
         let x = self
             .mon_mut(mon)
-            .mextra
+            .extensions
             .get_or_insert_with(Default::default);
-        x.mgivenname = (!name.is_empty()).then(|| name.to_owned());
+        x.given_name = (!name.is_empty()).then(|| name.to_owned());
     }
 
     /// A random ghost name, or the player's.
@@ -2296,7 +2302,7 @@ impl Game {
         if self.rng.rn2(7) != 0 {
             GHOSTNAMES[self.rng.rn2(GHOSTNAMES.len() as i32) as usize].to_owned()
         } else {
-            self.plname.clone()
+            self.player_name.clone()
         }
     }
 
@@ -2327,7 +2333,7 @@ impl Game {
             }
         }
         let (xofs, yofs) = (i32::from(nx), i32::from(ny));
-        let bl_start = if self.in_mklev { 1 } else { 0 };
+        let bl_start = if self.making_level { 1 } else { 0 };
         for bl in bl_start..2 {
             if bl == 0 {
                 gpflags &= !GP_CHECKSCARY;
@@ -2344,7 +2350,7 @@ impl Game {
                     }
                 }
             }
-            if bl == 0 && mon.is_none_or(|m| self.monsters[m.data as usize].speed != 0) {
+            if bl == 0 && mon.is_none_or(|m| self.monster_types[m.species as usize].speed != 0) {
                 let uz = self.hero.level;
                 for stair in self.level.stairs.clone() {
                     if stair.destination.dungeon == uz.dungeon && self.rng.rn2(2) == 0 {
@@ -2380,23 +2386,23 @@ impl Game {
             mmflags & MM_EGD == 0,
             "the guard extension is not ported yet"
         );
-        if self.iflags.debug_mongen || (!self.level.rndmongen && ptr.is_none()) {
+        if self.instance_flags.debug_mongen || (!self.level.rndmongen && ptr.is_none()) {
             return None;
         }
         let (mut x, mut y) = (x, y);
         if x == 0 && y == 0 {
             let mut fakemon = crate::monster::Monster {
-                data: -1,
+                species: -1,
                 ..Default::default()
             };
             let fake = ptr.map(|p| {
-                fakemon.set_mon_data(&self.monsters, p);
+                fakemon.set_mon_data(&self.monster_types, p);
                 fakemon.clone()
             });
             let cc = self.makemon_rnd_goodpos(fake.as_ref(), gpflags)?;
             x = cc.x;
             y = cc.y;
-        } else if byyou && !self.in_mklev {
+        } else if byyou && !self.making_level {
             let pm = ptr.unwrap_or(0);
             let cc = match self.enexto_core(self.hero.position.x, self.hero.position.y, pm, gpflags)
             {
@@ -2424,7 +2430,7 @@ impl Game {
         }
         let (ptr, mndx) = match ptr {
             Some(p) => {
-                if u16::from(self.mvitals[p as usize].mvflags) & G_GENOD != 0 {
+                if u16::from(self.monster_vitals[p as usize].flags) & G_GENOD != 0 {
                     return None;
                 }
                 (p, p)
@@ -2435,12 +2441,12 @@ impl Game {
                 loop {
                     p = self.rndmonst()?;
                     let mut fakemon = crate::monster::Monster {
-                        data: -1,
+                        species: -1,
                         ..Default::default()
                     };
-                    fakemon.set_mon_data(&self.monsters, p);
+                    fakemon.set_mon_data(&self.monster_types, p);
                     tryct += 1;
-                    let pm = self.monsters[p as usize];
+                    let pm = self.monster_types[p as usize];
                     let retry = tryct <= 50
                         && ((tryct == 1
                             && pm.throws_rocks()
@@ -2453,38 +2459,38 @@ impl Game {
                 (p, p)
             }
         };
-        let pm = self.monsters[ptr as usize];
+        let pm = self.monster_types[ptr as usize];
         self.propagate(mndx, countbirth, false);
 
         let m_id = self.next_ident();
         let mut monst = crate::monster::Monster {
-            m_id,
-            data: -1,
-            nmon: self.level.monlist,
+            id: m_id,
+            species: -1,
+            next: self.level.monlist,
             ..Default::default()
         };
         // C calls newepri(), neweshk(), newemin() and newedog() before the
         // monster has its id, so parentmid stays 0: upstream bug UB-009,
         // kept bug-compatible.
         if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
-            monst.mextra = Some(Box::new(crate::monster::MonsterExtensions {
-                epri: (mmflags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
-                eshk: (mmflags & MM_ESHK != 0).then(crate::monster::ShopkeeperInfo::default),
-                emin: (mmflags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),
-                edog: (mmflags & MM_EDOG != 0).then(crate::monster::PetMemory::default),
+            monst.extensions = Some(Box::new(crate::monster::MonsterExtensions {
+                priest: (mmflags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
+                shopkeeper: (mmflags & MM_ESHK != 0).then(crate::monster::ShopkeeperInfo::default),
+                minion: (mmflags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),
+                pet: (mmflags & MM_EDOG != 0).then(crate::monster::PetMemory::default),
                 ..Default::default()
             }));
         }
         if mmflags & MM_ASLEEP != 0 {
-            monst.msleeping = true;
+            monst.sleeping = true;
         }
-        monst.set_mon_data(&self.monsters, ptr);
-        let mon = self.monsts.insert(monst);
+        monst.set_mon_data(&self.monster_types, ptr);
+        let mon = self.monsters.insert(monst);
         self.level.monlist = Some(mon);
         if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == mndx {
             self.quest_status.leader_m_id = m_id;
         }
-        self.mon_mut(mon).mnum = mndx;
+        self.mon_mut(mon).species_index = mndx;
         self.newmonhp(mon, mndx);
 
         let femaleok = !pm.is_male() && !pm.is_neuter();
@@ -2520,34 +2526,34 @@ impl Game {
             || self.topology.in_v_tower(uz)
             || self.topology.in_quest(uz)
         {
-            self.mon_mut(mon).mwandexp = true;
+            self.mon_mut(mon).wand_experienced = true;
         }
 
         self.place_monster(mon, x, y);
-        let in_mklev = self.in_mklev;
+        let in_mklev = self.making_level;
         let m = self.mon_mut(mon);
-        m.mcansee = true;
-        m.mcanmove = true;
-        m.mgenmklev = in_mklev;
-        m.seen_resistance = M_SEEN_NOTHING;
+        m.can_see = true;
+        m.can_move = true;
+        m.made_by_level_generation = in_mklev;
+        m.seen_resistances = M_SEEN_NOTHING;
         let peaceful = if mmflags & MM_ANGRY != 0 {
             false
         } else {
             self.peace_minded(&pm)
         };
-        self.mon_mut(mon).mpeaceful = peaceful;
+        self.mon_mut(mon).peaceful = peaceful;
         if mmflags & MM_MINVIS != 0 {
             let m = self.mon_mut(mon);
-            m.perminvis = true;
-            if !m.invis_blkd {
-                m.minvis = true;
+            m.permanently_invisible = true;
+            if !m.invisibility_blocked {
+                m.invisible = true;
             }
         }
 
         match pm.symbol {
             S_MIMIC => self.set_mimic_sym(mon),
             S_SPIDER | S_SNAKE => {
-                if self.in_mklev {
+                if self.making_level {
                     if x != 0 && y != 0 {
                         self.mkobj_at(crate::object_creation::RANDOM_CLASS, x, y, true);
                     }
@@ -2557,31 +2563,31 @@ impl Game {
             S_LIGHT | S_ELEMENTAL => {
                 if mndx == PM_STALKER || mndx == PM_BLACK_LIGHT {
                     let m = self.mon_mut(mon);
-                    m.perminvis = true;
-                    m.minvis = true;
+                    m.permanently_invisible = true;
+                    m.invisible = true;
                 }
             }
             S_EEL => {
-                if self.in_mklev {
+                if self.making_level {
                     self.hideunder(mon);
                 }
             }
-            S_LEPRECHAUN => self.mon_mut(mon).msleeping = true,
+            S_LEPRECHAUN => self.mon_mut(mon).sleeping = true,
             S_JABBERWOCK | S_NYMPH => {
-                if self.rng.rn2(5) != 0 && !self.hero.uhave.amulet {
-                    self.mon_mut(mon).msleeping = true;
+                if self.rng.rn2(5) != 0 && !self.hero.special_items.amulet {
+                    self.mon_mut(mon).sleeping = true;
                 }
             }
             S_ORC => {
-                if self.urace.mnum == PM_ELF {
-                    self.mon_mut(mon).mpeaceful = false;
+                if self.race.mnum == PM_ELF {
+                    self.mon_mut(mon).peaceful = false;
                 }
             }
             S_UNICORN => {
                 if pm.is_unicorn()
-                    && sgn(i32::from(self.hero.ualign.type_)) == sgn(i32::from(pm.alignment))
+                    && sgn(i32::from(self.hero.alignment.kind)) == sgn(i32::from(pm.alignment))
                 {
-                    self.mon_mut(mon).mpeaceful = true;
+                    self.mon_mut(mon).peaceful = true;
                 }
             }
             S_BAT if self.inhell() && pm.is_bat() => {
@@ -2589,10 +2595,10 @@ impl Game {
             }
             _ => {}
         }
-        let ct = self.monsters[self.mon(mon).data as usize].emits_light();
+        let ct = self.monster_types[self.mon(mon).species as usize].emits_light();
         if ct > 0 {
             let m = self.mon(mon);
-            let (mx, my) = (m.mx, m.my);
+            let (mx, my) = (m.x, m.y);
             self.new_light_source(
                 mx,
                 my,
@@ -2605,19 +2611,19 @@ impl Game {
         if mndx == PM_VLAD_THE_IMPALER {
             mitem = CANDELABRUM_OF_INVOCATION;
         }
-        self.mon_mut(mon).cham = NON_PM;
+        self.mon_mut(mon).shapeshifter_species = NON_PM;
         // C also checks the hero's Protection_from_shape_changers; the
         // hero's intrinsics are not ported yet, so the hero has none.
         let mcham = crate::shapechange::pm_to_cham(mndx);
         if mcham != NON_PM {
-            self.mon_mut(mon).cham = mcham;
+            self.mon_mut(mon).shapeshifter_species = mcham;
             if mndx != PM_VLAD_THE_IMPALER && self.newcham(mon, None) {
                 allow_minvent = false;
             }
         } else if mndx == PM_WIZARD_OF_YENDOR {
-            self.mon_mut(mon).iswiz = true;
-            self.context.no_of_wizards += 1;
-            if self.context.no_of_wizards == 1 && self.topology.is_named(uz, "earth") {
+            self.mon_mut(mon).is_wizard = true;
+            self.action_context.no_of_wizards += 1;
+            if self.action_context.no_of_wizards == 1 && self.topology.is_named(uz, "earth") {
                 mitem = SPE_DIG;
             }
         } else if mndx == PM_GHOST && mmflags & MM_NONAME == 0 {
@@ -2634,28 +2640,28 @@ impl Game {
             self.mongets(mon, mitem);
         }
 
-        if self.in_mklev {
+        if self.making_level {
             if (pm.is_ndemon() || mndx == PM_WUMPUS || mndx == PM_LONG_WORM || mndx == PM_GIANT_EEL)
-                && !self.hero.uhave.amulet
+                && !self.hero.special_items.amulet
                 && self.rng.rn2(5) != 0
             {
-                self.mon_mut(mon).msleeping = true;
+                self.mon_mut(mon).sleeping = true;
             }
         } else if byyou {
-            let (mx, my) = (self.mon(mon).mx, self.mon(mon).my);
+            let (mx, my) = (self.mon(mon).x, self.mon(mon).y);
             self.newsym(mx, my);
             self.set_apparxy(mon);
         }
         if pm.is_dprince() && pm.sound == MS_BRIBE {
             let m = self.mon_mut(mon);
-            m.mpeaceful = true;
-            m.minvis = true;
-            m.perminvis = true;
-            m.mavenge = false;
+            m.peaceful = true;
+            m.invisible = true;
+            m.permanently_invisible = true;
+            m.deserves_retaliation = false;
         }
         if mndx == PM_LONG_WORM {
             let wormno = self.get_wormno();
-            self.mon_mut(mon).wormno = wormno;
+            self.mon_mut(mon).worm_number = wormno;
             if wormno != 0 {
                 let segs = if mmflags & MM_NOTAIL == 0 {
                     self.rng.rn2(5)
@@ -2680,22 +2686,22 @@ impl Game {
             } else {
                 self.rng.rn2(3) == 0
             };
-            let ual = self.hero.ualign.type_;
+            let ual = self.hero.alignment.kind;
             let m = self.mon_mut(mon);
-            let m_id = m.m_id;
+            let m_id = m.id;
             // C newemin(): a new record remembers the monster's id.
             let emin = m
-                .mextra
+                .extensions
                 .get_or_insert_with(Default::default)
-                .emin
+                .minion
                 .get_or_insert(crate::monster::MinionInfo {
-                    parentmid: m_id,
+                    owner_id: m_id,
                     ..Default::default()
                 });
-            emin.min_align = min_align;
+            emin.alignment = min_align;
             emin.renegade = renegade;
-            m.isminion = true;
-            m.mpeaceful = if min_align == ual {
+            m.is_minion = true;
+            m.peaceful = if min_align == ual {
                 !renegade
             } else {
                 renegade
@@ -2703,7 +2709,7 @@ impl Game {
         }
         self.set_malign(mon);
         if anymon && mmflags & MM_NOGRP == 0 {
-            let (mx, my) = (self.mon(mon).mx, self.mon(mon).my);
+            let (mx, my) = (self.mon(mon).x, self.mon(mon).y);
             if pm.geno & G_SGROUP != 0 && self.rng.rn2(2) != 0 {
                 self.m_initgrp(mon, mx, my, 3, mmflags);
             } else if pm.geno & G_LGROUP != 0 {
@@ -2730,7 +2736,7 @@ impl Game {
             }
         } else {
             assert!(
-                self.mon(mon).minvent.is_none(),
+                self.mon(mon).inventory.is_none(),
                 "discard_minvent() is not ported yet"
             );
             allow_minvent = false;
@@ -2738,21 +2744,21 @@ impl Game {
         if pm.flags3 != 0 && mmflags & MM_NOWAIT == 0 {
             let m = self.mon_mut(mon);
             if pm.flags3 & M3_WAITFORU != 0 {
-                m.mstrategy |= STRAT_WAITFORU;
+                m.strategy |= STRAT_WAITFORU;
             }
             if pm.flags3 & M3_CLOSE != 0 {
-                m.mstrategy |= STRAT_CLOSE;
+                m.strategy |= STRAT_CLOSE;
             }
             if pm.flags3 & (M3_WAITMASK | M3_COVETOUS) != 0 {
-                m.mstrategy |= STRAT_APPEARMSG;
+                m.strategy |= STRAT_APPEARMSG;
             }
         }
-        if allow_minvent && self.migrating_objs.is_some() {
+        if allow_minvent && self.migrating_objects.is_some() {
             // In case of waiting items.
             self.deliver_obj_to_mon(mon);
         }
-        if !self.in_mklev {
-            let (mx, my) = (self.mon(mon).mx, self.mon(mon).my);
+        if !self.making_level {
+            let (mx, my) = (self.mon(mon).x, self.mon(mon).y);
             self.newsym(mx, my);
             // C then says the monster appears if the hero can see or sense
             // it, and stops an occupation. A new game makes its pet before
@@ -2782,45 +2788,45 @@ impl Game {
             | M2_DEMON
             | M2_GIANT;
         let at_crime_scene = self.topology.in_mines(self.hero.level);
-        for otmp in self.objs.nobj_chain(self.migrating_objs) {
-            let o = self.objs.get(otmp);
+        for otmp in self.objects.nobj_chain(self.migrating_objects) {
+            let o = self.objects.get(otmp);
             // The destination code.
-            if o.owornmask & 0x7fff & MIGR_TO_SPECIES == 0 {
+            if o.worn_mask & 0x7fff & MIGR_TO_SPECIES == 0 {
                 continue;
             }
-            let species = o.corpsenm;
+            let species = o.corpse_species;
             let flags2 = self.mon_data(mtmp).flags2;
             if species == i32::from(NON_PM) || (flags2 & DELIVER_PM) as i32 != species {
                 continue;
             }
             self.obj_extract_self(otmp);
-            let o = self.objs.get_mut(otmp);
-            o.owornmask = 0;
-            (o.ox, o.oy) = (0, 0);
+            let o = self.objects.get_mut(otmp);
+            o.worn_mask = 0;
+            (o.x, o.y) = (0, 0);
             // Orcs and their kind name themselves after the gang.
-            let oname = o.oextra.as_ref().and_then(|x| x.oname.clone());
+            let oname = o.extensions.as_ref().and_then(|x| x.name.clone());
             if species as u64 & M2_ORC != 0
                 && let Some(oname) = oname
             {
                 let named = self
                     .mon(mtmp)
-                    .mextra
+                    .extensions
                     .as_ref()
-                    .is_some_and(|x| x.mgivenname.is_some());
+                    .is_some_and(|x| x.given_name.is_some());
                 if !named && (at_crime_scene || self.rng.rn2(2) == 0) {
                     // Away from the crime scene, one who bought the goods.
                     let gang = at_crime_scene.then_some(oname.as_bytes());
                     self.christen_orc(mtmp, gang, " the Fence");
                 }
                 // C: free_oname()
-                if let Some(x) = self.objs.get_mut(otmp).oextra.as_mut() {
-                    x.oname = None;
+                if let Some(x) = self.objects.get_mut(otmp).extensions.as_mut() {
+                    x.name = None;
                 }
             }
-            let o = self.objs.get_mut(otmp);
-            o.corpsenm = i32::from(NON_PM);
-            o.omigr_from_dnum = 0;
-            o.omigr_from_dlevel = 0;
+            let o = self.objects.get_mut(otmp);
+            o.corpse_species = i32::from(NON_PM);
+            o.migrating_from_dungeon = 0;
+            o.migrating_from_level = 0;
             self.add_to_minv(mtmp, otmp);
             break;
         }
@@ -2868,11 +2874,11 @@ impl Game {
             }
         };
         assert!(!self.mpickobj(mon, saddle), "merged saddle?");
-        let m_id = self.mon(mon).m_id;
-        self.mon_mut(mon).misc_worn_check |= W_SADDLE;
-        let o = self.objs.get_mut(saddle);
-        o.owornmask = W_SADDLE;
-        o.corpsenm = m_id as i32; // C `leashmon`
+        let m_id = self.mon(mon).id;
+        self.mon_mut(mon).worn_mask |= W_SADDLE;
+        let o = self.objects.get_mut(saddle);
+        o.worn_mask = W_SADDLE;
+        o.corpse_species = m_id as i32; // C `leashmon`
         self.update_mon_extrinsics(mon, saddle, true);
     }
 
@@ -2882,22 +2888,23 @@ impl Game {
     /// C: invent.c:fully_identify_obj()
     /// C: invent.c:set_cknown_lknown()
     pub fn fully_identify_obj(&mut self, obj: crate::game::ObjectId) {
-        let otyp = self.objs.get(obj).otyp;
+        let otyp = self.objects.get(obj).kind;
         self.makeknown(otyp);
-        let o = self.objs.get(obj);
-        assert!(o.oartifact == 0, "discovering artifacts is Phase 9.3");
-        let egg = (o.otyp == EGG && o.corpsenm != i32::from(NON_PM)).then_some(o.corpsenm);
+        let o = self.objects.get(obj);
+        assert!(o.artifact == 0, "discovering artifacts is Phase 9.3");
+        let egg =
+            (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
         self.observe_object(obj);
-        let o = self.objs.get_mut(obj);
+        let o = self.objects.get_mut(obj);
         o.known = true;
-        o.bknown = true;
-        o.rknown = true;
+        o.buc_known = true;
+        o.erodeproof_known = true;
         // C set_cknown_lknown().
-        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.otyp) || o.otyp == STATUE {
-            o.cknown = true;
-            o.lknown = true;
-        } else if o.otyp == TIN {
-            o.cknown = true;
+        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
+            o.contents_known = true;
+            o.lock_known = true;
+        } else if o.kind == TIN {
+            o.contents_known = true;
         }
         if let Some(mnum) = egg {
             self.learn_egg_type(mnum);
@@ -2907,17 +2914,17 @@ impl Game {
     /// The light radius of lit candles `obj`.
     /// C: light.c:candle_light_range()
     pub(crate) fn candle_light_range(&self, obj: crate::game::ObjectId) -> i16 {
-        let o = self.objs.get(obj);
-        if o.otyp == CANDELABRUM_OF_INVOCATION {
-            if o.spe < 4 {
+        let o = self.objects.get(obj);
+        if o.kind == CANDELABRUM_OF_INVOCATION {
+            if o.special < 4 {
                 2
-            } else if o.spe < 7 {
+            } else if o.special < 7 {
                 3
             } else {
                 4
             }
-        } else if o.otyp == TALLOW_CANDLE || o.otyp == WAX_CANDLE {
-            let n = o.quan;
+        } else if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
+            let n = o.quantity;
             let mut radius: i16 = 1;
             while i64::from(radius) * i64::from(radius) <= n && radius < crate::light::MAX_RADIUS {
                 radius += 1;

@@ -132,23 +132,24 @@ impl Game {
     /// C: engrave.c:can_reach_floor()
     pub fn can_reach_floor(&self, check_pit: bool) -> bool {
         use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
-        let you = &self.monsters[self.hero.umonnum as usize];
+        let you = &self.monster_types[self.hero.current_species as usize];
         let on_planes = self.topology.is_named(self.hero.level, "air")
             || self.topology.is_named(self.hero.level, "water");
-        if self.hero.uswallow
-            || self.hero.ustuck.is_some_and(|m| {
-                !you.sticks() && self.monsters[self.monsts.get(m).data as usize].attacktype(AT_HUGS)
+        if self.hero.swallowed
+            || self.hero.stuck_to.is_some_and(|m| {
+                !you.sticks()
+                    && self.monster_types[self.monsters.get(m).species as usize].attacktype(AT_HUGS)
             })
             || (self.levitation() && !on_planes)
         {
             return false;
         }
-        if self.hero.usteed.is_some()
+        if self.hero.steed.is_some()
             && self.hero.weapon_skills.0[P_RIDING as usize].skill < i16::from(P_BASIC)
         {
             return false;
         }
-        if self.hero.uundetected && you.ceiling_hider() {
+        if self.hero.undetected && you.ceiling_hider() {
             return false;
         }
         if self.flying() || you.size >= MZ_HUGE {
@@ -162,7 +163,7 @@ impl Game {
                 || trap.ttyp == crate::tables::ids::TRAPDOOR as u8;
             // C: trap.c:uteetering_at_seen_pit(), uescaped_shaft()
             let teetering =
-                is_pit && trap.seen && !(self.hero.utrap != 0 && self.hero.utraptype == 2);
+                is_pit && trap.seen && !(self.hero.trap_turns != 0 && self.hero.trap_type == 2);
             if teetering || (is_hole && trap.seen) {
                 return false;
             }
@@ -218,7 +219,7 @@ impl Game {
         if s == "Elbereth" {
             // Made with the level, an old-style Elbereth that guards
             // objects; engraved by the hero, it exercises wisdom.
-            if self.in_mklev {
+            if self.making_level {
                 ep.guardobjects = true;
             } else {
                 const A_WIS: usize = 2;
@@ -419,7 +420,7 @@ impl Game {
         engr.remembered = engr.actual.clone();
         engr.eread = true;
         engr.erevealed = true;
-        if self.context.run > 0 {
+        if self.action_context.run > 0 {
             self.nomul(0);
         }
     }
@@ -430,7 +431,7 @@ impl Game {
         use crate::level::Terrain;
         let levtyp = self.surface_at(x, y);
         assert!(
-            !(self.u_at(x, y) && self.hero.uswallow),
+            !(self.u_at(x, y) && self.hero.swallowed),
             "an engulfer's surface is Phase 8.3"
         );
         let uz = self.hero.level;
@@ -502,9 +503,9 @@ fn stylus_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
         return ObjectSuitability::Suggest;
     };
-    let o = game.objs.get(obj);
-    if matches!(o.oclass, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS)
-        || matches!(o.otyp, TOWEL | MAGIC_MARKER)
+    let o = game.objects.get(obj);
+    if matches!(o.class, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS)
+        || matches!(o.kind, TOWEL | MAGIC_MARKER)
     {
         ObjectSuitability::Suggest
     } else {
@@ -546,7 +547,7 @@ impl Game {
     fn u_can_engrave(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let levtyp = self.surface_at(x, y);
-        assert!(!self.hero.uswallow, "engulfers are Phase 8.3");
+        assert!(!self.hero.swallowed, "engulfers are Phase 8.3");
         if self.is_lava(x, y) || self.is_pool(x, y) || levtyp == Terrain::Fountain {
             let what = self.surface(x, y);
             self.you_cant(&format!("write on the {what}!"));
@@ -566,7 +567,7 @@ impl Game {
             self.you_cant("write here.");
             return false;
         }
-        if self.monsters[self.hero.umonnum as usize].cantwield() {
+        if self.monster_types[self.hero.current_species as usize].cantwield() {
             self.you_cant("even hold anything!");
             return false;
         }
@@ -595,7 +596,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let blind = self.blind();
         let surface = self.surface(x, y);
-        let otyp = self.objs.get(obj).otyp;
+        let otyp = self.objects.get(obj).kind;
         let oep = self.engr_at(x, y);
         let kind = oep.map(|i| self.level.engravings[i].kind);
         match otyp {
@@ -671,7 +672,7 @@ impl Game {
                     WAN_FIRE => "fire",
                     _ => "lightning",
                 };
-                if !self.objects.classes[otyp as usize].name_known {
+                if !self.object_types.classes[otyp as usize].name_known {
                     if self.flags.verbose {
                         let name = self.xname(obj);
                         self.pline(&format!("This {name} is a wand of {what}!"));
@@ -707,9 +708,9 @@ impl Game {
     /// C: engrave.c:doengrave_sfx_item()
     fn doengrave_sfx_item(&mut self, de: &mut EngravingAttempt, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let o = self.objs.get(obj);
-        let (otyp, oclass, spe, cursed) = (o.otyp, o.oclass, o.spe, o.cursed);
-        let ocl = self.objects.classes[otyp as usize];
+        let o = self.objects.get(obj);
+        let (otyp, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let ocl = self.object_types.classes[otyp as usize];
         let kind = self.engr_at(x, y).map(|i| self.level.engravings[i].kind);
         match oclass {
             RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
@@ -753,7 +754,7 @@ impl Game {
             }
             WEAPON_CLASS => {
                 assert!(
-                    self.objs.get(obj).oartifact == 0,
+                    self.objects.get(obj).artifact == 0,
                     "engraving with an artifact is Phase 9.3"
                 );
                 if self.is_blade(obj) {
@@ -769,7 +770,7 @@ impl Game {
                     }
                 }
             }
-            TOOL_CLASS if Some(obj) == self.uworn.ublindf => {
+            TOOL_CLASS if Some(obj) == self.worn.ublindf => {
                 self.pline("That is a bit difficult to engrave with, don't you think?");
                 de.ret = ECMD_FAIL;
                 return false;
@@ -816,15 +817,15 @@ impl Game {
     /// Whether `obj` is a blade.
     /// C macro: obj.h:is_blade()
     pub fn is_blade(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        o.oclass == WEAPON_CLASS
-            && (P_DAGGER..=P_SABER).contains(&self.objects.classes[o.otyp as usize].subtyp)
+        let o = self.objects.get(obj);
+        o.class == WEAPON_CLASS
+            && (P_DAGGER..=P_SABER).contains(&self.object_types.classes[o.kind as usize].subtyp)
     }
 
     /// Dries towel `obj`: to wetness `amt`, or by `-amt`.
     /// C: weapon.c:dry_a_towel()
     pub fn dry_a_towel(&mut self, obj: ObjectId, amt: i8, verbose: bool) {
-        let spe = self.objs.get(obj).spe;
+        let spe = self.objects.get(obj).special;
         let newspe = if amt < 0 { spe + amt } else { amt };
         if newspe == spe {
             return;
@@ -840,10 +841,10 @@ impl Game {
     /// Makes towel `obj`'s wetness `newspe`.
     /// C: weapon.c:finish_towel_change()
     pub fn finish_towel_change(&mut self, obj: ObjectId, newspe: i8) {
-        self.objs.get_mut(obj).spe = newspe.min(7);
+        self.objects.get_mut(obj).special = newspe.min(7);
         if self.carried(obj) {
-            if Some(obj) == self.uworn.uwep {
-                self.unweapon = newspe <= 0;
+            if Some(obj) == self.worn.uwep {
+                self.wielding_non_weapon = newspe <= 0;
             }
             self.update_inventory();
         }
@@ -865,8 +866,8 @@ impl Game {
             ret: ECMD_OK,
             ..EngravingAttempt::default()
         };
-        self.multi = 0;
-        self.ml.nomovemsg = None;
+        self.multi_turn = 0;
+        self.loop_state.nomovemsg = None;
         let Some(stylus) = self.getobj("write with", stylus_ok, false, true) else {
             return ECMD_CANCEL;
         };
@@ -886,14 +887,14 @@ impl Game {
             Chosen::Hands => None,
         };
         if !self.freehand()
-            && obj.is_none_or(|o| Some(o) != self.uworn.uwep && self.objs.get(o).owornmask == 0)
+            && obj.is_none_or(|o| Some(o) != self.worn.uwep && self.objects.get(o).worn_mask == 0)
         {
             self.you("have no free hand to write with!");
             return;
         }
         let mut initial_msg_given = false;
         if !self.can_reach_floor(true) {
-            if obj.is_none_or(|o| self.objs.get(o).oclass != WAND_CLASS) {
+            if obj.is_none_or(|o| self.objects.get(o).class != WAND_CLASS) {
                 self.cant_reach_floor(x, y, true, false);
                 return;
             }
@@ -932,7 +933,7 @@ impl Game {
             && let Some(o) = obj
         {
             self.learnwand(o);
-            if self.objects.classes[self.objs.get(o).otyp as usize].name_known {
+            if self.object_types.classes[self.objects.get(o).kind as usize].name_known {
                 self.more_experienced(0, 10);
             }
         }
@@ -961,7 +962,7 @@ impl Game {
         let mut obj = obj;
         if let Some(o) = obj
             && de.zapwand
-            && self.objs.get(o).spe < 0
+            && self.objects.get(o).special < 0
         {
             let name = self.xname(o);
             let name = upstart_string(self.the(&name));
@@ -980,7 +981,7 @@ impl Game {
             de.ptext = false;
         }
         if !de.ptext {
-            if obj.is_some_and(|o| self.objs.get(o).oclass == WAND_CLASS)
+            if obj.is_some_and(|o| self.objects.get(o).class == WAND_CLASS)
                 && !self.can_reach_floor(true)
             {
                 self.cant_reach_floor(x, y, true, true);
@@ -1068,7 +1069,7 @@ impl Game {
         }
         let with = match obj {
             Some(o) => {
-                let one = if de.kind == ENGRAVE && self.objs.get(o).quan > 1 {
+                let one = if de.kind == ENGRAVE && self.objects.get(o).quantity > 1 {
                     "1 of "
                 } else {
                     ""
@@ -1098,7 +1099,7 @@ impl Game {
         }
         // An illiterate hero signs with an X.
         if len != 1 || !(text.contains(&b'x') || text.contains(&b'X')) {
-            self.hero.uconduct.literate += 1;
+            self.hero.conduct.literate += 1;
         }
         // The surface or the hero's mind may be unsound.
         for c in &mut text {
@@ -1118,7 +1119,7 @@ impl Game {
             self.del_engr_at(x, y);
             de.disprefresh = true;
         }
-        let engraving = &mut self.context.engraving;
+        let engraving = &mut self.action_context.engraving;
         engraving.text = [0; 256];
         for (to, from) in engraving.text.iter_mut().zip(&text[..text.len().min(255)]) {
             *to = *from as i8;
@@ -1128,7 +1129,7 @@ impl Game {
         engraving.type_ = de.kind;
         engraving.pos = self.hero.position;
         engraving.actionct = 0;
-        self.ml.engraving_by_hand = obj.is_none();
+        self.loop_state.engraving_by_hand = obj.is_none();
         self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
         if !de.post_engr_text.is_empty() {
             let text = de.post_engr_text.clone();
@@ -1173,50 +1174,54 @@ impl Game {
     pub fn engrave(&mut self) -> i32 {
         let pos = self.hero.position;
         let (x, y) = (pos.x, pos.y);
-        if self.context.engraving.pos != pos {
+        if self.action_context.engraving.pos != pos {
             self.you("are unable to continue engraving.");
             return 0;
         }
-        let stylus = self.context.engraving.stylus;
-        let held = stylus.is_some_and(|s| self.objs.nobj_chain(self.invent).contains(&s));
-        if !self.ml.engraving_by_hand && !held {
+        let stylus = self.action_context.engraving.stylus;
+        let held = stylus.is_some_and(|s| self.objects.nobj_chain(self.inventory).contains(&s));
+        if !self.loop_state.engraving_by_hand && !held {
             self.you("are unable to continue engraving.");
             return 0;
         }
-        let stylus = if self.ml.engraving_by_hand {
+        let stylus = if self.loop_state.engraving_by_hand {
             None
         } else {
             stylus
         };
-        let kind = self.context.engraving.type_;
-        let firsttime = self.context.engraving.actionct == 0;
+        let kind = self.action_context.engraving.type_;
+        let firsttime = self.action_context.engraving.actionct == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
         let (oclass, otyp) = stylus.map_or((0, 0), |s| {
-            let o = self.objs.get(s);
-            (o.oclass, o.otyp)
+            let o = self.objects.get(s);
+            (o.class, o.kind)
         });
         let dulling_wep = carving
             && stylus.is_some_and(|s| {
-                oclass == WEAPON_CLASS && (otyp != ATHAME || self.objs.get(s).cursed)
+                oclass == WEAPON_CLASS && (otyp != ATHAME || self.objects.get(s).cursed)
             });
         let marker = otyp == MAGIC_MARKER && kind == MARK;
-        self.context.engraving.actionct += 1;
-        let actionct = self.context.engraving.actionct;
+        self.action_context.engraving.actionct += 1;
+        let actionct = self.action_context.engraving.actionct;
         let mut rate = 10;
         if carving && (dulling_wep || oclass == RING_CLASS || oclass == GEM_CLASS) {
             rate = 1;
         } else if let Some(s) = stylus.filter(|_| marker) {
-            rate = rate.min(i32::from(self.objs.get(s).spe) * 2);
+            rate = rate.min(i32::from(self.objects.get(s).special) * 2);
         }
         let mut text: Vec<u8> = self
-            .context
+            .action_context
             .engraving
             .text
             .iter()
             .take_while(|&&c| c != 0)
             .map(|&c| c as u8)
             .collect();
-        let start = self.context.engraving.nextc.expect("something to engrave");
+        let start = self
+            .action_context
+            .engraving
+            .nextc
+            .expect("something to engrave");
         let mut end = start;
         let mut left = rate;
         while end < text.len() && left > 0 {
@@ -1229,23 +1234,23 @@ impl Game {
         if let Some(mut s) = stylus.filter(|_| dulling_wep) {
             let mut split = false;
             let mut dulled = false;
-            if self.objs.get(s).quan > 1 {
+            if self.objects.get(s).quantity > 1 {
                 if firsttime {
                     let name = self.yname(s);
                     self.pline(&format!("One of {name} gets dull."));
                 }
                 s = self.splitobj(s, 1);
-                self.context.engraving.stylus = Some(s);
+                self.action_context.engraving.stylus = Some(s);
                 split = true;
             } else if firsttime {
                 let name = self.yname2(s);
                 self.pline(&format!("{name} gets dull."));
             }
             if actionct % 2 == 1 {
-                if self.objs.get(s).spe <= -3 {
+                if self.objects.get(s).special <= -3 {
                     truncate = true;
                 } else if end < text.len() || actionct == 1 {
-                    self.objs.get_mut(s).spe -= 1;
+                    self.objects.get_mut(s).special -= 1;
                     dulled = true;
                 }
             }
@@ -1254,19 +1259,19 @@ impl Game {
                 self.freeinv(s);
                 let name = self.doname(s);
                 self.hold_another_object(s, Some(&format!("You drop one {name}!")), None);
-            } else if dulled && self.objs.get(s).known {
+            } else if dulled && self.objects.get(s).known {
                 self.prinv("", s, 1);
                 self.update_inventory();
             }
         } else if let Some(s) = stylus.filter(|_| marker) {
             let ink_cost = (rate / 2).max(1);
             assert!(
-                i32::from(self.objs.get(s).spe) >= ink_cost,
+                i32::from(self.objects.get(s).special) >= ink_cost,
                 "overly dry marker valid for graffiti?"
             );
-            self.objs.get_mut(s).spe -= ink_cost as i8;
+            self.objects.get_mut(s).special -= ink_cost as i8;
             self.update_inventory();
-            if self.objs.get(s).spe == 0 {
+            if self.objects.get(s).special == 0 {
                 self.your("marker dries out.");
                 truncate = true;
             }
@@ -1294,14 +1299,14 @@ impl Game {
         }
         if truncate && end < text.len() {
             text.truncate(end);
-            self.context.engraving.text[end] = 0;
+            self.action_context.engraving.text[end] = 0;
             let written = String::from_utf8_lossy(&text).into_owned();
             self.you(&format!("are only able to write \"{written}\"."));
         } else {
             truncate = false;
         }
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
-        let time = self.moves - i64::from(self.multi);
+        let time = self.moves - i64::from(self.multi_turn);
         self.make_engr_at(x, y, &buf, None, time, kind);
         let i = self.engr_at(x, y).expect("just made");
         let ep = &mut self.level.engravings[i];
@@ -1309,16 +1314,16 @@ impl Game {
         ep.erevealed = true;
         let more = end < text.len();
         if more {
-            self.context.engraving.nextc = Some(end);
+            self.action_context.engraving.nextc = Some(end);
         } else {
             if truncate {
                 self.you("cannot write any more.");
             } else if !firsttime {
                 self.you(&format!("finish {finishverb}."));
             }
-            self.context.engraving.text[0] = 0;
-            self.context.engraving.nextc = None;
-            self.context.engraving.stylus = None;
+            self.action_context.engraving.text[0] = 0;
+            self.action_context.engraving.nextc = None;
+            self.action_context.engraving.stylus = None;
         }
         if firsttime {
             self.newsym(x, y);

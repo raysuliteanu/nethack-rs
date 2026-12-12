@@ -19,7 +19,7 @@ impl Game {
     /// C: lock.c:doopen_indir()
     pub fn doopen_indir(&mut self, x: i16, y: i16) -> i32 {
         let mut res = ECMD_OK;
-        if self.monsters[self.hero.umonnum as usize].nohands() {
+        if self.monster_types[self.hero.current_species as usize].nohands() {
             self.you_cant("open anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -27,7 +27,7 @@ impl Game {
         let cc = Coord { x, y };
         // Opening at the hero's own spot loots instead.
         assert!(!self.u_at(x, y), "doloot() is Phase 9.1");
-        if self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
             return ECMD_OK;
         }
@@ -82,7 +82,7 @@ impl Game {
             );
             return res;
         }
-        if self.monsters[self.hero.umonnum as usize].verysmall() {
+        if self.monster_types[self.hero.current_species as usize].verysmall() {
             self.pline("You're too small to pull the door open.");
             return res;
         }

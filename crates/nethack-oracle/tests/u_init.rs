@@ -36,10 +36,10 @@ fn c_invent() -> Vec<Object> {
 
 fn rust_invent(game: &Game) -> Vec<Object> {
     let mut out = Vec::new();
-    let mut o = game.invent;
+    let mut o = game.inventory;
     while let Some(obj) = o {
-        out.push(game.objs.get(obj).clone());
-        o = game.objs.get(obj).nobj;
+        out.push(game.objects.get(obj).clone());
+        o = game.objects.get(obj).next;
     }
     out
 }
@@ -71,7 +71,7 @@ fn c_worn() -> HeroWorn {
 fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
     assert_eq!(oracle.hero(), game.hero, "{context}: hero (C left)");
     assert_eq!(c_invent(), rust_invent(game), "{context}: inventory");
-    assert_eq!(c_worn(), game.uworn, "{context}: equipment");
+    assert_eq!(c_worn(), game.worn, "{context}: equipment");
     // SAFETY: the oracle owns the C globals.
     unsafe {
         let svs = &*(&raw const g::svs);
@@ -81,7 +81,7 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
             .collect();
         let rust: Vec<_> = game
-            .spl_book
+            .spellbook
             .iter()
             .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
             .collect();
@@ -89,7 +89,7 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.objects.disco[..],
+            game.object_types.disco[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);
@@ -97,19 +97,22 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             assert_eq!(
                 (o.oc_name_known() != 0, o.oc_encountered() != 0),
                 (
-                    game.objects.classes[i].name_known,
-                    game.objects.encountered[i]
+                    game.object_types.classes[i].name_known,
+                    game.object_types.encountered[i]
                 ),
                 "{context}: object type {i} known, encountered"
             );
         }
         let gl = &*(&raw const g::gl);
-        assert_eq!(gl.lastinvnr, game.lastinvnr, "{context}: lastinvnr");
+        assert_eq!(
+            gl.lastinvnr, game.last_inventory_letter,
+            "{context}: lastinvnr"
+        );
         let ident = (*(&raw const g::svc)).context.ident;
-        assert_eq!(ident, game.context.ident, "{context}: ident");
+        assert_eq!(ident, game.action_context.ident, "{context}: ident");
         assert_eq!(
             (*(&raw const g::gm)).mrank_sz,
-            game.mrank_sz,
+            game.max_rank_title_length,
             "{context}: mrank_sz"
         );
     }

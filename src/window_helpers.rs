@@ -28,7 +28,7 @@ impl Game {
     /// Text that stands for `glyph` in a message, for [`Game::putmixed`].
     /// C: windows.c:encglyph()
     pub fn encglyph(&self, glyph: i32) -> String {
-        format!("\\G{:04X}{:04X}", self.context.rndencode, glyph)
+        format!("\\G{:04X}{:04X}", self.action_context.rndencode, glyph)
     }
 
     /// Reads the glyph after "\G" in `s`: how many hex digits it read
@@ -45,7 +45,7 @@ impl Game {
             rndchk = rndchk * 16 + d;
             i += 1;
         }
-        if rndchk != self.context.rndencode {
+        if rndchk != self.action_context.rndencode {
             return (0, 0);
         }
         let mut glyph = 0;
@@ -105,8 +105,8 @@ impl Game {
     /// C: windows.c:add_menu_heading()
     pub fn add_menu_heading(&mut self, win: WindowId, text: &str) {
         let (mut attr, mut color) = (
-            self.iflags.menu_headings.attr,
-            self.iflags.menu_headings.color,
+            self.instance_flags.menu_headings.attr,
+            self.instance_flags.menu_headings.color,
         );
         if self.program_state.gameover {
             attr = TextAttribute::NONE.0;
@@ -159,7 +159,7 @@ impl Game {
         selectable: bool,
     ) {
         assert!(
-            !self.iflags.use_menu_color,
+            !self.instance_flags.use_menu_color,
             "the menucolors option is not ported yet"
         );
         let itemflags = itemflags & !MENU_ITEMFLAGS_SKIPMENUCOLORS;
@@ -212,13 +212,13 @@ impl Game {
     /// C: windows.c:getlin()
     pub fn getlin(&mut self, query: &str) -> String {
         self.program_state.in_getlin = true;
-        let old = self.botl.bot_disabled;
-        self.botl.bot_disabled = true;
+        let old = self.status_lines.bot_disabled;
+        self.status_lines.bot_disabled = true;
         let s = self
             .window
             .getlin(query)
             .unwrap_or_else(|_| self.input_ended());
-        self.botl.bot_disabled = old;
+        self.status_lines.bot_disabled = old;
         self.program_state.in_getlin = false;
         s
     }
@@ -232,13 +232,13 @@ impl Game {
         window: WindowId,
         how: i32,
     ) -> Option<Vec<crate::window::MenuPick>> {
-        let old = self.botl.bot_disabled;
-        self.botl.bot_disabled = true;
+        let old = self.status_lines.bot_disabled;
+        self.status_lines.bot_disabled = true;
         let n = self
             .window
             .select_menu(window, how)
             .unwrap_or_else(|_| self.input_ended());
-        self.botl.bot_disabled = old;
+        self.status_lines.bot_disabled = old;
         n
     }
 
@@ -248,8 +248,8 @@ impl Game {
     /// by default); the dumplog keeps the question and answer.
     /// C: cmd.c:yn_function()
     pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, addcmdq: bool) -> u8 {
-        self.iflags.last_msg = crate::message::PLNMSG_UNKNOWN;
-        let idx = self.pline_state.saved_pline_index;
+        self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
+        let idx = self.message_state.saved_pline_index;
         let query = if query.len() >= QBUFSZ {
             // C also records it in the paniclog (Phase 10.3).
             format!("{}...", &query[..QBUFSZ - 1 - 3])
@@ -257,7 +257,7 @@ impl Game {
             query.to_owned()
         };
         assert!(
-            !self.iflags.query_menu,
+            !self.instance_flags.query_menu,
             "the query_menu option is not ported yet"
         );
         let queued = if addcmdq { self.cmdq_pop() } else { None };
@@ -269,18 +269,18 @@ impl Game {
                     .yn_function(&query, resp, def)
                     .unwrap_or_else(|_| self.input_ended());
                 if addcmdq {
-                    self.ml
+                    self.loop_state
                         .repeat_queue
                         .push_back(crate::command::QueuedCommand::Key(res));
                 }
                 res
             }
             Some(_) => {
-                self.ml.canned_queue.clear();
+                self.loop_state.canned_queue.clear();
                 0x1b
             }
         };
-        if idx == self.pline_state.saved_pline_index {
+        if idx == self.message_state.saved_pline_index {
             let s = format!("{query} {}", key2txt(res));
             self.dumplogmsg(&s);
         }
@@ -347,7 +347,7 @@ impl Game {
         if itemflags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
             return true;
         }
-        match self.iflags.menuinvertmode {
+        match self.instance_flags.menuinvertmode {
             2 => false,
             1 => is_selected,
             _ => true,
@@ -396,20 +396,20 @@ mod tests {
     fn yn_function_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);
         game.window = Box::new(crate::window::HeadlessWindowPort::new());
-        game.iflags.window_inited = true;
+        game.instance_flags.window_inited = true;
         assert_eq!(game.yn_function("Really quit?", "yn", b'n', false), b'n');
-        assert_eq!(game.pline_state.saved_plines[0], "Really quit? n");
+        assert_eq!(game.message_state.saved_plines[0], "Really quit? n");
         // An answer outside the choices falls back to the default.
         assert_eq!(game.yn_function("Pick?", "ab", b'z', false), b'z');
         assert!(game.getlin("Call it:").is_empty());
-        assert!(!game.botl.bot_disabled && !game.program_state.in_getlin);
+        assert!(!game.status_lines.bot_disabled && !game.program_state.in_getlin);
     }
 
     #[test]
     fn mixed_text_starts_with_a_glyph_or_not() {
         let mut game = Game::new(1, 1);
         game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
-        game.context.rndencode = 7;
+        game.action_context.rndencode = 7;
         let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
         let (gi, rest) = game.mixed_to_glyphinfo(&enc);
         assert_eq!(gi.map(|g| g.ttychar), Some(b'a'));
@@ -421,7 +421,7 @@ mod tests {
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
         game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
-        game.context.rndencode = 0x1234;
+        game.action_context.rndencode = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
         let enc = game.encglyph(hero);
         assert_eq!(game.decode_mixed(&format!("{enc}  x")), "a  x");

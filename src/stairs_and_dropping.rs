@@ -62,7 +62,7 @@ impl Game {
     /// Whether the hero is held or engulfed and so can't take the stairs.
     /// C: do.c:u_stuck_cannot_go()
     fn u_stuck_cannot_go(&mut self, _updn: &str) -> bool {
-        assert!(self.hero.ustuck.is_none(), "being held is Phase 8.3");
+        assert!(self.hero.stuck_to.is_none(), "being held is Phase 8.3");
         false
     }
 
@@ -72,10 +72,10 @@ impl Game {
         self.set_move_cmd(crate::command::DIR_DOWN, 0);
         // C: u_rooted()
         assert!(
-            self.monsters[self.hero.umonnum as usize].speed != 0,
+            self.monster_types[self.hero.current_species as usize].speed != 0,
             "a rooted hero is Phase 9.3"
         );
-        assert!(self.hero.usteed.is_none(), "stucksteed() is Phase 9.2");
+        assert!(self.hero.steed.is_none(), "stucksteed() is Phase 9.2");
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
         if let Some(s) = self.stairway_at(ux, uy)
@@ -84,14 +84,14 @@ impl Game {
             stairs_down = !self.level.stairs[s].is_ladder;
             ladder_down = !stairs_down;
         }
-        let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
+        let lev = self.hero.properties[crate::tables::ids::LEVITATION];
         if lev.intrinsic != 0 || lev.extrinsic != 0 {
             // C: levitation from an artifact (Phase 9.3).
             if lev.intrinsic & I_SPECIAL != 0 {
                 if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, 0) {
                     return ECMD_TIME;
                 }
-                let lev = self.hero.uprops[LEVITATION];
+                let lev = self.hero.properties[LEVITATION];
                 if lev.intrinsic == 0 && lev.extrinsic == 0 {
                     self.your("latent levitation ceases.");
                     return ECMD_TIME;
@@ -116,7 +116,7 @@ impl Game {
                 });
             } else {
                 // C: floating_above()
-                assert!(self.hero.utrap == 0, "being trapped is Phase 9.1");
+                assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
                 let what = if stairs_down {
                     "stairs"
                 } else if ladder_down {
@@ -129,7 +129,7 @@ impl Game {
             return ECMD_OK;
         }
         assert!(
-            !(self.upolyd() && self.hero.uundetected),
+            !(self.upolyd() && self.hero.undetected),
             "a hiding hero is Phase 9.3"
         );
         if self.u_stuck_cannot_go("down") {
@@ -140,9 +140,9 @@ impl Game {
             assert!(trap.is_none(), "going down a hole or pit is Phase 9.1");
             assert!(
                 !(self.flags.autodig
-                    && !self.context.nopick
-                    && self.uworn.uwep.is_some_and(|w| {
-                        let o = self.objs.get(w).otyp;
+                    && !self.action_context.nopick
+                    && self.worn.uwep.is_some_and(|w| {
+                        let o = self.objects.get(w).kind;
                         o == crate::tables::ids::PICK_AXE
                             || o == crate::tables::ids::DWARVISH_MATTOCK
                     })),
@@ -153,13 +153,13 @@ impl Game {
         }
         assert!(
             !(self.topology.is_named(self.hero.level, "valley")
-                && !self.hero.uevent.gehennom_entered),
+                && !self.hero.events.gehennom_entered),
             "the gate to Gehennom is Phase 9"
         );
         // C: next_to_u() checks leashed pets; none are ported.
-        self.ml.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
+        self.loop_state.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
         self.next_level(true);
-        self.ml.at_ladder = false;
+        self.loop_state.at_ladder = false;
         ECMD_TIME
     }
 
@@ -170,18 +170,18 @@ impl Game {
         let stway = self.stairway_at(ux, uy);
         self.set_move_cmd(crate::command::DIR_UP, 0);
         assert!(
-            self.monsters[self.hero.umonnum as usize].speed != 0,
+            self.monster_types[self.hero.current_species as usize].speed != 0,
             "a rooted hero is Phase 9.3"
         );
         assert!(
-            !(self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_PIT),
+            !(self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT),
             "climb_pit() is Phase 9.1"
         );
         if stway.is_none_or(|s| !self.level.stairs[s].up) {
             self.you_cant("go up here.");
             return ECMD_OK;
         }
-        assert!(self.hero.usteed.is_none(), "stucksteed() is Phase 9.2");
+        assert!(self.hero.steed.is_none(), "stucksteed() is Phase 9.2");
         if self.u_stuck_cannot_go("up") {
             return ECMD_TIME;
         }
@@ -195,7 +195,10 @@ impl Game {
             return ECMD_TIME;
         }
         if self.topology.ledger_no(self.hero.level) == 1 {
-            assert!(self.iflags.debug_fuzzer == 0, "the fuzzer is not ported");
+            assert!(
+                self.instance_flags.debug_fuzzer == 0,
+                "the fuzzer is not ported"
+            );
             // C: y_n()
             if self.yn_function(
                 "Beware, there will be no return!  Still climb?",
@@ -208,9 +211,9 @@ impl Game {
             }
             panic!("leaving the dungeon is Phase 10.6");
         }
-        self.ml.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
+        self.loop_state.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
         self.prev_level(true);
-        self.ml.at_ladder = false;
+        self.loop_state.at_ladder = false;
         ECMD_TIME
     }
 
@@ -248,7 +251,7 @@ impl Game {
         {
             // An up dungeon branch.
             assert!(
-                !(uz.dungeon == 0 && uz.level == 1 && !self.hero.uhave.amulet),
+                !(uz.dungeon == 0 && uz.level == 1 && !self.hero.special_items.amulet),
                 "escaping the dungeon is Phase 10.6"
             );
             let newlevel = self.level.stairs[s].destination;
@@ -271,25 +274,25 @@ impl Game {
         pre_msg: Option<&str>,
         post_msg: Option<&str>,
     ) {
-        self.hero.utotype = utotype_flags | UTOTYPE_DEFERRED;
-        self.hero.utolev = tolev;
+        self.hero.level_change_flags = utotype_flags | UTOTYPE_DEFERRED;
+        self.hero.destination_level = tolev;
         if let Some(m) = pre_msg {
-            self.ml.dfr_pre_msg = Some(m.to_owned());
+            self.loop_state.dfr_pre_msg = Some(m.to_owned());
         }
         if let Some(m) = post_msg {
-            self.ml.dfr_post_msg = Some(m.to_owned());
+            self.loop_state.dfr_post_msg = Some(m.to_owned());
         }
     }
 
     /// Takes a level change that was scheduled for the end of the move.
     /// C: do.c:deferred_goto()
     pub fn deferred_goto(&mut self) {
-        if self.hero.level != self.hero.utolev {
-            let dest = self.hero.utolev;
+        if self.hero.level != self.hero.destination_level {
+            let dest = self.hero.destination_level;
             let oldlev = self.hero.level;
             // goto_level() zeroes u.utotype.
-            let typmask = self.hero.utotype;
-            if let Some(m) = self.ml.dfr_pre_msg.clone() {
+            let typmask = self.hero.level_change_flags;
+            if let Some(m) = self.loop_state.dfr_pre_msg.clone() {
                 self.pline(&m);
             }
             self.goto_level(
@@ -302,29 +305,29 @@ impl Game {
                 typmask & UTOTYPE_RMPORTAL == 0,
                 "removing a portal is Phase 9.2"
             );
-            if let Some(m) = self.ml.dfr_post_msg.clone()
+            if let Some(m) = self.loop_state.dfr_post_msg.clone()
                 && self.hero.level != oldlev
             {
                 self.pline(&m);
             }
         }
-        self.hero.utotype = UTOTYPE_NONE;
-        self.ml.dfr_pre_msg = None;
-        self.ml.dfr_post_msg = None;
+        self.hero.level_change_flags = UTOTYPE_NONE;
+        self.loop_state.dfr_pre_msg = None;
+        self.loop_state.dfr_post_msg = None;
     }
 
     /// Records achievement `achidx` (C `ACH_*`), once.
     /// C: insight.c:record_achievement()
     pub fn record_achievement(&mut self, achidx: i8) {
         let mut i = 0;
-        while self.hero.uachieved[i] != 0 {
-            if self.hero.uachieved[i].abs() == achidx.abs() {
+        while self.hero.achievements[i] != 0 {
+            if self.hero.achievements[i].abs() == achidx.abs() {
                 // Already recorded.
                 return;
             }
             i += 1;
         }
-        self.hero.uachieved[i] = achidx;
+        self.hero.achievements[i] = achidx;
         // C's livelog entry is not kept by the oracle build.
     }
 
@@ -358,7 +361,10 @@ impl Game {
         let new_ledger = self.topology.ledger_no(newlevel);
         assert!(new_ledger > 0, "escaping is Phase 10.6");
         // C: the mysterious force, for a hero with the Amulet.
-        assert!(!self.hero.uhave.amulet, "the mysterious force is Phase 9");
+        assert!(
+            !self.hero.special_items.amulet,
+            "the mysterious force is Phase 9"
+        );
         assert!(
             !self.topology.is_named(uz, "x-strt") || newdungeon,
             "ok_to_quest() is Phase 9.4"
@@ -367,32 +373,32 @@ impl Game {
             return;
         }
         assert!(
-            self.nhcb_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
+            self.core_callback_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
             "the tutorial's level callbacks are not ported yet"
         );
         // C: currentlevel_rewrite() flushes output before writing.
         self.window.mark_synch();
         // Context that applies to the level being left.
-        self.iflags.travelcc = crate::level::Coord { x: 0, y: 0 };
-        self.context.polearm.hitmon = None;
+        self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
+        self.action_context.polearm.hitmon = None;
         assert!(!falling, "impact_drop() is Phase 9.1");
         self.check_special_room(true);
         assert!(
-            self.uworn.uball.is_none(),
+            self.worn.uball.is_none(),
             "the ball and chain are Phase 9.2"
         );
         // C: reset_utrap(FALSE), fill_pit(), set_ustuck(NULL),
         // set_uinwater(0)
-        self.hero.utrap = 0;
-        self.hero.utraptype = 0;
+        self.hero.trap_turns = 0;
+        self.hero.trap_type = 0;
         assert!(
             self.t_at(self.hero.position).is_none(),
             "fill_pit() is Phase 9.1"
         );
-        self.hero.ustuck = None;
-        self.hero.uswallow = false;
-        self.hero.uinwater = false;
-        self.hero.uundetected = false;
+        self.hero.stuck_to = None;
+        self.hero.swallowed = false;
+        self.hero.underwater = false;
+        self.hero.undetected = false;
         // C: keepdogs(FALSE); no monster can follow yet.
         assert!(self.level.monlist.is_none(), "keepdogs() is Phase 8.5");
         // C: recalc_mapseen(), whose overview the port does not keep,
@@ -410,10 +416,10 @@ impl Game {
             "the Rogue level's symbols are not ported yet"
         );
         // C: check_gold_symbol() and recbranch_mapseen() for the overview.
-        self.hero.uz0 = uz;
+        self.hero.previous_level = uz;
         self.hero.level = newlevel;
-        self.hero.utolev = newlevel;
-        self.hero.utotype = UTOTYPE_NONE;
+        self.hero.destination_level = newlevel;
+        self.hero.level_change_flags = UTOTYPE_NONE;
         let builds_up = self.topology.builds_up(newlevel);
         let reached = &mut self.topology.dungeons[newlevel.dungeon as usize].deepest_reached;
         if !builds_up {
@@ -424,8 +430,8 @@ impl Game {
             *reached = newlevel.level;
         }
         // The special level code may override these.
-        self.updest = Default::default();
-        self.dndest = Default::default();
+        self.up_destination = Default::default();
+        self.down_destination = Default::default();
 
         let new = !self.saved_levels.contains_key(&new_ledger);
         if new {
@@ -446,17 +452,17 @@ impl Game {
             self.oinit();
         }
         self.reglyph_darkroom();
-        self.hero.uinwater = false;
+        self.hero.underwater = false;
         // Before the level change messages.
         self.vision_reset();
         self.vision.full_recalc = false;
         self.flush_screen_postpone();
 
-        let at_ladder = self.ml.at_ladder;
+        let at_ladder = self.loop_state.at_ladder;
         if portal {
             panic!("arriving through a portal is Phase 9.2");
         } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
-            let uz0 = self.hero.uz0;
+            let uz0 = self.hero.previous_level;
             if let Some(s) = self.stairway_find_from(uz0, at_ladder) {
                 let p = self.level.stairs[s].position;
                 self.u_on_newpos(p.x, p.y);
@@ -499,7 +505,7 @@ impl Game {
                 let what = if at_ladder { "ladder" } else { "stairs" };
                 self.you(&format!("fall down the {what}."));
                 // C: a ball and chain (Phase 9.2).
-                assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+                assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
                 let dmg = self.rng.rnd(3);
                 let dmg = self.maybe_half_phys(dmg);
                 self.losehp(
@@ -548,15 +554,15 @@ impl Game {
 
         // Messages after the screen reset.
         assert!(
-            self.ml.dfr_post_msg.is_none(),
+            self.loop_state.dfr_post_msg.is_none(),
             "maybe_lvltport_feedback() is Phase 9.2"
         );
         // C: questpgr.c:deliver_splev_message()
-        if let Some(msg) = self.lev_message.take() {
+        if let Some(msg) = self.level_message.take() {
             self.deliver_by_pline(&msg);
         }
         assert!(
-            self.topology.in_hell(self.hero.uz0) || !self.topology.in_hell(uz),
+            self.topology.in_hell(self.hero.previous_level) || !self.topology.in_hell(uz),
             "entering Gehennom is Phase 9"
         );
         if self.topology.in_endgame(uz) || self.topology.in_quest(uz) {
@@ -579,20 +585,20 @@ impl Game {
             }
             // The quest leader's call from the quest's entrance level.
             assert!(
-                self.topology.in_quest(self.hero.uz0) || !self.at_quest_entrance(),
+                self.topology.in_quest(self.hero.previous_level) || !self.at_quest_entrance(),
                 "the quest leader's call is Phase 9.4"
             );
         }
         self.temperature_change_msg(prev_temperature);
         if new {
             // C: livelog "entered ..." is not kept by the oracle build.
-            if self.urole.mnum == crate::tables::ids::PM_TOURIST {
+            if self.role.mnum == crate::tables::ids::PM_TOURIST {
                 let diff = self.level_difficulty();
                 self.more_experienced(diff, 0);
                 self.newexplevel();
             }
         }
-        self.hero.uz0 = self.hero.level;
+        self.hero.previous_level = self.hero.level;
         self.save_currentstate();
         // C: notice_mon_on() and notice_all_mons(TRUE); no monsters yet.
         // C: print_level_annotation(); no level can be annotated yet.
@@ -627,7 +633,7 @@ impl Game {
             if self.level.temperature != 0 {
                 panic!("hellish_smoke_mesg() is Phase 9");
             } else if prev_temperature > 0 {
-                let what = if self.topology.in_hell(self.hero.uz0) {
+                let what = if self.topology.in_hell(self.hero.previous_level) {
                     "and smoke are"
                 } else {
                     "is"
@@ -642,12 +648,12 @@ impl Game {
     /// Places the monsters arriving with the hero or migrating here.
     /// C: dog.c:losedogs()
     fn losedogs(&mut self) {
-        assert!(self.mydogs.is_none(), "arriving pets are Phase 8.5");
+        assert!(self.following_pets.is_none(), "arriving pets are Phase 8.5");
         let uz = self.hero.level;
-        for m in self.monsts.nmon_chain(self.migrating_mons) {
-            let mon = self.monsts.get(m);
+        for m in self.monsters.nmon_chain(self.migrating_monsters) {
+            let mon = self.monsters.get(m);
             assert!(
-                !(mon.mux == uz.dungeon && mon.muy == uz.level),
+                !(mon.believed_hero_x == uz.dungeon && mon.believed_hero_y == uz.level),
                 "arriving migrating monsters are Phase 8"
             );
         }
@@ -662,7 +668,7 @@ impl Game {
         } else if self.flying() {
             "fly".to_owned()
         } else {
-            self.monsters[self.hero.umonnum as usize]
+            self.monster_types[self.hero.current_species as usize]
                 .locomotion(def)
                 .to_owned()
         }
@@ -716,9 +722,14 @@ impl Game {
     /// says what for.
     /// C: do.c:canletgo()
     pub fn canletgo(&mut self, obj: ObjectId, word: &str) -> bool {
-        let o = self.objs.get(obj);
-        let (worn, otyp, cursed, quan, some) =
-            (o.owornmask, o.otyp, o.cursed, o.quan, o.corpsenm != 0);
+        let o = self.objects.get(obj);
+        let (worn, otyp, cursed, quan, some) = (
+            o.worn_mask,
+            o.kind,
+            o.cursed,
+            o.quantity,
+            o.corpse_species != 0,
+        );
         if worn & (W_ARMOR | W_ACCESSORY) != 0 {
             if !word.is_empty() {
                 self.norep(&format!("You cannot {word} something you are wearing."));
@@ -743,11 +754,11 @@ impl Game {
                     "For some reason, you cannot {word}{any} the stone{s}!"
                 ));
             }
-            self.objs.get_mut(obj).corpsenm = 0;
+            self.objects.get_mut(obj).corpse_species = 0;
             self.set_bknown(obj, true);
             return false;
         }
-        if otyp == LEASH && self.objs.get(obj).corpsenm > 0 {
+        if otyp == LEASH && self.objects.get(obj).corpse_species > 0 {
             if !word.is_empty() {
                 self.pline_the("leash is tied around your hand.");
             }
@@ -763,14 +774,14 @@ impl Game {
         if !self.canletgo(obj, "drop") {
             return ECMD_FAIL;
         }
-        let o = self.objs.get(obj);
-        let (otyp, oclass) = (o.otyp, o.oclass);
+        let o = self.objects.get(obj);
+        let (otyp, oclass) = (o.kind, o.class);
         if otyp == CORPSE {
-            let stone = self.hero.uprops[STONE_RES];
+            let stone = self.hero.properties[STONE_RES];
             // C: better_not_try_to_drop_that()
             assert!(
-                self.uworn.uarmg.is_some()
-                    || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                self.worn.uarmg.is_some()
+                    || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                     || stone.intrinsic != 0
                     || stone.extrinsic != 0,
                 "handling a cockatrice corpse is Phase 10.6"
@@ -778,7 +789,7 @@ impl Game {
         }
         // C checks for a welded weapon again, which canletgo() refused.
         self.unwield_dropped(obj);
-        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
         let terrain = self
             .level
             .cell(self.hero.position)
@@ -801,20 +812,20 @@ impl Game {
             let name = self.doname(obj);
             self.you(&format!("drop {name}."));
         }
-        self.objs.get_mut(obj).how_lost = crate::pickup::LOST_DROPPED;
+        self.objects.get_mut(obj).how_lost = crate::pickup::LOST_DROPPED;
         self.dropx(obj);
         ECMD_TIME
     }
 
     /// Takes `obj` out of the hero's hands and quiver.
     fn unwield_dropped(&mut self, obj: ObjectId) {
-        if Some(obj) == self.uworn.uwep {
+        if Some(obj) == self.worn.uwep {
             self.setuwep(None);
         }
-        if Some(obj) == self.uworn.uquiver {
+        if Some(obj) == self.worn.uquiver {
             self.setuqwep(None);
         }
-        if Some(obj) == self.uworn.uswapwep {
+        if Some(obj) == self.worn.uswapwep {
             self.setuswapwep(None);
         }
     }
@@ -823,7 +834,7 @@ impl Game {
     /// C: do.c:dropx()
     pub fn dropx(&mut self, obj: ObjectId) {
         self.freeinv(obj);
-        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.ship_object(obj, x, y) {
             return;
@@ -846,7 +857,7 @@ impl Game {
     /// C: do.c:dropy()
     pub fn dropz(&mut self, obj: ObjectId, with_impact: bool) {
         self.unwield_dropped(obj);
-        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.flooreffects(obj, x, y) {
             return;
@@ -857,12 +868,12 @@ impl Game {
         }
         self.impact_disturbs_zombies(obj, with_impact);
         assert!(
-            Some(obj) != self.uworn.uball,
+            Some(obj) != self.worn.uball,
             "a ball and chain is Phase 9.1"
         );
         // C: sellobj(), which does nothing outside a shop.
         assert!(
-            !self.level.has_shop || self.hero.ushops[0] == 0,
+            !self.level.has_shop || self.hero.shops[0] == 0,
             "dropping things in shops is Phase 8.6"
         );
         self.stackobj(obj);
@@ -880,7 +891,7 @@ impl Game {
         let terrain = self.terrain_at(x, y);
         if matches!(terrain, Terrain::Air | Terrain::Cloud)
             || self.is_pool(x, y)
-            || self.hero.uinwater
+            || self.hero.underwater
         {
             self.dropz(obj, false);
             return;
@@ -888,7 +899,7 @@ impl Game {
         if terrain == Terrain::Altar {
             self.doaltarobj(obj);
         } else if verbosely {
-            let verb = if self.objs.get(obj).otyp == WAN_STRIKING {
+            let verb = if self.objects.get(obj).kind == WAN_STRIKING {
                 "strike"
             } else {
                 "hit"
@@ -930,8 +941,8 @@ impl Game {
         if self.is_crackable(obj) {
             return;
         }
-        let o = self.objs.get(obj);
-        match o.otyp {
+        let o = self.objects.get(obj);
+        match o.kind {
             EGG | MELON => self.pline("Splat!"),
             CREAM_PIE => {
                 if in_view {
@@ -941,8 +952,8 @@ impl Game {
             ACID_VENOM | BLINDING_VENOM => self.pline("Splash!"),
             _ if !in_view => self.you_hear("something shatter!"),
             _ => {
-                let s = if o.quan == 1 { "s" } else { "" };
-                let pieces = if o.oclass == POTION_CLASS {
+                let s = if o.quantity == 1 { "s" } else { "" };
+                let pieces = if o.class == POTION_CLASS {
                     ""
                 } else {
                     " into a thousand pieces"
@@ -967,29 +978,29 @@ impl Game {
                 EF_DESTROY | EF_VERBOSE,
             ) == ErosionOutcome::Destroyed;
         }
-        let o = self.objs.get(obj);
-        match o.otyp {
+        let o = self.objects.get(obj);
+        match o.kind {
             MIRROR if hero_caused => self.change_luck(-2),
             EXPENSIVE_CAMERA => panic!("release_camera_demon() is Phase 8"),
             EGG => {
                 assert!(
-                    o.corpsenm != i32::from(PM_PYROLISK),
+                    o.corpse_species != i32::from(PM_PYROLISK),
                     "an exploding egg is Phase 8.3"
                 );
-                if hero_caused && o.spe != 0 && o.corpsenm >= 0 {
-                    let n = o.quan.min(5) as i8;
+                if hero_caused && o.special != 0 && o.corpse_species >= 0 {
+                    let n = o.quantity.min(5) as i8;
                     self.change_luck(-n);
                 }
             }
-            otyp if o.oclass == POTION_CLASS => {
-                assert!(!o.lamplit, "explode_oil() is Phase 8.3");
-                self.objs.get_mut(obj).in_use = true;
+            otyp if o.class == POTION_CLASS => {
+                assert!(!o.lit, "explode_oil() is Phase 8.3");
+                self.objects.get_mut(obj).in_use = true;
                 let near =
                     (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
                 if near {
-                    let towel = self.uworn.ublindf.is_some_and(|b| {
-                        let b = self.objs.get(b);
-                        b.otyp == TOWEL && b.spe > 0
+                    let towel = self.worn.ublindf.is_some_and(|b| {
+                        let b = self.objects.get(b);
+                        b.kind == TOWEL && b.special > 0
                     });
                     if otyp != POT_WATER && !towel {
                         self.you("smell a peculiar odor...");
@@ -1000,7 +1011,7 @@ impl Game {
             _ => {}
         }
         assert!(
-            self.hero.ushops[0] == 0 && !self.objs.get(obj).unpaid,
+            self.hero.shops[0] == 0 && !self.objects.get(obj).unpaid,
             "breaking a shop's goods is Phase 8.6"
         );
         self.delobj(obj);
@@ -1011,16 +1022,16 @@ impl Game {
     /// charges for a shop's goods (Phase 8.6).
     /// C: dokick.c:container_impact_dmg()
     pub fn container_impact_dmg(&mut self, obj: ObjectId) {
-        let o = self.objs.get(obj);
-        if !Self::is_container(o.otyp) || Self::is_mbag(o.otyp) {
+        let o = self.objects.get(obj);
+        if !Self::is_container(o.kind) || Self::is_mbag(o.kind) {
             return;
         }
         let mut changed = false;
-        for content in self.objs.nobj_chain(o.cobj) {
-            let c = self.objs.get(content);
-            let (otyp, oclass) = (c.otyp, c.oclass);
-            let (spe, corpsenm, quan) = (c.spe, c.corpsenm, c.quan);
-            let glass = self.objects.classes[otyp as usize].material == GLASS;
+        for content in self.objects.nobj_chain(o.contents) {
+            let c = self.objects.get(content);
+            let (otyp, oclass) = (c.kind, c.class);
+            let (spe, corpsenm, quan) = (c.special, c.corpse_species, c.quantity);
+            let glass = self.object_types.classes[otyp as usize].material == GLASS;
             let result = if glass && oclass != GEM_CLASS && !self.obj_resists(content, 33, 100) {
                 "shatter"
             } else if otyp == EGG && self.rng.rn2(3) == 0 {
@@ -1041,12 +1052,12 @@ impl Game {
                 self.obj_extract_self(content);
                 self.obfree(content, None);
             }
-            self.objs.get_mut(obj).cknown = false;
+            self.objects.get_mut(obj).contents_known = false;
             changed = true;
         }
         if changed {
             let wt = self.weight(obj) as u32;
-            self.objs.get_mut(obj).owt = wt;
+            self.objects.get_mut(obj).weight = wt;
         }
     }
 
@@ -1059,18 +1070,21 @@ impl Game {
             let t = i32::from(t);
             crate::trap::is_pit(t) || crate::trap::is_hole(t)
         });
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         assert!(
             !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
             "things landing in pits, holes, water or lava are Phase 9.1"
         );
         assert!(!o.globby, "globs sticking together are Phase 9.1");
         assert!(
-            !(o.oclass == POTION_CLASS && self.level.temperature > 0),
+            !(o.class == POTION_CLASS && self.level.temperature > 0),
             "potions landing on hot ground are Phase 9.1"
         );
         // C: doaltarobj(), for what a monster drops (Phase 8).
-        assert!(!self.context.mon_moving, "monsters drop things in Phase 8");
+        assert!(
+            !self.action_context.mon_moving,
+            "monsters drop things in Phase 8"
+        );
         false
     }
 
@@ -1078,18 +1092,18 @@ impl Game {
     /// C: hack.c:impact_disturbs_zombies()
     /// C: hack.c:disturb_buried_zombies()
     fn impact_disturbs_zombies(&mut self, obj: ObjectId, violent: bool) {
-        let o = self.objs.get(obj);
-        let class = &self.objects.classes[o.otyp as usize];
+        let o = self.objects.get(obj);
+        let class = &self.object_types.classes[o.kind as usize];
         // C is_flimsy()
-        let flimsy = class.material <= LEATHER || o.otyp == RUBBER_HOSE;
-        if o.owt < if violent { 10 } else { 100 } || flimsy {
+        let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
+        if o.weight < if violent { 10 } else { 100 } || flimsy {
             return;
         }
-        let (x, y) = (o.ox, o.oy);
-        for z in self.objs.nobj_chain(self.level.buriedobjlist) {
-            let b = self.objs.get(z);
-            let near = (b.ox - x).abs() <= 1 && (b.oy - y).abs() <= 1;
-            if !(b.otyp == CORPSE && b.timed != 0 && near) {
+        let (x, y) = (o.x, o.y);
+        for z in self.objects.nobj_chain(self.level.buriedobjlist) {
+            let b = self.objects.get(z);
+            let near = (b.x - x).abs() <= 1 && (b.y - y).abs() <= 1;
+            if !(b.kind == CORPSE && b.timer_count != 0 && near) {
                 continue;
             }
             let arg = TimerArg::Object(z);
@@ -1106,15 +1120,15 @@ impl Game {
         if self.blind() {
             return;
         }
-        let o = self.objs.get_mut(obj);
-        if o.oclass != COIN_CLASS {
-            self.hero.uconduct.gnostic += 1;
+        let o = self.objects.get_mut(obj);
+        if o.class != COIN_CLASS {
+            self.hero.conduct.gnostic += 1;
         } else {
             o.blessed = false;
             o.cursed = false;
         }
-        let o = self.objs.get(obj);
-        let (blessed, cursed, coins) = (o.blessed, o.cursed, o.oclass == COIN_CLASS);
+        let o = self.objects.get(obj);
+        let (blessed, cursed, coins) = (o.blessed, o.cursed, o.class == COIN_CLASS);
         if blessed || cursed {
             let color = self.hcolor(Some(if blessed { "amber" } else { "black" }));
             let color = crate::object_names::an(color);
@@ -1122,14 +1136,14 @@ impl Game {
             let hit = self.otense(obj, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
             if !self.hallucination() {
-                self.objs.get_mut(obj).bknown = true;
+                self.objects.get_mut(obj).buc_known = true;
             }
         } else {
             let name = self.doname2(obj);
             let land = self.otense(obj, "land");
             self.pline(&format!("{name} {land} on the altar."));
             if !coins {
-                self.objs.get_mut(obj).bknown = true;
+                self.objects.get_mut(obj).buc_known = true;
             }
         }
     }
@@ -1137,11 +1151,11 @@ impl Game {
     /// The `D` command.
     /// C: do.c:doddrop()
     pub fn doddrop(&mut self) -> i32 {
-        if self.invent.is_none() {
+        if self.inventory.is_none() {
             self.you("have nothing to drop.");
             return ECMD_OK;
         }
-        self.ml.menu_classes.add(0);
+        self.loop_state.menu_classes.add(0);
         let result = self.menu_drop();
         if result != 0 {
             self.reset_occupations();
@@ -1153,11 +1167,11 @@ impl Game {
     /// C: do.c:menudrop_split()
     fn menudrop_split(&mut self, obj: ObjectId, cnt: i64) -> i32 {
         let mut obj = obj;
-        if cnt != 0 && cnt < self.objs.get(obj).quan && !self.welded(obj) {
-            let o = self.objs.get_mut(obj);
-            if o.otyp == LOADSTONE && o.cursed {
+        if cnt != 0 && cnt < self.objects.get(obj).quantity && !self.welded(obj) {
+            let o = self.objects.get_mut(obj);
+            if o.kind == LOADSTONE && o.cursed {
                 // For canletgo()'s message.
-                o.corpsenm = cnt as i32;
+                o.corpse_species = cnt as i32;
             } else {
                 obj = self.splitobj(obj, cnt);
             }
@@ -1181,7 +1195,8 @@ impl Game {
             include_venom: true,
             ..CategoryFlags::default()
         };
-        let picks = self.query_category("Drop what type of items?", self.invent, flags, PICK_ANY);
+        let picks =
+            self.query_category("Drop what type of items?", self.inventory, flags, PICK_ANY);
         if picks.is_empty() {
             return ECMD_OK;
         }
@@ -1199,25 +1214,25 @@ impl Game {
                 if id == i32::from(b'P') {
                     justpicked = Some(count.max(0));
                 }
-                self.ml.menu_classes.add(id);
+                self.loop_state.menu_classes.add(id);
                 drop_everything = false;
             }
         }
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         let just: Vec<ObjectId> = invent
             .iter()
             .copied()
-            .filter(|&o| self.objs.get(o).pickup_prev)
+            .filter(|&o| self.objects.get(o).previously_picked_up)
             .collect();
         let mut n_dropped = 0;
         if autopick {
-            self.bypass_objlist(self.invent, false);
-            while let Some(obj) = self.nxt_unbypassed_obj(self.invent) {
+            self.bypass_objlist(self.inventory, false);
+            while let Some(obj) = self.nxt_unbypassed_obj(self.inventory) {
                 if drop_everything || all_categories || self.allow_category(obj) {
                     n_dropped += self.drop_obj(obj) & ECMD_TIME;
                 }
             }
-            self.bypass_objlist(self.invent, false);
+            self.bypass_objlist(self.inventory, false);
         } else if let (Some(quan), [only]) = (justpicked, &just[..]) {
             n_dropped += self.menudrop_split(*only, quan) & ECMD_TIME;
         } else {
@@ -1238,15 +1253,15 @@ impl Game {
                 .unwrap_or_default();
             if !picks.is_empty() {
                 // What is still in the inventory, and was there before.
-                self.bypass_objlist(self.invent, true);
+                self.bypass_objlist(self.inventory, true);
                 for (obj, count) in picks {
-                    let still = self.objs.nobj_chain(self.invent).contains(&obj)
-                        && self.objs.get(obj).bypass;
+                    let still = self.objects.nobj_chain(self.inventory).contains(&obj)
+                        && self.objects.get(obj).bypass;
                     if still {
                         n_dropped += self.menudrop_split(obj, count) & ECMD_TIME;
                     }
                 }
-                self.bypass_objlist(self.invent, false);
+                self.bypass_objlist(self.inventory, false);
             }
         }
         if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
@@ -1256,10 +1271,10 @@ impl Game {
     /// C: worn.c:bypass_objlist()
     pub fn bypass_objlist(&mut self, head: Option<ObjectId>, on: bool) {
         if on && head.is_some() {
-            self.context.bypasses = true;
+            self.action_context.bypasses = true;
         }
-        for obj in self.objs.nobj_chain(head) {
-            self.objs.get_mut(obj).bypass = on;
+        for obj in self.objects.nobj_chain(head) {
+            self.objects.get_mut(obj).bypass = on;
         }
     }
 
@@ -1269,12 +1284,12 @@ impl Game {
     /// C: worn.c:bypass_obj()
     pub fn nxt_unbypassed_obj(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
         let obj = self
-            .objs
+            .objects
             .nobj_chain(head)
             .into_iter()
-            .find(|&o| !self.objs.get(o).bypass)?;
-        self.objs.get_mut(obj).bypass = true;
-        self.context.bypasses = true;
+            .find(|&o| !self.objects.get(o).bypass)?;
+        self.objects.get_mut(obj).bypass = true;
+        self.action_context.bypasses = true;
         Some(obj)
     }
 
@@ -1332,16 +1347,16 @@ impl Game {
         let Some(fall) = self.down_gate(x, y) else {
             return false;
         };
-        let ball_or_chain = Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain;
+        let ball_or_chain = Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain;
         let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
         let mut chainthere = false;
         let mut n = 0;
         let here = self.level.obj_at[crate::level::cell_index(x, y)];
-        for o in self.objs.nexthere_chain(here) {
-            if Some(o) == self.uworn.uchain {
+        for o in self.objects.nexthere_chain(here) {
+            if Some(o) == self.worn.uchain {
                 chainthere = true;
             } else if o != obj {
-                n += self.objs.get(o).quan;
+                n += self.objects.get(o).quantity;
             }
         }
         let impact = n != 0;
@@ -1356,13 +1371,13 @@ impl Game {
             return false;
         }
         // C then charges for a shop's goods (Phase 8.6).
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         assert!(!o.unpaid, "unpaid objects are Phase 8.6");
-        let (otyp, oclass, worn) = (o.otyp, o.oclass, o.owornmask);
+        let (otyp, oclass, worn) = (o.kind, o.class, o.worn_mask);
         assert!(worn == 0, "things are taken off before they fall");
         if self.breaktest(obj) {
-            let o = self.objs.get(obj);
-            let glass = self.objects.classes[otyp as usize].material == GLASS;
+            let o = self.objects.get(obj);
+            let glass = self.object_types.classes[otyp as usize].material == GLASS;
             let result = if glass || otyp == EXPENSIVE_CAMERA {
                 if otyp == MIRROR {
                     self.change_luck(-2);
@@ -1370,8 +1385,8 @@ impl Game {
                 "crash"
             } else {
                 // Eggs the hero laid.
-                if otyp == EGG && o.spe != 0 && o.corpsenm >= 0 {
-                    let n = o.quan.min(5) as i8;
+                if otyp == EGG && o.special != 0 && o.corpse_species >= 0 {
+                    let n = o.quantity.min(5) as i8;
                     self.change_luck(-n);
                 }
                 "splat"
@@ -1381,7 +1396,7 @@ impl Game {
             return true;
         }
         if oclass != COIN_CLASS {
-            self.objs.get_mut(obj).no_charge = false;
+            self.objects.get_mut(obj).no_charge = false;
         }
         self.migrate_obj(obj, &fall);
         if impact {
@@ -1394,12 +1409,12 @@ impl Game {
     /// Sends free `obj` on its way to another level.
     fn migrate_obj(&mut self, obj: ObjectId, fall: &Fall) {
         self.add_to_migration(obj);
-        let o = self.objs.get_mut(obj);
-        o.ox = fall.to.dungeon;
-        o.oy = fall.to.level;
-        o.owornmask = fall.how;
-        if o.otyp == BOULDER {
-            o.otrapped = false;
+        let o = self.objects.get_mut(obj);
+        o.x = fall.to.dungeon;
+        o.y = fall.to.level;
+        o.worn_mask = fall.how;
+        if o.kind == BOULDER {
+            o.trapped = false;
         }
     }
 
@@ -1414,7 +1429,7 @@ impl Game {
         num: i64,
         gate: &str,
     ) {
-        let name = if self.objs.get(obj).otyp == CORPSE {
+        let name = if self.objects.get(obj).kind == CORPSE {
             let mut name = self
                 .corpse_xname(obj, None, crate::object_names::CXN_PFX_THE)
                 .into_bytes();
@@ -1456,16 +1471,16 @@ impl Game {
             return;
         };
         // C: shop goods are charged for (Phase 8.6).
-        let isrock = missile.is_some_and(|m| self.objs.get(m).otyp == ROCK);
+        let isrock = missile.is_some_and(|m| self.objects.get(m).kind == ROCK);
         let (mut oct, mut dct) = (0, 0);
-        for obj in self.objs.nexthere_chain(head) {
+        for obj in self.objects.nexthere_chain(head) {
             if Some(obj) == missile {
                 continue;
             }
-            let o = self.objs.get(obj);
-            let (quan, boulder) = (o.quan, o.otyp == BOULDER);
+            let o = self.objects.get(obj);
+            let (quan, boulder) = (o.quantity, o.kind == BOULDER);
             oct += quan;
-            if Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain {
+            if Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain {
                 continue;
             }
             if (isrock && boulder) || self.rng.rn2(if boulder { 30 } else { 3 }) != 0 {
@@ -1506,12 +1521,12 @@ impl Game {
     /// C: dokick.c:obj_delivery()
     fn obj_delivery(&mut self, near_hero: bool) {
         let uz = self.hero.level;
-        for obj in self.objs.nobj_chain(self.migrating_objs) {
-            let o = self.objs.get(obj);
-            if o.ox != uz.dungeon || o.oy != uz.level {
+        for obj in self.objects.nobj_chain(self.migrating_objects) {
+            let o = self.objects.get(obj);
+            if o.x != uz.dungeon || o.y != uz.level {
                 continue;
             }
-            let dest = o.owornmask & 0x7fff;
+            let dest = o.worn_mask & 0x7fff;
             if dest & MIGR_TO_SPECIES != 0 {
                 continue;
             }
@@ -1523,14 +1538,14 @@ impl Game {
                 continue;
             }
             let from = LevelAddress {
-                dungeon: o.omigr_from_dnum,
-                level: o.omigr_from_dlevel,
+                dungeon: o.migrating_from_dungeon,
+                level: o.migrating_from_level,
             };
             self.obj_extract_self(obj);
-            let o = self.objs.get_mut(obj);
-            o.owornmask = 0;
-            o.omigr_from_dnum = 0;
-            o.omigr_from_dlevel = 0;
+            let o = self.objects.get_mut(obj);
+            o.worn_mask = 0;
+            o.migrating_from_dungeon = 0;
+            o.migrating_from_level = 0;
             let spot = match how {
                 MIGR_LADDER_UP | MIGR_STAIRS_UP | MIGR_SSTAIRS => self
                     .stairway_find_from(from, how == MIGR_LADDER_UP)
@@ -1568,11 +1583,11 @@ impl Game {
     /// C: invent.c:delobj_core()
     pub fn delobj(&mut self, obj: ObjectId) {
         if self.obj_resists(obj, 0, 0) {
-            self.objs.get_mut(obj).in_use = false;
+            self.objects.get_mut(obj).in_use = false;
             return;
         }
-        let o = self.objs.get(obj);
-        let (on_floor, x, y) = (o.where_ == crate::object::OBJ_FLOOR, o.ox, o.oy);
+        let o = self.objects.get(obj);
+        let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
         self.obj_extract_self(obj);
         if on_floor {
             self.newsym(x, y);

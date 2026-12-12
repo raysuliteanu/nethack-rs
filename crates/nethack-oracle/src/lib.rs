@@ -200,7 +200,7 @@ impl Oracle {
             flags.female = game.flags.female.into();
             let svp = &mut *(&raw mut g::svp);
             svp.plname = [0; g::PL_NSIZ as usize];
-            for (to, &from) in svp.plname.iter_mut().zip(game.plname.as_bytes()) {
+            for (to, &from) in svp.plname.iter_mut().zip(game.player_name.as_bytes()) {
                 *to = from as std::ffi::c_char;
             }
             let context = &mut (*(&raw mut g::svc)).context;
@@ -276,7 +276,7 @@ impl Oracle {
         self.load_level(&game.level);
         self.load_hero(&game.hero);
         // SAFETY: the oracle owns the C globals.
-        unsafe { g::ubirthday = game.ubirthday as _ };
+        unsafe { g::ubirthday = game.birthday as _ };
     }
 
     /// The fields of C `u` that [`Hero`] models.
@@ -287,41 +287,41 @@ impl Oracle {
         u.uy = hero.position.y;
         u.uz.dnum = hero.level.dungeon;
         u.uz.dlevel = hero.level.level;
-        u.ulevel = hero.ulevel;
-        u.ualign.type_ = hero.ualign.type_;
-        u.umonster = hero.umonster.into();
-        u.ualignbase = hero.ualignbase;
-        u.uenmax = hero.uenmax;
-        u.ucamefrom.dnum = hero.ucamefrom.dungeon;
-        u.ucamefrom.dlevel = hero.ucamefrom.level;
-        u.ualign.record = hero.ualign.record;
-        u.ualign.abuse = hero.ualign.abuse;
-        let have = &hero.uhave;
+        u.ulevel = hero.experience_level;
+        u.ualign.type_ = hero.alignment.kind;
+        u.umonster = hero.original_species.into();
+        u.ualignbase = hero.base_alignments;
+        u.uenmax = hero.max_energy;
+        u.ucamefrom.dnum = hero.came_from.dungeon;
+        u.ucamefrom.dlevel = hero.came_from.level;
+        u.ualign.record = hero.alignment.record;
+        u.ualign.abuse = hero.alignment.abuse;
+        let have = &hero.special_items;
         u.uhave.set_amulet(have.amulet.into());
         u.uhave.set_bell(have.bell.into());
         u.uhave.set_book(have.book.into());
         u.uhave.set_menorah(have.menorah.into());
-        u.uhave.set_questart(have.questart.into());
-        u.umonnum = hero.umonnum.into();
-        u.acurr.a = hero.acurr.a;
-        u.aexe.a = hero.aexe.a;
-        u.abon.a = hero.abon.a;
-        u.amax.a = hero.amax.a;
-        u.atemp.a = hero.atemp.a;
-        u.atime.a = hero.atime.a;
-        u.uhp = hero.uhp;
-        u.uhpmax = hero.uhpmax;
-        u.uhppeak = hero.uhppeak;
-        u.uen = hero.uen;
-        u.uenpeak = hero.uenpeak;
-        u.uhpinc = hero.uhpinc;
-        u.ueninc = hero.ueninc;
-        for (to, from) in u.uprops.iter_mut().zip(&hero.uprops.0) {
+        u.uhave.set_questart(have.quest_artifact.into());
+        u.umonnum = hero.current_species.into();
+        u.acurr.a = hero.attributes.a;
+        u.aexe.a = hero.attribute_exercise.a;
+        u.abon.a = hero.attribute_bonus.a;
+        u.amax.a = hero.attribute_max.a;
+        u.atemp.a = hero.attribute_temporary.a;
+        u.atime.a = hero.attribute_timeouts.a;
+        u.uhp = hero.hit_points;
+        u.uhpmax = hero.max_hit_points;
+        u.uhppeak = hero.peak_hit_points;
+        u.uen = hero.energy;
+        u.uenpeak = hero.peak_energy;
+        u.uhpinc = hero.hit_point_increases;
+        u.ueninc = hero.energy_increases;
+        for (to, from) in u.uprops.iter_mut().zip(&hero.properties.0) {
             to.extrinsic = from.extrinsic as _;
             to.blocked = from.blocked as _;
             to.intrinsic = from.intrinsic as _;
         }
-        let rp = &hero.uroleplay;
+        let rp = &hero.roleplay;
         u.uroleplay.blind = rp.blind.into();
         u.uroleplay.nudist = rp.nudist.into();
         u.uroleplay.deaf = rp.deaf.into();
@@ -329,91 +329,91 @@ impl Oracle {
         u.uroleplay.reroll = rp.reroll.into();
         u.uroleplay.numbones = rp.numbones as _;
         u.uroleplay.numrerolls = rp.numrerolls as _;
-        u.uz0.dnum = hero.uz0.dungeon;
-        u.uz0.dlevel = hero.uz0.level;
-        u.utolev.dnum = hero.utolev.dungeon;
-        u.utolev.dlevel = hero.utolev.level;
-        u.umoved = hero.umoved.into();
-        u.umortality = hero.umortality;
-        u.ugrave_arise = hero.ugrave_arise.into();
-        u.ulycn = hero.ulycn.into();
-        u.ulevelmax = hero.ulevelmax;
-        u.uhunger = hero.uhunger;
-        u.uhs = hero.uhs;
-        u.ublesscnt = hero.ublesscnt;
-        u.ublessed = hero.ublessed;
-        u.nv_range = hero.nv_range;
+        u.uz0.dnum = hero.previous_level.dungeon;
+        u.uz0.dlevel = hero.previous_level.level;
+        u.utolev.dnum = hero.destination_level.dungeon;
+        u.utolev.dlevel = hero.destination_level.level;
+        u.umoved = hero.moved.into();
+        u.umortality = hero.deaths;
+        u.ugrave_arise = hero.rises_as.into();
+        u.ulycn = hero.lycanthropy.into();
+        u.ulevelmax = hero.max_experience_level;
+        u.uhunger = hero.nutrition;
+        u.uhs = hero.hunger_state;
+        u.ublesscnt = hero.prayer_timeout;
+        u.ublessed = hero.divine_protection;
+        u.nv_range = hero.night_vision_range;
         u.xray_range = hero.xray_range;
-        u.unblind_telepat_range = hero.unblind_telepat_range;
-        u.set_uhandedness(hero.uhandedness.into());
-        u.set_usick_type(hero.usick_type);
-        u.set_uedibility(u32::from(hero.uedibility));
-        u.ulevelpeak = hero.ulevelpeak;
-        u.weapon_slots = hero.weapon_slots;
+        u.unblind_telepat_range = hero.unblind_telepathy_range;
+        u.set_uhandedness(hero.handedness.into());
+        u.set_usick_type(hero.sickness_type);
+        u.set_uedibility(u32::from(hero.senses_edibility));
+        u.ulevelpeak = hero.peak_experience_level;
+        u.weapon_slots = hero.skill_slots;
         u.skills_advanced = hero.skills_advanced;
         u.skill_record = hero.skill_record.0;
-        u.umconf = hero.umconf;
-        u.uhitinc = hero.uhitinc;
-        u.udaminc = hero.udaminc;
-        u.uspellprot = hero.uspellprot;
-        u.mcham = hero.mcham;
-        u.utrap = hero.utrap;
-        u.utraptype = hero.utraptype;
-        u.umoney0 = hero.umoney0 as _;
-        u.twoweap = hero.twoweap.into();
+        u.umconf = hero.confusing_touch;
+        u.uhitinc = hero.to_hit_bonus;
+        u.udaminc = hero.damage_bonus;
+        u.uspellprot = hero.spell_protection;
+        u.mcham = hero.vampire_species;
+        u.utrap = hero.trap_turns;
+        u.utraptype = hero.trap_type;
+        u.umoney0 = hero.starting_gold as _;
+        u.twoweap = hero.two_weapon.into();
         for (to, from) in u.weapon_skills.iter_mut().zip(hero.weapon_skills.iter()) {
             to.skill = from.skill;
             to.max_skill = from.max_skill;
             to.advance = from.advance;
         }
-        u.uac = hero.uac;
-        u.uluck = hero.uluck;
-        u.moreluck = hero.moreluck;
-        u.urooms = hero.urooms.map(|c| c as _);
-        u.urooms0 = hero.urooms0.map(|c| c as _);
-        u.uentered = hero.uentered.map(|c| c as _);
-        u.ushops = hero.ushops.map(|c| c as _);
-        u.ushops0 = hero.ushops0.map(|c| c as _);
-        u.ushops_entered = hero.ushops_entered.map(|c| c as _);
-        u.ushops_left = hero.ushops_left.map(|c| c as _);
-        u.umovement = hero.umovement;
-        u.ux0 = hero.ux0;
-        u.uy0 = hero.uy0;
-        u.uexp = hero.uexp;
+        u.uac = hero.armor_class;
+        u.uluck = hero.luck;
+        u.moreluck = hero.luck_bonus;
+        u.urooms = hero.rooms.map(|c| c as _);
+        u.urooms0 = hero.previous_rooms.map(|c| c as _);
+        u.uentered = hero.entered_rooms.map(|c| c as _);
+        u.ushops = hero.shops.map(|c| c as _);
+        u.ushops0 = hero.previous_shops.map(|c| c as _);
+        u.ushops_entered = hero.entered_shops.map(|c| c as _);
+        u.ushops_left = hero.left_shops.map(|c| c as _);
+        u.umovement = hero.movement;
+        u.ux0 = hero.previous_x;
+        u.uy0 = hero.previous_y;
+        u.uexp = hero.experience;
         assert!(
-            hero.ustuck.is_none() && hero.usteed.is_none(),
+            hero.stuck_to.is_none() && hero.steed.is_none(),
             "load_hero: a stuck or riding hero is not supported"
         );
         u.ustuck = std::ptr::null_mut();
         u.usteed = std::ptr::null_mut();
-        u.set_uswallow(hero.uswallow.into());
-        u.set_uinwater(hero.uinwater.into());
-        u.set_uburied(hero.uburied.into());
-        u.set_uundetected(hero.uundetected.into());
-        u.bc_felt = hero.bc_felt.into();
+        u.set_uswallow(hero.swallowed.into());
+        u.set_uinwater(hero.underwater.into());
+        u.set_uburied(hero.buried.into());
+        u.set_uundetected(hero.undetected.into());
+        u.bc_felt = hero.ball_and_chain_felt.into();
         u.dx = hero.dx;
         u.dy = hero.dy;
         u.dz = hero.dz;
-        u.uconduct.unvegetarian = hero.uconduct.unvegetarian as _;
-        u.uconduct.unvegan = hero.uconduct.unvegan as _;
-        u.uconduct.food = hero.uconduct.food as _;
-        u.uconduct.gnostic = hero.uconduct.gnostic as _;
-        u.uconduct.weaphit = hero.uconduct.weaphit as _;
-        u.uconduct.killer = hero.uconduct.killer as _;
-        u.uconduct.literate = hero.uconduct.literate as _;
-        u.uconduct.polypiles = hero.uconduct.polypiles as _;
-        u.uconduct.polyselfs = hero.uconduct.polyselfs as _;
-        u.uconduct.wishes = hero.uconduct.wishes as _;
-        u.uconduct.wisharti = hero.uconduct.wisharti as _;
-        u.uconduct.hf_reserved1 = hero.uconduct.hf_reserved1 as _;
-        u.uconduct.sokocheat = hero.uconduct.sokocheat as _;
-        u.uconduct.pets = hero.uconduct.pets as _;
-        u.uconduct.reserved1 = hero.uconduct.reserved1 as _;
-        u.uconduct.reserved2 = hero.uconduct.reserved2 as _;
-        u.uconduct.reserved3 = hero.uconduct.reserved3 as _;
-        u.uconduct.reserved4 = hero.uconduct.reserved4 as _;
+        u.uconduct.unvegetarian = hero.conduct.unvegetarian as _;
+        u.uconduct.unvegan = hero.conduct.unvegan as _;
+        u.uconduct.food = hero.conduct.food as _;
+        u.uconduct.gnostic = hero.conduct.gnostic as _;
+        u.uconduct.weaphit = hero.conduct.weaphit as _;
+        u.uconduct.killer = hero.conduct.killer as _;
+        u.uconduct.literate = hero.conduct.literate as _;
+        u.uconduct.polypiles = hero.conduct.polypiles as _;
+        u.uconduct.polyselfs = hero.conduct.polyselfs as _;
+        u.uconduct.wishes = hero.conduct.wishes as _;
+        u.uconduct.wisharti = hero.conduct.wisharti as _;
+        u.uconduct.hf_reserved1 = hero.conduct.hf_reserved1 as _;
+        u.uconduct.sokocheat = hero.conduct.sokocheat as _;
+        u.uconduct.pets = hero.conduct.pets as _;
+        u.uconduct.reserved1 = hero.conduct.reserved1 as _;
+        u.uconduct.reserved2 = hero.conduct.reserved2 as _;
+        u.uconduct.reserved3 = hero.conduct.reserved3 as _;
+        u.uconduct.reserved4 = hero.conduct.reserved4 as _;
         // SAFETY: as above.
-        unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.youmonst_cham };
+        unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.shapeshifter_species };
     }
 
     pub fn hero(&self) -> Hero {
@@ -426,46 +426,46 @@ impl Oracle {
                 level: u.uz.dlevel,
             },
             position: Coord { x: u.ux, y: u.uy },
-            ulevel: u.ulevel,
-            ualign: nethack_rs::game::HeroAlignment {
-                type_: u.ualign.type_,
+            experience_level: u.ulevel,
+            alignment: nethack_rs::game::HeroAlignment {
+                kind: u.ualign.type_,
                 record: u.ualign.record,
                 abuse: u.ualign.abuse,
             },
-            uhave: nethack_rs::game::HeroSpecialItems {
+            special_items: nethack_rs::game::HeroSpecialItems {
                 amulet: u.uhave.amulet() != 0,
                 bell: u.uhave.bell() != 0,
                 book: u.uhave.book() != 0,
                 menorah: u.uhave.menorah() != 0,
-                questart: u.uhave.questart() != 0,
+                quest_artifact: u.uhave.questart() != 0,
             },
-            umonster: u.umonster as i16,
-            ualignbase: u.ualignbase,
-            uenmax: u.uenmax,
-            ucamefrom: nethack_rs::dungeon::LevelAddress {
+            original_species: u.umonster as i16,
+            base_alignments: u.ualignbase,
+            max_energy: u.uenmax,
+            came_from: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.ucamefrom.dnum,
                 level: u.ucamefrom.dlevel,
             },
-            umonnum: u.umonnum as i16,
-            acurr: Attributes { a: u.acurr.a },
-            aexe: Attributes { a: u.aexe.a },
-            abon: Attributes { a: u.abon.a },
-            amax: Attributes { a: u.amax.a },
-            atemp: Attributes { a: u.atemp.a },
-            atime: Attributes { a: u.atime.a },
-            uhp: u.uhp,
-            uhpmax: u.uhpmax,
-            uhppeak: u.uhppeak,
-            uen: u.uen,
-            uenpeak: u.uenpeak,
-            uhpinc: u.uhpinc,
-            ueninc: u.ueninc,
-            uprops: Properties(u.uprops.map(|p| Property {
+            current_species: u.umonnum as i16,
+            attributes: Attributes { a: u.acurr.a },
+            attribute_exercise: Attributes { a: u.aexe.a },
+            attribute_bonus: Attributes { a: u.abon.a },
+            attribute_max: Attributes { a: u.amax.a },
+            attribute_temporary: Attributes { a: u.atemp.a },
+            attribute_timeouts: Attributes { a: u.atime.a },
+            hit_points: u.uhp,
+            max_hit_points: u.uhpmax,
+            peak_hit_points: u.uhppeak,
+            energy: u.uen,
+            peak_energy: u.uenpeak,
+            hit_point_increases: u.uhpinc,
+            energy_increases: u.ueninc,
+            properties: Properties(u.uprops.map(|p| Property {
                 extrinsic: p.extrinsic,
                 blocked: p.blocked,
                 intrinsic: p.intrinsic,
             })),
-            uroleplay: nethack_rs::new_hero::RoleplayOptions {
+            roleplay: nethack_rs::new_hero::RoleplayOptions {
                 blind: u.uroleplay.blind != 0,
                 nudist: u.uroleplay.nudist != 0,
                 deaf: u.uroleplay.deaf != 0,
@@ -474,44 +474,44 @@ impl Oracle {
                 numbones: u.uroleplay.numbones,
                 numrerolls: u.uroleplay.numrerolls,
             },
-            uz0: nethack_rs::dungeon::LevelAddress {
+            previous_level: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.uz0.dnum,
                 level: u.uz0.dlevel,
             },
-            utolev: nethack_rs::dungeon::LevelAddress {
+            destination_level: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.utolev.dnum,
                 level: u.utolev.dlevel,
             },
-            umoved: u.umoved != 0,
-            umortality: u.umortality,
-            ugrave_arise: u.ugrave_arise as i16,
-            ulycn: u.ulycn as i16,
-            ulevelmax: u.ulevelmax,
-            uhunger: u.uhunger,
-            uhs: u.uhs,
-            ublesscnt: u.ublesscnt,
-            ublessed: u.ublessed,
-            nv_range: u.nv_range,
+            moved: u.umoved != 0,
+            deaths: u.umortality,
+            rises_as: u.ugrave_arise as i16,
+            lycanthropy: u.ulycn as i16,
+            max_experience_level: u.ulevelmax,
+            nutrition: u.uhunger,
+            hunger_state: u.uhs,
+            prayer_timeout: u.ublesscnt,
+            divine_protection: u.ublessed,
+            night_vision_range: u.nv_range,
             xray_range: u.xray_range,
-            unblind_telepat_range: u.unblind_telepat_range,
-            uhandedness: u.uhandedness() as u8,
-            usick_type: u.usick_type(),
-            uedibility: u.uedibility() != 0,
-            ulevelpeak: u.ulevelpeak,
-            weapon_slots: u.weapon_slots,
+            unblind_telepathy_range: u.unblind_telepat_range,
+            handedness: u.uhandedness() as u8,
+            sickness_type: u.usick_type(),
+            senses_edibility: u.uedibility() != 0,
+            peak_experience_level: u.ulevelpeak,
+            skill_slots: u.weapon_slots,
             skills_advanced: u.skills_advanced,
             skill_record: nethack_rs::new_hero::SkillRecord(u.skill_record),
-            umconf: u.umconf,
-            uhitinc: u.uhitinc,
-            udaminc: u.udaminc,
-            uspellprot: u.uspellprot,
+            confusing_touch: u.umconf,
+            to_hit_bonus: u.uhitinc,
+            damage_bonus: u.udaminc,
+            spell_protection: u.uspellprot,
             // SAFETY: the oracle owns the C globals.
-            youmonst_cham: unsafe { (*(&raw const g::gy)).youmonst.cham },
-            mcham: u.mcham,
-            utrap: u.utrap,
-            utraptype: u.utraptype,
-            umoney0: u.umoney0,
-            twoweap: u.twoweap != 0,
+            shapeshifter_species: unsafe { (*(&raw const g::gy)).youmonst.cham },
+            vampire_species: u.mcham,
+            trap_turns: u.utrap,
+            trap_type: u.utraptype,
+            starting_gold: u.umoney0,
+            two_weapon: u.twoweap != 0,
             weapon_skills: nethack_rs::new_hero::Skills(u.weapon_skills.map(|s| {
                 nethack_rs::new_hero::Skill {
                     skill: s.skill,
@@ -519,72 +519,72 @@ impl Oracle {
                     advance: s.advance,
                 }
             })),
-            uac: u.uac,
-            uluck: u.uluck,
-            moreluck: u.moreluck,
-            urooms: u.urooms.map(tables::c_char_byte),
-            urooms0: u.urooms0.map(tables::c_char_byte),
-            uentered: u.uentered.map(tables::c_char_byte),
-            ushops: u.ushops.map(tables::c_char_byte),
-            ushops0: u.ushops0.map(tables::c_char_byte),
-            ushops_entered: u.ushops_entered.map(tables::c_char_byte),
-            ushops_left: u.ushops_left.map(tables::c_char_byte),
-            umovement: u.umovement,
-            ux0: u.ux0,
-            uy0: u.uy0,
-            uexp: u.uexp,
-            uswallow: u.uswallow() != 0,
-            ustuck: {
+            armor_class: u.uac,
+            luck: u.uluck,
+            luck_bonus: u.moreluck,
+            rooms: u.urooms.map(tables::c_char_byte),
+            previous_rooms: u.urooms0.map(tables::c_char_byte),
+            entered_rooms: u.uentered.map(tables::c_char_byte),
+            shops: u.ushops.map(tables::c_char_byte),
+            previous_shops: u.ushops0.map(tables::c_char_byte),
+            entered_shops: u.ushops_entered.map(tables::c_char_byte),
+            left_shops: u.ushops_left.map(tables::c_char_byte),
+            movement: u.umovement,
+            previous_x: u.ux0,
+            previous_y: u.uy0,
+            experience: u.uexp,
+            swallowed: u.uswallow() != 0,
+            stuck_to: {
                 assert!(u.ustuck.is_null(), "hero(): a stuck hero is not supported");
                 None
             },
-            usteed: {
+            steed: {
                 assert!(u.usteed.is_null(), "hero(): a riding hero is not supported");
                 None
             },
-            uinwater: u.uinwater() != 0,
-            uburied: u.uburied() != 0,
-            uundetected: u.uundetected() != 0,
-            bc_felt: u.bc_felt as u8,
+            underwater: u.uinwater() != 0,
+            buried: u.uburied() != 0,
+            undetected: u.uundetected() != 0,
+            ball_and_chain_felt: u.bc_felt as u8,
             dx: u.dx,
             dy: u.dy,
             dz: u.dz,
-            uevent: nethack_rs::game::HeroEvents {
+            events: nethack_rs::game::HeroEvents {
                 minor_oracle: u.uevent.minor_oracle() != 0,
                 major_oracle: u.uevent.major_oracle() != 0,
                 read_tribute: u.uevent.read_tribute() != 0,
-                qcalled: u.uevent.qcalled() != 0,
-                qexpelled: u.uevent.qexpelled() != 0,
-                qcompleted: u.uevent.qcompleted() != 0,
-                uheard_tune: u.uevent.uheard_tune() as u8,
-                uopened_dbridge: u.uevent.uopened_dbridge() != 0,
+                quest_called: u.uevent.qcalled() != 0,
+                quest_expelled: u.uevent.qexpelled() != 0,
+                quest_completed: u.uevent.qcompleted() != 0,
+                heard_tune: u.uevent.uheard_tune() as u8,
+                opened_drawbridge: u.uevent.uopened_dbridge() != 0,
                 invoked: u.uevent.invoked() != 0,
                 gehennom_entered: u.uevent.gehennom_entered() != 0,
-                uhand_of_elbereth: u.uevent.uhand_of_elbereth() as u8,
-                udemigod: u.uevent.udemigod() != 0,
-                uvibrated: u.uevent.uvibrated() != 0,
+                hand_of_elbereth: u.uevent.uhand_of_elbereth() as u8,
+                demigod: u.uevent.udemigod() != 0,
+                felt_vibration: u.uevent.uvibrated() != 0,
                 ascended: u.uevent.ascended() != 0,
                 amulet_wish: u.uevent.amulet_wish() != 0,
             },
-            uinvulnerable: u.uinvulnerable() != 0,
-            usleep: u.usleep,
-            last_str_turn: u.last_str_turn,
-            utotype: i32::from(u.utotype),
-            uinvault: u.uinvault,
-            ucreamed: u.ucreamed,
-            usptime: u32::from(u.usptime),
-            uspmtime: u32::from(u.uspmtime),
-            ugallop: u.ugallop,
-            mtimedone: u.mtimedone,
-            mh: u.mh,
-            mhmax: u.mhmax,
-            ugangr: u.ugangr,
-            tx: u.tx,
-            ty: u.ty,
-            ucleansed: u.ucleansed,
-            urexp: u.urexp,
-            uachieved: u.uachieved,
-            uconduct: {
+            invulnerable: u.uinvulnerable() != 0,
+            fell_asleep_at: u.usleep,
+            running_turn: u.last_str_turn,
+            level_change_flags: i32::from(u.utotype),
+            vault_turns: u.uinvault,
+            creamed: u.ucreamed,
+            spell_protection_timeout: u32::from(u.usptime),
+            spell_protection_period: u32::from(u.uspmtime),
+            gallop_turns: u.ugallop,
+            polymorph_turns_left: u.mtimedone,
+            polymorph_hit_points: u.mh,
+            polymorph_max_hit_points: u.mhmax,
+            god_anger: u.ugangr,
+            travel_x: u.tx,
+            travel_y: u.ty,
+            cleansed_at: u.ucleansed,
+            score_experience: u.urexp,
+            achievements: u.uachieved,
+            conduct: {
                 let c = &u.uconduct;
                 nethack_rs::pet::Conduct {
                     unvegetarian: c.unvegetarian,

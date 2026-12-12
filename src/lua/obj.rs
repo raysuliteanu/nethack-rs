@@ -67,7 +67,7 @@ unsafe fn l_obj_check<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a mut L
 
 /// The object `lo` refers to, if it is live (C `lobj_is_ok()`).
 fn lobj(game: &Game, lo: &LuaObject) -> Option<ObjectId> {
-    game.lua_obj_slots[lo.slot].flatten()
+    game.lua_object_slots[lo.slot].flatten()
 }
 
 /// Pushes a new reference to `obj` (possibly none).
@@ -77,18 +77,18 @@ pub(super) unsafe fn l_obj_push(
     game: &mut Game,
     obj: Option<ObjectId>,
 ) {
-    let slot = match game.lua_obj_slots.iter().position(Option::is_none) {
+    let slot = match game.lua_object_slots.iter().position(Option::is_none) {
         Some(free) => {
-            game.lua_obj_slots[free] = Some(obj);
+            game.lua_object_slots[free] = Some(obj);
             free
         }
         None => {
-            game.lua_obj_slots.push(Some(obj));
-            game.lua_obj_slots.len() - 1
+            game.lua_object_slots.push(Some(obj));
+            game.lua_object_slots.len() - 1
         }
     };
     if let Some(obj) = obj {
-        game.objs.get_mut(obj).lua_ref_cnt += 1;
+        game.objects.get_mut(obj).lua_reference_count += 1;
     }
     unsafe {
         let lo = ffi::lua_newuserdatauv(state, size_of::<LuaObject>(), 1).cast::<LuaObject>();
@@ -103,19 +103,19 @@ unsafe extern "C" fn l_obj_gc(state: *mut ffi::lua_State) -> c_int {
         let lo = l_obj_check(state, 1);
         let game = game(state);
         if let Some(obj) = lobj(game, lo) {
-            let o = game.objs.get_mut(obj);
-            if o.lua_ref_cnt > 0 {
-                o.lua_ref_cnt -= 1;
+            let o = game.objects.get_mut(obj);
+            if o.lua_reference_count > 0 {
+                o.lua_reference_count -= 1;
             }
-            if o.lua_ref_cnt == 0 && o.where_ == OBJ_FREE {
-                while let Some(content) = game.objs.get(obj).cobj {
+            if o.lua_reference_count == 0 && o.location == OBJ_FREE {
+                while let Some(content) = game.objects.get(obj).contents {
                     game.obj_extract_self(content);
                     game.dealloc_obj(content);
                 }
                 game.dealloc_obj(obj);
             }
         }
-        game.lua_obj_slots[lo.slot] = None;
+        game.lua_object_slots[lo.slot] = None;
     }
     0
 }
@@ -128,7 +128,7 @@ unsafe extern "C" fn l_obj_getcontents(state: *mut ffi::lua_State) -> c_int {
         let Some(obj) = lobj(game, lo) else {
             return nhl_error(state, "l_obj_getcontents: no obj");
         };
-        let cobj = game.objs.get(obj).cobj;
+        let cobj = game.objects.get(obj).contents;
         l_obj_push(state, game, cobj);
     }
     1
@@ -143,15 +143,15 @@ unsafe extern "C" fn l_obj_add_to_container(state: *mut ffi::lua_State) -> c_int
         let (Some(boxobj), Some(obj)) = (lobj(game, lobox), lobj(game, lo)) else {
             return 0;
         };
-        let refs = game.objs.get(obj).lua_ref_cnt;
+        let refs = game.objects.get(obj).lua_reference_count;
         game.obj_extract_self(obj);
         let otmp = game.add_to_container(boxobj, obj);
         if otmp != obj {
-            game.lua_obj_slots[lo.slot] = Some(Some(otmp));
-            game.objs.get_mut(otmp).lua_ref_cnt += refs;
+            game.lua_object_slots[lo.slot] = Some(Some(otmp));
+            game.objects.get_mut(otmp).lua_reference_count += refs;
         }
         let owt = game.weight(boxobj) as u32;
-        game.objs.get_mut(boxobj).owt = owt;
+        game.objects.get_mut(boxobj).weight = owt;
     }
     0
 }
@@ -195,8 +195,8 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
             LUA_TNUMBER => otyp = ffi::luaL_checkinteger(state, 1),
             LUA_TUSERDATA => {
                 let lo = l_obj_check(state, 1);
-                if let Some(obj) = game.lua_obj_slots[lo.slot].flatten() {
-                    otyp = i64::from(game.objs.get(obj).otyp);
+                if let Some(obj) = game.lua_object_slots[lo.slot].flatten() {
+                    otyp = i64::from(game.objects.get(obj).kind);
                 }
             }
             _ => {}
@@ -206,12 +206,12 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
             return nhl_error(state, "l_obj_objects_to_table: Wrong args");
         }
         let otyp = otyp as usize;
-        let o = game.objects.classes[otyp];
+        let o = game.object_types.classes[otyp];
         ffi::lua_createtable(state, 0, 0);
         if let Some(name) = o.name {
             set_str(state, c"name", name);
         }
-        if let Some(descr) = game.objects.description(otyp) {
+        if let Some(descr) = game.object_types.description(otyp) {
             set_str(state, c"descr", descr);
         }
         set_int(state, c"name_known", i64::from(o.name_known));
@@ -220,7 +220,7 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
         set_int(
             state,
             c"encountered",
-            i64::from(game.objects.encountered[otyp]),
+            i64::from(game.object_types.encountered[otyp]),
         );
         set_int(state, c"magic", i64::from(o.magic));
         set_int(state, c"charged", i64::from(o.charged));
@@ -255,87 +255,91 @@ unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"NO_OBJ", 1);
             return 1;
         };
-        let o = game.objs.get(id).clone();
-        let otyp = o.otyp as usize;
-        set_int(state, c"has_contents", i64::from(o.cobj.is_some()));
+        let o = game.objects.get(id).clone();
+        let otyp = o.kind as usize;
+        set_int(state, c"has_contents", i64::from(o.contents.is_some()));
         set_int(
             state,
             c"is_container",
-            i64::from((LARGE_BOX..=BAG_OF_TRICKS).contains(&o.otyp)),
+            i64::from((LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind)),
         );
-        set_int(state, c"o_id", i64::from(o.o_id));
-        set_int(state, c"ox", i64::from(o.ox));
-        set_int(state, c"oy", i64::from(o.oy));
-        set_int(state, c"otyp", i64::from(o.otyp));
-        if let Some(name) = game.objects.classes[otyp].name {
+        set_int(state, c"o_id", i64::from(o.id));
+        set_int(state, c"ox", i64::from(o.x));
+        set_int(state, c"oy", i64::from(o.y));
+        set_int(state, c"otyp", i64::from(o.kind));
+        if let Some(name) = game.object_types.classes[otyp].name {
             set_str(state, c"otyp_name", name);
         }
-        if let Some(descr) = game.objects.description(otyp) {
+        if let Some(descr) = game.object_types.description(otyp) {
             set_str(state, c"otyp_descr", descr);
         }
-        set_int(state, c"owt", i64::from(o.owt));
-        set_int(state, c"quan", o.quan);
-        set_int(state, c"spe", i64::from(o.spe));
-        if o.otyp == STATUE {
+        set_int(state, c"owt", i64::from(o.weight));
+        set_int(state, c"quan", o.quantity);
+        set_int(state, c"spe", i64::from(o.special));
+        if o.kind == STATUE {
             set_int(
                 state,
                 c"historic",
-                i64::from(o.spe & CORPSTAT_HISTORIC != 0),
+                i64::from(o.special & CORPSTAT_HISTORIC != 0),
             );
         }
-        if o.otyp == CORPSE || o.otyp == STATUE {
-            set_int(state, c"male", i64::from(o.spe & CORPSTAT_MALE != 0));
-            set_int(state, c"female", i64::from(o.spe & CORPSTAT_FEMALE != 0));
+        if o.kind == CORPSE || o.kind == STATUE {
+            set_int(state, c"male", i64::from(o.special & CORPSTAT_MALE != 0));
+            set_int(
+                state,
+                c"female",
+                i64::from(o.special & CORPSTAT_FEMALE != 0),
+            );
         }
-        let class = crate::tables::DEF_OC_SYMS[o.oclass as usize].sym as u8;
+        let class = crate::tables::DEF_OC_SYMS[o.class as usize].sym as u8;
         set_char(state, c"oclass", class);
-        set_char(state, c"invlet", o.invlet as u8);
-        set_int(state, c"where", i64::from(o.where_));
+        set_char(state, c"invlet", o.inventory_letter as u8);
+        set_int(state, c"where", i64::from(o.location));
         set_int(state, c"cursed", i64::from(o.cursed));
         set_int(state, c"blessed", i64::from(o.blessed));
         set_int(state, c"unpaid", i64::from(o.unpaid));
         set_int(state, c"no_charge", i64::from(o.no_charge));
         set_int(state, c"known", i64::from(o.known));
-        set_int(state, c"dknown", i64::from(o.dknown));
-        set_int(state, c"bknown", i64::from(o.bknown));
-        set_int(state, c"rknown", i64::from(o.rknown));
-        set_int(state, c"tknown", i64::from(o.tknown));
-        if o.oclass == POTION_CLASS {
-            set_int(state, c"odiluted", i64::from(o.oeroded));
+        set_int(state, c"dknown", i64::from(o.description_known));
+        set_int(state, c"bknown", i64::from(o.buc_known));
+        set_int(state, c"rknown", i64::from(o.erodeproof_known));
+        set_int(state, c"tknown", i64::from(o.trap_known));
+        if o.class == POTION_CLASS {
+            set_int(state, c"odiluted", i64::from(o.erosion));
         } else {
-            set_int(state, c"oeroded", i64::from(o.oeroded));
+            set_int(state, c"oeroded", i64::from(o.erosion));
         }
-        set_int(state, c"oeroded2", i64::from(o.oeroded2));
-        set_int(state, c"oerodeproof", i64::from(o.oerodeproof));
-        set_int(state, c"olocked", i64::from(o.olocked));
-        set_int(state, c"obroken", i64::from(o.obroken));
+        set_int(state, c"oeroded2", i64::from(o.corrosion));
+        set_int(state, c"oerodeproof", i64::from(o.erodeproof));
+        set_int(state, c"olocked", i64::from(o.locked));
+        set_int(state, c"obroken", i64::from(o.lock_broken));
         if game.is_poisonable(id) {
-            set_int(state, c"opoisoned", i64::from(o.otrapped));
+            set_int(state, c"opoisoned", i64::from(o.trapped));
         } else {
-            set_int(state, c"otrapped", i64::from(o.otrapped));
+            set_int(state, c"otrapped", i64::from(o.trapped));
         }
-        set_int(state, c"recharged", i64::from(o.recharged));
-        set_int(state, c"lamplit", i64::from(o.lamplit));
+        set_int(state, c"recharged", i64::from(o.recharge_count));
+        set_int(state, c"lamplit", i64::from(o.lit));
         set_int(state, c"globby", i64::from(o.globby));
         set_int(state, c"greased", i64::from(o.greased));
-        set_int(state, c"nomerge", i64::from(o.nomerge));
+        set_int(state, c"nomerge", i64::from(o.no_merge));
         set_int(state, c"how_lost", i64::from(o.how_lost));
         set_int(state, c"in_use", i64::from(o.in_use));
         set_int(state, c"bypass", i64::from(o.bypass));
-        set_int(state, c"cknown", i64::from(o.cknown));
-        set_int(state, c"lknown", i64::from(o.lknown));
-        set_int(state, c"corpsenm", i64::from(o.corpsenm));
-        if o.corpsenm != i32::from(NON_PM)
-            && matches!(o.otyp, TIN | CORPSE | EGG | FIGURINE | STATUE)
+        set_int(state, c"cknown", i64::from(o.contents_known));
+        set_int(state, c"lknown", i64::from(o.lock_known));
+        set_int(state, c"corpsenm", i64::from(o.corpse_species));
+        if o.corpse_species != i32::from(NON_PM)
+            && matches!(o.kind, TIN | CORPSE | EGG | FIGURINE | STATUE)
         {
-            let name = game.monsters[o.corpsenm as usize].names[2].unwrap_or_default();
+            let name = game.monster_types[o.corpse_species as usize].names[2].unwrap_or_default();
             set_str(state, c"corpsenm_name", name);
         }
-        set_int(state, c"usecount", i64::from(o.usecount));
-        set_int(state, c"oeaten", i64::from(o.oeaten));
+        set_int(state, c"usecount", i64::from(o.use_count));
+        set_int(state, c"oeaten", i64::from(o.nutrition_left));
         set_int(state, c"age", o.age);
-        set_int(state, c"owornmask", o.owornmask);
-        let oname = o.oextra.as_ref().and_then(|x| x.oname.clone());
+        set_int(state, c"owornmask", o.worn_mask);
+        let oname = o.extensions.as_ref().and_then(|x| x.name.clone());
         set_int(state, c"has_oname", i64::from(oname.is_some()));
         if let Some(name) = oname {
             set_str(state, c"oname", &name);
@@ -403,13 +407,13 @@ pub(super) unsafe fn find_objtype(
         }
     }
     let num = NUM_OBJECTS as usize;
-    for (i, o) in game.objects.classes[..num].iter().enumerate() {
+    for (i, o) in game.object_types.classes[..num].iter().enumerate() {
         if (class == 0 || class == o.class) && o.name.is_some_and(|n| eq(s, n)) {
             return i as i16;
         }
     }
     for i in 0..num {
-        if game.objects.description(i).is_some_and(|d| eq(s, d)) {
+        if game.object_types.description(i).is_some_and(|d| eq(s, d)) {
             return i as i16;
         }
     }
@@ -468,12 +472,12 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
 /// or else to the map being placed, to map ones.
 /// C: sp_lev.c:cvt_to_abscoord()
 pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match game.sp_coder.as_ref().and(game.current_room) {
+    match game.level_script.as_ref().and(game.current_room) {
         Some(croom) => {
             let room = game.level.room(croom);
             (x + room.lx, y + room.ly)
         }
-        None => (x + game.xstart, y + game.ystart),
+        None => (x + game.map_origin_x, y + game.map_origin_y),
     }
 }
 
@@ -527,11 +531,11 @@ unsafe extern "C" fn l_obj_nextobj(state: *mut ffi::lua_State) -> c_int {
             let lo = l_obj_check(state, 1);
             let use_nexthere = argc == 2 && ffi::lua_toboolean(state, 2) != 0;
             if let Some(obj) = lobj(game, lo) {
-                let o = game.objs.get(obj);
-                let next = if use_nexthere && o.where_ == OBJ_FLOOR {
-                    o.nexthere
+                let o = game.objects.get(obj);
+                let next = if use_nexthere && o.location == OBJ_FLOOR {
+                    o.next_here
                 } else {
-                    o.nobj
+                    o.next
                 };
                 l_obj_push(state, game, next);
             }
@@ -546,9 +550,9 @@ unsafe extern "C" fn l_obj_container(state: *mut ffi::lua_State) -> c_int {
         let lo = l_obj_check(state, 1);
         let game = game(state);
         let container = lobj(game, lo).and_then(|obj| {
-            let o = game.objs.get(obj);
-            (o.where_ == OBJ_CONTAINED)
-                .then_some(o.ocontainer)
+            let o = game.objects.get(obj);
+            (o.location == OBJ_CONTAINED)
+                .then_some(o.container)
                 .flatten()
         });
         l_obj_push(state, game, container);

@@ -39,8 +39,8 @@ impl Game {
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
     pub fn pet_type(&mut self) -> i16 {
-        if self.urole.petnum != NON_PM {
-            self.urole.petnum
+        if self.role.petnum != NON_PM {
+            self.role.petnum
         } else if self.preferred_pet == b'c' {
             PM_KITTEN
         } else if self.preferred_pet == b'd' {
@@ -56,19 +56,19 @@ impl Game {
     /// C: dog.c:makedog()
     pub fn makedog(&mut self) -> Option<MonsterId> {
         if self.preferred_pet == b'n' {
-            self.context.startingpet_typ = i32::from(NON_PM);
+            self.action_context.startingpet_typ = i32::from(NON_PM);
             return None;
         }
         let pettype = self.pet_type();
-        self.context.startingpet_typ = i32::from(pettype);
+        self.action_context.startingpet_typ = i32::from(pettype);
         let mut petname = match pettype {
-            PM_LITTLE_DOG => self.dogname.clone(),
-            PM_KITTEN => self.catname.clone(),
-            PM_PONY => self.horsename.clone(),
+            PM_LITTLE_DOG => self.dog_name.clone(),
+            PM_KITTEN => self.cat_name.clone(),
+            PM_PONY => self.horse_name.clone(),
             _ => String::new(),
         };
         if petname.is_empty() && pettype == PM_LITTLE_DOG {
-            let role = self.urole.mnum;
+            let role = self.role.mnum;
             if role == PM_CAVE_DWELLER {
                 petname = "Slasher".to_owned();
             }
@@ -85,22 +85,22 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let mtmp = self.makemon(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
 
-        if self.context.startingpet_mid == 0 {
-            self.context.startingpet_mid = self.monsts.get(mtmp).m_id;
-            if !self.hero.uroleplay.pauper && pettype == PM_PONY {
+        if self.action_context.startingpet_mid == 0 {
+            self.action_context.startingpet_mid = self.monsters.get(mtmp).id;
+            if !self.hero.roleplay.pauper && pettype == PM_PONY {
                 self.put_saddle_on_mon(None, mtmp);
             }
-            let m = self.monsts.get(mtmp);
-            self.bhitpos = crate::level::Coord { x: m.mx, y: m.my };
-            self.notonhead = false;
+            let m = self.monsters.get(mtmp);
+            self.projectile_position = crate::level::Coord { x: m.x, y: m.y };
+            self.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
             self.see_monster_closeup(mtmp, photo);
         } else {
             panic!("makedog() when startingpet_mid is already non-zero?");
         }
 
-        let used = self.petname_used;
-        self.petname_used += 1;
+        let used = self.pet_name_used;
+        self.pet_name_used += 1;
         if used == 0 && !petname.is_empty() {
             self.christen_monst(mtmp, &petname);
         }
@@ -115,79 +115,79 @@ impl Game {
         let minhungry = self.moves + 1000;
         let domestic = self.mon_data(mtmp).is_domestic();
         let minimumtame = if domestic { 10 } else { 5 };
-        let m = self.monsts.get_mut(mtmp);
-        m.mtame = m.mtame.max(minimumtame);
-        m.mpeaceful = true;
-        m.mavenge = false;
+        let m = self.monsters.get_mut(mtmp);
+        m.tameness = m.tameness.max(minimumtame);
+        m.peaceful = true;
+        m.deserves_retaliation = false;
         self.set_malign(mtmp);
         let apport = i32::from(self.acurr(A_CHA));
-        let m = self.monsts.get_mut(mtmp);
+        let m = self.monsters.get_mut(mtmp);
         if everything {
-            m.mleashed = false;
-            m.meating = 0;
+            m.leashed = false;
+            m.eating_timeout = 0;
         }
         let edog = m
-            .mextra
+            .extensions
             .as_mut()
-            .and_then(|x| x.edog.as_mut())
+            .and_then(|x| x.pet.as_mut())
             .expect("a pet has its extension");
         if everything {
-            edog.droptime = 0;
-            edog.dropdist = 10000;
-            edog.apport = apport;
-            edog.whistletime = 0;
-            edog.ogoal = crate::level::Coord { x: -1, y: -1 };
+            edog.drop_time = 0;
+            edog.drop_distance = 10000;
+            edog.training = apport;
+            edog.whistle_time = 0;
+            edog.previous_goal = crate::level::Coord { x: -1, y: -1 };
             edog.abuse = 0;
             edog.revivals = 0;
-            edog.mhpmax_penalty = 0;
-            edog.killed_by_u = false;
-        } else if edog.apport <= 0 {
-            edog.apport = 1;
+            edog.max_hit_points_penalty = 0;
+            edog.killed_by_hero = false;
+        } else if edog.training <= 0 {
+            edog.training = 1;
         }
-        if edog.hungrytime < minhungry {
-            edog.hungrytime = minhungry;
+        if edog.hungry_time < minhungry {
+            edog.hungry_time = minhungry;
         }
         // C livelogs a first pet obtained in play; a starting pet is made
         // before the move loop, and the oracle keeps no livelog.
-        self.hero.uconduct.pets += 1;
+        self.hero.conduct.pets += 1;
     }
 
     /// Records that the hero has seen monster `mtmp` up close, and with
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
     pub fn see_monster_closeup(&mut self, mtmp: MonsterId, photo: bool) {
-        let p = &self.hero.uprops;
+        let p = &self.hero.properties;
         assert!(
-            !self.hero.uroleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
+            !self.hero.roleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
             "a blind or hallucinating hero is not ported yet"
         );
-        let m = self.monsts.get(mtmp);
+        let m = self.monsters.get(mtmp);
         let mut mndx = self.mon_data(mtmp).monsndx();
         assert!(
-            m.m_ap_type != M_AP_MONSTER,
+            m.appearance_type != M_AP_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
         );
-        if mndx == PM_LONG_WORM && self.notonhead {
+        if mndx == PM_LONG_WORM && self.not_on_head {
             mndx = PM_LONG_WORM_TAIL;
         }
-        let vitals = &mut self.mvitals[mndx as usize];
-        if !vitals.seen_close {
-            vitals.seen_close = true;
-            self.context.lifelist.total_seen_upclose += 1;
+        let vitals = &mut self.monster_vitals[mndx as usize];
+        if !vitals.seen_up_close {
+            vitals.seen_up_close = true;
+            self.action_context.lifelist.total_seen_upclose += 1;
         }
-        let m = self.monsts.get(mtmp);
+        let m = self.monsters.get(mtmp);
         if photo
-            && !m.minvis
-            && !m.mundetected
-            && (m.m_ap_type == M_AP_NOTHING || m.m_ap_type == M_AP_MONSTER)
-            && !self.mvitals[mndx as usize].photographed
+            && !m.invisible
+            && !m.undetected
+            && (m.appearance_type == M_AP_NOTHING || m.appearance_type == M_AP_MONSTER)
+            && !self.monster_vitals[mndx as usize].photographed
         {
-            self.mvitals[mndx as usize].photographed = true;
-            self.context.lifelist.total_photographed += 1;
-            let is_starting_pet = m.m_id == self.context.startingpet_mid
-                && i32::from(mndx) == self.context.startingpet_typ;
+            self.monster_vitals[mndx as usize].photographed = true;
+            self.action_context.lifelist.total_photographed += 1;
+            let is_starting_pet = m.id == self.action_context.startingpet_mid
+                && i32::from(mndx) == self.action_context.startingpet_typ;
             assert!(
-                self.urole.mnum != PM_TOURIST
+                self.role.mnum != PM_TOURIST
                     || is_starting_pet
                     || mndx != self.mon_data(mtmp).monsndx(),
                 "a Tourist's experience for photographs is not ported yet"
@@ -202,7 +202,7 @@ impl Game {
     /// C: mon.c:mnexto()
     pub fn mnexto(&mut self, mtmp: MonsterId) {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let data = self.monsts.get(mtmp).data;
+        let data = self.monsters.get(mtmp).species;
         match self.enexto(ux, uy, data) {
             Some(mm) if crate::teleport::isok(mm.x, mm.y) => self.rloc_to(mtmp, mm.x, mm.y),
             _ => panic!("deal_with_overcrowding() is not ported yet"),
@@ -212,12 +212,12 @@ impl Game {
     /// The first object of type `otyp` in the hero's inventory.
     /// C: invent.c:carrying()
     pub fn carrying(&self, otyp: i16) -> Option<ObjectId> {
-        let mut otmp = self.invent;
+        let mut otmp = self.inventory;
         while let Some(o) = otmp {
-            if self.objs.get(o).otyp == otyp {
+            if self.objects.get(o).kind == otyp {
                 return Some(o);
             }
-            otmp = self.objs.get(o).nobj;
+            otmp = self.objects.get(o).next;
         }
         None
     }

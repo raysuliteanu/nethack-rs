@@ -72,7 +72,7 @@ fn invletter_value(c: u8) -> i32 {
 /// C: invent.c:adjust_ok()
 fn adjust_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        Some(o) if game.objs.get(o).oclass != COIN_CLASS => ObjectSuitability::Suggest,
+        Some(o) if game.objects.get(o).class != COIN_CLASS => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
     }
 }
@@ -104,11 +104,11 @@ impl Game {
             // xname() does this; sorting wants it sooner.
             self.observe_object(obj);
         }
-        let o = self.objs.get(obj);
-        let (otyp, oclass) = (o.otyp, o.oclass);
-        let ocl = &self.objects.classes[otyp as usize];
+        let o = self.objects.get(obj);
+        let (otyp, oclass) = (o.kind, o.class);
+        let ocl = &self.object_types.classes[otyp as usize];
         let discovered = ocl.name_known;
-        let seen = o.dknown;
+        let seen = o.description_known;
 
         let inv_order: Vec<i8> = self
             .flags
@@ -222,9 +222,9 @@ impl Game {
         };
         item.disco = if !seen {
             1
-        } else if discovered || self.objects.description(otyp as usize).is_none() {
+        } else if discovered || self.object_types.description(otyp as usize).is_none() {
             4
-        } else if self.objects.uname[otyp as usize].is_some() {
+        } else if self.object_types.uname[otyp as usize].is_some() {
             3
         } else {
             2
@@ -234,48 +234,48 @@ impl Game {
     /// The name `obj` sorts by: without its prefixes or given name.
     /// C: invent.c:loot_xname()
     fn loot_xname(&mut self, obj: ObjectId) -> String {
-        let saved = self.objs.get(obj).clone();
-        let o = self.objs.get_mut(obj);
-        if o.oclass == POTION_CLASS {
+        let saved = self.objects.get(obj).clone();
+        let o = self.objects.get_mut(obj);
+        if o.class == POTION_CLASS {
             // C `odiluted`.
-            o.oeroded = 0;
-            if o.otyp == POT_WATER {
+            o.erosion = 0;
+            if o.kind == POT_WATER {
                 o.blessed = false;
                 o.cursed = false;
             }
         }
-        if o.otyp == TOWEL {
-            o.spe = 0;
+        if o.kind == TOWEL {
+            o.special = 0;
         }
         if o.globby {
             // The weight of a fresh glob.
-            o.owt = 20;
+            o.weight = 20;
         }
-        if o.oartifact == 0
-            && let Some(x) = o.oextra.as_mut()
+        if o.artifact == 0
+            && let Some(x) = o.extensions.as_mut()
         {
-            x.oname = None;
+            x.name = None;
         }
-        let save_debug = std::mem::take(&mut self.wizard);
+        let save_debug = std::mem::take(&mut self.wizard_mode);
         let mut res = self.cxname_singular(obj);
-        self.wizard = save_debug;
-        let o = self.objs.get_mut(obj);
-        o.oeroded = saved.oeroded;
+        self.wizard_mode = save_debug;
+        let o = self.objects.get_mut(obj);
+        o.erosion = saved.erosion;
         o.blessed = saved.blessed;
         o.cursed = saved.cursed;
-        o.spe = saved.spe;
-        o.owt = saved.owt;
-        o.oextra = saved.oextra;
+        o.special = saved.special;
+        o.weight = saved.weight;
+        o.extensions = saved.extensions;
         // Wet towels first, and small globs.
-        if o.otyp == TOWEL {
-            res.push(match o.spe {
+        if o.kind == TOWEL {
+            res.push(match o.special {
                 3.. => 'x',
                 1..=2 => 'y',
                 _ => 'z',
             });
         }
         if o.globby {
-            res.push(match o.owt {
+            res.push(match o.weight {
                 0..=100 => 'a',
                 101..=300 => 'b',
                 301..=500 => 'c',
@@ -289,15 +289,15 @@ impl Game {
     /// interesting first.
     /// C: invent.c:sortloot_cmp()
     fn loot_quality_cmp(&self, obj1: ObjectId, obj2: ObjectId) -> i32 {
-        let (o1, o2) = (self.objs.get(obj1), self.objs.get(obj2));
-        let bucx = |o: &crate::object::Object| match (o.bknown, o.blessed, o.cursed) {
+        let (o1, o2) = (self.objects.get(obj1), self.objects.get(obj2));
+        let bucx = |o: &crate::object::Object| match (o.buc_known, o.blessed, o.cursed) {
             (false, ..) => 0,
             (_, true, _) => 3,
             (_, _, false) => 2,
             _ => 1,
         };
-        let erosion = |o: &crate::object::Object| i32::from(o.oeroded.max(o.oeroded2));
-        let proof = |o: &crate::object::Object| i32::from(o.rknown && o.oerodeproof);
+        let erosion = |o: &crate::object::Object| i32::from(o.erosion.max(o.corrosion));
+        let proof = |o: &crate::object::Object| i32::from(o.erodeproof_known && o.erodeproof);
         let diffs = [
             bucx(o2) - bucx(o1),
             i32::from(o2.greased) - i32::from(o1.greased),
@@ -307,8 +307,9 @@ impl Game {
         if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
             return d;
         }
-        if self.objects.classes[o1.otyp as usize].uses_known && o1.oclass != FOOD_CLASS {
-            let spe = |o: &crate::object::Object| if o.known { i32::from(o.spe) } else { -1000 };
+        if self.object_types.classes[o1.kind as usize].uses_known && o1.class != FOOD_CLASS {
+            let spe =
+                |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
             return spe(o2) - spe(o1);
         }
         0
@@ -362,8 +363,8 @@ impl Game {
                 }
                 if mode & SORTLOOT_INVLET != 0 {
                     let g = game.borrow();
-                    let va = invletter_value(g.objs.get(a.obj).invlet as u8);
-                    let vb = invletter_value(g.objs.get(b.obj).invlet as u8);
+                    let va = invletter_value(g.objects.get(a.obj).inventory_letter as u8);
+                    let vb = invletter_value(g.objects.get(b.obj).inventory_letter as u8);
                     if va != vb {
                         return va - vb;
                     }
@@ -417,7 +418,7 @@ impl Game {
     /// is how many of the stack to name.
     /// C: invent.c:prinv()
     pub fn prinv(&mut self, prefix: &str, obj: ObjectId, quan: i64) {
-        let total = self.objs.get(obj).quan;
+        let total = self.objects.get(obj).quantity;
         let total_of = quan != 0 && quan < total;
         let space = if prefix.is_empty() { "" } else { " " };
         let line = self.xprname(obj, !total_of, quan);
@@ -439,13 +440,13 @@ impl Game {
             self.flags.invlet_constant,
             "reassigning inventory letters is Phase 11.2"
         );
-        let savequan = self.objs.get(obj).quan;
+        let savequan = self.objects.get(obj).quantity;
         if quan != 0 {
-            self.objs.get_mut(obj).quan = quan;
+            self.objects.get_mut(obj).quantity = quan;
         }
         let txt = self.doname(obj);
-        self.objs.get_mut(obj).quan = savequan;
-        let let_ = char::from(self.objs.get(obj).invlet as u8);
+        self.objects.get_mut(obj).quantity = savequan;
+        let let_ = char::from(self.objects.get(obj).inventory_letter as u8);
         format!("{let_} - {txt}{}", if dot { "." } else { "" })
     }
 
@@ -467,16 +468,16 @@ impl Game {
             "counting unpaid contents in shops is Phase 8.6"
         );
         let mut count = 0;
-        let mut o = self.objs.get(container).cobj;
+        let mut o = self.objects.get(container).contents;
         while let Some(otmp) = o {
-            let ob = self.objs.get(otmp);
-            if nested && ob.cobj.is_some() {
+            let ob = self.objects.get(otmp);
+            if nested && ob.contents.is_some() {
                 count += self.count_contents(otmp, nested, quantity, everything, newdrop);
             }
             if everything || ob.unpaid {
-                count += if quantity { ob.quan } else { 1 };
+                count += if quantity { ob.quantity } else { 1 };
             }
-            o = ob.nobj;
+            o = ob.next;
         }
         count
     }
@@ -513,21 +514,22 @@ impl Game {
     ) -> (u8, i64) {
         let xtra_choice = xtra_choice.filter(|_| allowxtra);
         assert!(
-            !(self.wizard && self.iflags.override_id != 0),
+            !(self.wizard_mode && self.instance_flags.override_id != 0),
             "wizard mode identification is not ported yet"
         );
         assert!(
             want_reply || !lets.is_empty(),
             "the permanent inventory window is not ported yet"
         );
-        if self.cached_pickinv_win == WindowId::ERROR {
-            self.cached_pickinv_win = self.window.create_window(crate::window::WindowKind::Menu);
+        if self.cached_pick_inventory_window == WindowId::ERROR {
+            self.cached_pick_inventory_window =
+                self.window.create_window(crate::window::WindowKind::Menu);
         }
-        let win = self.cached_pickinv_win;
+        let win = self.cached_pick_inventory_window;
         let inuse = self.flags.sortloot == b'i' as i8;
 
         let mut n = if lets.is_empty() {
-            self.objs.nobj_chain(self.invent).len().min(2)
+            self.objects.nobj_chain(self.inventory).len().min(2)
         } else {
             lets.len()
         };
@@ -543,7 +545,7 @@ impl Game {
             "reassigning inventory letters is not ported yet"
         );
 
-        if n == 1 && !self.iflags.force_invmenu && !self.iflags.menu_requested {
+        if n == 1 && !self.instance_flags.force_invmenu && !self.instance_flags.menu_requested {
             // A single choice is a message, which the port may let the
             // player pick.
             let ret = if let Some(xtra) = xtra_choice {
@@ -551,10 +553,10 @@ impl Game {
                 self.window.message_menu(b'-', PICK_ONE, &mesg)
             } else {
                 let found = self
-                    .objs
-                    .nobj_chain(self.invent)
+                    .objects
+                    .nobj_chain(self.inventory)
                     .into_iter()
-                    .find(|&o| self.objs.get(o).invlet as u8 == lets[0]);
+                    .find(|&o| self.objects.get(o).inventory_letter as u8 == lets[0]);
                 match found {
                     Some(o) => {
                         let mesg = self.xprname(o, true, 0);
@@ -575,7 +577,7 @@ impl Game {
         if self.flags.sortpack {
             sortflags |= SORTLOOT_PACK;
         }
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         let sorted = if inuse {
             Vec::new()
         } else {
@@ -617,8 +619,8 @@ impl Game {
             let mut classcount = 0;
             for &otmp in &sorted {
                 let (oclass, ilet) = {
-                    let o = self.objs.get(otmp);
-                    (o.oclass, o.invlet as u8)
+                    let o = self.objects.get(otmp);
+                    (o.class, o.inventory_letter as u8)
                 };
                 if class.is_some_and(|c| oclass != c) || (!lets.is_empty() && !lets.contains(&ilet))
                 {
@@ -647,7 +649,7 @@ impl Game {
             }
         }
         assert!(
-            !(self.iflags.force_invmenu && want_reply),
+            !(self.instance_flags.force_invmenu && want_reply),
             "the force_invmenu choices are not ported yet"
         );
         self.window.end_menu(win, query);
@@ -668,7 +670,7 @@ impl Game {
             {
                 return key;
             }
-            self.ml.canned_queue.clear();
+            self.loop_state.canned_queue.clear();
             return 0;
         }
         self.display_pickinv(lets, None, None, false, want_reply).0
@@ -683,17 +685,17 @@ impl Game {
         inuse: bool,
         label: Option<&'static str>,
     ) -> i32 {
-        let menumode = lets.len() != 1 || self.iflags.menu_requested;
-        let save_force_invmenu = std::mem::take(&mut self.iflags.force_invmenu);
+        let menumode = lets.len() != 1 || self.instance_flags.menu_requested;
+        let save_force_invmenu = std::mem::take(&mut self.instance_flags.force_invmenu);
         let save_sortloot = self.flags.sortloot;
         if inuse {
             self.flags.sortloot = b'i' as i8;
-            self.ml.inuse_label = label;
+            self.loop_state.inuse_label = label;
         }
         let c = self.display_inventory(lets, menumode);
         self.flags.sortloot = save_sortloot;
-        self.ml.inuse_label = None;
-        self.iflags.force_invmenu = save_force_invmenu;
+        self.loop_state.inuse_label = None;
+        self.instance_flags.force_invmenu = save_force_invmenu;
         if c != 0 && c != 0x1b {
             let found = self.invent_at(c);
             if let Some(obj) = found {
@@ -705,10 +707,10 @@ impl Game {
 
     /// The carried object with letter `invlet`.
     fn invent_at(&self, invlet: u8) -> Option<ObjectId> {
-        self.objs
-            .nobj_chain(self.invent)
+        self.objects
+            .nobj_chain(self.inventory)
             .into_iter()
-            .find(|&o| self.objs.get(o).invlet as u8 == invlet)
+            .find(|&o| self.objects.get(o).inventory_letter as u8 == invlet)
     }
 
     /// The `i` command.
@@ -722,14 +724,14 @@ impl Game {
         slots
             .iter()
             .flatten()
-            .map(|&o| self.objs.get(o).invlet as u8)
+            .map(|&o| self.objects.get(o).inventory_letter as u8)
             .collect()
     }
 
     /// The `"` command: the hero's amulet.
     /// C: invent.c:dopramulet()
     pub fn dopramulet(&mut self) -> i32 {
-        let lets = self.invlets(&[self.uworn.uamul]);
+        let lets = self.invlets(&[self.worn.uamul]);
         if lets.is_empty() {
             self.you("are not wearing an amulet.");
             return ECMD_OK;
@@ -741,7 +743,7 @@ impl Game {
     /// C: invent.c:doprarm()
     /// C: invent.c:noarmor()
     pub fn doprarm(&mut self) -> i32 {
-        let w = &self.uworn;
+        let w = &self.worn;
         let lets = self.invlets(&[w.uarm, w.uarmc, w.uarms, w.uarmh, w.uarmg, w.uarmf, w.uarmu]);
         if lets.is_empty() {
             // C: a dragon's hide is Phase 9.3.
@@ -819,7 +821,7 @@ impl Game {
             self.you("have no money.");
         }
         // C: shopper_financial_report(), in a shop (Phase 8.6).
-        if umoney != 0 && self.iflags.menu_requested {
+        if umoney != 0 && self.instance_flags.menu_requested {
             self.dispinv_with_action(b"$", false, None);
         }
         ECMD_OK
@@ -828,7 +830,7 @@ impl Game {
     /// The `=` command: the hero's rings.
     /// C: invent.c:doprring()
     pub fn doprring(&mut self) -> i32 {
-        let rings = [self.uworn.uright, self.uworn.uleft];
+        let rings = [self.worn.uright, self.worn.uleft];
         let lets = self.invlets(&rings);
         if lets.is_empty() {
             self.you("are not wearing any rings.");
@@ -837,8 +839,8 @@ impl Game {
         let odd = rings
             .iter()
             .flatten()
-            .any(|&r| self.objs.get(r).oclass != RING_CLASS);
-        let inuse = odd || lets.len() > 1 || self.iflags.menu_requested;
+            .any(|&r| self.objects.get(r).class != RING_CLASS);
+        let inuse = odd || lets.len() > 1 || self.instance_flags.menu_requested;
         let label = if lets.len() == 1 { "Ring" } else { "Rings" };
         self.dispinv_with_action(&lets, inuse, Some(label))
     }
@@ -847,8 +849,8 @@ impl Game {
     /// C: invent.c:doprtool()
     pub fn doprtool(&mut self) -> i32 {
         let tools: Vec<_> = self
-            .objs
-            .nobj_chain(self.invent)
+            .objects
+            .nobj_chain(self.inventory)
             .into_iter()
             .filter(|&o| self.tool_being_used(o))
             .map(Some)
@@ -865,15 +867,15 @@ impl Game {
     /// The `)` command: what the hero wields.
     /// C: invent.c:doprwep()
     pub fn doprwep(&mut self) -> i32 {
-        let w = [self.uworn.uwep, self.uworn.uswapwep, self.uworn.uquiver];
+        let w = [self.worn.uwep, self.worn.uswapwep, self.worn.uquiver];
         let Some(uwep) = w[0] else {
             let how = self.empty_handed();
             self.you(&format!("are {how}."));
             return ECMD_OK;
         };
-        if !self.iflags.menu_requested {
+        if !self.instance_flags.menu_requested {
             self.prinv("", uwep, 0);
-            if let Some(swap) = w[1].filter(|_| self.hero.twoweap) {
+            if let Some(swap) = w[1].filter(|_| self.hero.two_weapon) {
                 self.prinv("", swap, 0);
             }
             return ECMD_OK;
@@ -885,9 +887,9 @@ impl Game {
     /// How a hero wielding nothing is described.
     /// C: wield.c:empty_handed()
     pub fn empty_handed(&self) -> &'static str {
-        if self.uworn.uarmg.is_some() {
+        if self.worn.uarmg.is_some() {
             "empty handed"
-        } else if self.monsters[self.hero.umonnum as usize].humanoid() {
+        } else if self.monster_types[self.hero.current_species as usize].humanoid() {
             "bare handed"
         } else {
             "not wielding anything"
@@ -897,7 +899,7 @@ impl Game {
     /// The `*` command: everything the hero is using.
     /// C: invent.c:doprinuse()
     pub fn doprinuse(&mut self) -> i32 {
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         if !invent.into_iter().any(|o| self.is_inuse(o)) {
             self.you("are not wearing or wielding anything.");
             return ECMD_OK;
@@ -908,12 +910,12 @@ impl Game {
     /// Whether the hero is using tool `obj`.
     /// C: invent.c:tool_being_used()
     fn tool_being_used(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        o.owornmask & (W_TOOL | W_SADDLE) != 0
-            || (o.oclass == TOOL_CLASS
-                && (Some(obj) == self.uworn.uwep
-                    || o.lamplit
-                    || (o.otyp == LEASH && o.corpsenm != 0)))
+        let o = self.objects.get(obj);
+        o.worn_mask & (W_TOOL | W_SADDLE) != 0
+            || (o.class == TOOL_CLASS
+                && (Some(obj) == self.worn.uwep
+                    || o.lit
+                    || (o.kind == LEASH && o.corpse_species != 0)))
     }
 
     /// Whether carried `obj` is in use.
@@ -925,7 +927,7 @@ impl Game {
     /// Whether `obj` is worn or wielded.
     /// C: invent.c:is_worn()
     pub fn is_worn(&self, obj: ObjectId) -> bool {
-        self.objs.get(obj).owornmask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS) != 0
+        self.objects.get(obj).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS) != 0
     }
 
     /// How `obj` sorts among things in use, most important highest, and
@@ -933,16 +935,16 @@ impl Game {
     /// C: invent.c:inuse_classify()
     fn inuse_classify(&self, obj: ObjectId) -> (usize, usize) {
         const LEFT_HANDED: u8 = 1;
-        let o = self.objs.get(obj);
-        let w = o.owornmask & (W_ACCESSORY | W_WEAPONS | W_ARMOR);
-        let (off, main) = if self.hero.uhandedness == LEFT_HANDED {
+        let o = self.objects.get(obj);
+        let w = o.worn_mask & (W_ACCESSORY | W_WEAPONS | W_ARMOR);
+        let (off, main) = if self.hero.handedness == LEFT_HANDED {
             (W_RINGR, W_RINGL)
         } else {
             (W_RINGL, W_RINGR)
         };
         let uses = [
-            (1, w == 0 && o.otyp == LEASH && o.corpsenm != 0),
-            (1, w == 0 && o.oclass == TOOL_CLASS && o.lamplit),
+            (1, w == 0 && o.kind == LEASH && o.corpse_species != 0),
+            (1, w == 0 && o.class == TOOL_CLASS && o.lit),
             (2, w & W_ARMU != 0),
             (2, w & W_ARMF != 0),
             (2, w & W_ARMG != 0),
@@ -969,10 +971,10 @@ impl Game {
     fn add_inuse(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>) {
         // Bare hands take the place of a weapon: rating 12, "Weapons".
         let mut used: Vec<(Option<ObjectId>, usize, usize)> = Vec::new();
-        if self.uworn.uwep.is_none() {
+        if self.worn.uwep.is_none() {
             used.push((None, 12, 3));
         }
-        for obj in self.objs.nobj_chain(self.invent) {
+        for obj in self.objects.nobj_chain(self.inventory) {
             if self.is_inuse(obj) {
                 let (rating, heading) = self.inuse_classify(obj);
                 used.push((Some(obj), rating, heading));
@@ -985,7 +987,7 @@ impl Game {
         let mut prev = 0;
         let mut first = true;
         for (obj, _, heading) in used {
-            let ilet = obj.map_or(b'-', |o| self.objs.get(o).invlet as u8);
+            let ilet = obj.map_or(b'-', |o| self.objects.get(o).inventory_letter as u8);
             if !lets.is_empty() && !lets.contains(&ilet) {
                 continue;
             }
@@ -998,7 +1000,7 @@ impl Game {
                     1 => "Miscellaneous",
                     2 => "Worn Armor",
                     3 => "Wielded/Readied Weapons",
-                    _ => self.ml.inuse_label.unwrap_or("Accessories"),
+                    _ => self.loop_state.inuse_label.unwrap_or("Accessories"),
                 };
                 self.add_menu_heading(win, text);
                 lines.push(0);
@@ -1010,7 +1012,7 @@ impl Game {
                     (glyph, self.doname(obj))
                 }
                 None => {
-                    let bare = if self.uworn.uarmg.is_some() {
+                    let bare = if self.worn.uarmg.is_some() {
                         "gloved"
                     } else {
                         "bare"
@@ -1040,7 +1042,7 @@ impl Game {
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
     pub fn dotypeinv(&mut self) -> i32 {
-        if self.invent.is_none() {
+        if self.inventory.is_none() {
             self.you("aren't carrying anything.");
             return ECMD_OK;
         }
@@ -1056,7 +1058,7 @@ impl Game {
         };
         let picks = self.query_category(
             "What type of object do you want an inventory of?",
-            self.invent,
+            self.inventory,
             flags,
             PICK_ONE,
         );
@@ -1072,13 +1074,13 @@ impl Game {
             _ => "Items that were just picked up:",
         });
         let objs: Vec<ObjectId> = self
-            .objs
-            .nobj_chain(self.invent)
+            .objects
+            .nobj_chain(self.inventory)
             .into_iter()
             .filter(|&o| match letter {
-                Some(b'P') => self.objs.get(o).pickup_prev,
+                Some(b'P') => self.objects.get(o).previously_picked_up,
                 Some(c) => self.bucx_of(o) == c,
-                None => i32::from(self.objs.get(o).oclass) == kind,
+                None => i32::from(self.objects.get(o).class) == kind,
             })
             .collect();
         let flags = crate::pickup::ObjectListFlags {
@@ -1098,9 +1100,9 @@ impl Game {
     /// The `#adjust` command: moves an object to another letter.
     /// C: invent.c:doorganize()
     pub fn doorganize(&mut self) -> i32 {
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         let only_gold = match invent[..] {
-            [only] => self.objs.get(only).oclass == COIN_CLASS,
+            [only] => self.objects.get(only).class == COIN_CLASS,
             _ => false,
         };
         if invent.is_empty() || only_gold {
@@ -1122,8 +1124,8 @@ impl Game {
         let Some(Chosen::Object(obj)) = self.getobj("split", adjust_ok, false, false) else {
             return ECMD_FAIL;
         };
-        let quan = self.objs.get(obj).quan;
-        if quan < 2 || self.objs.get(obj).otyp == GOLD_PIECE {
+        let quan = self.objects.get(obj).quantity;
+        if quan < 2 || self.objects.get(obj).kind == GOLD_PIECE {
             return ECMD_FAIL;
         }
         let amount = if quan == 2 {
@@ -1161,17 +1163,21 @@ impl Game {
     /// C: invent.c:doorganize_core()
     fn doorganize_core(&mut self, obj: ObjectId) -> i32 {
         let mut obj = obj;
-        let invlet = self.objs.get(obj).invlet;
+        let invlet = self.objects.get(obj).inventory_letter;
         // The stack it was split from comes before it, if it was.
-        let splitting = self.objs.nobj_chain(self.invent).into_iter().find(|&o| {
-            let o = self.objs.get(o);
-            o.nobj == Some(obj) && o.invlet == invlet
-        });
+        let splitting = self
+            .objects
+            .nobj_chain(self.inventory)
+            .into_iter()
+            .find(|&o| {
+                let o = self.objects.get(o);
+                o.next == Some(obj) && o.inventory_letter == invlet
+            });
         // The letters free, or of stacks it would merge with.
         let mut free: Vec<u8> = (b'a'..=b'z').chain(b'A'..=b'Z').collect();
-        for otmp in self.objs.nobj_chain(self.invent) {
+        for otmp in self.objects.nobj_chain(self.inventory) {
             if otmp != obj && !self.mergable(otmp, obj) {
-                let let_ = self.objs.get(otmp).invlet as u8;
+                let let_ = self.objects.get(otmp).inventory_letter as u8;
                 if let_ == b'#' {
                     free.push(let_);
                 } else {
@@ -1183,7 +1189,7 @@ impl Game {
             free = compactify(&free);
         }
         let what = if splitting.is_some() {
-            format!("Split {}", self.objs.get(obj).quan)
+            format!("Split {}", self.objects.get(obj).quantity)
         } else {
             "Adjust letter".to_owned()
         };
@@ -1241,14 +1247,14 @@ impl Game {
             "Splitting:"
         };
         let extract = |g: &mut Game, obj| {
-            let mut head = g.invent;
+            let mut head = g.inventory;
             g.extract_nobj(obj, &mut head);
-            g.invent = head;
+            g.inventory = head;
         };
-        let name = |g: &Game, o: ObjectId| g.objs.get(o).oname().map(str::to_owned);
+        let name = |g: &Game, o: ObjectId| g.objects.get(o).oname().map(str::to_owned);
         extract(self, obj);
         let mut bumped = None;
-        for otmp in self.objs.nobj_chain(self.invent) {
+        for otmp in self.objects.nobj_chain(self.inventory) {
             let (otmpname, objname) = (name(self, otmp), name(self, obj));
             let names_fit = otmpname.is_none() || otmpname == objname;
             if collect {
@@ -1258,7 +1264,7 @@ impl Game {
                 }
                 continue;
             }
-            if self.objs.get(otmp).invlet != let_ {
+            if self.objects.get(otmp).inventory_letter != let_ {
                 continue;
             }
             if names_fit && let Some(m) = self.merged(otmp, obj) {
@@ -1269,14 +1275,14 @@ impl Game {
             }
             let Some(splitting) = splitting else {
                 adj_type = "Swapping:";
-                self.objs.get_mut(otmp).invlet = invlet;
+                self.objects.get_mut(otmp).inventory_letter = invlet;
                 break;
             };
             // Only the stack left behind keeps the name, if merging.
-            if objname.is_some() && self.objs.get(obj).oartifact == 0 {
+            if objname.is_some() && self.objects.get(obj).artifact == 0 {
                 let set = |g: &mut Game, n| {
-                    if let Some(x) = g.objs.get_mut(obj).oextra.as_mut() {
-                        x.oname = n;
+                    if let Some(x) = g.objects.get_mut(obj).extensions.as_mut() {
+                        x.name = n;
                     }
                 };
                 set(self, None);
@@ -1300,14 +1306,14 @@ impl Game {
             break;
         }
         let insert = |g: &mut Game, obj| {
-            let head = g.invent;
-            let o = g.objs.get_mut(obj);
-            o.nobj = head;
-            o.where_ = crate::object::OBJ_INVENT;
-            g.invent = Some(obj);
+            let head = g.inventory;
+            let o = g.objects.get_mut(obj);
+            o.next = head;
+            o.location = crate::object::OBJ_INVENT;
+            g.inventory = Some(obj);
             g.reorder_invent();
         };
-        self.objs.get_mut(obj).invlet = let_;
+        self.objects.get_mut(obj).inventory_letter = let_;
         insert(self, obj);
         if let Some(b) = bumped {
             self.assigninvlet(b);
@@ -1319,8 +1325,8 @@ impl Game {
         }
         if splitting.is_some() {
             // C: clear_splitobjs()
-            self.context.objsplit.parent_oid = 0;
-            self.context.objsplit.child_oid = 0;
+            self.action_context.objsplit.parent_oid = 0;
+            self.action_context.objsplit.child_oid = 0;
         }
         self.update_inventory();
         ECMD_OK
@@ -1333,13 +1339,13 @@ impl Game {
         let win = self.window.create_window(crate::window::WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         for class in self.class_passes(self.flags.sortpack, false) {
             let mut first = true;
             for &obj in &invent {
-                let o = self.objs.get(obj);
-                let ilet = o.invlet as u8;
-                if ilet == avoidlet || class.is_some_and(|c| c != o.oclass) {
+                let o = self.objects.get(obj);
+                let ilet = o.inventory_letter as u8;
+                if ilet == avoidlet || class.is_some_and(|c| c != o.class) {
                     continue;
                 }
                 if let Some(c) = class.filter(|_| std::mem::take(&mut first)) {
@@ -1485,7 +1491,7 @@ impl Game {
             out
         } else if self.hero.level.dungeon == 0 && self.hero.level.level == 1 && sway.up {
             assert!(
-                !self.hero.uhave.amulet,
+                !self.hero.special_items.amulet,
                 "the Amulet's way up is not ported yet"
             );
             format!("{stairs} {updown} out of the dungeon")
@@ -1597,7 +1603,7 @@ impl Game {
                 self.pline(&fbuf);
             }
             self.read_engr_at(ux, uy);
-            if obj_cnt == 1 && self.objs.get(otmp).quan == 1 {
+            if obj_cnt == 1 && self.objects.get(otmp).quantity == 1 {
                 self.there(&format!(
                     "is {} object here.",
                     if picked_some { "another" } else { "an" }
@@ -1617,14 +1623,14 @@ impl Game {
                     if picked_some { " more" } else { "" }
                 ));
             }
-        } else if self.objs.get(otmp).nexthere.is_none() {
+        } else if self.objects.get(otmp).next_here.is_none() {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
             }
             self.read_engr_at(ux, uy);
             let name = self.doname_with_price(otmp);
             self.you(&format!("{verb} here {name}."));
-            self.iflags.last_msg = PLNMSG_ONE_ITEM_HERE;
+            self.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
         } else {
             let msgwin = self.windows.message;
             self.window.display_window(msgwin, false);
@@ -1651,7 +1657,7 @@ impl Game {
                 let name = self.doname_with_price(obj);
                 self.window
                     .put_string(tmpwin, crate::window::TextAttribute::NONE, &name);
-                o = self.objs.get(obj).nexthere;
+                o = self.objects.get(obj).next_here;
             }
             self.window.display_window(tmpwin, true);
             self.window.destroy_window(tmpwin);
@@ -1666,13 +1672,13 @@ impl Game {
     /// C: invent.c:feel_cockatrice()
     pub fn feel_no_cockatrice(&self, x: i16, y: i16) {
         use crate::tables::ids::{CORPSE, STONE_RES};
-        if !self.blind() || self.uworn.uarmg.is_some() || self.has_prop(STONE_RES) {
+        if !self.blind() || self.worn.uarmg.is_some() || self.has_prop(STONE_RES) {
             return;
         }
         let head = self.level.obj_at[crate::level::cell_index(x, y)];
-        let touched = self.objs.nexthere_chain(head).into_iter().any(|o| {
-            let o = self.objs.get(o);
-            o.otyp == CORPSE && self.monsters[o.corpsenm as usize].touch_petrifies()
+        let touched = self.objects.nexthere_chain(head).into_iter().any(|o| {
+            let o = self.objects.get(o);
+            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
         });
         assert!(!touched, "touching a cockatrice corpse is Phase 10.6");
     }
@@ -1733,7 +1739,7 @@ impl Game {
         let mut queued_count = None;
         if let Some(QueuedCommand::Int(n)) = queued {
             if !allowcnt {
-                self.ml.canned_queue.clear();
+                self.loop_state.canned_queue.clear();
                 return None;
             }
             queued_count = Some(i64::from(n));
@@ -1742,7 +1748,7 @@ impl Game {
                 None => return None,
                 // A second count.
                 Some(QueuedCommand::Int(_)) => {
-                    self.ml.canned_queue.clear();
+                    self.loop_state.canned_queue.clear();
                     return None;
                 }
                 _ => {}
@@ -1754,26 +1760,29 @@ impl Game {
                 let found = if key == b'-' {
                     usable(self, None).then_some(Chosen::Hands)
                 } else {
-                    self.objs
-                        .nobj_chain(self.invent)
+                    self.objects
+                        .nobj_chain(self.inventory)
                         .into_iter()
-                        .find(|&o| self.objs.get(o).invlet as u8 == key && usable(self, Some(o)))
+                        .find(|&o| {
+                            self.objects.get(o).inventory_letter as u8 == key
+                                && usable(self, Some(o))
+                        })
                         .map(Chosen::Object)
                 };
                 if found.is_none() {
-                    self.ml.canned_queue.clear();
+                    self.loop_state.canned_queue.clear();
                 }
                 // A count the stack does not have takes all of it.
                 if let (Some(Chosen::Object(o)), Some(n)) = (found, queued_count)
                     && n >= 1
-                    && self.objs.get(o).quan > n
+                    && self.objects.get(o).quantity > n
                 {
                     return Some(Chosen::Object(self.split_chosen(o, n)));
                 }
                 return found;
             }
             Some(_) => {
-                self.ml.canned_queue.clear();
+                self.loop_state.canned_queue.clear();
                 return None;
             }
         }
@@ -1803,13 +1812,13 @@ impl Game {
         if allownone && buf.is_empty() {
             altlets.push(b'-');
         }
-        let invent = self.objs.nobj_chain(self.invent);
+        let invent = self.objects.nobj_chain(self.inventory);
         for o in self.sortloot(&invent, SORTLOOT_INVLET) {
             match obj_ok(self, Some(o)) {
-                ObjectSuitability::Suggest => lets.push(self.objs.get(o).invlet as u8),
+                ObjectSuitability::Suggest => lets.push(self.objects.get(o).inventory_letter as u8),
                 ObjectSuitability::Downplay => {
                     forceprompt = true;
-                    altlets.push(self.objs.get(o).invlet as u8);
+                    altlets.push(self.objects.get(o).inventory_letter as u8);
                 }
                 ObjectSuitability::ExcludeInaccess => inaccess = true,
                 _ => {}
@@ -1837,10 +1846,10 @@ impl Game {
                 format!("What do you want to {word}? [{shown} or ?*]")
             };
             assert!(
-                !self.iflags.force_invmenu,
+                !self.instance_flags.force_invmenu,
                 "the force_invmenu option is Phase 11.2"
             );
-            let mut ilet = if self.ml.in_doagain {
+            let mut ilet = if self.loop_state.in_doagain {
                 self.readchar()
             } else {
                 self.yn_function(&ask, "", 0, false)
@@ -1903,11 +1912,11 @@ impl Game {
                 }
             }
             let otmp = self
-                .objs
-                .nobj_chain(self.invent)
+                .objects
+                .nobj_chain(self.inventory)
                 .into_iter()
-                .find(|&o| self.objs.get(o).invlet as u8 == ilet);
-            let gold = otmp.is_some_and(|o| self.objs.get(o).oclass == COIN_CLASS);
+                .find(|&o| self.objects.get(o).inventory_letter as u8 == ilet);
+            let gold = otmp.is_some_and(|o| self.objects.get(o).class == COIN_CLASS);
             if (ilet == b'$' || gold)
                 && otmp.is_some_and(|o| obj_ok(self, Some(o)) == ObjectSuitability::Exclude)
             {
@@ -1922,27 +1931,31 @@ impl Game {
                 "throwing a count is Phase 8"
             );
             // The amount of money may have changed.
-            self.disp.botl = true;
-            if otmp.is_some() && !self.ml.in_doagain {
+            self.display_state.update_status = true;
+            if otmp.is_some() && !self.loop_state.in_doagain {
                 if let Some(n) = cnt
                     && n > 0
                 {
-                    self.ml.repeat_queue.push_back(QueuedCommand::Int(n as i32));
+                    self.loop_state
+                        .repeat_queue
+                        .push_back(QueuedCommand::Int(n as i32));
                 }
-                self.ml.repeat_queue.push_back(QueuedCommand::Key(ilet));
+                self.loop_state
+                    .repeat_queue
+                    .push_back(QueuedCommand::Key(ilet));
             }
             match otmp {
-                Some(o) if cnt.is_some_and(|n| n > self.objs.get(o).quan) => {
-                    let quan = self.objs.get(o).quan;
+                Some(o) if cnt.is_some_and(|n| n > self.objects.get(o).quantity) => {
+                    let quan = self.objects.get(o).quantity;
                     self.you(&format!("don't have that many!  You have only {quan}."));
-                    if self.ml.in_doagain {
+                    if self.loop_state.in_doagain {
                         return None;
                     }
                 }
                 Some(o) => break (o, cnt),
                 None => {
                     self.you("don't have that object.");
-                    if self.ml.in_doagain {
+                    if self.loop_state.in_doagain {
                         return None;
                     }
                 }
@@ -1963,15 +1976,15 @@ impl Game {
     /// `cnt` of carried stack `obj`, split off if it can be.
     /// C: invent.c:getobj()
     fn split_chosen(&mut self, obj: ObjectId, cnt: i64) -> ObjectId {
-        if cnt == self.objs.get(obj).quan {
+        if cnt == self.objects.get(obj).quantity {
             obj
         } else if self.splittable(obj) {
             self.splitobj(obj, cnt)
         } else {
-            let o = self.objs.get_mut(obj);
-            if o.otyp == LOADSTONE && o.cursed {
+            let o = self.objects.get_mut(obj);
+            if o.kind == LOADSTONE && o.cursed {
                 // For canletgo()'s message.
-                o.corpsenm = cnt as i32;
+                o.corpse_species = cnt as i32;
             }
             obj
         }
@@ -1979,8 +1992,8 @@ impl Game {
 
     /// C: invent.c:splittable()
     pub(crate) fn splittable(&mut self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        !((o.otyp == LOADSTONE && o.cursed) || self.welded(obj))
+        let o = self.objects.get(obj);
+        !((o.kind == LOADSTONE && o.cursed) || self.welded(obj))
     }
 
     /// The hero's hands, as a choice for doing `action`.
@@ -1992,7 +2005,7 @@ impl Game {
         match action {
             "grease" => format!(
                 "your {}",
-                if self.uworn.uarmg.is_some() {
+                if self.worn.uarmg.is_some() {
                     "gloves"
                 } else {
                     "fingers"
@@ -2001,12 +2014,12 @@ impl Game {
             "write with" => "your fingertip".to_owned(),
             "wield" => format!(
                 "your {} {hands}{}",
-                if self.uworn.uarmg.is_some() {
+                if self.worn.uarmg.is_some() {
                     "gloved"
                 } else {
                     "bare"
                 },
-                if self.uworn.uwep.is_none() {
+                if self.worn.uwep.is_none() {
                     " (wielded)"
                 } else {
                     ""
@@ -2014,7 +2027,7 @@ impl Game {
             ),
             "ready" => format!(
                 "empty quiver{}",
-                if self.uworn.uquiver.is_none() {
+                if self.worn.uquiver.is_none() {
                     " (nothing readied)"
                 } else {
                     ""
@@ -2067,11 +2080,11 @@ impl Game {
     /// Uses up one of carried `obj`.
     /// C: invent.c:useup()
     pub fn useup(&mut self, obj: ObjectId) {
-        if self.objs.get(obj).quan > 1 {
-            let o = self.objs.get_mut(obj);
+        if self.objects.get(obj).quantity > 1 {
+            let o = self.objects.get_mut(obj);
             o.in_use = false;
-            o.quan -= 1;
-            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+            o.quantity -= 1;
+            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
             self.update_inventory();
         } else {
             self.useupall(obj);
@@ -2082,7 +2095,7 @@ impl Game {
     /// goods (Phase 8.6).
     /// C: invent.c:useupf()
     pub fn useupf(&mut self, obj: ObjectId, numused: i64) {
-        let obj = if self.objs.get(obj).quan > numused {
+        let obj = if self.objects.get(obj).quantity > numused {
             self.splitobj(obj, numused)
         } else {
             obj
@@ -2102,22 +2115,22 @@ impl Game {
         if !self.blind() {
             self.observe_object(obj);
         }
-        let o = self.objs.get(obj);
-        assert!(o.oartifact == 0, "touch_artifact() is Phase 9.3");
+        let o = self.objects.get(obj);
+        assert!(o.artifact == 0, "touch_artifact() is Phase 9.3");
         let mut obj = obj;
         let mut drop = false;
         if self.fumbling() {
-            self.objs.get_mut(obj).nomerge = true;
+            self.objects.get_mut(obj).no_merge = true;
             obj = self.addinv_core0(obj);
             drop = true;
         } else {
-            let oquan = o.quan;
+            let oquan = o.quantity;
             let prev = self.near_capacity().max(self.flags.pickup_burden);
             obj = self.addinv_core0(obj);
-            let o = self.objs.get(obj);
-            let stuck = o.otyp == LOADSTONE && o.cursed;
+            let o = self.objects.get(obj);
+            let stuck = o.kind == LOADSTONE && o.cursed;
             if self.inv_cnt(false) > 52 || (!stuck && self.near_capacity() > prev) {
-                if self.objs.get(obj).quan > oquan {
+                if self.objects.get(obj).quantity > oquan {
                     obj = self.splitobj(obj, oquan);
                 }
                 drop = true;
@@ -2139,7 +2152,7 @@ impl Game {
         if let Some(msg) = drop_msg {
             self.pline(msg);
         }
-        self.objs.get_mut(obj).nomerge = false;
+        self.objects.get_mut(obj).no_merge = false;
         if self.can_reach_floor(true) {
             self.dropx(obj);
         } else {
@@ -2152,9 +2165,9 @@ impl Game {
     /// Takes `obj` out of the inventory.
     /// C: invent.c:freeinv()
     pub fn freeinv(&mut self, obj: ObjectId) {
-        let mut invent = self.invent;
+        let mut invent = self.inventory;
         self.extract_nobj(obj, &mut invent);
-        self.invent = invent;
+        self.inventory = invent;
         self.freeinv_core(obj);
         self.update_inventory();
     }
@@ -2163,35 +2176,35 @@ impl Game {
     /// C: invent.c:freeinv_core()
     pub(crate) fn freeinv_core(&mut self, obj: ObjectId) {
         use crate::tables::ids::*;
-        let o = self.objs.get_mut(obj);
-        o.pickup_prev = false;
+        let o = self.objects.get_mut(obj);
+        o.previously_picked_up = false;
         assert!(
             !matches!(
-                o.otyp,
+                o.kind,
                 AMULET_OF_YENDOR
                     | CANDELABRUM_OF_INVOCATION
                     | BELL_OF_OPENING
                     | SPE_BOOK_OF_THE_DEAD
-            ) && o.oartifact == 0,
+            ) && o.artifact == 0,
             "losing an invocation item or artifact is Phase 9"
         );
-        let (otyp, timed) = (o.otyp, o.timed);
-        if o.oclass == COIN_CLASS {
-            self.disp.botl = true;
+        let (otyp, timed) = (o.kind, o.timer_count);
+        if o.class == COIN_CLASS {
+            self.display_state.update_status = true;
         } else if otyp == LOADSTONE {
             self.curse(obj);
         } else if self.confers_luck(obj) {
             self.set_moreluck();
-            self.disp.botl = true;
+            self.display_state.update_status = true;
         } else if otyp == FIGURINE && timed != 0 {
             self.stop_timer(
                 crate::timer::FIG_TRANSFORM,
                 crate::timer::TimerArg::Object(obj),
             );
         }
-        if self.context.tin.tin == Some(obj) {
-            self.context.tin.tin = None;
-            self.context.tin.o_id = 0;
+        if self.action_context.tin.tin == Some(obj) {
+            self.action_context.tin.tin = None;
+            self.action_context.tin.o_id = 0;
         }
     }
 }

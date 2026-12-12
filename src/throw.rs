@@ -65,7 +65,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let ltyp = self.terrain_at(x, y);
         let diagonal = ux != x && uy != y;
-        let you = self.hero.umonnum;
+        let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy);
         let passes = self.has_prop(PASSES_WALLS);
         let may_pass = !passes || self.may_passwall(x, y);
@@ -98,9 +98,9 @@ impl Game {
                 self.you("smack into something!");
             } else if squeezing {
                 const WT_TOOMUCH_DIAGONAL: i32 = 600;
-                let too_much = self.invent.is_some()
+                let too_much = self.inventory.is_some()
                     && self.inv_weight() + self.weight_cap() > WT_TOOMUCH_DIAGONAL;
-                if too_much || self.monsters[you as usize].bigmonst() {
+                if too_much || self.monster_types[you as usize].bigmonst() {
                     why = Some("wedging into a narrow crevice");
                     let all = if too_much {
                         "and all your belongings "
@@ -127,7 +127,7 @@ impl Game {
             return false;
         }
         assert!(
-            self.uworn.uball.is_none(),
+            self.worn.uball.is_none(),
             "the ball and chain are Phase 9.2"
         );
         self.u_on_newpos(x, y);
@@ -138,7 +138,7 @@ impl Game {
             self.switch_terrain();
         }
         self.check_special_room(false);
-        if self.is_pool(x, y) && !self.hero.uinwater {
+        if self.is_pool(x, y) && !self.hero.underwater {
             assert!(
                 !self.is_waterwall(x, y)
                     && (jumping || self.levitation() || self.flying() || self.wwalking()),
@@ -181,15 +181,15 @@ impl Game {
     /// C: dothrow.c:hurtle()
     pub fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
         assert!(
-            self.uworn.uball.is_none() && self.hero.utrap == 0 && self.hero.ustuck.is_none(),
+            self.worn.uball.is_none() && self.hero.trap_turns == 0 && self.hero.stuck_to.is_none(),
             "a hero held back is Phase 9.1"
         );
         if range == 0 || (dx == 0 && dy == 0) {
             return;
         }
         self.nomul(-range);
-        self.ml.multi_reason = Some("moving through the air".to_owned());
-        self.ml.nomovemsg = Some(String::new());
+        self.loop_state.multi_reason = Some("moving through the air".to_owned());
+        self.loop_state.nomovemsg = Some(String::new());
         if verbose {
             let how = if range > 1 { "hurtle" } else { "float" };
             self.you(&format!("{how} in the opposite direction."));

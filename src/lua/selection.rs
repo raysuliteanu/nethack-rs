@@ -471,7 +471,7 @@ fn sel(game: &mut Game, slot: usize) -> &mut Selection {
 
 /// C `gc.coder ? gc.coder->croom : NULL`.
 fn coder_croom(game: &Game) -> Option<crate::level::RoomRef> {
-    game.sp_coder.as_ref().and(game.current_room)
+    game.level_script.as_ref().and(game.current_room)
 }
 
 /// A script coordinate made absolute, as C does with `ANY_LOC`.
@@ -492,7 +492,7 @@ fn cvt_to_relcoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
             let room = game.level.room(room);
             (x - room.lx, y - room.ly)
         }
-        None => (x - game.xstart, y - game.ystart),
+        None => (x - game.map_origin_x, y - game.map_origin_y),
     }
 }
 
@@ -911,7 +911,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
                     let room = game.level.room(room);
                     (x + room.lx, y + room.ly)
                 }
-                None => (x + game.xstart, y + game.ystart),
+                None => (x + game.map_origin_x, y + game.map_origin_y),
             };
             let (x, y) = abs(game, x, y);
             let (mut x2, mut y2) = abs(game, x2, y2);

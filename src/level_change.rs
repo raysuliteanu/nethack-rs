@@ -31,7 +31,7 @@ impl Game {
         if self.getbones_from_empty_playground() {
             return Ok(());
         }
-        self.in_mklev = true;
+        self.making_level = true;
         self.makelevel(data_dir)?;
         self.level_finalize_topology();
         self.rng.trace_mark("end mklev");
@@ -86,8 +86,8 @@ impl Game {
             *reached = newlevel.level;
         }
         // The stairs went with the old level; the arrival areas reset.
-        self.updest = Default::default();
-        self.dndest = Default::default();
+        self.up_destination = Default::default();
+        self.down_destination = Default::default();
         self.mklev(data_dir, strong_seed)
     }
 
@@ -116,16 +116,16 @@ impl Game {
         );
         self.hero.position = crate::level::Coord { x, y };
         self.window.cliparound(x, y);
-        self.hero.uundetected = false;
+        self.hero.undetected = false;
         // A ridden steed shares the hero's spot.
-        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
-        if self.hero.level != self.hero.uz0 {
-            self.hero.ux0 = x;
-            self.hero.uy0 = y;
+        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        if self.hero.level != self.hero.previous_level {
+            self.hero.previous_x = x;
+            self.hero.previous_y = y;
             self.map_location(x, y, false);
             // C: iflags.terrain_typ = MAX_TYPE ("none of the above")
-            self.iflags.terrain_typ = 37;
-        } else if !self.blind() && !self.hallucination() && !self.hero.uswallow {
+            self.instance_flags.terrain_typ = 37;
+        } else if !self.blind() && !self.hallucination() && !self.hero.swallowed {
             // Close enough to generic objects to see what they are.
             self.see_nearby_objects();
         }
@@ -135,11 +135,11 @@ impl Game {
     /// A dwarf senses buried objects underfoot.
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
-        if self.urace.mnum != crate::tables::ids::PM_DWARF || self.upolyd() {
+        if self.race.mnum != crate::tables::ids::PM_DWARF || self.upolyd() {
             return;
         }
-        let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
-        let fly = self.hero.uprops[crate::tables::ids::FLYING];
+        let lev = self.hero.properties[crate::tables::ids::LEVITATION];
+        let fly = self.hero.properties[crate::tables::ids::FLYING];
         let levitating = (lev.intrinsic != 0 || lev.extrinsic != 0) && lev.blocked == 0;
         let flying = (fly.intrinsic != 0 || fly.extrinsic != 0) && fly.blocked == 0;
         if levitating || flying {
@@ -151,12 +151,12 @@ impl Game {
             return;
         }
         let buried_here = self
-            .objs
+            .objects
             .nobj_chain(self.level.buriedobjlist)
             .into_iter()
             .any(|o| {
-                let ob = self.objs.get(o);
-                ob.ox == pos.x && ob.oy == pos.y
+                let ob = self.objects.get(o);
+                ob.x == pos.x && ob.y == pos.y
             });
         assert!(!buried_here, "earth sense's message is not ported yet");
     }

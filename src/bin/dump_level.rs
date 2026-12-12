@@ -34,8 +34,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         level: 1,
     };
     game.hero.level = address;
-    game.hero.ulevel = 1;
-    game.hero.ualign.type_ = 1;
+    game.hero.experience_level = 1;
+    game.hero.alignment.kind = 1;
     game.getbones_from_empty_playground();
     let result = game.makelevel(Path::new(nethack_rs::REFERENCE_DAT_DIR));
     if result.is_ok() {

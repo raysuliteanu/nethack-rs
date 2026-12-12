@@ -95,9 +95,9 @@ impl Game {
     /// The objects of the list from `head`, by pile or by `nobj`.
     fn obj_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
         if by_nexthere {
-            self.objs.nexthere_chain(head)
+            self.objects.nexthere_chain(head)
         } else {
-            self.objs.nobj_chain(head)
+            self.objects.nobj_chain(head)
         }
     }
 
@@ -105,7 +105,7 @@ impl Game {
     /// C: hack.c:dopickup()
     pub fn dopickup(&mut self) -> i32 {
         let count = self.command_count;
-        self.multi = 0;
+        self.multi_turn = 0;
         if !self.pickup_checks() {
             return ECMD_OK;
         }
@@ -143,7 +143,7 @@ impl Game {
     /// C: hack.c:pickup_checks()
     fn pickup_checks(&mut self) -> bool {
         assert!(
-            !self.hero.uswallow,
+            !self.hero.swallowed,
             "picking up while engulfed is Phase 8.3"
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
@@ -179,7 +179,7 @@ impl Game {
                 !ttyp.is_some_and(crate::trap::is_pit),
                 "teetering at a pit is Phase 9.1"
             );
-            assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             if self.blind() {
                 self.you("cannot reach anything here.");
             } else {
@@ -204,7 +204,7 @@ impl Game {
             !self.flags.mention_decor && !self.is_ice(x, y) && !self.underwater(),
             "describing ice and water is Phase 9.1"
         );
-        if self.hero.uprops[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1 {
+        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1 {
             // C defers this until the hero trips, for an option that is
             // off.
             return;
@@ -232,7 +232,7 @@ impl Game {
                 format!("{}.", crate::object_names::upstart_string(df))
             });
         }
-        self.iflags.prev_decor = 0;
+        self.instance_flags.prev_decor = 0;
     }
 
     /// Picks up what is at the hero's spot: automatically when the hero
@@ -241,14 +241,14 @@ impl Game {
     /// C: pickup.c:pickup()
     pub fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
-        if autopickup && self.multi < 0 && self.unaware() {
-            self.iflags.prev_decor = 0;
+        if autopickup && self.multi_turn < 0 && self.unaware() {
+            self.instance_flags.prev_decor = 0;
             return 0;
         }
-        self.ml.pickup_encumbrance = 0;
+        self.loop_state.pickup_encumbrance = 0;
         let count = if what < 0 { i64::from(-what) } else { 0 };
         assert!(
-            !self.hero.uswallow,
+            !self.hero.swallowed,
             "picking up while engulfed is Phase 8.3"
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
@@ -256,7 +256,7 @@ impl Game {
         let obj_here = self.level.obj_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
-            && (self.context.nopick
+            && (self.action_context.nopick
                 || !obj_here
                 || (self.is_pool(ux, uy) && !self.underwater())
                 || self.is_lava(ux, uy))
@@ -273,14 +273,16 @@ impl Game {
         if !self.can_reach_floor(pit) {
             self.describe_decor();
             assert!(!pit, "teetering at a pit is Phase 9.1");
-            if (self.multi != 0 && self.context.run == 0) || (autopickup && !self.flags.pickup) {
+            if (self.multi_turn != 0 && self.action_context.run == 0)
+                || (autopickup && !self.flags.pickup)
+            {
                 self.read_engr_at(ux, uy);
             }
             return 0;
         }
         // In the middle of some other action, or not picking up.
-        let notake = self.monsters[self.hero.umonnum as usize].notake();
-        if (self.multi != 0 && self.context.run == 0)
+        let notake = self.monster_types[self.hero.current_species as usize].notake();
+        if (self.multi_turn != 0 && self.action_context.run == 0)
             || (autopickup && !self.flags.pickup)
             || notake
         {
@@ -291,17 +293,21 @@ impl Game {
             return 0;
         }
         // Anything here stops running.
-        if obj_here && self.context.run != 0 && self.context.run != 8 && !self.context.nopick {
+        if obj_here
+            && self.action_context.run != 0
+            && self.action_context.run != 8
+            && !self.action_context.nopick
+        {
             self.nomul(0);
         }
-        self.ml.menu_classes.add(0);
+        self.loop_state.menu_classes.add(0);
         let head = self.level.obj_at[index];
         let picks: Vec<(ObjectId, i64)> = if autopickup {
             self.autopick(head)
         } else {
             const MENU_TRADITIONAL: i8 = 0;
             assert!(
-                self.flags.menu_style != MENU_TRADITIONAL || self.iflags.menu_requested,
+                self.flags.menu_style != MENU_TRADITIONAL || self.instance_flags.menu_requested,
                 "the menustyle:traditional option is Phase 11.2"
             );
             let flags = ObjectListFlags {
@@ -314,7 +320,9 @@ impl Game {
                 let enough: Vec<ObjectId> = self
                     .obj_list(head, true)
                     .into_iter()
-                    .filter(|&o| Some(o) != self.uworn.uchain && self.objs.get(o).quan >= count)
+                    .filter(|&o| {
+                        Some(o) != self.worn.uchain && self.objects.get(o).quantity >= count
+                    })
                     .collect();
                 let prompt = format!("Pick {count} of what?");
                 self.query_objlist(&prompt, &enough, flags, PICK_ONE)
@@ -326,7 +334,7 @@ impl Game {
                 let all: Vec<ObjectId> = self
                     .obj_list(head, true)
                     .into_iter()
-                    .filter(|&o| Some(o) != self.uworn.uchain)
+                    .filter(|&o| Some(o) != self.worn.uchain)
                     .collect();
                 self.feel_no_cockatrice(ux, uy);
                 self.query_objlist("Pick up what?", &all, flags, PICK_ANY)
@@ -354,8 +362,8 @@ impl Game {
         if autopickup {
             self.check_here(n_picked > 0);
         }
-        self.ml.pickup_encumbrance = 0;
-        self.ml.menu_classes.add(0);
+        self.loop_state.pickup_encumbrance = 0;
+        self.loop_state.menu_classes.add(0);
         i32::from(!picks.is_empty())
     }
 
@@ -370,10 +378,10 @@ impl Game {
         let ct = self
             .obj_list(self.level.obj_at[crate::level::cell_index(ux, uy)], true)
             .into_iter()
-            .filter(|&o| Some(o) != self.uworn.uchain)
+            .filter(|&o| Some(o) != self.worn.uchain)
             .count() as i32;
         if ct != 0 {
-            if self.context.run != 0 {
+            if self.action_context.run != 0 {
                 self.nomul(0);
             }
             self.flush_screen(true);
@@ -386,8 +394,8 @@ impl Game {
     /// Nothing carried counts as just picked up any more.
     /// C: pickup.c:reset_justpicked()
     pub fn reset_justpicked(&mut self) {
-        for o in self.objs.nobj_chain(self.invent) {
-            self.objs.get_mut(o).pickup_prev = false;
+        for o in self.objects.nobj_chain(self.inventory) {
+            self.objects.get_mut(o).previously_picked_up = false;
         }
     }
 
@@ -396,7 +404,7 @@ impl Game {
     fn autopick_testobj(&self, obj: ObjectId) -> bool {
         // C first leaves a shop's goods, whose shopkeeper is Phase 8.6,
         // and checks autopickup exceptions, which options set (11.2).
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         if (self.flags.pickup_thrown && o.how_lost == LOST_THROWN)
             || (self.flags.pickup_stolen && o.how_lost == LOST_STOLEN)
         {
@@ -407,11 +415,7 @@ impl Game {
             return false;
         }
         let types = &self.flags.pickup_types;
-        types[0] == 0
-            || types
-                .iter()
-                .take_while(|&&c| c != 0)
-                .any(|&c| c == o.oclass)
+        types[0] == 0 || types.iter().take_while(|&&c| c != 0).any(|&c| c == o.class)
     }
 
     /// What autopickup takes from the pile at `head`.
@@ -420,7 +424,7 @@ impl Game {
         self.obj_list(head, true)
             .into_iter()
             .filter(|&o| self.autopick_testobj(o))
-            .map(|o| (o, self.objs.get(o).quan))
+            .map(|o| (o, self.objects.get(o).quantity))
             .collect()
     }
 
@@ -438,7 +442,7 @@ impl Game {
             return Some(Vec::new());
         }
         if let ([only], true) = (objs, flags.autoselect_single) {
-            return Some(vec![(*only, self.objs.get(*only).quan)]);
+            return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
         let sorted = self.sortloot_for_menu(objs, flags.use_invlet);
         let win = self.window.create_window(WindowKind::Menu);
@@ -454,8 +458,8 @@ impl Game {
         for class in passes {
             let mut printed_type_name = false;
             for &obj in &sorted {
-                let o = self.objs.get(obj);
-                let (oclass, invlet) = (o.oclass, o.invlet as u8);
+                let o = self.objects.get(obj);
+                let (oclass, invlet) = (o.class, o.inventory_letter as u8);
                 if class.is_some_and(|c| c != oclass) {
                     continue;
                 }
@@ -463,7 +467,7 @@ impl Game {
                     && !printed_type_name
                 {
                     assert!(
-                        !self.iflags.menu_head_objsym,
+                        !self.instance_flags.menu_head_objsym,
                         "the menu_objsyms option is Phase 11.2"
                     );
                     let heading = self.let_to_name(c, false, false);
@@ -504,7 +508,7 @@ impl Game {
                 .into_iter()
                 .filter_map(|MenuPick { line, count }| {
                     let obj = lines[line]?;
-                    let quan = self.objs.get(obj).quan;
+                    let quan = self.objects.get(obj).quantity;
                     Some((
                         obj,
                         if count == -1 || count > quan {
@@ -552,16 +556,16 @@ impl Game {
             return Vec::new();
         }
         assert!(
-            !list.iter().any(|&o| self.objs.get(o).unpaid),
+            !list.iter().any(|&o| self.objects.get(o).unpaid),
             "unpaid objects are Phase 8.6"
         );
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut bucx = Vec::new();
         if flags.bucx {
-            if self.urole.mnum == PM_CLERIC {
+            if self.role.mnum == PM_CLERIC {
                 for &o in &list {
-                    let o = self.objs.get_mut(o);
-                    o.bknown = o.oclass != COIN_CLASS;
+                    let o = self.objects.get_mut(o);
+                    o.buc_known = o.class != COIN_CLASS;
                 }
             }
             if flags.worn {
@@ -576,7 +580,7 @@ impl Game {
         let just: Vec<ObjectId> = if flags.justpicked {
             list.iter()
                 .copied()
-                .filter(|&o| self.objs.get(o).pickup_prev)
+                .filter(|&o| self.objects.get(o).previously_picked_up)
                 .collect()
         } else {
             Vec::new()
@@ -586,10 +590,10 @@ impl Game {
             .class_passes(true, false)
             .into_iter()
             .flatten()
-            .filter(|&c| list.iter().any(|&o| self.objs.get(o).oclass == c))
+            .filter(|&c| list.iter().any(|&o| self.objects.get(o).class == c))
             .count();
         if ccount == 1 && bucx.len() <= 1 {
-            return vec![(i32::from(self.objs.get(list[0]).oclass), 0)];
+            return vec![(i32::from(self.objects.get(list[0]).class), 0)];
         }
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -624,8 +628,8 @@ impl Game {
                 "Auto-select every relevant item",
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
-            self.ml.a_first_hint += 1;
-            if self.ml.a_first_hint == 1 || self.iflags.cmdassist {
+            self.loop_state.a_first_hint += 1;
+            if self.loop_state.a_first_hint == 1 || self.instance_flags.cmdassist {
                 self.add_menu_str(
                     win,
                     "    (ignored unless some other choices are also picked)",
@@ -657,7 +661,7 @@ impl Game {
             .into_iter()
             .flatten()
         {
-            if list.iter().any(|&o| self.objs.get(o).oclass == class) {
+            if list.iter().any(|&o| self.objects.get(o).class == class) {
                 let name = self.let_to_name(class, false, false);
                 let sym = DEF_OC_SYMS[class as usize].sym as u8;
                 item(
@@ -729,11 +733,11 @@ impl Game {
 
     /// What the hero knows of `obj`'s curse state, as a menu letter.
     pub(crate) fn bucx_of(&self, obj: ObjectId) -> u8 {
-        let o = self.objs.get(obj);
-        if o.oclass == COIN_CLASS {
+        let o = self.objects.get(obj);
+        if o.class == COIN_CLASS {
             // C `flags.goldX`
             if self.flags.gold_x { b'X' } else { b'U' }
-        } else if !o.bknown {
+        } else if !o.buc_known {
             b'X'
         } else if o.blessed {
             b'B'
@@ -747,7 +751,7 @@ impl Game {
     /// Whether `obj` is of a kind the menu is limited to.
     /// C: pickup.c:allow_category()
     pub fn allow_category(&mut self, obj: ObjectId) -> bool {
-        let classes = self.ml.menu_classes.clone();
+        let classes = self.loop_state.menu_classes.clone();
         let bucx = b"BUCX".iter().any(|&c| classes.has(c));
         let picked = classes.has(b'P');
         // Class numbers are below any letter.
@@ -755,24 +759,24 @@ impl Game {
         if !class && !bucx && !picked {
             return false;
         }
-        let oclass = self.objs.get(obj).oclass;
+        let oclass = self.objects.get(obj).class;
         if oclass == COIN_CLASS && class {
             return classes.0.contains(&i32::from(COIN_CLASS));
         }
-        if self.urole.mnum == PM_CLERIC {
+        if self.role.mnum == PM_CLERIC {
             self.set_bknown(obj, true);
         }
         !(class && !classes.0.contains(&i32::from(oclass))
             || bucx && !classes.has(self.bucx_of(obj))
-            || picked && !self.objs.get(obj).pickup_prev)
+            || picked && !self.objects.get(obj).previously_picked_up)
     }
 
     /// Notes whether the hero knows `obj`'s curse state.
     /// C: mkobj.c:set_bknown()
     pub fn set_bknown(&mut self, obj: ObjectId, known: bool) {
-        if self.objs.get(obj).bknown != known {
-            self.objs.get_mut(obj).bknown = known;
-            if self.objs.get(obj).where_ == crate::object::OBJ_INVENT && self.moves > 1 {
+        if self.objects.get(obj).buc_known != known {
+            self.objects.get_mut(obj).buc_known = known;
+            if self.objects.get(obj).location == crate::object::OBJ_INVENT && self.moves > 1 {
                 self.update_inventory();
             }
         }
@@ -787,17 +791,17 @@ impl Game {
         if !self.blind() {
             self.observe_object(obj);
         }
-        if Some(obj) == self.uworn.uchain {
+        if Some(obj) == self.worn.uchain {
             return 0;
         }
-        let o = self.objs.get(obj);
-        assert!(o.oartifact == 0, "touch_artifact() is Phase 9.3");
-        if o.otyp == CORPSE {
-            let rider = self.monsters[o.corpsenm as usize].is_rider();
+        let o = self.objects.get(obj);
+        assert!(o.artifact == 0, "touch_artifact() is Phase 9.3");
+        if o.kind == CORPSE {
+            let rider = self.monster_types[o.corpse_species as usize].is_rider();
             self.check_not_fatal_corpse(obj);
             assert!(!rider, "a Rider's revival is Phase 9");
-        } else if o.otyp == SCR_SCARE_MONSTER {
-            let quan = o.quan;
+        } else if o.kind == SCR_SCARE_MONSTER {
+            let quan = o.quantity;
             let want = if count != 0 { count } else { quan };
             let (n, _, _) = self.carry_count(obj, None, want, false);
             count = n;
@@ -807,17 +811,17 @@ impl Game {
             if count < quan {
                 obj = self.splitobj(obj, count);
             }
-            let o = self.objs.get_mut(obj);
-            let quan = o.quan;
+            let o = self.objects.get_mut(obj);
+            let quan = o.quantity;
             if o.blessed {
                 o.blessed = false;
-            } else if o.spe == 0 && !o.cursed {
-                o.spe = 1;
+            } else if o.special == 0 && !o.cursed {
+                o.special = 1;
             } else {
                 let s = if quan == 1 { "" } else { "s" };
                 let turn = self.otense(obj, "turn");
                 let verb = if telekinesis { "raise" } else { "pick" };
-                let it = if self.objs.get(obj).quan == 1 {
+                let it = if self.objects.get(obj).quantity == 1 {
                     "it"
                 } else {
                     "them"
@@ -833,11 +837,11 @@ impl Game {
         if res <= 0 {
             return res;
         }
-        let o = self.objs.get(obj);
-        if o.oclass == COIN_CLASS {
-            self.disp.botl = true;
+        let o = self.objects.get(obj);
+        if o.class == COIN_CLASS {
+            self.display_state.update_status = true;
         }
-        if o.quan != count && o.otyp != LOADSTONE {
+        if o.quantity != count && o.kind != LOADSTONE {
             obj = self.splitobj(obj, count);
         }
         let obj = self.pick_obj(obj);
@@ -849,9 +853,9 @@ impl Game {
     /// Moves floor object `obj` to the inventory; returns what it became.
     /// C: pickup.c:pick_obj()
     pub fn pick_obj(&mut self, obj: ObjectId) -> ObjectId {
-        let o = self.objs.get(obj);
-        let fromfloor = o.where_ == crate::object::OBJ_FLOOR;
-        let (ox, oy) = (o.ox, o.oy);
+        let o = self.objects.get(obj);
+        let fromfloor = o.location == crate::object::OBJ_FLOOR;
+        let (ox, oy) = (o.x, o.y);
         self.obj_extract_self(obj);
         if fromfloor {
             self.newsym(ox, oy);
@@ -864,10 +868,10 @@ impl Game {
     /// C: pickup.c:pickup_prinv()
     pub(crate) fn pickup_prinv(&mut self, obj: ObjectId, count: i64, verb: &str) {
         let nearload = self.near_capacity();
-        let prefix = if nearload == self.ml.pickup_encumbrance {
+        let prefix = if nearload == self.loop_state.pickup_encumbrance {
             None
         } else {
-            self.ml.pickup_encumbrance = nearload;
+            self.loop_state.pickup_encumbrance = nearload;
             load_prefix(nearload)
         };
         let prefix = prefix.map_or(String::new(), |p| format!("{p} {verb}"));
@@ -885,8 +889,8 @@ impl Game {
         count: &mut i64,
         telekinesis: bool,
     ) -> i32 {
-        let o = self.objs.get(obj);
-        let (otyp, oclass) = (o.otyp, o.oclass);
+        let o = self.objects.get(obj);
+        let (otyp, oclass) = (o.kind, o.class);
         assert!(
             !(otyp == BOULDER && self.topology.in_sokoban(self.hero.level)),
             "Sokoban is Phase 9"
@@ -898,7 +902,7 @@ impl Game {
                 return 1;
             }
             let name = self.xname(obj);
-            let how = if self.objs.get(obj).quan == 1 {
+            let how = if self.objects.get(obj).quantity == 1 {
                 "another"
             } else {
                 "more"
@@ -915,12 +919,12 @@ impl Game {
             result = -1;
         } else if oclass != COIN_CLASS && !room && self.merge_choice(obj).is_none() {
             // C: nxtobj(), the gold after `obj` in its pile or container.
-            let o = self.objs.get(obj);
-            let floor = o.where_ == crate::object::OBJ_FLOOR;
-            let rest = self.obj_list(if floor { o.nexthere } else { o.nobj }, floor);
+            let o = self.objects.get(obj);
+            let floor = o.location == crate::object::OBJ_FLOOR;
+            let rest = self.obj_list(if floor { o.next_here } else { o.next }, floor);
             let gold = if rest
                 .into_iter()
-                .any(|o| self.objs.get(o).otyp == GOLD_PIECE)
+                .any(|o| self.objects.get(o).kind == GOLD_PIECE)
             {
                 " (except gold)"
             } else {
@@ -938,8 +942,8 @@ impl Game {
                 if telekinesis {
                     result = 0;
                 } else {
-                    let savequan = self.objs.get(obj).quan;
-                    self.objs.get_mut(obj).quan = n;
+                    let savequan = self.objects.get(obj).quantity;
+                    self.objects.get_mut(obj).quantity = n;
                     let pfx = load_prefix(next).expect("a heavier load");
                     let verb = if container.is_some() {
                         "removing"
@@ -951,7 +955,7 @@ impl Game {
                         .fit_name(obj, rest, |g, o| g.doname(o), |g, o| g.ansimpleoname(o))
                         .unwrap_or_else(|| "something".to_owned());
                     let query = format!("{pfx} {verb} {name}.  Continue?");
-                    self.objs.get_mut(obj).quan = savequan;
+                    self.objects.get_mut(obj).quantity = savequan;
                     match self.yn_function(&query, "ynq", b'q', true) {
                         b'q' => result = -1,
                         b'n' => result = 0,
@@ -963,7 +967,7 @@ impl Game {
             }
         }
         if otyp == SCR_SCARE_MONSTER && result <= 0 && container.is_none() {
-            self.objs.get_mut(obj).spe = 0;
+            self.objects.get_mut(obj).special = 0;
         }
         result
     }
@@ -982,17 +986,17 @@ impl Game {
 
         // C GOLD_WT(), GOLD_CAPACITY()
         let gold_wt = |n: i64| ((n + 50) / 100) as i32;
-        let is_gold = self.objs.get(obj).oclass == COIN_CLASS;
-        let (savequan, saveowt) = (self.objs.get(obj).quan, self.objs.get(obj).owt);
+        let is_gold = self.objects.get(obj).class == COIN_CLASS;
+        let (savequan, saveowt) = (self.objects.get(obj).quantity, self.objects.get(obj).weight);
         let umoney = self.money_cnt();
         // C: hack.c:max_capacity()
-        let mut iw = self.inv_weight() - 2 * self.wc;
+        let mut iw = self.inv_weight() - 2 * self.weight_capacity;
         let before = iw;
         if count != savequan {
-            self.objs.get_mut(obj).quan = count;
-            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+            self.objects.get_mut(obj).quantity = count;
+            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
         }
-        let mut wt = iw + self.objs.get(obj).owt as i32;
+        let mut wt = iw + self.objects.get(obj).weight as i32;
         if let Some(c) = carried {
             wt -= self.delta_cwt(c, obj);
         }
@@ -1000,8 +1004,8 @@ impl Game {
             wt -= gold_wt(umoney) + gold_wt(count) - gold_wt(umoney + count);
         }
         if count != savequan {
-            self.objs.get_mut(obj).quan = savequan;
-            self.objs.get_mut(obj).owt = saveowt;
+            self.objects.get_mut(obj).quantity = savequan;
+            self.objects.get_mut(obj).weight = saveowt;
         }
         if wt < 0 {
             return (count, before, wt);
@@ -1016,9 +1020,9 @@ impl Game {
                     qq += 100;
                 }
                 while qq <= count {
-                    let o = self.objs.get_mut(obj);
-                    o.quan = qq;
-                    o.owt = gold_wt(qq) as u32;
+                    let o = self.objects.get_mut(obj);
+                    o.quantity = qq;
+                    o.weight = gold_wt(qq) as u32;
                     let ow = gold_wt(umoney + qq) - self.delta_cwt(c, obj);
                     if iw + ow >= 0 {
                         break;
@@ -1028,8 +1032,8 @@ impl Game {
                 }
                 iw -= oow;
                 qq -= 100;
-                self.objs.get_mut(obj).quan = savequan;
-                self.objs.get_mut(obj).owt = saveowt;
+                self.objects.get_mut(obj).quantity = savequan;
+                self.objects.get_mut(obj).weight = saveowt;
             } else {
                 // C GOLD_CAPACITY()
                 qq = i64::from(iw) * -100 - (umoney + 50) - 1;
@@ -1039,9 +1043,9 @@ impl Game {
         } else if count > 1 || count < savequan {
             qq = 1;
             while qq <= count {
-                self.objs.get_mut(obj).quan = qq;
+                self.objects.get_mut(obj).quantity = qq;
                 let mut ow = self.weight(obj);
-                self.objs.get_mut(obj).owt = ow as u32;
+                self.objects.get_mut(obj).weight = ow as u32;
                 if let Some(c) = carried {
                     ow -= self.delta_cwt(c, obj);
                 }
@@ -1052,8 +1056,8 @@ impl Game {
                 qq += 1;
             }
             qq -= 1;
-            self.objs.get_mut(obj).quan = savequan;
-            self.objs.get_mut(obj).owt = saveowt;
+            self.objects.get_mut(obj).quantity = savequan;
+            self.objects.get_mut(obj).weight = saveowt;
         } else {
             qq = 0;
         }
@@ -1088,12 +1092,12 @@ impl Game {
         }
         let are = self.otense(obj, "are");
         let here = in_container.as_deref().unwrap_or("here");
-        if self.invent.is_some() || umoney != 0 {
+        if self.inventory.is_some() || umoney != 0 {
             self.there(&format!(
                 "{are} {name} {here}, but you cannot {verb} any more."
             ));
         } else {
-            let it = if self.objs.get(obj).quan == 1 {
+            let it = if self.objects.get(obj).quantity == 1 {
                 "it "
             } else {
                 "even one "
@@ -1108,26 +1112,26 @@ impl Game {
     /// How much lighter `container` is without `obj`.
     /// C: pickup.c:delta_cwt()
     fn delta_cwt(&mut self, container: ObjectId, obj: ObjectId) -> i32 {
-        let c = self.objs.get(container);
-        if c.otyp != BAG_OF_HOLDING {
-            return self.objs.get(obj).owt as i32;
+        let c = self.objects.get(container);
+        if c.kind != BAG_OF_HOLDING {
+            return self.objects.get(obj).weight as i32;
         }
-        let (owt, head) = (c.owt as i32, c.cobj);
-        let next = self.objs.get(obj).nobj;
+        let (owt, head) = (c.weight as i32, c.contents);
+        let next = self.objects.get(obj).next;
         let prev = self
-            .objs
+            .objects
             .nobj_chain(head)
             .into_iter()
-            .find(|&o| self.objs.get(o).nobj == Some(obj));
+            .find(|&o| self.objects.get(o).next == Some(obj));
         // Take it out for a moment.
         match prev {
-            Some(p) => self.objs.get_mut(p).nobj = next,
-            None => self.objs.get_mut(container).cobj = next,
+            Some(p) => self.objects.get_mut(p).next = next,
+            None => self.objects.get_mut(container).contents = next,
         }
         let nwt = self.weight(container);
         match prev {
-            Some(p) => self.objs.get_mut(p).nobj = Some(obj),
-            None => self.objs.get_mut(container).cobj = Some(obj),
+            Some(p) => self.objects.get_mut(p).next = Some(obj),
+            None => self.objects.get_mut(container).contents = Some(obj),
         }
         owt - nwt
     }
@@ -1136,12 +1140,12 @@ impl Game {
     /// C: pickup.c:fatal_corpse_mistake()
     /// C: pickup.c:u_safe_from_fatal_corpse()
     pub(crate) fn check_not_fatal_corpse(&self, obj: ObjectId) {
-        let o = self.objs.get(obj);
-        let stone = self.hero.uprops[STONE_RES];
+        let o = self.objects.get(obj);
+        let stone = self.hero.properties[STONE_RES];
         assert!(
-            o.otyp != CORPSE
-                || self.uworn.uarmg.is_some()
-                || !self.monsters[o.corpsenm as usize].touch_petrifies()
+            o.kind != CORPSE
+                || self.worn.uarmg.is_some()
+                || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                 || stone.intrinsic != 0
                 || stone.extrinsic != 0,
             "touching a cockatrice corpse is Phase 10.6"
@@ -1151,21 +1155,21 @@ impl Game {
     /// How many things the hero carries.
     /// C: hack.c:inv_cnt()
     pub fn inv_cnt(&self, incl_gold: bool) -> usize {
-        self.objs
-            .nobj_chain(self.invent)
+        self.objects
+            .nobj_chain(self.inventory)
             .into_iter()
-            .filter(|&o| incl_gold || self.objs.get(o).invlet as u8 != b'$')
+            .filter(|&o| incl_gold || self.objects.get(o).inventory_letter as u8 != b'$')
             .count()
     }
 
     /// The carried stack `obj` would merge into.
     /// C: invent.c:merge_choice()
     fn merge_choice(&self, obj: ObjectId) -> Option<ObjectId> {
-        if self.objs.get(obj).otyp == SCR_SCARE_MONSTER {
+        if self.objects.get(obj).kind == SCR_SCARE_MONSTER {
             return None;
         }
-        self.objs
-            .nobj_chain(self.invent)
+        self.objects
+            .nobj_chain(self.inventory)
             .into_iter()
             .find(|&o| self.mergable(o, obj))
     }

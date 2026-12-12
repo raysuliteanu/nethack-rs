@@ -482,7 +482,7 @@ impl Game {
     /// choices force, such as a Valkyrie's gender.
     /// C: role.c:rigid_role_checks()
     pub fn rigid_role_checks(&mut self) {
-        let rfilter = self.rfilter;
+        let rfilter = self.role_filter;
         let rng = &mut self.rng;
         let flags = &mut self.flags;
         if flags.initrole == ROLE_RANDOM {
@@ -554,7 +554,7 @@ impl Game {
     /// offset for system user names) is 0 for such a name.
     /// C: role.c:plnamesuffix()
     pub fn plnamesuffix(&mut self) {
-        let mut tokens = self.plname.split('-');
+        let mut tokens = self.player_name.split('-');
         let name = tokens.next().unwrap_or_default().to_owned();
         for token in tokens {
             let flags = &mut self.flags;
@@ -578,7 +578,7 @@ impl Game {
                 flags.initalign = i;
             }
         }
-        self.plname = name.replace(',', " ");
+        self.player_name = name.replace(',', " ");
     }
 
     /// Settles the hero's role, race, gender and alignment for a new game,
@@ -590,14 +590,14 @@ impl Game {
 
         let flags = &mut self.flags;
         if !validrole(flags.initrole) {
-            flags.initrole = str2role(&self.pl_character);
+            flags.initrole = str2role(&self.role_name);
             if flags.initrole < 0 {
-                flags.initrole = randrole_filtered(&self.rfilter, &mut self.rng);
+                flags.initrole = randrole_filtered(&self.role_filter, &mut self.rng);
             }
         }
         let role = &ROLES[flags.initrole as usize];
         // C copies at most PL_CSIZ - 1 bytes; every role name is shorter.
-        self.pl_character = role.name.male.unwrap_or_default().to_owned();
+        self.role_name = role.name.male.unwrap_or_default().to_owned();
 
         if !validrace(flags.initrole, flags.initrace) {
             flags.initrace = randrace(flags.initrole, &mut self.rng);
@@ -617,27 +617,27 @@ impl Game {
         }
         let alignment = ALIGNS[flags.initalign as usize].value;
 
-        self.urole = *role;
-        self.urace = RACES[flags.initrace as usize];
+        self.role = *role;
+        self.race = RACES[flags.initrace as usize];
 
-        let ldrnum = self.urole.ldrnum;
+        let ldrnum = self.role.ldrnum;
         if ldrnum >= 0 {
-            let leader = &mut self.monsters[ldrnum as usize];
+            let leader = &mut self.monster_types[ldrnum as usize];
             leader.sound = MS_LEADER;
             leader.flags2 |= M2_PEACEFUL;
             leader.flags3 |= M3_CLOSE;
             leader.alignment = alignment.wrapping_mul(3);
             self.quest_status.ldrgend = monster_gender(leader.flags2, &mut self.rng);
         }
-        let guardnum = self.urole.guardnum;
+        let guardnum = self.role.guardnum;
         if guardnum >= 0 {
-            let guardian = &mut self.monsters[guardnum as usize];
+            let guardian = &mut self.monster_types[guardnum as usize];
             guardian.flags2 |= M2_PEACEFUL;
             guardian.alignment = alignment.wrapping_mul(3);
         }
-        let neminum = self.urole.neminum;
+        let neminum = self.role.neminum;
         if neminum >= 0 {
-            let nemesis = &mut self.monsters[neminum as usize];
+            let nemesis = &mut self.monster_types[neminum as usize];
             nemesis.sound = MS_NEMESIS;
             nemesis.flags2 &= !M2_PEACEFUL;
             nemesis.flags2 |= M2_NASTY | M2_STALK | M2_HOSTILE;
@@ -665,16 +665,16 @@ impl Game {
                 flags.pantheon = i as i32;
             }
         }
-        if self.urole.lgod.is_none() {
+        if self.role.lgod.is_none() {
             let pantheon = &ROLES[flags.pantheon as usize];
-            self.urole.lgod = pantheon.lgod;
-            self.urole.ngod = pantheon.ngod;
-            self.urole.cgod = pantheon.cgod;
+            self.role.lgod = pantheon.lgod;
+            self.role.ngod = pantheon.ngod;
+            self.role.cgod = pantheon.cgod;
         }
-        self.quest_status.godgend = u8::from(align_gtitle(&self.urole, alignment) == "goddess");
+        self.quest_status.godgend = u8::from(align_gtitle(&self.role, alignment) == "goddess");
 
-        if self.urole.mnum == PM_CLERIC {
-            self.objects.classes[SPE_LIGHT as usize].subtyp = P_CLERIC_SPELL;
+        if self.role.mnum == PM_CLERIC {
+            self.object_types.classes[SPE_LIGHT as usize].subtyp = P_CLERIC_SPELL;
         }
     }
 }

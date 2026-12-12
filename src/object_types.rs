@@ -357,8 +357,8 @@ impl crate::game::Game {
             return;
         }
         let i = oindx as usize;
-        let japanese = self.urole.mnum == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
-        let types = &mut self.objects;
+        let japanese = self.role.mnum == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
+        let types = &mut self.object_types;
         let known = types.classes[i].name_known;
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {
             let acls = types.classes[i].class as usize;
@@ -389,7 +389,7 @@ impl crate::game::Game {
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
     pub fn undiscover_object(&mut self, oindx: i16) {
-        let types = &mut self.objects;
+        let types = &mut self.object_types;
         let i = oindx as usize;
         if types.classes[i].name_known || types.encountered[i] {
             return;
@@ -421,9 +421,9 @@ impl crate::game::Game {
     /// not ported yet.
     /// C: o_init.c:observe_object()
     pub fn observe_object(&mut self, obj: crate::game::ObjectId) {
-        let otyp = self.objs.get(obj).otyp;
+        let otyp = self.objects.get(obj).kind;
         if otyp >= ids::FIRST_OBJECT {
-            self.objs.get_mut(obj).dknown = true;
+            self.objects.get_mut(obj).description_known = true;
             self.discover_object(otyp, false, true, false);
         }
     }

@@ -94,7 +94,7 @@ fn restricted_names_match_c() {
             for quan in [1, 2] {
                 // SAFETY: c_obj is live.
                 unsafe { (*c_obj).quan = quan };
-                game.objs.get_mut(obj).quan = quan;
+                game.objects.get_mut(obj).quantity = quan;
                 for name in &names {
                     let cname = CString::new(*name).expect("no NUL");
                     // SAFETY: as above.

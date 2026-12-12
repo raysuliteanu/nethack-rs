@@ -31,7 +31,7 @@ impl Game {
     /// Gives the level's ambient sounds.
     /// C: sounds.c:dosounds()
     pub fn dosounds(&mut self) {
-        if self.deaf() || !self.flags.acoustics || self.hero.uswallow || self.underwater() {
+        if self.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
             return;
         }
         let hallu = usize::from(self.hallucination());
@@ -68,7 +68,7 @@ impl Game {
                 return;
             };
             // C: vault.c:gd_sound(); no guard exists until Phase 8.6.
-            let urooms = self.hero.urooms;
+            let urooms = self.hero.rooms;
             if self.vault_occupied(&urooms) == 0 {
                 assert!(self.level.monlist.is_none(), "findgd() is Phase 8.6");
                 match self.rng.rn2(2) as usize + hallu {
@@ -86,7 +86,7 @@ impl Game {
                                 }
                             }
                         }
-                        let urooms = self.hero.urooms;
+                        let urooms = self.hero.rooms;
                         if i32::from(self.vault_occupied(&urooms))
                             != vault as i32 + i32::from(ROOM_OFFSET)
                         {
@@ -185,21 +185,22 @@ impl Game {
     /// The Master Key of Thievery, wielded bare-handed, warns of traps.
     /// C: artifact.c:mkot_trap_warn()
     pub fn mkot_trap_warn(&mut self) {
-        let wields_mkot = self.uworn.uwep.is_some_and(|w| {
-            i16::from(self.objs.get(w).oartifact) == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
+        let wields_mkot = self.worn.uwep.is_some_and(|w| {
+            i16::from(self.objects.get(w).artifact)
+                == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
         });
         assert!(
-            !(self.uworn.uarmg.is_none() && wields_mkot),
+            !(self.worn.uarmg.is_none() && wields_mkot),
             "the Master Key's trap warning is Phase 9.3"
         );
-        self.ml.mkot_trap_warn_count = 0;
+        self.loop_state.mkot_trap_warn_count = 0;
     }
 
     /// Spell knowledge fades a turn.
     /// C: spell.c:age_spells()
     pub fn age_spells(&mut self) {
         for spell in self
-            .spl_book
+            .spellbook
             .iter_mut()
             .take(crate::new_hero::MAXSPELL)
             .take_while(|s| s.sp_id != crate::new_hero::NO_SPELL)
@@ -214,10 +215,10 @@ impl Game {
     /// while.
     /// C: vault.c:invault()
     pub fn invault(&mut self) {
-        let urooms = self.hero.urooms;
+        let urooms = self.hero.rooms;
         let vaultroom = self.vault_occupied(&urooms);
         if vaultroom == 0 {
-            self.hero.uinvault = 0;
+            self.hero.vault_turns = 0;
             return;
         }
         panic!("the vault guard (invault()) is Phase 8.6");

@@ -12,7 +12,7 @@ impl Game {
     /// Lets each monster with enough movement act; true if any could.
     /// C: mon.c:movemon()
     pub fn movemon(&mut self) -> bool {
-        self.ml.somebody_can_move = false;
+        self.loop_state.somebody_can_move = false;
         // C: iter_mons_safe(movemon_singlemon)
         assert!(
             self.level.monlist.is_none(),
@@ -23,19 +23,19 @@ impl Game {
             self.vision.full_recalc = true;
         }
         // Reset object bypasses after the last monster moved.
-        if self.context.bypasses {
+        if self.action_context.bypasses {
             self.clear_bypasses();
         }
         // C: clear_splitobjs()
-        self.context.objsplit.parent_oid = 0;
-        self.context.objsplit.child_oid = 0;
+        self.action_context.objsplit.parent_oid = 0;
+        self.action_context.objsplit.child_oid = 0;
         self.dmonsfree();
         // A monster may have sent the hero to another level.
-        if self.hero.utotype != 0 {
+        if self.hero.level_change_flags != 0 {
             self.deferred_goto();
-            self.ml.somebody_can_move = false;
+            self.loop_state.somebody_can_move = false;
         }
-        self.ml.somebody_can_move
+        self.loop_state.somebody_can_move
     }
 
     /// Updates each monster's timed troubles for the new turn.
@@ -49,19 +49,19 @@ impl Game {
     /// multiple of `NORMAL_SPEED`.
     /// C: mon.c:mcalcmove()
     pub fn mcalcmove(&mut self, mon: MonsterId, m_moving: bool) -> i16 {
-        let m = self.monsts.get(mon);
-        let mut mmove = i32::from(self.monsters[m.data as usize].speed);
-        if m.mspeed == crate::worn::MSLOW {
+        let m = self.monsters.get(mon);
+        let mut mmove = i32::from(self.monster_types[m.species as usize].speed);
+        if m.speed == crate::worn::MSLOW {
             // Slowing works better against faster monsters.
             if mmove < NORMAL_SPEED {
                 mmove = (2 * mmove + 1) / 3;
             } else {
                 mmove = 4 + mmove / 3;
             }
-        } else if m.mspeed == crate::worn::MFAST {
+        } else if m.speed == crate::worn::MFAST {
             mmove = (4 * mmove + 2) / 3;
         }
-        if self.hero.usteed == Some(mon) && self.hero.ugallop != 0 && self.context.mv {
+        if self.hero.steed == Some(mon) && self.hero.gallop_turns != 0 && self.action_context.mv {
             // 1.5 times, with more variance.
             mmove = (if self.rng.rn2(2) != 0 { 4 } else { 5 }) * mmove / 3;
         }
@@ -116,7 +116,7 @@ impl Game {
 
     /// C `Blind_telepat`.
     pub fn blind_telepat(&self) -> bool {
-        let p = self.hero.uprops[crate::tables::ids::TELEPAT];
+        let p = self.hero.properties[crate::tables::ids::TELEPAT];
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
@@ -129,8 +129,8 @@ impl Game {
     pub fn clear_bypasses(&mut self) {
         let lists = [
             self.level.objlist,
-            self.invent,
-            self.migrating_objs,
+            self.inventory,
+            self.migrating_objects,
             self.level.buriedobjlist,
         ];
         for head in lists {
@@ -138,7 +138,7 @@ impl Game {
         }
         // C then clears monsters' objects (none: Phase 8) and polymorph
         // control of long worms.
-        self.context.bypasses = false;
+        self.action_context.bypasses = false;
     }
 
     /// Whether it is night by the clock.

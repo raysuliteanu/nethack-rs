@@ -849,50 +849,50 @@ impl Vision {
 impl Game {
     /// C `Blind`.
     pub fn blind(&self) -> bool {
-        let p = self.hero.uprops[BLINDED];
+        let p = self.hero.properties[BLINDED];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
     /// C `Levitation`.
     pub fn levitation(&self) -> bool {
-        let p = self.hero.uprops[LEVITATION];
+        let p = self.hero.properties[LEVITATION];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
     /// C `Flying`: by itself or on a flying steed.
     pub fn flying(&self) -> bool {
-        let p = self.hero.uprops[FLYING];
+        let p = self.hero.properties[FLYING];
         let steed_flies = self
             .hero
-            .usteed
-            .is_some_and(|s| self.monsters[self.monsts.get(s).data as usize].is_flyer());
+            .steed
+            .is_some_and(|s| self.monster_types[self.monsters.get(s).species as usize].is_flyer());
         (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
     }
 
     /// C `Deaf`.
     pub fn deaf(&self) -> bool {
-        let p = self.hero.uprops[DEAF];
-        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.uroleplay.deaf
+        let p = self.hero.properties[DEAF];
+        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
     }
 
     /// C `Underwater` (`u.uinwater`).
     pub fn underwater(&self) -> bool {
-        self.hero.uinwater
+        self.hero.underwater
     }
 
     /// C `Unaware`: asleep or fainted.
     /// C: eat.c:is_fainted()
     pub fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
-        self.unconscious() || (self.multi < 0 && self.hero.uhs == FAINTED)
+        self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
     }
 
     /// Whether the hero is helpless and not aware of it.
     /// C: trap.c:unconscious()
     pub fn unconscious(&self) -> bool {
-        self.multi < 0
-            && (self.hero.usleep != 0
-                || self.ml.nomovemsg.as_deref().is_some_and(|m| {
+        self.multi_turn < 0
+            && (self.hero.fell_asleep_at != 0
+                || self.loop_state.nomovemsg.as_deref().is_some_and(|m| {
                     ["You awake", "You regain con", "You are consci"]
                         .iter()
                         .any(|p| m.starts_with(p))
@@ -901,7 +901,7 @@ impl Game {
 
     /// C `See_invisible`.
     pub fn see_invisible(&self) -> bool {
-        let p = self.hero.uprops[SEE_INVIS];
+        let p = self.hero.properties[SEE_INVIS];
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
@@ -930,22 +930,22 @@ impl Game {
         }
         let mut obj = self.level.obj_at[x as usize * ROWNO + y as usize];
         while let Some(o) = obj {
-            if self.objs.get(o).otyp == BOULDER {
+            if self.objects.get(o).kind == BOULDER {
                 return 1;
             }
-            obj = self.objs.get(o).nexthere;
+            obj = self.objects.get(o).next_here;
         }
         if let Some(mon) = self.m_at(x, y) {
-            let m = self.monsts.get(mon);
+            let m = self.monsters.get(mon);
             const M_AP_FURNITURE: u8 = 1;
             const M_AP_OBJECT: u8 = 2;
-            let blocker = (m.m_ap_type == M_AP_OBJECT && m.mappearance == BOULDER as u32)
-                || (m.m_ap_type == M_AP_FURNITURE
-                    && (m.mappearance == S_hcdoor
-                        || m.mappearance == S_vcdoor
-                        || m.mappearance < S_ndoor
-                        || m.mappearance == S_tree));
-            if (!m.minvis || self.see_invisible()) && blocker {
+            let blocker = (m.appearance_type == M_AP_OBJECT && m.appearance == BOULDER as u32)
+                || (m.appearance_type == M_AP_FURNITURE
+                    && (m.appearance == S_hcdoor
+                        || m.appearance == S_vcdoor
+                        || m.appearance < S_ndoor
+                        || m.appearance == S_tree));
+            if (!m.invisible || self.see_invisible()) && blocker {
                 return 1;
             }
         }
@@ -1057,7 +1057,7 @@ impl Game {
     /// C: vision.c:new_angle()
     pub fn vision_recalc(&mut self, control: i32) {
         self.vision.full_recalc = false;
-        if self.in_mklev || !self.vision.inited {
+        if self.making_level || !self.vision.inited {
             return;
         }
         let next = self.vision.get_unused_cs();
@@ -1107,7 +1107,7 @@ impl Game {
                         t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
-            } else if self.hero.utrap != 0 && self.hero.utraptype == TT_PIT {
+            } else if self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT {
                 // In a pit: only the spots next to the hero.
                 let t = &mut self.vision.tables[next];
                 for row in i32::from(uy) - 1..=i32::from(uy) + 1 {
@@ -1174,7 +1174,7 @@ impl Game {
                 }
             }
 
-            let nv = self.hero.nv_range;
+            let nv = self.hero.night_vision_range;
             if has_night_vision && xray < nv {
                 let t = &mut self.vision.tables[next];
                 if nv == 0 {
@@ -1398,26 +1398,26 @@ impl Game {
         let useemon = self.canseemon(mon);
         let xray = self.hero.xray_range;
         let xraydist = if xray < 0 { -1 } else { xray * xray };
-        let m = self.monsts.get(mon);
+        let m = self.monsters.get(mon);
         let mut how_seen = 0;
-        let normally = if m.wormno != 0 {
+        let normally = if m.worm_number != 0 {
             self.worm_known(mon)
         } else {
-            self.vision.cansee(m.mx, m.my) && self.vision.couldsee(m.mx, m.my)
+            self.vision.cansee(m.x, m.y) && self.vision.couldsee(m.x, m.y)
         };
-        if normally && self.mon_visible(mon) && !m.minvis {
+        if normally && self.mon_visible(mon) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
         }
-        if useemon && m.minvis {
+        if useemon && m.invisible {
             how_seen |= MONSEEN_SEEINVIS;
         }
-        if (!m.minvis || self.see_invisible()) && self.see_with_infrared(mon) {
+        if (!m.invisible || self.see_invisible()) && self.see_with_infrared(mon) {
             how_seen |= MONSEEN_INFRAVIS;
         }
         if self.tp_sensemon(mon) {
             how_seen |= MONSEEN_TELEPAT;
         }
-        if useemon && xraydist > 0 && self.distu(m.mx, m.my) <= xraydist {
+        if useemon && xraydist > 0 && self.distu(m.x, m.y) <= xraydist {
             how_seen |= MONSEEN_XRAYVIS;
         }
         if self.detect_monsters() {
@@ -1459,9 +1459,9 @@ impl Game {
                 }
                 crate::light::LightId::Flash => ls.flags |= LSF_SHOW,
                 crate::light::LightId::Monster(mon) => {
-                    let m = self.monsts.get(mon);
-                    if m.mx > 0 && !m.mburied {
-                        (ls.x, ls.y) = (m.mx, m.my);
+                    let m = self.monsters.get(mon);
+                    if m.x > 0 && !m.buried {
+                        (ls.x, ls.y) = (m.x, m.y);
                         ls.flags |= LSF_SHOW;
                     } else {
                         (ls.x, ls.y) = (0, 0);
@@ -1513,13 +1513,13 @@ impl Game {
     /// C: zap.c:get_obj_location()
     pub fn get_obj_location(&self, obj: crate::game::ObjectId) -> Option<(i16, i16)> {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
-        let o = self.objs.get(obj);
-        match o.where_ {
+        let o = self.objects.get(obj);
+        match o.location {
             OBJ_INVENT => Some((self.hero.position.x, self.hero.position.y)),
-            OBJ_FLOOR => Some((o.ox, o.oy)),
+            OBJ_FLOOR => Some((o.x, o.y)),
             OBJ_MINVENT => {
-                let m = self.monsts.get(o.ocarry.expect("carried"));
-                (m.mx != 0).then_some((m.mx, m.my))
+                let m = self.monsters.get(o.carrier.expect("carried"));
+                (m.x != 0).then_some((m.x, m.y))
             }
             _ => None,
         }

@@ -332,7 +332,7 @@ impl Game {
         let Some(ghost) = self.makemon(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
             return;
         };
-        self.monsts.get_mut(ghost).msleeping = true;
+        self.monsters.get_mut(ghost).sleeping = true;
         // C first takes a name from ROGUEOPTS in the environment; the
         // port has no such configuration.
         let name = if self.rng.rn2(3) != 0 {
@@ -349,7 +349,7 @@ impl Game {
         if self.rng.rn2(4) != 0 {
             let o = self.mksobj_at(FOOD_RATION, x, y, false, false);
             let quan = i64::from(self.rng.rnd(7));
-            self.objs.get_mut(o).quan = quan;
+            self.objects.get_mut(o).quantity = quan;
             self.reweigh(o);
         }
         let (weapon, spe_of) = if self.rng.rn2(2) != 0 {
@@ -363,17 +363,17 @@ impl Game {
         } else {
             self.rng.rnd(5) - 2
         };
-        self.objs.get_mut(o).spe = spe as i8;
+        self.objects.get_mut(o).special = spe as i8;
         self.maybe_curse(o);
 
         let o = self.mksobj_at(BOW, x, y, false, false);
-        self.objs.get_mut(o).spe = 1;
+        self.objects.get_mut(o).special = 1;
         self.maybe_curse(o);
 
         let o = self.mksobj_at(ARROW, x, y, false, false);
-        self.objs.get_mut(o).spe = 0;
+        self.objects.get_mut(o).special = 0;
         let quan = i64::from(self.rng.rn1(10, 25));
-        self.objs.get_mut(o).quan = quan;
+        self.objects.get_mut(o).quantity = quan;
         self.reweigh(o);
         self.maybe_curse(o);
 
@@ -388,21 +388,21 @@ impl Game {
         } else {
             self.rng.rnd(5) - 2
         };
-        self.objs.get_mut(o).spe = spe as i8;
+        self.objects.get_mut(o).special = spe as i8;
         if self.rng.rn2(3) == 0 {
-            self.objs.get_mut(o).oerodeproof = true;
+            self.objects.get_mut(o).erodeproof = true;
         }
         self.maybe_curse(o);
 
         if self.rng.rn2(2) != 0 {
             let o = self.mksobj_at(FAKE_AMULET_OF_YENDOR, x, y, true, false);
-            self.objs.get_mut(o).known = true;
+            self.objects.get_mut(o).known = true;
         }
     }
 
     fn reweigh(&mut self, o: crate::game::ObjectId) {
         let owt = self.weight(o) as u32;
-        self.objs.get_mut(o).owt = owt;
+        self.objects.get_mut(o).weight = owt;
     }
 
     /// Curses `o` three times in four.

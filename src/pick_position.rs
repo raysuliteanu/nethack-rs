@@ -250,8 +250,8 @@ impl Game {
         if !self.flags.tips {
             return false;
         }
-        if tip < NUM_TIPS && self.context.tips & (1 << tip) == 0 {
-            self.context.tips |= 1 << tip;
+        if tip < NUM_TIPS && self.action_context.tips & (1 << tip) == 0 {
+            self.action_context.tips |= 1 << tip;
             match tip {
                 TIP_GETPOS => {
                     self.l_nhcore_call(crate::lua::core_state::NHCORE_GETPOS_TIP);
@@ -274,9 +274,9 @@ impl Game {
         hilitef: Option<HighlightValidPositions>,
         getvalidf: Option<ValidPositionTest>,
     ) {
-        let old_getvalid = self.getpos_state.getvalid;
-        let old_frame = self.getpos_state.map_frame_color;
-        self.getpos_state.default_hilite_state = if self.iflags.bgcolors {
+        let old_getvalid = self.position_picker.getvalid;
+        let old_frame = self.position_picker.map_frame_color;
+        self.position_picker.default_hilite_state = if self.instance_flags.bgcolors {
             HighlightState::Background
         } else {
             HighlightState::NormalMap
@@ -287,16 +287,16 @@ impl Game {
             _ => false,
         };
         if !same {
-            self.getpos_state.hilite_state = self.getpos_state.default_hilite_state;
+            self.position_picker.hilite_state = self.position_picker.default_hilite_state;
         }
         let mut sel = self.getpos_getvalids_selection(old_getvalid);
-        self.getpos_state.hilitefunc = hilitef;
-        self.getpos_state.getvalid = getvalidf;
+        self.position_picker.hilitefunc = hilitef;
+        self.position_picker.getvalid = getvalidf;
         sel.extend(self.getpos_getvalids_selection(getvalidf));
         // C HI_ZAP for the background, else NO_COLOR.
-        self.getpos_state.map_frame_color =
-            (self.getpos_state.hilite_state == HighlightState::Background).then_some(12);
-        if !same || self.getpos_state.map_frame_color != old_frame {
+        self.position_picker.map_frame_color =
+            (self.position_picker.hilite_state == HighlightState::Background).then_some(12);
+        if !same || self.position_picker.map_frame_color != old_frame {
             // C: sp_lev.c:selection_force_newsyms(), column by column.
             sel.sort_by_key(|c| (c.x, c.y));
             sel.dedup();
@@ -327,19 +327,23 @@ impl Game {
     /// (with `bgcolors`) a background color.
     /// C: getpos.c:getpos_toggle_hilite_state()
     fn getpos_toggle_hilite_state(&mut self) {
-        let f = self.getpos_state.hilitefunc.expect("a marking function");
-        if self.getpos_state.hilite_state == HighlightState::GoodposSymbol {
+        let f = self.position_picker.hilitefunc.expect("a marking function");
+        if self.position_picker.hilite_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
-        let n = if self.iflags.bgcolors { 3 } else { 2 };
-        self.getpos_state.hilite_state = match (self.getpos_state.hilite_state as i32 + 1) % n {
+        let n = if self.instance_flags.bgcolors { 3 } else { 2 };
+        self.position_picker.hilite_state = match (self.position_picker.hilite_state as i32 + 1) % n
+        {
             0 => HighlightState::NormalMap,
             1 => HighlightState::GoodposSymbol,
             _ => HighlightState::Background,
         };
-        let (h, v) = (self.getpos_state.hilitefunc, self.getpos_state.getvalid);
+        let (h, v) = (
+            self.position_picker.hilitefunc,
+            self.position_picker.getvalid,
+        );
         self.getpos_sethilite(h, v);
-        if self.getpos_state.hilite_state == HighlightState::GoodposSymbol {
+        if self.position_picker.hilite_state == HighlightState::GoodposSymbol {
             f(self, true);
         }
     }
@@ -347,26 +351,26 @@ impl Game {
     /// Whether the caller accepts (`x`, `y`).
     /// C: getpos.c:mapxy_valid()
     pub fn mapxy_valid(&self, x: i16, y: i16) -> bool {
-        self.getpos_state.getvalid.is_some_and(|f| f(self, x, y))
+        self.position_picker.getvalid.is_some_and(|f| f(self, x, y))
     }
 
     /// One help line for a pair of jump keys.
     /// C: getpos.c:getpos_help_keyxhelp()
     fn getpos_help_keyxhelp(&mut self, tmpwin: WindowId, k1: u8, k2: u8, gloc: usize) {
         let mut move_cursor_to = "move the cursor to ";
-        let mut filtertxt = GLOC_FILTERTXT[self.iflags.getloc_filter as usize].to_owned();
+        let mut filtertxt = GLOC_FILTERTXT[self.instance_flags.getloc_filter as usize].to_owned();
         if gloc == GLOC_EXPLORE {
             move_cursor_to = "move the cursor next to an ";
-            if self.iflags.getloc_usemenu {
+            if self.instance_flags.getloc_usemenu {
                 filtertxt = filtertxt.replacen("this area", "area", 1);
             }
         }
-        let usemenu = usize::from(self.iflags.getloc_usemenu);
+        let usemenu = usize::from(self.instance_flags.getloc_usemenu);
         let sbuf = format!(
             "Use '{}'/'{}' to {}{}{filtertxt}.",
             visctrl(k1),
             visctrl(k2),
-            if self.iflags.getloc_usemenu {
+            if self.instance_flags.getloc_usemenu {
                 "get a menu of "
             } else {
                 move_cursor_to
@@ -385,7 +389,7 @@ impl Game {
         const TER_MON: u32 = 0x08;
         const TER_DETECT: u32 = 0x10;
         let tmpwin = self.window.create_window(WindowKind::Menu);
-        let key = |g: &Game, name: &str| visctrl(g.cmd.cmd_from_func(func_of(name)));
+        let key = |g: &Game, name: &str| visctrl(g.key_bindings.cmd_from_func(func_of(name)));
         let put = |g: &mut Game, s: &str| g.window.put_string(tmpwin, TextAttribute::NONE, s);
         let s = format!(
             "Use '{}', '{}', '{}', '{}' to move the cursor to {goal}.",
@@ -401,7 +405,7 @@ impl Game {
             key(self, "runsouth"),
             key(self, "runnorth"),
             key(self, "runeast"),
-            FASTMOVEMODE[usize::from(self.iflags.getloc_moveskip)]
+            FASTMOVEMODE[usize::from(self.instance_flags.getloc_moveskip)]
         );
         put(self, &s);
         let s = format!(
@@ -416,7 +420,7 @@ impl Game {
             visctrl(keys::SELF)
         );
         put(self, &s);
-        let tm = self.iflags.terrainmode;
+        let tm = self.instance_flags.terrainmode;
         if tm == 0 || tm & TER_MON != 0 {
             self.getpos_help_keyxhelp(tmpwin, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
         }
@@ -440,7 +444,7 @@ impl Game {
             let s = format!(
                 "Use '{}' to change fast-move mode to {}.",
                 visctrl(keys::MOVESKIP),
-                FASTMOVEMODE[usize::from(!self.iflags.getloc_moveskip)]
+                FASTMOVEMODE[usize::from(!self.instance_flags.getloc_moveskip)]
             );
             put(self, &s);
             if tm == 0 || tm & TER_DETECT == 0 {
@@ -458,7 +462,7 @@ impl Game {
         }
         if tm == 0 {
             if not_mons {
-                if self.getpos_state.getvalid.is_some() {
+                if self.position_picker.getvalid.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
                         visctrl(keys::VALID_NEXT),
@@ -466,7 +470,7 @@ impl Game {
                     );
                     put(self, &s);
                 }
-                if self.getpos_state.hilitefunc.is_some() {
+                if self.position_picker.hilitefunc.is_some() {
                     let s = format!(
                         "Use '{}' to toggle marking of valid locations.",
                         visctrl(keys::SHOWVALID)
@@ -562,7 +566,7 @@ impl Game {
     /// C: getpos.c:gloc_filter_floodfill_matcharea()
     /// C: getpos.c:gloc_filter_done()
     fn gloc_filter_init(&self) -> Option<Vec<Vec<bool>>> {
-        if self.iflags.getloc_filter != GFILTER_AREA {
+        if self.instance_flags.getloc_filter != GFILTER_AREA {
             return None;
         }
         let mut map = vec![vec![false; ROWNO]; COLNO];
@@ -626,10 +630,10 @@ impl Game {
         gloc: usize,
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
-        if self.iflags.getloc_filter == GFILTER_VIEW && !self.vision.cansee(x, y) {
+        if self.instance_flags.getloc_filter == GFILTER_VIEW && !self.vision.cansee(x, y) {
             return false;
         }
-        if self.iflags.getloc_filter == GFILTER_AREA {
+        if self.instance_flags.getloc_filter == GFILTER_AREA {
             let same = |x: i16, y: i16| {
                 crate::teleport::isok(x, y) && area.is_some_and(|a| a[x as usize][y as usize])
             };
@@ -678,7 +682,7 @@ impl Game {
                         || unexplored(x, y + 1)
                         || unexplored(x, y - 1))
             }
-            GLOC_VALID if self.getpos_state.getvalid.is_some() => self.mapxy_valid(x, y),
+            GLOC_VALID if self.position_picker.getvalid.is_some() => self.mapxy_valid(x, y),
             GLOC_VALID | GLOC_INTERESTING => {
                 self.gather_locs_interesting(x, y, GLOC_DOOR, area)
                     || !((glyph_is_cmap(glyph)
@@ -747,11 +751,11 @@ impl Game {
         let cc = Coord { x: cx, y: cy };
         let (found, _out, firstmatch) = self.do_screen_description(cc, true, 0);
         if found != 0 {
-            let tmpbuf = self.coord_desc(cx, cy, self.iflags.getpos_coords as u8);
-            let invalid = self.iflags.autodescribe
-                && self.getpos_state.getvalid.is_some()
+            let tmpbuf = self.coord_desc(cx, cy, self.instance_flags.getpos_coords as u8);
+            let invalid = self.instance_flags.autodescribe
+                && self.position_picker.getvalid.is_some()
                 && !self.mapxy_valid(cx, cy);
-            let no_path = self.iflags.getloc_travelmode && !self.is_valid_travelpt(cx, cy);
+            let no_path = self.instance_flags.getloc_travelmode && !self.is_valid_travelpt(cx, cy);
             self.custompline(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
@@ -772,7 +776,7 @@ impl Game {
     fn getpos_menu(&mut self, gloc: usize) -> Option<Coord> {
         let garr = self.gather_locs(gloc);
         if garr.len() < 2 {
-            let verb = if self.iflags.getloc_filter == GFILTER_VIEW {
+            let verb = if self.instance_flags.getloc_filter == GFILTER_VIEW {
                 "see"
             } else {
                 "detect"
@@ -786,7 +790,7 @@ impl Game {
         for c in &garr[1..] {
             let (found, _out, firstmatch) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let tmpbuf = self.coord_desc(c.x, c.y, self.iflags.getpos_coords as u8);
+                let tmpbuf = self.coord_desc(c.x, c.y, self.instance_flags.getpos_coords as u8);
                 let full = format!(
                     "{firstmatch}{}{tmpbuf}",
                     if tmpbuf.is_empty() { "" } else { " " }
@@ -808,8 +812,8 @@ impl Game {
         let prompt = format!(
             "Pick {}{}{}",
             crate::object_names::an(GLOC_DESCR[gloc][1]),
-            GLOC_FILTERTXT[self.iflags.getloc_filter as usize],
-            if self.iflags.getloc_travelmode {
+            GLOC_FILTERTXT[self.instance_flags.getloc_filter as usize],
+            if self.instance_flags.getloc_travelmode {
                 " for travel destination"
             } else {
                 ""
@@ -825,17 +829,20 @@ impl Game {
     /// spots.
     /// C: getpos.c:getpos_refresh()
     fn getpos_refresh(&mut self) {
-        if let Some(f) = self.getpos_state.hilitefunc
-            && self.getpos_state.hilite_state == HighlightState::GoodposSymbol
+        if let Some(f) = self.position_picker.hilitefunc
+            && self.position_picker.hilite_state == HighlightState::GoodposSymbol
         {
             f(self, false);
-            self.getpos_state.hilite_state = self.getpos_state.default_hilite_state;
+            self.position_picker.hilite_state = self.position_picker.default_hilite_state;
         }
         self.docrt_flags(crate::display::DOCRT_REFRESH);
-        if self.getpos_state.hilitefunc.is_some()
-            && self.getpos_state.hilite_state == HighlightState::Background
+        if self.position_picker.hilitefunc.is_some()
+            && self.position_picker.hilite_state == HighlightState::Background
         {
-            let (h, v) = (self.getpos_state.hilitefunc, self.getpos_state.getvalid);
+            let (h, v) = (
+                self.position_picker.hilitefunc,
+                self.position_picker.getvalid,
+            );
             self.getpos_sethilite(h, v);
         }
     }
@@ -888,7 +895,7 @@ impl Game {
                     let idx = crate::level::cell_index(tx, ty);
                     let found = matches(self.glyph_at(tx, ty))
                         || (self.level.hero_memory
-                            && self.iflags.terrainmode == 0
+                            && self.instance_flags.terrainmode == 0
                             && matches(self.level.memory[idx].glyph))
                         || (c == b'~' && self.known_vibrating_square_at(tx, ty))
                         || (self.level.seenv(Coord { x: tx, y: ty }) != 0
@@ -918,7 +925,7 @@ impl Game {
     /// C: getpos.c:getpos()
     pub fn getpos(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
-        if !self.ml.in_doagain
+        if !self.loop_state.in_doagain
             && let Some(queued) = self.cmdq_pop()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
@@ -926,7 +933,7 @@ impl Game {
                 ccp.y = self.hero.position.y + i16::from(dy);
                 return 0;
             }
-            self.ml.canned_queue.clear();
+            self.loop_state.canned_queue.clear();
             return -1;
         }
         const PICK_CHARS: [(u8, i32); 4] = [
@@ -968,27 +975,27 @@ impl Game {
             msg_given = true;
         }
         let (mut cx, mut cy) = (ccp.x, ccp.y);
-        self.getpos_state.getposx = cx;
-        self.getpos_state.getposy = cy;
+        self.position_picker.getposx = cx;
+        self.position_picker.getposy = cy;
         // C: CLIPPING
         self.window.cliparound(cx, cy);
         let win_map = self.windows.map;
         self.window.curs(win_map, cx, cy);
         self.flush_screen(false);
-        let run_key = self.cmd.cmd_from_func(func_of("run"));
-        let rush_key = self.cmd.cmd_from_func(func_of("rush"));
+        let run_key = self.key_bindings.cmd_from_func(func_of("run"));
+        let rush_key = self.key_bindings.cmd_from_func(func_of("rush"));
         loop {
             if show_goal_msg {
                 self.pline(&format!("Move cursor to {goal}:"));
                 self.window.curs(win_map, cx, cy);
                 self.flush_screen(false);
                 show_goal_msg = false;
-            } else if self.iflags.autodescribe && !msg_given {
+            } else if self.instance_flags.autodescribe && !msg_given {
                 self.auto_describe(cx, cy);
             }
             let mut rushrun = false;
             let mut c = self.readchar();
-            if self.iflags.autodescribe {
+            if self.instance_flags.autodescribe {
                 msg_given = false;
             }
             if c == keys::ESC {
@@ -1012,7 +1019,7 @@ impl Game {
                 truncate_to_map(&mut cx, &mut cy, dx, dy);
             } else if (walk && rushrun) || self.movecmd(c, MV_RUSH) || self.movecmd(c, MV_RUN) {
                 let (sdx, sdy) = (self.hero.dx as i16, self.hero.dy as i16);
-                let (dx, dy) = if self.iflags.getloc_moveskip {
+                let (dx, dy) = if self.instance_flags.getloc_moveskip {
                     let glyph = self.glyph_at(cx, cy);
                     let (mut dx, mut dy) = (sdx, sdy);
                     while crate::teleport::isok(cx + dx, cy + dy)
@@ -1037,13 +1044,13 @@ impl Game {
                 self.window.curs(win_map, cx, cy);
                 show_goal_msg = true;
             } else if c == keys::SHOWVALID {
-                if self.getpos_state.hilitefunc.is_some() {
+                if self.position_picker.hilitefunc.is_some() {
                     self.getpos_toggle_hilite_state();
                     self.window.curs(win_map, cx, cy);
                 }
                 show_goal_msg = true;
             } else if c == keys::AUTODESC {
-                self.iflags.autodescribe = !self.iflags.autodescribe;
+                self.instance_flags.autodescribe = !self.instance_flags.autodescribe;
                 self.pline(&format!(
                     "Automatic description {}is {}.",
                     if self.flags.verbose {
@@ -1051,13 +1058,13 @@ impl Game {
                     } else {
                         ""
                     },
-                    if self.iflags.autodescribe {
+                    if self.instance_flags.autodescribe {
                         "on"
                     } else {
                         "off"
                     }
                 ));
-                if !self.iflags.autodescribe {
+                if !self.instance_flags.autodescribe {
                     show_goal_msg = true;
                 }
                 msg_given = true;
@@ -1067,24 +1074,25 @@ impl Game {
                     "Limiting targets to those in sight",
                     "Limiting targets to those in same area",
                 ];
-                self.iflags.getloc_filter = (self.iflags.getloc_filter + 1) % NUM_GFILTER;
+                self.instance_flags.getloc_filter =
+                    (self.instance_flags.getloc_filter + 1) % NUM_GFILTER;
                 garr = Default::default();
                 gidx = [0; NUM_GLOCS];
                 self.pline(&format!(
                     "{}.",
-                    VIEW_FILTERS[self.iflags.getloc_filter as usize]
+                    VIEW_FILTERS[self.instance_flags.getloc_filter as usize]
                 ));
                 msg_given = true;
             } else if c == keys::MENU {
-                self.iflags.getloc_usemenu = !self.iflags.getloc_usemenu;
+                self.instance_flags.getloc_usemenu = !self.instance_flags.getloc_usemenu;
                 self.pline(&format!(
                     "{} a menu to show possible targets{}.",
-                    if self.iflags.getloc_usemenu {
+                    if self.instance_flags.getloc_usemenu {
                         "Using"
                     } else {
                         "Not using"
                     },
-                    if self.iflags.getloc_usemenu {
+                    if self.instance_flags.getloc_usemenu {
                         " for 'm|M', 'o|O', 'd|D', and 'x|X'"
                     } else {
                         ""
@@ -1096,10 +1104,10 @@ impl Game {
                 cx = self.hero.position.x;
                 cy = self.hero.position.y;
             } else if c == keys::MOVESKIP {
-                self.iflags.getloc_moveskip = !self.iflags.getloc_moveskip;
+                self.instance_flags.getloc_moveskip = !self.instance_flags.getloc_moveskip;
                 self.pline(&format!(
                     "{}kipping over similar terrain when fastmoving the cursor.",
-                    if self.iflags.getloc_moveskip {
+                    if self.instance_flags.getloc_moveskip {
                         "S"
                     } else {
                         "Not s"
@@ -1108,7 +1116,7 @@ impl Game {
                 msg_given = true;
             } else if let Some(gtmp) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
                 let gloc = gtmp >> 1;
-                if self.iflags.getloc_usemenu {
+                if self.instance_flags.getloc_usemenu {
                     if let Some(tmpcrd) = self.getpos_menu(gloc) {
                         cx = tmpcrd.x;
                         cy = tmpcrd.y;
@@ -1140,7 +1148,7 @@ impl Game {
                                 "aborted".to_owned()
                             } else {
                                 let key = |g: &Game, name: &str| {
-                                    visctrl(g.cmd.cmd_from_func(func_of(name)))
+                                    visctrl(g.key_bindings.cmd_from_func(func_of(name)))
                                 };
                                 format!(
                                     "use '{}', '{}', '{}', '{}' or '{}'",
@@ -1166,8 +1174,8 @@ impl Game {
                 }
             }
             // C: nxtc
-            self.getpos_state.getposx = cx;
-            self.getpos_state.getposy = cy;
+            self.position_picker.getposx = cx;
+            self.position_picker.getposy = cy;
             self.window.cliparound(cx, cy);
             self.window.curs(win_map, cx, cy);
             self.flush_screen(false);
@@ -1178,8 +1186,8 @@ impl Game {
         }
         ccp.x = cx;
         ccp.y = cy;
-        self.getpos_state.getposx = 0;
-        self.getpos_state.getposy = 0;
+        self.position_picker.getposx = 0;
+        self.position_picker.getposy = 0;
         self.getpos_sethilite(None, None);
         self.hero.dx = udx;
         self.hero.dy = udy;

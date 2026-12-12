@@ -47,8 +47,8 @@ fn new_hero_attributes_match_c() {
                 .expect("Rust newgame");
             game.init_artifacts();
             game.moves = 0;
-            game.hero.umonnum = game.urole.mnum;
-            game.hero.umonster = game.urole.mnum;
+            game.hero.current_species = game.role.mnum;
+            game.hero.original_species = game.role.mnum;
             // u_init_misc() zeroes C's u, which an earlier game in this
             // process has changed.
             // SAFETY: the oracle owns the C globals; u is plain data.
@@ -57,13 +57,13 @@ fn new_hero_attributes_match_c() {
             // SAFETY: the oracle owns the C globals.
             unsafe {
                 (*(&raw mut g::svm)).moves = 0;
-                youmonst_data(game.hero.umonnum);
+                youmonst_data(game.hero.current_species);
             }
             // SAFETY: as above.
             let c_race = unsafe { (*(&raw const g::gu)).urace };
             let context = format!(
                 "{role} seed {seed} (C race {} {:?}, Rust race {} {:?})",
-                c_race.mnum, c_race.attrmax, game.urace.mnum, game.urace.attrmax
+                c_race.mnum, c_race.attrmax, game.race.mnum, game.race.attrmax
             );
 
             // SAFETY: the hero is set up as u_init_misc() leaves it.
@@ -85,7 +85,7 @@ fn new_hero_attributes_match_c() {
             });
             game.rng.start_trace();
             game.adjabil(0, 1);
-            game.hero.ulevel = 1;
+            game.hero.experience_level = 1;
             game.init_attr(75);
             game.vary_init_attr();
             assert_same_draws(&draws, &game.rng.take_trace(), &context);
@@ -114,14 +114,14 @@ fn raising_and_lowering_attributes_matches_c() {
         let mut game = options.game();
         game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("Rust newgame");
-        game.hero.umonnum = game.urole.mnum;
-        game.hero.umonster = game.urole.mnum;
+        game.hero.current_species = game.role.mnum;
+        game.hero.original_species = game.role.mnum;
         // SAFETY: as in new_hero_attributes_match_c.
         unsafe { *(&raw mut g::u) = std::mem::zeroed() };
         oracle.load_hero(&game.hero);
         // SAFETY: the oracle owns the C globals.
         unsafe {
-            youmonst_data(game.hero.umonnum);
+            youmonst_data(game.hero.current_species);
             oracle.call(|| c::init_attr(75));
         }
         game.init_attr(75);

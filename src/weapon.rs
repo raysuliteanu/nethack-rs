@@ -58,7 +58,7 @@ impl Game {
     /// C: weapon.c:skill_name()
     fn skill_name(&self, skill: i8) -> &'static str {
         // C: martial_bonus()
-        if skill == P_BARE_HANDED_COMBAT && matches!(self.urole.mnum, PM_SAMURAI | PM_MONK) {
+        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.mnum, PM_SAMURAI | PM_MONK) {
             "martial arts"
         } else {
             SKILL_NAMES[skill as usize]
@@ -68,10 +68,10 @@ impl Game {
     /// The skill the hero fights with.
     /// C: weapon.c:uwep_skill_type()
     pub fn uwep_skill_type(&self) -> i8 {
-        if self.hero.twoweap {
+        if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
-            self.weapon_type(self.uworn.uwep)
+            self.weapon_type(self.worn.uwep)
         }
     }
 
@@ -114,7 +114,7 @@ impl Game {
     /// Advances `skill`.
     /// C: weapon.c:skill_advance()
     fn skill_advance(&mut self, skill: i8) {
-        self.hero.weapon_slots -= self.slots_required(skill);
+        self.hero.skill_slots -= self.slots_required(skill);
         let h = &mut self.hero;
         let s = &mut h.weapon_skills[skill as usize];
         s.skill += 1;
@@ -182,7 +182,7 @@ impl Game {
     /// The `#enhance` command. Wizard mode's is Phase 9.5.
     /// C: weapon.c:enhance_weapon_skill()
     pub fn enhance_weapon_skill(&mut self) -> i32 {
-        self.context.tips |= 1 << crate::pick_position::TIP_ENHANCE;
+        self.action_context.tips |= 1 << crate::pick_position::TIP_ENHANCE;
         let skills = 0..P_NUM_SKILLS;
         let can = skills.clone().filter(|&s| self.can_advance(s)).count();
         let eventually = skills
@@ -194,7 +194,7 @@ impl Game {
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut legend = 0;
         if eventually > 0 {
-            let when = if (self.hero.ulevel as usize) < MAXULEV {
+            let when = if (self.hero.experience_level as usize) < MAXULEV {
                 "when you're more experienced"
             } else {
                 "if skill slots become available"

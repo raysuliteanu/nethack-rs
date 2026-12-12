@@ -60,7 +60,7 @@ fn c_object_list(mut object: *mut c::obj) -> Vec<Object> {
 }
 
 fn rust_object_list(rust: &Game, head: Option<ObjectId>) -> Vec<Object> {
-    rust.objs.nobj_trees(head)
+    rust.objects.nobj_trees(head)
 }
 
 /// Makes and finalizes level `level` of dungeon `dungeon` in both engines from the same
@@ -96,17 +96,17 @@ fn assert_level_matches_c_as(
     rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
     rust.hero.level = address;
-    rust.hero.ulevel = 1;
-    rust.hero.ualign.type_ = 1;
+    rust.hero.experience_level = 1;
+    rust.hero.alignment.kind = 1;
     // C's hero enters the tutorial from the first level, where its
     // portals lead back to.
     if address.dungeon == rust.topology.special_dungeons.tutorial {
-        rust.hero.ucamefrom = LevelAddress {
+        rust.hero.came_from = LevelAddress {
             dungeon: 0,
             level: 1,
         };
     }
-    rust.in_mklev = true;
+    rust.making_level = true;
     // Distinct turns in every game, for every level of every dungeon: C's
     // align_shift() caches the special-level lookup by turn in statics
     // that outlive a game (UB-008).
@@ -174,10 +174,10 @@ fn assert_level_matches_c_as(
         "{context}: buried objects"
     );
     let rust_monsters = rust
-        .monsts
+        .monsters
         .nmon_chain(rust.level.monlist)
         .into_iter()
-        .map(|id| rust.monsts.get(id).clone())
+        .map(|id| rust.monsters.get(id).clone())
         .collect::<Vec<_>>();
     assert_eq!(c_monsters, rust_monsters, "{context}: monsters");
     // SAFETY: the C migration lists are well formed.
@@ -190,14 +190,14 @@ fn assert_level_matches_c_as(
     };
     assert_eq!(
         c_migrating_objs,
-        rust_object_list(&rust, rust.migrating_objs),
+        rust_object_list(&rust, rust.migrating_objects),
         "{context}: migrating objects"
     );
     let rust_migrating = rust
-        .monsts
-        .nmon_chain(rust.migrating_mons)
+        .monsters
+        .nmon_chain(rust.migrating_monsters)
         .into_iter()
-        .map(|id| rust.monsts.get(id).clone())
+        .map(|id| rust.monsters.get(id).clone())
         .collect::<Vec<_>>();
     assert_eq!(
         c_migrating_mons, rust_migrating,
@@ -262,7 +262,7 @@ fn assert_level_matches_c_as(
     }
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, rust.timers, "{context}: timers");
-    assert_eq!(c_timer_id, rust.timer_id, "{context}: timer id");
+    assert_eq!(c_timer_id, rust.next_timer_id, "{context}: timer id");
     assert_eq!(c_lights(), rust.lights, "{context}: lights");
     assert_eq!(c_regions(), rust.level.regions, "{context}: regions");
     assert_eq!(

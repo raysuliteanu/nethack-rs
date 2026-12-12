@@ -164,20 +164,20 @@ impl Game {
     /// C: questpgr.c:convert_arg()
     fn convert_arg(&self, c: u8) -> String {
         let female = self.flags.female;
-        let original = self.hero.ualignbase[1];
+        let original = self.hero.base_alignments[1];
         match c {
-            b'p' => self.plname.clone(),
-            b'c' => match (female, self.urole.name.female) {
+            b'p' => self.player_name.clone(),
+            b'c' => match (female, self.role.name.female) {
                 (true, Some(f)) => f.to_owned(),
-                _ => self.urole.name.male.unwrap_or_default().to_owned(),
+                _ => self.role.name.male.unwrap_or_default().to_owned(),
             },
-            b'r' => self.rank_of(self.hero.ulevel, female).to_owned(),
+            b'r' => self.rank_of(self.hero.experience_level, female).to_owned(),
             b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
-            b'G' => crate::role::align_gtitle(&self.urole, original).to_owned(),
+            b'G' => crate::role::align_gtitle(&self.role, original).to_owned(),
             b'a' => align_str(original).to_owned(),
-            b'A' => align_str(self.hero.ualign.type_).to_owned(),
+            b'A' => align_str(self.hero.alignment.kind).to_owned(),
             b'd' => self.align_gname(original).to_owned(),
             b'D' => self.align_gname(1).to_owned(),
             b'C' => "chaotic".to_owned(),
@@ -220,9 +220,9 @@ impl Game {
     pub fn align_gname(&self, alignment: i8) -> &'static str {
         let name = match alignment {
             -128 => Some("Moloch"),
-            1 => self.urole.lgod,
-            0 => self.urole.ngod,
-            -1 => self.urole.cgod,
+            1 => self.role.lgod,
+            0 => self.role.ngod,
+            -1 => self.role.cgod,
             _ => panic!("unknown alignment."),
         }
         .unwrap_or_default();

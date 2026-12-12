@@ -859,8 +859,8 @@ impl crate::game::Game {
                 .get("sanctum")
                 .copied()
                 .unwrap_or_default();
-            topology.depth(sanctum) + self.hero.ulevel / 2
-        } else if self.hero.uhave.amulet {
+            topology.depth(sanctum) + self.hero.experience_level / 2
+        } else if self.hero.special_items.amulet {
             topology.deepest_lev_reached(false)
         } else {
             let mut res = topology.depth(uz);

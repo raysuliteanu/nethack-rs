@@ -76,16 +76,16 @@ impl Game {
         }
         let timer = Timer {
             timeout: self.moves + when,
-            tid: self.timer_id,
+            tid: self.next_timer_id,
             kind,
             func_index,
             arg,
             needs_fixup: false,
         };
-        self.timer_id = self.timer_id.wrapping_add(1);
+        self.next_timer_id = self.next_timer_id.wrapping_add(1);
         self.insert_timer(timer);
         if let (TIMER_OBJECT, TimerArg::Object(obj)) = (kind, arg) {
-            self.objs.get_mut(obj).timed += 1;
+            self.objects.get_mut(obj).timer_count += 1;
         }
         true
     }
@@ -118,7 +118,7 @@ impl Game {
             return 0;
         };
         if let (TIMER_OBJECT, TimerArg::Object(obj)) = (doomed.kind, arg) {
-            self.objs.get_mut(obj).timed -= 1;
+            self.objects.get_mut(obj).timer_count -= 1;
         }
         if let (BURN_OBJECT, TimerArg::Object(obj)) = (doomed.func_index, arg) {
             self.cleanup_burn(obj, doomed.timeout);
@@ -149,7 +149,7 @@ impl Game {
         if let Some(burn) = burning {
             self.cleanup_burn(obj, burn.timeout);
         }
-        self.objs.get_mut(obj).timed = 0;
+        self.objects.get_mut(obj).timer_count = 0;
     }
 
     /// Decides whether and when egg `egg` hatches, replacing any hatch
@@ -216,35 +216,35 @@ impl Game {
         if self.quest_status.killed_leader {
             baseluck -= 4;
         }
-        if self.urole.mnum == PM_ARCHEOLOGIST
+        if self.role.mnum == PM_ARCHEOLOGIST
             && self
-                .uworn
+                .worn
                 .uarmh
-                .is_some_and(|h| self.objs.get(h).otyp == FEDORA)
+                .is_some_and(|h| self.objects.get(h).kind == FEDORA)
         {
             baseluck += 1;
         }
-        let period = if self.hero.uhave.amulet || self.hero.ugangr != 0 {
+        let period = if self.hero.special_items.amulet || self.hero.god_anger != 0 {
             300
         } else {
             600
         };
-        if self.hero.uluck != baseluck && self.moves % period == 0 {
+        if self.hero.luck != baseluck && self.moves % period == 0 {
             // Cursed luckstones stop bad luck from timing out, blessed
             // ones good luck, others both.
             let time_luck = self.stone_luck(false);
             let nostone = self.carrying(LUCKSTONE).is_none() && self.stone_luck(true) == 0;
-            if self.hero.uluck > baseluck && (nostone || time_luck < 0) {
-                self.hero.uluck -= 1;
-            } else if self.hero.uluck < baseluck && (nostone || time_luck > 0) {
-                self.hero.uluck += 1;
+            if self.hero.luck > baseluck && (nostone || time_luck < 0) {
+                self.hero.luck -= 1;
+            } else if self.hero.luck < baseluck && (nostone || time_luck > 0) {
+                self.hero.luck += 1;
             }
         }
-        if self.hero.uinvulnerable {
+        if self.hero.invulnerable {
             // Things past this point could kill the hero.
             return;
         }
-        let p = self.hero.uprops;
+        let p = self.hero.properties;
         let timed = |prop: u8| p[prop].intrinsic & TIMEOUT != 0;
         assert!(
             p[STONED].intrinsic == 0 && p[SLIMED].intrinsic == 0,
@@ -256,7 +256,7 @@ impl Game {
         if p[STRANGLED].intrinsic != 0 {
             self.choke_dialogue();
         }
-        if self.hero.uprops[SICK].intrinsic != 0 {
+        if self.hero.properties[SICK].intrinsic != 0 {
             self.sickness_dialogue();
         }
         if timed(LEVITATION) {
@@ -266,26 +266,29 @@ impl Game {
             !timed(PASSES_WALLS) && !timed(MAGICAL_BREATHING),
             "the dialogues of troubles fixed by prayer are Phase 9.4"
         );
-        if self.hero.uprops[SLEEPY].intrinsic & TIMEOUT == 4 {
+        if self.hero.properties[SLEEPY].intrinsic & TIMEOUT == 4 {
             // C: sleep_dialogue()
             self.you("yawn.");
         }
-        assert!(self.hero.mtimedone == 0, "polymorph timeouts are Phase 9.3");
-        if self.hero.ucreamed != 0 {
-            self.hero.ucreamed -= 1;
+        assert!(
+            self.hero.polymorph_turns_left == 0,
+            "polymorph timeouts are Phase 9.3"
+        );
+        if self.hero.creamed != 0 {
+            self.hero.creamed -= 1;
         }
         // Dissipate spell-based protection.
-        if self.hero.usptime != 0 {
-            self.hero.usptime -= 1;
-            if self.hero.usptime == 0 && self.hero.uspellprot != 0 {
-                self.hero.usptime = self.hero.uspmtime;
-                self.hero.uspellprot -= 1;
+        if self.hero.spell_protection_timeout != 0 {
+            self.hero.spell_protection_timeout -= 1;
+            if self.hero.spell_protection_timeout == 0 && self.hero.spell_protection != 0 {
+                self.hero.spell_protection_timeout = self.hero.spell_protection_period;
+                self.hero.spell_protection -= 1;
                 self.find_ac();
                 if !self.blind() {
                     let color = self.hcolor(Some("golden"));
                     let msg = format!(
                         "The {color} haze around you {}.",
-                        if self.hero.uspellprot != 0 {
+                        if self.hero.spell_protection != 0 {
                             "becomes less dense"
                         } else {
                             "disappears"
@@ -295,16 +298,16 @@ impl Game {
                 }
             }
         }
-        if self.hero.ugallop != 0 {
-            self.hero.ugallop -= 1;
+        if self.hero.gallop_turns != 0 {
+            self.hero.gallop_turns -= 1;
             assert!(
-                !(self.hero.ugallop == 0 && self.hero.usteed.is_some()),
+                !(self.hero.gallop_turns == 0 && self.hero.steed.is_some()),
                 "galloping is Phase 9.2"
             );
         }
         let was_flying = self.flying();
-        for i in 0..self.hero.uprops.0.len() {
-            let upp = &mut self.hero.uprops.0[i];
+        for i in 0..self.hero.properties.0.len() {
+            let upp = &mut self.hero.properties.0[i];
             if upp.intrinsic & TIMEOUT != 0 {
                 upp.intrinsic -= 1;
                 if upp.intrinsic & TIMEOUT == 0 {
@@ -326,7 +329,7 @@ impl Game {
             SICK => {
                 // Only food poisoning can be survived.
                 assert!(
-                    self.hero.usick_type & SICK_NONVOMITABLE == 0
+                    self.hero.sickness_type & SICK_NONVOMITABLE == 0
                         && self.rng.rn2(100) < i32::from(self.acurr(A_CON)),
                     "dying of an illness is Phase 10.6"
                 );
@@ -367,14 +370,14 @@ impl Game {
             DEAF => {
                 self.set_itimeout(DEAF, 1);
                 self.make_deaf(0, true);
-                self.disp.botl = true;
+                self.display_state.update_status = true;
                 if !self.deaf() {
                     self.stop_occupation();
                 }
             }
             INVIS => {
                 self.newsym(self.hero.position.x, self.hero.position.y);
-                if !self.invis() && self.hero.uprops[INVIS].blocked == 0 && !self.blind() {
+                if !self.invis() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
                     self.you(if self.see_invisible() {
                         "can no longer see through yourself."
                     } else {
@@ -414,14 +417,14 @@ impl Game {
             }
             LEVITATION => {
                 // Flying that ends with it ends first, unsaid.
-                if self.hero.uprops[FLYING].intrinsic & TIMEOUT == 1 {
+                if self.hero.properties[FLYING].intrinsic & TIMEOUT == 1 {
                     self.set_itimeout(FLYING, 0);
                 }
                 self.float_down(I_SPECIAL | TIMEOUT, 0);
             }
             FLYING => {
                 if was_flying && !self.flying() {
-                    self.disp.botl = true;
+                    self.display_state.update_status = true;
                     self.you("land.");
                     self.spoteffects(true);
                 }
@@ -460,11 +463,11 @@ impl Game {
                 }
             }
             FUMBLING => {
-                if self.hero.umoved && !(self.levitation() || self.flying()) {
+                if self.hero.moved && !(self.levitation() || self.flying()) {
                     self.slip_or_trip();
                     self.nomul(-2);
-                    self.ml.multi_reason = Some("fumbling".to_owned());
-                    self.ml.nomovemsg = Some(String::new());
+                    self.loop_state.multi_reason = Some("fumbling".to_owned());
+                    self.loop_state.nomovemsg = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
                     if self.inv_weight() > -WT_NOISY_INV {
                         if !self.deaf() {
@@ -474,7 +477,7 @@ impl Game {
                     }
                 }
                 // Slippery ice's share of it.
-                self.hero.uprops[FUMBLING].intrinsic &= !FROMOUTSIDE;
+                self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
                 if self.has_prop(FUMBLING) {
                     let n = self.rng.rnd(20);
                     self.incr_itimeout(FUMBLING, i64::from(n));
@@ -497,7 +500,7 @@ impl Game {
     /// C: timeout.c:learn_egg_type()
     pub fn learn_egg_type(&mut self, mnum: i32) {
         let mnum = crate::monster_type::little_to_big(mnum);
-        self.mvitals[mnum as usize].mvflags |= crate::object_names::MV_KNOWS_EGG;
+        self.monster_vitals[mnum as usize].flags |= crate::object_names::MV_KNOWS_EGG;
         self.update_inventory();
     }
 
@@ -521,17 +524,17 @@ impl Game {
     /// C: timeout.c:slip_or_trip()
     fn slip_or_trip(&mut self) {
         use crate::tables::ids::*;
-        assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallu = self.hallucination();
         let obj = self
             .vobj_at(x, y)
-            .filter(|_| self.hero.uinwater || !self.is_pool(x, y));
+            .filter(|_| self.hero.underwater || !self.is_pool(x, y));
         if let Some(obj) = obj {
-            let o = self.objs.get(obj);
-            let one = o.quan == 1;
-            let dknown = o.dknown;
-            let what = if self.iflags.last_msg == crate::inventory::PLNMSG_ONE_ITEM_HERE {
+            let o = self.objects.get(obj);
+            let one = o.quantity == 1;
+            let dknown = o.description_known;
+            let what = if self.instance_flags.last_msg == crate::inventory::PLNMSG_ONE_ITEM_HERE {
                 if one {
                     "it"
                 } else if hallu {
@@ -545,7 +548,7 @@ impl Game {
             } else {
                 match self.sobj_at_id(ROCK, x, y) {
                     None => "something",
-                    Some(r) if self.objs.get(r).quan == 1 => "a rock",
+                    Some(r) if self.objects.get(r).quantity == 1 => "a rock",
                     Some(_) => "some rocks",
                 }
                 .to_owned()
@@ -558,17 +561,17 @@ impl Game {
             } else {
                 self.you(&format!("trip over {what}."));
             }
-            let o = self.objs.get(obj);
+            let o = self.objects.get(obj);
             assert!(
-                self.uworn.uarmf.is_some()
-                    || o.otyp != CORPSE
-                    || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                self.worn.uarmf.is_some()
+                    || o.kind != CORPSE
+                    || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                     || self.has_prop(STONE_RES),
                 "turning to stone is Phase 10.6"
             );
             return;
         }
-        let outside = self.hero.uprops[FUMBLING].intrinsic & FROMOUTSIDE != 0;
+        let outside = self.hero.properties[FUMBLING].intrinsic & FROMOUTSIDE != 0;
         assert!(
             !outside && !self.is_ice(x, y),
             "slipping on ice is Phase 9.1"
@@ -597,7 +600,7 @@ impl Game {
     fn vomiting_dialogue(&mut self) {
         use crate::tables::ids::*;
         let hallu = self.hallucination();
-        let cantvomit = self.monsters[self.hero.umonnum as usize].cantvomit();
+        let cantvomit = self.monster_types[self.hero.current_species as usize].cantvomit();
         let mut txt = None;
         // This turn's count is still to come.
         let v = self.itimeout_of(VOMITING) - 1;
@@ -621,7 +624,7 @@ impl Game {
                 }
                 let n = self.itimeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
                 self.make_confused(n, false);
-                if self.multi > 0 {
+                if self.multi_turn > 0 {
                     self.nomul(0);
                 }
             }
@@ -646,7 +649,7 @@ impl Game {
                 self.stop_occupation();
                 if !cantvomit {
                     self.morehungry(20);
-                    if self.hero.uhs < FAINTING {
+                    if self.hero.hunger_state < FAINTING {
                         self.you(if hallu { "hurl chunks!" } else { "vomit!" });
                     }
                 }
@@ -665,12 +668,12 @@ impl Game {
     /// C: eat.c:Popeye()
     fn popeye_hopes(&self) -> bool {
         use crate::game_loop::OccupationAction;
-        if !matches!(&self.ml.occupation, Some(o) if o.func == OccupationAction::OpenTin) {
+        if !matches!(&self.loop_state.occupation, Some(o) if o.func == OccupationAction::OpenTin) {
             return false;
         }
-        let tin = self.context.tin.tin.expect("a tin");
+        let tin = self.action_context.tin.tin.expect("a tin");
         (self.carried(tin) || (self.obj_here(tin) && self.can_reach_floor(true)))
-            && !self.objs.get(tin).known
+            && !self.objects.get(tin).known
     }
 
     /// The hero is being strangled.
@@ -711,7 +714,7 @@ impl Game {
         let j = self.itimeout_of(SICK);
         let i = j / 2;
         if (1..=3).contains(&i) && j % 2 != 0 {
-            let what = if self.hero.usick_type & crate::eat::SICK_NONVOMITABLE == 0 {
+            let what = if self.hero.sickness_type & crate::eat::SICK_NONVOMITABLE == 0 {
                 "sickness"
             } else {
                 "illness"
@@ -736,7 +739,7 @@ impl Game {
     /// C: timeout.c:levitation_dialogue()
     fn levitation_dialogue(&mut self) {
         use crate::tables::ids::*;
-        if self.hero.uprops[LEVITATION].extrinsic != 0 {
+        if self.hero.properties[LEVITATION].extrinsic != 0 {
             return;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -769,15 +772,17 @@ impl Game {
     fn eating_dangerous_corpse(&self, prop: u8) -> bool {
         use crate::game_loop::OccupationAction;
         use crate::tables::ids::*;
-        let eating = matches!(&self.ml.occupation, Some(o) if o.func == OccupationAction::Eat);
-        let Some(food) = self.context.victual.piece.filter(|_| eating) else {
+        let eating =
+            matches!(&self.loop_state.occupation, Some(o) if o.func == OccupationAction::Eat);
+        let Some(food) = self.action_context.victual.piece.filter(|_| eating) else {
             return false;
         };
-        let o = self.objs.get(food);
-        if o.otyp != CORPSE || o.corpsenm < 0 || !(self.carried(food) || self.obj_here(food)) {
+        let o = self.objects.get(food);
+        if o.kind != CORPSE || o.corpse_species < 0 || !(self.carried(food) || self.obj_here(food))
+        {
             return false;
         }
-        let pd = &self.monsters[o.corpsenm as usize];
+        let pd = &self.monster_types[o.corpse_species as usize];
         (prop == ACID_RES && pd.acidic()) || (prop == STONE_RES && pd.flesh_petrifies())
     }
 
@@ -791,7 +796,7 @@ impl Game {
         {
             let curr = self.timers.remove(0);
             if let TimerArg::Object(o) = curr.arg {
-                self.objs.get_mut(o).timed -= 1;
+                self.objects.get_mut(o).timer_count -= 1;
             }
             match (curr.func_index, curr.arg) {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
@@ -808,13 +813,13 @@ impl Game {
     /// Figurine `obj` comes to life.
     /// C: apply.c:fig_transform()
     fn fig_transform(&mut self, obj: ObjectId) {
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         let (carried, mnum) = (
             matches!(
-                o.where_,
+                o.location,
                 crate::object::OBJ_INVENT | crate::object::OBJ_MINVENT
             ),
-            o.corpsenm as i16,
+            o.corpse_species as i16,
         );
         let mut spot = self.get_obj_location(obj);
         if carried && let Some((x, y)) = spot {
@@ -839,12 +844,12 @@ impl Game {
     /// An organic object rots away; its contents are buried.
     /// C: dig.c:rot_organic()
     pub fn rot_organic(&mut self, obj: ObjectId) {
-        while let Some(content) = self.objs.get(obj).cobj {
+        while let Some(content) = self.objects.get(obj).contents {
             // The contents need the map position, not to be placed.
-            let (ox, oy) = (self.objs.get(obj).ox, self.objs.get(obj).oy);
-            let c = self.objs.get_mut(content);
-            c.ox = ox;
-            c.oy = oy;
+            let (ox, oy) = (self.objects.get(obj).x, self.objects.get(obj).y);
+            let c = self.objects.get_mut(content);
+            c.x = ox;
+            c.y = oy;
             self.bury_an_obj(content);
         }
         self.obj_extract_self(obj);
@@ -855,14 +860,14 @@ impl Game {
     /// C: dig.c:rot_corpse()
     pub fn rot_corpse(&mut self, obj: ObjectId) {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
-        let o = self.objs.get(obj);
-        let on_floor = o.where_ == OBJ_FLOOR;
-        let (x, y) = (o.ox, o.oy);
-        match o.where_ {
+        let o = self.objects.get(obj);
+        let on_floor = o.location == OBJ_FLOOR;
+        let (x, y) = (o.x, o.y);
+        match o.location {
             OBJ_INVENT => {
-                let worn = o.owornmask;
+                let worn = o.worn_mask;
                 if self.flags.verbose {
-                    let wielded = self.uworn.uwep == Some(obj);
+                    let wielded = self.worn.uwep == Some(obj);
                     let name = self.corpse_xname(obj, None, crate::object_names::CXN_NO_PFX);
                     let rot = self.otense(obj, "rot");
                     let (w, end) = if wielded {
@@ -877,11 +882,11 @@ impl Game {
                     self.stop_occupation();
                 }
             }
-            OBJ_MINVENT => assert!(o.owornmask == 0, "setmnotwielded() is Phase 8"),
-            OBJ_MIGRATING => self.objs.get_mut(obj).owornmask = 0,
+            OBJ_MINVENT => assert!(o.worn_mask == 0, "setmnotwielded() is Phase 8"),
+            OBJ_MIGRATING => self.objects.get_mut(obj).worn_mask = 0,
             _ => {}
         }
-        let in_invent = self.objs.get(obj).where_ == OBJ_INVENT;
+        let in_invent = self.objects.get(obj).location == OBJ_INVENT;
         self.rot_organic(obj);
         if in_invent {
             self.update_inventory();
@@ -890,7 +895,7 @@ impl Game {
             // A hiding monster may be exposed.
             assert!(self.m_at(x, y).is_none(), "hiding monsters are Phase 8");
             assert!(
-                !(self.u_at(x, y) && self.hero.uundetected),
+                !(self.u_at(x, y) && self.hero.undetected),
                 "a hiding hero is Phase 9.3"
             );
             self.newsym(x, y);
@@ -905,17 +910,17 @@ impl Game {
     /// C: timeout.c:begin_burn()
     pub fn begin_burn(&mut self, obj: ObjectId, already_lit: bool) {
         use crate::tables::ids::*;
-        let o = self.objs.get(obj);
-        if o.age == 0 && o.otyp != MAGIC_LAMP && !self.artifact_light(obj) {
+        let o = self.objects.get(obj);
+        if o.age == 0 && o.kind != MAGIC_LAMP && !self.artifact_light(obj) {
             return;
         }
         let age = o.age;
         // The fuel over the highest of `marks` it is above.
         let over = |marks: &[i64]| age - marks.iter().find(|&&m| age > m).copied().unwrap_or(0);
-        let (turns, radius) = match o.otyp {
+        let (turns, radius) = match o.kind {
             MAGIC_LAMP => (None, 3),
             POT_OIL => {
-                let turns = if o.obroken {
+                let turns = if o.lock_broken {
                     // C `odiluted`
                     (3 * age + 2) / 4
                 } else {
@@ -929,30 +934,30 @@ impl Game {
             }
             _ => panic!("lit artifacts are Phase 9.3"),
         };
-        let carried = o.where_ == crate::object::OBJ_INVENT;
+        let carried = o.location == crate::object::OBJ_INVENT;
         match turns {
             Some(turns) => {
                 let arg = TimerArg::Object(obj);
                 if self.start_timer(turns, TIMER_OBJECT, BURN_OBJECT, arg) {
-                    let o = self.objs.get_mut(obj);
-                    o.lamplit = true;
+                    let o = self.objects.get_mut(obj);
+                    o.lit = true;
                     o.age -= turns;
                     if carried && !already_lit {
                         self.update_inventory();
                     }
                 } else {
-                    self.objs.get_mut(obj).lamplit = false;
+                    self.objects.get_mut(obj).lit = false;
                 }
             }
             None => {
                 // Magic lamps burn forever.
-                self.objs.get_mut(obj).lamplit = true;
+                self.objects.get_mut(obj).lit = true;
                 if carried && !already_lit {
                     self.update_inventory();
                 }
             }
         }
-        if self.objs.get(obj).lamplit && !already_lit {
+        if self.objects.get(obj).lit && !already_lit {
             let (x, y) = self
                 .get_obj_location(obj)
                 .expect("begin_burn: can't get obj position");
@@ -969,14 +974,14 @@ impl Game {
     /// Puts out object `obj`, stopping its timer if it has one.
     /// C: timeout.c:end_burn()
     pub fn end_burn(&mut self, obj: ObjectId, timer_attached: bool) {
-        let o = self.objs.get(obj);
-        if !o.lamplit {
+        let o = self.objects.get(obj);
+        if !o.lit {
             let name = self.xname(obj);
             self.impossible(&format!("end_burn: obj {name} not lit"));
             return;
         }
         let timed =
-            timer_attached && o.otyp != crate::tables::ids::MAGIC_LAMP && !self.artifact_light(obj);
+            timer_attached && o.kind != crate::tables::ids::MAGIC_LAMP && !self.artifact_light(obj);
         if timed {
             self.stop_timer(BURN_OBJECT, TimerArg::Object(obj));
         } else {
@@ -988,7 +993,7 @@ impl Game {
     /// C: timeout.c:cleanup_burn()
     fn cleanup_burn(&mut self, obj: ObjectId, expire_time: i64) {
         let moves = self.moves;
-        self.objs.get_mut(obj).age += expire_time - moves;
+        self.objects.get_mut(obj).age += expire_time - moves;
         self.darken(obj);
     }
 
@@ -1004,15 +1009,15 @@ impl Game {
     /// Takes away lit object `obj`'s light.
     fn darken(&mut self, obj: ObjectId) {
         self.del_light_source(crate::light::LS_OBJECT, crate::light::LightId::Object(obj));
-        self.objs.get_mut(obj).lamplit = false;
-        if self.objs.get(obj).where_ == crate::object::OBJ_INVENT {
+        self.objects.get_mut(obj).lit = false;
+        if self.objects.get(obj).location == crate::object::OBJ_INVENT {
             self.update_inventory();
         }
     }
 
     /// Uses up a burnt-out object.
     fn burnt_up(&mut self, obj: ObjectId) {
-        if self.objs.get(obj).where_ == crate::object::OBJ_INVENT {
+        if self.objects.get(obj).location == crate::object::OBJ_INVENT {
             self.useupall(obj);
         } else {
             self.obj_extract_self(obj);
@@ -1031,25 +1036,29 @@ impl Game {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
         use crate::object_names::an;
         use crate::tables::ids::*;
-        let o = self.objs.get(obj);
-        let (otyp, where_) = (o.otyp, o.where_);
+        let o = self.objects.get(obj);
+        let (otyp, where_) = (o.kind, o.location);
         let menorah = otyp == CANDELABRUM_OF_INVOCATION;
         let candle = otyp == TALLOW_CANDLE || otyp == WAX_CANDLE;
-        let many = if menorah { o.spe > 1 } else { o.quan > 1 };
+        let many = if menorah {
+            o.special > 1
+        } else {
+            o.quantity > 1
+        };
         // The time passed while the hero was away.
         if timeout != self.moves {
             let how_long = self.moves - timeout;
             if how_long >= o.age {
-                self.objs.get_mut(obj).age = 0;
+                self.objects.get_mut(obj).age = 0;
                 self.end_burn(obj, false);
                 if menorah {
-                    self.objs.get_mut(obj).spe = 0;
-                    self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+                    self.objects.get_mut(obj).special = 0;
+                    self.objects.get_mut(obj).weight = self.weight(obj) as u32;
                 } else if candle || otyp == POT_OIL {
                     self.burnt_up(obj);
                 }
             } else {
-                self.objs.get_mut(obj).age -= how_long;
+                self.objects.get_mut(obj).age -= how_long;
                 self.begin_burn(obj, true);
             }
             return;
@@ -1206,8 +1215,8 @@ impl Game {
                         }
                         self.end_burn(obj, false);
                         if menorah {
-                            self.objs.get_mut(obj).spe = 0;
-                            self.objs.get_mut(obj).owt = self.weight(obj) as u32;
+                            self.objects.get_mut(obj).special = 0;
+                            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
                             need_invupdate |= where_ == OBJ_INVENT;
                         } else {
                             self.burnt_up(obj);

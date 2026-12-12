@@ -85,20 +85,20 @@ impl Game {
     /// C: pager.c:self_lookat()
     fn self_lookat(&self) -> String {
         assert!(!self.upolyd(), "looking at a polymorphed self is Phase 9.3");
-        let race = format!("{} ", self.urace.adj.expect("a race adjective"));
-        let p = self.hero.uprops[INVIS];
+        let race = format!("{} ", self.race.adj.expect("a race adjective"));
+        let p = self.hero.properties[INVIS];
         let senseself = self.has_prop(TELEPAT) || self.has_prop(DETECT_MONSTERS);
         let invis = self.has_prop(INVIS) && p.blocked == 0 && (senseself || !self.blind());
         let invis = if invis { "invisible " } else { "" };
         let ugender = if self.flags.female { FEMALE } else { 0 };
-        let ptr = &self.monsters[self.hero.umonnum as usize];
+        let ptr = &self.monster_types[self.hero.current_species as usize];
         let name = ptr.names[ugender as usize]
             .or(ptr.names[NEUTRAL as usize])
             .expect("a monster name");
         // C then adds the steed, hiding, a gas cloud, the ball and chain
         // and a trap the hero is in; a new hero has none of them.
         assert!(
-            self.hero.utrap == 0 && !self.hero.uundetected,
+            self.hero.trap_turns == 0 && !self.hero.undetected,
             "a hidden or trapped hero is not ported yet"
         );
         // C: mhidden_description()
@@ -109,7 +109,7 @@ impl Game {
             Some(_) => ", in a cloud of vapor",
             None => "",
         };
-        format!("{invis}{race}{name} called {}{cloud}", self.plname)
+        format!("{invis}{race}{name} called {}{cloud}", self.player_name)
     }
 
     /// Describes the object the map shows at (`x`, `y`).
@@ -118,10 +118,10 @@ impl Game {
     fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
         let glyphotyp = glyph_to_obj(glyph);
         let at = |g: &Self, head: Option<crate::game::ObjectId>| {
-            g.objs
+            g.objects
                 .nexthere_chain(head)
                 .into_iter()
-                .find(|&o| g.objs.get(o).otyp == glyphotyp)
+                .find(|&o| g.objects.get(o).kind == glyphotyp)
         };
         let mut otmp = at(
             self,
@@ -129,12 +129,12 @@ impl Game {
         );
         if otmp.is_none() {
             otmp = self
-                .objs
+                .objects
                 .nobj_chain(self.level.buriedobjlist)
                 .into_iter()
                 .find(|&o| {
-                    let ob = self.objs.get(o);
-                    ob.ox == x && ob.oy == y && ob.otyp == glyphotyp
+                    let ob = self.objects.get(o);
+                    ob.x == x && ob.y == y && ob.kind == glyphotyp
                 });
         }
         assert!(
@@ -148,24 +148,24 @@ impl Game {
         if crate::util::dist2(x, y, self.hero.position.x, self.hero.position.y) <= 2
             && !self.blind()
             && !self.hallucination()
-            && self.objs.get(otmp).where_ == crate::object::OBJ_FLOOR
-            && self.iflags.terrainmode == 0
+            && self.objects.get(otmp).location == crate::object::OBJ_FLOOR
+            && self.instance_flags.terrainmode == 0
         {
             self.observe_object(otmp);
         }
-        let mut buf = if self.objs.get(otmp).otyp != STRANGE_OBJECT {
-            let func: fn(&mut Game, crate::game::ObjectId) -> String = if self.objs.get(otmp).dknown
-            {
-                Game::doname_with_price
-            } else {
-                Game::doname_vague_quan
-            };
+        let mut buf = if self.objects.get(otmp).kind != STRANGE_OBJECT {
+            let func: fn(&mut Game, crate::game::ObjectId) -> String =
+                if self.objects.get(otmp).description_known {
+                    Game::doname_with_price
+                } else {
+                    Game::doname_vague_quan
+                };
             self.distant_name(otmp, func)
         } else {
             "strange object".to_owned()
         };
         let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        if self.objs.get(otmp).where_ == crate::object::OBJ_BURIED {
+        if self.objects.get(otmp).location == crate::object::OBJ_BURIED {
             buf.push_str(" (buried)");
         } else if typ == Terrain::Tree {
             panic!("objects in trees are Phase 9.4");
@@ -191,13 +191,13 @@ impl Game {
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
     fn lookat(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
         assert!(
-            self.iflags.terrainmode == 0 && !self.hero.uswallow,
+            self.instance_flags.terrainmode == 0 && !self.hero.swallowed,
             "farlook in #terrain or engulfed is not ported yet"
         );
         let glyph = self.glyph_at(x, y);
         let mut pm = None;
         let buf = if self.u_at(x, y) && self.canspotself() {
-            if self.urole.mnum == PM_WIZARD && self.urace.mnum == PM_GNOME {
+            if self.role.mnum == PM_WIZARD && self.race.mnum == PM_GNOME {
                 pm = Some(PM_WIZARD);
             }
             // C then notes how an invisible or hidden hero sees themself.
@@ -281,7 +281,7 @@ impl Game {
         sym: u8,
     ) -> (i32, String, String) {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
-        let glyph = self.gbuf.rows[cc.y as usize][cc.x as usize].glyph;
+        let glyph = self.glyph_buffer.rows[cc.y as usize][cc.x as usize].glyph;
         let sym = if looked {
             self.map_glyphinfo(cc.x, cc.y, glyph, 0).ttychar
         } else {
@@ -293,7 +293,7 @@ impl Game {
         let mut found = 0;
         let mut need_to_look = false;
         assert!(
-            !self.underwater() && self.iflags.terrainmode == 0,
+            !self.underwater() && self.instance_flags.terrainmode == 0,
             "farlook underwater or in #terrain is not ported yet"
         );
         // C handles an engulfed hero here (Phase 8).
@@ -325,7 +325,7 @@ impl Game {
         // '@' for a hero who is not normally shown as one.
         if sym == DEF_MONSYMS[S_HUMAN as usize].sym as u8
             && cc == self.hero.position
-            && !(self.urace.mnum == PM_HUMAN || self.urace.mnum == PM_ELF)
+            && !(self.race.mnum == PM_HUMAN || self.race.mnum == PM_ELF)
             && !self.upolyd()
         {
             found += i32::from(append_str(&mut out_str, "you"));
@@ -669,7 +669,7 @@ impl Game {
                     "shallow sea"
                 } else if self.topology.is_named(uz, "juiblex") {
                     "swamp"
-                } else if self.urole.mnum == PM_SAMURAI && self.topology.is_named(uz, "x-strt") {
+                } else if self.role.mnum == PM_SAMURAI && self.topology.is_named(uz, "x-strt") {
                     "pond"
                 } else {
                     "moat"
@@ -697,7 +697,7 @@ impl Game {
             2
         };
         let neardist = (r * r) * 2 - r;
-        self.iflags.ice_rating = -1;
+        self.instance_flags.ice_rating = -1;
         if self.surface_at(x, y) != Terrain::Ice {
             return format!(
                 "[ice:{}?]",

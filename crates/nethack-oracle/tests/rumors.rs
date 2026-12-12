@@ -83,7 +83,7 @@ fn random_engraving_matches_c() {
     // SAFETY: as in level creation, which is when graffiti is made.
     unsafe { (*(&raw mut nethack_oracle_sys::globals::gi)).in_mklev = 1 };
     let mut rust = Game::new(0, 0);
-    rust.in_mklev = true;
+    rust.making_level = true;
     for seed in 1..=300 {
         let context = format!("seed {seed}");
         oracle.seed(seed, seed);

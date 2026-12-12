@@ -169,7 +169,7 @@ impl Game {
             self.level.traps[index].seen = true;
         }
         // The tutorial's portals lead back where the hero came from.
-        let ucamefrom = self.hero.ucamefrom;
+        let ucamefrom = self.hero.came_from;
         if kind == MAGIC_PORTAL
             && (ucamefrom.dungeon != 0 || ucamefrom.level != 0)
             && let Some(index) = trap
@@ -180,7 +180,7 @@ impl Game {
         // On the shallowest levels a trap may already have killed someone;
         // see C for why these trap types are excluded.
         let trap = trap.map(|index| self.level.traps[index].clone());
-        if self.in_mklev
+        if self.making_level
             && kind != NO_TRAP
             && mktrapflags & MKTRAP_NOVICTIM == 0
             && lvl <= self.rng.rnd(4)
@@ -263,7 +263,7 @@ impl Game {
                     && (is_hole(typ) || door_or_wall)
                 {
                     // Schedule the repair.
-                    let cost = if door_or_wall && !self.context.mon_moving {
+                    let cost = if door_or_wall && !self.action_context.mon_moving {
                         SHOP_HOLE_COST
                     } else {
                         0
@@ -288,11 +288,11 @@ impl Game {
                 self.unearth_objs(x, y);
                 // C also recalculates vision here; vision is not ported.
             }
-            TELEP_TRAP if crate::teleport::isok(self.launchplace.x, self.launchplace.y) => {
+            TELEP_TRAP if crate::teleport::isok(self.launch_place.x, self.launch_place.y) => {
                 // C `teledest` is `launch`.
                 trap.launch = crate::level::Coord {
-                    x: self.xstart + self.launchplace.x,
-                    y: self.ystart + self.launchplace.y,
+                    x: self.map_origin_x + self.launch_place.x,
+                    y: self.map_origin_y + self.launch_place.y,
                 };
             }
             _ => {}
@@ -315,16 +315,16 @@ impl Game {
     /// an artifact).
     /// C: zap.c:obj_resists()
     pub fn obj_resists(&mut self, obj: crate::game::ObjectId, ochance: i32, achance: i32) -> bool {
-        let o = self.objs.get(obj);
-        if o.otyp == AMULET_OF_YENDOR
-            || o.otyp == SPE_BOOK_OF_THE_DEAD
-            || o.otyp == CANDELABRUM_OF_INVOCATION
-            || o.otyp == BELL_OF_OPENING
-            || (o.otyp == CORPSE && self.monsters[o.corpsenm as usize].is_rider())
+        let o = self.objects.get(obj);
+        if o.kind == AMULET_OF_YENDOR
+            || o.kind == SPE_BOOK_OF_THE_DEAD
+            || o.kind == CANDELABRUM_OF_INVOCATION
+            || o.kind == BELL_OF_OPENING
+            || (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider())
         {
             return true;
         }
-        let chance = if o.oartifact != 0 { achance } else { ochance };
+        let chance = if o.artifact != 0 { achance } else { ochance };
         self.rng.rn2(100) < chance
     }
 
@@ -338,27 +338,27 @@ impl Game {
         if self.obj_resists(otmp, 0, 0) {
             return false;
         }
-        let o = self.objs.get(otmp);
-        if o.lamplit && o.otyp != POT_OIL {
+        let o = self.objects.get(otmp);
+        if o.lit && o.kind != POT_OIL {
             self.end_burn(otmp, true);
         }
         self.obj_extract_self(otmp);
-        let o = self.objs.get(otmp);
-        let under_ice = self.is_ice(o.ox, o.oy);
-        if (o.otyp == ROCK && !under_ice) || o.otyp == BOULDER {
+        let o = self.objects.get(otmp);
+        let under_ice = self.is_ice(o.x, o.y);
+        if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
             // Merges into the burying material.
             self.obfree_tree(otmp);
             return true;
         }
-        let o = self.objs.get(otmp);
+        let o = self.objects.get(otmp);
         // Corpses already rot.
-        if o.otyp != CORPSE {
+        if o.kind != CORPSE {
             // C is_organic()
             const WOOD: u8 = 8;
             let rots = if under_ice {
-                o.oclass == POTION_CLASS
+                o.class == POTION_CLASS
             } else {
-                self.objects.classes[o.otyp as usize].material <= WOOD
+                self.object_types.classes[o.kind as usize].material <= WOOD
             };
             if rots && !self.obj_resists(otmp, 5, 95) {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
@@ -405,11 +405,11 @@ impl Game {
     pub fn unearth_objs(&mut self, x: i16, y: i16) {
         let mut next = self.level.buriedobjlist;
         while let Some(otmp) = next {
-            let o = self.objs.get(otmp);
-            next = o.nobj;
-            if (o.ox, o.oy) == (x, y) {
+            let o = self.objects.get(otmp);
+            next = o.next;
+            if (o.x, o.y) == (x, y) {
                 self.obj_extract_self(otmp);
-                if self.objs.get(otmp).timed != 0 {
+                if self.objects.get(otmp).timer_count != 0 {
                     self.stop_timer(
                         crate::timer::ROT_ORGANIC,
                         crate::timer::TimerArg::Object(otmp),
@@ -551,8 +551,8 @@ impl Game {
         // of sight, which the port has no vision for; with no launch
         // point given it fails at once.
         let bcc = Coord {
-            x: position.x + self.launchplace.x,
-            y: position.y + self.launchplace.y,
+            x: position.x + self.launch_place.x,
+            y: position.y + self.launch_place.y,
         };
         assert!(
             !(crate::teleport::isok(bcc.x, bcc.y) && bcc != position),
@@ -595,9 +595,9 @@ impl Game {
         }
         if success {
             let boulder = self.mksobj(BOULDER, true, false);
-            self.objs.get_mut(boulder).quan = 1;
+            self.objects.get_mut(boulder).quantity = 1;
             let weight = self.weight(boulder) as u32;
-            self.objs.get_mut(boulder).owt = weight;
+            self.objects.get_mut(boulder).weight = weight;
             self.place_object(boulder, launch.x, launch.y);
             self.stackobj(boulder);
         } else {
@@ -651,7 +651,7 @@ impl Game {
             t if t == ARROW_TRAP as u8 => {
                 let arrow = self.mksobj(ARROW, true, false);
                 // C `opoisoned`, which shares `otrapped`.
-                self.objs.get_mut(arrow).otrapped = false;
+                self.objects.get_mut(arrow).trapped = false;
                 Some(arrow)
             }
             t if t == DART_TRAP as u8 => Some(self.mksobj(DART, true, false)),
@@ -698,9 +698,9 @@ impl Game {
                         WAX_CANDLE
                     };
                     let candle = self.mksobj(candle, true, false);
-                    self.objs.get_mut(candle).quan = 1;
+                    self.objects.get_mut(candle).quantity = 1;
                     let weight = self.weight(candle) as u32;
-                    self.objs.get_mut(candle).owt = weight;
+                    self.objects.get_mut(candle).weight = weight;
                     self.curse(candle);
                     self.place_object(candle, position.x, position.y);
                     if !self.level.cell(position).expect("trap cell").lit {
@@ -718,35 +718,35 @@ impl Game {
             ) as i16;
         }
         let corpse = self.mkcorpstat(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
-        self.objs.get_mut(corpse).age -= 51; // TAINT_AGE + 1
+        self.objects.get_mut(corpse).age -= 51; // TAINT_AGE + 1
     }
 
     /// C: dothrow.c:breaktest()
     pub(crate) fn breaktest(&mut self, object: crate::game::ObjectId) -> bool {
-        let o = self.objs.get(object);
-        let special = o.otyp == AMULET_OF_YENDOR
-            || o.otyp == SPE_BOOK_OF_THE_DEAD
-            || o.otyp == CANDELABRUM_OF_INVOCATION
-            || o.otyp == BELL_OF_OPENING
-            || (o.otyp == CORPSE && self.monsters[o.corpsenm as usize].is_rider());
+        let o = self.objects.get(object);
+        let special = o.kind == AMULET_OF_YENDOR
+            || o.kind == SPE_BOOK_OF_THE_DEAD
+            || o.kind == CANDELABRUM_OF_INVOCATION
+            || o.kind == BELL_OF_OPENING
+            || (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider());
         if special {
             return false;
         }
         let glass_armor =
-            o.oclass == ARMOR_CLASS && self.objects.classes[o.otyp as usize].material == 19;
+            o.class == ARMOR_CLASS && self.object_types.classes[o.kind as usize].material == 19;
         let resistance_chance = if glass_armor { 90 } else { 1 };
         if self.rng.rn2(100) < resistance_chance {
             return false;
         }
-        if self.objects.classes[o.otyp as usize].material == 19
-            && o.oartifact == 0
-            && o.oclass != GEM_CLASS
+        if self.object_types.classes[o.kind as usize].material == 19
+            && o.artifact == 0
+            && o.class != GEM_CLASS
         {
             return true;
         }
-        o.oclass == POTION_CLASS
+        o.class == POTION_CLASS
             || matches!(
-                o.otyp,
+                o.kind,
                 EXPENSIVE_CAMERA
                     | POT_WATER
                     | EGG
@@ -762,11 +762,11 @@ impl Game {
         let mut tries = 10;
         let monster = loop {
             let monster = self.rndmonnum_adj(3, 6);
-            let data = self.monsters[monster as usize];
+            let data = self.monster_types[monster as usize];
             tries -= 1;
             if !(tries > 0
                 && data.is_unicorn()
-                && self.hero.ualign.type_.signum() == data.alignment.signum())
+                && self.hero.alignment.kind.signum() == data.alignment.signum())
             {
                 break monster;
             }
@@ -783,13 +783,13 @@ impl Game {
             // "Should never happen", but does with debug_mongen.
             return;
         };
-        while let Some(object) = self.monsts.get(temporary).minvent {
-            self.objs.get_mut(object).owornmask = 0;
+        while let Some(object) = self.monsters.get(temporary).inventory {
+            self.objects.get_mut(object).worn_mask = 0;
             self.obj_extract_self(object);
             self.add_to_container(statue, object);
         }
         let weight = self.weight(statue) as u32;
-        self.objs.get_mut(statue).owt = weight;
+        self.objects.get_mut(statue).weight = weight;
         self.mongone(temporary);
     }
 }
@@ -811,16 +811,19 @@ impl Game {
                 .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
                 .into_iter()
                 .any(|rmno| {
-                    self.monsts
+                    self.monsters
                         .nmon_chain(self.level.monlist)
                         .into_iter()
                         .any(|id| {
                             // C: shk.c:shop_keeper()
-                            let m = self.monsts.get(id);
-                            m.isshk
-                                && m.mextra.as_ref().and_then(|x| x.eshk.as_ref()).is_some_and(
-                                    |e| e.shoproom as u8 == rmno && e.shd == Coord { x, y },
-                                )
+                            let m = self.monsters.get(id);
+                            m.is_shopkeeper
+                                && m.extensions
+                                    .as_ref()
+                                    .and_then(|x| x.shopkeeper.as_ref())
+                                    .is_some_and(|e| {
+                                        e.shop_room as u8 == rmno && e.door == Coord { x, y }
+                                    })
                         })
                 });
             if !entrance {

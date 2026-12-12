@@ -342,7 +342,7 @@ impl Game {
         }
         // C reports 50 cookies with impossible(); outside level creation it
         // exercises wisdom.
-        if count < 50 && !self.in_mklev {
+        if count < 50 && !self.making_level {
             const A_WIS: usize = 2;
             self.exercise(A_WIS, adjtruth > 0);
         }

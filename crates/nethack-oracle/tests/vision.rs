@@ -62,7 +62,7 @@ unsafe fn reset_c_game(game: &Game) {
         flags.dark_room = game.flags.dark_room.into();
         flags.lit_corridor = game.flags.lit_corridor.into();
         flags.showrace = game.flags.showrace.into();
-        (*(&raw mut g::iflags)).wc_color = game.iflags.wc_color.into();
+        (*(&raw mut g::iflags)).wc_color = game.instance_flags.wc_color.into();
         // The in-process oracle has no strong seed; the Rust side is told
         // the same (no reseeding in mklev()).
         g::has_strong_rngseed = 0;
@@ -121,7 +121,7 @@ fn assert_same_vision(game: &Game, context: &str) {
                     "{context}: lastseentyp at ({x}, {y})"
                 );
                 assert_eq!(
-                    gg.gbuf[y][x].glyphinfo.glyph, game.gbuf.rows[y][x].glyph,
+                    gg.gbuf[y][x].glyphinfo.glyph, game.glyph_buffer.rows[y][x].glyph,
                     "{context}: glyph buffer at ({x}, {y})"
                 );
             }
@@ -244,24 +244,24 @@ fn variants_match(game: &mut Game, context: &str) {
     let u = unsafe { &mut *(&raw mut g::u) };
 
     u.uprops[blinded as usize].intrinsic = 1;
-    game.hero.uprops[blinded].intrinsic = 1;
+    game.hero.properties[blinded].intrinsic = 1;
     unsafe { c::vision_recalc(0) };
     game.vision_recalc(0);
     assert_same_vision(game, &format!("{context}, blind"));
     u.uprops[blinded as usize].intrinsic = 0;
-    game.hero.uprops[blinded].intrinsic = 0;
+    game.hero.properties[blinded].intrinsic = 0;
 
     u.utrap = 1;
     u.utraptype = TT_PIT;
-    game.hero.utrap = 1;
-    game.hero.utraptype = TT_PIT;
+    game.hero.trap_turns = 1;
+    game.hero.trap_type = TT_PIT;
     unsafe { c::vision_recalc(0) };
     game.vision_recalc(0);
     assert_same_vision(game, &format!("{context}, in a pit"));
     u.utrap = 0;
     u.utraptype = 0;
-    game.hero.utrap = 0;
-    game.hero.utraptype = 0;
+    game.hero.trap_turns = 0;
+    game.hero.trap_type = 0;
 
     let save_xray = u.xray_range;
     u.xray_range = 3;
@@ -401,7 +401,7 @@ fn set_intrinsic(game: &mut Game, prop: u8, on: bool) {
     // SAFETY: the oracle owns the C globals.
     let u = unsafe { &mut *(&raw mut g::u) };
     u.uprops[prop as usize].intrinsic = i64::from(on) as _;
-    game.hero.uprops[prop].intrinsic = i64::from(on);
+    game.hero.properties[prop].intrinsic = i64::from(on);
 }
 
 /// A full redraw (docrt()) of a new game's first level matches C, with
@@ -451,7 +451,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };
-        game.context.warnlevel = 1;
+        game.action_context.warnlevel = 1;
 
         let start = game.hero.position;
         let mut spots = vec![start];
@@ -496,7 +496,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
             // Under water: only the water next to the hero shows.
             // SAFETY: as above.
             unsafe { (*(&raw mut g::u)).set_uinwater(1) };
-            game.hero.uinwater = true;
+            game.hero.underwater = true;
             unsafe {
                 c::vision_recalc(0);
                 c::docrt();
@@ -505,7 +505,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
             game.docrt();
             assert_same_vision(&game, &format!("{context}, hero at {spot:?}, under water"));
             unsafe { (*(&raw mut g::u)).set_uinwater(0) };
-            game.hero.uinwater = false;
+            game.hero.underwater = false;
             unsafe {
                 c::vision_recalc(0);
                 c::docrt();

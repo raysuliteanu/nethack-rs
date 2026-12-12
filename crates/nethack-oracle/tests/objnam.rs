@@ -210,7 +210,7 @@ fn readobjnam_matches_c() {
                     assert!(!c_obj.is_null(), "{context}: C made nothing");
                     // SAFETY: C made this object.
                     let c_tree = c_obj_tree(unsafe { &*c_obj });
-                    assert_eq!(c_tree, rust.objs.tree(otmp), "{context}");
+                    assert_eq!(c_tree, rust.objects.tree(otmp), "{context}");
                 }
                 _ => assert!(c_obj.is_null(), "{context}: Rust made nothing"),
             }
@@ -253,7 +253,7 @@ fn object_names_match_c() {
         oracle.seed(seed, seed);
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
         for otyp in first..last {
-            if rust.objects.classes[otyp as usize].name.is_none() {
+            if rust.object_types.classes[otyp as usize].name.is_none() {
                 continue;
             }
             let context = format!("{role} otyp {otyp}");
@@ -274,13 +274,19 @@ fn object_names_match_c() {
                         co.set_rknown(1);
                         co.set_cknown(1);
                         co.set_lknown(1);
-                        let o = rust.objs.get_mut(r_obj);
-                        (o.known, o.dknown, o.bknown, o.rknown, o.cknown, o.lknown) =
-                            (true, true, true, true, true, true);
+                        let o = rust.objects.get_mut(r_obj);
+                        (
+                            o.known,
+                            o.description_known,
+                            o.buc_known,
+                            o.erodeproof_known,
+                            o.contents_known,
+                            o.lock_known,
+                        ) = (true, true, true, true, true, true);
                     }
                     "stacked" => {
                         co.quan = 3;
-                        rust.objs.get_mut(r_obj).quan = 3;
+                        rust.objects.get_mut(r_obj).quantity = 3;
                     }
                     _ => {}
                 }
@@ -330,7 +336,7 @@ fn object_names_match_c() {
                 assert_eq!(c_names, r_names, "{ctx}");
                 // SAFETY: as above.
                 let c_tree = c_obj_tree(unsafe { &*c_obj });
-                assert_eq!(c_tree, rust.objs.tree(r_obj), "{ctx}: the object");
+                assert_eq!(c_tree, rust.objects.tree(r_obj), "{ctx}: the object");
                 named += 1;
             }
         }

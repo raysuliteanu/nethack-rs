@@ -28,7 +28,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game
         dungeon: 0,
         level: 1,
     };
-    game.in_mklev = true;
+    game.making_level = true;
     // C's u_init_misc() sets the turn to 1 right after init_artifacts().
     game.moves = 1;
     let mut rng = GameRng::new(level_seed, level_seed);
@@ -59,23 +59,19 @@ fn assert_same_state(game: &mut Game, context: &str) {
     // SAFETY: the oracle owns the C globals.
     let c_mons = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) };
     let rust_mons: Vec<_> = game
-        .monsts
+        .monsters
         .nmon_chain(game.level.monlist)
         .into_iter()
-        .map(|id| game.monsts.get(id).clone())
+        .map(|id| game.monsters.get(id).clone())
         .collect();
     assert_eq!(c_mons.len(), rust_mons.len(), "{context}: monsters");
     for (c_mon, rust_mon) in c_mons.iter().zip(&rust_mons) {
-        assert_eq!(
-            c_mon, rust_mon,
-            "{context}: monster {} (C left)",
-            c_mon.m_id
-        );
+        assert_eq!(c_mon, rust_mon, "{context}: monster {} (C left)", c_mon.id);
     }
     // SAFETY: as above; each monster's inventory is a live list.
     let mut c_lists = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) }
         .into_iter()
-        .map(|m| m.m_id)
+        .map(|m| m.id)
         .collect::<Vec<_>>()
         .into_iter();
     let mut cmon = unsafe { (*(&raw const g::svl)).level.monlist };
@@ -83,12 +79,15 @@ fn assert_same_state(game: &mut Game, context: &str) {
         // SAFETY: as above.
         let (m_id, minvent, next) = unsafe { ((*cmon).m_id, (*cmon).minvent, (*cmon).nmon) };
         assert_eq!(c_lists.next(), Some(m_id));
-        let rust_minvent = game.monsts.get(nethack_rs::game::MonsterId(m_id)).minvent;
+        let rust_minvent = game
+            .monsters
+            .get(nethack_rs::game::MonsterId(m_id))
+            .inventory;
         // SAFETY: as above.
         let c_inv = unsafe { c_nobj_chain(minvent) };
         assert_eq!(
             c_inv,
-            game.objs.nobj_trees(rust_minvent),
+            game.objects.nobj_trees(rust_minvent),
             "{context}: inventory of {m_id}"
         );
         cmon = next;
@@ -108,36 +107,36 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.objects.disco[..],
+            game.object_types.disco[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);
         for (i, o) in objects.iter().enumerate() {
             assert_eq!(
                 o.oc_encountered() != 0,
-                game.objects.encountered[i],
+                game.object_types.encountered[i],
                 "{context}: encountered {i}"
             );
         }
     }
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
-    assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
+    assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
     assert_eq!(c_lights(), game.lights, "{context}: light sources");
     assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
     // SAFETY: as above.
     unsafe {
         let svc = &(*(&raw const g::svc)).context;
-        assert_eq!(svc.ident, game.context.ident, "{context}: ident");
+        assert_eq!(svc.ident, game.action_context.ident, "{context}: ident");
         assert_eq!(
-            svc.no_of_wizards, game.context.no_of_wizards,
+            svc.no_of_wizards, game.action_context.no_of_wizards,
             "{context}: wizards"
         );
         let svm = &*(&raw const g::svm);
-        for (i, v) in game.mvitals.iter().enumerate() {
+        for (i, v) in game.monster_vitals.iter().enumerate() {
             assert_eq!(
                 (svm.mvitals[i].born, svm.mvitals[i].mvflags),
-                (v.born, v.mvflags),
+                (v.born, v.flags),
                 "{context}: mvitals[{i}]"
             );
         }
@@ -176,12 +175,10 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
             assert_same_state(&mut game, &context);
         }
         saddled += game
-            .monsts
+            .monsters
             .nmon_chain(game.level.monlist)
             .into_iter()
-            .filter(|&m| {
-                game.monsts.get(m).misc_worn_check & nethack_rs::tables::ids::W_SADDLE != 0
-            })
+            .filter(|&m| game.monsters.get(m).worn_mask & nethack_rs::tables::ids::W_SADDLE != 0)
             .count();
     }
     saddled

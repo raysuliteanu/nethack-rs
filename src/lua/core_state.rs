@@ -61,9 +61,9 @@ impl Game {
                 Err(_) => None,
             }
         };
-        self.luacore = state.map(LuaCore);
-        if self.luacore.is_some() {
-            self.nhcore_call_available = [true; NUM_NHCORE_CALLS];
+        self.lua_core = state.map(LuaCore);
+        if self.lua_core.is_some() {
+            self.core_callbacks_available = [true; NUM_NHCORE_CALLS];
         }
         Ok(())
     }
@@ -71,7 +71,7 @@ impl Game {
     /// Closes the core Lua state.
     /// C: nhlua.c:l_nhcore_done()
     pub fn l_nhcore_done(&mut self) {
-        self.luacore = None;
+        self.lua_core = None;
     }
 
     /// Calls `nhcore[name]` for core callback `callidx`; one that is not a
@@ -81,10 +81,10 @@ impl Game {
     /// state's stack.
     /// C: nhlua.c:l_nhcore_call()
     pub fn l_nhcore_call(&mut self, callidx: usize) {
-        if callidx >= NUM_NHCORE_CALLS || !self.nhcore_call_available[callidx] {
+        if callidx >= NUM_NHCORE_CALLS || !self.core_callbacks_available[callidx] {
             return;
         }
-        let Some(core) = &self.luacore else {
+        let Some(core) = &self.lua_core else {
             return;
         };
         let state = core.0.pointer;
@@ -99,14 +99,14 @@ impl Game {
             ffi::lua_getglobal(state, c"nhcore".as_ptr());
             if ffi::lua_type(state, -1) != LUA_TTABLE {
                 (*cell).set(std::ptr::null_mut());
-                (*game).luacore = None;
+                (*game).lua_core = None;
                 return;
             }
             ffi::lua_getfield(state, -1, NHCORE_CALL_NAMES[callidx].as_ptr());
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
                 pcall_or_panic(state, 0, 1, "l_nhcore_call");
             } else {
-                (*game).nhcore_call_available[callidx] = false;
+                (*game).core_callbacks_available[callidx] = false;
             }
             (*cell).set(std::ptr::null_mut());
         }
@@ -115,10 +115,10 @@ impl Game {
     /// Runs the core's `nh_callback_run(name)` for event `cb`, if any
     /// callbacks are registered for it.
     pub(crate) fn nhcb_run(&mut self, cb: usize, caller: &str) {
-        if self.nhcb_counts[cb] == 0 {
+        if self.core_callback_counts[cb] == 0 {
             return;
         }
-        let Some(core) = &self.luacore else {
+        let Some(core) = &self.lua_core else {
             return;
         };
         let state = core.0.pointer;
@@ -170,7 +170,7 @@ unsafe fn luacore_of(state: *mut ffi::lua_State) -> *mut ffi::lua_State {
     // SAFETY: as the caller promises.
     unsafe {
         let game = upvalue_game(state);
-        match &(*game).luacore {
+        match &(*game).lua_core {
             Some(core) => core.0.pointer,
             None => panic!("nh luacore not inited"),
         }
@@ -299,10 +299,13 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
         };
         let game = upvalue_game(state);
         if rm {
-            (*game).nhcb_counts[i] -= 1;
-            assert!((*game).nhcb_counts[i] >= 0, "nh.callback counts are wrong");
+            (*game).core_callback_counts[i] -= 1;
+            assert!(
+                (*game).core_callback_counts[i] >= 0,
+                "nh.callback counts are wrong"
+            );
         } else {
-            (*game).nhcb_counts[i] += 1;
+            (*game).core_callback_counts[i] += 1;
         }
         let setter = if rm {
             c"nh_callback_rm"

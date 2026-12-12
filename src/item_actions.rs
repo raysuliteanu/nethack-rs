@@ -31,13 +31,17 @@ impl Game {
             .iter()
             .position(|e| e.name == name)
             .unwrap_or_else(|| panic!("no command {name}"));
-        self.ml.canned_queue.push_back(QueuedCommand::Command(ec));
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::Command(ec));
     }
 
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
     pub fn cmdq_add_key(&mut self, key: u8) {
-        self.ml.canned_queue.push_back(QueuedCommand::Key(key));
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::Key(key));
     }
 
     /// The menu's words for naming `obj` and its type.
@@ -46,7 +50,7 @@ impl Game {
         let unique = self.the_unique_obj(obj);
         let mut onamebuf = None;
         if name_ok(self, Some(obj)) == ObjectSuitability::Suggest {
-            let verb = if self.objs.get(obj).oname().is_none() {
+            let verb = if self.objects.get(obj).oname().is_none() {
                 "Name"
             } else {
                 "Rename or un-name"
@@ -68,7 +72,7 @@ impl Game {
             } else if !self.is_plural(obj) {
                 callname = plural(&callname);
             }
-            let verb = if self.objects.uname[self.objs.get(obj).otyp as usize].is_none() {
+            let verb = if self.object_types.uname[self.objects.get(obj).kind as usize].is_none() {
                 "Call"
             } else {
                 "Re-call or un-call"
@@ -81,9 +85,9 @@ impl Game {
     /// The menu's words for reading `obj`.
     /// C: iactions.c:item_reading_classification()
     fn item_reading_classification(&mut self, obj: ObjectId) -> Option<String> {
-        let o = self.objs.get(obj);
-        let (otyp, oclass, dknown) = (o.otyp, o.oclass, o.dknown);
-        let known = self.objects.classes[otyp as usize].name_known;
+        let o = self.objects.get(obj);
+        let (otyp, oclass, dknown) = (o.kind, o.class, o.description_known);
+        let known = self.object_types.classes[otyp as usize].name_known;
         Some(match otyp {
             FORTUNE_COOKIE => "Read the message inside this cookie".to_owned(),
             T_SHIRT => "Read the slogan on the shirt".to_owned(),
@@ -122,9 +126,9 @@ impl Game {
 
     /// The menu's words for applying `obj`, with the command that does.
     fn item_apply_text(&mut self, obj: ObjectId) -> Option<(&'static str, String)> {
-        let o = self.objs.get(obj);
-        let (otyp, oclass, lit, quan) = (o.otyp, o.oclass, o.lamplit, o.quan);
-        let known = self.objects.classes[otyp as usize].name_known;
+        let o = self.objects.get(obj);
+        let (otyp, oclass, lit, quan) = (o.kind, o.class, o.lit, o.quantity);
+        let known = self.object_types.classes[otyp as usize].name_known;
         let light = if lit { "Extinguish" } else { "Light" };
         let text = match otyp {
             _ if oclass == COIN_CLASS => "Flip a coin",
@@ -154,7 +158,7 @@ impl Game {
                 };
                 let room = self
                     .carrying(CANDELABRUM_OF_INVOCATION)
-                    .is_some_and(|c| self.objs.get(c).spe < 7);
+                    .is_some_and(|c| self.objects.get(c).special < 7);
                 return Some((
                     "apply",
                     if room {
@@ -197,16 +201,17 @@ impl Game {
     /// Whether `a` is ammunition for launcher `l`.
     /// C macro: obj.h:ammo_and_launcher()
     pub fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
-        let skill = |o: ObjectId| self.objects.classes[self.objs.get(o).otyp as usize].subtyp;
+        let skill =
+            |o: ObjectId| self.object_types.classes[self.objects.get(o).kind as usize].subtyp;
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 
     /// Whether the hero could eat `obj`.
     /// C: eat.c:is_edible()
     pub fn is_edible(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         assert!(!self.upolyd(), "a form's diet is Phase 9.3");
-        !self.objects.classes[o.otyp as usize].unique && o.oclass == FOOD_CLASS
+        !self.object_types.classes[o.kind as usize].unique && o.class == FOOD_CLASS
     }
 
     /// Shows what the hero can do with carried `obj`, and queues what
@@ -218,17 +223,17 @@ impl Game {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Keys> = Vec::new();
-        let o = self.objs.get(obj).clone();
-        let (otyp, oclass) = (o.otyp, o.oclass);
-        let il = o.invlet as u8;
-        let ocl = self.objects.classes[otyp as usize];
-        let one = o.quan <= 1;
-        let uwep = self.uworn.uwep;
+        let o = self.objects.get(obj).clone();
+        let (otyp, oclass) = (o.kind, o.class);
+        let il = o.inventory_letter as u8;
+        let ocl = self.object_types.classes[otyp as usize];
+        let one = o.quantity <= 1;
+        let uwep = self.worn.uwep;
         let is_uwep = Some(obj) == uwep;
-        let is_swap = Some(obj) == self.uworn.uswapwep;
-        let is_quiver = Some(obj) == self.uworn.uquiver;
+        let is_swap = Some(obj) == self.worn.uswapwep;
+        let is_quiver = Some(obj) == self.worn.uquiver;
         let weptool = self.is_weptool(obj);
-        let already_worn = o.owornmask & (W_ARMOR | W_ACCESSORY) != 0;
+        let already_worn = o.worn_mask & (W_ARMOR | W_ACCESSORY) != 0;
         let stack = if one { "item" } else { "stack" };
         let mut add = |g: &mut Game, cmds: &[&'static str], keys: &[u8], ch: u8, text: &str| {
             g.add_menu(
@@ -287,7 +292,7 @@ impl Game {
         }
         if otyp == TIN {
             let which = if one { "this tin" } else { "one of these tins" };
-            let with = if uwep.is_some_and(|w| self.objs.get(w).otyp == TIN_OPENER) {
+            let with = if uwep.is_some_and(|w| self.objects.get(w).kind == TIN_OPENER) {
                 " with your tin opener"
             } else {
                 ""
@@ -368,21 +373,19 @@ impl Game {
         assert!(!o.unpaid, "unpaid objects are Phase 8.6");
         if !already_worn {
             let text = if oclass == AMULET_CLASS {
-                Some(if self.uworn.uamul.is_none() {
+                Some(if self.worn.uamul.is_none() {
                     "Put this amulet on"
                 } else {
                     "[already wearing an amulet]"
                 })
             } else if oclass == RING_CLASS || otyp == MEAT_RING {
-                Some(
-                    if self.uworn.uleft.is_none() || self.uworn.uright.is_none() {
-                        "Put this ring on"
-                    } else {
-                        "[both ring fingers in use]"
-                    },
-                )
+                Some(if self.worn.uleft.is_none() || self.worn.uright.is_none() {
+                    "Put this ring on"
+                } else {
+                    "[both ring fingers in use]"
+                })
             } else if matches!(otyp, BLINDFOLD | TOWEL | LENSES) {
-                Some(if self.uworn.ublindf.is_some() {
+                Some(if self.worn.ublindf.is_some() {
                     "[already wearing eyewear]"
                 } else if otyp == LENSES {
                     "Put these lenses on"
@@ -415,10 +418,10 @@ impl Game {
         if let Some(text) = self.item_reading_classification(obj) {
             add(self, &["read"], &[il], b'r', &text);
         }
-        if o.owornmask & W_ACCESSORY != 0 {
-            let what = if o.owornmask & W_AMUL != 0 {
+        if o.worn_mask & W_ACCESSORY != 0 {
+            let what = if o.worn_mask & W_AMUL != 0 {
                 "amulet"
-            } else if o.owornmask & W_RING != 0 {
+            } else if o.worn_mask & W_RING != 0 {
                 "ring"
             } else {
                 "eyewear"
@@ -433,14 +436,14 @@ impl Game {
             add(self, &["rub"], &[il], b'R', "Rub something on this stone");
         }
         if !already_worn {
-            let which = if o.quan == 1 {
+            let which = if o.quantity == 1 {
                 "this item"
             } else if otyp == GOLD_PIECE {
                 "them"
             } else {
                 "one of these"
             };
-            let same = if is_quiver && (otyp != GOLD_PIECE || o.quan == 1) {
+            let same = if is_quiver && (otyp != GOLD_PIECE || o.quantity == 1) {
                 " (same as 'f')"
             } else {
                 ""
@@ -448,30 +451,30 @@ impl Game {
             let text = format!("{shoot_verb} {which}{same}");
             add(self, &["throw"], &[il], b't', &text);
         }
-        if o.owornmask & W_ARMOR != 0 {
+        if o.worn_mask & W_ARMOR != 0 {
             add(self, &["alttakeoff"], &[il], b'T', "Take off this armor");
         }
-        if (Self::is_container(otyp) && (o.cobj.is_some() || !o.cknown))
-            || (otyp == HORN_OF_PLENTY && (o.spe > 0 || !o.known))
+        if (Self::is_container(otyp) && (o.contents.is_some() || !o.contents_known))
+            || (otyp == HORN_OF_PLENTY && (o.special > 0 || !o.known))
         {
             let text = "Tip all the contents out of this container";
             add(self, &["reqmenu", "tip"], &[il], b'T', text);
         }
         if (otyp == FAKE_AMULET_OF_YENDOR && !o.known)
-            || o.oartifact != 0
+            || o.artifact != 0
             || ocl.unique
             || otyp == CRYSTAL_BALL
         {
             let text = "Try to invoke a unique power of this object";
             add(self, &["invoke"], &[il], b'V', text);
         }
-        let form = &self.monsters[self.hero.umonnum as usize];
+        let form = &self.monster_types[self.hero.current_species as usize];
         let (cantwield, twoweap) = (form.cantwield(), form.could_twoweap());
         if is_uwep || cantwield {
             // Already wielded, or never.
         } else if oclass == WEAPON_CLASS
             || weptool
-            || (otyp == TOWEL && o.spe > 0)
+            || (otyp == TOWEL && o.special > 0)
             || otyp == HEAVY_IRON_BALL
         {
             let text = format!("Wield this {stack} as your weapon");
@@ -484,7 +487,7 @@ impl Game {
             add(self, &["wield"], &[il], b'w', &text);
         }
         if !already_worn && oclass == ARMOR_CLASS {
-            let w = &self.uworn;
+            let w = &self.worn;
             // C: armcat_to_wornmask(), wearmask_to_obj()
             let worn = match ocl.subtyp {
                 ARM_SHIELD => w.uarms,
@@ -501,7 +504,7 @@ impl Game {
             };
             add(self, &["wear"], &[il], b'W', &text);
         }
-        let swap = if is_uwep && self.uworn.uswapwep.is_some() {
+        let swap = if is_uwep && self.worn.uswapwep.is_some() {
             Some("Swap this with your alternate weapon")
         } else if is_uwep {
             Some("Ready this as an alternate weapon")
@@ -516,7 +519,7 @@ impl Game {
         // C MAYBETWOWEAPON()
         let maybe = |g: &Game, w: Option<ObjectId>| {
             w.is_some_and(|w| {
-                (if g.objs.get(w).oclass == WEAPON_CLASS {
+                (if g.objects.get(w).class == WEAPON_CLASS {
                     !(g.is_launcher(w) || g.is_ammo(w) || g.is_missile(w))
                 } else {
                     g.is_weptool(w)
@@ -524,13 +527,13 @@ impl Game {
             })
         };
         if (is_uwep || is_swap)
-            && (self.hero.twoweap
+            && (self.hero.two_weapon
                 || (twoweap
-                    && self.uworn.uarms.is_none()
+                    && self.worn.uarms.is_none()
                     && maybe(self, uwep)
-                    && maybe(self, self.uworn.uswapwep)))
+                    && maybe(self, self.worn.uswapwep)))
         {
-            let onoff = if self.hero.twoweap { "off" } else { "on" };
+            let onoff = if self.hero.two_weapon { "off" } else { "on" };
             let text = format!("Toggle two-weapon combat {onoff}");
             add(self, &["twoweapon"], &[], b'X', &text);
         }

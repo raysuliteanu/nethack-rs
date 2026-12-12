@@ -30,7 +30,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions) -> Game {
         dungeon: 0,
         level: 1,
     };
-    game.in_mklev = true;
+    game.making_level = true;
     oracle.load_hero(&game.hero);
     // SAFETY: the oracle owns the C globals.
     unsafe { (*(&raw mut g::gi)).in_mklev = 1 };
@@ -50,16 +50,16 @@ fn assert_same_creation(
     let c_tree: Vec<Object> = c_obj_tree(unsafe { &*c_obj });
     assert_eq!(
         c_tree,
-        game.objs.tree(rust_obj),
+        game.objects.tree(rust_obj),
         "{context}: object (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
-    assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
+    assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
     assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(ident, game.context.ident, "{context}: ident");
+    assert_eq!(ident, game.action_context.ident, "{context}: ident");
 }
 
 /// Makes every object type in turn, on both sides of one game per seed.
@@ -114,7 +114,8 @@ fn mkobj_matches_c_for_every_class() {
             // SPBOOK_no_NOVEL.
             let classes = std::iter::once(0)
                 .chain(
-                    (2..MAXOCLASSES).filter(|&c| game.objects.oclass_prob_totals[c as usize] > 0),
+                    (2..MAXOCLASSES)
+                        .filter(|&c| game.object_types.oclass_prob_totals[c as usize] > 0),
                 )
                 .chain(std::iter::once(
                     nethack_rs::object_creation::SPBOOK_NO_NOVEL,
@@ -157,14 +158,14 @@ fn mkobj_matches_c_on_many_levels() {
         }
         for (step, level) in levels.into_iter().enumerate() {
             game.hero.level = level;
-            game.in_mklev = step % 2 == 0;
+            game.making_level = step % 2 == 0;
             // Distinct turns in every game: C's align_shift() caches the
             // special-level lookup by turn in statics that outlive a game.
             game.moves = 1 + seed as i64 * 100_000 + step as i64 * 37;
             oracle.load_hero(&game.hero);
             // SAFETY: the oracle owns the C globals.
             unsafe {
-                (*(&raw mut g::gi)).in_mklev = game.in_mklev.into();
+                (*(&raw mut g::gi)).in_mklev = game.making_level.into();
                 (*(&raw mut g::svm)).moves = game.moves;
             }
             for round in 0..40 {
@@ -213,8 +214,8 @@ fn splitobj_matches_c() {
             });
             game.rng.start_trace();
             let obj = game.mksobj_at(otyp, x, y, true, false);
-            game.objs.get_mut(obj).quan = 20;
-            game.objs.get_mut(obj).owt = game.weight(obj) as u32;
+            game.objects.get_mut(obj).quantity = 20;
+            game.objects.get_mut(obj).weight = game.weight(obj) as u32;
             assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
             stacks.push((c_obj, obj));
         }
@@ -231,20 +232,20 @@ fn splitobj_matches_c() {
                 assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
                 assert_eq!(
                     c_floor(),
-                    game.objs.nobj_trees(game.level.objlist),
+                    game.objects.nobj_trees(game.level.objlist),
                     "{context}: fobj"
                 );
                 let (c_timers, c_timer_id) = c_timers();
                 assert_eq!(c_timers, game.timers, "{context}: timers");
-                assert_eq!(c_timer_id, game.timer_id, "{context}");
+                assert_eq!(c_timer_id, game.next_timer_id, "{context}");
                 // SAFETY: as above.
                 let ctx = unsafe { &(*(&raw const g::svc)).context };
-                assert_eq!(ctx.ident, game.context.ident, "{context}: ident");
+                assert_eq!(ctx.ident, game.action_context.ident, "{context}: ident");
                 assert_eq!(
                     (ctx.objsplit.parent_oid, ctx.objsplit.child_oid),
                     (
-                        game.context.objsplit.parent_oid,
-                        game.context.objsplit.child_oid
+                        game.action_context.objsplit.parent_oid,
+                        game.action_context.objsplit.child_oid
                     ),
                     "{context}: objsplit"
                 );
@@ -283,5 +284,9 @@ fn mkcorpstat_matches_c_for_every_monster() {
             assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
         }
     }
-    assert_eq!(c_floor(), game.objs.nobj_trees(game.level.objlist), "fobj");
+    assert_eq!(
+        c_floor(),
+        game.objects.nobj_trees(game.level.objlist),
+        "fobj"
+    );
 }

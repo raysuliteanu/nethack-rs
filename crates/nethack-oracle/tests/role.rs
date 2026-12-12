@@ -109,8 +109,8 @@ fn rust_game(seed: u64, choices: Choices, rfilter: &RoleFilter, plname: &str) ->
     game.flags.initalign = choices.align;
     game.flags.female = choices.female;
     game.flags.pantheon = -1;
-    game.plname = plname.to_owned();
-    game.rfilter = *rfilter;
+    game.player_name = plname.to_owned();
+    game.role_filter = *rfilter;
     game.rng.start_trace();
     game
 }
@@ -186,14 +186,14 @@ fn role_init_matches_c() {
                     &*(&raw const g::svq),
                 )
             };
-            assert_eq!(c_text(&svp.plname), game.plname, "{context}: plname");
+            assert_eq!(c_text(&svp.plname), game.player_name, "{context}: plname");
             assert_eq!(
                 c_text(&svp.pl_character),
-                game.pl_character,
+                game.role_name,
                 "{context}: pl_character"
             );
-            assert_eq!(c_role(&gu.urole), game.urole, "{context}: urole");
-            assert_eq!(c_race(&gu.urace), game.urace, "{context}: urace");
+            assert_eq!(c_role(&gu.urole), game.role, "{context}: urole");
+            assert_eq!(c_race(&gu.urace), game.race, "{context}: urace");
             let status = &svq.quest_status;
             assert_eq!(
                 (status.ldrgend(), status.nemgend(), status.godgend()),
@@ -204,8 +204,11 @@ fn role_init_matches_c() {
                 ),
                 "{context}: leader, nemesis and god genders"
             );
-            assert!(c_monsters() == game.monsters, "{context}: mons[]");
-            assert!(c_objects() == game.objects.classes, "{context}: objects[]");
+            assert!(c_monsters() == game.monster_types, "{context}: mons[]");
+            assert!(
+                c_objects() == game.object_types.classes,
+                "{context}: objects[]"
+            );
         }
     }
 }

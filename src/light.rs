@@ -125,14 +125,14 @@ impl Game {
             return;
         };
         let mut new = self.lights[i];
-        if Self::is_candle(self.objs.get(src).otyp) {
+        if Self::is_candle(self.objects.get(src).kind) {
             self.lights[i].range = self.candle_light_range(src);
             new.range = self.candle_light_range(dest);
             self.vision.full_recalc = true;
         }
         new.id = LightId::Object(dest);
         self.lights.insert(0, new);
-        self.objs.get_mut(dest).lamplit = true;
+        self.objects.get_mut(dest).lit = true;
     }
 
     /// Puts out lit stack `src`, which merged into `dest` (or is the

@@ -18,10 +18,10 @@ pub fn name_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
         return ObjectSuitability::Exclude;
     };
-    let o = game.objs.get(obj);
-    if o.oclass == COIN_CLASS {
+    let o = game.objects.get(obj);
+    if o.class == COIN_CLASS {
         ObjectSuitability::Exclude
-    } else if !o.dknown || o.oartifact != 0 || o.otyp == SPE_NOVEL {
+    } else if !o.description_known || o.artifact != 0 || o.kind == SPE_NOVEL {
         ObjectSuitability::Downplay
     } else {
         ObjectSuitability::Suggest
@@ -34,11 +34,13 @@ pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     let Some(obj) = obj else {
         return ObjectSuitability::Exclude;
     };
-    let o = game.objs.get(obj);
-    let named = game.objects.uname[o.otyp as usize].is_some();
-    if !game.objtyp_is_callable(o.otyp) {
+    let o = game.objects.get(obj);
+    let named = game.object_types.uname[o.kind as usize].is_some();
+    if !game.objtyp_is_callable(o.kind) {
         ObjectSuitability::Exclude
-    } else if !o.dknown || (game.objects.classes[o.otyp as usize].name_known && !named) {
+    } else if !o.description_known
+        || (game.object_types.classes[o.kind as usize].name_known && !named)
+    {
         ObjectSuitability::Downplay
     } else {
         ObjectSuitability::Suggest
@@ -49,13 +51,13 @@ impl Game {
     /// Whether the hero can name object type `otyp`.
     /// C: do_name.c:objtyp_is_callable()
     pub fn objtyp_is_callable(&self, otyp: i16) -> bool {
-        if self.objects.uname[otyp as usize].is_some() {
+        if self.object_types.uname[otyp as usize].is_some() {
             return true;
         }
         // The Amulet and its copies would give themselves away.
         !matches!(otyp, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
             && matches!(
-                self.objects.classes[otyp as usize].class,
+                self.object_types.classes[otyp as usize].class,
                 AMULET_CLASS
                     | SCROLL_CLASS
                     | POTION_CLASS
@@ -67,7 +69,7 @@ impl Game {
                     | TOOL_CLASS
                     | VENOM_CLASS
             )
-            && self.objects.description(otyp as usize).is_some()
+            && self.object_types.description(otyp as usize).is_some()
     }
 
     /// A name from the player for `prompt`, without extra spaces, or
@@ -100,13 +102,13 @@ impl Game {
             let line = format!(
                 "This {} creature is called {} and cannot be renamed.",
                 self.beautiful(),
-                self.plname
+                self.player_name
             );
             self.pline(&line);
             return;
         }
         assert!(
-            self.m_at(cc.x, cc.y).is_none() && !self.hero.uswallow,
+            self.m_at(cc.x, cc.y).is_none() && !self.hero.swallowed,
             "naming monsters is Phase 8"
         );
         self.pline("I see no monster there.");
@@ -135,7 +137,7 @@ impl Game {
     /// Names carried `obj`.
     /// C: do_name.c:do_oname()
     fn do_oname(&mut self, obj: ObjectId) {
-        if self.objs.get(obj).otyp == SPE_NOVEL {
+        if self.objects.get(obj).kind == SPE_NOVEL {
             let name = self.ysimple_name2(obj);
             self.pline(&format!("{name} already has a published name."));
             return;
@@ -148,13 +150,13 @@ impl Game {
         let Some(mut buf) = self.name_from_player(&format!("{start}{name}?")) else {
             return;
         };
-        let o = self.objs.get(obj);
-        if o.oartifact != 0 {
+        let o = self.objects.get(obj);
+        if o.artifact != 0 {
             let name = o.oname().unwrap_or("The artifact").to_owned();
             self.pline(&format!("{name} resists the attempt."));
             return;
         }
-        let otyp = o.otyp;
+        let otyp = o.kind;
         if let Some((aname, objtyp)) =
             crate::artifact::artifact_name(&self.artifacts.list, buf.as_bytes(), true)
         {
@@ -177,7 +179,7 @@ impl Game {
                 let win = self.windows.message;
                 self.window.display_window(win, false);
                 self.you(&format!("engrave: \"{buf}\"."));
-                self.hero.uconduct.literate += 1;
+                self.hero.conduct.literate += 1;
             } else if otyp == objtyp {
                 buf = aname.to_owned();
             }
@@ -191,7 +193,7 @@ impl Game {
         let ch = match self.cmdq_pop() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
-                self.ml.canned_queue.clear();
+                self.loop_state.canned_queue.clear();
                 0
             }
             None => self.docallcmd_menu(),
@@ -207,7 +209,7 @@ impl Game {
                 if let Some(Chosen::Object(obj)) = self.getobj("call", call_ok, false, false) {
                     // As if examining it.
                     self.xname(obj);
-                    if self.objs.get(obj).dknown {
+                    if self.objects.get(obj).description_known {
                         self.docall(obj);
                     } else {
                         self.you("would never recognize another one.");
@@ -224,7 +226,7 @@ impl Game {
 
     /// Asks what the `C` command is to name, as a key in "miofda".
     fn docallcmd_menu(&mut self) -> u8 {
-        let carrying = self.invent.is_some();
+        let carrying = self.inventory.is_some();
         let items = [
             (b'm', b'C', "a monster", true),
             (b'i', b'y', "a particular object in inventory", carrying),
@@ -275,44 +277,44 @@ impl Game {
     /// `obj`'s type, for a prompt to name it.
     /// C: do_name.c:docall_xname()
     fn docall_xname(&mut self, obj: ObjectId) -> String {
-        let mut o = self.objs.get(obj).clone();
+        let mut o = self.objects.get(obj).clone();
         // The copy is not on any list.
-        o.o_id = 0;
-        o.oextra = None;
-        o.quan = 1;
+        o.id = 0;
+        o.extensions = None;
+        o.quantity = 1;
         o.blessed = false;
         o.cursed = false;
-        if o.oclass == WEAPON_CLASS {
+        if o.class == WEAPON_CLASS {
             // C `opoisoned`, which shares `otrapped`.
-            o.otrapped = false;
-        } else if o.oclass == POTION_CLASS {
+            o.trapped = false;
+        } else if o.class == POTION_CLASS {
             // C `odiluted`.
-            o.oeroded = 0;
-        } else if o.otyp == TOWEL || o.otyp == STATUE {
-            o.spe = 0;
-        } else if o.otyp == TIN {
+            o.erosion = 0;
+        } else if o.kind == TOWEL || o.kind == STATUE {
+            o.special = 0;
+        } else if o.kind == TIN {
             o.known = false;
-        } else if o.otyp == FIGURINE {
-            o.corpsenm = i32::from(NON_PM);
-        } else if o.otyp == HEAVY_IRON_BALL {
-            o.owt = self.objects.classes[o.otyp as usize].weight;
-        } else if o.oclass == FOOD_CLASS && o.globby {
-            o.owt = 120;
+        } else if o.kind == FIGURINE {
+            o.corpse_species = i32::from(NON_PM);
+        } else if o.kind == HEAVY_IRON_BALL {
+            o.weight = self.object_types.classes[o.kind as usize].weight;
+        } else if o.class == FOOD_CLASS && o.globby {
+            o.weight = 120;
         }
-        let tmp = self.objs.insert(o);
+        let tmp = self.objects.insert(o);
         let name = self.xname(tmp);
-        self.objs.remove(tmp);
+        self.objects.remove(tmp);
         an(&name)
     }
 
     /// Asks for a name for `obj`'s type.
     /// C: do_name.c:docall()
     pub fn docall(&mut self, obj: ObjectId) {
-        if !self.objs.get(obj).dknown {
+        if !self.objects.get(obj).description_known {
             return;
         }
         self.flush_screen(true);
-        let otyp = self.objs.get(obj).otyp;
+        let otyp = self.objects.get(obj).kind;
         // C asks otherwise of a sink's water (Phase 9.1).
         let name = self
             .fit_name(obj, "Call :".len(), Game::docall_xname, Game::simpleonames)
@@ -320,13 +322,13 @@ impl Game {
         let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
             return;
         };
-        let had_name = self.objects.uname[otyp as usize].take().is_some();
+        let had_name = self.object_types.uname[otyp as usize].take().is_some();
         if buf.is_empty() {
             if had_name {
                 self.undiscover_object(otyp);
             }
         } else {
-            self.objects.uname[otyp as usize] = Some(buf);
+            self.object_types.uname[otyp as usize] = Some(buf);
             self.discover_object(otyp, false, true, true);
         }
         if self.carried(obj) || self.carrying(otyp).is_some() {
@@ -338,21 +340,21 @@ impl Game {
     /// at hand.
     /// C: do_name.c:docall()
     pub fn docall_type(&mut self, otyp: i16) {
-        let tmp = self.objs.insert(crate::object::Object {
-            otyp,
-            oclass: self.objects.classes[otyp as usize].class,
-            dknown: true,
+        let tmp = self.objects.insert(crate::object::Object {
+            kind: otyp,
+            class: self.object_types.classes[otyp as usize].class,
+            description_known: true,
             ..Default::default()
         });
         self.docall(tmp);
-        self.objs.remove(tmp);
+        self.objects.remove(tmp);
     }
 
     /// Asks for a name for `obj`'s type if it has none.
     /// C: do.c:trycall()
     pub fn trycall(&mut self, obj: ObjectId) {
-        let otyp = self.objs.get(obj).otyp as usize;
-        if !self.objects.classes[otyp].name_known && self.objects.uname[otyp].is_none() {
+        let otyp = self.objects.get(obj).kind as usize;
+        if !self.object_types.classes[otyp].name_known && self.object_types.uname[otyp].is_none() {
             self.docall(obj);
         }
     }
@@ -382,12 +384,12 @@ impl Game {
             return;
         };
         let buf = self.simpleonames(obj);
-        let plural = self.objs.get(obj).quan > 1;
+        let plural = self.objects.get(obj).quantity > 1;
         if self.hallucination() {
             let female = self.flags.female;
-            let role = match self.urole.name.female {
+            let role = match self.role.name.female {
                 Some(name) if female => name,
-                _ => self.urole.name.male.unwrap_or_default(),
+                _ => self.role.name.male.unwrap_or_default(),
             };
             let lev = self.rng.rn2_on_display_rng(30) + 1;
             let rank = self.rank_of(lev, female);
@@ -411,7 +413,7 @@ impl Game {
         if call_ok(self, Some(obj)) == ObjectSuitability::Exclude {
             let that = upstart_string(that.to_owned());
             self.pline(&format!("{that} {buf} can't be assigned a type name."));
-        } else if !self.objs.get(obj).dknown {
+        } else if !self.objects.get(obj).description_known {
             let it = if plural { "them" } else { "it" };
             self.you(&format!(
                 "don't know {that} {buf} well enough to name {it}."

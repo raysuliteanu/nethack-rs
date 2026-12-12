@@ -913,8 +913,8 @@ impl Game {
         let check_of = strstri(name, b" of ").is_none();
         let (lo, hi) = if oclass != 0 {
             (
-                self.objects.bases[oclass as usize],
-                self.objects.bases[oclass as usize + 1] - 1,
+                self.object_types.bases[oclass as usize],
+                self.object_types.bases[oclass as usize + 1] - 1,
             )
         } else {
             (MAXOCLASSES as i32, NUM_OBJECTS as i32 - 1)
@@ -927,10 +927,10 @@ impl Game {
         let mut validobjs = Vec::new();
         let mut maxprob = 0;
         for i in lo..=hi {
-            let Some(zn) = self.objects.classes[i as usize].name else {
+            let Some(zn) = self.object_types.classes[i as usize].name else {
                 continue;
             };
-            let descr = self.objects.description(i as usize);
+            let descr = self.object_types.description(i as usize);
             let i16_ = i as i16;
             if wishymatch(name, zn.as_bytes(), true)
                 || (i16_ != BELL_OF_OPENING
@@ -940,14 +940,15 @@ impl Game {
                 || descr.is_some_and(partial)
             {
                 validobjs.push(i16_);
-                maxprob += i32::from(self.objects.classes[i as usize].prob) + xtra_prob;
+                maxprob += i32::from(self.object_types.classes[i as usize].prob) + xtra_prob;
             }
         }
         if !validobjs.is_empty() && maxprob != 0 {
             let mut prob = self.rng.rn2(maxprob);
             let mut i = 0;
             while i < validobjs.len() - 1 {
-                prob -= i32::from(self.objects.classes[validobjs[i] as usize].prob) + xtra_prob;
+                prob -=
+                    i32::from(self.object_types.classes[validobjs[i] as usize].prob) + xtra_prob;
                 if prob < 0 {
                     break;
                 }
@@ -1007,7 +1008,7 @@ impl Game {
             mgend: -1,
             wetness: 0,
             gsize: 0,
-            ftype: self.context.current_fruit,
+            ftype: self.action_context.current_fruit,
         };
         let mut next = match text {
             None => Next::Any,
@@ -1045,7 +1046,7 @@ impl Game {
                     other => other,
                 },
                 Next::Wiztrap => {
-                    if self.wizard && d.oclass == 0 {
+                    if self.wizard_mode && d.oclass == 0 {
                         return Err("wizard-mode terrain wishes are not ported yet");
                     }
                     if d.oclass == 0 && d.typ == 0 {
@@ -1149,7 +1150,7 @@ impl Game {
                 d.ispoisoned = true;
             } else if pick(&[b"trapped "]) {
                 // Honored only in wizard mode.
-                d.trapped = i32::from(self.wizard);
+                d.trapped = i32::from(self.wizard_mode);
             } else if pick(&[b"untrapped "]) {
                 d.trapped = 2;
             } else if pick(&[b"locked "]) {
@@ -1280,7 +1281,7 @@ impl Game {
             d.contents = TIN_SPINACH;
         }
         let yendor = self
-            .objects
+            .object_types
             .description(AMULET_OF_YENDOR as usize)
             .expect("the Amulet has a description");
         d.p = d.strstri(d.bp, yendor.as_bytes());
@@ -1348,7 +1349,7 @@ impl Game {
             if d.cnt < 2 && d.strstri(d.bp, b"globs").is_some() {
                 d.cnt = 2;
             }
-            let name = self.monsters[d.mntmp as usize].names[NEUTRAL as usize]
+            let name = self.monster_types[d.mntmp as usize].names[NEUTRAL as usize]
                 .expect("every monster has a neuter name");
             let glob = format!("glob of {name}");
             d.strcpy(GLOBBUF, glob.as_bytes());
@@ -1513,20 +1514,20 @@ impl Game {
             || strcmpi(bp, b"coin") == 0
             || bp.first() == Some(&b'$')
         {
-            if d.cnt > 5000 && !self.wizard {
+            if d.cnt > 5000 && !self.wizard_mode {
                 d.cnt = 5000;
             } else if d.cnt < 1 {
                 d.cnt = 1;
             }
             let otmp = self.mksobj(GOLD_PIECE, false, false);
-            self.objs.get_mut(otmp).quan = i64::from(d.cnt);
-            self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+            self.objects.get_mut(otmp).quantity = i64::from(d.cnt);
+            self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
             return Ok(Next::Return(Wish::Object(otmp)));
         }
         // A single-character class ("/" for wand, &c).
         if bp.len() == 1 {
             let i = crate::lua::obj::def_char_to_objclass(bp[0] as i8);
-            if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.wizard) {
+            if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.wizard_mode) {
                 d.oclass = i;
                 return Ok(Next::Any);
             }
@@ -1598,7 +1599,8 @@ impl Game {
                 }
             }
         }
-        if self.wizard && (starts_with_ci(d.s(d.bp), b"bear") || starts_with_ci(d.s(d.bp), b"land"))
+        if self.wizard_mode
+            && (starts_with_ci(d.s(d.bp), b"bear") || starts_with_ci(d.s(d.bp), b"land"))
         {
             return Err("wizard-mode trap wishes are not ported yet");
         }
@@ -1649,7 +1651,7 @@ impl Game {
                         .rng
                         .rn2(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1))
                         as i16;
-                if self.objects.classes[d.typ as usize].class == GEM_CLASS {
+                if self.object_types.classes[d.typ as usize].class == GEM_CLASS {
                     return Next::Typfnd;
                 }
                 d.typ = 0;
@@ -1673,8 +1675,8 @@ impl Game {
             && let Some(actualn) = d.actualn
         {
             let actual = d.s(actualn);
-            for i in self.objects.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM) {
-                if self.objects.classes[i as usize]
+            for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM) {
+                if self.object_types.classes[i as usize]
                     .name
                     .is_some_and(|zn| strcmpi(actual, zn.as_bytes()) == 0)
                 {
@@ -1766,7 +1768,7 @@ impl Game {
             fp += l;
         }
         let fp = d.s(fp).to_vec();
-        for fruit in &self.ffruit {
+        for fruit in &self.fruits {
             // 1 exact, 2 singular, 3 plural; case matters.
             let ftyp = if fp == fruit.fname {
                 1
@@ -1798,7 +1800,7 @@ impl Game {
         if d.oclass != 0 && d.typ == 0 {
             let oclass = d.oclass;
             if let Some(&(_, ob)) = SPELLINGS.iter().find(|(sp, ob)| {
-                self.objects.classes[*ob as usize].class == oclass
+                self.object_types.classes[*ob as usize].class == oclass
                     && wishymatch(d.s(d.bp), sp, true)
             }) {
                 d.typ = ob;
@@ -1811,22 +1813,22 @@ impl Game {
     /// Makes and adjusts the object `d` names (C's `any` and `typfnd`).
     fn readobjnam_typfnd(&mut self, d: &mut ObjectNameParse) -> Result<Wish, &'static str> {
         if d.typ != 0 {
-            d.oclass = self.objects.classes[d.typ as usize].class;
+            d.oclass = self.object_types.classes[d.typ as usize].class;
         }
-        if d.typ != 0 && !self.wizard {
+        if d.typ != 0 && !self.wizard_mode {
             match d.typ {
                 AMULET_OF_YENDOR => d.typ = FAKE_AMULET_OF_YENDOR,
                 CANDELABRUM_OF_INVOCATION => d.typ = self.rnd_class(TALLOW_CANDLE, WAX_CANDLE),
                 BELL_OF_OPENING => d.typ = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.typ = SPE_BLANK_PAPER,
                 MAGIC_LAMP => d.typ = OIL_LAMP,
-                _ if self.objects.classes[d.typ as usize].nowish => return Ok(Wish::Nothing),
+                _ if self.object_types.classes[d.typ as usize].nowish => return Ok(Wish::Nothing),
                 _ => {}
             }
         }
         if d.typ == CORPSE
             && d.mntmp >= LOW_PM
-            && self.monsters[d.mntmp as usize].symbol == S_PUDDING
+            && self.monster_types[d.mntmp as usize].symbol == S_PUDDING
         {
             d.typ = GLOB_OF_GRAY_OOZE + (d.mntmp - PM_GRAY_OOZE);
             d.mntmp = NON_PM;
@@ -1836,20 +1838,20 @@ impl Game {
         } else {
             self.mkobj(d.oclass, false)
         };
-        let o = self.objs.get(otmp);
-        (d.typ, d.oclass) = (o.otyp, o.oclass);
-        let class = &self.objects.classes[d.typ as usize];
+        let o = self.objects.get(otmp);
+        (d.typ, d.oclass) = (o.kind, o.class);
+        let class = &self.object_types.classes[d.typ as usize];
         if o.globby {
             return Err("wishing for globs is not ported yet");
         } else if d.cnt > 0 {
             // C's is_missile() and is_ammo(), by oc_skill.
             let skill = class.subtyp;
-            let is_missile = (o.oclass == WEAPON_CLASS || o.oclass == TOOL_CLASS)
+            let is_missile = (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
                 && (-P_BOOMERANG..=-P_DART).contains(&skill);
-            let is_ammo = (o.oclass == WEAPON_CLASS || o.oclass == GEM_CLASS)
+            let is_ammo = (o.class == WEAPON_CLASS || o.class == GEM_CLASS)
                 && (-P_CROSSBOW..=-P_BOW).contains(&skill);
             if class.merge
-                && (self.wizard
+                && (self.wizard_mode
                     || d.cnt < self.rng.rnd(6)
                     || (d.cnt <= 7 && matches!(d.typ, TALLOW_CANDLE | WAX_CANDLE))
                     || (d.cnt <= 20
@@ -1858,7 +1860,7 @@ impl Game {
                             || is_missile
                             || (d.oclass == WEAPON_CLASS && is_ammo))))
             {
-                self.objs.get_mut(otmp).quan = i64::from(d.cnt);
+                self.objects.get_mut(otmp).quantity = i64::from(d.cnt);
             }
         }
         if d.islit
@@ -1867,19 +1869,19 @@ impl Game {
         {
             return Err("wishing for lit light sources is not ported yet");
         }
-        let o = self.objs.get(otmp);
-        let class = &self.objects.classes[d.typ as usize];
+        let o = self.objects.get(otmp);
+        let class = &self.object_types.classes[d.typ as usize];
         // C Luck; see above.
         let luck = 0;
         if d.spesgn == 0 {
-            d.spe = i32::from(o.spe);
-        } else if self.wizard {
+            d.spe = i32::from(o.special);
+        } else if self.wizard_mode {
         } else if d.oclass == ARMOR_CLASS
             || d.oclass == WEAPON_CLASS
-            || (o.oclass == TOOL_CLASS && class.subtyp != P_NONE)
+            || (o.class == TOOL_CLASS && class.subtyp != P_NONE)
             || (d.oclass == RING_CLASS && class.charged)
         {
-            if d.spe > self.rng.rnd(5) && d.spe > i32::from(o.spe) {
+            if d.spe > self.rng.rnd(5) && d.spe > i32::from(o.special) {
                 d.spe = 0;
             }
             if d.spe > 2 && luck < 0 {
@@ -1893,7 +1895,7 @@ impl Game {
             } else if d.spe > 0 && d.spesgn == -1 {
                 d.spe = 0;
             }
-            let ospe = i32::from(self.objs.get(otmp).spe);
+            let ospe = i32::from(self.objects.get(otmp).special);
             if d.spe > ospe {
                 d.spe = ospe;
             }
@@ -1903,38 +1905,38 @@ impl Game {
         }
         match d.typ {
             TIN => {
-                let o = self.objs.get_mut(otmp);
-                o.spe = 0;
+                let o = self.objects.get_mut(otmp);
+                o.special = 0;
                 if d.contents == TIN_EMPTY {
-                    o.corpsenm = i32::from(NON_PM);
+                    o.corpse_species = i32::from(NON_PM);
                 } else if d.contents == TIN_SPINACH {
-                    o.corpsenm = i32::from(NON_PM);
-                    o.spe = 1;
+                    o.corpse_species = i32::from(NON_PM);
+                    o.special = 1;
                 }
             }
             TOWEL => {
                 if d.wetness != 0 {
-                    self.objs.get_mut(otmp).spe = d.wetness as i8;
+                    self.objects.get_mut(otmp).special = d.wetness as i8;
                 }
             }
             SLIME_MOLD => {
-                self.objs.get_mut(otmp).spe = d.ftype as i8;
+                self.objects.get_mut(otmp).special = d.ftype as i8;
             }
             SKELETON_KEY | CHEST | LARGE_BOX | HEAVY_IRON_BALL | IRON_CHAIN => {}
             STATUE | FIGURINE | CORPSE => {
                 if d.mntmp >= LOW_PM {
                     return Err("wishing for a monster type is not ported yet");
                 }
-                self.objs.get_mut(otmp).spe = CORPSTAT_RANDOM;
+                self.objects.get_mut(otmp).special = CORPSTAT_RANDOM;
                 if d.ishistoric && d.typ == STATUE {
-                    self.objs.get_mut(otmp).spe |= CORPSTAT_HISTORIC;
+                    self.objects.get_mut(otmp).special |= CORPSTAT_HISTORIC;
                 }
             }
-            ACID_VENOM | BLINDING_VENOM => self.objs.get_mut(otmp).spe = 1,
-            WAN_WISHING if !self.wizard => {
-                self.objs.get_mut(otmp).spe = if self.rng.rn2(10) != 0 { -1 } else { 0 };
+            ACID_VENOM | BLINDING_VENOM => self.objects.get_mut(otmp).special = 1,
+            WAN_WISHING if !self.wizard_mode => {
+                self.objects.get_mut(otmp).special = if self.rng.rn2(10) != 0 { -1 } else { 0 };
             }
-            _ => self.objs.get_mut(otmp).spe = d.spe as i8,
+            _ => self.objects.get_mut(otmp).special = d.spe as i8,
         }
         if d.mntmp >= LOW_PM {
             return Err("wishing for a monster type is not ported yet");
@@ -1942,12 +1944,12 @@ impl Game {
         if d.iscursed {
             self.curse(otmp);
         } else if d.uncursed {
-            let o = self.objs.get_mut(otmp);
+            let o = self.objects.get_mut(otmp);
             o.blessed = false;
-            o.cursed = luck < 0 && !self.wizard;
+            o.cursed = luck < 0 && !self.wizard_mode;
         } else if d.blessed {
-            let wizard = self.wizard;
-            let o = self.objs.get_mut(otmp);
+            let wizard = self.wizard_mode;
+            let o = self.objects.get_mut(otmp);
             o.blessed = luck >= 0 || wizard;
             o.cursed = luck < 0 && !wizard;
         } else if d.spesgn < 0 {
@@ -1957,76 +1959,76 @@ impl Game {
             let flammable_etc =
                 self.is_flammable(otmp) || self.is_rustprone(otmp) || self.is_crackable(otmp);
             let corrodeable_etc = self.is_corrodeable(otmp) || self.is_rottable(otmp);
-            let damageable = self.is_damageable(otmp) || self.objs.get(otmp).otyp == CRYSKNIFE;
-            let wizard = self.wizard;
-            let o = self.objs.get_mut(otmp);
-            o.oeroded = 0;
-            o.oeroded2 = 0;
+            let damageable = self.is_damageable(otmp) || self.objects.get(otmp).kind == CRYSKNIFE;
+            let wizard = self.wizard_mode;
+            let o = self.objects.get_mut(otmp);
+            o.erosion = 0;
+            o.corrosion = 0;
             if d.eroded != 0 && flammable_etc {
-                o.oeroded = d.eroded as u8;
+                o.erosion = d.eroded as u8;
             }
             if d.eroded2 != 0 && corrodeable_etc {
-                o.oeroded2 = d.eroded2 as u8;
+                o.corrosion = d.eroded2 as u8;
             }
             if d.erodeproof && damageable {
-                o.oerodeproof = luck >= 0 || wizard;
+                o.erodeproof = luck >= 0 || wizard;
             }
         }
         if d.oclass == WAND_CLASS {
             // Prevent wishing abuse.
-            if self.objs.get(otmp).otyp == WAN_WISHING && !self.wizard {
+            if self.objects.get(otmp).kind == WAN_WISHING && !self.wizard_mode {
                 d.rechrg = 1;
             }
-            self.objs.get_mut(otmp).recharged = d.rechrg as u8;
+            self.objects.get_mut(otmp).recharge_count = d.rechrg as u8;
         }
         if d.ispoisoned {
             if self.is_poisonable(otmp) {
                 // C `opoisoned`, which shares `otrapped`.
-                self.objs.get_mut(otmp).otrapped = luck >= 0;
+                self.objects.get_mut(otmp).trapped = luck >= 0;
             } else if d.oclass == FOOD_CLASS {
                 // As old as possible.
-                self.objs.get_mut(otmp).age = 1;
+                self.objects.get_mut(otmp).age = 1;
             }
         }
-        let is_box = matches!(self.objs.get(otmp).otyp, LARGE_BOX | CHEST);
+        let is_box = matches!(self.objects.get(otmp).kind, LARGE_BOX | CHEST);
         if d.trapped != 0 && (is_box || d.typ == TIN) {
-            self.objs.get_mut(otmp).otrapped = d.trapped == 1;
+            self.objects.get_mut(otmp).trapped = d.trapped == 1;
         }
         if d.contents == TIN_EMPTY {
-            let o = self.objs.get(otmp);
-            if matches!(o.otyp, BAG_OF_TRICKS | HORN_OF_PLENTY) {
-                if o.spe > 0 {
-                    self.objs.get_mut(otmp).spe = 0;
+            let o = self.objects.get(otmp);
+            if matches!(o.kind, BAG_OF_TRICKS | HORN_OF_PLENTY) {
+                if o.special > 0 {
+                    self.objects.get_mut(otmp).special = 0;
                 }
-            } else if o.cobj.is_some() {
+            } else if o.contents.is_some() {
                 self.delete_contents(otmp);
-                self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+                self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
             }
         }
         if is_box {
-            let o = self.objs.get_mut(otmp);
+            let o = self.objects.get_mut(otmp);
             if d.locked {
-                (o.olocked, o.obroken) = (true, false);
+                (o.locked, o.lock_broken) = (true, false);
             } else if d.unlocked {
-                (o.olocked, o.obroken) = (false, false);
+                (o.locked, o.lock_broken) = (false, false);
             } else if d.broken {
-                (o.olocked, o.obroken) = (false, true);
+                (o.locked, o.lock_broken) = (false, true);
             }
-            if o.obroken {
-                o.otrapped = false;
+            if o.lock_broken {
+                o.trapped = false;
             }
         }
         if d.isgreased {
-            self.objs.get_mut(otmp).greased = true;
+            self.objects.get_mut(otmp).greased = true;
         }
-        if d.isdiluted && self.objs.get(otmp).oclass == POTION_CLASS {
+        if d.isdiluted && self.objects.get(otmp).class == POTION_CLASS {
             // C `odiluted`, which is `oeroded`.
-            let o = self.objs.get_mut(otmp);
-            o.oeroded = u8::from(o.otyp != POT_WATER);
+            let o = self.objects.get_mut(otmp);
+            o.erosion = u8::from(o.kind != POT_WATER);
         }
-        if self.objs.get(otmp).otyp == TIN
+        if self.objects.get(otmp).kind == TIN
             && d.tvariety >= 0
-            && (self.rng.rn2(4) != 0 || self.wizard)
+            && (self.rng.rn2(4) != 0 || self.wizard_mode)
         {
             return Err("wishing for a tin variety is not ported yet");
         }
@@ -2034,19 +2036,19 @@ impl Game {
             return Err("naming wished-for objects (artifact_name()) is not ported yet");
         }
         if self.permapoisoned(otmp) {
-            self.objs.get_mut(otmp).otrapped = true;
+            self.objects.get_mut(otmp).trapped = true;
         }
         // mksobj() without artif never makes an artifact, and only a name
         // above could: C's quest artifact check has nothing to do.
-        assert_eq!(self.objs.get(otmp).oartifact, 0);
-        if d.halfeaten && self.objs.get(otmp).oclass == FOOD_CLASS {
+        assert_eq!(self.objects.get(otmp).artifact, 0);
+        if d.halfeaten && self.objects.get(otmp).class == FOOD_CLASS {
             return Err("partly eaten wishes (consume_oeaten()) are not ported yet");
         }
         let owt = self.weight(otmp) as u32;
-        let o = self.objs.get_mut(otmp);
-        o.owt = owt;
-        if d.very != 0 && o.otyp == HEAVY_IRON_BALL {
-            o.owt += WT_IRON_BALL_INCR;
+        let o = self.objects.get_mut(otmp);
+        o.weight = owt;
+        if d.very != 0 && o.kind == HEAVY_IRON_BALL {
+            o.weight += WT_IRON_BALL_INCR;
         }
         Ok(Wish::Object(otmp))
     }
@@ -2134,7 +2136,7 @@ impl Game {
     /// C: objnam.c:fruit_from_name()
     pub(crate) fn fruit_from_name(&self, fname: &[u8], exact: bool) -> Result<usize, i32> {
         let mut highest = 0;
-        for (i, f) in self.ffruit.iter().enumerate() {
+        for (i, f) in self.fruits.iter().enumerate() {
             if f.fname == fname {
                 return Ok(i);
             }
@@ -2142,12 +2144,12 @@ impl Game {
         }
         // The longest prefix that matches.
         let longest = |found: Option<usize>, i: usize, k: usize| match found {
-            Some(t) if k <= self.ffruit[t].fname.len() => found,
+            Some(t) if k <= self.fruits[t].fname.len() => found,
             _ => Some(i),
         };
         let mut found = None;
         if !exact {
-            for (i, f) in self.ffruit.iter().enumerate() {
+            for (i, f) in self.fruits.iter().enumerate() {
                 let k = f.fname.len();
                 if fname.starts_with(&f.fname) && (fname.len() == k || fname[k] == b' ') {
                     found = longest(found, i, k);
@@ -2156,11 +2158,11 @@ impl Game {
         }
         if found.is_none() {
             let alt = makesingular(fname);
-            found = self.ffruit.iter().position(|f| f.fname == alt);
+            found = self.fruits.iter().position(|f| f.fname == alt);
         }
         if found.is_none() && !exact {
             let fname_k = fname.len();
-            for (i, f) in self.ffruit.iter().enumerate() {
+            for (i, f) in self.fruits.iter().enumerate() {
                 let k = f.fname.len();
                 // Truncated at the first space past the fruit's length.
                 if fname_k >= k
@@ -2184,14 +2186,14 @@ impl Game {
         sanitize_name(&mut altname);
         self.flags.made_fruit = true;
         let highest = match self.fruit_from_name(&altname, false) {
-            Ok(i) => return self.ffruit[i].fid,
+            Ok(i) => return self.fruits[i].fid,
             Err(highest) => highest,
         };
         // At most 127 named fruits; then any one will do.
         if highest >= 127 {
             return self.rng.rnd(127);
         }
-        self.ffruit.insert(
+        self.fruits.insert(
             0,
             Fruit {
                 fname: altname,
@@ -2398,16 +2400,16 @@ impl Game {
     /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()
     pub fn obj_typename(&self, otyp: i16) -> String {
-        self.typename(otyp, self.objects.uname[otyp as usize].as_deref())
+        self.typename(otyp, self.object_types.uname[otyp as usize].as_deref())
     }
 
     /// [`Game::obj_typename`] with the player's name `un`.
     fn typename(&self, otyp: i16, un: Option<&str>) -> String {
-        let ocl = &self.objects.classes[otyp as usize];
+        let ocl = &self.object_types.classes[otyp as usize];
         let mut actualn = ocl.name;
-        let mut dn = self.objects.description(otyp as usize);
+        let mut dn = self.object_types.description(otyp as usize);
         let mut nn = ocl.name_known;
-        if self.urole.mnum == PM_SAMURAI {
+        if self.role.mnum == PM_SAMURAI {
             actualn = actualn.map(|n| japanese_item_name(otyp, n));
             if otyp == WOODEN_HARP || otyp == MAGIC_HARP {
                 dn = Some("koto");
@@ -2491,11 +2493,11 @@ impl Game {
     /// identified.
     /// C: objnam.c:obj_is_pname()
     pub fn obj_is_pname(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        if o.oartifact == 0 || o.oname().is_none() {
+        let o = self.objects.get(obj);
+        if o.artifact == 0 || o.oname().is_none() {
             return false;
         }
-        if !self.program_state.gameover && self.iflags.override_id == 0 {
+        if !self.program_state.gameover && self.instance_flags.override_id == 0 {
             return !self.not_fully_identified(obj);
         }
         true
@@ -2511,21 +2513,21 @@ impl Game {
     /// [`Game::xname`], always singular when `singular` (C `CXN_SINGULAR`).
     /// C: objnam.c:xname_flags()
     fn xname_flags(&mut self, obj: ObjectId, singular: bool) -> String {
-        let o = self.objs.get(obj);
-        let typ = o.otyp;
-        let ocl = self.objects.classes[typ as usize];
+        let o = self.objects.get(obj);
+        let typ = o.kind;
+        let ocl = self.object_types.classes[typ as usize];
         let mut nn = ocl.name_known;
-        let omndx = o.corpsenm;
+        let omndx = o.corpse_species;
         let mut actualn = ocl.name;
-        let mut dn = self.objects.description(typ as usize);
-        let un = self.objects.uname[typ as usize].clone();
+        let mut dn = self.object_types.description(typ as usize);
+        let un = self.object_types.uname[typ as usize].clone();
         let un = un.as_deref();
         let called = |buf: &mut String, pfx: &str, un: &str| {
             xcalled(buf, crate::message::BUFSZ - PREFIX, pfx, un);
         };
-        let mut pluralize = o.quan != 1 && !singular;
+        let mut pluralize = o.quantity != 1 && !singular;
 
-        if self.urole.mnum == PM_SAMURAI {
+        if self.role.mnum == PM_SAMURAI {
             actualn = actualn.map(|n| japanese_item_name(typ, n));
             if typ == WOODEN_HARP || typ == MAGIC_HARP {
                 dn = Some("koto");
@@ -2539,22 +2541,22 @@ impl Game {
         let dn = dn.unwrap_or(actualn);
 
         if !nn && ocl.uses_known && ocl.unique {
-            self.objs.get_mut(obj).known = false;
+            self.objects.get_mut(obj).known = false;
         }
-        if !self.blind() && self.distantname == 0 {
+        if !self.blind() && self.naming_from_afar == 0 {
             self.observe_object(obj);
         }
-        if self.urole.mnum == PM_CLERIC {
-            self.objs.get_mut(obj).bknown = true;
+        if self.role.mnum == PM_CLERIC {
+            self.objects.get_mut(obj).buc_known = true;
         }
-        let o = self.objs.get(obj).clone();
-        let (known, dknown, bknown) = if self.iflags.override_id != 0 {
+        let o = self.objects.get(obj).clone();
+        let (known, dknown, bknown) = if self.instance_flags.override_id != 0 {
             nn = true;
             (true, true, true)
         } else {
-            (o.known, o.dknown, o.bknown)
+            (o.known, o.description_known, o.buc_known)
         };
-        if o.oartifact != 0 && o.dknown {
+        if o.artifact != 0 && o.description_known {
             self.find_artifact(obj);
         }
         if self.obj_is_pname(obj) {
@@ -2562,7 +2564,7 @@ impl Game {
         }
 
         let mut buf = String::new();
-        match o.oclass {
+        match o.class {
             AMULET_CLASS => {
                 buf = if !dknown {
                     "amulet".to_owned()
@@ -2578,14 +2580,14 @@ impl Game {
                 };
             }
             WEAPON_CLASS | VENOM_CLASS | TOOL_CLASS => {
-                if o.oclass == WEAPON_CLASS && self.is_poisonable(obj) && o.opoisoned() {
+                if o.class == WEAPON_CLASS && self.is_poisonable(obj) && o.opoisoned() {
                     buf.push_str("poisoned ");
                 }
-                let wet_towel = typ == TOWEL && o.spe > 0;
+                let wet_towel = typ == TOWEL && o.special > 0;
                 if typ == LENSES {
                     buf = "pair of ".to_owned();
                 } else if wet_towel {
-                    buf = (if o.spe < 3 { "moist " } else { "wet " }).to_owned();
+                    buf = (if o.special < 3 { "moist " } else { "wet " }).to_owned();
                 }
                 match un {
                     Some(un) if dknown && !nn => called(&mut buf, dn, un),
@@ -2594,8 +2596,8 @@ impl Game {
                 if typ == FIGURINE && omndx != i32::from(NON_PM) {
                     let pm_name = self.obj_pmname(obj);
                     buf.push_str(&format!(" of {}{pm_name}", just_an(pm_name)));
-                } else if wet_towel && self.wizard {
-                    buf.push_str(&format!(" ({})", o.spe));
+                } else if wet_towel && self.wizard_mode {
+                    buf.push_str(&format!(" ({})", o.special));
                 }
             }
             ARMOR_CLASS => {
@@ -2628,7 +2630,7 @@ impl Game {
             }
             FOOD_CLASS => {
                 if typ == SLIME_MOLD {
-                    let f = self.ffruit.iter().find(|f| f.fid == i32::from(o.spe));
+                    let f = self.fruits.iter().find(|f| f.fid == i32::from(o.special));
                     match f {
                         None => buf.push_str("fruit"),
                         Some(f) => {
@@ -2641,15 +2643,15 @@ impl Game {
                         }
                     }
                 } else {
-                    if self.iflags.partly_eaten_hack && o.oeaten != 0 {
+                    if self.instance_flags.partly_eaten_hack && o.nutrition_left != 0 {
                         buf.push_str("partly eaten ");
                     }
                     if o.globby {
-                        let size = if o.owt <= 100 {
+                        let size = if o.weight <= 100 {
                             "small"
-                        } else if o.owt <= 300 {
+                        } else if o.weight <= 300 {
                             "medium"
-                        } else if o.owt <= 500 {
+                        } else if o.weight <= 500 {
                             "large"
                         } else {
                             "very large"
@@ -2668,7 +2670,7 @@ impl Game {
                 if typ == STATUE && omndx != i32::from(NON_PM) {
                     const CORPSTAT_HISTORIC: i8 = 0x04;
                     let statue_pmname = self.obj_pmname(obj);
-                    let ptr = &self.monsters[omndx as usize];
+                    let ptr = &self.monster_types[omndx as usize];
                     let article = if ptr.type_is_pname() {
                         ""
                     } else if the_unique_pm(ptr) {
@@ -2678,16 +2680,16 @@ impl Game {
                     };
                     buf = format!(
                         "{}{actualn} of {article}{statue_pmname}",
-                        if self.urole.mnum == PM_ARCHEOLOGIST && o.spe & CORPSTAT_HISTORIC != 0 {
+                        if self.role.mnum == PM_ARCHEOLOGIST && o.special & CORPSTAT_HISTORIC != 0 {
                             "historic "
                         } else {
                             ""
                         }
                     );
-                } else if typ == BOULDER && o.corpsenm == 1 {
+                } else if typ == BOULDER && o.corpse_species == 1 {
                     // C `next_boulder`, which shares `corpsenm`.
                     buf = format!("next {actualn}");
-                    self.objs.get_mut(obj).corpsenm = 0;
+                    self.objects.get_mut(obj).corpse_species = 0;
                 } else {
                     buf = actualn.to_owned();
                 }
@@ -2695,12 +2697,12 @@ impl Game {
             BALL_CLASS => {
                 buf = format!(
                     "{}heavy iron ball",
-                    if o.owt > ocl.weight { "very " } else { "" }
+                    if o.weight > ocl.weight { "very " } else { "" }
                 );
             }
             POTION_CLASS => {
                 // C `odiluted` shares `oeroded`.
-                if dknown && o.oeroded != 0 {
+                if dknown && o.erosion != 0 {
                     buf.push_str("diluted ");
                 }
                 if nn || un.is_some() || !dknown {
@@ -2807,7 +2809,7 @@ impl Game {
                     actualn.to_owned()
                 };
             }
-            _ => panic!("xname_flags: glorkum {} {} {}", o.oclass, typ, o.spe),
+            _ => panic!("xname_flags: glorkum {} {} {}", o.class, typ, o.special),
         }
         assert!(
             buf.len() < crate::message::BUFSZ - PREFIX,
@@ -2833,11 +2835,11 @@ impl Game {
     /// The end of `xname_flags()` (its `nameit` label): `buf` with `obj`'s
     /// name added.
     fn xname_named(&self, obj: ObjectId, mut buf: String, _pname: bool) -> String {
-        let o = self.objs.get(obj);
+        let o = self.objects.get(obj);
         let start = buf.len();
         buf.push_str(o.oname().expect("a named object"));
         // Downcase "The" in "<quest-artifact-item> named The ...".
-        if o.oartifact != 0 && buf[start..].starts_with("The ") {
+        if o.artifact != 0 && buf[start..].starts_with("The ") {
             buf.replace_range(start..start + 1, "t");
         }
         if strncmpi(buf.as_bytes(), b"the ", 4) == 0 {
@@ -2876,8 +2878,8 @@ impl Game {
         } else if mnum == i32::from(NON_PM) {
             *buf = "empty tin".to_owned();
         } else {
-            let o = self.objs.get(obj);
-            if (o.cknown || self.iflags.override_id != 0) && o.spe < 0 {
+            let o = self.objects.get(obj);
+            if (o.contents_known || self.instance_flags.override_id != 0) && o.special < 0 {
                 if r == ROTTEN_TIN || r == HOMEMADE_TIN {
                     *buf = format!("{} {buf} of ", TINTXTS[r as usize]);
                 } else {
@@ -2886,7 +2888,7 @@ impl Game {
             } else {
                 buf.push_str(" of ");
             }
-            let ptr = &self.monsters[mnum as usize];
+            let ptr = &self.monster_types[mnum as usize];
             let name = ptr.names[NEUTRAL as usize].expect("a neuter name");
             if ptr.vegetarian() {
                 buf.push_str(name);
@@ -2899,24 +2901,25 @@ impl Game {
     /// Whether `obj` is a unique object that "the" goes with.
     /// C: objnam.c:the_unique_obj()
     pub fn the_unique_obj(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        let known = o.known || self.iflags.override_id != 0;
-        if !o.dknown && self.iflags.override_id == 0 {
+        let o = self.objects.get(obj);
+        let known = o.known || self.instance_flags.override_id != 0;
+        if !o.description_known && self.instance_flags.override_id == 0 {
             false
-        } else if o.otyp == FAKE_AMULET_OF_YENDOR && !known {
+        } else if o.kind == FAKE_AMULET_OF_YENDOR && !known {
             true // lie
         } else {
-            self.objects.classes[o.otyp as usize].unique && (known || o.otyp == AMULET_OF_YENDOR)
+            self.object_types.classes[o.kind as usize].unique
+                && (known || o.kind == AMULET_OF_YENDOR)
         }
     }
 
     /// Adds "rusty ", "very burnt " and the like for `obj` to `prefix`.
     /// C: objnam.c:add_erosion_words()
     fn add_erosion_words(&self, obj: ObjectId, prefix: &mut String) {
-        let o = self.objs.get(obj);
-        let iscrys = o.otyp == CRYSKNIFE;
-        let rknown = if self.iflags.override_id == 0 {
-            o.rknown
+        let o = self.objects.get(obj);
+        let iscrys = o.kind == CRYSKNIFE;
+        let rknown = if self.instance_flags.override_id == 0 {
+            o.erodeproof_known
         } else {
             true
         };
@@ -2928,8 +2931,8 @@ impl Game {
             3 => "thoroughly ",
             _ => "",
         };
-        if o.oeroded != 0 && !iscrys {
-            prefix.push_str(degree(o.oeroded));
+        if o.erosion != 0 && !iscrys {
+            prefix.push_str(degree(o.erosion));
             prefix.push_str(if self.is_rustprone(obj) {
                 "rusty "
             } else if self.is_crackable(obj) {
@@ -2938,15 +2941,15 @@ impl Game {
                 "burnt "
             });
         }
-        if o.oeroded2 != 0 && !iscrys {
-            prefix.push_str(degree(o.oeroded2));
+        if o.corrosion != 0 && !iscrys {
+            prefix.push_str(degree(o.corrosion));
             prefix.push_str(if self.is_corrodeable(obj) {
                 "corroded "
             } else {
                 "rotted "
             });
         }
-        if rknown && o.oerodeproof {
+        if rknown && o.erodeproof {
             prefix.push_str(if iscrys {
                 "fixed "
             } else if self.is_rustprone(obj) {
@@ -2989,11 +2992,17 @@ impl Game {
         let with_price = doname_flags & DONAME_WITH_PRICE != 0;
         let vague_quan = doname_flags & DONAME_VAGUE_QUAN != 0;
         let mut bp = self.xname(obj);
-        let o = self.objs.get(obj).clone();
-        let (known, dknown, cknown, bknown, lknown) = if self.iflags.override_id != 0 {
+        let o = self.objects.get(obj).clone();
+        let (known, dknown, cknown, bknown, lknown) = if self.instance_flags.override_id != 0 {
             (true, true, true, true, true)
         } else {
-            (o.known, o.dknown, o.cknown, o.bknown, o.lknown)
+            (
+                o.known,
+                o.description_known,
+                o.contents_known,
+                o.buc_known,
+                o.lock_known,
+            )
         };
 
         let mut ispoisoned = false;
@@ -3002,7 +3011,7 @@ impl Game {
             ispoisoned = true;
         }
         // A fruit given an artifact's name is formatted like the artifact.
-        let aname = if o.otyp == SLIME_MOLD {
+        let aname = if o.kind == SLIME_MOLD {
             crate::artifact::artifact_name(&self.artifacts.list, bp.as_bytes(), false)
                 .map(|(name, _)| name)
         } else {
@@ -3012,13 +3021,13 @@ impl Game {
         let force_the = aname.is_some_and(|a| strncmpi(a.as_bytes(), b"the ", 4) == 0);
 
         let mut prefix = String::new();
-        if o.quan != 1 {
+        if o.quantity != 1 {
             if dknown || !vague_quan {
-                prefix = format!("{} ", o.quan);
+                prefix = format!("{} ", o.quantity);
             } else {
                 prefix = "some ".to_owned();
             }
-        } else if o.otyp == CORPSE {
+        } else if o.kind == CORPSE {
             // No article: corpse_xname() supplies it.
         } else if force_the || self.obj_is_pname(obj) || self.the_unique_obj(obj) {
             if strncmpi(bp.as_bytes(), b"the ", 4) == 0 {
@@ -3029,22 +3038,22 @@ impl Game {
             prefix = "a ".to_owned();
         }
 
-        let is_container = Self::is_container(o.otyp);
-        let has_contents = o.cobj.is_some();
+        let is_container = Self::is_container(o.kind);
+        let has_contents = o.contents.is_some();
         if cknown
-            && (if o.otyp == BAG_OF_TRICKS || o.otyp == HORN_OF_PLENTY {
-                o.spe == 0 && !known
+            && (if o.kind == BAG_OF_TRICKS || o.kind == HORN_OF_PLENTY {
+                o.special == 0 && !known
             } else {
-                (is_container || o.otyp == STATUE) && !has_contents
+                (is_container || o.kind == STATUE) && !has_contents
             })
         {
             prefix.push_str("empty ");
         }
 
         if bknown
-            && o.oclass != COIN_CLASS
-            && (o.otyp != POT_WATER
-                || !self.objects.classes[POT_WATER as usize].name_known
+            && o.class != COIN_CLASS
+            && (o.kind != POT_WATER
+                || !self.object_types.classes[POT_WATER as usize].name_known
                 || (!o.cursed && !o.blessed))
         {
             if o.cursed {
@@ -3053,26 +3062,26 @@ impl Game {
                 prefix.push_str("blessed ");
             } else if !self.flags.implicit_uncursed
                 || ((!known
-                    || !self.objects.classes[o.otyp as usize].charged
-                    || o.oclass == ARMOR_CLASS
-                    || o.oclass == RING_CLASS)
-                    && o.otyp != SCR_MAIL
-                    && o.otyp != FAKE_AMULET_OF_YENDOR
-                    && o.otyp != AMULET_OF_YENDOR
-                    && self.urole.mnum != PM_CLERIC)
+                    || !self.object_types.classes[o.kind as usize].charged
+                    || o.class == ARMOR_CLASS
+                    || o.class == RING_CLASS)
+                    && o.kind != SCR_MAIL
+                    && o.kind != FAKE_AMULET_OF_YENDOR
+                    && o.kind != AMULET_OF_YENDOR
+                    && self.role.mnum != PM_CLERIC)
             {
                 prefix.push_str("uncursed ");
             }
         }
 
-        let is_box = (LARGE_BOX..=CHEST).contains(&o.otyp);
-        if is_box && o.otrapped && o.tknown && o.dknown {
+        let is_box = (LARGE_BOX..=CHEST).contains(&o.kind);
+        if is_box && o.trapped && o.trap_known && o.description_known {
             prefix.push_str("trapped ");
         }
         if lknown && is_box {
-            prefix.push_str(if o.obroken {
+            prefix.push_str(if o.lock_broken {
                 "broken "
-            } else if o.olocked {
+            } else if o.locked {
                 "locked "
             } else {
                 "unlocked "
@@ -3089,17 +3098,17 @@ impl Game {
         let class = if self.is_weptool(obj) {
             WEAPON_CLASS
         } else {
-            o.oclass
+            o.class
         };
         let mut ring_suffix = false;
         match class {
             AMULET_CLASS => {
-                if o.owornmask & W_AMUL != 0 {
+                if o.worn_mask & W_AMUL != 0 {
                     bp.push_str(" (being worn)");
                 }
             }
             ARMOR_CLASS | WEAPON_CLASS => {
-                if class == ARMOR_CLASS && o.owornmask & W_ARMOR != 0 {
+                if class == ARMOR_CLASS && o.worn_mask & W_ARMOR != 0 {
                     // C also says "(embedded in your skin)" for a hero's
                     // dragon scales, which only polymorph makes.
                     bp.push_str(if self.doffing(obj) {
@@ -3109,12 +3118,12 @@ impl Game {
                     } else {
                         " (being worn)"
                     });
-                    if Some(obj) == self.uworn.uarmg && self.glib() {
+                    if Some(obj) == self.worn.uarmg && self.glib() {
                         bp.pop();
                         bp.push_str("; slippery)");
                     }
                     assert!(
-                        !(o.lamplit && self.artifact_light(obj)),
+                        !(o.lit && self.artifact_light(obj)),
                         "lit artifact armor is not ported yet"
                     );
                 }
@@ -3123,33 +3132,33 @@ impl Game {
                 }
                 self.add_erosion_words(obj, &mut prefix);
                 if known {
-                    prefix.push_str(&format!("{:+} ", o.spe));
+                    prefix.push_str(&format!("{:+} ", o.special));
                 }
             }
             TOOL_CLASS => {
-                if o.owornmask & (W_TOOL | W_SADDLE) != 0 {
+                if o.worn_mask & (W_TOOL | W_SADDLE) != 0 {
                     bp.push_str(" (being worn)");
-                } else if o.otyp == LEASH && o.corpsenm != 0 {
+                } else if o.kind == LEASH && o.corpse_species != 0 {
                     panic!("leashes in names are not ported yet");
-                } else if o.otyp == CANDELABRUM_OF_INVOCATION {
+                } else if o.kind == CANDELABRUM_OF_INVOCATION {
                     bp.push_str(&format!(
                         " ({} of 7 candle{}{})",
-                        o.spe,
-                        plur(i64::from(o.spe)),
-                        if o.lamplit { ", lit" } else { " attached" }
+                        o.special,
+                        plur(i64::from(o.special)),
+                        if o.lit { ", lit" } else { " attached" }
                     ));
-                } else if o.otyp == OIL_LAMP
-                    || o.otyp == MAGIC_LAMP
-                    || o.otyp == BRASS_LANTERN
-                    || o.otyp == TALLOW_CANDLE
-                    || o.otyp == WAX_CANDLE
+                } else if o.kind == OIL_LAMP
+                    || o.kind == MAGIC_LAMP
+                    || o.kind == BRASS_LANTERN
+                    || o.kind == TALLOW_CANDLE
+                    || o.kind == WAX_CANDLE
                 {
-                    if o.otyp == TALLOW_CANDLE || o.otyp == WAX_CANDLE {
+                    if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
                         let full_burn_time =
-                            20 * i64::from(self.objects.classes[o.otyp as usize].cost);
+                            20 * i64::from(self.object_types.classes[o.kind as usize].cost);
                         // While it is lit its timer has the rest.
                         let mut turns_left = o.age;
-                        if o.lamplit {
+                        if o.lit {
                             use crate::timer::{BURN_OBJECT, TimerArg};
                             turns_left +=
                                 self.peek_timer(BURN_OBJECT, TimerArg::Object(obj)) - self.moves;
@@ -3158,53 +3167,56 @@ impl Game {
                             prefix.push_str("partly used ");
                         }
                     }
-                    if o.lamplit {
+                    if o.lit {
                         bp.push_str(" (lit)");
                     }
-                } else if self.objects.classes[o.otyp as usize].charged && known {
-                    bp.push_str(&format!(" ({}:{})", o.recharged, o.spe));
+                } else if self.object_types.classes[o.kind as usize].charged && known {
+                    bp.push_str(&format!(" ({}:{})", o.recharge_count, o.special));
                 }
             }
             WAND_CLASS => {
                 if known {
-                    bp.push_str(&format!(" ({}:{})", o.recharged, o.spe));
+                    bp.push_str(&format!(" ({}:{})", o.recharge_count, o.special));
                 }
             }
             POTION_CLASS => {
-                if o.otyp == POT_OIL && o.lamplit {
+                if o.kind == POT_OIL && o.lit {
                     bp.push_str(" (lit)");
                 }
             }
             RING_CLASS => ring_suffix = true,
             FOOD_CLASS => {
-                if o.oeaten != 0 {
+                if o.nutrition_left != 0 {
                     prefix.push_str("partly eaten ");
                 }
-                if o.otyp == CORPSE {
-                    let cxarg = (if o.quan != 1 { 0 } else { CXN_ARTICLE }) | CXN_NOCORPSE;
+                if o.kind == CORPSE {
+                    let cxarg = (if o.quantity != 1 { 0 } else { CXN_ARTICLE }) | CXN_NOCORPSE;
                     let cxstr = self.corpse_xname(obj, Some(&prefix), cxarg);
                     prefix = format!("{cxstr} ");
-                } else if o.otyp == EGG {
-                    if (0..i32::from(NUMMONS)).contains(&o.corpsenm)
-                        && (known || self.mvitals[o.corpsenm as usize].mvflags & MV_KNOWS_EGG != 0)
+                } else if o.kind == EGG {
+                    if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+                        && (known
+                            || self.monster_vitals[o.corpse_species as usize].flags & MV_KNOWS_EGG
+                                != 0)
                     {
-                        let name = self.monsters[o.corpsenm as usize].names[NEUTRAL as usize]
+                        let name = self.monster_types[o.corpse_species as usize].names
+                            [NEUTRAL as usize]
                             .expect("a neuter name");
                         prefix.push_str(&format!("{name} "));
-                        if o.spe == 1 {
+                        if o.special == 1 {
                             bp.push_str(" (laid by you)");
                         }
                     }
-                } else if o.otyp == MEAT_RING {
+                } else if o.kind == MEAT_RING {
                     ring_suffix = true;
                 }
             }
             BALL_CLASS | CHAIN_CLASS => {
                 self.add_erosion_words(obj, &mut prefix);
-                if o.owornmask & (W_BALL | W_CHAIN) != 0 {
+                if o.worn_mask & (W_BALL | W_CHAIN) != 0 {
                     bp.push_str(&format!(
                         " ({} to you)",
-                        if o.owornmask & W_BALL != 0 {
+                        if o.worn_mask & W_BALL != 0 {
                             "chained"
                         } else {
                             "attached"
@@ -3215,34 +3227,34 @@ impl Game {
             _ => {}
         }
         if ring_suffix {
-            if o.owornmask & W_RINGR != 0 {
+            if o.worn_mask & W_RINGR != 0 {
                 bp.push_str(" (on right ");
             }
-            if o.owornmask & W_RINGL != 0 {
+            if o.worn_mask & W_RINGL != 0 {
                 bp.push_str(" (on left ");
             }
-            if o.owornmask & W_RING != 0 {
+            if o.worn_mask & W_RING != 0 {
                 bp.push_str(&format!("{})", self.body_part(HAND)));
             }
-            if known && self.objects.classes[o.otyp as usize].charged {
-                prefix.push_str(&format!("{:+} ", o.spe));
+            if known && self.object_types.classes[o.kind as usize].charged {
+                prefix.push_str(&format!("{:+} ", o.special));
             }
         }
 
         assert!(
-            !((o.otyp == STATUE || o.otyp == CORPSE || o.otyp == FIGURINE)
-                && self.wizard
-                && self.iflags.wizmgender),
+            !((o.kind == STATUE || o.kind == CORPSE || o.kind == FIGURINE)
+                && self.wizard_mode
+                && self.instance_flags.wizmgender),
             "the wizmgender option is not ported yet"
         );
 
         // C `gm.mrg_to_wielded` is set only while merging into the
         // wielded stack (Phase 9.2).
-        if o.owornmask & W_WEP != 0 {
-            let twoweap_primary = Some(obj) == self.uworn.uwep && self.hero.twoweap;
-            let tethered = o.otyp == AKLYS;
-            if (o.quan != 1
-                || if o.oclass == WEAPON_CLASS {
+        if o.worn_mask & W_WEP != 0 {
+            let twoweap_primary = Some(obj) == self.worn.uwep && self.hero.two_weapon;
+            let tethered = o.kind == AKLYS;
+            if (o.quantity != 1
+                || if o.class == WEAPON_CLASS {
                     self.is_ammo(obj) || self.is_missile(obj)
                 } else {
                     !self.is_weptool(obj)
@@ -3268,28 +3280,31 @@ impl Game {
                     }
                 ));
                 assert!(
-                    self.blind() || !(o.lamplit && self.artifact_light(obj)),
+                    self.blind() || !(o.lit && self.artifact_light(obj)),
                     "glowing and lit weapons in names are not ported yet"
                 );
             }
         }
-        if o.owornmask & W_SWAPWEP != 0 {
-            if self.hero.twoweap {
+        if o.worn_mask & W_SWAPWEP != 0 {
+            if self.hero.two_weapon {
                 bp.push_str(&format!(
                     " (wielded in {} {})",
                     if self.urighty() { "left" } else { "right" },
                     self.body_part(HAND)
                 ));
             } else {
-                bp.push_str(&format!(" (alternate weapon{}; not wielded)", plur(o.quan)));
+                bp.push_str(&format!(
+                    " (alternate weapon{}; not wielded)",
+                    plur(o.quantity)
+                ));
             }
         }
-        if o.owornmask & W_QUIVER != 0 {
-            let qtyp = match o.oclass {
+        if o.worn_mask & W_QUIVER != 0 {
+            let qtyp = match o.class {
                 WEAPON_CLASS => {
                     if !self.is_ammo(obj) {
                         3
-                    } else if self.objects.classes[o.otyp as usize].subtyp != -P_BOW {
+                    } else if self.object_types.classes[o.kind as usize].subtyp != -P_BOW {
                         2
                     } else {
                         1
@@ -3305,7 +3320,7 @@ impl Game {
             });
         }
 
-        if self.iflags.suppress_price != 0 {
+        if self.instance_flags.suppress_price != 0 {
             // No shop prices.
         } else {
             assert!(!o.unpaid, "unpaid objects are Phase 8.6");
@@ -3313,12 +3328,12 @@ impl Game {
                 // C: shk.c:get_cost_of_shop_item(), which needs the
                 // shopkeeper; a monster-free shop has none.
                 assert!(
-                    self.hero.ushops[0] == 0 || self.level.monlist.is_none(),
+                    self.hero.shops[0] == 0 || self.level.monlist.is_none(),
                     "shop prices are Phase 8.6"
                 );
             }
             assert!(
-                !self.iflags.pricequotes,
+                !self.instance_flags.pricequotes,
                 "the pricequotes option is not ported yet"
             );
         }
@@ -3329,7 +3344,7 @@ impl Game {
             prefix = format!("{article}{rest}");
         }
         assert!(
-            !(self.wizard && self.iflags.wizweight),
+            !(self.wizard_mode && self.instance_flags.wizweight),
             "the wizweight option is not ported yet"
         );
         let mut out = prefix + &bp;
@@ -3340,30 +3355,30 @@ impl Game {
     /// Whether the hero lacks some knowledge of `otmp`.
     /// C: objnam.c:not_fully_identified()
     pub fn not_fully_identified(&self, otmp: ObjectId) -> bool {
-        let o = self.objs.get(otmp);
-        if o.oclass == COIN_CLASS {
+        let o = self.objects.get(otmp);
+        if o.class == COIN_CLASS {
             return false;
         }
         if !o.known
-            || !o.dknown
-            || (!o.bknown && o.otyp != SCR_MAIL)
-            || !self.objects.classes[o.otyp as usize].name_known
+            || !o.description_known
+            || (!o.buc_known && o.kind != SCR_MAIL)
+            || !self.object_types.classes[o.kind as usize].name_known
         {
             return true;
         }
-        if (!o.cknown && (Self::is_container(o.otyp) || o.otyp == STATUE))
-            || (!o.lknown && (LARGE_BOX..=CHEST).contains(&o.otyp))
+        if (!o.contents_known && (Self::is_container(o.kind) || o.kind == STATUE))
+            || (!o.lock_known && (LARGE_BOX..=CHEST).contains(&o.kind))
         {
             return true;
         }
-        if o.oartifact != 0 && self.undiscovered_artifact(i16::from(o.oartifact)) {
+        if o.artifact != 0 && self.undiscovered_artifact(i16::from(o.artifact)) {
             return true;
         }
-        if o.rknown
-            || (o.oclass != ARMOR_CLASS
-                && o.oclass != WEAPON_CLASS
+        if o.erodeproof_known
+            || (o.class != ARMOR_CLASS
+                && o.class != WEAPON_CLASS
                 && !self.is_weptool(otmp)
-                && o.oclass != BALL_CLASS)
+                && o.class != BALL_CLASS)
         {
             false
         } else {
@@ -3376,15 +3391,15 @@ impl Game {
     /// C: objnam.c:singular()
     pub fn singular(&mut self, otmp: ObjectId, func: fn(&mut Game, ObjectId) -> String) -> String {
         let xname: fn(&mut Game, ObjectId) -> String = Game::xname;
-        let func = if self.objs.get(otmp).otyp == CORPSE && std::ptr::fn_addr_eq(func, xname) {
+        let func = if self.objects.get(otmp).kind == CORPSE && std::ptr::fn_addr_eq(func, xname) {
             Game::cxname as fn(&mut Game, ObjectId) -> String
         } else {
             func
         };
-        let savequan = self.objs.get(otmp).quan;
-        self.objs.get_mut(otmp).quan = 1;
+        let savequan = self.objects.get(otmp).quantity;
+        self.objects.get_mut(otmp).quantity = 1;
         let nam = func(self, otmp);
-        self.objs.get_mut(otmp).quan = savequan;
+        self.objects.get_mut(otmp).quantity = savequan;
         nam
     }
 
@@ -3461,17 +3476,17 @@ impl Game {
     /// to suit the name, and the article `cxn_flags` asks for.
     /// C: objnam.c:corpse_xname()
     pub fn corpse_xname(&self, otmp: ObjectId, adjective: Option<&str>, cxn_flags: u32) -> String {
-        let o = self.objs.get(otmp);
-        let omndx = o.corpsenm;
+        let o = self.objects.get(otmp);
+        let omndx = o.corpse_species;
         let ignore_quan = cxn_flags & CXN_SINGULAR != 0;
         let mut no_prefix = cxn_flags & CXN_NO_PFX != 0;
         let mut the_prefix = cxn_flags & CXN_PFX_THE != 0;
         let mut any_prefix = cxn_flags & CXN_ARTICLE != 0;
         let omit_corpse = cxn_flags & CXN_NOCORPSE != 0;
-        let glob = o.otyp != CORPSE && o.globby;
+        let glob = o.kind != CORPSE && o.globby;
         let mut possessive = false;
         let mnam = if glob {
-            self.objects.classes[o.otyp as usize]
+            self.object_types.classes[o.kind as usize]
                 .name
                 .unwrap_or("")
                 .to_owned()
@@ -3479,7 +3494,7 @@ impl Game {
             "thing".to_owned()
         } else {
             let mut mnam = self.obj_pmname(otmp).to_owned();
-            let ptr = &self.monsters[omndx as usize];
+            let ptr = &self.monster_types[omndx as usize];
             if the_unique_pm(ptr) || ptr.type_is_pname() {
                 mnam =
                     String::from_utf8_lossy(&crate::util::s_suffix(mnam.as_bytes())).into_owned();
@@ -3519,7 +3534,7 @@ impl Game {
         }
         if !glob && !omit_corpse {
             nambuf.push_str(" corpse");
-            if o.quan > 1 && !ignore_quan {
+            if o.quantity > 1 && !ignore_quan {
                 nambuf.push('s');
                 any_prefix = false;
             }
@@ -3533,7 +3548,7 @@ impl Game {
     /// [`Game::xname`] with a corpse's monster type.
     /// C: objnam.c:cxname()
     pub fn cxname(&mut self, obj: ObjectId) -> String {
-        if self.objs.get(obj).otyp == CORPSE {
+        if self.objects.get(obj).kind == CORPSE {
             return self.corpse_xname(obj, None, CXN_NORMAL);
         }
         self.xname(obj)
@@ -3542,7 +3557,7 @@ impl Game {
     /// [`Game::cxname`] as if there were only one.
     /// C: objnam.c:cxname_singular()
     pub fn cxname_singular(&mut self, obj: ObjectId) -> String {
-        if self.objs.get(obj).otyp == CORPSE {
+        if self.objects.get(obj).kind == CORPSE {
             return self.corpse_xname(obj, None, CXN_SINGULAR);
         }
         self.xname_flags(obj, true)
@@ -3552,47 +3567,47 @@ impl Game {
     /// without its curse state, erosion proofing, grease or poison.
     /// C: objnam.c:killer_xname()
     pub fn killer_xname(&mut self, obj: ObjectId) -> String {
-        if self.objs.get(obj).oartifact != 0 {
+        if self.objects.get(obj).artifact != 0 {
             return self.bare_artifactname(obj);
         }
-        let save_obj = self.objs.get(obj).clone();
+        let save_obj = self.objects.get(obj).clone();
         {
-            let o = self.objs.get_mut(obj);
+            let o = self.objects.get_mut(obj);
             o.known = true;
-            o.dknown = true;
-            o.bknown = false;
-            o.rknown = false;
+            o.description_known = true;
+            o.buc_known = false;
+            o.erodeproof_known = false;
             o.greased = false;
-            if o.otyp != POT_WATER {
+            if o.kind != POT_WATER {
                 o.blessed = false;
                 o.cursed = false;
             } else {
-                o.bknown = true;
+                o.buc_known = true;
             }
             o.set_opoisoned(false);
-            if let Some(e) = o.oextra.as_mut() {
-                e.oname = None;
+            if let Some(e) = o.extensions.as_mut() {
+                e.name = None;
             }
         }
-        let otyp = save_obj.otyp;
-        let save_ocknown = self.objects.classes[otyp as usize].name_known;
-        self.objects.classes[otyp as usize].name_known = true;
+        let otyp = save_obj.kind;
+        let save_ocknown = self.object_types.classes[otyp as usize].name_known;
+        self.object_types.classes[otyp as usize].name_known = true;
         let mut buf = if otyp == CORPSE {
             self.corpse_xname(obj, None, CXN_NORMAL)
         } else if otyp == SLIME_MOLD {
-            format!("deadly slime mold{}", plur(save_obj.quan))
+            format!("deadly slime mold{}", plur(save_obj.quantity))
         } else {
             self.xname(obj)
         };
-        if save_obj.quan == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
+        if save_obj.quantity == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
             buf = if self.obj_is_pname(obj) || self.the_unique_obj(obj) {
                 self.the(&buf)
             } else {
                 an(&buf)
             };
         }
-        self.objects.classes[otyp as usize].name_known = save_ocknown;
-        *self.objs.get_mut(obj) = save_obj;
+        self.object_types.classes[otyp as usize].name_known = save_ocknown;
+        *self.objects.get_mut(obj) = save_obj;
         buf
     }
 
@@ -3600,7 +3615,7 @@ impl Game {
     /// `cxname()` and `verb` in the right tense.
     /// C: objnam.c:aobjnam()
     pub fn aobjnam(&mut self, otmp: ObjectId, verb: Option<&str>) -> String {
-        let quan = self.objs.get(otmp).quan;
+        let quan = self.objects.get(otmp).quantity;
         let mut bp = self.cxname(otmp);
         if quan != 1 {
             bp = format!("{quan} {bp}");
@@ -3627,9 +3642,9 @@ impl Game {
     /// C `is_plural()`: more than one, or the Eyes of the Overworld once
     /// known.
     pub(crate) fn is_plural(&self, o: ObjectId) -> bool {
-        let o = self.objs.get(o);
-        o.quan != 1
-            || (i16::from(o.oartifact) == ART_EYES_OF_THE_OVERWORLD
+        let o = self.objects.get(o);
+        o.quantity != 1
+            || (i16::from(o.artifact) == ART_EYES_OF_THE_OVERWORLD
                 && !self.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
     }
 
@@ -3646,26 +3661,26 @@ impl Game {
     /// discovered, its name, without the hero's own name for it.
     /// C: objnam.c:minimal_xname()
     pub fn minimal_xname(&mut self, obj: ObjectId) -> String {
-        let o = self.objs.get(obj).clone();
-        let otyp = o.otyp;
-        let save_nn = self.objects.classes[otyp as usize].name_known;
-        let save_un = self.objects.uname[otyp as usize].take();
-        if self.iflags.override_id != 0 {
-            self.objects.classes[otyp as usize].name_known = true;
-        } else if !o.dknown {
-            self.objects.classes[otyp as usize].name_known = false;
+        let o = self.objects.get(obj).clone();
+        let otyp = o.kind;
+        let save_nn = self.object_types.classes[otyp as usize].name_known;
+        let save_un = self.object_types.uname[otyp as usize].take();
+        if self.instance_flags.override_id != 0 {
+            self.object_types.classes[otyp as usize].name_known = true;
+        } else if !o.description_known {
+            self.object_types.classes[otyp as usize].name_known = false;
         }
         let mut bare = crate::object::Object {
-            otyp,
-            oclass: o.oclass,
-            dknown: o.dknown || self.iflags.override_id != 0,
-            known: if o.oclass == AMULET_CLASS {
+            kind: otyp,
+            class: o.class,
+            description_known: o.description_known || self.instance_flags.override_id != 0,
+            known: if o.class == AMULET_CLASS {
                 o.known
             } else {
-                !self.objects.classes[otyp as usize].uses_known
+                !self.object_types.classes[otyp as usize].uses_known
             },
-            quan: 1,
-            corpsenm: if otyp != BOULDER {
+            quantity: 1,
+            corpse_species: if otyp != BOULDER {
                 i32::from(NON_PM)
             } else {
                 0
@@ -3673,18 +3688,18 @@ impl Game {
             ..crate::object::Object::default()
         };
         if otyp == SLIME_MOLD {
-            bare.spe = o.spe;
+            bare.special = o.special;
         }
         // C formats a zeroed object on its stack (o_id 0, on no list).
-        bare.o_id = 0;
-        let tmp = self.objs.insert(bare);
+        bare.id = 0;
+        let tmp = self.objects.insert(bare);
         let mut s = self.distant_name(tmp, Game::xname);
-        self.objs.remove(tmp);
+        self.objects.remove(tmp);
         if let Some(rest) = s.strip_prefix("uncursed ") {
             s = rest.to_owned();
         }
-        self.objects.classes[otyp as usize].name_known = save_nn;
-        self.objects.uname[otyp as usize] = save_un;
+        self.object_types.classes[otyp as usize].name_known = save_nn;
+        self.object_types.uname[otyp as usize] = save_un;
         s
     }
 
@@ -3703,23 +3718,23 @@ impl Game {
             2
         };
         let neardist = (r * r) * 2 - r;
-        let save_oid = self.objs.get(obj).o_id;
+        let save_oid = self.objects.get(obj).id;
         if self.program_state.gameover {
-            self.objs.get_mut(obj).o_id = 0;
+            self.objects.get_mut(obj).id = 0;
         }
         let near = self.get_obj_location(obj).is_some_and(|(ox, oy)| {
             self.vision.cansee(ox, oy)
-                && (self.objs.get(obj).oartifact != 0 || self.distu(ox, oy) <= neardist)
+                && (self.objects.get(obj).artifact != 0 || self.distu(ox, oy) <= neardist)
         });
         let s = if near {
             func(self, obj)
         } else {
-            self.distantname += 1;
+            self.naming_from_afar += 1;
             let s = func(self, obj);
-            self.distantname -= 1;
+            self.naming_from_afar -= 1;
             s
         };
-        self.objs.get_mut(obj).o_id = save_oid;
+        self.objects.get_mut(obj).id = save_oid;
         s
     }
 
@@ -3727,7 +3742,7 @@ impl Game {
     /// C: objnam.c:simpleonames()
     pub fn simpleonames(&mut self, obj: ObjectId) -> String {
         let s = self.minimal_xname(obj);
-        if self.objs.get(obj).quan != 1 {
+        if self.objects.get(obj).quantity != 1 {
             return String::from_utf8_lossy(&makeplural(s.as_bytes())).into_owned();
         }
         s
@@ -3738,14 +3753,14 @@ impl Game {
     /// C: objnam.c:ansimpleoname()
     pub fn ansimpleoname(&mut self, obj: ObjectId) -> String {
         let s = self.simpleonames(obj);
-        let mut otyp = self.objs.get(obj).otyp;
+        let mut otyp = self.objects.get(obj).kind;
         if otyp == FAKE_AMULET_OF_YENDOR {
             otyp = AMULET_OF_YENDOR;
         }
-        let ocl = &self.objects.classes[otyp as usize];
+        let ocl = &self.object_types.classes[otyp as usize];
         if ocl.unique && ocl.name.is_some_and(|n| n == s) {
             self.the(&s)
-        } else if self.objs.get(obj).quan == 1 {
+        } else if self.objects.get(obj).quantity == 1 {
             an(&s)
         } else {
             s
@@ -3762,16 +3777,16 @@ impl Game {
     /// The actual name of `obj`'s type, discovered or not.
     /// C: objnam.c:actualoname()
     pub fn actualoname(&mut self, obj: ObjectId) -> String {
-        self.iflags.override_id = 1;
+        self.instance_flags.override_id = 1;
         let res = self.minimal_xname(obj);
-        self.iflags.override_id = 0;
+        self.instance_flags.override_id = 0;
         res
     }
 
     /// An artifact's name without "The", or else [`Game::xname`].
     /// C: objnam.c:bare_artifactname()
     pub fn bare_artifactname(&mut self, obj: ObjectId) -> String {
-        let art = self.objs.get(obj).oartifact;
+        let art = self.objects.get(obj).artifact;
         if art != 0 {
             let mut out =
                 crate::artifact::artiname(&self.artifacts.list, i32::from(art)).to_owned();
@@ -3790,19 +3805,19 @@ impl Game {
     /// names) are Phases 8.6 and 7.3.
     /// C: shk.c:shk_your()
     pub fn shk_your(&self, obj: ObjectId) -> String {
-        let o = self.objs.get(obj);
-        let chk_pm = o.otyp == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpsenm);
-        if chk_pm && self.monsters[o.corpsenm as usize].type_is_pname() {
+        let o = self.objects.get(obj);
+        let chk_pm = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
+        if chk_pm && self.monster_types[o.corpse_species as usize].type_is_pname() {
             return String::new();
         }
-        let mut buf = if chk_pm && the_unique_pm(&self.monsters[o.corpsenm as usize]) {
+        let mut buf = if chk_pm && the_unique_pm(&self.monster_types[o.corpse_species as usize]) {
             "the".to_owned()
         } else {
             // C: shk.c:shk_owns() and mon_owns()
-            let in_shop_room = o.where_ == crate::object::OBJ_FLOOR
+            let in_shop_room = o.location == crate::object::OBJ_FLOOR
                 && self
                     .level
-                    .cell(crate::level::Coord { x: o.ox, y: o.oy })
+                    .cell(crate::level::Coord { x: o.x, y: o.y })
                     .ok()
                     .and_then(|c| {
                         usize::from(c.room_no).checked_sub(usize::from(crate::level::ROOM_OFFSET))
@@ -3814,11 +3829,11 @@ impl Game {
                 "shopkeepers' ownership is Phase 8.6"
             );
             assert!(
-                o.where_ != crate::object::OBJ_MINVENT,
+                o.location != crate::object::OBJ_MINVENT,
                 "monsters' ownership (mon_nam()) is Phase 8"
             );
             // C `the_your[carried(obj)]`
-            if o.where_ == crate::object::OBJ_INVENT {
+            if o.location == crate::object::OBJ_INVENT {
                 "your"
             } else {
                 "the"
@@ -3831,7 +3846,7 @@ impl Game {
 
     /// Whether `obj` is in the hero's inventory (C `carried()`).
     pub(crate) fn carried(&self, obj: ObjectId) -> bool {
-        self.objs.get(obj).where_ == crate::object::OBJ_INVENT
+        self.objects.get(obj).location == crate::object::OBJ_INVENT
     }
 
     /// "your name" for `obj` (or "the name"); a carried, identified
@@ -3839,7 +3854,7 @@ impl Game {
     /// C: objnam.c:yname()
     pub fn yname(&mut self, obj: ObjectId) -> String {
         let s = self.cxname(obj);
-        let oart = i16::from(self.objs.get(obj).oartifact);
+        let oart = i16::from(self.objects.get(obj).artifact);
         if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
             let mut out = self.shk_your(obj);
             let room = crate::message::BUFSZ - 1 - out.len();
@@ -3859,7 +3874,7 @@ impl Game {
     /// C: objnam.c:yobjnam()
     pub fn yobjnam(&mut self, obj: ObjectId, verb: Option<&str>) -> String {
         let s = self.aobjnam(obj, verb);
-        let oart = i16::from(self.objs.get(obj).oartifact);
+        let oart = i16::from(self.objects.get(obj).artifact);
         if !self.carried(obj) || !self.obj_is_pname(obj) || oart >= ART_ORB_OF_DETECTION {
             let mut out = self.shk_your(obj);
             let room = crate::message::BUFSZ - 1 - out.len();
@@ -3912,13 +3927,15 @@ impl Game {
     /// debugging feedback.
     /// C: objnam.c:safe_typename()
     pub fn safe_typename(&mut self, otyp: i16) -> String {
-        if !(0..NUM_OBJECTS).contains(&otyp) || self.objects.classes[otyp as usize].name.is_none() {
+        if !(0..NUM_OBJECTS).contains(&otyp)
+            || self.object_types.classes[otyp as usize].name.is_none()
+        {
             return format!("glorkum[{otyp}]");
         }
-        let save = self.objects.classes[otyp as usize].name_known;
-        self.objects.classes[otyp as usize].name_known = true;
+        let save = self.object_types.classes[otyp as usize].name_known;
+        self.object_types.classes[otyp as usize].name_known = true;
         let res = self.simple_typename(otyp);
-        self.objects.classes[otyp as usize].name_known = save;
+        self.object_types.classes[otyp as usize].name_known = save;
         res
     }
 
@@ -3930,11 +3947,11 @@ impl Game {
         const CORPSTAT_FEMALE: i8 = 0x01;
         const CORPSTAT_MALE: i8 = 0x02;
         const CORPSTAT_RANDOM: i8 = 0x00;
-        let o = self.objs.get(obj);
-        if (o.otyp == CORPSE || o.otyp == STATUE || o.otyp == FIGURINE)
-            && (0..i32::from(NUMMONS)).contains(&o.corpsenm)
+        let o = self.objects.get(obj);
+        if (o.kind == CORPSE || o.kind == STATUE || o.kind == FIGURINE)
+            && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
         {
-            let cgend = o.spe & CORPSTAT_GENDER;
+            let cgend = o.special & CORPSTAT_GENDER;
             let mgend = if cgend == CORPSTAT_MALE {
                 MALE
             } else if cgend == CORPSTAT_FEMALE {
@@ -3942,26 +3959,26 @@ impl Game {
             } else {
                 NEUTRAL
             };
-            let mut mndx = o.corpsenm;
+            let mut mndx = o.corpse_species;
             if mndx == i32::from(PM_ALIGNED_CLERIC) && cgend == CORPSTAT_RANDOM {
                 mndx = i32::from(PM_CLERIC);
             }
-            let names = &self.monsters[mndx as usize].names;
+            let names = &self.monster_types[mndx as usize].names;
             return names[mgend as usize]
                 .or(names[NEUTRAL as usize])
                 .expect("a name");
         }
-        panic!("obj_pmname otyp:{},corpsenm:{}", o.otyp, o.corpsenm);
+        panic!("obj_pmname otyp:{},corpsenm:{}", o.kind, o.corpse_species);
     }
 
     /// What armor `armor` is called simply: "suit", "cloak", "helm" and
     /// so on.
     /// C: objnam.c:armor_simple_name()
     pub fn armor_simple_name(&mut self, armor: ObjectId) -> String {
-        let o = self.objs.get(armor);
-        let otyp = o.otyp;
-        let dknown = o.dknown;
-        let ocl = self.objects.classes[otyp as usize];
+        let o = self.objects.get(armor);
+        let otyp = o.kind;
+        let dknown = o.description_known;
+        let ocl = self.object_types.classes[otyp as usize];
         match ocl.subtyp {
             ARM_SUIT => {
                 // C: objnam.c:suit_simple_name()
@@ -4004,7 +4021,7 @@ impl Game {
                 let n = if ocl.name_known {
                     ocl.name
                 } else {
-                    self.objects.description(otyp as usize)
+                    self.object_types.description(otyp as usize)
                 };
                 if dknown && n.is_some_and(|n| n.contains("gauntlets")) {
                     "gauntlets"
@@ -4015,7 +4032,7 @@ impl Game {
             }
             ARM_BOOTS => {
                 // C: objnam.c:boots_simple_name()
-                let d = self.objects.description(otyp as usize);
+                let d = self.object_types.description(otyp as usize);
                 if dknown
                     && (d.is_some_and(|d| d.contains("shoes"))
                         || (ocl.name_known && ocl.name.is_some_and(|n| n.contains("shoes"))))
@@ -4052,13 +4069,13 @@ impl Game {
     /// C: objnam.c:mimic_obj_name()
     pub fn mimic_obj_name(&self, mtmp: crate::game::MonsterId) -> String {
         const M_AP_OBJECT: u8 = 2;
-        let m = self.monsts.get(mtmp);
-        if m.m_ap_type == M_AP_OBJECT {
-            if m.mappearance == GOLD_PIECE as u32 {
+        let m = self.monsters.get(mtmp);
+        if m.appearance_type == M_AP_OBJECT {
+            if m.appearance == GOLD_PIECE as u32 {
                 return "gold".to_owned();
             }
-            if m.mappearance != STRANGE_OBJECT as u32 {
-                return self.simple_typename(m.mappearance as i16);
+            if m.appearance != STRANGE_OBJECT as u32 {
+                return self.simple_typename(m.appearance as i16);
             }
         }
         "whatcha-may-callit".to_owned()
@@ -4072,10 +4089,10 @@ impl Game {
         if w.is_empty() || w[0] == lowc(w[0]) {
             return false;
         }
-        if self.capmons.is_none() {
+        if self.capitalized_monsters.is_none() {
             self.init_capmons();
         }
-        self.capmons
+        self.capitalized_monsters
             .as_ref()
             .expect("initialized")
             .iter()
@@ -4092,7 +4109,7 @@ impl Game {
     /// C: rumors.c:init_CapMons()
     fn init_capmons(&mut self) {
         let mut names = Vec::new();
-        for (i, ptr) in self.monsters.iter().enumerate().skip(LOW_PM as usize) {
+        for (i, ptr) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
             if i >= NUMMONS as usize {
                 break;
             }
@@ -4128,7 +4145,7 @@ impl Game {
                 names.push(String::from_utf8_lossy(start).into_owned());
             }
         }
-        self.capmons = Some(names);
+        self.capitalized_monsters = Some(names);
     }
 }
 
@@ -4185,9 +4202,9 @@ impl Game {
             "nose",
             "stomach",
         ];
-        let ptr = &self.monsters[self.hero.umonnum as usize];
+        let ptr = &self.monster_types[self.hero.current_species as usize];
         assert!(
-            ptr.humanoid() && !self.monsters_is_special_body(self.hero.umonnum),
+            ptr.humanoid() && !self.monsters_is_special_body(self.hero.current_species),
             "body parts of polymorphed heroes are Phase 9.3"
         );
         HUMANOID_PARTS[part]
@@ -4196,7 +4213,7 @@ impl Game {
     /// The forms whose body parts `mbodypart()` special-cases before its
     /// humanoid test; a new hero is never one of them.
     fn monsters_is_special_body(&self, mnum: i16) -> bool {
-        let ptr = &self.monsters[mnum as usize];
+        let ptr = &self.monster_types[mnum as usize];
         mnum == PM_MIND_FLAYER
             || mnum == PM_MASTER_MIND_FLAYER
             || ptr.symbol == S_DOG
@@ -4207,12 +4224,12 @@ impl Game {
 
     /// C `URIGHTY`: the hero is right-handed.
     pub fn urighty(&self) -> bool {
-        self.hero.uhandedness == crate::new_hero::RIGHT_HANDED
+        self.hero.handedness == crate::new_hero::RIGHT_HANDED
     }
 
     /// C `Glib`: the hero's fingers are slippery.
     pub fn glib(&self) -> bool {
-        self.hero.uprops[GLIB].intrinsic != 0
+        self.hero.properties[GLIB].intrinsic != 0
     }
 }
 

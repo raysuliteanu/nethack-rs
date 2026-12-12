@@ -31,114 +31,160 @@ pub const OBJ_DELETED: i8 = 9;
 /// An object's extensions; the original C type is `struct oextra`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ObjectExtensions {
-    /// C `oname`: the object's given name.
-    pub oname: Option<String>,
-    /// C `omonst`: the monster a corpse or statue was made from.
-    pub omonst: Option<Box<Monster>>,
-    /// C `omailcmd`: the command a scroll of mail runs.
-    pub omailcmd: Option<String>,
-    /// C `omid`: a corpse's ghost's id, or a glob's billed weight.
-    pub omid: u32,
+    /// The object's given name.
+    /// C: oname
+    pub name: Option<String>,
+    /// The monster a corpse or statue was made from.
+    /// C: omonst
+    pub monster: Option<Box<Monster>>,
+    /// The command a scroll of mail runs.
+    /// C: omailcmd
+    pub mail_command: Option<String>,
+    /// A corpse's ghost's id, or a glob's billed weight.
+    /// C: omid
+    pub monster_id: u32,
 }
 
-/// One object; the original C type is `struct obj`. Field names are C's.
+/// One object. Each field names the C field it ports.
 ///
-/// C keeps `nexthere`, `ocontainer` and `ocarry` in one union, read
-/// according to `where`; the port keeps them apart, and code reads only the
-/// one that `where` selects, as C does.
+/// C keeps `next_here`, `container` and `carrier` in one union, read
+/// according to `location`; the port keeps them apart, and code reads only
+/// the one that `location` selects, as C does.
+/// C: struct obj
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Object {
-    pub nobj: Option<ObjectId>,
-    /// C `v.v_nexthere`: the next object at the same floor location.
-    pub nexthere: Option<ObjectId>,
-    /// C `v.v_ocontainer`: the container holding this object.
-    pub ocontainer: Option<ObjectId>,
-    /// C `v.v_ocarry`: the monster carrying this object.
-    pub ocarry: Option<MonsterId>,
-    /// C `cobj`: the first object inside this container.
-    pub cobj: Option<ObjectId>,
-    pub o_id: u32,
-    pub ox: Coordxy,
-    pub oy: Coordxy,
-    pub otyp: i16,
-    pub owt: u32,
+    /// C: nobj
+    pub next: Option<ObjectId>,
+    /// The next object at the same floor location.
+    /// C: v.v_nexthere
+    pub next_here: Option<ObjectId>,
+    /// The container holding this object.
+    /// C: v.v_ocontainer
+    pub container: Option<ObjectId>,
+    /// The monster carrying this object.
+    /// C: v.v_ocarry
+    pub carrier: Option<MonsterId>,
+    /// The first object inside this container.
+    /// C: cobj
+    pub contents: Option<ObjectId>,
+    /// C: o_id
+    pub id: u32,
+    /// C: ox
+    pub x: Coordxy,
+    /// C: oy
+    pub y: Coordxy,
+    /// C: otyp
+    pub kind: i16,
+    /// C: owt
+    pub weight: u32,
     /// C `long`.
-    pub quan: i64,
-    pub spe: i8,
-    pub oclass: i8,
-    pub invlet: i8,
-    pub oartifact: i8,
-    /// C `where` (`OBJ_*`).
-    pub where_: i8,
-    pub timed: i16,
+    /// C: quan
+    pub quantity: i64,
+    /// C: spe
+    pub special: i8,
+    /// C: oclass
+    pub class: i8,
+    /// C: invlet
+    pub inventory_letter: i8,
+    /// C: oartifact
+    pub artifact: i8,
+    /// Where the object is (`OBJ_*`).
+    /// C: where
+    pub location: i8,
+    /// C: timed
+    pub timer_count: i16,
     pub cursed: bool,
     pub blessed: bool,
     pub unpaid: bool,
     pub no_charge: bool,
     /// A 3-bit field; also C `on_ice`.
-    pub recharged: u8,
-    pub lamplit: bool,
+    /// C: recharged
+    pub recharge_count: u8,
+    /// C: lamplit
+    pub lit: bool,
     pub known: bool,
-    pub dknown: bool,
-    pub bknown: bool,
-    pub rknown: bool,
-    pub cknown: bool,
-    pub lknown: bool,
-    pub tknown: bool,
-    pub nomerge: bool,
+    /// C: dknown
+    pub description_known: bool,
+    /// C: bknown
+    pub buc_known: bool,
+    /// C: rknown
+    pub erodeproof_known: bool,
+    /// C: cknown
+    pub contents_known: bool,
+    /// C: lknown
+    pub lock_known: bool,
+    /// C: tknown
+    pub trap_known: bool,
+    /// C: nomerge
+    pub no_merge: bool,
     /// 2-bit fields; also C `orotten`, `odiluted` and `norevive`.
-    pub oeroded: u8,
-    pub oeroded2: u8,
-    pub oerodeproof: bool,
-    pub olocked: bool,
+    /// C: oeroded
+    pub erosion: u8,
+    /// C: oeroded2
+    pub corrosion: u8,
+    /// C: oerodeproof
+    pub erodeproof: bool,
+    /// C: olocked
+    pub locked: bool,
     /// Also C `degraded_horn`.
-    pub obroken: bool,
+    /// C: obroken
+    pub lock_broken: bool,
     /// Also C `opoisoned`.
-    pub otrapped: bool,
+    /// C: otrapped
+    pub trapped: bool,
     pub globby: bool,
     pub greased: bool,
     pub in_use: bool,
     pub bypass: bool,
-    pub pickup_prev: bool,
+    /// C: pickup_prev
+    pub previously_picked_up: bool,
     pub ghostly: bool,
     /// A 3-bit field.
     pub how_lost: u8,
     pub named_how: bool,
     /// Also C `leashmon`, `fromsink`, `novelidx`, `migr_species` and
     /// `next_boulder`.
-    pub corpsenm: i32,
+    /// C: corpsenm
+    pub corpse_species: i32,
     /// Also C `spestudied` and `wishedfor`.
-    pub usecount: i32,
-    pub oeaten: u32,
+    /// C: usecount
+    pub use_count: i32,
+    /// C: oeaten
+    pub nutrition_left: u32,
     /// C `long`.
     pub age: i64,
     /// C `long`.
-    pub owornmask: i64,
-    pub lua_ref_cnt: u32,
-    pub omigr_from_dnum: i16,
-    pub omigr_from_dlevel: i16,
-    pub oextra: Option<Box<ObjectExtensions>>,
+    /// C: owornmask
+    pub worn_mask: i64,
+    /// C: lua_ref_cnt
+    pub lua_reference_count: u32,
+    /// C: omigr_from_dnum
+    pub migrating_from_dungeon: i16,
+    /// C: omigr_from_dlevel
+    pub migrating_from_level: i16,
+    /// C: oextra
+    pub extensions: Option<Box<ObjectExtensions>>,
 }
 
 impl Object {
     /// C `ONAME(obj)`, when the object has a name (C `has_oname()`).
     pub fn oname(&self) -> Option<&str> {
-        self.oextra.as_ref().and_then(|e| e.oname.as_deref())
+        self.extensions.as_ref().and_then(|e| e.name.as_deref())
     }
 
     /// C `obj->opoisoned`, which shares `otrapped`.
     pub fn opoisoned(&self) -> bool {
-        self.otrapped
+        self.trapped
     }
 
     /// Sets C `obj->opoisoned`.
     pub fn set_opoisoned(&mut self, on: bool) {
-        self.otrapped = on;
+        self.trapped = on;
     }
 
     /// The object's id.
     pub fn id(&self) -> ObjectId {
-        ObjectId(self.o_id)
+        ObjectId(self.id)
     }
 }
 
@@ -170,7 +216,7 @@ impl ObjectStore {
     /// it changes an object's `o_id`; links to it are the caller's to fix.
     pub fn rekey(&mut self, old: ObjectId, new: ObjectId) {
         let mut obj = self.remove(old);
-        obj.o_id = new.0;
+        obj.id = new.0;
         self.insert(obj);
     }
 
@@ -200,7 +246,7 @@ impl ObjectStore {
 
     /// The ids of a `nobj` chain from `head`, in list order.
     pub fn nobj_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
-        std::iter::successors(head, |&id| self.get(id).nobj).collect()
+        std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 
     /// Copies of the objects of the `nobj` chain from `head`, each followed
@@ -217,12 +263,12 @@ impl ObjectStore {
     pub fn tree(&self, id: ObjectId) -> Vec<Object> {
         let obj = self.get(id);
         let mut objects = vec![obj.clone()];
-        objects.extend(self.nobj_trees(obj.cobj));
+        objects.extend(self.nobj_trees(obj.contents));
         objects
     }
 
     /// The ids of a `nexthere` chain from `head`, in list order.
     pub fn nexthere_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
-        std::iter::successors(head, |&id| self.get(id).nexthere).collect()
+        std::iter::successors(head, |&id| self.get(id).next_here).collect()
     }
 }

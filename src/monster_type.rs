@@ -982,13 +982,13 @@ impl crate::monster::Monster {
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
     pub fn set_mon_data(&mut self, monsters: &[MonsterType], ptr: i16) {
-        let old_speed = if self.data >= 0 {
-            i32::from(monsters[self.data as usize].speed)
+        let old_speed = if self.species >= 0 {
+            i32::from(monsters[self.species as usize].speed)
         } else {
             0
         };
-        self.data = ptr;
-        self.mnum = monsters[ptr as usize].monsndx();
+        self.species = ptr;
+        self.species_index = monsters[ptr as usize].monsndx();
         if self.movement != 0 {
             let new_speed = i32::from(monsters[ptr as usize].speed);
             if new_speed < old_speed {
@@ -1004,7 +1004,7 @@ impl crate::monster::Monster {
     /// 0 male, 1 female, 2 neuter.
     /// C: mondata.c:gender()
     pub fn gender(&self, monsters: &[MonsterType]) -> i32 {
-        if monsters[self.data as usize].is_neuter() {
+        if monsters[self.species as usize].is_neuter() {
             2
         } else {
             i32::from(self.female)
@@ -1016,9 +1016,9 @@ impl crate::monster::Monster {
     /// C: mondata.c:mon_knows_traps()
     pub fn mon_knows_traps(&self, ttyp: i32) -> bool {
         match ttyp {
-            ALL_TRAPS => self.mtrapseen != 0,
-            NO_TRAP => self.mtrapseen == 0,
-            _ => self.mtrapseen & (1i64 << (ttyp - 1)) != 0,
+            ALL_TRAPS => self.traps_seen != 0,
+            NO_TRAP => self.traps_seen == 0,
+            _ => self.traps_seen & (1i64 << (ttyp - 1)) != 0,
         }
     }
 
@@ -1027,9 +1027,9 @@ impl crate::monster::Monster {
     /// C: mondata.c:mon_learns_traps()
     pub fn mon_learns_traps(&mut self, ttyp: i32) {
         match ttyp {
-            ALL_TRAPS => self.mtrapseen = !0,
-            NO_TRAP => self.mtrapseen = 0,
-            _ => self.mtrapseen |= 1i64 << (ttyp - 1),
+            ALL_TRAPS => self.traps_seen = !0,
+            NO_TRAP => self.traps_seen = 0,
+            _ => self.traps_seen |= 1i64 << (ttyp - 1),
         }
     }
 }
@@ -1039,24 +1039,24 @@ impl crate::monster::Monster {
     /// C macro: mondata.h:is_vampshifter()
     pub fn is_vampshifter(&self) -> bool {
         matches!(
-            self.cham,
+            self.shapeshifter_species,
             PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
         )
     }
 
     /// C: mondata.c:mon_hates_silver()
     pub fn mon_hates_silver(&self) -> bool {
-        self.is_vampshifter() || MONSTERS[self.data as usize].hates_silver()
+        self.is_vampshifter() || MONSTERS[self.species as usize].hates_silver()
     }
 
     /// C: mondata.c:mon_hates_blessings()
     pub fn mon_hates_blessings(&self) -> bool {
-        self.is_vampshifter() || MONSTERS[self.data as usize].hates_blessings()
+        self.is_vampshifter() || MONSTERS[self.species as usize].hates_blessings()
     }
 
     /// C: mondata.c:mon_hates_light()
     pub fn mon_hates_light(&self) -> bool {
-        MONSTERS[self.data as usize].hates_light()
+        MONSTERS[self.species as usize].hates_light()
     }
 }
 

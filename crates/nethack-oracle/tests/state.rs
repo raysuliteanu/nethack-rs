@@ -10,8 +10,16 @@ fn new_game_state_matches_c_defaults() {
     load_option_defaults();
     let game = Game::new(1, 1);
     assert_eq!(c_flags(), game.flags, "flags: C left, Rust right");
-    assert_eq!(c_iflags(), game.iflags, "iflags: C left, Rust right");
-    assert_eq!(c_context(), game.context, "context: C left, Rust right");
+    assert_eq!(
+        c_iflags(),
+        game.instance_flags,
+        "iflags: C left, Rust right"
+    );
+    assert_eq!(
+        c_context(),
+        game.action_context,
+        "context: C left, Rust right"
+    );
     assert_eq!(c_moves(), game.moves, "moves");
 }
 

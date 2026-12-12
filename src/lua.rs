@@ -1214,16 +1214,16 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
         let value = match key {
             b"ux" => i64::from(game.hero.position.x),
             b"uy" => i64::from(game.hero.position.y),
-            b"ulevel" => i64::from(game.hero.ulevel),
-            b"umonster" => i64::from(game.hero.umonster),
-            b"uenmax" => i64::from(game.hero.uenmax),
+            b"ulevel" => i64::from(game.hero.experience_level),
+            b"umonster" => i64::from(game.hero.original_species),
+            b"uenmax" => i64::from(game.hero.max_energy),
             b"dlevel" => i64::from(uz.level),
             b"dnum" => i64::from(uz.dungeon),
             b"moves" => game.moves,
-            b"uhave_amulet" => i64::from(game.hero.uhave.amulet),
+            b"uhave_amulet" => i64::from(game.hero.special_items.amulet),
             b"depth" => i64::from(game.topology.depth(uz)),
             b"role" => {
-                let name = std::ffi::CString::new(game.urole.name.male.unwrap_or_default())
+                let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
                     .expect("no NUL");
                 ffi::lua_pushstring(state, name.as_ptr());
                 return 1;
@@ -1258,7 +1258,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
         let i = crate::monster_type::name_to_mon(&name, Some(&mut mgend));
         let game = &*game_from_upvalue(state);
         let genocided = i != crate::tables::ids::NON_PM
-            && game.mvitals[i as usize].mvflags & crate::tables::ids::G_GENOD as u8 != 0;
+            && game.monster_vitals[i as usize].flags & crate::tables::ids::G_GENOD as u8 != 0;
         ffi::lua_pushboolean(state, genocided.into());
     }
     1
@@ -1449,7 +1449,7 @@ unsafe extern "C" fn debug_themerm_callback(state: *mut ffi::lua_State) -> i32 {
         let is_fill = ffi::lua_toboolean(state, 1) != 0;
         ffi::lua_settop(state, -2);
         let game = game_from_upvalue(state);
-        let value = (*game).wizard.then(|| {
+        let value = (*game).wizard_mode.then(|| {
             std::env::var(if is_fill { "THEMERMFILL" } else { "THEMERM" }).unwrap_or_default()
         });
         match value.filter(|value| !value.is_empty()) {

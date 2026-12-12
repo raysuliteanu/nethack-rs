@@ -82,7 +82,13 @@ fn state_line(game: &Game, input: usize) -> String {
     let h = &game.hero;
     format!(
         "{{\"input\":{input},\"moves\":{},\"ux\":{},\"uy\":{},\"uz\":[{},{}],\"uhp\":{},\"uhpmax\":{}}}\n",
-        game.moves, h.position.x, h.position.y, h.level.dungeon, h.level.level, h.uhp, h.uhpmax
+        game.moves,
+        h.position.x,
+        h.position.y,
+        h.level.dungeon,
+        h.level.level,
+        h.hit_points,
+        h.max_hit_points
     )
 }
 

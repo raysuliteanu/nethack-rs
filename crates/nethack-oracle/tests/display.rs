@@ -29,7 +29,7 @@ fn assert_same_glyphmap(game: &Game, context: &str) {
         }
         let map = &*(&raw const glyphmap);
         for glyph in 0..MAX_GLYPH as usize {
-            let (cm, rm) = (&map[glyph], &game.glyphmap[glyph]);
+            let (cm, rm) = (&map[glyph], &game.glyph_map[glyph]);
             assert_eq!(
                 cm.glyphflags, rm.glyphflags,
                 "{context}: glyph {glyph} flags"
@@ -63,7 +63,7 @@ fn glyphmap_matches_c() {
         let context = format!("seed {seed}");
         // SAFETY: as above.
         unsafe {
-            (*(&raw mut g::iflags)).wc_color = game.iflags.wc_color.into();
+            (*(&raw mut g::iflags)).wc_color = game.instance_flags.wc_color.into();
             c::init_symbols();
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_newgame);

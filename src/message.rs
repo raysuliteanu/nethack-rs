@@ -88,7 +88,7 @@ impl Game {
         if line.starts_with("Unknown command") {
             return;
         }
-        let p = &mut self.pline_state;
+        let p = &mut self.message_state;
         let indx = p.saved_pline_index;
         if p.saved_plines.len() <= indx {
             p.saved_plines.resize(DUMPLOG_MSG_COUNT, String::new());
@@ -100,14 +100,14 @@ impl Game {
     /// Sends a message to the message window.
     /// C: pline.c:putmesg()
     fn putmesg(&mut self, line: &str) {
-        if self.iflags.debug_prevent_pline {
+        if self.instance_flags.debug_prevent_pline {
             return;
         }
         let mut attr = TextAttribute::NONE.0;
         // The ports ported (the shim's and the headless one) say they can
         // keep messages out of their history, but not that they show
         // urgent ones (C `WC2_SUPPRESS_HIST`, not `WC2_URGENT_MESG`).
-        if self.pline_state.flags & SUPPRESS_HISTORY != 0 {
+        if self.message_state.flags & SUPPRESS_HISTORY != 0 {
             attr |= TextAttribute::NOHISTORY.0;
         }
         let win = self.windows.message;
@@ -131,53 +131,53 @@ impl Game {
     pub fn pline(&mut self, line: &str) {
         // C puts a11y.msg_loc's location in front for the `accessiblemsg`
         // option, which is off by default, and always resets it.
-        self.pline_state.msg_loc = crate::level::Coord { x: 0, y: 0 };
+        self.message_state.msg_loc = crate::level::Coord { x: 0, y: 0 };
         if line.is_empty() {
             return;
         }
         let line = truncate_message(line);
         let mut msgtyp = MSGTYP_NORMAL;
 
-        if self.pline_state.flags & SUPPRESS_HISTORY == 0 {
+        if self.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplogmsg(&line);
         }
-        if self.pline_state.in_pline || !self.iflags.window_inited {
+        if self.message_state.in_pline || !self.instance_flags.window_inited {
             self.window.raw_print(&line);
-            self.iflags.last_msg = PLNMSG_UNKNOWN;
+            self.instance_flags.last_msg = PLNMSG_UNKNOWN;
             return;
         }
-        self.pline_state.in_pline = true;
+        self.message_state.in_pline = true;
 
-        let no_repeat = self.pline_state.flags & PLINE_NOREPEAT != 0;
-        if self.pline_state.flags & OVERRIDE_MSGTYPE == 0 {
+        let no_repeat = self.message_state.flags & PLINE_NOREPEAT != 0;
+        if self.message_state.flags & OVERRIDE_MSGTYPE == 0 {
             msgtyp = self.msgtype_type(&line, no_repeat);
-            if self.pline_state.flags & URGENT_MESSAGE == 0
+            if self.message_state.flags & URGENT_MESSAGE == 0
                 && (msgtyp == MSGTYP_NOSHOW
-                    || (msgtyp == MSGTYP_NOREP && line == self.pline_state.prevmsg))
+                    || (msgtyp == MSGTYP_NOREP && line == self.message_state.prevmsg))
             {
-                self.pline_state.in_pline = false;
+                self.message_state.in_pline = false;
                 return;
             }
         }
 
         if self.vision.full_recalc {
-            self.pline_state.in_pline = false;
+            self.message_state.in_pline = false;
             self.vision_recalc(0);
-            self.pline_state.in_pline = true;
+            self.message_state.in_pline = true;
         }
         if self.hero.position.x != 0 {
-            self.flush_screen(self.pline_state.flags & NO_CURS_ON_U == 0);
+            self.flush_screen(self.message_state.flags & NO_CURS_ON_U == 0);
         }
         self.putmesg(&line);
 
         self.execplinehandler(&line);
-        self.iflags.last_msg = PLNMSG_UNKNOWN;
-        self.pline_state.prevmsg = line;
+        self.instance_flags.last_msg = PLNMSG_UNKNOWN;
+        self.message_state.prevmsg = line;
         if msgtyp == MSGTYP_STOP {
             let win = self.windows.message;
             self.window.display_window(win, true);
         }
-        self.pline_state.in_pline = false;
+        self.message_state.in_pline = false;
     }
 
     /// Sets where the next message happens: direction `dir` from the
@@ -196,13 +196,13 @@ impl Game {
         }
         loc.x += self.hero.position.x;
         loc.y += self.hero.position.y;
-        self.pline_state.msg_loc = loc;
+        self.message_state.msg_loc = loc;
     }
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
     pub fn set_msg_xy(&mut self, x: i16, y: i16) {
-        self.pline_state.msg_loc = crate::level::Coord { x, y };
+        self.message_state.msg_loc = crate::level::Coord { x, y };
     }
 
     /// [`Game::pline`] for something in direction `dir`.
@@ -226,8 +226,8 @@ impl Game {
         match mon {
             None => self.set_msg_xy(0, 0),
             Some(m) => {
-                let mm = self.monsts.get(m);
-                let (x, y) = (mm.mx, mm.my);
+                let mm = self.monsters.get(m);
+                let (x, y) = (mm.x, mm.y);
                 self.set_msg_xy(x, y);
             }
         }
@@ -244,7 +244,7 @@ impl Game {
         self.window.raw_print(&line);
         self.execplinehandler(&line);
         if !self.program_state.beyond_savefile_load {
-            self.pline_state.early_raw_messages += 1;
+            self.message_state.early_raw_messages += 1;
         }
     }
 
@@ -255,10 +255,10 @@ impl Game {
     /// C: pline.c:impossible()
     pub fn impossible(&mut self, s: &str) {
         assert!(
-            !self.pline_state.in_impossible,
+            !self.message_state.in_impossible,
             "impossible called impossible"
         );
-        self.pline_state.in_impossible = true;
+        self.message_state.in_impossible = true;
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let pbuf = String::from_utf8_lossy(&b).into_owned();
@@ -271,7 +271,7 @@ impl Game {
         self.pline("Please report these messages to devteam@nethack.org.");
         // C then names sysopt.support, which the oracle's sysconf leaves
         // unset.
-        self.pline_state.in_impossible = false;
+        self.message_state.in_impossible = false;
     }
 
     /// Reports a failed `nhassert()`.
@@ -287,7 +287,7 @@ impl Game {
     /// `gltime`.
     /// C: pline.c:gamelog_add()
     pub fn gamelog_add(&mut self, glflags: i64, gltime: i64, s: &str) {
-        self.pline_state
+        self.message_state
             .gamelog
             .push((glflags, gltime, s.to_owned()));
     }
@@ -311,17 +311,17 @@ impl Game {
     /// Forgets the dumplog's messages.
     /// C: pline.c:dumplogfreemessages()
     pub fn dumplogfreemessages(&mut self) {
-        self.pline_state.saved_plines.clear();
-        self.pline_state.saved_pline_index = 0;
+        self.message_state.saved_plines.clear();
+        self.message_state.saved_pline_index = 0;
     }
 
     /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
     /// ...) in effect.
     /// C: pline.c:custompline()
     pub fn custompline(&mut self, pflags: u32, line: &str) {
-        self.pline_state.flags = pflags;
+        self.message_state.flags = pflags;
         self.pline(line);
-        self.pline_state.flags = 0;
+        self.message_state.flags = 0;
     }
 
     /// Shows `line` even if the player dismissed messages with ESC.
@@ -402,9 +402,9 @@ impl Game {
     /// Shows `line` in double quotes, as speech.
     /// C: pline.c:verbalize()
     pub fn verbalize(&mut self, line: &str) {
-        self.pline_state.flags |= PLINE_VERBALIZE;
+        self.message_state.flags |= PLINE_VERBALIZE;
         self.pline(&format!("\"{line}\""));
-        self.pline_state.flags &= !PLINE_VERBALIZE;
+        self.message_state.flags &= !PLINE_VERBALIZE;
     }
 
     /// Starts the window port. C's `init_nhwindows` is a call through
@@ -412,7 +412,7 @@ impl Game {
     /// `iflags.window_inited` itself; here the core does it for every port.
     pub fn init_nhwindows(&mut self) {
         self.window.init_nhwindows();
-        self.iflags.window_inited = true;
+        self.instance_flags.window_inited = true;
     }
 }
 
@@ -474,10 +474,10 @@ mod tests {
                 (32, "Unknown command 'x'.".to_owned()),
             ]
         );
-        assert_eq!(game.pline_state.flags, 0);
+        assert_eq!(game.message_state.flags, 0);
         // The dumplog skips suppressed messages.
-        assert_eq!(game.pline_state.saved_pline_index, 3);
-        assert_eq!(game.pline_state.saved_plines[2], "\"Hello!\"");
+        assert_eq!(game.message_state.saved_pline_index, 3);
+        assert_eq!(game.message_state.saved_plines[2], "\"Hello!\"");
     }
 
     #[test]
@@ -505,11 +505,14 @@ mod tests {
         game.hero.position = crate::level::Coord { x: 10, y: 5 };
         game.set_msg_dir(2);
         assert_eq!(
-            game.pline_state.msg_loc,
+            game.message_state.msg_loc,
             crate::level::Coord { x: 10, y: 4 }
         );
         game.pline("x");
-        assert_eq!(game.pline_state.msg_loc, crate::level::Coord { x: 0, y: 0 });
+        assert_eq!(
+            game.message_state.msg_loc,
+            crate::level::Coord { x: 0, y: 0 }
+        );
     }
 
     #[test]

@@ -22,10 +22,10 @@ pub enum LevelGenerationError {
 impl Game {
     /// C: sp_lev.c:reset_xystart_size()
     pub fn reset_xystart_size(&mut self) {
-        self.xstart = 1;
-        self.ystart = 0;
-        self.xsize = crate::level::COLNO as i16 - 1;
-        self.ysize = crate::level::ROWNO as i16;
+        self.map_origin_x = 1;
+        self.map_origin_y = 0;
+        self.map_width = crate::level::COLNO as i16 - 1;
+        self.map_height = crate::level::ROWNO as i16;
     }
 
     /// Generates the rooms of an ordinary level, including the Lua-driven
@@ -59,7 +59,7 @@ impl Game {
 
         // The dungeon's themed-room state is made once and kept.
         let dnum = self.hero.level.dungeon as usize;
-        let mut engine = match self.luathemes.get_mut(dnum).and_then(Option::take) {
+        let mut engine = match self.lua_themes.get_mut(dnum).and_then(Option::take) {
             Some(themes) => LuaEngine::resume(themes, self),
             None => {
                 let mut engine = LuaEngine::new(self)?;
@@ -71,10 +71,10 @@ impl Game {
         // C clears des.coder's state here; the port's coder is made by
         // each des.* call.
         engine.game_mut().reset_xystart_size();
-        engine.game_mut().in_mk_themerooms = true;
-        engine.game_mut().themeroom_failed = false;
+        engine.game_mut().making_themed_rooms = true;
+        engine.game_mut().themed_room_failed = false;
         engine.call_global("pre_themerooms_generate")?;
-        engine.game_mut().in_mk_themerooms = false;
+        engine.game_mut().making_themed_rooms = false;
 
         let mut tried_vault = false;
         let mut themeroom_tries = 0;
@@ -101,12 +101,12 @@ impl Game {
                 continue;
             }
 
-            game.in_mk_themerooms = true;
-            game.themeroom_failed = false;
+            game.making_themed_rooms = true;
+            game.themed_room_failed = false;
             engine.call_global("themerooms_generate")?;
             let game = engine.game_mut();
-            game.in_mk_themerooms = false;
-            if game.themeroom_failed {
+            game.making_themed_rooms = false;
+            if game.themed_room_failed {
                 let previous_tries = themeroom_tries;
                 themeroom_tries += 1;
                 if previous_tries > 10 || game.level.rooms.len() >= crate::level::MAX_ROOMS / 6 {
@@ -117,10 +117,10 @@ impl Game {
 
         let game = engine.game_mut();
         game.reset_xystart_size();
-        game.in_mk_themerooms = true;
-        game.themeroom_failed = false;
+        game.making_themed_rooms = true;
+        game.themed_room_failed = false;
         engine.call_global("post_themerooms_generate")?;
-        engine.game_mut().in_mk_themerooms = false;
+        engine.game_mut().making_themed_rooms = false;
         let themes = engine.into_themes();
         self.store_luathemes(dnum, themes);
         Ok(())
@@ -128,10 +128,10 @@ impl Game {
 
     /// Keeps dungeon `dnum`'s themed-room state for its next level.
     fn store_luathemes(&mut self, dnum: usize, themes: crate::lua::LuaThemes) {
-        if self.luathemes.len() <= dnum {
-            self.luathemes.resize_with(dnum + 1, || None);
+        if self.lua_themes.len() <= dnum {
+            self.lua_themes.resize_with(dnum + 1, || None);
         }
-        self.luathemes[dnum] = Some(themes);
+        self.lua_themes[dnum] = Some(themes);
     }
 
     /// Closes the kept themed-room states of a group of dungeons:
@@ -141,7 +141,7 @@ impl Game {
     /// C: mklev.c:free_luathemes()
     pub fn free_luathemes(&mut self, keep: Option<usize>, tutorial_only: bool) {
         let tutorial = self.topology.special_dungeons.tutorial as usize;
-        for (i, themes) in self.luathemes.iter_mut().enumerate() {
+        for (i, themes) in self.lua_themes.iter_mut().enumerate() {
             if (tutorial_only && i != tutorial) || keep == Some(i) {
                 continue;
             }
@@ -223,7 +223,7 @@ impl Game {
             return self.makemaz(data_dir, &fill);
         }
         if self.topology.in_quest(address) {
-            let filecode = self.urole.filecode.expect("role_init() chose a role");
+            let filecode = self.role.filecode.expect("role_init() chose a role");
             let loca = self.topology.named_levels["x-loca"];
             let half = if address.level < loca.level { "a" } else { "b" };
             return self.makemaz(data_dir, &format!("{filecode}-fil{half}"));
@@ -239,12 +239,12 @@ impl Game {
             return Err(LevelGenerationError::Unsupported("Gehennom mazes"));
         }
         if self.rng.rn2(5) != 0 && below_medusa {
-            self.in_mklev = true;
+            self.making_level = true;
             self.makemaz_random();
             // A maze has no rooms to fill.
             return Ok(());
         }
-        self.in_mklev = true;
+        self.making_level = true;
         if rogue_level {
             self.makeroguerooms();
             self.makerogueghost();
@@ -338,9 +338,9 @@ impl Game {
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
         let gone =
-            |game: &Game, pm: i16| u16::from(game.mvitals[pm as usize].mvflags) & G_GONE != 0;
+            |game: &Game, pm: i16| u16::from(game.monster_vitals[pm as usize].flags) & G_GONE != 0;
         let nroom = self.level.rooms.len() as i32;
-        let kind = if (self.wizard && std::env::var_os("SHOPTYPE").is_some())
+        let kind = if (self.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
             || (u_depth > 1
                 && u_depth < self.topology.depth(medusa)
                 && nroom >= room_threshold
@@ -381,7 +381,7 @@ impl Game {
             .topology
             .ledger_no(self.hero.level)
             .min(self.topology.maxledgerno());
-        self.objects.setgemprobs(lev);
+        self.object_types.setgemprobs(lev);
     }
 
     /// Starts a new, empty level. The level's object and monster records
@@ -395,7 +395,7 @@ impl Game {
         self.level.deathdrops = true;
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.made_branch = false;
-        self.lev_message = None;
+        self.level_message = None;
         self.reset_xystart_size();
     }
 }
@@ -407,18 +407,18 @@ impl Game {
     fn themerooms_post_level_generate(&mut self) -> Result<(), LevelGenerationError> {
         let dnum = self.hero.level.dungeon as usize;
         // Only once makerooms() has loaded the dungeon's state.
-        let Some(state) = self.luathemes.get_mut(dnum).and_then(Option::take) else {
+        let Some(state) = self.lua_themes.get_mut(dnum).and_then(Option::take) else {
             return Ok(());
         };
         let mut themes = LuaEngine::resume(state, self);
         let game = themes.game_mut();
         game.reset_xystart_size();
-        game.in_mk_themerooms = true;
-        game.themeroom_failed = false;
+        game.making_themed_rooms = true;
+        game.themed_room_failed = false;
         themes.call_global("post_level_generate")?;
         let game = themes.game_mut();
-        game.in_mk_themerooms = false;
-        game.sp_coder = None;
+        game.making_themed_rooms = false;
+        game.level_script = None;
         game.level.wallification(
             1,
             0,
@@ -579,7 +579,7 @@ impl Game {
         let source = if source_is_end2 { br.end2 } else { br.end1 };
         // Already set, or a 2/3 chance of deferring to a later level.
         if (source.dungeon as usize) < self.topology.dungeons.len()
-            || (self.rng.rn2(3) != 0 && !self.wizard)
+            || (self.rng.rn2(3) != 0 && !self.wizard_mode)
         {
             return;
         }
@@ -763,18 +763,18 @@ impl Game {
             // A loose stack, easily buried, not mkgold()'s amount.
             let gold = self.mksobj(GOLD_PIECE, true, false);
             let quan = self.rng.rnd(20) + self.level_difficulty() * self.rng.rnd(5);
-            self.objs.get_mut(gold).quan = i64::from(quan);
+            self.objects.get_mut(gold).quantity = i64::from(quan);
             let owt = self.weight(gold) as u32;
-            let o = self.objs.get_mut(gold);
-            o.owt = owt;
-            (o.ox, o.oy) = (m.x, m.y);
+            let o = self.objects.get_mut(gold);
+            o.weight = owt;
+            (o.x, o.y) = (m.x, m.y);
             self.add_to_buried(gold);
         }
         for _ in 0..self.rng.rn2(5) {
             let otmp = self.mkobj(RANDOM_CLASS, true);
             self.curse(otmp);
-            let o = self.objs.get_mut(otmp);
-            (o.ox, o.oy) = (m.x, m.y);
+            let o = self.objects.get_mut(otmp);
+            (o.x, o.y) = (m.x, m.y);
             self.add_to_buried(otmp);
         }
         // A bell, in case someone was buried alive.
@@ -805,11 +805,11 @@ impl Game {
             return;
         }
         // A sleeping monster, which may be on the stairs.
-        if self.hero.uhave.amulet || self.rng.rn2(3) == 0 {
+        if self.hero.special_items.amulet || self.rng.rn2(3) == 0 {
             let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
             if found
                 && let Some(tmonst) = self.makemon(None, pos.x, pos.y, MM_NOGRP)
-                && self.monsts.get(tmonst).data == PM_GIANT_SPIDER
+                && self.monsters.get(tmonst).species == PM_GIANT_SPIDER
                 && !self.level.occupied(pos)
             {
                 // Always put a web with a spider.
@@ -976,7 +976,7 @@ impl Game {
         };
         let supply_chest = self.mksobj_at(box_, pos.x, pos.y, false, false);
         let locked = self.rng.rn2(6) != 0;
-        self.objs.get_mut(supply_chest).olocked = locked;
+        self.objects.get_mut(supply_chest).locked = locked;
         const SUPPLY_ITEMS: [i16; 9] = [
             POT_EXTRA_HEALING,
             POT_SPEED,
@@ -998,10 +998,10 @@ impl Game {
             };
             let otmp = self.mksobj(otyp, true, false);
             if otyp == POT_HEALING && self.rng.rn2(2) != 0 {
-                self.objs.get_mut(otmp).quan = 2;
-                self.objs.get_mut(otmp).owt = self.weight(otmp) as u32;
+                self.objects.get_mut(otmp).quantity = 2;
+                self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
             }
-            let cursed = self.objs.get(otmp).cursed;
+            let cursed = self.objects.get(otmp).cursed;
             self.add_to_container(supply_chest, otmp);
             tryct += 1;
             if tryct == 50 {
@@ -1035,8 +1035,9 @@ impl Game {
                 let maxpass = if self.topology.depth(uz) > 2 { 2 } else { 3 };
                 for _ in 0..maxpass {
                     let otmp2 = self.mkobj(oclass, false);
-                    let level =
-                        |game: &Game, o| game.objects.classes[game.objs.get(o).otyp as usize].oc2;
+                    let level = |game: &Game, o| {
+                        game.object_types.classes[game.objects.get(o).kind as usize].oc2
+                    };
                     if level(self, otmp) <= level(self, otmp2) {
                         self.dealloc_obj(otmp2);
                     } else {
@@ -1048,7 +1049,7 @@ impl Game {
             self.add_to_container(supply_chest, otmp);
         }
         // add_to_container() leaves the container's weight alone.
-        self.objs.get_mut(supply_chest).owt = self.weight(supply_chest) as u32;
+        self.objects.get_mut(supply_chest).weight = self.weight(supply_chest) as u32;
         // No second chest in this room.
         true
     }
@@ -1061,10 +1062,10 @@ impl Game {
     pub fn level_finalize_topology(&mut self) {
         self.bound_digging();
         self.mineralize(-1, -1, -1, -1, false);
-        self.in_mklev = false;
+        self.making_level = false;
         // xstart and ystart aren't saved with the level.
-        self.xstart = 0;
-        self.ystart = 0;
+        self.map_origin_x = 0;
+        self.map_origin_y = 0;
         // has_morgue is cleared once the morgue is entered; graveyard stays.
         if self.level.has_morgue {
             self.level.graveyard = true;
@@ -1090,12 +1091,12 @@ impl Game {
         let mut level = self.level.clone();
         level.objects.clear();
         let mut text = level.dump(address);
-        for obj in self.objs.nobj_chain(self.level.objlist) {
-            let o = self.objs.get(obj);
-            let name = self.objects.classes[o.otyp as usize]
+        for obj in self.objects.nobj_chain(self.level.objlist) {
+            let o = self.objects.get(obj);
+            let name = self.object_types.classes[o.kind as usize]
                 .name
                 .expect("every object type has a name");
-            writeln!(text, "object {name} {} {}", o.ox, o.oy).expect("writing to a String");
+            writeln!(text, "object {name} {} {}", o.x, o.y).expect("writing to a String");
         }
         text
     }
@@ -1141,8 +1142,8 @@ impl Game {
         // This kludge only works as long as Orcish Town is minetn-1.
         self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines
             && protofile == "minetn-1";
-        self.in_mk_themerooms = false;
-        self.in_mklev = true;
+        self.making_themed_rooms = false;
+        self.making_level = true;
         self.load_special(data_dir, &format!("{protofile}.lua"))?;
         // Some levels can end up with dead monsters.
         self.dmonsfree();
@@ -1310,11 +1311,11 @@ impl Game {
                     if self.rng.rn2(1000) < goldprob {
                         let otmp = self.mksobj(GOLD_PIECE, false, false);
                         let quan = 1 + self.rng.rnd(goldprob * 3);
-                        let o = self.objs.get_mut(otmp);
-                        (o.ox, o.oy) = (x, y);
-                        o.quan = i64::from(quan);
+                        let o = self.objects.get_mut(otmp);
+                        (o.x, o.y) = (x, y);
+                        o.quantity = i64::from(quan);
                         let owt = self.weight(otmp) as u32;
-                        self.objs.get_mut(otmp).owt = owt;
+                        self.objects.get_mut(otmp).weight = owt;
                         if self.rng.rn2(3) == 0 {
                             self.add_to_buried(otmp);
                         } else {
@@ -1324,12 +1325,12 @@ impl Game {
                     if self.rng.rn2(1000) < gemprob {
                         for _ in 0..self.rng.rnd(2 + i32::from(uz.level) / 3) {
                             let otmp = self.mkobj(GEM_CLASS, false);
-                            if self.objs.get(otmp).otyp == ROCK {
+                            if self.objects.get(otmp).kind == ROCK {
                                 // Discard it.
                                 self.dealloc_obj(otmp);
                             } else {
-                                let o = self.objs.get_mut(otmp);
-                                (o.ox, o.oy) = (x, y);
+                                let o = self.objects.get_mut(otmp);
+                                (o.x, o.y) = (x, y);
                                 if self.rng.rn2(3) == 0 {
                                     self.add_to_buried(otmp);
                                 } else {
@@ -1355,7 +1356,7 @@ impl crate::corridor::CorridorHooks for Game {
 
     fn door_context(&self) -> crate::corridor::DoorContext {
         use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
-        let gone = |pm: i16| u16::from(self.mvitals[pm as usize].mvflags) & G_GONE != 0;
+        let gone = |pm: i16| u16::from(self.monster_vitals[pm as usize].flags) & G_GONE != 0;
         crate::corridor::DoorContext {
             depth: self.topology.depth(self.hero.level),
             difficulty: self.level_difficulty(),

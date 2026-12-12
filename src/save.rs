@@ -28,14 +28,14 @@ impl Game {
                 crate::light::LightId::Monster(m) => !self.mon_is_local(m),
             })
             .collect();
-        for mon in self.monsts.nmon_chain(self.level.monlist) {
-            for obj in self.objs.nobj_chain(self.monsts.get(mon).minvent) {
+        for mon in self.monsters.nmon_chain(self.level.monlist) {
+            for obj in self.objects.nobj_chain(self.monsters.get(mon).inventory) {
                 self.free_obj_tree(obj);
             }
-            self.monsts.remove(mon);
+            self.monsters.remove(mon);
         }
         for head in [self.level.objlist, self.level.buriedobjlist] {
-            for obj in self.objs.nobj_chain(head) {
+            for obj in self.objects.nobj_chain(head) {
                 self.free_obj_tree(obj);
             }
         }
@@ -46,10 +46,10 @@ impl Game {
 
     /// Frees object `obj` and its contents.
     fn free_obj_tree(&mut self, obj: ObjectId) {
-        for content in self.objs.nobj_chain(self.objs.get(obj).cobj) {
+        for content in self.objects.nobj_chain(self.objects.get(obj).contents) {
             self.free_obj_tree(content);
         }
-        self.objs.remove(obj);
+        self.objects.remove(obj);
     }
 
     /// Whether timer `timer` belongs to the current level.
@@ -68,11 +68,11 @@ impl Game {
     /// or held there.
     /// C: timeout.c:obj_is_local()
     pub(crate) fn obj_is_local(&self, obj: ObjectId) -> bool {
-        let o = self.objs.get(obj);
-        match o.where_ {
+        let o = self.objects.get(obj);
+        match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
-            OBJ_CONTAINED => self.obj_is_local(o.ocontainer.expect("contained")),
-            OBJ_MINVENT => self.mon_is_local(o.ocarry.expect("carried")),
+            OBJ_CONTAINED => self.obj_is_local(o.container.expect("contained")),
+            OBJ_MINVENT => self.mon_is_local(o.carrier.expect("carried")),
             // The hero's inventory and migrating objects go along.
             _ => false,
         }
@@ -82,8 +82,11 @@ impl Game {
     /// or following the hero.
     /// C: timeout.c:mon_is_local()
     pub(crate) fn mon_is_local(&self, mon: MonsterId) -> bool {
-        !self.monsts.nmon_chain(self.migrating_mons).contains(&mon)
-            && !self.monsts.nmon_chain(self.mydogs).contains(&mon)
+        !self
+            .monsters
+            .nmon_chain(self.migrating_monsters)
+            .contains(&mon)
+            && !self.monsters.nmon_chain(self.following_pets).contains(&mon)
     }
 
     /// Drops the monsters and objects migrating anywhere but the endgame
@@ -96,49 +99,49 @@ impl Game {
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
         };
         let mut kept: Vec<MonsterId> = Vec::new();
-        for mon in self.monsts.nmon_chain(self.migrating_mons) {
-            let m = self.monsts.get(mon);
-            if m.iswiz || endgame(self, m.mux, m.muy) {
+        for mon in self.monsters.nmon_chain(self.migrating_monsters) {
+            let m = self.monsters.get(mon);
+            if m.is_wizard || endgame(self, m.believed_hero_x, m.believed_hero_y) {
                 kept.push(mon);
                 continue;
             }
-            self.monsts.get_mut(mon).nmon = None;
+            self.monsters.get_mut(mon).next = None;
             self.discard_minvent(mon, false);
-            if self.monsters[self.monsts.get(mon).data as usize].emits_light() != 0 {
+            if self.monster_types[self.monsters.get(mon).species as usize].emits_light() != 0 {
                 self.del_light_source(
                     crate::light::LS_MONSTER,
                     crate::light::LightId::Monster(mon),
                 );
             }
-            self.monsts.remove(mon);
+            self.monsters.remove(mon);
         }
-        self.migrating_mons = kept.first().copied();
+        self.migrating_monsters = kept.first().copied();
         for pair in kept.windows(2) {
-            self.monsts.get_mut(pair[0]).nmon = Some(pair[1]);
+            self.monsters.get_mut(pair[0]).next = Some(pair[1]);
         }
         if let Some(&last) = kept.last() {
-            self.monsts.get_mut(last).nmon = None;
+            self.monsters.get_mut(last).next = None;
         }
 
         let mut kept: Vec<ObjectId> = Vec::new();
-        for obj in self.objs.nobj_chain(self.migrating_objs) {
-            let o = self.objs.get(obj);
-            if endgame(self, o.ox, o.oy) {
+        for obj in self.objects.nobj_chain(self.migrating_objects) {
+            let o = self.objects.get(obj);
+            if endgame(self, o.x, o.y) {
                 kept.push(obj);
                 continue;
             }
-            let o = self.objs.get_mut(obj);
-            o.nobj = None;
-            o.where_ = crate::object::OBJ_FREE;
-            o.owornmask = 0;
+            let o = self.objects.get_mut(obj);
+            o.next = None;
+            o.location = crate::object::OBJ_FREE;
+            o.worn_mask = 0;
             self.obfree_tree(obj);
         }
-        self.migrating_objs = kept.first().copied();
+        self.migrating_objects = kept.first().copied();
         for pair in kept.windows(2) {
-            self.objs.get_mut(pair[0]).nobj = Some(pair[1]);
+            self.objects.get_mut(pair[0]).next = Some(pair[1]);
         }
         if let Some(&last) = kept.last() {
-            self.objs.get_mut(last).nobj = None;
+            self.objects.get_mut(last).next = None;
         }
     }
 }
@@ -171,7 +174,10 @@ impl Game {
     pub fn savelev_keep(&mut self) {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
-        assert!(self.iflags.purge_monsters == 0, "dmonsfree() is Phase 8.1");
+        assert!(
+            self.instance_flags.purge_monsters == 0,
+            "dmonsfree() is Phase 8.1"
+        );
         // C: save_adjust_levelflags()
         self.level.stasis_until -= self.moves;
         // Timers and light sources local to the level, in list order.
@@ -187,18 +193,18 @@ impl Game {
                 crate::light::LightId::Monster(m) => self.mon_is_local(m),
             });
         self.lights = global_lights;
-        let utcnt = self.utcnt;
+        let utcnt = self.hero_track_count;
         let saved = SavedLevel {
             level: std::mem::take(&mut self.level),
             timers: local,
             lights: local_lights,
             omoves: self.moves,
-            utrack: self.utrack[..utcnt as usize].to_vec(),
+            utrack: self.hero_track[..utcnt as usize].to_vec(),
             utcnt,
-            utpnt: self.utpnt,
-            updest: std::mem::take(&mut self.updest),
-            dndest: std::mem::take(&mut self.dndest),
-            billobjs: self.billobjs.take(),
+            utpnt: self.hero_track_index,
+            updest: std::mem::take(&mut self.up_destination),
+            dndest: std::mem::take(&mut self.down_destination),
+            billobjs: self.bill_objects.take(),
         };
         self.saved_levels.insert(ledger, saved);
         // C: release_data() in save_track().
@@ -220,8 +226,8 @@ impl Game {
         self.level = saved.level;
         let elapsed = self.moves - saved.omoves;
         self.level.stairs.reverse();
-        self.updest = saved.updest;
-        self.dndest = saved.dndest;
+        self.up_destination = saved.updest;
+        self.down_destination = saved.dndest;
         // C: restore_timers() inserts each timer in saved order.
         for timer in saved.timers {
             self.insert_timer(timer);
@@ -235,20 +241,20 @@ impl Game {
         );
         self.level.traps.reverse();
         // C: find_lev_obj() places the floor objects again in list order.
-        let objs = self.objs.nobj_chain(self.level.objlist);
+        let objs = self.objects.nobj_chain(self.level.objlist);
         self.level.obj_at.iter_mut().for_each(|o| *o = None);
         self.level.objlist = None;
         for &o in objs.iter().rev() {
-            self.objs.get_mut(o).where_ = crate::object::OBJ_FREE;
-            self.objs.get_mut(o).nobj = None;
+            self.objects.get_mut(o).location = crate::object::OBJ_FREE;
+            self.objects.get_mut(o).next = None;
         }
         // C reverses the chain, then places each object from the old
         // tail end, which puts them back in order.
         for &o in objs.iter().rev() {
-            let (x, y) = (self.objs.get(o).ox, self.objs.get(o).oy);
+            let (x, y) = (self.objects.get(o).x, self.objects.get(o).y);
             self.place_object(o, x, y);
         }
-        self.billobjs = saved.billobjs;
+        self.bill_objects = saved.billobjs;
         self.level.engravings.reverse();
         // C: engrave.c:rest_engravings()
         let moves = self.moves;
@@ -270,10 +276,10 @@ impl Game {
                 };
             }
         }
-        self.utcnt = saved.utcnt;
-        self.utpnt = saved.utpnt;
+        self.hero_track_count = saved.utcnt;
+        self.hero_track_index = saved.utpnt;
         for (i, c) in saved.utrack.into_iter().enumerate() {
-            self.utrack[i] = c;
+            self.hero_track[i] = c;
         }
     }
 }

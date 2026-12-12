@@ -151,7 +151,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game
         dungeon: 0,
         level: 1,
     };
-    game.in_mklev = true;
+    game.making_level = true;
     game.moves = 1;
     let mut rng = GameRng::new(level_seed, level_seed);
     let mut level = Level::default();
@@ -215,15 +215,15 @@ fn assert_same_things(game: &Game, context: &str) {
     let c_floor = unsafe { c_nobj_chain((*(&raw const g::svl)).level.objlist) };
     assert_eq!(
         c_floor,
-        game.objs.nobj_trees(game.level.objlist),
+        game.objects.nobj_trees(game.level.objlist),
         "{context}: floor objects (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
-    assert_eq!(c_timer_id, game.timer_id, "{context}: timer id");
+    assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(ident, game.context.ident, "{context}: ident");
+    assert_eq!(ident, game.action_context.ident, "{context}: ident");
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn obj_api_matches_c() {
         drop(engine);
         assert_same_things(&game, &format!("{context}, after close"));
         // Every object left is on the floor: the free ones were freed.
-        let floor = game.objs.nobj_trees(game.level.objlist).len();
-        assert_eq!(game.objs.len(), floor, "{context}: objects left");
+        let floor = game.objects.nobj_trees(game.level.objlist).len();
+        assert_eq!(game.objects.len(), floor, "{context}: objects left");
     }
 }

@@ -144,7 +144,11 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
         return true;
     }
     // C's is_ok_location_func, good_stair_loc(), while placing stairs.
-    if game.sp_coder.as_ref().is_some_and(|c| c.stair_locations) {
+    if game
+        .level_script
+        .as_ref()
+        .is_some_and(|c| c.stair_locations)
+    {
         return matches!(typ, Terrain::Room | Terrain::Corridor | Terrain::Ice);
     }
     if humidity & ANY_LOC != 0 {
@@ -185,7 +189,12 @@ fn get_location(
             room.hy - room.ly + 1,
         )
     } else {
-        (game.xstart, game.ystart, game.xsize, game.ysize)
+        (
+            game.map_origin_x,
+            game.map_origin_y,
+            game.map_width,
+            game.map_height,
+        )
     };
     if *x >= 0 {
         *x += mx;
@@ -228,7 +237,7 @@ fn get_location(
     }
     if humidity & ANY_LOC == 0 && !crate::teleport::isok(*x, *y) {
         if humidity & NO_LOC_WARN == 0 {
-            (*x, *y) = (game.x_maze_max, game.y_maze_max);
+            (*x, *y) = (game.maze_max_x, game.maze_max_y);
         } else {
             (*x, *y) = (-1, -1);
         }
@@ -271,8 +280,8 @@ pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::level::Coord
         }
     } else {
         crate::level::Coord {
-            x: x + game.xstart,
-            y: y + game.ystart,
+            x: x + game.map_origin_x,
+            y: y + game.map_origin_y,
         }
     }
 }
@@ -469,7 +478,7 @@ unsafe extern "C" fn lspo_room(state: *mut ffi::lua_State) -> c_int {
         unsafe { game(state) }.des_coder();
         unsafe {
             let game = game(state);
-            if game.in_mk_themerooms && game.themeroom_failed {
+            if game.making_themed_rooms && game.themed_room_failed {
                 return 0;
             }
 
@@ -519,8 +528,11 @@ unsafe extern "C" fn lspo_room(state: *mut ffi::lua_State) -> c_int {
                 kind,
                 chance: table_int(state, c"chance", 100),
                 rlit: table_int(state, c"lit", -1),
-                needfill: table_int(state, c"filled", if game.in_mk_themerooms { 0 } else { 1 })
-                    as i8,
+                needfill: table_int(
+                    state,
+                    c"filled",
+                    if game.making_themed_rooms { 0 } else { 1 },
+                ) as i8,
                 joined: table_boolean(state, c"joined", true),
             };
             let depth = game.topology.depth(game.hero.level);
@@ -530,13 +542,13 @@ unsafe extern "C" fn lspo_room(state: *mut ffi::lua_State) -> c_int {
                     &mut game.rng,
                     spec,
                     depth,
-                    game.in_mk_themerooms,
+                    game.making_themed_rooms,
                     game.current_room,
                 )
                 .expect("room creation keeps coordinates in bounds");
             let Some(room_index) = created else {
-                if game.in_mk_themerooms {
-                    game.themeroom_failed = true;
+                if game.making_themed_rooms {
+                    game.themed_room_failed = true;
                 }
                 return 0;
             };
@@ -710,7 +722,7 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
         const T_OR_B2I: [i16; 5] = [TOP, SPLEV_CENTER, BOTTOM, -1, -1];
         unsafe {
             let argc = ffi::lua_gettop(state);
-            if game(state).in_mk_themerooms && game(state).themeroom_failed {
+            if game(state).making_themed_rooms && game(state).themed_room_failed {
                 return 0;
             }
             let (lr, tb, mut x, mut y, text, lit, has_contents);
@@ -749,10 +761,10 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
             let (ox, oy) = (x, y);
             let mut tryct = 0;
             'redo_maploc: loop {
-                game.xsize = mf.wid;
-                game.ysize = mf.hei;
+                game.map_width = mf.wid;
+                game.map_height = mf.hei;
                 if lr == -1 && tb == -1 {
-                    if game.in_mk_themerooms && (ox == -1 || oy == -1) {
+                    if game.making_themed_rooms && (ox == -1 || oy == -1) {
                         if ox == -1 {
                             x = if let Some(croom) = game.current_room {
                                 let room = game.level.room(croom);
@@ -783,69 +795,71 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                     }
                     if let Some(croom) = game.current_room {
                         let room = game.level.room(croom);
-                        game.xstart = x + room.lx;
-                        game.ystart = y + room.ly;
-                        game.xsize = mf.wid.min(room.hx - room.lx);
-                        game.ysize = mf.hei.min(room.hy - room.ly);
+                        game.map_origin_x = x + room.lx;
+                        game.map_origin_y = y + room.ly;
+                        game.map_width = mf.wid.min(room.hx - room.lx);
+                        game.map_height = mf.hei.min(room.hy - room.ly);
                     } else {
-                        game.xsize = mf.wid;
-                        game.ysize = mf.hei;
-                        game.xstart = x;
-                        game.ystart = y;
+                        game.map_width = mf.wid;
+                        game.map_height = mf.hei;
+                        game.map_origin_x = x;
+                        game.map_origin_y = y;
                     }
                 } else {
                     // Place the map at halign, valign.
-                    let (xmax, ymax) = (game.x_maze_max, game.y_maze_max);
+                    let (xmax, ymax) = (game.maze_max_x, game.maze_max_y);
                     match lr {
                         SPLEV_LEFT => {
                             let init_present =
-                                game.sp_coder.as_ref().is_some_and(|c| c.init_present);
-                            game.xstart = if init_present { 1 } else { 3 };
+                                game.level_script.as_ref().is_some_and(|c| c.init_present);
+                            game.map_origin_x = if init_present { 1 } else { 3 };
                         }
-                        SPLEV_H_LEFT => game.xstart = 2 + (xmax - 2 - game.xsize) / 4,
-                        SPLEV_CENTER => game.xstart = 2 + (xmax - 2 - game.xsize) / 2,
-                        SPLEV_H_RIGHT => game.xstart = 2 + (xmax - 2 - game.xsize) * 3 / 4,
-                        SPLEV_RIGHT => game.xstart = xmax - game.xsize - 1,
+                        SPLEV_H_LEFT => game.map_origin_x = 2 + (xmax - 2 - game.map_width) / 4,
+                        SPLEV_CENTER => game.map_origin_x = 2 + (xmax - 2 - game.map_width) / 2,
+                        SPLEV_H_RIGHT => {
+                            game.map_origin_x = 2 + (xmax - 2 - game.map_width) * 3 / 4
+                        }
+                        SPLEV_RIGHT => game.map_origin_x = xmax - game.map_width - 1,
                         _ => {}
                     }
                     match tb {
-                        TOP => game.ystart = 3,
-                        SPLEV_CENTER => game.ystart = 2 + (ymax - 2 - game.ysize) / 2,
-                        BOTTOM => game.ystart = ymax - game.ysize - 1,
+                        TOP => game.map_origin_y = 3,
+                        SPLEV_CENTER => game.map_origin_y = 2 + (ymax - 2 - game.map_height) / 2,
+                        BOTTOM => game.map_origin_y = ymax - game.map_height - 1,
                         _ => {}
                     }
-                    if game.xstart % 2 == 0 {
-                        game.xstart += 1;
+                    if game.map_origin_x % 2 == 0 {
+                        game.map_origin_x += 1;
                     }
-                    if game.ystart % 2 == 0 {
-                        game.ystart += 1;
+                    if game.map_origin_y % 2 == 0 {
+                        game.map_origin_y += 1;
                     }
                 }
 
-                if game.ystart < 0 || game.ystart + game.ysize > ROWNO as i16 {
-                    if game.in_mk_themerooms {
-                        game.themeroom_failed = true;
+                if game.map_origin_y < 0 || game.map_origin_y + game.map_height > ROWNO as i16 {
+                    if game.making_themed_rooms {
+                        game.themed_room_failed = true;
                         break 'redo_maploc;
                     }
-                    game.ystart += if game.ystart > 0 { -2 } else { 2 };
-                    if game.ysize == ROWNO as i16 {
-                        game.ystart = 0;
+                    game.map_origin_y += if game.map_origin_y > 0 { -2 } else { 2 };
+                    if game.map_height == ROWNO as i16 {
+                        game.map_origin_y = 0;
                     }
-                    if game.ystart < 0 || game.ystart + game.ysize > ROWNO as i16 {
-                        game.ystart = 0;
+                    if game.map_origin_y < 0 || game.map_origin_y + game.map_height > ROWNO as i16 {
+                        game.map_origin_y = 0;
                     }
                 }
-                if game.xsize <= 1 && game.ysize <= 1 {
+                if game.map_width <= 1 && game.map_height <= 1 {
                     game.reset_xystart_size();
                     break 'redo_maploc;
                 }
 
                 // Themed rooms should never overwrite anything.
-                if game.in_mk_themerooms {
-                    let (xstart, ystart) = (game.xstart, game.ystart);
+                if game.making_themed_rooms {
+                    let (xstart, ystart) = (game.map_origin_x, game.map_origin_y);
                     let (xend, yend) = (
-                        (COLNO as i16).min(xstart + game.xsize),
-                        (ROWNO as i16).min(ystart + game.ysize),
+                        (COLNO as i16).min(xstart + game.map_width),
+                        (ROWNO as i16).min(ystart + game.map_height),
                     );
                     for yy in ystart - 1..yend + 1 {
                         for xx in xstart - 1..xend + 1 {
@@ -857,9 +871,9 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                                     .cell(crate::level::Coord { x: xx, y: yy })
                                     .expect("isok");
                                 if yy < ystart
-                                    || yy >= ystart + game.ysize
+                                    || yy >= ystart + game.map_height
                                     || xx < xstart
-                                    || xx >= xstart + game.xsize
+                                    || xx >= xstart + game.map_width
                                 {
                                     cell.terrain == Terrain::Stone && cell.room_no == 0
                                 } else {
@@ -877,16 +891,19 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                                 if retry {
                                     continue 'redo_maploc;
                                 }
-                                game.themeroom_failed = true;
+                                game.themed_room_failed = true;
                                 break 'redo_maploc;
                             }
                         }
                     }
                 }
 
-                for yy in game.ystart..(ROWNO as i16).min(game.ystart + game.ysize) {
-                    for xx in game.xstart..(COLNO as i16).min(game.xstart + game.xsize) {
-                        let mptyp = mf.get(xx - game.xstart, yy - game.ystart);
+                for yy in game.map_origin_y..(ROWNO as i16).min(game.map_origin_y + game.map_height)
+                {
+                    for xx in
+                        game.map_origin_x..(COLNO as i16).min(game.map_origin_x + game.map_width)
+                    {
+                        let mptyp = mf.get(xx - game.map_origin_x, yy - game.map_origin_y);
                         if mptyp >= MAX_TYPE {
                             continue;
                         }
@@ -906,11 +923,11 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                 break;
             }
 
-            if game.in_mk_themerooms && game.themeroom_failed {
+            if game.making_themed_rooms && game.themed_room_failed {
                 // Trying to make a themed room moved xstart and ystart.
                 game.reset_xystart_size();
             } else if has_contents {
-                push_wid_hei_table(state, game.xsize, game.ysize);
+                push_wid_hei_table(state, game.map_width, game.map_height);
                 let status = super::nhl_pcall(state, 1, 0);
                 if status != super::LUA_OK {
                     return ffi::lua_error(state);
@@ -1122,7 +1139,7 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
             let room_not_needed = rtype == RoomKind::Ordinary
                 && !irregular
                 && !do_arrival_room
-                && !game.in_mk_themerooms;
+                && !game.making_themed_rooms;
             if room_not_needed || game.level.rooms.len() >= crate::level::MAX_ROOMS {
                 // C reports a full room list with impossible().
                 light_region(game, rlit, dx1, dy1, dx2, dy2);
@@ -1430,7 +1447,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             o.coord = ScriptCoord::from_script(ox, oy);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
-                o.class = i32::from(game.objects.classes[o.id as usize].class);
+                o.class = i32::from(game.object_types.classes[o.id as usize].class);
             } else if o.class > -1 && o.id == STRANGE_OBJECT {
                 o.id = -1;
             }
@@ -1452,7 +1469,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                         pm = game.mkclass(def_char_to_monclass(montype[0]), G_NOGEN | G_IGNORE);
                     } else {
                         pm = (LOW_PM..NUMMONS).find(|&i| {
-                            game.monsters[i as usize]
+                            game.monster_types[i as usize]
                                 .names
                                 .iter()
                                 .flatten()
@@ -1484,9 +1501,9 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 }
             }
 
-            let merges = |game: &Game, id: i16| game.objects.classes[id as usize].merge;
+            let merges = |game: &Game, id: i16| game.object_types.classes[id as usize].merge;
             let mut quancnt = if o.id > STRANGE_OBJECT { o.quan } else { 0 };
-            if !game.container_obj.is_empty() {
+            if !game.filling_containers.is_empty() {
                 o.containment |= SP_OBJ_CONTENT;
             }
             if maybe_contents {
@@ -1517,12 +1534,12 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             let game = self::game(state);
             // C: sp_lev.c:spo_pop_container()
             if o.containment & SP_OBJ_CONTAINER != 0 {
-                game.container_obj.pop();
+                game.filling_containers.pop();
             }
             // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
             // which returns an object that stackobj() merged away; it is pushed
             // as one freed while the script held it.
-            let pushed = otmp.filter(|&otmp| game.objs.contains(otmp));
+            let pushed = otmp.filter(|&otmp| game.objects.contains(otmp));
             super::obj::l_obj_push(state, game, pushed);
         }
         1
@@ -1561,7 +1578,7 @@ fn create_object(
         }
     };
     if o.spe != -127 {
-        game.objs.get_mut(otmp).spe = o.spe as i8;
+        game.objects.get_mut(otmp).special = o.spe as i8;
     }
     match o.curse_state {
         1 => game.bless(otmp),
@@ -1586,67 +1603,67 @@ fn create_object(
     }
     if let Some(name) = &o.name {
         otmp = game.oname(otmp, name, ONAME_LEVEL_DEF);
-        if game.objs.get(otmp).otyp == crate::tables::ids::SPE_NOVEL {
+        if game.objects.get(otmp).kind == crate::tables::ids::SPE_NOVEL {
             return Err("novels (lookup_novel()) are not ported yet");
         }
     }
-    let obj = game.objs.get_mut(otmp);
+    let obj = game.objects.get_mut(otmp);
     if o.eroded != 0 {
         if o.eroded < 0 {
-            obj.oerodeproof = true;
+            obj.erodeproof = true;
         } else {
-            obj.oeroded = (o.eroded % 4) as u8;
-            obj.oeroded2 = ((o.eroded >> 2) % 4) as u8;
+            obj.erosion = (o.eroded % 4) as u8;
+            obj.corrosion = ((o.eroded >> 2) % 4) as u8;
         }
     } else {
-        obj.oeroded = 0;
-        obj.oeroded2 = 0;
-        obj.oerodeproof = false;
+        obj.erosion = 0;
+        obj.corrosion = 0;
+        obj.erodeproof = false;
     }
     if o.recharged != 0 {
-        obj.recharged = (o.recharged % 8) as u8;
+        obj.recharge_count = (o.recharged % 8) as u8;
     }
     if o.locked == 0 || o.locked == 1 {
-        obj.olocked = o.locked != 0;
+        obj.locked = o.locked != 0;
     } else if o.broken {
-        obj.obroken = true;
-        obj.olocked = false;
+        obj.lock_broken = true;
+        obj.locked = false;
     }
     if o.trapped == 0 || o.trapped == 1 {
-        obj.otrapped = o.trapped != 0;
+        obj.trapped = o.trapped != 0;
     }
     if o.trapped != 0 && (o.tknown == 0 || o.tknown == 1) {
-        obj.tknown = o.tknown != 0;
+        obj.trap_known = o.tknown != 0;
     }
     obj.greased = o.greased;
-    let otyp = obj.otyp;
-    if o.quan > 0 && game.objects.classes[otyp as usize].merge {
-        game.objs.get_mut(otmp).quan = o.quan;
-        game.objs.get_mut(otmp).owt = game.weight(otmp) as u32;
+    let otyp = obj.kind;
+    if o.quan > 0 && game.object_types.classes[otyp as usize].merge {
+        game.objects.get_mut(otmp).quantity = o.quan;
+        game.objects.get_mut(otmp).weight = game.weight(otmp) as u32;
     }
     if o.containment & SP_OBJ_CONTENT == 0
-        && game.container_obj.is_empty()
-        && let Some(carrier) = game.invent_carrying_monster
+        && game.filling_containers.is_empty()
+        && let Some(carrier) = game.inventory_carrying_monster
     {
         // A monster's custom inventory.
         game.remove_object(otmp);
-        if game.objs.get(otmp).otyp == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
+        if game.objects.get(otmp).kind == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
             game.put_saddle_on_mon(Some(otmp), carrier);
         } else {
             game.mpickobj(carrier, otmp);
         }
     } else if o.containment & SP_OBJ_CONTENT != 0
-        && let Some(&cobj) = game.container_obj.last()
+        && let Some(&cobj) = game.filling_containers.last()
     {
         game.remove_object(otmp);
         match cobj {
             Some(cobj) => {
                 otmp = game.add_to_container(cobj, otmp);
-                game.objs.get_mut(cobj).owt = game.weight(cobj) as u32;
+                game.objects.get_mut(cobj).weight = game.weight(cobj) as u32;
             }
             None => {
                 // The container was freed.
-                if game.objs.get(otmp).oartifact != 0 {
+                if game.objects.get(otmp).artifact != 0 {
                     return Err("uncreating artifacts is not ported yet");
                 }
                 game.obfree_tree(otmp);
@@ -1657,8 +1674,8 @@ fn create_object(
     if o.containment & SP_OBJ_CONTAINER != 0 {
         game.delete_contents(otmp);
         // C reports deeper nesting with impossible().
-        if game.container_obj.len() < MAX_CONTAINMENT {
-            game.container_obj.push(Some(otmp));
+        if game.filling_containers.len() < MAX_CONTAINMENT {
+            game.filling_containers.push(Some(otmp));
         }
     }
     if o.id == STATUE
@@ -1671,20 +1688,20 @@ fn create_object(
     }
     if o.achievement {
         let uz = game.hero.level;
-        let (o_id, otyp) = (game.objs.get(otmp).o_id, game.objs.get(otmp).otyp);
-        let achieveo = &mut game.context.achieveo;
+        let (o_id, otyp) = (game.objects.get(otmp).id, game.objects.get(otmp).kind);
+        let achieveo = &mut game.action_context.achieveo;
         // C reports a second prize, or one elsewhere, with impossible().
         if game.topology.is_named(uz, "minend") {
             if achieveo.mines_prize_oid == 0 {
                 achieveo.mines_prize_oid = o_id;
                 achieveo.mines_prize_otyp = otyp;
                 // Prevent stacking; reset when picked up.
-                game.objs.get_mut(otmp).nomerge = true;
+                game.objects.get_mut(otmp).no_merge = true;
             }
         } else if game.topology.is_named(uz, "soko1") && achieveo.soko_prize_oid == 0 {
             achieveo.soko_prize_oid = o_id;
             achieveo.soko_prize_otyp = otyp;
-            game.objs.get_mut(otmp).nomerge = true;
+            game.objects.get_mut(otmp).no_merge = true;
         }
     }
     if o.containment & SP_OBJ_CONTENT == 0 {
@@ -1693,7 +1710,7 @@ fn create_object(
             game.begin_burn(otmp, false);
         }
         if o.buried && game.bury_an_obj(otmp) {
-            if let Some(top) = game.container_obj.last_mut() {
+            if let Some(top) = game.filling_containers.last_mut() {
                 *top = None;
             }
             return Ok(None);
@@ -2024,7 +2041,7 @@ fn find_montype(game: &mut Game, s: &str) -> (i16, i32) {
     let mut mgend = NEUTRAL;
     let (i, _) = crate::monster_type::name_to_monplus(s, Some(&mut mgend));
     if (LOW_PM..NUMMONS).contains(&i) {
-        let data = &game.monsters[i as usize];
+        let data = &game.monster_types[i as usize];
         let mgend = if data.is_male() || data.is_female() {
             if data.is_female() { FEMALE } else { MALE }
         } else if mgend == FEMALE {
@@ -2170,7 +2187,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                     }
                 }
                 if mgend != NEUTRAL {
-                    let data = &self::game(state).monsters[m.id as usize];
+                    let data = &self::game(state).monster_types[m.id as usize];
                     if m.female == BOOL_RANDOM || data.is_female() || data.is_male() {
                         m.female = mgend;
                     }
@@ -2197,7 +2214,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
             m.coord = ScriptCoord::from_script(mx, my);
             let game = self::game(state);
             if m.id != crate::tables::ids::NON_PM && m.class == -1 {
-                let symbol = game.monsters[m.id as usize].symbol;
+                let symbol = game.monster_types[m.id as usize].symbol;
                 m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].sym as u8);
             }
             let croom = coder_croom(game);
@@ -2210,7 +2227,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 }
                 // C: sp_lev.c:spo_end_moninvent()
                 let game = self::game(state);
-                if let Some(mon) = game.invent_carrying_monster.take() {
+                if let Some(mon) = game.inventory_carrying_monster.take() {
                     game.m_dowear(mon, true);
                 }
             }
@@ -2231,7 +2248,7 @@ pub(crate) fn pm_to_humidity(game: &Game, pm: Option<i16>) -> i32 {
     let Some(pm) = pm else {
         return DRY;
     };
-    let pm = &game.monsters[pm as usize];
+    let pm = &game.monster_types[pm as usize];
     let mut loc = DRY;
     if pm.symbol == crate::tables::ids::S_EEL || pm.amphibious() || pm.is_swimmer() {
         loc = WET;
@@ -2271,8 +2288,8 @@ fn create_monster(
     let mut pm = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
-        let g_mvflags = u16::from(game.mvitals[m.id as usize].mvflags);
-        if game.monsters[m.id as usize].geno & G_UNIQ != 0 && g_mvflags & G_EXTINCT != 0 {
+        let g_mvflags = u16::from(game.monster_vitals[m.id as usize].flags);
+        if game.monster_types[m.id as usize].geno & G_UNIQ != 0 && g_mvflags & G_EXTINCT != 0 {
             return Ok(());
         }
         (g_mvflags & G_GONE == 0).then_some(m.id)
@@ -2281,9 +2298,9 @@ fn create_monster(
         game.mkclass(class, G_NOGEN)
     };
     if game.topology.in_mines(game.hero.level)
-        && pm.is_some_and(|pm| game.monsters[pm as usize].your_race(game.urace.selfmask))
+        && pm.is_some_and(|pm| game.monster_types[pm as usize].your_race(game.race.selfmask))
         && matches!(
-            game.urace.mnum,
+            game.race.mnum,
             crate::tables::ids::PM_DWARF | crate::tables::ids::PM_GNOME
         )
         && game.rng.rn2(3) != 0
@@ -2336,9 +2353,10 @@ fn create_monster(
     // C also checks the hero's Protection_from_shape_changers, which the
     // hero cannot have yet.
     if let Some(appear_as) = &m.appear_as {
-        let mon = game.monsts.get(mtmp);
-        let is_mimic = game.monsters[mon.data as usize].symbol == crate::tables::ids::S_MIMIC;
-        let shapechanger = mon.cham != crate::tables::ids::NON_PM;
+        let mon = game.monsters.get(mtmp);
+        let is_mimic =
+            game.monster_types[mon.species as usize].symbol == crate::tables::ids::S_MIMIC;
+        let shapechanger = mon.shapeshifter_species != crate::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appear == M_AP_MONSTER) {
             match m.appear {
                 M_AP_FURNITURE => {
@@ -2347,19 +2365,19 @@ fn create_monster(
                         .position(|d| d.explanation == Some(appear_as.as_str()));
                     // C reports an unknown feature with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsts.get_mut(mtmp);
-                        mon.m_ap_type = M_AP_FURNITURE;
-                        mon.mappearance = i as u32;
+                        let mon = game.monsters.get_mut(mtmp);
+                        mon.appearance_type = M_AP_FURNITURE;
+                        mon.appearance = i as u32;
                     }
                 }
                 M_AP_OBJECT => {
                     let found = (0..crate::tables::ids::NUM_OBJECTS as usize)
-                        .find(|&i| game.objects.classes[i].name == Some(appear_as.as_str()));
+                        .find(|&i| game.object_types.classes[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsts.get_mut(mtmp);
-                        mon.m_ap_type = M_AP_OBJECT;
-                        mon.mappearance = i as u32;
+                        let mon = game.monsters.get_mut(mtmp);
+                        mon.appearance_type = M_AP_OBJECT;
+                        mon.appearance = i as u32;
                         // Upstream bug UB-017 (docs/upstream-bugs.md):
                         // bug-compatible with C, whose retry to keep a mimic
                         // boulder off traps never runs.
@@ -2376,62 +2394,62 @@ fn create_monster(
         }
     }
 
-    let mon = game.monsts.get_mut(mtmp);
+    let mon = game.monsters.get_mut(mtmp);
     mon.female = m.female != 0;
     if m.peaceful > BOOL_RANDOM {
-        mon.mpeaceful = m.peaceful != 0;
+        mon.peaceful = m.peaceful != 0;
         // Changed mpeaceful again; have to reset malign.
         game.set_malign(mtmp);
     }
-    let mon = game.monsts.get_mut(mtmp);
+    let mon = game.monsters.get_mut(mtmp);
     if m.asleep > BOOL_RANDOM {
-        mon.msleeping = m.asleep != 0;
+        mon.sleeping = m.asleep != 0;
     }
     if m.cancelled {
-        mon.mcan = true;
+        mon.cancelled = true;
     }
     if m.revived {
-        mon.mrevived = true;
+        mon.revived = true;
     }
     if m.avenge {
-        mon.mavenge = true;
+        mon.deserves_retaliation = true;
     }
     if m.stunned {
-        mon.mstun = true;
+        mon.stunned = true;
     }
     if m.confused {
-        mon.mconf = true;
+        mon.confused = true;
     }
     if m.invis {
-        mon.minvis = true;
-        mon.perminvis = true;
+        mon.invisible = true;
+        mon.permanently_invisible = true;
     }
     if m.blinded != 0 {
-        mon.mcansee = false;
-        mon.mblinded = (m.blinded % 127) as u8;
+        mon.can_see = false;
+        mon.blinded_timeout = (m.blinded % 127) as u8;
     }
     if m.paralyzed != 0 {
-        mon.mcanmove = false;
-        mon.mfrozen = (m.paralyzed % 127) as u8;
+        mon.can_move = false;
+        mon.frozen_timeout = (m.paralyzed % 127) as u8;
     }
     if m.fleeing != 0 {
-        mon.mflee = true;
-        mon.mfleetim = (m.fleeing % 127) as u8;
+        mon.fleeing = true;
+        mon.flee_timeout = (m.fleeing % 127) as u8;
     }
     if m.waiting {
-        mon.mstrategy |= STRAT_WAITFORU;
+        mon.strategy |= STRAT_WAITFORU;
         // A vampire made already shifted into bat, fog or wolf form shifts
         // back unless the script asked for a shape.
-        let (cham, data) = (mon.cham, mon.data);
+        let (cham, data) = (mon.shapeshifter_species, mon.species);
         // C: monst.h:vampshifted()
-        let vampshifted = mon.is_vampshifter() && !game.monsters[data as usize].is_vampire();
+        let vampshifted = mon.is_vampshifter() && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appear != M_AP_MONSTER {
             game.newcham(mtmp, Some(cham));
         }
     }
-    let mon = game.monsts.get_mut(mtmp);
+    let mon = game.monsters.get_mut(mtmp);
     if m.m_lev_adj != 0 {
-        mon.m_lev = (i16::from(mon.m_lev) + m.m_lev_adj).clamp(0, 49) as u8;
+        mon.level = (i16::from(mon.level) + m.m_lev_adj).clamp(0, 49) as u8;
     }
     if m.has_invent & DEFAULT_INVENT == 0 {
         // Quest nemeses and the like keep the Bell or artifact they need.
@@ -2439,7 +2457,7 @@ fn create_monster(
         game.discard_minvent(mtmp, true);
     }
     if m.has_invent & CUSTOM_INVENT != 0 {
-        game.invent_carrying_monster = Some(mtmp);
+        game.inventory_carrying_monster = Some(mtmp);
     }
     Ok(())
 }
@@ -2477,12 +2495,12 @@ fn align2amask(x: i8) -> i32 {
 /// C: sp_lev.c:sp_amask_to_amask()
 fn sp_amask_to_amask(game: &mut Game, sp_amask: i32) -> Result<i32, &'static str> {
     match sp_amask {
-        AM_SPLEV_CO => Ok(align2amask(game.hero.ualignbase[1])),
+        AM_SPLEV_CO => Ok(align2amask(game.hero.base_alignments[1])),
         AM_SPLEV_NONCO => {
             // Upstream bug UB-018 (docs/upstream-bugs.md): bug-compatible
             // with C, whose Align2amask() macro calls noncoalignment()
             // once for each test and once more for its result.
-            let base = game.hero.ualignbase[1];
+            let base = game.hero.base_alignments[1];
             Ok(if game.noncoalignment(base) == crate::artifact::A_NONE {
                 0
             } else if game.noncoalignment(base) == 1 {
@@ -2602,7 +2620,7 @@ unsafe fn add_lregion(state: *mut ffi::lua_State, rtype: i16, rname: Option<Stri
             get_location(game, &mut d1, &mut e1, ANY_LOC, None);
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
-        game.lregions.push(crate::special_level::LevelRegion {
+        game.level_regions.push(crate::special_level::LevelRegion {
             inarea: [x1, y1, x2, y2],
             delarea: [d1, e1, d2, e2],
             rtype,
@@ -2632,7 +2650,12 @@ unsafe extern "C" fn lspo_wallify(state: *mut ffi::lua_State) -> c_int {
             );
         }
         let game = game(state);
-        let (xs, ys, xz, yz) = (game.xstart, game.ystart, game.xsize, game.ysize);
+        let (xs, ys, xz, yz) = (
+            game.map_origin_x,
+            game.map_origin_y,
+            game.map_width,
+            game.map_height,
+        );
         game.level.wallify_map(
             if dx1 < 0 { xs - 1 } else { dx1 },
             if dy1 < 0 { ys - 1 } else { dy1 },
@@ -2878,16 +2901,16 @@ unsafe extern "C" fn lspo_wall_property(state: *mut ffi::lua_State) -> c_int {
         let wprop = WPROP2I[table_option(state, c"property", c"nondiggable", &WPROPS) as usize];
         let game = game(state);
         if dx1 == -1 {
-            dx1 = game.xstart - 1;
+            dx1 = game.map_origin_x - 1;
         }
         if dy1 == -1 {
-            dy1 = game.ystart - 1;
+            dy1 = game.map_origin_y - 1;
         }
         if dx2 == -1 {
-            dx2 = game.xstart + game.xsize + 1;
+            dx2 = game.map_origin_x + game.map_width + 1;
         }
         if dy2 == -1 {
-            dy2 = game.ystart + game.ysize + 1;
+            dy2 = game.map_origin_y + game.map_height + 1;
         }
         get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
         get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
@@ -3104,12 +3127,12 @@ unsafe extern "C" fn lspo_message(state: *mut ffi::lua_State) -> c_int {
                 .to_string_lossy()
                 .into_owned();
             let game = game(state);
-            match &mut game.lev_message {
+            match &mut game.level_message {
                 Some(text) => {
                     text.push('\n');
                     text.push_str(&msg);
                 }
-                None => game.lev_message = Some(msg),
+                None => game.level_message = Some(msg),
             }
         }
         0
@@ -3256,7 +3279,7 @@ unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
                     game.lvlfill_solid(filling, lit as i8);
                 }
                 1 => {
-                    let (x2, y2) = (game.x_maze_max, game.y_maze_max);
+                    let (x2, y2) = (game.maze_max_x, game.maze_max_y);
                     game.lvlfill_maze_grid(2, 0, x2, y2, terrain(bg).expect("a map character"));
                 }
                 2 => game.create_maze(corrwid, wallthick, rm_deadends),
@@ -3312,7 +3335,7 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
                 let is = |w: &[u8]| crate::util::strcmpi(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
-                let coder = game.sp_coder.as_mut().expect("made above");
+                let coder = game.level_script.as_mut().expect("made above");
                 if is(b"noteleport") {
                     level.noteleport = true;
                 } else if is(b"hardfloor") {
@@ -3838,7 +3861,7 @@ unsafe extern "C" fn lspo_trap(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_getfield(state, -1, field.as_ptr());
                     if ffi::lua_type(state, -1) == LUA_TTABLE {
                         let (lx, ly) = table_coord_at(state, -1).unwrap_or((-1, -1));
-                        game(state).launchplace = crate::level::Coord { x: lx, y: ly };
+                        game(state).launch_place = crate::level::Coord { x: lx, y: ly };
                     }
                     ffi::lua_settop(state, -2);
                 }
@@ -3857,7 +3880,7 @@ unsafe extern "C" fn lspo_trap(state: *mut ffi::lua_State) -> c_int {
                 ScriptCoord::from_script(x, y),
                 croom,
             );
-            game.launchplace = crate::level::Coord { x: 0, y: 0 };
+            game.launch_place = crate::level::Coord { x: 0, y: 0 };
         }
         0
     })

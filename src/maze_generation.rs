@@ -43,16 +43,16 @@ impl Game {
         mz_move(&mut x, &mut y, dir);
         !(x < 3
             || y < 3
-            || x > self.x_maze_max
-            || y > self.y_maze_max
+            || x > self.maze_max_x
+            || y > self.maze_max_y
             || self.typ_at(x, y) != Terrain::Stone)
     }
 
     /// A random starting point for maze generation.
     /// C: mkmaze.c:maze0xy()
     fn maze0xy(&mut self) -> Coord {
-        let x = 3 + 2 * self.rng.rn2(i32::from(self.x_maze_max >> 1) - 1) as i16;
-        let y = 3 + 2 * self.rng.rn2(i32::from(self.y_maze_max >> 1) - 1) as i16;
+        let x = 3 + 2 * self.rng.rn2(i32::from(self.maze_max_x >> 1) - 1) as i16;
+        let y = 3 + 2 * self.rng.rn2(i32::from(self.maze_max_y >> 1) - 1) as i16;
         Coord { x, y }
     }
 
@@ -60,8 +60,8 @@ impl Game {
     fn maze_inbounds(&self, x: i16, y: i16) -> bool {
         x >= 2
             && y >= 2
-            && x < self.x_maze_max
-            && y < self.y_maze_max
+            && x < self.maze_max_x
+            && y < self.maze_max_y
             && crate::teleport::isok(x, y)
     }
 
@@ -70,8 +70,8 @@ impl Game {
     fn maze_remove_deadends(&mut self, typ: Terrain) {
         // C ACCESSIBLE()
         let accessible = |t: Terrain| t >= Terrain::Door;
-        for x in 2..self.x_maze_max {
-            for y in 2..self.y_maze_max {
+        for x in 2..self.maze_max_x {
+            for y in 2..self.maze_max_y {
                 if !(accessible(self.typ_at(x, y)) && x % 2 != 0 && y % 2 != 0) {
                     continue;
                 }
@@ -110,8 +110,8 @@ impl Game {
     /// thick (-1 for random), optionally without dead ends.
     /// C: mkmaze.c:create_maze()
     pub fn create_maze(&mut self, mut corrwid: i32, mut wallthick: i32, rmdeadends: bool) {
-        let tmp_xmax = self.x_maze_max;
-        let tmp_ymax = self.y_maze_max;
+        let tmp_xmax = self.maze_max_x;
+        let tmp_ymax = self.maze_max_y;
         if corrwid == -1 {
             corrwid = self.rng.rnd(4);
         }
@@ -121,8 +121,8 @@ impl Game {
         wallthick = wallthick.clamp(1, 5);
         corrwid = corrwid.clamp(1, 5);
         let scale = corrwid + wallthick;
-        let rdx = i32::from(self.x_maze_max) / scale;
-        let rdy = i32::from(self.y_maze_max) / scale;
+        let rdx = i32::from(self.maze_max_x) / scale;
+        let rdy = i32::from(self.maze_max_y) / scale;
         let (rdx2, rdy2) = ((rdx * 2) as i16, (rdy * 2) as i16);
         if self.level.corrmaze {
             for x in 2..rdx2 {
@@ -143,8 +143,8 @@ impl Game {
             }
         }
         // Bounds for maze0xy() and walkfrom().
-        self.x_maze_max = rdx2;
-        self.y_maze_max = rdy2;
+        self.maze_max_x = rdx2;
+        self.maze_max_y = rdy2;
         let mm = self.maze0xy();
         self.walkfrom(mm.x, mm.y, None);
         if rmdeadends {
@@ -154,18 +154,18 @@ impl Game {
                 Terrain::Room
             });
         }
-        self.x_maze_max = tmp_xmax;
-        self.y_maze_max = tmp_ymax;
+        self.maze_max_x = tmp_xmax;
+        self.maze_max_y = tmp_ymax;
         // Scale the maze up if needed.
         if scale > 2 {
             let mut tmpmap = vec![vec![Terrain::Stone; crate::level::ROWNO]; crate::level::COLNO];
-            for x in 1..self.x_maze_max {
-                for y in 1..self.y_maze_max {
+            for x in 1..self.maze_max_x {
+                for y in 1..self.maze_max_y {
                     tmpmap[x as usize][y as usize] = self.typ_at(x, y);
                 }
             }
             let (mut rx, mut x) = (2, 2);
-            while rx < self.x_maze_max {
+            while rx < self.maze_max_x {
                 let mx = if x % 2 != 0 {
                     corrwid
                 } else if x == 2 || x == rdx2 {
@@ -174,7 +174,7 @@ impl Game {
                     wallthick
                 } as i16;
                 let (mut ry, mut y) = (2, 2);
-                while ry < self.y_maze_max {
+                while ry < self.maze_max_y {
                     let my = if y % 2 != 0 {
                         corrwid
                     } else if y == 2 || y == rdy2 {
@@ -184,7 +184,7 @@ impl Game {
                     } as i16;
                     for dx in 0..mx {
                         for dy in 0..my {
-                            if rx + dx >= self.x_maze_max || ry + dy >= self.y_maze_max {
+                            if rx + dx >= self.maze_max_x || ry + dy >= self.maze_max_y {
                                 break;
                             }
                             self.set_typ(rx + dx, ry + dy, tmpmap[x as usize][y as usize]);
@@ -237,15 +237,15 @@ impl Game {
             Terrain::Room
         };
         for _ in 0..100 {
-            let x = self.rng.rnd(i32::from(self.x_maze_max)) as i16;
-            let y = self.rng.rnd(i32::from(self.y_maze_max)) as i16;
+            let x = self.rng.rnd(i32::from(self.maze_max_x)) as i16;
+            let y = self.rng.rnd(i32::from(self.maze_max_y)) as i16;
             if self.typ_at(x, y) == allowedtyp {
                 return Coord { x, y };
             }
         }
         // 100 random attempts failed; try every spot.
-        for x in 1..=self.x_maze_max {
-            for y in 1..=self.y_maze_max {
+        for x in 1..=self.maze_max_x {
+            for y in 1..=self.maze_max_y {
                 if self.typ_at(x, y) == allowedtyp {
                     return Coord { x, y };
                 }
@@ -264,8 +264,8 @@ impl Game {
         const INVPOS_X_MARGIN: i32 = 6 - 2;
         const INVPOS_Y_MARGIN: i32 = 5 - 2;
         const INVPOS_DISTANCE: i32 = 11;
-        let x_range = i32::from(self.x_maze_max) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
-        let y_range = i32::from(self.y_maze_max) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
+        let x_range = i32::from(self.maze_max_x) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
+        let y_range = i32::from(self.maze_max_y) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
         // C reports a maze too small with debugpline.
         self.level.invocation_pos = None;
         let mut trycnt = 0;
@@ -352,7 +352,7 @@ impl Game {
         }
         if !self.level.corrmaze {
             self.level
-                .wallification(2, 2, self.x_maze_max, self.y_maze_max);
+                .wallification(2, 2, self.maze_max_x, self.maze_max_y);
         }
         let mm = self.mazexy();
         self.mkstairs(mm.x, mm.y, true, false);
@@ -431,20 +431,20 @@ impl Game {
     /// Gives orc `mtmp` some gold, a gem and a shiny ring, perhaps.
     /// C: mkmaze.c:shiny_orc_stuff()
     fn shiny_orc_stuff(&mut self, mtmp: MonsterId) {
-        let is_captain = self.monsts.get(mtmp).data == PM_ORC_CAPTAIN;
+        let is_captain = self.monsters.get(mtmp).species == PM_ORC_CAPTAIN;
         let goldprob = if is_captain { 600 } else { 300 };
         let gemprob = goldprob / 4;
         if self.rng.rn2(1000) < goldprob {
             let otmp = self.mksobj(GOLD_PIECE, true, false);
             let quan = 1 + i64::from(self.rng.rnd(goldprob));
-            self.objs.get_mut(otmp).quan = quan;
+            self.objects.get_mut(otmp).quantity = quan;
             let owt = self.weight(otmp) as u32;
-            self.objs.get_mut(otmp).owt = owt;
+            self.objects.get_mut(otmp).weight = owt;
             self.add_to_minv(mtmp, otmp);
         }
         if self.rng.rn2(1000) < gemprob {
             let otmp = self.mkobj(GEM_CLASS, false);
-            if self.objs.get(otmp).otyp == ROCK {
+            if self.objects.get(otmp).kind == ROCK {
                 self.dealloc_obj(otmp);
             } else {
                 self.add_to_minv(mtmp, otmp);
@@ -473,7 +473,7 @@ impl Game {
         let cur_depth = self.topology.depth(uz);
         let max_depth = i32::from(dungeon.num_levels) + depth_start - 1;
         let nlev = if mflags == ORC_LEADER {
-            self.monsts.get_mut(mtmp).migflags |= MIGR_LEFTOVERS;
+            self.monsters.get_mut(mtmp).migration_flags |= MIGR_LEFTOVERS;
             // Once in a blue moon, not at the very bottom.
             if self.rng.rn2(40) == 0 {
                 max_depth - 1
@@ -485,7 +485,7 @@ impl Game {
             if nlev == cur_depth {
                 nlev += 1;
             }
-            self.monsts.get_mut(mtmp).migflags &= !MIGR_LEFTOVERS;
+            self.monsters.get_mut(mtmp).migration_flags &= !MIGR_LEFTOVERS;
             nlev.min(max_depth)
         };
         // Always within this dungeon here.
@@ -505,21 +505,21 @@ impl Game {
     fn migr_booty_item(&mut self, otyp: i16, gang: &[u8]) {
         let otmp = self.mksobj_migr_to_species(otyp, M2_ORC, true, false);
         // C: new_oname(), then the name copied in.
-        self.objs
+        self.objects
             .get_mut(otmp)
-            .oextra
+            .extensions
             .get_or_insert_with(Default::default)
-            .oname = Some(String::from_utf8_lossy(gang).into_owned());
-        if self.objects.classes[otyp as usize].class == FOOD_CLASS {
+            .name = Some(String::from_utf8_lossy(gang).into_owned());
+        if self.object_types.classes[otyp as usize].class == FOOD_CLASS {
             if otyp == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.rn2(ORCFRUIT.len() as i32) as usize];
                 let fid = self.fruitadd(fruit);
-                self.objs.get_mut(otmp).spe = fid as i8;
+                self.objects.get_mut(otmp).special = fid as i8;
             }
             let more = i64::from(self.rng.rn2(3));
-            self.objs.get_mut(otmp).quan += more;
+            self.objects.get_mut(otmp).quantity += more;
             let owt = self.weight(otmp) as u32;
-            self.objs.get_mut(otmp).owt = owt;
+            self.objects.get_mut(otmp).weight = owt;
         }
     }
 
@@ -558,7 +558,7 @@ impl Game {
                 .rn1(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
                 as i16;
             if otyp != LEMBAS_WAFER
-                && (self.objects.classes[otyp as usize].prob != 0
+                && (self.object_types.classes[otyp as usize].prob != 0
                     || otyp == C_RATION
                     || otyp == K_RATION)
                 && otyp != CORPSE
@@ -579,22 +579,25 @@ impl Game {
         // The gang's leader.
         if let Some(mtmp) = self.makemon(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
             self.christen_monst(mtmp, &String::from_utf8_lossy(&gang));
-            self.monsts.get_mut(mtmp).mpeaceful = false;
+            self.monsters.get_mut(mtmp).peaceful = false;
             self.set_malign(mtmp);
             self.shiny_orc_stuff(mtmp);
             self.migrate_orc(mtmp, ORC_LEADER);
         }
         // Most orcs on the level join the gang; the orc captain the
         // level places leads a rival horde.
-        for mtmp in self.monsts.nmon_chain(self.level.monlist) {
-            let m = self.monsts.get(mtmp);
-            if m.mhp < 1 {
+        for mtmp in self.monsters.nmon_chain(self.level.monlist) {
+            let m = self.monsters.get(mtmp);
+            if m.hit_points < 1 {
                 continue;
             }
-            if self.monsters[m.data as usize].is_orc()
-                && !m.mextra.as_ref().is_some_and(|x| x.mgivenname.is_some())
+            if self.monster_types[m.species as usize].is_orc()
+                && !m
+                    .extensions
+                    .as_ref()
+                    .is_some_and(|x| x.given_name.is_some())
                 && self.rng.rn2(10) != 0
-                && self.monsts.get(mtmp).data != PM_ORC_CAPTAIN
+                && self.monsters.get(mtmp).species != PM_ORC_CAPTAIN
             {
                 self.christen_orc(mtmp, Some(&gang), "");
             }

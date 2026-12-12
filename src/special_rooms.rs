@@ -79,7 +79,7 @@ impl Game {
     fn mkshop(&mut self) {
         // C also lets wizard mode pick the type with $SHOPTYPE.
         assert!(
-            !(self.wizard && std::env::var_os("SHOPTYPE").is_some()),
+            !(self.wizard_mode && std::env::var_os("SHOPTYPE").is_some()),
             "SHOPTYPE is not ported yet"
         );
         let mut chosen = None;
@@ -196,7 +196,7 @@ impl Game {
                         || (self.level.has_downstairs(index) && self.rng.rn2(3) != 0))
                 };
             if eligible
-                && (self.level.rooms[index].doorct == 1 || self.rng.rn2(5) == 0 || self.wizard)
+                && (self.level.rooms[index].doorct == 1 || self.rng.rn2(5) == 0 || self.wizard_mode)
             {
                 return Some(index);
             }
@@ -360,21 +360,21 @@ impl Game {
             mask => mask as i8 - 2,
         };
         let uz = self.hero.level;
-        let m = self.monsts.get_mut(priest);
+        let m = self.monsters.get_mut(priest);
         let epri = m
-            .mextra
+            .extensions
             .as_mut()
-            .and_then(|x| x.epri.as_mut())
+            .and_then(|x| x.priest.as_mut())
             .expect("MM_EPRI made EPRI");
-        epri.shroom = (index as u8 + ROOM_OFFSET) as i8;
-        epri.shralign = shralign;
-        epri.shrpos = shrine;
-        epri.shrlevel = uz;
+        epri.shrine_room = (index as u8 + ROOM_OFFSET) as i8;
+        epri.shrine_alignment = shralign;
+        epri.shrine_position = shrine;
+        epri.shrine_level = uz;
         m.mon_learns_traps(ALL_TRAPS);
-        m.mpeaceful = true;
-        m.ispriest = true;
-        m.isminion = false;
-        m.msleeping = false;
+        m.peaceful = true;
+        m.is_priest = true;
+        m.is_minion = false;
+        m.sleeping = false;
         self.set_malign(priest);
         // Now his or her goodies.
         if sanctum && shralign == crate::artifact::A_NONE && self.topology.is_named(uz, "sanctum") {
@@ -390,7 +390,7 @@ impl Game {
             && let Some(robe) = self.which_armor(priest, W_ARMC)
         {
             // C: priest.c:p_coaligned()
-            if self.hero.ualign.type_ == self.mon_aligntyp(priest) {
+            if self.hero.alignment.kind == self.mon_aligntyp(priest) {
                 self.uncurse(robe);
             } else {
                 self.curse(robe);
@@ -443,7 +443,7 @@ impl Game {
             }
         }
         let mndx = mndx.unwrap_or_else(|| SQUADPROB[self.rng.rn2(4) as usize].0);
-        (u16::from(self.mvitals[mndx as usize].mvflags) & G_GONE == 0).then_some(mndx)
+        (u16::from(self.monster_vitals[mndx as usize].flags) & G_GONE == 0).then_some(mndx)
     }
 
     /// An undead (or demon) for a graveyard square.
@@ -459,7 +459,7 @@ impl Game {
             // C: minion.c:ndemon()
             let ptr = self.mkclass_aligned(S_DEMON, 0, crate::artifact::A_NONE);
             if let Some(ptr) = ptr {
-                let data = &self.monsters[ptr as usize];
+                let data = &self.monster_types[ptr as usize];
                 if data.is_demon() && !data.is_lord() && !data.is_prince() {
                     return Some(ptr);
                 }
@@ -482,9 +482,9 @@ impl Game {
     /// levels.
     /// C: mkroom.c:antholemon()
     pub fn antholemon(&self) -> Option<i16> {
-        let mut indx = (self.ubirthday % 3) as i32;
+        let mut indx = (self.birthday % 3) as i32;
         indx += self.level_difficulty();
-        let gone = |pm: i16| u16::from(self.mvitals[pm as usize].mvflags) & G_GONE != 0;
+        let gone = |pm: i16| u16::from(self.monster_vitals[pm as usize].flags) & G_GONE != 0;
         let mut trycnt = 0;
         let mut mtyp;
         loop {
@@ -515,9 +515,9 @@ impl Game {
             PM_GNOME_RULER
         };
         if let Some(mon) = self.makemon(Some(pm), x, y, NO_MM_FLAGS) {
-            let m = self.monsts.get_mut(mon);
-            m.msleeping = true;
-            m.mpeaceful = false;
+            let m = self.monsters.get_mut(mon);
+            m.sleeping = true;
+            m.peaceful = false;
             self.set_malign(mon);
             // Give him a sceptre to pound in judgment.
             self.mongets(mon, MACE);
@@ -656,9 +656,9 @@ impl Game {
                     _ => None,
                 };
                 if let Some(mon) = self.makemon(ptr, sx, sy, MM_ASLEEP | MM_NOGRP) {
-                    self.monsts.get_mut(mon).msleeping = true;
-                    if kind == K::Court && self.monsts.get(mon).mpeaceful {
-                        self.monsts.get_mut(mon).mpeaceful = false;
+                    self.monsters.get_mut(mon).sleeping = true;
+                    if kind == K::Court && self.monsters.get(mon).peaceful {
+                        self.monsters.get_mut(mon).peaceful = false;
                         self.set_malign(mon);
                     }
                 }
@@ -715,7 +715,7 @@ impl Game {
                                 let obj = self.mkobj(RANDOM_CLASS, false);
                                 self.add_to_container(sobj, obj);
                             }
-                            self.objs.get_mut(sobj).owt = self.weight(sobj) as u32;
+                            self.objects.get_mut(sobj).weight = self.weight(sobj) as u32;
                         }
                     }
                     K::Anthole if self.rng.rn2(3) == 0 => {
@@ -734,14 +734,14 @@ impl Game {
                 let (_, mm) = self.level.somexyspace(reference, &mut self.rng);
                 let gold = self.mksobj(GOLD_PIECE, true, false);
                 let quan = self.rng.rn1(50 * self.level_difficulty(), 10);
-                self.objs.get_mut(gold).quan = i64::from(quan);
-                self.objs.get_mut(gold).owt = self.weight(gold) as u32;
+                self.objects.get_mut(gold).quantity = i64::from(quan);
+                self.objects.get_mut(gold).weight = self.weight(gold) as u32;
                 // The royal coffers.
                 let chest = self.mksobj_at(CHEST, mm.x, mm.y, true, false);
                 self.add_to_container(chest, gold);
-                self.objs.get_mut(chest).owt = self.weight(chest) as u32;
+                self.objects.get_mut(chest).weight = self.weight(chest) as u32;
                 // So it can be found later.
-                self.objs.get_mut(chest).spe = 2;
+                self.objects.get_mut(chest).special = 2;
                 self.level.has_court = true;
             }
             K::Barracks => self.level.has_barracks = true,
@@ -810,7 +810,7 @@ impl Game {
         let sroom = self.level.room(reference).clone();
         let mut specialspot = 0;
         let mut stockcount = 0;
-        if self.context.tribute.enabled && !self.context.tribute.bookstock {
+        if self.action_context.tribute.enabled && !self.action_context.tribute.bookstock {
             // Of the spots that will get stock, single out one at random.
             for sx in sroom.lx..=sroom.hx {
                 for sy in sroom.ly..=sroom.hy {
@@ -834,16 +834,16 @@ impl Game {
         if self.topology.is_named(self.hero.level, "orcus") {
             // C: shk.c:shop_keeper(), the room's resident.
             let shk = self
-                .monsts
+                .monsters
                 .nmon_chain(self.level.monlist)
                 .into_iter()
                 .find(|&id| {
-                    let m = self.monsts.get(id);
-                    m.isshk
-                        && m.mextra
+                    let m = self.monsters.get(id);
+                    m.is_shopkeeper
+                        && m.extensions
                             .as_ref()
-                            .and_then(|x| x.eshk.as_ref())
-                            .is_some_and(|e| e.shoproom == rmno as i8)
+                            .and_then(|x| x.shopkeeper.as_ref())
+                            .is_some_and(|e| e.shop_room == rmno as i8)
                 });
             if let Some(shk) = shk {
                 self.mongone(shk);
@@ -965,24 +965,24 @@ impl Game {
         let shoptype = i32::from(self.level.room(reference).kind as u8);
         let shd = self.level.doors[sh];
         let uz = self.hero.level;
-        let m = self.monsts.get_mut(shk);
-        m.isshk = true;
-        m.mpeaceful = true;
+        let m = self.monsters.get_mut(shk);
+        m.is_shopkeeper = true;
+        m.peaceful = true;
         self.set_malign(shk);
-        let m = self.monsts.get_mut(shk);
-        m.msleeping = false;
+        let m = self.monsters.get_mut(shk);
+        m.sleeping = false;
         // We know all the traps already.
         m.mon_learns_traps(ALL_TRAPS);
         let eshk = m
-            .mextra
+            .extensions
             .as_mut()
-            .and_then(|x| x.eshk.as_mut())
+            .and_then(|x| x.shopkeeper.as_mut())
             .expect("MM_ESHK made ESHK");
-        eshk.shoproom = rmno as i8;
-        eshk.shoptype = shoptype;
-        eshk.shoplevel = uz;
-        eshk.shd = shd;
-        eshk.shk = spot;
+        eshk.shop_room = rmno as i8;
+        eshk.shop_type = shoptype;
+        eshk.shop_level = uz;
+        eshk.door = shd;
+        eshk.usual_position = spot;
         // Initial capital.
         let capital = 1000 + 30 * i64::from(self.rng.rnd(100));
         self.mkmonmoney(shk, capital);
@@ -1018,8 +1018,8 @@ impl Game {
             "+Izchak"
         } else {
             // Variation from game to game, without needing save support.
-            let nseed = (self.ubirthday / 257) as i32;
-            let m_id = self.monsts.get(shk).m_id as i32;
+            let nseed = (self.birthday / 257) as i32;
+            let m_id = self.monsters.get(shk).id as i32;
             let mut name_wanted = m_id + self.topology.ledger_no(uz) + (nseed % 13) - (nseed % 5);
             if name_wanted < 0 {
                 name_wanted += 13 + 5;
@@ -1055,18 +1055,18 @@ impl Game {
                 }
                 // Is the name already in use on this level?
                 let in_use = self
-                    .monsts
+                    .monsters
                     .nmon_chain(self.level.monlist)
                     .into_iter()
                     .filter(|&id| id != shk)
-                    .map(|id| self.monsts.get(id))
+                    .map(|id| self.monsters.get(id))
                     .any(|m| {
                         !m.is_dead()
-                            && m.isshk
-                            && m.mextra
+                            && m.is_shopkeeper
+                            && m.extensions
                                 .as_ref()
-                                .and_then(|x| x.eshk.as_ref())
-                                .is_some_and(|eshk| eshk.shknam == shname)
+                                .and_then(|x| x.shopkeeper.as_ref())
+                                .is_some_and(|eshk| eshk.name == shname)
                     });
                 if !in_use {
                     break;
@@ -1076,15 +1076,15 @@ impl Game {
             }
             shname
         };
-        let m = self.monsts.get_mut(shk);
+        let m = self.monsters.get_mut(shk);
         m.female = female;
         let eshk = m
-            .mextra
+            .extensions
             .as_mut()
-            .and_then(|x| x.eshk.as_mut())
+            .and_then(|x| x.shopkeeper.as_mut())
             .expect("a shopkeeper has ESHK");
         // C copies into a PL_NSIZ buffer.
-        eshk.shknam = shname.chars().take(PL_NSIZ - 1).collect();
+        eshk.name = shname.chars().take(PL_NSIZ - 1).collect();
     }
 
     /// Stock for a shop square: a mimic, the tribute novel, or an item the
@@ -1095,7 +1095,7 @@ impl Game {
         // The 3.6 tribute.
         if mkspecl && (shp.name == "rare books" || shp.name == "second-hand bookstore") {
             self.mksobj_at(SPE_NOVEL, sx, sy, false, false);
-            self.context.tribute.bookstock = true;
+            self.action_context.tribute.bookstock = true;
             return;
         }
         if self.rng.rn2(100) < self.topology.depth(self.hero.level)
@@ -1137,7 +1137,7 @@ impl Game {
     /// them.
     /// C: shknam.c:veggy_item()
     fn veggy_type(&self, otyp: usize) -> bool {
-        let class = &self.objects.classes[otyp];
+        let class = &self.object_types.classes[otyp];
         if class.class != FOOD_CLASS {
             return false;
         }
@@ -1146,27 +1146,27 @@ impl Game {
         }
         // The vegetarian stand-in for a corpse type, a lichen.
         (otyp == TIN as usize || otyp == CORPSE as usize)
-            && self.monsters[PM_LICHEN as usize].vegetarian()
+            && self.monster_types[PM_LICHEN as usize].vegetarian()
     }
 
     /// A random vegetarian food type.
     /// C: shknam.c:shkveg()
     fn shkveg(&mut self) -> usize {
-        let base = self.objects.bases[FOOD_CLASS as usize] as usize;
+        let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
         let ok: Vec<usize> = (base..crate::tables::ids::NUM_OBJECTS as usize)
-            .take_while(|&i| self.objects.classes[i].class == FOOD_CLASS)
+            .take_while(|&i| self.object_types.classes[i].class == FOOD_CLASS)
             .filter(|&i| self.veggy_type(i))
             .collect();
         let maxprob: i32 = ok
             .iter()
-            .map(|&i| i32::from(self.objects.classes[i].prob))
+            .map(|&i| i32::from(self.object_types.classes[i].prob))
             .sum();
         assert!(maxprob >= 1, "shkveg no veggy objects");
         let mut prob = self.rng.rnd(maxprob);
         let mut j = 0;
         let mut i = ok[0];
         loop {
-            prob -= i32::from(self.objects.classes[i].prob);
+            prob -= i32::from(self.object_types.classes[i].prob);
             if prob <= 0 {
                 break;
             }
@@ -1183,7 +1183,7 @@ impl Game {
         let obj = self.mksobj_at(otyp, sx, sy, true, true);
         // Upstream bug UB-012 (docs/upstream-bugs.md): bug-compatible with
         // C, which makes corpses meat or not at random here.
-        if self.objs.get(obj).otyp == TIN {
+        if self.objects.get(obj).kind == TIN {
             self.set_tin_variety(obj, crate::object_creation::HEALTHY_TIN);
         }
     }

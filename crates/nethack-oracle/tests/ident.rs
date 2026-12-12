@@ -14,7 +14,7 @@ fn next_ident_matches_c() {
         for start in starts {
             let context = format!("seed {seed}, start {start}");
             let mut game = Game::new(seed, seed);
-            game.context.ident = start;
+            game.action_context.ident = start;
             game.rng.start_trace();
             oracle.seed(seed, seed);
             // SAFETY: the oracle owns the C globals.
@@ -30,7 +30,7 @@ fn next_ident_matches_c() {
             assert_eq!(c_ids, rust_ids, "{context}: ids");
             // SAFETY: as above.
             let c_counter = unsafe { (*(&raw const g::svc)).context.ident };
-            assert_eq!(c_counter, game.context.ident, "{context}: counter");
+            assert_eq!(c_counter, game.action_context.ident, "{context}: counter");
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
         }
     }

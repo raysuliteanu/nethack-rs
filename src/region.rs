@@ -153,7 +153,7 @@ impl Game {
                 }
                 if let Some(mon) = self.level.mon_at[x as usize * crate::level::ROWNO + y as usize]
                 {
-                    let id = self.monsts.get(mon).m_id;
+                    let id = self.monsters.get(mon).id;
                     // A long worm is listed once, however many segments
                     // are inside.
                     if !region.monsters.contains(&id) {
@@ -194,7 +194,7 @@ impl Game {
     /// were `inside_cloud` already, says when it envelops them.
     /// C: region.c:make_gas_cloud()
     fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
-        if !self.in_mklev && !self.context.mon_moving {
+        if !self.making_level && !self.action_context.mon_moving {
             // C: set_heros_fault()
             cloud.player_flags &= !REG_NOT_HEROS;
         }
@@ -208,7 +208,7 @@ impl Game {
             GLYPH_CLOUD
         };
         self.add_region(cloud);
-        if !self.in_mklev && !inside_cloud && self.is_hero_inside_gas_cloud() {
+        if !self.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
             let what = if damage != 0 { "noxious gas" } else { "steam" };
             self.you(&format!("are enveloped in a cloud of {what}!"));
         }
@@ -220,7 +220,7 @@ impl Game {
     pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloudsize: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.context.mon_moving && self.u_at(x, y) && cloudsize == 1 {
+        if !self.action_context.mon_moving && self.u_at(x, y) && cloudsize == 1 {
             assert!(damage == 0, "hero's own gas is Phase 9.3");
             inside_cloud = true;
         }
@@ -362,7 +362,7 @@ impl Game {
                 self.unblock_point(x, y);
             }
         }
-        if !self.blind() && !self.hero.uswallow {
+        if !self.blind() && !self.hero.swallowed {
             for &(x, y) in &spots {
                 if self.u_at(x, y) {
                     *within = true;
@@ -382,13 +382,13 @@ impl Game {
             return;
         }
         let spots = region.spots();
-        let uinwater = std::mem::take(&mut self.hero.uinwater);
+        let uinwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
             if crate::teleport::isok(x, y) && self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
             }
         }
-        self.hero.uinwater = uinwater;
+        self.hero.underwater = uinwater;
         if !self.blind() {
             for &(x, y) in &spots {
                 if crate::teleport::isok(x, y) && self.vision.cansee(x, y) {
@@ -403,12 +403,12 @@ impl Game {
     fn hero_inside_gas_cloud(&mut self, reg: usize) {
         let region = &mut self.level.regions[reg];
         // Fog clouds maintain gas clouds.
-        if region.ttl < 20 && self.hero.umonnum == crate::tables::ids::PM_FOG_CLOUD {
+        if region.ttl < 20 && self.hero.current_species == crate::tables::ids::PM_FOG_CLOUD {
             region.ttl += 5;
         }
         let dam = region.arg;
         // C: m_poisongas_ok()
-        if dam < 1 || self.hero.uinvulnerable || self.u_breathless() || self.underwater() {
+        if dam < 1 || self.hero.invulnerable || self.u_breathless() || self.underwater() {
             return;
         }
         if !self.blind() {
@@ -428,9 +428,9 @@ impl Game {
         self.wake_nearby();
         let dam = self.rng.rnd(dam) + 5;
         let mut dam = self.maybe_half_phys(dam);
-        let towel = self.uworn.ublindf.is_some_and(|b| {
-            let b = self.objs.get(b);
-            b.otyp == TOWEL && b.spe > 0
+        let towel = self.worn.ublindf.is_some_and(|b| {
+            let b = self.objects.get(b);
+            b.kind == TOWEL && b.special > 0
         });
         if towel {
             dam = (dam + 1) / 2;

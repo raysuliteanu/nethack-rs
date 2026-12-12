@@ -136,9 +136,9 @@ fn unused_des_functions_match_c() {
             dungeon: 0,
             level: 5,
         };
-        rust.hero.ulevel = 1;
-        rust.hero.ualign.type_ = 1;
-        rust.in_mklev = true;
+        rust.hero.experience_level = 1;
+        rust.hero.alignment.kind = 1;
+        rust.making_level = true;
         rust.moves = 1 + seed as i64 * 10;
         rust.clear_level_structures();
         oracle.load_game(&rust);
@@ -166,12 +166,12 @@ fn unused_des_functions_match_c() {
         };
         assert_eq!(
             c_floor,
-            rust.objs.nobj_trees(rust.level.objlist),
+            rust.objects.nobj_trees(rust.level.objlist),
             "{context}: floor"
         );
         assert_eq!(
             c_buried,
-            rust.objs.nobj_trees(rust.level.buriedobjlist),
+            rust.objects.nobj_trees(rust.level.buriedobjlist),
             "{context}: buried"
         );
         // The script did something with each function.
