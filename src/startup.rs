@@ -15,12 +15,14 @@ pub struct StartupOptions {
     /// `NETHACK_ORACLE_SEED`.
     pub seed: u64,
     /// `-u`.
-    pub plname: String,
+    /// C: plname
+    pub player_name: String,
     /// `-p`, `-r`, and the `gender` and `align` options.
     pub role: String,
     pub race: String,
     pub gender: String,
-    pub align: String,
+    /// C: align
+    pub alignment: String,
     /// When the game starts (C `ubirthday`), from the oracle's fixed clock.
     pub birthday: i64,
     /// More `NETHACKOPTIONS` (the oracle's `NETHACK_ORACLE_OPTIONS`),
@@ -43,11 +45,11 @@ impl Default for StartupOptions {
     fn default() -> Self {
         Self {
             seed: 1,
-            plname: "Oracle".to_owned(),
+            player_name: "Oracle".to_owned(),
             role: "Arc".to_owned(),
             race: "Human".to_owned(),
             gender: "male".to_owned(),
-            align: "lawful".to_owned(),
+            alignment: "lawful".to_owned(),
             birthday: DEFAULT_BIRTHDAY,
             options: String::new(),
             no_monsters: false,
@@ -83,7 +85,7 @@ impl StartupOptions {
                 "--role" => options.role = value,
                 "--race" => options.race = value,
                 "--gender" => options.gender = value,
-                "--align" => options.align = value,
+                "--align" => options.alignment = value,
                 "--options" => {
                     options.check_options(&value)?;
                     options.options = value;
@@ -118,14 +120,14 @@ impl StartupOptions {
         // until the port reads the fruit option, which becomes the current
         // fruit. Its check against food names does nothing then (UB-015).
         game.fruits = vec![crate::object_names::Fruit {
-            fname: b"slime mold".to_vec(),
-            fid: 1,
+            name: b"slime mold".to_vec(),
+            id: 1,
         }];
         game.action_context.current_fruit = 1;
         // Then it renames the slime mold, so that wishing for "fruit" gives
         // the player's fruit.
-        game.object_types.classes[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
-        game.player_name.clone_from(&self.plname);
+        game.object_types.types[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
+        game.player_name.clone_from(&self.player_name);
         game.birthday = self.birthday;
         game.now = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".
@@ -143,8 +145,8 @@ impl StartupOptions {
             game.flags.initgend = str2gend(&self.gender);
             game.flags.female = game.flags.initgend != 0;
         }
-        if !self.align.is_empty() {
-            game.flags.initalign = str2align(&self.align);
+        if !self.alignment.is_empty() {
+            game.flags.initalign = str2align(&self.alignment);
         }
         // C: options.c:optfn_pettype()
         for option in self.options.split(',') {
@@ -193,7 +195,7 @@ mod tests {
             role: "Val".to_owned(),
             race: String::new(),
             gender: String::new(),
-            align: String::new(),
+            alignment: String::new(),
             ..StartupOptions::default()
         };
         let game = options.game();

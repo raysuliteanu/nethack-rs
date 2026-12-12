@@ -21,13 +21,16 @@ pub struct LevelScriptState {
     pub check_inaccessibles: bool,
     /// Bit 1: may flip top to bottom; bit 2: left to right.
     pub allow_flips: i32,
-    pub lvl_is_joined: bool,
-    /// C `icedpools`: ice in the level is frozen pools, not moat.
-    pub icedpools: bool,
+    /// C: lvl_is_joined
+    pub level_is_joined: bool,
+    /// Ice in the level is frozen pools, not moat.
+    /// C: icedpools
+    pub iced_pools: bool,
     /// C `splev_init_present`.
     pub init_present: bool,
-    /// C `SpLev_Map`: the locations the script set explicitly.
-    pub splev_map: Vec<bool>,
+    /// The locations the script set explicitly.
+    /// C: SpLev_Map
+    pub script_set_locations: Vec<bool>,
     /// C `is_ok_location_func` set to `good_stair_loc()`.
     pub stair_locations: bool,
 }
@@ -45,24 +48,36 @@ pub const LR_DOWNTELE: i16 = 6;
 /// portal or arrivals go, avoiding an inner area.
 #[derive(Clone, Debug)]
 pub struct LevelRegion {
-    pub inarea: [i16; 4],
-    pub delarea: [i16; 4],
-    pub rtype: i16,
-    /// C `rname`: a portal's destination level, by name or number.
-    pub rname: Option<String>,
+    /// C: inarea
+    pub area: [i16; 4],
+    /// C: delarea
+    pub excluded_area: [i16; 4],
+    /// C: rtype
+    pub kind: i16,
+    /// A portal's destination level, by name or number.
+    /// C: rname
+    pub destination_name: Option<String>,
 }
 
 /// C `dest_area`: where arrivals from above or below land.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DestArea {
-    pub lx: i16,
-    pub ly: i16,
-    pub hx: i16,
-    pub hy: i16,
-    pub nlx: i16,
-    pub nly: i16,
-    pub nhx: i16,
-    pub nhy: i16,
+    /// C: lx
+    pub low_x: i16,
+    /// C: ly
+    pub low_y: i16,
+    /// C: hx
+    pub high_x: i16,
+    /// C: hy
+    pub high_y: i16,
+    /// C: nlx
+    pub excluded_low_x: i16,
+    /// C: nly
+    pub excluded_low_y: i16,
+    /// C: nhx
+    pub excluded_high_x: i16,
+    /// C: nhy
+    pub excluded_high_y: i16,
 }
 
 impl Game {
@@ -84,10 +99,10 @@ impl Game {
                 solidify: false,
                 check_inaccessibles: false,
                 allow_flips: 3,
-                lvl_is_joined: false,
-                icedpools: false,
+                level_is_joined: false,
+                iced_pools: false,
                 init_present: false,
-                splev_map: vec![false; COLNO * ROWNO],
+                script_set_locations: vec![false; COLNO * ROWNO],
                 stair_locations: false,
             });
         }
@@ -218,7 +233,7 @@ impl Game {
             if tryct < 0 {
                 return Coord { x, y };
             }
-            let marked = self.des_coder().splev_map[cell_index(x, y)];
+            let marked = self.des_coder().script_set_locations[cell_index(x, y)];
             if x % 2 != 0
                 && y % 2 != 0
                 && !marked
@@ -239,7 +254,7 @@ impl Game {
         let mapcountmax = mapcount / 2;
         for x in 2..self.maze_max_x {
             for y in 0..self.maze_max_y {
-                if self.des_coder().splev_map[cell_index(x, y)] {
+                if self.des_coder().script_set_locations[cell_index(x, y)] {
                     mapcount -= 1;
                 }
             }
@@ -260,7 +275,7 @@ impl Game {
         for _ in 0..self.rng.rnd(12 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
             if let Some(t) = self.t_at(mm) {
-                let ttyp = i32::from(self.level.traps[t].ttyp);
+                let ttyp = i32::from(self.level.traps[t].kind);
                 if crate::trap::is_pit(ttyp) || crate::trap::is_hole(ttyp) {
                     continue;
                 }
@@ -329,7 +344,7 @@ impl Game {
         }
         for x in 0..self.maze_max_x {
             for y in 0..self.maze_max_y {
-                let marked = self.des_coder().splev_map[cell_index(x, y)];
+                let marked = self.des_coder().script_set_locations[cell_index(x, y)];
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::CrossWall && marked {
                     cell.terrain = Terrain::Room;
@@ -368,7 +383,7 @@ impl Game {
                 }
                 if let Some(t) = self.t_at(Coord { x, y }) {
                     // C undestroyable_trap()
-                    let ttyp = i32::from(self.level.traps[t].ttyp);
+                    let ttyp = i32::from(self.level.traps[t].kind);
                     if ttyp != MAGIC_PORTAL && ttyp != VIBRATING_SQUARE {
                         self.level.traps.remove(t);
                     }
@@ -413,7 +428,7 @@ impl Game {
         use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let marked = self.des_coder().splev_map[cell_index(x, y)];
+                let marked = self.des_coder().script_set_locations[cell_index(x, y)];
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain <= Terrain::DrawbridgeWall && !marked {
                     cell.door_flags |= W_NONDIGGABLE | W_NONPASSWALL;
@@ -505,8 +520,8 @@ impl Game {
             if !in_area(t.position.x, t.position.y) {
                 continue;
             }
-            let rolling = i32::from(t.ttyp) == crate::tables::ids::ROLLING_BOULDER_TRAP;
-            let conjoined_pit = crate::trap::is_pit(i32::from(t.ttyp)) && t.launch_info[0] != 0;
+            let rolling = i32::from(t.kind) == crate::tables::ids::ROLLING_BOULDER_TRAP;
+            let conjoined_pit = crate::trap::is_pit(i32::from(t.kind)) && t.launch_info[0] != 0;
             let mut launch2 = Coord {
                 x: i16::from_le_bytes([t.launch_info[0], t.launch_info[1]]),
                 y: i16::from_le_bytes([t.launch_info[2], t.launch_info[3]]),
@@ -616,7 +631,7 @@ impl Game {
         }
         // Level (teleport) regions.
         for r in &mut self.level_regions {
-            for area in [&mut r.inarea, &mut r.delarea] {
+            for area in [&mut r.area, &mut r.excluded_area] {
                 let [x1, y1, x2, y2] = area;
                 if fy {
                     flip_pair(y1, y2, &flip_y);
@@ -630,12 +645,12 @@ impl Game {
         for reg in &mut self.level.regions {
             for rect in std::iter::once(&mut reg.bounding_box).chain(reg.rects.iter_mut()) {
                 if fy {
-                    let (a, b) = (flip_y(rect.ly), flip_y(rect.hy));
-                    (rect.ly, rect.hy) = (a.min(b), a.max(b));
+                    let (a, b) = (flip_y(rect.low_y), flip_y(rect.high_y));
+                    (rect.low_y, rect.high_y) = (a.min(b), a.max(b));
                 }
                 if fx {
-                    let (a, b) = (flip_x(rect.lx), flip_x(rect.hx));
-                    (rect.lx, rect.hx) = (a.min(b), a.max(b));
+                    let (a, b) = (flip_x(rect.low_x), flip_x(rect.high_x));
+                    (rect.low_x, rect.high_x) = (a.min(b), a.max(b));
                 }
             }
         }
@@ -709,8 +724,8 @@ impl Game {
         }
         // Timed effects.
         for t in &mut self.timers {
-            if t.func_index == crate::timer::MELT_ICE_AWAY
-                && let crate::timer::TimerArg::Location(c) = &mut t.arg
+            if t.function_index == crate::timer::MELT_ICE_AWAY
+                && let crate::timer::TimerArg::Location(c) = &mut t.argument
             {
                 if fy {
                     c.y = flip_y(c.y);
@@ -817,7 +832,7 @@ impl Game {
             }
             // Make do with the only spot; a misplaced trap goes.
             if let Some(t) = self.t_at(Coord { x, y }) {
-                let ttyp = i32::from(self.level.traps[t].ttyp);
+                let ttyp = i32::from(self.level.traps[t].kind);
                 if ttyp != crate::tables::ids::MAGIC_PORTAL
                     && ttyp != crate::tables::ids::VIBRATING_SQUARE
                 {
@@ -972,7 +987,7 @@ impl Game {
             .level
             .traps
             .iter()
-            .map(|t| (t.position, i32::from(t.ttyp)))
+            .map(|t| (t.position, i32::from(t.kind)))
             .collect();
         for (Coord { x, y }, ttyp) in traps {
             // C: trap.h:undestroyable_trap()
@@ -1213,13 +1228,16 @@ impl Game {
         }
         let mut added_branch = false;
         for r in std::mem::take(&mut self.level_regions) {
-            match r.rtype {
+            match r.kind {
                 LR_BRANCH => {
                     added_branch = true;
-                    self.place_lregion(r.inarea, r.delarea, r.rtype, None)?;
+                    self.place_lregion(r.area, r.excluded_area, r.kind, None)?;
                 }
                 LR_PORTAL => {
-                    let name = r.rname.as_deref().expect("a portal names its level");
+                    let name = r
+                        .destination_name
+                        .as_deref()
+                        .expect("a portal names its level");
                     let lev = if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
                         // "Chutes and ladders".
                         crate::dungeon::LevelAddress {
@@ -1233,27 +1251,27 @@ impl Game {
                             .copied()
                             .expect("a portal goes to a known level")
                     };
-                    self.place_lregion(r.inarea, r.delarea, r.rtype, Some(lev))?;
+                    self.place_lregion(r.area, r.excluded_area, r.kind, Some(lev))?;
                 }
                 LR_UPSTAIR | LR_DOWNSTAIR => {
-                    self.place_lregion(r.inarea, r.delarea, r.rtype, None)?;
+                    self.place_lregion(r.area, r.excluded_area, r.kind, None)?;
                 }
                 LR_TELE | LR_UPTELE | LR_DOWNTELE => {
                     // Saved for goto_level().
                     let area = DestArea {
-                        lx: r.inarea[0],
-                        ly: r.inarea[1],
-                        hx: r.inarea[2],
-                        hy: r.inarea[3],
-                        nlx: r.delarea[0],
-                        nly: r.delarea[1],
-                        nhx: r.delarea[2],
-                        nhy: r.delarea[3],
+                        low_x: r.area[0],
+                        low_y: r.area[1],
+                        high_x: r.area[2],
+                        high_y: r.area[3],
+                        excluded_low_x: r.excluded_area[0],
+                        excluded_low_y: r.excluded_area[1],
+                        excluded_high_x: r.excluded_area[2],
+                        excluded_high_y: r.excluded_area[3],
                     };
-                    if r.rtype == LR_TELE || r.rtype == LR_UPTELE {
+                    if r.kind == LR_TELE || r.kind == LR_UPTELE {
                         self.up_destination = area;
                     }
-                    if r.rtype == LR_TELE || r.rtype == LR_DOWNTELE {
+                    if r.kind == LR_TELE || r.kind == LR_DOWNTELE {
                         self.down_destination = area;
                     }
                 }

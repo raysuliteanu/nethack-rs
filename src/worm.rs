@@ -19,15 +19,16 @@ pub struct Worms {
     /// (C's `nseg` chain from `wtails[]` to `wheads[]`); (0, 0) is a segment
     /// off the map. `None` is a free number.
     pub segments: Vec<Option<Vec<Coord>>>,
-    /// C `wgrowtime[]`: when each worm next grows.
-    pub growtime: [i64; MAX_NUM_WORMS],
+    /// When each worm next grows.
+    /// C: wgrowtime[]
+    pub grow_time: [i64; MAX_NUM_WORMS],
 }
 
 impl Default for Worms {
     fn default() -> Self {
         Self {
             segments: vec![None; MAX_NUM_WORMS],
-            growtime: [0; MAX_NUM_WORMS],
+            grow_time: [0; MAX_NUM_WORMS],
         }
     }
 }
@@ -56,7 +57,7 @@ impl Game {
         let mut segs = vec![Coord::default(); len];
         segs[len - 1] = Coord { x: m.x, y: m.y };
         self.level.worms.segments[wnum] = Some(segs);
-        self.level.worms.growtime[wnum] = 0;
+        self.level.worms.grow_time[wnum] = 0;
     }
 
     /// Takes long worm `worm`'s segments, the head's included, off the map;
@@ -90,7 +91,7 @@ impl Game {
                 }
             }
         }
-        self.level.worms.growtime[wnum] = 0;
+        self.level.worms.grow_time[wnum] = 0;
         // A long worm made by polymorph is polymorph-proof until now.
         let m = self.monsters.get_mut(worm);
         if m.species == crate::tables::ids::PM_LONG_WORM

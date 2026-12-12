@@ -219,7 +219,7 @@ impl Game {
     }
 
     fn otyp_class(&self, otyp: i16) -> &crate::tables::ObjectType {
-        &self.object_types.classes[otyp as usize]
+        &self.object_types.types[otyp as usize]
     }
 
     /// C `Blind || Hallucination`. The hero's intrinsics are not ported
@@ -430,7 +430,7 @@ impl Game {
             oclass = SPBOOK_CLASS;
         } else {
             let mut prob = self.rng.rnd(i32::from(
-                self.object_types.oclass_prob_totals[oclass as usize],
+                self.object_types.class_probability_totals[oclass as usize],
             ));
             i = self.object_types.bases[oclass as usize] as i16;
             loop {
@@ -1320,10 +1320,10 @@ impl Game {
         let already_cursed = o.cursed;
         o.blessed = false;
         o.cursed = true;
-        if self.worn.uwep == Some(obj) && self.bimanual(obj) {
+        if self.worn.weapon == Some(obj) && self.bimanual(obj) {
             self.reset_remarm();
         }
-        if self.worn.uswapwep == Some(obj) && self.hero.two_weapon {
+        if self.worn.swap_weapon == Some(obj) && self.hero.two_weapon {
             self.drop_uswapwep();
         }
         self.blessing_changed(obj);
@@ -2196,8 +2196,8 @@ impl Game {
             self.obj_mut(content).container = Some(new);
         }
         for timer in &mut self.timers {
-            if timer.arg == TimerArg::Object(old) {
-                timer.arg = TimerArg::Object(new);
+            if timer.argument == TimerArg::Object(old) {
+                timer.argument = TimerArg::Object(new);
             }
         }
         for slot in self.lua_object_slots.iter_mut().flatten() {

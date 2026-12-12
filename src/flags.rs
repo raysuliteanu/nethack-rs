@@ -263,14 +263,17 @@ pub struct InstanceFlags {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ColorAttr {
     pub color: i32,
-    pub attr: i32,
+    /// C: attr
+    pub attribute: i32,
 }
 
 /// The original C type is `windowcolors_struct`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WindowColors {
-    pub fg: Option<String>,
-    pub bg: Option<String>,
+    /// C: fg
+    pub foreground: Option<String>,
+    /// C: bg
+    pub background: Option<String>,
 }
 
 /// The original C type is `debug_flags`.

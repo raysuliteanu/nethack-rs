@@ -141,7 +141,7 @@ impl Game {
             assert!(
                 !(self.flags.autodig
                     && !self.action_context.no_pickup
-                    && self.worn.uwep.is_some_and(|w| {
+                    && self.worn.weapon.is_some_and(|w| {
                         let o = self.objects.get(w).kind;
                         o == crate::tables::ids::PICK_AXE
                             || o == crate::tables::ids::DWARVISH_MATTOCK
@@ -347,7 +347,7 @@ impl Game {
         let up = self.topology.depth(newlevel) < self.topology.depth(uz);
         let newdungeon = uz.dungeon != newlevel.dungeon;
         let prev_temperature = self.level.temperature;
-        let nlevels = self.topology.dungeons[newlevel.dungeon as usize].num_levels;
+        let nlevels = self.topology.dungeons[newlevel.dungeon as usize].level_count;
         if newlevel.level > nlevels {
             newlevel.level = nlevels;
         }
@@ -383,10 +383,7 @@ impl Game {
         self.action_context.polearm.hit_monster = None;
         assert!(!falling, "impact_drop() is Phase 9.1");
         self.check_special_room(true);
-        assert!(
-            self.worn.uball.is_none(),
-            "the ball and chain are Phase 9.2"
-        );
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         // C: reset_utrap(FALSE), fill_pit(), set_ustuck(NULL),
         // set_uinwater(0)
         self.hero.trap_turns = 0;
@@ -777,7 +774,7 @@ impl Game {
             let stone = self.hero.properties[STONE_RES];
             // C: better_not_try_to_drop_that()
             assert!(
-                self.worn.uarmg.is_some()
+                self.worn.gloves.is_some()
                     || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                     || stone.intrinsic != 0
                     || stone.extrinsic != 0,
@@ -816,13 +813,13 @@ impl Game {
 
     /// Takes `obj` out of the hero's hands and quiver.
     fn unwield_dropped(&mut self, obj: ObjectId) {
-        if Some(obj) == self.worn.uwep {
+        if Some(obj) == self.worn.weapon {
             self.setuwep(None);
         }
-        if Some(obj) == self.worn.uquiver {
+        if Some(obj) == self.worn.quiver {
             self.setuqwep(None);
         }
-        if Some(obj) == self.worn.uswapwep {
+        if Some(obj) == self.worn.swap_weapon {
             self.setuswapwep(None);
         }
     }
@@ -864,10 +861,7 @@ impl Game {
             self.container_impact_dmg(obj);
         }
         self.impact_disturbs_zombies(obj, with_impact);
-        assert!(
-            Some(obj) != self.worn.uball,
-            "a ball and chain is Phase 9.1"
-        );
+        assert!(Some(obj) != self.worn.ball, "a ball and chain is Phase 9.1");
         // C: sellobj(), which does nothing outside a shop.
         assert!(
             !self.level.has_shop || self.hero.shops[0] == 0,
@@ -906,7 +900,7 @@ impl Game {
                 .t_at(Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
             {
-                match i32::from(self.level.traps[t].ttyp) {
+                match i32::from(self.level.traps[t].kind) {
                     TRAPDOOR => surf = "trap door",
                     HOLE => surf = "edge of the hole",
                     PIT | SPIKED_PIT => surf = "edge of the pit",
@@ -995,7 +989,7 @@ impl Game {
                 let near =
                     (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
                 if near {
-                    let towel = self.worn.ublindf.is_some_and(|b| {
+                    let towel = self.worn.blindfold.is_some_and(|b| {
                         let b = self.objects.get(b);
                         b.kind == TOWEL && b.special > 0
                     });
@@ -1028,7 +1022,7 @@ impl Game {
             let c = self.objects.get(content);
             let (otyp, oclass) = (c.kind, c.class);
             let (spe, corpsenm, quan) = (c.special, c.corpse_species, c.quantity);
-            let glass = self.object_types.classes[otyp as usize].material == GLASS;
+            let glass = self.object_types.types[otyp as usize].material == GLASS;
             let result = if glass && oclass != GEM_CLASS && !self.obj_resists(content, 33, 100) {
                 "shatter"
             } else if otyp == EGG && self.rng.rn2(3) == 0 {
@@ -1062,7 +1056,7 @@ impl Game {
     /// is gone.
     /// C: do.c:flooreffects()
     pub fn flooreffects(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
-        let trap = self.t_at(Coord { x, y }).map(|t| self.level.traps[t].ttyp);
+        let trap = self.t_at(Coord { x, y }).map(|t| self.level.traps[t].kind);
         let pit_or_hole = trap.is_some_and(|t| {
             let t = i32::from(t);
             crate::trap::is_pit(t) || crate::trap::is_hole(t)
@@ -1090,7 +1084,7 @@ impl Game {
     /// C: hack.c:disturb_buried_zombies()
     fn impact_disturbs_zombies(&mut self, obj: ObjectId, violent: bool) {
         let o = self.objects.get(obj);
-        let class = &self.object_types.classes[o.kind as usize];
+        let class = &self.object_types.types[o.kind as usize];
         // C is_flimsy()
         let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
         if o.weight < if violent { 10 } else { 100 } || flimsy {
@@ -1187,8 +1181,8 @@ impl Game {
         let flags = CategoryFlags {
             all_types: true,
             choose_all: true,
-            bucx: true,
-            justpicked: true,
+            buc_types: true,
+            just_picked: true,
             include_venom: true,
             ..CategoryFlags::default()
         };
@@ -1331,7 +1325,7 @@ impl Game {
         }
         let hole = self.t_at(Coord { x, y }).is_some_and(|t| {
             let t = &self.level.traps[t];
-            t.seen && crate::trap::is_hole(i32::from(t.ttyp))
+            t.seen && crate::trap::is_hole(i32::from(t.kind))
         });
         assert!(!hole, "things falling down holes are Phase 9.1");
         None
@@ -1344,13 +1338,13 @@ impl Game {
         let Some(fall) = self.down_gate(x, y) else {
             return false;
         };
-        let ball_or_chain = Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain;
+        let ball_or_chain = Some(obj) == self.worn.ball || Some(obj) == self.worn.chain;
         let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
         let mut chainthere = false;
         let mut n = 0;
         let here = self.level.objects_at[crate::level::cell_index(x, y)];
         for o in self.objects.nexthere_chain(here) {
-            if Some(o) == self.worn.uchain {
+            if Some(o) == self.worn.chain {
                 chainthere = true;
             } else if o != obj {
                 n += self.objects.get(o).quantity;
@@ -1374,7 +1368,7 @@ impl Game {
         assert!(worn == 0, "things are taken off before they fall");
         if self.breaktest(obj) {
             let o = self.objects.get(obj);
-            let glass = self.object_types.classes[otyp as usize].material == GLASS;
+            let glass = self.object_types.types[otyp as usize].material == GLASS;
             let result = if glass || otyp == EXPENSIVE_CAMERA {
                 if otyp == MIRROR {
                     self.change_luck(-2);
@@ -1477,7 +1471,7 @@ impl Game {
             let o = self.objects.get(obj);
             let (quan, boulder) = (o.quantity, o.kind == BOULDER);
             oct += quan;
-            if Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain {
+            if Some(obj) == self.worn.ball || Some(obj) == self.worn.chain {
                 continue;
             }
             if (isrock && boulder) || self.rng.rn2(if boulder { 30 } else { 3 }) != 0 {

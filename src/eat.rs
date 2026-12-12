@@ -42,7 +42,7 @@ impl Game {
             if conflict.intrinsic != 0 || conflict.extrinsic & !W_ARTI != 0 {
                 self.hero.nutrition -= 1;
             }
-            let (uleft, uright) = (self.worn.uleft, self.worn.uright);
+            let (uleft, uright) = (self.worn.left_ring, self.worn.right_ring);
             match accessorytime {
                 0 => {
                     if self.slow_digestion()
@@ -58,7 +58,7 @@ impl Game {
                         let eprot = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.classes[ring.kind as usize].charged
+                                || !self.object_types.types[ring.kind as usize].charged
                                 || (ring.kind == RIN_PROTECTION
                                     && (eprot & !W_RINGL == 0
                                         || (eprot & !W_RINGL == W_RINGR
@@ -74,7 +74,7 @@ impl Game {
                 8 => {
                     if self
                         .worn
-                        .uamul
+                        .amulet
                         .is_some_and(|a| self.objects.get(a).kind != FAKE_AMULET_OF_YENDOR)
                     {
                         self.hero.nutrition -= 1;
@@ -86,7 +86,7 @@ impl Game {
                         let eprot = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.classes[ring.kind as usize].charged
+                                || !self.object_types.types[ring.kind as usize].charged
                                 || (ring.kind == RIN_PROTECTION && eprot & !W_RINGR == 0))
                         {
                             self.hero.nutrition -= 1;
@@ -159,9 +159,9 @@ impl Game {
             if newhs >= WEAK && self.hero.hunger_state < WEAK {
                 // Overrides Fixed_abil; the status line waits for the
                 // message.
-                self.hero.attribute_temporary.a[A_STR] = -1;
+                self.hero.attribute_temporary.values[A_STR] = -1;
             } else if newhs < WEAK && self.hero.hunger_state >= WEAK {
-                self.hero.attribute_temporary.a[A_STR] = 0;
+                self.hero.attribute_temporary.values[A_STR] = 0;
             }
             let busy = self.loop_state.occupation.as_ref().is_some_and(|o| {
                 !matches!(o.action, OccupationAction::Eat | OccupationAction::OpenTin)
@@ -371,7 +371,7 @@ impl Game {
         } else if o.globby {
             o.weight
         } else {
-            u32::from(self.object_types.classes[o.kind as usize].nutrition)
+            u32::from(self.object_types.types[o.kind as usize].nutrition)
         }
     }
 
@@ -877,7 +877,7 @@ impl Game {
             _ => {
                 check_intrinsics = true;
                 if mnum == PM_MIND_FLAYER || mnum == PM_MASTER_MIND_FLAYER {
-                    if i32::from(self.hero.attributes.a[A_INT]) < self.attrmax(A_INT) {
+                    if i32::from(self.hero.attributes.values[A_INT]) < self.attrmax(A_INT) {
                         if self.rng.rn2(2) == 0 {
                             self.pline("Yum!  That was real brain food!");
                             self.adjattrib(A_INT, 1, 0);
@@ -1122,7 +1122,7 @@ impl Game {
             self.you("cannot handle the tin properly to open it.");
             return;
         }
-        let opener = self.worn.uwep.map(|w| {
+        let opener = self.worn.weapon.map(|w| {
             let o = self.objects.get(w);
             (w, o.kind, o.blessed, o.cursed)
         });
@@ -1283,7 +1283,7 @@ impl Game {
             return "food";
         }
         let (otyp, gem, dknown) = (o.kind, o.class == GEM_CLASS, o.description_known);
-        let material = self.object_types.classes[otyp as usize].material;
+        let material = self.object_types.types[otyp as usize].material;
         if gem && material == GLASS && dknown {
             self.makeknown(otyp);
         }
@@ -1769,8 +1769,8 @@ impl Game {
             return;
         }
         self.display_state.update_status = true;
-        if self.hero.attribute_temporary.a[A_DEX] < 0 {
-            self.hero.attribute_temporary.a[A_DEX] += 1;
+        if self.hero.attribute_temporary.values[A_DEX] < 0 {
+            self.hero.attribute_temporary.values[A_DEX] += 1;
         }
         if how != 2 {
             let both = W_RINGL | W_RINGR;
@@ -1806,7 +1806,7 @@ impl Game {
     /// to cursed `obj`.
     /// C: attrib.c:gainstr()
     pub fn gainstr(&mut self, obj: Option<ObjectId>, incr: i32, givemsg: bool) {
-        let str = i32::from(self.hero.attributes.a[A_STR]);
+        let str = i32::from(self.hero.attributes.values[A_STR]);
         let mut num = incr;
         if num == 0 {
             // C STR18(85)
@@ -1835,7 +1835,7 @@ impl Game {
         let mut num = num;
         let min = self.attrmin(A_STR);
         let uhpmin = self.hero.experience_level.max(1);
-        let mut str = i32::from(self.hero.attributes.a[A_STR]) - num;
+        let mut str = i32::from(self.hero.attributes.values[A_STR]) - num;
         let mut dmg = 0;
         while str < min {
             str += 1;
@@ -1895,7 +1895,7 @@ impl Game {
         let o = self.objects.get(obj);
         let (otyp, mnum, quan) = (o.kind, o.corpse_species, o.quantity);
         let (cursed, blessed, orotten) = (o.cursed, o.blessed, o.erosion != 0);
-        let material = self.object_types.classes[otyp as usize].material;
+        let material = self.object_types.types[otyp as usize].material;
         let smell = self.tobjnam(obj, Some("smell"));
         let it = if quan == 1 { "it" } else { "they" };
         let cadaver = otyp == CORPSE;
@@ -2076,7 +2076,7 @@ impl Game {
         let o = self.objects.get(obj);
         let (otyp, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         let (age, orotten) = (o.age, o.erosion != 0);
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         if ocl.material == FLESH {
             self.hero.conduct.unvegan += 1;
             if otyp != EGG {
@@ -2124,7 +2124,7 @@ impl Game {
             return ECMD_OK;
         }
         let mut res = ECMD_OK;
-        if self.worn.uwep != Some(obj) {
+        if self.worn.weapon != Some(obj) {
             let o = self.objects.get(obj);
             if o.cursed && o.buc_known {
                 let name = self

@@ -507,7 +507,7 @@ impl crate::game::Game {
             // C's fill_pit() drops a boulder into a pit the monster held up.
             let pit = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
                 matches!(
-                    i32::from(self.level.traps[t].ttyp),
+                    i32::from(self.level.traps[t].kind),
                     crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
                 )
             });

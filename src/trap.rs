@@ -27,7 +27,8 @@ pub struct Trap {
     pub position: Coord,
     pub destination: LevelAddress,
     pub launch: Coord,
-    pub ttyp: u8,
+    /// C: ttyp
+    pub kind: u8,
     pub seen: bool,
     pub once: bool,
     pub made_by_hero: bool,
@@ -44,7 +45,7 @@ impl Trap {
                 level: -1,
             },
             launch: Coord { x: -1, y: -1 },
-            ttyp,
+            kind: ttyp,
             seen: false,
             once: false,
             made_by_hero: false,
@@ -159,7 +160,7 @@ impl Game {
         };
 
         let trap = self.maketrap(m, kind);
-        let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].ttyp));
+        let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].kind));
         if kind == WEB && mktrapflags & MKTRAP_NOSPIDERONWEB == 0 {
             self.makemon(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
         }
@@ -194,7 +195,7 @@ impl Game {
             let index = self.t_at(m).expect("trap made above");
             if kind == LANDMINE {
                 // A victim killed by a land mine leaves an unconcealed pit.
-                self.level.traps[index].ttyp = PIT as u8;
+                self.level.traps[index].kind = PIT as u8;
                 self.level.traps[index].seen = true;
             }
             self.mktrap_victim(index);
@@ -212,7 +213,7 @@ impl Game {
         let lev = *self.level.cell(position).expect("trap on the map");
         let existing = self.t_at(position);
         if let Some(index) = existing {
-            let ttyp = i32::from(self.level.traps[index].ttyp);
+            let ttyp = i32::from(self.level.traps[index].kind);
             if ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE {
                 return None;
             }
@@ -361,7 +362,7 @@ impl Game {
             let rots = if under_ice {
                 o.class == POTION_CLASS
             } else {
-                self.object_types.classes[o.kind as usize].material <= WOOD
+                self.object_types.types[o.kind as usize].material <= WOOD
             };
             if rots && !self.obj_resists(otmp, 5, 95) {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
@@ -475,7 +476,7 @@ impl Game {
     /// C: dungeon.c:Can_dig_down()
     pub fn can_dig_down(&self, lev: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
-        let num_levels = topology.dungeons[lev.dungeon as usize].num_levels;
+        let num_levels = topology.dungeons[lev.dungeon as usize].level_count;
         // C: dungeon.c:Is_botlevel() and Invocation_lev()
         let botlevel = lev.level == num_levels;
         let invocation = topology.in_hell(lev) && lev.level == num_levels - 1;
@@ -494,7 +495,7 @@ impl Game {
     pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
         let uz = self.hero.level;
         let dungeon = &self.topology.dungeons[uz.dungeon as usize];
-        let mut bottom = dungeon.num_levels;
+        let mut bottom = dungeon.level_count;
         if self.topology.in_quest(uz) {
             // In the upper half of the quest, don't fall past the quest
             // locate level before the hero has been there.
@@ -528,7 +529,7 @@ impl Game {
     fn choose_trapnote(&mut self, this: Option<usize>) -> i32 {
         let mut tavail = [false; 12];
         for (index, trap) in self.level.traps.iter().enumerate() {
-            if i32::from(trap.ttyp) == SQKY_BOARD && Some(index) != this {
+            if i32::from(trap.kind) == SQKY_BOARD && Some(index) != this {
                 let tnote = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
                 tavail[tnote as usize] = true;
             }
@@ -631,7 +632,7 @@ impl Game {
                 .level
                 .traps
                 .iter()
-                .any(|trap| trap.position == position && (11..=17).contains(&trap.ttyp))
+                .any(|trap| trap.position == position && (11..=17).contains(&trap.kind))
             {
                 return false;
             }
@@ -648,7 +649,7 @@ impl Game {
 
     /// C: mklev.c:mktrap_victim()
     fn mktrap_victim(&mut self, trap_index: usize) {
-        let kind = self.level.traps[trap_index].ttyp;
+        let kind = self.level.traps[trap_index].kind;
         let position = self.level.traps[trap_index].position;
         let trap_object = match kind {
             t if t == ARROW_TRAP as u8 => {
@@ -736,12 +737,12 @@ impl Game {
             return false;
         }
         let glass_armor =
-            o.class == ARMOR_CLASS && self.object_types.classes[o.kind as usize].material == 19;
+            o.class == ARMOR_CLASS && self.object_types.types[o.kind as usize].material == 19;
         let resistance_chance = if glass_armor { 90 } else { 1 };
         if self.rng.rn2(100) < resistance_chance {
             return false;
         }
-        if self.object_types.classes[o.kind as usize].material == 19
+        if self.object_types.types[o.kind as usize].material == 19
             && o.artifact == 0
             && o.class != GEM_CLASS
         {

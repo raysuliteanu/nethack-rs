@@ -133,13 +133,19 @@ pub type HighlightValidPositions = fn(&mut Game, bool);
 /// C `gg.getposx`, `gg.getposy`.
 #[derive(Clone, Debug, Default)]
 pub struct PositionPickerState {
-    pub getvalid: Option<ValidPositionTest>,
-    pub hilitefunc: Option<HighlightValidPositions>,
-    pub hilite_state: HighlightState,
-    pub default_hilite_state: HighlightState,
+    /// C: getvalid
+    pub valid_position_test: Option<ValidPositionTest>,
+    /// C: hilitefunc
+    pub highlight_valid_positions: Option<HighlightValidPositions>,
+    /// C: hilite_state
+    pub highlight_state: HighlightState,
+    /// C: default_hilite_state
+    pub default_highlight_state: HighlightState,
     pub map_frame_color: Option<u8>,
-    pub getposx: i16,
-    pub getposy: i16,
+    /// C: gg.getposx
+    pub x: i16,
+    /// C: gg.getposy
+    pub y: i16,
 }
 
 /// C's `is_cmap_*()` tests (`sym.h`).
@@ -274,9 +280,9 @@ impl Game {
         hilitef: Option<HighlightValidPositions>,
         getvalidf: Option<ValidPositionTest>,
     ) {
-        let old_getvalid = self.position_picker.getvalid;
+        let old_getvalid = self.position_picker.valid_position_test;
         let old_frame = self.position_picker.map_frame_color;
-        self.position_picker.default_hilite_state = if self.instance_flags.bgcolors {
+        self.position_picker.default_highlight_state = if self.instance_flags.bgcolors {
             HighlightState::Background
         } else {
             HighlightState::NormalMap
@@ -287,15 +293,15 @@ impl Game {
             _ => false,
         };
         if !same {
-            self.position_picker.hilite_state = self.position_picker.default_hilite_state;
+            self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
         let mut sel = self.getpos_getvalids_selection(old_getvalid);
-        self.position_picker.hilitefunc = hilitef;
-        self.position_picker.getvalid = getvalidf;
+        self.position_picker.highlight_valid_positions = hilitef;
+        self.position_picker.valid_position_test = getvalidf;
         sel.extend(self.getpos_getvalids_selection(getvalidf));
         // C HI_ZAP for the background, else NO_COLOR.
         self.position_picker.map_frame_color =
-            (self.position_picker.hilite_state == HighlightState::Background).then_some(12);
+            (self.position_picker.highlight_state == HighlightState::Background).then_some(12);
         if !same || self.position_picker.map_frame_color != old_frame {
             // C: sp_lev.c:selection_force_newsyms(), column by column.
             sel.sort_by_key(|c| (c.x, c.y));
@@ -327,23 +333,26 @@ impl Game {
     /// (with `bgcolors`) a background color.
     /// C: getpos.c:getpos_toggle_hilite_state()
     fn getpos_toggle_hilite_state(&mut self) {
-        let f = self.position_picker.hilitefunc.expect("a marking function");
-        if self.position_picker.hilite_state == HighlightState::GoodposSymbol {
+        let f = self
+            .position_picker
+            .highlight_valid_positions
+            .expect("a marking function");
+        if self.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
         let n = if self.instance_flags.bgcolors { 3 } else { 2 };
-        self.position_picker.hilite_state = match (self.position_picker.hilite_state as i32 + 1) % n
-        {
-            0 => HighlightState::NormalMap,
-            1 => HighlightState::GoodposSymbol,
-            _ => HighlightState::Background,
-        };
+        self.position_picker.highlight_state =
+            match (self.position_picker.highlight_state as i32 + 1) % n {
+                0 => HighlightState::NormalMap,
+                1 => HighlightState::GoodposSymbol,
+                _ => HighlightState::Background,
+            };
         let (h, v) = (
-            self.position_picker.hilitefunc,
-            self.position_picker.getvalid,
+            self.position_picker.highlight_valid_positions,
+            self.position_picker.valid_position_test,
         );
         self.getpos_sethilite(h, v);
-        if self.position_picker.hilite_state == HighlightState::GoodposSymbol {
+        if self.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, true);
         }
     }
@@ -351,7 +360,9 @@ impl Game {
     /// Whether the caller accepts (`x`, `y`).
     /// C: getpos.c:mapxy_valid()
     pub fn mapxy_valid(&self, x: i16, y: i16) -> bool {
-        self.position_picker.getvalid.is_some_and(|f| f(self, x, y))
+        self.position_picker
+            .valid_position_test
+            .is_some_and(|f| f(self, x, y))
     }
 
     /// One help line for a pair of jump keys.
@@ -462,7 +473,7 @@ impl Game {
         }
         if tm == 0 {
             if not_mons {
-                if self.position_picker.getvalid.is_some() {
+                if self.position_picker.valid_position_test.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
                         visctrl(keys::VALID_NEXT),
@@ -470,7 +481,7 @@ impl Game {
                     );
                     put(self, &s);
                 }
-                if self.position_picker.hilitefunc.is_some() {
+                if self.position_picker.highlight_valid_positions.is_some() {
                     let s = format!(
                         "Use '{}' to toggle marking of valid locations.",
                         visctrl(keys::SHOWVALID)
@@ -616,7 +627,7 @@ impl Game {
         // trap of its kind on its level.
         self.t_at(pos).is_some_and(|t| {
             let tr = &self.level.traps[t];
-            tr.ttyp == VIBRATING_SQUARE as u8 && tr.seen
+            tr.kind == VIBRATING_SQUARE as u8 && tr.seen
         })
     }
 
@@ -682,7 +693,9 @@ impl Game {
                         || unexplored(x, y + 1)
                         || unexplored(x, y - 1))
             }
-            GLOC_VALID if self.position_picker.getvalid.is_some() => self.mapxy_valid(x, y),
+            GLOC_VALID if self.position_picker.valid_position_test.is_some() => {
+                self.mapxy_valid(x, y)
+            }
             GLOC_VALID | GLOC_INTERESTING => {
                 self.gather_locs_interesting(x, y, GLOC_DOOR, area)
                     || !((glyph_is_cmap(glyph)
@@ -753,7 +766,7 @@ impl Game {
         if found != 0 {
             let tmpbuf = self.coord_desc(cx, cy, self.instance_flags.getpos_coords as u8);
             let invalid = self.instance_flags.autodescribe
-                && self.position_picker.getvalid.is_some()
+                && self.position_picker.valid_position_test.is_some()
                 && !self.mapxy_valid(cx, cy);
             let no_path = self.instance_flags.getloc_travelmode && !self.is_valid_travelpt(cx, cy);
             self.custompline(
@@ -829,19 +842,19 @@ impl Game {
     /// spots.
     /// C: getpos.c:getpos_refresh()
     fn getpos_refresh(&mut self) {
-        if let Some(f) = self.position_picker.hilitefunc
-            && self.position_picker.hilite_state == HighlightState::GoodposSymbol
+        if let Some(f) = self.position_picker.highlight_valid_positions
+            && self.position_picker.highlight_state == HighlightState::GoodposSymbol
         {
             f(self, false);
-            self.position_picker.hilite_state = self.position_picker.default_hilite_state;
+            self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
         self.docrt_flags(crate::display::DOCRT_REFRESH);
-        if self.position_picker.hilitefunc.is_some()
-            && self.position_picker.hilite_state == HighlightState::Background
+        if self.position_picker.highlight_valid_positions.is_some()
+            && self.position_picker.highlight_state == HighlightState::Background
         {
             let (h, v) = (
-                self.position_picker.hilitefunc,
-                self.position_picker.getvalid,
+                self.position_picker.highlight_valid_positions,
+                self.position_picker.valid_position_test,
             );
             self.getpos_sethilite(h, v);
         }
@@ -869,9 +882,9 @@ impl Game {
                 continue;
             }
             if c == DEFSYMS[sidx as usize].symbol
-                || c == self.symbols.showsyms[sidx as usize]
+                || c == self.symbols.shown_symbols[sidx as usize]
                 || (c == b'^' && is_cmap_trap(sidx))
-                || (c == self.symbols.showsyms[S_engroom as usize] && is_cmap_engraving(sidx))
+                || (c == self.symbols.shown_symbols[S_engroom as usize] && is_cmap_engraving(sidx))
             {
                 k += 1;
                 matching[sidx as usize] = k;
@@ -975,8 +988,8 @@ impl Game {
             msg_given = true;
         }
         let (mut cx, mut cy) = (ccp.x, ccp.y);
-        self.position_picker.getposx = cx;
-        self.position_picker.getposy = cy;
+        self.position_picker.x = cx;
+        self.position_picker.y = cy;
         // C: CLIPPING
         self.window.cliparound(cx, cy);
         let win_map = self.windows.map;
@@ -1044,7 +1057,7 @@ impl Game {
                 self.window.curs(win_map, cx, cy);
                 show_goal_msg = true;
             } else if c == keys::SHOWVALID {
-                if self.position_picker.hilitefunc.is_some() {
+                if self.position_picker.highlight_valid_positions.is_some() {
                     self.getpos_toggle_hilite_state();
                     self.window.curs(win_map, cx, cy);
                 }
@@ -1174,8 +1187,8 @@ impl Game {
                 }
             }
             // C: nxtc
-            self.position_picker.getposx = cx;
-            self.position_picker.getposy = cy;
+            self.position_picker.x = cx;
+            self.position_picker.y = cy;
             self.window.cliparound(cx, cy);
             self.window.curs(win_map, cx, cy);
             self.flush_screen(false);
@@ -1186,8 +1199,8 @@ impl Game {
         }
         ccp.x = cx;
         ccp.y = cy;
-        self.position_picker.getposx = 0;
-        self.position_picker.getposy = 0;
+        self.position_picker.x = 0;
+        self.position_picker.y = 0;
         self.getpos_sethilite(None, None);
         self.hero.dx = udx;
         self.hero.dy = udy;

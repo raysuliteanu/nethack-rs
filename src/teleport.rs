@@ -29,7 +29,7 @@ impl Game {
     /// C: teleport.c:teleds()
     pub fn teleds(&mut self, nux: i16, nuy: i16, teleport: bool) {
         assert!(
-            self.worn.uball.is_none() && self.hero.trap_turns == 0,
+            self.worn.ball.is_none() && self.hero.trap_turns == 0,
             "the ball and chain are Phase 9.2"
         );
         assert!(
@@ -44,7 +44,7 @@ impl Game {
         // C: fill_pit()
         let pit = self
             .t_at(Coord { x: x0, y: y0 })
-            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         assert!(
             !pit || !self.sobj_at(crate::tables::ids::BOULDER, x0, y0),
             "boulders filling pits are Phase 9.1"
@@ -269,7 +269,7 @@ impl Game {
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
         elbereth
-            && (self.u_at(x, y) || (ep.guardobjects && objects_here))
+            && (self.u_at(x, y) || (ep.guards_objects && objects_here))
             && !(mon.is_shopkeeper
                 || mon.is_guard
                 || !mon.can_see
@@ -552,9 +552,23 @@ impl Game {
             x >= lx && x <= hx && y >= ly && y <= hy
         };
         for d in [self.down_destination, self.up_destination] {
-            if d.nlx > 0 {
-                let from = within(x1, y1, d.nlx, d.nly, d.nhx, d.nhy);
-                let to = within(x2, y2, d.nlx, d.nly, d.nhx, d.nhy);
+            if d.excluded_low_x > 0 {
+                let from = within(
+                    x1,
+                    y1,
+                    d.excluded_low_x,
+                    d.excluded_low_y,
+                    d.excluded_high_x,
+                    d.excluded_high_y,
+                );
+                let to = within(
+                    x2,
+                    y2,
+                    d.excluded_low_x,
+                    d.excluded_low_y,
+                    d.excluded_high_x,
+                    d.excluded_high_y,
+                );
                 if from != to {
                     return false;
                 }

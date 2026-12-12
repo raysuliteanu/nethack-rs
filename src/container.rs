@@ -51,7 +51,7 @@ fn tip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     } else if Game::is_container(o.kind)
         || (o.kind == HORN_OF_PLENTY
             && o.description_known
-            && game.object_types.classes[o.kind as usize].name_known)
+            && game.object_types.types[o.kind as usize].name_known)
     {
         ObjectSuitability::Suggest
     } else {
@@ -94,12 +94,12 @@ impl Game {
     /// Whether a hand is free to use.
     /// C: engrave.c:freehand()
     pub(crate) fn freehand(&mut self) -> bool {
-        match self.worn.uwep {
+        match self.worn.weapon {
             None => true,
             Some(uwep) => {
                 !self.welded(uwep)
                     || (!self.bimanual(uwep)
-                        && self.worn.uarms.is_none_or(|s| !self.objects.get(s).cursed))
+                        && self.worn.shield.is_none_or(|s| !self.objects.get(s).cursed))
             }
         }
     }
@@ -125,7 +125,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let pit = self
             .t_at(self.hero.position)
-            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             self.cant_reach_floor(x, y, true, false);
@@ -387,7 +387,7 @@ impl Game {
         let o = self.objects.get(obj);
         let (otyp, worn, cursed, quan) = (o.kind, o.worn_mask, o.cursed, o.quantity);
         let icebox = self.objects.get(cont).kind == ICE_BOX;
-        if Some(obj) == self.worn.uball || Some(obj) == self.worn.uchain {
+        if Some(obj) == self.worn.ball || Some(obj) == self.worn.chain {
             self.you("must be kidding.");
             return 0;
         } else if obj == cont {
@@ -413,15 +413,15 @@ impl Game {
             let name = self.tobjnam(obj, Some("are"));
             self.pline(&format!("{name} attached to your pet."));
             return 0;
-        } else if Some(obj) == self.worn.uwep {
+        } else if Some(obj) == self.worn.weapon {
             if self.welded(obj) {
                 self.weldmsg(obj);
                 return 0;
             }
             self.setuwep(None);
-        } else if Some(obj) == self.worn.uswapwep {
+        } else if Some(obj) == self.worn.swap_weapon {
             self.setuswapwep(None);
-        } else if Some(obj) == self.worn.uquiver {
+        } else if Some(obj) == self.worn.quiver {
             self.setuqwep(None);
         }
         self.check_not_fatal_corpse(obj);
@@ -781,7 +781,7 @@ impl Game {
             Some(String::from_utf8_lossy(&b).into_owned())
         };
         let otyp = self.objects.get(obj).kind as usize;
-        let uname = self.object_types.uname[otyp].clone();
+        let uname = self.object_types.called_names[otyp].clone();
         let oname = self.objects.get(obj).oname().map(str::to_owned);
         let (short_u, short_o) = (short(&uname), short(&oname));
         let set_oname = |g: &mut Game, name: &Option<String>| {
@@ -801,7 +801,7 @@ impl Game {
         }
         let mut found = None;
         for (u, o) in tries {
-            self.object_types.uname[otyp].clone_from(u);
+            self.object_types.called_names[otyp].clone_from(u);
             set_oname(self, o);
             let name = func(self, obj);
             if name.len() <= limit {
@@ -811,7 +811,7 @@ impl Game {
         }
         // C's last tries restore the names first unless it shortened both.
         if found.is_none() && !(short_u.is_some() && short_o.is_some()) {
-            self.object_types.uname[otyp].clone_from(&uname);
+            self.object_types.called_names[otyp].clone_from(&uname);
             set_oname(self, &oname);
         }
         let name = found.unwrap_or_else(|| {
@@ -846,7 +846,7 @@ impl Game {
             ) = save;
             name
         });
-        self.object_types.uname[otyp] = uname;
+        self.object_types.called_names[otyp] = uname;
         set_oname(self, &oname);
         name
     }
@@ -871,8 +871,8 @@ impl Game {
         let flags = CategoryFlags {
             all_types: true,
             choose_all: true,
-            bucx: true,
-            justpicked: true,
+            buc_types: true,
+            just_picked: true,
             ..CategoryFlags::default()
         };
         let prompt = format!("{action} what type of objects?");
@@ -1166,7 +1166,7 @@ impl Game {
             let name = self.xname(cobj);
             let are = self.otense(cobj, "are");
             self.pline_the(&format!("{name} {are} securely sealed."));
-        } else if Some(cobj) == self.worn.uarmh {
+        } else if Some(cobj) == self.worn.helmet {
             panic!("tipping a hat is Phase 8");
         } else if otyp == STATUE {
             self.pline("Nothing interesting happens.");
@@ -1340,7 +1340,7 @@ impl Game {
                 || !Self::is_container(otyp)
                 || (otyp == BAG_OF_TRICKS
                     && o.description_known
-                    && self.object_types.classes[otyp as usize].name_known)
+                    && self.object_types.types[otyp as usize].name_known)
             {
                 continue;
             }

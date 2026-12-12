@@ -198,15 +198,15 @@ fn role_init_matches_c() {
             assert_eq!(
                 (status.ldrgend(), status.nemgend(), status.godgend()),
                 (
-                    game.quest_status.ldrgend.into(),
-                    game.quest_status.nemgend.into(),
-                    game.quest_status.godgend.into()
+                    game.quest_status.leader_gender.into(),
+                    game.quest_status.nemesis_gender.into(),
+                    game.quest_status.god_gender.into()
                 ),
                 "{context}: leader, nemesis and god genders"
             );
             assert!(c_monsters() == game.monster_types, "{context}: mons[]");
             assert!(
-                c_objects() == game.object_types.classes,
+                c_objects() == game.object_types.types,
                 "{context}: objects[]"
             );
         }

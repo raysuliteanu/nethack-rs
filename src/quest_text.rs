@@ -197,7 +197,7 @@ impl Game {
     /// C: questpgr.c:qtext_pronoun()
     fn qtext_pronoun(&self, who: u8, which: u8) -> String {
         assert!(who == b'd', "pronouns for quest figures are not ported yet");
-        let gender = &GENDERS[usize::from(self.quest_status.godgend)];
+        let gender = &GENDERS[usize::from(self.quest_status.god_gender)];
         let lwhich = which.to_ascii_lowercase();
         let pnoun = match lwhich {
             b'h' => gender.he,

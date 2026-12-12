@@ -115,8 +115,12 @@ fn existence_and_discoveries_match_c() {
     let mut oracle = Oracle::new();
     for seed in 1..=5 {
         let mut game = start(&mut oracle, "Val", seed);
-        assert_eq!(c_artiexist(), game.artifacts.exist, "seed {seed}: init");
-        assert_eq!(c_artidisco(), game.artifacts.disco, "seed {seed}: init");
+        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: init");
+        assert_eq!(
+            c_artidisco(),
+            game.artifacts.discovered,
+            "seed {seed}: init"
+        );
         // Make every artifact that can be made from an ordinary object.
         let types: Vec<i16> = game.artifacts.list[1..]
             .iter()
@@ -150,7 +154,7 @@ fn existence_and_discoveries_match_c() {
         let rust_luck = game.mksobj(LUCKSTONE, false, false);
         // SAFETY: luck is live.
         assert!(unsafe { c::confers_luck(luck) } != 0 && game.confers_luck(rust_luck));
-        assert_eq!(c_artiexist(), game.artifacts.exist, "seed {seed}: found");
+        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: found");
 
         // Discover artifacts in a seeded order, some twice.
         for i in 0..2 * i32::from(NROFARTIFACTS) {
@@ -169,7 +173,7 @@ fn existence_and_discoveries_match_c() {
             }
             assert_eq!(
                 c_artidisco(),
-                game.artifacts.disco,
+                game.artifacts.discovered,
                 "seed {seed}: disco {m}"
             );
         }
@@ -177,7 +181,11 @@ fn existence_and_discoveries_match_c() {
         // SAFETY: the oracle owns the C globals.
         unsafe { c::init_artifacts() };
         game.init_artifacts();
-        assert_eq!(c_artiexist(), game.artifacts.exist, "seed {seed}: reinit");
-        assert_eq!(c_artidisco(), game.artifacts.disco, "seed {seed}: reinit");
+        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: reinit");
+        assert_eq!(
+            c_artidisco(),
+            game.artifacts.discovered,
+            "seed {seed}: reinit"
+        );
     }
 }

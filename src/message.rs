@@ -43,24 +43,30 @@ pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
 pub struct MessageState {
     /// C `gp.pline_flags`: how the next message is shown.
     pub flags: u32,
-    /// C `in_pline`: a message is being shown.
-    pub in_pline: bool,
-    /// C `gp.prevmsg`: the last message shown.
-    pub prevmsg: String,
+    /// A message is being shown.
+    /// C: in_pline
+    pub showing_message: bool,
+    /// The last message shown.
+    /// C: gp.prevmsg
+    pub previous_message: String,
     /// C `gs.saved_plines[]` and `gs.saved_pline_index`: the last
     /// messages, for the dumplog, in a ring.
-    pub saved_plines: Vec<String>,
-    pub saved_pline_index: usize,
-    /// C `a11y.msg_loc`: where the next message happens, for the
+    /// C: saved_plines
+    pub saved_messages: Vec<String>,
+    /// C: gs.saved_pline_index
+    pub saved_message_index: usize,
+    /// Where the next message happens, for the
     /// `accessiblemsg` option (off by default, so only kept).
-    pub msg_loc: crate::level::Coord,
+    /// C: a11y.msg_loc
+    pub message_location: crate::level::Coord,
     /// C `program_state.in_impossible`.
     pub in_impossible: bool,
     /// C `ge.early_raw_messages`: messages shown before the game began.
     pub early_raw_messages: i32,
-    /// C `gg.gamelog`: the major events of the game (`#chronicle`), each
+    /// The major events of the game (`#chronicle`), each
     /// with its `LL_*` flags and turn.
-    pub gamelog: Vec<(i64, i64, String)>,
+    /// C: gg.gamelog
+    pub game_log: Vec<(i64, i64, String)>,
 }
 
 /// C `BUFSZ - 1` truncation: the start and the last three characters,
@@ -89,12 +95,12 @@ impl Game {
             return;
         }
         let p = &mut self.message_state;
-        let indx = p.saved_pline_index;
-        if p.saved_plines.len() <= indx {
-            p.saved_plines.resize(DUMPLOG_MSG_COUNT, String::new());
+        let indx = p.saved_message_index;
+        if p.saved_messages.len() <= indx {
+            p.saved_messages.resize(DUMPLOG_MSG_COUNT, String::new());
         }
-        p.saved_plines[indx] = line.to_owned();
-        p.saved_pline_index = (indx + 1) % DUMPLOG_MSG_COUNT;
+        p.saved_messages[indx] = line.to_owned();
+        p.saved_message_index = (indx + 1) % DUMPLOG_MSG_COUNT;
     }
 
     /// Sends a message to the message window.
@@ -131,7 +137,7 @@ impl Game {
     pub fn pline(&mut self, line: &str) {
         // C puts a11y.msg_loc's location in front for the `accessiblemsg`
         // option, which is off by default, and always resets it.
-        self.message_state.msg_loc = crate::level::Coord { x: 0, y: 0 };
+        self.message_state.message_location = crate::level::Coord { x: 0, y: 0 };
         if line.is_empty() {
             return;
         }
@@ -141,29 +147,29 @@ impl Game {
         if self.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplogmsg(&line);
         }
-        if self.message_state.in_pline || !self.instance_flags.window_inited {
+        if self.message_state.showing_message || !self.instance_flags.window_inited {
             self.window.raw_print(&line);
             self.instance_flags.last_msg = PLNMSG_UNKNOWN;
             return;
         }
-        self.message_state.in_pline = true;
+        self.message_state.showing_message = true;
 
         let no_repeat = self.message_state.flags & PLINE_NOREPEAT != 0;
         if self.message_state.flags & OVERRIDE_MSGTYPE == 0 {
             msgtyp = self.msgtype_type(&line, no_repeat);
             if self.message_state.flags & URGENT_MESSAGE == 0
                 && (msgtyp == MSGTYP_NOSHOW
-                    || (msgtyp == MSGTYP_NOREP && line == self.message_state.prevmsg))
+                    || (msgtyp == MSGTYP_NOREP && line == self.message_state.previous_message))
             {
-                self.message_state.in_pline = false;
+                self.message_state.showing_message = false;
                 return;
             }
         }
 
         if self.vision.full_recalc {
-            self.message_state.in_pline = false;
+            self.message_state.showing_message = false;
             self.vision_recalc(0);
-            self.message_state.in_pline = true;
+            self.message_state.showing_message = true;
         }
         if self.hero.position.x != 0 {
             self.flush_screen(self.message_state.flags & NO_CURS_ON_U == 0);
@@ -172,12 +178,12 @@ impl Game {
 
         self.execplinehandler(&line);
         self.instance_flags.last_msg = PLNMSG_UNKNOWN;
-        self.message_state.prevmsg = line;
+        self.message_state.previous_message = line;
         if msgtyp == MSGTYP_STOP {
             let win = self.windows.message;
             self.window.display_window(win, true);
         }
-        self.message_state.in_pline = false;
+        self.message_state.showing_message = false;
     }
 
     /// Sets where the next message happens: direction `dir` from the
@@ -196,13 +202,13 @@ impl Game {
         }
         loc.x += self.hero.position.x;
         loc.y += self.hero.position.y;
-        self.message_state.msg_loc = loc;
+        self.message_state.message_location = loc;
     }
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
     pub fn set_msg_xy(&mut self, x: i16, y: i16) {
-        self.message_state.msg_loc = crate::level::Coord { x, y };
+        self.message_state.message_location = crate::level::Coord { x, y };
     }
 
     /// [`Game::pline`] for something in direction `dir`.
@@ -288,7 +294,7 @@ impl Game {
     /// C: pline.c:gamelog_add()
     pub fn gamelog_add(&mut self, glflags: i64, gltime: i64, s: &str) {
         self.message_state
-            .gamelog
+            .game_log
             .push((glflags, gltime, s.to_owned()));
     }
 
@@ -311,8 +317,8 @@ impl Game {
     /// Forgets the dumplog's messages.
     /// C: pline.c:dumplogfreemessages()
     pub fn dumplogfreemessages(&mut self) {
-        self.message_state.saved_plines.clear();
-        self.message_state.saved_pline_index = 0;
+        self.message_state.saved_messages.clear();
+        self.message_state.saved_message_index = 0;
     }
 
     /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
@@ -476,8 +482,8 @@ mod tests {
         );
         assert_eq!(game.message_state.flags, 0);
         // The dumplog skips suppressed messages.
-        assert_eq!(game.message_state.saved_pline_index, 3);
-        assert_eq!(game.message_state.saved_plines[2], "\"Hello!\"");
+        assert_eq!(game.message_state.saved_message_index, 3);
+        assert_eq!(game.message_state.saved_messages[2], "\"Hello!\"");
     }
 
     #[test]
@@ -505,12 +511,12 @@ mod tests {
         game.hero.position = crate::level::Coord { x: 10, y: 5 };
         game.set_msg_dir(2);
         assert_eq!(
-            game.message_state.msg_loc,
+            game.message_state.message_location,
             crate::level::Coord { x: 10, y: 4 }
         );
         game.pline("x");
         assert_eq!(
-            game.message_state.msg_loc,
+            game.message_state.message_location,
             crate::level::Coord { x: 0, y: 0 }
         );
     }

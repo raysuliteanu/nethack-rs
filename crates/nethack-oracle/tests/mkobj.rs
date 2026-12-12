@@ -56,7 +56,7 @@ fn assert_same_creation(
     let (c_timers, c_timer_id) = c_timers();
     assert_eq!(c_timers, game.timers, "{context}: timers");
     assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
-    assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
+    assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
     assert_eq!(ident, game.action_context.next_id, "{context}: ident");
@@ -115,7 +115,7 @@ fn mkobj_matches_c_for_every_class() {
             let classes = std::iter::once(0)
                 .chain(
                     (2..MAXOCLASSES)
-                        .filter(|&c| game.object_types.oclass_prob_totals[c as usize] > 0),
+                        .filter(|&c| game.object_types.class_probability_totals[c as usize] > 0),
                 )
                 .chain(std::iter::once(
                     nethack_rs::object_creation::SPBOOK_NO_NOVEL,
@@ -144,7 +144,7 @@ fn mkobj_matches_c_on_many_levels() {
             role: if seed % 2 == 0 { "Val" } else { "Pri" }.to_owned(),
             race: String::new(),
             gender: String::new(),
-            align: String::new(),
+            alignment: String::new(),
             ..StartupOptions::default()
         };
         let mut game = start(&mut oracle, &options);
@@ -153,7 +153,7 @@ fn mkobj_matches_c_on_many_levels() {
         for (index, dungeon) in game.topology.dungeons.iter().enumerate() {
             levels.push(nethack_rs::dungeon::LevelAddress {
                 dungeon: index as i16,
-                level: dungeon.num_levels,
+                level: dungeon.level_count,
             });
         }
         for (step, level) in levels.into_iter().enumerate() {

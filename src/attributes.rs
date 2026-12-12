@@ -13,7 +13,8 @@ use crate::tables::ids::*;
 /// The six attributes; the original C type is `struct attribs`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Attributes {
-    pub a: [i8; A_MAX],
+    /// C: a
+    pub values: [i8; A_MAX],
 }
 
 /// One property of the hero; the original C type is `struct prop`.
@@ -61,11 +62,14 @@ pub const fn str19(x: i32) -> i32 {
 /// One intrinsic that a role or race gains at an experience level; the
 /// original C type is `struct innate`.
 struct InnateIntrinsic {
-    ulevel: i32,
+    /// C: ulevel
+    level: i32,
     /// The property, whose intrinsic field C points at.
     ability: u8,
-    gainstr: &'static str,
-    losestr: &'static str,
+    /// C: gainstr
+    gain_message: &'static str,
+    /// C: losestr
+    lose_message: &'static str,
 }
 
 const fn innate(
@@ -75,10 +79,10 @@ const fn innate(
     losestr: &'static str,
 ) -> InnateIntrinsic {
     InnateIntrinsic {
-        ulevel,
+        level: ulevel,
         ability,
-        gainstr,
-        losestr,
+        gain_message: gainstr,
+        lose_message: losestr,
     }
 }
 
@@ -193,14 +197,15 @@ impl Game {
     /// C: attrib.c:acurr()
     pub fn acurr(&self, chridx: usize) -> i8 {
         let h = &self.hero;
-        let tmp = i32::from(h.attribute_bonus.a[chridx])
-            + i32::from(h.attribute_temporary.a[chridx])
-            + i32::from(h.attributes.a[chridx]);
+        let tmp = i32::from(h.attribute_bonus.values[chridx])
+            + i32::from(h.attribute_temporary.values[chridx])
+            + i32::from(h.attributes.values[chridx]);
         let worn_otyp =
             |slot: Option<crate::game::ObjectId>| slot.map(|o| self.objects.get(o).kind);
         let mut result = 0;
         if chridx == A_STR {
-            result = if tmp >= str19(25) || worn_otyp(self.worn.uarmg) == Some(GAUNTLETS_OF_POWER) {
+            result = if tmp >= str19(25) || worn_otyp(self.worn.gloves) == Some(GAUNTLETS_OF_POWER)
+            {
                 str19(25)
             } else {
                 tmp.max(3)
@@ -215,13 +220,13 @@ impl Game {
         } else if chridx == A_CON {
             if self
                 .worn
-                .uwep
+                .weapon
                 .is_some_and(|o| i16::from(self.objects.get(o).artifact) == ART_OGRESMASHER)
             {
                 result = 25;
             }
         } else if (chridx == A_INT || chridx == A_WIS)
-            && worn_otyp(self.worn.uarmh) == Some(DUNCE_CAP)
+            && worn_otyp(self.worn.helmet) == Some(DUNCE_CAP)
         {
             result = 6;
         }
@@ -274,7 +279,7 @@ impl Game {
         if (ndx == A_INT || ndx == A_WIS)
             && self
                 .worn
-                .uarmh
+                .helmet
                 .is_some_and(|o| self.objects.get(o).kind == DUNCE_CAP)
         {
             if msgflg == 0 {
@@ -283,34 +288,35 @@ impl Game {
             return false;
         }
         let old_acurr = self.acurr(ndx);
-        let old_abase = self.hero.attributes.a[ndx];
-        let old_amax = self.hero.attribute_max.a[ndx];
-        let base = i32::from(self.hero.attributes.a[ndx]) + incr;
-        self.hero.attributes.a[ndx] = base as i8;
+        let old_abase = self.hero.attributes.values[ndx];
+        let old_amax = self.hero.attribute_max.values[ndx];
+        let base = i32::from(self.hero.attributes.values[ndx]) + incr;
+        self.hero.attributes.values[ndx] = base as i8;
         let (attrstr, abonflg) = if incr > 0 {
-            (PLUSATTR[ndx], self.hero.attribute_bonus.a[ndx] < 0)
+            (PLUSATTR[ndx], self.hero.attribute_bonus.values[ndx] < 0)
         } else {
-            (MINUSATTR[ndx], self.hero.attribute_bonus.a[ndx] > 0)
+            (MINUSATTR[ndx], self.hero.attribute_bonus.values[ndx] > 0)
         };
         if incr > 0 {
-            if base > i32::from(self.hero.attribute_max.a[ndx]) {
-                self.hero.attribute_max.a[ndx] = base as i8;
+            if base > i32::from(self.hero.attribute_max.values[ndx]) {
+                self.hero.attribute_max.values[ndx] = base as i8;
                 if base > self.attrmax(ndx) {
                     let max = self.attrmax(ndx) as i8;
-                    self.hero.attributes.a[ndx] = max;
-                    self.hero.attribute_max.a[ndx] = max;
+                    self.hero.attributes.values[ndx] = max;
+                    self.hero.attribute_max.values[ndx] = max;
                 }
             }
         } else if base < self.attrmin(ndx) {
             let decr = self.rng.rn2(self.attrmin(ndx) - base + 1);
-            self.hero.attributes.a[ndx] = self.attrmin(ndx) as i8;
-            let amax = (i32::from(self.hero.attribute_max.a[ndx]) - decr).max(self.attrmin(ndx));
-            self.hero.attribute_max.a[ndx] = amax as i8;
+            self.hero.attributes.values[ndx] = self.attrmin(ndx) as i8;
+            let amax =
+                (i32::from(self.hero.attribute_max.values[ndx]) - decr).max(self.attrmin(ndx));
+            self.hero.attribute_max.values[ndx] = amax as i8;
         }
         if self.acurr(ndx) == old_acurr {
             if msgflg == 0 && self.flags.verbose {
-                if self.hero.attributes.a[ndx] == old_abase
-                    && self.hero.attribute_max.a[ndx] == old_amax
+                if self.hero.attributes.values[ndx] == old_abase
+                    && self.hero.attribute_max.values[ndx] == old_amax
                 {
                     self.pline(&format!(
                         "You're {} as {attrstr} as you can get.",
@@ -329,7 +335,7 @@ impl Game {
             return false;
         }
         // A change also resets the exercise.
-        self.hero.attribute_exercise.a[ndx] = 0;
+        self.hero.attribute_exercise.values[ndx] = 0;
         self.display_state.update_status = true;
         if msgflg <= 0 {
             self.you_feel(&format!(
@@ -374,17 +380,17 @@ impl Game {
             let i = self.rnd_attr();
             if i >= A_MAX
                 || (if addition {
-                    i32::from(self.hero.attributes.a[i]) >= self.attrmax(i)
+                    i32::from(self.hero.attributes.values[i]) >= self.attrmax(i)
                 } else {
-                    i32::from(self.hero.attributes.a[i]) <= self.attrmin(i)
+                    i32::from(self.hero.attributes.values[i]) <= self.attrmin(i)
                 })
             {
                 tryct += 1;
                 continue;
             }
             tryct = 0;
-            self.hero.attributes.a[i] += adj as i8;
-            self.hero.attribute_max.a[i] += adj as i8;
+            self.hero.attributes.values[i] += adj as i8;
+            self.hero.attribute_max.values[i] += adj as i8;
             np -= adj;
         }
         np
@@ -396,10 +402,10 @@ impl Game {
     pub fn init_attr(&mut self, mut np: i32) {
         for i in 0..A_MAX {
             let base = self.role.attribute_base[i];
-            self.hero.attributes.a[i] = base as i8;
-            self.hero.attribute_max.a[i] = base as i8;
-            self.hero.attribute_temporary.a[i] = 0;
-            self.hero.attribute_timeouts.a[i] = 0;
+            self.hero.attributes.values[i] = base as i8;
+            self.hero.attribute_max.values[i] = base as i8;
+            self.hero.attribute_temporary.values[i] = 0;
+            self.hero.attribute_timeouts.values[i] = 0;
             np -= i32::from(base);
         }
         np = self.init_attr_role_redist(np, true);
@@ -413,8 +419,8 @@ impl Game {
             if self.rng.rn2(20) == 0 {
                 let xd = self.rng.rn2(7) - 2;
                 self.adjattrib(i, xd, 1);
-                if self.hero.attributes.a[i] < self.hero.attribute_max.a[i] {
-                    self.hero.attribute_max.a[i] = self.hero.attributes.a[i];
+                if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
+                    self.hero.attribute_max.values[i] = self.hero.attributes.values[i];
                 }
             }
         }
@@ -436,22 +442,22 @@ impl Game {
             for abil in list {
                 let prop = &mut self.hero.properties[abil.ability];
                 let prevabil = prop.intrinsic;
-                if oldlevel < abil.ulevel && newlevel >= abil.ulevel {
-                    if abil.ulevel == 1 {
+                if oldlevel < abil.level && newlevel >= abil.level {
+                    if abil.level == 1 {
                         prop.intrinsic |= mask | FROMOUTSIDE;
                     } else {
                         prop.intrinsic |= mask;
                     }
-                    if prop.intrinsic & INTRINSIC & !mask == 0 && !abil.gainstr.is_empty() {
-                        self.you_feel(&format!("{}!", abil.gainstr));
+                    if prop.intrinsic & INTRINSIC & !mask == 0 && !abil.gain_message.is_empty() {
+                        self.you_feel(&format!("{}!", abil.gain_message));
                     }
-                } else if oldlevel >= abil.ulevel && newlevel < abil.ulevel {
+                } else if oldlevel >= abil.level && newlevel < abil.level {
                     prop.intrinsic &= !mask;
                     if prop.intrinsic & INTRINSIC == 0 {
-                        if !abil.losestr.is_empty() {
-                            self.you_feel(&format!("{}!", abil.losestr));
-                        } else if !abil.gainstr.is_empty() {
-                            self.you_feel(&format!("less {}!", abil.gainstr));
+                        if !abil.lose_message.is_empty() {
+                            self.you_feel(&format!("{}!", abil.lose_message));
+                        } else if !abil.gain_message.is_empty() {
+                            self.you_feel(&format!("less {}!", abil.gain_message));
                         }
                     }
                 }
@@ -788,15 +794,15 @@ impl Game {
         if self.upolyd() && i != A_WIS {
             return;
         }
-        if i32::from(self.hero.attribute_exercise.a[i]).abs() < AVAL {
+        if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
             // Gain is harder at higher values; loss is even (50%).
             let delta = if inc_or_dec {
                 i32::from(self.rng.rn2(19) > i32::from(self.acurr(i)))
             } else {
                 -self.rng.rn2(2)
             };
-            self.hero.attribute_exercise.a[i] =
-                (i32::from(self.hero.attribute_exercise.a[i]) + delta) as i8;
+            self.hero.attribute_exercise.values[i] =
+                (i32::from(self.hero.attribute_exercise.values[i]) + delta) as i8;
         }
         if self.moves > 0 && (i == A_STR || i == A_CON) {
             self.encumber_msg();
@@ -885,7 +891,7 @@ impl Game {
         self.exerper();
         if self.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
             for i in 0..A_MAX {
-                let mut ax = i32::from(self.hero.attribute_exercise.a[i]);
+                let mut ax = i32::from(self.hero.attribute_exercise.values[i]);
                 // Nothing to do without exercise or abuse.
                 if ax == 0 {
                     continue;
@@ -893,7 +899,7 @@ impl Game {
                 let mod_val = ax.signum();
                 let lolim = self.attrmin(i);
                 let hilim = self.attrmax(i).min(18);
-                let base = i32::from(self.hero.attributes.a[i]);
+                let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if ax < 0 { base <= lolim } else { base >= hilim })
                     // No exercise but Wisdom while polymorphed.
                     || (self.upolyd() && i != A_WIS)
@@ -907,7 +913,7 @@ impl Game {
                 if !skip && self.adjattrib(i, mod_val, -1) {
                     // An attribute changed: zero the accumulation.
                     ax = 0;
-                    self.hero.attribute_exercise.a[i] = 0;
+                    self.hero.attribute_exercise.values[i] = 0;
                     self.you(&format!(
                         "{} {}.",
                         if mod_val > 0 {
@@ -920,7 +926,7 @@ impl Game {
                 }
                 // Not AEXE(i) /= 2, which rounds by platform for
                 // negative values.
-                self.hero.attribute_exercise.a[i] = ((ax.abs() / 2) * mod_val) as i8;
+                self.hero.attribute_exercise.values[i] = ((ax.abs() / 2) * mod_val) as i8;
             }
             self.action_context.next_attribute_check += i64::from(self.rng.rn1(200, 800));
         }

@@ -35,7 +35,7 @@ impl Game {
     /// The ink writing scroll or book type `otyp` takes.
     /// C: write.c:cost()
     fn writing_cost(&self, otyp: i16) -> i32 {
-        let ocl = &self.object_types.classes[otyp as usize];
+        let ocl = &self.object_types.types[otyp as usize];
         if ocl.class == SPBOOK_CLASS {
             return 10 * i32::from(ocl.oc2);
         }
@@ -62,7 +62,7 @@ impl Game {
         let mut deferred = None;
         let mut by_descr = false;
         for i in first..last {
-            let ocl = self.object_types.classes[i];
+            let ocl = self.object_types.types[i];
             let Some(real_name) = ocl.name else { continue };
             if same(real_name, name) {
                 if ocl.name_known || oclass == SPBOOK_CLASS {
@@ -80,10 +80,10 @@ impl Game {
         let real = deferred.is_some();
         let mut chance = 0;
         for i in first..last {
-            let called = self.object_types.uname[i]
+            let called = self.object_types.called_names[i]
                 .as_deref()
                 .is_some_and(|u| same(u, name));
-            if called && !(real && self.object_types.classes[i].name_known) {
+            if called && !(real && self.object_types.types[i].name_known) {
                 chance += 1;
                 if self.rng.rn2(chance) == 0 {
                     deferred = Some(i);
@@ -194,7 +194,7 @@ impl Game {
                 self.pline("No mere dungeon adventurer could write that.");
                 return ECMD_TIME;
             }
-            _ if by_descr && book && !self.object_types.classes[otyp as usize].name_known => {
+            _ if by_descr && book && !self.object_types.types[otyp as usize].name_known => {
                 self.pline("Unfortunately you don't have enough information to go on.");
                 return ECMD_TIME;
             }
@@ -228,12 +228,12 @@ impl Game {
             return ECMD_TIME;
         }
         self.objects.get_mut(pen).special -= actualcost as i8;
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         // C: known_spell()
         let know = self
             .spell_idx(otyp)
             .filter(|_| book)
-            .map_or(0, |i| self.spellbook[i].sp_know);
+            .map_or(0, |i| self.spellbook[i].retention);
         let fresh = know > KEEN / 10;
         if !ocl.name_known && !(by_descr && self.object_types.encountered[otyp as usize]) && !fresh
         {
@@ -294,7 +294,7 @@ impl Game {
             o.special = 2;
         }
         o.description_known = false;
-        if self.object_types.classes[otyp as usize].name_known || by_descr {
+        if self.object_types.types[otyp as usize].name_known || by_descr {
             self.observe_object(new_obj);
         }
         let name = self.tobjnam(new_obj, Some("slip"));

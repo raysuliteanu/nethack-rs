@@ -284,12 +284,12 @@ fn local_time(t: libc::time_t) -> LocalTime {
     LocalTime {
         year: tm.tm_year,
         month: tm.tm_mon,
-        mday: tm.tm_mday,
+        month_day: tm.tm_mday,
         hour: tm.tm_hour,
-        min: tm.tm_min,
-        sec: tm.tm_sec,
-        wday: tm.tm_wday,
-        yday: tm.tm_yday,
+        minute: tm.tm_min,
+        second: tm.tm_sec,
+        weekday: tm.tm_wday,
+        year_day: tm.tm_yday,
     }
 }
 

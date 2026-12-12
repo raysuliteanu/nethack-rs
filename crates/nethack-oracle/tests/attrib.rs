@@ -38,7 +38,7 @@ fn new_hero_attributes_match_c() {
                 role: role.to_owned(),
                 race: String::new(),
                 gender: String::new(),
-                align: String::new(),
+                alignment: String::new(),
                 ..StartupOptions::default()
             };
             oracle.newgame(&options);

@@ -35,11 +35,11 @@ pub fn call_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(obj);
-    let named = game.object_types.uname[o.kind as usize].is_some();
+    let named = game.object_types.called_names[o.kind as usize].is_some();
     if !game.objtyp_is_callable(o.kind) {
         ObjectSuitability::Exclude
     } else if !o.description_known
-        || (game.object_types.classes[o.kind as usize].name_known && !named)
+        || (game.object_types.types[o.kind as usize].name_known && !named)
     {
         ObjectSuitability::Downplay
     } else {
@@ -51,13 +51,13 @@ impl Game {
     /// Whether the hero can name object type `otyp`.
     /// C: do_name.c:objtyp_is_callable()
     pub fn objtyp_is_callable(&self, otyp: i16) -> bool {
-        if self.object_types.uname[otyp as usize].is_some() {
+        if self.object_types.called_names[otyp as usize].is_some() {
             return true;
         }
         // The Amulet and its copies would give themselves away.
         !matches!(otyp, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
             && matches!(
-                self.object_types.classes[otyp as usize].class,
+                self.object_types.types[otyp as usize].class,
                 AMULET_CLASS
                     | SCROLL_CLASS
                     | POTION_CLASS
@@ -297,7 +297,7 @@ impl Game {
         } else if o.kind == FIGURINE {
             o.corpse_species = i32::from(NON_PM);
         } else if o.kind == HEAVY_IRON_BALL {
-            o.weight = self.object_types.classes[o.kind as usize].weight;
+            o.weight = self.object_types.types[o.kind as usize].weight;
         } else if o.class == FOOD_CLASS && o.globby {
             o.weight = 120;
         }
@@ -322,13 +322,15 @@ impl Game {
         let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
             return;
         };
-        let had_name = self.object_types.uname[otyp as usize].take().is_some();
+        let had_name = self.object_types.called_names[otyp as usize]
+            .take()
+            .is_some();
         if buf.is_empty() {
             if had_name {
                 self.undiscover_object(otyp);
             }
         } else {
-            self.object_types.uname[otyp as usize] = Some(buf);
+            self.object_types.called_names[otyp as usize] = Some(buf);
             self.discover_object(otyp, false, true, true);
         }
         if self.carried(obj) || self.carrying(otyp).is_some() {
@@ -342,7 +344,7 @@ impl Game {
     pub fn docall_type(&mut self, otyp: i16) {
         let tmp = self.objects.insert(crate::object::Object {
             kind: otyp,
-            class: self.object_types.classes[otyp as usize].class,
+            class: self.object_types.types[otyp as usize].class,
             description_known: true,
             ..Default::default()
         });
@@ -354,7 +356,9 @@ impl Game {
     /// C: do.c:trycall()
     pub fn trycall(&mut self, obj: ObjectId) {
         let otyp = self.objects.get(obj).kind as usize;
-        if !self.object_types.classes[otyp].name_known && self.object_types.uname[otyp].is_none() {
+        if !self.object_types.types[otyp].name_known
+            && self.object_types.called_names[otyp].is_none()
+        {
             self.docall(obj);
         }
     }

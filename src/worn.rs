@@ -14,22 +14,38 @@ pub const MFAST: u8 = 2;
 /// `ublindf`, `uwep`, `uswapwep`, `uquiver`, `uball` and `uchain`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroWorn {
-    pub uarm: Option<ObjectId>,
-    pub uarmc: Option<ObjectId>,
-    pub uarmh: Option<ObjectId>,
-    pub uarms: Option<ObjectId>,
-    pub uarmg: Option<ObjectId>,
-    pub uarmf: Option<ObjectId>,
-    pub uarmu: Option<ObjectId>,
-    pub uamul: Option<ObjectId>,
-    pub uleft: Option<ObjectId>,
-    pub uright: Option<ObjectId>,
-    pub ublindf: Option<ObjectId>,
-    pub uwep: Option<ObjectId>,
-    pub uswapwep: Option<ObjectId>,
-    pub uquiver: Option<ObjectId>,
-    pub uball: Option<ObjectId>,
-    pub uchain: Option<ObjectId>,
+    /// C: uarm
+    pub body_armor: Option<ObjectId>,
+    /// C: uarmc
+    pub cloak: Option<ObjectId>,
+    /// C: uarmh
+    pub helmet: Option<ObjectId>,
+    /// C: uarms
+    pub shield: Option<ObjectId>,
+    /// C: uarmg
+    pub gloves: Option<ObjectId>,
+    /// C: uarmf
+    pub boots: Option<ObjectId>,
+    /// C: uarmu
+    pub shirt: Option<ObjectId>,
+    /// C: uamul
+    pub amulet: Option<ObjectId>,
+    /// C: uleft
+    pub left_ring: Option<ObjectId>,
+    /// C: uright
+    pub right_ring: Option<ObjectId>,
+    /// C: ublindf
+    pub blindfold: Option<ObjectId>,
+    /// C: uwep
+    pub weapon: Option<ObjectId>,
+    /// C: uswapwep
+    pub swap_weapon: Option<ObjectId>,
+    /// C: uquiver
+    pub quiver: Option<ObjectId>,
+    /// C: uball
+    pub ball: Option<ObjectId>,
+    /// C: uchain
+    pub chain: Option<ObjectId>,
 }
 
 /// C `res_to_mr()` (`prop.h`): a resistance property as a `MR_*` bit.
@@ -44,7 +60,7 @@ fn res_to_mr(r: u8) -> u16 {
 impl Game {
     fn armcat(&self, obj: ObjectId) -> Option<i8> {
         let o = self.objects.get(obj);
-        (o.class == ARMOR_CLASS).then(|| self.object_types.classes[o.kind as usize].subtype)
+        (o.class == ARMOR_CLASS).then(|| self.object_types.types[o.kind as usize].subtype)
     }
 
     /// C `w_blocks()` (`worn.c`): the property `obj` blocks when worn in
@@ -81,7 +97,7 @@ impl Game {
         let minvent = m.inventory;
         let boots = self.objects.nobj_chain(minvent).into_iter().any(|o| {
             let obj = self.objects.get(o);
-            obj.worn_mask != 0 && self.object_types.classes[obj.kind as usize].property == FAST
+            obj.worn_mask != 0 && self.object_types.types[obj.kind as usize].property == FAST
         });
         let m = self.monsters.get_mut(mon);
         m.speed = if boots { MFAST } else { m.permanent_speed };
@@ -117,7 +133,7 @@ impl Game {
         for id in self.objects.nobj_chain(m.inventory) {
             let o = self.objects.get(id);
             if (o.worn_mask & slotmask != 0
-                && self.object_types.classes[o.kind as usize].property == propindx)
+                && self.object_types.types[o.kind as usize].property == propindx)
                 || (o.worn_mask & W_ARMC == W_ARMC
                     && o.kind == ALCHEMY_SMOCK
                     && (propindx == POISON_RES || propindx == ACID_RES))
@@ -219,7 +235,7 @@ impl Game {
     /// C: worn.c:update_mon_extrinsics()
     pub fn update_mon_extrinsics(&mut self, mon: MonsterId, obj: ObjectId, on: bool) {
         let otyp = self.objects.get(obj).kind;
-        let oprop = self.object_types.classes[otyp as usize].property;
+        let oprop = self.object_types.types[otyp as usize].property;
         let altprop = if otyp == ALCHEMY_SMOCK {
             POISON_RES + ACID_RES - oprop
         } else {
@@ -250,7 +266,7 @@ impl Game {
                             let minvent = self.monsters.get(mon).inventory;
                             let still = self.objects.nobj_chain(minvent).into_iter().any(|o| {
                                 let other = self.objects.get(o);
-                                let oprop = self.object_types.classes[other.kind as usize].property;
+                                let oprop = self.object_types.types[other.kind as usize].property;
                                 let alt = if other.kind == ALCHEMY_SMOCK {
                                     POISON_RES + ACID_RES - oprop
                                 } else {
@@ -343,7 +359,7 @@ impl Game {
         let bimanual_weapon = self.monsters.get(mon).weapon.is_some_and(|w| {
             let o = self.objects.get(w);
             (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-                && self.object_types.classes[o.kind as usize].big
+                && self.object_types.types[o.kind as usize].big
         });
         if !bimanual_weapon {
             self.m_dowear_type(mon, W_ARMS, creation, false);
@@ -423,7 +439,7 @@ impl Game {
                     if o.kind == HELM_OF_OPPOSITE_ALIGNMENT && (m.is_priest || m.is_minion) {
                         continue;
                     }
-                    let class = &self.object_types.classes[o.kind as usize];
+                    let class = &self.object_types.types[o.kind as usize];
                     let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
                     if ptr.has_horns() && !flimsy {
                         continue;
@@ -494,7 +510,7 @@ impl Game {
     /// C `ARM_BONUS()`.
     fn arm_bonus_of(&self, obj: ObjectId) -> i32 {
         let o = self.objects.get(obj);
-        let a_ac = i32::from(self.object_types.classes[o.kind as usize].oc1);
+        let a_ac = i32::from(self.object_types.types[o.kind as usize].oc1);
         a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
     }
 }

@@ -25,10 +25,14 @@ const YLIM: i16 = 3;
 /// A free rectangle; the original C type is `NhRect`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Rect {
-    pub lx: i16,
-    pub ly: i16,
-    pub hx: i16,
-    pub hy: i16,
+    /// C: lx
+    pub low_x: i16,
+    /// C: ly
+    pub low_y: i16,
+    /// C: hx
+    pub high_x: i16,
+    /// C: hy
+    pub high_y: i16,
 }
 
 /// C `n_rects`: the capacity rect.c allocates.
@@ -47,17 +51,17 @@ impl Default for RectList {
     /// C: rect.c:init_rect()
     fn default() -> Self {
         let empty = Rect {
-            lx: 0,
-            ly: 0,
-            hx: 0,
-            hy: 0,
+            low_x: 0,
+            low_y: 0,
+            high_x: 0,
+            high_y: 0,
         };
         let mut rects = [empty; N_RECTS];
         rects[0] = Rect {
-            lx: 0,
-            ly: 0,
-            hx: (COLNO - 1) as i16,
-            hy: (ROWNO - 1) as i16,
+            low_x: 0,
+            low_y: 0,
+            high_x: (COLNO - 1) as i16,
+            high_y: (ROWNO - 1) as i16,
         };
         Self { rects, count: 1 }
     }
@@ -75,7 +79,10 @@ impl RectList {
     /// C: rect.c:get_rect()
     fn get_rect(&self, other: &Rect) -> Option<Rect> {
         self.rects[..self.count].iter().copied().find(|rect| {
-            other.lx >= rect.lx && other.ly >= rect.ly && other.hx <= rect.hx && other.hy <= rect.hy
+            other.low_x >= rect.low_x
+                && other.low_y >= rect.low_y
+                && other.high_x <= rect.high_x
+                && other.high_y <= rect.high_y
         })
     }
 
@@ -121,36 +128,36 @@ impl RectList {
             }
         }
 
-        if second.ly - old.ly - 1
-            > (if old.hy < ROWNO as i16 - 1 {
+        if second.low_y - old.low_y - 1
+            > (if old.high_y < ROWNO as i16 - 1 {
                 2 * YLIM
             } else {
                 YLIM + 1
             }) + 4
         {
             let mut rect = old;
-            rect.hy = second.ly - 2;
+            rect.high_y = second.low_y - 2;
             self.add_rect(rect);
         }
-        if second.lx - old.lx - 1
-            > (if old.hx < COLNO as i16 - 1 {
+        if second.low_x - old.low_x - 1
+            > (if old.high_x < COLNO as i16 - 1 {
                 2 * XLIM
             } else {
                 XLIM + 1
             }) + 4
         {
             let mut rect = old;
-            rect.hx = second.lx - 2;
+            rect.high_x = second.low_x - 2;
             self.add_rect(rect);
         }
-        if old.hy - second.hy - 1 > (if old.ly > 0 { 2 * YLIM } else { YLIM + 1 }) + 4 {
+        if old.high_y - second.high_y - 1 > (if old.low_y > 0 { 2 * YLIM } else { YLIM + 1 }) + 4 {
             let mut rect = old;
-            rect.ly = second.hy + 2;
+            rect.low_y = second.high_y + 2;
             self.add_rect(rect);
         }
-        if old.hx - second.hx - 1 > (if old.lx > 0 { 2 * XLIM } else { XLIM + 1 }) + 4 {
+        if old.high_x - second.high_x - 1 > (if old.low_x > 0 { 2 * XLIM } else { XLIM + 1 }) + 4 {
             let mut rect = old;
-            rect.lx = second.hx + 2;
+            rect.low_x = second.high_x + 2;
             self.add_rect(rect);
         }
     }
@@ -158,17 +165,20 @@ impl RectList {
 
 /// C: rect.c:intersect()
 fn intersect(first: Rect, second: Rect) -> Option<Rect> {
-    if second.lx > first.hx || second.ly > first.hy || second.hx < first.lx || second.hy < first.ly
+    if second.low_x > first.high_x
+        || second.low_y > first.high_y
+        || second.high_x < first.low_x
+        || second.high_y < first.low_y
     {
         return None;
     }
     let result = Rect {
-        lx: second.lx.max(first.lx),
-        ly: second.ly.max(first.ly),
-        hx: second.hx.min(first.hx),
-        hy: second.hy.min(first.hy),
+        low_x: second.low_x.max(first.low_x),
+        low_y: second.low_y.max(first.low_y),
+        high_x: second.high_x.min(first.high_x),
+        high_y: second.high_y.min(first.high_y),
     };
-    (result.lx <= result.hx && result.ly <= result.hy).then_some(result)
+    (result.low_x <= result.high_x && result.low_y <= result.high_y).then_some(result)
 }
 
 /// The parameters of C's `room` record used by `build_room()`.
@@ -176,14 +186,20 @@ fn intersect(first: Rect, second: Rect) -> Option<Rect> {
 pub(crate) struct RoomSpec {
     pub x: i16,
     pub y: i16,
-    pub w: i16,
-    pub h: i16,
-    pub xalign: i16,
-    pub yalign: i16,
+    /// C: w
+    pub width: i16,
+    /// C: h
+    pub height: i16,
+    /// C: xalign
+    pub x_align: i16,
+    /// C: yalign
+    pub y_align: i16,
     pub kind: RoomKind,
     pub chance: i16,
-    pub rlit: i16,
-    pub needfill: i8,
+    /// C: rlit
+    pub lit: i16,
+    /// C: needfill
+    pub fill: i8,
     pub joined: bool,
 }
 
@@ -192,14 +208,14 @@ impl Default for RoomSpec {
         Self {
             x: -1,
             y: -1,
-            w: -1,
-            h: -1,
-            xalign: -1,
-            yalign: -1,
+            width: -1,
+            height: -1,
+            x_align: -1,
+            y_align: -1,
             kind: RoomKind::Ordinary,
             chance: 100,
-            rlit: -1,
-            needfill: 0,
+            lit: -1,
+            fill: 0,
             joined: true,
         }
     }
@@ -283,7 +299,7 @@ impl Level {
         };
         self.topologize_ref(reference);
         let room = self.room_mut(reference);
-        room.fill = spec.needfill;
+        room.fill = spec.fill;
         room.needs_joining = spec.joined;
         Ok(Some(reference))
     }
@@ -303,8 +319,8 @@ impl Level {
         if width < 4 || height < 4 {
             return None;
         }
-        let mut w = spec.w;
-        let mut h = spec.h;
+        let mut w = spec.width;
+        let mut h = spec.height;
         let mut x = spec.x;
         let mut y = spec.y;
         if w == -1 {
@@ -331,7 +347,7 @@ impl Level {
         if y + h + 1 == height {
             y += 1;
         }
-        let lit = litstate_rnd(spec.rlit, depth, rng);
+        let lit = litstate_rnd(spec.lit, depth, rng);
         let (lx, ly) = (parent_room.low_x + x, parent_room.low_y + y);
         let (hx, hy) = (lx + w - 1, ly + h - 1);
         for xx in lx - 1..=hx + 1 {
@@ -399,7 +415,14 @@ impl Level {
         joined: bool,
     ) -> usize {
         let index = self.add_special_room(
-            bounds.lx, bounds.ly, bounds.hx, bounds.hy, false, kind, needfill, joined,
+            bounds.low_x,
+            bounds.low_y,
+            bounds.high_x,
+            bounds.high_y,
+            false,
+            kind,
+            needfill,
+            joined,
         );
         self.rooms[index].lit = lit;
         self.rooms[index].irregular = true;
@@ -471,9 +494,9 @@ impl Level {
         depth: i32,
     ) -> Result<Option<Coord>, LevelError> {
         let spec = RoomSpec {
-            w: 2,
-            h: 2,
-            rlit: 1,
+            width: 2,
+            height: 2,
+            lit: 1,
             ..RoomSpec::default()
         };
         let Some(CreatedRoom::Vault(position)) =
@@ -499,19 +522,19 @@ impl Level {
         const TOP: i16 = 1;
         const BOTTOM: i16 = 5;
 
-        let lit = litstate_rnd(spec.rlit, depth, rng);
+        let lit = litstate_rnd(spec.lit, depth, rng);
         let xlim = XLIM + i16::from(vault);
         let ylim = YLIM + i16::from(vault);
         let mut candidate = None;
 
         // C `do { ... } while (++trycnt <= 100 && !r1)` makes 101 attempts.
         for _ in 0..=100 {
-            let mut wtmp = spec.w;
-            let mut htmp = spec.h;
+            let mut wtmp = spec.width;
+            let mut htmp = spec.height;
             let mut xtmp = spec.x;
             let mut ytmp = spec.y;
-            let mut xaltmp = spec.xalign;
-            let mut yaltmp = spec.yalign;
+            let mut xaltmp = spec.x_align;
+            let mut yaltmp = spec.y_align;
             let first;
             let second;
             let mut xabs;
@@ -525,38 +548,42 @@ impl Level {
                 let (mut dx, mut dy) = if vault {
                     (1, 1)
                 } else {
-                    let dx = 2 + rng.rn2(if rect.hx - rect.lx > 28 { 12 } else { 8 }) as i16;
+                    let dx = 2 + rng.rn2(if rect.high_x - rect.low_x > 28 { 12 } else { 8 }) as i16;
                     let mut dy = 2 + rng.rn2(4) as i16;
                     if dx * dy > 50 {
                         dy = 50 / dx;
                     }
                     (dx, dy)
                 };
-                let xborder = if rect.lx > 0 && rect.hx < COLNO as i16 - 1 {
+                let xborder = if rect.low_x > 0 && rect.high_x < COLNO as i16 - 1 {
                     2 * xlim
                 } else {
                     xlim + 1
                 };
-                let yborder = if rect.ly > 0 && rect.hy < ROWNO as i16 - 1 {
+                let yborder = if rect.low_y > 0 && rect.high_y < ROWNO as i16 - 1 {
                     2 * ylim
                 } else {
                     ylim + 1
                 };
-                if rect.hx - rect.lx < dx + 3 + xborder || rect.hy - rect.ly < dy + 3 + yborder {
+                if rect.high_x - rect.low_x < dx + 3 + xborder
+                    || rect.high_y - rect.low_y < dy + 3 + yborder
+                {
                     continue;
                 }
-                xabs = rect.lx
-                    + if rect.lx > 0 { xlim } else { 3 }
+                xabs = rect.low_x
+                    + if rect.low_x > 0 { xlim } else { 3 }
                     + rng.rn2(
-                        (rect.hx - if rect.lx > 0 { rect.lx } else { 3 } - dx - xborder + 1) as i32,
+                        (rect.high_x - if rect.low_x > 0 { rect.low_x } else { 3 } - dx - xborder
+                            + 1) as i32,
                     ) as i16;
-                yabs = rect.ly
-                    + if rect.ly > 0 { ylim } else { 2 }
+                yabs = rect.low_y
+                    + if rect.low_y > 0 { ylim } else { 2 }
                     + rng.rn2(
-                        (rect.hy - if rect.ly > 0 { rect.ly } else { 2 } - dy - yborder + 1) as i32,
+                        (rect.high_y - if rect.low_y > 0 { rect.low_y } else { 2 } - dy - yborder
+                            + 1) as i32,
                     ) as i16;
-                if rect.ly == 0
-                    && rect.hy >= ROWNO as i16 - 1
+                if rect.low_y == 0
+                    && rect.high_y >= ROWNO as i16 - 1
                     && (self.rooms.is_empty() || rng.rn2(self.rooms.len() as i32) == 0)
                     && yabs + dy > ROWNO as i16 / 2
                 {
@@ -571,10 +598,10 @@ impl Level {
                 wtmp = dx + 1;
                 htmp = dy + 1;
                 second = Rect {
-                    lx: xabs - 1,
-                    ly: yabs - 1,
-                    hx: xabs + wtmp,
-                    hy: yabs + htmp,
+                    low_x: xabs - 1,
+                    low_y: yabs - 1,
+                    high_x: xabs + wtmp,
+                    high_y: yabs + htmp,
                 };
             } else {
                 let mut rndpos = 0;
@@ -616,10 +643,10 @@ impl Level {
                 }
                 yabs = yabs.max(2);
                 second = Rect {
-                    lx: xabs - 1,
-                    ly: yabs - 1,
-                    hx: xabs + wtmp + rndpos,
-                    hy: yabs + htmp + rndpos,
+                    low_x: xabs - 1,
+                    low_y: yabs - 1,
+                    high_x: xabs + wtmp + rndpos,
+                    high_y: yabs + htmp + rndpos,
                 };
                 let Some(rect) = self.rects.get_rect(&second) else {
                     continue;
@@ -909,8 +936,8 @@ mod tests {
             let rects = &level.rects;
             prop_assert!(rects.count <= N_RECTS);
             for rect in &rects.rects[..rects.count] {
-                prop_assert!(0 <= rect.lx && rect.lx <= rect.hx && rect.hx < COLNO as i16);
-                prop_assert!(0 <= rect.ly && rect.ly <= rect.hy && rect.hy < ROWNO as i16);
+                prop_assert!(0 <= rect.low_x && rect.low_x <= rect.high_x && rect.high_x < COLNO as i16);
+                prop_assert!(0 <= rect.low_y && rect.low_y <= rect.high_y && rect.high_y < ROWNO as i16);
             }
         }
     }

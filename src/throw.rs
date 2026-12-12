@@ -126,10 +126,7 @@ impl Game {
             self.you("come to an abrupt halt!");
             return false;
         }
-        assert!(
-            self.worn.uball.is_none(),
-            "the ball and chain are Phase 9.2"
-        );
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         self.u_on_newpos(x, y);
         self.newsym(ux, uy);
         self.vision_recalc(1);
@@ -152,7 +149,7 @@ impl Game {
             self.norep("You move over some lava.");
         }
         if let Some(t) = self.t_at(at).filter(|_| !stopping_short) {
-            let ttyp = self.level.traps[t].ttyp;
+            let ttyp = self.level.traps[t].kind;
             let pit_or_hole =
                 crate::trap::is_pit(i32::from(ttyp)) || matches!(i32::from(ttyp), HOLE | TRAPDOOR);
             assert!(
@@ -181,7 +178,7 @@ impl Game {
     /// C: dothrow.c:hurtle()
     pub fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
         assert!(
-            self.worn.uball.is_none() && self.hero.trap_turns == 0 && self.hero.stuck_to.is_none(),
+            self.worn.ball.is_none() && self.hero.trap_turns == 0 && self.hero.stuck_to.is_none(),
             "a hero held back is Phase 9.1"
         );
         if range == 0 || (dx == 0 && dy == 0) {

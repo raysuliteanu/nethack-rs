@@ -30,14 +30,17 @@ const DIRS: [(i16, i16); 8] = [
 /// C `lev_init`: how a level script asks for a random map.
 #[derive(Clone, Copy, Debug)]
 pub struct LevelInit {
-    pub fg: Terrain,
-    pub bg: Terrain,
+    /// C: fg
+    pub foreground: Terrain,
+    /// C: bg
+    pub background: Terrain,
     pub smoothed: bool,
     pub joined: bool,
     /// Lit (1), unlit (0) or random (-1).
     pub lit: i16,
     pub walled: bool,
-    pub icedpools: bool,
+    /// C: icedpools
+    pub iced_pools: bool,
 }
 
 impl Level {
@@ -221,10 +224,10 @@ impl Game {
                 assert!(rmno < 64, "join_map: more areas than room numbers");
                 let rmno = rmno as u8;
                 let mut bounds = crate::room_generation::Rect {
-                    lx: x,
-                    ly: y,
-                    hx: x,
-                    hy: y,
+                    low_x: x,
+                    low_y: y,
+                    high_x: x,
+                    high_y: y,
                 };
                 let mut n_loc_filled = 0;
                 self.level
@@ -232,7 +235,8 @@ impl Game {
                 if n_loc_filled > 3 {
                     // C add_room() of an unlit, wall-less ("special") room.
                     let index = self.level.rooms.len();
-                    let mut room = Room::ordinary(bounds.lx, bounds.hx, bounds.ly, bounds.hy);
+                    let mut room =
+                        Room::ordinary(bounds.low_x, bounds.high_x, bounds.low_y, bounds.high_y);
                     room.room_index = index;
                     room.irregular = true;
                     room.first_door = self.level.doors.len();
@@ -242,8 +246,8 @@ impl Game {
                     }
                 } else {
                     // A tiny hole; erase it so the hero can't get stuck there.
-                    for sx in bounds.lx..=bounds.hx {
-                        for sy in bounds.ly..=bounds.hy {
+                    for sx in bounds.low_x..=bounds.high_x {
+                        for sy in bounds.low_y..=bounds.high_y {
                             let cell = self
                                 .level
                                 .cell_mut(Coord { x: sx, y: sy })
@@ -299,7 +303,7 @@ impl Game {
     /// C: mkmap.c:mkmap()
     /// C: mkmap.c:init_fill()
     pub fn mkmap(&mut self, init_lev: &LevelInit) {
-        let (bg_typ, fg_typ) = (init_lev.bg, init_lev.fg);
+        let (bg_typ, fg_typ) = (init_lev.background, init_lev.foreground);
         let depth = self.topology.depth(self.hero.level);
         let lit = crate::room_generation::litstate_rnd(init_lev.lit, depth, &mut self.rng);
         self.level.init_map(bg_typ);
@@ -325,7 +329,7 @@ impl Game {
             self.join_map(bg_typ, fg_typ);
         }
         self.level
-            .finish_map(fg_typ, bg_typ, lit, init_lev.walled, init_lev.icedpools);
+            .finish_map(fg_typ, bg_typ, lit, init_lev.walled, init_lev.iced_pools);
         // A walled, joined level is cavernous, not mazelike.
         if init_lev.walled && init_lev.joined {
             self.level.is_maze = false;

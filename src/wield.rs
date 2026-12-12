@@ -38,13 +38,15 @@ fn ready_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     };
     let w = &game.worn;
     let Some(o) = obj else {
-        return suggest(w.uquiver.is_some());
+        return suggest(w.quiver.is_some());
     };
-    if obj == w.uwep || (obj == w.uswapwep && game.hero.two_weapon) {
+    if obj == w.weapon || (obj == w.swap_weapon && game.hero.two_weapon) {
         return suggest(game.objects.get(o).quantity != 1);
     }
     if game.is_ammo(o) {
-        return suggest(game.ammo_and_launcher(o, w.uwep) || game.ammo_and_launcher(o, w.uswapwep));
+        return suggest(
+            game.ammo_and_launcher(o, w.weapon) || game.ammo_and_launcher(o, w.swap_weapon),
+        );
     }
     suggest(!game.is_launcher(o) && matches!(game.objects.get(o).class, WEAPON_CLASS | COIN_CLASS))
 }
@@ -63,8 +65,7 @@ impl Game {
     pub fn is_sword(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         o.class == WEAPON_CLASS
-            && (P_SHORT_SWORD..=P_SABER)
-                .contains(&self.object_types.classes[o.kind as usize].subtype)
+            && (P_SHORT_SWORD..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// "sword", "axe" or "weapon".
@@ -84,7 +85,7 @@ impl Game {
         let was_twoweap = self.hero.two_weapon;
         let Some(wep) = wep else {
             let how = self.empty_handed();
-            if self.worn.uwep.is_none() {
+            if self.worn.weapon.is_none() {
                 self.you(&format!("are already {how}."));
                 return ECMD_OK;
             }
@@ -94,7 +95,7 @@ impl Game {
         };
         // C: cant_wield_corpse()
         self.check_not_fatal_corpse(wep);
-        if self.worn.uarms.is_some() && self.bimanual(wep) {
+        if self.worn.shield.is_some() && self.bimanual(wep) {
             let what = self.two_handed_kind(wep);
             self.you(&format!(
                 "cannot wield a two-handed {what} while wearing a shield."
@@ -142,7 +143,7 @@ impl Game {
         if was_twoweap
             && !self.hero.two_weapon
             && self.flags.verbose
-            && let Some(uwep) = self.worn.uwep
+            && let Some(uwep) = self.worn.weapon
         {
             self.you(&format!(
                 "{}.",
@@ -202,7 +203,7 @@ impl Game {
     /// C macro: objclass.h:pair_of()
     pub(crate) fn pair_of(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
-        let subtyp = self.object_types.classes[o.kind as usize].subtype;
+        let subtyp = self.object_types.types[o.kind as usize].subtype;
         o.kind == LENSES
             || (o.class == ARMOR_CLASS && (subtyp == ARM_GLOVES || subtyp == ARM_BOOTS))
     }
@@ -221,7 +222,7 @@ impl Game {
             Some(Chosen::Hands) => None,
             Some(Chosen::Object(wep)) => Some(wep),
         };
-        let uwep = self.worn.uwep;
+        let uwep = self.worn.weapon;
         if let Some(w) = wep
             && wep == uwep
         {
@@ -250,10 +251,10 @@ impl Game {
         let Some(w) = wep else {
             return self.wield_it(None);
         };
-        if wep == self.worn.uswapwep {
+        if wep == self.worn.swap_weapon {
             return self.doswapweapon();
         }
-        if wep == self.worn.uquiver {
+        if wep == self.worn.quiver {
             let query = if self.can_split_off(w) {
                 let quan = self.objects.get(w).quantity;
                 let name = self.simpleonames(w);
@@ -312,9 +313,9 @@ impl Game {
 
     /// The end of [`Game::dowield`]: wields `wep`.
     fn wield_it(&mut self, wep: Option<ObjectId>) -> i32 {
-        let oldwep = self.worn.uwep;
+        let oldwep = self.worn.weapon;
         let result = self.ready_weapon(wep);
-        if self.flags.pushweapon && oldwep.is_some() && self.worn.uwep != oldwep {
+        if self.flags.pushweapon && oldwep.is_some() && self.worn.weapon != oldwep {
             self.setuswapwep(oldwep);
         }
         self.untwoweapon();
@@ -329,22 +330,22 @@ impl Game {
             self.pline("Don't be ridiculous!");
             return ECMD_FAIL;
         }
-        if let Some(u) = self.worn.uwep
+        if let Some(u) = self.worn.weapon
             && self.welded(u)
         {
             self.weldmsg(u);
             return ECMD_FAIL;
         }
-        let oldwep = self.worn.uwep;
-        let oldswap = self.worn.uswapwep;
+        let oldwep = self.worn.weapon;
+        let oldswap = self.worn.swap_weapon;
         self.setuswapwep(None);
         let result = self.ready_weapon(oldswap);
-        if self.worn.uwep == oldwep {
+        if self.worn.weapon == oldwep {
             // It could not be wielded.
             self.setuswapwep(oldswap);
         } else {
             self.setuswapwep(oldwep);
-            match self.worn.uswapwep {
+            match self.worn.swap_weapon {
                 Some(swap) => self.prinv("", swap, 0),
                 None => self.you("have no secondary weapon readied."),
             }
@@ -374,7 +375,7 @@ impl Game {
         let mut new = match self.getobj(verb, ready_ok, true, true) {
             None => return ECMD_CANCEL,
             Some(Chosen::Hands) => {
-                if self.worn.uquiver.is_some() {
+                if self.worn.quiver.is_some() {
                     self.you("now have no ammunition readied.");
                     self.setuqwep(None);
                 } else {
@@ -387,7 +388,7 @@ impl Game {
         let mut was_uwep = false;
         let w = self.worn;
         if self.just_split(new) {
-            if self.split_from(w.uquiver) {
+            if self.split_from(w.quiver) {
                 self.unsplitobj(new);
                 self.pline("That ammunition is already readied!");
                 return ECMD_OK;
@@ -397,14 +398,14 @@ impl Game {
                 return ECMD_OK;
             }
             self.finish_splitting(new);
-        } else if Some(new) == w.uquiver {
+        } else if Some(new) == w.quiver {
             self.pline("That ammunition is already readied!");
             return ECMD_OK;
         } else if self.objects.get(new).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE) != 0 {
             self.you(&format!("cannot {verb} that!"));
             return ECMD_OK;
-        } else if Some(new) == w.uwep || Some(new) == w.uswapwep {
-            let primary = Some(new) == w.uwep;
+        } else if Some(new) == w.weapon || Some(new) == w.swap_weapon {
+            let primary = Some(new) == w.weapon;
             if primary {
                 let weld_res = !self.objects.get(new).buc_known;
                 if self.welded(new) {
@@ -488,7 +489,7 @@ impl Game {
     /// "wield", "rub" and so on.
     /// C: wield.c:wield_tool()
     pub fn wield_tool(&mut self, obj: ObjectId, verb: &str) -> bool {
-        if self.worn.uwep == Some(obj) {
+        if self.worn.weapon == Some(obj) {
             return true;
         }
         let what = self.xname(obj);
@@ -500,7 +501,7 @@ impl Game {
             self.you_cant(&format!("{verb} {name} while wearing {them}."));
             return false;
         }
-        if let Some(uwep) = self.worn.uwep
+        if let Some(uwep) = self.worn.weapon
             && self.welded(uwep)
         {
             if self.flags.verbose {
@@ -522,7 +523,7 @@ impl Game {
             self.you_cant(&format!("hold {them} strongly enough."));
             return false;
         }
-        if self.worn.uarms.is_some() && self.bimanual(obj) {
+        if self.worn.shield.is_some() && self.bimanual(obj) {
             let kind = if self.objects.get(obj).class == WEAPON_CLASS {
                 "weapon"
             } else {
@@ -533,16 +534,16 @@ impl Game {
             ));
             return false;
         }
-        if self.worn.uquiver == Some(obj) {
+        if self.worn.quiver == Some(obj) {
             self.setuqwep(None);
         }
-        if self.worn.uswapwep == Some(obj) {
+        if self.worn.swap_weapon == Some(obj) {
             self.doswapweapon();
-            if self.worn.uswapwep == Some(obj) {
+            if self.worn.swap_weapon == Some(obj) {
                 return false;
             }
         } else {
-            let oldwep = self.worn.uwep;
+            let oldwep = self.worn.weapon;
             if self.will_weld(obj) {
                 self.ready_weapon(Some(obj));
             } else {
@@ -550,7 +551,7 @@ impl Game {
                 self.you(&format!("now wield {name}."));
                 self.setuwep(Some(obj));
             }
-            if self.flags.pushweapon && oldwep.is_some() && self.worn.uwep != oldwep {
+            if self.flags.pushweapon && oldwep.is_some() && self.worn.weapon != oldwep {
                 self.setuswapwep(oldwep);
             }
         }
@@ -578,7 +579,7 @@ impl Game {
             self.pline(&format!("{role} aren't able to use two weapons at once."));
             return false;
         }
-        let (uwep, uswapwep) = match (self.worn.uwep, self.worn.uswapwep) {
+        let (uwep, uswapwep) = match (self.worn.weapon, self.worn.swap_weapon) {
             (Some(w), Some(s)) => (w, s),
             (w, s) => {
                 let hands = if w.is_none() && s.is_none() {
@@ -615,7 +616,7 @@ impl Game {
         } else if let Some(&big) = [uwep, uswapwep].iter().find(|&&o| self.bimanual(o)) {
             let name = self.yname2(big);
             self.pline(&format!("{name} isn't one-handed."));
-        } else if self.worn.uarms.is_some() {
+        } else if self.worn.shield.is_some() {
             self.you_cant("use two weapons while wearing a shield.");
         } else if self.objects.get(uswapwep).artifact != 0 {
             let name = self.yobjnam2(uswapwep, Some("resist"));
@@ -634,7 +635,7 @@ impl Game {
     /// Drops the alternate weapon, which slipped or is cursed.
     /// C: wield.c:drop_uswapwep()
     pub fn drop_uswapwep(&mut self) {
-        let obj = self.worn.uswapwep.expect("an alternate weapon");
+        let obj = self.worn.swap_weapon.expect("an alternate weapon");
         if !self.objects.get(obj).cursed {
             let name = self.yobjnam2(obj, Some("slip"));
             self.pline(&format!("{name} from your left hand!"));

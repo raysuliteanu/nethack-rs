@@ -253,7 +253,7 @@ fn object_names_match_c() {
         oracle.seed(seed, seed);
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
         for otyp in first..last {
-            if rust.object_types.classes[otyp as usize].name.is_none() {
+            if rust.object_types.types[otyp as usize].name.is_none() {
                 continue;
             }
             let context = format!("{role} otyp {otyp}");

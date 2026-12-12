@@ -41,7 +41,8 @@ fn sgn(n: i32) -> i32 {
 /// once per process, as C does.
 struct MonsterGenerationOrder {
     order: Vec<i32>,
-    mclass_maxf: [i8; MAXMCLASSES],
+    /// C: mclass_maxf
+    class_max_frequency: [i8; MAXMCLASSES],
 }
 
 /// C `sizeof(int)`: the element size of C's `mongen_order[]`.
@@ -68,7 +69,10 @@ fn mongen_order() -> &'static MonsterGenerationOrder {
         crate::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
             key(a) - key(b)
         });
-        MonsterGenerationOrder { order, mclass_maxf }
+        MonsterGenerationOrder {
+            order,
+            class_max_frequency: mclass_maxf,
+        }
     })
 }
 
@@ -275,7 +279,7 @@ impl Game {
         }
         let mongen = mongen_order();
         let monsi = |i: usize| mongen.order[i] as usize;
-        let zero_freq_for_entire_class = mongen.mclass_maxf[class as usize] == 0;
+        let zero_freq_for_entire_class = mongen.class_max_frequency[class as usize] == 0;
         let special = SPECIAL_PM as usize;
         let mut first = LOW_PM as usize;
         while first < special && self.monster_types[monsi(first)].symbol != class {
@@ -470,8 +474,8 @@ const GHOSTNAMES: [&str; 34] = [
     "Murphy",
 ];
 
-/// C `golemhp()`: a golem type's fixed hit points.
-/// C: makemon.c:golemhp()
+/// A golem type's fixed hit points.
+/// C: golemhp()
 pub fn golemhp(type_: i16) -> i32 {
     match type_ {
         PM_STRAW_GOLEM | PM_PAPER_GOLEM => 20,
@@ -858,7 +862,7 @@ impl Game {
     pub(crate) fn hard_helmet(&self, obj: Option<crate::game::ObjectId>) -> bool {
         let Some(obj) = obj else { return false };
         let o = self.objects.get(obj);
-        let class = &self.object_types.classes[o.kind as usize];
+        let class = &self.object_types.types[o.kind as usize];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(obj))
     }
@@ -1439,7 +1443,7 @@ impl Game {
                                 .rng
                                 .rn1(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
                                 as i16;
-                            if self.object_types.classes[w1 as usize].subtype == P_POLEARMS {
+                            if self.object_types.types[w1 as usize].subtype == P_POLEARMS {
                                 break;
                             }
                         }
@@ -1653,7 +1657,7 @@ impl Game {
     /// C `ARM_BONUS()`: what a piece of armor adds to armor class.
     pub(crate) fn arm_bonus(&self, obj: crate::game::ObjectId) -> i32 {
         let o = self.objects.get(obj);
-        let a_ac = i32::from(self.object_types.classes[o.kind as usize].oc1);
+        let a_ac = i32::from(self.object_types.types[o.kind as usize].oc1);
         a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
     }
 
@@ -2205,7 +2209,7 @@ impl Game {
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
             !matches!(
-                i32::from(self.level.traps[t].ttyp),
+                i32::from(self.level.traps[t].kind),
                 crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
             )
         });
@@ -2490,7 +2494,7 @@ impl Game {
         let mon = self.monsters.insert(monst);
         self.level.monsters = Some(mon);
         if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == mndx {
-            self.quest_status.leader_m_id = m_id;
+            self.quest_status.leader_id = m_id;
         }
         self.mon_mut(mon).species_index = mndx;
         self.newmonhp(mon, mndx);
@@ -2502,9 +2506,9 @@ impl Game {
         } else if pm.is_male() || (mmflags & MM_MALE != 0 && maleok) {
             false
         } else if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == mndx {
-            self.quest_status.ldrgend != 0
+            self.quest_status.leader_gender != 0
         } else if pm.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == mndx {
-            self.quest_status.nemgend != 0
+            self.quest_status.nemesis_gender != 0
         } else {
             femaleok && self.rng.rn2(2) != 0
         };

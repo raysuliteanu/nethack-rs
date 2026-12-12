@@ -220,14 +220,17 @@ const NHL_SB_STEPSIZE: u32 = 1000;
 struct Sandbox {
     /// C `L`, null while the state is being made.
     state: *mut ffi::lua_State,
-    /// C `memlimit`: the most memory in use before an allocation fails.
-    memlimit: u32,
+    /// The most memory in use before an allocation fails.
+    /// C: memlimit
+    memory_limit: u32,
     /// C `steps`: the instructions left, counted down by the hook.
     steps: u32,
-    /// C `perpcall`: the instructions each protected call may run.
-    perpcall: u32,
-    /// C `statctr`: how often the hook ran in this call.
-    statctr: u32,
+    /// The instructions each protected call may run.
+    /// C: perpcall
+    steps_per_call: u32,
+    /// How often the hook ran in this call.
+    /// C: statctr
+    hook_count: u32,
     /// The steps ran out: C longjmps to `nhl_pcall()` and panics there.
     exceeded: bool,
 }
@@ -275,8 +278,9 @@ unsafe extern "C" fn nhl_alloc(
         let sandbox = ud.cast::<Sandbox>();
         if !sandbox.is_null()
             && !(*sandbox).state.is_null()
-            && (*sandbox).memlimit != 0
-            && nhl_getmeminuse((*sandbox).state).is_some_and(|inuse| inuse > (*sandbox).memlimit)
+            && (*sandbox).memory_limit != 0
+            && nhl_getmeminuse((*sandbox).state)
+                .is_some_and(|inuse| inuse > (*sandbox).memory_limit)
         {
             return std::ptr::null_mut();
         }
@@ -301,7 +305,7 @@ unsafe extern "C" fn nhl_hookfn(state: *mut ffi::lua_State, _ar: *mut ffi::lua_D
             return;
         }
         (*sandbox).steps -= NHL_SB_STEPSIZE;
-        (*sandbox).statctr += 1;
+        (*sandbox).hook_count += 1;
     }
 }
 
@@ -314,9 +318,9 @@ pub(crate) unsafe fn nhl_pcall(state: *mut ffi::lua_State, nargs: i32, nresults:
         let mut ud = std::ptr::null_mut();
         ffi::lua_getallocf(state, &mut ud);
         let sandbox = ud.cast::<Sandbox>();
-        if !sandbox.is_null() && (*sandbox).perpcall != 0 {
-            (*sandbox).steps = (*sandbox).perpcall;
-            (*sandbox).statctr = 0;
+        if !sandbox.is_null() && (*sandbox).steps_per_call != 0 {
+            (*sandbox).steps = (*sandbox).steps_per_call;
+            (*sandbox).hook_count = 0;
         }
         let rv = ffi::lua_pcallk(state, nargs, nresults, 0, 0, None);
         // C panics, as the game state may be corrupt.
@@ -335,10 +339,10 @@ impl LuaState {
         const MIB: u32 = 1024 * 1024;
         let mut sandbox = Box::new(Sandbox {
             state: std::ptr::null_mut(),
-            memlimit: MIB,
+            memory_limit: MIB,
             steps: 0,
-            perpcall: MIB,
-            statctr: 0,
+            steps_per_call: MIB,
+            hook_count: 0,
             exceeded: false,
         });
         let ud: *mut Sandbox = &mut *sandbox;
@@ -1229,7 +1233,7 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
                 return 1;
             }
             b"invocation_level" => {
-                let num_levels = game.topology.dungeons[uz.dungeon as usize].num_levels;
+                let num_levels = game.topology.dungeons[uz.dungeon as usize].level_count;
                 let invocation = game.topology.in_hell(uz) && uz.level == num_levels - 1;
                 ffi::lua_pushboolean(state, invocation.into());
                 return 1;

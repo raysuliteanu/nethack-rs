@@ -50,11 +50,15 @@ const SORTLOOT_ITEM_C_SIZE: usize = 32;
 /// (`Loot`).
 #[derive(Clone, Copy, Debug)]
 struct SortLootItem {
-    obj: ObjectId,
-    indx: i32,
-    orderclass: i16,
+    /// C: obj
+    object: ObjectId,
+    /// C: indx
+    index: i32,
+    /// C: orderclass
+    order_class: i16,
     subclass: i16,
-    disco: i16,
+    /// C: disco
+    discovery: i16,
 }
 
 /// C `invletter_value()`: '$' first, then 'a'-'z', 'A'-'Z' and '#'.
@@ -99,14 +103,14 @@ impl Game {
             BALL_CLASS,
             CHAIN_CLASS,
         ];
-        let obj = item.obj;
+        let obj = item.object;
         if !self.blind() {
             // xname() does this; sorting wants it sooner.
             self.observe_object(obj);
         }
         let o = self.objects.get(obj);
         let (otyp, oclass) = (o.kind, o.class);
-        let ocl = &self.object_types.classes[otyp as usize];
+        let ocl = &self.object_types.types[otyp as usize];
         let discovered = ocl.name_known;
         let seen = o.description_known;
 
@@ -122,7 +126,7 @@ impl Game {
         } else {
             &DEF_SRT_ORDER
         };
-        item.orderclass = match classorder.iter().position(|&c| c == oclass) {
+        item.order_class = match classorder.iter().position(|&c| c == oclass) {
             Some(p) => 1 + p as i16,
             None => 1 + classorder.len() as i16 + i16::from(oclass != VENOM_CLASS),
         };
@@ -220,11 +224,11 @@ impl Game {
             },
             _ => 1,
         };
-        item.disco = if !seen {
+        item.discovery = if !seen {
             1
         } else if discovered || self.object_types.description(otyp as usize).is_none() {
             4
-        } else if self.object_types.uname[otyp as usize].is_some() {
+        } else if self.object_types.called_names[otyp as usize].is_some() {
             3
         } else {
             2
@@ -307,7 +311,7 @@ impl Game {
         if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
             return d;
         }
-        if self.object_types.classes[o1.kind as usize].uses_known && o1.class != FOOD_CLASS {
+        if self.object_types.types[o1.kind as usize].uses_known && o1.class != FOOD_CLASS {
             let spe =
                 |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
             return spe(o2) - spe(o1);
@@ -323,11 +327,11 @@ impl Game {
             .iter()
             .enumerate()
             .map(|(i, &obj)| SortLootItem {
-                obj,
-                indx: i as i32,
-                orderclass: 0,
+                object: obj,
+                index: i as i32,
+                order_class: 0,
                 subclass: 0,
-                disco: 0,
+                discovery: 0,
             })
             .collect();
         if mode != 0 && items.len() > 1 {
@@ -340,7 +344,7 @@ impl Game {
             let game = std::cell::RefCell::new(&mut *self);
             let classify = |item: &SortLootItem| -> SortLootItem {
                 let mut classes = classes.borrow_mut();
-                *classes[item.indx as usize].get_or_insert_with(|| {
+                *classes[item.index as usize].get_or_insert_with(|| {
                     let mut it = *item;
                     game.borrow_mut().loot_classify(&mut it);
                     it
@@ -349,22 +353,22 @@ impl Game {
             crate::c_qsort::c_qsort(&mut items, SORTLOOT_ITEM_C_SIZE, |a, b| {
                 if mode & (SORTLOOT_PACK | SORTLOOT_INVLET) != SORTLOOT_INVLET {
                     let (a, b) = (classify(a), classify(b));
-                    if a.orderclass != b.orderclass {
-                        return i32::from(a.orderclass - b.orderclass);
+                    if a.order_class != b.order_class {
+                        return i32::from(a.order_class - b.order_class);
                     }
                     if mode & SORTLOOT_INVLET == 0 {
                         if a.subclass != b.subclass {
                             return i32::from(a.subclass - b.subclass);
                         }
-                        if a.disco != b.disco {
-                            return i32::from(a.disco - b.disco);
+                        if a.discovery != b.discovery {
+                            return i32::from(a.discovery - b.discovery);
                         }
                     }
                 }
                 if mode & SORTLOOT_INVLET != 0 {
                     let g = game.borrow();
-                    let va = invletter_value(g.objects.get(a.obj).inventory_letter as u8);
-                    let vb = invletter_value(g.objects.get(b.obj).inventory_letter as u8);
+                    let va = invletter_value(g.objects.get(a.object).inventory_letter as u8);
+                    let vb = invletter_value(g.objects.get(b.object).inventory_letter as u8);
                     if va != vb {
                         return va - vb;
                     }
@@ -373,10 +377,10 @@ impl Game {
                     let mut names = names.borrow_mut();
                     let mut g = game.borrow_mut();
                     for item in [a, b] {
-                        names[item.indx as usize].get_or_insert_with(|| g.loot_xname(item.obj));
+                        names[item.index as usize].get_or_insert_with(|| g.loot_xname(item.object));
                     }
                     let name = |item: &SortLootItem| {
-                        names[item.indx as usize]
+                        names[item.index as usize]
                             .as_ref()
                             .expect("just made")
                             .as_bytes()
@@ -385,15 +389,15 @@ impl Game {
                     if d != 0 {
                         return d;
                     }
-                    let d = g.loot_quality_cmp(a.obj, b.obj);
+                    let d = g.loot_quality_cmp(a.object, b.object);
                     if d != 0 {
                         return d;
                     }
                 }
-                a.indx - b.indx
+                a.index - b.index
             });
         }
-        items.into_iter().map(|l| l.obj).collect()
+        items.into_iter().map(|l| l.object).collect()
     }
 
     /// Objects `objs` in the order `query_objlist()` lists them.
@@ -731,7 +735,7 @@ impl Game {
     /// The `"` command: the hero's amulet.
     /// C: invent.c:dopramulet()
     pub fn dopramulet(&mut self) -> i32 {
-        let lets = self.invlets(&[self.worn.uamul]);
+        let lets = self.invlets(&[self.worn.amulet]);
         if lets.is_empty() {
             self.you("are not wearing an amulet.");
             return ECMD_OK;
@@ -744,7 +748,15 @@ impl Game {
     /// C: invent.c:noarmor()
     pub fn doprarm(&mut self) -> i32 {
         let w = &self.worn;
-        let lets = self.invlets(&[w.uarm, w.uarmc, w.uarms, w.uarmh, w.uarmg, w.uarmf, w.uarmu]);
+        let lets = self.invlets(&[
+            w.body_armor,
+            w.cloak,
+            w.shield,
+            w.helmet,
+            w.gloves,
+            w.boots,
+            w.shirt,
+        ]);
         if lets.is_empty() {
             // C: a dragon's hide is Phase 9.3.
             self.you("are not wearing any armor.");
@@ -830,7 +842,7 @@ impl Game {
     /// The `=` command: the hero's rings.
     /// C: invent.c:doprring()
     pub fn doprring(&mut self) -> i32 {
-        let rings = [self.worn.uright, self.worn.uleft];
+        let rings = [self.worn.right_ring, self.worn.left_ring];
         let lets = self.invlets(&rings);
         if lets.is_empty() {
             self.you("are not wearing any rings.");
@@ -867,7 +879,7 @@ impl Game {
     /// The `)` command: what the hero wields.
     /// C: invent.c:doprwep()
     pub fn doprwep(&mut self) -> i32 {
-        let w = [self.worn.uwep, self.worn.uswapwep, self.worn.uquiver];
+        let w = [self.worn.weapon, self.worn.swap_weapon, self.worn.quiver];
         let Some(uwep) = w[0] else {
             let how = self.empty_handed();
             self.you(&format!("are {how}."));
@@ -887,7 +899,7 @@ impl Game {
     /// How a hero wielding nothing is described.
     /// C: wield.c:empty_handed()
     pub fn empty_handed(&self) -> &'static str {
-        if self.worn.uarmg.is_some() {
+        if self.worn.gloves.is_some() {
             "empty handed"
         } else if self.monster_types[self.hero.current_species as usize].humanoid() {
             "bare handed"
@@ -913,7 +925,7 @@ impl Game {
         let o = self.objects.get(obj);
         o.worn_mask & (W_TOOL | W_SADDLE) != 0
             || (o.class == TOOL_CLASS
-                && (Some(obj) == self.worn.uwep
+                && (Some(obj) == self.worn.weapon
                     || o.lit
                     || (o.kind == LEASH && o.corpse_species != 0)))
     }
@@ -971,7 +983,7 @@ impl Game {
     fn add_inuse(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>) {
         // Bare hands take the place of a weapon: rating 12, "Weapons".
         let mut used: Vec<(Option<ObjectId>, usize, usize)> = Vec::new();
-        if self.worn.uwep.is_none() {
+        if self.worn.weapon.is_none() {
             used.push((None, 12, 3));
         }
         for obj in self.objects.nobj_chain(self.inventory) {
@@ -1012,7 +1024,7 @@ impl Game {
                     (glyph, self.doname(obj))
                 }
                 None => {
-                    let bare = if self.worn.uarmg.is_some() {
+                    let bare = if self.worn.gloves.is_some() {
                         "gloved"
                     } else {
                         "bare"
@@ -1051,8 +1063,8 @@ impl Game {
             "the menustyle option is Phase 11.2"
         );
         let flags = crate::pickup::CategoryFlags {
-            bucx: true,
-            justpicked: true,
+            buc_types: true,
+            just_picked: true,
             include_venom: true,
             ..Default::default()
         };
@@ -1527,7 +1539,7 @@ impl Game {
                 here.push(format!("a {} cloud", self.cloud_kind(r)));
             }
             if let Some(t) = trap {
-                let ttyp = self.level.traps[t].ttyp;
+                let ttyp = self.level.traps[t].kind;
                 here.push(an(&self.trapname(ttyp, false)));
             }
             if !here.is_empty() {
@@ -1560,7 +1572,7 @@ impl Game {
             }
             let pit = self
                 .t_at(Coord { x: ux, y: uy })
-                .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+                .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
             if !self.can_reach_floor(pit) {
                 self.pline("But you can't reach it!");
                 return ECMD_OK;
@@ -1672,7 +1684,7 @@ impl Game {
     /// C: invent.c:feel_cockatrice()
     pub fn feel_no_cockatrice(&self, x: i16, y: i16) {
         use crate::tables::ids::{CORPSE, STONE_RES};
-        if !self.blind() || self.worn.uarmg.is_some() || self.has_prop(STONE_RES) {
+        if !self.blind() || self.worn.gloves.is_some() || self.has_prop(STONE_RES) {
             return;
         }
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
@@ -2005,7 +2017,7 @@ impl Game {
         match action {
             "grease" => format!(
                 "your {}",
-                if self.worn.uarmg.is_some() {
+                if self.worn.gloves.is_some() {
                     "gloves"
                 } else {
                     "fingers"
@@ -2014,12 +2026,12 @@ impl Game {
             "write with" => "your fingertip".to_owned(),
             "wield" => format!(
                 "your {} {hands}{}",
-                if self.worn.uarmg.is_some() {
+                if self.worn.gloves.is_some() {
                     "gloved"
                 } else {
                     "bare"
                 },
-                if self.worn.uwep.is_none() {
+                if self.worn.weapon.is_none() {
                     " (wielded)"
                 } else {
                     ""
@@ -2027,7 +2039,7 @@ impl Game {
             ),
             "ready" => format!(
                 "empty quiver{}",
-                if self.worn.uquiver.is_none() {
+                if self.worn.quiver.is_none() {
                     " (nothing readied)"
                 } else {
                     ""

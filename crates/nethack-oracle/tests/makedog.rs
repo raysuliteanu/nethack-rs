@@ -79,7 +79,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
-            align: String::new(),
+            alignment: String::new(),
             ..StartupOptions::default()
         };
         oracle.newgame(&options);

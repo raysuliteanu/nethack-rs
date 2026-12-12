@@ -201,7 +201,7 @@ impl Game {
     /// C: mon.c:isspecmon()
     fn isspecmon(&self, mon: MonsterId) -> bool {
         let m = self.monsters.get(mon);
-        m.is_shopkeeper || m.is_priest || m.is_guard || m.id == self.quest_status.leader_m_id
+        m.is_shopkeeper || m.is_priest || m.is_guard || m.id == self.quest_status.leader_id
     }
 
     /// C: mon.c:validspecmon()

@@ -77,7 +77,7 @@ fn spell_let_to_idx(ilet: u8) -> Option<usize> {
 impl Game {
     /// What spell type `otyp` is called.
     fn spell_name(&self, otyp: i16) -> &'static str {
-        self.object_types.classes[otyp as usize]
+        self.object_types.types[otyp as usize]
             .name
             .unwrap_or_default()
     }
@@ -87,7 +87,7 @@ impl Game {
     /// C: spell.c:cursed_book()
     fn cursed_book(&mut self, book: ObjectId) -> bool {
         let otyp = self.objects.get(book).kind;
-        let lev = self.object_types.classes[otyp as usize].oc2;
+        let lev = self.object_types.types[otyp as usize].oc2;
         match self.rng.rn2(lev.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
@@ -109,7 +109,7 @@ impl Game {
             }
             5 => {
                 self.pline_the("book was coated with contact poison!");
-                if let Some(gloves) = self.worn.uarmg {
+                if let Some(gloves) = self.worn.gloves {
                     self.erode_obj(
                         gloves,
                         Some("gloves"),
@@ -256,7 +256,7 @@ impl Game {
         let book = self.action_context.spellbook.book.expect("a book");
         let lenses = self
             .worn
-            .ublindf
+            .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES);
         if self.action_context.spellbook.delay != 0 && lenses && self.rng.rn2(2) != 0 {
             self.action_context.spellbook.delay += 1;
@@ -278,15 +278,15 @@ impl Game {
             "the Book of the Dead is Phase 10.5"
         );
         let name = self.spell_name(booktype);
-        let splname = if self.object_types.classes[booktype as usize].name_known {
+        let splname = if self.object_types.types[booktype as usize].name_known {
             format!("\"{name}\"")
         } else {
             format!("the \"{name}\" spell")
         };
         let i = (0..MAXSPELL)
-            .find(|&i| matches!(self.spellbook[i].sp_id, id if id == booktype || id == NO_SPELL))
+            .find(|&i| matches!(self.spellbook[i].id, id if id == booktype || id == NO_SPELL))
             .expect("Too many spells memorized!");
-        let known = self.spellbook[i].sp_id == booktype;
+        let known = self.spellbook[i].id == booktype;
         // C `spestudied`
         let studied = self.objects.get(book).use_count;
         let faded = if known {
@@ -305,20 +305,20 @@ impl Game {
             let n = self.rng.rn2(studied);
             self.objects.get_mut(book).use_count = n;
         } else if known {
-            let how = if self.spellbook[i].sp_know != 0 {
+            let how = if self.spellbook[i].retention != 0 {
                 "keener"
             } else {
                 "restored"
             };
             self.your(&format!("knowledge of {splname} is {how}."));
-            self.spellbook[i].sp_know = KEEN + 1;
+            self.spellbook[i].retention = KEEN + 1;
             self.objects.get_mut(book).use_count += 1;
             self.exercise(A_WIS, true);
         } else {
             self.spellbook[i] = Spell {
-                sp_id: booktype,
-                sp_lev: self.object_types.classes[booktype as usize].oc2.into(),
-                sp_know: KEEN + 1,
+                id: booktype,
+                level: self.object_types.types[booktype as usize].oc2.into(),
+                retention: KEEN + 1,
             };
             self.objects.get_mut(book).use_count += 1;
             if i == 0 {
@@ -343,7 +343,7 @@ impl Game {
     /// C: spell.c:study_book()
     pub fn study_book(&mut self, book: ObjectId) -> bool {
         let booktype = self.objects.get(book).kind;
-        let ocl = self.object_types.classes[booktype as usize];
+        let ocl = self.object_types.types[booktype as usize];
         let level = i32::from(ocl.oc2);
         let confused = self.confusion();
         let continuing = self.action_context.spellbook.delay != 0
@@ -387,7 +387,7 @@ impl Game {
                 _ => panic!("Unknown spellbook level {level}, book {booktype};"),
             } as i8;
             let known = self.spell_idx(booktype);
-            if known.is_some_and(|i| self.spellbook[i].sp_know > KEEN / 10) {
+            if known.is_some_and(|i| self.spellbook[i].retention > KEEN / 10) {
                 let name = self.spell_name(booktype);
                 self.you(&format!("know \"{name}\" quite well already."));
                 self.makeknown(booktype);
@@ -404,7 +404,7 @@ impl Game {
                 } else {
                     let lenses = self
                         .worn
-                        .ublindf
+                        .blindfold
                         .is_some_and(|b| self.objects.get(b).kind == LENSES);
                     let read_ability =
                         i32::from(self.acurr(A_INT)) + 4 + self.hero.experience_level / 2
@@ -473,7 +473,7 @@ impl Game {
         let mut i = 0;
         while nzap > 0 {
             if self.rng.rn2(n - i) < nzap {
-                self.spellbook[i as usize].sp_know = 0;
+                self.spellbook[i as usize].retention = 0;
                 self.exercise(A_WIS, false);
                 nzap -= 1;
             }
@@ -487,7 +487,7 @@ impl Game {
     /// Which of the hero's spells is type `otyp`.
     /// C: spell.c:spell_idx()
     pub fn spell_idx(&self, otyp: i16) -> Option<usize> {
-        (0..self.num_spells()).find(|&i| self.spellbook[i].sp_id == otyp)
+        (0..self.num_spells()).find(|&i| self.spellbook[i].id == otyp)
     }
 
     /// The skill level the hero has in spells like `otyp`.
@@ -509,7 +509,7 @@ impl Game {
         } else if !self.freehand()
             && !self
                 .worn
-                .uwep
+                .weapon
                 .is_some_and(|w| self.objects.get(w).kind == QUARTERSTAFF)
         {
             self.your("arms are not free to cast!");
@@ -554,7 +554,7 @@ impl Game {
         self.loop_state
             .repeat_queue
             .push_back(QueuedCommand::Key(spellet(spell)));
-        let otyp = self.spellbook[spell].sp_id;
+        let otyp = self.spellbook[spell].id;
         self.spelleffects(otyp, false)
     }
 
@@ -622,7 +622,7 @@ impl Game {
     /// Casting a forgotten spell goes wrong.
     /// C: spell.c:spell_backfire()
     fn spell_backfire(&mut self, spell: usize) {
-        let duration = i64::from((self.spellbook[spell].sp_lev + 1) * 3);
+        let duration = i64::from((self.spellbook[spell].level + 1) * 3);
         let (stun, conf) = match self.rng.rn2(10) {
             0..=3 => (0, duration),
             4..=6 => (duration / 3, 2 * duration / 3),
@@ -657,9 +657,9 @@ impl Game {
             return Err(ECMD_OK);
         }
         let Spell {
-            sp_id,
-            sp_lev,
-            sp_know,
+            id: sp_id,
+            level: sp_lev,
+            retention: sp_know,
         } = self.spellbook[spell];
         // C: SPELL_LEV_PW()
         let energy = i32::from(sp_lev) * 5;
@@ -801,7 +801,7 @@ impl Game {
                     panic!("clairvoyance is Phase 9.4");
                 } else if self
                     .worn
-                    .uarmh
+                    .helmet
                     .is_some_and(|h| self.objects.get(h).kind == CORNUTHAUM)
                 {
                     let head = self.body_part(HEAD);
@@ -817,7 +817,7 @@ impl Game {
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
             _ => panic!("Unknown spell {otyp} attempted."),
         }
-        let lev = self.spellbook[spell].sp_lev;
+        let lev = self.spellbook[spell].level;
         self.use_skill(skill, lev.into());
         self.obfree(pseudo, None);
         ECMD_TIME
@@ -833,7 +833,8 @@ impl Game {
         /// `struct chain_lightning_zap`.
         #[derive(Clone, Copy)]
         struct ChainLightningBolt {
-            dir: usize,
+            /// C: dir
+            direction: usize,
             x: i16,
             y: i16,
             strength: u8,
@@ -847,7 +848,10 @@ impl Game {
         };
         let propagate =
             |g: &mut Game, q: &mut Vec<ChainLightningBolt>, mut zap: ChainLightningBolt| {
-                let (dx, dy) = (crate::command::XDIR[zap.dir], crate::command::YDIR[zap.dir]);
+                let (dx, dy) = (
+                    crate::command::XDIR[zap.direction],
+                    crate::command::YDIR[zap.direction],
+                );
                 zap.x += i16::from(dx);
                 zap.y += i16::from(dy);
                 if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
@@ -885,7 +889,7 @@ impl Game {
                 self,
                 &mut q,
                 ChainLightningBolt {
-                    dir,
+                    direction: dir,
                     x,
                     y,
                     strength,
@@ -904,8 +908,15 @@ impl Game {
                 // To the sides, it would only go on from a monster.
                 zap.strength = 0;
                 for turn in [7, 1] {
-                    let dir = (zap.dir + turn) % 8;
-                    propagate(self, &mut q, ChainLightningBolt { dir, ..zap });
+                    let dir = (zap.direction + turn) % 8;
+                    propagate(
+                        self,
+                        &mut q,
+                        ChainLightningBolt {
+                            direction: dir,
+                            ..zap
+                        },
+                    );
                 }
             }
             self.window.delay_output();
@@ -1017,8 +1028,8 @@ impl Game {
             return SORTBY_LETTER;
         }
         let key = |i: usize| {
-            let otyp = self.spellbook[i].sp_id;
-            let ocl = &self.object_types.classes[otyp as usize];
+            let otyp = self.spellbook[i].id;
+            let ocl = &self.object_types.types[otyp as usize];
             let (lev, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtype));
             let name = self.spell_name(otyp).to_ascii_lowercase();
             match sortmode {
@@ -1049,7 +1060,11 @@ impl Game {
         self.add_menu_heading(win, &heading);
         let n = self.num_spells();
         for &i in &order[..n] {
-            let Spell { sp_id, sp_lev, .. } = self.spellbook[i];
+            let Spell {
+                id: sp_id,
+                level: sp_lev,
+                ..
+            } = self.spellbook[i];
             let line = format!(
                 "{:<20}  {sp_lev:2}   {:<12} {:3}% {:>9}",
                 self.spell_name(sp_id),
@@ -1101,7 +1116,11 @@ impl Game {
         const UARMHBON: i32 = 4;
         const UARMGBON: i32 = 6;
         const UARMFBON: i32 = 2;
-        let Spell { sp_id, sp_lev, .. } = self.spellbook[spell];
+        let Spell {
+            id: sp_id,
+            level: sp_lev,
+            ..
+        } = self.spellbook[spell];
         let sp_lev = i32::from(sp_lev);
         let role = &self.role;
         let w = &self.worn;
@@ -1110,7 +1129,7 @@ impl Game {
         let metallic = |obj: Option<ObjectId>| {
             obj.is_some_and(|o| {
                 let otyp = self.objects.get(o).kind;
-                (IRON..=MITHRIL).contains(&self.object_types.classes[otyp as usize].material)
+                (IRON..=MITHRIL).contains(&self.object_types.types[otyp as usize].material)
             })
         };
         let is = |obj: Option<ObjectId>, otyp: i16| {
@@ -1118,29 +1137,29 @@ impl Game {
         };
         let special = sp_id == role.special_spell as i16;
         let mut splcaster = role.spell_base;
-        if metallic(w.uarm) && !paladin_bonus {
-            splcaster += if is(w.uarmc, ROBE) {
+        if metallic(w.body_armor) && !paladin_bonus {
+            splcaster += if is(w.cloak, ROBE) {
                 role.spell_armor / 2
             } else {
                 role.spell_armor
             };
-        } else if is(w.uarmc, ROBE) {
+        } else if is(w.cloak, ROBE) {
             splcaster -= role.spell_armor;
         }
-        if w.uarms.is_some() {
+        if w.shield.is_some() {
             splcaster += role.spell_shield;
         }
-        if is(w.uwep, QUARTERSTAFF) {
+        if is(w.weapon, QUARTERSTAFF) {
             splcaster -= 3;
         }
         if !paladin_bonus {
-            if metallic(w.uarmh) {
+            if metallic(w.helmet) {
                 splcaster += UARMHBON;
             }
-            if metallic(w.uarmg) {
+            if metallic(w.gloves) {
                 splcaster += UARMGBON;
             }
-            if metallic(w.uarmf) {
+            if metallic(w.boots) {
                 splcaster += UARMFBON;
             }
         }
@@ -1168,8 +1187,8 @@ impl Game {
             chance += (15 * -difficulty / sp_lev).min(20);
         }
         chance = chance.clamp(0, 120);
-        let small = self.object_types.classes[SMALL_SHIELD as usize].weight as i32;
-        if w.uarms.is_some_and(|s| self.weight(s) > small) {
+        let small = self.object_types.types[SMALL_SHIELD as usize].weight as i32;
+        if w.shield.is_some_and(|s| self.weight(s) > small) {
             chance /= if special { 2 } else { 4 };
         }
         chance = chance * (20 - splcaster) / 15 - splcaster;
@@ -1179,7 +1198,11 @@ impl Game {
     /// How well the hero remembers spell `spell`, as they can tell.
     /// C: spell.c:spellretention()
     fn spellretention(&self, spell: usize) -> String {
-        let Spell { sp_id, sp_know, .. } = self.spellbook[spell];
+        let Spell {
+            id: sp_id,
+            retention: sp_know,
+            ..
+        } = self.spellbook[spell];
         if sp_know < 1 {
             return "(gone)".to_owned();
         }

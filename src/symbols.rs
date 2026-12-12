@@ -41,26 +41,33 @@ pub enum GraphicsSet {
 /// each set's `nocolor` (`gs.symset[].nocolor`).
 #[derive(Clone, Debug)]
 pub struct Symbols {
-    pub showsyms: [u8; SYM_MAX],
-    pub primary_syms: [u8; SYM_MAX],
-    pub rogue_syms: [u8; SYM_MAX],
-    pub ov_primary_syms: [u8; SYM_MAX],
-    pub ov_rogue_syms: [u8; SYM_MAX],
-    pub currentgraphics: GraphicsSet,
-    pub nocolor: [bool; 2],
+    /// C: showsyms
+    pub shown_symbols: [u8; SYM_MAX],
+    /// C: primary_syms
+    pub primary_symbols: [u8; SYM_MAX],
+    /// C: rogue_syms
+    pub rogue_symbols: [u8; SYM_MAX],
+    /// C: ov_primary_syms
+    pub override_primary_symbols: [u8; SYM_MAX],
+    /// C: ov_rogue_syms
+    pub override_rogue_symbols: [u8; SYM_MAX],
+    /// C: currentgraphics
+    pub current_graphics: GraphicsSet,
+    /// C: nocolor
+    pub no_color: [bool; 2],
 }
 
 impl Default for Symbols {
     /// The state after C's `init_symbols()`.
     fn default() -> Self {
         let mut s = Self {
-            showsyms: [0; SYM_MAX],
-            primary_syms: [0; SYM_MAX],
-            rogue_syms: [0; SYM_MAX],
-            ov_primary_syms: [0; SYM_MAX],
-            ov_rogue_syms: [0; SYM_MAX],
-            currentgraphics: GraphicsSet::Primary,
-            nocolor: [false; 2],
+            shown_symbols: [0; SYM_MAX],
+            primary_symbols: [0; SYM_MAX],
+            rogue_symbols: [0; SYM_MAX],
+            override_primary_symbols: [0; SYM_MAX],
+            override_rogue_symbols: [0; SYM_MAX],
+            current_graphics: GraphicsSet::Primary,
+            no_color: [false; 2],
         };
         s.init_symbols();
         s
@@ -85,17 +92,17 @@ impl Symbols {
         for i in 0..MAXOTHER {
             syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Primary);
         }
-        self.showsyms = syms;
+        self.shown_symbols = syms;
     }
 
     /// C: symbols.c:init_ov_rogue_symbols()
     pub fn init_ov_rogue_symbols(&mut self) {
-        self.ov_rogue_syms = [0; SYM_MAX];
+        self.override_rogue_symbols = [0; SYM_MAX];
     }
 
     /// C: symbols.c:init_ov_primary_symbols()
     pub fn init_ov_primary_symbols(&mut self) {
-        self.ov_primary_syms = [0; SYM_MAX];
+        self.override_primary_symbols = [0; SYM_MAX];
     }
 
     /// One of the other symbols (`SYM_NOTHING` ..) in set `which_set`,
@@ -104,10 +111,14 @@ impl Symbols {
     pub fn get_othersym(&self, idx: usize, which_set: GraphicsSet) -> u8 {
         let oidx = idx + SYM_OFF_X;
         let mut sym = match which_set {
-            GraphicsSet::Rogue if self.ov_rogue_syms[oidx] != 0 => self.ov_rogue_syms[oidx],
-            GraphicsSet::Rogue => self.rogue_syms[oidx],
-            GraphicsSet::Primary if self.ov_primary_syms[oidx] != 0 => self.ov_primary_syms[oidx],
-            GraphicsSet::Primary => self.primary_syms[oidx],
+            GraphicsSet::Rogue if self.override_rogue_symbols[oidx] != 0 => {
+                self.override_rogue_symbols[oidx]
+            }
+            GraphicsSet::Rogue => self.rogue_symbols[oidx],
+            GraphicsSet::Primary if self.override_primary_symbols[oidx] != 0 => {
+                self.override_primary_symbols[oidx]
+            }
+            GraphicsSet::Primary => self.primary_symbols[oidx],
         };
         if sym == 0 {
             sym = match idx {
@@ -123,9 +134,9 @@ impl Symbols {
 
     /// C: symbols.c:init_primary_symbols()
     pub fn init_primary_symbols(&mut self) {
-        default_syms(&mut self.primary_syms);
+        default_syms(&mut self.primary_symbols);
         for i in 0..MAXOTHER {
-            self.primary_syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Primary);
+            self.primary_symbols[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Primary);
         }
         self.clear_symsetentry(GraphicsSet::Primary);
     }
@@ -134,27 +145,27 @@ impl Symbols {
     /// rogue object symbols, without color.
     /// C: symbols.c:init_rogue_symbols()
     pub fn init_rogue_symbols(&mut self) {
-        default_syms(&mut self.rogue_syms);
+        default_syms(&mut self.rogue_symbols);
         for i in [S_vodoor, S_hodoor, S_ndoor] {
-            self.rogue_syms[i as usize] = b'+';
+            self.rogue_symbols[i as usize] = b'+';
         }
-        self.rogue_syms[S_upstair as usize] = b'%';
-        self.rogue_syms[S_dnstair as usize] = b'%';
+        self.rogue_symbols[S_upstair as usize] = b'%';
+        self.rogue_symbols[S_dnstair as usize] = b'%';
         for (i, &sym) in DEF_R_OC_SYMS.iter().enumerate() {
-            self.rogue_syms[i + SYM_OFF_O] = sym;
+            self.rogue_symbols[i + SYM_OFF_O] = sym;
         }
         for i in 0..MAXOTHER {
-            self.rogue_syms[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Rogue);
+            self.rogue_symbols[i + SYM_OFF_X] = self.get_othersym(i, GraphicsSet::Rogue);
         }
         self.clear_symsetentry(GraphicsSet::Rogue);
-        self.nocolor[GraphicsSet::Rogue as usize] = true;
+        self.no_color[GraphicsSet::Rogue as usize] = true;
     }
 
     /// Forgets set `which_set`'s symbol set file settings; only `nocolor`
     /// is kept here (C also clears its name, handling and custom colors).
     /// C: symbols.c:clear_symsetentry()
     fn clear_symsetentry(&mut self, which_set: GraphicsSet) {
-        self.nocolor[which_set as usize] = false;
+        self.no_color[which_set as usize] = false;
     }
 }
 
@@ -181,14 +192,18 @@ impl Game {
     pub fn assign_graphics(&mut self, whichset: GraphicsSet) {
         let s = &mut self.symbols;
         for i in 0..SYM_MAX {
-            s.showsyms[i] = match whichset {
-                GraphicsSet::Rogue if s.ov_rogue_syms[i] != 0 => s.ov_rogue_syms[i],
-                GraphicsSet::Rogue => s.rogue_syms[i],
-                GraphicsSet::Primary if s.ov_primary_syms[i] != 0 => s.ov_primary_syms[i],
-                GraphicsSet::Primary => s.primary_syms[i],
+            s.shown_symbols[i] = match whichset {
+                GraphicsSet::Rogue if s.override_rogue_symbols[i] != 0 => {
+                    s.override_rogue_symbols[i]
+                }
+                GraphicsSet::Rogue => s.rogue_symbols[i],
+                GraphicsSet::Primary if s.override_primary_symbols[i] != 0 => {
+                    s.override_primary_symbols[i]
+                }
+                GraphicsSet::Primary => s.primary_symbols[i],
             };
         }
-        s.currentgraphics = whichset;
+        s.current_graphics = whichset;
         self.reset_glyphmap(crate::display::GlyphmapTrigger::SymChange);
     }
 }

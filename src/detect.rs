@@ -94,14 +94,14 @@ impl Game {
         assert!(
             !self
                 .worn
-                .uwep
+                .weapon
                 .is_some_and(|w| self.objects.get(w).artifact != 0),
             "an artifact's search bonus (spec_ability()) is Phase 9.3"
         );
         let mut fund = 0;
         if self
             .worn
-            .ublindf
+            .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES)
             && !self.blind()
         {
@@ -164,7 +164,7 @@ impl Game {
                         if self.rng.rnl(8, luck) == 0 {
                             self.nomul(0);
                             assert!(
-                                i32::from(self.level.traps[trap].ttyp) != STATUE_TRAP,
+                                i32::from(self.level.traps[trap].kind) != STATUE_TRAP,
                                 "activate_statue_trap() is Phase 9.1"
                             );
                             self.find_trap(trap);
@@ -221,7 +221,7 @@ impl Game {
         self.exercise(A_WIS, true);
         let Coord { x, y } = self.level.traps[trap].position;
         self.feel_newsym(x, y);
-        let ttyp = self.level.traps[trap].ttyp;
+        let ttyp = self.level.traps[trap].kind;
         let trap_glyph = self.cmap_to_glyph(S_arrow_trap + u32::from(ttyp) - 1);
         let mut cleared = false;
         if self.hallucination()

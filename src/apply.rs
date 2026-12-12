@@ -49,9 +49,12 @@ const CANT_REACH: &str = "can't reach that spot from here.";
 /// A trap the hero is setting; the original C type is `struct trapinfo`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TrapSetting {
-    pub tobj: Option<ObjectId>,
-    pub tx: i16,
-    pub ty: i16,
+    /// C: tobj
+    pub object: Option<ObjectId>,
+    /// C: tx
+    pub x: i16,
+    /// C: ty
+    pub y: i16,
     pub time_needed: i32,
 }
 
@@ -95,7 +98,7 @@ fn touchstone_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(obj);
-    let known = o.description_known && game.object_types.classes[o.kind as usize].name_known;
+    let known = o.description_known && game.object_types.types[o.kind as usize].name_known;
     if o.class == COIN_CLASS || (o.class == GEM_CLASS && !known) {
         ObjectSuitability::Suggest
     } else {
@@ -181,7 +184,7 @@ fn apply_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(obj);
-    let class = &game.object_types.classes[o.kind as usize];
+    let class = &game.object_types.types[o.kind as usize];
     match o.class {
         TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
         COIN_CLASS => return ObjectSuitability::Downplay,
@@ -212,7 +215,7 @@ fn apply_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.description_known
                 && o.kind != TOUCHSTONE
-                && (game.object_types.classes[TOUCHSTONE as usize].name_known || class.name_known)
+                && (game.object_types.types[TOUCHSTONE as usize].name_known || class.name_known)
             {
                 ObjectSuitability::ExcludeSelectable
             } else {
@@ -263,7 +266,7 @@ impl Game {
         }
         match otyp {
             BLINDFOLD | LENSES => {
-                match self.worn.ublindf {
+                match self.worn.blindfold {
                     Some(worn) if worn == obj => {
                         // C: cursed()
                         if !self.cursed(obj) {
@@ -378,7 +381,7 @@ impl Game {
             }
             _ => {
                 let skill = if self.objects.get(obj).class == WEAPON_CLASS {
-                    self.object_types.classes[otyp as usize].subtype
+                    self.object_types.types[otyp as usize].subtype
                 } else {
                     P_NONE
                 };
@@ -600,7 +603,7 @@ impl Game {
             ];
             const MAX_SPELL_STUDY: i32 = 3;
             let fade = FADENESS[studied.min(MAX_SPELL_STUDY) as usize];
-            let magical = if self.object_types.classes[otyp as usize].magic {
+            let magical = if self.object_types.types[otyp as usize].magic {
                 " magical"
             } else {
                 ""
@@ -758,7 +761,7 @@ impl Game {
 
     /// C: apply.c:use_whip()
     fn use_whip(&mut self, obj: ObjectId) -> i32 {
-        if Some(obj) != self.worn.uwep {
+        if Some(obj) != self.worn.weapon {
             return self.wield_to_apply(obj, "lash");
         }
         if !self.getdir(None) {
@@ -867,7 +870,7 @@ impl Game {
 
     /// C: apply.c:use_grapple()
     fn use_grapple(&mut self, obj: ObjectId) -> i32 {
-        if Some(obj) != self.worn.uwep {
+        if Some(obj) != self.worn.weapon {
             return self.wield_to_apply(obj, "cast");
         }
         self.pline(WHERE_TO_HIT);
@@ -985,7 +988,7 @@ impl Game {
 
     /// C: apply.c:use_pole()
     fn use_pole(&mut self, obj: ObjectId) -> i32 {
-        if Some(obj) != self.worn.uwep {
+        if Some(obj) != self.worn.weapon {
             return self.wield_to_apply(obj, "swing");
         }
         self.calc_pole_range();
@@ -1018,7 +1021,7 @@ impl Game {
         if glyph_is_statue(glyph) && self.sobj_at(STATUE, x, y) {
             assert!(
                 self.t_at(cc)
-                    .is_none_or(|t| i32::from(self.level.traps[t].ttyp) != STATUE_TRAP),
+                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
                 "activate_statue_trap() is Phase 9.1"
             );
             self.pline("Thump!  Your blow bounces harmlessly off the statue.");
@@ -1058,7 +1061,7 @@ impl Game {
             } else {
                 "Nothing happens."
             });
-            if dknown && self.object_types.classes[otyp as usize].name_known {
+            if dknown && self.object_types.types[otyp as usize].name_known {
                 self.objects.get_mut(bag).contents_known = true;
                 self.update_inventory();
             }
@@ -1096,7 +1099,7 @@ impl Game {
         let (obj, what) = if self.rng.rn2(13) == 0 {
             let obj = self.mkobj(POTION_CLASS, false);
             let otyp = self.objects.get(obj).kind;
-            if self.object_types.classes[otyp as usize].magic {
+            if self.object_types.types[otyp as usize].magic {
                 let otyp = loop {
                     let otyp = self.rnd_class(POT_BOOZE, POT_WATER);
                     if otyp != POT_SICKNESS {
@@ -1243,7 +1246,7 @@ impl Game {
         let (blessed, cursed) = (t.blessed, t.cursed);
         let known = touchstone
             && t.description_known
-            && self.object_types.classes[TOUCHSTONE as usize].name_known;
+            && self.object_types.types[TOUCHSTONE as usize].name_known;
         let stones = format!("stone{}", plur(t.quantity));
         let ok = if known {
             touchstone_ok
@@ -1289,7 +1292,7 @@ impl Game {
             self.pline("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         let color = OBJ_COLORS[ocl.color as usize];
         let gemmy = oclass == GEM_CLASS
             || (oclass == RING_CLASS && matches!(ocl.material, GEMSTONE | MINERAL));
@@ -1364,7 +1367,7 @@ impl Game {
         }
         let ptr = &self.monster_types[corpsenm as usize];
         assert!(
-            !ptr.touch_petrifies() || self.has_prop(STONE_RES) || self.worn.uarmg.is_some(),
+            !ptr.touch_petrifies() || self.has_prop(STONE_RES) || self.worn.gloves.is_some(),
             "turning to stone is Phase 10.6"
         );
         assert!(!ptr.is_rider(), "the Riders are Phase 10.5");
@@ -1648,7 +1651,7 @@ impl Game {
             };
             let trapped = self
                 .t_at(Coord { x: rx, y: ry })
-                .is_some_and(|t| i32::from(self.level.traps[t].ttyp) == STATUE_TRAP);
+                .is_some_and(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
             let how = if healer && trapped {
                 "extraordinary"
             } else if healer && self.objects.get(obj).contents.is_some() {
@@ -2008,7 +2011,7 @@ impl Game {
             self.pline("Sorry, I don't know how to use that.");
             return ECMD_OK;
         }
-        if Some(obj) != self.worn.uwep {
+        if Some(obj) != self.worn.weapon {
             if !self.wield_tool(obj, "rub") {
                 return ECMD_OK;
             }
@@ -2064,7 +2067,7 @@ impl Game {
             && self
                 .spellbook
                 .iter()
-                .any(|s| s.sp_id == SPE_JUMPING && s.sp_know > 0)
+                .any(|s| s.id == SPE_JUMPING && s.retention > 0)
         {
             return self.spelleffects(SPE_JUMPING, false);
         }
@@ -2442,7 +2445,7 @@ impl Game {
         };
         if let Some(what) = what {
             self.you_cant(&format!("set a trap {what}!"));
-            self.loop_state.trap_setting.tobj = None;
+            self.loop_state.trap_setting.object = None;
             return;
         }
         let ttyp = if self.objects.get(obj).kind == LAND_MINE {
@@ -2452,7 +2455,7 @@ impl Game {
         };
         let your = self.shk_your(obj);
         let info = self.loop_state.trap_setting;
-        if info.tobj == Some(obj) && self.u_at(info.tx, info.ty) {
+        if info.object == Some(obj) && self.u_at(info.x, info.y) {
             let name = self.trapname(ttyp as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -2475,9 +2478,9 @@ impl Game {
                 };
             }
             self.loop_state.trap_setting = TrapSetting {
-                tobj: Some(obj),
-                tx: ux,
-                ty: uy,
+                object: Some(obj),
+                x: ux,
+                y: uy,
                 time_needed: needed,
             };
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
@@ -2499,10 +2502,10 @@ impl Game {
     pub fn set_trap(&mut self) -> i32 {
         let info = self.loop_state.trap_setting;
         let obj = info
-            .tobj
-            .filter(|&o| self.carried(o) && self.u_at(info.tx, info.ty));
+            .object
+            .filter(|&o| self.carried(o) && self.u_at(info.x, info.y));
         let Some(obj) = obj else {
-            self.loop_state.trap_setting.tobj = None;
+            self.loop_state.trap_setting.object = None;
             return 0;
         };
         self.loop_state.trap_setting.time_needed -= 1;
@@ -2540,7 +2543,7 @@ impl Game {
             self.your("trap setting attempt fails.");
         }
         self.useup(obj);
-        self.loop_state.trap_setting.tobj = None;
+        self.loop_state.trap_setting.object = None;
         0
     }
 
@@ -2553,13 +2556,13 @@ impl Game {
             self.you(&format!("have no free {hand}!"));
             return ECMD_OK;
         }
-        if Some(obj) == self.worn.ublindf {
+        if Some(obj) == self.worn.blindfold {
             self.you("cannot use it while you're wearing it!");
             return ECMD_OK;
         }
         let dry = |g: &mut Game| {
             if g.objects.get(obj).special > 0 {
-                let feedback = Some(obj) == g.worn.uwep;
+                let feedback = Some(obj) == g.worn.weapon;
                 g.dry_a_towel(obj, -1, feedback);
             }
             ECMD_TIME
@@ -2579,7 +2582,7 @@ impl Game {
                     return dry(self);
                 }
                 1 => {
-                    match self.worn.ublindf {
+                    match self.worn.blindfold {
                         None => {
                             let old = self.hero.creamed;
                             let n = self.rng.rn1(10, 3);
@@ -2618,7 +2621,7 @@ impl Game {
         }
         if self.glib() {
             self.make_glib(0);
-            let what = match self.worn.uarmg {
+            let what = match self.worn.gloves {
                 None => hands,
                 Some(gloves) => self.armor_simple_name(gloves),
             };

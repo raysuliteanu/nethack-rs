@@ -52,11 +52,15 @@ pub enum Pick {
 pub struct QuestStatus {
     /// C `ldrgend`, `nemgend`, `godgend`: the leader's, the nemesis's and
     /// the deity's gender (0 male, 1 female, 2 neuter).
-    pub ldrgend: u8,
-    pub nemgend: u8,
-    pub godgend: u8,
-    /// C `leader_m_id`: the quest leader's monster id.
-    pub leader_m_id: u32,
+    /// C: svq.quest_status.ldrgend
+    pub leader_gender: u8,
+    /// C: svq.quest_status.nemgend
+    pub nemesis_gender: u8,
+    /// C: svq.quest_status.godgend
+    pub god_gender: u8,
+    /// The quest leader's monster id.
+    /// C: leader_m_id
+    pub leader_id: u32,
     /// C `killed_leader`: the hero killed the quest leader.
     pub killed_leader: bool,
 }
@@ -627,7 +631,7 @@ impl Game {
             leader.flags2 |= M2_PEACEFUL;
             leader.flags3 |= M3_CLOSE;
             leader.alignment = alignment.wrapping_mul(3);
-            self.quest_status.ldrgend = monster_gender(leader.flags2, &mut self.rng);
+            self.quest_status.leader_gender = monster_gender(leader.flags2, &mut self.rng);
         }
         let guardnum = self.role.guard_species;
         if guardnum >= 0 {
@@ -643,7 +647,7 @@ impl Game {
             nemesis.flags2 |= M2_NASTY | M2_STALK | M2_HOSTILE;
             nemesis.flags3 &= !M3_CLOSE;
             nemesis.flags3 |= M3_WANTSARTI | M3_WAITFORU;
-            self.quest_status.nemgend = monster_gender(nemesis.flags2, &mut self.rng);
+            self.quest_status.nemesis_gender = monster_gender(nemesis.flags2, &mut self.rng);
         }
 
         let flags = &mut self.flags;
@@ -671,10 +675,10 @@ impl Game {
             self.role.neutral_god = pantheon.neutral_god;
             self.role.chaotic_god = pantheon.chaotic_god;
         }
-        self.quest_status.godgend = u8::from(align_gtitle(&self.role, alignment) == "goddess");
+        self.quest_status.god_gender = u8::from(align_gtitle(&self.role, alignment) == "goddess");
 
         if self.role.species == PM_CLERIC {
-            self.object_types.classes[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL;
+            self.object_types.types[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL;
         }
     }
 }

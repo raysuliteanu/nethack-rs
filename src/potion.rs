@@ -76,7 +76,7 @@ impl Game {
                 g.hero.properties[BLINDED].intrinsic & FROMOUTSIDE != 0 || g.hero.roleplay.blind;
             if permanent {
                 g.strange_feeling(None, None);
-            } else if g.worn.ublindf.is_some() {
+            } else if g.worn.blindfold.is_some() {
                 g.your(&format!("eyes momentarily {eyes}."));
             } else {
                 let (verb, odd) = vision;
@@ -211,7 +211,7 @@ impl Game {
             self.display_state.update_status = true;
         }
         self.set_itimeout(GLIB, xtime);
-        if self.worn.uarmg.is_some() {
+        if self.worn.gloves.is_some() {
             self.update_inventory();
         }
     }
@@ -658,7 +658,7 @@ impl Game {
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         assert!(
-            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.worn.uball.is_none(),
+            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.worn.ball.is_none(),
             "floating down engulfed or chained is Phase 8"
         );
         assert!(
@@ -681,7 +681,7 @@ impl Game {
         self.encumber_msg();
         let trap = self.t_at(crate::level::Coord { x, y });
         assert!(
-            trap.is_none_or(|t| i32::from(self.level.traps[t].ttyp) == STATUE_TRAP),
+            trap.is_none_or(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP),
             "floating down into a trap is Phase 9.1"
         );
         self.pickup(1);
@@ -793,7 +793,8 @@ struct PotionFeedback {
     /// Nothing much happened.
     nothing: i32,
     /// The effect did not say what the potion is.
-    unkn: i32,
+    /// C: unkn
+    unidentified: i32,
 }
 
 /// Which potion to drink or dip into.
@@ -904,7 +905,7 @@ impl Game {
         let mut fb = PotionFeedback::default();
         self.peffects(obj, &mut fb);
         if fb.nothing != 0 {
-            fb.unkn += 1;
+            fb.unidentified += 1;
             let how = if self.hallucination() {
                 "normal"
             } else {
@@ -916,8 +917,8 @@ impl Game {
         }
         let o = self.objects.get(obj);
         let otyp = o.kind;
-        if o.description_known && !self.object_types.classes[otyp as usize].name_known {
-            if fb.unkn == 0 {
+        if o.description_known && !self.object_types.types[otyp as usize].name_known {
+            if fb.unidentified == 0 {
                 self.makeknown(otyp);
                 self.more_experienced(0, 10);
             } else {
@@ -959,7 +960,7 @@ impl Game {
             POT_ENLIGHTENMENT => {
                 // C: peffect_enlightenment()
                 assert!(cursed, "enlightenment() is Phase 9.4");
-                fb.unkn += 1;
+                fb.unidentified += 1;
                 self.you("have an uneasy feeling...");
                 self.exercise(A_WIS, false);
             }
@@ -989,7 +990,7 @@ impl Game {
                     fb.nothing += 1;
                 } else if self.hallucination() {
                     self.pline("What a trippy feeling!");
-                    fb.unkn += 1;
+                    fb.unidentified += 1;
                 } else {
                     self.pline("Huh, What?  Where am I?");
                 }
@@ -1101,7 +1102,7 @@ impl Game {
                 if self.hero.properties[STONED].intrinsic != 0 {
                     self.fix_petrification();
                 }
-                fb.unkn += 1;
+                fb.unidentified += 1;
             }
             POT_POLYMORPH => {
                 // C: peffect_polymorph()
@@ -1119,7 +1120,7 @@ impl Game {
 
     /// C: potion.c:peffect_restore_ability()
     fn peffect_restore_ability(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        fb.unkn += 1;
+        fb.unidentified += 1;
         let o = self.objects.get(obj);
         let (cursed, blessed, potion) = (o.cursed, o.blessed, o.kind == POT_RESTORE_ABILITY);
         if cursed {
@@ -1136,10 +1137,11 @@ impl Game {
         self.pline(&format!("Wow!  This makes you feel {how}!"));
         let mut i = self.rng.rn2(A_MAX as i32) as usize;
         for _ in 0..A_MAX {
-            let lim = self.hero.attribute_max.a[i];
-            if self.hero.attributes.a[i] < lim {
-                self.hero.attributes.a[i] = lim;
-                self.hero.attribute_exercise.a[i] = self.hero.attribute_exercise.a[i].max(0);
+            let lim = self.hero.attribute_max.values[i];
+            if self.hero.attributes.values[i] < lim {
+                self.hero.attributes.values[i] = lim;
+                self.hero.attribute_exercise.values[i] =
+                    self.hero.attribute_exercise.values[i].max(0);
                 self.display_state.update_status = true;
                 if !blessed {
                     break;
@@ -1170,8 +1172,8 @@ impl Game {
             has(STONED),
             has(SLIMED),
             has(STRANGLED),
-            self.hero.attribute_temporary.a[A_DEX] < 0 && has(WOUNDED_LEGS),
-            self.hero.attribute_temporary.a[A_STR] < 0 && self.hero.hunger_state >= WEAK,
+            self.hero.attribute_temporary.values[A_DEX] < 0 && has(WOUNDED_LEGS),
+            self.hero.attribute_temporary.values[A_STR] < 0 && self.hero.hunger_state >= WEAK,
             unhelped(SICK, has(SICK)),
             unhelped(STUNNED, self.stunned()),
             unhelped(CONFUSION, self.confusion()),
@@ -1215,7 +1217,7 @@ impl Game {
             self.newuhs(false);
             return;
         }
-        fb.unkn += 1;
+        fb.unidentified += 1;
         assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3");
         let align = self.hero.alignment.kind;
         // C also asks whether the hero is undead or a demon.
@@ -1254,7 +1256,7 @@ impl Game {
 
     /// C: potion.c:peffect_booze()
     fn peffect_booze(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        fb.unkn += 1;
+        fb.unidentified += 1;
         let o = self.objects.get(obj);
         // C `odiluted`
         let (diluted, cursed, blessed) = (o.erosion != 0, o.cursed, o.blessed);
@@ -1292,7 +1294,7 @@ impl Game {
             && blocked
             && let Some(cloak) = self
                 .worn
-                .uarmc
+                .cloak
                 .filter(|&c| self.objects.get(c).kind == MUMMY_WRAPPING)
         {
             let name = self.yname(cloak);
@@ -1340,8 +1342,8 @@ impl Game {
         let name = self
             .fruits
             .iter()
-            .find(|f| f.fid == self.action_context.current_fruit)
-            .map_or(&b"slime mold"[..], |f| &f.fname);
+            .find(|f| f.id == self.action_context.current_fruit)
+            .map_or(&b"slime mold"[..], |f| &f.name);
         let of = crate::util::strstri(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
         let name = crate::object_names::makesingular(name);
@@ -1360,7 +1362,7 @@ impl Game {
         let permchance = 10
             - if p[INVIS].intrinsic != 0 { 3 } else { 0 }
             - if p[SEE_INVIS].intrinsic != 0 { 6 } else { 0 };
-        fb.unkn += 1;
+        fb.unidentified += 1;
         let hallu = self.hallucination();
         if cursed {
             let how = if hallu { "overripe" } else { "rotten" };
@@ -1393,7 +1395,7 @@ impl Game {
         self.newsym(self.hero.position.x, self.hero.position.y);
         if msg && !self.blind() {
             self.you("can see through yourself, but you are visible!");
-            fb.unkn -= 1;
+            fb.unidentified -= 1;
         }
     }
 
@@ -1477,7 +1479,7 @@ impl Game {
     fn peffect_gain_ability(&mut self, cursed: bool, blessed: bool, fb: &mut PotionFeedback) {
         if cursed {
             self.pline("Ulch!  That potion tasted foul!");
-            fb.unkn += 1;
+            fb.unidentified += 1;
         } else if self.hero.properties[FIXED_ABIL].extrinsic != 0 {
             fb.nothing += 1;
         } else {
@@ -1502,7 +1504,7 @@ impl Game {
         let (is_potion, cursed) = (o.kind == POT_SPEED, o.cursed);
         if is_potion && self.has_prop(WOUNDED_LEGS) && !cursed && self.hero.steed.is_none() {
             self.heal_legs(0);
-            fb.unkn += 1;
+            fb.unidentified += 1;
             return;
         }
         let bc = self.bcsign(obj);
@@ -1537,7 +1539,7 @@ impl Game {
             }
             return;
         }
-        fb.unkn += 1;
+        fb.unidentified += 1;
         let uz = self.hero.level;
         let on_lvl_1 = self.topology.ledger_no(uz) == 1;
         assert!(
@@ -1632,7 +1634,7 @@ impl Game {
             } else if !self.topology.in_endgame(self.hero.level)
                 || self.topology.is_named(self.hero.level, "earth")
             {
-                let sides = match self.worn.uarmh {
+                let sides = match self.worn.helmet {
                     None => 10,
                     Some(h) if !self.hard_helmet(Some(h)) => 6,
                     Some(_) => 3,
@@ -1745,7 +1747,7 @@ impl Game {
         let mut known = false;
         let free_action = self.hero.properties[FREE_ACTION].extrinsic != 0;
         // A wet towel over the face keeps them out.
-        let towel = self.worn.ublindf.is_some_and(|b| {
+        let towel = self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0
         });
@@ -1757,8 +1759,8 @@ impl Game {
                 } else {
                     let mut i = self.rng.rn2(A_MAX as i32) as usize;
                     for _ in 0..A_MAX {
-                        if self.hero.attributes.a[i] < self.hero.attribute_max.a[i] {
-                            self.hero.attributes.a[i] += 1;
+                        if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
+                            self.hero.attributes.values[i] += 1;
                             self.display_state.update_status = true;
                             if !blessed {
                                 break;
@@ -1973,10 +1975,10 @@ impl Game {
             return false;
         }
         let w = &self.worn;
-        let (uarm, uarmc, uarmg) = (w.uarm, w.uarmc, w.uarmg);
-        let cover = if w.uarm == Some(obj) {
+        let (uarm, uarmc, uarmg) = (w.body_armor, w.cloak, w.gloves);
+        let cover = if w.body_armor == Some(obj) {
             self.yname(uarmc.expect("a cloak"))
-        } else if w.uarmu == Some(obj) {
+        } else if w.shirt == Some(obj) {
             match (uarmc, uarm) {
                 (Some(cloak), Some(suit)) => {
                     let cloak = self.yname(cloak);
@@ -2160,7 +2162,7 @@ impl Game {
             self.objects.get_mut(potion).in_use = false;
             return ECMD_TIME;
         }
-        self.hero.conduct.polypiles += 1;
+        self.hero.conduct.polymorphed_objects += 1;
         match self.poly_obj(obj, STRANGE_OBJECT) {
             None => self.makeknown(POT_POLYMORPH),
             Some(new) if self.objects.get(new).kind != otyp => {
@@ -2249,8 +2251,8 @@ impl Game {
             let dipped = if many { " that you dipped into" } else { "" };
             self.pline_the(&format!("{oldbuf}potion{dipped} {how}."));
             if old_dknown
-                && !self.object_types.classes[old_otyp as usize].name_known
-                && self.object_types.uname[old_otyp as usize].is_none()
+                && !self.object_types.types[old_otyp as usize].name_known
+                && self.object_types.called_names[old_otyp as usize].is_none()
             {
                 self.docall_type(old_otyp);
             }
@@ -2267,7 +2269,7 @@ impl Game {
         let (quan, diluted, otyp) = (o.quantity, o.erosion != 0, o.kind);
         let mut amt = quan as i32;
         let mixture = self.mixtype(obj, potion);
-        let is_magic = |g: &Game, t: i16| g.object_types.classes[t as usize].magic;
+        let is_magic = |g: &Game, t: i16| g.object_types.types[t as usize].magic;
         let magic = if mixture != STRANGE_OBJECT {
             is_magic(self, mixture)
         } else {
@@ -2367,7 +2369,7 @@ impl Game {
         let o = self.objects.get(obj);
         let smock = self
             .worn
-            .uarmc
+            .cloak
             .is_some_and(|c| self.objects.get(c).kind == ALCHEMY_SMOCK);
         if !(o.cursed
             || o.kind == POT_ACID
@@ -2411,7 +2413,7 @@ impl Game {
         let o = self.objects.get(obj);
         let blindf = self.hero.properties[BLINDED];
         let useeit = !self.blind()
-            || (self.worn.ublindf == Some(obj)
+            || (self.worn.blindfold == Some(obj)
                 && blindf.extrinsic != 0
                 && (blindf.intrinsic == 0 || blindf.blocked != 0));
         let (func, color, aura): (fn(&mut Game, ObjectId), &'static str, bool) =

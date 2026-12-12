@@ -1441,8 +1441,8 @@ impl Level {
             sx -= 1;
         }
         sx += 1;
-        bounds.lx = bounds.lx.min(sx);
-        bounds.ly = bounds.ly.min(sy);
+        bounds.low_x = bounds.low_x.min(sx);
+        bounds.low_y = bounds.low_y.min(sy);
 
         let mut i = sx;
         while i <= COLNO as i16 - 2 {
@@ -1531,8 +1531,8 @@ impl Level {
                 }
             }
         }
-        bounds.hx = bounds.hx.max(nx - 1);
-        bounds.hy = bounds.hy.max(sy);
+        bounds.high_x = bounds.high_x.max(nx - 1);
+        bounds.high_y = bounds.high_y.max(sy);
     }
 
     fn index(&self, position: Coord) -> Result<usize, LevelError> {
@@ -1656,7 +1656,7 @@ impl crate::game::Game {
                 if let Some(coder) = &self.level_script
                     && coder.init_present
                 {
-                    cell.door_flags = if coder.icedpools { 8 } else { 16 };
+                    cell.door_flags = if coder.iced_pools { 8 } else { 16 };
                 }
             }
             Terrain::Cloud => {

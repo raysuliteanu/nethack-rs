@@ -383,7 +383,7 @@ fn all_levels_match_c() {
             .expect("initialize new game");
         let mut levels = Vec::new();
         for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
-            for level in 1..=d.num_levels {
+            for level in 1..=d.level_count {
                 let address = LevelAddress {
                     dungeon: dungeon as i16,
                     level,

@@ -45,10 +45,13 @@ pub struct Timer {
     /// The turn it goes off on.
     pub timeout: i64,
     /// C `unsigned long`.
-    pub tid: u64,
+    /// C: tid
+    pub id: u64,
     pub kind: i16,
-    pub func_index: i16,
-    pub arg: TimerArg,
+    /// C: func_index
+    pub function_index: i16,
+    /// C: arg
+    pub argument: TimerArg,
     pub needs_fixup: bool,
 }
 
@@ -70,16 +73,16 @@ impl Game {
         if self
             .timers
             .iter()
-            .any(|t| t.kind == kind && t.func_index == func_index && t.arg == arg)
+            .any(|t| t.kind == kind && t.function_index == func_index && t.argument == arg)
         {
             return false;
         }
         let timer = Timer {
             timeout: self.moves + when,
-            tid: self.next_timer_id,
+            id: self.next_timer_id,
             kind,
-            func_index,
-            arg,
+            function_index: func_index,
+            argument: arg,
             needs_fixup: false,
         };
         self.next_timer_id = self.next_timer_id.wrapping_add(1);
@@ -106,7 +109,7 @@ impl Game {
         let at = self
             .timers
             .iter()
-            .position(|t| t.func_index == func_index && t.arg == arg)?;
+            .position(|t| t.function_index == func_index && t.argument == arg)?;
         Some(self.timers.remove(at))
     }
 
@@ -120,7 +123,7 @@ impl Game {
         if let (TIMER_OBJECT, TimerArg::Object(obj)) = (doomed.kind, arg) {
             self.objects.get_mut(obj).timer_count -= 1;
         }
-        if let (BURN_OBJECT, TimerArg::Object(obj)) = (doomed.func_index, arg) {
+        if let (BURN_OBJECT, TimerArg::Object(obj)) = (doomed.function_index, arg) {
             self.cleanup_burn(obj, doomed.timeout);
         }
         doomed.timeout - self.moves
@@ -131,7 +134,7 @@ impl Game {
     pub fn peek_timer(&self, func_index: i16, arg: TimerArg) -> i64 {
         self.timers
             .iter()
-            .find(|t| t.func_index == func_index && t.arg == arg)
+            .find(|t| t.function_index == func_index && t.argument == arg)
             .map_or(0, |t| t.timeout)
     }
 
@@ -142,10 +145,12 @@ impl Game {
         let burning = self
             .timers
             .iter()
-            .find(|t| t.kind == TIMER_OBJECT && t.arg == arg && t.func_index == BURN_OBJECT)
+            .find(|t| {
+                t.kind == TIMER_OBJECT && t.argument == arg && t.function_index == BURN_OBJECT
+            })
             .copied();
         self.timers
-            .retain(|t| !(t.kind == TIMER_OBJECT && t.arg == arg));
+            .retain(|t| !(t.kind == TIMER_OBJECT && t.argument == arg));
         if let Some(burn) = burning {
             self.cleanup_burn(obj, burn.timeout);
         }
@@ -178,14 +183,14 @@ impl Game {
         let copies: Vec<Timer> = self
             .timers
             .iter()
-            .filter(|t| t.kind == TIMER_OBJECT && t.arg == TimerArg::Object(src))
+            .filter(|t| t.kind == TIMER_OBJECT && t.argument == TimerArg::Object(src))
             .copied()
             .collect();
         for t in copies {
             self.start_timer(
                 t.timeout - self.moves,
                 TIMER_OBJECT,
-                t.func_index,
+                t.function_index,
                 TimerArg::Object(dest),
             );
         }
@@ -198,8 +203,9 @@ impl Game {
     /// C: timeout.c:spot_stop_timers()
     pub fn spot_stop_timers(&mut self, x: i16, y: i16, func_index: i16) {
         let arg = TimerArg::Location(Coord { x, y });
-        self.timers
-            .retain(|t| !(t.kind == TIMER_LEVEL && t.func_index == func_index && t.arg == arg));
+        self.timers.retain(|t| {
+            !(t.kind == TIMER_LEVEL && t.function_index == func_index && t.argument == arg)
+        });
     }
 }
 
@@ -219,7 +225,7 @@ impl Game {
         if self.role.species == PM_ARCHEOLOGIST
             && self
                 .worn
-                .uarmh
+                .helmet
                 .is_some_and(|h| self.objects.get(h).kind == FEDORA)
         {
             baseluck += 1;
@@ -563,7 +569,7 @@ impl Game {
             }
             let o = self.objects.get(obj);
             assert!(
-                self.worn.uarmf.is_some()
+                self.worn.boots.is_some()
                     || o.kind != CORPSE
                     || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                     || self.has_prop(STONE_RES),
@@ -796,10 +802,10 @@ impl Game {
             && first.timeout <= self.moves
         {
             let curr = self.timers.remove(0);
-            if let TimerArg::Object(o) = curr.arg {
+            if let TimerArg::Object(o) = curr.argument {
                 self.objects.get_mut(o).timer_count -= 1;
             }
-            match (curr.func_index, curr.arg) {
+            match (curr.function_index, curr.argument) {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
                 (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
@@ -868,7 +874,7 @@ impl Game {
             OBJ_INVENT => {
                 let worn = o.worn_mask;
                 if self.flags.verbose {
-                    let wielded = self.worn.uwep == Some(obj);
+                    let wielded = self.worn.weapon == Some(obj);
                     let name = self.corpse_xname(obj, None, crate::object_names::CXN_NO_PFX);
                     let rot = self.otense(obj, "rot");
                     let (w, end) = if wielded {

@@ -37,7 +37,7 @@ fn generate_stairs_matches_c() {
     let mut game = Game::new(1, 1);
     game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")
         .expect("initialize dungeons");
-    let bottom = game.topology.dungeons[0].num_levels;
+    let bottom = game.topology.dungeons[0].level_count;
 
     for (layout_index, layout) in layouts().into_iter().enumerate() {
         for dlevel in [1, 2, bottom] {
@@ -75,7 +75,7 @@ fn stairs_then_hero_placement_match_c() {
     let mut game = Game::new(1, 1);
     game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")
         .expect("initialize dungeons");
-    let bottom = game.topology.dungeons[0].num_levels;
+    let bottom = game.topology.dungeons[0].level_count;
 
     for (layout_index, layout) in layouts().into_iter().enumerate() {
         for dlevel in [1, 2, bottom] {

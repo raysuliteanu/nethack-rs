@@ -71,16 +71,18 @@ pub fn circle_ptr(z: i32) -> usize {
 #[derive(Clone, Debug)]
 struct CouldSeeTable {
     rows: [[CouldSeeBits; COLNO]; ROWNO],
-    rmin: [i16; ROWNO],
-    rmax: [i16; ROWNO],
+    /// C: rmin
+    row_min: [i16; ROWNO],
+    /// C: rmax
+    row_max: [i16; ROWNO],
 }
 
 impl Default for CouldSeeTable {
     fn default() -> Self {
         Self {
             rows: [[0; COLNO]; ROWNO],
-            rmin: [0; ROWNO],
-            rmax: [0; ROWNO],
+            row_min: [0; ROWNO],
+            row_max: [0; ROWNO],
         }
     }
 }
@@ -93,17 +95,21 @@ pub struct Vision {
     tables: [CouldSeeTable; 2],
     /// Which table is `gv.viz_array`.
     current: usize,
-    /// C `viz_clear[][]`: nonzero where nothing blocks sight.
-    viz_clear: [[u8; COLNO]; ROWNO],
+    /// Nonzero where nothing blocks sight.
+    /// C: viz_clear[][]
+    clear: [[u8; COLNO]; ROWNO],
     /// C `left_ptrs[][]`, `right_ptrs[][]`.
-    left_ptrs: [[i16; COLNO]; ROWNO],
-    right_ptrs: [[i16; COLNO]; ROWNO],
+    /// C: left_ptrs
+    left_limits: [[i16; COLNO]; ROWNO],
+    /// C: right_ptrs
+    right_limits: [[i16; COLNO]; ROWNO],
     /// C `gv.vision_full_recalc`.
     pub full_recalc: bool,
-    /// C `iflags.vision_inited`.
-    pub inited: bool,
+    /// C: iflags.vision_inited
+    pub initialized: bool,
     /// C `colbump[]` (a static of `vision_recalc()`).
-    colbump: [i16; COLNO + 1],
+    /// C: colbump
+    column_bump: [i16; COLNO + 1],
 }
 
 impl Default for Vision {
@@ -111,12 +117,12 @@ impl Default for Vision {
         Self {
             tables: [CouldSeeTable::default(), CouldSeeTable::default()],
             current: 0,
-            viz_clear: [[0; COLNO]; ROWNO],
-            left_ptrs: [[0; COLNO]; ROWNO],
-            right_ptrs: [[0; COLNO]; ROWNO],
+            clear: [[0; COLNO]; ROWNO],
+            left_limits: [[0; COLNO]; ROWNO],
+            right_limits: [[0; COLNO]; ROWNO],
             full_recalc: false,
-            inited: false,
-            colbump: [0; COLNO + 1],
+            initialized: false,
+            column_bump: [0; COLNO + 1],
         }
     }
 }
@@ -150,17 +156,17 @@ impl Vision {
     /// C `gv.viz_rmin[row]`, `gv.viz_rmax[row]`.
     pub fn row_bounds(&self, row: usize) -> (i16, i16) {
         let t = &self.tables[self.current];
-        (t.rmin[row], t.rmax[row])
+        (t.row_min[row], t.row_max[row])
     }
 
     fn is_clear(&self, row: i32, col: i32) -> bool {
-        self.viz_clear[row as usize][col as usize] != 0
+        self.clear[row as usize][col as usize] != 0
     }
 
     /// Whether something blocks sight at (`x`, `y`), for sanity checks.
     /// C: vision.c:get_viz_clear()
     pub fn get_viz_clear(&self, x: i16, y: i16) -> bool {
-        crate::teleport::isok(x, y) && self.viz_clear[y as usize][x as usize] == 0
+        crate::teleport::isok(x, y) && self.clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
@@ -180,8 +186,8 @@ impl Vision {
         let next = 1 - self.current;
         let t = &mut self.tables[next];
         t.rows = [[0; COLNO]; ROWNO];
-        t.rmin = [COLNO as i16 - 1; ROWNO];
-        t.rmax = [1; ROWNO];
+        t.row_min = [COLNO as i16 - 1; ROWNO];
+        t.row_max = [1; ROWNO];
         next
     }
 
@@ -190,13 +196,13 @@ impl Vision {
     #[allow(clippy::needless_range_loop)]
     /// C: vision.c:dig_point()
     fn dig_point(&mut self, row: usize, col: usize) {
-        if self.viz_clear[row][col] != 0 {
+        if self.clear[row][col] != 0 {
             return;
         }
-        self.viz_clear[row][col] = 1;
+        self.clear[row][col] = 1;
         let last = COLNO - 1;
-        let clear = self.viz_clear[row];
-        let (left, right) = (&mut self.left_ptrs[row], &mut self.right_ptrs[row]);
+        let clear = self.clear[row];
+        let (left, right) = (&mut self.left_limits[row], &mut self.right_limits[row]);
         if col == 0 {
             if clear[1] != 0 {
                 right[0] = right[1];
@@ -262,13 +268,13 @@ impl Vision {
     #[allow(clippy::needless_range_loop)]
     /// C: vision.c:fill_point()
     fn fill_point(&mut self, row: usize, col: usize) {
-        if self.viz_clear[row][col] == 0 {
+        if self.clear[row][col] == 0 {
             return;
         }
-        self.viz_clear[row][col] = 0;
+        self.clear[row][col] = 0;
         let last = COLNO - 1;
-        let clear = self.viz_clear[row];
-        let (left, right) = (&mut self.left_ptrs[row], &mut self.right_ptrs[row]);
+        let clear = self.clear[row];
+        let (left, right) = (&mut self.left_limits[row], &mut self.right_limits[row]);
         if col == 0 {
             if clear[1] != 0 {
                 right[0] = 0;
@@ -531,11 +537,11 @@ impl ViewState<'_, '_> {
             t.rows[row as usize][i as usize] = COULD_SEE;
         }
         let r = row as usize;
-        if t.rmin[r] > from as i16 {
-            t.rmin[r] = from as i16;
+        if t.row_min[r] > from as i16 {
+            t.row_min[r] = from as i16;
         }
-        if t.rmax[r] < to as i16 {
-            t.rmax[r] = to as i16;
+        if t.row_max[r] < to as i16 {
+            t.row_max[r] = to as i16;
         }
     }
 
@@ -548,8 +554,8 @@ impl ViewState<'_, '_> {
         }
         let t = &mut *self.target;
         t.rows[row as usize][col as usize] = COULD_SEE;
-        if t.rmax[row as usize] < col as i16 {
-            t.rmax[row as usize] = col as i16;
+        if t.row_max[row as usize] < col as i16 {
+            t.row_max[row as usize] = col as i16;
         }
     }
 
@@ -562,8 +568,8 @@ impl ViewState<'_, '_> {
         }
         let t = &mut *self.target;
         t.rows[row as usize][col as usize] = COULD_SEE;
-        if t.rmin[row as usize] > col as i16 {
-            t.rmin[row as usize] = col as i16;
+        if t.row_min[row as usize] > col as i16 {
+            t.row_min[row as usize] = col as i16;
         }
     }
 
@@ -606,7 +612,7 @@ impl ViewState<'_, '_> {
             lim_max = COLNO as i32 - 1;
         }
         while left <= right_mark {
-            let mut right_edge = i32::from(self.vision.right_ptrs[row as usize][left as usize]);
+            let mut right_edge = i32::from(self.vision.right_limits[row as usize][left as usize]);
             if right_edge > lim_max {
                 right_edge = lim_max;
             }
@@ -692,7 +698,7 @@ impl ViewState<'_, '_> {
             lim_min = 0;
         }
         while right >= left_mark {
-            let mut left_edge = i32::from(self.vision.left_ptrs[row as usize][right as usize]);
+            let mut left_edge = i32::from(self.vision.left_limits[row as usize][right as usize]);
             if left_edge < lim_min {
                 left_edge = lim_min;
             }
@@ -776,20 +782,20 @@ impl Vision {
         let (srow_i, scol_i) = (i32::from(srow), i32::from(scol));
         let (mut left, mut right);
         if self.is_clear(srow_i, scol_i) {
-            left = i32::from(self.left_ptrs[srow as usize][scol as usize]);
-            right = i32::from(self.right_ptrs[srow as usize][scol as usize]);
+            left = i32::from(self.left_limits[srow as usize][scol as usize]);
+            right = i32::from(self.right_limits[srow as usize][scol as usize]);
         } else {
             left = if scol == 0 {
                 0
             } else if self.is_clear(srow_i, scol_i - 1) {
-                i32::from(self.left_ptrs[srow as usize][scol as usize - 1])
+                i32::from(self.left_limits[srow as usize][scol as usize - 1])
             } else {
                 scol_i - 1
             };
             right = if scol_i == COLNO as i32 - 1 {
                 COLNO as i32 - 1
             } else if self.is_clear(srow_i, scol_i + 1) {
-                i32::from(self.right_ptrs[srow as usize][scol as usize + 1])
+                i32::from(self.right_limits[srow as usize][scol as usize + 1])
             } else {
                 scol_i + 1
             };
@@ -820,8 +826,8 @@ impl Vision {
             for i in left..=right {
                 t.rows[srow as usize][i as usize] = COULD_SEE;
             }
-            t.rmin[srow as usize] = left as i16;
-            t.rmax[srow as usize] = right as i16;
+            t.row_min[srow as usize] = left as i16;
+            t.row_max[srow as usize] = right as i16;
         }
         let nrow = srow_i + 1;
         if nrow < ROWNO as i32 {
@@ -880,8 +886,8 @@ impl Game {
         self.hero.underwater
     }
 
-    /// C `Unaware`: asleep or fainted.
-    /// C: eat.c:is_fainted()
+    /// Asleep or fainted.
+    /// C: Unaware
     pub fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
         self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
@@ -957,7 +963,7 @@ impl Game {
             .level
             .regions
             .iter()
-            .any(|r| r.visible && r.ttl != -2 && r.contains(x, y))
+            .any(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
         {
             return 2;
         }
@@ -985,7 +991,7 @@ impl Game {
         for t in &mut v.tables {
             t.rows = [[0; COLNO]; ROWNO];
         }
-        v.viz_clear = [[0; COLNO]; ROWNO];
+        v.clear = [[0; COLNO]; ROWNO];
         for y in 0..ROWNO {
             let mut dig_left = 0;
             let mut block = true;
@@ -993,16 +999,16 @@ impl Game {
                 if block != blocks[y][x] {
                     if block {
                         for i in dig_left..x {
-                            v.left_ptrs[y][i] = dig_left as i16;
-                            v.right_ptrs[y][i] = x as i16 - 1;
+                            v.left_limits[y][i] = dig_left as i16;
+                            v.right_limits[y][i] = x as i16 - 1;
                         }
                     } else {
                         let mut i = dig_left;
                         dig_left = dig_left.saturating_sub(1);
                         while i < x {
-                            v.left_ptrs[y][i] = dig_left as i16;
-                            v.right_ptrs[y][i] = x as i16;
-                            v.viz_clear[y][i] = 1;
+                            v.left_limits[y][i] = dig_left as i16;
+                            v.right_limits[y][i] = x as i16;
+                            v.clear[y][i] = 1;
                             i += 1;
                         }
                     }
@@ -1015,13 +1021,13 @@ impl Game {
                 dig_left -= 1;
             }
             while i < COLNO {
-                v.left_ptrs[y][i] = dig_left as i16;
-                v.right_ptrs[y][i] = COLNO as i16 - 1;
-                v.viz_clear[y][i] = u8::from(!block);
+                v.left_limits[y][i] = dig_left as i16;
+                v.right_limits[y][i] = COLNO as i16 - 1;
+                v.clear[y][i] = u8::from(!block);
                 i += 1;
             }
         }
-        v.inited = true;
+        v.initialized = true;
         v.full_recalc = true;
     }
 
@@ -1061,7 +1067,7 @@ impl Game {
     /// C: vision.c:new_angle()
     pub fn vision_recalc(&mut self, control: i32) {
         self.vision.full_recalc = false;
-        if self.making_level || !self.vision.inited {
+        if self.making_level || !self.vision.initialized {
             return;
         }
         let next = self.vision.get_unused_cs();
@@ -1080,9 +1086,9 @@ impl Game {
             self.vision.current = next;
             for row in 0..ROWNO {
                 let start =
-                    self.vision.tables[old].rmin[row].min(self.vision.tables[next].rmin[row]);
+                    self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
                 let stop =
-                    self.vision.tables[old].rmax[row].max(self.vision.tables[next].rmax[row]);
+                    self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
                 for col in start..=stop {
                     if self.vision.tables[old].rows[row][col as usize] & IN_SIGHT != 0 {
                         self.newsym(col, row as i16);
@@ -1106,8 +1112,8 @@ impl Game {
                         }
                         let t = &mut self.vision.tables[next];
                         let r = row as usize;
-                        t.rmin[r] = t.rmin[r].min(col);
-                        t.rmax[r] = t.rmax[r].max(col);
+                        t.row_min[r] = t.row_min[r].min(col);
+                        t.row_max[r] = t.row_max[r].max(col);
                         t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
@@ -1122,9 +1128,9 @@ impl Game {
                         break;
                     }
                     let r = row as usize;
-                    t.rmin[r] = (ux - 1).max(1);
-                    t.rmax[r] = (ux + 1).min(COLNO as i16 - 1);
-                    for col in t.rmin[r]..=t.rmax[r] {
+                    t.row_min[r] = (ux - 1).max(1);
+                    t.row_max[r] = (ux + 1).min(COLNO as i16 - 1);
+                    for col in t.row_min[r]..=t.row_max[r] {
                         t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
@@ -1166,15 +1172,15 @@ impl Game {
                             }
                         }
                         let t = &mut self.vision.tables[next];
-                        t.rmin[r] = t.rmin[r].min(start as i16);
-                        t.rmax[r] = t.rmax[r].max(stop as i16);
+                        t.row_min[r] = t.row_min[r].min(start as i16);
+                        t.row_max[r] = t.row_max[r].max(stop as i16);
                     }
                 } else {
                     self.vision.tables[next].rows[uy as usize][ux as usize] |= IN_SIGHT;
                     self.level_seenv_set(ux, uy, SVALL);
                     let t = &mut self.vision.tables[next];
-                    t.rmin[uy as usize] = t.rmin[uy as usize].min(ux);
-                    t.rmax[uy as usize] = t.rmax[uy as usize].max(ux);
+                    t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
+                    t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
                 }
             }
 
@@ -1185,8 +1191,8 @@ impl Game {
                     t.rows[uy as usize][ux as usize] |= IN_SIGHT;
                     self.level_seenv_set(ux, uy, SVALL);
                     let t = &mut self.vision.tables[next];
-                    t.rmin[uy as usize] = t.rmin[uy as usize].min(ux);
-                    t.rmax[uy as usize] = t.rmax[uy as usize].max(ux);
+                    t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
+                    t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
                 } else if nv > 0 {
                     let base = circle_ptr(nv);
                     for row in i32::from(uy) - nv..=i32::from(uy) + nv {
@@ -1206,8 +1212,8 @@ impl Game {
                                 t.rows[r][col as usize] |= IN_SIGHT;
                             }
                         }
-                        t.rmin[r] = t.rmin[r].min(start as i16);
-                        t.rmax[r] = t.rmax[r].max(stop as i16);
+                        t.row_min[r] = t.row_min[r].min(start as i16);
+                        t.row_max[r] = t.row_max[r].max(stop as i16);
                     }
                 }
             }
@@ -1216,12 +1222,14 @@ impl Game {
 
         let old = self.vision.current;
         self.vision.current = next;
-        self.vision.colbump[ux as usize] = 1;
-        self.vision.colbump[ux as usize + 1] = 1;
+        self.vision.column_bump[ux as usize] = 1;
+        self.vision.column_bump[ux as usize + 1] = 1;
         for row in 0..ROWNO {
             let dy = (i32::from(uy) - row as i32).signum();
-            let start = self.vision.tables[old].rmin[row].min(self.vision.tables[next].rmin[row]);
-            let stop = self.vision.tables[old].rmax[row].max(self.vision.tables[next].rmax[row]);
+            let start =
+                self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
+            let stop =
+                self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
             let mut svc = if start < ux {
                 0
             } else if start > ux {
@@ -1252,7 +1260,7 @@ impl Game {
                     let typ = self.level.cell(pos).expect("on the map").terrain;
                     let mut seen = true;
                     if (typ == Terrain::Door || typ == Terrain::SecretDoor || typ.is_wall())
-                        && self.vision.viz_clear[row][c] == 0
+                        && self.vision.clear[row][c] == 0
                     {
                         let dx = (i32::from(ux) - i32::from(col)).signum();
                         let fx = (i32::from(col) + dx) as usize;
@@ -1289,11 +1297,11 @@ impl Game {
                     self.newsym(col, row as i16);
                 }
                 col += 1;
-                svc = (svc as i16 + self.vision.colbump[col as usize]) as usize;
+                svc = (svc as i16 + self.vision.column_bump[col as usize]) as usize;
             }
         }
-        self.vision.colbump[ux as usize] = 0;
-        self.vision.colbump[ux as usize + 1] = 0;
+        self.vision.column_bump[ux as usize] = 0;
+        self.vision.column_bump[ux as usize + 1] = 0;
         self.newsym(ux, uy);
         // C: notice_all_mons(TRUE), which does nothing unless the
         // accessibility option `mon_notices` is on.
@@ -1315,8 +1323,8 @@ impl Game {
             for zy in room.low_y - 1..=room.high_y + 1 {
                 let (start, stop) = (room.low_x - 1, room.high_x + 1);
                 let t = &mut self.vision.tables[next];
-                t.rmin[zy as usize] = start;
-                t.rmax[zy as usize] = stop;
+                t.row_min[zy as usize] = start;
+                t.row_max[zy as usize] = stop;
                 for zx in start..=stop {
                     if room.lit {
                         self.vision.tables[next].rows[zy as usize][zx as usize] =
@@ -1336,8 +1344,8 @@ impl Game {
         for zy in ylo..=yhi {
             let t = &mut self.vision.tables[next];
             let r = zy as usize;
-            t.rmin[r] = t.rmin[r].min(xlo);
-            t.rmax[r] = t.rmax[r].max(xhi);
+            t.row_min[r] = t.row_min[r].min(xlo);
+            t.row_max[r] = t.row_max[r].max(xhi);
             for zx in xlo..=xhi {
                 self.vision.tables[next].rows[r][zx as usize] = COULD_SEE | IN_SIGHT;
                 // Walls first seen from a doorway need redrawing now.

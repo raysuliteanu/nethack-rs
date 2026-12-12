@@ -55,7 +55,7 @@ impl Game {
     /// Whether timer `timer` belongs to the current level.
     /// C: timeout.c:timer_is_local()
     pub(crate) fn timer_is_local(&self, timer: &crate::timer::Timer) -> bool {
-        match (timer.kind, timer.arg) {
+        match (timer.kind, timer.argument) {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
             (TIMER_OBJECT, TimerArg::Object(o)) => self.obj_is_local(o),
@@ -155,13 +155,20 @@ pub struct SavedLevel {
     pub timers: Vec<crate::timer::Timer>,
     pub lights: Vec<crate::light::LightSource>,
     /// C `svm.moves` when it was saved (read back into `svo.omoves`).
-    pub omoves: i64,
-    pub utrack: Vec<crate::level::Coord>,
-    pub utcnt: i32,
-    pub utpnt: i32,
-    pub updest: crate::special_level::DestArea,
-    pub dndest: crate::special_level::DestArea,
-    pub billobjs: Option<ObjectId>,
+    /// C: omoves
+    pub saved_at_turn: i64,
+    /// C: utrack
+    pub hero_track: Vec<crate::level::Coord>,
+    /// C: utcnt
+    pub hero_track_count: i32,
+    /// C: utpnt
+    pub hero_track_index: i32,
+    /// C: updest
+    pub up_destination: crate::special_level::DestArea,
+    /// C: dndest
+    pub down_destination: crate::special_level::DestArea,
+    /// C: billobjs
+    pub bill_objects: Option<ObjectId>,
 }
 
 impl Game {
@@ -198,13 +205,13 @@ impl Game {
             level: std::mem::take(&mut self.level),
             timers: local,
             lights: local_lights,
-            omoves: self.moves,
-            utrack: self.hero_track[..utcnt as usize].to_vec(),
-            utcnt,
-            utpnt: self.hero_track_index,
-            updest: std::mem::take(&mut self.up_destination),
-            dndest: std::mem::take(&mut self.down_destination),
-            billobjs: self.bill_objects.take(),
+            saved_at_turn: self.moves,
+            hero_track: self.hero_track[..utcnt as usize].to_vec(),
+            hero_track_count: utcnt,
+            hero_track_index: self.hero_track_index,
+            up_destination: std::mem::take(&mut self.up_destination),
+            down_destination: std::mem::take(&mut self.down_destination),
+            bill_objects: self.bill_objects.take(),
         };
         self.saved_levels.insert(ledger, saved);
         // C: release_data() in save_track().
@@ -224,10 +231,10 @@ impl Game {
             .remove(&ledger)
             .expect("goto_level: returning to a level not kept");
         self.level = saved.level;
-        let elapsed = self.moves - saved.omoves;
+        let elapsed = self.moves - saved.saved_at_turn;
         self.level.stairs.reverse();
-        self.up_destination = saved.updest;
-        self.down_destination = saved.dndest;
+        self.up_destination = saved.up_destination;
+        self.down_destination = saved.down_destination;
         // C: restore_timers() inserts each timer in saved order.
         for timer in saved.timers {
             self.insert_timer(timer);
@@ -254,7 +261,7 @@ impl Game {
             let (x, y) = (self.objects.get(o).x, self.objects.get(o).y);
             self.place_object(o, x, y);
         }
-        self.bill_objects = saved.billobjs;
+        self.bill_objects = saved.bill_objects;
         self.level.engravings.reverse();
         // C: engrave.c:rest_engravings()
         let moves = self.moves;
@@ -268,17 +275,17 @@ impl Game {
         self.level.damage.reverse();
         // C: rest_regions() ages the regions by the time away.
         for region in &mut self.level.regions {
-            if region.ttl >= 0 {
-                region.ttl = if region.ttl > elapsed {
-                    region.ttl - elapsed
+            if region.time_to_live >= 0 {
+                region.time_to_live = if region.time_to_live > elapsed {
+                    region.time_to_live - elapsed
                 } else {
                     0
                 };
             }
         }
-        self.hero_track_count = saved.utcnt;
-        self.hero_track_index = saved.utpnt;
-        for (i, c) in saved.utrack.into_iter().enumerate() {
+        self.hero_track_count = saved.hero_track_count;
+        self.hero_track_index = saved.hero_track_index;
+        for (i, c) in saved.hero_track.into_iter().enumerate() {
             self.hero_track[i] = c;
         }
     }

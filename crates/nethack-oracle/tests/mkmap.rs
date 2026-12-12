@@ -88,13 +88,13 @@ fn mkmap_matches_c() {
             let ((), c_draws) = oracle.call(|| unsafe { mkmap(&mut init) });
             rust.rng.start_trace();
             rust.mkmap(&LevelInit {
-                fg,
-                bg,
+                foreground: fg,
+                background: bg,
                 smoothed,
                 joined,
                 lit,
                 walled,
-                icedpools: false,
+                iced_pools: false,
             });
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);

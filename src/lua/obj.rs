@@ -206,7 +206,7 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
             return nhl_error(state, "l_obj_objects_to_table: Wrong args");
         }
         let otyp = otyp as usize;
-        let o = game.object_types.classes[otyp];
+        let o = game.object_types.types[otyp];
         ffi::lua_createtable(state, 0, 0);
         if let Some(name) = o.name {
             set_str(state, c"name", name);
@@ -267,7 +267,7 @@ unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
         set_int(state, c"ox", i64::from(o.x));
         set_int(state, c"oy", i64::from(o.y));
         set_int(state, c"otyp", i64::from(o.kind));
-        if let Some(name) = game.object_types.classes[otyp].name {
+        if let Some(name) = game.object_types.types[otyp].name {
             set_str(state, c"otyp_name", name);
         }
         if let Some(descr) = game.object_types.description(otyp) {
@@ -407,7 +407,7 @@ pub(super) unsafe fn find_objtype(
         }
     }
     let num = NUM_OBJECTS as usize;
-    for (i, o) in game.object_types.classes[..num].iter().enumerate() {
+    for (i, o) in game.object_types.types[..num].iter().enumerate() {
         if (class == 0 || class == o.class) && o.name.is_some_and(|n| eq(s, n)) {
             return i as i16;
         }

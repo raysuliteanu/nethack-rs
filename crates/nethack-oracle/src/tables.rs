@@ -337,10 +337,10 @@ pub fn c_artiexist() -> Vec<nethack_rs::artifact::ArtifactState> {
             gift: a.gift() != 0,
             wish: a.wish() != 0,
             named: a.named() != 0,
-            viadip: a.viadip() != 0,
-            lvldef: a.lvldef() != 0,
+            via_dip: a.viadip() != 0,
+            level_defined: a.lvldef() != 0,
             bones: a.bones() != 0,
-            rndm: a.rndm() != 0,
+            random: a.rndm() != 0,
         })
         .collect()
 }

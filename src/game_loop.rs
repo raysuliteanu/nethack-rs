@@ -692,7 +692,7 @@ impl Game {
         let stealthy = |o: Option<crate::game::ObjectId>| {
             o.is_some_and(|o| self.objects.get(o).kind == crate::tables::ids::RIN_STEALTH)
         };
-        if stealthy(self.worn.uleft) || stealthy(self.worn.uright) {
+        if stealthy(self.worn.left_ring) || stealthy(self.worn.right_ring) {
             return;
         }
         if (self.hero_track_count as usize) < UTSZ {

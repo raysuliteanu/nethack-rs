@@ -206,7 +206,7 @@ impl Game {
             }
             // Usually more of a stackable weapon.
             let o = self.objects.get(otmp);
-            let class = &self.object_types.classes[o.kind as usize];
+            let class = &self.object_types.types[o.kind as usize];
             if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
                 // C: obj.h:is_spear()
                 let spear = o.class == WEAPON_CLASS && class.subtype == P_SPEAR;

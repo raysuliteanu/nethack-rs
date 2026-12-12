@@ -18,15 +18,21 @@ pub struct Conduct {
     pub unvegan: i64,
     pub food: i64,
     pub gnostic: i64,
-    pub weaphit: i64,
-    pub killer: i64,
+    /// C: u.uconduct.weaphit
+    pub weapon_hits: i64,
+    /// C: u.uconduct.killer
+    pub kills: i64,
     pub literate: i64,
-    pub polypiles: i64,
-    pub polyselfs: i64,
+    /// C: u.uconduct.polypiles
+    pub polymorphed_objects: i64,
+    /// C: u.uconduct.polyselfs
+    pub polymorphed_self: i64,
     pub wishes: i64,
-    pub wisharti: i64,
+    /// C: u.uconduct.wisharti
+    pub artifact_wishes: i64,
     pub hf_reserved1: i64,
-    pub sokocheat: i64,
+    /// C: u.uconduct.sokocheat
+    pub sokoban_cheats: i64,
     pub pets: i64,
     pub reserved1: i64,
     pub reserved2: i64,

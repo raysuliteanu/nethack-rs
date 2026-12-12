@@ -71,7 +71,7 @@ impl Game {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
-            self.weapon_type(self.worn.uwep)
+            self.weapon_type(self.worn.weapon)
         }
     }
 

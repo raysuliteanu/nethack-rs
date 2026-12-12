@@ -80,7 +80,9 @@ impl Game {
                         if dcount != 0 {
                             i += dcount + 1;
                             let gi = self.map_glyphinfo(0, 0, ggv, 0);
-                            out.push(self.symbols.showsyms[gi.gm.symidx as usize]);
+                            out.push(
+                                self.symbols.shown_symbols[gi.glyph_map.symbol_index as usize],
+                            );
                             continue;
                         }
                         // A possible forgery: leave it as it is.
@@ -108,7 +110,7 @@ impl Game {
     /// C: windows.c:add_menu_heading()
     pub fn add_menu_heading(&mut self, win: WindowId, text: &str) {
         let (mut attr, mut color) = (
-            self.instance_flags.menu_headings.attr,
+            self.instance_flags.menu_headings.attribute,
             self.instance_flags.menu_headings.color,
         );
         if self.program_state.gameover {
@@ -215,13 +217,13 @@ impl Game {
     /// C: windows.c:getlin()
     pub fn getlin(&mut self, query: &str) -> String {
         self.program_state.in_getlin = true;
-        let old = self.status_lines.bot_disabled;
-        self.status_lines.bot_disabled = true;
+        let old = self.status_lines.disabled;
+        self.status_lines.disabled = true;
         let s = self
             .window
             .getlin(query)
             .unwrap_or_else(|_| self.input_ended());
-        self.status_lines.bot_disabled = old;
+        self.status_lines.disabled = old;
         self.program_state.in_getlin = false;
         s
     }
@@ -235,13 +237,13 @@ impl Game {
         window: WindowId,
         how: i32,
     ) -> Option<Vec<crate::window::MenuPick>> {
-        let old = self.status_lines.bot_disabled;
-        self.status_lines.bot_disabled = true;
+        let old = self.status_lines.disabled;
+        self.status_lines.disabled = true;
         let n = self
             .window
             .select_menu(window, how)
             .unwrap_or_else(|_| self.input_ended());
-        self.status_lines.bot_disabled = old;
+        self.status_lines.disabled = old;
         n
     }
 
@@ -252,7 +254,7 @@ impl Game {
     /// C: cmd.c:yn_function()
     pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, addcmdq: bool) -> u8 {
         self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
-        let idx = self.message_state.saved_pline_index;
+        let idx = self.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
             // C also records it in the paniclog (Phase 10.3).
             format!("{}...", &query[..QBUFSZ - 1 - 3])
@@ -283,7 +285,7 @@ impl Game {
                 0x1b
             }
         };
-        if idx == self.message_state.saved_pline_index {
+        if idx == self.message_state.saved_message_index {
             let s = format!("{query} {}", key2txt(res));
             self.dumplogmsg(&s);
         }
@@ -318,13 +320,13 @@ impl Game {
     /// The map symbol `glyph` shows.
     /// C: windows.c:glyph2ttychar()
     pub fn glyph2ttychar(&self, glyph: i32) -> u8 {
-        self.map_glyphinfo(0, 0, glyph, 0).ttychar
+        self.map_glyphinfo(0, 0, glyph, 0).tty_char
     }
 
     /// The symbol index `glyph` shows.
     /// C: windows.c:glyph2symidx()
     pub fn glyph2symidx(&self, glyph: i32) -> u16 {
-        self.map_glyphinfo(0, 0, glyph, 0).gm.symidx
+        self.map_glyphinfo(0, 0, glyph, 0).glyph_map.symbol_index
     }
 
     /// If `s` starts with an encoded glyph, how it is drawn and the rest
@@ -401,11 +403,11 @@ mod tests {
         game.window = Box::new(crate::window::HeadlessWindowPort::new());
         game.instance_flags.window_inited = true;
         assert_eq!(game.yn_function("Really quit?", "yn", b'n', false), b'n');
-        assert_eq!(game.message_state.saved_plines[0], "Really quit? n");
+        assert_eq!(game.message_state.saved_messages[0], "Really quit? n");
         // An answer outside the choices falls back to the default.
         assert_eq!(game.yn_function("Pick?", "ab", b'z', false), b'z');
         assert!(game.getlin("Call it:").is_empty());
-        assert!(!game.status_lines.bot_disabled && !game.program_state.in_getlin);
+        assert!(!game.status_lines.disabled && !game.program_state.in_getlin);
     }
 
     #[test]
@@ -415,7 +417,7 @@ mod tests {
         game.action_context.random_encoding = 7;
         let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
         let (gi, rest) = game.mixed_to_glyphinfo(&enc);
-        assert_eq!(gi.map(|g| g.ttychar), Some(b'a'));
+        assert_eq!(gi.map(|g| g.tty_char), Some(b'a'));
         assert_eq!(rest, ":42");
         assert_eq!(game.mixed_to_glyphinfo("plain").1, "plain");
     }

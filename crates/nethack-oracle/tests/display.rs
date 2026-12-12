@@ -23,7 +23,7 @@ fn assert_same_glyphmap(game: &Game, context: &str) {
         let gs = &*(&raw const g::gs);
         for i in 0..SYM_MAX {
             assert_eq!(
-                gs.showsyms[i], game.symbols.showsyms[i],
+                gs.showsyms[i], game.symbols.shown_symbols[i],
                 "{context}: showsyms[{i}]"
             );
         }
@@ -31,12 +31,12 @@ fn assert_same_glyphmap(game: &Game, context: &str) {
         for glyph in 0..MAX_GLYPH as usize {
             let (cm, rm) = (&map[glyph], &game.glyph_map[glyph]);
             assert_eq!(
-                cm.glyphflags, rm.glyphflags,
+                cm.glyphflags, rm.glyph_flags,
                 "{context}: glyph {glyph} flags"
             );
             assert_eq!(
                 cm.sym.symidx,
-                i32::from(rm.symidx),
+                i32::from(rm.symbol_index),
                 "{context}: glyph {glyph} symidx"
             );
             assert_eq!(

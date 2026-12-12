@@ -14,15 +14,20 @@ pub struct LocalTime {
     pub year: i32,
     /// C `tm_mon`: 0 to 11.
     pub month: i32,
-    /// C `tm_mday`: 1 to 31.
-    pub mday: i32,
+    /// 1 to 31.
+    /// C: tm_mday
+    pub month_day: i32,
     pub hour: i32,
-    pub min: i32,
-    pub sec: i32,
-    /// C `tm_wday`: days since Sunday.
-    pub wday: i32,
-    /// C `tm_yday`: days since January 1.
-    pub yday: i32,
+    /// C: tm_min
+    pub minute: i32,
+    /// C: tm_sec
+    pub second: i32,
+    /// Days since Sunday.
+    /// C: tm_wday
+    pub weekday: i32,
+    /// Days since January 1.
+    /// C: tm_yday
+    pub year_day: i32,
 }
 
 /// C `struct tm` as macOS and glibc lay it out: nine `int`s, then the
@@ -59,12 +64,12 @@ impl LocalTime {
         Self {
             year: tm.tm_year,
             month: tm.tm_mon,
-            mday: tm.tm_mday,
+            month_day: tm.tm_mday,
             hour: tm.tm_hour,
-            min: tm.tm_min,
-            sec: tm.tm_sec,
-            wday: tm.tm_wday,
-            yday: tm.tm_yday,
+            minute: tm.tm_min,
+            second: tm.tm_sec,
+            weekday: tm.tm_wday,
+            year_day: tm.tm_yday,
         }
     }
 
@@ -83,13 +88,13 @@ pub fn getyear(now: &LocalTime) -> i32 {
 /// The date as the number yyyymmdd.
 /// C: calendar.c:yyyymmdd()
 pub fn yyyymmdd(time: &LocalTime) -> i64 {
-    (time.full_year() * 100 + i64::from(time.month + 1)) * 100 + i64::from(time.mday)
+    (time.full_year() * 100 + i64::from(time.month + 1)) * 100 + i64::from(time.month_day)
 }
 
 /// The time of day as the number hhmmss.
 /// C: calendar.c:hhmmss()
 pub fn hhmmss(time: &LocalTime) -> i64 {
-    i64::from(time.hour) * 10_000 + i64::from(time.min) * 100 + i64::from(time.sec)
+    i64::from(time.hour) * 10_000 + i64::from(time.minute) * 100 + i64::from(time.second)
 }
 
 /// The date and time as the string "yyyymmddhhmmss".
@@ -100,10 +105,10 @@ pub fn yyyymmddhhmmss(time: &LocalTime) -> String {
         "{:04}{:02}{:02}{:02}{:02}{:02}",
         time.full_year(),
         time.month + 1,
-        time.mday,
+        time.month_day,
         time.hour,
-        time.min,
-        time.sec
+        time.minute,
+        time.second
     );
     text.truncate(14);
     text
@@ -112,7 +117,7 @@ pub fn yyyymmddhhmmss(time: &LocalTime) -> String {
 /// The phase of the moon, 0 to 7: 0 is new, 4 is full.
 /// C: calendar.c:phase_of_the_moon()
 pub fn phase_of_the_moon(now: &LocalTime) -> i32 {
-    let diy = now.yday;
+    let diy = now.year_day;
     let goldn = (now.year % 19) + 1;
     let mut epact = (11 * goldn + 18) % 30;
     if (epact == 25 && goldn > 11) || epact == 24 {
@@ -123,7 +128,7 @@ pub fn phase_of_the_moon(now: &LocalTime) -> i32 {
 
 /// C: calendar.c:friday_13th()
 pub fn friday_13th(now: &LocalTime) -> bool {
-    now.wday == 5 && now.mday == 13
+    now.weekday == 5 && now.month_day == 13
 }
 
 /// Before 6:00 or after 21:59.

@@ -1140,7 +1140,7 @@ impl Game {
     /// them.
     /// C: shknam.c:veggy_item()
     fn veggy_type(&self, otyp: usize) -> bool {
-        let class = &self.object_types.classes[otyp];
+        let class = &self.object_types.types[otyp];
         if class.class != FOOD_CLASS {
             return false;
         }
@@ -1157,19 +1157,19 @@ impl Game {
     fn shkveg(&mut self) -> usize {
         let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
         let ok: Vec<usize> = (base..crate::tables::ids::NUM_OBJECTS as usize)
-            .take_while(|&i| self.object_types.classes[i].class == FOOD_CLASS)
+            .take_while(|&i| self.object_types.types[i].class == FOOD_CLASS)
             .filter(|&i| self.veggy_type(i))
             .collect();
         let maxprob: i32 = ok
             .iter()
-            .map(|&i| i32::from(self.object_types.classes[i].probability))
+            .map(|&i| i32::from(self.object_types.types[i].probability))
             .sum();
         assert!(maxprob >= 1, "shkveg no veggy objects");
         let mut prob = self.rng.rnd(maxprob);
         let mut j = 0;
         let mut i = ok[0];
         loop {
-            prob -= i32::from(self.object_types.classes[i].probability);
+            prob -= i32::from(self.object_types.types[i].probability);
             if prob <= 0 {
                 break;
             }

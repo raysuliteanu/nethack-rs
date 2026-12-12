@@ -338,7 +338,8 @@ pub struct HeadlessWindowPort {
 #[derive(Clone, Copy, Debug)]
 struct MenuLine {
     selectable: bool,
-    ch: u8,
+    /// C: ch
+    selector: u8,
     group: u8,
     selected: bool,
     count: i64,
@@ -404,8 +405,12 @@ impl HeadlessWindowPort {
             return Ok(Some(Vec::new()));
         }
         let mut letters = (b'a'..=b'z').chain(b'A'..=b'Z');
-        for line in self.menu.iter_mut().filter(|l| l.selectable && l.ch == 0) {
-            line.ch = letters.next().unwrap_or(0);
+        for line in self
+            .menu
+            .iter_mut()
+            .filter(|l| l.selectable && l.selector == 0)
+        {
+            line.selector = letters.next().unwrap_or(0);
         }
         let mut count = 0i64;
         let mut done = false;
@@ -429,7 +434,7 @@ impl HeadlessWindowPort {
                 if how == PICK_ANY && (c == b',' || c == b'-') {
                     self.menu[i].selected = c == b',';
                     self.menu[i].count = -1;
-                } else if c == line.ch || (c == line.group && (!hit || how == PICK_ANY)) {
+                } else if c == line.selector || (c == line.group && (!hit || how == PICK_ANY)) {
                     hit = true;
                     if how == PICK_ONE {
                         self.menu.iter_mut().for_each(|l| l.selected = false);
@@ -439,7 +444,7 @@ impl HeadlessWindowPort {
                         self.menu[i].selected = !line.selected;
                     }
                     self.menu[i].count = if count != 0 { count } else { -1 };
-                    if c == line.ch || done {
+                    if c == line.selector || done {
                         break;
                     }
                 }
@@ -533,7 +538,7 @@ impl WindowPort for HeadlessWindowPort {
     ) {
         self.menu.push(MenuLine {
             selectable,
-            ch: accelerator,
+            selector: accelerator,
             group,
             // C: MENU_ITEMFLAGS_SELECTED
             selected: item_flags & 1 != 0,

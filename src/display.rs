@@ -100,8 +100,10 @@ const C_CRWALL: usize = 5;
 /// ported window port uses).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GlyphMap {
-    pub glyphflags: u32,
-    pub symidx: u16,
+    /// C: glyphflags
+    pub glyph_flags: u32,
+    /// C: symidx
+    pub symbol_index: u16,
     pub color: u8,
 }
 
@@ -110,8 +112,10 @@ pub struct GlyphMap {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphInfo {
     pub glyph: i32,
-    pub ttychar: u8,
-    pub gm: GlyphMap,
+    /// C: ttychar
+    pub tty_char: u8,
+    /// C: gm
+    pub glyph_map: GlyphMap,
 }
 
 /// C `MG_*` glyph flags (`display.h`).
@@ -189,9 +193,12 @@ const WALLCOLORS: [u8; 5] = [CLR_GRAY; 5];
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphBufferEntry {
     pub glyph: i32,
-    pub ttychar: u8,
-    pub gm: GlyphMap,
-    pub gnew: bool,
+    /// C: ttychar
+    pub tty_char: u8,
+    /// C: gm
+    pub glyph_map: GlyphMap,
+    /// C: gnew
+    pub changed: bool,
 }
 
 /// C `gg.gbuf`, `gg.gbuf_start`, `gg.gbuf_stop`.
@@ -215,13 +222,13 @@ impl Default for GlyphBuffer {
 /// C `nul_gbuf`: an unexplored spot drawn as a blank.
 const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
     glyph: GLYPH_UNEXPLORED,
-    ttychar: b' ',
-    gm: GlyphMap {
-        glyphflags: MG_UNEXPL,
-        symidx: 0,
+    tty_char: b' ',
+    glyph_map: GlyphMap {
+        glyph_flags: MG_UNEXPL,
+        symbol_index: 0,
         color: NO_COLOR,
     },
-    gnew: false,
+    changed: false,
 };
 
 /// Whether `glyph` shows a monster (C `glyph_is_monster()`): ordinary,
@@ -482,7 +489,7 @@ impl Game {
         self.level
             .regions
             .iter()
-            .position(|r| r.visible && r.ttl != -2 && r.contains(x, y))
+            .position(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
     }
 
     /// How `glyph` is drawn at (`x`, `y`): from the glyph map, with the
@@ -501,13 +508,13 @@ impl Game {
             }
             // C's accessibility hero symbol override (sysopt.accessibility)
             // is off in the oracle's sysconf.
-            gm.glyphflags |= MG_HERO;
+            gm.glyph_flags |= MG_HERO;
         }
         let _ = mgflags;
         GlyphInfo {
             glyph,
-            ttychar: self.symbols.showsyms[gm.symidx as usize],
-            gm,
+            tty_char: self.symbols.shown_symbols[gm.symbol_index as usize],
+            glyph_map: gm,
         }
     }
 
@@ -532,9 +539,9 @@ impl Game {
             }
         }
         let use_color = self.instance_flags.wc_color;
-        let showsyms = self.symbols.showsyms;
+        let showsyms = self.symbols.shown_symbols;
         let mon = |i: i32| &self.monster_types[i as usize];
-        let obj_color = |i: i32| self.object_types.classes[i as usize].color;
+        let obj_color = |i: i32| self.object_types.types[i as usize].color;
         let mut map = vec![GlyphMap::default(); MAX_GLYPH as usize];
         for glyph in 0..MAX_GLYPH {
             let mut flags = 0;
@@ -557,7 +564,7 @@ impl Game {
                 color = obj_color(i32::from(STATUE));
                 flags |= MG_STATUE | MG_MALE | MG_OBJPILE;
             } else if glyph >= GLYPH_BODY_PILETOP_OFF {
-                symidx = self.object_types.classes[CORPSE as usize].class as usize + SYM_OFF_O;
+                symidx = self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
                 color = mon(glyph - GLYPH_BODY_PILETOP_OFF).color;
                 flags |= MG_CORPSE | MG_OBJPILE;
             } else if glyph >= GLYPH_OBJ_PILETOP_OFF {
@@ -565,7 +572,7 @@ impl Game {
                 symidx = if offset == i32::from(BOULDER) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
-                    self.object_types.classes[offset as usize].class as usize + SYM_OFF_O
+                    self.object_types.types[offset as usize].class as usize + SYM_OFF_O
                 };
                 color = obj_color(offset);
                 flags |= MG_OBJPILE;
@@ -645,7 +652,7 @@ impl Game {
                 symidx = if offset == i32::from(BOULDER) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
-                    self.object_types.classes[offset as usize].class as usize + SYM_OFF_O
+                    self.object_types.types[offset as usize].class as usize + SYM_OFF_O
                 };
                 color = obj_color(offset);
             } else if glyph >= GLYPH_RIDDEN_FEM_OFF {
@@ -657,7 +664,7 @@ impl Game {
                 color = mon(glyph - GLYPH_RIDDEN_MALE_OFF).color;
                 flags |= MG_RIDDEN | MG_MALE;
             } else if glyph >= GLYPH_BODY_OFF {
-                symidx = self.object_types.classes[CORPSE as usize].class as usize + SYM_OFF_O;
+                symidx = self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
                 color = mon(glyph - GLYPH_BODY_OFF).color;
                 flags |= MG_CORPSE;
             } else if glyph >= GLYPH_DETECT_FEM_OFF {
@@ -702,8 +709,8 @@ impl Game {
                 color
             };
             map[glyph as usize] = GlyphMap {
-                glyphflags: flags,
-                symidx: symidx as u16,
+                glyph_flags: flags,
+                symbol_index: symidx as u16,
                 color,
             };
         }
@@ -729,16 +736,16 @@ impl Game {
         let gi = self.map_glyphinfo(x, y, glyph, 0);
         let entry = &mut self.glyph_buffer.rows[y as usize][x as usize];
         if entry.glyph != glyph
-            || entry.ttychar != gi.ttychar
-            || entry.gm.glyphflags != gi.gm.glyphflags
-            || entry.gm.color != gi.gm.color
+            || entry.tty_char != gi.tty_char
+            || entry.glyph_map.glyph_flags != gi.glyph_map.glyph_flags
+            || entry.glyph_map.color != gi.glyph_map.color
             || self.instance_flags.use_background_glyph
         {
             *entry = GlyphBufferEntry {
                 glyph,
-                ttychar: gi.ttychar,
-                gm: gi.gm,
-                gnew: true,
+                tty_char: gi.tty_char,
+                glyph_map: gi.glyph_map,
+                changed: true,
             };
             let g = &mut self.glyph_buffer;
             if g.start[y as usize] > x {
@@ -885,10 +892,13 @@ impl Game {
     /// C: display.c:clear_glyph_buffer()
     pub fn clear_glyph_buffer(&mut self) {
         let corner = self.glyph_buffer.rows[0][0];
-        let gnew = corner.ttychar != NUL_GBUF.ttychar
-            || corner.gm.color != NUL_GBUF.gm.color
-            || corner.gm.glyphflags != NUL_GBUF.gm.glyphflags;
-        let entry = GlyphBufferEntry { gnew, ..NUL_GBUF };
+        let gnew = corner.tty_char != NUL_GBUF.tty_char
+            || corner.glyph_map.color != NUL_GBUF.glyph_map.color
+            || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
+        let entry = GlyphBufferEntry {
+            changed: gnew,
+            ..NUL_GBUF
+        };
         let g = &mut self.glyph_buffer;
         g.rows = [[entry; COLNO]; ROWNO];
         g.start = [1; ROWNO];
@@ -1221,11 +1231,15 @@ pub struct TemporaryGlyph {
 pub struct DisplayStatics {
     swallow_last: Coord,
     water_last: Coord,
-    water_dela: bool,
-    ground_dela: bool,
-    in_cls: bool,
+    /// C: water_dela
+    water_delay: bool,
+    /// C: ground_dela
+    ground_delay: bool,
+    /// C: in_cls
+    clearing_screen: bool,
     delay_flushing: bool,
-    tglyphs: Vec<TemporaryGlyph>,
+    /// C: tglyphs
+    temporary_glyphs: Vec<TemporaryGlyph>,
 }
 
 /// C `glyph_is_invisible()`, `glyph_is_trap()`, `glyph_is_pet()`.
@@ -1303,9 +1317,9 @@ fn warning_to_glyph(level: i32) -> i32 {
     level + GLYPH_WARNING_OFF
 }
 
-/// C `zapdir_to_glyph()`: the glyph of a beam of type `beam_type` going
+/// The glyph of a beam of type `beam_type` going
 /// in direction (`dx`, `dy`).
-/// C: display.c:zapdir_to_glyph()
+/// C: zapdir_to_glyph()
 pub fn zapdir_to_glyph(dx: i32, dy: i32, beam_type: i32) -> i32 {
     const NUM_ZAP: i32 = 8;
     assert!(beam_type < NUM_ZAP, "zapdir_to_glyph:  illegal beam type");
@@ -1471,9 +1485,9 @@ impl Game {
         )
     }
 
-    /// C `suppress_map_output()`: no map output while a level is made
+    /// No map output while a level is made
     /// (C also suppresses it while saving and restoring, Phase 10).
-    /// C: display.c:suppress_map_output()
+    /// C: suppress_map_output()
     pub fn suppress_map_output(&self) -> bool {
         self.making_level
     }
@@ -1531,7 +1545,7 @@ impl Game {
     pub fn map_trap(&mut self, trap: usize, show: bool) {
         let t = &self.level.traps[trap];
         let (x, y) = (t.position.x, t.position.y);
-        let glyph = self.cmap_to_glyph(S_arrow_trap + u32::from(t.ttyp) - 1);
+        let glyph = self.cmap_to_glyph(S_arrow_trap + u32::from(t.kind) - 1);
         self.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
@@ -1634,7 +1648,7 @@ impl Game {
                 && !self.covers_objects(x, y)
             {
                 if self.vision.cansee(x, y) {
-                    self.level.engravings[e].erevealed = true;
+                    self.level.engravings[e].revealed = true;
                 }
                 self.map_engraving(e, false);
             } else {
@@ -1668,7 +1682,7 @@ impl Game {
             self.map_trap(t, show);
         } else if self.spot_shows_engravings(x, y)
             && let Some(e) = self.engr_at(x, y)
-            && self.level.engravings[e].erevealed
+            && self.level.engravings[e].revealed
             && !self.covers_objects(x, y)
         {
             self.map_engraving(e, show);
@@ -1935,12 +1949,12 @@ impl Game {
                 // C: engrave.c:engr_can_be_felt()
                 let kind = self.level.engravings[e].kind;
                 if kind == ENGRAVE || kind == HEADSTONE || kind == BURN {
-                    self.level.engravings[e].erevealed = true;
+                    self.level.engravings[e].revealed = true;
                 }
             }
             self.map_location(x, y, true);
             assert!(
-                self.worn.uball.is_none(),
+                self.worn.ball.is_none(),
                 "feeling the ball and chain is not ported yet"
             );
             let glyph = self.level.memory[idx].glyph;
@@ -2033,7 +2047,7 @@ impl Game {
             let mon = self.m_at(x, y);
             let worm_tail = mon.is_some_and(|m| self.is_worm_tail(m, x, y));
             if let Some(e) = self.engr_at(x, y) {
-                self.level.engravings[e].erevealed = true;
+                self.level.engravings[e].revealed = true;
             }
             if let Some(r) = reg {
                 let typ = self.level.cell(pos).expect("on the map").terrain;
@@ -2064,7 +2078,7 @@ impl Game {
                     if self.monsters.get(m).trapped
                         && let Some(t) = self.t_at(pos)
                     {
-                        let tt = self.level.traps[t].ttyp;
+                        let tt = self.level.traps[t].kind;
                         if tt == BEAR_TRAP as u8
                             || tt == PIT as u8
                             || tt == SPIKED_PIT as u8
@@ -2182,7 +2196,7 @@ impl Game {
     pub fn tmp_at(&mut self, x: i16, y: i16) {
         match x {
             DISP_BEAM | DISP_ALL | DISP_TETHER | DISP_FLASH | DISP_ALWAYS => {
-                self.display_statics.tglyphs.push(TemporaryGlyph {
+                self.display_statics.temporary_glyphs.push(TemporaryGlyph {
                     saved: Vec::new(),
                     style: x,
                     glyph: i32::from(y),
@@ -2191,18 +2205,18 @@ impl Game {
                 return;
             }
             DISP_FREEMEM => {
-                self.display_statics.tglyphs.clear();
+                self.display_statics.temporary_glyphs.clear();
                 return;
             }
             _ => {}
         }
-        let Some(tg) = self.display_statics.tglyphs.last().cloned() else {
+        let Some(tg) = self.display_statics.temporary_glyphs.last().cloned() else {
             panic!("tmp_at: tglyph not initialized");
         };
         match x {
             DISP_CHANGE => {
                 self.display_statics
-                    .tglyphs
+                    .temporary_glyphs
                     .last_mut()
                     .expect("an effect")
                     .glyph = i32::from(y);
@@ -2229,7 +2243,7 @@ impl Game {
                 } else if let Some(c) = tg.saved.first() {
                     self.newsym(c.x, c.y);
                 }
-                self.display_statics.tglyphs.pop();
+                self.display_statics.temporary_glyphs.pop();
             }
             _ => {
                 if !crate::teleport::isok(x, y) {
@@ -2244,7 +2258,7 @@ impl Game {
                         return;
                     }
                     self.display_statics
-                        .tglyphs
+                        .temporary_glyphs
                         .last_mut()
                         .expect("an effect")
                         .saved
@@ -2258,7 +2272,7 @@ impl Game {
                         self.show_glyph(p.x, p.y, g);
                     }
                     self.display_statics
-                        .tglyphs
+                        .temporary_glyphs
                         .last_mut()
                         .expect("an effect")
                         .saved
@@ -2267,7 +2281,7 @@ impl Game {
                     if let Some(&p) = tg.saved.first() {
                         self.newsym(p.x, p.y);
                         self.display_statics
-                            .tglyphs
+                            .temporary_glyphs
                             .last_mut()
                             .expect("an effect")
                             .saved
@@ -2276,13 +2290,17 @@ impl Game {
                     if !self.vision.cansee(x, y) && style != DISP_ALWAYS {
                         return;
                     }
-                    let t = self.display_statics.tglyphs.last_mut().expect("an effect");
+                    let t = self
+                        .display_statics
+                        .temporary_glyphs
+                        .last_mut()
+                        .expect("an effect");
                     t.saved.clear();
                     t.saved.push(Coord { x, y });
                 }
                 let glyph = self
                     .display_statics
-                    .tglyphs
+                    .temporary_glyphs
                     .last()
                     .expect("an effect")
                     .glyph;
@@ -2392,11 +2410,11 @@ impl Game {
         if self.topology.is_named(self.hero.level, "water") || self.hero.swallowed {
             return;
         }
-        if mode == 1 || self.display_statics.water_dela {
+        if mode == 1 || self.display_statics.water_delay {
             self.cls();
-            self.display_statics.water_dela = false;
+            self.display_statics.water_delay = false;
         } else if mode == 2 {
-            self.display_statics.water_dela = true;
+            self.display_statics.water_delay = true;
             return;
         } else {
             let last = self.display_statics.water_last;
@@ -2432,11 +2450,11 @@ impl Game {
         if self.hero.swallowed {
             return;
         }
-        if mode == 1 || self.display_statics.ground_dela {
+        if mode == 1 || self.display_statics.ground_delay {
             self.cls();
-            self.display_statics.ground_dela = false;
+            self.display_statics.ground_delay = false;
         } else if mode == 2 {
-            self.display_statics.ground_dela = true;
+            self.display_statics.ground_delay = true;
         } else {
             let (ux, uy) = (self.hero.position.x, self.hero.position.y);
             self.newsym(ux, uy);
@@ -2653,7 +2671,7 @@ impl Game {
             for x in 1..COLNO as i16 {
                 let e = self.glyph_buffer.rows[y as usize][x as usize];
                 let _bk = self.get_bkglyph_and_framecolor(x, y);
-                self.window.print_glyph(win_map, x, y, e.glyph, e.ttychar);
+                self.window.print_glyph(win_map, x, y, e.glyph, e.tty_char);
             }
         }
         self.flush_screen(cursor_on_u);
@@ -2697,7 +2715,7 @@ impl Game {
                 self.level.memory[idx].glyph = glyph;
             }
         }
-        let s = &mut self.symbols.showsyms;
+        let s = &mut self.symbols.shown_symbols;
         s[S_darkroom as usize] = if self.flags.dark_room && self.instance_flags.wc_color {
             s[S_room as usize]
         } else {
@@ -2710,7 +2728,7 @@ impl Game {
     /// C: display.c:newsym_force()
     pub fn newsym_force(&mut self, x: i16, y: i16) {
         self.newsym(x, y);
-        self.glyph_buffer.rows[y as usize][x as usize].gnew = true;
+        self.glyph_buffer.rows[y as usize][x as usize].changed = true;
         let g = &mut self.glyph_buffer;
         if g.start[y as usize] > x {
             g.start[y as usize] = x;
@@ -2725,15 +2743,15 @@ impl Game {
     /// C: display.c:row_refresh()
     pub fn row_refresh(&mut self, start: i16, stop: i16, y: i16) {
         let corner = self.glyph_buffer.rows[0][0];
-        let force = corner.ttychar != NUL_GBUF.ttychar
-            || corner.gm.color != NUL_GBUF.gm.color
-            || corner.gm.glyphflags != NUL_GBUF.gm.glyphflags;
+        let force = corner.tty_char != NUL_GBUF.tty_char
+            || corner.glyph_map.color != NUL_GBUF.glyph_map.color
+            || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
         let win_map = self.windows.map;
         for x in start..=stop {
             let e = self.glyph_buffer.rows[y as usize][x as usize];
             let (_bkglyph, framecolor) = self.get_bkglyph_and_framecolor(x, y);
             if force || e.glyph != GLYPH_UNEXPLORED || framecolor != NO_COLOR {
-                self.window.print_glyph(win_map, x, y, e.glyph, e.ttychar);
+                self.window.print_glyph(win_map, x, y, e.glyph, e.tty_char);
             }
         }
     }
@@ -2741,17 +2759,17 @@ impl Game {
     /// Clears the screen and the glyph buffer.
     /// C: display.c:cls()
     pub fn cls(&mut self) {
-        if self.display_statics.in_cls {
+        if self.display_statics.clearing_screen {
             return;
         }
-        self.display_statics.in_cls = true;
+        self.display_statics.clearing_screen = true;
         let win_message = self.windows.message;
         self.window.display_window(win_message, false);
         self.display_state.redraw_status = true;
         let win_map = self.windows.map;
         self.window.clear_window(win_map);
         self.clear_glyph_buffer();
-        self.display_statics.in_cls = false;
+        self.display_statics.clearing_screen = false;
     }
 
     /// Sends the changed glyphs to the map window, row by row, then puts
@@ -2778,9 +2796,9 @@ impl Game {
                 // C also redraws spots with a frame color, which only a
                 // window port's map frame setting gives.
                 let entry = &mut self.glyph_buffer.rows[y][x as usize];
-                if entry.gnew {
-                    let (glyph, ttychar) = (entry.glyph, entry.ttychar);
-                    entry.gnew = false;
+                if entry.changed {
+                    let (glyph, ttychar) = (entry.glyph, entry.tty_char);
+                    entry.changed = false;
                     self.window
                         .print_glyph(win_map, x, y as i16, glyph, ttychar);
                 }
@@ -2798,9 +2816,9 @@ impl Game {
         self.flushing = false;
     }
 
-    /// C `flush_screen(-1)`: toggles holding back all flushing, and
+    /// Toggles holding back all flushing, and
     /// flushes when that ends.
-    /// C: display.c:flush_screen()
+    /// C: flush_screen(-1)
     pub fn flush_screen_postpone(&mut self) {
         if self.suppress_map_output() {
             return;

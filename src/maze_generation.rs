@@ -471,7 +471,7 @@ impl Game {
         let dungeon = &self.topology.dungeons[uz.dungeon as usize];
         let depth_start = dungeon.depth_start.unwrap_or(0);
         let cur_depth = self.topology.depth(uz);
-        let max_depth = i32::from(dungeon.num_levels) + depth_start - 1;
+        let max_depth = i32::from(dungeon.level_count) + depth_start - 1;
         let nlev = if mflags == ORC_LEADER {
             self.monsters.get_mut(mtmp).migration_flags |= MIGR_LEFTOVERS;
             // Once in a blue moon, not at the very bottom.
@@ -510,7 +510,7 @@ impl Game {
             .extensions
             .get_or_insert_with(Default::default)
             .name = Some(String::from_utf8_lossy(gang).into_owned());
-        if self.object_types.classes[otyp as usize].class == FOOD_CLASS {
+        if self.object_types.types[otyp as usize].class == FOOD_CLASS {
             if otyp == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.rn2(ORCFRUIT.len() as i32) as usize];
                 let fid = self.fruitadd(fruit);
@@ -558,7 +558,7 @@ impl Game {
                 .rn1(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
                 as i16;
             if otyp != LEMBAS_WAFER
-                && (self.object_types.classes[otyp as usize].probability != 0
+                && (self.object_types.types[otyp as usize].probability != 0
                     || otyp == C_RATION
                     || otyp == K_RATION)
                 && otyp != CORPSE

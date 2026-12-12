@@ -17,12 +17,18 @@ use crate::tables::ids::*;
 /// One kind of starting object; the original C type is `struct trobj`.
 #[derive(Clone, Copy, Debug)]
 struct StartingItem {
-    trotyp: i16,
-    trspe: i8,
-    trclass: i8,
-    trquan_min: i8,
-    trquan_max: i8,
-    trbless: i8,
+    /// C: trotyp
+    object_type: i16,
+    /// C: trspe
+    enchantment: i8,
+    /// C: trclass
+    class: i8,
+    /// C: trquan_min
+    quantity_min: i8,
+    /// C: trquan_max
+    quantity_max: i8,
+    /// C: trbless
+    blessing: i8,
 }
 
 const fn trobj(
@@ -34,12 +40,12 @@ const fn trobj(
     trbless: i8,
 ) -> StartingItem {
     StartingItem {
-        trotyp,
-        trspe,
-        trclass,
-        trquan_min,
-        trquan_max,
-        trbless,
+        object_type: trotyp,
+        enchantment: trspe,
+        class: trclass,
+        quantity_min: trquan_min,
+        quantity_max: trquan_max,
+        blessing: trbless,
     }
 }
 
@@ -75,9 +81,12 @@ pub const KEEN: i32 = 20000;
 /// One remembered spell; the original C type is `struct spell`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Spell {
-    pub sp_id: i16,
-    pub sp_lev: i16,
-    pub sp_know: i32,
+    /// C: sp_id
+    pub id: i16,
+    /// C: sp_lev
+    pub level: i16,
+    /// C: sp_know
+    pub retention: i32,
 }
 
 /// The hero's level in one skill; the original C type is `struct skills`.
@@ -131,8 +140,10 @@ pub struct RoleplayOptions {
     pub deaf: bool,
     pub pauper: bool,
     pub reroll: bool,
-    pub numbones: i64,
-    pub numrerolls: i64,
+    /// C: u.uroleplay.numbones
+    pub bones_count: i64,
+    /// C: u.uroleplay.numrerolls
+    pub reroll_count: i64,
 }
 
 /// C `Archeologist[]`.
@@ -689,22 +700,22 @@ impl Game {
     fn worn_slot(&mut self, mask: i64) -> &mut Option<ObjectId> {
         let w = &mut self.worn;
         match mask {
-            W_ARM => &mut w.uarm,
-            W_ARMC => &mut w.uarmc,
-            W_ARMH => &mut w.uarmh,
-            W_ARMS => &mut w.uarms,
-            W_ARMG => &mut w.uarmg,
-            W_ARMF => &mut w.uarmf,
-            W_ARMU => &mut w.uarmu,
-            W_RINGL => &mut w.uleft,
-            W_RINGR => &mut w.uright,
-            W_WEP => &mut w.uwep,
-            W_SWAPWEP => &mut w.uswapwep,
-            W_QUIVER => &mut w.uquiver,
-            W_AMUL => &mut w.uamul,
-            W_TOOL => &mut w.ublindf,
-            W_BALL => &mut w.uball,
-            W_CHAIN => &mut w.uchain,
+            W_ARM => &mut w.body_armor,
+            W_ARMC => &mut w.cloak,
+            W_ARMH => &mut w.helmet,
+            W_ARMS => &mut w.shield,
+            W_ARMG => &mut w.gloves,
+            W_ARMF => &mut w.boots,
+            W_ARMU => &mut w.shirt,
+            W_RINGL => &mut w.left_ring,
+            W_RINGR => &mut w.right_ring,
+            W_WEP => &mut w.weapon,
+            W_SWAPWEP => &mut w.swap_weapon,
+            W_QUIVER => &mut w.quiver,
+            W_AMUL => &mut w.amulet,
+            W_TOOL => &mut w.blindfold,
+            W_BALL => &mut w.ball,
+            W_CHAIN => &mut w.chain,
             _ => unreachable!("not one equipment slot: {mask:#x}"),
         }
     }
@@ -732,7 +743,7 @@ impl Game {
             if ct == CORNUTHAUM || ct == DUNCE_CAP || ct == SMALL_SHIELD {
                 continue;
             }
-            let skill = self.object_types.classes[ct as usize].subtype;
+            let skill = self.object_types.types[ct as usize].subtype;
             if sym == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS || skill == P_LANCE;
@@ -749,7 +760,7 @@ impl Game {
                     continue;
                 }
             }
-            let class = &self.object_types.classes[ct as usize];
+            let class = &self.object_types.types[ct as usize];
             if class.class == sym && !class.magic {
                 self.knows_object(ct, false);
             }
@@ -853,7 +864,7 @@ impl Game {
                 self.knows_class(WEAPON_CLASS);
                 self.knows_class(ARMOR_CLASS);
                 for i in MAXOCLASSES as i16..NUM_OBJECTS {
-                    if self.object_types.classes[i as usize].magic {
+                    if self.object_types.types[i as usize].magic {
                         continue;
                     }
                     if crate::object_types::JAPANESE_ITEMS.contains(&i) {
@@ -1017,7 +1028,7 @@ impl Game {
 
         self.init_uhunger();
         for spell in &mut self.spellbook {
-            spell.sp_id = NO_SPELL;
+            spell.id = NO_SPELL;
         }
         self.hero.prayer_timeout = 300;
         let align = crate::tables::ALIGNS[self.flags.initalign as usize].value;
@@ -1054,11 +1065,11 @@ impl Game {
     /// C: eat.c:init_uhunger()
     fn init_uhunger(&mut self) {
         self.display_state.update_status =
-            self.hero.hunger_state != NOT_HUNGRY || self.hero.attribute_temporary.a[A_STR] < 0;
+            self.hero.hunger_state != NOT_HUNGRY || self.hero.attribute_temporary.values[A_STR] < 0;
         self.hero.nutrition = 900;
         self.hero.hunger_state = NOT_HUNGRY;
-        if self.hero.attribute_temporary.a[A_STR] < 0 {
-            self.hero.attribute_temporary.a[A_STR] = 0;
+        if self.hero.attribute_temporary.values[A_STR] < 0 {
+            self.hero.attribute_temporary.values[A_STR] = 0;
             panic!("encumber_msg() is not ported yet");
         }
     }
@@ -1179,7 +1190,7 @@ impl Game {
         }
         // C defended(): no weapon; worn dragon scales or an adult dragon form.
         assert!(
-            self.worn.uarm.is_none() && !(PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&mndx),
+            self.worn.body_armor.is_none() && !(PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&mndx),
             "defended() for dragon armor is not ported yet"
         );
         false
@@ -1242,13 +1253,13 @@ impl Game {
     /// The quantity of a starting object.
     /// C: u_init.c:trquan()
     fn trquan(&mut self, trop: &StartingItem) -> i64 {
-        if trop.trquan_min == 0 {
+        if trop.quantity_min == 0 {
             return 1;
         }
-        i64::from(trop.trquan_min)
+        i64::from(trop.quantity_min)
             + i64::from(
                 self.rng
-                    .rn2(i32::from(trop.trquan_max) - i32::from(trop.trquan_min) + 1),
+                    .rn2(i32::from(trop.quantity_max) - i32::from(trop.quantity_min) + 1),
             )
     }
 
@@ -1285,7 +1296,7 @@ impl Game {
 
     /// C: spell.c:spell_skilltype()
     pub(crate) fn spell_skilltype(&self, booktype: i16) -> i8 {
-        self.object_types.classes[booktype as usize].subtype
+        self.object_types.types[booktype as usize].subtype
     }
 
     /// A random object of class `oclass` that is neither too powerful nor
@@ -1311,7 +1322,7 @@ impl Game {
             || (otyp == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (otyp == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(obj).class == SPBOOK_CLASS
-                && (i32::from(self.object_types.classes[otyp as usize].oc2)
+                && (i32::from(self.object_types.types[otyp as usize].oc2)
                     > if got_level1_spellbook { 3 } else { 1 }
                     || self.restricted_spell_discipline(otyp)))
             || otyp == SPE_NOVEL
@@ -1348,11 +1359,11 @@ impl Game {
     /// C: u_init.c:ini_inv_adjust_obj()
     fn ini_inv_adjust_obj(&mut self, trop: &StartingItem, obj: ObjectId) -> bool {
         let mut stop = false;
-        if trop.trclass == COIN_CLASS {
+        if trop.class == COIN_CLASS {
             self.objects.get_mut(obj).quantity = self.hero.starting_gold;
         } else {
             let otyp = self.objects.get(obj).kind;
-            let class = self.object_types.classes[otyp as usize];
+            let class = self.object_types.types[otyp as usize];
             let chaotic = self.hero.alignment.kind == A_CHAOTIC;
             let o = self.objects.get_mut(obj);
             if class.uses_known {
@@ -1380,9 +1391,9 @@ impl Game {
             {
                 o.quantity = 1;
             }
-            if trop.trspe != UNDEF_SPE {
-                self.objects.get_mut(obj).special = trop.trspe;
-                if trop.trotyp == MAGIC_MARKER && self.objects.get(obj).special < 96 {
+            if trop.enchantment != UNDEF_SPE {
+                self.objects.get_mut(obj).special = trop.enchantment;
+                if trop.object_type == MAGIC_MARKER && self.objects.get(obj).special < 96 {
                     let extra = self.rng.rn2(4) as i8;
                     self.objects.get_mut(obj).special += extra;
                 }
@@ -1393,8 +1404,8 @@ impl Game {
                 let spe = self.rng.rne(3, self.hero.experience_level) as i8;
                 self.objects.get_mut(obj).special = spe;
             }
-            if trop.trbless != UNDEF_BLESS {
-                self.objects.get_mut(obj).blessed = trop.trbless != 0;
+            if trop.blessing != UNDEF_BLESS {
+                self.objects.get_mut(obj).blessed = trop.blessing != 0;
             }
         }
         let owt = self.weight(obj) as u32;
@@ -1406,7 +1417,7 @@ impl Game {
     /// C: u_init.c:ini_inv_use_obj()
     fn ini_inv_use_obj(&mut self, obj: ObjectId) {
         let o = self.objects.get(obj).clone();
-        let class = self.object_types.classes[o.kind as usize];
+        let class = self.object_types.types[o.kind as usize];
         if self.object_types.description(o.kind as usize).is_some() && o.known {
             self.discover_object(o.kind, true, true, false);
         }
@@ -1416,21 +1427,21 @@ impl Game {
         let armcat = class.subtype;
         if o.class == ARMOR_CLASS {
             let w = self.worn;
-            let uwep_bimanual = w.uwep.is_some_and(|u| self.bimanual(u));
-            if armcat == ARM_SHIELD && w.uarms.is_none() && !uwep_bimanual {
+            let uwep_bimanual = w.weapon.is_some_and(|u| self.bimanual(u));
+            if armcat == ARM_SHIELD && w.shield.is_none() && !uwep_bimanual {
                 self.set_twoweap(false);
                 self.setworn(Some(obj), W_ARMS);
-            } else if armcat == ARM_HELM && w.uarmh.is_none() {
+            } else if armcat == ARM_HELM && w.helmet.is_none() {
                 self.setworn(Some(obj), W_ARMH);
-            } else if armcat == ARM_GLOVES && w.uarmg.is_none() {
+            } else if armcat == ARM_GLOVES && w.gloves.is_none() {
                 self.setworn(Some(obj), W_ARMG);
-            } else if armcat == ARM_SHIRT && w.uarmu.is_none() {
+            } else if armcat == ARM_SHIRT && w.shirt.is_none() {
                 self.setworn(Some(obj), W_ARMU);
-            } else if armcat == ARM_CLOAK && w.uarmc.is_none() {
+            } else if armcat == ARM_CLOAK && w.cloak.is_none() {
                 self.setworn(Some(obj), W_ARMC);
-            } else if armcat == ARM_BOOTS && w.uarmf.is_none() {
+            } else if armcat == ARM_BOOTS && w.boots.is_none() {
                 self.setworn(Some(obj), W_ARMF);
-            } else if armcat == ARM_SUIT && w.uarm.is_none() {
+            } else if armcat == ARM_SUIT && w.body_armor.is_none() {
                 self.setworn(Some(obj), W_ARM);
             }
         }
@@ -1441,13 +1452,14 @@ impl Game {
             || o.kind == ROCK
         {
             if self.is_ammo(obj) || self.is_missile(obj) {
-                if self.worn.uquiver.is_none() {
+                if self.worn.quiver.is_none() {
                     self.setuqwep(Some(obj));
                 }
-            } else if self.worn.uwep.is_none() && (self.worn.uarms.is_none() || !self.bimanual(obj))
+            } else if self.worn.weapon.is_none()
+                && (self.worn.shield.is_none() || !self.bimanual(obj))
             {
                 self.setuwep(Some(obj));
-            } else if self.worn.uswapwep.is_none() {
+            } else if self.worn.swap_weapon.is_none() {
                 self.setuswapwep(Some(obj));
             }
         }
@@ -1466,10 +1478,10 @@ impl Game {
         let mut i = 0;
         let mut quan = trops.first().map_or(1, |t| self.trquan(t));
         while let Some(trop) = trops.get(i) {
-            let obj = if trop.trotyp != UNDEF_TYP {
-                self.mksobj(trop.trotyp, true, false)
+            let obj = if trop.object_type != UNDEF_TYP {
+                self.mksobj(trop.object_type, true, false)
             } else {
-                let obj = self.ini_inv_mkobj_filter(trop.trclass, got_sp1);
+                let obj = self.ini_inv_mkobj_filter(trop.class, got_sp1);
                 let otyp = self.objects.get(obj).kind;
                 match otyp {
                     WAN_POLYMORPH | RIN_POLYMORPH | POT_POLYMORPH => {
@@ -1500,7 +1512,7 @@ impl Game {
             }
             let obj = self.addinv(obj);
             let o = self.objects.get(obj);
-            if o.class == SPBOOK_CLASS && self.object_types.classes[o.kind as usize].oc2 == 1 {
+            if o.class == SPBOOK_CLASS && self.object_types.types[o.kind as usize].oc2 == 1 {
                 got_sp1 = true;
             }
             quan -= 1;
@@ -1597,7 +1609,7 @@ impl Game {
 
         let mut obj = obj;
         let added = 'added: {
-            if let Some(q) = self.worn.uquiver
+            if let Some(q) = self.worn.quiver
                 && let Some(merged) = self.merged(q, obj)
             {
                 break 'added merged;
@@ -1685,7 +1697,7 @@ impl Game {
             && o.class == SCROLL_CLASS
             && otyp != SCR_BLANK_PAPER
             && !self.blind()
-            && !self.object_types.classes[otyp as usize].name_known
+            && !self.object_types.types[otyp as usize].name_known
         {
             // Archeologists can read a scroll's label.
             self.observe_object(obj);
@@ -1950,7 +1962,7 @@ impl Game {
                 }
                 self.objects.get_mut(oobj).worn_mask &= !wmask;
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
-                    let p = self.object_types.classes[otyp as usize].property;
+                    let p = self.object_types.types[otyp as usize].property;
                     self.hero.properties[p].extrinsic &= !wmask;
                     // C: monstunseesu_prop(), for monsters (Phase 8).
                     let p = self.w_blocks(oobj, mask);
@@ -1967,7 +1979,7 @@ impl Game {
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
                     let ob = self.objects.get(o);
                     if ob.class == WEAPON_CLASS || self.is_weptool(o) || mask != W_WEP {
-                        let p = self.object_types.classes[ob.kind as usize].property;
+                        let p = self.object_types.types[ob.kind as usize].property;
                         self.hero.properties[p].extrinsic |= wmask;
                         let p = self.w_blocks(o, mask);
                         if p != 0 {
@@ -1987,7 +1999,7 @@ impl Game {
             self.hero.roleplay.nudist = false;
         }
         self.instance_flags.tux_penalty =
-            self.worn.uarm.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
+            self.worn.body_armor.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask & W_WEP != 0)
             || (self.flags.armorstatus && mask & W_ARMOR != 0)
         {
@@ -2001,7 +2013,7 @@ impl Game {
     /// C: worn.c:setnotworn()
     pub fn setnotworn(&mut self, obj: Option<ObjectId>) {
         let Some(o) = obj else { return };
-        if self.hero.two_weapon && (obj == self.worn.uwep || obj == self.worn.uswapwep) {
+        if self.hero.two_weapon && (obj == self.worn.weapon || obj == self.worn.swap_weapon) {
             self.set_twoweap(false);
         }
         let mut unworn = 0;
@@ -2015,7 +2027,7 @@ impl Game {
             let ob = self.objects.get_mut(o);
             ob.worn_mask &= !wmask;
             let (otyp, oartifact) = (ob.kind, ob.artifact);
-            let p = self.object_types.classes[otyp as usize].property;
+            let p = self.object_types.types[otyp as usize].property;
             self.hero.properties[p].extrinsic &= !wmask;
             assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
             let p = self.w_blocks(o, wmask);
@@ -2023,7 +2035,7 @@ impl Game {
                 self.hero.properties[p].blocked &= !wmask;
             }
         }
-        if self.worn.uarm.is_none() {
+        if self.worn.body_armor.is_none() {
             self.instance_flags.tux_penalty = false;
         }
         if (self.flags.weaponstatus && unworn & W_WEP != 0)
@@ -2039,7 +2051,7 @@ impl Game {
     /// is a curse.
     /// C: wield.c:welded()
     pub fn welded(&mut self, obj: ObjectId) -> bool {
-        if Some(obj) != self.worn.uwep {
+        if Some(obj) != self.worn.weapon {
             return false;
         }
         let welded = self.will_weld(obj);
@@ -2074,7 +2086,7 @@ impl Game {
         let mut nobjs = 0;
         for wmask in WORN_MASKS {
             if let Some(o) = *self.worn_slot(wmask)
-                && self.object_types.classes[self.objects.get(o).kind as usize].property == TELEPAT
+                && self.object_types.types[self.objects.get(o).kind as usize].property == TELEPAT
             {
                 nobjs += 1;
             }
@@ -2091,15 +2103,15 @@ impl Game {
 
     /// C: wield.c:setuwep()
     pub fn setuwep(&mut self, obj: Option<ObjectId>) {
-        if obj == self.worn.uwep {
+        if obj == self.worn.weapon {
             return;
         }
-        let olduwep = self.worn.uwep;
+        let olduwep = self.worn.weapon;
         self.setworn(obj, W_WEP);
         let is_ogre = |g: &Game, o: Option<ObjectId>| {
             o.is_some_and(|o| i16::from(g.objects.get(o).artifact) == ART_OGRESMASHER)
         };
-        if self.worn.uwep == obj && (is_ogre(self, self.worn.uwep) || is_ogre(self, olduwep)) {
+        if self.worn.weapon == obj && (is_ogre(self, self.worn.weapon) || is_ogre(self, olduwep)) {
             self.display_state.update_status = true;
         }
         assert!(
@@ -2110,7 +2122,7 @@ impl Game {
             Some(o) => {
                 let ob = self.objects.get(o);
                 if ob.class == WEAPON_CLASS {
-                    let skill = self.object_types.classes[ob.kind as usize].subtype;
+                    let skill = self.object_types.types[ob.kind as usize].subtype;
                     self.is_launcher(o)
                         || self.is_ammo(o)
                         || self.is_missile(o)
@@ -2147,7 +2159,7 @@ impl Game {
     // obj.h predicates
 
     fn obj_skill(&self, obj: ObjectId) -> i8 {
-        self.object_types.classes[self.objects.get(obj).kind as usize].subtype
+        self.object_types.types[self.objects.get(obj).kind as usize].subtype
     }
 
     /// C `is_weptool()`.
@@ -2179,7 +2191,7 @@ impl Game {
     pub(crate) fn bimanual(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-            && self.object_types.classes[o.kind as usize].big
+            && self.object_types.types[o.kind as usize].big
     }
 
     // weapon.c
@@ -2294,7 +2306,7 @@ impl Game {
                     }
                 }
             };
-            if self.object_types.classes[booktype as usize].oc2 <= known_up_to_level {
+            if self.object_types.types[booktype as usize].oc2 <= known_up_to_level {
                 self.discover_object(booktype, true, false, false);
             }
         }
@@ -2305,17 +2317,17 @@ impl Game {
     fn initialspell(&mut self, obj: ObjectId) {
         let otyp = self.objects.get(obj).kind;
         let i = (0..MAXSPELL)
-            .find(|&i| self.spellbook[i].sp_id == NO_SPELL || self.spellbook[i].sp_id == otyp);
+            .find(|&i| self.spellbook[i].id == NO_SPELL || self.spellbook[i].id == otyp);
         match i {
             None => panic!("Too many spells memorized!"),
-            Some(i) if self.spellbook[i].sp_id != NO_SPELL => {
+            Some(i) if self.spellbook[i].id != NO_SPELL => {
                 panic!("Spell {otyp} already known.")
             }
             Some(i) => {
                 self.spellbook[i] = Spell {
-                    sp_id: otyp,
-                    sp_lev: self.object_types.classes[otyp as usize].oc2.into(),
-                    sp_know: KEEN,
+                    id: otyp,
+                    level: self.object_types.types[otyp as usize].oc2.into(),
+                    retention: KEEN,
                 };
             }
         }
@@ -2325,7 +2337,7 @@ impl Game {
     /// C: spell.c:num_spells()
     pub fn num_spells(&self) -> usize {
         (0..MAXSPELL)
-            .find(|&i| self.spellbook[i].sp_id == NO_SPELL)
+            .find(|&i| self.spellbook[i].id == NO_SPELL)
             .unwrap_or(MAXSPELL)
     }
 
@@ -2336,19 +2348,27 @@ impl Game {
     pub fn find_ac(&mut self) {
         let mut uac = i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
         let w = self.worn;
-        for o in [w.uarm, w.uarmc, w.uarmh, w.uarmf, w.uarms, w.uarmg, w.uarmu]
-            .into_iter()
-            .flatten()
+        for o in [
+            w.body_armor,
+            w.cloak,
+            w.helmet,
+            w.boots,
+            w.shield,
+            w.gloves,
+            w.shirt,
+        ]
+        .into_iter()
+        .flatten()
         {
             uac -= self.arm_bonus(o);
         }
-        for ring in [w.uleft, w.uright].into_iter().flatten() {
+        for ring in [w.left_ring, w.right_ring].into_iter().flatten() {
             let r = self.objects.get(ring);
             if r.kind == RIN_PROTECTION {
                 uac -= i32::from(r.special);
             }
         }
-        if w.uamul
+        if w.amulet
             .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_GUARDING)
         {
             uac -= 2;

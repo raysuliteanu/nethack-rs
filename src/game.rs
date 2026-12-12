@@ -1010,7 +1010,11 @@ impl Game {
             level: 1,
         };
         let mut level = level;
-        level.generate_stairs(address, self.topology.dungeons[0].num_levels, &mut self.rng)?;
+        level.generate_stairs(
+            address,
+            self.topology.dungeons[0].level_count,
+            &mut self.rng,
+        )?;
         self.hero.level = address;
         self.hero.position = level.place_hero_upstairs(address, &mut self.rng)?;
         self.level = level;

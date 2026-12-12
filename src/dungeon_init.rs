@@ -231,7 +231,7 @@ impl DungeonTopology {
         let depth_start = dungeon.depth_start.ok_or_else(|| {
             DungeonError::InvalidTopology("missing Elemental Planes depth".to_owned())
         })?;
-        if i32::from(dungeon.num_levels) > 1 - depth_start {
+        if i32::from(dungeon.level_count) > 1 - depth_start {
             dungeon.depth_start = Some(depth_start - 1);
         }
         Ok(())
@@ -245,7 +245,7 @@ impl DungeonTopology {
                 output,
                 "D {} {} {} {} {} {}",
                 dungeon.index,
-                dungeon.num_levels,
+                dungeon.level_count,
                 dungeon.entry_level,
                 dungeon
                     .depth_start
@@ -371,7 +371,7 @@ impl DungeonTopology {
         random: i32,
         chain: Option<usize>,
     ) -> Result<(i32, i32), DungeonError> {
-        let maximum = i32::from(self.dungeons[dungeon as usize].num_levels);
+        let maximum = i32::from(self.dungeons[dungeon as usize].level_count);
         if let Some(chain) = chain {
             let level = self.placed_levels[chain]
                 .as_ref()
@@ -665,7 +665,7 @@ impl DungeonTopology {
     pub fn get_level(&self, uz: LevelAddress, levnum: i32) -> LevelAddress {
         let start = |d: i16| self.dungeons[d as usize].depth_start.unwrap_or(0);
         let mut dgn = uz.dungeon;
-        let dunlevs = i32::from(self.dungeon(uz).num_levels);
+        let dunlevs = i32::from(self.dungeon(uz).level_count);
         let level = if levnum <= 0 {
             i32::from(uz.level)
         } else if levnum > start(dgn) + dunlevs - 1 {
@@ -719,15 +719,15 @@ impl DungeonTopology {
     /// C: dungeon.c:maxledgerno()
     pub fn maxledgerno(&self) -> i32 {
         let last = self.dungeons.last().expect("init_dungeons() made dungeons");
-        i32::from((last.ledger_start + i32::from(last.num_levels)) as i16)
+        i32::from((last.ledger_start + i32::from(last.level_count)) as i16)
     }
 
     /// Whether the level's dungeon is entered from below.
     /// C: dungeon.c:builds_up()
     pub fn builds_up(&self, lev: LevelAddress) -> bool {
         let dungeon = self.dungeon(lev);
-        if dungeon.num_levels > 1 {
-            return dungeon.entry_level == dungeon.num_levels;
+        if dungeon.level_count > 1 {
+            return dungeon.entry_level == dungeon.level_count;
         }
         // C reports a missing branch with impossible() and says no.
         self.connections

@@ -160,12 +160,15 @@ const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
 /// without what highlighting needs.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct StatusField {
-    /// C `a`: the numeric value (or mask).
-    a: i64,
-    /// C `rawval`: before capping, for hit points, energy and gold.
-    rawval: i64,
-    /// C `val`: the text.
-    val: String,
+    /// The numeric value (or mask).
+    /// C: a
+    value: i64,
+    /// Before capping, for hit points, energy and gold.
+    /// C: rawval
+    raw_value: i64,
+    /// The text.
+    /// C: val
+    text: String,
 }
 
 /// The status line's state: C `gb.blstats[2][]`, `gn.now_or_before_idx`,
@@ -173,15 +176,21 @@ struct StatusField {
 /// statics.
 #[derive(Clone, Debug, Default)]
 pub struct StatusLines {
-    stats: [[StatusField; MAXBLSTATS]; 2],
-    now_or_before_idx: usize,
+    /// C: stats
+    fields: [[StatusField; MAXBLSTATS]; 2],
+    /// C: now_or_before_idx
+    current_index: usize,
     pub update_all: bool,
-    pub blinit: bool,
-    oldrndencode: i32,
-    oldgoldsym: u8,
-    /// C `gb.bot_disabled`: no status updates while a prompt or menu is
+    /// C: blinit
+    pub initialized: bool,
+    /// C: oldrndencode
+    old_random_encoding: i32,
+    /// C: oldgoldsym
+    old_gold_symbol: u8,
+    /// No status updates while a prompt or menu is
     /// up.
-    pub bot_disabled: bool,
+    /// C: gb.bot_disabled
+    pub disabled: bool,
 }
 
 /// The lowest experience level of rank `rank`.
@@ -282,14 +291,17 @@ impl Game {
     pub fn status_initialize(&mut self, reassessment: bool) {
         if !reassessment {
             assert!(
-                !self.status_lines.blinit,
+                !self.status_lines.initialized,
                 "2nd status_initialize with full init."
             );
-            self.status_lines.stats = Default::default();
+            self.status_lines.fields = Default::default();
             self.window.status_init();
-            self.status_lines.blinit = true;
+            self.status_lines.initialized = true;
         } else {
-            assert!(self.status_lines.blinit, "status 'reassess' before init");
+            assert!(
+                self.status_lines.initialized,
+                "status 'reassess' before init"
+            );
         }
         // C then enables each field (status_enablefield()), which the
         // shim window port does not report.
@@ -300,7 +312,7 @@ impl Game {
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
     pub fn bot(&mut self) {
-        if self.status_lines.bot_disabled {
+        if self.status_lines.disabled {
             return;
         }
         if self.hero.hit_points != -1 && self.instance_flags.status_updates && !self.making_level {
@@ -313,13 +325,13 @@ impl Game {
 
     /// C: botl.c:bot_via_windowport()
     fn bot_via_windowport(&mut self) {
-        assert!(self.status_lines.blinit, "bot before init.");
+        assert!(self.status_lines.initialized, "bot before init.");
         assert!(
             !self.upolyd(),
             "a polymorphed hero's status is not ported yet"
         );
-        let idx = 1 - self.status_lines.now_or_before_idx;
-        self.status_lines.now_or_before_idx = idx;
+        let idx = 1 - self.status_lines.current_index;
+        self.status_lines.current_index = idx;
 
         let mut stats: [StatusField; MAXBLSTATS] = Default::default();
         let mut name = self.player_name.clone();
@@ -333,9 +345,9 @@ impl Game {
             let i = 30 - (" the ".len() + titl.len()) as i32;
             nb.truncate(i.max(10) as usize); // C BOTL_NSIZ
         }
-        stats[BL_TITLE].val = format!("{:<30}", format!("{nb} the {titl}"));
-        stats[BL_STR].a = i64::from(self.acurr(A_STR));
-        stats[BL_STR].val = self.get_strength_str();
+        stats[BL_TITLE].text = format!("{:<30}", format!("{nb} the {titl}"));
+        stats[BL_STR].value = i64::from(self.acurr(A_STR));
+        stats[BL_STR].text = self.get_strength_str();
         for (fld, attr) in [
             (BL_DX, A_DEX),
             (BL_CO, A_CON),
@@ -343,50 +355,50 @@ impl Game {
             (BL_WI, A_WIS),
             (BL_CH, A_CHA),
         ] {
-            stats[fld].a = i64::from(self.acurr(attr));
+            stats[fld].value = i64::from(self.acurr(attr));
         }
-        stats[BL_ALIGN].val = match self.hero.alignment.kind {
+        stats[BL_ALIGN].text = match self.hero.alignment.kind {
             -1 => "Chaotic",
             0 => "Neutral",
             _ => "Lawful",
         }
         .to_owned();
         let hp = self.hero.hit_points.max(0);
-        stats[BL_HP].rawval = i64::from(hp);
-        stats[BL_HP].a = i64::from(hp.min(9999));
-        stats[BL_HPMAX].rawval = i64::from(self.hero.max_hit_points);
-        stats[BL_HPMAX].a = i64::from(self.hero.max_hit_points.min(9999));
-        stats[BL_LEVELDESC].val = self.describe_level();
+        stats[BL_HP].raw_value = i64::from(hp);
+        stats[BL_HP].value = i64::from(hp.min(9999));
+        stats[BL_HPMAX].raw_value = i64::from(self.hero.max_hit_points);
+        stats[BL_HPMAX].value = i64::from(self.hero.max_hit_points.min(9999));
+        stats[BL_LEVELDESC].text = self.describe_level();
         let money = self.money_cnt().max(0);
-        stats[BL_GOLD].rawval = money;
-        stats[BL_GOLD].a = money.min(999_999);
+        stats[BL_GOLD].raw_value = money;
+        stats[BL_GOLD].value = money.min(999_999);
         let goldsym = if self.instance_flags.in_dumplog || self.instance_flags.invis_goldsym {
             "$".to_owned()
         } else {
             self.encglyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
         };
-        stats[BL_GOLD].val = format!("{goldsym}:{}", stats[BL_GOLD].a);
-        stats[BL_ENE].rawval = i64::from(self.hero.energy);
-        stats[BL_ENE].a = i64::from(self.hero.energy.min(9999));
-        stats[BL_ENEMAX].rawval = i64::from(self.hero.max_energy);
-        stats[BL_ENEMAX].a = i64::from(self.hero.max_energy.min(9999));
-        stats[BL_AC].a = i64::from(self.hero.armor_class);
-        stats[BL_XP].a = i64::from(self.hero.experience_level);
-        stats[BL_EXP].a = self.hero.experience;
-        stats[BL_TIME].a = self.moves;
-        stats[BL_HUNGER].a = i64::from(self.hero.hunger_state);
-        stats[BL_HUNGER].val = if self.hero.hunger_state != NOT_HUNGRY {
+        stats[BL_GOLD].text = format!("{goldsym}:{}", stats[BL_GOLD].value);
+        stats[BL_ENE].raw_value = i64::from(self.hero.energy);
+        stats[BL_ENE].value = i64::from(self.hero.energy.min(9999));
+        stats[BL_ENEMAX].raw_value = i64::from(self.hero.max_energy);
+        stats[BL_ENEMAX].value = i64::from(self.hero.max_energy.min(9999));
+        stats[BL_AC].value = i64::from(self.hero.armor_class);
+        stats[BL_XP].value = i64::from(self.hero.experience_level);
+        stats[BL_EXP].value = self.hero.experience;
+        stats[BL_TIME].value = self.moves;
+        stats[BL_HUNGER].value = i64::from(self.hero.hunger_state);
+        stats[BL_HUNGER].text = if self.hero.hunger_state != NOT_HUNGRY {
             HU_STAT[self.hero.hunger_state as usize].to_owned()
         } else {
             String::new()
         };
         let cap = self.near_capacity();
-        stats[BL_CAP].a = i64::from(cap);
-        stats[BL_CAP].val = ENC_STAT[cap as usize].to_owned();
-        stats[BL_VERS].a = i64::from(self.flags.versinfo);
-        stats[BL_TERRAIN].a = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
-        stats[BL_CONDITION].a = self.condition_mask() as i64;
-        self.status_lines.stats[idx] = stats;
+        stats[BL_CAP].value = i64::from(cap);
+        stats[BL_CAP].text = ENC_STAT[cap as usize].to_owned();
+        stats[BL_VERS].value = i64::from(self.flags.versinfo);
+        stats[BL_TERRAIN].value = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
+        stats[BL_CONDITION].value = self.condition_mask() as i64;
+        self.status_lines.fields[idx] = stats;
         self.evaluate_and_notify_windowport(idx);
     }
 
@@ -464,7 +476,7 @@ impl Game {
 
     /// The symbol shown for gold (C `gs.showsyms[COIN_CLASS + SYM_OFF_O]`).
     fn gold_showsym(&self) -> u8 {
-        self.symbols.showsyms[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
+        self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
 
     /// Notes whether the gold symbol is a blank, in which case the status
@@ -506,13 +518,13 @@ impl Game {
     /// The encumbrance the status line shows.
     /// C: botl.c:stat_cap_indx()
     pub fn stat_cap_indx(&self) -> i32 {
-        self.status_lines.stats[self.status_lines.now_or_before_idx][BL_CAP].a as i32
+        self.status_lines.fields[self.status_lines.current_index][BL_CAP].value as i32
     }
 
     /// The hunger state the status line shows.
     /// C: botl.c:stat_hunger_indx()
     pub fn stat_hunger_indx(&self) -> i32 {
-        self.status_lines.stats[self.status_lines.now_or_before_idx][BL_HUNGER].a as i32
+        self.status_lines.fields[self.status_lines.current_index][BL_HUNGER].value as i32
     }
 
     /// Ends the status display: the shim's `status_finish` is C's
@@ -520,7 +532,7 @@ impl Game {
     /// forgotten.
     /// C: botl.c:status_finish()
     pub fn status_finish(&mut self) {
-        self.status_lines.stats = Default::default();
+        self.status_lines.fields = Default::default();
     }
 
     /// Updates only the turn counter on the status line, when only time
@@ -528,7 +540,7 @@ impl Game {
     /// disabled, which nothing ported does.
     /// C: botl.c:timebot()
     pub fn timebot(&mut self) {
-        if self.status_lines.bot_disabled {
+        if self.status_lines.disabled {
             return;
         }
         if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
@@ -540,8 +552,8 @@ impl Game {
     /// Reports the turn counter, then flushes the status window.
     /// C: botl.c:stat_update_time()
     fn stat_update_time(&mut self) {
-        let idx = self.status_lines.now_or_before_idx;
-        self.status_lines.stats[idx][BL_TIME].a = self.moves;
+        let idx = self.status_lines.current_index;
+        self.status_lines.fields[idx][BL_TIME].value = self.moves;
         self.eval_notify_windowport_field(BL_TIME, StatusValueKind::Long, idx);
         // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
         self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
@@ -592,20 +604,20 @@ impl Game {
         anytype: StatusValueKind,
         idx: usize,
     ) -> bool {
-        let curr = &self.status_lines.stats[idx][fld];
-        let prev = &self.status_lines.stats[1 - idx][fld];
+        let curr = &self.status_lines.fields[idx][fld];
+        let prev = &self.status_lines.fields[1 - idx][fld];
         let mut chg = if self.status_lines.update_all {
             0
         } else {
             let raw = matches!(fld, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
             let (a1, a2) = if raw {
-                (prev.rawval, curr.rawval)
+                (prev.raw_value, curr.raw_value)
             } else {
-                (prev.a, curr.a)
+                (prev.value, curr.value)
             };
             match anytype {
                 StatusValueKind::Int | StatusValueKind::Long => (a2 - a1).signum() as i32,
-                StatusValueKind::Str => match prev.val.cmp(&curr.val) {
+                StatusValueKind::Str => match prev.text.cmp(&curr.text) {
                     std::cmp::Ordering::Less => -1,
                     std::cmp::Ordering::Equal => 0,
                     std::cmp::Ordering::Greater => 1,
@@ -618,12 +630,12 @@ impl Game {
             "the hit point bar is not ported yet"
         );
         if fld == BL_GOLD
-            && (self.action_context.random_encoding != self.status_lines.oldrndencode
-                || self.status_lines.oldgoldsym != self.gold_showsym())
+            && (self.action_context.random_encoding != self.status_lines.old_random_encoding
+                || self.status_lines.old_gold_symbol != self.gold_showsym())
         {
             self.status_lines.update_all = true;
-            self.status_lines.oldrndencode = self.action_context.random_encoding;
-            self.status_lines.oldgoldsym = self.gold_showsym();
+            self.status_lines.old_random_encoding = self.action_context.random_encoding;
+            self.status_lines.old_gold_symbol = self.gold_showsym();
         }
         if self.status_lines.update_all {
             chg = 0;
@@ -631,15 +643,15 @@ impl Game {
         if self.status_lines.update_all || chg != 0 {
             // C: botl.c:anything_to_s() for the fields whose text
             // bot_via_windowport() left unset.
-            let curr = &self.status_lines.stats[idx][fld];
+            let curr = &self.status_lines.fields[idx][fld];
             let value = match anytype {
-                StatusValueKind::Mask32 => format!("{:x}", curr.a),
+                StatusValueKind::Mask32 => format!("{:x}", curr.value),
                 StatusValueKind::Int | StatusValueKind::Long
                     if !matches!(fld, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
                 {
-                    curr.a.to_string()
+                    curr.value.to_string()
                 }
-                _ => curr.val.clone(),
+                _ => curr.text.clone(),
             };
             self.window
                 .status_update(fld as i32, Some(&value), chg, 0, NO_COLOR);

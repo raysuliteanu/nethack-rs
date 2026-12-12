@@ -370,14 +370,14 @@ fn instance_flags(c: &cc::instance_flags) -> InstanceFlags {
 fn color_attr(c: &cc::color_and_attr) -> ColorAttr {
     ColorAttr {
         color: c.color,
-        attr: c.attr,
+        attribute: c.attr,
     }
 }
 
 fn window_colors(c: &cc::windowcolors_struct) -> WindowColors {
     WindowColors {
-        fg: owned_string(c.fg),
-        bg: owned_string(c.bg),
+        foreground: owned_string(c.fg),
+        background: owned_string(c.bg),
     }
 }
 

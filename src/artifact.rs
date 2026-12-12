@@ -25,10 +25,13 @@ pub struct ArtifactState {
     pub gift: bool,
     pub wish: bool,
     pub named: bool,
-    pub viadip: bool,
-    pub lvldef: bool,
+    /// C: viadip
+    pub via_dip: bool,
+    /// C: lvldef
+    pub level_defined: bool,
     pub bones: bool,
-    pub rndm: bool,
+    /// C: rndm
+    pub random: bool,
 }
 
 /// The artifact state of a game: C `artilist[]` (which `hack_artifacts()`
@@ -38,9 +41,11 @@ pub struct Artifacts {
     /// C `artilist[]`, entry 0 and the terminator included.
     pub list: Vec<Artifact>,
     /// C `artiexist[]`, indexed by artifact number (entry 0 unused).
-    pub exist: Vec<ArtifactState>,
-    /// C `artidisco[]`: the artifacts discovered, in discovery order.
-    pub disco: Vec<i16>,
+    /// C: exist
+    pub states: Vec<ArtifactState>,
+    /// The artifacts discovered, in discovery order.
+    /// C: artidisco[]
+    pub discovered: Vec<i16>,
 }
 
 impl Default for Artifacts {
@@ -48,8 +53,8 @@ impl Default for Artifacts {
     fn default() -> Self {
         Self {
             list: ARTIFACTS.to_vec(),
-            exist: vec![ArtifactState::default(); NROFARTIFACTS as usize + 1],
-            disco: vec![0; NROFARTIFACTS as usize],
+            states: vec![ArtifactState::default(); NROFARTIFACTS as usize + 1],
+            discovered: vec![0; NROFARTIFACTS as usize],
         }
     }
 }
@@ -81,15 +86,15 @@ impl Game {
     /// Forgets every artifact, then adjusts them for the hero's role.
     /// C: artifact.c:init_artifacts()
     pub fn init_artifacts(&mut self) {
-        self.artifacts.exist.fill(ArtifactState::default());
-        self.artifacts.disco.fill(0);
+        self.artifacts.states.fill(ArtifactState::default());
+        self.artifacts.discovered.fill(0);
         self.hack_artifacts();
     }
 
     /// How many artifacts exist.
     /// C: artifact.c:nartifact_exist()
     pub fn nartifact_exist(&self) -> i32 {
-        self.artifacts.exist[1..]
+        self.artifacts.states[1..]
             .iter()
             .filter(|info| info.exists)
             .count() as i32
@@ -108,7 +113,7 @@ impl Game {
             .skip(1)
             .take_while(|(_, a)| a.object_type != 0)
             .find(|(_, a)| a.object_type == otyp && a.name == Some(name))
-            .is_some_and(|(m, _)| self.artifacts.exist[m].exists)
+            .is_some_and(|(m, _)| self.artifacts.states[m].exists)
     }
 
     /// Records that object `obj` named `name` became (`made`) or stopped
@@ -153,7 +158,7 @@ impl Game {
             }
             self.artifact_origin(obj, flgs);
         } else {
-            self.artifacts.exist[m] = ArtifactState::default();
+            self.artifacts.states[m] = ArtifactState::default();
         }
     }
 
@@ -168,16 +173,16 @@ impl Game {
             return;
         }
         let has = |flag: u32| aflags & flag != 0;
-        self.artifacts.exist[a as usize] = ArtifactState {
+        self.artifacts.states[a as usize] = ArtifactState {
             exists: true,
             found: has(ONAME_KNOW_ARTI),
             wish: has(ONAME_WISH),
             gift: has(ONAME_GIFT),
-            viadip: has(ONAME_VIA_DIP),
+            via_dip: has(ONAME_VIA_DIP),
             named: has(ONAME_VIA_NAMING),
-            lvldef: has(ONAME_LEVEL_DEF),
+            level_defined: has(ONAME_LEVEL_DEF),
             bones: has(ONAME_BONES),
-            rndm: has(ONAME_RANDOM),
+            random: has(ONAME_RANDOM),
         };
     }
 
@@ -197,7 +202,7 @@ impl Game {
     ) -> ObjectId {
         assert_eq!(alignment, A_NONE, "divine gifts are not ported yet");
         let otyp = self.objects.get(obj).kind;
-        let unique = self.object_types.classes[otyp as usize].unique;
+        let unique = self.object_types.types[otyp as usize].unique;
         let role = self.role.species;
         let eligible: Vec<usize> = self
             .artifacts
@@ -207,7 +212,7 @@ impl Game {
             .skip(1)
             .take_while(|(_, a)| a.object_type != 0)
             .filter(|&(m, a)| {
-                !self.artifacts.exist[m].exists
+                !self.artifacts.states[m].exists
                     && a.special_effects & SPFX_NOGEN == 0
                     && !unique
                     && !(a.gift_value > max_giftvalue && a.role != role)
@@ -266,7 +271,7 @@ impl Game {
         }
         if self.objects.get(obj).artifact != 0 {
             assert!(
-                Some(obj) != self.worn.uswapwep && Some(obj) != self.worn.uwep,
+                Some(obj) != self.worn.swap_weapon && Some(obj) != self.worn.weapon,
                 "naming a wielded weapon into an artifact is Phase 9.3"
             );
             // C: alter_cost(), for a shop's goods (Phase 8.6).
@@ -325,10 +330,10 @@ impl Game {
     pub fn found_artifact(&mut self, a: i32) {
         if a < 1 || a > i32::from(NROFARTIFACTS) {
             panic!("found_artifact: invalid artifact index! ({a})");
-        } else if !self.artifacts.exist[a as usize].exists {
+        } else if !self.artifacts.states[a as usize].exists {
             panic!("found_artifact: artifact doesn't exist yet? ({a})");
         } else {
-            self.artifacts.exist[a as usize].found = true;
+            self.artifacts.states[a as usize].found = true;
         }
     }
 
@@ -338,7 +343,7 @@ impl Game {
     /// C: artifact.c:find_artifact()
     pub fn find_artifact(&mut self, obj: ObjectId) {
         let a = i32::from(self.objects.get(obj).artifact);
-        if a != 0 && !self.artifacts.exist[a as usize].found {
+        if a != 0 && !self.artifacts.states[a as usize].found {
             self.found_artifact(a);
         }
     }
@@ -354,18 +359,18 @@ impl Game {
         let name = skip_the(name);
         let o = self.objects.get(obj);
         let otyp = o.kind as usize;
-        let ocls = self.object_types.classes[otyp].class;
+        let ocls = self.object_types.types[otyp].class;
         let mut sametype = vec![false; NUM_OBJECTS as usize];
         sametype[otyp] = true;
-        if !self.object_types.classes[otyp].name_known
+        if !self.object_types.types[otyp].name_known
             && let Some(odesc) = self.object_types.description(otyp)
         {
             let (lo, hi) = self.object_types.obj_shuffle_range(otyp);
             for i in self.object_types.bases[ocls as usize] as usize..NUM_OBJECTS as usize {
-                if self.object_types.classes[i].class != ocls {
+                if self.object_types.types[i].class != ocls {
                     break;
                 }
-                if !self.object_types.classes[i].name_known
+                if !self.object_types.types[i].name_known
                     && let Some(other) = self.object_types.description(i)
                     && (odesc == other || (lo..=hi).contains(&i))
                 {
@@ -411,7 +416,7 @@ impl Game {
     pub fn discover_artifact(&mut self, m: i16) {
         match self
             .artifacts
-            .disco
+            .discovered
             .iter_mut()
             .find(|d| **d == 0 || **d == m)
         {
@@ -423,7 +428,7 @@ impl Game {
     /// Whether artifact `m` is not yet among the discoveries.
     /// C: artifact.c:undiscovered_artifact()
     pub fn undiscovered_artifact(&self, m: i16) -> bool {
-        for &d in &self.artifacts.disco {
+        for &d in &self.artifacts.discovered {
             if d == m {
                 return false;
             } else if d == 0 {

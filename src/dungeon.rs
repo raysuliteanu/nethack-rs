@@ -313,7 +313,8 @@ pub struct Dungeon {
     pub index: i16,
     pub definition: DungeonDefinition,
     pub entry_level: i16,
-    pub num_levels: i16,
+    /// C: num_levels
+    pub level_count: i16,
     pub deepest_reached: i16,
     pub ledger_start: i32,
     pub depth_start: Option<i32>,
@@ -352,7 +353,7 @@ impl Dungeon {
             Self {
                 index,
                 entry_level,
-                num_levels: count.min(MAX_LEVEL),
+                level_count: count.min(MAX_LEVEL),
                 deepest_reached: if index == 0 { 1 } else { 0 },
                 ledger_start,
                 depth_start,
@@ -466,7 +467,7 @@ mod tests {
         assert_eq!(topology.dungeons.len(), expected.len());
         for (dungeon, (name, count, ledger, entry)) in topology.dungeons.iter().zip(expected) {
             assert_eq!(dungeon.definition.name, name);
-            assert_eq!(dungeon.num_levels, count);
+            assert_eq!(dungeon.level_count, count);
             assert_eq!(dungeon.ledger_start, ledger);
             assert_eq!(dungeon.entry_level, entry);
         }

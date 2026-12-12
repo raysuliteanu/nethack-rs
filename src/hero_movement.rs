@@ -646,7 +646,7 @@ impl Game {
             } else if self.flags.autodig
                 && self.action_context.run_mode == 0
                 && !self.action_context.no_pickup
-                && self.worn.uwep.is_some_and(|w| {
+                && self.worn.weapon.is_some_and(|w| {
                     let otyp = self.objects.get(w).kind;
                     otyp == crate::tables::ids::PICK_AXE
                         || otyp == crate::tables::ids::DWARVISH_MATTOCK
@@ -806,7 +806,7 @@ impl Game {
             let at = crate::level::Coord { x, y };
             if let Some(t) = self.t_at(at) {
                 let trap = &self.level.traps[t];
-                if trap.seen && i32::from(trap.ttyp) != crate::tables::ids::VIBRATING_SQUARE {
+                if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {
                     return mode == TEST_TRAP;
                 }
             }
@@ -886,7 +886,7 @@ impl Game {
                     && !self
                         .carrying(crate::tables::ids::WAN_DIGGING)
                         .is_some_and(|o| {
-                            !self.object_types.classes[self.objects.get(o).kind as usize].name_known
+                            !self.object_types.types[self.objects.get(o).kind as usize].name_known
                         })
                 {
                     return false;
@@ -901,10 +901,9 @@ impl Game {
     fn known_wwalking(&self) -> bool {
         // C: uarmf && uarmf->otyp == WATER_WALKING_BOOTS && objects known
         // && !u.usteed
-        let boots = self.worn.uarmf.map(|o| self.objects.get(o).kind);
+        let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
         boots == Some(crate::tables::ids::WATER_WALKING_BOOTS)
-            && self.object_types.classes[crate::tables::ids::WATER_WALKING_BOOTS as usize]
-                .name_known
+            && self.object_types.types[crate::tables::ids::WATER_WALKING_BOOTS as usize].name_known
             && self.hero.steed.is_none()
     }
 
@@ -915,11 +914,11 @@ impl Game {
             && (fire.intrinsic != 0 || fire.extrinsic != 0)
             && self
                 .worn
-                .uarmf
+                .boots
                 .is_some_and(|o| self.objects.get(o).erodeproof)
             && self
                 .objects
-                .get(self.worn.uarmf.expect("checked"))
+                .get(self.worn.boots.expect("checked"))
                 .erodeproof_known
     }
 }
@@ -1116,12 +1115,12 @@ impl Game {
         if self.action_context.force_fight {
             // C: domove_fight_ironbars() and domove_fight_web()
             assert!(
-                !(tmpr == Terrain::IronBars && self.worn.uwep.is_some()),
+                !(tmpr == Terrain::IronBars && self.worn.weapon.is_some()),
                 "fighting iron bars is Phase 9.2"
             );
             let web = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
                 let trap = &self.level.traps[t];
-                trap.seen && i32::from(trap.ttyp) == crate::tables::ids::WEB
+                trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
             });
             assert!(!web, "cutting webs is Phase 9.1");
         }
@@ -1156,10 +1155,7 @@ impl Game {
             return;
         }
         // C: Punished
-        assert!(
-            self.worn.uball.is_none(),
-            "the ball and chain are Phase 9.2"
-        );
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         if !self.in_out_region(x, y) {
             return;
         }
@@ -1307,9 +1303,9 @@ impl Game {
             return false;
         };
         let trap = &self.level.traps[t];
-        if trap.seen && i32::from(trap.ttyp) != crate::tables::ids::VIBRATING_SQUARE {
+        if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {
             if msg && self.flags.mention_walls {
-                let name = self.trapname(trap.ttyp, false);
+                let name = self.trapname(trap.kind, false);
                 self.set_msg_xy(x, y);
                 self.you(&format!(
                     "stop in front of {}.",
@@ -1410,20 +1406,22 @@ impl Game {
     /// C: region.c:in_out_region()
     pub(crate) fn in_out_region(&mut self, x: i16, y: i16) -> bool {
         for region in &self.level.regions {
-            if region.attach_2_u {
+            if region.attached_to_hero {
                 continue;
             }
             let inside = region.contains(x, y);
             let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
             assert!(
-                (inside && !hero_inside && region.can_enter_f == crate::region::NO_CALLBACK)
-                    || (!inside && hero_inside && region.can_leave_f == crate::region::NO_CALLBACK)
+                (inside && !hero_inside && region.can_enter_callback == crate::region::NO_CALLBACK)
+                    || (!inside
+                        && hero_inside
+                        && region.can_leave_callback == crate::region::NO_CALLBACK)
                     || inside == hero_inside,
                 "no region checks who enters or leaves"
             );
         }
         for region in &mut self.level.regions {
-            if region.attach_2_u {
+            if region.attached_to_hero {
                 continue;
             }
             let inside = region.contains(x, y);
@@ -1431,13 +1429,13 @@ impl Game {
             if hero_inside && !inside {
                 region.player_flags &= !crate::region::REG_HERO_INSIDE;
                 assert!(
-                    region.leave_f == crate::region::NO_CALLBACK,
+                    region.leave_callback == crate::region::NO_CALLBACK,
                     "no region acts on who leaves"
                 );
             }
         }
         for region in &mut self.level.regions {
-            if region.attach_2_u {
+            if region.attached_to_hero {
                 continue;
             }
             let inside = region.contains(x, y);
@@ -1445,7 +1443,7 @@ impl Game {
             if !hero_inside && inside {
                 region.player_flags |= crate::region::REG_HERO_INSIDE;
                 assert!(
-                    region.enter_f == crate::region::NO_CALLBACK,
+                    region.enter_callback == crate::region::NO_CALLBACK,
                     "no region acts on who enters"
                 );
             }
@@ -1461,7 +1459,7 @@ impl Game {
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.disrobing[0] = 0;
         // C: apply.c:reset_trapset()
-        self.loop_state.trap_setting.tobj = None;
+        self.loop_state.trap_setting.object = None;
         // C: lock.c:reset_pick() clears what picking locks (Phase 9.1)
         // sets.
     }
@@ -1503,7 +1501,7 @@ impl Game {
             || self.hero.trap_turns != 0
             || self
                 .t_at(at)
-                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)))
+                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             false
         } else if you.symbol == crate::tables::ids::S_EEL || you.hides_under() {
@@ -1558,7 +1556,7 @@ impl Game {
             !(trap.is_some() && lev.intrinsic & crate::attributes::TIMEOUT == 1),
             "levitation timing out over a trap is Phase 9.1"
         );
-        let pit = trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        let pit = trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if pick && !pit {
             self.pickup(1);
         }
@@ -1910,7 +1908,7 @@ impl Game {
                 // The boulder can move. Rumbling disturbs buried zombies.
                 self.disturb_buried_zombies(sx, sy);
                 if let Some(t) = ttmp {
-                    let ttyp = i32::from(self.level.traps[t].ttyp);
+                    let ttyp = i32::from(self.level.traps[t].kind);
                     use crate::tables::ids::*;
                     assert!(
                         !matches!(
@@ -2030,7 +2028,7 @@ impl Game {
     /// A falling hero touches the corpse they wield.
     /// C: trap.c:selftouch()
     pub fn selftouch(&self) {
-        let deadly = self.worn.uwep.is_some_and(|w| {
+        let deadly = self.worn.weapon.is_some_and(|w| {
             let o = self.objects.get(w);
             o.kind == crate::tables::ids::CORPSE
                 && self.monster_types[o.corpse_species as usize].touch_petrifies()
@@ -2045,7 +2043,7 @@ impl Game {
     /// C: trap.c:sokoban_guilt()
     fn sokoban_guilt(&mut self) {
         if self.topology.in_sokoban(self.hero.level) {
-            self.hero.conduct.sokocheat += 1;
+            self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
     }
@@ -2119,7 +2117,7 @@ impl Game {
                     && self.wwalking()
                     && self
                         .worn
-                        .uarmf
+                        .boots
                         .is_some_and(|o| self.objects.get(o).erodeproof))
                 || (self.upolyd() && you.likes_lava());
         }
@@ -2436,7 +2434,7 @@ impl Game {
             }
             assert!(
                 !(self.action_context.force_fight
-                    && self.worn.uwep.is_some_and(|w| {
+                    && self.worn.weapon.is_some_and(|w| {
                         let otyp = self.objects.get(w).kind;
                         otyp == crate::tables::ids::PICK_AXE
                             || otyp == crate::tables::ids::DWARVISH_MATTOCK

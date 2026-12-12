@@ -48,22 +48,22 @@ fn c_worn() -> HeroWorn {
     // SAFETY: the oracle owns the C globals.
     unsafe {
         HeroWorn {
-            uarm: id(g::uarm),
-            uarmc: id(g::uarmc),
-            uarmh: id(g::uarmh),
-            uarms: id(g::uarms),
-            uarmg: id(g::uarmg),
-            uarmf: id(g::uarmf),
-            uarmu: id(g::uarmu),
-            uamul: id(g::uamul),
-            uleft: id(g::uleft),
-            uright: id(g::uright),
-            ublindf: id(g::ublindf),
-            uwep: id(g::uwep),
-            uswapwep: id(g::uswapwep),
-            uquiver: id(g::uquiver),
-            uball: id(g::uball),
-            uchain: id(g::uchain),
+            body_armor: id(g::uarm),
+            cloak: id(g::uarmc),
+            helmet: id(g::uarmh),
+            shield: id(g::uarms),
+            gloves: id(g::uarmg),
+            boots: id(g::uarmf),
+            shirt: id(g::uarmu),
+            amulet: id(g::uamul),
+            left_ring: id(g::uleft),
+            right_ring: id(g::uright),
+            blindfold: id(g::ublindf),
+            weapon: id(g::uwep),
+            swap_weapon: id(g::uswapwep),
+            quiver: id(g::uquiver),
+            ball: id(g::uball),
+            chain: id(g::uchain),
         }
     }
 }
@@ -83,13 +83,13 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
         let rust: Vec<_> = game
             .spellbook
             .iter()
-            .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
+            .map(|s| (s.id, s.level, s.retention))
             .collect();
         assert_eq!(spells, rust, "{context}: spells");
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types.disco[..],
+            game.object_types.discoveries[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);
@@ -97,7 +97,7 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             assert_eq!(
                 (o.oc_name_known() != 0, o.oc_encountered() != 0),
                 (
-                    game.object_types.classes[i].name_known,
+                    game.object_types.types[i].name_known,
                     game.object_types.encountered[i]
                 ),
                 "{context}: object type {i} known, encountered"
@@ -130,7 +130,7 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
-            align: String::new(),
+            alignment: String::new(),
             ..StartupOptions::default()
         };
         oracle.newgame(&options);

@@ -107,7 +107,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types.disco[..],
+            game.object_types.discoveries[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);
@@ -123,7 +123,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
     assert_eq!(c_timers, game.timers, "{context}: timers");
     assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
     assert_eq!(c_lights(), game.lights, "{context}: light sources");
-    assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
+    assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
     // SAFETY: as above.
     unsafe {
         let svc = &(*(&raw const g::svc)).context;
@@ -142,7 +142,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         }
         let q = &(*(&raw const g::svq)).quest_status;
         assert_eq!(
-            q.leader_m_id, game.quest_status.leader_m_id,
+            q.leader_m_id, game.quest_status.leader_id,
             "{context}: leader"
         );
     }
@@ -238,7 +238,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
             role: (*role).to_owned(),
             race: String::new(),
             gender: String::new(),
-            align: String::new(),
+            alignment: String::new(),
             ..StartupOptions::default()
         };
         let mut game = start(&mut oracle, &options, 300 + i as u64);
@@ -295,7 +295,7 @@ fn makemon_matches_c_for_candles() {
             lit_candles += usize::from(
                 game.timers
                     .iter()
-                    .any(|t| t.func_index == nethack_rs::timer::BURN_OBJECT),
+                    .any(|t| t.function_index == nethack_rs::timer::BURN_OBJECT),
             );
             // SAFETY: as above.
             let (_, c_draws) = oracle

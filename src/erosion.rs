@@ -222,7 +222,7 @@ impl Game {
         let worn = W_ARMOR | W_ACCESSORY | W_WEP | W_ART;
         let dwarvish_cloak = || {
             self.worn
-                .uarmc
+                .cloak
                 .is_some_and(|c| self.objects.get(c).kind == DWARVISH_CLOAK)
         };
         let prob = if self.hero.properties[prop].extrinsic & worn != 0 {

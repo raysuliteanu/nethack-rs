@@ -209,7 +209,7 @@ pub fn charge_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(obj);
-    let ocl = &game.object_types.classes[o.kind as usize];
+    let ocl = &game.object_types.types[o.kind as usize];
     let known = o.description_known && ocl.name_known;
     if o.class == WAND_CLASS || (o.class == RING_CLASS && ocl.charged && known) {
         ObjectSuitability::Suggest
@@ -243,7 +243,7 @@ impl Game {
     /// Learns what scrolls of type `otyp` are: whether that is news.
     /// C: read.c:learnscrolltyp()
     fn learnscrolltyp(&mut self, otyp: i16) -> bool {
-        if self.object_types.classes[otyp as usize].name_known {
+        if self.object_types.types[otyp as usize].name_known {
             return false;
         }
         self.makeknown(otyp);
@@ -398,7 +398,7 @@ impl Game {
             }
         }
         if !self.seffects(scroll) {
-            if !self.object_types.classes[otyp as usize].name_known {
+            if !self.object_types.types[otyp as usize].name_known {
                 if self.loop_state.effect_known {
                     self.learnscroll(scroll);
                 } else {
@@ -439,8 +439,8 @@ impl Game {
                     self.you_cant(FIND_ANY_BRAILLE);
                     return ECMD_OK;
                 }
-                if self.worn.uarmu == Some(obj)
-                    && let Some(suit) = self.worn.uarm
+                if self.worn.shirt == Some(obj)
+                    && let Some(suit) = self.worn.body_armor
                 {
                     let suit = self.armor_simple_name(suit);
                     self.your(&format!("shirt is obscured by your {suit}."));
@@ -611,7 +611,7 @@ impl Game {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(obj);
         let (otyp, oclass) = (o.kind, o.class);
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         if oclass == WAND_CLASS {
             let lim = if otyp == WAN_WISHING {
                 1
@@ -668,7 +668,7 @@ impl Game {
             } else {
                 1
             };
-            let is_on = self.worn.uleft == Some(obj) || self.worn.uright == Some(obj);
+            let is_on = self.worn.left_ring == Some(obj) || self.worn.right_ring == Some(obj);
             let spe = i32::from(self.objects.get(obj).special);
             if spe > self.rng.rn2(7) || spe <= -5 {
                 let name = self.yobjnam2(obj, Some("pulsate"));
@@ -890,7 +890,7 @@ impl Game {
     /// `all_spells` is false.
     /// C: read.c:forget()
     fn forget(&mut self, all_spells: bool) {
-        assert!(self.worn.uball.is_none(), "a ball and chain is Phase 9.1");
+        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
         if all_spells {
             self.losespells();
         }
@@ -941,8 +941,8 @@ impl Game {
     /// C: do_wear.c:some_armor()
     pub fn some_armor(&mut self) -> Option<ObjectId> {
         let w = self.worn;
-        let mut found = w.uarmc.or(w.uarm).or(w.uarmu);
-        for slot in [w.uarmh, w.uarmg, w.uarmf, w.uarms] {
+        let mut found = w.cloak.or(w.body_armor).or(w.shirt);
+        for slot in [w.helmet, w.gloves, w.boots, w.shield] {
             if slot.is_some() && (found.is_none() || self.rng.rn2(4) == 0) {
                 found = slot;
             }
@@ -960,9 +960,17 @@ impl Game {
         // What resists protects what is under it.
         let mut resisted = false;
         let mut doomed = None;
-        for (i, slot) in [w.uarmc, w.uarm, w.uarmu, w.uarmh, w.uarmg, w.uarmf, w.uarms]
-            .into_iter()
-            .enumerate()
+        for (i, slot) in [
+            w.cloak,
+            w.body_armor,
+            w.shirt,
+            w.helmet,
+            w.gloves,
+            w.boots,
+            w.shield,
+        ]
+        .into_iter()
+        .enumerate()
         {
             let Some(o) = slot.filter(|_| armor.is_none() || armor == slot) else {
                 continue;
@@ -1011,10 +1019,18 @@ impl Game {
     fn destroy_arm(&mut self) -> bool {
         let hits = self.rng.rn2(4) + 1;
         let w = self.worn;
-        let armors: Vec<ObjectId> = [w.uarm, w.uarmc, w.uarmh, w.uarms, w.uarmg, w.uarmf, w.uarmu]
-            .into_iter()
-            .flatten()
-            .collect();
+        let armors: Vec<ObjectId> = [
+            w.body_armor,
+            w.cloak,
+            w.helmet,
+            w.shield,
+            w.gloves,
+            w.boots,
+            w.shirt,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         if armors.is_empty() {
             return false;
         }
@@ -1058,7 +1074,7 @@ impl Game {
     pub fn seffects(&mut self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         let (otyp, cursed, blessed) = (o.kind, o.cursed, o.blessed);
-        if self.object_types.classes[otyp as usize].magic {
+        if self.object_types.types[otyp as usize].magic {
             self.exercise(A_WIS, true);
         }
         let confused = self.confusion();
@@ -1157,7 +1173,7 @@ impl Game {
             }
             SCR_STINKING_CLOUD => {
                 // C: seffect_stinking_cloud()
-                let known = self.object_types.classes[otyp as usize].name_known;
+                let known = self.object_types.types[otyp as usize].name_known;
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
                 }
@@ -1191,7 +1207,7 @@ impl Game {
         self.objects.get_mut(obj).erodeproof = false;
         if self.blind() {
             self.objects.get_mut(obj).erodeproof_known = false;
-            if self.worn.uwep == Some(obj) {
+            if self.worn.weapon == Some(obj) {
                 self.your("weapon feels warm for a moment.");
             } else {
                 let name = self.yobjnam2(obj, Some("feel"));
@@ -1240,7 +1256,7 @@ impl Game {
             return true;
         };
         let otyp = self.objects.get(obj).kind;
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         if self.confusion() {
             let layer = if ocl.subtype == ARM_SHIELD {
                 "layer"
@@ -1390,9 +1406,17 @@ impl Game {
             return false;
         }
         let w = self.worn;
-        let worn = [w.uarm, w.uarmc, w.uarmh, w.uarms, w.uarmg, w.uarmf, w.uarmu];
+        let worn = [
+            w.body_armor,
+            w.cloak,
+            w.helmet,
+            w.shield,
+            w.gloves,
+            w.boots,
+            w.shirt,
+        ];
         if armor.is_some() && sblessed && worn.iter().flatten().count() > 1 {
-            if !self.object_types.classes[sotyp as usize].name_known {
+            if !self.object_types.types[sotyp as usize].name_known {
                 let name = an(&self.actualoname(sobj));
                 self.pline(&format!("This is {name}!"));
             }
@@ -1524,14 +1548,14 @@ impl Game {
                 }
                 let mut worn = owornmask & !(W_BALL | W_ART | W_ARTI) != 0;
                 if worn && !sblessed {
-                    if self.worn.uswapwep == Some(obj) {
+                    if self.worn.swap_weapon == Some(obj) {
                         worn = self.hero.two_weapon;
-                    } else if self.worn.uquiver == Some(obj) {
+                    } else if self.worn.quiver == Some(obj) {
                         worn = match oclass {
-                            WEAPON_CLASS => self.object_types.classes[uotyp as usize].merge,
+                            WEAPON_CLASS => self.object_types.types[uotyp as usize].merge,
                             GEM_CLASS => self
                                 .worn
-                                .uwep
+                                .weapon
                                 .is_some_and(|w| self.weapon_type(Some(w)) == P_SLING),
                             _ => false,
                         };
@@ -1554,7 +1578,7 @@ impl Game {
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         }
         assert!(
-            self.worn.uball.is_none() && self.hero.trap_turns == 0,
+            self.worn.ball.is_none() && self.hero.trap_turns == 0,
             "a ball and chain is Phase 9.1"
         );
         self.update_inventory();
@@ -1564,7 +1588,7 @@ impl Game {
     fn seffect_enchant_weapon(&mut self, sobj: ObjectId) -> bool {
         let o = self.objects.get(sobj);
         let (sblessed, scursed) = (o.blessed, o.cursed);
-        let uwep = self.worn.uwep;
+        let uwep = self.worn.weapon;
         if self.confusion()
             && let Some(obj) = uwep
             && self.erosion_matters(obj)
@@ -1582,7 +1606,7 @@ impl Game {
             Some(_) => 1,
         };
         let gone = !self.chwepon(Some(sobj), s);
-        if let Some(w) = self.worn.uwep {
+        if let Some(w) = self.worn.weapon {
             self.cap_spe(w);
         }
         gone
@@ -1595,10 +1619,10 @@ impl Game {
         let color = self.hcolor(Some(if amount < 0 { "black" } else { "blue" }));
         let weapon = self
             .worn
-            .uwep
+            .weapon
             .filter(|&w| self.objects.get(w).class == WEAPON_CLASS || self.is_weptool(w));
         let Some(obj) = weapon else {
-            let msg = match self.worn.uwep {
+            let msg = match self.worn.weapon {
                 Some(w) if amount >= 0 && self.will_weld(w) => {
                     let msg = if self.blind() {
                         let hand = self.body_part(HAND);
@@ -1763,7 +1787,7 @@ impl Game {
         });
         let uz = self.hero.level;
         assert!(!self.hero.swallowed, "lighting an engulfer is Phase 8.3");
-        assert!(self.worn.uball.is_none(), "a ball and chain is Phase 9.1");
+        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
         let no_op = self.underwater() || self.topology.is_named(uz, "water");
         let blind = self.blind();
         if !on {
@@ -1847,7 +1871,7 @@ impl Game {
             self.display_state.update_status = true;
             return false;
         }
-        if !self.object_types.classes[otyp as usize].name_known {
+        if !self.object_types.types[otyp as usize].name_known {
             self.pline("This is a charging scroll.");
             self.learnscroll(sobj);
         }
@@ -1860,7 +1884,7 @@ impl Game {
 
     /// C: read.c:seffect_fire()
     fn seffect_fire(&mut self, sobj: ObjectId) -> bool {
-        let known = self.object_types.classes[SCR_FIRE as usize].name_known;
+        let known = self.object_types.types[SCR_FIRE as usize].name_known;
         let cval = self.bcsign(sobj);
         let _dam = (2 * (self.rng.rn1(3, 3) + 2 * cval) + 1) / 3;
         self.useup(sobj);
@@ -1912,7 +1936,7 @@ impl Game {
         self.loop_state.effect_known = true;
         // C: sokoban_guilt()
         if self.topology.in_sokoban(uz) {
-            self.hero.conduct.sokocheat += 1;
+            self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
         let mut dropped = false;
@@ -1979,7 +2003,7 @@ impl Game {
         let quan = self.objects.get(obj).quantity as i32;
         let die = if confused { 3 } else { 20 };
         let mut dmg = self.rng.rnd(die) * quan;
-        if let Some(helm) = self.worn.uarmh.filter(|_| helmet_protects) {
+        if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects) {
             if self.hard_helmet(Some(helm)) {
                 self.pline("Fortunately, you are wearing a hard helmet.");
                 dmg = dmg.min(2);
@@ -2002,7 +2026,7 @@ impl Game {
         let o = self.objects.get(sobj);
         let (sblessed, scursed) = (o.blessed, o.cursed);
         let is_scroll = o.class == SCROLL_CLASS;
-        let known = !is_scroll || self.object_types.classes[o.kind as usize].name_known;
+        let known = !is_scroll || self.object_types.types[o.kind as usize].name_known;
         let confused = self.confusion();
         if is_scroll {
             self.useup(sobj);

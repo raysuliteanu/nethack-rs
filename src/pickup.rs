@@ -45,11 +45,13 @@ pub struct CategoryFlags {
     /// `CHOOSE_ALL`.
     pub choose_all: bool,
     /// `BUCX_TYPES`: by blessed, cursed, uncursed and unknown.
-    pub bucx: bool,
+    /// C: bucx
+    pub buc_types: bool,
     /// `WORN_TYPES`: only what is worn or wielded.
     pub worn: bool,
     /// `JUSTPICKED`.
-    pub justpicked: bool,
+    /// C: justpicked
+    pub just_picked: bool,
     pub include_venom: bool,
 }
 
@@ -173,7 +175,7 @@ impl Game {
             return false;
         }
         let trap = self.t_at(Coord { x: ux, y: uy });
-        let ttyp = trap.map(|t| i32::from(self.level.traps[t].ttyp));
+        let ttyp = trap.map(|t| i32::from(self.level.traps[t].kind));
         if !self.can_reach_floor(ttyp.is_some_and(crate::trap::is_pit)) {
             assert!(
                 !ttyp.is_some_and(crate::trap::is_pit),
@@ -269,7 +271,7 @@ impl Game {
             return 0;
         }
         let t = self.t_at(Coord { x: ux, y: uy });
-        let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].ttyp)));
+        let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             self.describe_decor();
             assert!(!pit, "teetering at a pit is Phase 9.1");
@@ -321,7 +323,7 @@ impl Game {
                     .obj_list(head, true)
                     .into_iter()
                     .filter(|&o| {
-                        Some(o) != self.worn.uchain && self.objects.get(o).quantity >= count
+                        Some(o) != self.worn.chain && self.objects.get(o).quantity >= count
                     })
                     .collect();
                 let prompt = format!("Pick {count} of what?");
@@ -334,7 +336,7 @@ impl Game {
                 let all: Vec<ObjectId> = self
                     .obj_list(head, true)
                     .into_iter()
-                    .filter(|&o| Some(o) != self.worn.uchain)
+                    .filter(|&o| Some(o) != self.worn.chain)
                     .collect();
                 self.feel_no_cockatrice(ux, uy);
                 self.query_objlist("Pick up what?", &all, flags, PICK_ANY)
@@ -381,7 +383,7 @@ impl Game {
                 true,
             )
             .into_iter()
-            .filter(|&o| Some(o) != self.worn.uchain)
+            .filter(|&o| Some(o) != self.worn.chain)
             .count() as i32;
         if ct != 0 {
             if self.action_context.run_mode != 0 {
@@ -564,7 +566,7 @@ impl Game {
         );
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut bucx = Vec::new();
-        if flags.bucx {
+        if flags.buc_types {
             if self.role.species == PM_CLERIC {
                 for &o in &list {
                     let o = self.objects.get_mut(o);
@@ -580,7 +582,7 @@ impl Game {
                 }
             }
         }
-        let just: Vec<ObjectId> = if flags.justpicked {
+        let just: Vec<ObjectId> = if flags.just_picked {
             list.iter()
                 .copied()
                 .filter(|&o| self.objects.get(o).previously_picked_up)
@@ -794,7 +796,7 @@ impl Game {
         if !self.blind() {
             self.observe_object(obj);
         }
-        if Some(obj) == self.worn.uchain {
+        if Some(obj) == self.worn.chain {
             return 0;
         }
         let o = self.objects.get(obj);
@@ -1147,7 +1149,7 @@ impl Game {
         let stone = self.hero.properties[STONE_RES];
         assert!(
             o.kind != CORPSE
-                || self.worn.uarmg.is_some()
+                || self.worn.gloves.is_some()
                 || !self.monster_types[o.corpse_species as usize].touch_petrifies()
                 || stone.intrinsic != 0
                 || stone.extrinsic != 0,

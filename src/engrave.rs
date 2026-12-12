@@ -34,10 +34,14 @@ pub struct Engraving {
     pub time: i64,
     pub kind: i8,
     /// An "Elbereth" made with the level, which guards objects.
-    pub guardobjects: bool,
-    pub nowipeout: bool,
-    pub eread: bool,
-    pub erevealed: bool,
+    /// C: guardobjects
+    pub guards_objects: bool,
+    /// C: nowipeout
+    pub no_wipeout: bool,
+    /// C: eread
+    pub read: bool,
+    /// C: erevealed
+    pub revealed: bool,
     /// How many leading spaces of `actual` and `remembered` C has moved
     /// its pointers past, which a checkpoint puts back (UB-023).
     pub actual_skip: usize,
@@ -157,10 +161,10 @@ impl Game {
         }
         if check_pit && let Some(t) = self.t_at(self.hero.position) {
             let trap = &self.level.traps[t];
-            let is_pit = trap.ttyp == crate::tables::ids::PIT as u8
-                || trap.ttyp == crate::tables::ids::SPIKED_PIT as u8;
-            let is_hole = trap.ttyp == crate::tables::ids::HOLE as u8
-                || trap.ttyp == crate::tables::ids::TRAPDOOR as u8;
+            let is_pit = trap.kind == crate::tables::ids::PIT as u8
+                || trap.kind == crate::tables::ids::SPIKED_PIT as u8;
+            let is_hole = trap.kind == crate::tables::ids::HOLE as u8
+                || trap.kind == crate::tables::ids::TRAPDOOR as u8;
             // C: trap.c:uteetering_at_seen_pit(), uescaped_shaft()
             let teetering =
                 is_pit && trap.seen && !(self.hero.trap_turns != 0 && self.hero.trap_type == 2);
@@ -220,7 +224,7 @@ impl Game {
             // Made with the level, an old-style Elbereth that guards
             // objects; engraved by the hero, it exercises wisdom.
             if self.making_level {
-                ep.guardobjects = true;
+                ep.guards_objects = true;
             } else {
                 const A_WIS: usize = 2;
                 self.exercise(A_WIS, true);
@@ -242,7 +246,7 @@ impl Game {
         };
         let ep = &self.level.engravings[index];
         // Headstones and some specially marked engravings are indelible.
-        if ep.kind == HEADSTONE || ep.nowipeout {
+        if ep.kind == HEADSTONE || ep.no_wipeout {
             return;
         }
         if ep.kind != BURN || self.is_ice(x, y) || (magical && self.rng.rn2(2) == 0) {
@@ -418,8 +422,8 @@ impl Game {
         self.you(&format!("{verb}: \"{et}\"{endpunct}"));
         let engr = &mut self.level.engravings[ep];
         engr.remembered = engr.actual.clone();
-        engr.eread = true;
-        engr.erevealed = true;
+        engr.read = true;
+        engr.revealed = true;
         if self.action_context.run_mode > 0 {
             self.nomul(0);
         }
@@ -518,26 +522,38 @@ fn stylus_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 #[derive(Debug, Default)]
 struct EngravingAttempt {
     /// The engraving here is being destroyed.
-    dengr: bool,
+    /// C: dengr
+    destroying: bool,
     /// The hero will be blinded by the flash.
-    doblind: bool,
+    /// C: doblind
+    blinding: bool,
     /// The stylus identifies itself.
-    doknown: bool,
+    /// C: doknown
+    identifies_stylus: bool,
     /// The engraving here will be overwritten.
-    eow: bool,
+    /// C: eow
+    overwriting: bool,
     /// The hero can go on to write.
-    ptext: bool,
+    /// C: ptext
+    can_write: bool,
     /// The engraving here is being teleported away.
-    teleengr: bool,
-    zapwand: bool,
-    disprefresh: bool,
+    /// C: teleengr
+    teleporting: bool,
+    /// C: zapwand
+    zapping_wand: bool,
+    /// C: disprefresh
+    refresh_display: bool,
     kind: i8,
     /// What a wand changed the engraving to, and its pristine text.
-    buf: String,
-    ebuf: String,
-    post_engr_text: String,
+    /// C: buf
+    wand_text: String,
+    /// C: ebuf
+    pristine_text: String,
+    /// C: post_engr_text
+    post_engrave_text: String,
     frosted: bool,
-    ret: i32,
+    /// C: ret
+    result: i32,
 }
 
 // The `E` command.
@@ -607,7 +623,7 @@ impl Game {
             | WAN_WISHING
             | WAN_ENLIGHTENMENT => self.zapnodir(obj),
             WAN_STRIKING => {
-                de.post_engr_text =
+                de.post_engrave_text =
                     "The wand unsuccessfully fights your attempt to write!".to_owned();
             }
             WAN_SLOW_MONSTER | WAN_SPEED_MONSTER if !blind => {
@@ -616,7 +632,7 @@ impl Game {
                 } else {
                     "speed up"
                 };
-                de.post_engr_text = format!("The bugs on the {surface} {how}!");
+                de.post_engrave_text = format!("The bugs on the {surface} {how}!");
             }
             WAN_POLYMORPH => {
                 if let Some(kind) = kind {
@@ -628,23 +644,23 @@ impl Game {
                         // C: blengr()
                         let i = self.rng.rn2(BLIND_WRITING.len() as i32) as usize;
                         let text = crate::rumors::xcrypt(BLIND_WRITING[i].as_bytes());
-                        de.buf = String::from_utf8_lossy(&text).into_owned();
+                        de.wand_text = String::from_utf8_lossy(&text).into_owned();
                     } else {
                         de.kind = 0;
-                        (de.buf, de.ebuf) = self.random_engraving();
+                        (de.wand_text, de.pristine_text) = self.random_engraving();
                     }
-                    de.dengr = true;
+                    de.destroying = true;
                 }
             }
             WAN_MAGIC_MISSILE if !blind => {
-                de.post_engr_text = format!("The {surface} is riddled by bullet holes!");
+                de.post_engrave_text = format!("The {surface} is riddled by bullet holes!");
             }
             WAN_SLEEP | WAN_DEATH if !blind => {
-                de.post_engr_text = format!("The bugs on the {surface} stop moving!");
+                de.post_engrave_text = format!("The bugs on the {surface} stop moving!");
             }
             WAN_COLD | WAN_CANCELLATION | WAN_MAKE_INVISIBLE => {
                 if otyp == WAN_COLD && !blind {
-                    de.post_engr_text = "A few ice cubes drop from the wand.".to_owned();
+                    de.post_engrave_text = "A few ice cubes drop from the wand.".to_owned();
                 }
                 if otyp == WAN_COLD && kind != Some(BURN) {
                     return;
@@ -653,7 +669,7 @@ impl Game {
                     if !blind {
                         self.pline_the(&format!("engraving on the {surface} vanishes!"));
                     }
-                    de.dengr = true;
+                    de.destroying = true;
                 }
             }
             WAN_TELEPORTATION => {
@@ -661,26 +677,26 @@ impl Game {
                     if !blind {
                         self.pline_the(&format!("engraving on the {surface} vanishes!"));
                     }
-                    de.teleengr = true;
+                    de.teleporting = true;
                 }
             }
             WAN_DIGGING | WAN_FIRE | WAN_LIGHTNING => {
-                de.ptext = true;
+                de.can_write = true;
                 de.kind = if otyp == WAN_DIGGING { ENGRAVE } else { BURN };
                 let what = match otyp {
                     WAN_DIGGING => "digging",
                     WAN_FIRE => "fire",
                     _ => "lightning",
                 };
-                if !self.object_types.classes[otyp as usize].name_known {
+                if !self.object_types.types[otyp as usize].name_known {
                     if self.flags.verbose {
                         let name = self.xname(obj);
                         self.pline(&format!("This {name} is a wand of {what}!"));
                     }
-                    de.doknown = true;
+                    de.identifies_stylus = true;
                 }
                 let deaf = self.deaf();
-                de.post_engr_text = match otyp {
+                de.post_engrave_text = match otyp {
                     WAN_DIGGING if blind && !deaf => "You hear drilling!",
                     WAN_DIGGING if blind => "You feel tremors.",
                     WAN_DIGGING => match self.terrain_at(x, y) {
@@ -692,7 +708,7 @@ impl Game {
                     WAN_FIRE if blind => "You feel the wand heat up.",
                     WAN_FIRE => "Flames fly from the wand.",
                     _ if !blind => {
-                        de.doblind = true;
+                        de.blinding = true;
                         "Lightning arcs from the wand."
                     }
                     _ if !deaf => "You hear crackling!",
@@ -710,14 +726,14 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(obj);
         let (otyp, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         let kind = self.engr_at(x, y).map(|i| self.level.engravings[i].kind);
         match oclass {
             RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
             ARMOR_CLASS if ocl.subtype == ARM_BOOTS => de.kind = DUST,
             ARMOR_CLASS | BALL_CLASS | ROCK_CLASS => {
                 self.you_cant("engrave with such a large object!");
-                de.ptext = false;
+                de.can_write = false;
             }
             FOOD_CLASS | SCROLL_CLASS | SPBOOK_CLASS => {
                 let name = self.yname2(obj);
@@ -727,25 +743,25 @@ impl Game {
                     "too dirty"
                 };
                 self.pline(&format!("{name} would get {how}."));
-                de.ptext = false;
+                de.can_write = false;
             }
             WAND_CLASS => {
                 if self.zappable(obj) {
                     if cursed && self.rng.rn2(crate::zap::WAND_BACKFIRE_CHANCE) == 0 {
                         self.wand_explode(obj, 0);
-                        de.ret = ECMD_TIME;
+                        de.result = ECMD_TIME;
                         return false;
                     }
-                    de.zapwand = true;
+                    de.zapping_wand = true;
                     if !self.can_reach_floor(true) {
-                        de.ptext = false;
+                        de.can_write = false;
                     }
                     self.doengrave_wand(de, obj);
                 } else {
-                    de.ptext = false;
+                    de.can_write = false;
                     if self.can_reach_floor(true) {
                         if spe < 0 {
-                            de.zapwand = true;
+                            de.zapping_wand = true;
                         } else {
                             self.pline_the("wand is too worn out to engrave.");
                         }
@@ -770,9 +786,9 @@ impl Game {
                     }
                 }
             }
-            TOOL_CLASS if Some(obj) == self.worn.ublindf => {
+            TOOL_CLASS if Some(obj) == self.worn.blindfold => {
                 self.pline("That is a bit difficult to engrave with, don't you think?");
-                de.ret = ECMD_FAIL;
+                de.result = ECMD_FAIL;
                 return false;
             }
             TOOL_CLASS if otyp == MAGIC_MARKER => {
@@ -783,7 +799,7 @@ impl Game {
                 }
             }
             TOOL_CLASS if otyp == TOWEL => {
-                de.ptext = false;
+                de.can_write = false;
                 let dusty = if de.frosted { "frosty" } else { "dusty" };
                 match kind {
                     Some(DUST | ENGR_BLOOD | MARK) => {
@@ -796,7 +812,7 @@ impl Game {
                         } else {
                             self.you("wipe out the message here.");
                         }
-                        de.dengr = true;
+                        de.destroying = true;
                     }
                     Some(_) => {
                         let name = self.yname2(obj);
@@ -819,7 +835,7 @@ impl Game {
     pub fn is_blade(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         o.class == WEAPON_CLASS
-            && (P_DAGGER..=P_SABER).contains(&self.object_types.classes[o.kind as usize].subtype)
+            && (P_DAGGER..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// Dries towel `obj`: to wetness `amt`, or by `-amt`.
@@ -843,7 +859,7 @@ impl Game {
     pub fn finish_towel_change(&mut self, obj: ObjectId, newspe: i8) {
         self.objects.get_mut(obj).special = newspe.min(7);
         if self.carried(obj) {
-            if Some(obj) == self.worn.uwep {
+            if Some(obj) == self.worn.weapon {
                 self.wielding_non_weapon = newspe <= 0;
             }
             self.update_inventory();
@@ -860,10 +876,10 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         assert!(!self.upolyd(), "a form that writes in blood is Phase 9.3");
         let mut de = EngravingAttempt {
-            ptext: true,
+            can_write: true,
             kind: DUST,
             frosted: self.is_ice(x, y),
-            ret: ECMD_OK,
+            result: ECMD_OK,
             ..EngravingAttempt::default()
         };
         self.multi_turn = 0;
@@ -872,10 +888,10 @@ impl Game {
             return ECMD_CANCEL;
         };
         self.doengrave_with(&mut de, stylus);
-        if de.disprefresh {
+        if de.refresh_display {
             self.newsym(x, y);
         }
-        de.ret
+        de.result
     }
 
     /// The rest of [`Game::doengrave`], with the stylus chosen.
@@ -887,7 +903,7 @@ impl Game {
             Chosen::Hands => None,
         };
         if !self.freehand()
-            && obj.is_none_or(|o| Some(o) != self.worn.uwep && self.objects.get(o).worn_mask == 0)
+            && obj.is_none_or(|o| Some(o) != self.worn.weapon && self.objects.get(o).worn_mask == 0)
         {
             self.you("have no free hand to write with!");
             return;
@@ -929,39 +945,39 @@ impl Game {
         {
             return;
         }
-        if de.doknown
+        if de.identifies_stylus
             && let Some(o) = obj
         {
             self.learnwand(o);
-            if self.object_types.classes[self.objects.get(o).kind as usize].name_known {
+            if self.object_types.types[self.objects.get(o).kind as usize].name_known {
                 self.more_experienced(0, 10);
             }
         }
-        if de.teleengr {
+        if de.teleporting {
             let i = self.engr_at(x, y).expect("an engraving");
             self.rloc_engr(i);
-            de.disprefresh = true;
+            de.refresh_display = true;
         }
-        if de.dengr {
+        if de.destroying {
             self.del_engr_at(x, y);
-            de.disprefresh = true;
+            de.refresh_display = true;
         }
-        if !de.buf.is_empty() {
-            let (buf, ebuf) = (de.buf.clone(), de.ebuf.clone());
+        if !de.wand_text.is_empty() {
+            let (buf, ebuf) = (de.wand_text.clone(), de.pristine_text.clone());
             self.make_engr_at(x, y, &buf, Some(&ebuf), self.moves, de.kind);
             if !self.blind() {
                 self.pline_the(&format!("engraving now reads: \"{buf}\"."));
                 let i = self.engr_at(x, y).expect("just made");
                 let ep = &mut self.level.engravings[i];
-                ep.eread = true;
-                ep.erevealed = true;
-                de.disprefresh = true;
+                ep.read = true;
+                ep.revealed = true;
+                de.refresh_display = true;
             }
-            de.ptext = false;
+            de.can_write = false;
         }
         let mut obj = obj;
         if let Some(o) = obj
-            && de.zapwand
+            && de.zapping_wand
             && self.objects.get(o).special < 0
         {
             let name = self.xname(o);
@@ -978,15 +994,15 @@ impl Game {
             ));
             self.useup(o);
             obj = None;
-            de.ptext = false;
+            de.can_write = false;
         }
-        if !de.ptext {
+        if !de.can_write {
             if obj.is_some_and(|o| self.objects.get(o).class == WAND_CLASS)
                 && !self.can_reach_floor(true)
             {
                 self.cant_reach_floor(x, y, true, true);
             }
-            de.ret = ECMD_TIME;
+            de.result = ECMD_TIME;
             return;
         }
         // Something is written here already.
@@ -1008,7 +1024,7 @@ impl Game {
                 if matches!(kind, DUST | ENGR_BLOOD | MARK) {
                     if self.blind() {
                         // It goes once the hero is engraving.
-                        de.eow = true;
+                        de.overwriting = true;
                     } else {
                         let how = match kind {
                             DUST if de.frosted => "written in the frost",
@@ -1018,7 +1034,7 @@ impl Game {
                         };
                         self.you(&format!("wipe out the message that was {how} here."));
                         self.del_engr_at(x, y);
-                        de.disprefresh = true;
+                        de.refresh_display = true;
                     }
                 } else if matches!(de.kind, DUST | MARK | ENGR_BLOOD) {
                     let how = match kind {
@@ -1030,22 +1046,22 @@ impl Game {
                     self.you(&format!(
                         "cannot wipe out the message that is {how} the {what} here."
                     ));
-                    de.ret = ECMD_TIME;
+                    de.result = ECMD_TIME;
                     return;
                 } else if de.kind != kind || c == b'n' {
                     if !self.blind() || self.can_reach_floor(true) {
                         self.you("will overwrite the current message.");
                     }
-                    de.eow = true;
+                    de.overwriting = true;
                 }
             } else if len >= BUFSZ - 1 {
                 self.there("is no room to add anything else here.");
-                de.ret = ECMD_TIME;
+                de.result = ECMD_TIME;
                 return;
             }
         }
         let mut eloc = self.surface(x, y);
-        let adding = self.engr_at(x, y).is_some() && !de.eow;
+        let adding = self.engr_at(x, y).is_some() && !de.overwriting;
         let everb = match (de.kind, adding) {
             (DUST, true) => "add to the writing in",
             (DUST, false) => "write in",
@@ -1085,13 +1101,13 @@ impl Game {
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match obj {
-                Some(o) if de.zapwand => {
+                Some(o) if de.zapping_wand => {
                     if !self.blind() {
                         let name = self.tobjnam(o, Some("glow"));
                         let fade = self.otense(o, "fade");
                         self.pline(&format!("{name}, then {fade}."));
                     }
-                    de.ret = ECMD_TIME;
+                    de.result = ECMD_TIME;
                 }
                 _ => self.pline("Never mind."),
             }
@@ -1115,9 +1131,9 @@ impl Game {
                 *c = b' ' + self.rng.rnd(96 - 2) as u8;
             }
         }
-        if de.eow {
+        if de.overwriting {
             self.del_engr_at(x, y);
-            de.disprefresh = true;
+            de.refresh_display = true;
         }
         let engraving = &mut self.action_context.engraving;
         engraving.text = [0; 256];
@@ -1131,11 +1147,11 @@ impl Game {
         engraving.action_count = 0;
         self.loop_state.engraving_by_hand = obj.is_none();
         self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
-        if !de.post_engr_text.is_empty() {
-            let text = de.post_engr_text.clone();
+        if !de.post_engrave_text.is_empty() {
+            let text = de.post_engrave_text.clone();
             self.pline(&text);
         }
-        if de.doblind {
+        if de.blinding {
             self.you("are blinded by the flash!");
             let n = self.rng.rnd(50);
             self.make_blinded(i64::from(n), false);
@@ -1165,8 +1181,8 @@ impl Game {
         ep.y = ty;
         self.newsym(tx, ty);
         let ep = &mut self.level.engravings[index];
-        ep.eread = false;
-        ep.erevealed = false;
+        ep.read = false;
+        ep.revealed = false;
     }
 
     /// Goes on engraving, as an occupation: 1 if there is more to do.
@@ -1310,8 +1326,8 @@ impl Game {
         self.make_engr_at(x, y, &buf, None, time, kind);
         let i = self.engr_at(x, y).expect("just made");
         let ep = &mut self.level.engravings[i];
-        ep.eread = true;
-        ep.erevealed = true;
+        ep.read = true;
+        ep.revealed = true;
         let more = end < text.len();
         if more {
             self.action_context.engraving.next_char = Some(end);

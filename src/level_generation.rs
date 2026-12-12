@@ -267,7 +267,7 @@ impl Game {
         game.level.sort_rooms();
         game.level.generate_stairs(
             address,
-            game.topology.dungeons[address.dungeon as usize].num_levels,
+            game.topology.dungeons[address.dungeon as usize].level_count,
             &mut game.rng,
         )?;
         // A branch level needs one more room before it gets a special one.
@@ -1034,7 +1034,7 @@ impl Game {
                 for _ in 0..maxpass {
                     let otmp2 = self.mkobj(oclass, false);
                     let level = |game: &Game, o| {
-                        game.object_types.classes[game.objects.get(o).kind as usize].oc2
+                        game.object_types.types[game.objects.get(o).kind as usize].oc2
                     };
                     if level(self, otmp) <= level(self, otmp2) {
                         self.dealloc_obj(otmp2);
@@ -1091,7 +1091,7 @@ impl Game {
         let mut text = level.dump(address);
         for obj in self.objects.nobj_chain(self.level.floor_objects) {
             let o = self.objects.get(obj);
-            let name = self.object_types.classes[o.kind as usize]
+            let name = self.object_types.types[o.kind as usize]
                 .name
                 .expect("every object type has a name");
             writeln!(text, "object {name} {} {}", o.x, o.y).expect("writing to a String");
@@ -1125,7 +1125,7 @@ impl Game {
                 .proto_file
                 .clone()
                 .expect("makemaz(\"\") is for proto-file dungeons");
-            if dungeon.num_levels > 1 {
+            if dungeon.level_count > 1 {
                 if rndlevs > 0 {
                     format!("{proto}{}-{}", uz.level, self.rng.rnd(rndlevs))
                 } else {
@@ -1168,7 +1168,7 @@ impl Game {
         // C reports stairs on anything but floor, corridor or ice with
         // impossible().
         let uz = self.hero.level;
-        let num_levels = self.topology.dungeons[uz.dungeon as usize].num_levels;
+        let num_levels = self.topology.dungeons[uz.dungeon as usize].level_count;
         // No regular stairs off an end of the dungeon.
         if uz.level == if up { 1 } else { num_levels } {
             return;

@@ -25,15 +25,21 @@ const D_NODOOR: u8 = 0;
 struct RogueSection {
     real: bool,
     /// Where the room's floor starts in its section, or the crossing.
-    rlx: i16,
-    rly: i16,
+    /// C: rlx
+    floor_x: i16,
+    /// C: rly
+    floor_y: i16,
     /// The room's floor size.
-    dx: i16,
-    dy: i16,
+    /// C: dx
+    width: i16,
+    /// C: dy
+    height: i16,
     /// The `XL_*` directions of corridors still to make.
-    doortable: u8,
+    /// C: doortable
+    corridor_directions: u8,
     /// The room's index.
-    nroom: usize,
+    /// C: nroom
+    room_index: usize,
 }
 
 type Sections = [[RogueSection; 3]; 3];
@@ -101,11 +107,11 @@ impl Game {
         let s = r[x][y];
         let (ox, oy) = (1 + 26 * x as i16, 7 * y as i16);
         if !s.real {
-            return (s.rlx + ox, s.rly + oy);
+            return (s.floor_x + ox, s.floor_y + oy);
         }
         let (dx, dy) = wall;
         let (fx, fy) = (dx + ox, dy + oy);
-        self.rogue_door(fx, fy, s.nroom);
+        self.rogue_door(fx, fy, s.room_index);
         (fx, fy)
     }
 
@@ -113,12 +119,15 @@ impl Game {
     /// C: extralev.c:roguecorr()
     fn roguecorr(&mut self, r: &mut Sections, x: usize, y: usize, dir: u8) {
         if dir == XL_DOWN {
-            r[x][y].doortable &= !XL_DOWN;
+            r[x][y].corridor_directions &= !XL_DOWN;
             let (fromx, mut fromy);
             {
                 let s = r[x][y];
                 let wall = if s.real {
-                    (s.rlx + self.rng.rn2(i32::from(s.dx)) as i16, s.rly + s.dy)
+                    (
+                        s.floor_x + self.rng.rn2(i32::from(s.width)) as i16,
+                        s.floor_y + s.height,
+                    )
                 } else {
                     (0, 0)
                 };
@@ -132,10 +141,13 @@ impl Game {
                 return;
             }
             let y = y + 1;
-            r[x][y].doortable &= !XL_UP;
+            r[x][y].corridor_directions &= !XL_UP;
             let s = r[x][y];
             let wall = if s.real {
-                (s.rlx + self.rng.rn2(i32::from(s.dx)) as i16, s.rly - 1)
+                (
+                    s.floor_x + self.rng.rn2(i32::from(s.width)) as i16,
+                    s.floor_y - 1,
+                )
             } else {
                 (0, 0)
             };
@@ -145,12 +157,15 @@ impl Game {
             }
             self.roguejoin(fromx, fromy, tox, toy, false);
         } else if dir == XL_RIGHT {
-            r[x][y].doortable &= !XL_RIGHT;
+            r[x][y].corridor_directions &= !XL_RIGHT;
             let (mut fromx, fromy);
             {
                 let s = r[x][y];
                 let wall = if s.real {
-                    (s.rlx + s.dx, s.rly + self.rng.rn2(i32::from(s.dy)) as i16)
+                    (
+                        s.floor_x + s.width,
+                        s.floor_y + self.rng.rn2(i32::from(s.height)) as i16,
+                    )
                 } else {
                     (0, 0)
                 };
@@ -164,10 +179,13 @@ impl Game {
                 return;
             }
             let x = x + 1;
-            r[x][y].doortable &= !XL_LEFT;
+            r[x][y].corridor_directions &= !XL_LEFT;
             let s = r[x][y];
             let wall = if s.real {
-                (s.rlx - 1, s.rly + self.rng.rn2(i32::from(s.dy)) as i16)
+                (
+                    s.floor_x - 1,
+                    s.floor_y + self.rng.rn2(i32::from(s.height)) as i16,
+                )
             } else {
                 (0, 0)
             };
@@ -188,24 +206,31 @@ impl Game {
         loop {
             let mut dirs = [0usize; 4];
             let mut q = 0;
-            let here = r[x][y].doortable;
-            if x > 0 && here & XL_LEFT == 0 && (r[x - 1][y].doortable == 0 || self.rng.rn2(10) == 0)
+            let here = r[x][y].corridor_directions;
+            if x > 0
+                && here & XL_LEFT == 0
+                && (r[x - 1][y].corridor_directions == 0 || self.rng.rn2(10) == 0)
             {
                 dirs[q] = 0;
                 q += 1;
             }
             if x < 2
                 && here & XL_RIGHT == 0
-                && (r[x + 1][y].doortable == 0 || self.rng.rn2(10) == 0)
+                && (r[x + 1][y].corridor_directions == 0 || self.rng.rn2(10) == 0)
             {
                 dirs[q] = 1;
                 q += 1;
             }
-            if y > 0 && here & XL_UP == 0 && (r[x][y - 1].doortable == 0 || self.rng.rn2(10) == 0) {
+            if y > 0
+                && here & XL_UP == 0
+                && (r[x][y - 1].corridor_directions == 0 || self.rng.rn2(10) == 0)
+            {
                 dirs[q] = 2;
                 q += 1;
             }
-            if y < 2 && here & XL_DOWN == 0 && (r[x][y + 1].doortable == 0 || self.rng.rn2(10) == 0)
+            if y < 2
+                && here & XL_DOWN == 0
+                && (r[x][y + 1].corridor_directions == 0 || self.rng.rn2(10) == 0)
             {
                 dirs[q] = 3;
                 q += 1;
@@ -215,24 +240,24 @@ impl Game {
             }
             match dirs[self.rng.rn2(q as i32) as usize] {
                 0 => {
-                    r[x][y].doortable |= XL_LEFT;
+                    r[x][y].corridor_directions |= XL_LEFT;
                     x -= 1;
-                    r[x][y].doortable |= XL_RIGHT;
+                    r[x][y].corridor_directions |= XL_RIGHT;
                 }
                 1 => {
-                    r[x][y].doortable |= XL_RIGHT;
+                    r[x][y].corridor_directions |= XL_RIGHT;
                     x += 1;
-                    r[x][y].doortable |= XL_LEFT;
+                    r[x][y].corridor_directions |= XL_LEFT;
                 }
                 2 => {
-                    r[x][y].doortable |= XL_UP;
+                    r[x][y].corridor_directions |= XL_UP;
                     y -= 1;
-                    r[x][y].doortable |= XL_DOWN;
+                    r[x][y].corridor_directions |= XL_DOWN;
                 }
                 _ => {
-                    r[x][y].doortable |= XL_DOWN;
+                    r[x][y].corridor_directions |= XL_DOWN;
                     y += 1;
-                    r[x][y].doortable |= XL_UP;
+                    r[x][y].corridor_directions |= XL_UP;
                 }
             }
             self.miniwalk(r, x, y);
@@ -255,20 +280,20 @@ impl Game {
                 let last_row = y == 2;
                 if self.rng.rn2(5) == 0 && (nroom > 0 || (x < 2 && y < 2)) {
                     s.real = false;
-                    s.rlx = self.rng.rn1(22, 2) as i16;
-                    s.rly = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
+                    s.floor_x = self.rng.rn1(22, 2) as i16;
+                    s.floor_y = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
                 } else {
                     s.real = true;
-                    s.dx = self.rng.rn1(22, 2) as i16;
-                    s.dy = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
-                    s.rlx = self.rng.rnd(i32::from(23 - s.dx + 1)) as i16;
-                    s.rly = self
+                    s.width = self.rng.rn1(22, 2) as i16;
+                    s.height = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
+                    s.floor_x = self.rng.rnd(i32::from(23 - s.width + 1)) as i16;
+                    s.floor_y = self
                         .rng
-                        .rnd(i32::from(if last_row { 5 } else { 4 } - s.dy + 1))
+                        .rnd(i32::from(if last_row { 5 } else { 4 } - s.height + 1))
                         as i16;
                     nroom += 1;
                 }
-                s.doortable = 0;
+                s.corridor_directions = 0;
             }
         }
         // Upstream bug UB-022: bug-compatible with C, whose
@@ -288,18 +313,23 @@ impl Game {
                 if !s.real {
                     continue;
                 }
-                r[x][y].nroom = nroom;
+                r[x][y].room_index = nroom;
                 self.level.connected_room[nroom] = nroom;
-                let lowx = 1 + 26 * x as i16 + s.rlx;
-                let lowy = 7 * y as i16 + s.rly;
+                let lowx = 1 + 26 * x as i16 + s.floor_x;
+                let lowy = 7 * y as i16 + s.floor_y;
                 // Lit only above level 10, strictly, but Rogue levels are
                 // always below it.
                 let lit = self.rng.rn2(7) == 0;
                 // Upstream bug UB-020 (docs/upstream-bugs.md): bug-compatible
                 // with C, whose rooms here keep needfill 0, so nothing
                 // fills them.
-                self.level
-                    .add_generated_room(lowx, lowy, lowx + s.dx - 1, lowy + s.dy - 1, lit);
+                self.level.add_generated_room(
+                    lowx,
+                    lowy,
+                    lowx + s.width - 1,
+                    lowy + s.height - 1,
+                    lit,
+                );
                 nroom += 1;
             }
         }
@@ -307,10 +337,10 @@ impl Game {
         // to its left or above with impossible().
         for y in 0..3 {
             for x in 0..3 {
-                if r[x][y].doortable & XL_DOWN != 0 {
+                if r[x][y].corridor_directions & XL_DOWN != 0 {
                     self.roguecorr(&mut r, x, y, XL_DOWN);
                 }
-                if r[x][y].doortable & XL_RIGHT != 0 {
+                if r[x][y].corridor_directions & XL_RIGHT != 0 {
                     self.roguecorr(&mut r, x, y, XL_RIGHT);
                 }
             }

@@ -268,7 +268,7 @@ impl Oracle {
         svn.n_dgns = game.topology.dungeons.len() as c_int;
         for (dungeon, c_dungeon) in game.topology.dungeons.iter().zip(&mut svd.dungeons) {
             c_dungeon.entry_lev = dungeon.entry_level;
-            c_dungeon.num_dunlevs = dungeon.num_levels;
+            c_dungeon.num_dunlevs = dungeon.level_count;
             c_dungeon.dunlev_ureached = dungeon.deepest_reached;
             c_dungeon.ledger_start = dungeon.ledger_start;
             c_dungeon.depth_start = dungeon.depth_start.unwrap_or(0);
@@ -303,12 +303,12 @@ impl Oracle {
         u.uhave.set_menorah(have.menorah.into());
         u.uhave.set_questart(have.quest_artifact.into());
         u.umonnum = hero.current_species.into();
-        u.acurr.a = hero.attributes.a;
-        u.aexe.a = hero.attribute_exercise.a;
-        u.abon.a = hero.attribute_bonus.a;
-        u.amax.a = hero.attribute_max.a;
-        u.atemp.a = hero.attribute_temporary.a;
-        u.atime.a = hero.attribute_timeouts.a;
+        u.acurr.a = hero.attributes.values;
+        u.aexe.a = hero.attribute_exercise.values;
+        u.abon.a = hero.attribute_bonus.values;
+        u.amax.a = hero.attribute_max.values;
+        u.atemp.a = hero.attribute_temporary.values;
+        u.atime.a = hero.attribute_timeouts.values;
         u.uhp = hero.hit_points;
         u.uhpmax = hero.max_hit_points;
         u.uhppeak = hero.peak_hit_points;
@@ -327,8 +327,8 @@ impl Oracle {
         u.uroleplay.deaf = rp.deaf.into();
         u.uroleplay.pauper = rp.pauper.into();
         u.uroleplay.reroll = rp.reroll.into();
-        u.uroleplay.numbones = rp.numbones as _;
-        u.uroleplay.numrerolls = rp.numrerolls as _;
+        u.uroleplay.numbones = rp.bones_count as _;
+        u.uroleplay.numrerolls = rp.reroll_count as _;
         u.uz0.dnum = hero.previous_level.dungeon;
         u.uz0.dlevel = hero.previous_level.level;
         u.utolev.dnum = hero.destination_level.dungeon;
@@ -398,15 +398,15 @@ impl Oracle {
         u.uconduct.unvegan = hero.conduct.unvegan as _;
         u.uconduct.food = hero.conduct.food as _;
         u.uconduct.gnostic = hero.conduct.gnostic as _;
-        u.uconduct.weaphit = hero.conduct.weaphit as _;
-        u.uconduct.killer = hero.conduct.killer as _;
+        u.uconduct.weaphit = hero.conduct.weapon_hits as _;
+        u.uconduct.killer = hero.conduct.kills as _;
         u.uconduct.literate = hero.conduct.literate as _;
-        u.uconduct.polypiles = hero.conduct.polypiles as _;
-        u.uconduct.polyselfs = hero.conduct.polyselfs as _;
+        u.uconduct.polypiles = hero.conduct.polymorphed_objects as _;
+        u.uconduct.polyselfs = hero.conduct.polymorphed_self as _;
         u.uconduct.wishes = hero.conduct.wishes as _;
-        u.uconduct.wisharti = hero.conduct.wisharti as _;
+        u.uconduct.wisharti = hero.conduct.artifact_wishes as _;
         u.uconduct.hf_reserved1 = hero.conduct.hf_reserved1 as _;
-        u.uconduct.sokocheat = hero.conduct.sokocheat as _;
+        u.uconduct.sokocheat = hero.conduct.sokoban_cheats as _;
         u.uconduct.pets = hero.conduct.pets as _;
         u.uconduct.reserved1 = hero.conduct.reserved1 as _;
         u.uconduct.reserved2 = hero.conduct.reserved2 as _;
@@ -447,12 +447,12 @@ impl Oracle {
                 level: u.ucamefrom.dlevel,
             },
             current_species: u.umonnum as i16,
-            attributes: Attributes { a: u.acurr.a },
-            attribute_exercise: Attributes { a: u.aexe.a },
-            attribute_bonus: Attributes { a: u.abon.a },
-            attribute_max: Attributes { a: u.amax.a },
-            attribute_temporary: Attributes { a: u.atemp.a },
-            attribute_timeouts: Attributes { a: u.atime.a },
+            attributes: Attributes { values: u.acurr.a },
+            attribute_exercise: Attributes { values: u.aexe.a },
+            attribute_bonus: Attributes { values: u.abon.a },
+            attribute_max: Attributes { values: u.amax.a },
+            attribute_temporary: Attributes { values: u.atemp.a },
+            attribute_timeouts: Attributes { values: u.atime.a },
             hit_points: u.uhp,
             max_hit_points: u.uhpmax,
             peak_hit_points: u.uhppeak,
@@ -471,8 +471,8 @@ impl Oracle {
                 deaf: u.uroleplay.deaf != 0,
                 pauper: u.uroleplay.pauper != 0,
                 reroll: u.uroleplay.reroll != 0,
-                numbones: u.uroleplay.numbones,
-                numrerolls: u.uroleplay.numrerolls,
+                bones_count: u.uroleplay.numbones,
+                reroll_count: u.uroleplay.numrerolls,
             },
             previous_level: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.uz0.dnum,
@@ -591,15 +591,15 @@ impl Oracle {
                     unvegan: c.unvegan,
                     food: c.food,
                     gnostic: c.gnostic,
-                    weaphit: c.weaphit,
-                    killer: c.killer,
+                    weapon_hits: c.weaphit,
+                    kills: c.killer,
                     literate: c.literate,
-                    polypiles: c.polypiles,
-                    polyselfs: c.polyselfs,
+                    polymorphed_objects: c.polypiles,
+                    polymorphed_self: c.polyselfs,
                     wishes: c.wishes,
-                    wisharti: c.wisharti,
+                    artifact_wishes: c.wisharti,
                     hf_reserved1: c.hf_reserved1,
-                    sokocheat: c.sokocheat,
+                    sokoban_cheats: c.sokocheat,
                     pets: c.pets,
                     reserved1: c.reserved1,
                     reserved2: c.reserved2,
@@ -865,10 +865,10 @@ impl Oracle {
                 pristine: text(2),
                 time: e.engr_time,
                 kind: e.engr_type,
-                guardobjects: e.guardobjects() != 0,
-                nowipeout: e.nowipeout() != 0,
-                eread: e.eread() != 0,
-                erevealed: e.erevealed() != 0,
+                guards_objects: e.guardobjects() != 0,
+                no_wipeout: e.nowipeout() != 0,
+                read: e.eread() != 0,
+                revealed: e.erevealed() != 0,
                 actual_skip: skip(0),
                 remembered_skip: skip(1),
             });
@@ -943,7 +943,7 @@ impl Oracle {
                     x: trap.launch.x,
                     y: trap.launch.y,
                 },
-                ttyp: trap.ttyp() as u8,
+                kind: trap.ttyp() as u8,
                 seen: trap.tseen() != 0,
                 once: trap.once() != 0,
                 made_by_hero: trap.madeby_u() != 0,

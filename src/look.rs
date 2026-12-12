@@ -283,7 +283,7 @@ impl Game {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
         let glyph = self.glyph_buffer.rows[cc.y as usize][cc.x as usize].glyph;
         let sym = if looked {
-            self.map_glyphinfo(cc.x, cc.y, glyph, 0).ttychar
+            self.map_glyphinfo(cc.x, cc.y, glyph, 0).tty_char
         } else {
             sym
         };
@@ -333,10 +333,10 @@ impl Game {
 
         // Objects.
         let bouldersym =
-            self.symbols.showsyms[crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X];
+            self.symbols.shown_symbols[crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X];
         let mut skipped_venom = 0;
         for i in 1..MAXOCLASSES as usize {
-            let oc_sym = self.symbols.showsyms[crate::symbols::SYM_OFF_O + i];
+            let oc_sym = self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + i];
             let hit = if i != ROCK_CLASS as usize {
                 sym == oc_sym
             } else {
@@ -383,7 +383,7 @@ impl Game {
                 found += i32::from(append_str(&mut out_str, &an(unseen)));
             }
         }
-        let showsym = |g: &Game, i: usize| g.symbols.showsyms[i];
+        let showsym = |g: &Game, i: usize| g.symbols.shown_symbols[i];
         use crate::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
         if glyph == GLYPH_NOTHING_OFF || (looked && sym == showsym(self, SYM_NOTHING + SYM_OFF_X)) {
             let x_str = "the dark part of a room";
@@ -725,7 +725,7 @@ impl Game {
             return false;
         }
         let e = &self.level.engravings[ep];
-        let temp = if e.eread {
+        let temp = if e.read {
             format!(
                 " with {}: \"{}\"",
                 if headstone {

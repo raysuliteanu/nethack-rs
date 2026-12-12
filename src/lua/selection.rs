@@ -30,10 +30,10 @@ impl Default for Selection {
         Self {
             map: vec![false; COLNO * ROWNO],
             bounds: Rect {
-                lx: COLNO as i16,
-                ly: ROWNO as i16,
-                hx: 0,
-                hy: 0,
+                low_x: COLNO as i16,
+                low_y: ROWNO as i16,
+                high_x: 0,
+                high_y: 0,
             },
             bounds_dirty: false,
         }
@@ -53,10 +53,10 @@ impl Selection {
             return;
         }
         if value && !self.bounds_dirty {
-            self.bounds.lx = self.bounds.lx.min(x);
-            self.bounds.ly = self.bounds.ly.min(y);
-            self.bounds.hx = self.bounds.hx.max(x);
-            self.bounds.hy = self.bounds.hy.max(y);
+            self.bounds.low_x = self.bounds.low_x.min(x);
+            self.bounds.low_y = self.bounds.low_y.min(y);
+            self.bounds.high_x = self.bounds.high_x.max(x);
+            self.bounds.high_y = self.bounds.high_y.max(y);
         } else {
             // C tests the old point for 0, which never happens.
             self.bounds_dirty = true;
@@ -70,17 +70,17 @@ impl Selection {
         self.map.fill(value);
         self.bounds = if value {
             Rect {
-                lx: 0,
-                ly: 0,
-                hx: COLNO as i16 - 1,
-                hy: ROWNO as i16 - 1,
+                low_x: 0,
+                low_y: 0,
+                high_x: COLNO as i16 - 1,
+                high_y: ROWNO as i16 - 1,
             }
         } else {
             Rect {
-                lx: COLNO as i16,
-                ly: ROWNO as i16,
-                hx: 0,
-                hy: 0,
+                low_x: COLNO as i16,
+                low_y: ROWNO as i16,
+                high_x: 0,
+                high_y: 0,
             }
         };
         self.bounds_dirty = false;
@@ -92,10 +92,10 @@ impl Selection {
             return;
         }
         self.bounds = Rect {
-            lx: COLNO as i16,
-            ly: ROWNO as i16,
-            hx: 0,
-            hy: 0,
+            low_x: COLNO as i16,
+            low_y: ROWNO as i16,
+            high_x: 0,
+            high_y: 0,
         };
         let (w, h) = (COLNO as i16, ROWNO as i16);
         if let Some(lx) = (0..w).find(|&x| (0..h).any(|y| self.get(x, y))) {
@@ -110,7 +110,12 @@ impl Selection {
                 .rev()
                 .find(|&y| (lx..=hx).any(|x| self.get(x, y)))
                 .expect("a point");
-            self.bounds = Rect { lx, ly, hx, hy };
+            self.bounds = Rect {
+                low_x: lx,
+                low_y: ly,
+                high_x: hx,
+                high_y: hy,
+            };
         }
         self.bounds_dirty = false;
     }
@@ -119,12 +124,12 @@ impl Selection {
     /// C: selvar.c:selection_getbounds()
     pub(crate) fn getbounds(&mut self) -> Rect {
         self.recalc_bounds();
-        if self.bounds.lx >= COLNO as i16 {
+        if self.bounds.low_x >= COLNO as i16 {
             Rect {
-                lx: 0,
-                ly: 0,
-                hx: COLNO as i16 - 1,
-                hy: ROWNO as i16 - 1,
+                low_x: 0,
+                low_y: 0,
+                high_x: COLNO as i16 - 1,
+                high_y: ROWNO as i16 - 1,
             }
         } else {
             self.bounds
@@ -136,8 +141,8 @@ impl Selection {
     pub(crate) fn iterate(&mut self) -> Vec<(i16, i16)> {
         let rect = self.getbounds();
         let mut points = Vec::new();
-        for x in rect.lx..=rect.hx {
-            for y in rect.ly..=rect.hy {
+        for x in rect.low_x..=rect.high_x {
+            for y in rect.low_y..=rect.high_y {
                 if crate::teleport::isok(x, y) && self.get(x, y) {
                     points.push((x, y));
                 }
@@ -323,8 +328,8 @@ impl Selection {
         let mut tmp = Selection::default();
         let rect = self.getbounds();
         let has = |dirs: i32| dir & dirs == dirs;
-        for x in (rect.lx - 1).max(0)..=(rect.hx + 1).min(COLNO as i16 - 1) {
-            for y in (rect.ly - 1).max(0)..=(rect.hy + 1).min(ROWNO as i16 - 1) {
+        for x in (rect.low_x - 1).max(0)..=(rect.high_x + 1).min(COLNO as i16 - 1) {
+            for y in (rect.low_y - 1).max(0)..=(rect.high_y + 1).min(ROWNO as i16 - 1) {
                 // Diagonals grow only when both neighbouring directions do.
                 if (has(W_WEST) && self.get(x + 1, y))
                     || (has(W_WEST | W_NORTH) && self.get(x + 1, y + 1))
@@ -340,8 +345,8 @@ impl Selection {
             }
         }
         let rect = tmp.getbounds();
-        for x in rect.lx..=rect.hx {
-            for y in rect.ly..=rect.hy {
+        for x in rect.low_x..=rect.high_x {
+            for y in rect.low_y..=rect.high_y {
                 if tmp.get(x, y) {
                     self.set(x, y, true);
                 }
@@ -396,8 +401,8 @@ impl Selection {
         removeit: bool,
     ) -> Option<(i16, i16)> {
         let bounds = self.getbounds();
-        let points: Vec<(i16, i16)> = (bounds.lx..=bounds.hx)
-            .flat_map(|x| (bounds.ly..=bounds.hy).map(move |y| (x, y)))
+        let points: Vec<(i16, i16)> = (bounds.low_x..=bounds.high_x)
+            .flat_map(|x| (bounds.low_y..=bounds.high_y).map(move |y| (x, y)))
             .filter(|&(x, y)| self.get(x, y))
             .collect();
         if points.is_empty() {
@@ -974,10 +979,10 @@ unsafe extern "C" fn selection_bounds(state: *mut ffi::lua_State) -> c_int {
             let rect = sel(game(state), slot).getbounds();
             ffi::lua_settop(state, 0);
             ffi::lua_createtable(state, 0, 4);
-            super::des::set_int(state, c"lx", i64::from(rect.lx));
-            super::des::set_int(state, c"ly", i64::from(rect.ly));
-            super::des::set_int(state, c"hx", i64::from(rect.hx));
-            super::des::set_int(state, c"hy", i64::from(rect.hy));
+            super::des::set_int(state, c"lx", i64::from(rect.low_x));
+            super::des::set_int(state, c"ly", i64::from(rect.low_y));
+            super::des::set_int(state, c"hx", i64::from(rect.high_x));
+            super::des::set_int(state, c"hy", i64::from(rect.high_y));
         }
         1
     })
@@ -995,9 +1000,10 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
             let slot = check(state, 1);
             let s = sel(game(state), slot);
             let rect = s.getbounds();
-            let irregular = (rect.lx..=rect.hx)
-                .any(|x| (rect.ly..=rect.hy).any(|y| crate::teleport::isok(x, y) && !s.get(x, y)));
-            let (dx, dy) = (rect.hx - rect.lx + 1, rect.hy - rect.ly + 1);
+            let irregular = (rect.low_x..=rect.high_x).any(|x| {
+                (rect.low_y..=rect.high_y).any(|y| crate::teleport::isok(x, y) && !s.get(x, y))
+            });
+            let (dx, dy) = (rect.high_x - rect.low_x + 1, rect.high_y - rect.low_y + 1);
             let shape = if irregular {
                 "irregularly shaped"
             } else if dx == dy {
@@ -1025,14 +1031,14 @@ unsafe fn binop(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind: u8
         let (sa, sb) = (sel(game, a).clone(), sel(game, b).clone());
         // C: rect.c:rect_bounds()
         let rect = Rect {
-            lx: sa.bounds.lx.min(sb.bounds.lx),
-            ly: sa.bounds.ly.min(sb.bounds.ly),
-            hx: sa.bounds.hx.max(sb.bounds.hx),
-            hy: sa.bounds.hy.max(sb.bounds.hy),
+            low_x: sa.bounds.low_x.min(sb.bounds.low_x),
+            low_y: sa.bounds.low_y.min(sb.bounds.low_y),
+            high_x: sa.bounds.high_x.max(sb.bounds.high_x),
+            high_y: sa.bounds.high_y.max(sb.bounds.high_y),
         };
         let mut r = Selection::default();
-        for x in rect.lx..=rect.hx {
-            for y in rect.ly..=rect.hy {
+        for x in rect.low_x..=rect.high_x {
+            for y in rect.low_y..=rect.high_y {
                 r.set(x, y, op(sa.get(x, y), sb.get(x, y)));
             }
         }
@@ -1076,8 +1082,8 @@ unsafe extern "C" fn selection_percentage(state: *mut ffi::lua_State) -> c_int {
             let bounds = sel(game, slot).getbounds();
             let source = sel(game, slot).clone();
             let mut result = Selection::default();
-            for x in bounds.lx..=bounds.hx {
-                for y in bounds.ly..=bounds.hy {
+            for x in bounds.low_x..=bounds.high_x {
+                for y in bounds.low_y..=bounds.high_y {
                     if source.get(x, y) && game.rng.rn2(100) < percent {
                         result.set(x, y, true);
                     }
@@ -1109,8 +1115,8 @@ unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_i
             let bounds = sel(game, slot).getbounds();
             let source = sel(game, slot).clone();
             let mut result = Selection::default();
-            for x in bounds.lx..=bounds.hx {
-                for y in bounds.ly..=bounds.hy {
+            for x in bounds.low_x..=bounds.high_x {
+                for y in bounds.low_y..=bounds.high_y {
                     let cell = *game
                         .level
                         .cell(crate::level::Coord { x, y })
@@ -1205,8 +1211,8 @@ unsafe extern "C" fn selection_numpoints(state: *mut ffi::lua_State) -> c_int {
             let slot = check(state, 1);
             let s = sel(game(state), slot);
             let rect = s.getbounds();
-            let count = (rect.lx..=rect.hx)
-                .flat_map(|x| (rect.ly..=rect.hy).map(move |y| (x, y)))
+            let count = (rect.low_x..=rect.high_x)
+                .flat_map(|x| (rect.low_y..=rect.high_y).map(move |y| (x, y)))
                 .filter(|&(x, y)| s.get(x, y))
                 .count();
             ffi::lua_settop(state, 0);
@@ -1250,8 +1256,8 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
             let slot = check(state, 1);
             let bounds = sel(game(state), slot).getbounds();
             let selection = sel(game(state), slot).clone();
-            for y in bounds.ly..=bounds.hy {
-                for x in bounds.lx.max(1)..=bounds.hx {
+            for y in bounds.low_y..=bounds.high_y {
+                for x in bounds.low_x.max(1)..=bounds.high_x {
                     if !selection.get(x, y) {
                         continue;
                     }

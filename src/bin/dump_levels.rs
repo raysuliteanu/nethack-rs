@@ -62,7 +62,7 @@ fn build_other_levels(
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     let mut levels = Vec::new();
     for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
-        for level in 1..=d.num_levels {
+        for level in 1..=d.level_count {
             let address = LevelAddress {
                 dungeon: dungeon as i16,
                 level,

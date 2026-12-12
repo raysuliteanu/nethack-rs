@@ -246,7 +246,7 @@ impl Game {
             return;
         }
         let otyp = o.kind;
-        if self.object_types.classes[otyp as usize].name_known {
+        if self.object_types.types[otyp as usize].name_known {
             self.observe_object(obj);
         } else {
             if !self.blind() {
@@ -297,7 +297,7 @@ impl Game {
             _ => {}
         }
         if known {
-            if !self.object_types.classes[otyp as usize].name_known {
+            if !self.object_types.types[otyp as usize].name_known {
                 self.more_experienced(0, 10);
             }
             self.learnwand(obj);
@@ -341,10 +341,10 @@ impl Game {
             }
             let trap = g.t_at(at).filter(|&t| {
                 let t = &g.level.traps[t];
-                !t.seen && i32::from(t.ttyp) != STATUE_TRAP
+                !t.seen && i32::from(t.kind) != STATUE_TRAP
             });
             if let Some(t) = trap {
-                let ttyp = i32::from(g.level.traps[t].ttyp);
+                let ttyp = i32::from(g.level.traps[t].kind);
                 let glyph = g.cmap_to_glyph(S_arrow_trap + ttyp as u32 - 1);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.traps[t].seen = true;
@@ -427,7 +427,7 @@ impl Game {
     /// C: spell.c:spelleffects()
     pub fn zap_spell(&mut self, pseudo: ObjectId, atme: bool) {
         let otyp = self.objects.get(pseudo).kind;
-        if self.object_types.classes[otyp as usize].direction == NODIR {
+        if self.object_types.types[otyp as usize].direction == NODIR {
             self.weffects(pseudo);
             return;
         }
@@ -466,7 +466,7 @@ impl Game {
         };
         let o = self.objects.get(obj);
         let (otyp, cursed) = (o.kind, o.cursed);
-        let need_dir = self.object_types.classes[otyp as usize].direction != NODIR;
+        let need_dir = self.object_types.types[otyp as usize].direction != NODIR;
         let mut wand = Some(obj);
         if !self.zappable(obj) {
             self.pline("Nothing happens.");
@@ -780,7 +780,7 @@ impl Game {
                 if blocked
                     && let Some(cloak) = self
                         .worn
-                        .uarmc
+                        .cloak
                         .filter(|&c| self.objects.get(c).kind == MUMMY_WRAPPING)
                 {
                     let name = self.yname(cloak);
@@ -858,7 +858,7 @@ impl Game {
                 learn_it = false;
                 assert!(
                     self.hero.stuck_to.is_none()
-                        && self.worn.uball.is_none()
+                        && self.worn.ball.is_none()
                         && self.hero.trap_turns == 0,
                     "letting the hero go is Phase 9.1"
                 );
@@ -976,13 +976,13 @@ impl Game {
                 _ => {}
             }
             for &a in abon {
-                self.hero.attribute_bonus.a[a] -= spe;
+                self.hero.attribute_bonus.values[a] -= spe;
                 self.display_state.update_status = true;
             }
         }
         let enchanted =
             spe != 0 && (oclass == ARMOR_CLASS || oclass == WEAPON_CLASS || self.is_weptool(obj));
-        if self.object_types.classes[otyp as usize].magic
+        if self.object_types.types[otyp as usize].magic
             || enchanted
             || otyp == POT_ACID
             || otyp == POT_SICKNESS
@@ -1145,7 +1145,7 @@ impl Game {
     /// A rock falls on the hero's head.
     fn rock_falls(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let hard = self.hard_helmet(self.worn.uarmh);
+        let hard = self.hard_helmet(self.worn.helmet);
         let dmg = self.rng.rnd(if hard { 2 } else { 6 });
         let dmg = self.maybe_half_phys(dmg);
         self.losehp(dmg, "falling rock");
@@ -1160,7 +1160,7 @@ impl Game {
     /// C: zap.c:weffects()
     pub fn weffects(&mut self, obj: ObjectId) {
         let otyp = self.objects.get(obj).kind;
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         self.exercise(A_WIS, true);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
@@ -1337,7 +1337,7 @@ impl Game {
                 learn_it = true;
             }
             if let Some(t) = trap {
-                let ttyp = self.level.traps[t].ttyp;
+                let ttyp = self.level.traps[t].kind;
                 let already = self.level.traps[t].seen;
                 self.level.traps[t].seen = true;
                 self.newsym(x, y);
@@ -1410,7 +1410,7 @@ impl Game {
         if matches!(otyp, SPE_FORCE_BOLT | WAN_STRIKING) {
             assert!(
                 self.t_at(Coord { x, y })
-                    .is_none_or(|t| i32::from(self.level.traps[t].ttyp) != STATUE_TRAP),
+                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
                 "activate_statue_trap() is Phase 9.1"
             );
         }
@@ -1461,7 +1461,7 @@ impl Game {
             self.objects.get_mut(obj).bypass = false;
         }
         assert!(
-            Some(obj) != self.worn.uball && Some(obj) != self.worn.uchain,
+            Some(obj) != self.worn.ball && Some(obj) != self.worn.chain,
             "a ball and chain is Phase 9.1"
         );
         let o = self.objects.get(obj);
@@ -1474,7 +1474,7 @@ impl Game {
                 if self.obj_unpolyable(obj) {
                     res = 0;
                 } else {
-                    self.hero.conduct.polypiles += 1;
+                    self.hero.conduct.polymorphed_objects += 1;
                     if self.obj_shudders(obj) {
                         learn_it = self.vision.cansee(x, y);
                         self.do_osshock(obj);
@@ -1638,7 +1638,7 @@ impl Game {
             && self.topology.in_sokoban(self.hero.level)
         {
             // C: sokoban_guilt()
-            self.hero.conduct.sokocheat += 1;
+            self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
         let quan = self.rng.rn1(60, 7);
@@ -1651,7 +1651,7 @@ impl Game {
         o.erodeproof_known = false;
         o.extensions = None;
         let (x, y, floor) = (o.x, o.y, o.location == OBJ_FLOOR);
-        let known = !self.object_types.classes[ROCK as usize].uses_known;
+        let known = !self.object_types.types[ROCK as usize].uses_known;
         let wt = self.weight(obj) as u32;
         let o = self.objects.get_mut(obj);
         o.weight = wt;
@@ -1691,7 +1691,7 @@ impl Game {
     /// C: zap.c:drain_item()
     fn drain_item(&mut self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
-        let ocl = self.object_types.classes[o.kind as usize];
+        let ocl = self.object_types.types[o.kind as usize];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weptool(obj);
         if (!ocl.charged && !weapon) || o.special <= 0 || self.obj_resists(obj, 10, 90) {
             return false;
@@ -1739,7 +1739,7 @@ impl Game {
         matches!(
             self.objects.get(obj).kind,
             WAN_POLYMORPH | SPE_POLYMORPH | POT_POLYMORPH | AMULET_OF_UNCHANGING
-        ) || Some(obj) == self.worn.uball
+        ) || Some(obj) == self.worn.ball
             || self.obj_resists(obj, 5, 95)
     }
 
@@ -1777,7 +1777,7 @@ impl Game {
             for _ in 0..quan {
                 if self.rng.rn2(luck + 45) == 0 {
                     self.loop_state.polymorph_zapped =
-                        Some(self.object_types.classes[otyp as usize].material);
+                        Some(self.object_types.types[otyp as usize].material);
                     break;
                 }
             }
@@ -1840,7 +1840,7 @@ impl Game {
             if (bypasses && o.bypass) || self.obj_resists(obj, 0, 0) || otyp == SCR_MAIL {
                 continue;
             }
-            let same = self.object_types.classes[otyp as usize].material == material;
+            let same = self.object_types.types[otyp as usize].material == material;
             if same == (self.rng.rn2(minwt + 1) != 0) {
                 minwt -= quan as i32;
                 self.delobj(obj);
@@ -1855,11 +1855,11 @@ impl Game {
         let o = self.objects.get(obj).clone();
         let any = id == STRANGE_OBJECT;
         if o.kind == BOULDER && self.topology.in_sokoban(self.hero.level) {
-            self.hero.conduct.sokocheat += 1;
+            self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
         let new = if any {
-            let mut magic = self.object_types.classes[o.kind as usize].magic;
+            let mut magic = self.object_types.types[o.kind as usize].magic;
             // C `degraded_horn`
             if o.kind == UNICORN_HORN && o.lock_broken {
                 magic = false;
@@ -1869,7 +1869,7 @@ impl Game {
                 let new = self.mkobj(o.class, false);
                 try_limit -= 1;
                 let otyp = self.objects.get(new).kind;
-                if try_limit == 0 || self.object_types.classes[otyp as usize].magic == magic {
+                if try_limit == 0 || self.object_types.types[otyp as usize].magic == magic {
                     break new;
                 }
                 self.delobj(new);
@@ -1947,7 +1947,7 @@ impl Game {
         let n = self.objects.get(new);
         let (ntyp, nquan) = (n.kind, n.quantity);
         if nquan > 1
-            && (!self.object_types.classes[ntyp as usize].merge
+            && (!self.object_types.types[ntyp as usize].merge
                 || (any && nquan > i64::from(self.rng.rn2(1000))))
         {
             self.objects.get_mut(new).quantity = 1;
@@ -2018,7 +2018,7 @@ impl Game {
             GEM_CLASS => {
                 let quan = self.objects.get(new).quantity;
                 let mineral =
-                    |g: &Game, otyp: i16| g.object_types.classes[otyp as usize].material == MINERAL;
+                    |g: &Game, otyp: i16| g.object_types.types[otyp as usize].material == MINERAL;
                 if quan > i64::from(self.rng.rnd(4))
                     && mineral(self, o.kind)
                     && !mineral(self, self.objects.get(new).kind)
@@ -2075,17 +2075,17 @@ impl Game {
         };
         self.remove_worn_item(obj);
         if new_wornmask & W_WEP != 0 {
-            if was_twohanded || !self.bimanual(new) || self.worn.uarms.is_none() {
+            if was_twohanded || !self.bimanual(new) || self.worn.shield.is_none() {
                 self.setuwep(Some(new));
             }
-            if was_twoweap && self.worn.uwep.is_some_and(|w| !self.bimanual(w)) {
+            if was_twoweap && self.worn.weapon.is_some_and(|w| !self.bimanual(w)) {
                 self.set_twoweap(true);
             }
         } else if new_wornmask & W_SWAPWEP != 0 {
             if was_twohanded || !self.bimanual(new) {
                 self.setuswapwep(Some(new));
             }
-            if was_twoweap && self.worn.uswapwep.is_some() {
+            if was_twoweap && self.worn.swap_weapon.is_some() {
                 self.set_twoweap(true);
             }
         } else if new_wornmask & W_QUIVER != 0 {
@@ -2104,7 +2104,7 @@ impl Game {
     /// C: worn.c:wearslot()
     fn wearslot(&self, obj: ObjectId) -> i64 {
         let o = self.objects.get(obj);
-        let ocl = &self.object_types.classes[o.kind as usize];
+        let ocl = &self.object_types.types[o.kind as usize];
         match o.class {
             AMULET_CLASS => W_AMUL,
             RING_CLASS => W_RING,
@@ -2161,7 +2161,7 @@ impl Game {
     fn stone_to_flesh_obj(&mut self, obj: ObjectId) -> i32 {
         let o = self.objects.get(obj);
         let otyp = o.kind;
-        let ocl = self.object_types.classes[otyp as usize];
+        let ocl = self.object_types.types[otyp as usize];
         if !matches!(ocl.material, MINERAL | GEMSTONE) || self.obj_resists(obj, 2, 98) {
             return 0;
         }
@@ -2581,7 +2581,7 @@ impl Game {
         match damgtype {
             ZT_FIRE => assert!(
                 self.t_at(at)
-                    .is_none_or(|t| i32::from(self.level.traps[t].ttyp) != WEB)
+                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != WEB)
                     && !self.is_ice(x, y)
                     && !self.is_pool(x, y)
                     && terrain != Terrain::Fountain,
@@ -2769,29 +2769,29 @@ impl Game {
             let w = self.worn;
             let (item, name) = match self.rng.rn2(5) {
                 0 => {
-                    let name = w.uarmh.map_or_else(String::new, |h| {
+                    let name = w.helmet.map_or_else(String::new, |h| {
                         let otyp = self.objects.get(h).kind;
-                        let material = self.object_types.classes[otyp as usize].material;
+                        let material = self.object_types.types[otyp as usize].material;
                         let helm = self.armor_simple_name(h);
                         format!("{} {helm}", MATERIALNM[material as usize])
                     });
-                    (w.uarmh, name)
+                    (w.helmet, name)
                 }
                 1 => {
-                    if let Some(cloak) = w.uarmc {
+                    if let Some(cloak) = w.cloak {
                         let name = self.armor_simple_name(cloak);
                         self.erode_obj(cloak, Some(&name), ErosionType::Burn, EF_GREASE);
-                    } else if let Some(suit) = w.uarm {
+                    } else if let Some(suit) = w.body_armor {
                         let name = self.xname(suit);
                         self.erode_obj(suit, Some(&name), ErosionType::Burn, EF_GREASE);
-                    } else if let Some(shirt) = w.uarmu {
+                    } else if let Some(shirt) = w.shirt {
                         self.erode_obj(shirt, Some("shirt"), ErosionType::Burn, EF_GREASE);
                     }
                     return true;
                 }
-                2 => (w.uarms, "wooden shield".to_owned()),
-                3 => (w.uarmg, "gloves".to_owned()),
-                _ => (w.uarmf, "boots".to_owned()),
+                2 => (w.shield, "wooden shield".to_owned()),
+                3 => (w.gloves, "gloves".to_owned()),
+                _ => (w.boots, "boots".to_owned()),
             };
             let hit = item.is_some_and(|o| {
                 self.erode_obj(o, Some(&name), ErosionType::Burn, EF_GREASE)
@@ -2857,7 +2857,7 @@ impl Game {
         // What keeps the hero up goes last.
         let deferred = |g: &Game, obj: ObjectId| {
             let o = g.objects.get(obj);
-            let prop = g.object_types.classes[o.kind as usize].property;
+            let prop = g.object_types.types[o.kind as usize].property;
             o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING)
         };
         let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));
@@ -2896,15 +2896,15 @@ impl Game {
             }
             (_, RING_CLASS) => {
                 let shielded = worn & W_RING != 0
-                    && self.worn.uarmg.is_some_and(|g| {
+                    && self.worn.gloves.is_some_and(|g| {
                         let otyp = self.objects.get(g).kind;
-                        let material = self.object_types.classes[otyp as usize].material;
+                        let material = self.object_types.types[otyp as usize].material;
                         !(IRON..=MITHRIL).contains(&material)
                     });
                 if shielded {
                     return;
                 }
-                if self.object_types.classes[otyp as usize].charged && self.rng.rn2(3) != 0 {
+                if self.object_types.types[otyp as usize].charged && self.rng.rn2(3) != 0 {
                     self.recharge(obj, 0);
                     return;
                 }

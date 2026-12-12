@@ -26,7 +26,8 @@ pub struct LightSource {
     pub y: i16,
     pub range: i16,
     pub flags: i16,
-    pub type_: i16,
+    /// C: type
+    pub kind: i16,
     pub id: LightId,
 }
 
@@ -39,7 +40,7 @@ impl Game {
         if let Some(index) = self
             .lights
             .iter()
-            .position(|light| light.type_ == type_ && light.id == id)
+            .position(|light| light.kind == type_ && light.id == id)
         {
             self.lights.remove(index);
             self.vision.full_recalc = true;
@@ -62,7 +63,7 @@ impl Game {
                 y,
                 range,
                 flags: 0,
-                type_,
+                kind: type_,
                 id,
             },
         );
@@ -91,7 +92,7 @@ impl Game {
                 y,
                 range: 0,
                 flags: 0,
-                type_: LS_OBJECT,
+                kind: LS_OBJECT,
                 id: LightId::Flash,
             },
         );
@@ -120,7 +121,7 @@ impl Game {
         let Some(i) = self
             .lights
             .iter()
-            .position(|l| l.type_ == LS_OBJECT && l.id == LightId::Object(src))
+            .position(|l| l.kind == LS_OBJECT && l.id == LightId::Object(src))
         else {
             return;
         };
@@ -146,7 +147,7 @@ impl Game {
         if let Some(ls) = self
             .lights
             .iter_mut()
-            .find(|l| l.type_ == LS_OBJECT && l.id == LightId::Object(dest))
+            .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(dest))
         {
             ls.range = range;
             self.vision.full_recalc = true;

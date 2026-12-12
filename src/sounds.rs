@@ -188,12 +188,12 @@ impl Game {
     /// The Master Key of Thievery, wielded bare-handed, warns of traps.
     /// C: artifact.c:mkot_trap_warn()
     pub fn mkot_trap_warn(&mut self) {
-        let wields_mkot = self.worn.uwep.is_some_and(|w| {
+        let wields_mkot = self.worn.weapon.is_some_and(|w| {
             i16::from(self.objects.get(w).artifact)
                 == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
         });
         assert!(
-            !(self.worn.uarmg.is_none() && wields_mkot),
+            !(self.worn.gloves.is_none() && wields_mkot),
             "the Master Key's trap warning is Phase 9.3"
         );
         self.loop_state.master_key_trap_warn_count = 0;
@@ -206,10 +206,10 @@ impl Game {
             .spellbook
             .iter_mut()
             .take(crate::new_hero::MAXSPELL)
-            .take_while(|s| s.sp_id != crate::new_hero::NO_SPELL)
+            .take_while(|s| s.id != crate::new_hero::NO_SPELL)
         {
-            if spell.sp_know != 0 {
-                spell.sp_know -= 1;
+            if spell.retention != 0 {
+                spell.retention -= 1;
             }
         }
     }

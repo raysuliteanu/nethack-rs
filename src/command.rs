@@ -27,7 +27,8 @@ pub struct KeyBinding {
     pub key: u8,
     /// The command's index in `EXTCMDLIST`; `None` for a key bound to no
     /// command, as space is while `rest_on_space` is off.
-    pub cmd: Option<usize>,
+    /// C: cmd
+    pub command: Option<usize>,
 }
 
 /// The key bindings; the original C type is `struct cmd`. C's other
@@ -36,14 +37,17 @@ pub struct KeyBinding {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct KeyBindings {
     /// C `cmdbinds`, newest first.
-    pub binds: Vec<KeyBinding>,
+    /// C: binds
+    pub bindings: Vec<KeyBinding>,
     /// C `num_pad`.
     pub num_pad: bool,
-    /// C `dirchars`: the keys for the ten directions.
-    pub dirchars: &'static [u8],
+    /// The keys for the ten directions.
+    /// C: dirchars
+    pub direction_keys: &'static [u8],
     /// C `update_rest_on_space()`'s `unrestonspace`: space's command
     /// while `rest_on_space` is off.
-    unrestonspace: Option<usize>,
+    /// C: unrestonspace
+    space_command_without_rest: Option<usize>,
 }
 
 /// The commands for moving in each direction (C `dirchars` order), by
@@ -77,7 +81,7 @@ impl KeyBindings {
         if key == 0 {
             return None;
         }
-        self.binds.iter().position(|b| b.key == key)
+        self.bindings.iter().position(|b| b.key == key)
     }
 
     /// Binds `key` to command `extcmd`, in place if it is bound already.
@@ -89,15 +93,21 @@ impl KeyBindings {
         let bind = self.get(key);
         match (extcmd, bind) {
             (None, Some(_)) => self.remove(key),
-            (_, Some(i)) => self.binds[i].cmd = extcmd,
-            (_, None) => self.binds.insert(0, KeyBinding { key, cmd: extcmd }),
+            (_, Some(i)) => self.bindings[i].command = extcmd,
+            (_, None) => self.bindings.insert(
+                0,
+                KeyBinding {
+                    key,
+                    command: extcmd,
+                },
+            ),
         }
     }
 
     /// C: cmd.c:cmdbind_remove()
     fn remove(&mut self, key: u8) {
-        if let Some(i) = self.binds.iter().position(|b| b.key == key) {
-            self.binds.remove(i);
+        if let Some(i) = self.bindings.iter().position(|b| b.key == key) {
+            self.bindings.remove(i);
         }
     }
 
@@ -160,7 +170,7 @@ impl KeyBindings {
     pub(crate) fn cmd_from_func(&self, func: u16) -> u8 {
         let fight = func_of("fight");
         let mut ret = 0;
-        for bind in &self.binds {
+        for bind in &self.bindings {
             let i = bind.key;
             // Space comes last; digits (and '-' for fighting) only with
             // number_pad.
@@ -170,7 +180,7 @@ impl KeyBindings {
             if (i.is_ascii_digit() || (i == b'-' && func == fight)) && !self.num_pad {
                 continue;
             }
-            if bind.cmd.is_some_and(|c| EXTCMDLIST[c].function == func) {
+            if bind.command.is_some_and(|c| EXTCMDLIST[c].function == func) {
                 if (b' '..=b'~').contains(&i) {
                     return i;
                 }
@@ -178,8 +188,8 @@ impl KeyBindings {
             }
         }
         if let Some(b) = self.get(b' ')
-            && self.binds[b]
-                .cmd
+            && self.bindings[b]
+                .command
                 .is_some_and(|c| EXTCMDLIST[c].function == func)
         {
             return b' ';
@@ -218,11 +228,11 @@ impl Game {
         cmd.num_pad = false;
         cmd.commands_init();
         // C `sdir`: without number_pad or swap_yz.
-        cmd.dirchars = b"hykulnjb><";
+        cmd.direction_keys = b"hykulnjb><";
         // Movement keys replace whatever the defaults bound them to.
         for dir in 0..MOVE_CMDS.len() {
             for mode in 0..3 {
-                let mut di = cmd.dirchars[dir];
+                let mut di = cmd.direction_keys[dir];
                 if mode == 1 {
                     di = crate::util::highc(di);
                 } else if mode == 2 {
@@ -232,7 +242,7 @@ impl Game {
             }
         }
         for (i, funcs) in MOVE_CMDS.iter().enumerate() {
-            let d = cmd.dirchars[i];
+            let d = cmd.direction_keys[i];
             cmd.bind_key_fn(d, func_of(funcs[0]));
             cmd.bind_key_fn(crate::util::highc(d), func_of(funcs[1]));
             cmd.bind_key_fn(ctrl(d), func_of(funcs[2]));
@@ -250,9 +260,9 @@ impl Game {
         );
         let cmd = &mut self.key_bindings;
         if let Some(b) = cmd.get(b' ') {
-            cmd.unrestonspace = cmd.binds[b].cmd;
+            cmd.space_command_without_rest = cmd.bindings[b].command;
         }
-        let space = cmd.unrestonspace;
+        let space = cmd.space_command_without_rest;
         cmd.add(b' ', space);
     }
 
@@ -404,7 +414,7 @@ impl Game {
             let bound = cmdq_ec.or_else(|| {
                 self.key_bindings
                     .get(key)
-                    .and_then(|b| self.key_bindings.binds[b].cmd)
+                    .and_then(|b| self.key_bindings.bindings[b].command)
             });
             let Some(mut tlist) = bound else {
                 self.custompline(
@@ -779,10 +789,10 @@ impl Game {
     pub fn getdir(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.cmdq_pop() {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
-                self.key_bindings.dirchars[if dz > 0 { DIR_DOWN } else { DIR_UP }]
+                self.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
                 let dir = xytodir(i32::from(dx), i32::from(dy)).expect("a direction");
-                self.key_bindings.dirchars[dir]
+                self.key_bindings.direction_keys[dir]
             }),
             Some(QueuedCommand::Key(key)) => Some(key),
             Some(_) => panic!("getdir: command queue had no dir?"),
@@ -971,7 +981,7 @@ impl Game {
         let repeatish = self
             .key_bindings
             .get(key)
-            .and_then(|b| self.key_bindings.binds[b].cmd)
+            .and_then(|b| self.key_bindings.bindings[b].command)
             .is_some_and(|c| matches!(EXTCMDLIST[c].name, "repeat" | "prevmsg" | "#"));
         if key == ESC {
             // ESC cancels the count.
@@ -1135,7 +1145,7 @@ impl Game {
         let func = self
             .key_bindings
             .get(sym)
-            .and_then(|b| self.key_bindings.binds[b].cmd)
+            .and_then(|b| self.key_bindings.bindings[b].command)
             .map(|c| EXTCMDLIST[c].function);
         let d = func.and_then(|fnc| {
             (0..MOVE_CMDS.len()).rev().find(|&d| {

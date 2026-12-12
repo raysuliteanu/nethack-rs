@@ -521,14 +521,14 @@ unsafe extern "C" fn lspo_room(state: *mut ffi::lua_State) -> c_int {
             let spec = RoomSpec {
                 x,
                 y,
-                w,
-                h,
-                xalign,
-                yalign,
+                width: w,
+                height: h,
+                x_align: xalign,
+                y_align: yalign,
                 kind,
                 chance: table_int(state, c"chance", 100),
-                rlit: table_int(state, c"lit", -1),
-                needfill: table_int(
+                lit: table_int(state, c"lit", -1),
+                fill: table_int(
                     state,
                     c"filled",
                     if game.making_themed_rooms { 0 } else { 1 },
@@ -633,8 +633,10 @@ pub(super) fn check_mapchr(s: Option<&str>) -> i8 {
 /// A map from a level script; the original C type is `struct mapfragment`.
 pub(super) struct MapFragment {
     data: Vec<u8>,
-    wid: i16,
-    hei: i16,
+    /// C: wid
+    width: i16,
+    /// C: hei
+    height: i16,
 }
 
 impl MapFragment {
@@ -654,7 +656,11 @@ impl MapFragment {
             };
             hei += 1;
         }
-        Some(Self { data, wid, hei })
+        Some(Self {
+            data,
+            width: wid,
+            height: hei,
+        })
     }
 
     /// Like C, assumes every line is `wid` long; past the end of the data
@@ -664,9 +670,9 @@ impl MapFragment {
     /// C: sp_lev.c:mapfrag_error()
     /// C: sp_lev.c:mapfrag_canmatch()
     pub(super) fn error(&self) -> Option<&'static str> {
-        if self.wid % 2 == 0 || self.hei % 2 == 0 {
+        if self.width % 2 == 0 || self.height % 2 == 0 {
             Some("mapfragment needs to have odd height and width")
-        } else if typ_cannot_match(self.get(self.wid / 2, self.hei / 2)) {
+        } else if typ_cannot_match(self.get(self.width / 2, self.height / 2)) {
             Some("mapfragment center must be valid terrain")
         } else {
             None
@@ -675,12 +681,12 @@ impl MapFragment {
 
     fn get(&self, x: i16, y: i16) -> i8 {
         assert!(
-            !(y < 0 || x < 0 || y > self.hei - 1 || x > self.wid - 1),
+            !(y < 0 || x < 0 || y > self.height - 1 || x > self.width - 1),
             "outside mapfrag ({},{}), wanted ({x},{y})",
-            self.wid,
-            self.hei
+            self.width,
+            self.height
         );
-        let index = (y * (self.wid + 1) + x) as usize;
+        let index = (y * (self.width + 1) + x) as usize;
         splev_chr2typ(self.data.get(index).copied().unwrap_or(0))
     }
 }
@@ -761,8 +767,8 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
             let (ox, oy) = (x, y);
             let mut tryct = 0;
             'redo_maploc: loop {
-                game.map_width = mf.wid;
-                game.map_height = mf.hei;
+                game.map_width = mf.width;
+                game.map_height = mf.height;
                 if lr == -1 && tb == -1 {
                     if game.making_themed_rooms && (ox == -1 || oy == -1) {
                         if ox == -1 {
@@ -772,9 +778,9 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                                     i32::from(room.high_x - room.low_x + 1),
                                     i32::from(room.low_x),
                                 ) as i16;
-                                (somex - mf.wid).max(1)
+                                (somex - mf.width).max(1)
                             } else {
-                                1 + game.rng.rn2(i32::from(COLNO as i16 - 1 - mf.wid)) as i16
+                                1 + game.rng.rn2(i32::from(COLNO as i16 - 1 - mf.width)) as i16
                             };
                         }
                         if oy == -1 {
@@ -784,9 +790,9 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                                     i32::from(room.high_y - room.low_y + 1),
                                     i32::from(room.low_y),
                                 ) as i16;
-                                (somey - mf.hei).max(1)
+                                (somey - mf.height).max(1)
                             } else {
-                                game.rng.rn2(i32::from(ROWNO as i16 - mf.hei)) as i16
+                                game.rng.rn2(i32::from(ROWNO as i16 - mf.height)) as i16
                             };
                         }
                     }
@@ -797,11 +803,11 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                         let room = game.level.room(croom);
                         game.map_origin_x = x + room.low_x;
                         game.map_origin_y = y + room.low_y;
-                        game.map_width = mf.wid.min(room.high_x - room.low_x);
-                        game.map_height = mf.hei.min(room.high_y - room.low_y);
+                        game.map_width = mf.width.min(room.high_x - room.low_x);
+                        game.map_height = mf.height.min(room.high_y - room.low_y);
                     } else {
-                        game.map_width = mf.wid;
-                        game.map_height = mf.hei;
+                        game.map_width = mf.width;
+                        game.map_height = mf.height;
                         game.map_origin_x = x;
                         game.map_origin_y = y;
                     }
@@ -915,7 +921,8 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                         cell.horizontal = false;
                         cell.room_no = 0;
                         cell.edge = false;
-                        game.des_coder().splev_map[crate::level::cell_index(xx, yy)] = true;
+                        game.des_coder().script_set_locations[crate::level::cell_index(xx, yy)] =
+                            true;
                         sel.set(xx, yy, true);
                         game.sel_set_ter(xx, yy, mptyp, i8::from(lit));
                     }
@@ -974,11 +981,13 @@ unsafe extern "C" fn lspo_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                 // C: sp_lev.c:mapfrag_error()
                 match MapFragment::from_str(&text) {
                     None => return nhl_error(state, "mapfragment error"),
-                    Some(fragment) if fragment.wid % 2 == 0 || fragment.hei % 2 == 0 => {
+                    Some(fragment) if fragment.width % 2 == 0 || fragment.height % 2 == 0 => {
                         return nhl_error(state, "mapfragment needs to have odd height and width");
                     }
                     Some(fragment)
-                        if typ_cannot_match(fragment.get(fragment.wid / 2, fragment.hei / 2)) =>
+                        if typ_cannot_match(
+                            fragment.get(fragment.width / 2, fragment.height / 2),
+                        ) =>
                     {
                         return nhl_error(state, "mapfragment center must be valid terrain");
                     }
@@ -1028,8 +1037,8 @@ unsafe extern "C" fn lspo_replace_terrain(state: *mut ffi::lua_State) -> c_int {
             };
             let mut sel = sel;
             let rect = sel.getbounds();
-            for x in rect.lx.max(1)..=rect.hx {
-                for y in rect.ly..=rect.hy {
+            for x in rect.low_x.max(1)..=rect.high_x {
+                for y in rect.low_y..=rect.high_y {
                     if !sel.get(x, y) {
                         continue;
                     }
@@ -1056,9 +1065,9 @@ unsafe extern "C" fn lspo_replace_terrain(state: *mut ffi::lua_State) -> c_int {
 
 /// C: sp_lev.c:mapfrag_match()
 pub(super) fn mapfrag_match(game: &Game, mf: &MapFragment, x: i16, y: i16) -> bool {
-    for rx in -(mf.wid / 2)..=mf.wid / 2 {
-        for ry in -(mf.hei / 2)..=mf.hei / 2 {
-            let mapc = mf.get(rx + mf.wid / 2, ry + mf.hei / 2);
+    for rx in -(mf.width / 2)..=mf.width / 2 {
+        for ry in -(mf.height / 2)..=mf.height / 2 {
+            let mapc = mf.get(rx + mf.width / 2, ry + mf.height / 2);
             let levc = game
                 .level
                 .cell(crate::level::Coord {
@@ -1150,10 +1159,10 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
             let reference = crate::level::RoomRef::Room(room_index);
             if irregular {
                 let mut bounds = crate::room_generation::Rect {
-                    lx: dx1,
-                    ly: dy1,
-                    hx: dx1,
-                    hy: dy1,
+                    low_x: dx1,
+                    low_y: dy1,
+                    high_x: dx1,
+                    high_y: dy1,
                 };
                 game.level.connected_room[room_index] = room_index;
                 game.level.flood_fill_rm(
@@ -1283,17 +1292,21 @@ struct ScriptObject {
     id: i16,
     class: i32,
     coord: ScriptCoord,
-    spe: i32,
+    /// C: spe
+    special: i32,
     curse_state: i32,
-    corpsenm: i32,
+    /// C: corpsenm
+    corpse_species: i32,
     name: Option<String>,
-    quan: i64,
+    /// C: quan
+    quantity: i64,
     buried: bool,
     lit: bool,
     eroded: i16,
     locked: i32,
     trapped: i32,
-    tknown: i32,
+    /// C: tknown
+    trap_known: i32,
     recharged: i16,
     greased: bool,
     broken: bool,
@@ -1353,17 +1366,17 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 id: 0,
                 class: 0,
                 coord: ScriptCoord::Random(0),
-                spe: -127,
+                special: -127,
                 curse_state: 0,
-                corpsenm: i32::from(NON_PM),
+                corpse_species: i32::from(NON_PM),
                 name: None,
-                quan: -1,
+                quantity: -1,
                 buried: false,
                 lit: false,
                 eroded: 0,
                 locked: -1,
                 trapped: -1,
-                tknown: -1,
+                trap_known: -1,
                 recharged: 0,
                 greased: false,
                 broken: false,
@@ -1406,7 +1419,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 by_string(&mut o, &paramstr);
             } else {
                 lcheck_param_table(state);
-                o.spe = table_int_or_random(state, c"spe", -127);
+                o.special = table_int_or_random(state, c"spe", -127);
                 const BUCS: [*const std::ffi::c_char; 8] = [
                     c"random".as_ptr(),
                     c"blessed".as_ptr(),
@@ -1420,13 +1433,13 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 o.curse_state = i32::from(table_option(state, c"buc", c"random", &BUCS));
                 o.name = table_str_opt(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
-                o.quan = i64::from(table_int_or_random(state, c"quantity", -1));
+                o.quantity = i64::from(table_int_or_random(state, c"quantity", -1));
                 o.buried = table_boolean(state, c"buried", false);
                 o.lit = table_boolean(state, c"lit", false);
                 o.eroded = table_int(state, c"eroded", 0);
                 o.locked = table_boolean_opt(state, c"locked", -1);
                 o.trapped = table_boolean_opt(state, c"trapped", -1);
-                o.tknown = table_boolean_opt(state, c"trap_known", -1);
+                o.trap_known = table_boolean_opt(state, c"trap_known", -1);
                 o.recharged = table_int(state, c"recharged", 0);
                 o.greased = table_boolean(state, c"greased", false);
                 o.broken = table_boolean(state, c"broken", false);
@@ -1447,7 +1460,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
             o.coord = ScriptCoord::from_script(ox, oy);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
-                o.class = i32::from(game.object_types.classes[o.id as usize].class);
+                o.class = i32::from(game.object_types.types[o.id as usize].class);
             } else if o.class > -1 && o.id == STRANGE_OBJECT {
                 o.id = -1;
             }
@@ -1460,8 +1473,8 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
                     {
-                        o.corpsenm = i32::from(NON_PM);
-                        o.spe = i32::from(is(b"spinach"));
+                        o.corpse_species = i32::from(NON_PM);
+                        o.special = i32::from(is(b"spinach"));
                         nonpmobj = true;
                     } else if montype.len() == 1
                         && def_char_to_monclass(montype[0]) != crate::tables::ids::MAXMCLASSES
@@ -1477,7 +1490,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                         });
                     }
                     match pm {
-                        Some(pm) => o.corpsenm = i32::from(pm),
+                        Some(pm) => o.corpse_species = i32::from(pm),
                         None if !nonpmobj => return nhl_error(state, "Unknown montype"),
                         None => {}
                     }
@@ -1493,16 +1506,16 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                     if table_boolean(state, c"female", false) {
                         lflags |= CORPSTAT_FEMALE;
                     }
-                    o.spe = i32::from(lflags);
+                    o.special = i32::from(lflags);
                 } else if o.id == EGG {
-                    o.spe = i32::from(table_boolean(state, c"laid_by_you", false));
+                    o.special = i32::from(table_boolean(state, c"laid_by_you", false));
                 } else if !nonpmobj {
-                    o.spe = 0;
+                    o.special = 0;
                 }
             }
 
-            let merges = |game: &Game, id: i16| game.object_types.classes[id as usize].merge;
-            let mut quancnt = if o.id > STRANGE_OBJECT { o.quan } else { 0 };
+            let merges = |game: &Game, id: i16| game.object_types.types[id as usize].merge;
+            let mut quancnt = if o.id > STRANGE_OBJECT { o.quantity } else { 0 };
             if !game.filling_containers.is_empty() {
                 o.containment |= SP_OBJ_CONTENT;
             }
@@ -1577,8 +1590,8 @@ fn create_object(
             game.mkobj_at(oclass, x, y, !named)
         }
     };
-    if o.spe != -127 {
-        game.objects.get_mut(otmp).special = o.spe as i8;
+    if o.special != -127 {
+        game.objects.get_mut(otmp).special = o.special as i8;
     }
     match o.curse_state {
         1 => game.bless(otmp),
@@ -1593,11 +1606,11 @@ fn create_object(
         _ => {}
     }
     // corpsenm is "empty" if -1, random if -2, otherwise specific.
-    if o.corpsenm != i32::from(NON_PM) {
-        let corpsenm = if o.corpsenm == i32::from(NON_PM) - 1 {
+    if o.corpse_species != i32::from(NON_PM) {
+        let corpsenm = if o.corpse_species == i32::from(NON_PM) - 1 {
             game.rndmonnum()
         } else {
-            o.corpsenm
+            o.corpse_species
         };
         game.set_corpsenm(otmp, corpsenm);
     }
@@ -1632,13 +1645,13 @@ fn create_object(
     if o.trapped == 0 || o.trapped == 1 {
         obj.trapped = o.trapped != 0;
     }
-    if o.trapped != 0 && (o.tknown == 0 || o.tknown == 1) {
-        obj.trap_known = o.tknown != 0;
+    if o.trapped != 0 && (o.trap_known == 0 || o.trap_known == 1) {
+        obj.trap_known = o.trap_known != 0;
     }
     obj.greased = o.greased;
     let otyp = obj.kind;
-    if o.quan > 0 && game.object_types.classes[otyp as usize].merge {
-        game.objects.get_mut(otmp).quantity = o.quan;
+    if o.quantity > 0 && game.object_types.types[otyp as usize].merge {
+        game.objects.get_mut(otmp).quantity = o.quantity;
         game.objects.get_mut(otmp).weight = game.weight(otmp) as u32;
     }
     if o.containment & SP_OBJ_CONTENT == 0
@@ -1680,7 +1693,7 @@ fn create_object(
     }
     if o.id == STATUE
         && game.topology.is_named(game.hero.level, "medusa")
-        && o.corpsenm == i32::from(NON_PM)
+        && o.corpse_species == i32::from(NON_PM)
     {
         // Medusa's statues are petrified monsters: not stone-resistant, and
         // holding the monster's inventory.
@@ -2013,10 +2026,14 @@ struct ScriptMonster {
     asleep: i32,
     female: i32,
     name: Option<String>,
-    appear: u8,
-    appear_as: Option<String>,
-    sp_amask: i32,
-    invis: bool,
+    /// C: appear
+    appearance_type: u8,
+    /// C: appear_as
+    appearance: Option<String>,
+    /// C: sp_amask
+    alignment_mask: i32,
+    /// C: invis
+    invisible: bool,
     cancelled: bool,
     revived: bool,
     avenge: bool,
@@ -2026,9 +2043,12 @@ struct ScriptMonster {
     stunned: bool,
     confused: bool,
     waiting: bool,
-    m_lev_adj: i16,
-    has_invent: u8,
-    mm_flags: u32,
+    /// C: m_lev_adj
+    level_adjustment: i16,
+    /// C: has_invent
+    inventory_flags: u8,
+    /// C: mm_flags
+    creation_flags: u32,
 }
 
 /// The monster type a script names, with its gender: the species' own, or
@@ -2075,10 +2095,10 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 asleep: -1,
                 female: 0,
                 name: None,
-                appear: 0,
-                appear_as: None,
-                sp_amask: AM_SPLEV_RANDOM,
-                invis: false,
+                appearance_type: 0,
+                appearance: None,
+                alignment_mask: AM_SPLEV_RANDOM,
+                invisible: false,
                 cancelled: false,
                 revived: false,
                 avenge: false,
@@ -2088,9 +2108,9 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 stunned: false,
                 confused: false,
                 waiting: false,
-                m_lev_adj: 0,
-                has_invent: DEFAULT_INVENT,
-                mm_flags: NO_MM_FLAGS,
+                level_adjustment: 0,
+                inventory_flags: DEFAULT_INVENT,
+                creation_flags: NO_MM_FLAGS,
             };
             let (mut mx, mut my) = (-1, -1);
             let game = game(state);
@@ -2135,9 +2155,9 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 m.asleep = table_boolean_opt(state, c"asleep", BOOL_RANDOM);
                 m.name = table_str_opt(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
-                m.sp_amask = table_align(state);
+                m.alignment_mask = table_align(state);
                 m.female = table_boolean_opt(state, c"female", BOOL_RANDOM);
-                m.invis = table_boolean(state, c"invisible", false);
+                m.invisible = table_boolean(state, c"invisible", false);
                 m.cancelled = table_boolean(state, c"cancelled", false);
                 m.revived = table_boolean(state, c"revived", false);
                 m.avenge = table_boolean(state, c"avenge", false);
@@ -2147,34 +2167,34 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 m.stunned = table_boolean(state, c"stunned", false);
                 m.confused = table_boolean(state, c"confused", false);
                 m.waiting = table_boolean(state, c"waiting", false);
-                m.m_lev_adj = table_int(state, c"m_lev_adj", 0);
+                m.level_adjustment = table_int(state, c"m_lev_adj", 0);
                 let keep_default_invent = table_boolean_opt(state, c"keep_default_invent", -1);
                 use crate::tables::ids::{
                     MM_ADJACENTOK, MM_IGNOREWATER, MM_NOCOUNTBIRTH, MM_NOGRP, MM_NOTAIL,
                 };
                 if !table_boolean(state, c"tail", true) {
-                    m.mm_flags |= MM_NOTAIL;
+                    m.creation_flags |= MM_NOTAIL;
                 }
                 if !table_boolean(state, c"group", true) {
-                    m.mm_flags |= MM_NOGRP;
+                    m.creation_flags |= MM_NOGRP;
                 }
                 if table_boolean(state, c"adjacentok", false) {
-                    m.mm_flags |= MM_ADJACENTOK;
+                    m.creation_flags |= MM_ADJACENTOK;
                 }
                 if table_boolean(state, c"ignorewater", false) {
-                    m.mm_flags |= MM_IGNOREWATER;
+                    m.creation_flags |= MM_IGNOREWATER;
                 }
                 if !table_boolean(state, c"countbirth", true) {
-                    m.mm_flags |= MM_NOCOUNTBIRTH;
+                    m.creation_flags |= MM_NOCOUNTBIRTH;
                 }
                 if let Some(mappear) = table_str_opt(state, c"appear_as") {
-                    m.appear = match mappear.get(..4) {
+                    m.appearance_type = match mappear.get(..4) {
                         Some(b"obj:") => M_AP_OBJECT,
                         Some(b"mon:") => M_AP_MONSTER,
                         Some(b"ter:") => M_AP_FURNITURE,
                         _ => return nhl_error(state, "Unknown appear_as type"),
                     };
-                    m.appear_as = Some(String::from_utf8_lossy(&mappear[4..]).into_owned());
+                    m.appearance = Some(String::from_utf8_lossy(&mappear[4..]).into_owned());
                 }
                 (mx, my) = table_xy_or_coord(state);
                 // C: sp_lev.c:get_table_montype()
@@ -2203,12 +2223,12 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
                 ffi::lua_getfield(state, 1, c"inventory".as_ptr());
                 if ffi::lua_type(state, -1) != super::LUA_TNIL {
                     // Most monsters given an inventory lose their default.
-                    m.has_invent = CUSTOM_INVENT;
+                    m.inventory_flags = CUSTOM_INVENT;
                     if keep_default_invent == 1 {
-                        m.has_invent |= DEFAULT_INVENT;
+                        m.inventory_flags |= DEFAULT_INVENT;
                     }
                 } else if keep_default_invent == 0 {
-                    m.has_invent = NO_INVENT;
+                    m.inventory_flags = NO_INVENT;
                 }
             }
             m.coord = ScriptCoord::from_script(mx, my);
@@ -2221,7 +2241,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
             if let Err(message) = create_monster(game, &m, croom) {
                 return nhl_error(state, message);
             }
-            if m.has_invent & CUSTOM_INVENT != 0 && ffi::lua_type(state, -1) == LUA_TFUNCTION {
+            if m.inventory_flags & CUSTOM_INVENT != 0 && ffi::lua_type(state, -1) == LUA_TFUNCTION {
                 if super::nhl_pcall(state, 0, 0) != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
@@ -2284,7 +2304,7 @@ fn create_monster(
         "create_monster: unknown monster class '{}'",
         m.class as u8 as char
     );
-    let amask = sp_amask_to_amask(game, m.sp_amask)?;
+    let amask = sp_amask_to_amask(game, m.alignment_mask)?;
     let mut pm = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
@@ -2333,7 +2353,7 @@ fn create_monster(
     {
         return Ok(());
     }
-    let made = if m.sp_amask != AM_SPLEV_RANDOM {
+    let made = if m.alignment_mask != AM_SPLEV_RANDOM {
         // C: align.h:Amask2align()
         let alignment = match amask & AM_MASK {
             0 => crate::artifact::A_NONE,
@@ -2344,7 +2364,7 @@ fn create_monster(
     } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
         game.mk_mplayer(m.id, x, y)
     } else {
-        game.makemon(pm, x, y, m.mm_flags)
+        game.makemon(pm, x, y, m.creation_flags)
     };
     let Some(mtmp) = made else {
         return Ok(());
@@ -2354,13 +2374,13 @@ fn create_monster(
     }
     // C also checks the hero's Protection_from_shape_changers, which the
     // hero cannot have yet.
-    if let Some(appear_as) = &m.appear_as {
+    if let Some(appear_as) = &m.appearance {
         let mon = game.monsters.get(mtmp);
         let is_mimic =
             game.monster_types[mon.species as usize].symbol == crate::tables::ids::S_MIMIC;
         let shapechanger = mon.shapeshifter_species != crate::tables::ids::NON_PM;
-        if is_mimic || (shapechanger && m.appear == M_AP_MONSTER) {
-            match m.appear {
+        if is_mimic || (shapechanger && m.appearance_type == M_AP_MONSTER) {
+            match m.appearance_type {
                 M_AP_FURNITURE => {
                     let found = crate::tables::DEFSYMS
                         .iter()
@@ -2374,7 +2394,7 @@ fn create_monster(
                 }
                 M_AP_OBJECT => {
                     let found = (0..crate::tables::ids::NUM_OBJECTS as usize)
-                        .find(|&i| game.object_types.classes[i].name == Some(appear_as.as_str()));
+                        .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
                         let mon = game.monsters.get_mut(mtmp);
@@ -2422,7 +2442,7 @@ fn create_monster(
     if m.confused {
         mon.confused = true;
     }
-    if m.invis {
+    if m.invisible {
         mon.invisible = true;
         mon.permanently_invisible = true;
     }
@@ -2445,20 +2465,20 @@ fn create_monster(
         let (cham, data) = (mon.shapeshifter_species, mon.species);
         // C: monst.h:vampshifted()
         let vampshifted = mon.is_vampshifter() && !game.monster_types[data as usize].is_vampire();
-        if vampshifted && m.appear != M_AP_MONSTER {
+        if vampshifted && m.appearance_type != M_AP_MONSTER {
             game.newcham(mtmp, Some(cham));
         }
     }
     let mon = game.monsters.get_mut(mtmp);
-    if m.m_lev_adj != 0 {
-        mon.level = (i16::from(mon.level) + m.m_lev_adj).clamp(0, 49) as u8;
+    if m.level_adjustment != 0 {
+        mon.level = (i16::from(mon.level) + m.level_adjustment).clamp(0, 49) as u8;
     }
-    if m.has_invent & DEFAULT_INVENT == 0 {
+    if m.inventory_flags & DEFAULT_INVENT == 0 {
         // Quest nemeses and the like keep the Bell or artifact they need.
         game.mdrop_special_objs(mtmp);
         game.discard_minvent(mtmp, true);
     }
-    if m.has_invent & CUSTOM_INVENT != 0 {
+    if m.inventory_flags & CUSTOM_INVENT != 0 {
         game.inventory_carrying_monster = Some(mtmp);
     }
     Ok(())
@@ -2623,10 +2643,10 @@ unsafe fn add_lregion(state: *mut ffi::lua_State, rtype: i16, rname: Option<Stri
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
         game.level_regions.push(crate::special_level::LevelRegion {
-            inarea: [x1, y1, x2, y2],
-            delarea: [d1, e1, d2, e2],
-            rtype,
-            rname,
+            area: [x1, y1, x2, y2],
+            excluded_area: [d1, e1, d2, e2],
+            kind: rtype,
+            destination_name: rname,
         });
     }
 }
@@ -2750,7 +2770,7 @@ unsafe extern "C" fn lspo_drawbridge(state: *mut ffi::lua_State) -> c_int {
             }
         }
         // C reports a failure with impossible().
-        game.des_coder().splev_map[crate::level::cell_index(x, y)] = true;
+        game.des_coder().script_set_locations[crate::level::cell_index(x, y)] = true;
         0
     })
 }
@@ -3264,7 +3284,7 @@ unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let coder = game.des_coder();
             coder.init_present = true;
-            coder.lvl_is_joined = joined;
+            coder.level_is_joined = joined;
             if bg == INVALID_TYPE {
                 bg = if style == 5 {
                     Terrain::Moat
@@ -3298,15 +3318,15 @@ unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
                     if filling > -1 {
                         game.lvlfill_solid(filling, 0);
                     }
-                    let icedpools = game.des_coder().icedpools;
+                    let icedpools = game.des_coder().iced_pools;
                     game.mkmap(&crate::cave_generation::LevelInit {
-                        fg: terrain(fg).expect("a map character"),
-                        bg: terrain(bg).expect("a map character"),
+                        foreground: terrain(fg).expect("a map character"),
+                        background: terrain(bg).expect("a map character"),
                         smoothed,
                         joined,
                         lit: lit as i16,
                         walled,
-                        icedpools,
+                        iced_pools: icedpools,
                     });
                 }
                 _ => {
@@ -3355,7 +3375,7 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
                 } else if is(b"graveyard") {
                     level.graveyard = true;
                 } else if is(b"icedpools") {
-                    coder.icedpools = true;
+                    coder.iced_pools = true;
                 } else if is(b"corrmaze") {
                     level.corridor_maze = true;
                 } else if is(b"premapped") {
@@ -3454,7 +3474,7 @@ unsafe fn l_create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c
         if let Some(t) = game.t_at(crate::level::Coord { x, y }) {
             game.level.traps.remove(t);
         }
-        game.des_coder().splev_map[crate::level::cell_index(x, y)] = true;
+        game.des_coder().script_set_locations[crate::level::cell_index(x, y)] = true;
         if using_ladder {
             let uz = game.hero.level;
             let dest = crate::dungeon::LevelAddress {
@@ -3589,8 +3609,8 @@ unsafe extern "C" fn lspo_engraving(state: *mut ffi::lua_State) -> c_int {
             game.make_engr_at(x, y, &txt, None, 0, etyp);
             if let Some(ep) = game.engr_at(x, y) {
                 let ep = &mut game.level.engravings[ep];
-                ep.guardobjects = guardobjs;
-                ep.nowipeout = !wipeout;
+                ep.guards_objects = guardobjs;
+                ep.no_wipeout = !wipeout;
             }
         }
         0
@@ -4024,7 +4044,7 @@ unsafe extern "C" fn lspo_gas_cloud(state: *mut ffi::lua_State) -> c_int {
             let sel = sel.clone();
             let reg = game.create_gas_cloud_selection(&sel, damage);
             if ttl > -2 {
-                game.level.regions[reg].ttl = ttl;
+                game.level.regions[reg].time_to_live = ttl;
             }
         }
         0
