@@ -117,7 +117,7 @@ impl Game {
         }
         let proof = o.erodeproof;
         let luck = self.luck();
-        if proof || (o.blessed && self.rng.rnl(4, luck) == 0) {
+        if proof || (o.blessed && self.rng.luck_adjusted(4, luck) == 0) {
             if self.flags.verbose && (print || proof) && (uvictim || visobj) {
                 let whose = if uvictim { "your" } else { "the" };
                 let are = verb_tense(Some(ostr), "are");
@@ -195,7 +195,7 @@ impl Game {
             };
             self.print_message(&format!("{what} protected by the layer of grease!"));
         }
-        if self.rng.rn2(2) != 0 {
+        if self.rng.below(2) != 0 {
             return false;
         }
         self.objects.get_mut(object).greased = false;
@@ -233,7 +233,7 @@ impl Game {
         } else {
             return false;
         };
-        self.rng.rn2(100) < prob
+        self.rng.below(100) < prob
     }
 
     /// `object` gets wet; `force` if luck does not help.
@@ -251,12 +251,12 @@ impl Game {
             return ErosionOutcome::Nothing;
         }
         if object_type == TOWEL && spe < 7 {
-            let n = self.rng.rnd(7 - i32::from(spe)) as i8;
+            let n = self.rng.roll(7 - i32::from(spe)) as i8;
             self.wet_a_towel(object, -n, true);
             return ErosionOutcome::Nothing;
         }
         if o.greased {
-            if self.rng.rn2(2) == 0 {
+            if self.rng.below(2) == 0 {
                 self.objects.get_mut(object).greased = false;
                 if in_invent {
                     let name = self.your_object_name(object);
@@ -270,7 +270,7 @@ impl Game {
             }
             return ErosionOutcome::Greased;
         }
-        if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.rn2(3) == 0)) {
+        if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.below(3) == 0)) {
             if in_invent {
                 let water = self.hallucination_liquid("water");
                 self.print_message(&format!("Some {water} gets into your {ostr}!"));
@@ -289,7 +289,7 @@ impl Game {
             }
             return ErosionOutcome::Damaged;
         }
-        if !force && self.luck() + 5 > self.rng.rn2(20) {
+        if !force && self.luck() + 5 > self.rng.below(20) {
             return ErosionOutcome::Nothing;
         }
         let fade = |g: &mut Game| {
@@ -328,7 +328,7 @@ impl Game {
                 // C `spestudied`
                 let studied = self.objects.get(object).use_count;
                 if studied != 0 {
-                    let n = self.rng.rn2(studied);
+                    let n = self.rng.below(studied);
                     self.objects.get_mut(object).use_count = n;
                 }
                 self.objects.get_mut(object).description_known = false;

@@ -894,9 +894,9 @@ impl Game {
     /// C: mkobj.c:next_ident()
     pub fn next_id(&mut self) -> u32 {
         let id = self.action_context.next_id;
-        self.action_context.next_id = id.wrapping_add(self.rng.rnd(2) as u32);
+        self.action_context.next_id = id.wrapping_add(self.rng.roll(2) as u32);
         if self.action_context.next_id == 0 {
-            self.action_context.next_id = self.rng.rnd(2) as u32 + 1;
+            self.action_context.next_id = self.rng.roll(2) as u32 + 1;
         }
         id
     }
@@ -995,7 +995,7 @@ impl Game {
         if !self.flags.bones {
             return false;
         }
-        if self.rng.rn2(3) != 0 && !self.wizard_mode {
+        if self.rng.below(3) != 0 && !self.wizard_mode {
             return false;
         }
         false

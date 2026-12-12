@@ -89,7 +89,7 @@ impl LuaEngine<'_> {
                 if nelems < 2 {
                     return Ok(None);
                 }
-                let pick = self.game_mut().rng.rn2(nelems) + 1;
+                let pick = self.game_mut().rng.below(nelems) + 1;
                 ffi::lua_rawgeti(state, -1, i64::from(pick));
                 text = Some(to_string(state, -1));
                 ffi::lua_settop(state, -2);

@@ -221,8 +221,8 @@ impl Selection {
             ((x1 + x2) / 2, (y1 + y2) / 2)
         } else {
             loop {
-                let dx = rng.rn2(rough) - rough / 2;
-                let dy = rng.rn2(rough) - rough / 2;
+                let dx = rng.below(rough) - rough / 2;
+                let dy = rng.below(rough) - rough / 2;
                 let mx = (x1 + x2) / 2 + dx as i16;
                 let my = (y1 + y2) / 2 + dy as i16;
                 if !(mx > COLNO as i16 - 1 || mx < 0 || my < 0 || my > ROWNO as i16 - 1) {
@@ -408,7 +408,7 @@ impl Selection {
         if points.is_empty() {
             return None;
         }
-        let (x, y) = points[rng.rn2(points.len() as i32) as usize];
+        let (x, y) = points[rng.below(points.len() as i32) as usize];
         if removeit {
             self.set(x, y, false);
         }
@@ -966,7 +966,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
                     };
                     if d0 <= mind * mind
                         || (d0 <= maxd * maxd
-                            && d0 - mind * mind < i64::from(game.rng.rn2(dofs as i32)))
+                            && d0 - mind * mind < i64::from(game.rng.below(dofs as i32)))
                     {
                         s.set(dx as i16, dy as i16, true);
                     }
@@ -1091,7 +1091,7 @@ unsafe extern "C" fn selection_percentage(state: *mut ffi::lua_State) -> c_int {
             let mut result = Selection::default();
             for x in bounds.low_x..=bounds.high_x {
                 for y in bounds.low_y..=bounds.high_y {
-                    if source.get(x, y) && game.rng.rn2(100) < percent {
+                    if source.get(x, y) && game.rng.below(100) < percent {
                         result.set(x, y, true);
                     }
                 }
@@ -1132,7 +1132,7 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                         continue;
                     }
                     match lit {
-                        -1 => result.set(x, y, game.rng.rn2(2) != 0),
+                        -1 => result.set(x, y, game.rng.below(2) != 0),
                         0 | 1 => {
                             if cell.lit == (lit != 0) {
                                 result.set(x, y, true);
@@ -1202,7 +1202,7 @@ unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
             let mut ov = selection_at(game, slot).clone();
             if dir == W_RANDOM {
                 // C: sp_lev.c:random_wdir()
-                dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.rn2(4) as usize];
+                dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.below(4) as usize];
             }
             ov.do_grow(dir);
             push(state, game, ov);

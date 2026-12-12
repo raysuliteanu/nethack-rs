@@ -161,7 +161,7 @@ impl Game {
         );
 
         self.program_state.beyond_savefile_load = true;
-        self.action_context.random_encoding = self.rng.rnd(9000);
+        self.action_context.random_encoding = self.rng.roll(9000);
         self.set_wear_all();
         // C: pickup.c:reset_justpicked() clears pickup_prev on the
         // inventory.
@@ -171,7 +171,7 @@ impl Game {
             object = self.objects.get(o).next;
         }
         self.pickup(1);
-        self.action_context.seer_turn = i64::from(self.rng.rnd(30));
+        self.action_context.seer_turn = i64::from(self.rng.roll(30));
         self.hero.movement = NORMAL_SPEED as i16;
         self.init_hero_track();
         self.display_state.redraw_status = true;
@@ -243,7 +243,7 @@ impl Game {
                     "do_vicinity_map() is Phase 9"
                 );
                 // On average again 30 turns from now.
-                self.action_context.seer_turn = self.moves + i64::from(self.rng.rn1(31, 15));
+                self.action_context.seer_turn = self.moves + i64::from(self.rng.range(31, 15));
             }
             assert!(
                 !(self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA),
@@ -451,11 +451,11 @@ impl Game {
             {
                 self.loop_state.change = 0;
             }
-            if self.polymorph() && self.rng.rn2(100) == 0 {
+            if self.polymorph() && self.rng.below(100) == 0 {
                 self.loop_state.change = 1;
             } else if self.hero.lycanthropy >= crate::tables::ids::LOW_PM
                 && !self.hero_polymorphed()
-                && self.rng.rn2(80 - 20 * i32::from(self.night())) == 0
+                && self.rng.below(80 - 20 * i32::from(self.night())) == 0
             {
                 self.loop_state.change = 2;
             }
@@ -484,8 +484,8 @@ impl Game {
         self.in_vault();
         assert!(!self.hero.special_items.amulet, "amulet() is Phase 9");
         let dex = i32::from(self.current_attribute(crate::tables::ids::A_DEX));
-        if self.rng.rn2(40 + dex * 3) == 0 {
-            let count = self.rng.rnd(3);
+        if self.rng.below(40 + dex * 3) == 0 {
+            let count = self.rng.roll(3);
             self.hero_wipe_engraving(count);
         }
         assert!(
@@ -530,7 +530,7 @@ impl Game {
         } else {
             70
         };
-        if self.rng.rn2(n) == 0 {
+        if self.rng.below(n) == 0 {
             self.make_monster(None, 0, 0, crate::tables::ids::NO_MM_FLAGS);
         }
     }
@@ -546,12 +546,12 @@ impl Game {
         let mut moveamt = i32::from(self.monster_types[self.hero.current_species as usize].speed);
         if self.very_fast() {
             // A free action on 2/3 of turns.
-            if self.rng.rn2(3) != 0 {
+            if self.rng.below(3) != 0 {
                 moveamt += NORMAL_SPEED;
             }
         } else if self.fast() {
             // A free action on 1/3 of turns.
-            if self.rng.rn2(3) == 0 {
+            if self.rng.below(3) == 0 {
                 moveamt += NORMAL_SPEED;
             }
         }
@@ -583,7 +583,7 @@ impl Game {
         {
             let lc = self.hero.experience_level
                 + i32::from(self.current_attribute(crate::tables::ids::A_CON));
-            let mut heal = i32::from(lc > self.rng.rn2(100));
+            let mut heal = i32::from(lc > self.rng.below(100));
             if self.hero_can_regenerate() {
                 heal += 1;
             }
@@ -628,7 +628,7 @@ impl Game {
             if self.hero.properties[crate::tables::ids::MAGICAL_BREATHING].extrinsic != 0 {
                 upper += 2;
             }
-            self.hero.energy += self.rng.rn1(upper, 1);
+            self.hero.energy += self.rng.range(upper, 1);
             if self.hero.energy > self.hero.max_energy {
                 self.hero.energy = self.hero.max_energy;
             }

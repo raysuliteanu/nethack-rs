@@ -66,14 +66,14 @@ impl Game {
             && self.action_context.multi_turn_move
         {
             // 1.5 times, with more variance.
-            mmove = (if self.rng.rn2(2) != 0 { 4 } else { 5 }) * mmove / 3;
+            mmove = (if self.rng.below(2) != 0 { 4 } else { 5 }) * mmove / 3;
         }
         if m_moving {
             // Randomly round to a multiple of NORMAL_SPEED, so that free
             // turns cannot be predicted.
             let mmove_adj = mmove % NORMAL_SPEED;
             mmove -= mmove_adj;
-            if self.rng.rn2(NORMAL_SPEED) < mmove_adj {
+            if self.rng.below(NORMAL_SPEED) < mmove_adj {
                 mmove += NORMAL_SPEED;
             }
         }

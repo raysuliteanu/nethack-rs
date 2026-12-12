@@ -156,7 +156,7 @@ impl ObjectTypes {
         }
         self.init_class_probabilities();
         self.shuffle_all(rng);
-        self.types[WAN_NOTHING].direction = if rng.rn2(2) != 0 { NODIR } else { IMMEDIATE };
+        self.types[WAN_NOTHING].direction = if rng.below(2) != 0 { NODIR } else { IMMEDIATE };
     }
 
     /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
@@ -185,13 +185,13 @@ impl ObjectTypes {
     /// Makes some gems a different color for this game.
     /// C: o_init.c:randomize_gem_colors()
     fn randomize_gem_colors(&mut self, rng: &mut GameRng) {
-        if rng.rn2(2) != 0 {
+        if rng.below(2) != 0 {
             self.copy_description(TURQUOISE, SAPPHIRE);
         }
-        if rng.rn2(2) != 0 {
+        if rng.below(2) != 0 {
             self.copy_description(AQUAMARINE, SAPPHIRE);
         }
-        match rng.rn2(4) {
+        match rng.below(4) {
             1 => self.copy_description(FLUORITE, SAPPHIRE),
             2 => self.copy_description(FLUORITE, DIAMOND),
             3 => self.copy_description(FLUORITE, EMERALD),
@@ -307,7 +307,7 @@ impl ObjectTypes {
                 continue;
             }
             let i = loop {
-                let i = j + rng.rn2((o_high - j + 1) as i32) as usize;
+                let i = j + rng.below((o_high - j + 1) as i32) as usize;
                 if !self.types[i].name_known {
                     break i;
                 }

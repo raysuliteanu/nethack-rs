@@ -318,7 +318,7 @@ impl Game {
             EUCALYPTUS_LEAF => {
                 if self.objects.get(object).blessed {
                     self.use_magic_whistle(object);
-                    if self.rng.rn2(49) == 0 {
+                    if self.rng.below(49) == 0 {
                         if !self.blind() {
                             let glows =
                                 self.your_object_with_verb_capitalized(object, Some("glow"));
@@ -443,11 +443,11 @@ impl Game {
             }
             return;
         }
-        if o.cursed && self.rng.rn2(2) == 0 {
-            if object_type != BRASS_LANTERN && lamp.is_some() && self.rng.rn2(3) == 0 {
+        if o.cursed && self.rng.below(2) == 0 {
+            if object_type != BRASS_LANTERN && lamp.is_some() && self.rng.below(3) == 0 {
                 let what = self.fingers_or_gloves(true);
                 self.print_message_the(&format!("lamp spills and covers your {what} with oil."));
-                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.d(2, 10));
+                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
                 self.make_glib(n);
             } else if self.blind() {
                 self.print_message("Nothing seems to happen.");
@@ -543,7 +543,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.special += 1;
             if o.special == 0 {
-                let n = self.rng.rnd(3);
+                let n = self.rng.roll(3);
                 self.objects.get_mut(object).special = n as i8;
             }
             assert!(
@@ -629,7 +629,7 @@ impl Game {
         let lose = if self.underwater() {
             self.print_message("It tumbles away.");
             true
-        } else if self.glib() || self.fumbling() || (dex < 10 && self.rng.rn2(dex) == 0) {
+        } else if self.glib() || self.fumbling() || (dex < 10 && self.rng.below(dex) == 0) {
             let what = self.fingers_or_gloves(false);
             self.print_message(&format!("It slips between your {what}."));
             true
@@ -644,14 +644,14 @@ impl Game {
             };
             self.drop_carried(coin);
         } else if self.hallucination() {
-            let msg = if self.rng.rn2(100) != 0 {
+            let msg = if self.rng.below(100) != 0 {
                 "Wow, a double header!"
             } else {
                 "The coin miraculously lands on its edge!"
             };
             self.print_message(msg);
         } else {
-            let side = if self.rng.rn2(2) != 0 {
+            let side = if self.rng.below(2) != 0 {
                 "heads"
             } else {
                 "tails"
@@ -686,7 +686,7 @@ impl Game {
         }
         // C: can_blnd()
         if self.hero.properties[BLINDED].extrinsic == 0 {
-            let inc = self.rng.rnd(25);
+            let inc = self.rng.roll(25);
             self.hero.creamed += inc as u32;
             let n = self.intrinsic_timeout_of(BLINDED) + i64::from(inc);
             self.make_blinded(n, false);
@@ -832,21 +832,23 @@ impl Game {
                         let floor = self.surface(hero_x, hero_y);
                         self.you(&format!("wrap your bullwhip around {name} on the {floor}."));
                         let luck = self.luck();
-                        if self.rng.rnl(6, luck) != 0 || self.pickup_object(top, 1, true) < 1 {
+                        if self.rng.luck_adjusted(6, luck) != 0
+                            || self.pickup_object(top, 1, true) < 1
+                        {
                             self.print_message("The bullwhip slips free.");
                         }
                         return ECMD_TIME;
                     }
                 }
             }
-            let dam = self.rng.rnd(2)
+            let dam = self.rng.roll(2)
                 + self.strength_damage_bonus()
                 + i32::from(self.objects.get(object).special);
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
             let dam = self.maybe_half_physical_damage(dam.max(1));
             self.lose_hit_points(dam, "hitting themselves with a bullwhip");
-        } else if (self.fumbling() || self.glib()) && self.rng.rn2(5) == 0 {
+        } else if (self.fumbling() || self.glib()) && self.rng.below(5) == 0 {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
@@ -909,7 +911,7 @@ impl Game {
             return ECMD_OK;
         }
         let surface = self.surface(cc.x, cc.y);
-        let mut tohit = self.rng.rn2(5);
+        let mut tohit = self.rng.below(5);
         if typ != P_NONE && self.p_skill(typ) >= P_SKILLED {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -921,18 +923,18 @@ impl Game {
                 self.add_choice(win, 0, text, MENU_ITEMFLAGS_NONE);
             }
             self.window.end_menu(win, Some("Aim for what?"));
-            tohit = self.rng.rn2(4);
+            tohit = self.rng.below(4);
             let picks = self.select_menu(win, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
                 let odds = if self.p_skill(typ) > P_SKILLED { 20 } else { 2 };
-                if self.rng.rn2(odds) != 0 {
+                if self.rng.below(odds) != 0 {
                     tohit = pick.line as i32 + 1;
                 }
             }
             self.window.destroy_window(win);
         }
-        if tohit == 2 || self.rng.rn2(2) == 0 {
-            let n = self.rng.rnd(2);
+        if tohit == 2 || self.rng.below(2) == 0 {
+            let n = self.rng.roll(2);
             self.hero_wipe_engraving(n);
         }
         match tohit {
@@ -961,7 +963,7 @@ impl Game {
             }
             4 if self.p_skill(typ) <= P_BASIC => {
                 self.you("hook yourself!");
-                let dmg = self.rng.rn1(10, 10);
+                let dmg = self.rng.range(10, 10);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, "a grappling hook");
                 return ECMD_TIME;
@@ -1087,8 +1089,8 @@ impl Game {
         }
         self.consume_object_charge(bag);
         let mut creatcnt = 1;
-        if self.rng.rn2(23) == 0 {
-            creatcnt += self.rng.rnd(7);
+        if self.rng.below(23) == 0 {
+            creatcnt += self.rng.roll(7);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..creatcnt {
@@ -1119,12 +1121,12 @@ impl Game {
             return 0;
         }
         self.consume_object_charge(horn);
-        let (object, what) = if self.rng.rn2(13) == 0 {
+        let (object, what) = if self.rng.below(13) == 0 {
             let object = self.make_random_object(POTION_CLASS, false);
             let object_type = self.objects.get(object).kind;
             if self.object_types.types[object_type as usize].magic {
                 let object_type = loop {
-                    let object_type = self.rnd_class(POT_BOOZE, POT_WATER);
+                    let object_type = self.random_type_in_range(POT_BOOZE, POT_WATER);
                     if object_type != POT_SICKNESS {
                         break object_type;
                     }
@@ -1141,7 +1143,7 @@ impl Game {
             (object, if many { "Some potions" } else { "A potion" })
         } else {
             let object = self.make_random_object(FOOD_CLASS, false);
-            if self.objects.get(object).kind == FOOD_RATION && self.rng.rn2(7) == 0 {
+            if self.objects.get(object).kind == FOOD_RATION && self.rng.below(7) == 0 {
                 self.objects.get_mut(object).kind = LUMP_OF_ROYAL_JELLY;
             }
             (object, "Some food")
@@ -1213,7 +1215,7 @@ impl Game {
         let o = self.objects.get(object);
         let (spe, cursed, known) = (o.special, o.cursed, o.known);
         if spe > 0 {
-            if (cursed || self.fumbling()) && self.rng.rn2(2) == 0 {
+            if (cursed || self.fumbling()) && self.rng.below(2) == 0 {
                 self.consume_object_charge(object);
                 return slips(self);
             }
@@ -1233,7 +1235,7 @@ impl Game {
                     self.you(&format!("cover {name} with a thick layer of grease."));
                     self.objects.get_mut(o).greased = true;
                     if cursed {
-                        let n = self.rng.rn1(6, 10);
+                        let n = self.rng.range(6, 10);
                         self.make_glib(oldglib + i64::from(n));
                         let what = self.fingers_or_gloves(true);
                         self.print_message(&format!(
@@ -1242,7 +1244,7 @@ impl Game {
                     }
                 }
                 Chosen::Hands => {
-                    let n = self.rng.rn1(11, 5);
+                    let n = self.rng.range(11, 5);
                     self.make_glib(oldglib + i64::from(n));
                     let what = self.fingers_or_gloves(true);
                     self.you(&format!("coat your {what} with grease."));
@@ -1482,7 +1484,7 @@ impl Game {
         let very = self.underwater();
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.you("are incapable of using the whistle.");
-        } else if self.objects.get(object).cursed && self.rng.rn2(2) == 0 {
+        } else if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             let very = if very { "very " } else { "" };
             let what = if self.deaf() {
                 "frequency vibration"
@@ -1492,7 +1494,7 @@ impl Game {
             self.you(&format!("produce a {very}high-{what}."));
             self.wake_nearby();
             // C: tele_to_rnd_pet(), with no pets.
-            self.rng.rn2(2);
+            self.rng.below(2);
         } else {
             let deaf = self.deaf();
             let how = if self.hallucination() {
@@ -1555,7 +1557,7 @@ impl Game {
             }
             return res;
         }
-        if self.objects.get(object).cursed && self.rng.rn2(2) == 0 {
+        if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.you_hear("your heart beat.");
             return res;
         }
@@ -1702,7 +1704,7 @@ impl Game {
         let useeit = !self.blind() && (!self.invisible() || self.see_invisible());
         let visage = self.beautiful();
         let mirror = self.simple_object_names(object);
-        if self.objects.get(object).cursed && self.rng.rn2(2) == 0 {
+        if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             if self.blind() {
                 self.print_message("Nothing seems to happen.");
             } else {
@@ -1775,7 +1777,7 @@ impl Game {
         self.consume_object_charge(object);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
-        if self.objects.get(object).cursed && self.rng.rn2(2) == 0 {
+        if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.zap_yourself(object, true);
         } else if dz != 0 {
             let what = if dz > 0 {
@@ -1841,7 +1843,7 @@ impl Game {
         const G_GONE: u8 = 0x03;
         let nymphs = [PM_WOOD_NYMPH, PM_WATER_NYMPH, PM_MOUNTAIN_NYMPH];
         if cursed
-            && self.rng.rn2(4) == 0
+            && self.rng.below(4) == 0
             && nymphs
                 .iter()
                 .all(|&n| self.monster_vitals[n as usize].flags & G_GONE == 0)
@@ -2055,8 +2057,8 @@ impl Game {
             return ECMD_TIME;
         }
         if object_type == MAGIC_LAMP {
-            if spe > 0 && self.rng.rn2(3) == 0 {
-                let age = self.rng.rn1(500, 1000);
+            if spe > 0 && self.rng.below(3) == 0 {
+                let age = self.rng.range(500, 1000);
                 let o = self.objects.get_mut(object);
                 o.kind = OIL_LAMP;
                 o.special = 0;
@@ -2071,7 +2073,7 @@ impl Game {
                 self.print_message("It turns out to be empty.");
                 self.make_known(MAGIC_LAMP);
                 self.update_inventory();
-            } else if self.rng.rn2(2) != 0 {
+            } else if self.rng.below(2) != 0 {
                 let how = if self.blind() {
                     "smell"
                 } else {
@@ -2175,7 +2177,7 @@ impl Game {
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());
-        let n = self.rng.rnd(25);
+        let n = self.rng.roll(25);
         self.more_hungry(n);
         ECMD_TIME
     }
@@ -2266,15 +2268,15 @@ impl Game {
     /// C: apply.c:use_unicorn_horn()
     pub fn use_unicorn_horn(&mut self, object: Option<ObjectId>) {
         if let Some(object) = object.filter(|&o| self.objects.get(o).cursed) {
-            let lcount = i64::from(self.rng.rn1(90, 10));
-            match self.rng.rn2(13) / 2 {
+            let lcount = i64::from(self.rng.range(90, 10));
+            match self.rng.below(13) / 2 {
                 0 => {
                     let sick = self.intrinsic_timeout_of(SICK);
                     let n = if sick != 0 {
                         sick / 3 + 1
                     } else {
                         let con = i32::from(self.current_attribute(A_CON));
-                        i64::from(self.rng.rn1(con, 20))
+                        i64::from(self.rng.range(con, 20))
                     };
                     let name = self.object_name(object);
                     self.make_sick(n, Some(&name), true, SICK_NONVOMITABLE);
@@ -2337,8 +2339,8 @@ impl Game {
             self.rng.shuffle_int_array(&mut troubles);
         }
         let blessed = object.is_some_and(|o| self.objects.get(o).blessed);
-        let n = self.rng.d(2, if blessed { 4 } else { 2 });
-        let limit = (self.rng.rn2(n) as usize).min(troubles.len());
+        let n = self.rng.dice(2, if blessed { 4 } else { 2 });
+        let limit = (self.rng.below(n) as usize).min(troubles.len());
         for &prop in &troubles[..limit] {
             match prop as u8 {
                 SICK => self.make_sick(0, None, true, SICK_ALL),
@@ -2573,7 +2575,7 @@ impl Game {
             let name = self.the(&name);
             self.you(&format!("finish arming {name}."));
             let luck = self.luck();
-            if (cursed || self.fumbling()) && self.rng.rnl(10, luck) > 5 {
+            if (cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5 {
                 panic!("triggering a trap (dotrap()) is Phase 9.1");
             }
         } else {
@@ -2605,10 +2607,10 @@ impl Game {
             ECMD_TIME
         };
         if self.objects.get(object).cursed {
-            match self.rng.rn2(3) {
+            match self.rng.below(3) {
                 2 => {
                     let old = self.intrinsic_timeout_of(GLIB);
-                    let n = self.rng.rn1(10, 3);
+                    let n = self.rng.range(10, 3);
                     self.make_glib(old + i64::from(n));
                     let how = if old != 0 {
                         "are filthier than ever"
@@ -2622,7 +2624,7 @@ impl Game {
                     match self.worn.blindfold {
                         None => {
                             let old = self.hero.creamed;
-                            let n = self.rng.rn1(10, 3);
+                            let n = self.rng.range(10, 3);
                             self.hero.creamed += n as u32;
                             let how = if old != 0 { "has more" } else { "now has" };
                             self.print_message(&format!("Yecch!  Your {face} {how} gunk on it!"));
@@ -2638,7 +2640,7 @@ impl Game {
                                 _ => "blindfold",
                             };
                             if cursed {
-                                let how = if self.rng.rn2(2) != 0 {
+                                let how = if self.rng.below(2) != 0 {
                                     "cock-eyed"
                                 } else {
                                     "crooked"

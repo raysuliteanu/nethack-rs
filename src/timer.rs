@@ -166,7 +166,7 @@ impl Game {
         let mut when = when;
         if when == 0 {
             for i in (MAX_EGG_HATCH_TIME - 50 + 1)..=MAX_EGG_HATCH_TIME {
-                if self.rng.rnd(i) > 150 {
+                if self.rng.roll(i) > 150 {
                     when = i64::from(i);
                     break;
                 }
@@ -336,7 +336,7 @@ impl Game {
                 // Only food poisoning can be survived.
                 assert!(
                     self.hero.sickness_type & SICK_NONVOMITABLE == 0
-                        && self.rng.rn2(100) < i32::from(self.current_attribute(A_CON)),
+                        && self.rng.below(100) < i32::from(self.current_attribute(A_CON)),
                     "dying of an illness is Phase 10.6"
                 );
                 self.you("have recovered from your illness.");
@@ -411,13 +411,13 @@ impl Game {
             }
             SLEEPY => {
                 if self.unconscious() || self.has_property(SLEEP_RES) {
-                    let n = self.rng.rnd(100);
+                    let n = self.rng.roll(100);
                     self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 } else if self.has_property(SLEEPY) {
                     self.you("fall asleep.");
-                    let sleeptime = self.rng.rnd(20);
+                    let sleeptime = self.rng.roll(20);
                     self.fall_asleep(-sleeptime, true);
-                    let n = sleeptime + self.rng.rnd(100);
+                    let n = sleeptime + self.rng.roll(100);
                     self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 }
             }
@@ -485,7 +485,7 @@ impl Game {
                 // Slippery ice's share of it.
                 self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
                 if self.has_property(FUMBLING) {
-                    let n = self.rng.rnd(20);
+                    let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
                 // C: deferred_decor(), for mention_decor (off).
@@ -582,7 +582,7 @@ impl Game {
             !outside && !self.is_ice(x, y),
             "slipping on ice is Phase 9.1"
         );
-        match self.rng.rn2(4) {
+        match self.rng.below(4) {
             1 => {
                 let what = if hallu {
                     "elbow".to_owned()
@@ -621,14 +621,14 @@ impl Game {
             }
             6 | 9 => {
                 if v == 6 {
-                    let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.d(2, 4));
+                    let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.dice(2, 4));
                     self.make_stunned(n, false);
                     // C Popeye(): the tin being opened might help.
                     if !self.popeye_hopes() {
                         self.stop_occupation();
                     }
                 }
-                let n = self.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
+                let n = self.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.dice(2, 4));
                 self.make_confused(n, false);
                 if self.multi_turn > 0 {
                     self.set_multi_turn(0);
@@ -689,7 +689,7 @@ impl Game {
         use crate::tables::ids::*;
         let i = self.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
-            if self.hero_breathless() || self.rng.rn2(50) == 0 {
+            if self.hero_breathless() || self.rng.below(50) == 0 {
                 let neck = self.body_part(crate::object_names::NECK);
                 let msg = match i {
                     5 => format!("Your {neck} is becoming constricted."),
@@ -734,7 +734,7 @@ impl Game {
             if i == 1 && self.hallucination() {
                 // C mhe(): a random pronoun.
                 let who = ["He is", "She is", "It is", "They are"]
-                    [self.rng.rn2_on_display_rng(4) as usize];
+                    [self.rng.below_on_display_rng(4) as usize];
                 msg.push_str(&format!("  {who} inviting you in."));
             }
             self.urgent_message(&msg);
@@ -836,7 +836,7 @@ impl Game {
         }
         let spot = spot.filter(|&(x, y)| self.figurine_obstacle(object, x, y).is_none());
         let Some((x, y)) = spot else {
-            let when = self.rng.rnd(5000);
+            let when = self.rng.roll(5000);
             let arg = TimerArg::Object(object);
             self.start_timer(when.into(), TIMER_OBJECT, FIG_TRANSFORM, arg);
             return;
@@ -1015,7 +1015,7 @@ impl Game {
     pub fn attach_figurine_transform_timeout(&mut self, figurine: ObjectId) {
         let arg = TimerArg::Object(figurine);
         self.stop_timer(FIG_TRANSFORM, arg);
-        let i = self.rng.rnd(9000) + 200;
+        let i = self.rng.roll(9000) + 200;
         self.start_timer(i64::from(i), TIMER_OBJECT, FIG_TRANSFORM, arg);
     }
 

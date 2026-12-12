@@ -954,8 +954,8 @@ impl Level {
     fn random_spot(&self, rng: &mut GameRng) -> Result<Coord, LevelError> {
         for _ in 0..200 {
             let position = Coord {
-                x: rng.rn1((COLNO - 1) as i32, 1) as i16,
-                y: rng.rn1(ROWNO as i32, 0) as i16,
+                x: rng.range((COLNO - 1) as i32, 1) as i16,
+                y: rng.range(ROWNO as i32, 0) as i16,
             };
             let cell = self.cell(position)?;
             if !self.occupied(position) && cell.terrain == Terrain::Room {
@@ -988,10 +988,10 @@ impl Level {
                 .map(|(index, _)| index)
                 .collect();
             if !candidates.is_empty() {
-                return Ok(candidates[rng.rn2(candidates.len() as i32) as usize]);
+                return Ok(candidates[rng.below(candidates.len() as i32) as usize]);
             }
         }
-        Ok(rng.rn2(self.rooms.len() as i32) as usize)
+        Ok(rng.below(self.rooms.len() as i32) as usize)
     }
 
     /// C: mklev.c:generate_stairs_room_good()
@@ -1093,14 +1093,14 @@ impl Level {
     /// C: mkroom.c:somex()
     pub(crate) fn random_x(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
-        rng.rn1(i32::from(r.high_x - r.low_x + 1), i32::from(r.low_x)) as i16
+        rng.range(i32::from(r.high_x - r.low_x + 1), i32::from(r.low_x)) as i16
     }
 
     /// A random row of room `reference`'s floor.
     /// C: mkroom.c:somey()
     pub(crate) fn random_y(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
-        rng.rn1(i32::from(r.high_y - r.low_y + 1), i32::from(r.low_y)) as i16
+        rng.range(i32::from(r.high_y - r.low_y + 1), i32::from(r.low_y)) as i16
     }
 
     /// A random free floor spot in a room or subroom; on failure, the last
@@ -1228,8 +1228,8 @@ impl Level {
 
     fn random_room_position(&self, room: &Room, rng: &mut GameRng) -> Coord {
         Coord {
-            x: rng.rn1((room.high_x - room.low_x + 1) as i32, i32::from(room.low_x)) as i16,
-            y: rng.rn1((room.high_y - room.low_y + 1) as i32, i32::from(room.low_y)) as i16,
+            x: rng.range((room.high_x - room.low_x + 1) as i32, i32::from(room.low_x)) as i16,
+            y: rng.range((room.high_y - room.low_y + 1) as i32, i32::from(room.low_y)) as i16,
         }
     }
 
@@ -1663,7 +1663,7 @@ impl crate::game::Game {
             let lit = if typ == Terrain::LavaPool as i8 || typ == Terrain::LavaWall as i8 {
                 true
             } else if lit == SET_LIT_RANDOM {
-                self.rng.rn2(2) != 0
+                self.rng.below(2) != 0
             } else {
                 lit != 0
             };
@@ -2088,9 +2088,9 @@ mod tests {
     fn assert_rng_calls(seed: u64, mut rng: GameRng, calls: usize) {
         let mut expected = GameRng::new(seed, 0);
         for _ in 0..calls {
-            expected.rn2(2);
+            expected.below(2);
         }
-        assert_eq!(rng.rn2(1_000_000), expected.rn2(1_000_000));
+        assert_eq!(rng.below(1_000_000), expected.below(1_000_000));
     }
 
     #[test]
@@ -2099,7 +2099,7 @@ mod tests {
         // on the 100th and last try still reports failure.
         const SEED: u64 = 1113;
         let mut probe = GameRng::new(SEED, 0);
-        let first_hit = (1..=100).find(|_| (probe.rn1(10, 1), probe.rn1(10, 1)) == (5, 5));
+        let first_hit = (1..=100).find(|_| (probe.range(10, 1), probe.range(10, 1)) == (5, 5));
         assert_eq!(
             first_hit,
             Some(100),

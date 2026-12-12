@@ -138,7 +138,7 @@ impl DungeonTopology {
     ) -> Result<(), DungeonError> {
         for index in start..self.levels.len() {
             let definition = &self.levels[index];
-            if !wizard && definition.chance <= rng.rn2(100) {
+            if !wizard && definition.chance <= rng.below(100) {
                 continue;
             }
             let mut flags = definition.flags;
@@ -179,7 +179,7 @@ impl DungeonTopology {
         rng: &mut GameRng,
     ) -> Result<(), DungeonError> {
         for _ in 0..5 {
-            self.castle_tune.push((b'A' + rng.rn2(7) as u8) as char);
+            self.castle_tune.push((b'A' + rng.below(7) as u8) as char);
         }
 
         for level in self.placed_levels.iter_mut().flatten() {
@@ -324,7 +324,7 @@ impl DungeonTopology {
 
         let (mut map, mut possible) = self.possible_places(start, index)?;
         while possible > 0 {
-            let selected = pick_level(&map, rng.rn2(possible))?;
+            let selected = pick_level(&map, rng.below(possible))?;
             self.placed_levels[index]
                 .as_mut()
                 .expect("level exists")
@@ -466,7 +466,7 @@ impl DungeonTopology {
             })
             .transpose()?;
         let (base, count) = self.level_range(parent, definition.base, definition.range, chain)?;
-        let initial = rng.rn2(count);
+        let initial = rng.below(count);
         let mut candidate = initial;
         loop {
             candidate += 1;
@@ -830,17 +830,17 @@ impl crate::game::Game {
     pub fn induced_align(&mut self, percent: i32) -> i32 {
         if let Some(level) = self.topology.is_special(self.hero.level)
             && level.flags.alignment.is_some()
-            && self.rng.rn2(100) < percent
+            && self.rng.below(100) < percent
         {
             return alignment_mask(level.flags.alignment);
         }
         // Upstream bug UB-016: bug-compatible with C, whose dungeon
         // alignment here is always none.
         let dungeon_align = self.topology.dungeon_flags_align(self.hero.level);
-        if dungeon_align != 0 && self.rng.rn2(100) < percent {
+        if dungeon_align != 0 && self.rng.below(100) < percent {
             return dungeon_align;
         }
-        alignment_mask(match self.rng.rn2(3) - 1 {
+        alignment_mask(match self.rng.below(3) - 1 {
             -1 => Some(Alignment::Chaotic),
             0 => Some(Alignment::Neutral),
             _ => Some(Alignment::Lawful),

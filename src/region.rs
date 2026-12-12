@@ -243,7 +243,7 @@ impl Game {
             curr += 1;
             let mut dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
             for i in (1..=4).rev() {
-                let swap = self.rng.rn2(i as i32) as usize;
+                let swap = self.rng.below(i as i32) as usize;
                 dirs.swap(swap, i - 1);
             }
             let mut nvalid = 0;
@@ -253,7 +253,7 @@ impl Game {
                     nvalid += 1;
                     let unpicked = !spots.contains(&spot);
                     // So that clouds in the open are not all diamonds.
-                    if nvalid == 4 && self.rng.rn2(2) == 0 {
+                    if nvalid == 4 && self.rng.below(2) == 0 {
                         continue;
                     }
                     if unpicked {
@@ -274,7 +274,7 @@ impl Game {
                 high_y: y,
             });
         }
-        let ttl = i64::from(self.rng.rn1(3, 4));
+        let ttl = i64::from(self.rng.range(3, 4));
         cloud.time_to_live = ttl * cloudsize as i64 / spots.len() as i64;
         self.make_gas_cloud(cloud, damage, inside_cloud);
     }
@@ -438,7 +438,7 @@ impl Game {
         self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         self.wake_nearby();
-        let dam = self.rng.rnd(dam) + 5;
+        let dam = self.rng.roll(dam) + 5;
         let mut dam = self.maybe_half_physical_damage(dam);
         let towel = self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);

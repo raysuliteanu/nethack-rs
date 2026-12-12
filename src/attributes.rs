@@ -307,7 +307,7 @@ impl Game {
                 }
             }
         } else if base < self.attribute_minimum(ndx) {
-            let decr = self.rng.rn2(self.attribute_minimum(ndx) - base + 1);
+            let decr = self.rng.below(self.attribute_minimum(ndx) - base + 1);
             self.hero.attributes.values[ndx] = self.attribute_minimum(ndx) as i8;
             let amax = (i32::from(self.hero.attribute_max.values[ndx]) - decr)
                 .max(self.attribute_minimum(ndx));
@@ -357,7 +357,7 @@ impl Game {
     /// `A_MAX` if the distribution's total is under 100.
     /// C: attrib.c:rnd_attr()
     fn random_attribute(&mut self) -> usize {
-        let mut x = self.rng.rn2(100);
+        let mut x = self.rng.below(100);
         let mut i = 0;
         while i < A_MAX {
             x -= i32::from(self.role.attribute_distribution[i]);
@@ -416,8 +416,8 @@ impl Game {
     /// C: attrib.c:vary_init_attr()
     pub fn vary_initial_attributes(&mut self) {
         for i in 0..A_MAX {
-            if self.rng.rn2(20) == 0 {
-                let xd = self.rng.rn2(7) - 2;
+            if self.rng.below(20) == 0 {
+                let xd = self.rng.below(7) - 2;
                 self.adjust_attribute(i, xd, 1);
                 if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
                     self.hero.attribute_max.values[i] = self.hero.attributes.values[i];
@@ -497,10 +497,10 @@ impl Game {
         if self.hero.experience_level == 0 {
             hp = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
             if role.initial_random > 0 {
-                hp += self.rng.rnd(role.initial_random.into());
+                hp += self.rng.roll(role.initial_random.into());
             }
             if race.initial_random > 0 {
-                hp += self.rng.rnd(race.initial_random.into());
+                hp += self.rng.roll(race.initial_random.into());
             }
             if self.moves == 0 {
                 self.hero.alignment.kind =
@@ -511,18 +511,18 @@ impl Game {
             if self.hero.experience_level < i32::from(self.role.cutoff_level) {
                 hp = i32::from(role.low_fixed) + i32::from(race.low_fixed);
                 if role.low_random > 0 {
-                    hp += self.rng.rnd(role.low_random.into());
+                    hp += self.rng.roll(role.low_random.into());
                 }
                 if race.low_random > 0 {
-                    hp += self.rng.rnd(race.low_random.into());
+                    hp += self.rng.roll(race.low_random.into());
                 }
             } else {
                 hp = i32::from(role.high_fixed) + i32::from(race.high_fixed);
                 if role.high_random > 0 {
-                    hp += self.rng.rnd(role.high_random.into());
+                    hp += self.rng.roll(role.high_random.into());
                 }
                 if race.high_random > 0 {
-                    hp += self.rng.rnd(race.high_random.into());
+                    hp += self.rng.roll(race.high_random.into());
                 }
             }
             hp += match self.current_attribute(A_CON) {
@@ -557,10 +557,10 @@ impl Game {
         if self.hero.experience_level == 0 {
             en = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
             if role.initial_random > 0 {
-                en += self.rng.rnd(role.initial_random.into());
+                en += self.rng.roll(role.initial_random.into());
             }
             if race.initial_random > 0 {
-                en += self.rng.rnd(race.initial_random.into());
+                en += self.rng.roll(race.initial_random.into());
             }
         } else {
             let (rnd, fix) = if self.hero.experience_level < i32::from(self.role.cutoff_level) {
@@ -575,7 +575,7 @@ impl Game {
                 )
             };
             let enrnd = i32::from(self.current_attribute(A_WIS)) / 2 + i32::from(rnd);
-            let rolled = self.rng.rn1(enrnd, fix.into());
+            let rolled = self.rng.range(enrnd, fix.into());
             en = self.energy_modifier(rolled);
         }
         if en <= 0 {
@@ -800,9 +800,9 @@ impl Game {
         if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
             // Gain is harder at higher values; loss is even (50%).
             let delta = if inc_or_dec {
-                i32::from(self.rng.rn2(19) > i32::from(self.current_attribute(i)))
+                i32::from(self.rng.below(19) > i32::from(self.current_attribute(i)))
             } else {
-                -self.rng.rn2(2)
+                -self.rng.below(2)
             };
             self.hero.attribute_exercise.values[i] =
                 (i32::from(self.hero.attribute_exercise.values[i]) + delta) as i8;
@@ -907,7 +907,7 @@ impl Game {
                     // No exercise but Wisdom while polymorphed.
                     || (self.hero_polymorphed() && i != A_WIS)
                     // Not always a gain.
-                    || self.rng.rn2(AVAL)
+                    || self.rng.below(AVAL)
                         > if i != A_WIS {
                             ax.abs() * 2 / 3
                         } else {
@@ -931,7 +931,7 @@ impl Game {
                 // negative values.
                 self.hero.attribute_exercise.values[i] = ((ax.abs() / 2) * mod_val) as i8;
             }
-            self.action_context.next_attribute_check += i64::from(self.rng.rn1(200, 800));
+            self.action_context.next_attribute_check += i64::from(self.rng.range(200, 800));
         }
     }
 }
@@ -1085,7 +1085,7 @@ impl Game {
             diff /= 2;
             factor *= 2;
         }
-        let mut result = minexp + factor * i64::from(self.rng.rn2(diff as i32));
+        let mut result = minexp + factor * i64::from(self.rng.below(diff as i32));
         if ulevel as usize == MAXULEV && gaining {
             result = (result + self.hero.experience - minexp).max(self.hero.experience);
         }

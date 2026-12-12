@@ -225,7 +225,7 @@ impl Game {
             return;
         }
         assert!(self.level.monsters.is_none(), "priests are Phase 8.6");
-        match self.rng.rn2(4) {
+        match self.rng.below(4) {
             0 => self.you("have an eerie feeling..."),
             1 => self.you_feel("like you are being watched."),
             2 => {
@@ -234,7 +234,7 @@ impl Game {
             }
             _ => {}
         }
-        if self.rng.rn2(5) == 0 {
+        if self.rng.below(5) == 0 {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             let ghost = self.make_monster(
                 Some(crate::tables::ids::PM_GHOST),
@@ -976,7 +976,7 @@ impl Game {
                 .engraving_at(x1, y1)
                 .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
-                let count = self.rng.rnd(5) as i16;
+                let count = self.rng.roll(5) as i16;
                 self.wipe_engraving_at(x1, y1, count, false);
             }
             if (x2 != x1 || y2 != y1)
@@ -984,7 +984,7 @@ impl Game {
                     .engraving_at(x2, y2)
                     .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
-                let count = self.rng.rnd(5) as i16;
+                let count = self.rng.roll(5) as i16;
                 self.wipe_engraving_at(x2, y2, count, false);
             }
         }
@@ -1050,7 +1050,7 @@ impl Game {
     /// Whether the hero, stunned or confused, moves just anywhere.
     /// C: hack.c:u_maybe_impaired()
     pub fn hero_maybe_impaired(&mut self) -> bool {
-        self.stunned() || (self.confusion() && self.rng.rn2(5) == 0)
+        self.stunned() || (self.confusion() && self.rng.below(5) == 0)
     }
 
     /// Picks a random direction, for an impaired hero.
@@ -1061,7 +1061,7 @@ impl Game {
                 !self.hero_polymorphed(),
                 "moving as a grid bug is Phase 9.3"
             );
-            let k = DIRS_ORD[self.rng.rn2(8) as usize];
+            let k = DIRS_ORD[self.rng.below(8) as usize];
             self.hero.dx = i32::from(crate::command::XDIR[k]);
             self.hero.dy = i32::from(crate::command::YDIR[k]);
         }

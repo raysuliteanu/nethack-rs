@@ -85,7 +85,7 @@ impl Game {
                 .is_some_and(|u| same(u, name));
             if called && !(real && self.object_types.types[i].name_known) {
                 chance += 1;
-                if self.rng.rn2(chance) == 0 {
+                if self.rng.below(chance) == 0 {
                     deferred = Some(i);
                     by_descr = true;
                 }
@@ -169,8 +169,8 @@ impl Game {
                 return ECMD_TIME;
             }
             SPE_NOVEL => {
-                let fanfic = self.rng.rn2(3) == 0;
-                let tearup = self.rng.rn2(3) == 0;
+                let fanfic = self.rng.below(3) == 0;
+                let tearup = self.rng.below(3) == 0;
                 let hallu = self.hallucination();
                 if fanfic {
                     let start = if tearup { "" } else { "start to " };
@@ -212,7 +212,7 @@ impl Game {
             self.delete_object(new_obj, None);
             return ECMD_TIME;
         }
-        let actualcost = self.rng.rn1(basecost / 2, basecost / 2);
+        let actualcost = self.rng.range(basecost / 2, basecost / 2);
         let curseval = self.blessing_sign(pen) + self.blessing_sign(paper);
         self.exercise(A_WIS, true);
         if ink < actualcost {
@@ -242,7 +242,7 @@ impl Game {
         {
             let easy = (self.role.species == PM_WIZARD && !book) || know > 0;
             let luck = self.luck();
-            if self.rng.rnl(if easy { 5 } else { 15 }, luck) != 0 {
+            if self.rng.luck_adjusted(if easy { 5 } else { 15 }, luck) != 0 {
                 let how = if by_descr { "fail" } else { "don't know how" };
                 self.you(&format!("{how} to write that."));
                 if book {
@@ -268,7 +268,7 @@ impl Game {
             }
         }
         let luck = self.luck();
-        if self.blind() && self.rng.rnl(3, luck) != 0 {
+        if self.blind() && self.rng.luck_adjusted(3, luck) != 0 {
             self.you("fail to write the scroll correctly and it disappears.");
             self.use_up(paper);
             self.delete_object(new_obj, None);

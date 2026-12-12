@@ -121,7 +121,7 @@ impl Game {
                 let typ = self.level.cell(at).expect("on the map").terrain;
                 if typ == Terrain::SecretDoor {
                     let luck = self.luck();
-                    if self.rng.rnl(7 - fund, luck) != 0 {
+                    if self.rng.luck_adjusted(7 - fund, luck) != 0 {
                         continue;
                     }
                     self.secret_door_to_door(at);
@@ -134,7 +134,7 @@ impl Game {
                     self.you("find a hidden door.");
                 } else if typ == Terrain::SecretCorridor {
                     let luck = self.luck();
-                    if self.rng.rnl(7 - fund, luck) != 0 {
+                    if self.rng.luck_adjusted(7 - fund, luck) != 0 {
                         continue;
                     }
                     self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
@@ -161,7 +161,7 @@ impl Game {
                         && !self.level.traps[trap].seen
                     {
                         let luck = self.luck();
-                        if self.rng.rnl(8, luck) == 0 {
+                        if self.rng.luck_adjusted(8, luck) == 0 {
                             self.set_multi_turn(0);
                             assert!(
                                 i32::from(self.level.traps[trap].kind) != STATUE_TRAP,
@@ -250,10 +250,10 @@ impl Game {
         if self.hallucination() && !override_ {
             let real = TRAPNUM as usize;
             let total = real + HALU_TRAPNAMES.len();
-            let i = self.rng.rn2_on_display_rng(total as i32 + 1) as usize;
+            let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
             if i == total {
                 // Like "tourist trap".
-                let role = if self.rng.rn2(3) != 0 {
+                let role = if self.rng.below(3) != 0 {
                     let name = &self.role.name;
                     name.female
                         .filter(|_| self.flags.female)

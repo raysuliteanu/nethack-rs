@@ -320,27 +320,27 @@ impl GameRng {
     /// `0 <= rn2(x) < x` for positive `x`.
     /// C: rnd.c:rn2()
     #[track_caller]
-    pub fn rn2(&mut self, bound: i32) -> i32 {
+    pub fn below(&mut self, bound: i32) -> i32 {
         self.core_draw(bound)
     }
 
     /// `base + rn2(range)`, the C `rn1()` macro.
     #[track_caller]
-    pub fn rn1(&mut self, range: i32, base: i32) -> i32 {
-        self.rn2(range) + base
+    pub fn range(&mut self, range: i32, base: i32) -> i32 {
+        self.below(range) + base
     }
 
     /// `1 <= rnd(x) <= x` for positive `x`.
     /// C: rnd.c:rnd()
     #[track_caller]
-    pub fn rnd(&mut self, bound: i32) -> i32 {
+    pub fn roll(&mut self, bound: i32) -> i32 {
         self.core_draw(bound) + 1
     }
 
     /// Rolls `count` dice with `sides` sides: `count <= d() <= count * sides`.
     /// C: rnd.c:d()
     #[track_caller]
-    pub fn d(&mut self, count: i32, sides: i32) -> i32 {
+    pub fn dice(&mut self, count: i32, sides: i32) -> i32 {
         // C loops `while (n--)`, which for a negative count runs until
         // signed overflow, undefined behaviour (UB-004).
         assert!(
@@ -359,14 +359,14 @@ impl GameRng {
     /// `x - 1`.
     /// C: rnd.c:rnl()
     #[track_caller]
-    pub fn rnl(&mut self, bound: i32, luck: i32) -> i32 {
+    pub fn luck_adjusted(&mut self, bound: i32, luck: i32) -> i32 {
         let mut adjustment = luck;
         if bound <= 15 {
             // Luck / 3, rounded away from 0.
             adjustment = (adjustment.abs() + 1) / 3 * adjustment.signum();
         }
         let mut result = self.core_draw(bound);
-        if adjustment != 0 && self.rn2(37 + adjustment.abs()) != 0 {
+        if adjustment != 0 && self.below(37 + adjustment.abs()) != 0 {
             result -= adjustment;
             if result < 0 {
                 result = 0;
@@ -381,10 +381,10 @@ impl GameRng {
     /// zeros. `ulevel` is the hero's experience level (C `u.ulevel`).
     /// C: rnd.c:rne()
     #[track_caller]
-    pub fn rne(&mut self, bound: i32, ulevel: i32) -> i32 {
+    pub fn exponential(&mut self, bound: i32, ulevel: i32) -> i32 {
         let limit = if ulevel < 15 { 5 } else { ulevel / 3 };
         let mut result = 1;
-        while result < limit && self.rn2(bound) == 0 {
+        while result < limit && self.below(bound) == 0 {
             result += 1;
         }
         result
@@ -394,13 +394,13 @@ impl GameRng {
     /// `ulevel` is the hero's experience level, for `rne()`.
     /// C: rnd.c:rnz()
     #[track_caller]
-    pub fn rnz(&mut self, i: i32, ulevel: i32) -> i32 {
+    pub fn rnz_distribution(&mut self, i: i32, ulevel: i32) -> i32 {
         // C computes in long, which is 64-bit on every lane.
         let mut x = i64::from(i);
         let mut tmp: i64 = 1000;
-        tmp += i64::from(self.rn2(1000));
-        tmp *= i64::from(self.rne(4, ulevel));
-        if self.rn2(2) != 0 {
+        tmp += i64::from(self.below(1000));
+        tmp *= i64::from(self.exponential(4, ulevel));
+        if self.below(2) != 0 {
             x *= tmp;
             x /= 1000;
         } else {
@@ -415,7 +415,7 @@ impl GameRng {
     #[track_caller]
     pub fn shuffle_int_array(&mut self, indices: &mut [i32]) {
         for i in (1..indices.len()).rev() {
-            let swap = self.rn2(i as i32 + 1) as usize;
+            let swap = self.below(i as i32 + 1) as usize;
             if swap != i {
                 indices.swap(i, swap);
             }
@@ -424,14 +424,14 @@ impl GameRng {
 
     /// The display-only stream, which gameplay never reads.
     /// C: rnd.c:rn2_on_display_rng()
-    pub fn rn2_on_display_rng(&mut self, bound: i32) -> i32 {
+    pub fn below_on_display_rng(&mut self, bound: i32) -> i32 {
         modulo(self.display.next_u64(), bound)
     }
 
     /// `1 <= rnd_on_display_rng(x) <= x` on the display-only stream.
     /// C: rnd.c:rnd_on_display_rng()
-    pub fn rnd_on_display_rng(&mut self, bound: i32) -> i32 {
-        self.rn2_on_display_rng(bound) + 1
+    pub fn roll_on_display_rng(&mut self, bound: i32) -> i32 {
+        self.below_on_display_rng(bound) + 1
     }
 }
 
@@ -459,12 +459,12 @@ mod tests {
     #[test]
     fn trace_records_core_draws_at_their_call_sites() {
         let mut rng = GameRng::new(0, 0);
-        rng.rn2(100);
+        rng.below(100);
         rng.start_trace();
         let line = line!() + 1;
-        let first = rng.rnd(100);
-        rng.d(2, 6);
-        rng.rn2_on_display_rng(100);
+        let first = rng.roll(100);
+        rng.dice(2, 6);
+        rng.below_on_display_rng(100);
         let trace = rng.take_trace();
 
         let draws: Vec<(i32, i32)> = trace.iter().map(|draw| (draw.bound, draw.result)).collect();
@@ -477,7 +477,7 @@ mod tests {
         assert_eq!(trace[0].caller.line(), line);
         assert_eq!(trace[1].caller.line(), line + 1);
 
-        rng.rn2(10);
+        rng.below(10);
         assert!(rng.take_trace().is_empty(), "take_trace stops recording");
     }
 
@@ -485,11 +485,11 @@ mod tests {
     fn dice_use_the_core_stream() {
         let mut rng = GameRng::new(0, 1);
         let mut direct = GameRng::new(0, 2);
-        let expected = 3 + direct.rn2(6) + direct.rn2(6) + direct.rn2(6);
-        assert_eq!(rng.d(3, 6), expected);
+        let expected = 3 + direct.below(6) + direct.below(6) + direct.below(6);
+        assert_eq!(rng.dice(3, 6), expected);
         assert_eq!(
-            rng.rn2_on_display_rng(100),
-            GameRng::new(0, 1).rn2_on_display_rng(100),
+            rng.below_on_display_rng(100),
+            GameRng::new(0, 1).below_on_display_rng(100),
             "dice leave the display stream alone"
         );
     }

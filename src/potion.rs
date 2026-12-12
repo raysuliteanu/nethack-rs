@@ -323,7 +323,7 @@ impl Game {
         let name = loop {
             let name = self
                 .rng
-                .rn2_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
+                .below_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
                 + i32::from(LOW_PM);
             if name >= i32::from(SPECIAL_PM) {
                 break name;
@@ -336,7 +336,7 @@ impl Game {
         if name >= i32::from(SPECIAL_PM) {
             return self.bogus_monster_name();
         }
-        let gender = self.rng.rn2_on_display_rng(2) as usize;
+        let gender = self.rng.below_on_display_rng(2) as usize;
         let names = &self.monster_types[name as usize].names;
         names[gender].or(names[2]).expect("a name").to_owned()
     }
@@ -487,7 +487,7 @@ impl Game {
     pub fn hallucination_color(&mut self, pref: Option<&'static str>) -> &'static str {
         match pref {
             Some(color) if !self.hallucination() => color,
-            _ => HCOLORS[self.rng.rn2_on_display_rng(HCOLORS.len() as i32) as usize],
+            _ => HCOLORS[self.rng.below_on_display_rng(HCOLORS.len() as i32) as usize],
         }
     }
 
@@ -515,7 +515,7 @@ impl Game {
             "bright cyan",
             "white",
         ];
-        let k = self.rng.rn2(CLR_MAX);
+        let k = self.rng.below(CLR_MAX);
         if self.hallucination() {
             self.hallucination_color(None)
         } else if k == NO_COLOR {
@@ -531,7 +531,7 @@ impl Game {
         if !self.hallucination() || self.program_state.gameover {
             return pref;
         }
-        let i = self.rng.rn2_on_display_rng(HLIQUIDS.len() as i32 + 1);
+        let i = self.rng.below_on_display_rng(HLIQUIDS.len() as i32 + 1);
         HLIQUIDS.get(i as usize).copied().unwrap_or(pref)
     }
 
@@ -549,10 +549,10 @@ impl Game {
             self.adjust_alignment(-7);
             let how = if hallu { "wildly" } else { "briefly" };
             self.your(&format!("mind oscillates {how}."));
-            let n = self.rng.rn2(2) + 3;
+            let n = self.rng.below(2) + 3;
             self.make_confused(i64::from(n), false);
             assert!(
-                self.rng.rn2(50) as u32 >= self.hero.alignment.abuse,
+                self.rng.below(50) as u32 >= self.hero.alignment.abuse,
                 "summon_furies() is Phase 8"
             );
         } else {
@@ -884,7 +884,7 @@ impl Game {
             const G_GONE: u8 = 0x03;
             let v = &self.monster_vitals[pm as usize];
             let chance = 13 + 2 * i32::from(v.born);
-            if v.flags & G_GONE == 0 && self.rng.rn2(chance) == 0 {
+            if v.flags & G_GONE == 0 && self.rng.below(chance) == 0 {
                 // C: ghost_from_bottle(), djinni_from_bottle()
                 let (x, y) = (self.hero.position.x, self.hero.position.y);
                 let monster = self.make_monster(Some(pm), x, y, MM_NOMSG);
@@ -979,7 +979,7 @@ impl Game {
                     self.you("yawn.");
                 } else {
                     self.you("suddenly fall asleep!");
-                    let n = self.rng.rn1(10, 25 - 12 * bc);
+                    let n = self.rng.range(10, 25 - 12 * bc);
                     self.fall_asleep(-n, true);
                 }
             }
@@ -1000,7 +1000,7 @@ impl Game {
                 } else {
                     self.print_message("Huh, What?  Where am I?");
                 }
-                let n = self.rng.rn1(7, 16 - 8 * bc);
+                let n = self.rng.range(7, 16 - 8 * bc);
                 let n = self.intrinsic_timeout_plus(CONFUSION, n);
                 self.make_confused(n, false);
             }
@@ -1012,7 +1012,7 @@ impl Game {
                 if self.blind() || ((p.intrinsic != 0 || p.extrinsic != 0) && p.blocked != 0) {
                     fb.nothing += 1;
                 }
-                let n = self.rng.rn1(200, 250 - 125 * bc);
+                let n = self.rng.range(200, 250 - 125 * bc);
                 let n = self.intrinsic_timeout_plus(BLINDED, n);
                 let talk = !self.blind();
                 self.make_blinded(n, talk);
@@ -1021,14 +1021,14 @@ impl Game {
             POT_HEALING => {
                 // C: peffect_healing()
                 self.you_feel("better.");
-                let n = 8 + self.rng.d(4 + 2 * bc, 4);
+                let n = 8 + self.rng.dice(4 + 2 * bc, 4);
                 self.heal_up(n, i32::from(!cursed), blessed, !cursed);
                 self.exercise(A_CON, true);
             }
             POT_EXTRA_HEALING => {
                 // C: peffect_extra_healing()
                 self.you_feel("much better.");
-                let n = 16 + self.rng.d(4 + 2 * bc, 8);
+                let n = 16 + self.rng.dice(4 + 2 * bc, 8);
                 let nxtra = if blessed {
                     5
                 } else if !cursed {
@@ -1072,7 +1072,7 @@ impl Game {
                     let face = self.body_part(crate::object_names::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
-                    let dmg = self.rng.d(if vulnerable { 4 } else { 2 }, 4);
+                    let dmg = self.rng.dice(if vulnerable { 4 } else { 2 }, 4);
                     self.lose_hit_points(dmg, "quaffing a burning potion of oil");
                 } else if cursed {
                     self.print_message("This tastes like castor oil.");
@@ -1100,7 +1100,7 @@ impl Game {
                     };
                     self.print_message(&format!("This burns{how}!"));
                     let (n, sides) = (1 + i32::from(cursed), if blessed { 4 } else { 8 });
-                    let dmg = self.rng.d(n, sides);
+                    let dmg = self.rng.dice(n, sides);
                     let dmg = self.maybe_half_physical_damage(dmg);
                     self.lose_hit_points(dmg, "potion of acid");
                     self.exercise(A_CON, false);
@@ -1141,7 +1141,7 @@ impl Game {
             "great"
         };
         self.print_message(&format!("Wow!  This makes you feel {how}!"));
-        let mut i = self.rng.rn2(A_MAX as i32) as usize;
+        let mut i = self.rng.below(A_MAX as i32) as usize;
         for _ in 0..A_MAX {
             let lim = self.hero.attribute_max.values[i];
             if self.hero.attributes.values[i] < lim {
@@ -1204,10 +1204,10 @@ impl Game {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let bc = self.blessing_sign(object);
-        let n = self.rng.rn1(200, 600 - 300 * bc);
+        let n = self.rng.range(200, 600 - 300 * bc);
         let n = self.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, 0);
-        if (blessed && self.rng.rn2(3) == 0) || (!cursed && self.rng.rn2(6) == 0) {
+        if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
             panic!("enlightenment() is Phase 9.4");
         }
     }
@@ -1219,7 +1219,7 @@ impl Game {
         if !blessed && !cursed {
             let water = self.hallucination_liquid("water");
             self.print_message(&format!("This tastes like {water}."));
-            self.hero.nutrition += self.rng.rnd(10);
+            self.hero.nutrition += self.rng.roll(10);
             self.update_hunger_state(false);
             return;
         }
@@ -1232,12 +1232,12 @@ impl Game {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 self.exercise(A_CON, false);
-                let dmg = self.rng.d(2, 6);
+                let dmg = self.rng.dice(2, 6);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, "potion of holy water");
             } else {
                 self.you_feel("quite proud of yourself.");
-                let n = self.rng.d(2, 6);
+                let n = self.rng.dice(2, 6);
                 self.heal_up(n, 0, false, false);
                 self.exercise(A_CON, true);
             }
@@ -1250,7 +1250,7 @@ impl Game {
             if align > 0 {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
-                let dmg = self.rng.d(2, 6);
+                let dmg = self.rng.dice(2, 6);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, "potion of unholy water");
             } else {
@@ -1274,7 +1274,7 @@ impl Game {
         let watered = if diluted { "watered down " } else { "" };
         self.print_message(&format!("Ooph!  This tastes like {watered}{what}!"));
         if !blessed {
-            let n = self.rng.d(2 + self.hero.hunger_state as i32, 8);
+            let n = self.rng.dice(2 + self.hero.hunger_state as i32, 8);
             let n = self.intrinsic_timeout_plus(CONFUSION, n);
             self.make_confused(n, false);
         }
@@ -1286,7 +1286,7 @@ impl Game {
         self.exercise(A_WIS, false);
         if cursed {
             self.you("pass out.");
-            self.multi_turn = -self.rng.rnd(15);
+            self.multi_turn = -self.rng.roll(15);
             self.loop_state.can_move_message = Some("You awake with a headache.".to_owned());
         }
     }
@@ -1317,11 +1317,11 @@ impl Game {
         } else {
             30
         };
-        if blessed && self.rng.rn2(chance) == 0 {
+        if blessed && self.rng.below(chance) == 0 {
             self.hero.properties[INVIS].intrinsic |= FROMOUTSIDE;
         } else {
             let bc = self.blessing_sign(object);
-            let n = self.rng.d(6 - 3 * bc, 100) + 100;
+            let n = self.rng.dice(6 - 3 * bc, 100) + 100;
             self.increment_intrinsic_timeout(INVIS, i64::from(n));
         }
         self.update_location(self.hero.position.x, self.hero.position.y);
@@ -1390,10 +1390,10 @@ impl Game {
         if !cursed {
             self.make_blinded(0, true);
         }
-        if blessed && self.rng.rn2(permchance) == 0 {
+        if blessed && self.rng.below(permchance) == 0 {
             self.hero.properties[SEE_INVIS].intrinsic |= FROMOUTSIDE;
         } else {
-            let n = self.rng.rn1(100, 750);
+            let n = self.rng.range(100, 750);
             self.increment_intrinsic_timeout(SEE_INVIS, i64::from(n));
         }
         self.set_mimic_blocking();
@@ -1424,7 +1424,7 @@ impl Game {
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
         }
-        let n = self.rng.rn1(10, 25 - 12 * bc);
+        let n = self.rng.range(10, 25 - 12 * bc);
         self.set_multi_turn(-n);
         self.loop_state.multi_reason = Some("frozen by a potion".to_owned());
         self.loop_state.can_move_message = Some("You can move again.".to_owned());
@@ -1455,7 +1455,7 @@ impl Game {
             if healer {
                 self.print_message("Fortunately, you have been immunized.");
             } else {
-                let typ = self.rng.rn2(A_MAX as i32) as usize;
+                let typ = self.rng.below(A_MAX as i32) as usize;
                 let contaminant = format!(
                     "{}contaminated {}",
                     if resists { "mildly " } else { "" },
@@ -1463,13 +1463,13 @@ impl Game {
                 );
                 if self.hero.properties[FIXED_ABIL].extrinsic == 0 {
                     self.poison_message(typ, false);
-                    let loss = if resists { 1 } else { self.rng.rn1(4, 3) };
+                    let loss = if resists { 1 } else { self.rng.range(4, 3) };
                     self.adjust_attribute(typ, -loss, 1);
                 }
                 let dmg = if resists {
-                    1 + self.rng.rn2(2)
+                    1 + self.rng.below(2)
                 } else {
-                    self.rng.rnd(10) + 5 * i32::from(cursed)
+                    self.rng.roll(10) + 5 * i32::from(cursed)
                 };
                 self.lose_hit_points(dmg, &contaminant);
                 self.exercise(A_CON, false);
@@ -1494,7 +1494,7 @@ impl Game {
                 let i = if blessed {
                     ii
                 } else {
-                    self.rng.rn2(A_MAX as i32) as usize
+                    self.rng.below(A_MAX as i32) as usize
                 };
                 let msgflg = if blessed || ii == A_MAX - 1 { 0 } else { -1 };
                 if self.adjust_attribute(i, 1, msgflg) && !blessed {
@@ -1514,7 +1514,7 @@ impl Game {
             return;
         }
         let bc = self.blessing_sign(object);
-        let n = self.rng.rn1(10, 100 + 60 * bc);
+        let n = self.rng.range(10, 100 + 60 * bc);
         self.speed_up(i64::from(n));
         if is_potion && !cursed && self.hero.properties[FAST].intrinsic & INTRINSIC == 0 {
             self.your("quickness feels very natural.");
@@ -1645,7 +1645,7 @@ impl Game {
                     Some(h) if !self.hard_helmet(Some(h)) => 6,
                     Some(_) => 3,
                 };
-                let dmg = self.rng.rnd(sides);
+                let dmg = self.rng.roll(sides);
                 let head = self.body_part(crate::object_names::HEAD);
                 let ceiling = self.ceiling(x, y);
                 self.you(&format!("hit your {head} on the {ceiling}."));
@@ -1654,11 +1654,11 @@ impl Game {
                 fb.nothing = 0;
             }
         } else if blessed {
-            let n = self.rng.rn1(50, 250);
+            let n = self.rng.range(50, 250);
             self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
             self.hero.properties[LEVITATION].intrinsic |= I_SPECIAL;
         } else {
-            let n = self.rng.rn1(140, 10);
+            let n = self.rng.range(140, 10);
             self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
         }
         let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
@@ -1682,7 +1682,7 @@ impl Game {
         } else {
             1
         };
-        let mut num = self.rng.d(dice, 6);
+        let mut num = self.rng.dice(dice, 6);
         if cursed {
             num = -num;
         }
@@ -1766,7 +1766,7 @@ impl Game {
                 if cursed {
                     self.print_message("Ulch!  That potion smells terrible!");
                 } else {
-                    let mut i = self.rng.rn2(A_MAX as i32) as usize;
+                    let mut i = self.rng.below(A_MAX as i32) as usize;
                     for _ in 0..A_MAX {
                         if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
                             self.hero.attributes.values[i] += 1;
@@ -1811,7 +1811,7 @@ impl Game {
                 if !self.confusion() {
                     self.you_feel("somewhat dizzy.");
                 }
-                let n = self.rng.rnd(5);
+                let n = self.rng.roll(5);
                 let n = self.intrinsic_timeout_plus(CONFUSION, n);
                 self.make_confused(n, false);
             }
@@ -1835,7 +1835,7 @@ impl Game {
                     } else {
                         self.print_message("Something seems to be holding you.");
                     }
-                    let n = self.rng.rnd(5);
+                    let n = self.rng.roll(5);
                     self.set_multi_turn(-n);
                     self.loop_state.multi_reason = Some(
                         if sleep {
@@ -1859,7 +1859,7 @@ impl Game {
                 if !self.fast() {
                     self.your("knees seem more flexible now.");
                 }
-                let n = self.rng.rnd(5);
+                let n = self.rng.roll(5);
                 self.increment_intrinsic_timeout(FAST, i64::from(n));
                 self.exercise(A_DEX, true);
             }
@@ -1868,7 +1868,7 @@ impl Game {
                     known = true;
                     self.print_message("It suddenly gets dark.");
                 }
-                let n = self.rng.rnd(5);
+                let n = self.rng.roll(5);
                 let n = self.intrinsic_timeout_plus(BLINDED, n);
                 self.make_blinded(n, false);
                 if !self.blind() && !self.unaware() {
@@ -2121,7 +2121,7 @@ impl Game {
             } else if pcursed {
                 let what = self.fingers_or_gloves(true);
                 self.print_message_the(&format!("potion spills and covers your {what} with oil."));
-                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.d(2, 10));
+                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
                 self.make_glib(n);
             } else if (!self.is_rust_prone(object) && !self.is_corrodeable(object))
                 || self.is_ammo(object)
@@ -2312,9 +2312,9 @@ impl Game {
             amt = if diluted {
                 2
             } else if magic {
-                self.rng.rnd(amt.min(8) - 2) + 2
+                self.rng.roll(amt.min(8) - 2) + 2
             } else {
-                self.rng.rnd(amt - 6) + 6
+                self.rng.roll(amt - 6) + 6
             };
             if i64::from(amt) < quan {
                 object = self.split_object(object, i64::from(amt));
@@ -2332,7 +2332,7 @@ impl Game {
         let into = self.the_simple_object_name(potion);
         self.print_message(&format!("{what} {names} {mix} with {one_of}{into}..."));
         self.use_up(potion);
-        let dmg = amt + self.rng.rnd(9);
+        let dmg = amt + self.rng.roll(9);
         if self.dip_potion_explosion(object, dmg) {
             return;
         }
@@ -2347,7 +2347,7 @@ impl Game {
         if mixture != STRANGE_OBJECT {
             o.kind = mixture;
         } else {
-            match if diluted { 1 } else { self.rng.rnd(8) } {
+            match if diluted { 1 } else { self.rng.roll(8) } {
                 1 => self.objects.get_mut(object).kind = POT_WATER,
                 2 | 3 => self.objects.get_mut(object).kind = POT_SICKNESS,
                 4 => {
@@ -2399,7 +2399,7 @@ impl Game {
         if !(o.cursed
             || o.kind == POT_ACID
             || (o.kind == POT_OIL && o.lit)
-            || self.rng.rn2(if smock { 30 } else { 10 }) == 0)
+            || self.rng.below(if smock { 30 } else { 10 }) == 0)
         {
             return false;
         }
@@ -2505,7 +2505,7 @@ impl Game {
             ) => POT_WATER,
             (AMETHYST, POT_BOOZE) => POT_FRUIT_JUICE,
             (POT_GAIN_LEVEL | POT_GAIN_ENERGY, POT_CONFUSION) => {
-                if self.rng.rn2(3) != 0 {
+                if self.rng.below(3) != 0 {
                     POT_BOOZE
                 } else {
                     POT_ENLIGHTENMENT
@@ -2519,7 +2519,7 @@ impl Game {
             (POT_FRUIT_JUICE, POT_SICKNESS) => POT_SICKNESS,
             (POT_FRUIT_JUICE, POT_ENLIGHTENMENT | POT_SPEED) => POT_BOOZE,
             (POT_FRUIT_JUICE, POT_GAIN_LEVEL | POT_GAIN_ENERGY) => POT_SEE_INVISIBLE,
-            (POT_ENLIGHTENMENT, POT_LEVITATION) if self.rng.rn2(3) != 0 => POT_GAIN_LEVEL,
+            (POT_ENLIGHTENMENT, POT_LEVITATION) if self.rng.below(3) != 0 => POT_GAIN_LEVEL,
             (POT_ENLIGHTENMENT, POT_FRUIT_JUICE) => POT_BOOZE,
             (POT_ENLIGHTENMENT, POT_BOOZE) => POT_CONFUSION,
             _ => STRANGE_OBJECT,

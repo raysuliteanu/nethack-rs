@@ -971,7 +971,7 @@ pub fn attack_damage_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
         AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
     ];
     if adtyp == AD_RBRE {
-        RND_BREATH_TYP[rng.rn2(RND_BREATH_TYP.len() as i32) as usize]
+        RND_BREATH_TYP[rng.below(RND_BREATH_TYP.len() as i32) as usize]
     } else {
         adtyp
     }

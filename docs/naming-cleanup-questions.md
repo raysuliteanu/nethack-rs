@@ -136,7 +136,7 @@ Settled answers are marked in bold.
     their names: they are NetHack's own vocabulary and appear in the RNG
     trace tooling. Rename them?
     let's discuss
-   **Open: to discuss.**
+   **Done: `below`, `roll`, `range`, `dice`, `luck_adjusted`, `exponential` and `rnz_distribution`.**
  8. `special_level.rs`'s `mkgrave()` became `make_room_grave()` because
     `special_rooms.rs` already has `make_grave()`; several such pairs got
     a qualifier (`make_level_corridors()` next to `Level::make_corridors()`,

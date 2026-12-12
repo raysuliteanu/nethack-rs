@@ -1002,7 +1002,7 @@ impl Game {
             }
         }
         if !validobjs.is_empty() && maxprob != 0 {
-            let mut prob = self.rng.rn2(maxprob);
+            let mut prob = self.rng.below(maxprob);
             let mut i = 0;
             while i < validobjs.len() - 1 {
                 prob -= i32::from(self.object_types.types[validobjs[i] as usize].probability)
@@ -1122,7 +1122,7 @@ impl Game {
                 }
                 Next::Any => {
                     if d.class == 0 {
-                        d.class = WRP[self.rng.rn2(WRP.len() as i32) as usize].1;
+                        d.class = WRP[self.rng.below(WRP.len() as i32) as usize].1;
                     }
                     break;
                 }
@@ -1200,9 +1200,9 @@ impl Game {
             } else if pick(&[b"moist ", b"wet "]) {
                 // Only towels can be wet.
                 d.wetness = if is(b"wet ") {
-                    3 + self.rng.rn2(3)
+                    3 + self.rng.below(3)
                 } else {
-                    self.rng.rnd(2)
+                    self.rng.roll(2)
                 };
             } else if pick(&[b"unlabeled ", b"unlabelled ", b"blank "]) {
                 d.unlabeled = true;
@@ -1408,7 +1408,7 @@ impl Game {
             d.species =
                 crate::monster_type::name_to_monster(&String::from_utf8_lossy(&monster), None);
             if d.species == NON_PM {
-                d.species = self.rng.rn1(
+                d.species = self.rng.range(
                     i32::from(PM_BLACK_PUDDING - PM_GRAY_OOZE),
                     i32::from(PM_GRAY_OOZE),
                 ) as i16;
@@ -1692,7 +1692,7 @@ impl Game {
             .iter()
             .find(|r| compare_ignore_case(d.s(d.cursor), r.0) == 0)
         {
-            d.kind = self.rnd_class(r.2, r.3);
+            d.kind = self.random_type_in_range(r.2, r.3);
             return Next::Typfnd;
         }
         let p = d.scan.expect("set by postparse1") as isize;
@@ -1733,7 +1733,7 @@ impl Game {
                 d.kind = FIRST_GLASS_GEM
                     + self
                         .rng
-                        .rn2(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1))
+                        .below(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1))
                         as i16;
                 if self.object_types.types[d.kind as usize].class == GEM_CLASS {
                     return Next::Typfnd;
@@ -1909,7 +1909,9 @@ impl Game {
         if d.kind != 0 && !self.wizard_mode {
             match d.kind {
                 AMULET_OF_YENDOR => d.kind = FAKE_AMULET_OF_YENDOR,
-                CANDELABRUM_OF_INVOCATION => d.kind = self.rnd_class(TALLOW_CANDLE, WAX_CANDLE),
+                CANDELABRUM_OF_INVOCATION => {
+                    d.kind = self.random_type_in_range(TALLOW_CANDLE, WAX_CANDLE)
+                }
                 BELL_OF_OPENING => d.kind = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.kind = SPE_BLANK_PAPER,
                 MAGIC_LAMP => d.kind = OIL_LAMP,
@@ -1945,7 +1947,7 @@ impl Game {
                 && (-P_CROSSBOW..=-P_BOW).contains(&skill);
             if class.merge
                 && (self.wizard_mode
-                    || d.count < self.rng.rnd(6)
+                    || d.count < self.rng.roll(6)
                     || (d.count <= 7 && matches!(d.kind, TALLOW_CANDLE | WAX_CANDLE))
                     || (d.count <= 20
                         && (d.kind == ROCK
@@ -1974,7 +1976,7 @@ impl Game {
             || (o.class == TOOL_CLASS && class.subtype != P_NONE)
             || (d.class == RING_CLASS && class.charged)
         {
-            if d.enchantment > self.rng.rnd(5) && d.enchantment > i32::from(o.special) {
+            if d.enchantment > self.rng.roll(5) && d.enchantment > i32::from(o.special) {
                 d.enchantment = 0;
             }
             if d.enchantment > 2 && luck < 0 {
@@ -2027,7 +2029,7 @@ impl Game {
             }
             ACID_VENOM | BLINDING_VENOM => self.objects.get_mut(object).special = 1,
             WAN_WISHING if !self.wizard_mode => {
-                self.objects.get_mut(object).special = if self.rng.rn2(10) != 0 { -1 } else { 0 };
+                self.objects.get_mut(object).special = if self.rng.below(10) != 0 { -1 } else { 0 };
             }
             _ => self.objects.get_mut(object).special = d.enchantment as i8,
         }
@@ -2123,7 +2125,7 @@ impl Game {
         }
         if self.objects.get(object).kind == TIN
             && d.tin_variety >= 0
-            && (self.rng.rn2(4) != 0 || self.wizard_mode)
+            && (self.rng.below(4) != 0 || self.wizard_mode)
         {
             return Err("wishing for a tin variety is not ported yet");
         }
@@ -2286,7 +2288,7 @@ impl Game {
         };
         // At most 127 named fruits; then any one will do.
         if highest >= 127 {
-            return self.rng.rnd(127);
+            return self.rng.roll(127);
         }
         self.fruits.insert(
             0,

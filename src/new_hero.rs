@@ -780,23 +780,23 @@ impl Game {
         match self.role.species {
             PM_ARCHEOLOGIST => {
                 self.initial_inventory(&INI_ARCHEOLOGIST);
-                if self.rng.rn2(10) == 0 {
+                if self.rng.below(10) == 0 {
                     self.initial_inventory(&INI_TINOPENER);
-                } else if self.rng.rn2(4) == 0 {
+                } else if self.rng.below(4) == 0 {
                     self.initial_inventory(&INI_LAMP);
-                } else if self.rng.rn2(5) == 0 {
+                } else if self.rng.below(5) == 0 {
                     self.initial_inventory(&INI_MAGICMARKER);
                 }
                 self.knows_object(SACK, false);
                 self.knows_object(TOUCHSTONE, false);
             }
             PM_BARBARIAN => {
-                if self.rng.rn2(100) >= 50 {
+                if self.rng.below(100) >= 50 {
                     self.initial_inventory(&INI_BARBARIAN_0);
                 } else {
                     self.initial_inventory(&INI_BARBARIAN_1);
                 }
-                if self.rng.rn2(6) == 0 {
+                if self.rng.below(6) == 0 {
                     self.initial_inventory(&INI_LAMP);
                 }
                 self.knows_class(WEAPON_CLASS);
@@ -804,9 +804,9 @@ impl Game {
             }
             PM_CAVE_DWELLER => self.initial_inventory(&INI_CAVE_MAN),
             PM_HEALER => {
-                self.hero.starting_gold = i64::from(self.rng.rn1(1000, 1001));
+                self.hero.starting_gold = i64::from(self.rng.range(1000, 1001));
                 self.initial_inventory(&INI_HEALER);
-                if self.rng.rn2(25) == 0 {
+                if self.rng.below(25) == 0 {
                     self.initial_inventory(&INI_LAMP);
                 }
                 self.knows_object(POT_FULL_HEALING, false);
@@ -824,11 +824,11 @@ impl Game {
                     &INI_CONFUSE_MONSTER_BOOK,
                 ];
                 self.initial_inventory(&INI_MONK);
-                let book = m_spell[(self.rng.rn2(90) / 30) as usize];
+                let book = m_spell[(self.rng.below(90) / 30) as usize];
                 self.initial_inventory(book);
-                if self.rng.rn2(4) == 0 {
+                if self.rng.below(4) == 0 {
                     self.initial_inventory(&INI_MAGICMARKER);
-                } else if self.rng.rn2(10) == 0 {
+                } else if self.rng.below(10) == 0 {
                     self.initial_inventory(&INI_LAMP);
                 }
                 self.knows_class(ARMOR_CLASS);
@@ -836,9 +836,9 @@ impl Game {
             }
             PM_CLERIC => {
                 self.initial_inventory(&INI_PRIEST);
-                if self.rng.rn2(5) == 0 {
+                if self.rng.below(5) == 0 {
                     self.initial_inventory(&INI_MAGICMARKER);
-                } else if self.rng.rn2(10) == 0 {
+                } else if self.rng.below(10) == 0 {
                     self.initial_inventory(&INI_LAMP);
                 }
                 self.knows_object(POT_WATER, true);
@@ -850,7 +850,7 @@ impl Game {
             PM_ROGUE => {
                 self.hero.starting_gold = 0;
                 self.initial_inventory(&INI_ROGUE);
-                if self.rng.rn2(5) == 0 {
+                if self.rng.below(5) == 0 {
                     self.initial_inventory(&INI_BLINDFOLD);
                 }
                 self.knows_object(SACK, false);
@@ -858,7 +858,7 @@ impl Game {
             }
             PM_SAMURAI => {
                 self.initial_inventory(&INI_SAMURAI);
-                if self.rng.rn2(5) == 0 {
+                if self.rng.below(5) == 0 {
                     self.initial_inventory(&INI_BLINDFOLD);
                 }
                 self.knows_class(WEAPON_CLASS);
@@ -873,21 +873,21 @@ impl Game {
                 }
             }
             PM_TOURIST => {
-                self.hero.starting_gold = i64::from(self.rng.rnd(1000));
+                self.hero.starting_gold = i64::from(self.rng.roll(1000));
                 self.initial_inventory(&INI_TOURIST);
-                if self.rng.rn2(25) == 0 {
+                if self.rng.below(25) == 0 {
                     self.initial_inventory(&INI_TINOPENER);
-                } else if self.rng.rn2(25) == 0 {
+                } else if self.rng.below(25) == 0 {
                     self.initial_inventory(&INI_LEASH);
-                } else if self.rng.rn2(25) == 0 {
+                } else if self.rng.below(25) == 0 {
                     self.initial_inventory(&INI_TOWEL);
-                } else if self.rng.rn2(20) == 0 {
+                } else if self.rng.below(20) == 0 {
                     self.initial_inventory(&INI_MAGICMARKER);
                 }
             }
             PM_VALKYRIE => {
                 self.initial_inventory(&INI_VALKYRIE);
-                if self.rng.rn2(6) == 0 {
+                if self.rng.below(6) == 0 {
                     self.initial_inventory(&INI_LAMP);
                 }
                 self.knows_class(WEAPON_CLASS);
@@ -895,7 +895,7 @@ impl Game {
             }
             PM_WIZARD => {
                 self.initial_inventory(&INI_WIZARD);
-                if self.rng.rn2(5) == 0 {
+                if self.rng.below(5) == 0 {
                     self.initial_inventory(&INI_BLINDFOLD);
                 }
             }
@@ -918,7 +918,7 @@ impl Game {
                         BUGLE,
                         LEATHER_DRUM,
                     ];
-                    let object_type = TROTYP[self.rng.rn2(TROTYP.len() as i32) as usize];
+                    let object_type = TROTYP[self.rng.below(TROTYP.len() as i32) as usize];
                     self.initial_inventory(&[trobj(object_type, 0, TOOL_CLASS, 1, 1, 0)]);
                 }
                 for object_type in [
@@ -1041,7 +1041,7 @@ impl Game {
         if self.hero.roleplay.blind {
             self.hero.properties[BLINDED].intrinsic |= FROMOUTSIDE;
         }
-        self.hero.handedness = if self.rng.rn2(10) != 0 {
+        self.hero.handedness = if self.rng.below(10) != 0 {
             RIGHT_HANDED
         } else {
             LEFT_HANDED
@@ -1260,7 +1260,7 @@ impl Game {
         i64::from(trop.quantity_min)
             + i64::from(
                 self.rng
-                    .rn2(i32::from(trop.quantity_max) - i32::from(trop.quantity_min) + 1),
+                    .below(i32::from(trop.quantity_max) - i32::from(trop.quantity_min) + 1),
             )
     }
 
@@ -1399,14 +1399,14 @@ impl Game {
             if trop.enchantment != UNDEF_SPE {
                 self.objects.get_mut(object).special = trop.enchantment;
                 if trop.object_type == MAGIC_MARKER && self.objects.get(object).special < 96 {
-                    let extra = self.rng.rn2(4) as i8;
+                    let extra = self.rng.below(4) as i8;
                     self.objects.get_mut(object).special += extra;
                 }
             } else if class.class == RING_CLASS
                 && class.charged
                 && self.objects.get(object).special <= 0
             {
-                let spe = self.rng.rne(3, self.hero.experience_level) as i8;
+                let spe = self.rng.exponential(3, self.hero.experience_level) as i8;
                 self.objects.get_mut(object).special = spe;
             }
             if trop.blessing != UNDEF_BLESS {

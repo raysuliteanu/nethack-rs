@@ -1178,7 +1178,7 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
         // C casts to int and draws whatever the bound (UB-004).
         let bound = ffi::luaL_checkinteger(state, 1) as i32;
         let game = game_from_upvalue(state);
-        ffi::lua_pushinteger(state, i64::from((*game).rng.rn2(bound)));
+        ffi::lua_pushinteger(state, i64::from((*game).rng.below(bound)));
         1
     }
 }
@@ -1199,7 +1199,7 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
         // C casts to int and draws whatever the bound (UB-004).
         let bound = ffi::luaL_checkinteger(state, argc) as i32;
         let game = game_from_upvalue(state);
-        let value = lower.wrapping_add(i64::from((*game).rng.rn2(bound)));
+        let value = lower.wrapping_add(i64::from((*game).rng.below(bound)));
         ffi::lua_pushinteger(state, value);
         1
     }
@@ -1681,7 +1681,7 @@ mod tests {
             .expect("call math.random");
         assert_eq!(
             engine.global_integer("value").expect("math.random result"),
-            1 + i64::from(expected.rng_mut().rn2(1000))
+            1 + i64::from(expected.rng_mut().below(1000))
         );
     }
 

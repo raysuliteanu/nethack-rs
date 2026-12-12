@@ -87,7 +87,7 @@ impl Game {
             }
             let depth = game.topology.depth(game.hero.level);
             if game.level.rooms.len() >= crate::level::MAX_ROOMS / 6
-                && game.rng.rn2(2) != 0
+                && game.rng.below(2) != 0
                 && !tried_vault
             {
                 tried_vault = true;
@@ -238,7 +238,7 @@ impl Game {
         if self.topology.in_hell(address) {
             return Err(LevelGenerationError::Unsupported("Gehennom mazes"));
         }
-        if self.rng.rn2(5) != 0 && below_medusa {
+        if self.rng.below(5) != 0 && below_medusa {
             self.making_level = true;
             self.make_random_maze();
             // A maze has no rooms to fill.
@@ -304,7 +304,7 @@ impl Game {
         let fillable_room_count = self.level.rooms.iter().filter(|r| fillable(r)).count() as i32;
         // The room for the bonus items, if there are any.
         let mut bonus_item_room_countdown = if fillable_room_count > 0 {
-            self.rng.rn2(fillable_room_count)
+            self.rng.below(fillable_room_count)
         } else {
             -1
         };
@@ -343,28 +343,28 @@ impl Game {
             || (u_depth > 1
                 && u_depth < self.topology.depth(medusa)
                 && nroom >= room_threshold
-                && self.rng.rn2(u_depth) < 3)
+                && self.rng.below(u_depth) < 3)
         {
             Some(RoomKind::Shop)
-        } else if u_depth > 4 && self.rng.rn2(6) == 0 {
+        } else if u_depth > 4 && self.rng.below(6) == 0 {
             Some(RoomKind::Court)
-        } else if u_depth > 5 && self.rng.rn2(8) == 0 && !gone(self, PM_LEPRECHAUN) {
+        } else if u_depth > 5 && self.rng.below(8) == 0 && !gone(self, PM_LEPRECHAUN) {
             Some(RoomKind::Leprehall)
-        } else if u_depth > 6 && self.rng.rn2(7) == 0 {
+        } else if u_depth > 6 && self.rng.below(7) == 0 {
             Some(RoomKind::Zoo)
-        } else if u_depth > 8 && self.rng.rn2(5) == 0 {
+        } else if u_depth > 8 && self.rng.below(5) == 0 {
             Some(RoomKind::Temple)
-        } else if u_depth > 9 && self.rng.rn2(5) == 0 && !gone(self, PM_KILLER_BEE) {
+        } else if u_depth > 9 && self.rng.below(5) == 0 && !gone(self, PM_KILLER_BEE) {
             Some(RoomKind::Beehive)
-        } else if u_depth > 11 && self.rng.rn2(6) == 0 {
+        } else if u_depth > 11 && self.rng.below(6) == 0 {
             Some(RoomKind::Morgue)
-        } else if u_depth > 12 && self.rng.rn2(8) == 0 && self.anthole_monster().is_some() {
+        } else if u_depth > 12 && self.rng.below(8) == 0 && self.anthole_monster().is_some() {
             Some(RoomKind::Anthole)
-        } else if u_depth > 14 && self.rng.rn2(4) == 0 && !gone(self, PM_SOLDIER) {
+        } else if u_depth > 14 && self.rng.below(4) == 0 && !gone(self, PM_SOLDIER) {
             Some(RoomKind::Barracks)
-        } else if u_depth > 15 && self.rng.rn2(6) == 0 {
+        } else if u_depth > 15 && self.rng.below(6) == 0 {
             Some(RoomKind::Swamp)
-        } else if u_depth > 16 && self.rng.rn2(8) == 0 && !gone(self, PM_COCKATRICE) {
+        } else if u_depth > 16 && self.rng.below(8) == 0 && !gone(self, PM_COCKATRICE) {
             Some(RoomKind::Cocknest)
         } else {
             None
@@ -495,7 +495,7 @@ impl Game {
         self.fill_special_room(crate::level::RoomRef::Room(vault))
             .expect("vaults are ported");
         self.make_knox_portal(vault_x + w, vault_y + h);
-        if !self.level.no_teleport && self.rng.rn2(3) == 0 {
+        if !self.level.no_teleport && self.rng.below(3) == 0 {
             self.make_vault_teleporter();
         }
     }
@@ -531,7 +531,7 @@ impl Game {
                     let depth = self.topology.depth(self.hero.level);
                     for x in room.low_x..=room.high_x {
                         for y in room.low_y..=room.high_y {
-                            let amount = self.rng.rn1(depth.abs() * 100, 51);
+                            let amount = self.rng.range(depth.abs() * 100, 51);
                             self.make_gold(i64::from(amount), x, y);
                         }
                     }
@@ -577,7 +577,7 @@ impl Game {
         let source = if source_is_end2 { br.end2 } else { br.end1 };
         // Already set, or a 2/3 chance of deferring to a later level.
         if (source.dungeon as usize) < self.topology.dungeons.len()
-            || (self.rng.rn2(3) != 0 && !self.wizard_mode)
+            || (self.rng.below(3) != 0 && !self.wizard_mode)
         {
             return;
         }
@@ -706,7 +706,7 @@ impl Game {
         }
         // A "blessed" fountain, which affects drinking from it (C
         // `blessedftn`, which shares `horizontal`).
-        if self.rng.rn2(7) == 0 {
+        if self.rng.below(7) == 0 {
             self.level.cell_mut(m).expect("in the room").horizontal = true;
         }
         self.level.fountain_count = self.level.fountain_count.wrapping_add(1);
@@ -735,7 +735,7 @@ impl Game {
             return;
         }
         // -1 chaotic, 0 neutral, 1 lawful (C Align2amask()).
-        let al = self.rng.rn2(3) - 1;
+        let al = self.rng.below(3) - 1;
         let amask: u8 = match al {
             -1 => 1,
             0 => 2,
@@ -748,7 +748,7 @@ impl Game {
     /// C: mklev.c:mkgrave()
     fn make_room_grave(&mut self, room: crate::level::RoomRef) {
         use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
-        let dobell = self.rng.rn2(10) == 0;
+        let dobell = self.rng.below(10) == 0;
         if self.level.room(room).kind != crate::level::RoomKind::Ordinary {
             return;
         }
@@ -757,10 +757,10 @@ impl Game {
         };
         self.make_grave(m.x, m.y, dobell.then_some("Saved by the bell!"));
         // Possibly fill it with objects.
-        if self.rng.rn2(3) == 0 {
+        if self.rng.below(3) == 0 {
             // A loose stack, easily buried, not mkgold()'s amount.
             let gold = self.make_object(GOLD_PIECE, true, false);
-            let quan = self.rng.rnd(20) + self.level_difficulty() * self.rng.rnd(5);
+            let quan = self.rng.roll(20) + self.level_difficulty() * self.rng.roll(5);
             self.objects.get_mut(gold).quantity = i64::from(quan);
             let owt = self.weight(gold) as u32;
             let o = self.objects.get_mut(gold);
@@ -768,7 +768,7 @@ impl Game {
             (o.x, o.y) = (m.x, m.y);
             self.add_to_buried(gold);
         }
-        for _ in 0..self.rng.rn2(5) {
+        for _ in 0..self.rng.below(5) {
             let object = self.make_random_object(RANDOM_CLASS, true);
             self.curse(object);
             let o = self.objects.get_mut(object);
@@ -803,7 +803,7 @@ impl Game {
             return;
         }
         // A sleeping monster, which may be on the stairs.
-        if self.hero.special_items.amulet || self.rng.rn2(3) == 0 {
+        if self.hero.special_items.amulet || self.rng.below(3) == 0 {
             let (found, pos) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
@@ -819,14 +819,14 @@ impl Game {
         // Traps and mimics.
         let x = (8 - self.level_difficulty() / 6).max(2);
         let mut trycnt = 0;
-        while self.rng.rn2(x) == 0 {
+        while self.rng.below(x) == 0 {
             trycnt += 1;
             if trycnt >= 1000 {
                 break;
             }
             self.make_random_trap(0, crate::trap::MKTRAP_NOFLAGS, Some(current_room), None);
         }
-        if self.rng.rn2(3) == 0 {
+        if self.rng.below(3) == 0 {
             let (found, pos) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
@@ -836,21 +836,21 @@ impl Game {
         }
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         if !rogue {
-            if self.rng.rn2(10) == 0 {
+            if self.rng.below(10) == 0 {
                 self.make_fountain(current_room);
             }
-            if self.rng.rn2(60) == 0 {
+            if self.rng.below(60) == 0 {
                 self.make_sink(current_room);
             }
-            if self.rng.rn2(60) == 0 {
+            if self.rng.below(60) == 0 {
                 self.make_altar(current_room);
             }
             let x = (80 - self.topology.depth(self.hero.level) * 2).max(2);
-            if self.rng.rn2(x) == 0 {
+            if self.rng.below(x) == 0 {
                 self.make_room_grave(current_room);
             }
             // Statues.
-            if self.rng.rn2(20) == 0 {
+            if self.rng.below(20) == 0 {
                 let (found, pos) = self
                     .level
                     .random_room_free_spot(current_room, &mut self.rng);
@@ -876,12 +876,12 @@ impl Game {
             // A box or chest: at least one in 40% of levels, two in 5 to
             // 7.5%, more almost never.
             let nroom = self.level.rooms.len() as i32;
-            if !skip_chests && self.rng.rn2(nroom * 5 / 2) == 0 {
+            if !skip_chests && self.rng.below(nroom * 5 / 2) == 0 {
                 let (found, pos) = self
                     .level
                     .random_room_free_spot(current_room, &mut self.rng);
                 if found {
-                    let box_ = if self.rng.rn2(3) != 0 {
+                    let box_ = if self.rng.below(3) != 0 {
                         LARGE_BOX
                     } else {
                         CHEST
@@ -892,7 +892,7 @@ impl Game {
             // Maybe some graffiti.
             if self
                 .rng
-                .rn2(27 + 3 * self.topology.depth(self.hero.level).abs())
+                .below(27 + 3 * self.topology.depth(self.hero.level).abs())
                 == 0
             {
                 let (mesg, pristine) = self.random_engraving();
@@ -903,7 +903,7 @@ impl Game {
                             .level
                             .random_room_free_spot(current_room, &mut self.rng);
                         let terrain = self.level.cell(pos).expect("in the room").terrain;
-                        if !(terrain != crate::level::Terrain::Room && self.rng.rn2(40) == 0) {
+                        if !(terrain != crate::level::Terrain::Room && self.rng.below(40) == 0) {
                             break;
                         }
                     }
@@ -923,14 +923,14 @@ impl Game {
             }
         }
         // skip_nonrogue:
-        if self.rng.rn2(3) == 0 {
+        if self.rng.below(3) == 0 {
             let (found, pos) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
             if found {
                 self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
                 let mut trycnt = 0;
-                while self.rng.rn2(5) == 0 {
+                while self.rng.below(5) == 0 {
                     trycnt += 1;
                     if trycnt > 100 {
                         // C reports this with impossible().
@@ -969,9 +969,9 @@ impl Game {
             && uz.dungeon != mines
             && (branch.end1.dungeon == mines || branch.end2.dungeon == mines)
         {
-            let object_type = if self.rng.rn2(5) < 3 {
+            let object_type = if self.rng.below(5) < 3 {
                 FOOD_RATION
-            } else if self.rng.rn2(2) != 0 {
+            } else if self.rng.below(2) != 0 {
                 CRAM_RATION
             } else {
                 LEMBAS_WAFER
@@ -979,17 +979,17 @@ impl Game {
             self.make_object_at(object_type, pos.x, pos.y, true, false);
             return false;
         }
-        if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.rn2(3) != 0) {
+        if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.below(3) != 0) {
             return false;
         }
         // Twice as likely to be chests as large boxes, unlike other boxes.
-        let box_ = if self.rng.rn2(3) != 0 {
+        let box_ = if self.rng.below(3) != 0 {
             CHEST
         } else {
             LARGE_BOX
         };
         let supply_chest = self.make_object_at(box_, pos.x, pos.y, false, false);
-        let locked = self.rng.rn2(6) != 0;
+        let locked = self.rng.below(6) != 0;
         self.objects.get_mut(supply_chest).locked = locked;
         const SUPPLY_ITEMS: [i16; 9] = [
             POT_EXTRA_HEALING,
@@ -1005,13 +1005,13 @@ impl Game {
         let mut tryct = 0;
         loop {
             // Half the time a potion of healing.
-            let object_type = if self.rng.rn2(2) != 0 {
+            let object_type = if self.rng.below(2) != 0 {
                 POT_HEALING
             } else {
-                SUPPLY_ITEMS[self.rng.rn2(SUPPLY_ITEMS.len() as i32) as usize]
+                SUPPLY_ITEMS[self.rng.below(SUPPLY_ITEMS.len() as i32) as usize]
             };
             let object = self.make_object(object_type, true, false);
-            if object_type == POT_HEALING && self.rng.rn2(2) != 0 {
+            if object_type == POT_HEALING && self.rng.below(2) != 0 {
                 self.objects.get_mut(object).quantity = 2;
                 self.objects.get_mut(object).weight = self.weight(object) as u32;
             }
@@ -1023,13 +1023,13 @@ impl Game {
                 break;
             }
             // At least one noncursed item, sometimes more.
-            if !(cursed || self.rng.rn2(5) == 0) {
+            if !(cursed || self.rng.below(5) == 0) {
                 break;
             }
         }
         // Maybe a random item too, leaning to low-level spellbooks; no
         // tools, since chests don't fit in chests.
-        if self.rng.rn2(3) != 0 {
+        if self.rng.below(3) != 0 {
             const EXTRA_CLASSES: [i8; 10] = [
                 FOOD_CLASS,
                 WEAPON_CLASS,
@@ -1042,7 +1042,7 @@ impl Game {
                 SPBOOK_NO_NOVEL,
                 SPBOOK_NO_NOVEL,
             ];
-            let class = EXTRA_CLASSES[self.rng.rn2(EXTRA_CLASSES.len() as i32) as usize];
+            let class = EXTRA_CLASSES[self.rng.below(EXTRA_CLASSES.len() as i32) as usize];
             let mut object = self.make_random_object(class, false);
             if class == SPBOOK_NO_NOVEL {
                 // Keep the lower-level of several books.
@@ -1130,7 +1130,7 @@ impl Game {
             .map_or(0, |sp| sp.definition.random_variants);
         let protofile = if !s.is_empty() {
             if rndlevs > 0 {
-                format!("{s}-{}", self.rng.rnd(rndlevs))
+                format!("{s}-{}", self.rng.roll(rndlevs))
             } else {
                 s.to_owned()
             }
@@ -1143,12 +1143,12 @@ impl Game {
                 .expect("makemaz(\"\") is for proto-file dungeons");
             if dungeon.level_count > 1 {
                 if rndlevs > 0 {
-                    format!("{proto}{}-{}", uz.level, self.rng.rnd(rndlevs))
+                    format!("{proto}{}-{}", uz.level, self.rng.roll(rndlevs))
                 } else {
                     format!("{proto}{}", uz.level)
                 }
             } else if rndlevs > 0 {
-                format!("{proto}-{}", self.rng.rnd(rndlevs))
+                format!("{proto}-{}", self.rng.roll(rndlevs))
             } else {
                 proto
             }
@@ -1258,8 +1258,8 @@ impl Game {
                 let t = typ(self, x, y);
                 let has_kelp = (kelp_pool != 0
                     && (t == Terrain::Pool || (t == Terrain::Water && !water_level))
-                    && self.rng.rn2(kelp_pool) == 0)
-                    || (kelp_moat != 0 && t == Terrain::Moat && self.rng.rn2(kelp_moat) == 0);
+                    && self.rng.below(kelp_pool) == 0)
+                    || (kelp_moat != 0 && t == Terrain::Moat && self.rng.below(kelp_moat) == 0);
                 if has_kelp {
                     self.make_object_at(KELP_FROND, x, y, true, false);
                 }
@@ -1325,22 +1325,22 @@ impl Game {
                     .into_iter()
                     .all(|(x, y)| typ(self, x, y) == Terrain::Stone)
                 {
-                    if self.rng.rn2(1000) < goldprob {
+                    if self.rng.below(1000) < goldprob {
                         let object = self.make_object(GOLD_PIECE, false, false);
-                        let quan = 1 + self.rng.rnd(goldprob * 3);
+                        let quan = 1 + self.rng.roll(goldprob * 3);
                         let o = self.objects.get_mut(object);
                         (o.x, o.y) = (x, y);
                         o.quantity = i64::from(quan);
                         let owt = self.weight(object) as u32;
                         self.objects.get_mut(object).weight = owt;
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             self.add_to_buried(object);
                         } else {
                             self.place_object(object, x, y);
                         }
                     }
-                    if self.rng.rn2(1000) < gemprob {
-                        for _ in 0..self.rng.rnd(2 + i32::from(uz.level) / 3) {
+                    if self.rng.below(1000) < gemprob {
+                        for _ in 0..self.rng.roll(2 + i32::from(uz.level) / 3) {
                             let object = self.make_random_object(GEM_CLASS, false);
                             if self.objects.get(object).kind == ROCK {
                                 // Discard it.
@@ -1348,7 +1348,7 @@ impl Game {
                             } else {
                                 let o = self.objects.get_mut(object);
                                 (o.x, o.y) = (x, y);
-                                if self.rng.rn2(3) == 0 {
+                                if self.rng.below(3) == 0 {
                                     self.add_to_buried(object);
                                 } else {
                                     self.place_object(object, x, y);

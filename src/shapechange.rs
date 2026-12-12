@@ -88,9 +88,9 @@ impl Game {
     /// A random nasty monster type, below difficulty `difcap` if possible.
     /// C: wizard.c:pick_nasty()
     pub fn pick_nasty(&mut self, difcap: i32) -> i16 {
-        let mut res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
+        let mut res = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
-            res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
+            res = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         }
         let m = &self.monster_types[res as usize];
         let wrong_place = m.generation_flags
@@ -125,9 +125,9 @@ impl Game {
         let animals: Vec<i16> = (LOW_PM..SPECIAL_PM)
             .filter(|&i| self.monster_types[i as usize].is_animal())
             .collect();
-        let mut res = animals[self.rng.rn2(animals.len() as i32) as usize];
+        let mut res = animals[self.rng.below(animals.len() as i32) as usize];
         if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
-            res = animals[self.rng.rn2(animals.len() as i32) as usize];
+            res = animals[self.rng.below(animals.len() as i32) as usize];
         }
         res
     }
@@ -155,8 +155,8 @@ impl Game {
     /// ported yet, so the list is empty, as for C without a record file.
     /// C: topten.c:tt_doppel()
     fn doppelganger_topten_form(&mut self) -> i16 {
-        let _ = self.rng.rn2(13);
-        self.rng.rn1(
+        let _ = self.rng.below(13);
+        self.rng.range(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
             i32::from(PM_ARCHEOLOGIST),
         ) as i16
@@ -183,7 +183,7 @@ impl Game {
             }
         }
         if stage == PM_VAMPIRE_LEADER {
-            if self.rng.rn2(wolfchance) == 0
+            if self.rng.below(wolfchance) == 0
                 && !uppercase_only
                 && !(self.is_pool(mx, my) || self.is_lava(mx, my))
             {
@@ -194,13 +194,13 @@ impl Game {
             }
         }
         if stage == PM_VAMPIRE {
-            species = if self.rng.rn2(4) == 0 && !uppercase_only {
+            species = if self.rng.below(4) == 0 && !uppercase_only {
                 PM_FOG_CLOUD
             } else {
                 PM_VAMPIRE_BAT
             };
         }
-        if self.genocided(species) || (!in_own_form && self.rng.rn2(4) == 0) {
+        if self.genocided(species) || (!in_own_form && self.rng.below(4) == 0) {
             return cham;
         }
         species
@@ -237,19 +237,19 @@ impl Game {
         let mut species = NON_PM;
         match self.monsters.get(monster).shapeshifter_species {
             PM_SANDESTIN => {
-                if self.rng.rn2(7) != 0 {
+                if self.rng.below(7) != 0 {
                     let cap = i32::from(self.monster_types[PM_ARCHON as usize].difficulty) - 1;
                     species = self.pick_nasty(cap);
                 }
             }
             PM_DOPPELGANGER => {
-                if self.rng.rn2(7) == 0 {
+                if self.rng.below(7) == 0 {
                     let cap = i32::from(self.monster_types[PM_JABBERWOCK as usize].difficulty) - 1;
                     species = self.pick_nasty(cap);
-                } else if self.rng.rn2(3) != 0 {
+                } else if self.rng.below(3) != 0 {
                     species = self.doppelganger_topten_form();
-                } else if self.rng.rn2(3) == 0 {
-                    species = self.rng.rn1(
+                } else if self.rng.below(3) == 0 {
+                    species = self.rng.range(
                         i32::from(PM_APPRENTICE - PM_STUDENT) + 1,
                         i32::from(PM_STUDENT),
                     ) as i16;
@@ -261,7 +261,7 @@ impl Game {
                     loop {
                         species = self
                             .rng
-                            .rn1(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
+                            .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
                             as i16;
                         let m = &self.monster_types[species as usize];
                         if m.humanoid() && m.can_polymorph_into() {
@@ -278,7 +278,7 @@ impl Game {
                 }
             }
             PM_CHAMELEON => {
-                if self.rng.rn2(3) == 0 {
+                if self.rng.below(3) == 0 {
                     species = self.pick_animal();
                 }
             }
@@ -298,7 +298,7 @@ impl Game {
             loop {
                 species = self
                     .rng
-                    .rn1(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
+                    .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
                     as i16;
                 tryct -= 1;
                 let retry = tryct > 0
@@ -346,7 +346,7 @@ impl Game {
         } else if monster_type.is_female() {
             self.monsters.get_mut(monster).female = true;
         } else if !monster_type.is_neuter()
-            && self.rng.rn2(10) == 0
+            && self.rng.below(10) == 0
             && !(monster_type.is_vampire() || vampshifter)
         {
             let m = self.monsters.get_mut(monster);
@@ -457,7 +457,7 @@ impl Game {
             let wormno = self.get_worm_number();
             self.monsters.get_mut(monster).worm_number = wormno;
             if wormno != 0 {
-                let segs = self.rng.rn2(5);
+                let segs = self.rng.below(5);
                 self.init_worm(monster, segs);
                 let m = self.monsters.get(monster);
                 let (mx, my) = (m.x, m.y);

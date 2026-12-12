@@ -156,7 +156,7 @@ const DKNOWNS: [i8; 9] = [
 
 /// Draws a class from a probability table (C's `rnd(100)` walk).
 fn pick_class(rng: &mut crate::rng::GameRng, probs: &[ClassProbability]) -> i8 {
-    let mut tprob = rng.rnd(100);
+    let mut tprob = rng.roll(100);
     let mut i = 0;
     loop {
         tprob -= probs[i].0;
@@ -352,31 +352,32 @@ impl Game {
         if !self.may_generate_eroded(object) {
             return;
         }
-        if self.rng.rn2(100) == 0 {
+        if self.rng.below(100) == 0 {
             self.object_mut(object).erodeproof = true;
         } else {
-            if self.rng.rn2(80) == 0
+            if self.rng.below(80) == 0
                 && (self.is_flammable(object)
                     || self.is_rust_prone(object)
                     || self.is_crackable(object))
             {
                 loop {
                     self.object_mut(object).erosion += 1;
-                    if !(self.object(object).erosion < 3 && self.rng.rn2(9) == 0) {
+                    if !(self.object(object).erosion < 3 && self.rng.below(9) == 0) {
                         break;
                     }
                 }
             }
-            if self.rng.rn2(80) == 0 && (self.is_rottable(object) || self.is_corrodeable(object)) {
+            if self.rng.below(80) == 0 && (self.is_rottable(object) || self.is_corrodeable(object))
+            {
                 loop {
                     self.object_mut(object).corrosion += 1;
-                    if !(self.object(object).corrosion < 3 && self.rng.rn2(9) == 0) {
+                    if !(self.object(object).corrosion < 3 && self.rng.below(9) == 0) {
                         break;
                     }
                 }
             }
         }
-        if self.rng.rn2(1000) == 0 {
+        if self.rng.below(1000) == 0 {
             self.object_mut(object).greased = true;
         }
     }
@@ -384,15 +385,18 @@ impl Game {
     /// A random object type between `first` and `last` by probability, or
     /// any of them with equal chance if none has a probability.
     /// C: objnam.c:rnd_class()
-    pub fn rnd_class(&mut self, first: i16, last: i16) -> i16 {
+    pub fn random_type_in_range(&mut self, first: i16, last: i16) -> i16 {
         if last > first {
             let sum: i32 = (first..=last)
                 .map(|i| i32::from(self.class_of_type(i).probability))
                 .sum();
             if sum == 0 {
-                return self.rng.rn1(i32::from(last - first) + 1, i32::from(first)) as i16;
+                return self
+                    .rng
+                    .range(i32::from(last - first) + 1, i32::from(first))
+                    as i16;
             }
-            let mut x = self.rng.rnd(sum);
+            let mut x = self.rng.roll(sum);
             for i in first..=last {
                 x -= i32::from(self.class_of_type(i).probability);
                 if x <= 0 {
@@ -425,13 +429,13 @@ impl Game {
         }
         let mut i;
         if class == SPBOOK_NO_NOVEL {
-            i = self.rnd_class(
+            i = self.random_type_in_range(
                 self.object_types.bases[SPBOOK_CLASS as usize] as i16,
                 SPE_BLANK_PAPER,
             );
             class = SPBOOK_CLASS;
         } else {
-            let mut prob = self.rng.rnd(i32::from(
+            let mut prob = self.rng.roll(i32::from(
                 self.object_types.class_probability_totals[class as usize],
             ));
             i = self.object_types.bases[class as usize] as i16;
@@ -496,7 +500,7 @@ impl Game {
             _ => 0,
         };
         let box_otyp = b.kind;
-        let mut n = self.rng.rn2(n + 1);
+        let mut n = self.rng.below(n + 1);
         while n > 0 {
             let object;
             if box_otyp == ICE_BOX {
@@ -513,12 +517,12 @@ impl Game {
                 object = self.make_random_object(class, false);
                 if self.object(object).class == COIN_CLASS {
                     let difficulty = self.level_difficulty();
-                    let quan = i64::from(self.rng.rnd(difficulty + 2) * self.rng.rnd(75));
+                    let quan = i64::from(self.rng.roll(difficulty + 2) * self.rng.roll(75));
                     self.object_mut(object).quantity = quan;
                     self.object_mut(object).weight = self.weight(object) as u32;
                 } else {
                     while self.object(object).kind == ROCK {
-                        let object_type = self.rnd_class(DILITHIUM_CRYSTAL, LOADSTONE);
+                        let object_type = self.random_type_in_range(DILITHIUM_CRYSTAL, LOADSTONE);
                         let o = self.object_mut(object);
                         o.kind = object_type;
                         if o.quantity > 2 {
@@ -535,7 +539,7 @@ impl Game {
                         self.object_mut(object).weight = self.weight(object) as u32;
                     } else {
                         while self.object(object).kind == WAN_CANCELLATION {
-                            let object_type = self.rnd_class(WAN_LIGHT, WAN_LIGHTNING);
+                            let object_type = self.random_type_in_range(WAN_LIGHT, WAN_LIGHTNING);
                             self.object_mut(object).kind = object_type;
                         }
                     }
@@ -568,7 +572,7 @@ impl Game {
         loop {
             let i = self
                 .rng
-                .rn1(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM));
+                .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM));
             if self.monster_types[i as usize].generation_flags & excludeflags == 0 {
                 return i;
             }
@@ -617,28 +621,28 @@ impl Game {
         match let_ {
             WEAPON_CLASS => {
                 let quan = if self.is_multi_generated(object) {
-                    i64::from(self.rng.rn1(6, 6))
+                    i64::from(self.rng.range(6, 6))
                 } else {
                     1
                 };
                 self.object_mut(object).quantity = quan;
-                if self.rng.rn2(11) == 0 {
-                    let spe = self.rne(3);
-                    let blessed = self.rng.rn2(2) != 0;
+                if self.rng.below(11) == 0 {
+                    let spe = self.random_exponential(3);
+                    let blessed = self.rng.below(2) != 0;
                     let o = self.object_mut(object);
                     o.special = spe as i8;
                     o.blessed = blessed;
-                } else if self.rng.rn2(10) == 0 {
+                } else if self.rng.below(10) == 0 {
                     self.curse(object);
-                    let spe = -self.rne(3);
+                    let spe = -self.random_exponential(3);
                     self.object_mut(object).special = spe as i8;
                 } else {
                     self.bless_or_curse(object, 10);
                 }
-                if self.is_poisonable(object) && self.rng.rn2(100) == 0 {
+                if self.is_poisonable(object) && self.rng.below(100) == 0 {
                     self.object_mut(object).trapped = true;
                 }
-                if artif && self.rng.rn2(20 + 10 * self.artifact_count()) == 0 {
+                if artif && self.rng.below(20 + 10 * self.artifact_count()) == 0 {
                     object = self.make_artifact(object, crate::artifact::A_NONE, 99, true);
                 }
             }
@@ -665,7 +669,7 @@ impl Game {
                     }
                     EGG => {
                         self.object_mut(object).corpse_species = i32::from(NON_PM);
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             for _ in 0..200 {
                                 let species = self.random_monster_species();
                                 let species = self.can_be_hatched(species);
@@ -679,7 +683,7 @@ impl Game {
                     }
                     TIN => {
                         self.object_mut(object).corpse_species = i32::from(NON_PM);
-                        if self.rng.rn2(6) == 0 {
+                        if self.rng.below(6) == 0 {
                             self.set_tin_variety(object, SPINACH_TIN);
                         } else {
                             for _ in 0..200 {
@@ -703,7 +707,7 @@ impl Game {
                         self.flags.made_fruit = true;
                     }
                     KELP_FROND => {
-                        let quan = i64::from(self.rng.rnd(2));
+                        let quan = i64::from(self.rng.roll(2));
                         self.object_mut(object).quantity = quan;
                     }
                     CANDY_BAR => self.assign_candy_wrapper(object),
@@ -722,7 +726,7 @@ impl Game {
                 } else if object_type != CORPSE
                     && object_type != MEAT_RING
                     && object_type != KELP_FROND
-                    && self.rng.rn2(6) == 0
+                    && self.rng.below(6) == 0
                 {
                     self.object_mut(object).quantity = 2;
                 }
@@ -732,9 +736,9 @@ impl Game {
                 if object_type == LOADSTONE {
                     self.curse(object);
                 } else if object_type == ROCK {
-                    let quan = i64::from(self.rng.rn1(6, 6));
+                    let quan = i64::from(self.rng.range(6, 6));
                     self.object_mut(object).quantity = quan;
-                } else if object_type != LUCKSTONE && self.rng.rn2(6) == 0 {
+                } else if object_type != LUCKSTONE && self.rng.below(6) == 0 {
                     self.object_mut(object).quantity = 2;
                 } else {
                     self.object_mut(object).quantity = 1;
@@ -745,7 +749,7 @@ impl Game {
                 if object_type == AMULET_OF_YENDOR {
                     self.action_context.made_amulet = true;
                 }
-                if self.rng.rn2(10) != 0
+                if self.rng.below(10) != 0
                     && (object_type == AMULET_OF_STRANGULATION
                         || object_type == AMULET_OF_CHANGE
                         || object_type == AMULET_OF_RESTFUL_SLEEP)
@@ -766,26 +770,26 @@ impl Game {
                 self.bless_or_curse(object, 17);
             }
             ARMOR_CLASS => {
-                if self.rng.rn2(10) != 0
+                if self.rng.below(10) != 0
                     && (object_type == FUMBLE_BOOTS
                         || object_type == LEVITATION_BOOTS
                         || object_type == HELM_OF_OPPOSITE_ALIGNMENT
                         || object_type == GAUNTLETS_OF_FUMBLING
-                        || self.rng.rn2(11) == 0)
+                        || self.rng.below(11) == 0)
                 {
                     self.curse(object);
-                    let spe = -self.rne(3);
+                    let spe = -self.random_exponential(3);
                     self.object_mut(object).special = spe as i8;
-                } else if self.rng.rn2(10) == 0 {
-                    let blessed = self.rng.rn2(2) != 0;
-                    let spe = self.rne(3);
+                } else if self.rng.below(10) == 0 {
+                    let blessed = self.rng.below(2) != 0;
+                    let spe = self.random_exponential(3);
                     let o = self.object_mut(object);
                     o.blessed = blessed;
                     o.special = spe as i8;
                 } else {
                     self.bless_or_curse(object, 10);
                 }
-                if artif && self.rng.rn2(40 + 10 * self.artifact_count()) == 0 {
+                if artif && self.rng.below(40 + 10 * self.artifact_count()) == 0 {
                     object = self.make_artifact(object, crate::artifact::A_NONE, 99, true);
                 }
                 let uz = self.hero.level;
@@ -802,7 +806,7 @@ impl Game {
                 let spe = if object_type == WAN_WISHING {
                     1
                 } else if object_type == WAN_STASIS {
-                    self.rng.rn1(4, 3)
+                    self.rng.range(4, 3)
                 } else {
                     let base = if self.class_of_type(object_type).direction
                         == crate::object_types::NODIR
@@ -811,7 +815,7 @@ impl Game {
                     } else {
                         4
                     };
-                    self.rng.rn1(5, base)
+                    self.rng.range(5, base)
                 };
                 self.object_mut(object).special = spe as i8;
                 self.bless_or_curse(object, 17);
@@ -820,30 +824,30 @@ impl Game {
             RING_CLASS => {
                 if self.class_of_type(object_type).charged {
                     self.bless_or_curse(object, 3);
-                    if self.rng.rn2(10) != 0 {
+                    if self.rng.below(10) != 0 {
                         let sign = self.blessing_sign(object);
-                        let spe = if self.rng.rn2(10) != 0 && sign != 0 {
-                            sign * self.rne(3)
-                        } else if self.rng.rn2(2) != 0 {
-                            self.rne(3)
+                        let spe = if self.rng.below(10) != 0 && sign != 0 {
+                            sign * self.random_exponential(3)
+                        } else if self.rng.below(2) != 0 {
+                            self.random_exponential(3)
                         } else {
-                            -self.rne(3)
+                            -self.random_exponential(3)
                         };
                         self.object_mut(object).special = spe as i8;
                     }
                     if self.object(object).special == 0 {
-                        let spe = self.rng.rn2(4) - self.rng.rn2(3);
+                        let spe = self.rng.below(4) - self.rng.below(3);
                         self.object_mut(object).special = spe as i8;
                     }
-                    if self.object(object).special < 0 && self.rng.rn2(5) != 0 {
+                    if self.object(object).special < 0 && self.rng.below(5) != 0 {
                         self.curse(object);
                     }
-                } else if self.rng.rn2(10) != 0
+                } else if self.rng.below(10) != 0
                     && (object_type == RIN_TELEPORTATION
                         || object_type == RIN_POLYMORPH
                         || object_type == RIN_AGGRAVATE_MONSTER
                         || object_type == RIN_HUNGER
-                        || self.rng.rn2(9) == 0)
+                        || self.rng.below(9) == 0)
                 {
                     self.curse(object);
                 }
@@ -854,7 +858,7 @@ impl Game {
                     self.object_mut(object).corpse_species = species;
                     let difficulty = self.level_difficulty();
                     if !self.monster_types[species as usize].is_very_small()
-                        && self.rng.rn2(difficulty / 2 + 10) > 10
+                        && self.rng.below(difficulty / 2 + 10) > 10
                     {
                         let book = self.make_random_object(SPBOOK_NO_NOVEL, false);
                         self.add_to_container(object, book);
@@ -876,8 +880,8 @@ impl Game {
         match object_type {
             TALLOW_CANDLE | WAX_CANDLE => {
                 let cost = i64::from(self.class_of_type(object_type).cost);
-                let quan = 1 + if self.rng.rn2(2) != 0 {
-                    i64::from(self.rng.rn2(7))
+                let quan = 1 + if self.rng.below(2) != 0 {
+                    i64::from(self.rng.below(7))
                 } else {
                     0
                 };
@@ -889,7 +893,7 @@ impl Game {
                 self.bless_or_curse(object, 5);
             }
             BRASS_LANTERN | OIL_LAMP => {
-                let age = i64::from(self.rng.rn1(500, 1000));
+                let age = i64::from(self.rng.range(500, 1000));
                 let o = self.object_mut(object);
                 o.special = 1;
                 o.age = age;
@@ -904,9 +908,9 @@ impl Game {
             }
             CHEST | LARGE_BOX | ICE_BOX | SACK | OILSKIN_SACK | BAG_OF_HOLDING => {
                 if object_type == CHEST || object_type == LARGE_BOX {
-                    let olocked = self.rng.rn2(5) != 0;
-                    let otrapped = self.rng.rn2(10) == 0;
-                    let tknown = otrapped && self.rng.rn2(100) == 0;
+                    let olocked = self.rng.below(5) != 0;
+                    let otrapped = self.rng.below(10) == 0;
+                    let tknown = otrapped && self.rng.below(100) == 0;
                     let o = self.object_mut(object);
                     o.locked = olocked;
                     o.trapped = otrapped;
@@ -915,21 +919,21 @@ impl Game {
                 self.fill_box_contents(object);
             }
             EXPENSIVE_CAMERA | TINNING_KIT | MAGIC_MARKER => {
-                let spe = self.rng.rn1(70, 30);
+                let spe = self.rng.range(70, 30);
                 self.object_mut(object).special = spe as i8;
             }
             CAN_OF_GREASE => {
-                let spe = self.rng.rn1(21, 5);
+                let spe = self.rng.range(21, 5);
                 self.object_mut(object).special = spe as i8;
                 self.bless_or_curse(object, 10);
             }
             CRYSTAL_BALL => {
-                let spe = self.rng.rn1(5, 3);
+                let spe = self.rng.range(5, 3);
                 self.object_mut(object).special = spe as i8;
                 self.bless_or_curse(object, 2);
             }
             HORN_OF_PLENTY | BAG_OF_TRICKS => {
-                let spe = self.rng.rn1(18, 3);
+                let spe = self.rng.range(18, 3);
                 self.object_mut(object).special = spe as i8;
             }
             FIGURINE => {
@@ -948,7 +952,7 @@ impl Game {
             }
             BELL_OF_OPENING => self.object_mut(object).special = 3,
             MAGIC_FLUTE | MAGIC_HARP | FROST_HORN | FIRE_HORN | DRUM_OF_EARTHQUAKE => {
-                let spe = self.rng.rn1(5, 4);
+                let spe = self.rng.range(5, 4);
                 self.object_mut(object).special = spe as i8;
             }
             _ => {}
@@ -956,9 +960,9 @@ impl Game {
     }
 
     /// C `rne()` with the hero's level.
-    fn rne(&mut self, x: i32) -> i32 {
+    fn random_exponential(&mut self, x: i32) -> i32 {
         let ulevel = self.hero.experience_level;
-        self.rng.rne(x, ulevel)
+        self.rng.exponential(x, ulevel)
     }
 
     /// Makes an object of type `otyp`, initialized by its type with
@@ -1014,7 +1018,7 @@ impl Game {
                     CORPSTAT_FEMALE
                 } else if monster_type.is_male() {
                     CORPSTAT_MALE
-                } else if self.rng.rn2(2) != 0 {
+                } else if self.rng.below(2) != 0 {
                     CORPSTAT_FEMALE
                 } else {
                     CORPSTAT_MALE
@@ -1112,7 +1116,7 @@ impl Game {
         };
         let mut when = minturn;
         while when < 67 {
-            if self.rng.rn2(3) == 0 {
+            if self.rng.below(3) == 0 {
                 break;
             }
             when += 1;
@@ -1137,7 +1141,7 @@ impl Game {
             ROT_AGE - age
         };
         let ulevel = self.hero.experience_level;
-        when += i64::from(self.rng.rnz(rot_adjust, ulevel) - rot_adjust);
+        when += i64::from(self.rng.rnz_distribution(rot_adjust, ulevel) - rot_adjust);
 
         let monster_type = self.monster_types[corpsenm as usize];
         if monster_type.is_rider() {
@@ -1145,7 +1149,7 @@ impl Game {
             when = self.rider_revival_time(body, false);
         } else if monster_type.symbol == S_TROLL {
             for age in 2..=TAINT_AGE {
-                if self.rng.rn2(TROLL_REVIVE_CHANCE) == 0 {
+                if self.rng.below(TROLL_REVIVE_CHANCE) == 0 {
                     action = REVIVE_MON;
                     when = age;
                     break;
@@ -1156,7 +1160,7 @@ impl Game {
             && self.object(body).corrosion == 0
         {
             action = ZOMBIFY_MON;
-            when = i64::from(self.rng.rn1(15, 5));
+            when = i64::from(self.rng.range(15, 5));
         }
         self.start_timer(when, TIMER_OBJECT, action, TimerArg::Object(body));
     }
@@ -1175,7 +1179,7 @@ impl Game {
         }
         let mut when = when;
         if when < 1 {
-            when = 25 + i64::from(self.rng.rn2(5)) - 2;
+            when = 25 + i64::from(self.rng.below(5)) - 2;
         }
         self.start_timer(when, TIMER_OBJECT, SHRINK_GLOB, TimerArg::Object(object));
     }
@@ -1191,7 +1195,7 @@ impl Game {
         if species == i32::from(PM_KILLER_BEE)
             || species == i32::from(PM_GARGOYLE)
             || (self.monster_types[species as usize].lays_eggs()
-                && (self.rng.rn2(77) == 0
+                && (self.rng.below(77) == 0
                     || (species != i32::from(PM_QUEEN_BEE)
                         && species != i32::from(PM_WINGED_GARGOYLE))))
         {
@@ -1238,13 +1242,13 @@ impl Game {
                 r = ROTTEN_TIN; // shouldn't happen
             }
             while (r == ROTTEN_TIN && !self.object(object).cursed) || !TIN_FODDER[r as usize] {
-                r = self.rng.rn2(TTSZ - 1);
+                r = self.rng.below(TTSZ - 1);
             }
             r
         } else if (0..TTSZ - 1).contains(&forcetype) {
             forcetype
         } else {
-            let mut r = self.rng.rn2(TTSZ - 1);
+            let mut r = self.rng.below(TTSZ - 1);
             if r == ROTTEN_TIN && is_mnum && non_rotting_corpse_type(species) {
                 r = HOMEMADE_TIN;
             }
@@ -1265,9 +1269,9 @@ impl Game {
         } else if spe < 0 {
             -i32::from(spe) - 1 // remove the offset
         } else {
-            self.rng.rn2(TTSZ - 1)
+            self.rng.below(TTSZ - 1)
         };
-        if !displ && r == HOMEMADE_TIN && !blessed && self.rng.rn2(7) == 0 {
+        if !displ && r == HOMEMADE_TIN && !blessed && self.rng.below(7) == 0 {
             r = ROTTEN_TIN; // some homemade tins go bad
         }
         if r == ROTTEN_TIN
@@ -1283,7 +1287,7 @@ impl Game {
     /// C: read.c:assign_candy_wrapper()
     pub fn assign_candy_wrapper(&mut self, object: ObjectId) {
         if self.object(object).kind == CANDY_BAR {
-            let spe = 1 + self.rng.rn2(CANDY_WRAPPERS - 1);
+            let spe = 1 + self.rng.below(CANDY_WRAPPERS - 1);
             self.object_mut(object).special = spe as i8;
         }
     }
@@ -1293,7 +1297,7 @@ impl Game {
     /// C: do_name.c:noveltitle()
     pub fn novel_title(&mut self, novidx: &mut i32) -> &'static str {
         let k = NOVELS.len() as i32;
-        let mut j = self.rng.rn2(k);
+        let mut j = self.rng.below(k);
         if *novidx == -1 {
             *novidx = j;
         } else if (0..k).contains(novidx) {
@@ -1387,8 +1391,8 @@ impl Game {
         if o.blessed || o.cursed {
             return;
         }
-        if self.rng.rn2(chance) == 0 {
-            if self.rng.rn2(2) == 0 {
+        if self.rng.below(chance) == 0 {
+            if self.rng.below(2) == 0 {
                 self.curse(object);
             } else {
                 self.bless(object);
@@ -1629,7 +1633,7 @@ impl Game {
             self.object_no_longer_held(content);
         }
         if self.object(object).kind == CRYSKNIFE
-            && (!self.object(object).erodeproof || self.rng.rn2(10) == 0)
+            && (!self.object(object).erodeproof || self.rng.below(10) == 0)
         {
             // C calls costly_alteration(), which does nothing for a free,
             // unpaid-free object such as a new one.
@@ -2416,9 +2420,9 @@ impl Game {
         let mut amount = amount;
         if amount <= 0 {
             let depth = self.topology.depth(self.hero.level);
-            let mul = i64::from(self.rng.rnd(30 / (12 - depth).max(2)));
+            let mul = i64::from(self.rng.roll(30 / (12 - depth).max(2)));
             let difficulty = self.level_difficulty();
-            amount = 1 + i64::from(self.rng.rnd(difficulty + 2)) * mul;
+            amount = 1 + i64::from(self.rng.roll(difficulty + 2)) * mul;
         }
         let gold = match gold {
             Some(gold) => {

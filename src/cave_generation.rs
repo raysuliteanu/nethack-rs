@@ -297,7 +297,7 @@ impl Game {
             // Move on only if the two don't overlap.
             let (r1, r2) = (&self.level.rooms[current_room], &self.level.rooms[croom2]);
             if r2.low_x > r1.high_x
-                || ((r2.low_y > r1.high_y || r2.high_y < r1.low_y) && self.rng.rn2(3) != 0)
+                || ((r2.low_y > r1.high_y || r2.high_y < r1.low_y) && self.rng.below(3) != 0)
             {
                 current_room = croom2;
             }
@@ -318,8 +318,8 @@ impl Game {
         let limit = (i32::from(WIDTH) * i32::from(HEIGHT) * 2) / 5;
         let mut count = 0;
         while count < limit {
-            let x = self.rng.rn1(i32::from(WIDTH) - 1, 2) as i16;
-            let y = self.rng.rnd(i32::from(HEIGHT) - 1) as i16;
+            let x = self.rng.range(i32::from(WIDTH) - 1, 2) as i16;
+            let y = self.rng.roll(i32::from(HEIGHT) - 1) as i16;
             if self.level.terrain_of(x, y) == bg_typ {
                 self.level.set_terrain_of(x, y, fg_typ);
                 count += 1;

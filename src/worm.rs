@@ -143,7 +143,7 @@ impl Game {
     ) -> Option<Coord> {
         let mut dirs: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
         for i in (1..=8).rev() {
-            let j = self.rng.rn2(i as i32) as usize;
+            let j = self.rng.below(i as i32) as usize;
             dirs.swap(j, i - 1);
         }
         let m = self.monsters.get(monster).clone();

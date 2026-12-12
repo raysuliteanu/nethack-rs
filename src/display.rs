@@ -1366,14 +1366,14 @@ impl Game {
 
     /// C `random_monster(rn2_on_display_rng)`.
     fn random_monster(&mut self) -> i16 {
-        self.rng.rn2_on_display_rng(i32::from(NUMMONS)) as i16
+        self.rng.below_on_display_rng(i32::from(NUMMONS)) as i16
     }
 
     /// C `random_object(rn2_on_display_rng)`.
     fn random_object(&mut self) -> i16 {
         (self
             .rng
-            .rn2_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT))
+            .below_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT))
             + i32::from(FIRST_OBJECT)) as i16
     }
 
@@ -1426,7 +1426,7 @@ impl Game {
                 // as one expression; the oracle's compilers take them left
                 // to right.
                 let species = i32::from(self.random_monster());
-                let male = self.rng.rn2_on_display_rng(2) == 0;
+                let male = self.rng.below_on_display_rng(2) == 0;
                 return species
                     + if male {
                         GLYPH_MON_MALE_OFF
@@ -1808,7 +1808,7 @@ impl Game {
         let glyph = if self.monster_warning(monster) {
             let wl = if self.hallucination() {
                 self.rng
-                    .rn2_on_display_rng(crate::symbols::WARNCOUNT as i32 - 1)
+                    .below_on_display_rng(crate::symbols::WARNCOUNT as i32 - 1)
                     + 1
             } else {
                 self.warning_of(monster)

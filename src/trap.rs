@@ -114,7 +114,7 @@ impl Game {
             num
         } else if self.topology.is_named(self.hero.level, "rogue") {
             self.rogue_level_trap_type()
-        } else if self.topology.in_hell(self.hero.level) && self.rng.rn2(5) == 0 {
+        } else if self.topology.in_hell(self.hero.level) && self.rng.below(5) == 0 {
             // Bias the frequency of fire traps in Gehennom.
             FIRE_TRAP
         } else {
@@ -184,7 +184,7 @@ impl Game {
         if self.making_level
             && kind != NO_TRAP
             && mktrapflags & MKTRAP_NOVICTIM == 0
-            && lvl <= self.rng.rnd(4)
+            && lvl <= self.rng.roll(4)
             && kind != SQKY_BOARD
             && kind != RUST_TRAP
             && !(kind == ROLLING_BOULDER_TRAP
@@ -334,7 +334,7 @@ impl Game {
             return true;
         }
         let chance = if o.artifact != 0 { achance } else { ochance };
-        self.rng.rn2(100) < chance
+        self.rng.below(100) < chance
     }
 
     /// Buries object `otmp` where it is: rocks and boulders merge into the
@@ -370,7 +370,7 @@ impl Game {
                 self.object_types.types[o.kind as usize].material <= WOOD
             };
             if rots && !self.object_resists(object, 5, 95) {
-                let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
+                let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.roll(250));
                 self.start_timer(
                     when,
                     crate::timer::TIMER_OBJECT,
@@ -392,7 +392,7 @@ impl Game {
             TRAPNUM, VIBRATING_SQUARE,
         };
         loop {
-            let rtrap = self.rng.rnd(TRAPNUM - 1);
+            let rtrap = self.rng.roll(TRAPNUM - 1);
             let uz = self.hero.level;
             let ok = match rtrap {
                 HOLE | VIBRATING_SQUARE | MAGIC_PORTAL => false,
@@ -437,7 +437,7 @@ impl Game {
     fn random_trap_kind(&mut self, mktrapflags: u32) -> i32 {
         use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
         let lvl = self.level_difficulty();
-        let kind = self.rng.rnd(TRAPNUM - 1);
+        let kind = self.rng.roll(TRAPNUM - 1);
         let ok = match kind {
             // Controlled by the feature or object they guard.
             TRAPPED_DOOR | TRAPPED_CHEST => false,
@@ -457,7 +457,7 @@ impl Game {
             FIRE_TRAP => self.topology.in_hell(self.hero.level),
             TELEP_TRAP => !self.level.no_teleport,
             // Much less often than other traps.
-            HOLE => self.rng.rn2(7) == 0,
+            HOLE => self.rng.below(7) == 0,
             _ => true,
         };
         if ok { kind } else { NO_TRAP }
@@ -466,7 +466,7 @@ impl Game {
     /// A trap type for the Rogue level.
     /// C: mklev.c:traptype_roguelvl()
     fn rogue_level_trap_type(&mut self) -> i32 {
-        match self.rng.rn2(7) {
+        match self.rng.below(7) {
             1 => ARROW_TRAP,
             2 => DART_TRAP,
             3 => TRAPDOOR,
@@ -522,7 +522,7 @@ impl Game {
         let mut dst = uz;
         while dst.level < bottom {
             dst.level += 1;
-            if self.rng.rn2(4) != 0 {
+            if self.rng.below(4) != 0 {
                 break;
             }
         }
@@ -541,9 +541,9 @@ impl Game {
         }
         let tpick: Vec<i32> = (0..12).filter(|&k| !tavail[k as usize]).collect();
         if tpick.is_empty() {
-            self.rng.rn2(12)
+            self.rng.below(12)
         } else {
-            tpick[self.rng.rn2(tpick.len() as i32) as usize]
+            tpick[self.rng.below(tpick.len() as i32) as usize]
         }
     }
 
@@ -567,8 +567,8 @@ impl Game {
             !(crate::teleport::is_on_map(bcc.x, bcc.y) && bcc != position),
             "rolling boulder launch points (linedup()) are not ported yet"
         );
-        let mut distance = self.rng.rn1(5, 4);
-        let mut direction = self.rng.rn2(8) as usize;
+        let mut distance = self.rng.range(5, 4);
+        let mut direction = self.rng.below(8) as usize;
         let mut trycount = 0;
         let mut launch = position;
         let mut success = false;
@@ -671,7 +671,7 @@ impl Game {
             self.place_object(object, position.x, position.y);
         }
         loop {
-            let class = match self.rng.rn2(4) {
+            let class = match self.rng.below(4) {
                 0 => WEAPON_CLASS,
                 1 => TOOL_CLASS,
                 2 => FOOD_CLASS,
@@ -684,15 +684,15 @@ impl Game {
             } else {
                 self.place_object(object, position.x, position.y);
             }
-            if self.rng.rn2(5) != 0 {
+            if self.rng.below(5) != 0 {
                 break;
             }
         }
         let difficulty = self.level_difficulty();
-        let mut victim = match self.rng.rn2(15) {
+        let mut victim = match self.rng.below(15) {
             0 => {
                 let mut victim = PM_ELF;
-                if kind == SLP_GAS_TRAP as u8 && !(difficulty <= 2 && self.rng.rn2(2) != 0) {
+                if kind == SLP_GAS_TRAP as u8 && !(difficulty <= 2 && self.rng.below(2) != 0) {
                     victim = PM_HUMAN;
                 }
                 victim
@@ -700,8 +700,8 @@ impl Game {
             1 | 2 => PM_DWARF,
             3..=5 => PM_ORC,
             6..=9 => {
-                if self.rng.rn2(10) == 0 {
-                    let candle = if self.rng.rn2(4) != 0 {
+                if self.rng.below(10) == 0 {
+                    let candle = if self.rng.below(4) != 0 {
                         TALLOW_CANDLE
                     } else {
                         WAX_CANDLE
@@ -720,8 +720,8 @@ impl Game {
             }
             _ => PM_HUMAN,
         };
-        if victim == PM_HUMAN && self.rng.rn2(25) != 0 {
-            victim = self.rng.rn1(
+        if victim == PM_HUMAN && self.rng.below(25) != 0 {
+            victim = self.rng.range(
                 i32::from(PM_WIZARD - PM_ARCHEOLOGIST),
                 i32::from(PM_ARCHEOLOGIST),
             ) as i16;
@@ -745,7 +745,7 @@ impl Game {
         let glass_armor =
             o.class == ARMOR_CLASS && self.object_types.types[o.kind as usize].material == 19;
         let resistance_chance = if glass_armor { 90 } else { 1 };
-        if self.rng.rn2(100) < resistance_chance {
+        if self.rng.below(100) < resistance_chance {
             return false;
         }
         if self.object_types.types[o.kind as usize].material == 19

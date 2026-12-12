@@ -221,7 +221,7 @@ impl Game {
             .map(|(m, _)| m)
             .collect();
         if !eligible.is_empty() {
-            let m = eligible[self.rng.rn2(eligible.len() as i32) as usize];
+            let m = eligible[self.rng.below(eligible.len() as i32) as usize];
             let art = self.artifacts.list[m];
             let o = self.objects.get_mut(object);
             o.erosion = 0;

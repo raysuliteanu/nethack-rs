@@ -97,9 +97,9 @@ pub fn valid_role(rolenum: i32) -> bool {
 pub fn random_role(rng: &mut GameRng, for_display: bool) -> i32 {
     let count = ROLES.len() as i32 - 1;
     if for_display {
-        rng.rn2_on_display_rng(count)
+        rng.below_on_display_rng(count)
     } else {
-        rng.rn2(count)
+        rng.below(count)
     }
 }
 
@@ -118,7 +118,7 @@ pub fn random_role_filtered(rfilter: &RoleFilter, rng: &mut GameRng) -> i32 {
     if set.is_empty() {
         random_role(rng, false)
     } else {
-        set[rng.rn2(set.len() as i32) as usize]
+        set[rng.below(set.len() as i32) as usize]
     }
 }
 
@@ -167,7 +167,7 @@ pub fn random_race(rolenum: i32, rng: &mut GameRng) -> i32 {
     let mut n = races().filter(|race| allowed(race)).count() as i32;
     // C uses a factor of 100 "in case of bad random number generators".
     if n != 0 {
-        n = rng.rn2(n * 100) / 100;
+        n = rng.below(n * 100) / 100;
     }
     for (i, race) in races().enumerate() {
         if allowed(race) {
@@ -178,7 +178,7 @@ pub fn random_race(rolenum: i32, rng: &mut GameRng) -> i32 {
             }
         }
     }
-    rng.rn2(RACES.len() as i32 - 1)
+    rng.below(RACES.len() as i32 - 1)
 }
 
 /// The race that `input` abbreviates (by noun or adjective) or names by
@@ -221,7 +221,7 @@ pub fn valid_gender(rolenum: i32, racenum: i32, gendnum: i32) -> bool {
 /// C: role.c:randgend()
 pub fn random_gender(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
     let allowed = |i: i32| valid_gender(rolenum, racenum, i);
-    pick_nth_allowed(ROLE_GENDERS, allowed, rng).unwrap_or_else(|| rng.rn2(ROLE_GENDERS))
+    pick_nth_allowed(ROLE_GENDERS, allowed, rng).unwrap_or_else(|| rng.below(ROLE_GENDERS))
 }
 
 /// The gender that `input` abbreviates or names by file code,
@@ -262,7 +262,7 @@ pub fn valid_alignment(rolenum: i32, racenum: i32, alignnum: i32) -> bool {
 /// C: role.c:randalign()
 pub fn random_alignment(rolenum: i32, racenum: i32, rng: &mut GameRng) -> i32 {
     let allowed = |i: i32| valid_alignment(rolenum, racenum, i);
-    pick_nth_allowed(ROLE_ALIGNS, allowed, rng).unwrap_or_else(|| rng.rn2(ROLE_ALIGNS))
+    pick_nth_allowed(ROLE_ALIGNS, allowed, rng).unwrap_or_else(|| rng.below(ROLE_ALIGNS))
 }
 
 /// The alignment that `input` abbreviates or names by file code,
@@ -295,7 +295,7 @@ fn pick_nth_allowed(count: i32, allowed: impl Fn(i32) -> bool, rng: &mut GameRng
     if n == 0 {
         return None;
     }
-    let pick = rng.rn2(n);
+    let pick = rng.below(n);
     (0..count).filter(|&i| allowed(i)).nth(pick as usize)
 }
 
@@ -350,7 +350,7 @@ pub fn pick_role(
     if set.is_empty() || (set.len() > 1 && pickhow == Pick::Rigid) {
         return ROLE_NONE;
     }
-    set[rng.rn2(set.len() as i32) as usize]
+    set[rng.below(set.len() as i32) as usize]
 }
 
 /// Whether the race `racenum` (or, if it is not a valid race, any race)
@@ -384,7 +384,7 @@ fn pick_among(count: usize, ok: impl Fn(usize) -> bool, pickhow: Pick, rng: &mut
     if n == 0 || (n > 1 && pickhow == Pick::Rigid) {
         return ROLE_NONE;
     }
-    let pick = rng.rn2(n as i32) as usize;
+    let pick = rng.below(n as i32) as usize;
     (0..count)
         .filter(|&i| ok(i))
         .nth(pick)
@@ -733,7 +733,7 @@ fn monster_gender(mflags2: u64, rng: &mut GameRng) -> u8 {
     } else if mflags2 & M2_MALE != 0 {
         0
     } else {
-        u8::from(rng.rn2(100) < 50)
+        u8::from(rng.below(100) < 50)
     }
 }
 

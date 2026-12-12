@@ -36,7 +36,7 @@ struct LevelOneHooks;
 
 impl CorridorHooks for LevelOneHooks {
     fn boulder(&mut self, level: &mut Level, rng: &mut GameRng, position: Coord) {
-        rng.rnd(2);
+        rng.roll(2);
         level.objects.push(crate::level::LevelObject {
             kind: ObjectKind::Boulder,
             position,
@@ -103,7 +103,7 @@ impl Level {
     pub(crate) fn make_corridors_with(&mut self, rng: &mut GameRng, hooks: &mut dyn CorridorHooks) {
         for a in 0..self.rooms.len().saturating_sub(1) {
             self.join_with(a, a + 1, false, rng, hooks);
-            if rng.rn2(50) == 0 {
+            if rng.below(50) == 0 {
                 break;
             }
         }
@@ -123,9 +123,9 @@ impl Level {
             let _ = any;
         }
         if self.rooms.len() > 2 {
-            for _ in 0..(rng.rn2(self.rooms.len() as i32) + 4) {
-                let a = rng.rn2(self.rooms.len() as i32) as usize;
-                let mut b = rng.rn2((self.rooms.len() - 2) as i32) as usize;
+            for _ in 0..(rng.below(self.rooms.len() as i32) + 4) {
+                let a = rng.below(self.rooms.len() as i32) as usize;
+                let mut b = rng.below((self.rooms.len() - 2) as i32) as usize;
                 if b >= a {
                     b += 2;
                 }
@@ -259,7 +259,7 @@ impl Level {
 
         while xx != tx || yy != ty {
             cct += 1;
-            if cct > 500 || (nxcor && rng.rn2(35) == 0) {
+            if cct > 500 || (nxcor && rng.below(35) == 0) {
                 return (false, npoints);
             }
             xx += dx;
@@ -284,7 +284,7 @@ impl Level {
                     self.cell_mut(Coord { x: xx, y: yy })
                         .expect("corridor position in bounds")
                         .terrain = ftyp;
-                    if nxcor && rng.rn2(50) == 0 {
+                    if nxcor && rng.below(50) == 0 {
                         hooks.boulder(self, rng, Coord { x: xx, y: yy });
                     }
                 }
@@ -294,9 +294,9 @@ impl Level {
 
             let mut dix = (xx - tx).abs();
             let mut diy = (yy - ty).abs();
-            if dix > diy && diy != 0 && rng.rn2((dix - diy + 1) as i32) == 0 {
+            if dix > diy && diy != 0 && rng.below((dix - diy + 1) as i32) == 0 {
                 dix = 0;
-            } else if diy > dix && dix != 0 && rng.rn2((diy - dix + 1) as i32) == 0 {
+            } else if diy > dix && dix != 0 && rng.below((diy - dix + 1) as i32) == 0 {
                 diy = 0;
             }
 
@@ -377,12 +377,12 @@ impl Level {
         };
         for _ in 0..20 {
             let x = if x2 > x1 {
-                rng.rn1((x2 - x1 + 1) as i32, i32::from(x1)) as i16
+                rng.range((x2 - x1 + 1) as i32, i32::from(x1)) as i16
             } else {
                 x1
             };
             let y = if y2 > y1 {
-                rng.rn1((y2 - y1 + 1) as i32, i32::from(y1)) as i16
+                rng.range((y2 - y1 + 1) as i32, i32::from(y1)) as i16
             } else {
                 y1
             };
@@ -542,7 +542,7 @@ impl Level {
 
     /// C: mklev.c:maybe_sdoor()
     fn maybe_secret_door(chance: i32, depth: i32, rng: &mut GameRng) -> bool {
-        depth > 2 && rng.rn2(chance.max(2)) == 0
+        depth > 2 && rng.below(chance.max(2)) == 0
     }
 
     /// C: mklev.c:dodoor()
@@ -582,10 +582,10 @@ impl Level {
         }
         cell.terrain = door_type;
         if door_type == Terrain::Door {
-            if rng.rn2(3) == 0 {
-                cell.door_flags = if rng.rn2(5) == 0 {
+            if rng.below(3) == 0 {
+                cell.door_flags = if rng.below(5) == 0 {
                     D_ISOPEN
-                } else if rng.rn2(6) == 0 {
+                } else if rng.below(6) == 0 {
                     D_LOCKED
                 } else {
                     D_CLOSED
@@ -593,7 +593,7 @@ impl Level {
                 if cell.door_flags != D_ISOPEN
                     && !shdoor
                     && context.difficulty >= 5
-                    && rng.rn2(25) == 0
+                    && rng.below(25) == 0
                 {
                     cell.door_flags |= D_TRAPPED;
                 }
@@ -605,19 +605,19 @@ impl Level {
             }
             if cell.door_flags & D_TRAPPED != 0
                 && context.difficulty >= 9
-                && rng.rn2(5) == 0
+                && rng.below(5) == 0
                 && !context.mimics_gone
             {
                 cell.door_flags = D_NODOOR;
                 hooks.door_mimic(self, rng, position);
             }
         } else {
-            cell.door_flags = if shdoor || rng.rn2(5) == 0 {
+            cell.door_flags = if shdoor || rng.below(5) == 0 {
                 D_LOCKED
             } else {
                 D_CLOSED
             };
-            if !shdoor && context.difficulty >= 4 && rng.rn2(20) == 0 {
+            if !shdoor && context.difficulty >= 4 && rng.below(20) == 0 {
                 cell.door_flags |= D_TRAPPED;
             }
         }
@@ -735,7 +735,7 @@ impl Level {
     /// C: mklev.c:place_niche()
     fn place_niche(&self, room_index: usize, rng: &mut GameRng) -> Option<(i16, Coord)> {
         let room = self.rooms[room_index].clone();
-        let (dy, direction) = if rng.rn2(2) != 0 {
+        let (dy, direction) = if rng.below(2) != 0 {
             (1, Direction::South)
         } else {
             (-1, Direction::North)
@@ -791,15 +791,15 @@ impl crate::game::Game {
 
     /// C: mklev.c:make_niches()
     pub fn make_niches(&mut self) {
-        let ct = self.rng.rnd((self.level.rooms.len() as i32 >> 1) + 1);
+        let ct = self.rng.roll((self.level.rooms.len() as i32 >> 1) + 1);
         let dep = self.topology.depth(self.hero.level);
         let mut ltptr = !self.level.no_teleport && dep > 15;
         let mut vamp = dep > 5 && dep < 25;
         for _ in 0..ct {
-            if ltptr && self.rng.rn2(6) == 0 {
+            if ltptr && self.rng.below(6) == 0 {
                 ltptr = false;
                 self.make_niche(crate::tables::ids::LEVEL_TELEP);
-            } else if vamp && self.rng.rn2(6) == 0 {
+            } else if vamp && self.rng.below(6) == 0 {
                 vamp = false;
                 self.make_niche(crate::tables::ids::TRAPDOOR);
             } else {
@@ -822,12 +822,12 @@ impl crate::game::Game {
             CORPSTAT_FEMALE, NO_TRAP, RANDOM_CLASS, ROCKTRAP, S_HUMAN, SCR_TELEPORTATION,
         };
         for _ in 0..8 {
-            let aroom = self.rng.rn2(self.level.rooms.len() as i32) as usize;
+            let aroom = self.rng.below(self.level.rooms.len() as i32) as usize;
             let room = &self.level.rooms[aroom];
             if room.kind != crate::level::RoomKind::Ordinary {
                 continue;
             }
-            if room.door_count == 1 && self.rng.rn2(5) != 0 {
+            if room.door_count == 1 && self.rng.below(5) != 0 {
                 continue;
             }
             let Some((dy, Coord { x: xx, y: yy })) = self.level.place_niche(aroom, &mut self.rng)
@@ -835,7 +835,7 @@ impl crate::game::Game {
                 continue;
             };
             let niche = Coord { x: xx, y: yy + dy };
-            if trap_type != NO_TRAP || self.rng.rn2(4) == 0 {
+            if trap_type != NO_TRAP || self.rng.below(4) == 0 {
                 self.level.cell_mut(niche).expect("isok").terrain = Terrain::SecretCorridor;
                 if trap_type != NO_TRAP {
                     if matches!(
@@ -866,8 +866,8 @@ impl crate::game::Game {
                 self.place_door_in_game(aroom, Coord { x: xx, y: yy }, Terrain::SecretDoor);
             } else {
                 self.level.cell_mut(niche).expect("isok").terrain = Terrain::Corridor;
-                if self.rng.rn2(7) != 0 {
-                    let door = if self.rng.rn2(5) != 0 {
+                if self.rng.below(7) != 0 {
+                    let door = if self.rng.below(5) != 0 {
                         Terrain::SecretDoor
                     } else {
                         Terrain::Door
@@ -875,14 +875,14 @@ impl crate::game::Game {
                     self.place_door_in_game(aroom, Coord { x: xx, y: yy }, door);
                 } else {
                     // Inaccessible niches occasionally have iron bars.
-                    if self.rng.rn2(5) == 0
+                    if self.rng.below(5) == 0
                         && self
                             .level
                             .cell(Coord { x: xx, y: yy })
                             .is_ok_and(|cell| cell.terrain.is_wall())
                     {
                         self.set_terrain_if_allowed(xx, yy, Terrain::IronBars as i8);
-                        if self.rng.rn2(3) != 0 {
+                        if self.rng.below(3) != 0 {
                             let monster_type = self.random_species_of_class(S_HUMAN, 0);
                             // Upstream bug UB-011 (docs/upstream-bugs.md):
                             // bug-compatible with C, which passes TRUE, that
@@ -899,7 +899,7 @@ impl crate::game::Game {
                     if !self.level.no_teleport {
                         self.make_object_at(SCR_TELEPORTATION, xx, yy + dy, true, false);
                     }
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         self.make_random_object_at(RANDOM_CLASS, xx, yy + dy, true);
                     }
                 }

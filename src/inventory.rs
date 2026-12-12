@@ -802,7 +802,7 @@ impl Game {
             "zorkmid",
         ];
         let name = if self.hallucination() {
-            CURRENCIES[self.rng.rn2(CURRENCIES.len() as i32) as usize]
+            CURRENCIES[self.rng.below(CURRENCIES.len() as i32) as usize]
         } else {
             "zorkmid"
         };
@@ -2082,7 +2082,7 @@ impl Game {
         let (word, pfx) = if two { word.split_at(3) } else { (word, "") };
         let verb = match word.split_once(" or ") {
             Some((first, second)) => {
-                if self.rng.rn2(2) != 0 {
+                if self.rng.below(2) != 0 {
                     first
                 } else {
                     second

@@ -31,11 +31,11 @@ fn core_and_display_streams_match_c() {
             let (c_rn2, c_rnd, c_display) =
                 unsafe { (c::rn2(bound), c::rnd(bound), c::rn2_on_display_rng(bound)) };
             let context = format!("seed {seed:#x}, bound {bound}");
-            assert_eq!(c_rn2, rust.rn2(bound), "{context}: rn2");
-            assert_eq!(c_rnd, rust.rnd(bound), "{context}: rnd");
+            assert_eq!(c_rn2, rust.below(bound), "{context}: rn2");
+            assert_eq!(c_rnd, rust.roll(bound), "{context}: rnd");
             assert_eq!(
                 c_display,
-                rust.rn2_on_display_rng(bound),
+                rust.below_on_display_rng(bound),
                 "{context}: display rn2"
             );
         }
@@ -73,7 +73,7 @@ fn luck_and_exponential_rolls_match_c() {
                 for bound in (1..=40).chain([100, 1000]) {
                     // SAFETY: the oracle owns the C RNG and globals.
                     c_out.push(unsafe { c::rnl(bound) });
-                    rust_out.push(rust.rnl(bound, luck));
+                    rust_out.push(rust.luck_adjusted(bound, luck));
                 }
             }
             for ulevel in [1, 5, 14, 15, 16, 20, 29, 30] {
@@ -81,12 +81,12 @@ fn luck_and_exponential_rolls_match_c() {
                 for bound in 1..=6 {
                     // SAFETY: as above.
                     c_out.push(unsafe { c::rne(bound) });
-                    rust_out.push(rust.rne(bound, ulevel));
+                    rust_out.push(rust.exponential(bound, ulevel));
                 }
                 for i in [-100, 0, 1, 7, 350, 1000, 2_000_000] {
                     // SAFETY: as above.
                     c_out.push(unsafe { c::rnz(i) });
-                    rust_out.push(rust.rnz(i, ulevel));
+                    rust_out.push(rust.rnz_distribution(i, ulevel));
                 }
             }
             (c_out, rust_out)
@@ -115,7 +115,7 @@ fn shuffle_and_display_rolls_match_c() {
         for bound in 1..=100 {
             // SAFETY: the oracle owns the C RNG.
             let c_roll = unsafe { c::rnd_on_display_rng(bound) };
-            assert_eq!(c_roll, rust.rnd_on_display_rng(bound), "seed {seed}");
+            assert_eq!(c_roll, rust.roll_on_display_rng(bound), "seed {seed}");
         }
     }
 }
@@ -131,7 +131,11 @@ fn set_random_reseeds_one_stream_like_c() {
     for bound in 1..=100 {
         // SAFETY: as above.
         let (core, display) = unsafe { (c::rn2(bound), c::rn2_on_display_rng(bound)) };
-        assert_eq!(core, rust.rn2(bound), "core stream left alone");
-        assert_eq!(display, rust.rn2_on_display_rng(bound), "display reseeded");
+        assert_eq!(core, rust.below(bound), "core stream left alone");
+        assert_eq!(
+            display,
+            rust.below_on_display_rng(bound),
+            "display reseeded"
+        );
     }
 }

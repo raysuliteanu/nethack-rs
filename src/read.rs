@@ -624,8 +624,8 @@ impl Game {
                 self.objects.get_mut(object).special = 0;
             }
             let n = i32::from(self.objects.get(object).recharge_count);
-            if n > 0 && (object_type == WAN_WISHING || n * n * n > self.rng.rn2(7 * 7 * 7)) {
-                let chg = self.rng.rnd(lim);
+            if n > 0 && (object_type == WAN_WISHING || n * n * n > self.rng.below(7 * 7 * 7)) {
+                let chg = self.rng.roll(lim);
                 self.wand_explode(object, chg);
                 return;
             }
@@ -636,10 +636,10 @@ impl Game {
                 let mut n = if lim == 1 {
                     1
                 } else {
-                    self.rng.rn1(5, lim + 1 - 5)
+                    self.rng.range(5, lim + 1 - 5)
                 };
                 if !is_blessed {
-                    n = self.rng.rnd(n);
+                    n = self.rng.roll(n);
                 }
                 let o = self.objects.get_mut(object);
                 if i32::from(o.special) < n {
@@ -662,22 +662,22 @@ impl Game {
             }
         } else if class == RING_CLASS && ocl.charged {
             let s = if is_blessed {
-                self.rng.rnd(3)
+                self.rng.roll(3)
             } else if is_cursed {
-                -self.rng.rnd(2)
+                -self.rng.roll(2)
             } else {
                 1
             };
             let is_on = self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object);
             let spe = i32::from(self.objects.get(object).special);
-            if spe > self.rng.rn2(7) || spe <= -5 {
+            if spe > self.rng.below(7) || spe <= -5 {
                 let name = self.your_object_with_verb_capitalized(object, Some("pulsate"));
                 let explode = self.object_tense(object, "explode");
                 self.print_message(&format!("{name} momentarily, then {explode}!"));
                 if is_on {
                     self.ring_off(object, true);
                 }
-                let dmg = self.rng.rnd(3 * spe.abs());
+                let dmg = self.rng.roll(3 * spe.abs());
                 self.use_up(object);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, "exploding ring");
@@ -727,7 +727,7 @@ impl Game {
                 if is_cursed {
                     self.strip_charges(object);
                 } else {
-                    let n = if is_blessed { self.rng.rnd(3) } else { 1 };
+                    let n = if is_blessed { self.rng.roll(3) } else { 1 };
                     set(self, spe + n);
                 }
                 let spe = i32::from(self.objects.get(object).special);
@@ -744,7 +744,7 @@ impl Game {
                         self.print_message("Nothing happens.");
                     }
                 } else if is_blessed {
-                    let n = self.rng.rn1(16, 15);
+                    let n = self.rng.range(16, 15);
                     set(
                         self,
                         if spe + n <= 50 {
@@ -757,7 +757,7 @@ impl Game {
                     );
                     self.glow_color_message(object, "", "blue");
                 } else {
-                    let n = self.rng.rn1(11, 10);
+                    let n = self.rng.range(11, 10);
                     set(
                         self,
                         if spe + n <= 50 {
@@ -818,7 +818,7 @@ impl Game {
                         self.bless(object);
                     }
                 } else if spe < 7 || cursed {
-                    let n = self.rng.rnd(2);
+                    let n = self.rng.roll(2);
                     set(self, (spe + n).min(7));
                     if cursed {
                         self.glow_color_message(object, "", "amber");
@@ -834,11 +834,11 @@ impl Game {
                 if is_cursed {
                     self.strip_charges(object);
                 } else if is_blessed {
-                    let n = self.rng.rn1(if spe <= 10 { 10 } else { 5 }, 6);
+                    let n = self.rng.range(if spe <= 10 { 10 } else { 5 }, 6);
                     set(self, (spe + n).min(50));
                     self.glow_color_message(object, "", "blue");
                 } else {
-                    let n = self.rng.rn1(5, 2);
+                    let n = self.rng.range(5, 2);
                     set(self, (spe + n).min(50));
                     self.glow_message(object);
                 }
@@ -847,11 +847,11 @@ impl Game {
                 if is_cursed {
                     self.strip_charges(object);
                 } else if is_blessed {
-                    let n = self.rng.d(2, 4);
+                    let n = self.rng.dice(2, 4);
                     set(self, (spe + n).min(20));
                     self.glow_color_message(object, "", "blue");
                 } else {
-                    let n = self.rng.rnd(4);
+                    let n = self.rng.roll(4);
                     set(self, (spe + n).min(20));
                     self.glow_message(object);
                 }
@@ -880,7 +880,7 @@ impl Game {
             WAN_NOTHING => 4,
             _ => 6,
         };
-        let dmg = self.rng.d(n, k);
+        let dmg = self.rng.dice(n, k);
         self.objects.get_mut(object).in_use = true;
         let name = self.your_object_name_capitalized(object);
         self.print_message(&format!("{name} {expl} explodes!"));
@@ -898,7 +898,7 @@ impl Game {
         if all_spells {
             self.lose_spells();
         }
-        let n = self.rng.rnd(if all_spells { 5 } else { 3 });
+        let n = self.rng.roll(if all_spells { 5 } else { 3 });
         self.drain_weapon_skill(n);
         // C: monsters seem never seen (Phase 8).
     }
@@ -912,7 +912,7 @@ impl Game {
             if advanced == 0 {
                 continue;
             }
-            let i = self.rng.rn2(advanced) as usize;
+            let i = self.rng.below(advanced) as usize;
             let record = &mut self.hero.skill_record.0;
             let skill = record[i] as usize;
             record.copy_within(i + 1..advanced as usize, i);
@@ -930,7 +930,7 @@ impl Game {
             let curradv = 20 * level * level;
             let prevadv = 20 * (level - 1) * (level - 1);
             if i32::from(self.hero.weapon_skills[skill].advance) >= curradv {
-                let advance = prevadv + self.rng.rn2(curradv - prevadv);
+                let advance = prevadv + self.rng.below(curradv - prevadv);
                 self.hero.weapon_skills[skill].advance = advance as u16;
             }
         }
@@ -947,7 +947,7 @@ impl Game {
         let w = self.worn;
         let mut found = w.cloak.or(w.body_armor).or(w.shirt);
         for slot in [w.helmet, w.gloves, w.boots, w.shield] {
-            if slot.is_some() && (found.is_none() || self.rng.rn2(4) == 0) {
+            if slot.is_some() && (found.is_none() || self.rng.below(4) == 0) {
                 found = slot;
             }
         }
@@ -1021,7 +1021,7 @@ impl Game {
     /// C: do_wear.c:destroy_arm()
     /// C: do_wear.c:obj_erode_type()
     fn destroy_arm(&mut self) -> bool {
-        let hits = self.rng.rn2(4) + 1;
+        let hits = self.rng.below(4) + 1;
         let w = self.worn;
         let armors: Vec<ObjectId> = [
             w.body_armor,
@@ -1040,7 +1040,7 @@ impl Game {
         }
         let mut ret = false;
         for _ in 0..hits {
-            let object = armors[self.rng.rn2(armors.len() as i32) as usize];
+            let object = armors[self.rng.below(armors.len() as i32) as usize];
             if !self.erosion_matters(object)
                 || !self.is_damageable(object)
                 || self.objects.get(object).erodeproof
@@ -1118,10 +1118,10 @@ impl Game {
                 // C: seffect_create_monster()
                 let count = 1
                     + if confused || cursed { 12 } else { 0 }
-                    + if blessed || self.rng.rn2(73) != 0 {
+                    + if blessed || self.rng.below(73) != 0 {
                         0
                     } else {
-                        self.rng.rnd(4)
+                        self.rng.roll(4)
                     };
                 let monster_type = confused.then_some(PM_ACID_BLOB);
                 if self.create_critters(count, monster_type) {
@@ -1162,7 +1162,7 @@ impl Game {
                     self.print_message(
                         "As your mind turns inward on itself, you forget everything else.",
                     );
-                } else if self.rng.rn2(2) != 0 {
+                } else if self.rng.below(2) != 0 {
                     self.print_message("Who was that Maud person anyway?");
                 } else {
                     self.print_message("Thinking of Maud you forget everything else.");
@@ -1308,7 +1308,7 @@ impl Game {
         };
         let spe = i32::from(self.objects.get(object).special);
         let mut s = if scursed { -spe } else { spe };
-        if s > limit && self.rng.rn2(s) != 0 {
+        if s > limit && self.rng.below(s) != 0 {
             self.objects.get_mut(object).in_use = true;
             let color = color(self);
             let name = self.your_object_name_capitalized(object);
@@ -1324,9 +1324,9 @@ impl Game {
         s = (4 - s.max(-100)) / 2;
         s += i32::from(special_armor) + i32::from(!ocl.magic) + i32::from(sblessed);
         if s <= 0 {
-            s = i32::from(spe > 0 && self.rng.rn2(spe) == 0);
+            s = i32::from(spe > 0 && self.rng.below(spe) == 0);
         } else {
-            s = self.rng.rnd(s);
+            s = self.rng.roll(s);
         }
         s = s.min(11);
         if scursed {
@@ -1378,7 +1378,7 @@ impl Game {
             self.loop_state.effect_known = known;
         }
         if i32::from(self.objects.get(object).special) > limit
-            && (special_armor || self.rng.rn2(7) == 0)
+            && (special_armor || self.rng.below(7) == 0)
         {
             let name = self.your_object_with_verb_capitalized(object, Some("suddenly vibrate"));
             let how = if blind { "again" } else { "unexpectedly" };
@@ -1415,7 +1415,7 @@ impl Game {
                     self.objects.get_mut(object).special -= 1;
                     self.adjust_attribute_bonus(object, -1);
                 }
-                let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.rn1(10, 10));
+                let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(10, 10));
                 self.make_stunned(n, true);
             } else if self.disintegrate_arm(armor) {
                 self.loop_state.effect_known = true;
@@ -1455,7 +1455,7 @@ impl Game {
                 .filter(|&o| self.objects.get(o).cursed)
                 .collect();
             if !cursed.is_empty() {
-                let object = cursed[self.rng.rn2(cursed.len() as i32) as usize];
+                let object = cursed[self.rng.below(cursed.len() as i32) as usize];
                 if self.disintegrate_arm(Some(object)) {
                     self.loop_state.effect_known = true;
                     return false;
@@ -1485,7 +1485,7 @@ impl Game {
             if confusion == 0 {
                 self.you_feel("confused.");
             }
-            let n = confusion + i64::from(self.rng.rnd(100));
+            let n = confusion + i64::from(self.rng.roll(100));
             self.make_confused(n, false);
         } else if self.confusion() {
             if sblessed {
@@ -1504,7 +1504,7 @@ impl Game {
                     format!("glow {}", self.hallucination_color(Some("purple")))
                 };
                 self.your(&format!("{hands} begin to {what}."));
-                let n = confusion + i64::from(self.rng.rnd(100));
+                let n = confusion + i64::from(self.rng.roll(100));
                 self.make_confused(n, false);
             }
         } else {
@@ -1519,7 +1519,7 @@ impl Game {
                     let color = self.hallucination_color(Some("red"));
                     self.your(&format!("{hands} glow {how} brilliant {color}."));
                 }
-                incr += self.rng.rn1(8, 2);
+                incr += self.rng.range(8, 2);
             } else {
                 if dull {
                     let more = if umconf { " even more" } else { "" };
@@ -1534,7 +1534,7 @@ impl Game {
                         self.your(&format!("{hands} begin to glow {color}."));
                     }
                 }
-                incr += self.rng.rnd(2);
+                incr += self.rng.roll(2);
             }
             if self.hero.confusing_touch >= 40 {
                 incr = 1;
@@ -1620,8 +1620,8 @@ impl Game {
         let s = match spe {
             _ if scursed => -1,
             None => 1,
-            Some(spe) if spe >= 9 => i32::from(self.rng.rn2(spe) == 0),
-            Some(spe) if sblessed => self.rng.rnd(3 - spe / 3),
+            Some(spe) if spe >= 9 => i32::from(self.rng.below(spe) == 0),
+            Some(spe) if sblessed => self.rng.roll(3 - spe / 3),
             Some(_) => 1,
         };
         let gone = !self.change_weapon_enchantment(Some(sobj), s);
@@ -1708,7 +1708,7 @@ impl Game {
             "enchanting artifacts is Phase 9.3"
         );
         let blind = self.blind();
-        if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.rn2(3) != 0 {
+        if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.below(3) != 0 {
             let msg = if blind {
                 format!(
                     "{}.",
@@ -1757,7 +1757,7 @@ impl Game {
                 | ELVEN_BROADSWORD
                 | ELVEN_BOW
         );
-        if self.objects.get(object).special > 5 && (elven || self.rng.rn2(7) == 0) {
+        if self.objects.get(object).special > 5 && (elven || self.rng.below(7) == 0) {
             let name = self.your_object_with_verb_capitalized(object, Some("suddenly vibrate"));
             self.print_message(&format!("{name} unexpectedly."));
         }
@@ -1790,7 +1790,7 @@ impl Game {
             self.print_message("Tiny lights sparkle in the air momentarily.");
             return;
         }
-        let numlights = self.rng.rn1(2, 3) + if sblessed { 2 } else { 0 };
+        let numlights = self.rng.range(2, 3) + if sblessed { 2 } else { 0 };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..numlights {
             let monster = self.make_monster(Some(pm), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
@@ -1884,7 +1884,7 @@ impl Game {
                 self.hero.energy = 0;
             } else {
                 self.you_feel("charged up!");
-                self.hero.energy += self.rng.d(if sblessed { 6 } else { 4 }, 4);
+                self.hero.energy += self.rng.dice(if sblessed { 6 } else { 4 }, 4);
                 // One of them is the new maximum.
                 let max = self.hero.energy.max(self.hero.max_energy);
                 self.hero.energy = max;
@@ -1908,7 +1908,7 @@ impl Game {
     fn scroll_effect_fire(&mut self, sobj: ObjectId) -> bool {
         let known = self.object_types.types[SCR_FIRE as usize].name_known;
         let cval = self.blessing_sign(sobj);
-        let _dam = (2 * (self.rng.rn1(3, 3) + 2 * cval) + 1) / 3;
+        let _dam = (2 * (self.rng.range(3, 3) + 2 * cval) + 1) / 3;
         self.use_up(sobj);
         if !known {
             self.learn_scroll_type(SCR_FIRE);
@@ -1995,7 +1995,7 @@ impl Game {
     /// A boulder, or rocks, to fall.
     fn falling_rock(&mut self, confused: bool) -> ObjectId {
         let object = self.make_object(if confused { ROCK } else { BOULDER }, false, false);
-        let quan = if confused { self.rng.rn1(5, 2) } else { 1 };
+        let quan = if confused { self.rng.range(5, 2) } else { 1 };
         self.objects.get_mut(object).quantity = i64::from(quan);
         let wt = self.weight(object) as u32;
         self.objects.get_mut(object).weight = wt;
@@ -2024,7 +2024,7 @@ impl Game {
         // C: dmgval(), of a rock or boulder on a person.
         let quan = self.objects.get(object).quantity as i32;
         let die = if confused { 3 } else { 20 };
-        let mut dmg = self.rng.rnd(die) * quan;
+        let mut dmg = self.rng.roll(die) * quan;
         if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects) {
             if self.hard_helmet(Some(helm)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
@@ -2067,8 +2067,8 @@ impl Game {
         }
         if self.inventory.is_some() {
             let mut cval = 1;
-            if sblessed || (!scursed && self.rng.rn2(5) == 0) {
-                cval = self.rng.rn2(5);
+            if sblessed || (!scursed && self.rng.below(5) == 0) {
+                cval = self.rng.below(5);
                 if cval == 1 && sblessed && self.luck() > 0 {
                     cval += 1;
                 }

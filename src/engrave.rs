@@ -234,7 +234,7 @@ impl Game {
         ep.kind = if e_type > 0 {
             e_type
         } else {
-            self.rng.rnd(i32::from(N_ENGRAVE) - 1) as i8
+            self.rng.roll(i32::from(N_ENGRAVE) - 1) as i8
         };
         self.level.engravings.insert(0, ep);
     }
@@ -250,10 +250,10 @@ impl Game {
         if ep.kind == HEADSTONE || ep.no_wipeout {
             return;
         }
-        if ep.kind != BURN || self.is_ice(x, y) || (magical && self.rng.rn2(2) == 0) {
+        if ep.kind != BURN || self.is_ice(x, y) || (magical && self.rng.below(2) == 0) {
             let kind = self.level.engravings[index].kind;
             if kind != DUST && kind != ENGR_BLOOD {
-                count = if self.rng.rn2(1 + 50 / (i32::from(count) + 1)) != 0 {
+                count = if self.rng.below(1 + 50 / (i32::from(count) + 1)) != 0 {
                     0
                 } else {
                     1
@@ -285,8 +285,8 @@ impl Game {
                 count -= 1;
                 // Pick the next character.
                 let (nxt, use_rubout) = if seed == 0 {
-                    let nxt = self.rng.rn2(lth as i32) as usize;
-                    (nxt, self.rng.rn2(4))
+                    let nxt = self.rng.below(lth as i32) as usize;
+                    (nxt, self.rng.below(4))
                 } else {
                     let nxt = seed as usize % lth;
                     seed = seed * 31 % (BUFSZ - 1);
@@ -307,7 +307,7 @@ impl Game {
                 engr[nxt] = match rubout {
                     Some((_, to)) => {
                         let j = if seed == 0 {
-                            self.rng.rn2(to.len() as i32) as usize
+                            self.rng.below(to.len() as i32) as usize
                         } else {
                             seed = seed * 31 % (BUFSZ - 1);
                             seed as usize % to.len()
@@ -643,7 +643,7 @@ impl Game {
                             de.kind = kind;
                         }
                         // C: blengr()
-                        let i = self.rng.rn2(BLIND_WRITING.len() as i32) as usize;
+                        let i = self.rng.below(BLIND_WRITING.len() as i32) as usize;
                         let text = crate::rumors::xor_crypt(BLIND_WRITING[i].as_bytes());
                         de.wand_text = String::from_utf8_lossy(&text).into_owned();
                     } else {
@@ -758,7 +758,7 @@ impl Game {
             }
             WAND_CLASS => {
                 if self.zappable(object) {
-                    if cursed && self.rng.rn2(crate::zap::WAND_BACKFIRE_CHANCE) == 0 {
+                    if cursed && self.rng.below(crate::zap::WAND_BACKFIRE_CHANCE) == 0 {
                         self.wand_explode(object, 0);
                         de.result = ECMD_TIME;
                         return false;
@@ -1137,13 +1137,13 @@ impl Game {
             if *c == b' ' {
                 continue;
             }
-            if (matches!(de.kind, DUST | ENGR_BLOOD) && self.rng.rn2(25) == 0)
-                || (self.blind() && self.rng.rn2(11) == 0)
-                || (self.confusion() && self.rng.rn2(7) == 0)
-                || (self.stunned() && self.rng.rn2(4) == 0)
-                || (self.hallucination() && self.rng.rn2(2) == 0)
+            if (matches!(de.kind, DUST | ENGR_BLOOD) && self.rng.below(25) == 0)
+                || (self.blind() && self.rng.below(11) == 0)
+                || (self.confusion() && self.rng.below(7) == 0)
+                || (self.stunned() && self.rng.below(4) == 0)
+                || (self.hallucination() && self.rng.below(2) == 0)
             {
-                *c = b' ' + self.rng.rnd(96 - 2) as u8;
+                *c = b' ' + self.rng.roll(96 - 2) as u8;
             }
         }
         if de.overwriting {
@@ -1168,7 +1168,7 @@ impl Game {
         }
         if de.blinding {
             self.you("are blinded by the flash!");
-            let n = self.rng.rnd(50);
+            let n = self.rng.roll(50);
             self.make_blinded(i64::from(n), false);
             if !self.blind() {
                 self.your("vision quickly clears.");
@@ -1185,8 +1185,8 @@ impl Game {
             if tryct < 0 {
                 return;
             }
-            let tx = self.rng.rn2(crate::level::COLNO as i32 - 3) as i16 + 2;
-            let ty = self.rng.rn2(crate::level::ROWNO as i32) as i16;
+            let tx = self.rng.below(crate::level::COLNO as i32 - 3) as i16 + 2;
+            let ty = self.rng.below(crate::level::ROWNO as i32) as i16;
             if self.engraving_at(tx, ty).is_none() && self.good_position(tx, ty, None, 0) {
                 break (tx, ty);
             }

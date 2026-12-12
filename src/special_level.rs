@@ -201,7 +201,7 @@ impl Game {
                     .filter(|&&(cx, cy)| typ(self, cx, cy) == bg)
                     .count();
                 if c == 3 {
-                    match self.rng.rn2(3) {
+                    match self.rng.below(3) {
                         0 => self.set_terrain_and_lit_if_allowed(x + 1, y, fg, lit),
                         1 => self.set_terrain_and_lit_if_allowed(x, y + 1, fg, lit),
                         _ => self.set_terrain_and_lit_if_allowed(x + 1, y + 1, fg, lit),
@@ -219,8 +219,8 @@ impl Game {
     pub(crate) fn random_maze_spot(&mut self, humidity: i32) -> Coord {
         let mut tryct = 2000;
         loop {
-            let x = self.rng.rn1(i32::from(self.maze_max_x) - 3, 3) as i16;
-            let y = self.rng.rn1(i32::from(self.maze_max_y) - 3, 3) as i16;
+            let x = self.rng.range(i32::from(self.maze_max_x) - 3, 3) as i16;
+            let y = self.rng.range(i32::from(self.maze_max_y) - 3, 3) as i16;
             tryct -= 1;
             if tryct < 0 {
                 return Coord { x, y };
@@ -255,16 +255,16 @@ impl Game {
             return;
         }
         let mapfact = (i64::from(mapcount) * 100 / i64::from(mapcountmax)) as i32;
-        for _ in 0..self.rng.rnd(20 * mapfact / 100) {
+        for _ in 0..self.rng.roll(20 * mapfact / 100) {
             let mm = self.random_maze_spot(DRY);
-            let class = if self.rng.rn2(2) != 0 {
+            let class = if self.rng.below(2) != 0 {
                 GEM_CLASS
             } else {
                 crate::object_creation::RANDOM_CLASS
             };
             self.make_random_object_at(class, mm.x, mm.y, true);
         }
-        for _ in 0..self.rng.rnd(12 * mapfact / 100) {
+        for _ in 0..self.rng.roll(12 * mapfact / 100) {
             let mm = self.random_maze_spot(DRY);
             if let Some(t) = self.t_at(mm) {
                 let ttyp = i32::from(self.level.traps[t].kind);
@@ -274,19 +274,19 @@ impl Game {
             }
             self.make_object_at(BOULDER, mm.x, mm.y, true, false);
         }
-        for _ in 0..self.rng.rn2(2) {
+        for _ in 0..self.rng.below(2) {
             let mm = self.random_maze_spot(DRY);
             self.make_monster(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
         }
-        for _ in 0..self.rng.rnd(12 * mapfact / 100) {
+        for _ in 0..self.rng.roll(12 * mapfact / 100) {
             let mm = self.random_maze_spot(DRY);
             self.make_monster(None, mm.x, mm.y, NO_MM_FLAGS);
         }
-        for _ in 0..self.rng.rn2(15 * mapfact / 100) {
+        for _ in 0..self.rng.below(15 * mapfact / 100) {
             let mm = self.random_maze_spot(DRY);
             self.make_gold(0, mm.x, mm.y);
         }
-        for _ in 0..self.rng.rn2(15 * mapfact / 100) {
+        for _ in 0..self.rng.below(15 * mapfact / 100) {
             let mm = self.random_maze_spot(DRY);
             let mut trytrap = self.random_trap_type();
             if self.object_kind_at(BOULDER, mm.x, mm.y) {
@@ -434,10 +434,10 @@ impl Game {
     /// C: sp_lev.c:flip_level_rnd()
     fn flip_level_rnd(&mut self, flp: i32) -> Result<(), LevelGenerationError> {
         let mut c = 0;
-        if flp & 1 != 0 && self.rng.rn2(2) != 0 {
+        if flp & 1 != 0 && self.rng.below(2) != 0 {
             c |= 1;
         }
-        if flp & 2 != 0 && self.rng.rn2(2) != 0 {
+        if flp & 2 != 0 && self.rng.below(2) != 0 {
             c |= 2;
         }
         if c != 0 {
@@ -791,8 +791,8 @@ impl Game {
         hy = hy.min(ROWNO as i16 - 1);
         let oneshot = lx == hx && ly == hy;
         for _ in 0..200 {
-            let x = self.rng.rn1(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
-            let y = self.rng.rn1(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
+            let x = self.rng.range(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
+            let y = self.rng.range(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
             if self.put_level_region_here(x, y, del, rtype, oneshot, level)? {
                 return Ok(());
             }
@@ -922,7 +922,7 @@ impl Game {
         let resists = |game: &Game, species: i32| {
             game.monster_types[species as usize].resists & MR_STONE != 0
         };
-        for _ in 0..self.rng.rnd(4) {
+        for _ in 0..self.rng.roll(4) {
             // Separate statements in C, so always x first.
             let r = crate::level::RoomRef::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
@@ -941,7 +941,7 @@ impl Game {
                 }
             }
         }
-        let object = if self.rng.rn2(2) != 0 {
+        let object = if self.rng.below(2) != 0 {
             let (x, y) = somexy(self);
             self.make_topten_object(STATUE, x, y)
         } else {
@@ -1052,7 +1052,11 @@ impl Game {
         if self.can_fall_through(self.hero.level) {
             let mut ov3 = ov2.clone();
             while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
-                let typ = if self.rng.rn2(2) != 0 { HOLE } else { TRAPDOOR };
+                let typ = if self.rng.below(2) != 0 {
+                    HOLE
+                } else {
+                    TRAPDOOR
+                };
                 if self.make_trap(Coord { x, y }, typ).is_some() {
                     return true;
                 }
@@ -1060,7 +1064,7 @@ impl Game {
         }
         // Make one of the escape items.
         if let Some((x, y)) = ov2.random_coord(&mut self.rng, false) {
-            let object_type = ESCAPEITEMS[self.rng.rn2(ESCAPEITEMS.len() as i32) as usize];
+            let object_type = ESCAPEITEMS[self.rng.below(ESCAPEITEMS.len() as i32) as usize];
             self.make_object_at(object_type, x, y, true, false);
             return true;
         }

@@ -206,8 +206,8 @@ fn get_location(
                 let (_, position) = game.level.random_room_spot(current_room, &mut game.rng);
                 (*x, *y) = (position.x, position.y);
             } else {
-                *x = mx + game.rng.rn2(i32::from(sx)) as i16;
-                *y = my + game.rng.rn2(i32::from(sy)) as i16;
+                *x = mx + game.rng.below(i32::from(sx)) as i16;
+                *y = my + game.rng.below(i32::from(sy)) as i16;
             }
             if is_ok_location(game, *x, *y, humidity) {
                 break;
@@ -774,25 +774,25 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                         if ox == -1 {
                             x = if let Some(current_room) = game.current_room {
                                 let room = game.level.room(current_room);
-                                let somex = game.rng.rn1(
+                                let somex = game.rng.range(
                                     i32::from(room.high_x - room.low_x + 1),
                                     i32::from(room.low_x),
                                 ) as i16;
                                 (somex - mf.width).max(1)
                             } else {
-                                1 + game.rng.rn2(i32::from(COLNO as i16 - 1 - mf.width)) as i16
+                                1 + game.rng.below(i32::from(COLNO as i16 - 1 - mf.width)) as i16
                             };
                         }
                         if oy == -1 {
                             y = if let Some(current_room) = game.current_room {
                                 let room = game.level.room(current_room);
-                                let somey = game.rng.rn1(
+                                let somey = game.rng.range(
                                     i32::from(room.high_y - room.low_y + 1),
                                     i32::from(room.low_y),
                                 ) as i16;
                                 (somey - mf.height).max(1)
                             } else {
-                                game.rng.rn2(i32::from(ROWNO as i16 - mf.height)) as i16
+                                game.rng.below(i32::from(ROWNO as i16 - mf.height)) as i16
                             };
                         }
                     }
@@ -1059,7 +1059,7 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                         (fromtyp == MATCH_WALL && typ <= Terrain::DrawbridgeWall)
                             || typ as i8 == fromtyp
                     };
-                    if matched && game.rng.rn2(100) < chance {
+                    if matched && game.rng.below(100) < chance {
                         game.set_terrain_and_lit_if_allowed(x, y, totyp, tolit);
                     }
                 }
@@ -1812,7 +1812,7 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             // C: rnddoor()
             const RNDDOOR: [i32; 5] = [D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED];
             let typ = if msk == -1 {
-                RNDDOOR[game.rng.rn2(RNDDOOR.len() as i32) as usize]
+                RNDDOOR[game.rng.below(RNDDOOR.len() as i32) as usize]
             } else {
                 msk
             };
@@ -1849,27 +1849,27 @@ fn create_door(
     if mask == -1 {
         // Is it a locked door, closed, or a doorway?
         if !secret {
-            if game.rng.rn2(3) == 0 {
-                mask = if game.rng.rn2(5) == 0 {
+            if game.rng.below(3) == 0 {
+                mask = if game.rng.below(5) == 0 {
                     D_ISOPEN
-                } else if game.rng.rn2(6) == 0 {
+                } else if game.rng.below(6) == 0 {
                     D_LOCKED
                 } else {
                     D_CLOSED
                 };
-                if mask != D_ISOPEN && game.rng.rn2(25) == 0 {
+                if mask != D_ISOPEN && game.rng.below(25) == 0 {
                     mask |= D_TRAPPED;
                 }
             } else {
                 mask = D_NODOOR;
             }
         } else {
-            mask = if game.rng.rn2(5) == 0 {
+            mask = if game.rng.below(5) == 0 {
                 D_LOCKED
             } else {
                 D_CLOSED
             };
-            if game.rng.rn2(20) == 0 {
+            if game.rng.below(20) == 0 {
                 mask |= D_TRAPPED;
             }
         }
@@ -1890,12 +1890,12 @@ fn create_door(
         // Convert wall and pos into an absolute coordinate.
         let along = |game: &mut Game, low: i16, high: i16| {
             low + if pos == -1 {
-                game.rng.rn2(i32::from(1 + high - low)) as i16
+                game.rng.below(i32::from(1 + high - low)) as i16
             } else {
                 pos
             }
         };
-        match game.rng.rn2(4) {
+        match game.rng.below(4) {
             0 => {
                 if wall & W_NORTH == 0 {
                     continue;
@@ -2084,7 +2084,7 @@ fn find_monster_type(game: &mut Game, s: &str) -> (i16, i32) {
         } else if mgend == MALE {
             MALE
         } else {
-            game.rng.rn2(2)
+            game.rng.below(2)
         };
         return (i, mgend);
     }
@@ -2139,7 +2139,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                     m.id = id;
                     // find_montype() picked a gender for every known species.
                     m.female = if mgend == NEUTRAL {
-                        game.rng.rn2(2)
+                        game.rng.below(2)
                     } else {
                         mgend
                     };
@@ -2340,7 +2340,7 @@ fn create_monster(
             game.race.species,
             crate::tables::ids::PM_DWARF | crate::tables::ids::PM_GNOME
         )
-        && game.rng.rn2(3) != 0
+        && game.rng.below(3) != 0
     {
         pm = None;
     }
@@ -2739,7 +2739,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
             return raise_error(state, "drawbridge coord not ok");
         }
         if db_open == -1 {
-            db_open = i32::from(game.rng.rn2(2) == 0);
+            db_open = i32::from(game.rng.below(2) == 0);
         }
         // C: dbridge.c:create_drawbridge(); "random" (-1) is reported with
         // impossible() and made west.
@@ -2816,7 +2816,7 @@ unsafe extern "C" fn des_gold(state: *mut ffi::lua_State) -> c_int {
         let room = script_current_room(game);
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         let amount = if amount < 0 {
-            i64::from(game.rng.rnd(200))
+            i64::from(game.rng.roll(200))
         } else {
             amount
         };
@@ -3228,7 +3228,7 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
                 .expect("a map character");
             if dir == -1 {
                 // C: sp_lev.c:random_wdir()
-                dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.rn2(4) as usize];
+                dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.below(4) as usize];
             }
             match dir {
                 W_NORTH => y -= 1,
@@ -3313,7 +3313,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
             match style {
                 0 => {
                     if lit == BOOL_RANDOM {
-                        lit = game.rng.rn2(2);
+                        lit = game.rng.below(2);
                     }
                     game.fill_solid(filling, lit as i8);
                 }
@@ -3330,7 +3330,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                 }
                 4 => {
                     if lit == BOOL_RANDOM {
-                        lit = game.rng.rn2(2);
+                        lit = game.rng.below(2);
                     }
                     if filling > -1 {
                         game.fill_solid(filling, 0);
@@ -3348,7 +3348,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                 }
                 _ => {
                     if lit == BOOL_RANDOM {
-                        lit = game.rng.rn2(2);
+                        lit = game.rng.below(2);
                     }
                     game.fill_swamp(fg, bg, lit as i8);
                 }
@@ -3725,7 +3725,7 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
                 if val != -2 {
                     let game = self::game(state);
                     if val == -1 {
-                        val = game.rng.rn2(2);
+                        val = game.rng.below(2);
                     }
                     let cell = game
                         .level
@@ -4008,10 +4008,10 @@ fn room_location(
     } else {
         let room = game.level.room(current_room).clone();
         if x < 0 {
-            x = game.rng.rn2(i32::from(room.high_x - room.low_x + 1)) as i16;
+            x = game.rng.below(i32::from(room.high_x - room.low_x + 1)) as i16;
         }
         if y < 0 {
-            y = game.rng.rn2(i32::from(room.high_y - room.low_y + 1)) as i16;
+            y = game.rng.below(i32::from(room.high_y - room.low_y + 1)) as i16;
         }
         (x + room.low_x, y + room.low_y)
     }

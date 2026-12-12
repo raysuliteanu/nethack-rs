@@ -323,7 +323,7 @@ impl Game {
             }
             FUMBLE_BOOTS | GAUNTLETS_OF_FUMBLING => {
                 if oldprop == 0 && self.hero.properties[FUMBLING].intrinsic & !TIMEOUT == 0 {
-                    let n = self.rng.rnd(20);
+                    let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
             }
@@ -678,7 +678,7 @@ impl Game {
                 }
             }
             AMULET_OF_RESTFUL_SLEEP => {
-                let newnap = i64::from(self.rng.rnd(98)) + 2;
+                let newnap = i64::from(self.rng.roll(98)) + 2;
                 let p = &mut self.hero.properties[SLEEPY].intrinsic;
                 let oldnap = *p & TIMEOUT;
                 if newnap < oldnap || oldnap == 0 {

@@ -38,33 +38,33 @@ impl Game {
             return;
         }
         let hallu = usize::from(self.hallucination());
-        if self.level.fountain_count != 0 && self.rng.rn2(400) == 0 {
+        if self.level.fountain_count != 0 && self.rng.below(400) == 0 {
             const FOUNTAIN_MSG: [&str; 4] = [
                 "bubbling water.",
                 "water falling on coins.",
                 "the splashing of a naiad.",
                 "a soda fountain!",
             ];
-            let i = self.rng.rn2(3) as usize + hallu;
+            let i = self.rng.below(3) as usize + hallu;
             self.you_hear(FOUNTAIN_MSG[i]);
         }
-        if self.level.sink_count != 0 && self.rng.rn2(300) == 0 {
+        if self.level.sink_count != 0 && self.rng.below(300) == 0 {
             const SINK_MSG: [&str; 3] =
                 ["a slow drip.", "a gurgling noise.", "dishes being washed!"];
-            let i = self.rng.rn2(2) as usize + hallu;
+            let i = self.rng.below(2) as usize + hallu;
             self.you_hear(SINK_MSG[i]);
         }
-        if self.level.has_court && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
+        if self.level.has_court && self.rng.below(200) == 0 && self.iterated_monster_sound() {
             return;
         }
-        if self.level.has_swamp && self.rng.rn2(200) == 0 {
+        if self.level.has_swamp && self.rng.below(200) == 0 {
             const SWAMP_MSG: [&str; 3] =
                 ["hear mosquitoes!", "smell marsh gas!", "hear Donald Duck!"];
-            let i = self.rng.rn2(2) as usize + hallu;
+            let i = self.rng.below(2) as usize + hallu;
             self.you(SWAMP_MSG[i]);
             return;
         }
-        if self.level.has_vault && self.rng.rn2(200) == 0 {
+        if self.level.has_vault && self.rng.below(200) == 0 {
             let Some(vault) = self.search_special(Some(RoomKind::Vault)) else {
                 // Strange...
                 self.level.has_vault = false;
@@ -74,7 +74,7 @@ impl Game {
             let urooms = self.hero.rooms;
             if self.vault_occupied(&urooms) == 0 {
                 assert!(self.level.monsters.is_none(), "findgd() is Phase 8.6");
-                match self.rng.rn2(2) as usize + hallu {
+                match self.rng.below(2) as usize + hallu {
                     1 => {
                         let room = self
                             .level
@@ -112,22 +112,22 @@ impl Game {
             }
             return;
         }
-        if self.level.has_beehive && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
+        if self.level.has_beehive && self.rng.below(200) == 0 && self.iterated_monster_sound() {
             return;
         }
-        if self.level.has_morgue && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
+        if self.level.has_morgue && self.rng.below(200) == 0 && self.iterated_monster_sound() {
             return;
         }
-        if self.level.has_barracks && self.rng.rn2(200) == 0 {
+        if self.level.has_barracks && self.rng.below(200) == 0 {
             assert!(
                 self.level.monsters.is_none(),
                 "barracks sounds are Phase 9.3"
             );
         }
-        if self.level.has_zoo && self.rng.rn2(200) == 0 && self.iterated_monster_sound() {
+        if self.level.has_zoo && self.rng.below(200) == 0 && self.iterated_monster_sound() {
             return;
         }
-        if self.level.has_shop && self.rng.rn2(200) == 0 {
+        if self.level.has_shop && self.rng.below(200) == 0 {
             if self.search_special(None).is_none() {
                 // Strange...
                 self.level.has_shop = false;
@@ -139,13 +139,13 @@ impl Game {
         }
         let uz = self.hero.level;
         if self.level.has_temple
-            && self.rng.rn2(200) == 0
+            && self.rng.below(200) == 0
             && !(self.topology.is_named(uz, "astral") || self.topology.is_named(uz, "sanctum"))
             && self.iterated_monster_sound()
         {
             return;
         }
-        if self.topology.is_named(uz, "oracle") && self.rng.rn2(400) == 0 {
+        if self.topology.is_named(uz, "oracle") && self.rng.below(400) == 0 {
             self.iterated_monster_sound();
         }
     }
@@ -179,7 +179,7 @@ impl Game {
     /// Lightning on a stormy level (the Plane of Air).
     /// C: timeout.c:do_storms()
     pub fn do_storms(&mut self) {
-        if !self.level.stormy || self.rng.rn2(8) != 0 {
+        if !self.level.stormy || self.rng.below(8) != 0 {
             return;
         }
         panic!("thunderstorms are Phase 9");

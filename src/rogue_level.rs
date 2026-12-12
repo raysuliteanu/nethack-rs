@@ -48,7 +48,7 @@ impl Game {
     /// Makes a corridor square, now and then a hidden one.
     /// C: extralev.c:corr()
     fn make_corridor_square(&mut self, x: i16, y: i16) {
-        let terrain = if self.rng.rn2(50) != 0 {
+        let terrain = if self.rng.below(50) != 0 {
             Terrain::Corridor
         } else {
             Terrain::SecretCorridor
@@ -63,7 +63,7 @@ impl Game {
     /// C: extralev.c:roguejoin()
     fn rogue_join(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horiz: bool) {
         if horiz {
-            let middle = x1 + self.rng.rn2(i32::from(x2 - x1 + 1)) as i16;
+            let middle = x1 + self.rng.below(i32::from(x2 - x1 + 1)) as i16;
             for x in x1.min(middle)..=x1.max(middle) {
                 self.make_corridor_square(x, y1);
             }
@@ -74,7 +74,7 @@ impl Game {
                 self.make_corridor_square(x, y2);
             }
         } else {
-            let middle = y1 + self.rng.rn2(i32::from(y2 - y1 + 1)) as i16;
+            let middle = y1 + self.rng.below(i32::from(y2 - y1 + 1)) as i16;
             for y in y1.min(middle)..=y1.max(middle) {
                 self.make_corridor_square(x1, y);
             }
@@ -125,7 +125,7 @@ impl Game {
                 let s = r[x][y];
                 let wall = if s.real {
                     (
-                        s.floor_x + self.rng.rn2(i32::from(s.width)) as i16,
+                        s.floor_x + self.rng.below(i32::from(s.width)) as i16,
                         s.floor_y + s.height,
                     )
                 } else {
@@ -145,7 +145,7 @@ impl Game {
             let s = r[x][y];
             let wall = if s.real {
                 (
-                    s.floor_x + self.rng.rn2(i32::from(s.width)) as i16,
+                    s.floor_x + self.rng.below(i32::from(s.width)) as i16,
                     s.floor_y - 1,
                 )
             } else {
@@ -164,7 +164,7 @@ impl Game {
                 let wall = if s.real {
                     (
                         s.floor_x + s.width,
-                        s.floor_y + self.rng.rn2(i32::from(s.height)) as i16,
+                        s.floor_y + self.rng.below(i32::from(s.height)) as i16,
                     )
                 } else {
                     (0, 0)
@@ -184,7 +184,7 @@ impl Game {
             let wall = if s.real {
                 (
                     s.floor_x - 1,
-                    s.floor_y + self.rng.rn2(i32::from(s.height)) as i16,
+                    s.floor_y + self.rng.below(i32::from(s.height)) as i16,
                 )
             } else {
                 (0, 0)
@@ -209,28 +209,28 @@ impl Game {
             let here = r[x][y].corridor_directions;
             if x > 0
                 && here & XL_LEFT == 0
-                && (r[x - 1][y].corridor_directions == 0 || self.rng.rn2(10) == 0)
+                && (r[x - 1][y].corridor_directions == 0 || self.rng.below(10) == 0)
             {
                 dirs[q] = 0;
                 q += 1;
             }
             if x < 2
                 && here & XL_RIGHT == 0
-                && (r[x + 1][y].corridor_directions == 0 || self.rng.rn2(10) == 0)
+                && (r[x + 1][y].corridor_directions == 0 || self.rng.below(10) == 0)
             {
                 dirs[q] = 1;
                 q += 1;
             }
             if y > 0
                 && here & XL_UP == 0
-                && (r[x][y - 1].corridor_directions == 0 || self.rng.rn2(10) == 0)
+                && (r[x][y - 1].corridor_directions == 0 || self.rng.below(10) == 0)
             {
                 dirs[q] = 2;
                 q += 1;
             }
             if y < 2
                 && here & XL_DOWN == 0
-                && (r[x][y + 1].corridor_directions == 0 || self.rng.rn2(10) == 0)
+                && (r[x][y + 1].corridor_directions == 0 || self.rng.below(10) == 0)
             {
                 dirs[q] = 3;
                 q += 1;
@@ -238,7 +238,7 @@ impl Game {
             if q == 0 {
                 return;
             }
-            match dirs[self.rng.rn2(q as i32) as usize] {
+            match dirs[self.rng.below(q as i32) as usize] {
                 0 => {
                     r[x][y].corridor_directions |= XL_LEFT;
                     x -= 1;
@@ -278,18 +278,18 @@ impl Game {
                 // last is a room.
                 let s = &mut r[x][y];
                 let last_row = y == 2;
-                if self.rng.rn2(5) == 0 && (nroom > 0 || (x < 2 && y < 2)) {
+                if self.rng.below(5) == 0 && (nroom > 0 || (x < 2 && y < 2)) {
                     s.real = false;
-                    s.floor_x = self.rng.rn1(22, 2) as i16;
-                    s.floor_y = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
+                    s.floor_x = self.rng.range(22, 2) as i16;
+                    s.floor_y = self.rng.range(if last_row { 4 } else { 3 }, 2) as i16;
                 } else {
                     s.real = true;
-                    s.width = self.rng.rn1(22, 2) as i16;
-                    s.height = self.rng.rn1(if last_row { 4 } else { 3 }, 2) as i16;
-                    s.floor_x = self.rng.rnd(i32::from(23 - s.width + 1)) as i16;
+                    s.width = self.rng.range(22, 2) as i16;
+                    s.height = self.rng.range(if last_row { 4 } else { 3 }, 2) as i16;
+                    s.floor_x = self.rng.roll(i32::from(23 - s.width + 1)) as i16;
                     s.floor_y = self
                         .rng
-                        .rnd(i32::from(if last_row { 5 } else { 4 } - s.height + 1))
+                        .roll(i32::from(if last_row { 5 } else { 4 } - s.height + 1))
                         as i16;
                     nroom += 1;
                 }
@@ -299,11 +299,11 @@ impl Game {
         // Upstream bug UB-022: bug-compatible with C, whose
         // miniwalk(rn2(3), rn2(3)) draws in the lane's argument order.
         let (x, y) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-            let y = self.rng.rn2(3) as usize;
-            (self.rng.rn2(3) as usize, y)
+            let y = self.rng.below(3) as usize;
+            (self.rng.below(3) as usize, y)
         } else {
-            let x = self.rng.rn2(3) as usize;
-            (x, self.rng.rn2(3) as usize)
+            let x = self.rng.below(3) as usize;
+            (x, self.rng.below(3) as usize)
         };
         self.mini_walk(&mut r, x, y);
         let mut nroom = 0;
@@ -319,7 +319,7 @@ impl Game {
                 let lowy = 7 * y as i16 + s.floor_y;
                 // Lit only above level 10, strictly, but Rogue levels are
                 // always below it.
-                let lit = self.rng.rn2(7) == 0;
+                let lit = self.rng.below(7) == 0;
                 // Upstream bug UB-020 (docs/upstream-bugs.md): bug-compatible
                 // with C, whose rooms here keep needfill 0, so nothing
                 // fills them.
@@ -356,7 +356,7 @@ impl Game {
         if nroom == 0 {
             return;
         }
-        let room = crate::level::RoomRef::Room(self.rng.rn2(nroom as i32) as usize);
+        let room = crate::level::RoomRef::Room(self.rng.below(nroom as i32) as usize);
         let x = self.level.random_x(room, &mut self.rng);
         let y = self.level.random_y(room, &mut self.rng);
         let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
@@ -365,8 +365,8 @@ impl Game {
         self.monsters.get_mut(ghost).sleeping = true;
         // C first takes a name from ROGUEOPTS in the environment; the
         // port has no such configuration.
-        let name = if self.rng.rn2(3) != 0 {
-            if self.rng.rn2(2) != 0 {
+        let name = if self.rng.below(3) != 0 {
+            if self.rng.below(2) != 0 {
                 "Michael Toy"
             } else {
                 "Kenneth Arnold"
@@ -376,22 +376,22 @@ impl Game {
         };
         self.name_monster(ghost, name);
 
-        if self.rng.rn2(4) != 0 {
+        if self.rng.below(4) != 0 {
             let o = self.make_object_at(FOOD_RATION, x, y, false, false);
-            let quan = i64::from(self.rng.rnd(7));
+            let quan = i64::from(self.rng.roll(7));
             self.objects.get_mut(o).quantity = quan;
             self.reweigh(o);
         }
-        let (weapon, spe_of) = if self.rng.rn2(2) != 0 {
+        let (weapon, spe_of) = if self.rng.below(2) != 0 {
             (MACE, 0)
         } else {
             (TWO_HANDED_SWORD, 1)
         };
         let o = self.make_object_at(weapon, x, y, false, false);
         let spe = if spe_of == 0 {
-            self.rng.rnd(3)
+            self.rng.roll(3)
         } else {
-            self.rng.rnd(5) - 2
+            self.rng.roll(5) - 2
         };
         self.objects.get_mut(o).special = spe as i8;
         self.maybe_curse(o);
@@ -402,29 +402,29 @@ impl Game {
 
         let o = self.make_object_at(ARROW, x, y, false, false);
         self.objects.get_mut(o).special = 0;
-        let quan = i64::from(self.rng.rn1(10, 25));
+        let quan = i64::from(self.rng.range(10, 25));
         self.objects.get_mut(o).quantity = quan;
         self.reweigh(o);
         self.maybe_curse(o);
 
-        let (armor, ring) = if self.rng.rn2(2) != 0 {
+        let (armor, ring) = if self.rng.below(2) != 0 {
             (RING_MAIL, true)
         } else {
             (PLATE_MAIL, false)
         };
         let o = self.make_object_at(armor, x, y, false, false);
         let spe = if ring {
-            self.rng.rn2(3)
+            self.rng.below(3)
         } else {
-            self.rng.rnd(5) - 2
+            self.rng.roll(5) - 2
         };
         self.objects.get_mut(o).special = spe as i8;
-        if self.rng.rn2(3) == 0 {
+        if self.rng.below(3) == 0 {
             self.objects.get_mut(o).erodeproof = true;
         }
         self.maybe_curse(o);
 
-        if self.rng.rn2(2) != 0 {
+        if self.rng.below(2) != 0 {
             let o = self.make_object_at(FAKE_AMULET_OF_YENDOR, x, y, true, false);
             self.objects.get_mut(o).known = true;
         }
@@ -437,7 +437,7 @@ impl Game {
 
     /// Curses `o` three times in four.
     fn maybe_curse(&mut self, o: crate::game::ObjectId) {
-        if self.rng.rn2(4) != 0 {
+        if self.rng.below(4) != 0 {
             self.curse(o);
         }
     }

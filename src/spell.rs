@@ -88,7 +88,7 @@ impl Game {
     fn cursed_book(&mut self, book: ObjectId) -> bool {
         let object_type = self.objects.get(book).kind;
         let level = self.object_types.types[object_type as usize].spell_level();
-        match self.rng.rn2(level.into()) {
+        match self.rng.below(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
                 panic!("teleportation is Phase 9.2");
@@ -98,13 +98,14 @@ impl Game {
                 self.aggravate();
             }
             2 => {
-                let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.rn1(100, 250));
+                let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.range(100, 250));
                 self.make_blinded(n, true);
             }
             3 => panic!("take_gold() is Phase 9.1"),
             4 => {
                 self.print_message("These runes were just too much to comprehend.");
-                let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.rn1(7, 16));
+                let n =
+                    self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.range(7, 16));
                 self.make_confused(n, false);
             }
             5 => {
@@ -125,11 +126,11 @@ impl Game {
                 let (n, x) = if resists { (2, 1) } else { (4, 3) };
                 let sides = if resists { 6 } else { 10 };
                 let (loss, dmg) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-                    let dmg = self.rng.rnd(sides);
-                    (self.rng.rn1(n, x), dmg)
+                    let dmg = self.rng.roll(sides);
+                    (self.rng.range(n, x), dmg)
                 } else {
-                    let loss = self.rng.rn1(n, x);
-                    (loss, self.rng.rnd(sides))
+                    let loss = self.rng.range(n, x);
+                    (loss, self.rng.roll(sides))
                 };
                 self.poison_strength_damage(loss, dmg, "contact-poisoned spellbook");
                 self.objects.get_mut(book).in_use = was_in_use;
@@ -143,7 +144,7 @@ impl Game {
                     self.print_message(&format!(
                         "As you read the book, it radiates explosive energy in your {face}!"
                     ));
-                    let dmg = 2 * self.rng.rnd(10) + 5;
+                    let dmg = 2 * self.rng.roll(10) + 5;
                     let dmg = self.maybe_half_physical_damage(dmg);
                     self.lose_hit_points(dmg, "exploding rune");
                 }
@@ -171,10 +172,10 @@ impl Game {
         };
         let nobj = things(self).len() as i32;
         let div = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
-        let count = self.rng.rnd(6 / div);
+        let count = self.rng.roll(6 / div);
         if nobj != 0 {
             for _ in 0..count {
-                let onum = self.rng.rnd(nobj) as usize;
+                let onum = self.rng.roll(nobj) as usize;
                 // Cursing a second weapon may drop it.
                 let Some(&object) = things(self).get(onum - 1) else {
                     continue;
@@ -197,7 +198,7 @@ impl Game {
     /// The hero studies `book` while confused: whether it is destroyed.
     /// C: spell.c:confused_book()
     fn confused_book(&mut self, book: ObjectId) -> bool {
-        if self.rng.rn2(3) == 0 && self.objects.get(book).kind != SPE_BOOK_OF_THE_DEAD {
+        if self.rng.below(3) == 0 && self.objects.get(book).kind != SPE_BOOK_OF_THE_DEAD {
             self.objects.get_mut(book).in_use = true;
             self.print_message("Being confused you have difficulties in controlling your actions.");
             let msgwin = self.windows.message;
@@ -258,7 +259,7 @@ impl Game {
             .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES);
-        if self.action_context.spellbook.delay != 0 && lenses && self.rng.rn2(2) != 0 {
+        if self.action_context.spellbook.delay != 0 && lenses && self.rng.below(2) != 0 {
             self.action_context.spellbook.delay += 1;
         }
         if self.confusion() {
@@ -302,7 +303,7 @@ impl Game {
             });
             booktype = SPE_BLANK_PAPER;
             self.objects.get_mut(book).kind = booktype;
-            let n = self.rng.rn2(studied);
+            let n = self.rng.below(studied);
             self.objects.get_mut(book).use_count = n;
         } else if known {
             let how = if self.spellbook[i].retention != 0 {
@@ -352,16 +353,16 @@ impl Game {
             && self.action_context.spellbook.book == Some(book);
         let dull = self.object_types.description(booktype as usize) == Some("dull");
         if !confused && !self.has_property(SLEEP_RES) && dull {
-            let mut dullbook = self.rng.rnd(25) - i32::from(self.current_attribute(A_WIS));
+            let mut dullbook = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
-                dullbook -= self.rng.rnd(level);
+                dullbook -= self.rng.roll(level);
             }
             if dullbook > 0 {
                 let eyes = crate::item_actions::plural(self.body_part(crate::object_names::EYE));
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
                 ));
-                dullbook += self.rng.rnd(2 * level);
+                dullbook += self.rng.roll(2 * level);
                 self.fall_asleep(-dullbook, true);
                 return true;
             }
@@ -422,13 +423,13 @@ impl Game {
                             return true;
                         }
                     }
-                    too_hard = self.rng.rnd(20) > read_ability;
+                    too_hard = self.rng.roll(20) > read_ability;
                 }
             }
             if too_hard {
                 let gone = self.cursed_book(book);
                 self.lose_study_time();
-                if gone || self.rng.rn2(3) == 0 {
+                if gone || self.rng.below(3) == 0 {
                     if !gone {
                         self.print_message_the("spellbook crumbles to dust!");
                     }
@@ -465,17 +466,17 @@ impl Game {
     pub fn lose_spells(&mut self) {
         self.forget_book();
         let n = self.spell_count() as i32;
-        let mut nzap = self.rng.rn2(n + 1);
+        let mut nzap = self.rng.below(n + 1);
         if self.confusion() {
-            nzap = nzap.max(self.rng.rn2(n + 1));
+            nzap = nzap.max(self.rng.below(n + 1));
         }
         let luck = self.luck();
-        if nzap > 1 && self.rng.rnl(7, luck) == 0 {
-            nzap = self.rng.rnd(nzap);
+        if nzap > 1 && self.rng.luck_adjusted(7, luck) == 0 {
+            nzap = self.rng.roll(nzap);
         }
         let mut i = 0;
         while nzap > 0 {
-            if self.rng.rn2(n - i) < nzap {
+            if self.rng.below(n - i) < nzap {
                 self.spellbook[i as usize].retention = 0;
                 self.exercise(A_WIS, false);
                 nzap -= 1;
@@ -626,7 +627,7 @@ impl Game {
     /// C: spell.c:spell_backfire()
     fn spell_backfire(&mut self, spell: usize) {
         let duration = i64::from((self.spellbook[spell].level + 1) * 3);
-        let (stun, conf) = match self.rng.rn2(10) {
+        let (stun, conf) = match self.rng.below(10) {
             0..=3 => (0, duration),
             4..=6 => (duration / 3, 2 * duration / 3),
             7 | 8 => (2 * duration / 3, duration / 3),
@@ -670,7 +671,7 @@ impl Game {
             self.your("knowledge of this spell is twisted.");
             self.print_message("It invokes nightmarish images in your mind...");
             self.spell_backfire(spell);
-            let n = self.rng.rnd(energy);
+            let n = self.rng.roll(energy);
             self.hero.energy = (self.hero.energy - n).max(0);
             self.display_state.update_status = true;
             return Err(ECMD_TIME);
@@ -726,7 +727,7 @@ impl Game {
             self.more_hungry(hungr.min(self.hero.nutrition - 3));
         }
         let chance = self.percent_success(spell);
-        if confused || self.rng.rnd(100) > chance {
+        if confused || self.rng.roll(100) > chance {
             self.you("fail to cast the spell correctly.");
             self.hero.energy -= energy / 2;
             self.display_state.update_status = true;
@@ -845,7 +846,7 @@ impl Game {
         assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
         const ZT_LIGHTNING: i32 = 5;
         let beam = if self.hallucination() {
-            self.rng.rn2_on_display_rng(6)
+            self.rng.below_on_display_rng(6)
         } else {
             ZT_LIGHTNING
         };

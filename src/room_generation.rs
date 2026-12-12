@@ -73,7 +73,7 @@ impl RectList {
         if self.count == 0 {
             return None;
         }
-        Some(self.rects[rng.rn2(self.count as i32) as usize])
+        Some(self.rects[rng.below(self.count as i32) as usize])
     }
 
     /// C: rect.c:get_rect()
@@ -230,7 +230,7 @@ pub(crate) enum CreatedRoom {
 /// C: mkmap.c:litstate_rnd()
 pub(crate) fn random_lit_state(litstate: i16, depth: i32, rng: &mut GameRng) -> bool {
     if litstate < 0 {
-        rng.rnd(1 + depth.abs()) < 11 && rng.rn2(77) != 0
+        rng.roll(1 + depth.abs()) < 11 && rng.below(77) != 0
     } else {
         litstate != 0
     }
@@ -281,7 +281,7 @@ impl Level {
         themed: bool,
         parent: Option<crate::level::RoomRef>,
     ) -> Result<Option<crate::level::RoomRef>, LevelError> {
-        if spec.chance != 0 && rng.rn2(100) >= i32::from(spec.chance) {
+        if spec.chance != 0 && rng.below(100) >= i32::from(spec.chance) {
             spec.kind = RoomKind::Ordinary;
         }
         let reference = if let Some(parent) = parent {
@@ -324,16 +324,16 @@ impl Level {
         let mut x = spec.x;
         let mut y = spec.y;
         if w == -1 {
-            w = rng.rnd(i32::from(width - 3)) as i16;
+            w = rng.roll(i32::from(width - 3)) as i16;
         }
         if h == -1 {
-            h = rng.rnd(i32::from(height - 3)) as i16;
+            h = rng.roll(i32::from(height - 3)) as i16;
         }
         if x == -1 {
-            x = rng.rnd(i32::from(width - w)) as i16;
+            x = rng.roll(i32::from(width - w)) as i16;
         }
         if y == -1 {
-            y = rng.rnd(i32::from(height - h)) as i16;
+            y = rng.roll(i32::from(height - h)) as i16;
         }
         if x == 1 {
             x = 0;
@@ -548,8 +548,9 @@ impl Level {
                 let (mut dx, mut dy) = if vault {
                     (1, 1)
                 } else {
-                    let dx = 2 + rng.rn2(if rect.high_x - rect.low_x > 28 { 12 } else { 8 }) as i16;
-                    let mut dy = 2 + rng.rn2(4) as i16;
+                    let dx =
+                        2 + rng.below(if rect.high_x - rect.low_x > 28 { 12 } else { 8 }) as i16;
+                    let mut dy = 2 + rng.below(4) as i16;
                     if dx * dy > 50 {
                         dy = 50 / dx;
                     }
@@ -572,22 +573,22 @@ impl Level {
                 }
                 xabs = rect.low_x
                     + if rect.low_x > 0 { xlim } else { 3 }
-                    + rng.rn2(
+                    + rng.below(
                         (rect.high_x - if rect.low_x > 0 { rect.low_x } else { 3 } - dx - xborder
                             + 1) as i32,
                     ) as i16;
                 yabs = rect.low_y
                     + if rect.low_y > 0 { ylim } else { 2 }
-                    + rng.rn2(
+                    + rng.below(
                         (rect.high_y - if rect.low_y > 0 { rect.low_y } else { 2 } - dy - yborder
                             + 1) as i32,
                     ) as i16;
                 if rect.low_y == 0
                     && rect.high_y >= ROWNO as i16 - 1
-                    && (self.rooms.is_empty() || rng.rn2(self.rooms.len() as i32) == 0)
+                    && (self.rooms.is_empty() || rng.below(self.rooms.len() as i32) == 0)
                     && yabs + dy > ROWNO as i16 / 2
                 {
-                    yabs = rng.rn1(3, 2) as i16;
+                    yabs = rng.range(3, 2) as i16;
                     if self.rooms.len() < 4 && dy > 1 {
                         dy -= 1;
                     }
@@ -606,19 +607,19 @@ impl Level {
             } else {
                 let mut rndpos = 0;
                 if xtmp < 0 && ytmp < 0 {
-                    xtmp = rng.rnd(5) as i16;
-                    ytmp = rng.rnd(5) as i16;
+                    xtmp = rng.roll(5) as i16;
+                    ytmp = rng.roll(5) as i16;
                     rndpos = 1;
                 }
                 if wtmp < 0 || htmp < 0 {
-                    wtmp = rng.rn1(15, 3) as i16;
-                    htmp = rng.rn1(8, 2) as i16;
+                    wtmp = rng.range(15, 3) as i16;
+                    htmp = rng.range(8, 2) as i16;
                 }
                 if xaltmp == -1 {
-                    xaltmp = rng.rnd(3) as i16;
+                    xaltmp = rng.roll(3) as i16;
                 }
                 if yaltmp == -1 {
-                    yaltmp = rng.rnd(3) as i16;
+                    yaltmp = rng.roll(3) as i16;
                 }
                 xabs = ((xtmp - 1) * COLNO as i16) / 5 + 1;
                 yabs = ((ytmp - 1) * ROWNO as i16) / 5 + 1;
@@ -727,7 +728,7 @@ impl Level {
                         .terrain
                         != Terrain::Stone
                     {
-                        if rng.rn2(3) == 0 || themed {
+                        if rng.below(3) == 0 || themed {
                             return false;
                         }
                         if x < *lowx {

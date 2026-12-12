@@ -665,7 +665,7 @@ impl Game {
             self.you("begin two-weapon combat.");
             self.set_two_weapon(true);
             self.update_inventory();
-            if self.rng.rnd(20) > i32::from(self.current_attribute(A_DEX)) {
+            if self.rng.roll(20) > i32::from(self.current_attribute(A_DEX)) {
                 return ECMD_TIME;
             }
         }

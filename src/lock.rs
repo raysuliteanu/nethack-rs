@@ -95,7 +95,7 @@ impl Game {
             + i32::from(self.current_attribute(A_DEX))
             + i32::from(self.current_attribute(A_CON)))
             / 3;
-        if self.rng.rnl(20, luck) < stat {
+        if self.rng.luck_adjusted(20, luck) < stat {
             self.set_message_location(x, y);
             self.print_message_the("door opens.");
             assert!(

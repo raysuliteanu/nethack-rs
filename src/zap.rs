@@ -228,7 +228,7 @@ impl Game {
     /// C: zap.c:zappable()
     pub fn zappable(&mut self, wand: ObjectId) -> bool {
         let spe = self.objects.get(wand).special;
-        if spe < 0 || (spe == 0 && self.rng.rn2(WAND_WREST_CHANCE) != 0) {
+        if spe < 0 || (spe == 0 && self.rng.below(WAND_WREST_CHANCE) != 0) {
             return false;
         }
         if spe == 0 {
@@ -276,21 +276,21 @@ impl Game {
                 self.find_hidden();
             }
             WAN_STASIS => {
-                let until = self.moves + i64::from(self.rng.rn1(21, 10));
+                let until = self.moves + i64::from(self.rng.range(21, 10));
                 self.level.stasis_until = self.level.stasis_until.max(until);
             }
             WAN_CREATE_MONSTER => {
-                let count = if self.rng.rn2(23) != 0 {
+                let count = if self.rng.below(23) != 0 {
                     1
                 } else {
-                    self.rng.rn1(7, 2)
+                    self.rng.range(7, 2)
                 };
                 if self.create_critters(count, None) {
                     known = dknown;
                 }
             }
             WAN_WISHING => {
-                assert!(self.luck() + self.rng.rn2(5) < 0, "wishing is Phase 11.3");
+                assert!(self.luck() + self.rng.below(5) < 0, "wishing is Phase 11.3");
                 self.print_message("Unfortunately, nothing happens.");
             }
             WAN_ENLIGHTENMENT => panic!("enlightenment() is Phase 9.4"),
@@ -473,7 +473,7 @@ impl Game {
         let mut wand = Some(object);
         if !self.zappable(object) {
             self.print_message("Nothing happens.");
-        } else if cursed && self.rng.rn2(WAND_BACKFIRE_CHANCE) == 0 {
+        } else if cursed && self.rng.below(WAND_BACKFIRE_CHANCE) == 0 {
             self.backfire(object);
             self.exercise(A_STR, false);
             return ECMD_TIME;
@@ -513,7 +513,7 @@ impl Game {
         let name = self.the_upper(&name);
         self.print_message(&format!("{name} suddenly explodes!"));
         let n = i32::from(self.objects.get(object).special) + 2;
-        let dmg = self.rng.d(n, 6);
+        let dmg = self.rng.dice(n, 6);
         let dmg = self.maybe_half_physical_damage(dmg);
         self.lose_hit_points(dmg, "exploding wand");
         self.use_up_all(object);
@@ -704,15 +704,15 @@ impl Game {
                 } else {
                     if ordinary {
                         self.you("bash yourself!");
-                        damage = self.rng.d(2, 12);
+                        damage = self.rng.dice(2, 12);
                     } else {
-                        damage = self.rng.d(1 + spe, 6);
+                        damage = self.rng.dice(1 + spe, 6);
                     }
                     self.exercise(A_STR, false);
                 }
             }
             WAN_LIGHTNING => {
-                let orig = self.rng.d(12, 6);
+                let orig = self.rng.dice(12, 6);
                 if self.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("zap yourself, but seem unharmed.");
@@ -722,12 +722,12 @@ impl Game {
                     self.exercise(A_CON, false);
                 }
                 self.destroy_items(AD_ELEC, orig);
-                let n = self.rng.rnd(100);
+                let n = self.rng.roll(100);
                 self.flash_burn(i64::from(n));
             }
             SPE_FIREBALL => panic!("explode() is Phase 9.2"),
             WAN_FIRE | FIRE_HORN => {
-                let orig = self.rng.d(12, 6);
+                let orig = self.rng.dice(12, 6);
                 if self.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("rather warm.");
@@ -740,7 +740,7 @@ impl Game {
                 self.ignite_items(self.inventory);
             }
             WAN_COLD | SPE_CONE_OF_COLD | FROST_HORN => {
-                let orig = self.rng.d(12, 6);
+                let orig = self.rng.dice(12, 6);
                 if self.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("a little chill.");
@@ -755,7 +755,7 @@ impl Game {
                     self.shield_effect(x, y);
                     self.print_message_the("missiles bounce!");
                 } else {
-                    damage = self.rng.d(4, 6);
+                    damage = self.rng.dice(4, 6);
                     self.print_message("Idiot!  You've shot yourself!");
                 }
             }
@@ -794,7 +794,7 @@ impl Game {
                     let name = self.your_object_name(cloak);
                     self.you_feel(&format!("rather itchy under {name}."));
                 } else {
-                    let n = self.rng.rn1(15, 31);
+                    let n = self.rng.range(15, 31);
                     self.increment_intrinsic_timeout(INVIS, i64::from(n));
                     if msg {
                         learn_it = true;
@@ -804,7 +804,7 @@ impl Game {
                 }
             }
             WAN_SPEED_MONSTER => {
-                let n = self.rng.rn1(25, 50);
+                let n = self.rng.range(25, 50);
                 self.speed_up(i64::from(n));
             }
             WAN_SLEEP | SPE_SLEEP => {
@@ -817,7 +817,7 @@ impl Game {
                     } else {
                         self.you("fall asleep!");
                     }
-                    let n = self.rng.rnd(50);
+                    let n = self.rng.roll(50);
                     self.fall_asleep(-n, true);
                 }
             }
@@ -845,21 +845,21 @@ impl Game {
             }
             SPE_HEALING | SPE_EXTRA_HEALING => {
                 let extra = object_type == SPE_EXTRA_HEALING;
-                let n = self.rng.d(6, if extra { 8 } else { 4 });
+                let n = self.rng.dice(6, if extra { 8 } else { 4 });
                 self.heal_up(n, 0, false, blessed || extra);
                 let much = if extra { "much " } else { "" };
                 self.you_feel(&format!("{much}better."));
             }
             WAN_LIGHT | EXPENSIVE_CAMERA => {
                 let mut n = if object_type == WAN_LIGHT {
-                    self.rng.d(spe, 25)
+                    self.rng.dice(spe, 25)
                 } else {
                     0
                 };
                 if n == 0 {
                     n = 5;
                 }
-                n += self.rng.rnd(25);
+                n += self.rng.roll(25);
                 learn_it = self.flash_burn(i64::from(n));
             }
             WAN_OPENING | SPE_KNOCK => {
@@ -1110,7 +1110,8 @@ impl Game {
                     self.terrain_at(x, y) != Terrain::DrawbridgeDown,
                     "drawbridges are Phase 9.1"
                 );
-                if striking && dz < 0 && self.rng.rn2(3) != 0 && !on_planes && !self.underwater() {
+                if striking && dz < 0 && self.rng.below(3) != 0 && !on_planes && !self.underwater()
+                {
                     let ceiling = self.ceiling(x, y);
                     let head = self.body_part(HEAD);
                     self.print_message(&format!(
@@ -1156,7 +1157,7 @@ impl Game {
     fn rock_falls(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hard = self.hard_helmet(self.worn.helmet);
-        let dmg = self.rng.rnd(if hard { 2 } else { 6 });
+        let dmg = self.rng.roll(if hard { 2 } else { 6 });
         let dmg = self.maybe_half_physical_damage(dmg);
         self.lose_hit_points(dmg, "falling rock");
         let rock = self.make_object_at(ROCK, x, y, false, false);
@@ -1182,7 +1183,7 @@ impl Game {
             if self.hero.dz != 0 {
                 disclose = self.zap_up_down(object);
             } else {
-                let range = self.rng.rn1(8, 6);
+                let range = self.rng.range(8, 6);
                 self.beam_hit_wand(dx, dy, range, object);
             }
             // C: zapwrapup()
@@ -1304,12 +1305,12 @@ impl Game {
                             } else {
                                 "edges on the floor get smoother."
                             });
-                            let n = self.rng.d(2, 4);
+                            let n = self.rng.dice(2, 4);
                             self.wipe_engraving_at(x, y, n as i16, true);
                         }
                     }
                     WAN_STRIKING | SPE_FORCE_BOLT => {
-                        let n = self.rng.d(2, 4);
+                        let n = self.rng.dice(2, 4);
                         self.wipe_engraving_at(x, y, n as i16, true);
                     }
                     _ => {}
@@ -1362,7 +1363,7 @@ impl Game {
                 let hallu = self.hallucination();
                 if !already || hallu {
                     let name = self.trap_name(ttyp, false);
-                    let the = hallu && self.rng.rn2(4) == 0;
+                    let the = hallu && self.rng.below(4) == 0;
                     let name = if the {
                         format!("{}!", self.the(&name))
                     } else {
@@ -1381,7 +1382,7 @@ impl Game {
     /// The map at (`x`, `y`) becomes known, unless `confused` misses it.
     /// C: detect.c:show_map_spot()
     pub fn show_map_spot(&mut self, x: i16, y: i16, confused: bool) {
-        if confused && self.rng.rn2(7) != 0 {
+        if confused && self.rng.below(7) != 0 {
             return;
         }
         let at = Coord { x, y };
@@ -1659,7 +1660,7 @@ impl Game {
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
-        let quan = self.rng.rn1(60, 7);
+        let quan = self.rng.range(60, 7);
         let o = self.objects.get_mut(object);
         o.kind = ROCK;
         o.class = GEM_CLASS;
@@ -1734,8 +1735,8 @@ impl Game {
         self.extract_object(object);
         let mut try_limit = 4000;
         let (x, y) = loop {
-            let x = self.rng.rn1(crate::level::COLNO as i32 - 3, 2) as i16;
-            let y = self.rng.rn2(crate::level::ROWNO as i32) as i16;
+            let x = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
+            let y = self.rng.below(crate::level::ROWNO as i32) as i16;
             try_limit -= 1;
             // C keeps things in or out of the Wizard's Tower (Phase 10.5).
             if try_limit == 0 || self.good_position(x, y, None, 0) {
@@ -1778,7 +1779,7 @@ impl Game {
         if o.quantity > 4 {
             odds /= 2;
         }
-        self.rng.rn2(odds) == 0
+        self.rng.below(odds) == 0
     }
 
     /// Polymorphing destroys `object`, or some of it.
@@ -1793,7 +1794,7 @@ impl Game {
         if self.loop_state.polymorph_zapped.is_none() {
             let luck = self.luck();
             for _ in 0..quan {
-                if self.rng.rn2(luck + 45) == 0 {
+                if self.rng.below(luck + 45) == 0 {
                     self.loop_state.polymorph_zapped =
                         Some(self.object_types.types[object_type as usize].material);
                     break;
@@ -1801,7 +1802,7 @@ impl Game {
             }
         }
         let object = if quan > 1 {
-            let n = self.rng.rnd(quan as i32 - 1);
+            let n = self.rng.roll(quan as i32 - 1);
             self.split_object(object, i64::from(n))
         } else {
             object
@@ -1828,7 +1829,7 @@ impl Game {
         let pm = match material {
             IRON | METAL | MITHRIL => PM_IRON_GOLEM,
             COPPER | SILVER | PLATINUM | GEMSTONE | MINERAL => {
-                if self.rng.rn2(2) != 0 {
+                if self.rng.below(2) != 0 {
                     PM_STONE_GOLEM
                 } else {
                     PM_CLAY_GOLEM
@@ -1862,7 +1863,7 @@ impl Game {
                 continue;
             }
             let same = self.object_types.types[object_type as usize].material == material;
-            if same == (self.rng.rn2(minwt + 1) != 0) {
+            if same == (self.rng.below(minwt + 1) != 0) {
                 minwt -= quan as i32;
                 self.destroy_object(object);
             }
@@ -1969,7 +1970,7 @@ impl Game {
         let (ntyp, nquan) = (n.kind, n.quantity);
         if nquan > 1
             && (!self.object_types.types[ntyp as usize].merge
-                || (any && nquan > i64::from(self.rng.rn2(1000))))
+                || (any && nquan > i64::from(self.rng.below(1000))))
         {
             self.objects.get_mut(new).quantity = 1;
         }
@@ -1985,16 +1986,16 @@ impl Game {
             }
             WAND_CLASS => {
                 while matches!(self.objects.get(new).kind, WAN_WISHING | WAN_POLYMORPH) {
-                    let object_type = self.rnd_class(WAN_LIGHT, WAN_LIGHTNING);
+                    let object_type = self.random_type_in_range(WAN_LIGHT, WAN_LIGHTNING);
                     self.objects.get_mut(new).kind = object_type;
                 }
-                if i32::from(self.objects.get(new).recharge_count) < self.rng.rn2(7) {
+                if i32::from(self.objects.get(new).recharge_count) < self.rng.below(7) {
                     self.objects.get_mut(new).recharge_count += 1;
                 }
             }
             POTION_CLASS => {
                 while self.objects.get(new).kind == POT_POLYMORPH {
-                    let object_type = self.rnd_class(POT_GAIN_ABILITY, POT_WATER);
+                    let object_type = self.random_type_in_range(POT_GAIN_ABILITY, POT_WATER);
                     self.objects.get_mut(new).kind = object_type;
                 }
                 // C: fixup_oil()
@@ -2020,7 +2021,7 @@ impl Game {
             SPBOOK_CLASS => {
                 while self.objects.get(new).kind == SPE_POLYMORPH {
                     let first = self.object_types.bases[SPBOOK_CLASS as usize] as i16;
-                    let object_type = self.rnd_class(first, SPE_BLANK_PAPER);
+                    let object_type = self.random_type_in_range(first, SPE_BLANK_PAPER);
                     self.objects.get_mut(new).kind = object_type;
                 }
                 let n = self.objects.get_mut(new);
@@ -2031,7 +2032,7 @@ impl Game {
                     if n.use_count > MAX_SPELL_STUDY {
                         n.kind = SPE_BLANK_PAPER;
                         let studied = n.use_count;
-                        let studied = self.rng.rn2(studied);
+                        let studied = self.rng.below(studied);
                         self.objects.get_mut(new).use_count = studied;
                     }
                 }
@@ -2041,7 +2042,7 @@ impl Game {
                 let mineral = |g: &Game, object_type: i16| {
                     g.object_types.types[object_type as usize].material == MINERAL
                 };
-                if quan > i64::from(self.rng.rnd(4))
+                if quan > i64::from(self.rng.roll(4))
                     && mineral(self, o.kind)
                     && !mineral(self, self.objects.get(new).kind)
                 {
@@ -2256,7 +2257,7 @@ impl Game {
         let maze_dig = self.level.is_maze && !self.topology.is_named(uz, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (hero_x + dx, hero_y + dy);
-        let mut digdepth = self.rng.rn1(18, 8);
+        let mut digdepth = self.rng.range(18, 8);
         let glyph = self.map_symbol_glyph(S_digbeam);
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         loop {
@@ -2342,7 +2343,7 @@ impl Game {
     fn flash_text(&mut self, typ: i32) -> String {
         if self.hallucination() {
             // C: rnd_hallublast()
-            let i = self.rng.rn2(HALLUBLASTS.len() as i32) as usize;
+            let i = self.rng.below(HALLUBLASTS.len() as i32) as usize;
             format!("blast of {}", HALLUBLASTS[i])
         } else {
             FLASH_TYPES[typ as usize].to_owned()
@@ -2360,11 +2361,11 @@ impl Game {
         let (mut sx, mut sy) = (self.hero.position.x, self.hero.position.y);
         let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
         let hdmgtype = if self.hallucination() {
-            self.rng.rn2(6)
+            self.rng.below(6)
         } else {
             damgtype
         };
-        let mut range = self.rng.rn1(7, 7);
+        let mut range = self.rng.range(7, 7);
         if dx == 0 && dy == 0 {
             range = 1;
         }
@@ -2426,7 +2427,7 @@ impl Game {
                         self.your(&format!("{arm} tingles."));
                     }
                     if damgtype == ZT_LIGHTNING {
-                        let n = self.rng.d(nd, 50);
+                        let n = self.rng.dice(nd, 50);
                         self.flash_burn(i64::from(n));
                     }
                     self.stop_occupation();
@@ -2463,12 +2464,12 @@ impl Game {
     /// Whether a ray hits something with armor class `armor_class`.
     /// C: zap.c:zap_hit()
     fn zap_hit(&mut self, ac: i32) -> bool {
-        let chance = self.rng.rn2(20);
+        let chance = self.rng.below(20);
         if chance == 0 {
-            return self.rng.rnd(10) < ac;
+            return self.rng.roll(10) < ac;
         }
         // C macro: AC_VALUE()
-        let ac = if ac >= 0 { ac } else { -self.rng.rnd(-ac) };
+        let ac = if ac >= 0 { ac } else { -self.rng.roll(-ac) };
         3 - chance < ac
     }
 
@@ -2482,7 +2483,7 @@ impl Game {
         dy: i32,
         bounceback: i32,
     ) -> (i32, i32) {
-        if dx == 0 || dy == 0 || self.rng.rn2(bounceback) == 0 {
+        if dx == 0 || dy == 0 || self.rng.below(bounceback) == 0 {
             return (-dx, -dy);
         }
         let (lsx, lsy) = (sx - dx as i16, sy - dy as i16);
@@ -2497,7 +2498,7 @@ impl Game {
         if open(self, sx, lsy, sx + dx as i16, lsy) {
             bounce = 1;
         }
-        if open(self, lsx, sy, lsx, sy + dy as i16) && (bounce == 0 || self.rng.rn2(2) != 0) {
+        if open(self, lsx, sy, lsx, sy + dy as i16) && (bounce == 0 || self.rng.below(2) != 0) {
             bounce = 2;
         }
         match bounce {
@@ -2535,12 +2536,12 @@ impl Game {
                     self.shield_effect(x, y);
                     self.print_message_the("missiles bounce off!");
                 } else {
-                    dam = self.rng.d(nd, 6);
+                    dam = self.rng.dice(nd, 6);
                     self.exercise(A_STR, false);
                 }
             }
             ZT_FIRE => {
-                let orig = self.rng.d(nd, 6);
+                let orig = self.rng.dice(nd, 6);
                 if self.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel hot!");
@@ -2548,23 +2549,23 @@ impl Game {
                     dam = orig;
                 }
                 if self.burn_armor() {
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         self.destroy_items(AD_FIRE, orig);
                     }
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         self.ignite_items(self.inventory);
                     }
                 }
             }
             ZT_COLD => {
-                let orig = self.rng.d(nd, 6);
+                let orig = self.rng.dice(nd, 6);
                 if self.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel cold.");
                 } else {
                     dam = orig;
                 }
-                if self.rng.rn2(3) == 0 {
+                if self.rng.below(3) == 0 {
                     self.destroy_items(AD_COLD, orig);
                 }
             }
@@ -2573,7 +2574,7 @@ impl Game {
                     self.shield_effect(x, y);
                     self.you("don't feel sleepy.");
                 } else {
-                    let n = self.rng.d(nd, 25);
+                    let n = self.rng.dice(nd, 25);
                     self.fall_asleep(-n, true);
                 }
             }
@@ -2586,7 +2587,7 @@ impl Game {
                 self.you("aren't affected.");
             }
             _ => {
-                let orig = self.rng.d(nd, 6);
+                let orig = self.rng.dice(nd, 6);
                 if self.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("aren't affected.");
@@ -2594,7 +2595,7 @@ impl Game {
                     dam = orig;
                     self.exercise(A_CON, false);
                 }
-                if self.rng.rn2(3) == 0 {
+                if self.rng.below(3) == 0 {
                     self.destroy_items(AD_ELEC, orig);
                 }
             }
@@ -2713,7 +2714,7 @@ impl Game {
             }
             let mut delquan = 0;
             for _ in 0..quan {
-                if self.rng.rn2(3) == 0 {
+                if self.rng.below(3) == 0 {
                     delquan += 1;
                 }
             }
@@ -2769,7 +2770,7 @@ impl Game {
         {
             return false;
         }
-        if matches!(object_type, OIL_LAMP | MAGIC_LAMP) && cursed && self.rng.rn2(2) == 0 {
+        if matches!(object_type, OIL_LAMP | MAGIC_LAMP) && cursed && self.rng.below(2) == 0 {
             return false;
         }
         if carried || self.vision.can_see_location(x, y) {
@@ -2796,7 +2797,7 @@ impl Game {
             let o = self.objects.get(towel);
             if o.kind == TOWEL && o.special > 0 {
                 let old = o.special;
-                let n = self.rng.rn2(i32::from(old) + 1);
+                let n = self.rng.below(i32::from(old) + 1);
                 self.dry_a_towel(towel, n as i8, true);
                 if self.objects.get(towel).special != old {
                     break;
@@ -2805,7 +2806,7 @@ impl Game {
         }
         loop {
             let w = self.worn;
-            let (item, name) = match self.rng.rn2(5) {
+            let (item, name) = match self.rng.below(5) {
                 0 => {
                     let name = w.helmet.map_or_else(String::new, |h| {
                         let object_type = self.objects.get(h).kind;
@@ -2849,7 +2850,7 @@ impl Game {
         const DMG_DESTROY_SCALE: i32 = 5;
         const MAX_ITEMS_DESTROYED: i32 = 20;
         let mut limit = dmg_in / DMG_DESTROY_SCALE;
-        if dmg_in % DMG_DESTROY_SCALE > self.rng.rn2(DMG_DESTROY_SCALE) {
+        if dmg_in % DMG_DESTROY_SCALE > self.rng.below(DMG_DESTROY_SCALE) {
             limit += 1;
         }
         let limit = limit.min(MAX_ITEMS_DESTROYED) as usize;
@@ -2883,7 +2884,7 @@ impl Game {
             let i = if eligible < limit {
                 eligible
             } else {
-                self.rng.rn2(eligible as i32) as usize
+                self.rng.below(eligible as i32) as usize
             };
             eligible += 1;
             if i < doomed.len() {
@@ -2917,7 +2918,7 @@ impl Game {
         let mut quan = o.quantity;
         let mut xresist = false;
         let (dindx, dmg) = match (dmgtyp, class) {
-            (AD_COLD, _) => (0, self.rng.rnd(4)),
+            (AD_COLD, _) => (0, self.rng.roll(4)),
             (AD_FIRE, _) => {
                 xresist = class != POTION_CLASS
                     && object_type != GLOB_OF_GREEN_SLIME
@@ -2926,7 +2927,7 @@ impl Game {
                     _ if object_type == SPE_BOOK_OF_THE_DEAD => {
                         panic!("the Book of the Dead is Phase 10.5")
                     }
-                    POTION_CLASS => (if object_type == POT_OIL { 2 } else { 1 }, self.rng.rnd(6)),
+                    POTION_CLASS => (if object_type == POT_OIL { 2 } else { 1 }, self.rng.roll(6)),
                     SCROLL_CLASS => (3, 1),
                     SPBOOK_CLASS => (4, 1),
                     _ => (1, (self.objects.get(object).weight as i32 + 19) / 20),
@@ -2942,7 +2943,7 @@ impl Game {
                 if shielded {
                     return;
                 }
-                if self.object_types.types[object_type as usize].charged && self.rng.rn2(3) != 0 {
+                if self.object_types.types[object_type as usize].charged && self.rng.below(3) != 0 {
                     self.recharge(object, 0);
                     return;
                 }
@@ -2950,7 +2951,7 @@ impl Game {
             }
             _ => {
                 xresist = self.has_property(SHOCK_RES);
-                (6, self.rng.rnd(10))
+                (6, self.rng.roll(10))
             }
         };
         if self.objects.get(object).in_use {
@@ -2958,7 +2959,7 @@ impl Game {
         }
         let mut count = 0;
         for _ in 0..quan {
-            if self.rng.rn2(3) == 0 {
+            if self.rng.below(3) == 0 {
                 count += 1;
             }
         }

@@ -269,9 +269,9 @@ impl Game {
         let mut pos = startpos;
         for _ in 0..10 {
             let chunkoffset = if display {
-                self.rng.rn2_on_display_rng(filechunksize as i32)
+                self.rng.below_on_display_rng(filechunksize as i32)
             } else {
-                self.rng.rn2(filechunksize as i32)
+                self.rng.below(filechunksize as i32)
             } as usize;
             pos = startpos + chunkoffset;
             let partial = fgets(file, &mut pos, BUFSZ).unwrap_or_default();
@@ -327,7 +327,7 @@ impl Game {
         let mut adjtruth;
         let mut rumor;
         loop {
-            adjtruth = truth + self.rng.rn2(2);
+            adjtruth = truth + self.rng.below(2);
             let (beginning, ending) = if adjtruth >= 1 {
                 (true_start, true_start + true_size)
             } else {
@@ -357,7 +357,7 @@ impl Game {
     /// C: engrave.c:random_engraving()
     pub fn random_engraving(&mut self) -> (String, String) {
         let mut pristine = String::new();
-        if self.rng.rn2(4) != 0 {
+        if self.rng.below(4) != 0 {
             pristine = self.get_rumor(0, true);
         }
         if pristine.is_empty() {

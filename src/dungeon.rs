@@ -330,7 +330,7 @@ impl Dungeon {
         rng: &mut GameRng,
     ) -> (Self, i16) {
         let count = if definition.range != 0 {
-            rng.rn1(definition.range, definition.base)
+            rng.range(definition.range, definition.base)
         } else {
             definition.base
         } as i16;
@@ -394,7 +394,8 @@ impl DungeonTopology {
         let mut ledger_start = 0;
         for lua_dungeon in 1..=count as i64 {
             let definition = DungeonDefinition::from_lua(engine, lua_dungeon)?;
-            if !wizard && definition.chance != 0 && definition.chance <= engine.rng_mut().rn2(100) {
+            if !wizard && definition.chance != 0 && definition.chance <= engine.rng_mut().below(100)
+            {
                 continue;
             }
 

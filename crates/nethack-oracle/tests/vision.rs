@@ -488,7 +488,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 let c_next = unsafe { c::rn2_on_display_rng(1_000_000) };
                 assert_eq!(
                     c_next,
-                    game.rng.rn2_on_display_rng(1_000_000),
+                    game.rng.below_on_display_rng(1_000_000),
                     "{ctx}: display RNG"
                 );
                 for &p in props {

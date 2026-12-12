@@ -51,7 +51,7 @@ impl Game {
             PM_KITTEN
         } else if self.preferred_pet == b'd' {
             PM_LITTLE_DOG
-        } else if self.rng.rn2(2) != 0 {
+        } else if self.rng.below(2) != 0 {
             PM_KITTEN
         } else {
             PM_LITTLE_DOG

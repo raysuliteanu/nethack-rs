@@ -185,7 +185,7 @@ impl Game {
                 let mut text = aname.as_bytes().to_vec();
                 while text == aname.as_bytes() {
                     let mut tail = text.split_off(skip);
-                    let count = self.rng.rn2_on_display_rng(2) + 1;
+                    let count = self.rng.below_on_display_rng(2) + 1;
                     self.wipeout_text(&mut tail, count, 0);
                     text.extend(tail);
                 }
@@ -417,19 +417,19 @@ impl Game {
                 Some(name) if female => name,
                 _ => self.role.name.male.unwrap_or_default(),
             };
-            let level = self.rng.rn2_on_display_rng(30) + 1;
+            let level = self.rng.below_on_display_rng(30) + 1;
             let rank = self.rank_of(level, female);
             let bogus = self.bogus_monster_name();
             // C: roguename()
-            let rogue = if self.rng.rn2(3) == 0 {
+            let rogue = if self.rng.below(3) == 0 {
                 "Glenn Wichman"
-            } else if self.rng.rn2(2) != 0 {
+            } else if self.rng.below(2) != 0 {
                 "Michael Toy"
             } else {
                 "Kenneth Arnold"
             };
             let names = [role, rank, &bogus, &bogus, rogue, "Wibbly Wobbly"];
-            let name = names[self.rng.rn2_on_display_rng(6) as usize];
+            let name = names[self.rng.below_on_display_rng(6) as usize];
             let buf = self.the_upper(&buf);
             let s = if plural { "" } else { "s" };
             self.print_message(&format!("{buf} decide{s} to call you \"{name}.\""));

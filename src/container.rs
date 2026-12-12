@@ -158,10 +158,10 @@ impl Game {
     /// A confused hero loots backwards.
     /// C: pickup.c:reverse_loot()
     fn reverse_loot(&mut self) -> bool {
-        if self.rng.rn2(3) == 0 {
+        if self.rng.below(3) == 0 {
             let mut n = self.inventory_count(true) as i32;
             for object in self.objects.object_chain(self.inventory) {
-                if self.rng.rn2(n + 1) == 0 {
+                if self.rng.below(n + 1) == 0 {
                     self.print_inventory_item("You find old loot:", object, 0);
                     return true;
                 }
@@ -176,7 +176,7 @@ impl Game {
             .find(|&o| self.objects.get(o).class == COIN_CLASS);
         let Some(mut gold) = gold else { return false };
         let quan = self.objects.get(gold).quantity;
-        let contribution = (i64::from(self.rng.rnd(5)) * quan + 4) / 5;
+        let contribution = (i64::from(self.rng.roll(5)) * quan + 4) / 5;
         if contribution < quan {
             gold = self.split_object(gold, contribution);
         }
@@ -210,10 +210,10 @@ impl Game {
             return ECMD_OK;
         }
         if self.confusion() {
-            if self.rng.rn2(6) != 0 && self.reverse_loot() {
+            if self.rng.below(6) != 0 && self.reverse_loot() {
                 return ECMD_TIME;
             }
-            if self.rng.rn2(2) != 0 {
+            if self.rng.below(2) != 0 {
                 self.print_message("Being confused, you find nothing to loot.");
                 return ECMD_TIME;
             }
@@ -297,7 +297,7 @@ impl Game {
             let name = self.the_object_name(cobj);
             self.you(&format!("carefully open {name}..."));
             self.print_message("It develops a huge set of teeth and bites you!");
-            let dmg = self.rng.rnd(10);
+            let dmg = self.rng.roll(10);
             let dmg = self.maybe_half_physical_damage(dmg);
             self.lose_hit_points(dmg, "carnivorous bag");
             self.make_known(BAG_OF_TRICKS);
@@ -331,7 +331,7 @@ impl Game {
             return false;
         }
         if (Self::is_magic_bag(object_type) || object_type == WAN_CANCELLATION)
-            && self.rng.rn2(1 << depthin.min(7)) <= depthin
+            && self.rng.below(1 << depthin.min(7)) <= depthin
         {
             return true;
         }
@@ -343,7 +343,7 @@ impl Game {
 
     /// C: pickup.c:is_boh_item_gone()
     fn is_bag_of_holding_item_gone(&mut self) -> bool {
-        self.rng.rn2(13) == 0
+        self.rng.below(13) == 0
     }
 
     /// Loses some of what cursed magic bag `container` holds.
@@ -549,7 +549,7 @@ impl Game {
     /// Finds out whether the cat in `box_` is alive.
     /// C: pickup.c:observe_quantum_cat()
     fn observe_quantum_cat(&mut self, box_: ObjectId) {
-        let itsalive = self.rng.rn2(2) == 0;
+        let itsalive = self.rng.below(2) == 0;
         if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
             o.x = x;

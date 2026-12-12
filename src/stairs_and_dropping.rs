@@ -506,7 +506,7 @@ impl Game {
                 self.you(&format!("fall down the {what}."));
                 // C: a ball and chain (Phase 9.2).
                 assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-                let dmg = self.rng.rnd(3);
+                let dmg = self.rng.roll(3);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(
                     dmg,
@@ -1035,7 +1035,7 @@ impl Game {
             let glass = self.object_types.types[object_type as usize].material == GLASS;
             let result = if glass && class != GEM_CLASS && !self.object_resists(content, 33, 100) {
                 "shatter"
-            } else if object_type == EGG && self.rng.rn2(3) == 0 {
+            } else if object_type == EGG && self.rng.below(3) == 0 {
                 "cracking"
             } else {
                 continue;
@@ -1349,7 +1349,7 @@ impl Game {
             return false;
         };
         let ball_or_chain = Some(object) == self.worn.ball || Some(object) == self.worn.chain;
-        let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
+        let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.below(3) != 0);
         let mut chainthere = false;
         let mut n = 0;
         let here = self.level.objects_at[crate::level::cell_index(x, y)];
@@ -1484,7 +1484,7 @@ impl Game {
             if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
                 continue;
             }
-            if (isrock && boulder) || self.rng.rn2(if boulder { 30 } else { 3 }) != 0 {
+            if (isrock && boulder) || self.rng.below(if boulder { 30 } else { 3 }) != 0 {
                 continue;
             }
             self.extract_object(object);

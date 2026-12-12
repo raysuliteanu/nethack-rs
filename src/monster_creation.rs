@@ -209,7 +209,7 @@ impl Game {
     pub fn random_species_adjusted(&mut self, minadj: i32, maxadj: i32) -> Option<i16> {
         let uz = self.hero.level;
         if uz.dungeon == self.topology.special_dungeons.quest
-            && self.rng.rn2(7) != 0
+            && self.rng.below(7) != 0
             && let Some(monster_type) = self.quest_monster_type()
         {
             return Some(monster_type);
@@ -250,7 +250,7 @@ impl Game {
             }
             if weight > 0 {
                 totalweight += weight;
-                if self.rng.rn2(totalweight) < weight {
+                if self.rng.below(totalweight) < weight {
                     selected = Some(species);
                 }
             }
@@ -315,7 +315,7 @@ impl Game {
                 continue;
             }
             let mut gn_mask = G_NOGEN | G_UNIQ;
-            if self.rng.rn2(9) != 0 || class == S_LICH {
+            if self.rng.below(9) != 0 || class == S_LICH {
                 gn_mask |= if gehennom { G_NOHELL } else { G_HELL };
             }
             gn_mask &= !spc;
@@ -324,7 +324,7 @@ impl Game {
                     && self.monster_types[m].monster_too_strong(maxmlev)
                     && self.monster_types[m].difficulty
                         > self.monster_types[monsi(last - 1)].difficulty
-                    && self.rng.rn2(2) != 0
+                    && self.rng.below(2) != 0
                 {
                     break;
                 }
@@ -346,7 +346,7 @@ impl Game {
         if num == 0 {
             return None;
         }
-        let mut num = self.rng.rnd(num);
+        let mut num = self.rng.roll(num);
         while first < last {
             num -= nums[monsi(first)];
             if num <= 0 {
@@ -397,13 +397,13 @@ impl Game {
     /// A random quest enemy type for the hero's role.
     /// C: questpgr.c:qt_montype()
     pub fn quest_monster_type(&mut self) -> Option<i16> {
-        let (num, symbol) = if self.rng.rn2(5) != 0 {
+        let (num, symbol) = if self.rng.below(5) != 0 {
             (self.role.enemy1_species, self.role.enemy1_class)
         } else {
             (self.role.enemy2_species, self.role.enemy2_class)
         };
         if num != NON_PM
-            && self.rng.rn2(5) != 0
+            && self.rng.below(5) != 0
             && u16::from(self.monster_vitals[num as usize].flags) & G_GENOD == 0
         {
             return Some(num);
@@ -564,7 +564,7 @@ impl Game {
             hp = golem_hit_points(species);
         } else if monster_type.is_rider() {
             basehp = 10;
-            hp = self.rng.d(basehp, 8);
+            hp = self.rng.dice(basehp, 8);
         } else if monster_type.level > 49 {
             hp = 2 * (i32::from(monster_type.level) - 6);
             m_lev = hp / 4;
@@ -573,14 +573,14 @@ impl Game {
             hp = if self.topology.in_endgame(self.hero.level) {
                 8 * basehp
             } else {
-                4 * basehp + self.rng.d(basehp, 4)
+                4 * basehp + self.rng.dice(basehp, 4)
             };
         } else if m_lev == 0 {
             basehp = 1;
-            hp = self.rng.rnd(4);
+            hp = self.rng.roll(4);
         } else {
             basehp = m_lev;
-            hp = self.rng.d(basehp, 8);
+            hp = self.rng.dice(basehp, 8);
             if self.is_home_elemental(&monster_type) {
                 hp *= 3;
             }
@@ -651,7 +651,7 @@ impl Game {
             return self.hero.alignment.record >= 0;
         }
         let record = self.hero.alignment.record.max(-15);
-        self.rng.rn2(16 + record) != 0 && self.rng.rn2(2 + mal.abs()) != 0
+        self.rng.below(16 + record) != 0 && self.rng.below(2 + mal.abs()) != 0
     }
 
     /// Sets how killing monster `monster` changes the hero's alignment record.
@@ -778,7 +778,7 @@ impl Game {
             o.erosion = 0;
             o.corrosion = 0;
         } else if monster_type.is_player_monster() && self.is_sword(object) {
-            let spe = 3 + self.rng.rn2(4);
+            let spe = 3 + self.rng.below(4);
             self.objects.get_mut(object).special = spe as i8;
         }
         let o = self.objects.get_mut(object);
@@ -848,7 +848,7 @@ impl Game {
         oquan: i32,
     ) {
         let object = self.make_object(object_type, true, false);
-        let quan = i64::from(self.rng.rn1(oquan, 3));
+        let quan = i64::from(self.rng.range(oquan, 3));
         self.objects.get_mut(object).quantity = quan;
         self.objects.get_mut(object).weight = self.weight(object) as u32;
         if object_type == ORCISH_ARROW {
@@ -929,7 +929,7 @@ impl Game {
     /// A random alignment other than `alignment`.
     /// C: sp_lev.c:noncoalignment()
     pub(crate) fn non_coaligned(&mut self, alignment: i8) -> i8 {
-        let k = self.rng.rn2(2) != 0;
+        let k = self.rng.below(2) != 0;
         if alignment == 0 {
             if k { -1 } else { 1 }
         } else if k {
@@ -980,7 +980,7 @@ impl Game {
 
     /// A random defensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_defensive_item()
-    pub fn rnd_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub fn random_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -988,7 +988,7 @@ impl Game {
         }
         let mut trycnt = 0;
         loop {
-            let roll = self.rng.rn2(
+            let roll = self.rng.below(
                 8 + i32::from(difficulty > 3)
                     + i32::from(difficulty > 6)
                     + i32::from(difficulty > 8),
@@ -1001,14 +1001,14 @@ impl Game {
                     } {
                         continue;
                     }
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         return WAN_TELEPORTATION;
                     }
                     return SCR_TELEPORTATION;
                 }
                 0 | 1 => return SCR_TELEPORTATION,
                 8 | 10 => {
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         return WAN_CREATE_MONSTER;
                     }
                     return SCR_CREATE_MONSTER;
@@ -1024,7 +1024,7 @@ impl Game {
                     };
                 }
                 7 => {
-                    if self.topology.in_sokoban(self.hero.level) && self.rng.rn2(4) != 0 {
+                    if self.topology.in_sokoban(self.hero.level) && self.rng.below(4) != 0 {
                         continue;
                     }
                     let m = self.monster(monster);
@@ -1040,18 +1040,18 @@ impl Game {
 
     /// A random offensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_offensive_item()
-    pub fn rnd_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub fn random_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
             return 0;
         }
-        if difficulty > 7 && self.rng.rn2(35) == 0 {
+        if difficulty > 7 && self.rng.below(35) == 0 {
             return WAN_DEATH;
         }
         match self
             .rng
-            .rn2(9 - i32::from(difficulty < 4) + 4 * i32::from(difficulty > 6))
+            .below(9 - i32::from(difficulty < 4) + 4 * i32::from(difficulty > 6))
         {
             0 => {
                 let helmet = self.which_armor(monster, W_ARMH);
@@ -1092,8 +1092,8 @@ impl Game {
         if !self.monster_uses_items(&monster_type) {
             return 0;
         }
-        if difficulty < 6 && self.rng.rn2(30) == 0 {
-            return if self.rng.rn2(6) != 0 {
+        if difficulty < 6 && self.rng.below(30) == 0 {
+            return if self.rng.below(6) != 0 {
                 POT_POLYMORPH
             } else {
                 WAN_POLYMORPH
@@ -1105,16 +1105,16 @@ impl Game {
             PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
         );
         let (isgd, peaceful) = (m.is_guard, m.peaceful);
-        if self.rng.rn2(40) == 0 && !monster_type.nonliving() && !vampshifter {
+        if self.rng.below(40) == 0 && !monster_type.nonliving() && !vampshifter {
             return AMULET_OF_LIFE_SAVING;
         }
         let see_invisible = false;
-        match self.rng.rn2(3) {
+        match self.rng.below(3) {
             0 => {
                 if isgd {
                     return 0;
                 }
-                if self.rng.rn2(6) != 0 {
+                if self.rng.below(6) != 0 {
                     POT_SPEED
                 } else {
                     WAN_SPEED_MONSTER
@@ -1124,7 +1124,7 @@ impl Game {
                 if peaceful && !see_invisible {
                     return 0;
                 }
-                if self.rng.rn2(6) != 0 {
+                if self.rng.below(6) != 0 {
                     POT_INVISIBILITY
                 } else {
                     WAN_MAKE_INVISIBLE
@@ -1148,11 +1148,11 @@ impl Game {
         let mut handled = true;
         match monster_type.symbol {
             S_GIANT => {
-                if self.rng.rn2(2) != 0 {
+                if self.rng.below(2) != 0 {
                     self.give_monster_object(monster, if mm != PM_ETTIN { BOULDER } else { CLUB });
                 }
-                if mm != PM_ETTIN && self.rng.rn2(5) == 0 {
-                    let object_type = if self.rng.rn2(2) != 0 {
+                if mm != PM_ETTIN && self.rng.below(5) == 0 {
+                    let object_type = if self.rng.below(2) != 0 {
                         TWO_HANDED_SWORD
                     } else {
                         BATTLE_AXE
@@ -1163,7 +1163,7 @@ impl Game {
             S_HUMAN => self.give_human_weapons(monster, &monster_type, mm),
             S_ANGEL => {
                 if monster_type.humanoid() {
-                    let typ = if self.rng.rn2(3) != 0 {
+                    let typ = if self.rng.below(3) != 0 {
                         LONG_SWORD
                     } else {
                         SILVER_MACE
@@ -1183,18 +1183,18 @@ impl Game {
                     } else {
                         monster_type.alignment
                     };
-                    if (self.rng.rn2(20) == 0 || monster_type.is_lord())
+                    if (self.rng.below(20) == 0 || monster_type.is_lord())
                         && sign(i32::from(mal)) == A_LAWFUL
                     {
                         object = self.name_object(object, nam, ONAME_RANDOM);
                     }
                     self.bless(object);
-                    let spe = self.rng.rn2(4) + if typ == SILVER_MACE { 3 } else { 0 };
+                    let spe = self.rng.below(4) + if typ == SILVER_MACE { 3 } else { 0 };
                     let o = self.objects.get_mut(object);
                     o.erodeproof = true;
                     o.special = spe as i8;
                     self.monster_pick_up(monster, object);
-                    let shield = if self.rng.rn2(4) == 0 || monster_type.is_lord() {
+                    let shield = if self.rng.below(4) == 0 || monster_type.is_lord() {
                         SHIELD_OF_REFLECTION
                     } else {
                         LARGE_SHIELD
@@ -1208,7 +1208,7 @@ impl Game {
             }
             S_HUMANOID => {
                 if mm == PM_HOBBIT {
-                    match self.rng.rn2(3) {
+                    match self.rng.below(3) {
                         0 => {
                             self.give_monster_object(monster, DAGGER);
                         }
@@ -1217,29 +1217,29 @@ impl Game {
                         }
                         _ => {
                             self.give_monster_object(monster, SLING);
-                            let object_type = if self.rng.rn2(4) == 0 { FLINT } else { ROCK };
+                            let object_type = if self.rng.below(4) == 0 { FLINT } else { ROCK };
                             self.give_monster_missiles(monster, object_type, 6);
                         }
                     }
-                    if self.rng.rn2(10) == 0 {
+                    if self.rng.below(10) == 0 {
                         self.give_monster_object(monster, ELVEN_MITHRIL_COAT);
                     }
-                    if self.rng.rn2(10) == 0 {
+                    if self.rng.below(10) == 0 {
                         self.give_monster_object(monster, DWARVISH_CLOAK);
                     }
                 } else if monster_type.is_dwarf() {
-                    if self.rng.rn2(7) != 0 {
+                    if self.rng.below(7) != 0 {
                         self.give_monster_object(monster, DWARVISH_CLOAK);
                     }
-                    if self.rng.rn2(7) != 0 {
+                    if self.rng.below(7) != 0 {
                         self.give_monster_object(monster, IRON_SHOES);
                     }
-                    if self.rng.rn2(4) == 0 {
+                    if self.rng.below(4) == 0 {
                         self.give_monster_object(monster, DWARVISH_SHORT_SWORD);
-                        if self.rng.rn2(2) != 0 {
+                        if self.rng.below(2) != 0 {
                             self.give_monster_object(monster, DWARVISH_MATTOCK);
                         } else {
-                            let object_type = if self.rng.rn2(2) != 0 {
+                            let object_type = if self.rng.below(2) != 0 {
                                 AXE
                             } else {
                                 DWARVISH_SPEAR
@@ -1248,11 +1248,11 @@ impl Game {
                             self.give_monster_object(monster, DWARVISH_ROUNDSHIELD);
                         }
                         self.give_monster_object(monster, DWARVISH_IRON_HELM);
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             self.give_monster_object(monster, DWARVISH_MITHRIL_COAT);
                         }
                     } else {
-                        let object_type = if self.rng.rn2(3) == 0 {
+                        let object_type = if self.rng.below(3) == 0 {
                             PICK_AXE
                         } else {
                             DAGGER
@@ -1262,11 +1262,11 @@ impl Game {
                 }
             }
             S_KOP => {
-                if self.rng.rn2(4) == 0 {
+                if self.rng.below(4) == 0 {
                     self.give_monster_missiles(monster, CREAM_PIE, 2);
                 }
-                if self.rng.rn2(3) == 0 {
-                    let object_type = if self.rng.rn2(2) != 0 {
+                if self.rng.below(3) == 0 {
+                    let object_type = if self.rng.below(2) != 0 {
                         CLUB
                     } else {
                         RUBBER_HOSE
@@ -1275,12 +1275,12 @@ impl Game {
                 }
             }
             S_ORC => {
-                if self.rng.rn2(2) != 0 {
+                if self.rng.below(2) != 0 {
                     self.give_monster_object(monster, ORCISH_HELM);
                 }
                 let kind = if mm != PM_ORC_CAPTAIN {
                     mm
-                } else if self.rng.rn2(2) != 0 {
+                } else if self.rng.below(2) != 0 {
                     PM_MORDOR_ORC
                 } else {
                     PM_URUK_HAI
@@ -1288,28 +1288,28 @@ impl Game {
                 match kind {
                     PM_MORDOR_ORC => {
                         for object_type in [SCIMITAR, ORCISH_SHIELD, KNIFE, ORCISH_CHAIN_MAIL] {
-                            if self.rng.rn2(3) == 0 {
+                            if self.rng.below(3) == 0 {
                                 self.give_monster_object(monster, object_type);
                             }
                         }
                     }
                     PM_URUK_HAI => {
                         for object_type in [ORCISH_CLOAK, ORCISH_SHORT_SWORD, IRON_SHOES] {
-                            if self.rng.rn2(3) == 0 {
+                            if self.rng.below(3) == 0 {
                                 self.give_monster_object(monster, object_type);
                             }
                         }
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             self.give_monster_object(monster, ORCISH_BOW);
                             self.give_monster_missiles(monster, ORCISH_ARROW, 12);
                         }
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             self.give_monster_object(monster, URUK_HAI_SHIELD);
                         }
                     }
                     _ => {
-                        if mm != PM_ORC_SHAMAN && self.rng.rn2(2) != 0 {
-                            let object_type = if mm == PM_GOBLIN || self.rng.rn2(2) == 0 {
+                        if mm != PM_ORC_SHAMAN && self.rng.below(2) != 0 {
+                            let object_type = if mm == PM_GOBLIN || self.rng.below(2) == 0 {
                                 ORCISH_DAGGER
                             } else {
                                 SCIMITAR
@@ -1325,7 +1325,7 @@ impl Game {
                     PM_OGRE_LEADER => 6,
                     _ => 12,
                 };
-                let object_type = if self.rng.rn2(chance) == 0 {
+                let object_type = if self.rng.below(chance) == 0 {
                     BATTLE_AXE
                 } else {
                     CLUB
@@ -1333,18 +1333,19 @@ impl Game {
                 self.give_monster_object(monster, object_type);
             }
             S_TROLL => {
-                if self.rng.rn2(2) == 0 {
-                    let object_type = [RANSEUR, PARTISAN, GLAIVE, SPETUM][self.rng.rn2(4) as usize];
+                if self.rng.below(2) == 0 {
+                    let object_type =
+                        [RANSEUR, PARTISAN, GLAIVE, SPETUM][self.rng.below(4) as usize];
                     self.give_monster_object(monster, object_type);
                 }
             }
             S_KOBOLD => {
-                if self.rng.rn2(4) == 0 {
+                if self.rng.below(4) == 0 {
                     self.give_monster_missiles(monster, DART, 12);
                 }
             }
             S_CENTAUR => {
-                if self.rng.rn2(2) != 0 {
+                if self.rng.below(2) != 0 {
                     if mm == PM_FOREST_CENTAUR {
                         self.give_monster_object(monster, BOW);
                         self.give_monster_missiles(monster, ARROW, 12);
@@ -1359,11 +1360,11 @@ impl Game {
                 self.give_monster_object(monster, LONG_SWORD);
             }
             S_ZOMBIE => {
-                if self.rng.rn2(4) == 0 {
+                if self.rng.below(4) == 0 {
                     self.give_monster_object(monster, LEATHER_ARMOR);
                 }
-                if self.rng.rn2(4) == 0 {
-                    let object_type = if self.rng.rn2(3) != 0 {
+                if self.rng.below(4) == 0 {
+                    let object_type = if self.rng.below(3) != 0 {
                         KNIFE
                     } else {
                         SHORT_SWORD
@@ -1373,9 +1374,9 @@ impl Game {
             }
             S_LIZARD => {
                 if mm == PM_SALAMANDER {
-                    let object_type = if self.rng.rn2(7) != 0 {
+                    let object_type = if self.rng.below(7) != 0 {
                         SPEAR
-                    } else if self.rng.rn2(3) != 0 {
+                    } else if self.rng.below(3) != 0 {
                         TRIDENT
                     } else {
                         STILETTO
@@ -1393,7 +1394,7 @@ impl Game {
                         self.give_monster_object(monster, WAN_DEATH);
                     }
                     PM_HORNED_DEVIL => {
-                        let object_type = if self.rng.rn2(4) != 0 {
+                        let object_type = if self.rng.below(4) != 0 {
                             TRIDENT
                         } else {
                             BULLWHIP
@@ -1419,7 +1420,7 @@ impl Game {
                 + i32::from(monster_type.is_prince()) * 2
                 + i32::from(monster_type.extra_nasty());
             let strong = monster_type.is_strong();
-            match self.rng.rnd(14 - 2 * bias) {
+            match self.rng.roll(14 - 2 * bias) {
                 1 => {
                     if strong {
                         self.give_monster_object(monster, BATTLE_AXE);
@@ -1453,8 +1454,8 @@ impl Game {
                 _ => {}
             }
         }
-        if i32::from(self.monster(monster).level) > self.rng.rn2(75) {
-            let object_type = self.rnd_offensive_item(monster);
+        if i32::from(self.monster(monster).level) > self.rng.below(75) {
+            let object_type = self.random_offensive_item(monster);
             self.give_monster_object(monster, object_type);
         }
     }
@@ -1465,45 +1466,49 @@ impl Game {
             let (mut w1, mut w2) = (0, 0);
             match mm {
                 PM_WATCHMAN | PM_SOLDIER => {
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         loop {
                             w1 = self
                                 .rng
-                                .rn1(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
+                                .range(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
                                 as i16;
                             if self.object_types.types[w1 as usize].subtype == P_POLEARMS {
                                 break;
                             }
                         }
-                        w2 = if self.rng.rn2(2) != 0 { DAGGER } else { KNIFE };
+                        w2 = if self.rng.below(2) != 0 {
+                            DAGGER
+                        } else {
+                            KNIFE
+                        };
                     } else {
-                        w1 = if self.rng.rn2(2) != 0 {
+                        w1 = if self.rng.below(2) != 0 {
                             SPEAR
                         } else {
                             SHORT_SWORD
                         };
                     }
                 }
-                PM_SERGEANT => w1 = if self.rng.rn2(2) != 0 { FLAIL } else { MACE },
+                PM_SERGEANT => w1 = if self.rng.below(2) != 0 { FLAIL } else { MACE },
                 PM_LIEUTENANT => {
-                    w1 = if self.rng.rn2(2) != 0 {
+                    w1 = if self.rng.below(2) != 0 {
                         BROADSWORD
                     } else {
                         LONG_SWORD
                     }
                 }
                 PM_CAPTAIN | PM_WATCH_CAPTAIN => {
-                    w1 = if self.rng.rn2(2) != 0 {
+                    w1 = if self.rng.below(2) != 0 {
                         LONG_SWORD
                     } else {
                         SILVER_SABER
                     };
                 }
                 _ => {
-                    if self.rng.rn2(4) == 0 {
+                    if self.rng.below(4) == 0 {
                         w1 = DAGGER;
                     }
-                    if self.rng.rn2(7) == 0 {
+                    if self.rng.below(7) == 0 {
                         w2 = SPEAR;
                     }
                 }
@@ -1511,35 +1516,35 @@ impl Game {
             if w1 != 0 {
                 self.give_monster_object(monster, w1);
             }
-            if w2 == 0 && w1 != DAGGER && self.rng.rn2(4) == 0 {
+            if w2 == 0 && w1 != DAGGER && self.rng.below(4) == 0 {
                 w2 = KNIFE;
             }
             if w2 != 0 {
                 self.give_monster_object(monster, w2);
             }
         } else if monster_type.is_elf() {
-            if self.rng.rn2(2) != 0 {
-                let object_type = if self.rng.rn2(2) != 0 {
+            if self.rng.below(2) != 0 {
+                let object_type = if self.rng.below(2) != 0 {
                     ELVEN_MITHRIL_COAT
                 } else {
                     ELVEN_CLOAK
                 };
                 self.give_monster_object(monster, object_type);
             }
-            if self.rng.rn2(2) != 0 {
+            if self.rng.below(2) != 0 {
                 self.give_monster_object(monster, ELVEN_LEATHER_HELM);
-            } else if self.rng.rn2(4) == 0 {
+            } else if self.rng.below(4) == 0 {
                 self.give_monster_object(monster, ELVEN_BOOTS);
             }
-            if self.rng.rn2(2) != 0 {
+            if self.rng.below(2) != 0 {
                 self.give_monster_object(monster, ELVEN_DAGGER);
             }
-            match self.rng.rn2(3) {
+            match self.rng.below(3) {
                 0 => {
-                    if self.rng.rn2(4) == 0 {
+                    if self.rng.below(4) == 0 {
                         self.give_monster_object(monster, ELVEN_SHIELD);
                     }
-                    if self.rng.rn2(3) != 0 {
+                    if self.rng.below(3) != 0 {
                         self.give_monster_object(monster, ELVEN_SHORT_SWORD);
                     }
                     self.give_monster_object(monster, ELVEN_BOW);
@@ -1547,24 +1552,24 @@ impl Game {
                 }
                 1 => {
                     self.give_monster_object(monster, ELVEN_BROADSWORD);
-                    if self.rng.rn2(2) != 0 {
+                    if self.rng.below(2) != 0 {
                         self.give_monster_object(monster, ELVEN_SHIELD);
                     }
                 }
                 _ => {
-                    if self.rng.rn2(2) != 0 {
+                    if self.rng.below(2) != 0 {
                         self.give_monster_object(monster, ELVEN_SPEAR);
                         self.give_monster_object(monster, ELVEN_SHIELD);
                     }
                 }
             }
             if mm == PM_ELVEN_MONARCH {
-                if self.rng.rn2(3) != 0
+                if self.rng.below(3) != 0
                     || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
                 {
                     self.give_monster_object(monster, PICK_AXE);
                 }
-                if self.rng.rn2(50) == 0 {
+                if self.rng.below(50) == 0 {
                     self.give_monster_object(monster, CRYSTAL_BALL);
                 }
             }
@@ -1572,16 +1577,20 @@ impl Game {
             || self.quest_monster_represents_role(monster_type, PM_CLERIC)
         {
             let object = self.make_object(MACE, false, false);
-            let spe = self.rng.rnd(3);
+            let spe = self.rng.roll(3);
             self.objects.get_mut(object).special = spe as i8;
-            if self.rng.rn2(2) == 0 {
+            if self.rng.below(2) == 0 {
                 self.curse(object);
             }
             self.monster_pick_up(monster, object);
         } else if mm == PM_NINJA {
-            let object_type = if self.rng.rn2(4) != 0 { SHURIKEN } else { DART };
+            let object_type = if self.rng.below(4) != 0 {
+                SHURIKEN
+            } else {
+                DART
+            };
             self.give_monster_object(monster, object_type);
-            let object_type = if self.rng.rn2(4) != 0 {
+            let object_type = if self.rng.below(4) != 0 {
                 SHORT_SWORD
             } else {
                 AXE
@@ -1590,68 +1599,72 @@ impl Game {
         } else if monster_type.sound == MS_GUARDIAN {
             match mm {
                 PM_STUDENT | PM_ATTENDANT | PM_ABBOT | PM_ACOLYTE | PM_GUIDE | PM_APPRENTICE => {
-                    if self.rng.rn2(2) != 0 {
-                        let object_type = if self.rng.rn2(3) != 0 { DAGGER } else { KNIFE };
+                    if self.rng.below(2) != 0 {
+                        let object_type = if self.rng.below(3) != 0 {
+                            DAGGER
+                        } else {
+                            KNIFE
+                        };
                         self.give_monster_object(monster, object_type);
                     }
-                    if self.rng.rn2(5) != 0 {
-                        let object_type = if self.rng.rn2(3) != 0 {
+                    if self.rng.below(5) != 0 {
+                        let object_type = if self.rng.below(3) != 0 {
                             LEATHER_JACKET
                         } else {
                             LEATHER_CLOAK
                         };
                         self.give_monster_object(monster, object_type);
                     }
-                    if self.rng.rn2(3) != 0 {
-                        let object_type = if self.rng.rn2(3) != 0 {
+                    if self.rng.below(3) != 0 {
+                        let object_type = if self.rng.below(3) != 0 {
                             LOW_BOOTS
                         } else {
                             HIGH_BOOTS
                         };
                         self.give_monster_object(monster, object_type);
                     }
-                    if self.rng.rn2(3) != 0 {
+                    if self.rng.below(3) != 0 {
                         self.give_monster_object(monster, POT_HEALING);
                     }
                 }
                 PM_CHIEFTAIN | PM_PAGE | PM_ROSHI | PM_WARRIOR => {
-                    let object_type = if self.rng.rn2(3) != 0 {
+                    let object_type = if self.rng.below(3) != 0 {
                         LONG_SWORD
                     } else {
                         SHORT_SWORD
                     };
                     self.give_monster_object(monster, object_type);
-                    let object_type = if self.rng.rn2(3) != 0 {
+                    let object_type = if self.rng.below(3) != 0 {
                         CHAIN_MAIL
                     } else {
                         LEATHER_ARMOR
                     };
                     self.give_monster_object(monster, object_type);
-                    if self.rng.rn2(2) != 0 {
-                        let object_type = if self.rng.rn2(2) != 0 {
+                    if self.rng.below(2) != 0 {
+                        let object_type = if self.rng.below(2) != 0 {
                             LOW_BOOTS
                         } else {
                             HIGH_BOOTS
                         };
                         self.give_monster_object(monster, object_type);
                     }
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         self.give_monster_object(monster, LEATHER_CLOAK);
                     }
-                    if self.rng.rn2(3) == 0 {
+                    if self.rng.below(3) == 0 {
                         self.give_monster_object(monster, BOW);
                         self.give_monster_missiles(monster, ARROW, 12);
                     }
                 }
                 PM_HUNTER => {
-                    let object_type = if self.rng.rn2(3) != 0 {
+                    let object_type = if self.rng.below(3) != 0 {
                         SHORT_SWORD
                     } else {
                         DAGGER
                     };
                     self.give_monster_object(monster, object_type);
-                    if self.rng.rn2(2) != 0 {
-                        let object_type = if self.rng.rn2(2) != 0 {
+                    if self.rng.below(2) != 0 {
+                        let object_type = if self.rng.below(2) != 0 {
                             LEATHER_JACKET
                         } else {
                             LEATHER_ARMOR
@@ -1663,12 +1676,16 @@ impl Game {
                 }
                 PM_THUG => {
                     self.give_monster_object(monster, CLUB);
-                    let object_type = if self.rng.rn2(3) != 0 { DAGGER } else { KNIFE };
+                    let object_type = if self.rng.below(3) != 0 {
+                        DAGGER
+                    } else {
+                        KNIFE
+                    };
                     self.give_monster_object(monster, object_type);
-                    if self.rng.rn2(2) != 0 {
+                    if self.rng.below(2) != 0 {
                         self.give_monster_object(monster, LEATHER_GLOVES);
                     }
-                    let object_type = if self.rng.rn2(2) != 0 {
+                    let object_type = if self.rng.below(2) != 0 {
                         LEATHER_JACKET
                     } else {
                         LEATHER_ARMOR
@@ -1712,22 +1729,22 @@ impl Game {
                         PM_WATCH_CAPTAIN => -2,
                         _ => 0,
                     };
-                    let object = if mac < -1 && self.rng.rn2(5) != 0 {
-                        let object_type = if self.rng.rn2(5) != 0 {
+                    let object = if mac < -1 && self.rng.below(5) != 0 {
+                        let object_type = if self.rng.below(5) != 0 {
                             PLATE_MAIL
                         } else {
                             CRYSTAL_PLATE_MAIL
                         };
                         self.give_monster_object(monster, object_type)
-                    } else if mac < 3 && self.rng.rn2(5) != 0 {
-                        let object_type = if self.rng.rn2(3) != 0 {
+                    } else if mac < 3 && self.rng.below(5) != 0 {
+                        let object_type = if self.rng.below(3) != 0 {
                             SPLINT_MAIL
                         } else {
                             BANDED_MAIL
                         };
                         self.give_monster_object(monster, object_type)
-                    } else if self.rng.rn2(5) != 0 {
-                        let object_type = if self.rng.rn2(3) != 0 {
+                    } else if self.rng.below(5) != 0 {
+                        let object_type = if self.rng.below(3) != 0 {
                             RING_MAIL
                         } else {
                             STUDDED_LEATHER_ARMOR
@@ -1745,9 +1762,9 @@ impl Game {
                         (LOW_BOOTS, HIGH_BOOTS),
                         (LEATHER_GLOVES, LEATHER_CLOAK),
                     ] {
-                        let object = if mac < 10 && self.rng.rn2(3) != 0 {
+                        let object = if mac < 10 && self.rng.below(3) != 0 {
                             self.give_monster_object(monster, first)
-                        } else if mac < 10 && self.rng.rn2(2) != 0 {
+                        } else if mac < 10 && self.rng.below(2) != 0 {
                             self.give_monster_object(monster, second)
                         } else {
                             None
@@ -1758,7 +1775,7 @@ impl Game {
                     }
                     if mm == PM_WATCH_CAPTAIN {
                     } else if mm == PM_WATCHMAN {
-                        if self.rng.rn2(3) != 0 {
+                        if self.rng.below(3) != 0 {
                             self.give_monster_object(monster, TIN_WHISTLE);
                         }
                     } else if mm == PM_GUARD {
@@ -1766,19 +1783,19 @@ impl Game {
                         self.curse(object);
                         self.monster_pick_up(monster, object);
                     } else {
-                        if self.rng.rn2(3) == 0 {
+                        if self.rng.below(3) == 0 {
                             self.give_monster_object(monster, K_RATION);
                         }
-                        if self.rng.rn2(2) == 0 {
+                        if self.rng.below(2) == 0 {
                             self.give_monster_object(monster, C_RATION);
                         }
-                        if mm != PM_SOLDIER && self.rng.rn2(3) == 0 {
+                        if mm != PM_SOLDIER && self.rng.below(3) == 0 {
                             self.give_monster_object(monster, BUGLE);
                         }
                     }
                 } else if mm == PM_SHOPKEEPER {
                     self.give_monster_object(monster, SKELETON_KEY);
-                    let start = self.rng.rn2(4);
+                    let start = self.rng.below(4);
                     let items = [
                         WAN_MAGIC_MISSILE,
                         POT_EXTRA_HEALING,
@@ -1791,19 +1808,19 @@ impl Game {
                 } else if monster_type.sound == MS_PRIEST
                     || self.quest_monster_represents_role(&monster_type, PM_CLERIC)
                 {
-                    let object_type = if self.rng.rn2(7) != 0 {
+                    let object_type = if self.rng.below(7) != 0 {
                         ROBE
-                    } else if self.rng.rn2(3) != 0 {
+                    } else if self.rng.below(3) != 0 {
                         CLOAK_OF_PROTECTION
                     } else {
                         CLOAK_OF_MAGIC_RESISTANCE
                     };
                     self.give_monster_object(monster, object_type);
                     self.give_monster_object(monster, SMALL_SHIELD);
-                    let amount = i64::from(self.rng.rn1(10, 20));
+                    let amount = i64::from(self.rng.range(10, 20));
                     self.give_monster_gold(monster, amount);
                 } else if self.quest_monster_represents_role(&monster_type, PM_MONK) {
-                    let object_type = if self.rng.rn2(11) != 0 {
+                    let object_type = if self.rng.below(11) != 0 {
                         ROBE
                     } else {
                         CLOAK_OF_MAGIC_RESISTANCE
@@ -1812,26 +1829,27 @@ impl Game {
                 }
             }
             S_NYMPH => {
-                if self.rng.rn2(2) == 0 {
+                if self.rng.below(2) == 0 {
                     self.give_monster_object(monster, MIRROR);
                 }
-                if self.rng.rn2(2) == 0 {
+                if self.rng.below(2) == 0 {
                     self.give_monster_object(monster, POT_OBJECT_DETECTION);
                 }
             }
             S_GIANT => {
                 if mm == PM_MINOTAUR {
-                    if self.rng.rn2(8) == 0
+                    if self.rng.below(8) == 0
                         || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
                     {
                         self.give_monster_object(monster, WAN_DIGGING);
                     }
                 } else if monster_type.is_giant() {
-                    let mut count = self.rng.rn2(i32::from(self.monster(monster).level / 2));
+                    let mut count = self.rng.below(i32::from(self.monster(monster).level / 2));
                     while count > 0 {
-                        let object_type = self.rnd_class(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
+                        let object_type =
+                            self.random_type_in_range(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
                         let object = self.make_object(object_type, false, false);
-                        let quan = i64::from(self.rng.rn1(2, 3));
+                        let quan = i64::from(self.rng.range(2, 3));
                         self.objects.get_mut(object).quantity = quan;
                         self.objects.get_mut(object).weight = self.weight(object) as u32;
                         self.monster_pick_up(monster, object);
@@ -1847,48 +1865,48 @@ impl Game {
                 }
             }
             S_LICH => {
-                if mm == PM_MASTER_LICH && self.rng.rn2(13) == 0 {
-                    let object_type = if self.rng.rn2(7) != 0 {
+                if mm == PM_MASTER_LICH && self.rng.below(13) == 0 {
+                    let object_type = if self.rng.below(7) != 0 {
                         ATHAME
                     } else {
                         WAN_NOTHING
                     };
                     self.give_monster_object(monster, object_type);
-                } else if mm == PM_ARCH_LICH && self.rng.rn2(3) == 0 {
+                } else if mm == PM_ARCH_LICH && self.rng.below(3) == 0 {
                     // Upstream bug UB-022: bug-compatible with C, whose
                     // mksobj() arguments draw in the lane's order.
                     let draw_otyp = |game: &mut Game| {
-                        if game.rng.rn2(3) != 0 {
+                        if game.rng.below(3) != 0 {
                             ATHAME
                         } else {
                             QUARTERSTAFF
                         }
                     };
                     let (object_type, artif) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-                        let artif = self.rng.rn2(13) == 0;
+                        let artif = self.rng.below(13) == 0;
                         (draw_otyp(self), artif)
                     } else {
                         let object_type = draw_otyp(self);
-                        (object_type, self.rng.rn2(13) == 0)
+                        (object_type, self.rng.below(13) == 0)
                     };
                     let object = self.make_object(object_type, true, artif);
                     if self.objects.get(object).special < 2 {
-                        let spe = self.rng.rnd(3);
+                        let spe = self.rng.roll(3);
                         self.objects.get_mut(object).special = spe as i8;
                     }
-                    if self.rng.rn2(4) == 0 {
+                    if self.rng.below(4) == 0 {
                         self.objects.get_mut(object).erodeproof = true;
                     }
                     self.monster_pick_up(monster, object);
                 }
             }
             S_MUMMY => {
-                if self.rng.rn2(7) != 0 {
+                if self.rng.below(7) != 0 {
                     self.give_monster_object(monster, MUMMY_WRAPPING);
                 }
             }
             S_QUANTMECH => {
-                if self.rng.rn2(20) == 0 && mm == PM_QUANTUM_MECHANIC {
+                if self.rng.below(20) == 0 && mm == PM_QUANTUM_MECHANIC {
                     let object = self.make_object(LARGE_BOX, false, false);
                     let catcorpse = self.make_object(CORPSE, true, false);
                     self.objects.get_mut(object).special = 1;
@@ -1904,11 +1922,11 @@ impl Game {
             }
             S_LEPRECHAUN => {
                 let difficulty = self.level_difficulty();
-                let amount = i64::from(self.rng.d(difficulty, 30));
+                let amount = i64::from(self.rng.dice(difficulty, 30));
                 self.give_monster_gold(monster, amount);
             }
             S_DEMON => {
-                if mm == PM_ICE_DEVIL && self.rng.rn2(4) == 0 {
+                if mm == PM_ICE_DEVIL && self.rng.below(4) == 0 {
                     self.give_monster_object(monster, SPEAR);
                 } else if mm == PM_ASMODEUS {
                     self.give_monster_object(monster, WAN_COLD);
@@ -1921,8 +1939,8 @@ impl Game {
                 } else {
                     60
                 };
-                if self.rng.rn2(chance) == 0 {
-                    let object_type = if self.rng.rn2(4) != 0 {
+                if self.rng.below(chance) == 0 {
+                    let object_type = if self.rng.below(4) != 0 {
                         TALLOW_CANDLE
                     } else {
                         WAX_CANDLE
@@ -1942,14 +1960,14 @@ impl Game {
             }
             _ => {}
         }
-        if mm == PM_SOLDIER && self.rng.rn2(13) != 0 {
+        if mm == PM_SOLDIER && self.rng.below(13) != 0 {
             return;
         }
-        if i32::from(self.monster(monster).level) > self.rng.rn2(50) {
-            let object_type = self.rnd_defensive_item(monster);
+        if i32::from(self.monster(monster).level) > self.rng.below(50) {
+            let object_type = self.random_defensive_item(monster);
             self.give_monster_object(monster, object_type);
         }
-        if i32::from(self.monster(monster).level) > self.rng.rn2(100) {
+        if i32::from(self.monster(monster).level) > self.rng.below(100) {
             let object_type = self.random_misc_item(monster);
             self.give_monster_object(monster, object_type);
         }
@@ -1959,11 +1977,11 @@ impl Game {
             .object_chain(minvent)
             .into_iter()
             .any(|o| self.objects.get(o).kind == GOLD_PIECE);
-        if monster_type.likes_gold() && !has_gold && self.rng.rn2(5) == 0 {
+        if monster_type.likes_gold() && !has_gold && self.rng.below(5) == 0 {
             let difficulty = self.level_difficulty();
             let amount = i64::from(
                 self.rng
-                    .d(difficulty, if minvent.is_some() { 5 } else { 10 }),
+                    .dice(difficulty, if minvent.is_some() { 5 } else { 10 }),
             );
             self.give_monster_gold(monster, amount);
         }
@@ -1973,7 +1991,7 @@ impl Game {
     /// (`x`, `y`).
     /// C: makemon.c:m_initgrp()
     fn make_group(&mut self, monster: MonsterId, x: i16, y: i16, n: i32, mmflags: u32) {
-        let mut count = self.rng.rnd(n);
+        let mut count = self.rng.roll(n);
         let ulevel = self.hero.experience_level;
         count /= if ulevel < 3 {
             4
@@ -2069,7 +2087,7 @@ impl Game {
         } else if self.level.is_maze
             && !(self.topology.in_mines(self.hero.level) && self.in_town_hero())
             && !self.topology.in_sokoban(self.hero.level)
-            && self.rng.rn2(2) != 0
+            && self.rng.below(2) != 0
         {
             ap_type = APPEARANCE_OBJECT;
             appear = STATUE as u32;
@@ -2080,7 +2098,7 @@ impl Game {
             ap_type = APPEARANCE_OBJECT;
             appear = GOLD_PIECE as u32;
         } else if rt == crate::tables::ids::DELPHI {
-            if self.rng.rn2(2) != 0 {
+            if self.rng.below(2) != 0 {
                 ap_type = APPEARANCE_OBJECT;
                 appear = STATUE as u32;
             } else {
@@ -2095,7 +2113,7 @@ impl Game {
         } else if rt >= crate::tables::ids::SHOPBASE {
             ap_type = 0;
             appear = 0;
-            if self.rng.rn2(10) >= self.topology.depth(self.hero.level) {
+            if self.rng.below(10) >= self.topology.depth(self.hero.level) {
                 s_sym = Some(S_MIMIC_DEF);
             } else {
                 let item = self.get_shop_item((rt - crate::tables::ids::SHOPBASE) as usize);
@@ -2108,7 +2126,7 @@ impl Game {
                 } else if rt == crate::tables::ids::FODDERSHOP && item > i32::from(MAXOCLASSES) {
                     // A health food store's VEGETARIAN_CLASS: not worth
                     // choosing among every vegetarian food.
-                    let appear = if self.rng.rn2(2) != 0 {
+                    let appear = if self.rng.below(2) != 0 {
                         crate::tables::ids::LUMP_OF_ROYAL_JELLY
                     } else {
                         crate::tables::ids::SLIME_MOLD
@@ -2117,13 +2135,14 @@ impl Game {
                 } else {
                     let mut symbol = item as i8;
                     if item == i32::from(RANDOM_CLASS) || item >= i32::from(MAXOCLASSES) {
-                        symbol = MIMIC_SYMS[self.rng.rn2(MIMIC_SYMS.len() as i32 - 2) as usize + 2];
+                        symbol =
+                            MIMIC_SYMS[self.rng.below(MIMIC_SYMS.len() as i32 - 2) as usize + 2];
                     }
                     s_sym = Some(symbol);
                 }
             }
         } else {
-            s_sym = Some(MIMIC_SYMS[self.rng.rn2(MIMIC_SYMS.len() as i32) as usize]);
+            s_sym = Some(MIMIC_SYMS[self.rng.below(MIMIC_SYMS.len() as i32) as usize]);
             ap_type = 0;
             appear = 0;
         }
@@ -2133,7 +2152,7 @@ impl Game {
                 const FURNSYMS: [u32; 8] = [
                     S_upstair, S_upstair, S_dnstair, S_dnstair, S_altar, S_grave, S_throne, S_sink,
                 ];
-                (APPEARANCE_FURNITURE, FURNSYMS[self.rng.rn2(8) as usize])
+                (APPEARANCE_FURNITURE, FURNSYMS[self.rng.below(8) as usize])
             }
             Some(S_MIMIC_DEF) => (APPEARANCE_OBJECT, STRANGE_OBJECT as u32),
             Some(COIN_CLASS) => (APPEARANCE_OBJECT, GOLD_PIECE as u32),
@@ -2161,7 +2180,7 @@ impl Game {
             let mut species = self.random_monster_species();
             let nocorpse = u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0;
             if appear16 == CORPSE && nocorpse {
-                species = self.rng.rn1(
+                species = self.rng.range(
                     i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
                     i32::from(PM_ARCHEOLOGIST),
                 );
@@ -2178,8 +2197,8 @@ impl Game {
             self.new_corpse_species(monster).corpse_species = fruit;
             self.flags.made_fruit = true;
         } else if ap_type == APPEARANCE_FURNITURE && appear == S_altar {
-            let algn = self.rng.rn2(3) - 1;
-            let mask = if self.hero_in_gehennom() && self.rng.rn2(3) != 0 {
+            let algn = self.rng.below(3) - 1;
+            let mask = if self.hero_in_gehennom() && self.rng.below(3) != 0 {
                 0
             } else {
                 match algn {
@@ -2340,8 +2359,8 @@ impl Game {
     /// A random ghost name, or the player's.
     /// C: do_name.c:rndghostname()
     pub fn random_ghost_name(&mut self) -> String {
-        if self.rng.rn2(7) != 0 {
-            GHOSTNAMES[self.rng.rn2(GHOSTNAMES.len() as i32) as usize].to_owned()
+        if self.rng.below(7) != 0 {
+            GHOSTNAMES[self.rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
         } else {
             self.player_name.clone()
         }
@@ -2362,8 +2381,8 @@ impl Game {
         let (mut nx, mut ny);
         let mut tryct = 0;
         loop {
-            nx = self.rng.rn1(crate::level::COLNO as i32 - 3, 2) as i16;
-            ny = self.rng.rn2(crate::level::ROWNO as i32) as i16;
+            nx = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
+            ny = self.rng.below(crate::level::ROWNO as i32) as i16;
             let good = self.good_position(nx, ny, monster, gpflags);
             tryct += 1;
             if good {
@@ -2395,7 +2414,7 @@ impl Game {
             {
                 let uz = self.hero.level;
                 for stair in self.level.stairs.clone() {
-                    if stair.destination.dungeon == uz.dungeon && self.rng.rn2(2) == 0 {
+                    if stair.destination.dungeon == uz.dungeon && self.rng.below(2) == 0 {
                         nx = stair.position.x;
                         ny = stair.position.y;
                         break;
@@ -2558,7 +2577,7 @@ impl Game {
         } else if pm.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == species_index {
             self.quest_status.nemesis_gender != 0
         } else {
-            femaleok && self.rng.rn2(2) != 0
+            femaleok && self.rng.below(2) != 0
         };
         self.monster_mut(monster).female = female;
 
@@ -2633,7 +2652,7 @@ impl Game {
             }
             S_LEPRECHAUN => self.monster_mut(monster).sleeping = true,
             S_JABBERWOCK | S_NYMPH => {
-                if self.rng.rn2(5) != 0 && !self.hero.special_items.amulet {
+                if self.rng.below(5) != 0 && !self.hero.special_items.amulet {
                     self.monster_mut(monster).sleeping = true;
                 }
             }
@@ -2705,7 +2724,7 @@ impl Game {
                 || species_index == PM_LONG_WORM
                 || species_index == PM_GIANT_EEL)
                 && !self.hero.special_items.amulet
-                && self.rng.rn2(5) != 0
+                && self.rng.below(5) != 0
             {
                 self.monster_mut(monster).sleeping = true;
             }
@@ -2726,7 +2745,7 @@ impl Game {
             self.monster_mut(monster).worm_number = wormno;
             if wormno != 0 {
                 let segs = if mmflags & MM_NOTAIL == 0 {
-                    self.rng.rn2(5)
+                    self.rng.below(5)
                 } else {
                     0
                 };
@@ -2739,14 +2758,14 @@ impl Game {
         let make_emin = if species_index == PM_ALIGNED_CLERIC || species_index == PM_HIGH_CLERIC {
             mmflags & (MM_EPRI | MM_EMIN) == 0
         } else {
-            species_index == PM_ANGEL && mmflags & MM_EMIN == 0 && self.rng.rn2(3) == 0
+            species_index == PM_ANGEL && mmflags & MM_EMIN == 0 && self.rng.below(3) == 0
         };
         if make_emin {
-            let min_align = (self.rng.rn2(3) - 1) as i8;
+            let min_align = (self.rng.below(3) - 1) as i8;
             let renegade = if mmflags & MM_ANGRY != 0 {
                 true
             } else {
-                self.rng.rn2(3) == 0
+                self.rng.below(3) == 0
             };
             let ual = self.hero.alignment.kind;
             let m = self.monster_mut(monster);
@@ -2772,10 +2791,10 @@ impl Game {
         self.set_malign(monster);
         if anymon && mmflags & MM_NOGRP == 0 {
             let (mx, my) = (self.monster(monster).x, self.monster(monster).y);
-            if pm.generation_flags & G_SGROUP != 0 && self.rng.rn2(2) != 0 {
+            if pm.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
                 self.make_group(monster, mx, my, 3, mmflags);
             } else if pm.generation_flags & G_LGROUP != 0 {
-                if self.rng.rn2(3) != 0 {
+                if self.rng.below(3) != 0 {
                     self.make_group(monster, mx, my, 10, mmflags);
                 } else {
                     self.make_group(monster, mx, my, 3, mmflags);
@@ -2789,7 +2808,7 @@ impl Game {
             }
             self.give_monster_inventory(monster);
             self.monster_wear(monster, true);
-            if self.rng.rn2(100) == 0
+            if self.rng.below(100) == 0
                 && pm.is_domestic()
                 && self.can_saddle(monster)
                 && self.which_armor(monster, W_SADDLE).is_none()
@@ -2875,7 +2894,7 @@ impl Game {
                     .extensions
                     .as_ref()
                     .is_some_and(|x| x.given_name.is_some());
-                if !named && (at_crime_scene || self.rng.rn2(2) == 0) {
+                if !named && (at_crime_scene || self.rng.below(2) == 0) {
                     // Away from the crime scene, one who bought the goods.
                     let gang = at_crime_scene.then_some(oname.as_bytes());
                     self.christen_orc(monster, gang, " the Fence");

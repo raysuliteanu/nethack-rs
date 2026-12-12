@@ -21,11 +21,11 @@ impl Game {
             || monster_type.herbivorous()
             || monster_type.metallivorous();
         // A slow metabolic rate while asleep.
-        if (!self.unaware() || self.rng.rn2(10) == 0) && eats && !self.slow_digestion() {
+        if (!self.unaware() || self.rng.below(10) == 0) && eats && !self.slow_digestion() {
             self.hero.nutrition -= 1;
         }
         // 5.0: a random trigger instead of (moves % 20).
-        let accessorytime = self.rng.rn2(20);
+        let accessorytime = self.rng.below(20);
         let object_type =
             |g: &Self, o: Option<crate::game::ObjectId>| o.map(|o| g.objects.get(o).kind);
         if accessorytime % 2 != 0 {
@@ -137,7 +137,7 @@ impl Game {
             if fainted {
                 newhs = FAINTED;
             }
-            if self.hero.hunger_state <= WEAK || self.rng.rn2(20 - div10) >= 19 {
+            if self.hero.hunger_state <= WEAK || self.rng.below(20 - div10) >= 19 {
                 if !fainted && self.multi_turn >= 0 {
                     let duration = 10 - div10;
                     self.stop_occupation();
@@ -422,7 +422,7 @@ impl Game {
         self.exercise(A_CON, false);
         let hunger = self.hunger();
         let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
-        if self.hero_breathless() || hunger || (!strangled && self.rng.rn2(20) == 0) {
+        if self.hero_breathless() || hunger || (!strangled && self.rng.below(20) == 0) {
             if strangler {
                 self.you("choke, but recover your composure.");
                 return;
@@ -618,7 +618,7 @@ impl Game {
             self.you("cannibal!  You will regret this!");
         }
         self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
-        let n = self.rng.rn1(4, 2);
+        let n = self.rng.range(4, 2);
         self.change_luck(-n as i8);
         true
     }
@@ -698,7 +698,7 @@ impl Game {
     fn should_give_intrinsic(&mut self, prop: u8, species: i16) -> bool {
         let chance = match prop {
             POISON_RES => {
-                if (species == PM_KILLER_BEE || species == PM_SCORPION) && self.rng.rn2(4) == 0 {
+                if (species == PM_KILLER_BEE || species == PM_SCORPION) && self.rng.below(4) == 0 {
                     1
                 } else {
                     15
@@ -709,7 +709,7 @@ impl Game {
             TELEPAT => 1,
             _ => 15,
         };
-        i32::from(self.monster_types[species as usize].level) > self.rng.rn2(chance)
+        i32::from(self.monster_types[species as usize].level) > self.rng.below(chance)
     }
 
     /// C: eat.c:temp_givit()
@@ -719,7 +719,7 @@ impl Game {
             ACID_RES => 3,
             _ => return false,
         };
-        i32::from(self.monster_types[species as usize].level) > self.rng.rn2(chance)
+        i32::from(self.monster_types[species as usize].level) > self.rng.below(chance)
     }
 
     /// Perhaps gives the hero property `prop` from eating a `mnum`.
@@ -739,7 +739,7 @@ impl Game {
                 };
                 self.you_feel(&format!("{how}."));
             }
-            let n = self.rng.d(3, 6);
+            let n = self.rng.dice(3, 6);
             self.increment_intrinsic_timeout(prop, i64::from(n));
             return;
         }
@@ -782,13 +782,13 @@ impl Game {
     /// A small magical boost.
     /// C: eat.c:eye_of_newt_buzz()
     fn eye_of_newt_buzz(&mut self) {
-        if self.rng.rn2(3) == 0 && 3 * self.hero.energy > 2 * self.hero.max_energy {
+        if self.rng.below(3) == 0 && 3 * self.hero.energy > 2 * self.hero.max_energy {
             return;
         }
         let old = self.hero.energy;
-        self.hero.energy += self.rng.rnd(3);
+        self.hero.energy += self.rng.roll(3);
         if self.hero.energy > self.hero.max_energy {
-            if self.rng.rn2(3) == 0 {
+            if self.rng.below(3) == 0 {
                 self.hero.max_energy += 1;
                 self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
             }
@@ -819,7 +819,7 @@ impl Game {
             PM_STALKER | PM_YELLOW_LIGHT | PM_GIANT_BAT | PM_BAT => {
                 if species == PM_STALKER {
                     if !self.invisible() {
-                        let n = self.rng.rn1(100, 50);
+                        let n = self.rng.range(100, 50);
                         self.set_intrinsic_timeout(INVIS, i64::from(n));
                         if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
                             self.self_invisibility_message();
@@ -876,7 +876,7 @@ impl Game {
                 if p.intrinsic == 0 && p.extrinsic == 0 {
                     self.toggle_displacement(None, 0, true);
                 }
-                let n = self.rng.d(6, 6);
+                let n = self.rng.dice(6, 6);
                 self.increment_intrinsic_timeout(DISPLACED, i64::from(n));
             }
             PM_DISENCHANTER => panic!("attrcurse() is Phase 9.4"),
@@ -886,7 +886,7 @@ impl Game {
                 if species == PM_MIND_FLAYER || species == PM_MASTER_MIND_FLAYER {
                     if i32::from(self.hero.attributes.values[A_INT]) < self.attribute_maximum(A_INT)
                     {
-                        if self.rng.rn2(2) == 0 {
+                        if self.rng.below(2) == 0 {
                             self.print_message("Yum!  That was real brain food!");
                             self.adjust_attribute(A_INT, 1, 0);
                             check_intrinsics = false;
@@ -932,11 +932,11 @@ impl Game {
                 continue;
             }
             count += 1;
-            if self.rng.rn2(count) == 0 {
+            if self.rng.below(count) == 0 {
                 prop = Some(Some(i));
             }
         }
-        if strong && count == 1 && self.rng.rn2(2) == 0 {
+        if strong && count == 1 && self.rng.below(2) == 0 {
             prop = None;
         }
         prop
@@ -962,7 +962,7 @@ impl Game {
         let r = self.tin_variety(tin, false);
         let o = self.objects.get(tin);
         let (cursed, blessed, species) = (o.cursed, o.blessed, o.corpse_species);
-        if o.trapped || (cursed && r != HOMEMADE_TIN && self.rng.rn2(8) == 0) {
+        if o.trapped || (cursed && r != HOMEMADE_TIN && self.rng.below(8) == 0) {
             self.b_trapped("tin", false);
             self.use_up_tin(tin);
             return;
@@ -1006,9 +1006,9 @@ impl Game {
             let nut = if blessed {
                 600
             } else if !cursed {
-                400 + self.rng.rnd(200)
+                400 + self.rng.roll(200)
             } else {
-                200 + self.rng.rnd(400)
+                200 + self.rng.roll(400)
             };
             self.use_up_tin(tin);
             self.less_hungry(nut);
@@ -1016,7 +1016,7 @@ impl Game {
         }
         if species == i32::from(NON_PM) {
             if hallu {
-                let what = if self.rng.rn2(2) != 0 {
+                let what = if self.rng.below(2) != 0 {
                     "air elemental souffle"
                 } else {
                     "dehydrated water"
@@ -1072,7 +1072,7 @@ impl Game {
         }
         let mut gone = false;
         if nut < 0 {
-            let n = self.rng.rn1(15, 10);
+            let n = self.rng.range(15, 10);
             self.make_vomiting(i64::from(n), false);
         } else {
             let mut nut = nut;
@@ -1087,7 +1087,7 @@ impl Game {
         }
         if greasy {
             let already = self.intrinsic_timeout_of(GLIB);
-            let n = self.rng.rn1(11, 5);
+            let n = self.rng.range(11, 5);
             self.make_glib(already + i64::from(n));
             let what = self.fingers_or_gloves(true);
             let very = if already != 0 { "even more" } else { "very" };
@@ -1139,7 +1139,7 @@ impl Game {
         let mut mesg = None;
         let tmp = if self.objects.get(object).blessed {
             let sure = matches!(opener, Some((_, TIN_OPENER, true, _)));
-            let tmp = if sure { 0 } else { self.rng.rn2(2) };
+            let tmp = if sure { 0 } else { self.rng.below(2) };
             if tmp == 0 {
                 mesg = Some("The tin opens like magic!");
             } else {
@@ -1157,7 +1157,7 @@ impl Game {
                     } else {
                         1
                     };
-                    Some(self.rng.rn2(n))
+                    Some(self.rng.below(n))
                 }
                 Some((
                     _,
@@ -1192,7 +1192,7 @@ impl Game {
                     }
                     let dex = i32::from(self.current_attribute(A_DEX))
                         + i32::from(self.condensed_strength());
-                    self.rng.rn1(1 + 500 / dex, 10)
+                    self.rng.range(1 + 500 / dex, 10)
                 }
             }
         };
@@ -1210,7 +1210,7 @@ impl Game {
     /// The hero might hear again, on waking up.
     /// C: eat.c:Hear_again()
     pub fn hear_again(&mut self) {
-        if self.rng.rn2(2) == 0 {
+        if self.rng.below(2) == 0 {
             self.make_deaf(0, false);
             self.display_state.update_status = true;
         }
@@ -1226,23 +1226,23 @@ impl Game {
         };
         let what = self.food_word(object);
         self.print_message(&format!("Blecch!  {how} {what}!"));
-        if self.rng.rn2(4) == 0 {
+        if self.rng.below(4) == 0 {
             self.you_feel(if self.hallucination() {
                 "rather trippy."
             } else {
                 "rather light headed."
             });
-            let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.d(2, 4));
+            let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
             self.make_confused(n, false);
-        } else if self.rng.rn2(4) == 0 && !self.blind() {
+        } else if self.rng.below(4) == 0 && !self.blind() {
             self.print_message("Everything suddenly goes dark.");
-            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.d(2, 10));
+            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.dice(2, 10));
             self.make_blinded(n, false);
             if !self.blind() {
                 self.your("vision quickly clears.");
             }
-        } else if self.rng.rn2(3) == 0 {
-            let duration = self.rng.rnd(10);
+        } else if self.rng.below(3) == 0 {
+            let duration = self.rng.roll(10);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let how = if !self.blind() {
                 "goes dark".to_owned()
@@ -1336,7 +1336,7 @@ impl Game {
         let mut rotted = 0;
         if !nonrotting {
             let age = self.peek_at_iced_corpse_age(object);
-            rotted = (self.moves - age) / (10 + i64::from(self.rng.rn2(20)));
+            rotted = (self.moves - age) / (10 + i64::from(self.rng.below(20)));
             if cursed {
                 rotted += 2;
             } else if blessed {
@@ -1360,7 +1360,7 @@ impl Game {
             if sick_res {
                 self.print_message("It doesn't seem at all sickening, though...");
             } else {
-                let mut time = i64::from(self.rng.rn1(10, 10));
+                let mut time = i64::from(self.rng.range(10, 10));
                 if sick != 0 && time > sick {
                     time = (sick - 1).max(1);
                 }
@@ -1373,9 +1373,9 @@ impl Game {
         } else if acidic && !self.has_property(ACID_RES) {
             told = true;
             self.you("have a very bad case of stomach acid.");
-            let n = self.rng.rnd(15);
+            let n = self.rng.roll(15);
             self.lose_hit_points(n, if glob { "acidic glob" } else { "acidic corpse" });
-        } else if poisonous && self.rng.rn2(5) != 0 {
+        } else if poisonous && self.rng.below(5) != 0 {
             told = true;
             self.print_message("Ecch - that must have been poisonous!");
             if self.has_property(POISON_RES) {
@@ -1393,11 +1393,11 @@ impl Game {
                     },
                 );
             }
-        } else if (rotted > 5 || (rotted > 3 && self.rng.rn2(5) != 0)) && !sick_res {
+        } else if (rotted > 5 || (rotted > 3 && self.rng.below(5) != 0)) && !sick_res {
             told = true;
             let very = if sick != 0 { "very " } else { "" };
             self.you_feel(&format!("{very}sick."));
-            let n = self.rng.rnd(8);
+            let n = self.rng.roll(8);
             self.lose_hit_points(n, if glob { "rotted glob" } else { "cadaver" });
         }
         let weight = if glob {
@@ -1407,7 +1407,8 @@ impl Game {
         };
         self.action_context.meal.required_time = 3 + (weight >> 6) as i32;
         let mut retcode = 0;
-        if !told && !nonrotting && (self.objects.get(object).erosion != 0 || self.rng.rn2(7) == 0) {
+        if !told && !nonrotting && (self.objects.get(object).erosion != 0 || self.rng.below(7) == 0)
+        {
             let mut object = object;
             if self.rotten_food(object) {
                 self.objects.get_mut(object).erosion = 1;
@@ -1459,13 +1460,13 @@ impl Game {
         );
         let yummy = if vegan { !carn && herb } else { carn && !herb };
         let palatable = (if vegetarian { herb } else { carn })
-            && self.rng.rn2(10) != 0
-            && (rotted < 1 || self.rng.rn2(rotted as i32 + 1) == 0);
+            && self.rng.below(10) != 0
+            && (rotted < 1 || self.rng.below(rotted as i32 + 1) == 0);
         let name = self.food_name(object, false);
         let idx = if vegetarian {
             0
         } else {
-            self.rng.rn2(PALATABLE.len() as i32) as usize
+            self.rng.below(PALATABLE.len() as i32) as usize
         };
         let hallu = self.hallucination();
         let (is, taste) = PALATABLE[idx];
@@ -1502,11 +1503,11 @@ impl Game {
     /// this lane's C compiler evaluates them (UB-022).
     fn two_randoms(&mut self, a: i32, b: i32) -> (i32, i32) {
         if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-            let b = self.rng.rnd(b);
-            (self.rng.rnd(a), b)
+            let b = self.rng.roll(b);
+            (self.rng.roll(a), b)
         } else {
-            let a = self.rng.rnd(a);
-            (a, self.rng.rnd(b))
+            let a = self.rng.roll(a);
+            (a, self.rng.roll(b))
         }
     }
 
@@ -1578,7 +1579,7 @@ impl Game {
                 // C stale_egg()
                 if self.moves - age > 2 * 200 {
                     self.print_message("Ugh.  Rotten egg.");
-                    let n = self.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.d(10, 4));
+                    let n = self.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.dice(10, 4));
                     self.make_vomiting(n, true);
                 } else {
                     self.food_feedback(object);
@@ -1606,8 +1607,8 @@ impl Game {
                     self.print_message("Yak - dog food!");
                     self.more_experienced(1, 0);
                     self.check_new_experience_level();
-                    if self.rng.rn2(2) != 0 && !self.cannibal_allowed() {
-                        let n = self.rng.rn1(self.action_context.meal.required_time, 14);
+                    if self.rng.below(2) != 0 && !self.cannibal_allowed() {
+                        let n = self.rng.range(self.action_context.meal.required_time, 14);
                         self.make_vomiting(i64::from(n), false);
                     }
                 }
@@ -1630,7 +1631,7 @@ impl Game {
             }
             APPLE | PEAR => {
                 if hallu {
-                    let x = self.rng.rnd(100);
+                    let x = self.rng.roll(100);
                     let what = if x <= 75 {
                         "Segmentation fault"
                     } else if x <= 99 {
@@ -1687,11 +1688,11 @@ impl Game {
             }
             LUMP_OF_ROYAL_JELLY => {
                 self.gain_strength(Some(object), 1, true);
-                let n = self.rng.rnd(20);
+                let n = self.rng.roll(20);
                 self.hero.hit_points += if cursed { -n } else { n };
                 self.display_state.update_status = true;
                 if self.hero.hit_points > self.hero.max_hit_points {
-                    if self.rng.rn2(17) == 0 {
+                    if self.rng.below(17) == 0 {
                         self.set_max_hit_points(self.hero.max_hit_points + 1);
                     }
                     self.hero.hit_points = self.hero.max_hit_points;
@@ -1731,7 +1732,7 @@ impl Game {
                     );
                     self.you_hear("sinister laughter as you fall asleep...");
                 }
-                let n = self.rng.rn1(11, 20);
+                let n = self.rng.range(11, 20);
                 self.fall_asleep(-n, true);
             }
             _ => {}
@@ -1828,13 +1829,13 @@ impl Game {
         if num == 0 {
             // C STR18(85)
             num = if str < 18 {
-                if self.rng.rn2(4) != 0 {
+                if self.rng.below(4) != 0 {
                     1
                 } else {
-                    self.rng.rnd(6)
+                    self.rng.roll(6)
                 }
             } else if str < 18 + 85 {
-                self.rng.rnd(10)
+                self.rng.roll(10)
             } else {
                 1
             };
@@ -1857,7 +1858,7 @@ impl Game {
         while str < min {
             str += 1;
             num -= 1;
-            dmg += self.rng.rn1(4, 3);
+            dmg += self.rng.range(4, 3);
         }
         if dmg != 0 {
             self.lose_hit_points(dmg, killer);
@@ -1881,7 +1882,7 @@ impl Game {
     /// C: trap.c:b_trapped()
     pub fn b_trapped(&mut self, item: &str, bodypart: bool) {
         let lvl = self.level_difficulty();
-        let dmg = self.rng.rnd(5 + if lvl < 5 { lvl } else { 2 + lvl / 2 });
+        let dmg = self.rng.roll(5 + if lvl < 5 { lvl } else { 2 + lvl / 2 });
         let the = self.the_upper(item);
         self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
         // C: wake_nearby() (Phase 8)
@@ -2113,7 +2114,7 @@ impl Game {
             && (cursed
                 || (!keeps
                     && self.moves - age > if blessed { 50 } else { 30 }
-                    && (orotten || self.rng.rn2(7) == 0)))
+                    && (orotten || self.rng.below(7) == 0)))
         {
             if self.rotten_food(object) {
                 self.objects.get_mut(object).erosion = 1;

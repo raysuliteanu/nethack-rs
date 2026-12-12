@@ -329,7 +329,7 @@ impl Game {
                     || (!self.topology.is_named(self.hero.level, "water")
                         && !self.is_water_wall(x, y)
                         && self.monster_in_air(monster));
-            } else if monster_type.symbol == S_EEL && self.rng.rn2(13) != 0 && !ignorewater {
+            } else if monster_type.symbol == S_EEL && self.rng.below(13) != 0 && !ignorewater {
                 return false;
             } else if self.is_lava(x, y) && !ignorelava {
                 if monster_type.index == i32::from(PM_FLOATING_EYE) {
@@ -436,7 +436,7 @@ impl Game {
                 let mut start = pass_start;
                 let mut n = out.len() - pass_start;
                 while n > 1 {
-                    let k = self.rng.rn2(n as i32) as usize;
+                    let k = self.rng.below(n as i32) as usize;
                     if k != 0 {
                         out.swap(start, start + k);
                     }
@@ -651,8 +651,8 @@ impl Game {
             "the Wizard's rloc() is not ported yet"
         );
         for _ in 0..50 {
-            let x = self.rng.rnd(COLNO as i32 - 1) as i16;
-            let y = self.rng.rn2(ROWNO as i32) as i16;
+            let x = self.rng.roll(COLNO as i32 - 1) as i16;
+            let y = self.rng.below(ROWNO as i32) as i16;
             if self.relocate_position_ok(x, y, monster) {
                 self.relocate_monster_to(monster, x, y);
                 return true;
@@ -667,7 +667,7 @@ impl Game {
         let mut backup = None;
         let n = candy.len();
         for i in 0..n {
-            let j = self.rng.rn2((n - i) as i32) as usize;
+            let j = self.rng.below((n - i) as i32) as usize;
             if j > 0 {
                 candy.swap(i, i + j);
             }
