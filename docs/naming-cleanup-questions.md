@@ -158,7 +158,7 @@ Settled answers are marked in bold.
     about 2600 outside the generated tables). Only `M_AP_*` became
     `APPEARANCE_*`. Which families, if any, should be expanded?
     let's discuss
-   **Open: to discuss.**
+   **Deferred to post-port: the game-vocabulary families (`PM_*`, `ART_*`, object names, `S_*`, `AD_*`, `AT_*`, `M1_*`..`M3_*`, `SPFX_*`) keep their names; the others (`D_*`, `W_*`, `MM_*`, `G_*`, `BL_*`, `LR_*`, `MIGR_*`, ...) are named when they become enums or bitflag types after parity.**
  3. `Monster::species` (C `data`) and `Monster::species_index` (C `mnum`)
     hold the same index, as C's pointer and number do. Keep both until
     the save codec (Phase 10) settles it?
