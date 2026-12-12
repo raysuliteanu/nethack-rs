@@ -110,8 +110,8 @@ pub fn c_objects() -> Vec<ObjectType> {
                 cost: o.oc_cost,
                 small_damage: o.oc_wsdam,
                 large_damage: o.oc_wldam,
-                oc1: o.oc_oc1,
-                oc2: o.oc_oc2,
+                extra1: o.oc_oc1,
+                extra2: o.oc_oc2,
                 nutrition: o.oc_nutrition,
             }
         })

@@ -87,7 +87,7 @@ impl Game {
     /// C: spell.c:cursed_book()
     fn cursed_book(&mut self, book: ObjectId) -> bool {
         let object_type = self.objects.get(book).kind;
-        let level = self.object_types.types[object_type as usize].oc2;
+        let level = self.object_types.types[object_type as usize].spell_level();
         match self.rng.rn2(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
@@ -317,7 +317,9 @@ impl Game {
         } else {
             self.spellbook[i] = Spell {
                 id: booktype,
-                level: self.object_types.types[booktype as usize].oc2.into(),
+                level: self.object_types.types[booktype as usize]
+                    .spell_level()
+                    .into(),
                 retention: KEEN + 1,
             };
             self.objects.get_mut(book).use_count += 1;
@@ -344,7 +346,7 @@ impl Game {
     pub fn study_book(&mut self, book: ObjectId) -> bool {
         let booktype = self.objects.get(book).kind;
         let ocl = self.object_types.types[booktype as usize];
-        let level = i32::from(ocl.oc2);
+        let level = i32::from(ocl.spell_level());
         let confused = self.confusion();
         let continuing = self.action_context.spellbook.delay != 0
             && self.action_context.spellbook.book == Some(book);
@@ -1031,7 +1033,7 @@ impl Game {
         let key = |i: usize| {
             let object_type = self.spellbook[i].id;
             let ocl = &self.object_types.types[object_type as usize];
-            let (level, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtype));
+            let (level, skill) = (i32::from(ocl.spell_level()), i32::from(ocl.subtype));
             let name = self.spell_name(object_type).to_ascii_lowercase();
             match sortmode {
                 SORTBY_LETTER => (i as i32, 0, String::new()),

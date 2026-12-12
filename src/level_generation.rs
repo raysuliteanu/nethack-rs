@@ -1050,7 +1050,7 @@ impl Game {
                 for _ in 0..maxpass {
                     let otmp2 = self.make_random_object(class, false);
                     let level = |game: &Game, o| {
-                        game.object_types.types[game.objects.get(o).kind as usize].oc2
+                        game.object_types.types[game.objects.get(o).kind as usize].spell_level()
                     };
                     if level(self, object) <= level(self, otmp2) {
                         self.free_object(otmp2);

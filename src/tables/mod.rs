@@ -87,12 +87,42 @@ pub struct ObjectType {
     /// Maximum damage to large monsters.
     /// C: oc_wldam
     pub large_damage: i8,
-    /// C `oc_oc1` (also `oc_hitbon` and `a_ac`).
-    pub oc1: i8,
-    /// C `oc_oc2` (also `a_can` and `oc_level`).
-    pub oc2: i8,
+    /// A weapon's to-hit bonus or armor's armor class; read it through
+    /// [`ObjectType::to_hit_bonus`] or [`ObjectType::armor_class`].
+    /// C: oc_oc1
+    pub extra1: i8,
+    /// Armor's magic cancellation or a spellbook's level; read it through
+    /// [`ObjectType::magic_cancellation`] or [`ObjectType::spell_level`].
+    /// C: oc_oc2
+    pub extra2: i8,
     /// C `oc_nutrition`.
     pub nutrition: u16,
+}
+
+impl ObjectType {
+    /// A weapon's to-hit bonus.
+    /// C: objclass.h:oc_hitbon
+    pub fn to_hit_bonus(&self) -> i8 {
+        self.extra1
+    }
+
+    /// Armor's base armor class.
+    /// C: objclass.h:a_ac
+    pub fn armor_class(&self) -> i8 {
+        self.extra1
+    }
+
+    /// Armor's magic cancellation.
+    /// C: objclass.h:a_can
+    pub fn magic_cancellation(&self) -> i8 {
+        self.extra2
+    }
+
+    /// A spellbook's level.
+    /// C: objclass.h:oc_level
+    pub fn spell_level(&self) -> i8 {
+        self.extra2
+    }
 }
 
 /// One attack of a monster type; the original C type is `struct attack`.

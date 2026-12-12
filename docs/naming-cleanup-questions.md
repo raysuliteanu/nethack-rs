@@ -75,7 +75,7 @@ Settled answers are marked in bold.
     bonus or armor class, and spellbook level or magic cancellation. Kept.
     Better names?
     let's discuss options
-   **Open: to discuss.**
+   **Done: the fields are `extra1`, `extra2`, read through `to_hit_bonus()`, `armor_class()`, `magic_cancellation()` and `spell_level()`.**
  3. `Object::spe` became `special` (enchantment, charges, candles, and a
     dozen other uses). `enchantment` reads better in most places but is
     wrong for wands and tins. OK?

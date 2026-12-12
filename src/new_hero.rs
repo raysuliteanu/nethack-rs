@@ -1327,7 +1327,7 @@ impl Game {
             || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(object).class == SPBOOK_CLASS
-                && (i32::from(self.object_types.types[object_type as usize].oc2)
+                && (i32::from(self.object_types.types[object_type as usize].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
                     || self.restricted_spell_discipline(object_type)))
             || object_type == SPE_NOVEL
@@ -1517,7 +1517,9 @@ impl Game {
             }
             let object = self.add_to_inventory(object);
             let o = self.objects.get(object);
-            if o.class == SPBOOK_CLASS && self.object_types.types[o.kind as usize].oc2 == 1 {
+            if o.class == SPBOOK_CLASS
+                && self.object_types.types[o.kind as usize].spell_level() == 1
+            {
                 got_sp1 = true;
             }
             quan -= 1;
@@ -2316,7 +2318,7 @@ impl Game {
                     }
                 }
             };
-            if self.object_types.types[booktype as usize].oc2 <= known_up_to_level {
+            if self.object_types.types[booktype as usize].spell_level() <= known_up_to_level {
                 self.discover_object(booktype, true, false, false);
             }
         }
@@ -2336,7 +2338,9 @@ impl Game {
             Some(i) => {
                 self.spellbook[i] = Spell {
                     id: object_type,
-                    level: self.object_types.types[object_type as usize].oc2.into(),
+                    level: self.object_types.types[object_type as usize]
+                        .spell_level()
+                        .into(),
                     retention: KEEN,
                 };
             }

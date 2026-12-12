@@ -37,7 +37,7 @@ impl Game {
     fn writing_cost(&self, object_type: i16) -> i32 {
         let ocl = &self.object_types.types[object_type as usize];
         if ocl.class == SPBOOK_CLASS {
-            return 10 * i32::from(ocl.oc2);
+            return 10 * i32::from(ocl.spell_level());
         }
         match object_type {
             SCR_MAIL => 2,

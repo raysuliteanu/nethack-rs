@@ -528,7 +528,7 @@ impl Game {
     /// C `ARM_BONUS()`.
     fn arm_bonus_of(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
-        let a_ac = i32::from(self.object_types.types[o.kind as usize].oc1);
+        let a_ac = i32::from(self.object_types.types[o.kind as usize].armor_class());
         a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
     }
 }
