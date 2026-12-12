@@ -113,7 +113,7 @@ fn sort_rooms_renumbers_like_c() {
     level.add_room(Room::ordinary(10, 13, 2, 4));
     level.add_room(Room::ordinary(20, 23, 2, 4));
     for (index, room) in level.rooms.iter_mut().enumerate() {
-        room.roomnoidx = index;
+        room.room_index = index;
     }
     game.level = level.clone();
     oracle.load_game(&game);

@@ -125,12 +125,12 @@ impl Game {
         };
         let mut otmp = at(
             self,
-            self.level.obj_at[x as usize * crate::level::ROWNO + y as usize],
+            self.level.objects_at[x as usize * crate::level::ROWNO + y as usize],
         );
         if otmp.is_none() {
             otmp = self
                 .objects
-                .nobj_chain(self.level.buriedobjlist)
+                .nobj_chain(self.level.buried_objects)
                 .into_iter()
                 .find(|&o| {
                     let ob = self.objects.get(o);
@@ -236,7 +236,7 @@ impl Game {
                 S_ndoor => {
                     const D_BROKEN: u8 = 0x01;
                     const D_TRAPPED: u8 = 0x10;
-                    if cell.doormask & !D_TRAPPED == D_BROKEN {
+                    if cell.door_flags & !D_TRAPPED == D_BROKEN {
                         "broken door".to_owned()
                     } else {
                         "doorway".to_owned()

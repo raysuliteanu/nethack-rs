@@ -85,7 +85,7 @@ impl Game {
     /// C: pickup.c:container_at()
     fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
         self.objects
-            .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
+            .nexthere_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             .into_iter()
             .filter(|&o| Self::is_container(self.objects.get(o).kind))
             .collect()
@@ -188,7 +188,7 @@ impl Game {
         );
         self.dropx(gold);
         // C: g_at()
-        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let head = self.level.objects_at[crate::level::cell_index(x, y)];
         let here = self.objects.nexthere_chain(head);
         if here
             .iter()

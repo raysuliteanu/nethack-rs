@@ -74,10 +74,10 @@ impl Game {
             self.current_room = None;
             self.filling_containers.clear();
             self.inventory_carrying_monster = None;
-            self.level.is_maze_lev = false;
+            self.level.is_maze = false;
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
-            self.level.rndmongen = true;
-            self.level.deathdrops = true;
+            self.level.random_monster_generation = true;
+            self.level.death_drops = true;
             self.reset_xystart_size();
             self.level_script = Some(LevelScriptState {
                 premapped: false,
@@ -116,7 +116,7 @@ impl Game {
             self.ensure_way_out();
         }
         self.map_cleanup();
-        if !self.level.corrmaze {
+        if !self.level.corridor_maze {
             self.level
                 .wallification(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
         }
@@ -143,7 +143,7 @@ impl Game {
                     continue;
                 }
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
-                cell.doormask = 0;
+                cell.door_flags = 0;
                 cell.horizontal = false;
                 cell.room_no = 0;
                 cell.edge = false;
@@ -164,7 +164,7 @@ impl Game {
     ) {
         for x in x1..=x2 {
             for y in y1..=y2 {
-                let typ = if self.level.corrmaze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
+                let typ = if self.level.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
                     Terrain::Stone
                 } else {
                     filling
@@ -359,7 +359,7 @@ impl Game {
                 }
                 while let Some(otmp) = self
                     .objects
-                    .nexthere_chain(self.level.obj_at[cell_index(x, y)])
+                    .nexthere_chain(self.level.objects_at[cell_index(x, y)])
                     .into_iter()
                     .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
@@ -393,12 +393,12 @@ impl Game {
             for y in 0..ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::Stone
-                    && cell.doormask & (W_NONDIGGABLE | W_NONPASSWALL) != 0
+                    && cell.door_flags & (W_NONDIGGABLE | W_NONPASSWALL) != 0
                 {
                     continue;
                 }
                 if cell.terrain == Terrain::SecretDoor {
-                    cell.doormask = 0;
+                    cell.door_flags = 0;
                 }
             }
         }
@@ -416,7 +416,7 @@ impl Game {
                 let marked = self.des_coder().splev_map[cell_index(x, y)];
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain <= Terrain::DrawbridgeWall && !marked {
-                    cell.doormask |= W_NONDIGGABLE | W_NONPASSWALL;
+                    cell.door_flags |= W_NONDIGGABLE | W_NONPASSWALL;
                 }
             }
         }
@@ -537,7 +537,7 @@ impl Game {
             }
         }
         // Objects on the floor and buried.
-        for list in [self.level.objlist, self.level.buriedobjlist] {
+        for list in [self.level.floor_objects, self.level.buried_objects] {
             for o in self.objects.nobj_chain(list) {
                 let o = self.objects.get_mut(o);
                 if !in_area(o.x, o.y) {
@@ -562,7 +562,7 @@ impl Game {
             }
         }
         // Monsters.
-        for id in self.monsters.nmon_chain(self.level.monlist) {
+        for id in self.monsters.nmon_chain(self.level.monsters) {
             let m = self.monsters.get_mut(id);
             if m.is_guard && m.x == 0 {
                 continue;
@@ -647,10 +647,10 @@ impl Game {
             .chain(self.level.subrooms.iter_mut())
         {
             if fy {
-                flip_pair(&mut room.ly, &mut room.hy, &flip_y);
+                flip_pair(&mut room.low_y, &mut room.high_y, &flip_y);
             }
             if fx {
-                flip_pair(&mut room.lx, &mut room.hx, &flip_x);
+                flip_pair(&mut room.low_x, &mut room.high_x, &flip_x);
             }
         }
         // Doors.
@@ -675,11 +675,11 @@ impl Game {
             } else {
                 (DB_WEST, DB_EAST)
             };
-            let dir = cell.doormask & DB_DIR;
+            let dir = cell.door_flags & DB_DIR;
             if dir == a {
-                cell.doormask = (cell.doormask & !a) | b;
+                cell.door_flags = (cell.door_flags & !a) | b;
             } else if dir == b {
-                cell.doormask = (cell.doormask & !b) | a;
+                cell.door_flags = (cell.door_flags & !b) | a;
             }
         };
         let swap = |level: &mut crate::level::Level,
@@ -690,8 +690,8 @@ impl Game {
             flip_dbridge(&mut level.cells[i], vertical);
             flip_dbridge(&mut level.cells[j], vertical);
             level.cells.swap(i, j);
-            level.obj_at.swap(i, j);
-            level.mon_at.swap(i, j);
+            level.objects_at.swap(i, j);
+            level.monster_at.swap(i, j);
         };
         if fy {
             for x in minx..=maxx {
@@ -723,10 +723,10 @@ impl Game {
         // Exclusion zones.
         for ez in &mut self.level.exclusion_zones {
             if fy {
-                flip_pair(&mut ez.ly, &mut ez.hy, &flip_y);
+                flip_pair(&mut ez.low_y, &mut ez.high_y, &flip_y);
             }
             if fx {
-                flip_pair(&mut ez.lx, &mut ez.hx, &flip_x);
+                flip_pair(&mut ez.low_x, &mut ez.high_x, &flip_x);
             }
         }
         self.level
@@ -738,13 +738,13 @@ impl Game {
     /// C: mkmaze.c:is_exclusion_zone()
     fn is_exclusion_zone(&self, rtype: i16, x: i16, y: i16) -> bool {
         self.level.exclusion_zones.iter().any(|ez| {
-            ((rtype == LR_DOWNTELE && (ez.zonetype == LR_DOWNTELE || ez.zonetype == LR_TELE))
-                || (rtype == LR_UPTELE && (ez.zonetype == LR_UPTELE || ez.zonetype == LR_TELE))
-                || rtype == ez.zonetype)
-                && x >= ez.lx
-                && x <= ez.hx
-                && y >= ez.ly
-                && y <= ez.hy
+            ((rtype == LR_DOWNTELE && (ez.zone_type == LR_DOWNTELE || ez.zone_type == LR_TELE))
+                || (rtype == LR_UPTELE && (ez.zone_type == LR_UPTELE || ez.zone_type == LR_TELE))
+                || rtype == ez.zone_type)
+                && x >= ez.low_x
+                && x <= ez.high_x
+                && y >= ez.low_y
+                && y <= ez.high_y
         })
     }
 
@@ -753,7 +753,7 @@ impl Game {
         let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         self.level.occupied(Coord { x, y })
             || (x >= del[0] && x <= del[2] && y >= del[1] && y <= del[3])
-            || !((t == Terrain::Corridor && self.level.is_maze_lev)
+            || !((t == Terrain::Corridor && self.level.is_maze)
                 || t == Terrain::Room
                 || t == Terrain::Air)
     }
@@ -821,7 +821,7 @@ impl Game {
                 if ttyp != crate::tables::ids::MAGIC_PORTAL
                     && ttyp != crate::tables::ids::VIBRATING_SQUARE
                 {
-                    if let Some(m) = self.level.mon_at[cell_index(x, y)] {
+                    if let Some(m) = self.level.monster_at[cell_index(x, y)] {
                         self.monsters.get_mut(m).trapped = false;
                     }
                     self.level.traps.remove(t);
@@ -1070,7 +1070,7 @@ impl Game {
             game.level
                 .cell(Coord { x, y })
                 .expect("on the map")
-                .doormask
+                .door_flags
         };
         let (mut in_x1, mut in_y1) = (0, 0);
         // The x range of the part to wallify.
@@ -1101,7 +1101,7 @@ impl Game {
             y += 1;
         }
         let in_y2 = if lasty > in_y1 { lasty } else { y } - 1;
-        self.level.bughack = Some([in_x1, in_y1, in_x2, in_y2]);
+        self.level.kept_walls_area = Some([in_x1, in_y1, in_x2, in_y2]);
         // Two pools mark where fix-ups are needed after wallification.
         let mut del1: Option<Coord> = None;
         let mut del2: Option<Coord> = None;
@@ -1122,7 +1122,7 @@ impl Game {
                     // Digging is allowed in front of the eyes.
                     let clear = |game: &mut Game, x: i16, y: i16| {
                         if let Ok(c) = game.level.cell_mut(Coord { x, y }) {
-                            c.doormask &= !W_NONDIGGABLE;
+                            c.door_flags &= !W_NONDIGGABLE;
                         }
                     };
                     if crate::teleport::isok(x - 1, y)
@@ -1198,7 +1198,7 @@ impl Game {
             }
         }
         // Reset, so that no other level's wallification skips anything.
-        self.level.bughack = None;
+        self.level.kept_walls_area = None;
     }
 
     /// Places the level regions the script asked for and does what some

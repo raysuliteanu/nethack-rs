@@ -69,7 +69,7 @@ impl Game {
         };
         for seg in segs.iter_mut() {
             if seg.x != 0 {
-                self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
                 seg.x = 0;
             }
         }
@@ -86,7 +86,7 @@ impl Game {
         if let Some(segs) = self.level.worms.segments[wnum].take() {
             for seg in segs {
                 if seg.x != 0 {
-                    self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                    self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
                 }
             }
         }
@@ -178,7 +178,7 @@ impl Game {
         for i in 0..rest.len() {
             match self.rnd_nextto_goodpos(ox, oy, worm) {
                 Some(pos) => {
-                    self.level.mon_at[pos.x as usize * ROWNO + pos.y as usize] = Some(worm);
+                    self.level.monster_at[pos.x as usize * ROWNO + pos.y as usize] = Some(worm);
                     ox = pos.x;
                     oy = pos.y;
                     placed.push(pos);
@@ -191,7 +191,7 @@ impl Game {
         }
         for seg in tossed {
             if seg.x != 0 && (seg.x as usize) < COLNO {
-                self.level.mon_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
             }
         }
         let mut segs: Vec<Coord> = placed.into_iter().rev().collect();

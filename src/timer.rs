@@ -467,7 +467,7 @@ impl Game {
                     self.slip_or_trip();
                     self.nomul(-2);
                     self.loop_state.multi_reason = Some("fumbling".to_owned());
-                    self.loop_state.nomovemsg = Some(String::new());
+                    self.loop_state.can_move_message = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
                     if self.inv_weight() > -WT_NOISY_INV {
                         if !self.deaf() {
@@ -508,7 +508,7 @@ impl Game {
     /// to wake: the rest is Phase 8.
     /// C: mon.c:wake_nearby()
     pub fn wake_nearby(&mut self) {
-        assert!(self.level.monlist.is_none(), "waking monsters is Phase 8");
+        assert!(self.level.monsters.is_none(), "waking monsters is Phase 8");
     }
 
     /// The hero's noise wakes the monsters near (`x`, `y`), which is
@@ -668,7 +668,8 @@ impl Game {
     /// C: eat.c:Popeye()
     fn popeye_hopes(&self) -> bool {
         use crate::game_loop::OccupationAction;
-        if !matches!(&self.loop_state.occupation, Some(o) if o.func == OccupationAction::OpenTin) {
+        if !matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
+        {
             return false;
         }
         let tin = self.action_context.tin.tin.expect("a tin");
@@ -773,8 +774,8 @@ impl Game {
         use crate::game_loop::OccupationAction;
         use crate::tables::ids::*;
         let eating =
-            matches!(&self.loop_state.occupation, Some(o) if o.func == OccupationAction::Eat);
-        let Some(food) = self.action_context.victual.piece.filter(|_| eating) else {
+            matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Eat);
+        let Some(food) = self.action_context.meal.piece.filter(|_| eating) else {
             return false;
         };
         let o = self.objects.get(food);
@@ -1022,7 +1023,10 @@ impl Game {
         } else {
             self.obj_extract_self(obj);
             // C: maybe_unhide_at(); no monsters yet.
-            assert!(self.level.monlist.is_none(), "maybe_unhide_at() is Phase 8");
+            assert!(
+                self.level.monsters.is_none(),
+                "maybe_unhide_at() is Phase 8"
+            );
             self.obfree(obj, None);
         }
     }

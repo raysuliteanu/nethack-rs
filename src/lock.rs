@@ -54,10 +54,10 @@ impl Game {
                 let (ux, uy) = (self.hero.position.x, self.hero.position.y);
                 self.update_lastseentyp(ux, uy);
             }
-            let oldlastseentyp = self.level.memory[idx].lastseentyp;
+            let oldlastseentyp = self.level.memory[idx].last_seen_terrain;
             self.newsym(x, y);
             if self.level.memory[idx].glyph != oldglyph
-                || self.level.memory[idx].lastseentyp != oldlastseentyp
+                || self.level.memory[idx].last_seen_terrain != oldlastseentyp
             {
                 // Learned something.
                 res = ECMD_TIME;
@@ -67,8 +67,8 @@ impl Game {
         if door.terrain != Terrain::Door {
             panic!("opening where there is no door is Phase 9.1");
         }
-        if door.doormask & D_CLOSED == 0 {
-            let (mesg, locked) = match door.doormask {
+        if door.door_flags & D_CLOSED == 0 {
+            let (mesg, locked) = match door.door_flags {
                 D_BROKEN => (" is broken", false),
                 D_NODOOR => ("way has no door", false),
                 D_ISOPEN => (" is already open", false),
@@ -96,10 +96,10 @@ impl Game {
             self.set_msg_xy(x, y);
             self.pline_the("door opens.");
             assert!(
-                door.doormask & D_TRAPPED == 0,
+                door.door_flags & D_TRAPPED == 0,
                 "trapped doors are Phase 9.1"
             );
-            self.level.cell_mut(cc).expect("on the map").doormask = D_ISOPEN;
+            self.level.cell_mut(cc).expect("on the map").door_flags = D_ISOPEN;
             // The hero knows the door is open.
             self.feel_newsym(x, y);
             // Vision: a new view through there.

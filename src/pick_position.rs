@@ -925,7 +925,7 @@ impl Game {
     /// C: getpos.c:getpos()
     pub fn getpos(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
-        if !self.loop_state.in_doagain
+        if !self.loop_state.repeating_command
             && let Some(queued) = self.cmdq_pop()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {

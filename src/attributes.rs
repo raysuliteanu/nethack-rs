@@ -877,7 +877,7 @@ impl Game {
     /// C: attrib.c:exerchk()
     pub fn exerchk(&mut self) {
         self.exerper();
-        if self.moves >= self.action_context.next_attrib_check && self.multi_turn == 0 {
+        if self.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
             for i in 0..A_MAX {
                 let mut ax = i32::from(self.hero.attribute_exercise.a[i]);
                 // Nothing to do without exercise or abuse.
@@ -916,7 +916,7 @@ impl Game {
                 // negative values.
                 self.hero.attribute_exercise.a[i] = ((ax.abs() / 2) * mod_val) as i8;
             }
-            self.action_context.next_attrib_check += i64::from(self.rng.rn1(200, 800));
+            self.action_context.next_attribute_check += i64::from(self.rng.rn1(200, 800));
         }
     }
 }

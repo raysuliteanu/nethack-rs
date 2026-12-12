@@ -320,7 +320,7 @@ impl Game {
     /// The `r` command.
     /// C: read.c:doread()
     pub fn doread(&mut self) -> i32 {
-        self.loop_state.known = false;
+        self.loop_state.effect_known = false;
         if self.check_capacity(None) {
             return ECMD_OK;
         }
@@ -399,7 +399,7 @@ impl Game {
         }
         if !self.seffects(scroll) {
             if !self.object_types.classes[otyp as usize].name_known {
-                if self.loop_state.known {
+                if self.loop_state.effect_known {
                     self.learnscroll(scroll);
                 } else {
                     self.trycall(scroll);
@@ -1071,7 +1071,7 @@ impl Game {
             }
             SCR_SCARE_MONSTER | SPE_CAUSE_FEAR => {
                 // C: seffect_scare_monster()
-                assert!(self.level.monlist.is_none(), "scaring monsters is Phase 8");
+                assert!(self.level.monsters.is_none(), "scaring monsters is Phase 8");
                 let sound = if confused || cursed {
                     "sad wailing"
                 } else {
@@ -1087,7 +1087,7 @@ impl Game {
                 } else {
                     self.pline("This scroll seems to be blank.");
                 }
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
                 false
             }
             SCR_REMOVE_CURSE | SPE_REMOVE_CURSE => {
@@ -1105,14 +1105,14 @@ impl Game {
                     };
                 let ptr = confused.then_some(PM_ACID_BLOB);
                 if self.create_critters(cnt, ptr) {
-                    self.loop_state.known = true;
+                    self.loop_state.effect_known = true;
                 }
                 false
             }
             SCR_ENCHANT_WEAPON => self.seffect_enchant_weapon(obj),
             SCR_TAMING | SPE_CHARM_MONSTER => {
                 // C: seffect_taming()
-                assert!(self.level.monlist.is_none(), "taming monsters is Phase 8");
+                assert!(self.level.monsters.is_none(), "taming monsters is Phase 8");
                 self.pline("Nothing interesting happens.");
                 false
             }
@@ -1129,7 +1129,7 @@ impl Game {
             SCR_MAGIC_MAPPING | SPE_MAGIC_MAPPING => panic!("magic mapping is Phase 9.4"),
             SCR_AMNESIA => {
                 // C: seffect_amnesia()
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
@@ -1150,7 +1150,7 @@ impl Game {
             }
             SCR_PUNISHMENT => {
                 // C: seffect_punishment()
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
                 assert!(confused || blessed, "a ball and chain is Phase 9.1");
                 self.you_feel("guilty.");
                 false
@@ -1161,7 +1161,7 @@ impl Game {
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
                 }
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
                 self.do_stinking_cloud(obj, known);
                 false
             }
@@ -1342,7 +1342,7 @@ impl Game {
             if delta != 0 {
                 self.adj_abon(obj, delta);
             }
-            self.loop_state.known = known;
+            self.loop_state.effect_known = known;
         }
         if i32::from(self.objects.get(obj).special) > limit
             && (special_armor || self.rng.rn2(7) == 0)
@@ -1385,7 +1385,7 @@ impl Game {
                 let n = self.itimeout_of(STUNNED) + i64::from(self.rng.rn1(10, 10));
                 self.make_stunned(n, true);
             } else if self.disintegrate_arm(armor) {
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
             }
             return false;
         }
@@ -1396,7 +1396,7 @@ impl Game {
                 let name = an(&self.actualoname(sobj));
                 self.pline(&format!("This is {name}!"));
             }
-            self.loop_state.known = true;
+            self.loop_state.effect_known = true;
             let chosen = self.getobj("destroy", any_worn_armor_ok, false, true);
             let mut armor = armor;
             if let Some(Chosen::Object(o)) = chosen
@@ -1416,7 +1416,7 @@ impl Game {
             if !cursed.is_empty() {
                 let obj = cursed[self.rng.rn2(cursed.len() as i32) as usize];
                 if self.disintegrate_arm(Some(obj)) {
-                    self.loop_state.known = true;
+                    self.loop_state.effect_known = true;
                     return false;
                 }
             }
@@ -1427,7 +1427,7 @@ impl Game {
             self.exercise(A_CON, false);
             return true;
         }
-        self.loop_state.known = true;
+        self.loop_state.effect_known = true;
         false
     }
 
@@ -1724,13 +1724,13 @@ impl Game {
         let (sblessed, scursed) = (o.blessed, o.cursed);
         if !self.confusion() {
             if !self.blind() {
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
             }
             self.litroom(!scursed, Some(sobj));
             if !scursed {
                 // C: lightdamage(), which hurts only gremlins but is
                 // never 0, so the scroll is known.
-                self.loop_state.known = true;
+                self.loop_state.effect_known = true;
             }
             return;
         }
@@ -1909,7 +1909,7 @@ impl Game {
             let ceiling = self.ceiling(ux, uy);
             self.pline_the(&format!("{ceiling} rumbles {place} you!"));
         }
-        self.loop_state.known = true;
+        self.loop_state.effect_known = true;
         // C: sokoban_guilt()
         if self.topology.in_sokoban(uz) {
             self.hero.conduct.sokocheat += 1;

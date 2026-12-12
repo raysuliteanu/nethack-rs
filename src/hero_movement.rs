@@ -91,18 +91,18 @@ impl Game {
         self.move_update(newlev);
         // C: shk.c:u_left_shop(), which needs the shopkeeper.
         assert!(
-            room_chars(&self.hero.previous_shops).is_empty() || self.level.monlist.is_none(),
+            room_chars(&self.hero.previous_shops).is_empty() || self.level.monsters.is_none(),
             "u_left_shop() is Phase 8.6"
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         if self.level.has_town
-            && !self.action_context.achieveo.minetn_reached
+            && !self.action_context.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
             && self.level.in_town(crate::level::Coord { x: ux, y: uy })
         {
             const ACH_TOWN: i8 = 16;
             self.record_achievement(ACH_TOWN);
-            self.action_context.achieveo.minetn_reached = true;
+            self.action_context.achievements.minetown_reached = true;
         }
         let entered = self.hero.entered_rooms;
         if room_chars(&entered).is_empty() && room_chars(&self.hero.entered_shops).is_empty() {
@@ -151,11 +151,11 @@ impl Game {
                 RoomKind::Cocknest => self.you("enter a disgusting nest!"),
                 RoomKind::Anthole => self.you("enter an anthole!"),
                 RoomKind::Barracks => {
-                    assert!(self.level.monlist.is_none(), "monstinroom() is Phase 8");
+                    assert!(self.level.monsters.is_none(), "monstinroom() is Phase 8");
                     self.you("enter an abandoned barracks.");
                 }
                 RoomKind::Delphi => assert!(
-                    self.level.monlist.is_none(),
+                    self.level.monsters.is_none(),
                     "the Oracle's welcome is Phase 8"
                 ),
                 RoomKind::Temple => {
@@ -179,7 +179,7 @@ impl Game {
                 }
             }
             assert!(
-                self.level.monlist.is_none(),
+                self.level.monsters.is_none(),
                 "waking a special room's monsters is Phase 8"
             );
         }
@@ -189,7 +189,7 @@ impl Game {
     /// C: shk.c:u_entered_shop()
     /// C: shk.c:deserted_shop()
     fn u_entered_shop(&mut self) {
-        assert!(self.level.monlist.is_none(), "shopkeepers are Phase 8.6");
+        assert!(self.level.monsters.is_none(), "shopkeepers are Phase 8.6");
         let enter = self.hero.entered_shops[0];
         if !room_chars(&self.loop_state.empty_shops).contains(&enter) {
             // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
@@ -221,7 +221,7 @@ impl Game {
         if already {
             return;
         }
-        assert!(self.level.monlist.is_none(), "priests are Phase 8.6");
+        assert!(self.level.monsters.is_none(), "priests are Phase 8.6");
         match self.rng.rn2(4) {
             0 => self.you("have an eerie feeling..."),
             1 => self.you_feel("like you are being watched."),
@@ -249,8 +249,8 @@ impl Game {
         let Some(room) = self.level.room_by_c_index(roomno) else {
             return false;
         };
-        (room.ly..=room.hy).any(|y| {
-            (room.lx..=room.hx).any(|x| {
+        (room.low_y..=room.high_y).any(|y| {
+            (room.low_x..=room.high_x).any(|x| {
                 self.terrain_at(x, y) == furniture
                     && (!room.irregular
                         || self
@@ -370,11 +370,11 @@ impl Game {
         self.display_state.update_status = true;
         self.multi_turn = 0;
         if let Some(msg) = msg_override {
-            self.loop_state.nomovemsg = Some(msg.to_owned());
-        } else if self.loop_state.nomovemsg.is_none() {
-            self.loop_state.nomovemsg = Some("You can move again.".to_owned());
+            self.loop_state.can_move_message = Some(msg.to_owned());
+        } else if self.loop_state.can_move_message.is_none() {
+            self.loop_state.can_move_message = Some("You can move again.".to_owned());
         }
-        if let Some(msg) = self.loop_state.nomovemsg.clone()
+        if let Some(msg) = self.loop_state.can_move_message.clone()
             && !msg.is_empty()
         {
             self.pline(&msg);
@@ -383,10 +383,10 @@ impl Game {
                 "a polymorphed hero's life-saving message is Phase 9.3"
             );
         }
-        self.loop_state.nomovemsg = None;
+        self.loop_state.can_move_message = None;
         self.hero.fell_asleep_at = 0;
         self.loop_state.multi_reason = None;
-        match self.loop_state.afternmv.take() {
+        match self.loop_state.after_move.take() {
             None => {}
             Some(AfterMove::HearAgain) => self.hear_again(),
             Some(AfterMove::Unfaint) => self.unfaint(),
@@ -398,8 +398,8 @@ impl Game {
     /// Stops running, and with `and_travel` traveling.
     /// C: hack.c:end_running()
     pub fn end_running(&mut self, and_travel: bool) {
-        if self.action_context.run != 0 {
-            self.action_context.run = 0;
+        if self.action_context.run_mode != 0 {
+            self.action_context.run_mode = 0;
             if self.flags.time {
                 self.display_state.update_status_time = true;
             }
@@ -410,10 +410,10 @@ impl Game {
         }
         if and_travel {
             self.action_context.travel = false;
-            self.action_context.travel1 = false;
-            self.action_context.mv = false;
+            self.action_context.travel_first_step = false;
+            self.action_context.multi_turn_move = false;
         }
-        self.loop_state.travelmap = None;
+        self.loop_state.travel_map = None;
         if self.multi_turn > 0 {
             self.multi_turn = 0;
         }
@@ -423,7 +423,8 @@ impl Game {
     /// C: hack.c:runmode_delay_output()
     pub fn runmode_delay_output(&mut self) {
         use crate::game_loop::{RUN_CRAWL, RUN_LEAP, RUN_TPORT};
-        if (self.action_context.run != 0 || self.multi_turn != 0) && self.flags.runmode != RUN_TPORT
+        if (self.action_context.run_mode != 0 || self.multi_turn != 0)
+            && self.flags.runmode != RUN_TPORT
         {
             // Leap mode updates every 7th step; walk and crawl every step.
             if self.flags.runmode != RUN_LEAP || self.moves % 7 == 0 {
@@ -519,7 +520,7 @@ impl Game {
         if self.topology.is_named(self.hero.level, "rogue") {
             return false;
         }
-        cell.doormask & !(D_NODOOR | D_BROKEN) == 0
+        cell.door_flags & !(D_NODOOR | D_BROKEN) == 0
     }
 
     /// Whether a shopkeeper blocks the hero leaving diagonally through
@@ -531,7 +532,7 @@ impl Game {
             return false;
         }
         assert!(
-            self.level.monlist.is_none(),
+            self.level.monsters.is_none(),
             "shopkeepers blocking doors are Phase 8.6"
         );
         false
@@ -543,7 +544,7 @@ impl Game {
     fn block_entry(&mut self, x: i16, y: i16) -> bool {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let here = self.level.cell(crate::level::Coord { x: ux, y: uy });
-        if !here.is_ok_and(|c| c.terrain == Terrain::Door && c.doormask == D_BROKEN) {
+        if !here.is_ok_and(|c| c.terrain == Terrain::Door && c.door_flags == D_BROKEN) {
             return false;
         }
         self.block_door(x, y)
@@ -566,7 +567,7 @@ impl Game {
         let flags = self
             .level
             .cell(crate::level::Coord { x, y })
-            .map_or(0, |c| c.doormask);
+            .map_or(0, |c| c.door_flags);
         !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
     }
 
@@ -643,8 +644,8 @@ impl Game {
                     "chewing rock (still_chewing()) is Phase 9.3"
                 );
             } else if self.flags.autodig
-                && self.action_context.run == 0
-                && !self.action_context.nopick
+                && self.action_context.run_mode == 0
+                && !self.action_context.no_pickup
                 && self.worn.uwep.is_some_and(|w| {
                     let otyp = self.objects.get(w).kind;
                     otyp == crate::tables::ids::PICK_AXE
@@ -715,14 +716,14 @@ impl Game {
                             );
                         }
                         if self.flags.autoopen
-                            && self.action_context.run == 0
+                            && self.action_context.run_mode == 0
                             && !self.confusion()
                             && !self.stunned()
                             && !self.fumbling()
                         {
                             self.doopen_indir(x, y);
                             self.action_context.door_opened = !self.closed_door(x, y);
-                            self.action_context.move_ =
+                            self.action_context.hero_moved =
                                 ux != self.hero.position.x || uy != self.hero.position.y;
                         } else if x == ux || y == uy {
                             if self.blind()
@@ -735,7 +736,7 @@ impl Game {
                                 self.exercise(crate::tables::ids::A_DEX, false);
                                 // Use this move; running stops by hand.
                                 self.action_context.door_opened = true;
-                                self.action_context.move_ = true;
+                                self.action_context.hero_moved = true;
                                 self.nomul(0);
                             } else {
                                 self.pline("That door is closed.");
@@ -801,7 +802,7 @@ impl Game {
             );
         }
         // A travel path that crosses no known trap and no water or lava.
-        if self.action_context.run == 8 && mode != DO_MOVE && !self.u_at(x, y) {
+        if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.u_at(x, y) {
             let at = crate::level::Coord { x, y };
             if let Some(t) = self.t_at(at) {
                 let trap = &self.level.traps[t];
@@ -845,7 +846,7 @@ impl Game {
         let sokoban = self.topology.in_sokoban(self.hero.level);
         if self.sobj_at(crate::tables::ids::BOULDER, x, y) && (sokoban || !self.u_passes_walls()) {
             if mode != TEST_TRAV
-                && self.action_context.run >= 2
+                && self.action_context.run_mode >= 2
                 && !(self.blind() || self.hallucination())
                 && !self.could_move_onto_boulder(x, y)
             {
@@ -945,7 +946,7 @@ impl Game {
             );
         }
         self.move_attempt = 0;
-        self.loop_state.kickedloc = crate::level::Coord { x: 0, y: 0 };
+        self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
     }
 
     /// C: hack.c:maybe_smudge_engr()
@@ -1001,7 +1002,7 @@ impl Game {
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
         if !crate::teleport::isok(x, y) {
-            if self.action_context.forcefight {
+            if self.action_context.force_fight {
                 return self.domove_fight_empty(x, y);
             }
             if self.flags.mention_walls {
@@ -1020,7 +1021,7 @@ impl Game {
                 self.you(&format!("have already gone as far {dir} as possible."));
             }
             self.nomul(0);
-            self.action_context.move_ = false;
+            self.action_context.hero_moved = false;
             return true;
         }
         false
@@ -1069,7 +1070,7 @@ impl Game {
             if !self.findtravelpath(TRAVP_TRAVEL) {
                 self.findtravelpath(TRAVP_GUESS);
             }
-            self.action_context.travel1 = false;
+            self.action_context.travel_first_step = false;
         }
         if self.carrying_too_much() {
             return;
@@ -1112,7 +1113,7 @@ impl Game {
             .cell(crate::level::Coord { x, y })
             .expect("on the map")
             .terrain;
-        if self.action_context.forcefight {
+        if self.action_context.force_fight {
             // C: domove_fight_ironbars() and domove_fight_web()
             assert!(
                 !(tmpr == Terrain::IronBars && self.worn.uwep.is_some()),
@@ -1144,13 +1145,13 @@ impl Game {
         let (dx, dy) = (x - ux, y - uy);
         if !self.test_move(ux, uy, dx, dy, DO_MOVE) {
             if !self.action_context.door_opened {
-                self.action_context.move_ = false;
+                self.action_context.hero_moved = false;
                 self.nomul(0);
             }
             return;
         }
         if self.swim_move_danger(x, y) {
-            self.action_context.move_ = false;
+            self.action_context.hero_moved = false;
             self.nomul(0);
             return;
         }
@@ -1172,8 +1173,8 @@ impl Game {
         self.u_on_newpos(nx, ny);
 
         self.reset_occupations();
-        if self.action_context.run != 0
-            && self.action_context.run < 8
+        if self.action_context.run_mode != 0
+            && self.action_context.run_mode < 8
             && (tmpr == Terrain::Door || tmpr.is_obstructed() || tmpr.is_furniture())
         {
             self.nomul(0);
@@ -1225,7 +1226,7 @@ impl Game {
     /// cloud or a known trap needs confirming; true stops the move.
     /// C: hack.c:avoid_trap_andor_region()
     fn avoid_trap_andor_region(&mut self, x: i16, y: i16) -> bool {
-        let reckless = !self.action_context.nopick || self.action_context.run != 0;
+        let reckless = !self.action_context.no_pickup || self.action_context.run_mode != 0;
         if !self.blind()
             && !self.stunned()
             && !self.confusion()
@@ -1247,7 +1248,7 @@ impl Game {
                 );
                 if !self.paranoid_query(&prompt) {
                     self.nomul(0);
-                    self.action_context.move_ = false;
+                    self.action_context.hero_moved = false;
                     return true;
                 }
             }
@@ -1282,8 +1283,8 @@ impl Game {
     /// Whether running stops before a trap, or water or lava when blind.
     /// C: hack.c:avoid_running_into_trap_or_liquid()
     fn avoid_running_into_trap_or_liquid(&mut self, x: i16, y: i16) -> bool {
-        let would_stop = self.action_context.run >= 2;
-        if self.action_context.run == 0 {
+        let would_stop = self.action_context.run_mode >= 2;
+        if self.action_context.run_mode == 0 {
             return false;
         }
         if self.avoid_moving_on_trap(x, y, would_stop)
@@ -1291,7 +1292,7 @@ impl Game {
         {
             self.nomul(0);
             if would_stop {
-                self.action_context.move_ = false;
+                self.action_context.hero_moved = false;
             }
             return would_stop;
         }
@@ -1363,7 +1364,7 @@ impl Game {
                 || (self.is_lava(x, y) && !self.known_lwalking() && !self.is_lava(ux, uy))
                 || liquid_wall)
         {
-            if self.action_context.nopick {
+            if self.action_context.no_pickup {
                 // Moving with the m prefix.
                 self.action_context.tips |= 1 << TIP_SWIM;
                 return false;
@@ -1460,7 +1461,7 @@ impl Game {
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.disrobing[0] = 0;
         // C: apply.c:reset_trapset()
-        self.loop_state.trapinfo.tobj = None;
+        self.loop_state.trap_setting.tobj = None;
         // C: lock.c:reset_pick() clears what picking locks (Phase 9.1)
         // sets.
     }
@@ -1468,7 +1469,7 @@ impl Game {
     /// Stepping near buried zombie corpses hurries them.
     /// C: hack.c:disturb_buried_zombies()
     pub fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
-        let mut otmp = self.level.buriedobjlist;
+        let mut otmp = self.level.buried_objects;
         while let Some(o) = otmp {
             let obj = self.objects.get(o);
             if obj.kind == crate::tables::ids::CORPSE
@@ -1523,7 +1524,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         // C: invocation_pos()
         assert!(
-            self.level.invocation_pos != Some(crate::level::Coord { x, y }),
+            self.level.invocation_position != Some(crate::level::Coord { x, y }),
             "the invocation is Phase 9"
         );
     }
@@ -1630,10 +1631,10 @@ impl Game {
             !(self.hero.current_species == crate::tables::ids::PM_GRID_BUG && dx != 0 && dy != 0),
             "a grid bug hero is Phase 9.3"
         );
-        if self.blind() || self.action_context.run == 0 {
+        if self.blind() || self.action_context.run_mode == 0 {
             return;
         }
-        let run = self.action_context.run;
+        let run = self.action_context.run_mode;
         let (mut x0, mut y0, mut m0, mut i0) = (0i16, 0i16, 1, 9);
         let (mut corrct, mut noturn) = (0, 0);
         let mut stop = false;
@@ -1799,7 +1800,7 @@ impl Game {
         let sy = self.hero.position.y + self.hero.dy as i16;
         let ret = self.moverock_core(sx, sy);
         // C: moverock_done(): normal xname() for the boulders again.
-        let head = self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize];
+        let head = self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize];
         for o in self.objects.nexthere_chain(head) {
             if self.objects.get(o).kind == crate::tables::ids::BOULDER {
                 // C `next_boulder`, which shares `corpsenm`.
@@ -1811,7 +1812,7 @@ impl Game {
 
     /// The first boulder at (`sx`, `sy`).
     fn boulder_at(&self, sx: i16, sy: i16) -> Option<crate::game::ObjectId> {
-        let head = self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize];
+        let head = self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize];
         self.objects
             .nexthere_chain(head)
             .into_iter()
@@ -1833,13 +1834,14 @@ impl Game {
             self.objects.get_mut(otmp).corpse_species = i32::from(!firstboulder);
             firstboulder = false;
             // Make sure the boulder shows as the top object.
-            if Some(otmp) != self.level.obj_at[sx as usize * crate::level::ROWNO + sy as usize] {
+            if Some(otmp) != self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize]
+            {
                 self.movobj(otmp, sx, sy);
             }
             let rx = self.hero.position.x + 2 * self.hero.dx as i16;
             let ry = self.hero.position.y + 2 * self.hero.dy as i16;
             self.nomul(0);
-            if self.action_context.nopick {
+            if self.action_context.no_pickup {
                 let oldglyph = self.glyph_at(sx, sy);
                 self.feel_location(sx, sy);
                 assert!(
@@ -1856,7 +1858,7 @@ impl Game {
                 if self.glyph_at(sx, sy) != oldglyph {
                     // Learning something takes the move.
                     self.action_context.door_opened = true;
-                    self.action_context.move_ = true;
+                    self.action_context.hero_moved = true;
                 }
                 return -1;
             }
@@ -1932,7 +1934,7 @@ impl Game {
                 );
                 // Relink at the top of the floor list so that the pile
                 // order is kept when the level is restored.
-                if Some(otmp) != self.level.objlist {
+                if Some(otmp) != self.level.floor_objects {
                     self.remove_object(otmp);
                     let (ox, oy) = (self.objects.get(otmp).x, self.objects.get(otmp).y);
                     self.place_object(otmp, ox, oy);
@@ -1958,12 +1960,12 @@ impl Game {
         costly: bool,
     ) {
         let o_id = self.objects.get(otmp).id;
-        if o_id != self.loop_state.bldrpush_oid {
-            self.loop_state.bldrpushtime = self.moves + 1;
-            self.loop_state.bldrpush_oid = o_id;
+        if o_id != self.loop_state.pushed_boulder_id {
+            self.loop_state.boulder_push_time = self.moves + 1;
+            self.loop_state.pushed_boulder_id = o_id;
         }
-        let givemesg = self.moves > self.loop_state.bldrpushtime + 2
-            || self.moves < self.loop_state.bldrpushtime;
+        let givemesg = self.moves > self.loop_state.boulder_push_time + 2
+            || self.moves < self.loop_state.boulder_push_time;
         let what = if givemesg {
             let x = self.xname(otmp);
             self.the(&x)
@@ -1981,7 +1983,7 @@ impl Game {
         if !easypush {
             self.exercise(crate::tables::ids::A_STR, true);
         }
-        self.loop_state.bldrpushtime = self.moves;
+        self.loop_state.boulder_push_time = self.moves;
         // Move the boulder after the message.
         if crate::display::glyph_is_invisible(
             self.level.memory[crate::level::cell_index(rx, ry)].glyph,
@@ -2052,7 +2054,7 @@ impl Game {
     /// on it.
     /// C: hack.c:revive_nasty()
     fn revive_nasty(&mut self, x: i16, y: i16) -> bool {
-        let head = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
         for o in self.objects.nexthere_chain(head) {
             let obj = self.objects.get(o);
             if obj.kind == crate::tables::ids::CORPSE {
@@ -2168,14 +2170,14 @@ impl Game {
     /// C: hack.c:findtravelpath()
     fn findtravelpath(&mut self, mode: i32) -> bool {
         use crate::level::{COLNO, ROWNO};
-        if self.loop_state.travelmap.is_none() {
-            self.loop_state.travelmap = Some(vec![false; COLNO * ROWNO]);
+        if self.loop_state.travel_map.is_none() {
+            self.loop_state.travel_map = Some(vec![false; COLNO * ROWNO]);
         }
         let (hux, huy) = (self.hero.position.x, self.hero.position.y);
         let (utx, uty) = (self.hero.travel_x, self.hero.travel_y);
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
-            && self.action_context.travel1
+            && self.action_context.travel_first_step
             && crate::util::dist2(hux, huy, utx, uty) <= 2
             && self.crawl_destination(utx, uty)
         {
@@ -2190,7 +2192,7 @@ impl Game {
                 return true;
             }
             if mode == TRAVP_TRAVEL {
-                self.action_context.run = 8;
+                self.action_context.run_mode = 8;
             }
         }
         if utx == hux && uty == huy {
@@ -2259,7 +2261,7 @@ impl Game {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
                                     let visited = self
                                         .loop_state
-                                        .travelmap
+                                        .travel_map
                                         .as_ref()
                                         .is_some_and(|m| m[idx(x, y)]);
                                     self.hero.dx = i32::from(x - ux);
@@ -2271,7 +2273,7 @@ impl Game {
                                         self.nomul(0);
                                         // Reset run so domove's run checks
                                         // work.
-                                        self.action_context.run = 8;
+                                        self.action_context.run_mode = 8;
                                         if visited {
                                             self.you("stop, unsure which way to go.");
                                         } else {
@@ -2280,7 +2282,7 @@ impl Game {
                                         }
                                     }
                                     let (px, py) = (self.hero.position.x, self.hero.position.y);
-                                    if let Some(map) = self.loop_state.travelmap.as_mut() {
+                                    if let Some(map) = self.loop_state.travel_map.as_mut() {
                                         map[idx(px, py)] = true;
                                     }
                                     return true;
@@ -2333,7 +2335,7 @@ impl Game {
                     self.hero.dy = i32::from((self.hero.travel_y - hy).signum());
                     let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                     if self.test_move(hx, hy, dx, dy, TEST_MOVE) {
-                        if let Some(map) = self.loop_state.travelmap.as_mut() {
+                        if let Some(map) = self.loop_state.travel_map.as_mut() {
                             map[idx(hx, hy)] = true;
                         }
                         return true;
@@ -2408,7 +2410,7 @@ impl Game {
         };
         let invisible = crate::display::glyph_is_invisible(glyph);
         let remembered = !off_edge && invisible && self.m_at(x, y).is_none();
-        if !self.action_context.forcefight && !(remembered && !self.action_context.nopick) {
+        if !self.action_context.force_fight && !(remembered && !self.action_context.no_pickup) {
             return false;
         }
         assert!(!self.upolyd(), "exploding hero forms are Phase 9.3");
@@ -2421,7 +2423,7 @@ impl Game {
         } else {
             solid = !self.accessible(x, y) || self.terrain_at(x, y).is_furniture();
             let at = |g: &Self, otyp: i16| {
-                let head = g.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+                let head = g.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
                 g.objects
                     .nexthere_chain(head)
                     .into_iter()
@@ -2433,7 +2435,7 @@ impl Game {
                 boulder = at(self, STATUE);
             }
             assert!(
-                !(self.action_context.forcefight
+                !(self.action_context.force_fight
                     && self.worn.uwep.is_some_and(|w| {
                         let otyp = self.objects.get(w).kind;
                         otyp == crate::tables::ids::PICK_AXE

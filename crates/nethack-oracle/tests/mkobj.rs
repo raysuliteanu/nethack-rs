@@ -59,7 +59,7 @@ fn assert_same_creation(
     assert_eq!(c_artiexist(), game.artifacts.exist, "{context}: artiexist");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(ident, game.action_context.ident, "{context}: ident");
+    assert_eq!(ident, game.action_context.next_id, "{context}: ident");
 }
 
 /// Makes every object type in turn, on both sides of one game per seed.
@@ -232,7 +232,7 @@ fn splitobj_matches_c() {
                 assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
                 assert_eq!(
                     c_floor(),
-                    game.objects.nobj_trees(game.level.objlist),
+                    game.objects.nobj_trees(game.level.floor_objects),
                     "{context}: fobj"
                 );
                 let (c_timers, c_timer_id) = c_timers();
@@ -240,12 +240,12 @@ fn splitobj_matches_c() {
                 assert_eq!(c_timer_id, game.next_timer_id, "{context}");
                 // SAFETY: as above.
                 let ctx = unsafe { &(*(&raw const g::svc)).context };
-                assert_eq!(ctx.ident, game.action_context.ident, "{context}: ident");
+                assert_eq!(ctx.ident, game.action_context.next_id, "{context}: ident");
                 assert_eq!(
                     (ctx.objsplit.parent_oid, ctx.objsplit.child_oid),
                     (
-                        game.action_context.objsplit.parent_oid,
-                        game.action_context.objsplit.child_oid
+                        game.action_context.object_split.parent_id,
+                        game.action_context.object_split.child_id
                     ),
                     "{context}: objsplit"
                 );
@@ -286,7 +286,7 @@ fn mkcorpstat_matches_c_for_every_monster() {
     }
     assert_eq!(
         c_floor(),
-        game.objects.nobj_trees(game.level.objlist),
+        game.objects.nobj_trees(game.level.floor_objects),
         "fobj"
     );
 }

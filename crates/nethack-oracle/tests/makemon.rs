@@ -35,7 +35,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game
     let mut level = Level::default();
     level.make_rooms(&mut rng).expect("rooms");
     level.makecorridors(&mut rng);
-    level.rndmongen = true;
+    level.random_monster_generation = true;
     // Corridor boulders are not real objects in the Rust level yet
     // (Phase 4); leave them out of both.
     level.objects.clear();
@@ -60,7 +60,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
     let c_mons = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) };
     let rust_mons: Vec<_> = game
         .monsters
-        .nmon_chain(game.level.monlist)
+        .nmon_chain(game.level.monsters)
         .into_iter()
         .map(|id| game.monsters.get(id).clone())
         .collect();
@@ -98,7 +98,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
             // SAFETY: as above.
             let c_at = unsafe { (*(&raw const g::svl)).level.monsters[x][y] };
             let c_id = (!c_at.is_null()).then(|| unsafe { (*c_at).m_id });
-            let rust_id = game.level.mon_at[x * nethack_rs::level::ROWNO + y].map(|m| m.0);
+            let rust_id = game.level.monster_at[x * nethack_rs::level::ROWNO + y].map(|m| m.0);
             assert_eq!(c_id, rust_id, "{context}: monster at ({x}, {y})");
         }
     }
@@ -127,9 +127,9 @@ fn assert_same_state(game: &mut Game, context: &str) {
     // SAFETY: as above.
     unsafe {
         let svc = &(*(&raw const g::svc)).context;
-        assert_eq!(svc.ident, game.action_context.ident, "{context}: ident");
+        assert_eq!(svc.ident, game.action_context.next_id, "{context}: ident");
         assert_eq!(
-            svc.no_of_wizards, game.action_context.no_of_wizards,
+            svc.no_of_wizards, game.action_context.wizard_count,
             "{context}: wizards"
         );
         let svm = &*(&raw const g::svm);
@@ -176,7 +176,7 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
         }
         saddled += game
             .monsters
-            .nmon_chain(game.level.monlist)
+            .nmon_chain(game.level.monsters)
             .into_iter()
             .filter(|&m| game.monsters.get(m).worn_mask & nethack_rs::tables::ids::W_SADDLE != 0)
             .count();

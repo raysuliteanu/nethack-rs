@@ -56,11 +56,11 @@ impl Game {
     /// C: dog.c:makedog()
     pub fn makedog(&mut self) -> Option<MonsterId> {
         if self.preferred_pet == b'n' {
-            self.action_context.startingpet_typ = i32::from(NON_PM);
+            self.action_context.starting_pet_species = i32::from(NON_PM);
             return None;
         }
         let pettype = self.pet_type();
-        self.action_context.startingpet_typ = i32::from(pettype);
+        self.action_context.starting_pet_species = i32::from(pettype);
         let mut petname = match pettype {
             PM_LITTLE_DOG => self.dog_name.clone(),
             PM_KITTEN => self.cat_name.clone(),
@@ -85,8 +85,8 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let mtmp = self.makemon(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
 
-        if self.action_context.startingpet_mid == 0 {
-            self.action_context.startingpet_mid = self.monsters.get(mtmp).id;
+        if self.action_context.starting_pet_id == 0 {
+            self.action_context.starting_pet_id = self.monsters.get(mtmp).id;
             if !self.hero.roleplay.pauper && pettype == PM_PONY {
                 self.put_saddle_on_mon(None, mtmp);
             }
@@ -184,8 +184,8 @@ impl Game {
         {
             self.monster_vitals[mndx as usize].photographed = true;
             self.action_context.lifelist.total_photographed += 1;
-            let is_starting_pet = m.id == self.action_context.startingpet_mid
-                && i32::from(mndx) == self.action_context.startingpet_typ;
+            let is_starting_pet = m.id == self.action_context.starting_pet_id
+                && i32::from(mndx) == self.action_context.starting_pet_species;
             assert!(
                 self.role.mnum != PM_TOURIST
                     || is_starting_pet

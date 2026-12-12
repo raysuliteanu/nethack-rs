@@ -893,10 +893,10 @@ impl Game {
     /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
     /// C: mkobj.c:next_ident()
     pub fn next_ident(&mut self) -> u32 {
-        let id = self.action_context.ident;
-        self.action_context.ident = id.wrapping_add(self.rng.rnd(2) as u32);
-        if self.action_context.ident == 0 {
-            self.action_context.ident = self.rng.rnd(2) as u32 + 1;
+        let id = self.action_context.next_id;
+        self.action_context.next_id = id.wrapping_add(self.rng.rnd(2) as u32);
+        if self.action_context.next_id == 0 {
+            self.action_context.next_id = self.rng.rnd(2) as u32 + 1;
         }
         id
     }
@@ -945,11 +945,11 @@ impl Game {
         self.rng.trace_mark("begin newgame");
         self.wizard_mode = wizard;
         self.data_dir = data_dir.to_path_buf();
-        self.action_context.ident = 2; // id 1 is the hero's (C gy.youmonst)
-        self.action_context.warnlevel = 1;
-        self.action_context.next_attrib_check = 600;
+        self.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
+        self.action_context.warning_level = 1;
+        self.action_context.next_attribute_check = 600;
         self.action_context.tribute.enabled = true;
-        self.action_context.tribute.tributesz = TRIBUTE_INFO_C_SIZE;
+        self.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
         for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
             vitals.flags = (monster.geno & G_NOCORPSE) as u8;

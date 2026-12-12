@@ -15,7 +15,7 @@ impl Game {
         self.loop_state.somebody_can_move = false;
         // C: iter_mons_safe(movemon_singlemon)
         assert!(
-            self.level.monlist.is_none(),
+            self.level.monsters.is_none(),
             "monster movement (movemon_singlemon()) is Phase 8"
         );
         if !self.lights.is_empty() {
@@ -27,8 +27,8 @@ impl Game {
             self.clear_bypasses();
         }
         // C: clear_splitobjs()
-        self.action_context.objsplit.parent_oid = 0;
-        self.action_context.objsplit.child_oid = 0;
+        self.action_context.object_split.parent_id = 0;
+        self.action_context.object_split.child_id = 0;
         self.dmonsfree();
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
@@ -41,7 +41,7 @@ impl Game {
     /// Updates each monster's timed troubles for the new turn.
     /// C: mon.c:mcalcdistress()
     pub fn mcalcdistress(&mut self) {
-        assert!(self.level.monlist.is_none(), "m_calcdistress() is Phase 8");
+        assert!(self.level.monsters.is_none(), "m_calcdistress() is Phase 8");
     }
 
     /// Monster `mon`'s movement for a turn: its speed, adjusted for being
@@ -61,7 +61,10 @@ impl Game {
         } else if m.speed == crate::worn::MFAST {
             mmove = (4 * mmove + 2) / 3;
         }
-        if self.hero.steed == Some(mon) && self.hero.gallop_turns != 0 && self.action_context.mv {
+        if self.hero.steed == Some(mon)
+            && self.hero.gallop_turns != 0
+            && self.action_context.multi_turn_move
+        {
             // 1.5 times, with more variance.
             mmove = (if self.rng.rn2(2) != 0 { 4 } else { 5 }) * mmove / 3;
         }
@@ -128,10 +131,10 @@ impl Game {
     /// C: worn.c:clear_bypasses()
     pub fn clear_bypasses(&mut self) {
         let lists = [
-            self.level.objlist,
+            self.level.floor_objects,
             self.inventory,
             self.migrating_objects,
-            self.level.buriedobjlist,
+            self.level.buried_objects,
         ];
         for head in lists {
             self.bypass_objlist(head, false);

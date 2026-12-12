@@ -490,7 +490,7 @@ fn cvt_to_relcoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
     match coder_croom(game) {
         Some(room) => {
             let room = game.level.room(room);
-            (x - room.lx, y - room.ly)
+            (x - room.low_x, y - room.low_y)
         }
         None => (x - game.map_origin_x, y - game.map_origin_y),
     }
@@ -515,8 +515,8 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
             if let Some(room_index) = croom {
                 let room = game.level.room(room_index);
                 let room_no = game.level.room_no(room_index);
-                for y in room.ly..=room.hy {
-                    for x in room.lx..=room.hx {
+                for y in room.low_y..=room.high_y {
+                    for x in room.low_x..=room.high_x {
                         let cell = game
                             .level
                             .cell(crate::level::Coord { x, y })
@@ -909,7 +909,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             let abs = |game: &Game, x: i16, y: i16| match coder_croom(game) {
                 Some(room) => {
                     let room = game.level.room(room);
-                    (x + room.lx, y + room.ly)
+                    (x + room.low_x, y + room.low_y)
                 }
                 None => (x + game.map_origin_x, y + game.map_origin_y),
             };

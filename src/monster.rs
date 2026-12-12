@@ -484,12 +484,12 @@ impl crate::game::Game {
         let (x, y) = (monster.x, monster.y);
         self.monsters.get_mut(id).trapped = false;
         let index = x as usize * crate::level::ROWNO + y as usize;
-        let onmap = crate::teleport::isok(x, y) && self.level.mon_at[index] == Some(id);
+        let onmap = crate::teleport::isok(x, y) && self.level.monster_at[index] == Some(id);
         if onmap {
             if self.monsters.get(id).worm_number != 0 {
                 self.remove_worm(id);
             } else {
-                self.level.mon_at[index] = None;
+                self.level.monster_at[index] = None;
             }
             let monster = self.monsters.get_mut(id);
             monster.undetected = false;
@@ -545,12 +545,12 @@ impl crate::game::Game {
     fn relmon_to_migrating(&mut self, id: crate::game::MonsterId) {
         self.mon_leaving_level(id);
         let next = self.monsters.get(id).next;
-        if self.level.monlist == Some(id) {
-            self.level.monlist = next;
+        if self.level.monsters == Some(id) {
+            self.level.monsters = next;
         } else {
             let prev = self
                 .monsters
-                .nmon_chain(self.level.monlist)
+                .nmon_chain(self.level.monsters)
                 .into_iter()
                 .find(|&m| self.monsters.get(m).next == Some(id))
                 .expect("relmon: mon not in list");
@@ -612,13 +612,13 @@ impl crate::game::Game {
     /// C: mon.c:dmonsfree()
     pub fn dmonsfree(&mut self) {
         let mut previous: Option<MonsterId> = None;
-        let mut next = self.level.monlist;
+        let mut next = self.level.monsters;
         while let Some(id) = next {
             let mon = self.monsters.get(id);
             next = mon.next;
             if mon.is_dead() && !mon.is_guard {
                 match previous {
-                    None => self.level.monlist = next,
+                    None => self.level.monsters = next,
                     Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
                 self.monsters.remove(id);
@@ -650,11 +650,11 @@ mod tests {
             });
             next = Some(MonsterId(m_id));
         }
-        game.level.monlist = next;
+        game.level.monsters = next;
         game.instance_flags.purge_monsters = 2;
         game.dmonsfree();
         assert_eq!(
-            game.monsters.nmon_chain(game.level.monlist),
+            game.monsters.nmon_chain(game.level.monsters),
             [MonsterId(4), MonsterId(3)]
         );
         assert_eq!(game.monsters.len(), 2);

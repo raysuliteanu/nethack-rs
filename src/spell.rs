@@ -207,7 +207,7 @@ impl Game {
             self.useup(book);
             return true;
         }
-        let which = if self.action_context.spbook.book == Some(book) {
+        let which = if self.action_context.spellbook.book == Some(book) {
             "next"
         } else {
             "first"
@@ -222,11 +222,11 @@ impl Game {
     /// C: spell.c:book_cursed()
     pub fn book_cursed(&mut self, book: ObjectId) {
         let reading =
-            matches!(&self.loop_state.occupation, Some(o) if o.func == OccupationAction::Learn);
+            matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Learn);
         if self.objects.get(book).cursed
             && self.multi_turn >= 0
             && reading
-            && self.action_context.spbook.book == Some(book)
+            && self.action_context.spellbook.book == Some(book)
         {
             let name = self.tobjnam(book, Some("slam"));
             self.pline(&format!("{name} shut!"));
@@ -238,28 +238,28 @@ impl Game {
     /// The hero is no longer reading a book.
     /// C: spell.c:book_disappears()
     fn forget_book(&mut self) {
-        self.action_context.spbook.book = None;
-        self.action_context.spbook.o_id = 0;
+        self.action_context.spellbook.book = None;
+        self.action_context.spellbook.book_id = 0;
     }
 
     /// The hero cannot move for the rest of the time the book would take.
     fn lose_study_time(&mut self) {
-        self.nomul(self.action_context.spbook.delay.into());
+        self.nomul(self.action_context.spellbook.delay.into());
         self.loop_state.multi_reason = Some("reading a book".to_owned());
-        self.loop_state.nomovemsg = None;
-        self.action_context.spbook.delay = 0;
+        self.loop_state.can_move_message = None;
+        self.action_context.spellbook.delay = 0;
     }
 
     /// Goes on studying, as an occupation: 1 if there is more.
     /// C: spell.c:learn()
     pub fn learn(&mut self) -> i32 {
-        let book = self.action_context.spbook.book.expect("a book");
+        let book = self.action_context.spellbook.book.expect("a book");
         let lenses = self
             .worn
             .ublindf
             .is_some_and(|b| self.objects.get(b).kind == LENSES);
-        if self.action_context.spbook.delay != 0 && lenses && self.rng.rn2(2) != 0 {
-            self.action_context.spbook.delay += 1;
+        if self.action_context.spellbook.delay != 0 && lenses && self.rng.rn2(2) != 0 {
+            self.action_context.spellbook.delay += 1;
         }
         if self.confusion() {
             self.confused_book(book);
@@ -267,8 +267,8 @@ impl Game {
             self.lose_study_time();
             return 0;
         }
-        if self.action_context.spbook.delay != 0 {
-            self.action_context.spbook.delay += 1;
+        if self.action_context.spellbook.delay != 0 {
+            self.action_context.spellbook.delay += 1;
             return 1;
         }
         self.exercise(A_WIS, true);
@@ -346,8 +346,8 @@ impl Game {
         let ocl = self.object_types.classes[booktype as usize];
         let level = i32::from(ocl.oc2);
         let confused = self.confusion();
-        let continuing =
-            self.action_context.spbook.delay != 0 && self.action_context.spbook.book == Some(book);
+        let continuing = self.action_context.spellbook.delay != 0
+            && self.action_context.spellbook.book == Some(book);
         let dull = self.object_types.description(booktype as usize) == Some("dull");
         if !confused && !self.has_prop(SLEEP_RES) && dull {
             let mut dullbook = self.rng.rnd(25) - i32::from(self.acurr(A_WIS));
@@ -379,7 +379,7 @@ impl Game {
             }
             assert!(booktype != SPE_NOVEL, "reading novels is Phase 9.4");
             let delay = i32::from(ocl.delay);
-            self.action_context.spbook.delay = match level {
+            self.action_context.spellbook.delay = match level {
                 1 | 2 => -delay,
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
@@ -451,8 +451,8 @@ impl Game {
             };
             self.you(&format!("begin to {verb} the runes."));
         }
-        self.action_context.spbook.book = Some(book);
-        self.action_context.spbook.o_id = self.objects.get(book).id;
+        self.action_context.spellbook.book = Some(book);
+        self.action_context.spellbook.book_id = self.objects.get(book).id;
         self.set_occupation(OccupationAction::Learn, "studying", 0);
         true
     }

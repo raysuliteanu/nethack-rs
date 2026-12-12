@@ -179,14 +179,14 @@ impl Game {
     /// The `s` command.
     /// C: detect.c:dosearch()
     pub fn dosearch(&mut self) -> i32 {
-        let mut flag = self.loop_state.already_found_flag;
+        let mut flag = self.loop_state.already_found_count;
         let prevented = self.cmd_safety_prevention(
             "Searching",
             "another search",
             "You already found a monster.",
             &mut flag,
         );
-        self.loop_state.already_found_flag = flag;
+        self.loop_state.already_found_count = flag;
         if prevented {
             return ECMD_OK;
         }
@@ -329,14 +329,14 @@ impl Game {
     /// The `.` command: rest a move.
     /// C: do.c:donull()
     pub fn donull(&mut self) -> i32 {
-        let mut flag = self.loop_state.did_nothing_flag;
+        let mut flag = self.loop_state.did_nothing_count;
         let prevented = self.cmd_safety_prevention(
             "Waiting",
             "a no-op (to rest)",
             "Are you waiting to get hit?",
             &mut flag,
         );
-        self.loop_state.did_nothing_flag = flag;
+        self.loop_state.did_nothing_count = flag;
         if prevented {
             return ECMD_OK;
         }

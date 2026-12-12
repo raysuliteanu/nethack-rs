@@ -28,13 +28,13 @@ impl Game {
                 crate::light::LightId::Monster(m) => !self.mon_is_local(m),
             })
             .collect();
-        for mon in self.monsters.nmon_chain(self.level.monlist) {
+        for mon in self.monsters.nmon_chain(self.level.monsters) {
             for obj in self.objects.nobj_chain(self.monsters.get(mon).inventory) {
                 self.free_obj_tree(obj);
             }
             self.monsters.remove(mon);
         }
-        for head in [self.level.objlist, self.level.buriedobjlist] {
+        for head in [self.level.floor_objects, self.level.buried_objects] {
             for obj in self.objects.nobj_chain(head) {
                 self.free_obj_tree(obj);
             }
@@ -236,14 +236,14 @@ impl Game {
             self.lights.insert(0, light);
         }
         assert!(
-            self.level.monlist.is_none(),
+            self.level.monsters.is_none(),
             "restoring monsters is Phase 8"
         );
         self.level.traps.reverse();
         // C: find_lev_obj() places the floor objects again in list order.
-        let objs = self.objects.nobj_chain(self.level.objlist);
-        self.level.obj_at.iter_mut().for_each(|o| *o = None);
-        self.level.objlist = None;
+        let objs = self.objects.nobj_chain(self.level.floor_objects);
+        self.level.objects_at.iter_mut().for_each(|o| *o = None);
+        self.level.floor_objects = None;
         for &o in objs.iter().rev() {
             self.objects.get_mut(o).location = crate::object::OBJ_FREE;
             self.objects.get_mut(o).next = None;
@@ -265,7 +265,7 @@ impl Game {
         }
         // C: rest_adjust_levelflags()
         self.level.stasis_until += self.moves;
-        self.level.damagelist.reverse();
+        self.level.damage.reverse();
         // C: rest_regions() ages the regions by the time away.
         for region in &mut self.level.regions {
             if region.ttl >= 0 {

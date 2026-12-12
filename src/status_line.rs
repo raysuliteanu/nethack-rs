@@ -618,11 +618,11 @@ impl Game {
             "the hit point bar is not ported yet"
         );
         if fld == BL_GOLD
-            && (self.action_context.rndencode != self.status_lines.oldrndencode
+            && (self.action_context.random_encoding != self.status_lines.oldrndencode
                 || self.status_lines.oldgoldsym != self.gold_showsym())
         {
             self.status_lines.update_all = true;
-            self.status_lines.oldrndencode = self.action_context.rndencode;
+            self.status_lines.oldrndencode = self.action_context.random_encoding;
             self.status_lines.oldgoldsym = self.gold_showsym();
         }
         if self.status_lines.update_all {

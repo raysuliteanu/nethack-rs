@@ -379,11 +379,11 @@ pub fn c_exclusion_zones() -> Vec<nethack_rs::level::ExclusionZone> {
         while !ez.is_null() {
             let z = &*ez;
             zones.push(nethack_rs::level::ExclusionZone {
-                zonetype: z.zonetype,
-                lx: z.lx,
-                ly: z.ly,
-                hx: z.hx,
-                hy: z.hy,
+                zone_type: z.zonetype,
+                low_x: z.lx,
+                low_y: z.ly,
+                high_x: z.hx,
+                high_y: z.hy,
             });
             ez = z.next;
         }

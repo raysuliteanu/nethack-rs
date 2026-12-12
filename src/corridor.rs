@@ -108,14 +108,14 @@ impl Level {
             }
         }
         for a in 0..self.rooms.len().saturating_sub(2) {
-            if self.smeq[a] != self.smeq[a + 2] {
+            if self.connected_room[a] != self.connected_room[a + 2] {
                 self.join_with(a, a + 2, false, rng, hooks);
             }
         }
         for a in 0..self.rooms.len() {
             let mut any = true;
             for b in 0..self.rooms.len() {
-                if self.smeq[a] != self.smeq[b] {
+                if self.connected_room[a] != self.connected_room[b] {
                     self.join_with(a, b, false, rng, hooks);
                     any = true;
                 }
@@ -150,15 +150,15 @@ impl Level {
     ) -> bool {
         let croom = self.rooms[a].clone();
         let troom = self.rooms[b].clone();
-        if !croom.needjoining || !troom.needjoining {
+        if !croom.needs_joining || !troom.needs_joining {
             return false;
         }
 
-        let (cc_dir, tt_dir) = if troom.lx > croom.hx {
+        let (cc_dir, tt_dir) = if troom.low_x > croom.high_x {
             (Direction::East, Direction::West)
-        } else if troom.hy < croom.ly {
+        } else if troom.high_y < croom.low_y {
             (Direction::North, Direction::South)
-        } else if troom.hx < croom.lx {
+        } else if troom.high_x < croom.low_x {
             (Direction::West, Direction::East)
         } else {
             (Direction::South, Direction::North)
@@ -208,9 +208,9 @@ impl Level {
         if self.okdoor(tt) || !nxcor {
             self.dodoor(b, tt, rng, hooks);
         }
-        let minimum = self.smeq[a].min(self.smeq[b]);
-        self.smeq[a] = minimum;
-        self.smeq[b] = minimum;
+        let minimum = self.connected_room[a].min(self.connected_room[b]);
+        self.connected_room[a] = minimum;
+        self.connected_room[b] = minimum;
         true
     }
 
@@ -370,10 +370,10 @@ impl Level {
         rng: &mut GameRng,
     ) -> Option<Coord> {
         let (x1, x2, y1, y2) = match direction {
-            Direction::North => (room.lx, room.hx, room.ly - 1, room.ly - 1),
-            Direction::South => (room.lx, room.hx, room.hy + 1, room.hy + 1),
-            Direction::West => (room.lx - 1, room.lx - 1, room.ly, room.hy),
-            Direction::East => (room.hx + 1, room.hx + 1, room.ly, room.hy),
+            Direction::North => (room.low_x, room.high_x, room.low_y - 1, room.low_y - 1),
+            Direction::South => (room.low_x, room.high_x, room.high_y + 1, room.high_y + 1),
+            Direction::West => (room.low_x - 1, room.low_x - 1, room.low_y, room.high_y),
+            Direction::East => (room.high_x + 1, room.high_x + 1, room.low_y, room.high_y),
         };
         for _ in 0..20 {
             let x = if x2 > x1 {
@@ -433,7 +433,7 @@ impl Level {
             if self.good_rm_wall_doorpos(room_index, room, direction, Coord { x, y }) {
                 return Some(Coord { x, y });
             }
-            if x < room.lx || x > room.hx || y < room.ly || y > room.hy {
+            if x < room.low_x || x > room.high_x || y < room.low_y || y > room.high_y {
                 return None;
             }
         }
@@ -447,7 +447,7 @@ impl Level {
         direction: Direction,
         position: Coord,
     ) -> bool {
-        if !room.needjoining {
+        if !room.needs_joining {
             return false;
         }
         let Ok(cell) = self.cell(position) else {
@@ -582,42 +582,42 @@ impl Level {
         cell.terrain = door_type;
         if door_type == Terrain::Door {
             if rng.rn2(3) == 0 {
-                cell.doormask = if rng.rn2(5) == 0 {
+                cell.door_flags = if rng.rn2(5) == 0 {
                     D_ISOPEN
                 } else if rng.rn2(6) == 0 {
                     D_LOCKED
                 } else {
                     D_CLOSED
                 };
-                if cell.doormask != D_ISOPEN
+                if cell.door_flags != D_ISOPEN
                     && !shdoor
                     && context.difficulty >= 5
                     && rng.rn2(25) == 0
                 {
-                    cell.doormask |= D_TRAPPED;
+                    cell.door_flags |= D_TRAPPED;
                 }
             } else {
-                cell.doormask = if shdoor { D_ISOPEN } else { D_NODOOR };
+                cell.door_flags = if shdoor { D_ISOPEN } else { D_NODOOR };
             }
             if context.rogue_level {
-                cell.doormask = D_NODOOR;
+                cell.door_flags = D_NODOOR;
             }
-            if cell.doormask & D_TRAPPED != 0
+            if cell.door_flags & D_TRAPPED != 0
                 && context.difficulty >= 9
                 && rng.rn2(5) == 0
                 && !context.mimics_gone
             {
-                cell.doormask = D_NODOOR;
+                cell.door_flags = D_NODOOR;
                 hooks.door_mimic(self, rng, position);
             }
         } else {
-            cell.doormask = if shdoor || rng.rn2(5) == 0 {
+            cell.door_flags = if shdoor || rng.rn2(5) == 0 {
                 D_LOCKED
             } else {
                 D_CLOSED
             };
             if !shdoor && context.difficulty >= 4 && rng.rn2(20) == 0 {
-                cell.doormask |= D_TRAPPED;
+                cell.door_flags |= D_TRAPPED;
             }
         }
         self.add_door_record(crate::level::RoomRef::Room(room_index), position);
@@ -626,31 +626,31 @@ impl Level {
     /// C: mklev.c:add_door()
     fn add_door_record(&mut self, reference: crate::level::RoomRef, position: Coord) {
         let room = self.room(reference).clone();
-        if (0..room.doorct).any(|index| self.doors[room.fdoor + index] == position) {
+        if (0..room.door_count).any(|index| self.doors[room.first_door + index] == position) {
             return;
         }
-        let fdoor = if room.doorct == 0 {
+        let fdoor = if room.door_count == 0 {
             self.doors.len()
         } else {
-            room.fdoor
+            room.first_door
         };
-        self.room_mut(reference).doorct += 1;
+        self.room_mut(reference).door_count += 1;
         self.doors.insert(fdoor, position);
-        self.room_mut(reference).fdoor = fdoor;
+        self.room_mut(reference).first_door = fdoor;
         for (index, other) in self.rooms.iter_mut().enumerate() {
             if crate::level::RoomRef::Room(index) != reference
-                && other.doorct > 0
-                && other.fdoor >= fdoor
+                && other.door_count > 0
+                && other.first_door >= fdoor
             {
-                other.fdoor += 1;
+                other.first_door += 1;
             }
         }
         for (index, other) in self.subrooms.iter_mut().enumerate() {
             if crate::level::RoomRef::Subroom(index) != reference
-                && other.doorct > 0
-                && other.fdoor >= fdoor
+                && other.door_count > 0
+                && other.first_door >= fdoor
             {
-                other.fdoor += 1;
+                other.first_door += 1;
             }
         }
     }
@@ -671,10 +671,10 @@ impl Level {
                 .is_ok_and(|cell| cell.room_no == room_no)
         };
         let Coord { x, y } = position;
-        (in_room(x - 1, y) && x - 1 <= room.hx)
-            || (in_room(x + 1, y) && x + 1 >= room.lx)
-            || (in_room(x, y - 1) && y - 1 <= room.hy)
-            || (in_room(x, y + 1) && y + 1 >= room.ly)
+        (in_room(x - 1, y) && x - 1 <= room.high_x)
+            || (in_room(x + 1, y) && x + 1 >= room.low_x)
+            || (in_room(x, y - 1) && y - 1 <= room.high_y)
+            || (in_room(x, y + 1) && y + 1 >= room.low_y)
     }
 
     /// C: sp_lev.c:maybe_add_door()
@@ -682,7 +682,7 @@ impl Level {
         let room_no = self.room_no(reference);
         let room = self.room(reference);
         let inside = !room.irregular && room.contains(position.x, position.y);
-        if room.hx >= 0
+        if room.high_x >= 0
             && (inside
                 || self
                     .cell(position)
@@ -696,8 +696,8 @@ impl Level {
     /// C: sp_lev.c:add_doors_to_room()
     pub(crate) fn add_doors_to_room(&mut self, reference: crate::level::RoomRef) {
         let room = self.room(reference).clone();
-        for x in room.lx - 1..=room.hx + 1 {
-            for y in room.ly - 1..=room.hy + 1 {
+        for x in room.low_x - 1..=room.high_x + 1 {
+            for y in room.low_y - 1..=room.high_y + 1 {
                 let position = Coord { x, y };
                 if matches!(
                     self.cell(position).expect("room perimeter").terrain,
@@ -792,7 +792,7 @@ impl crate::game::Game {
     pub fn make_niches(&mut self) {
         let ct = self.rng.rnd((self.level.rooms.len() as i32 >> 1) + 1);
         let dep = self.topology.depth(self.hero.level);
-        let mut ltptr = !self.level.noteleport && dep > 15;
+        let mut ltptr = !self.level.no_teleport && dep > 15;
         let mut vamp = dep > 5 && dep < 25;
         for _ in 0..ct {
             if ltptr && self.rng.rn2(6) == 0 {
@@ -826,7 +826,7 @@ impl crate::game::Game {
             if room.kind != crate::level::RoomKind::Ordinary {
                 continue;
             }
-            if room.doorct == 1 && self.rng.rn2(5) != 0 {
+            if room.door_count == 1 && self.rng.rn2(5) != 0 {
                 continue;
             }
             let Some((dy, Coord { x: xx, y: yy })) = self.level.place_niche(aroom, &mut self.rng)
@@ -888,7 +888,7 @@ impl crate::game::Game {
                             );
                         }
                     }
-                    if !self.level.noteleport {
+                    if !self.level.no_teleport {
                         self.mksobj_at(SCR_TELEPORTATION, xx, yy + dy, true, false);
                     }
                     if self.rng.rn2(3) == 0 {
@@ -932,11 +932,11 @@ mod tests {
         level.add_generated_room(2, 2, 7, 7, true);
         level.add_generated_room(20, 3, 25, 8, true);
         level.topologize();
-        level.smeq[..2].copy_from_slice(&[0, 1]);
+        level.connected_room[..2].copy_from_slice(&[0, 1]);
         let connected = level.join(0, 1, false, &mut GameRng::new(1, 1));
         assert!(connected);
         assert_eq!(level.doors.len(), 2);
-        assert_eq!(level.rooms[0].doorct, 1);
-        assert_eq!(level.rooms[1].doorct, 1);
+        assert_eq!(level.rooms[0].door_count, 1);
+        assert_eq!(level.rooms[1].door_count, 1);
     }
 }

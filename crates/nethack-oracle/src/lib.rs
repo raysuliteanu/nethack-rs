@@ -636,13 +636,13 @@ impl Oracle {
                 rm.set_edge(cell.edge.into());
                 rm.set_horizontal(cell.horizontal.into());
                 rm.set_lit(cell.lit.into());
-                rm.set_flags(cell.doormask.into());
-                rm.set_candig(cell.candig.into());
+                rm.set_flags(cell.door_flags.into());
+                rm.set_candig(cell.can_dig.into());
             }
         }
 
-        svl.level.flags.nfountains = level.nfountains;
-        svl.level.flags.nsinks = level.nsinks;
+        svl.level.flags.nfountains = level.fountain_count;
+        svl.level.flags.nsinks = level.sink_count;
         svl.level.flags.set_has_vault(level.has_vault.into());
         svl.level.flags.set_has_shop(level.has_shop.into());
         svl.level.flags.set_has_zoo(level.has_zoo.into());
@@ -653,24 +653,28 @@ impl Oracle {
         svl.level.flags.set_has_barracks(level.has_barracks.into());
         svl.level.flags.set_has_temple(level.has_temple.into());
         svl.level.flags.set_has_swamp(level.has_swamp.into());
-        svl.level.flags.set_hardfloor(level.hardfloor.into());
-        svl.level.flags.set_is_maze_lev(level.is_maze_lev.into());
-        svl.level.flags.set_corrmaze(level.corrmaze.into());
+        svl.level.flags.set_hardfloor(level.hard_floor.into());
+        svl.level.flags.set_is_maze_lev(level.is_maze.into());
+        svl.level.flags.set_corrmaze(level.corridor_maze.into());
         svl.level
             .flags
-            .set_is_cavernous_lev(level.is_cavernous_lev.into());
+            .set_is_cavernous_lev(level.is_cavernous.into());
         svl.level.flags.set_arboreal(level.arboreal.into());
-        svl.level.flags.set_noteleport(level.noteleport.into());
-        svl.level.flags.set_nommap(level.nommap.into());
+        svl.level.flags.set_noteleport(level.no_teleport.into());
+        svl.level.flags.set_nommap(level.no_magic_mapping.into());
         svl.level.flags.set_hero_memory(level.hero_memory.into());
-        svl.level.flags.set_shortsighted(level.shortsighted.into());
+        svl.level.flags.set_shortsighted(level.short_sighted.into());
         svl.level
             .flags
             .set_sokoban_rules(level.sokoban_rules.into());
         svl.level.flags.set_has_town(level.has_town.into());
-        svl.level.flags.set_rndmongen(level.rndmongen.into());
-        svl.level.flags.set_deathdrops(level.deathdrops.into());
-        svl.level.flags.set_noautosearch(level.noautosearch.into());
+        svl.level
+            .flags
+            .set_rndmongen(level.random_monster_generation.into());
+        svl.level.flags.set_deathdrops(level.death_drops.into());
+        svl.level
+            .flags
+            .set_noautosearch(level.no_auto_search.into());
         svl.level.flags.set_fumaroles(level.fumaroles.into());
         svl.level.flags.set_stormy(level.stormy.into());
         svl.level.flags.temperature = level.temperature;
@@ -700,7 +704,7 @@ impl Oracle {
         unsafe { (*subrooms.add(level.subrooms.len())).hx = -1 };
         gn.nsubroom = level.subrooms.len() as c_int;
 
-        for (c_smeq, &smeq) in gs.smeq.iter_mut().zip(&level.smeq) {
+        for (c_smeq, &smeq) in gs.smeq.iter_mut().zip(&level.connected_room) {
             *c_smeq = smeq as c_int;
         }
 
@@ -787,7 +791,7 @@ impl Oracle {
         let mut level = expected.clone();
         // SAFETY: as above.
         let inv_pos = unsafe { (*(&raw const g::svi)).inv_pos };
-        level.invocation_pos = (inv_pos.x != 0).then_some(Coord {
+        level.invocation_position = (inv_pos.x != 0).then_some(Coord {
             x: inv_pos.x,
             y: inv_pos.y,
         });
@@ -800,14 +804,14 @@ impl Oracle {
                     edge: rm.edge() != 0,
                     horizontal: rm.horizontal() != 0,
                     lit: rm.lit() != 0,
-                    doormask: rm.flags() as u8,
-                    candig: rm.candig() != 0,
+                    door_flags: rm.flags() as u8,
+                    can_dig: rm.candig() != 0,
                 };
             }
         }
 
-        level.nfountains = svl.level.flags.nfountains;
-        level.nsinks = svl.level.flags.nsinks;
+        level.fountain_count = svl.level.flags.nfountains;
+        level.sink_count = svl.level.flags.nsinks;
         level.has_vault = svl.level.flags.has_vault() != 0;
         level.has_shop = svl.level.flags.has_shop() != 0;
         level.has_zoo = svl.level.flags.has_zoo() != 0;
@@ -818,20 +822,20 @@ impl Oracle {
         level.has_barracks = svl.level.flags.has_barracks() != 0;
         level.has_temple = svl.level.flags.has_temple() != 0;
         level.has_swamp = svl.level.flags.has_swamp() != 0;
-        level.hardfloor = svl.level.flags.hardfloor() != 0;
-        level.is_maze_lev = svl.level.flags.is_maze_lev() != 0;
-        level.corrmaze = svl.level.flags.corrmaze() != 0;
-        level.is_cavernous_lev = svl.level.flags.is_cavernous_lev() != 0;
+        level.hard_floor = svl.level.flags.hardfloor() != 0;
+        level.is_maze = svl.level.flags.is_maze_lev() != 0;
+        level.corridor_maze = svl.level.flags.corrmaze() != 0;
+        level.is_cavernous = svl.level.flags.is_cavernous_lev() != 0;
         level.arboreal = svl.level.flags.arboreal() != 0;
-        level.noteleport = svl.level.flags.noteleport() != 0;
-        level.nommap = svl.level.flags.nommap() != 0;
+        level.no_teleport = svl.level.flags.noteleport() != 0;
+        level.no_magic_mapping = svl.level.flags.nommap() != 0;
         level.hero_memory = svl.level.flags.hero_memory() != 0;
-        level.shortsighted = svl.level.flags.shortsighted() != 0;
+        level.short_sighted = svl.level.flags.shortsighted() != 0;
         level.sokoban_rules = svl.level.flags.sokoban_rules() != 0;
         level.has_town = svl.level.flags.has_town() != 0;
-        level.rndmongen = svl.level.flags.rndmongen() != 0;
-        level.deathdrops = svl.level.flags.deathdrops() != 0;
-        level.noautosearch = svl.level.flags.noautosearch() != 0;
+        level.random_monster_generation = svl.level.flags.rndmongen() != 0;
+        level.death_drops = svl.level.flags.deathdrops() != 0;
+        level.no_auto_search = svl.level.flags.noautosearch() != 0;
         level.fumaroles = svl.level.flags.fumaroles() != 0;
         level.stormy = svl.level.flags.stormy() != 0;
         level.temperature = svl.level.flags.temperature;
@@ -881,7 +885,7 @@ impl Oracle {
             .map(|index| read_room(unsafe { &*subrooms.add(index) }, subrooms))
             .collect();
 
-        for (smeq, &c_smeq) in level.smeq.iter_mut().zip(&gs.smeq) {
+        for (smeq, &c_smeq) in level.connected_room.iter_mut().zip(&gs.smeq) {
             *smeq = c_smeq as usize;
         }
         // SAFETY: the oracle owns the C globals, and svd.doors has
@@ -1055,7 +1059,7 @@ pub fn assert_same_level(c_level: &Level, rust: &Level, context: &str) {
         "{context}: objects: C left, Rust right"
     );
     assert_eq!(
-        c_level.smeq, rust.smeq,
+        c_level.connected_room, rust.connected_room,
         "{context}: smeq: C left, Rust right"
     );
     assert_eq!(
@@ -1091,20 +1095,20 @@ fn load_room(c_room: &mut c::mkroom, room: &Room, subrooms: *mut c::mkroom) {
     assert!(room.subrooms.len() <= MAX_SUBROOMS as usize);
     // SAFETY: struct mkroom is plain data and null pointers are valid.
     *c_room = unsafe { std::mem::zeroed() };
-    c_room.lx = room.lx;
-    c_room.hx = room.hx;
-    c_room.ly = room.ly;
-    c_room.hy = room.hy;
+    c_room.lx = room.low_x;
+    c_room.hx = room.high_x;
+    c_room.ly = room.low_y;
+    c_room.hy = room.high_y;
     c_room.rtype = room.kind as u8 as c::schar;
-    c_room.orig_rtype = room.orig_kind as u8 as c::schar;
-    c_room.rlit = room.rlit.into();
-    c_room.needfill = room.needfill;
-    c_room.needjoining = room.needjoining.into();
-    c_room.doorct = room.doorct as c::schar;
-    c_room.fdoor = room.fdoor as c_int;
+    c_room.orig_rtype = room.original_kind as u8 as c::schar;
+    c_room.rlit = room.lit.into();
+    c_room.needfill = room.fill;
+    c_room.needjoining = room.needs_joining.into();
+    c_room.doorct = room.door_count as c::schar;
+    c_room.fdoor = room.first_door as c_int;
     c_room.nsubrooms = room.subrooms.len() as c::schar;
     c_room.irregular = room.irregular.into();
-    c_room.roomnoidx = room.roomnoidx as c::schar;
+    c_room.roomnoidx = room.room_index as c::schar;
     for (slot, &index) in c_room.sbrooms.iter_mut().zip(&room.subrooms) {
         // SAFETY: subroom indices are below MAXNROFROOMS.
         *slot = unsafe { subrooms.add(index) };
@@ -1115,20 +1119,20 @@ fn read_room(c_room: &c::mkroom, subrooms: *mut c::mkroom) -> Room {
     let kind = RoomKind::from_c(c_room.rtype as u8)
         .unwrap_or_else(|| panic!("unknown C room type {}", c_room.rtype));
     Room {
-        lx: c_room.lx,
-        hx: c_room.hx,
-        ly: c_room.ly,
-        hy: c_room.hy,
+        low_x: c_room.lx,
+        high_x: c_room.hx,
+        low_y: c_room.ly,
+        high_y: c_room.hy,
         kind,
-        orig_kind: RoomKind::from_c(c_room.orig_rtype as u8)
+        original_kind: RoomKind::from_c(c_room.orig_rtype as u8)
             .unwrap_or_else(|| panic!("unknown C room type {}", c_room.orig_rtype)),
-        needfill: c_room.needfill,
-        needjoining: c_room.needjoining != 0,
+        fill: c_room.needfill,
+        needs_joining: c_room.needjoining != 0,
         irregular: c_room.irregular != 0,
-        roomnoidx: c_room.roomnoidx as usize,
-        rlit: c_room.rlit != 0,
-        doorct: c_room.doorct as usize,
-        fdoor: c_room.fdoor as usize,
+        room_index: c_room.roomnoidx as usize,
+        lit: c_room.rlit != 0,
+        door_count: c_room.doorct as usize,
+        first_door: c_room.fdoor as usize,
         subrooms: c_room.sbrooms[..c_room.nsubrooms as usize]
             .iter()
             // SAFETY: every sbrooms entry points into gs.subrooms.

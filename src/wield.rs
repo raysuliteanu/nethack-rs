@@ -171,19 +171,19 @@ impl Game {
     /// Forgets the last stack split.
     /// C: mkobj.c:clear_splitobjs()
     pub fn clear_splitobjs(&mut self) {
-        self.action_context.objsplit.parent_oid = 0;
-        self.action_context.objsplit.child_oid = 0;
+        self.action_context.object_split.parent_id = 0;
+        self.action_context.object_split.child_id = 0;
     }
 
     /// Whether `obj` was just split off a stack.
     fn just_split(&self, obj: ObjectId) -> bool {
         let id = self.objects.get(obj).id;
-        id != 0 && id == self.action_context.objsplit.child_oid
+        id != 0 && id == self.action_context.object_split.child_id
     }
 
     /// Whether stack `slot` is what the last split came from.
     fn split_from(&self, slot: Option<ObjectId>) -> bool {
-        slot.is_some_and(|s| self.objects.get(s).id == self.action_context.objsplit.parent_oid)
+        slot.is_some_and(|s| self.objects.get(s).id == self.action_context.object_split.parent_id)
     }
 
     /// Whether a stack of `obj` can be split, with a letter free.

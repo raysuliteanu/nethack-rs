@@ -149,7 +149,7 @@ impl Game {
         if on {
             self.donning_initial_gear
         } else {
-            self.action_context.takeoff.cancelled_don
+            self.action_context.takeoff.cancelled_donning
         }
     }
 
@@ -440,7 +440,7 @@ impl Game {
         let (otyp, spe, in_use) = (o.kind, o.special, o.in_use);
         let oldprop = self.oldprop(otyp, mask);
         self.action_context.takeoff.mask &= !mask;
-        let cancelled = self.action_context.takeoff.cancelled_don;
+        let cancelled = self.action_context.takeoff.cancelled_donning;
         match slot {
             ArmorSlot::Helmet => {
                 match otyp {
@@ -468,10 +468,10 @@ impl Game {
                     _ => {}
                 }
                 self.setworn(None, mask);
-                self.action_context.takeoff.cancelled_don = false;
+                self.action_context.takeoff.cancelled_donning = false;
             }
             ArmorSlot::Gloves => {
-                let on_purpose = !self.action_context.mon_moving && !in_use;
+                let on_purpose = !self.action_context.monster_moving && !in_use;
                 match otyp {
                     GAUNTLETS_OF_FUMBLING => self.stop_fumbling(oldprop),
                     GAUNTLETS_OF_POWER => {
@@ -482,7 +482,7 @@ impl Game {
                     _ => {}
                 }
                 self.setworn(None, mask);
-                self.action_context.takeoff.cancelled_don = false;
+                self.action_context.takeoff.cancelled_donning = false;
                 self.encumber_msg();
                 if self.glib() {
                     self.make_glib(0);
@@ -525,7 +525,7 @@ impl Game {
                     }
                     _ => {}
                 }
-                self.action_context.takeoff.cancelled_don = false;
+                self.action_context.takeoff.cancelled_donning = false;
             }
             ArmorSlot::Cloak => {
                 self.setworn(None, mask);
@@ -564,7 +564,7 @@ impl Game {
             }
             ArmorSlot::Suit => {
                 self.setworn(None, mask);
-                self.action_context.takeoff.cancelled_don = false;
+                self.action_context.takeoff.cancelled_donning = false;
                 self.dragon_armor_handling(obj, false);
             }
             ArmorSlot::Shield | ArmorSlot::Shirt => self.setworn(None, mask),
@@ -606,7 +606,7 @@ impl Game {
             self.hero.properties[prop].extrinsic |= W_ARM;
         } else {
             self.hero.properties[prop].extrinsic &= !W_ARM;
-            if prop == FAST && !self.very_fast() && !self.action_context.takeoff.cancelled_don {
+            if prop == FAST && !self.very_fast() && !self.action_context.takeoff.cancelled_donning {
                 self.you("slow down.");
             }
             if prop == STONE_RES
@@ -1241,7 +1241,7 @@ impl Game {
         self.doffing(obj)
             || ArmorSlot::ALL.into_iter().any(|slot| {
                 self.armor_in(slot) == Some(obj)
-                    && self.loop_state.afternmv == Some(AfterMove::ArmorOn(slot))
+                    && self.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
             })
     }
 
@@ -1254,7 +1254,7 @@ impl Game {
             .into_iter()
             .find(|&slot| self.armor_in(slot) == Some(obj));
         if let Some(slot) = armor {
-            return self.loop_state.afternmv == Some(AfterMove::ArmorOff(slot))
+            return self.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
                 || what == slot.mask();
         }
         [
@@ -1284,10 +1284,10 @@ impl Game {
     /// Stops putting on or taking off armor.
     /// C: do_wear.c:cancel_don()
     pub fn cancel_don(&mut self) {
-        self.action_context.takeoff.cancelled_don =
-            matches!(self.loop_state.afternmv, Some(AfterMove::ArmorOn(_)));
-        self.loop_state.afternmv = None;
-        self.loop_state.nomovemsg = None;
+        self.action_context.takeoff.cancelled_donning =
+            matches!(self.loop_state.after_move, Some(AfterMove::ArmorOn(_)));
+        self.loop_state.after_move = None;
+        self.loop_state.can_move_message = None;
         self.multi_turn = 0;
         self.action_context.takeoff.delay = 0;
         self.action_context.takeoff.what = 0;
@@ -1419,7 +1419,7 @@ impl Game {
             self.pline("Not wearing any armor or accessories.");
             return ECMD_OK;
         }
-        let obj = if armor != 1 || self.loop_state.item_action {
+        let obj = if armor != 1 || self.loop_state.item_action_in_progress {
             match self.getobj("take off", takeoff_ok, false, false) {
                 Some(Chosen::Object(obj)) => obj,
                 _ => return ECMD_CANCEL,
@@ -1433,9 +1433,9 @@ impl Game {
     /// The item action for taking something off.
     /// C: do_wear.c:ia_dotakeoff()
     pub fn ia_dotakeoff(&mut self) -> i32 {
-        self.loop_state.item_action = true;
+        self.loop_state.item_action_in_progress = true;
         let res = self.dotakeoff();
-        self.loop_state.item_action = false;
+        self.loop_state.item_action_in_progress = false;
         res
     }
 
@@ -1503,8 +1503,8 @@ impl Game {
             self.nomul(-i32::from(ocl.delay));
             self.loop_state.multi_reason = Some("disrobing".to_owned());
             let what = self.armor_simple_name(obj);
-            self.loop_state.afternmv = Some(AfterMove::ArmorOff(slot));
-            self.loop_state.nomovemsg = Some(format!("You finish taking off your {what}."));
+            self.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
+            self.loop_state.can_move_message = Some(format!("You finish taking off your {what}."));
         } else {
             self.armor_off(slot);
             self.off_msg(obj);
@@ -1698,12 +1698,13 @@ impl Game {
                 .into_iter()
                 .find(|s| s.mask() == mask)
                 .expect("a slot");
-            self.loop_state.afternmv = Some(AfterMove::ArmorOn(slot));
+            self.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
             let delay = i32::from(self.object_types.classes[otyp as usize].delay);
             if delay != 0 {
                 self.nomul(-delay);
                 self.loop_state.multi_reason = Some("dressing up".to_owned());
-                self.loop_state.nomovemsg = Some("You finish your dressing maneuver.".to_owned());
+                self.loop_state.can_move_message =
+                    Some("You finish your dressing maneuver.".to_owned());
             } else {
                 self.unmul(Some(""));
                 self.on_msg(obj);
@@ -2255,7 +2256,7 @@ impl Game {
             return ObjectSuitability::Downplay;
         }
         if removing
-            && !self.loop_state.item_action
+            && !self.loop_state.item_action_in_progress
             && self.inaccessible_equipment(obj, o.class == RING_CLASS)
         {
             return ObjectSuitability::ExcludeInaccess;

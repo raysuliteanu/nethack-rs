@@ -475,7 +475,7 @@ pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
     match game.level_script.as_ref().and(game.current_room) {
         Some(croom) => {
             let room = game.level.room(croom);
-            (x + room.lx, y + room.ly)
+            (x + room.low_x, y + room.low_y)
         }
         None => (x + game.map_origin_x, y + game.map_origin_y),
     }
@@ -492,7 +492,7 @@ unsafe extern "C" fn l_obj_at(state: *mut ffi::lua_State) -> c_int {
         let y = ffi::luaL_checkinteger(state, 2) as i16;
         let (x, y) = cvt_to_abscoord(game, x, y);
         ffi::lua_settop(state, -3);
-        let top = game.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        let top = game.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
         l_obj_push(state, game, top);
     }
     1
@@ -525,7 +525,7 @@ unsafe extern "C" fn l_obj_nextobj(state: *mut ffi::lua_State) -> c_int {
         let argc = ffi::lua_gettop(state);
         let game = game(state);
         if argc == 0 {
-            let fobj = game.level.objlist;
+            let fobj = game.level.floor_objects;
             l_obj_push(state, game, fobj);
         } else {
             let lo = l_obj_check(state, 1);

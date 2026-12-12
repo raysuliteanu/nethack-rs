@@ -726,10 +726,10 @@ impl Game {
             FAST,
             INVIS,
         ];
-        if self.moves <= self.loop_state.wailmsg + 50 {
+        if self.moves <= self.loop_state.wail_message_turn + 50 {
             return;
         }
-        self.loop_state.wailmsg = self.moves;
+        self.loop_state.wail_message_turn = self.moves;
         let role = self.role.mnum;
         let namesake = role == PM_WIZARD || role == PM_VALKYRIE;
         let last = self.hero.hit_points == 1;
@@ -800,7 +800,7 @@ struct PotionFeedback {
 /// C: potion.c:drink_ok()
 fn drink_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.loop_state.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None if game.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         Some(o) if game.objects.get(o).class == POTION_CLASS => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
     }
@@ -840,7 +840,7 @@ impl Game {
             self.pline("If you can't breathe air, how can you drink liquid?");
             return ECMD_OK;
         }
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         if !self.instance_flags.menu_requested {
             let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
             let what = match here {
@@ -852,12 +852,12 @@ impl Game {
                 if self.y_n(&format!("Drink from the {what}?")) == b'y' {
                     panic!("drinking from a {what} is Phase 9.1");
                 }
-                self.loop_state.getobj_else = true;
+                self.loop_state.allow_other_choice = true;
             }
             assert!(!self.underwater(), "drinking underwater is Phase 9.1");
         }
         let chosen = self.getobj("drink", drink_ok, false, false);
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(mut obj)) = chosen else {
             return ECMD_CANCEL;
         };
@@ -1279,7 +1279,7 @@ impl Game {
         if cursed {
             self.you("pass out.");
             self.multi_turn = -self.rng.rnd(15);
-            self.loop_state.nomovemsg = Some("You awake with a headache.".to_owned());
+            self.loop_state.can_move_message = Some("You awake with a headache.".to_owned());
         }
     }
 
@@ -1329,7 +1329,7 @@ impl Game {
     /// C: wizard.c:aggravate()
     pub fn aggravate(&mut self) {
         assert!(
-            self.level.monlist.is_none(),
+            self.level.monsters.is_none(),
             "aggravating monsters is Phase 8"
         );
     }
@@ -1419,7 +1419,7 @@ impl Game {
         let n = self.rng.rn1(10, 25 - 12 * bc);
         self.nomul(-n);
         self.loop_state.multi_reason = Some("frozen by a potion".to_owned());
-        self.loop_state.nomovemsg = Some("You can move again.".to_owned());
+        self.loop_state.can_move_message = Some("You can move again.".to_owned());
         self.exercise(A_DEX, false);
     }
 
@@ -1831,7 +1831,7 @@ impl Game {
                         }
                         .to_owned(),
                     );
-                    self.loop_state.nomovemsg = Some("You can move again.".to_owned());
+                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
                     self.exercise(A_DEX, false);
                 } else {
                     self.you(if sleep {
@@ -1902,7 +1902,7 @@ impl Game {
         {
             return ECMD_OK;
         }
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
                 let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
@@ -1930,10 +1930,10 @@ impl Game {
             if self.y_n(&format!("Dip {name} into the {into}?")) == b'y' {
                 panic!("dipping into a {into} is Phase 9.1");
             }
-            self.loop_state.getobj_else = true;
+            self.loop_state.allow_other_choice = true;
         }
         let potion = self.getobj(&format!("dip {name} into"), drink_ok, false, false);
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         match potion {
             Some(Chosen::Object(potion)) => self.potion_dip(chosen, potion),
             _ => ECMD_CANCEL,
@@ -1943,7 +1943,7 @@ impl Game {
     /// Dips something into a potion picked from the inventory menu.
     /// C: potion.c:dip_into()
     pub fn dip_into(&mut self) -> i32 {
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(potion)) = self.getobj("dip", drink_ok, false, false) else {
             return ECMD_CANCEL;
         };

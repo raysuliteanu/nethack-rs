@@ -26,7 +26,7 @@ fn level_one_game() -> Game {
 fn rooms(bounds: &[(i16, i16, i16, i16)]) -> Level {
     let mut level = Level::default();
     for (index, &(lx, ly, hx, hy)) in bounds.iter().enumerate() {
-        level.smeq[index] = index;
+        level.connected_room[index] = index;
         level.add_generated_room(lx, ly, hx, hy, true);
     }
     level.topologize();

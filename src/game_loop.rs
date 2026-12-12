@@ -147,7 +147,7 @@ impl Game {
     pub fn moveloop_preamble(&mut self, resuming: bool) {
         assert!(!resuming, "restoring a game is Phase 10");
         // C starts `hero_seq` at this too, for turn 1.
-        self.loop_state.hero_seq = self.moves << 3;
+        self.loop_state.hero_sequence = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
         self.flags.moonphase = phase_of_the_moon(&now) as u32;
         assert!(
@@ -161,7 +161,7 @@ impl Game {
         );
 
         self.program_state.beyond_savefile_load = true;
-        self.action_context.rndencode = self.rng.rnd(9000);
+        self.action_context.random_encoding = self.rng.rnd(9000);
         self.set_wear_all();
         // C: pickup.c:reset_justpicked() clears pickup_prev on the
         // inventory.
@@ -178,7 +178,7 @@ impl Game {
         self.encumber_msg();
         assert!(!self.defer_see_monsters, "see_monsters() is not ported yet");
         self.hero.previous_level.level = self.hero.level.level;
-        self.action_context.move_ = false;
+        self.action_context.hero_moved = false;
         self.program_state.in_moveloop = true;
     }
 
@@ -201,13 +201,13 @@ impl Game {
         // the fuzzer.
         assert!(!self.action_context.resume_wish, "makewish() is Phase 9");
 
-        if self.action_context.move_ {
+        if self.action_context.hero_moved {
             // Actual time passed.
             self.hero.movement -= NORMAL_SPEED as i16;
             loop {
                 // The hero can't move this turn.
                 self.encumber_msg();
-                self.action_context.mon_moving = true;
+                self.action_context.monster_moving = true;
                 let mut monscanmove;
                 loop {
                     monscanmove = self.movemon();
@@ -218,9 +218,9 @@ impl Game {
                         break;
                     }
                 }
-                self.action_context.mon_moving = false;
+                self.action_context.monster_moving = false;
                 // After the monsters' moves, which may change the load.
-                self.loop_state.wtcap = self.near_capacity();
+                self.loop_state.encumbrance = self.near_capacity();
 
                 if !monscanmove && self.hero.movement < NORMAL_SPEED as i16 {
                     self.new_turn();
@@ -231,7 +231,7 @@ impl Game {
             }
 
             // Once per action that took the hero time.
-            self.loop_state.hero_seq += 1;
+            self.loop_state.hero_sequence += 1;
             self.encumber_msg();
             // C: status_eval_next_unhilite() with hilite_delta, which is
             // off.
@@ -264,14 +264,14 @@ impl Game {
 
         // Once per input.
         // C: clear_splitobjs()
-        self.action_context.objsplit.parent_oid = 0;
-        self.action_context.objsplit.child_oid = 0;
+        self.action_context.object_split.parent_id = 0;
+        self.action_context.object_split.child_id = 0;
         assert!(
             !(self.hero.special_items.amulet && !self.hero.events.amulet_wish),
             "the Amulet's wish is not ported yet"
         );
         self.find_ac();
-        if !self.action_context.mv || self.blind() {
+        if !self.action_context.multi_turn_move || self.blind() {
             if self.hallucination() {
                 // Everything looks different again.
                 self.see_monsters();
@@ -301,7 +301,7 @@ impl Game {
             self.hero.current_species != crate::tables::ids::PM_FOG_CLOUD,
             "a fog cloud's vapor is not ported yet"
         );
-        self.action_context.move_ = true;
+        self.action_context.hero_moved = true;
 
         if self.multi_turn >= 0 && self.loop_state.occupation.is_some() {
             let occupation = self.loop_state.occupation.expect("checked above");
@@ -322,10 +322,10 @@ impl Game {
             self.runmode_delay_output();
             if self.multi_turn == 0 {
                 // lookaround() may clear multi.
-                self.action_context.move_ = false;
+                self.action_context.hero_moved = false;
                 return;
             }
-            if self.action_context.mv {
+            if self.action_context.multi_turn_move {
                 if self.multi_turn < crate::level::COLNO as i32 {
                     self.multi_turn -= 1;
                     if self.multi_turn == 0 {
@@ -354,7 +354,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.window.cliparound(x, y);
         // When running in non-tport mode, domove() does this.
-        if (self.action_context.run == 0 || self.flags.runmode == RUN_TPORT)
+        if (self.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
             && self.multi_turn != 0
             && (if !self.action_context.travel {
                 self.multi_turn % 7 == 0
@@ -362,7 +362,7 @@ impl Game {
                 self.moves % 7 == 0
             })
         {
-            if self.flags.time && self.action_context.run != 0 {
+            if self.flags.time && self.action_context.run_mode != 0 {
                 self.display_state.update_status = true;
             }
             let map = self.windows.map;
@@ -379,10 +379,10 @@ impl Game {
     /// turn.
     /// C: allmain.c:moveloop_core()
     fn new_turn(&mut self) {
-        self.loop_state.were_changes = 0;
+        self.loop_state.lycanthropy_changes = 0;
         self.mcalcdistress();
         // Reallocate movement to the monsters.
-        let mut mtmp = self.level.monlist;
+        let mut mtmp = self.level.monsters;
         while let Some(m) = mtmp {
             let mv = self.mcalcmove(m, true);
             self.monsters.get_mut(m).movement += mv;
@@ -390,15 +390,15 @@ impl Game {
         }
         // Occasionally another monster; it loses its first turn.
         self.maybe_generate_rnd_mon();
-        let wtcap = self.loop_state.wtcap;
+        let wtcap = self.loop_state.encumbrance;
         self.u_calc_moveamt(wtcap);
         self.settrack();
 
         self.moves += 1;
         // Never let 'moves' wrap.
         assert!(self.moves < 1_000_000_000, "the dungeon capitulates");
-        self.loop_state.hero_seq = self.moves << 3;
-        if self.flags.time && self.action_context.run == 0 {
+        self.loop_state.hero_sequence = self.moves << 3;
+        if self.flags.time && self.action_context.run_mode == 0 {
             self.display_state.update_status_time = true;
         }
 
@@ -414,7 +414,7 @@ impl Game {
         }
         if self.hero.invulnerable {
             // In tip-top shape for now.
-            self.loop_state.wtcap = crate::hero_movement::UNENCUMBERED;
+            self.loop_state.encumbrance = crate::hero_movement::UNENCUMBERED;
         } else if if !self.upolyd() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
@@ -422,12 +422,12 @@ impl Game {
                 || self.monster_types[self.hero.current_species as usize].symbol
                     == crate::tables::ids::S_EEL
         } {
-            let wtcap = self.loop_state.wtcap;
+            let wtcap = self.loop_state.encumbrance;
             self.regen_hp(wtcap);
         }
         // Moving around while encumbered is hard work.
-        if self.loop_state.wtcap > crate::hero_movement::MOD_ENCUMBER && self.hero.moved {
-            let period = if self.loop_state.wtcap < crate::hero_movement::EXT_ENCUMBER {
+        if self.loop_state.encumbrance > crate::hero_movement::MOD_ENCUMBER && self.hero.moved {
+            let period = if self.loop_state.encumbrance < crate::hero_movement::EXT_ENCUMBER {
                 30
             } else {
                 10
@@ -436,7 +436,7 @@ impl Game {
                 self.overexert_hp();
             }
         }
-        let wtcap = self.loop_state.wtcap;
+        let wtcap = self.loop_state.encumbrance;
         self.regen_pw(wtcap);
 
         if !self.hero.invulnerable {
@@ -465,14 +465,14 @@ impl Game {
             );
         }
 
-        if self.searching() && !self.level.noautosearch && self.multi_turn >= 0 {
+        if self.searching() && !self.level.no_auto_search && self.multi_turn >= 0 {
             self.dosearch0(true);
         }
         if self.warning() {
             self.warnreveal();
         }
         assert!(
-            self.loop_state.were_changes == 0,
+            self.loop_state.lycanthropy_changes == 0,
             "set_uasmon() is Phase 9.3"
         );
         self.mkot_trap_warn();
@@ -637,7 +637,7 @@ impl Game {
     /// Stops a voluntary multi-turn activity, with message `msg`.
     /// C: allmain.c:interrupt_multi()
     fn interrupt_multi(&mut self, msg: &str) {
-        if self.multi_turn > 0 && !self.action_context.travel && self.action_context.run == 0 {
+        if self.multi_turn > 0 && !self.action_context.travel && self.action_context.run_mode == 0 {
             self.nomul(0);
             if self.flags.verbose {
                 self.norep(msg);
@@ -650,7 +650,7 @@ impl Game {
     pub fn stop_occupation(&mut self) {
         if self.loop_state.occupation.is_some() {
             if !self.maybe_finished_meal(true) {
-                let txt = self.loop_state.occtxt.clone().unwrap_or_default();
+                let txt = self.loop_state.occupation_text.clone().unwrap_or_default();
                 self.you(&format!("stop {txt}."));
             }
             self.loop_state.occupation = None;
@@ -666,7 +666,7 @@ impl Game {
     /// Runs one turn of occupation `occupation`; 0 when it is done.
     /// C: cmd.c:timed_occupation()
     fn run_occupation(&mut self, occupation: Occupation) -> i32 {
-        let res = match occupation.func {
+        let res = match occupation.action {
             OccupationAction::Search => self.dosearch(),
             OccupationAction::Wait => self.donull(),
             OccupationAction::Engrave => self.engrave(),
@@ -729,7 +729,8 @@ pub const RUN_CRAWL: i32 = 3;
 /// function in `timed_occ_fn` for one repeated by a count.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Occupation {
-    pub func: OccupationAction,
+    /// C: func
+    pub action: OccupationAction,
     pub timed: bool,
 }
 
@@ -776,52 +777,64 @@ pub enum AfterMove {
 pub struct LoopState {
     /// C `go.occupation`, `go.occtxt`, `go.occtime`.
     pub occupation: Option<Occupation>,
-    pub occtxt: Option<String>,
-    pub occtime: i32,
+    /// C: go.occtxt
+    pub occupation_text: Option<String>,
+    /// C: go.occtime
+    pub occupation_time: i32,
     /// C `gm.multi_reason`: why the hero cannot move.
     pub multi_reason: Option<String>,
-    /// C `gn.nomovemsg`: the message when the hero can move again; `None`
+    /// The message when the hero can move again; `None`
     /// is C's null pointer, which gives the default message.
-    pub nomovemsg: Option<String>,
-    /// C `ga.afternmv`.
-    pub afternmv: Option<AfterMove>,
-    /// C `gh.hero_seq`: distinct each time the hero moves.
-    pub hero_seq: i64,
+    /// C: gn.nomovemsg
+    pub can_move_message: Option<String>,
+    /// C: ga.afternmv
+    pub after_move: Option<AfterMove>,
+    /// Distinct each time the hero moves.
+    /// C: gh.hero_seq
+    pub hero_sequence: i64,
     /// C `allmain.c`'s `mvl_wtcap` and `mvl_change` statics.
-    pub wtcap: i32,
+    /// C: mvl_wtcap
+    pub encumbrance: i32,
     pub change: i32,
-    /// C `gw.were_changes`.
-    pub were_changes: i64,
+    /// C: gw.were_changes
+    pub lycanthropy_changes: i64,
     /// C `gs.somebody_can_move`.
     pub somebody_can_move: bool,
     /// C `gd.domove_succeeded`.
     pub domove_succeeded: i64,
-    /// C `gk.kickedloc`.
-    pub kickedloc: crate::level::Coord,
-    /// C `gi.in_doagain`.
-    pub in_doagain: bool,
+    /// C: gk.kickedloc
+    pub kicked_location: crate::level::Coord,
+    /// C: gi.in_doagain
+    pub repeating_command: bool,
     /// C `gc.command_queue[]`, oldest first: what `^A` repeats
     /// (`CQ_REPEAT`), and commands to run next (`CQ_CANNED`).
     pub repeat_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
     pub canned_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
-    /// C `ge.ext_tlist`: the command `#` ran, by index in `EXTCMDLIST`.
-    pub ext_tlist: Option<usize>,
+    /// The command `#` ran, by index in `EXTCMDLIST`.
+    /// C: ge.ext_tlist
+    pub extended_command: Option<usize>,
     /// `u_entered_shop()`'s static `empty_shops`.
     pub empty_shops: crate::hero_movement::RoomString,
     /// C `gf.force_save_hs`, and `newuhs()`'s statics `save_hs` and
     /// `saved_hs`: the hunger state at the start of a meal.
-    pub force_save_hs: bool,
-    pub save_hs: Option<u32>,
+    /// C: force_save_hs
+    pub force_save_hunger_state: bool,
+    /// C: save_hs
+    pub saved_hunger_state: Option<u32>,
     /// C `ga.already_found_flag`, `gd.did_nothing_flag`: how often
     /// searching and waiting were refused next to a monster.
-    pub already_found_flag: i32,
-    pub did_nothing_flag: i32,
-    /// C `gm.mkot_trap_warn_count`.
-    pub mkot_trap_warn_count: i32,
+    /// C: already_found_flag
+    pub already_found_count: i32,
+    /// C: gd.did_nothing_flag
+    pub did_nothing_count: i32,
+    /// C: gm.mkot_trap_warn_count
+    pub master_key_trap_warn_count: i32,
     /// C `gb.bldrpush_oid`, `gb.bldrpushtime`: the boulder last pushed,
     /// and when.
-    pub bldrpush_oid: u32,
-    pub bldrpushtime: i64,
+    /// C: bldrpush_oid
+    pub pushed_boulder_id: u32,
+    /// C: gb.bldrpushtime
+    pub boulder_push_time: i64,
     /// C `gp.pickup_encumbrance`: the load when pickup last told of it.
     pub pickup_encumbrance: i32,
     /// C `gv.valid_menu_classes` and its filters.
@@ -832,29 +845,35 @@ pub struct LoopState {
     pub abort_looting: bool,
     /// C `inuse_headers[4]` when changed: what accessories are called in
     /// a list of things in use.
-    pub inuse_label: Option<&'static str>,
+    /// C: inuse_label
+    pub in_use_label: Option<&'static str>,
     /// The stylus of `context.engraving` is C's `&hands_obj`.
     pub engraving_by_hand: bool,
     /// C `svc.context.takeoff.disrobing`.
     pub disrobing: &'static str,
-    /// C `gi.item_action_in_progress`.
-    pub item_action: bool,
-    /// C `gw.wailmsg`: when the hero last heard they were dying.
-    pub wailmsg: i64,
-    /// C `gt.trapinfo`: the trap the hero is setting.
-    pub trapinfo: crate::apply::TrapSetting,
+    /// C: gi.item_action_in_progress
+    pub item_action_in_progress: bool,
+    /// When the hero last heard they were dying.
+    /// C: gw.wailmsg
+    pub wail_message_turn: i64,
+    /// The trap the hero is setting.
+    /// C: gt.trapinfo
+    pub trap_setting: crate::apply::TrapSetting,
     /// C `gj.jumping_is_magic`.
     pub jumping_is_magic: i32,
     /// C `gp.polearm_range_min`, `gp.polearm_range_max`.
     pub polearm_range: (i32, i32),
     /// C `gc.current_wand`: what the hero is zapping.
     pub current_wand: Option<crate::game::ObjectId>,
-    /// C `go.obj_zapped`: polymorphing has destroyed something.
-    pub obj_zapped: bool,
-    /// C `gp.poly_zapped`: the material of what polymorphing destroyed.
-    pub poly_zapped: Option<u8>,
-    /// C `gk.known`: a scroll did something telling.
-    pub known: bool,
+    /// Polymorphing has destroyed something.
+    /// C: go.obj_zapped
+    pub object_zapped: bool,
+    /// The material of what polymorphing destroyed.
+    /// C: gp.poly_zapped
+    pub polymorph_zapped: Option<u8>,
+    /// A scroll did something telling.
+    /// C: gk.known
+    pub effect_known: bool,
     /// C `gm.mentioned_water`: a message has said water is water.
     pub mentioned_water: bool,
     /// C `ga.acid_ctx`: how many potions of acid, seen and unseen, have
@@ -863,19 +882,23 @@ pub struct LoopState {
     /// C `gb.bhitpos`, as `erode_obj()` uses it.
     pub erode_spot: Option<crate::level::Coord>,
     /// C `eat.c`'s `getobj_else` and `potion.c`'s `drink_ok_extra`.
-    pub getobj_else: bool,
+    /// C: getobj_else
+    pub allow_other_choice: bool,
     /// C `maybe_cannibal()`'s `ate_brains` static.
     pub ate_brains: i64,
     /// C `svk.killer.next`: what delayed deaths are from, by property.
     pub delayed_killers: Vec<(u8, String)>,
-    /// C `ga.A_first_hint`.
-    pub a_first_hint: i32,
-    /// C `gt.travelmap`: the spots travel has passed this time.
-    pub travelmap: Option<Vec<bool>>,
+    /// C: ga.A_first_hint
+    pub a_command_first_hint: i32,
+    /// The spots travel has passed this time.
+    /// C: gt.travelmap
+    pub travel_map: Option<Vec<bool>>,
     /// C `ga.at_ladder`: the level change is by a ladder.
     pub at_ladder: bool,
     /// C `gd.dfr_pre_msg`, `gd.dfr_post_msg`: messages around a deferred
     /// level change.
-    pub dfr_pre_msg: Option<String>,
-    pub dfr_post_msg: Option<String>,
+    /// C: dfr_pre_msg
+    pub deferred_pre_message: Option<String>,
+    /// C: gd.dfr_post_msg
+    pub deferred_post_message: Option<String>,
 }

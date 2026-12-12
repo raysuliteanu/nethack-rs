@@ -263,7 +263,7 @@ impl Game {
                     && (is_hole(typ) || door_or_wall)
                 {
                     // Schedule the repair.
-                    let cost = if door_or_wall && !self.action_context.mon_moving {
+                    let cost = if door_or_wall && !self.action_context.monster_moving {
                         SHOP_HOLE_COST
                     } else {
                         0
@@ -277,14 +277,17 @@ impl Game {
                 } else if matches!(lev.terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     self.set_levltyp(x, y, Terrain::Corridor as i8);
                 } else if lev.terrain.is_wall() || lev.terrain == Terrain::SecretDoor {
-                    let typ = if self.level.is_maze_lev {
+                    let typ = if self.level.is_maze {
                         Terrain::Room
                     } else {
                         Terrain::Door
                     };
                     self.set_levltyp(x, y, typ as i8);
                 }
-                self.level.cell_mut(position).expect("on the map").doormask = 0;
+                self.level
+                    .cell_mut(position)
+                    .expect("on the map")
+                    .door_flags = 0;
                 self.unearth_objs(x, y);
                 // C also recalculates vision here; vision is not ported.
             }
@@ -388,7 +391,7 @@ impl Game {
             let ok = match rtrap {
                 HOLE | VIBRATING_SQUARE | MAGIC_PORTAL => false,
                 TRAPDOOR => self.can_dig_down(uz),
-                LEVEL_TELEP | TELEP_TRAP => !self.level.noteleport,
+                LEVEL_TELEP | TELEP_TRAP => !self.level.no_teleport,
                 ROLLING_BOULDER_TRAP | ROCKTRAP => !self.topology.in_endgame(uz),
                 _ => true,
             };
@@ -403,7 +406,7 @@ impl Game {
     /// hero trapped by it, which cannot happen while a level is made.
     /// C: dig.c:unearth_objs()
     pub fn unearth_objs(&mut self, x: i16, y: i16) {
-        let mut next = self.level.buriedobjlist;
+        let mut next = self.level.buried_objects;
         while let Some(otmp) = next {
             let o = self.objects.get(otmp);
             next = o.next;
@@ -438,7 +441,7 @@ impl Game {
             LEVEL_TELEP => {
                 // C: dungeon.c:single_level_branch()
                 lvl >= 5
-                    && !self.level.noteleport
+                    && !self.level.no_teleport
                     && !self.topology.is_named(self.hero.level, "knox")
             }
             SPIKED_PIT => lvl >= 5,
@@ -446,7 +449,7 @@ impl Game {
             WEB => lvl >= 7 || mktrapflags & MKTRAP_NOSPIDERONWEB != 0,
             STATUE_TRAP | POLY_TRAP => lvl >= 8,
             FIRE_TRAP => self.topology.in_hell(self.hero.level),
-            TELEP_TRAP => !self.level.noteleport,
+            TELEP_TRAP => !self.level.no_teleport,
             // Much less often than other traps.
             HOLE => self.rng.rn2(7) == 0,
             _ => true,
@@ -476,7 +479,7 @@ impl Game {
         // C: dungeon.c:Is_botlevel() and Invocation_lev()
         let botlevel = lev.level == num_levels;
         let invocation = topology.in_hell(lev) && lev.level == num_levels - 1;
-        !self.level.hardfloor && !botlevel && !invocation
+        !self.level.hard_floor && !botlevel && !invocation
     }
 
     /// Whether one can fall through level `lev`.
@@ -620,7 +623,7 @@ impl Game {
                 return false;
             };
             if cell.terrain < crate::level::Terrain::Pool
-                || (cell.terrain == crate::level::Terrain::Door && cell.doormask & 0x0c != 0)
+                || (cell.terrain == crate::level::Terrain::Door && cell.door_flags & 0x0c != 0)
             {
                 return false;
             }
@@ -812,7 +815,7 @@ impl Game {
                 .into_iter()
                 .any(|rmno| {
                     self.monsters
-                        .nmon_chain(self.level.monlist)
+                        .nmon_chain(self.level.monsters)
                         .into_iter()
                         .any(|id| {
                             // C: shk.c:shop_keeper()
@@ -833,7 +836,7 @@ impl Game {
         let moves = self.moves;
         if let Some(d) = self
             .level
-            .damagelist
+            .damage
             .iter_mut()
             .find(|d| d.place == Coord { x, y })
         {
@@ -841,14 +844,14 @@ impl Game {
             d.when = moves;
             return;
         }
-        self.level.damagelist.insert(
+        self.level.damage.insert(
             0,
             crate::level::Damage {
                 when: moves,
                 cost,
                 place: Coord { x, y },
-                typ: here.terrain as i8,
-                flags: here.doormask,
+                terrain: here.terrain as i8,
+                flags: here.door_flags,
             },
         );
     }

@@ -33,7 +33,7 @@ impl Game {
             "the ball and chain are Phase 9.2"
         );
         assert!(
-            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.level.monlist.is_none(),
+            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.level.monsters.is_none(),
             "leaving monsters is Phase 8"
         );
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
@@ -77,7 +77,7 @@ impl Game {
     }
 
     fn cell_flags(&self, x: i16, y: i16) -> u8 {
-        self.level.cell(Coord { x, y }).map_or(0, |c| c.doormask)
+        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
     }
 
     /// C `m_at()`: the monster at (`x`, `y`).
@@ -85,7 +85,7 @@ impl Game {
         if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
             return None;
         }
-        self.level.mon_at[x as usize * ROWNO + y as usize]
+        self.level.monster_at[x as usize * ROWNO + y as usize]
     }
 
     /// C `u_at()`.
@@ -174,7 +174,7 @@ impl Game {
 
     /// C `sobj_at()`: whether an object of type `otyp` lies at (`x`, `y`).
     pub fn sobj_at(&self, otyp: i16, x: i16, y: i16) -> bool {
-        let head = self.level.obj_at[x as usize * ROWNO + y as usize];
+        let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
             .nexthere_chain(head)
             .into_iter()
@@ -267,7 +267,7 @@ impl Game {
         let elbereth = self.sengr_at_strict(x, y, "Elbereth");
         let uz = self.hero.level;
         // C vobj_at(): any object here.
-        let objects_here = self.level.obj_at[x as usize * ROWNO + y as usize].is_some();
+        let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
         elbereth
             && (self.u_at(x, y) || (ep.guardobjects && objects_here))
             && !(mon.is_shopkeeper
@@ -529,11 +529,11 @@ impl Game {
         let Ok(lev) = self.level.cell(epri.shrine_position) else {
             return false;
         };
-        if lev.terrain != crate::level::Terrain::Altar || lev.doormask & AM_SHRINE == 0 {
+        if lev.terrain != crate::level::Terrain::Altar || lev.door_flags & AM_SHRINE == 0 {
             return false;
         }
         // C: align.h:Amask2align()
-        let align = match lev.doormask & !AM_SHRINE & 7 {
+        let align = match lev.door_flags & !AM_SHRINE & 7 {
             0 => crate::artifact::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,
@@ -664,7 +664,7 @@ impl Game {
             if self.monsters.get(mon).worm_number != 0 {
                 self.remove_worm(mon);
             } else {
-                self.level.mon_at[oldx as usize * ROWNO + oldy as usize] = None;
+                self.level.monster_at[oldx as usize * ROWNO + oldy as usize] = None;
                 self.newsym(oldx, oldy);
             }
         }
@@ -690,7 +690,7 @@ impl Game {
             && self.monsters.get(here).undetected
         {
             let data = self.mon_data(here);
-            let obj_here = self.level.obj_at[x as usize * ROWNO + y as usize].is_some();
+            let obj_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
             let trapped = self.monsters.get(here).trapped;
             assert!(
                 !(data.hides_under() && obj_here && !trapped),

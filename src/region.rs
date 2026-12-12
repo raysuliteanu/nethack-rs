@@ -151,7 +151,8 @@ impl Game {
                 if !inside {
                     continue;
                 }
-                if let Some(mon) = self.level.mon_at[x as usize * crate::level::ROWNO + y as usize]
+                if let Some(mon) =
+                    self.level.monster_at[x as usize * crate::level::ROWNO + y as usize]
                 {
                     let id = self.monsters.get(mon).id;
                     // A long worm is listed once, however many segments
@@ -194,7 +195,7 @@ impl Game {
     /// were `inside_cloud` already, says when it envelops them.
     /// C: region.c:make_gas_cloud()
     fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
-        if !self.making_level && !self.action_context.mon_moving {
+        if !self.making_level && !self.action_context.monster_moving {
             // C: set_heros_fault()
             cloud.player_flags &= !REG_NOT_HEROS;
         }
@@ -220,7 +221,7 @@ impl Game {
     pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloudsize: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.action_context.mon_moving && self.u_at(x, y) && cloudsize == 1 {
+        if !self.action_context.monster_moving && self.u_at(x, y) && cloudsize == 1 {
             assert!(damage == 0, "hero's own gas is Phase 9.3");
             inside_cloud = true;
         }

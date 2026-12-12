@@ -356,7 +356,7 @@ impl Game {
             }
             let cell = g.level.cell(at).expect("on the map");
             assert!(
-                !(g.closed_door(x, y) && cell.doormask & D_TRAPPED != 0),
+                !(g.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0),
                 "finding trapped doors is Phase 9.1"
             );
             for o in g.all_boxes() {
@@ -401,7 +401,7 @@ impl Game {
 
     /// The boxes on the floor and carried.
     fn all_boxes(&self) -> Vec<ObjectId> {
-        let mut list = self.objects.nobj_chain(self.level.objlist);
+        let mut list = self.objects.nobj_chain(self.level.floor_objects);
         list.extend(self.objects.nobj_chain(self.inventory));
         list.retain(|&o| matches!(self.objects.get(o).kind, LARGE_BOX | CHEST));
         list
@@ -411,7 +411,7 @@ impl Game {
     /// C: detect.c:foundone()
     fn foundone(&mut self, x: i16, y: i16, glyph: i32) {
         if crate::display::glyph_is_cmap(glyph) {
-            self.level.memory[crate::level::cell_index(x, y)].seenv = 0xff;
+            self.level.memory[crate::level::cell_index(x, y)].seen_angles = 0xff;
         }
         let blind = self.blind();
         let save = self.vision.viz(x, y);
@@ -575,7 +575,7 @@ impl Game {
             }
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.terrain = Terrain::Door;
-            cell.doormask = D_CLOSED | (cell.doormask & D_TRAPPED);
+            cell.door_flags = D_CLOSED | (cell.door_flags & D_TRAPPED);
             self.newsym(x, y);
             if self.vision.cansee(x, y) {
                 self.pline("A door appears in the wall!");
@@ -584,7 +584,7 @@ impl Game {
                 return true;
             }
         }
-        let mask = self.level.cell(at).expect("on the map").doormask;
+        let mask = self.level.cell(at).expect("on the map").door_flags;
         let mut msg = None;
         let mut res = true;
         if locking {
@@ -597,7 +597,7 @@ impl Game {
                 self.m_at(x, y).is_none(),
                 "monsters in doorways are Phase 8"
             );
-            if self.level.obj_at[crate::level::cell_index(x, y)].is_some() {
+            if self.level.objects_at[crate::level::cell_index(x, y)].is_some() {
                 if !quietly {
                     self.pline("Something's in the way.");
                 }
@@ -618,13 +618,13 @@ impl Game {
             }
             self.block_point(x, y);
             let cell = self.level.cell_mut(at).expect("on the map");
-            cell.doormask = D_LOCKED | (mask & D_TRAPPED);
+            cell.door_flags = D_LOCKED | (mask & D_TRAPPED);
             self.newsym(x, y);
         } else if opening {
             if mask & D_LOCKED != 0 {
                 msg = Some("The door unlocks!");
                 let cell = self.level.cell_mut(at).expect("on the map");
-                cell.doormask = D_CLOSED | (mask & D_TRAPPED);
+                cell.door_flags = D_CLOSED | (mask & D_TRAPPED);
             } else {
                 res = false;
             }
@@ -632,7 +632,7 @@ impl Game {
             let sawit = self.vision.cansee(x, y);
             let trapped = mask & D_TRAPPED != 0;
             let cell = self.level.cell_mut(at).expect("on the map");
-            cell.doormask = if trapped { D_NODOOR } else { D_BROKEN };
+            cell.door_flags = if trapped { D_NODOOR } else { D_BROKEN };
             if trapped {
                 assert!(self.m_at(x, y).is_none(), "mb_trapped() is Phase 8");
                 self.unblock_point(x, y);
@@ -1058,12 +1058,12 @@ impl Game {
                 } else {
                     let index = crate::level::cell_index(x, y);
                     // C's update_mapseen_for() only adds to the overview.
-                    let remembered = self.level.memory[index].lastseentyp;
+                    let remembered = self.level.memory[index].last_seen_terrain;
                     found = self.bhitpile(obj, x, y, dz) != 0;
                     let typ = self.surface_at(x, y);
                     self.zap_map(x, y, obj);
                     let surf = if typ == Terrain::Ice || typ.is_furniture() {
-                        found |= self.level.memory[index].lastseentyp != remembered;
+                        found |= self.level.memory[index].last_seen_terrain != remembered;
                         "it".to_owned()
                     } else {
                         format!("the {}", self.surface(x, y))
@@ -1073,7 +1073,7 @@ impl Game {
                     assert!(
                         !self
                             .objects
-                            .nobj_chain(self.level.buriedobjlist)
+                            .nobj_chain(self.level.buried_objects)
                             .into_iter()
                             .any(|o| {
                                 let o = self.objects.get(o);
@@ -1117,7 +1117,7 @@ impl Game {
                 } else if dz < 0 {
                     let face = self.body_part(FACE);
                     self.pline(&format!("Blood drips on your {face}."));
-                } else if self.level.obj_at[crate::level::cell_index(x, y)].is_none() {
+                } else if self.level.objects_at[crate::level::cell_index(x, y)].is_none() {
                     let engraved = self
                         .engr_at(x, y)
                         .is_some_and(|e| self.level.engravings[e].kind == crate::engrave::ENGRAVE);
@@ -1167,7 +1167,7 @@ impl Game {
         let mut disclose = false;
         if ocl.dir == IMMEDIATE {
             // C: zapsetup()
-            self.loop_state.obj_zapped = false;
+            self.loop_state.object_zapped = false;
             assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
             if self.hero.dz != 0 {
                 disclose = self.zap_updown(obj);
@@ -1176,10 +1176,10 @@ impl Game {
                 self.bhit_wand(dx, dy, range, obj);
             }
             // C: zapwrapup()
-            if self.loop_state.obj_zapped {
+            if self.loop_state.object_zapped {
                 self.you_feel("shuddering vibrations.");
             }
-            self.loop_state.obj_zapped = false;
+            self.loop_state.object_zapped = false;
         } else if ocl.dir == NODIR {
             self.zapnodir(obj);
         } else {
@@ -1309,10 +1309,12 @@ impl Game {
         }
         if otyp == WAN_PROBING {
             let index = crate::level::cell_index(x, y);
-            let oldtyp = self.level.memory[index].lastseentyp;
+            let oldtyp = self.level.memory[index].last_seen_terrain;
             let oldglyph = self.glyph_at(x, y);
             self.show_map_spot(x, y, false);
-            if self.level.memory[index].lastseentyp != oldtyp || self.glyph_at(x, y) != oldglyph {
+            if self.level.memory[index].last_seen_terrain != oldtyp
+                || self.glyph_at(x, y) != oldglyph
+            {
                 learn_it = true;
             }
             let typ = self.surface_at(x, y);
@@ -1366,7 +1368,7 @@ impl Game {
         }
         let at = Coord { x, y };
         let index = crate::level::cell_index(x, y);
-        self.level.memory[index].seenv = 0xff;
+        self.level.memory[index].seen_angles = 0xff;
         if self.terrain_at(x, y) == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
             self.unblock_point(x, y);
@@ -1401,7 +1403,7 @@ impl Game {
     /// C: zap.c:bhitpile()
     fn bhitpile(&mut self, wand: ObjectId, x: i16, y: i16, _zz: i32) -> i32 {
         let index = crate::level::cell_index(x, y);
-        if self.level.obj_at[index].is_none() {
+        if self.level.objects_at[index].is_none() {
             return 0;
         }
         let otyp = self.objects.get(wand).kind;
@@ -1412,9 +1414,9 @@ impl Game {
                 "activate_statue_trap() is Phase 9.1"
             );
         }
-        self.loop_state.poly_zapped = None;
+        self.loop_state.polymorph_zapped = None;
         let mut hit = 0;
-        let mut next = self.level.obj_at[index];
+        let mut next = self.level.objects_at[index];
         while let Some(obj) = next {
             let o = self.objects.get(obj);
             next = o.next_here;
@@ -1422,12 +1424,12 @@ impl Game {
                 hit += self.bhito(obj, wand);
             }
         }
-        if let Some(material) = self.loop_state.poly_zapped.take() {
+        if let Some(material) = self.loop_state.polymorph_zapped.take() {
             self.create_polymon(index, material);
         }
         // Boulders belong on top.
         let mut prevotyp = BOULDER;
-        let pile = self.objects.nexthere_chain(self.level.obj_at[index]);
+        let pile = self.objects.nexthere_chain(self.level.objects_at[index]);
         for &o in &pile {
             let otyp = self.objects.get(o).kind;
             if otyp == BOULDER && prevotyp != BOULDER {
@@ -1632,7 +1634,7 @@ impl Game {
     /// C: zap.c:fracture_rock()
     pub fn fracture_rock(&mut self, obj: ObjectId) {
         if self.objects.get(obj).kind == BOULDER
-            && !self.action_context.mon_moving
+            && !self.action_context.monster_moving
             && self.topology.in_sokoban(self.hero.level)
         {
             // C: sokoban_guilt()
@@ -1769,12 +1771,12 @@ impl Game {
         if otyp == SCR_MAIL {
             return;
         }
-        self.loop_state.obj_zapped = true;
-        if self.loop_state.poly_zapped.is_none() {
+        self.loop_state.object_zapped = true;
+        if self.loop_state.polymorph_zapped.is_none() {
             let luck = self.luck();
             for _ in 0..quan {
                 if self.rng.rn2(luck + 45) == 0 {
-                    self.loop_state.poly_zapped =
+                    self.loop_state.polymorph_zapped =
                         Some(self.object_types.classes[otyp as usize].material);
                     break;
                 }
@@ -1794,7 +1796,7 @@ impl Game {
     /// C: zap.c:create_polymon()
     /// C: zap.c:polyuse()
     fn create_polymon(&mut self, index: usize, material: u8) {
-        let pile = self.objects.nexthere_chain(self.level.obj_at[index]);
+        let pile = self.objects.nexthere_chain(self.level.objects_at[index]);
         let bypasses = self.action_context.bypasses;
         let pile: Vec<ObjectId> = pile
             .into_iter()
@@ -2144,13 +2146,13 @@ impl Game {
             n.x = x;
             n.y = y;
             self.objects.get_mut(obj).next_here = Some(new);
-            let mut head = self.level.objlist;
+            let mut head = self.level.floor_objects;
             self.extract_nobj(obj, &mut head);
-            self.level.objlist = head;
+            self.level.floor_objects = head;
             let index = crate::level::cell_index(x, y);
-            let mut head = self.level.obj_at[index];
+            let mut head = self.level.objects_at[index];
             self.extract_nexthere(obj, &mut head);
-            self.level.obj_at[index] = head;
+            self.level.objects_at[index] = head;
         }
     }
 
@@ -2229,7 +2231,7 @@ impl Game {
             return;
         }
         assert!(self.hero.trap_turns == 0, "digging from a pit is Phase 9.1");
-        let maze_dig = self.level.is_maze_lev && !self.topology.is_named(uz, "earth");
+        let maze_dig = self.level.is_maze && !self.topology.is_named(uz, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (ux + dx, uy + dy);
         let mut digdepth = self.rng.rn1(18, 8);
@@ -2253,7 +2255,7 @@ impl Game {
             let dug = |g: &mut Game, typ: Terrain| {
                 let cell = g.level.cell_mut(at).expect("on the map");
                 cell.terrain = typ;
-                cell.doormask = D_NODOOR;
+                cell.door_flags = D_NODOOR;
             };
             // C: watch_dig(), of Minetown's watch (Phase 8).
             if self.closed_door(x, y) || typ == Terrain::SecretDoor {
@@ -2279,7 +2281,7 @@ impl Game {
                     continue;
                 };
                 const W_NONDIGGABLE: u8 = 0x08;
-                let flags = self.level.cell(at).expect("on the map").doormask;
+                let flags = self.level.cell(at).expect("on the map").door_flags;
                 if flags & W_NONDIGGABLE == 0 {
                     dug(self, new);
                     self.unblock_point(x, y);
@@ -2292,7 +2294,7 @@ impl Game {
                     break;
                 }
                 if typ.is_wall() {
-                    if self.level.is_cavernous_lev && !self.level.in_town(at) {
+                    if self.level.is_cavernous && !self.level.in_town(at) {
                         dug(self, Terrain::Corridor);
                     } else {
                         dug(self, Terrain::Door);
@@ -2623,7 +2625,7 @@ impl Game {
             };
             match broken {
                 Some((mask, seen, sensed)) => {
-                    self.level.cell_mut(at).expect("on the map").doormask = mask;
+                    self.level.cell_mut(at).expect("on the map").door_flags = mask;
                     self.recalc_block_point(x, y);
                     if see_it {
                         self.pline(seen);
@@ -2641,7 +2643,7 @@ impl Game {
                 None => self.you_feel("vibrations."),
             }
         }
-        let objects = self.level.obj_at[crate::level::cell_index(x, y)].is_some();
+        let objects = self.level.objects_at[crate::level::cell_index(x, y)].is_some();
         if objects
             && damgtype == ZT_FIRE
             && self.burn_floor_objects(x, y)
@@ -2663,7 +2665,7 @@ impl Game {
     fn burn_floor_objects(&mut self, x: i16, y: i16) -> bool {
         let index = crate::level::cell_index(x, y);
         let mut burned = false;
-        for obj in self.objects.nexthere_chain(self.level.obj_at[index]) {
+        for obj in self.objects.nexthere_chain(self.level.objects_at[index]) {
             let o = self.objects.get(obj);
             let (otyp, quan) = (o.kind, o.quantity);
             if !(matches!(o.class, SCROLL_CLASS | SPBOOK_CLASS) || otyp == GLOB_OF_GREEN_SLIME)
@@ -2690,7 +2692,7 @@ impl Game {
 
     /// Things on the floor at cell `index` that can burn catch fire.
     fn ignite_floor(&mut self, index: usize) {
-        for obj in self.objects.nexthere_chain(self.level.obj_at[index]) {
+        for obj in self.objects.nexthere_chain(self.level.objects_at[index]) {
             self.catch_lit_if_free(obj);
         }
     }

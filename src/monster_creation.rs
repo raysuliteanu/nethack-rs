@@ -696,7 +696,7 @@ impl Game {
         m.x = x;
         m.y = y;
         m.state = crate::monster::MON_FLOOR;
-        self.level.mon_at[x as usize * crate::level::ROWNO + y as usize] = Some(mon);
+        self.level.monster_at[x as usize * crate::level::ROWNO + y as usize] = Some(mon);
     }
 
     /// Gives free object `obj` to monster `mon`; true if it merged into a
@@ -922,7 +922,7 @@ impl Game {
         if self.inhell() && !(ptr.is_dlord() || ptr.is_dprince()) {
             let blocked = self
                 .monsters
-                .nmon_chain(self.level.monlist)
+                .nmon_chain(self.level.monsters)
                 .into_iter()
                 .any(|id| {
                     let m = self.monsters.get(id);
@@ -936,7 +936,7 @@ impl Game {
                 return true;
             }
         }
-        (self.level.noteleport && !ptr.is_covetous()) || self.level.stasis_until >= self.moves
+        (self.level.no_teleport && !ptr.is_covetous()) || self.level.stasis_until >= self.moves
     }
 
     /// C `rnd_item_ok`: the shared refusal of the three `rnd_*_item()`.
@@ -1996,7 +1996,7 @@ impl Game {
         };
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         let index = mx as usize * crate::level::ROWNO + my as usize;
-        let obj_here = self.level.obj_at[index];
+        let obj_here = self.level.objects_at[index];
         let is_wall =
             typ != crate::level::Terrain::Stone && typ <= crate::level::Terrain::DrawbridgeWall;
         use crate::level::Terrain as T;
@@ -2031,7 +2031,7 @@ impl Game {
                 (false, true) => S_vwall,
                 (false, false) => S_vcdoor,
             };
-        } else if self.level.is_maze_lev
+        } else if self.level.is_maze
             && !(self.topology.in_mines(self.hero.level) && self.in_town_hero())
             && !self.topology.in_sokoban(self.hero.level)
             && self.rng.rn2(2) != 0
@@ -2214,7 +2214,7 @@ impl Game {
             undetected = self.is_pool(x, y) && !self.topology.is_named(self.hero.level, "water");
         } else if ptr.hides_under() {
             let index = x as usize * crate::level::ROWNO + y as usize;
-            if let Some(top) = self.level.obj_at[index]
+            if let Some(top) = self.level.objects_at[index]
                 && self.can_hide_under_obj(top)
                 && (m.tameness == 0 || !self.cursed_object_at(x, y))
                 && !(self.is_pool(x, y) || self.is_lava(x, y))
@@ -2274,7 +2274,7 @@ impl Game {
 
     /// C: dogmove.c:cursed_object_at()
     fn cursed_object_at(&self, x: i16, y: i16) -> bool {
-        let head = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
         self.objects
             .nexthere_chain(head)
             .into_iter()
@@ -2386,7 +2386,9 @@ impl Game {
             mmflags & MM_EGD == 0,
             "the guard extension is not ported yet"
         );
-        if self.instance_flags.debug_mongen || (!self.level.rndmongen && ptr.is_none()) {
+        if self.instance_flags.debug_mongen
+            || (!self.level.random_monster_generation && ptr.is_none())
+        {
             return None;
         }
         let (mut x, mut y) = (x, y);
@@ -2466,7 +2468,7 @@ impl Game {
         let mut monst = crate::monster::Monster {
             id: m_id,
             species: -1,
-            next: self.level.monlist,
+            next: self.level.monsters,
             ..Default::default()
         };
         // C calls newepri(), neweshk(), newemin() and newedog() before the
@@ -2486,7 +2488,7 @@ impl Game {
         }
         monst.set_mon_data(&self.monster_types, ptr);
         let mon = self.monsters.insert(monst);
-        self.level.monlist = Some(mon);
+        self.level.monsters = Some(mon);
         if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == mndx {
             self.quest_status.leader_m_id = m_id;
         }
@@ -2622,8 +2624,8 @@ impl Game {
             }
         } else if mndx == PM_WIZARD_OF_YENDOR {
             self.mon_mut(mon).is_wizard = true;
-            self.action_context.no_of_wizards += 1;
-            if self.action_context.no_of_wizards == 1 && self.topology.is_named(uz, "earth") {
+            self.action_context.wizard_count += 1;
+            if self.action_context.wizard_count == 1 && self.topology.is_named(uz, "earth") {
                 mitem = SPE_DIG;
             }
         } else if mndx == PM_GHOST && mmflags & MM_NONAME == 0 {

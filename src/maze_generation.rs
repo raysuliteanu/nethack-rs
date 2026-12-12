@@ -124,7 +124,7 @@ impl Game {
         let rdx = i32::from(self.maze_max_x) / scale;
         let rdy = i32::from(self.maze_max_y) / scale;
         let (rdx2, rdy2) = ((rdx * 2) as i16, (rdy * 2) as i16);
-        if self.level.corrmaze {
+        if self.level.corridor_maze {
             for x in 2..rdx2 {
                 for y in 2..rdy2 {
                     self.set_typ(x, y, Terrain::Stone);
@@ -148,7 +148,7 @@ impl Game {
         let mm = self.maze0xy();
         self.walkfrom(mm.x, mm.y, None);
         if rmdeadends {
-            self.maze_remove_deadends(if self.level.corrmaze {
+            self.maze_remove_deadends(if self.level.corridor_maze {
                 Terrain::Corridor
             } else {
                 Terrain::Room
@@ -204,7 +204,7 @@ impl Game {
     /// call carries on from where its last recursion started.
     /// C: mkmaze.c:walkfrom()
     pub fn walkfrom(&mut self, mut x: i16, mut y: i16, typ: Option<Terrain>) {
-        let typ = typ.unwrap_or(if self.level.corrmaze {
+        let typ = typ.unwrap_or(if self.level.corridor_maze {
             Terrain::Corridor
         } else {
             Terrain::Room
@@ -213,7 +213,7 @@ impl Game {
         // It might still be on the edge of a map; don't overwrite.
         if cell.terrain != Terrain::Door {
             cell.terrain = typ;
-            cell.doormask = 0;
+            cell.door_flags = 0;
         }
         loop {
             let dirs: Vec<usize> = (0..4).filter(|&a| self.okay(x, y, a)).collect();
@@ -231,7 +231,7 @@ impl Game {
     /// A random spot in the maze's passages.
     /// C: mkmaze.c:mazexy()
     pub fn mazexy(&mut self) -> Coord {
-        let allowedtyp = if self.level.corrmaze {
+        let allowedtyp = if self.level.corridor_maze {
             Terrain::Corridor
         } else {
             Terrain::Room
@@ -267,7 +267,7 @@ impl Game {
         let x_range = i32::from(self.maze_max_x) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
         let y_range = i32::from(self.maze_max_y) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
         // C reports a maze too small with debugpline.
-        self.level.invocation_pos = None;
+        self.level.invocation_position = None;
         let mut trycnt = 0;
         let (mut x, mut y);
         loop {
@@ -293,7 +293,7 @@ impl Game {
             }
         }
         let pos = Coord { x, y };
-        self.level.invocation_pos = Some(pos);
+        self.level.invocation_position = Some(pos);
         pos
     }
 
@@ -342,15 +342,15 @@ impl Game {
             !self.topology.in_hell(uz),
             "the vibrating square (pick_vibrasquare_location()) is not ported yet"
         );
-        self.level.is_maze_lev = true;
-        self.level.corrmaze = self.rng.rn2(3) == 0;
+        self.level.is_maze = true;
+        self.level.corridor_maze = self.rng.rn2(3) == 0;
         if self.rng.rn2(2) != 0 {
             let rmdeadends = self.rng.rn2(5) == 0;
             self.create_maze(-1, -1, rmdeadends);
         } else {
             self.create_maze(1, 1, false);
         }
-        if !self.level.corrmaze {
+        if !self.level.corridor_maze {
             self.level
                 .wallification(2, 2, self.maze_max_x, self.maze_max_y);
         }
@@ -586,7 +586,7 @@ impl Game {
         }
         // Most orcs on the level join the gang; the orc captain the
         // level places leads a rival horde.
-        for mtmp in self.monsters.nmon_chain(self.level.monlist) {
+        for mtmp in self.monsters.nmon_chain(self.level.monsters) {
             let m = self.monsters.get(mtmp);
             if m.hit_points < 1 {
                 continue;
@@ -695,9 +695,13 @@ impl Game {
         let dy = (1 - self.rng.rn2(3)) as i8;
         let mut bm = [0; crate::level::MAX_BMASK + 2];
         bm[..mask.len()].copy_from_slice(mask);
-        self.level
-            .bubbles
-            .push(crate::level::Bubble { x, y, dx, dy, bm });
+        self.level.bubbles.push(crate::level::Bubble {
+            x,
+            y,
+            dx,
+            dy,
+            bitmap: bm,
+        });
         let index = self.level.bubbles.len() - 1;
         self.mv_bubble(index, 0, 0, true);
     }
@@ -717,7 +721,7 @@ impl Game {
                 dy = dy.signum();
             }
             let b = &mut self.level.bubbles[index];
-            let (w, h) = (i16::from(b.bm[0]), i16::from(b.bm[1]));
+            let (w, h) = (i16::from(b.bitmap[0]), i16::from(b.bitmap[1]));
             // Colliding with the borders: 1 horizontal, 2 vertical.
             if b.x <= bxmin {
                 colli |= 2;
@@ -757,9 +761,9 @@ impl Game {
             b.y += dy;
         }
         let b = self.level.bubbles[index];
-        for i in 0..i16::from(b.bm[0]) {
-            for j in 0..i16::from(b.bm[1]) {
-                if b.bm[j as usize + 2] & (1 << i) != 0 {
+        for i in 0..i16::from(b.bitmap[0]) {
+            for j in 0..i16::from(b.bitmap[1]) {
+                if b.bitmap[j as usize + 2] & (1 << i) != 0 {
                     let cell = self
                         .level
                         .cell_mut(Coord {

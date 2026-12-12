@@ -166,12 +166,12 @@ fn unused_des_functions_match_c() {
         };
         assert_eq!(
             c_floor,
-            rust.objects.nobj_trees(rust.level.objlist),
+            rust.objects.nobj_trees(rust.level.floor_objects),
             "{context}: floor"
         );
         assert_eq!(
             c_buried,
-            rust.objects.nobj_trees(rust.level.buriedobjlist),
+            rust.objects.nobj_trees(rust.level.buried_objects),
             "{context}: buried"
         );
         // The script did something with each function.
@@ -189,10 +189,10 @@ fn unused_des_functions_match_c() {
         assert!(
             cells
                 .iter()
-                .any(|c| c.terrain.is_wall() && c.doormask & 0x10 != 0), // C `W_NONPASSWALL`
+                .any(|c| c.terrain.is_wall() && c.door_flags & 0x10 != 0), // C `W_NONPASSWALL`
             "{context}: wall property"
         );
-        buried_somewhere |= rust.level.buriedobjlist.is_some();
+        buried_somewhere |= rust.level.buried_objects.is_some();
     }
     assert!(buried_somewhere, "mineralize() buried nothing in any game");
 }

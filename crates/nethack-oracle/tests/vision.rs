@@ -109,15 +109,15 @@ fn assert_same_vision(game: &Game, context: &str) {
             for y in 0..ROWNO {
                 let loc = &svl.level.locations[x][y];
                 let mem = game.level.memory[x * ROWNO + y];
-                assert_eq!(loc.seenv, mem.seenv, "{context}: seenv at ({x}, {y})");
+                assert_eq!(loc.seenv, mem.seen_angles, "{context}: seenv at ({x}, {y})");
                 assert_eq!(loc.glyph, mem.glyph, "{context}: glyph at ({x}, {y})");
                 assert_eq!(
                     loc.waslit() != 0,
-                    mem.waslit,
+                    mem.was_lit,
                     "{context}: waslit at ({x}, {y})"
                 );
                 assert_eq!(
-                    svl.lastseentyp[x][y], mem.lastseentyp as i8,
+                    svl.lastseentyp[x][y], mem.last_seen_terrain as i8,
                     "{context}: lastseentyp at ({x}, {y})"
                 );
                 assert_eq!(
@@ -451,7 +451,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };
-        game.action_context.warnlevel = 1;
+        game.action_context.warning_level = 1;
 
         let start = game.hero.position;
         let mut spots = vec![start];

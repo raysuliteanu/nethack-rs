@@ -92,7 +92,7 @@ impl Game {
         self.level
             .cell_mut(Coord { x, y })
             .expect("on the map")
-            .doormask = D_NODOOR;
+            .door_flags = D_NODOOR;
     }
 
     /// Where a corridor leaves section `(x, y)`: by a doorway in its
@@ -289,7 +289,7 @@ impl Game {
                     continue;
                 }
                 r[x][y].nroom = nroom;
-                self.level.smeq[nroom] = nroom;
+                self.level.connected_room[nroom] = nroom;
                 let lowx = 1 + 26 * x as i16 + s.rlx;
                 let lowy = 7 * y as i16 + s.rly;
                 // Lit only above level 10, strictly, but Rogue levels are

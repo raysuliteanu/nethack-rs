@@ -140,7 +140,7 @@ impl Game {
             assert!(trap.is_none(), "going down a hole or pit is Phase 9.1");
             assert!(
                 !(self.flags.autodig
-                    && !self.action_context.nopick
+                    && !self.action_context.no_pickup
                     && self.worn.uwep.is_some_and(|w| {
                         let o = self.objects.get(w).kind;
                         o == crate::tables::ids::PICK_AXE
@@ -277,10 +277,10 @@ impl Game {
         self.hero.level_change_flags = utotype_flags | UTOTYPE_DEFERRED;
         self.hero.destination_level = tolev;
         if let Some(m) = pre_msg {
-            self.loop_state.dfr_pre_msg = Some(m.to_owned());
+            self.loop_state.deferred_pre_message = Some(m.to_owned());
         }
         if let Some(m) = post_msg {
-            self.loop_state.dfr_post_msg = Some(m.to_owned());
+            self.loop_state.deferred_post_message = Some(m.to_owned());
         }
     }
 
@@ -292,7 +292,7 @@ impl Game {
             let oldlev = self.hero.level;
             // goto_level() zeroes u.utotype.
             let typmask = self.hero.level_change_flags;
-            if let Some(m) = self.loop_state.dfr_pre_msg.clone() {
+            if let Some(m) = self.loop_state.deferred_pre_message.clone() {
                 self.pline(&m);
             }
             self.goto_level(
@@ -305,15 +305,15 @@ impl Game {
                 typmask & UTOTYPE_RMPORTAL == 0,
                 "removing a portal is Phase 9.2"
             );
-            if let Some(m) = self.loop_state.dfr_post_msg.clone()
+            if let Some(m) = self.loop_state.deferred_post_message.clone()
                 && self.hero.level != oldlev
             {
                 self.pline(&m);
             }
         }
         self.hero.level_change_flags = UTOTYPE_NONE;
-        self.loop_state.dfr_pre_msg = None;
-        self.loop_state.dfr_post_msg = None;
+        self.loop_state.deferred_pre_message = None;
+        self.loop_state.deferred_post_message = None;
     }
 
     /// Records achievement `achidx` (C `ACH_*`), once.
@@ -380,7 +380,7 @@ impl Game {
         self.window.mark_synch();
         // Context that applies to the level being left.
         self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
-        self.action_context.polearm.hitmon = None;
+        self.action_context.polearm.hit_monster = None;
         assert!(!falling, "impact_drop() is Phase 9.1");
         self.check_special_room(true);
         assert!(
@@ -400,7 +400,7 @@ impl Game {
         self.hero.underwater = false;
         self.hero.undetected = false;
         // C: keepdogs(FALSE); no monster can follow yet.
-        assert!(self.level.monlist.is_none(), "keepdogs() is Phase 8.5");
+        assert!(self.level.monsters.is_none(), "keepdogs() is Phase 8.5");
         // C: recalc_mapseen(), whose overview the port does not keep,
         // updates the hero's spot.
         if !self.levitation() {
@@ -554,7 +554,7 @@ impl Game {
 
         // Messages after the screen reset.
         assert!(
-            self.loop_state.dfr_post_msg.is_none(),
+            self.loop_state.deferred_post_message.is_none(),
             "maybe_lvltport_feedback() is Phase 9.2"
         );
         // C: questpgr.c:deliver_splev_message()
@@ -608,10 +608,7 @@ impl Game {
         self.in_out_region(ux, uy);
         if !new {
             // C: shk.c:fix_shop_damage(); repairs need a shopkeeper.
-            assert!(
-                self.level.damagelist.is_empty(),
-                "shop repairs are Phase 8.6"
-            );
+            assert!(self.level.damage.is_empty(), "shop repairs are Phase 8.6");
         }
         self.pickup(1);
     }
@@ -1082,7 +1079,7 @@ impl Game {
         );
         // C: doaltarobj(), for what a monster drops (Phase 8).
         assert!(
-            !self.action_context.mon_moving,
+            !self.action_context.monster_moving,
             "monsters drop things in Phase 8"
         );
         false
@@ -1100,7 +1097,7 @@ impl Game {
             return;
         }
         let (x, y) = (o.x, o.y);
-        for z in self.objects.nobj_chain(self.level.buriedobjlist) {
+        for z in self.objects.nobj_chain(self.level.buried_objects) {
             let b = self.objects.get(z);
             let near = (b.x - x).abs() <= 1 && (b.y - y).abs() <= 1;
             if !(b.kind == CORPSE && b.timer_count != 0 && near) {
@@ -1351,7 +1348,7 @@ impl Game {
         let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
         let mut chainthere = false;
         let mut n = 0;
-        let here = self.level.obj_at[crate::level::cell_index(x, y)];
+        let here = self.level.objects_at[crate::level::cell_index(x, y)];
         for o in self.objects.nexthere_chain(here) {
             if Some(o) == self.worn.uchain {
                 chainthere = true;
@@ -1466,7 +1463,7 @@ impl Game {
     /// as `missile` hits them. C's `dlev` is for trap doors (Phase 9.1).
     /// C: dokick.c:impact_drop()
     fn impact_drop(&mut self, missile: Option<ObjectId>, x: i16, y: i16) {
-        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let head = self.level.objects_at[crate::level::cell_index(x, y)];
         let Some(fall) = head.and_then(|_| self.down_gate(x, y)) else {
             return;
         };

@@ -420,7 +420,7 @@ impl Game {
         engr.remembered = engr.actual.clone();
         engr.eread = true;
         engr.erevealed = true;
-        if self.action_context.run > 0 {
+        if self.action_context.run_mode > 0 {
             self.nomul(0);
         }
     }
@@ -867,7 +867,7 @@ impl Game {
             ..EngravingAttempt::default()
         };
         self.multi_turn = 0;
-        self.loop_state.nomovemsg = None;
+        self.loop_state.can_move_message = None;
         let Some(stylus) = self.getobj("write with", stylus_ok, false, true) else {
             return ECMD_CANCEL;
         };
@@ -1124,11 +1124,11 @@ impl Game {
         for (to, from) in engraving.text.iter_mut().zip(&text[..text.len().min(255)]) {
             *to = *from as i8;
         }
-        engraving.nextc = Some(0);
+        engraving.next_char = Some(0);
         engraving.stylus = obj;
-        engraving.type_ = de.kind;
-        engraving.pos = self.hero.position;
-        engraving.actionct = 0;
+        engraving.kind = de.kind;
+        engraving.position = self.hero.position;
+        engraving.action_count = 0;
         self.loop_state.engraving_by_hand = obj.is_none();
         self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
         if !de.post_engr_text.is_empty() {
@@ -1174,7 +1174,7 @@ impl Game {
     pub fn engrave(&mut self) -> i32 {
         let pos = self.hero.position;
         let (x, y) = (pos.x, pos.y);
-        if self.action_context.engraving.pos != pos {
+        if self.action_context.engraving.position != pos {
             self.you("are unable to continue engraving.");
             return 0;
         }
@@ -1189,8 +1189,8 @@ impl Game {
         } else {
             stylus
         };
-        let kind = self.action_context.engraving.type_;
-        let firsttime = self.action_context.engraving.actionct == 0;
+        let kind = self.action_context.engraving.kind;
+        let firsttime = self.action_context.engraving.action_count == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
         let (oclass, otyp) = stylus.map_or((0, 0), |s| {
             let o = self.objects.get(s);
@@ -1201,8 +1201,8 @@ impl Game {
                 oclass == WEAPON_CLASS && (otyp != ATHAME || self.objects.get(s).cursed)
             });
         let marker = otyp == MAGIC_MARKER && kind == MARK;
-        self.action_context.engraving.actionct += 1;
-        let actionct = self.action_context.engraving.actionct;
+        self.action_context.engraving.action_count += 1;
+        let actionct = self.action_context.engraving.action_count;
         let mut rate = 10;
         if carving && (dulling_wep || oclass == RING_CLASS || oclass == GEM_CLASS) {
             rate = 1;
@@ -1220,7 +1220,7 @@ impl Game {
         let start = self
             .action_context
             .engraving
-            .nextc
+            .next_char
             .expect("something to engrave");
         let mut end = start;
         let mut left = rate;
@@ -1314,7 +1314,7 @@ impl Game {
         ep.erevealed = true;
         let more = end < text.len();
         if more {
-            self.action_context.engraving.nextc = Some(end);
+            self.action_context.engraving.next_char = Some(end);
         } else {
             if truncate {
                 self.you("cannot write any more.");
@@ -1322,7 +1322,7 @@ impl Game {
                 self.you(&format!("finish {finishverb}."));
             }
             self.action_context.engraving.text[0] = 0;
-            self.action_context.engraving.nextc = None;
+            self.action_context.engraving.next_char = None;
             self.action_context.engraving.stylus = None;
         }
         if firsttime {

@@ -183,10 +183,10 @@ fn get_location(
     let (mx, my, sx, sy) = if let Some(croom) = croom {
         let room = game.level.room(croom);
         (
-            room.lx,
-            room.ly,
-            room.hx - room.lx + 1,
-            room.hy - room.ly + 1,
+            room.low_x,
+            room.low_y,
+            room.high_x - room.low_x + 1,
+            room.high_y - room.low_y + 1,
         )
     } else {
         (
@@ -275,8 +275,8 @@ pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::level::Coord
     if let Some(room) = game.current_room {
         let room = game.level.room(room);
         crate::level::Coord {
-            x: x + room.lx,
-            y: y + room.ly,
+            x: x + room.low_x,
+            y: y + room.low_y,
         }
     } else {
         crate::level::Coord {
@@ -424,18 +424,18 @@ unsafe fn push_mkroom_table(
     let room = game.level.room(reference);
     unsafe {
         ffi::lua_createtable(state, 0, 7);
-        set_int(state, c"width", i64::from(1 + room.hx - room.lx));
-        set_int(state, c"height", i64::from(1 + room.hy - room.ly));
+        set_int(state, c"width", i64::from(1 + room.high_x - room.low_x));
+        set_int(state, c"height", i64::from(1 + room.high_y - room.low_y));
         ffi::lua_pushstring(state, c"region".as_ptr());
         ffi::lua_createtable(state, 0, 4);
-        set_int(state, c"x1", i64::from(room.lx));
-        set_int(state, c"y1", i64::from(room.ly));
-        set_int(state, c"x2", i64::from(room.hx));
-        set_int(state, c"y2", i64::from(room.hy));
+        set_int(state, c"x1", i64::from(room.low_x));
+        set_int(state, c"y1", i64::from(room.low_y));
+        set_int(state, c"x2", i64::from(room.high_x));
+        set_int(state, c"y2", i64::from(room.high_y));
         ffi::lua_rawset(state, -3);
-        set_bool(state, c"lit", room.rlit);
+        set_bool(state, c"lit", room.lit);
         set_bool(state, c"irregular", room.irregular);
-        set_bool(state, c"needjoining", room.needjoining);
+        set_bool(state, c"needjoining", room.needs_joining);
         set_string(state, c"type", room.kind.name());
     }
 }
@@ -768,10 +768,10 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                         if ox == -1 {
                             x = if let Some(croom) = game.current_room {
                                 let room = game.level.room(croom);
-                                let somex = game
-                                    .rng
-                                    .rn1(i32::from(room.hx - room.lx + 1), i32::from(room.lx))
-                                    as i16;
+                                let somex = game.rng.rn1(
+                                    i32::from(room.high_x - room.low_x + 1),
+                                    i32::from(room.low_x),
+                                ) as i16;
                                 (somex - mf.wid).max(1)
                             } else {
                                 1 + game.rng.rn2(i32::from(COLNO as i16 - 1 - mf.wid)) as i16
@@ -780,10 +780,10 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                         if oy == -1 {
                             y = if let Some(croom) = game.current_room {
                                 let room = game.level.room(croom);
-                                let somey = game
-                                    .rng
-                                    .rn1(i32::from(room.hy - room.ly + 1), i32::from(room.ly))
-                                    as i16;
+                                let somey = game.rng.rn1(
+                                    i32::from(room.high_y - room.low_y + 1),
+                                    i32::from(room.low_y),
+                                ) as i16;
                                 (somey - mf.hei).max(1)
                             } else {
                                 game.rng.rn2(i32::from(ROWNO as i16 - mf.hei)) as i16
@@ -795,10 +795,10 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                     }
                     if let Some(croom) = game.current_room {
                         let room = game.level.room(croom);
-                        game.map_origin_x = x + room.lx;
-                        game.map_origin_y = y + room.ly;
-                        game.map_width = mf.wid.min(room.hx - room.lx);
-                        game.map_height = mf.hei.min(room.hy - room.ly);
+                        game.map_origin_x = x + room.low_x;
+                        game.map_origin_y = y + room.low_y;
+                        game.map_width = mf.wid.min(room.high_x - room.low_x);
+                        game.map_height = mf.hei.min(room.high_y - room.low_y);
                     } else {
                         game.map_width = mf.wid;
                         game.map_height = mf.hei;
@@ -911,7 +911,7 @@ unsafe extern "C" fn lspo_map(state: *mut ffi::lua_State) -> c_int {
                             .level
                             .cell_mut(crate::level::Coord { x: xx, y: yy })
                             .expect("map in bounds");
-                        cell.doormask = 0;
+                        cell.door_flags = 0;
                         cell.horizontal = false;
                         cell.room_no = 0;
                         cell.edge = false;
@@ -1155,7 +1155,7 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
                     hx: dx1,
                     hy: dy1,
                 };
-                game.level.smeq[room_index] = room_index;
+                game.level.connected_room[room_index] = room_index;
                 game.level.flood_fill_rm(
                     dx1,
                     dy1,
@@ -1689,18 +1689,18 @@ fn create_object(
     if o.achievement {
         let uz = game.hero.level;
         let (o_id, otyp) = (game.objects.get(otmp).id, game.objects.get(otmp).kind);
-        let achieveo = &mut game.action_context.achieveo;
+        let achieveo = &mut game.action_context.achievements;
         // C reports a second prize, or one elsewhere, with impossible().
         if game.topology.is_named(uz, "minend") {
-            if achieveo.mines_prize_oid == 0 {
-                achieveo.mines_prize_oid = o_id;
-                achieveo.mines_prize_otyp = otyp;
+            if achieveo.mines_prize_id == 0 {
+                achieveo.mines_prize_id = o_id;
+                achieveo.mines_prize_type = otyp;
                 // Prevent stacking; reset when picked up.
                 game.objects.get_mut(otmp).no_merge = true;
             }
-        } else if game.topology.is_named(uz, "soko1") && achieveo.soko_prize_oid == 0 {
-            achieveo.soko_prize_oid = o_id;
-            achieveo.soko_prize_otyp = otyp;
+        } else if game.topology.is_named(uz, "soko1") && achieveo.sokoban_prize_id == 0 {
+            achieveo.sokoban_prize_id = o_id;
+            achieveo.sokoban_prize_type = otyp;
             game.objects.get_mut(otmp).no_merge = true;
         }
     }
@@ -1872,8 +1872,8 @@ fn create_door(
                 if wall & W_NORTH == 0 {
                     continue;
                 }
-                y = room.ly - 1;
-                x = along(game, room.lx, room.hx);
+                y = room.low_y - 1;
+                x = along(game, room.low_x, room.high_x);
                 if obstructed(game, x, y - 1) {
                     continue;
                 }
@@ -1882,8 +1882,8 @@ fn create_door(
                 if wall & W_SOUTH == 0 {
                     continue;
                 }
-                y = room.hy + 1;
-                x = along(game, room.lx, room.hx);
+                y = room.high_y + 1;
+                x = along(game, room.low_x, room.high_x);
                 if obstructed(game, x, y + 1) {
                     continue;
                 }
@@ -1892,8 +1892,8 @@ fn create_door(
                 if wall & W_WEST == 0 {
                     continue;
                 }
-                x = room.lx - 1;
-                y = along(game, room.ly, room.hy);
+                x = room.low_x - 1;
+                y = along(game, room.low_y, room.high_y);
                 if obstructed(game, x - 1, y) {
                     continue;
                 }
@@ -1902,8 +1902,8 @@ fn create_door(
                 if wall & W_EAST == 0 {
                     continue;
                 }
-                x = room.hx + 1;
-                y = along(game, room.ly, room.hy);
+                x = room.high_x + 1;
+                y = along(game, room.low_y, room.high_y);
                 if obstructed(game, x + 1, y) {
                     continue;
                 }
@@ -1931,7 +1931,7 @@ fn create_door(
     game.level
         .cell_mut(crate::level::Coord { x, y })
         .expect("set above")
-        .doormask = (mask & 0x1f) as u8;
+        .door_flags = (mask & 0x1f) as u8;
 }
 
 /// C: sp_lev.c:sel_set_door()
@@ -1952,7 +1952,7 @@ fn sel_set_door(game: &mut Game, x: i16, y: i16, mut typ: i32) {
         }
     }
     set_door_orientation(game, x, y);
-    game.level.cell_mut(position).expect("isok").doormask = typ as u8;
+    game.level.cell_mut(position).expect("isok").door_flags = typ as u8;
 }
 
 /// Makes a door horizontal if a wall or door is beside it.
@@ -2321,7 +2321,7 @@ fn create_monster(
         (x, y) = get_location_coord(game, DRY, croom, m.coord);
     }
     // Try to find a close place if someone else is already there.
-    if game.level.mon_at[x as usize * ROWNO + y as usize].is_some()
+    if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
         && let Some(cc) = game.enexto(x, y, pm.unwrap_or(crate::tables::ids::NON_PM))
     {
         (x, y) = (cc.x, cc.y);
@@ -2582,16 +2582,16 @@ fn create_altar(
     }
     let amask = sp_amask_to_amask(game, sp_amask)?;
     let position = crate::level::Coord { x, y };
-    game.level.cell_mut(position).expect("set above").doormask = amask as u8;
+    game.level.cell_mut(position).expect("set above").door_flags = amask as u8;
     if !croom_is_temple || shrine == 0 {
         return Ok(());
     }
     // A shrine or a sanctum.
     game.priestini(index.expect("a temple room"), position, shrine > 1);
     let cell = game.level.cell_mut(position).expect("set above");
-    cell.doormask |= AM_SHRINE;
+    cell.door_flags |= AM_SHRINE;
     if shrine == 2 {
-        cell.doormask |= AM_SANCTUM;
+        cell.door_flags |= AM_SANCTUM;
     }
     game.level.has_temple = true;
     Ok(())
@@ -2730,21 +2730,21 @@ unsafe extern "C" fn lspo_drawbridge(state: *mut ffi::lua_State) -> c_int {
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
                 let c = game.level.cell_mut(b).expect("on the map");
                 c.terrain = Terrain::Door;
-                c.doormask = D_NODOOR as u8;
+                c.door_flags = D_NODOOR as u8;
             } else {
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeUp;
                 let c = game.level.cell_mut(b).expect("on the map");
                 c.terrain = Terrain::DrawbridgeWall;
                 // Drawbridges are non-diggable.
-                c.doormask = crate::level::W_NONDIGGABLE;
+                c.door_flags = crate::level::W_NONDIGGABLE;
             }
             game.level.cell_mut(a).expect("isok").horizontal = !horiz;
             game.level.cell_mut(b).expect("on the map").horizontal = horiz;
             let cell = game.level.cell_mut(a).expect("isok");
-            cell.doormask = dir as u8;
+            cell.door_flags = dir as u8;
             if lava {
                 // C DB_LAVA
-                cell.doormask |= 4;
+                cell.door_flags |= 4;
             }
         }
         // C reports a failure with impossible().
@@ -2845,7 +2845,7 @@ fn sel_set_wall_property(game: &mut Game, x: i16, y: i16, prop: u8) {
         || cell.terrain == Terrain::Tree
         || cell.terrain == Terrain::IronBars
     {
-        cell.doormask |= prop;
+        cell.door_flags |= prop;
     }
 }
 
@@ -3020,13 +3020,13 @@ fn create_corridor(game: &mut Game, src: (i32, i32, i32), dest: (i32, i32, i32))
 fn search_door(game: &Game, room: usize, wall: i32, mut cnt: i32) -> Option<crate::level::Coord> {
     let r = &game.level.rooms[room];
     let (dx, dy, mut xx, mut yy) = match wall {
-        W_SOUTH => (1, 0, r.lx, r.hy + 1),
-        W_NORTH => (1, 0, r.lx, r.ly - 1),
-        W_EAST => (0, 1, r.hx + 1, r.ly),
-        W_WEST => (0, 1, r.lx - 1, r.ly),
+        W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
+        W_NORTH => (1, 0, r.low_x, r.low_y - 1),
+        W_EAST => (0, 1, r.high_x + 1, r.low_y),
+        W_WEST => (0, 1, r.low_x - 1, r.low_y),
         _ => panic!("search_door: Bad wall!"),
     };
-    while xx <= r.hx + 1 && yy <= r.hy + 1 {
+    while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
         let t = game
             .level
             .cell(crate::level::Coord { x: xx, y: yy })
@@ -3177,7 +3177,7 @@ unsafe extern "C" fn lspo_mazewalk(state: *mut ffi::lua_State) -> c_int {
                 return nhl_error(state, "mazewalk coord not ok");
             }
             if ftyp < 1 {
-                ftyp = if game.level.corrmaze {
+                ftyp = if game.level.corridor_maze {
                     Terrain::Corridor
                 } else {
                     Terrain::Room
@@ -3203,7 +3203,7 @@ unsafe extern "C" fn lspo_mazewalk(state: *mut ffi::lua_State) -> c_int {
                     .cell_mut(crate::level::Coord { x, y })
                     .expect("on the map");
                 cell.terrain = ftyp;
-                cell.doormask = 0;
+                cell.door_flags = 0;
             };
             if game
                 .level
@@ -3337,17 +3337,17 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
                 let level = &mut game.level;
                 let coder = game.level_script.as_mut().expect("made above");
                 if is(b"noteleport") {
-                    level.noteleport = true;
+                    level.no_teleport = true;
                 } else if is(b"hardfloor") {
-                    level.hardfloor = true;
+                    level.hard_floor = true;
                 } else if is(b"nommap") {
-                    level.nommap = true;
+                    level.no_magic_mapping = true;
                 } else if is(b"shortsighted") {
-                    level.shortsighted = true;
+                    level.short_sighted = true;
                 } else if is(b"arboreal") {
                     level.arboreal = true;
                 } else if is(b"mazelevel") {
-                    level.is_maze_lev = true;
+                    level.is_maze = true;
                 } else if is(b"shroud") {
                     level.hero_memory = true;
                 } else if is(b"graveyard") {
@@ -3355,7 +3355,7 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
                 } else if is(b"icedpools") {
                     coder.icedpools = true;
                 } else if is(b"corrmaze") {
-                    level.corrmaze = true;
+                    level.corridor_maze = true;
                 } else if is(b"premapped") {
                     coder.premapped = true;
                 } else if is(b"solidify") {
@@ -3377,11 +3377,11 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
                 } else if is(b"cold") {
                     level.temperature = -1;
                 } else if is(b"nomongen") {
-                    level.rndmongen = false;
+                    level.random_monster_generation = false;
                 } else if is(b"nodeathdrops") {
-                    level.deathdrops = false;
+                    level.death_drops = false;
                 } else if is(b"noautosearch") {
-                    level.noautosearch = true;
+                    level.no_auto_search = true;
                 } else if is(b"fumaroles") {
                     level.fumaroles = true;
                 } else if is(b"stormy") {
@@ -3462,7 +3462,7 @@ unsafe fn l_create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c
             let position = crate::level::Coord { x, y };
             game.level.cell_mut(position).expect("isok").terrain = crate::level::Terrain::Ladder;
             game.level.stairway_add(position, up, true, dest);
-            game.level.cell_mut(position).expect("isok").doormask = if up {
+            game.level.cell_mut(position).expect("isok").door_flags = if up {
                 crate::level::LA_UP
             } else {
                 crate::level::LA_DOWN
@@ -3521,11 +3521,11 @@ unsafe extern "C" fn lspo_exclusion(state: *mut ffi::lua_State) -> c_int {
             game.level.exclusion_zones.insert(
                 0,
                 crate::level::ExclusionZone {
-                    zonetype,
-                    lx,
-                    ly,
-                    hx,
-                    hy,
+                    zone_type: zonetype,
+                    low_x: lx,
+                    low_y: ly,
+                    high_x: hx,
+                    high_y: hy,
                 },
             );
         }
@@ -3701,9 +3701,9 @@ unsafe extern "C" fn lspo_feature(state: *mut ffi::lua_State) -> c_int {
                         .cell_mut(crate::level::Coord { x, y })
                         .expect("isok");
                     if val != 0 {
-                        cell.doormask |= flag;
+                        cell.door_flags |= flag;
                     } else {
-                        cell.doormask &= !flag;
+                        cell.door_flags &= !flag;
                     }
                 }
             }
@@ -3977,12 +3977,12 @@ fn get_room_loc(
     } else {
         let room = game.level.room(croom).clone();
         if x < 0 {
-            x = game.rng.rn2(i32::from(room.hx - room.lx + 1)) as i16;
+            x = game.rng.rn2(i32::from(room.high_x - room.low_x + 1)) as i16;
         }
         if y < 0 {
-            y = game.rng.rn2(i32::from(room.hy - room.ly + 1)) as i16;
+            y = game.rng.rn2(i32::from(room.high_y - room.low_y + 1)) as i16;
         }
-        (x + room.lx, y + room.ly)
+        (x + room.low_x, y + room.low_y)
     }
 }
 

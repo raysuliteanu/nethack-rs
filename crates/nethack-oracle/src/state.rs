@@ -387,43 +387,43 @@ fn debug_flags(c: &cc::debug_flags) -> DebugFlags {
 
 fn context_info(c: &cc::context_info) -> ActionContext {
     ActionContext {
-        ident: c.ident,
-        no_of_wizards: c.no_of_wizards,
-        run: c.run,
-        startingpet_mid: c.startingpet_mid,
+        next_id: c.ident,
+        wizard_count: c.no_of_wizards,
+        run_mode: c.run,
+        starting_pet_id: c.startingpet_mid,
         current_fruit: c.current_fruit,
-        mysteryforce: c.mysteryforce,
-        rndencode: c.rndencode,
-        startingpet_typ: c.startingpet_typ,
-        warnlevel: c.warnlevel,
-        next_attrib_check: c.next_attrib_check,
+        mysterious_force: c.mysteryforce,
+        random_encoding: c.rndencode,
+        starting_pet_species: c.startingpet_typ,
+        warning_level: c.warnlevel,
+        next_attribute_check: c.next_attrib_check,
         seer_turn: c.seer_turn,
         snickersnee_turn: c.snickersnee_turn,
-        stethoscope_seq: c.stethoscope_seq,
+        stethoscope_sequence: c.stethoscope_seq,
         travel: c.travel != 0,
-        travel1: c.travel1 != 0,
-        forcefight: c.forcefight != 0,
-        nopick: c.nopick != 0,
+        travel_first_step: c.travel1 != 0,
+        force_fight: c.forcefight != 0,
+        no_pickup: c.nopick != 0,
         made_amulet: c.made_amulet != 0,
-        mon_moving: c.mon_moving != 0,
-        move_: c.move_ != 0,
-        mv: c.mv != 0,
+        monster_moving: c.mon_moving != 0,
+        hero_moved: c.move_ != 0,
+        multi_turn_move: c.mv != 0,
         bypasses: c.bypasses != 0,
         door_opened: c.door_opened != 0,
         resume_wish: c.resume_wish != 0,
         tips: c.tips,
         digging: dig_info(&c.digging),
-        victual: victual_info(&c.victual),
+        meal: victual_info(&c.victual),
         engraving: engrave_info(&c.engraving),
         tin: tin_info(&c.tin),
-        spbook: book_info(&c.spbook),
+        spellbook: book_info(&c.spbook),
         takeoff: takeoff_info(&c.takeoff),
-        warntype: warntype_info(&c.warntype),
+        warning_type: warntype_info(&c.warntype),
         polearm: polearm_info(&c.polearm),
-        objsplit: obj_split(&c.objsplit),
+        object_split: obj_split(&c.objsplit),
         tribute: tribute_info(&c.tribute),
         novel: novel_tracking(&c.novel),
-        achieveo: achievement_tracking(&c.achieveo),
+        achievements: achievement_tracking(&c.achieveo),
         lifelist: lifelists(&c.lifelist),
         jingle: c.jingle.map(c_char_value),
     }
@@ -433,8 +433,8 @@ fn dig_info(c: &cc::dig_info) -> DigInfo {
     DigInfo {
         effort: c.effort,
         level: level_address(&c.level),
-        pos: coord(&c.pos),
-        lastdigtime: c.lastdigtime,
+        position: coord(&c.pos),
+        last_dig_time: c.lastdigtime,
         down: c.down != 0,
         chew: c.chew != 0,
         warned: c.warned != 0,
@@ -445,16 +445,16 @@ fn dig_info(c: &cc::dig_info) -> DigInfo {
 fn tin_info(c: &cc::tin_info) -> TinInfo {
     TinInfo {
         tin: object_id(c.tin.cast()),
-        o_id: c.o_id,
-        usedtime: c.usedtime,
-        reqtime: c.reqtime,
+        tin_id: c.o_id,
+        used_time: c.usedtime,
+        required_time: c.reqtime,
     }
 }
 
 fn book_info(c: &cc::book_info) -> BookInfo {
     BookInfo {
         book: object_id(c.book.cast()),
-        o_id: c.o_id,
+        book_id: c.o_id,
         delay: c.delay,
     }
 }
@@ -464,7 +464,7 @@ fn takeoff_info(c: &cc::takeoff_info) -> TakeoffInfo {
         mask: c.mask,
         what: c.what,
         delay: c.delay,
-        cancelled_don: c.cancelled_don != 0,
+        cancelled_donning: c.cancelled_don != 0,
         disrobing: c.disrobing.map(c_char_value),
     }
 }
@@ -472,56 +472,56 @@ fn takeoff_info(c: &cc::takeoff_info) -> TakeoffInfo {
 fn victual_info(c: &cc::victual_info) -> MealInfo {
     MealInfo {
         piece: object_id(c.piece.cast()),
-        o_id: c.o_id,
-        usedtime: c.usedtime,
-        reqtime: c.reqtime,
-        nmod: c.nmod,
-        canchoke: c.canchoke() != 0,
-        fullwarn: c.fullwarn() != 0,
+        piece_id: c.o_id,
+        used_time: c.usedtime,
+        required_time: c.reqtime,
+        nutrition_modifier: c.nmod,
+        can_choke: c.canchoke() != 0,
+        full_warning: c.fullwarn() != 0,
         eating: c.eating() != 0,
-        doreset: c.doreset() != 0,
+        do_reset: c.doreset() != 0,
     }
 }
 
 fn engrave_info(c: &cc::engrave_info) -> EngraveInfo {
     EngraveInfo {
         text: c.text.map(c_char_value),
-        nextc: text_offset(&c.text, c.nextc),
+        next_char: text_offset(&c.text, c.nextc),
         stylus: object_id(c.stylus.cast()),
-        type_: c.type_,
-        pos: coord(&c.pos),
-        actionct: c.actionct,
+        kind: c.type_,
+        position: coord(&c.pos),
+        action_count: c.actionct,
     }
 }
 
 fn warntype_info(c: &cc::warntype_info) -> WarningTypeInfo {
     WarningTypeInfo {
-        obj: c.obj,
-        polyd: c.polyd,
+        object: c.obj,
+        polymorphed: c.polyd,
         species: monster_index(c.species),
-        speciesidx: c.speciesidx,
+        species_index: c.speciesidx,
     }
 }
 
 fn polearm_info(c: &cc::polearm_info) -> PolearmInfo {
     PolearmInfo {
-        hitmon: monster_id(c.hitmon),
-        m_id: c.m_id,
+        hit_monster: monster_id(c.hitmon),
+        monster_id: c.m_id,
     }
 }
 
 fn obj_split(c: &cc::obj_split) -> ObjectSplit {
     ObjectSplit {
-        parent_oid: c.parent_oid,
-        child_oid: c.child_oid,
+        parent_id: c.parent_oid,
+        child_id: c.child_oid,
     }
 }
 
 fn tribute_info(c: &cc::tribute_info) -> TributeInfo {
     TributeInfo {
-        tributesz: c.tributesz,
+        tribute_size: c.tributesz,
         enabled: c.enabled != 0,
-        bookstock: c.bookstock() != 0,
+        book_stocked: c.bookstock() != 0,
         death_notice: c.Deathnotice() != 0,
     }
 }
@@ -530,19 +530,19 @@ fn novel_tracking(c: &cc::novel_tracking) -> NovelTracking {
     NovelTracking {
         id: c.id,
         count: c.count,
-        pasg: c.pasg.map(|v| v),
+        passages: c.pasg.map(|v| v),
     }
 }
 
 fn achievement_tracking(c: &cc::achievement_tracking) -> AchievementTracking {
     AchievementTracking {
-        mines_prize_oid: c.mines_prize_oid,
-        soko_prize_oid: c.soko_prize_oid,
-        castle_prize_old: c.castle_prize_old,
-        mines_prize_otyp: c.mines_prize_otyp,
-        soko_prize_otyp: c.soko_prize_otyp,
-        castle_prize_otyp: c.castle_prize_otyp,
-        minetn_reached: c.minetn_reached != 0,
+        mines_prize_id: c.mines_prize_oid,
+        sokoban_prize_id: c.soko_prize_oid,
+        castle_prize_id: c.castle_prize_old,
+        mines_prize_type: c.mines_prize_otyp,
+        sokoban_prize_type: c.soko_prize_otyp,
+        castle_prize_type: c.castle_prize_otyp,
+        minetown_reached: c.minetn_reached != 0,
     }
 }
 

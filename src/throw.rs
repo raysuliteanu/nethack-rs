@@ -70,7 +70,7 @@ impl Game {
         let passes = self.has_prop(PASSES_WALLS);
         let may_pass = !passes || self.may_passwall(x, y);
         if !passes || !may_pass {
-            let doormask = self.level.cell(at).expect("on the map").doormask;
+            let doormask = self.level.cell(at).expect("on the map").door_flags;
             let odoor_diag = ltyp == Terrain::Door && doormask & D_ISOPEN != 0 && diagonal;
             let mut why = None;
             if ltyp.is_obstructed() || self.closed_door(x, y) || odoor_diag {
@@ -189,7 +189,7 @@ impl Game {
         }
         self.nomul(-range);
         self.loop_state.multi_reason = Some("moving through the air".to_owned());
-        self.loop_state.nomovemsg = Some(String::new());
+        self.loop_state.can_move_message = Some(String::new());
         if verbose {
             let how = if range > 1 { "hurtle" } else { "float" };
             self.you(&format!("{how} in the opposite direction."));

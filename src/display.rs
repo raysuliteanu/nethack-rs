@@ -307,7 +307,7 @@ impl Game {
         let pos = Coord { x, y };
         let cell = *self.level.cell(pos).expect("on the map");
         let seenv = self.level.seenv(pos);
-        let flags = cell.doormask;
+        let flags = cell.door_flags;
         let idx = match cell.terrain {
             Terrain::SecretCorridor | Terrain::Stone => {
                 if self.level.arboreal {
@@ -324,7 +324,7 @@ impl Game {
                     S_corr
                 }
             }
-            Terrain::SecretDoor if cell.candig => S_tree,
+            Terrain::SecretDoor if cell.can_dig => S_tree,
             Terrain::SecretDoor
             | Terrain::HorizontalWall
             | Terrain::VerticalWall
@@ -436,7 +436,7 @@ impl Game {
         if o.location != OBJ_FLOOR {
             return false;
         }
-        let top = self.level.obj_at[o.x as usize * ROWNO + o.y as usize]
+        let top = self.level.objects_at[o.x as usize * ROWNO + o.y as usize]
             .expect("a floor object is on the floor");
         match self.objects.get(top).next_here {
             Some(next) => o.kind != BOULDER || self.objects.get(next).kind == BOULDER,
@@ -473,7 +473,7 @@ impl Game {
                 "cmap_to_type() for mimics is not ported yet"
             );
         }
-        self.level.memory[crate::level::cell_index(x, y)].lastseentyp = cell.terrain;
+        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = cell.terrain;
     }
 
     /// The visible gas cloud at (`x`, `y`), if any.
@@ -809,8 +809,8 @@ impl Game {
         }
         let data = self.monsters.get(mon).species;
         let flags2 = self.monster_types[data as usize].flags2;
-        let w = &self.action_context.warntype;
-        w.obj & flags2 != 0 || w.polyd & flags2 != 0 || w.species == Some(data as usize)
+        let w = &self.action_context.warning_type;
+        w.object & flags2 != 0 || w.polymorphed & flags2 != 0 || w.species == Some(data as usize)
     }
 
     /// Whether the hero sees monster `mon` (not just senses it).
@@ -876,7 +876,7 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0)
             && !m.peaceful
             && self.distu(m.x, m.y) < 100
-            && i32::from(m.level) / 4 >= self.action_context.warnlevel
+            && i32::from(m.level) / 4 >= self.action_context.warning_level
     }
 
     /// Resets the glyph buffer to C's `nul_gbuf` (unexplored, drawn as a
@@ -915,7 +915,7 @@ fn t_warn(lev: &crate::level::Cell) {
     };
     panic!(
         "wall_angle: {wname}: case {}: (impossible)",
-        lev.doormask & WM_MASK
+        lev.door_flags & WM_MASK
     );
 }
 
@@ -940,7 +940,7 @@ fn altar_to_glyph(amsk: u8) -> i32 {
 /// C: display.c:wall_angle()
 fn wall_angle(cell: &crate::level::Cell, seenv: u8) -> u32 {
     let only = |sv: u8, bits: u8| sv & bits != 0 && sv & !bits == 0;
-    let mode = cell.doormask & WM_MASK;
+    let mode = cell.door_flags & WM_MASK;
     let mut seenv = seenv;
     match cell.terrain {
         Terrain::TUpWall | Terrain::TLeftWall | Terrain::TRightWall | Terrain::TDownWall => {
@@ -1024,7 +1024,7 @@ fn wall_angle(cell: &crate::level::Cell, seenv: u8) -> u32 {
             };
             row[col]
         }
-        Terrain::SecretDoor if cell.candig => S_tree,
+        Terrain::SecretDoor if cell.can_dig => S_tree,
         Terrain::SecretDoor if cell.horizontal => hwall_angle(mode, seenv),
         Terrain::SecretDoor | Terrain::VerticalWall => match mode {
             0 => {
@@ -1451,7 +1451,7 @@ impl Game {
 
     /// C `vobj_at(x, y)`: the top object at (`x`, `y`).
     pub fn vobj_at(&self, x: i16, y: i16) -> Option<ObjectId> {
-        self.level.obj_at[x as usize * ROWNO + y as usize]
+        self.level.objects_at[x as usize * ROWNO + y as usize]
     }
 
     /// C `covers_objects()`, `covers_traps()`: water (unless the hero is
@@ -1726,7 +1726,7 @@ impl Game {
                     self.level.memory[idx].glyph = glyph;
                     if !sensed {
                         self.show_glyph(x, y, glyph);
-                        self.level.memory[idx].lastseentyp = cmap_to_type(sym);
+                        self.level.memory[idx].last_seen_terrain = cmap_to_type(sym);
                     }
                 }
                 M_AP_OBJECT => {
@@ -1873,7 +1873,7 @@ impl Game {
             const D_CLOSED: u8 = 0x04;
             const D_LOCKED: u8 = 0x08;
             if cell.terrain.is_obstructed()
-                || (cell.terrain == Terrain::Door && cell.doormask & (D_LOCKED | D_CLOSED) != 0)
+                || (cell.terrain == Terrain::Door && cell.door_flags & (D_LOCKED | D_CLOSED) != 0)
             {
                 self.map_background(x, y, true);
             } else if let Some(boulder) = self.sobj_at_id(BOULDER, x, y) {
@@ -2457,7 +2457,7 @@ impl Game {
         }
         const MON_STILL_ARRIVING: i64 = 0x08;
         let mut new_warn_obj_cnt = 0;
-        let mut mon = self.level.monlist;
+        let mut mon = self.level.monsters;
         while let Some(m) = mon {
             let mm = self.monsters.get(m);
             mon = mm.next;
@@ -2471,7 +2471,9 @@ impl Game {
             }
             let p = self.hero.properties[WARN_OF_MON];
             if (p.intrinsic != 0 || p.extrinsic != 0)
-                && self.action_context.warntype.obj & self.monster_types[data as usize].flags2 != 0
+                && self.action_context.warning_type.object
+                    & self.monster_types[data as usize].flags2
+                    != 0
             {
                 new_warn_obj_cnt += 1;
             }
@@ -2510,7 +2512,7 @@ impl Game {
 
     /// C: display.c:set_mimic_blocking()
     pub fn set_mimic_blocking(&mut self) {
-        let mut mon = self.level.monlist;
+        let mut mon = self.level.monsters;
         while let Some(m) = mon {
             mon = self.monsters.get(m).next;
             if self.monsters.get(m).hit_points > 0 {
@@ -2523,7 +2525,7 @@ impl Game {
     /// starts or stops.
     /// C: display.c:see_objects()
     pub fn see_objects(&mut self) {
-        let mut obj = self.level.objlist;
+        let mut obj = self.level.floor_objects;
         while let Some(o) = obj {
             let ob = self.objects.get(o);
             obj = ob.next;

@@ -157,10 +157,12 @@ pub struct Cell {
     pub edge: bool,
     pub horizontal: bool,
     pub lit: bool,
-    pub doormask: u8,
+    /// C: doormask
+    pub door_flags: u8,
     /// C `candig`, also `arboreal_sdoor`: a secret door in a garden that
     /// looks like a tree.
-    pub candig: bool,
+    /// C: candig
+    pub can_dig: bool,
 }
 
 impl Default for Cell {
@@ -171,8 +173,8 @@ impl Default for Cell {
             edge: false,
             horizontal: false,
             lit: false,
-            doormask: 0,
-            candig: false,
+            door_flags: 0,
+            can_dig: false,
         }
     }
 }
@@ -308,33 +310,49 @@ pub enum RoomRef {
 /// (`save_exclusions()`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ExclusionZone {
-    /// C `zonetype`: one of the `LR_*` level region types.
-    pub zonetype: i16,
-    pub lx: Coordxy,
-    pub ly: Coordxy,
-    pub hx: Coordxy,
-    pub hy: Coordxy,
+    /// One of the `LR_*` level region types.
+    /// C: zonetype
+    pub zone_type: i16,
+    /// C: lx
+    pub low_x: Coordxy,
+    /// C: ly
+    pub low_y: Coordxy,
+    /// C: hx
+    pub high_x: Coordxy,
+    /// C: hy
+    pub high_y: Coordxy,
 }
 
 /// Rectangular room data corresponding to C `struct mkroom`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Room {
-    pub lx: Coordxy,
-    pub hx: Coordxy,
-    pub ly: Coordxy,
-    pub hy: Coordxy,
+    /// C: lx
+    pub low_x: Coordxy,
+    /// C: hx
+    pub high_x: Coordxy,
+    /// C: ly
+    pub low_y: Coordxy,
+    /// C: hy
+    pub high_y: Coordxy,
     pub kind: RoomKind,
-    /// C `orig_rtype`: the type the room was made with, which stays when
+    /// The type the room was made with, which stays when
     /// entering the room clears `kind`.
-    pub orig_kind: RoomKind,
-    /// C `needfill`: `FILL_NONE`, `FILL_NORMAL` or `FILL_LVFLAGS`.
-    pub needfill: i8,
-    pub needjoining: bool,
+    /// C: orig_rtype
+    pub original_kind: RoomKind,
+    /// `FILL_NONE`, `FILL_NORMAL` or `FILL_LVFLAGS`.
+    /// C: needfill
+    pub fill: i8,
+    /// C: needjoining
+    pub needs_joining: bool,
     pub irregular: bool,
-    pub roomnoidx: usize,
-    pub rlit: bool,
-    pub doorct: usize,
-    pub fdoor: usize,
+    /// C: roomnoidx
+    pub room_index: usize,
+    /// C: rlit
+    pub lit: bool,
+    /// C: doorct
+    pub door_count: usize,
+    /// C: fdoor
+    pub first_door: usize,
     /// C `sbrooms`: indices into [`Level::subrooms`].
     pub subrooms: Vec<usize>,
 }
@@ -342,25 +360,25 @@ pub struct Room {
 impl Room {
     pub fn ordinary(lx: Coordxy, hx: Coordxy, ly: Coordxy, hy: Coordxy) -> Self {
         Self {
-            lx,
-            hx,
-            ly,
-            hy,
+            low_x: lx,
+            high_x: hx,
+            low_y: ly,
+            high_y: hy,
             kind: RoomKind::Ordinary,
-            orig_kind: RoomKind::Ordinary,
-            needfill: 0,
-            needjoining: true,
+            original_kind: RoomKind::Ordinary,
+            fill: 0,
+            needs_joining: true,
             irregular: false,
-            roomnoidx: 0,
-            rlit: false,
-            doorct: 0,
-            fdoor: 0,
+            room_index: 0,
+            lit: false,
+            door_count: 0,
+            first_door: 0,
             subrooms: Vec::new(),
         }
     }
 
     pub(crate) fn contains(&self, x: i16, y: i16) -> bool {
-        x >= self.lx - 1 && x <= self.hx + 1 && y >= self.ly - 1 && y <= self.hy + 1
+        x >= self.low_x - 1 && x <= self.high_x + 1 && y >= self.low_y - 1 && y <= self.high_y + 1
     }
 }
 
@@ -389,7 +407,8 @@ pub struct Bubble {
     pub dx: i8,
     pub dy: i8,
     /// Its width, height, then a bit mask for each row.
-    pub bm: [u8; MAX_BMASK + 2],
+    /// C: bm
+    pub bitmap: [u8; MAX_BMASK + 2],
 }
 
 /// Damage a shopkeeper will repair; the original C type is
@@ -400,7 +419,8 @@ pub struct Damage {
     pub cost: i64,
     pub place: Coord,
     /// The terrain to restore.
-    pub typ: i8,
+    /// C: typ
+    pub terrain: i8,
     /// Its C `flags` (the port's `doormask`).
     pub flags: u8,
 }
@@ -431,12 +451,15 @@ pub enum ObjectKind {
 pub struct MapMemory {
     /// C `glyph`: what the hero remembers seeing there.
     pub glyph: i32,
-    /// C `seenv`: the angles the hero has seen the position from (`SV*`).
-    pub seenv: u8,
-    /// C `waslit`: the hero remembers the position as lit.
-    pub waslit: bool,
-    /// C `svl.lastseentyp[x][y]`: the terrain the hero last saw there.
-    pub lastseentyp: Terrain,
+    /// The angles the hero has seen the position from (`SV*`).
+    /// C: seenv
+    pub seen_angles: u8,
+    /// The hero remembers the position as lit.
+    /// C: waslit
+    pub was_lit: bool,
+    /// The terrain the hero last saw there.
+    /// C: svl.lastseentyp[x][y]
+    pub last_seen_terrain: Terrain,
 }
 
 impl Default for MapMemory {
@@ -444,9 +467,9 @@ impl Default for MapMemory {
     fn default() -> Self {
         Self {
             glyph: crate::display::GLYPH_UNEXPLORED,
-            seenv: 0,
-            waslit: false,
-            lastseentyp: Terrain::Stone,
+            seen_angles: 0,
+            was_lit: false,
+            last_seen_terrain: Terrain::Stone,
         }
     }
 }
@@ -471,24 +494,29 @@ pub struct Level {
     pub engravings: Vec<crate::engrave::Engraving>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
-    /// C `svl.level.objects[x][y]`: the first object at each location,
+    /// The first object at each location,
     /// linked by `nexthere`, indexed like `cells`.
-    pub obj_at: Vec<Option<ObjectId>>,
-    /// C `svl.level.monsters[x][y]`: the monster at each location.
-    pub mon_at: Vec<Option<MonsterId>>,
+    /// C: svl.level.objects[x][y]
+    pub objects_at: Vec<Option<ObjectId>>,
+    /// The monster at each location.
+    /// C: svl.level.monsters[x][y]
+    pub monster_at: Vec<Option<MonsterId>>,
     /// C `fobj` (`svl.level.objlist`): the floor objects, linked by `nobj`.
-    pub objlist: Option<ObjectId>,
-    /// C `svl.level.buriedobjlist`.
-    pub buriedobjlist: Option<ObjectId>,
+    /// C: objlist
+    pub floor_objects: Option<ObjectId>,
+    /// C: svl.level.buriedobjlist
+    pub buried_objects: Option<ObjectId>,
     /// C `fmon` (`svl.level.monlist`): the monsters, linked by `nmon`. Dead
     /// monsters stay on it until C `dmonsfree()` removes them.
-    pub monlist: Option<MonsterId>,
+    /// C: monlist
+    pub monsters: Option<MonsterId>,
     /// The level's long worm tails.
     pub worms: crate::worm::Worms,
     /// C `svl.level.flags.temperature`: +1 hot, -1 cold, 0 neither.
     pub temperature: i8,
-    /// C `svl.level.flags.noteleport`: teleporting is blocked.
-    pub noteleport: bool,
+    /// Teleporting is blocked.
+    /// C: svl.level.flags.noteleport
+    pub no_teleport: bool,
     /// C `svl.level.flags.stasis_until`: a wand of stasis blocks teleports
     /// until this turn.
     pub stasis_until: i64,
@@ -509,56 +537,70 @@ pub struct Level {
     /// C `svx.xmin`, `svy.ymin`, `svx.xmax`, `svy.ymax`: the area the
     /// bubbles move in, with a border of one.
     pub bubble_area: [i16; 4],
-    /// C `svl.level.damagelist`: repairs a shopkeeper will make, newest
+    /// Repairs a shopkeeper will make, newest
     /// first.
-    pub damagelist: Vec<Damage>,
+    /// C: svl.level.damagelist
+    pub damage: Vec<Damage>,
     /// C `gb.bughack.inarea` while Baalzebub's lair is fixed up: an area
     /// whose walls wallification keeps (the insect's legs).
-    pub bughack: Option<[i16; 4]>,
+    /// C: bughack
+    pub kept_walls_area: Option<[i16; 4]>,
     /// C `svi.inv_pos` on the invocation level: where the vibrating square
     /// is, which no other feature may take.
-    pub invocation_pos: Option<Coord>,
+    /// C: invocation_pos
+    pub invocation_position: Option<Coord>,
     /// C `sve.exclusion_zones`, newest first.
     pub exclusion_zones: Vec<ExclusionZone>,
     /// C `gr.regions`: gas clouds and other areas with effects.
     pub regions: Vec<crate::region::Region>,
     /// C `svl.level.flags.arboreal`: the level is outdoors, among trees.
     pub arboreal: bool,
-    /// C `svl.level.flags.hardfloor`: the floor cannot be dug through.
-    pub hardfloor: bool,
+    /// The floor cannot be dug through.
+    /// C: svl.level.flags.hardfloor
+    pub hard_floor: bool,
     /// C `svl.level.flags.nfountains`, `nsinks`.
-    pub nfountains: u8,
-    pub nsinks: u8,
-    /// C `svl.level.flags.is_maze_lev`: the level is a maze.
-    pub is_maze_lev: bool,
-    /// C `svl.level.flags.corrmaze`: the maze's passages are corridors,
+    /// C: svl.level.flags.nfountains
+    pub fountain_count: u8,
+    /// C: svl.level.flags.nsinks
+    pub sink_count: u8,
+    /// The level is a maze.
+    /// C: svl.level.flags.is_maze_lev
+    pub is_maze: bool,
+    /// The maze's passages are corridors,
     /// with no walls.
-    pub corrmaze: bool,
-    /// C `svl.level.flags.is_cavernous_lev`: a walled, joined cave map.
-    pub is_cavernous_lev: bool,
-    /// C `svl.level.flags.nommap`: magic mapping fails.
-    pub nommap: bool,
+    /// C: svl.level.flags.corrmaze
+    pub corridor_maze: bool,
+    /// A walled, joined cave map.
+    /// C: svl.level.flags.is_cavernous_lev
+    pub is_cavernous: bool,
+    /// Magic mapping fails.
+    /// C: svl.level.flags.nommap
+    pub no_magic_mapping: bool,
     /// C `svl.level.flags.hero_memory`: the hero remembers what was seen.
     pub hero_memory: bool,
-    /// C `svl.level.flags.shortsighted`: monsters can't see far.
-    pub shortsighted: bool,
+    /// Monsters can't see far.
+    /// C: svl.level.flags.shortsighted
+    pub short_sighted: bool,
     /// C `svl.level.flags.sokoban_rules`.
     pub sokoban_rules: bool,
     /// C `svl.level.flags.has_town`.
     pub has_town: bool,
-    /// C `svl.level.flags.deathdrops`: dying monsters leave objects.
-    pub deathdrops: bool,
-    /// C `svl.level.flags.noautosearch`.
-    pub noautosearch: bool,
+    /// Dying monsters leave objects.
+    /// C: svl.level.flags.deathdrops
+    pub death_drops: bool,
+    /// C: svl.level.flags.noautosearch
+    pub no_auto_search: bool,
     /// C `svl.level.flags.fumaroles`.
     pub fumaroles: bool,
     /// C `svl.level.flags.stormy`.
     pub stormy: bool,
-    /// C `svl.level.flags.rndmongen`: random monsters may be made; C sets
+    /// Random monsters may be made; C sets
     /// it when it starts making a level (`clear_level_structures()`).
-    pub rndmongen: bool,
-    /// C `gs.smeq`: for each room, the lowest room it is known to connect to.
-    pub smeq: [usize; MAX_ROOMS + 1],
+    /// C: svl.level.flags.rndmongen
+    pub random_monster_generation: bool,
+    /// For each room, the lowest room it is known to connect to.
+    /// C: gs.smeq
+    pub connected_room: [usize; MAX_ROOMS + 1],
 }
 
 impl Default for Level {
@@ -575,14 +617,14 @@ impl Default for Level {
             engravings: Vec::new(),
             doors: Vec::new(),
             objects: Vec::new(),
-            obj_at: vec![None; COLNO * ROWNO],
-            mon_at: vec![None; COLNO * ROWNO],
-            objlist: None,
-            buriedobjlist: None,
-            monlist: None,
+            objects_at: vec![None; COLNO * ROWNO],
+            monster_at: vec![None; COLNO * ROWNO],
+            floor_objects: None,
+            buried_objects: None,
+            monsters: None,
             worms: crate::worm::Worms::default(),
             temperature: 0,
-            noteleport: false,
+            no_teleport: false,
             stasis_until: 0,
             has_vault: false,
             has_shop: false,
@@ -596,29 +638,29 @@ impl Default for Level {
             has_swamp: false,
             bubbles: Vec::new(),
             bubble_area: [0; 4],
-            damagelist: Vec::new(),
-            bughack: None,
-            invocation_pos: None,
+            damage: Vec::new(),
+            kept_walls_area: None,
+            invocation_position: None,
             exclusion_zones: Vec::new(),
             regions: Vec::new(),
             arboreal: false,
-            hardfloor: false,
-            nfountains: 0,
-            nsinks: 0,
-            is_maze_lev: false,
-            corrmaze: false,
-            is_cavernous_lev: false,
-            nommap: false,
+            hard_floor: false,
+            fountain_count: 0,
+            sink_count: 0,
+            is_maze: false,
+            corridor_maze: false,
+            is_cavernous: false,
+            no_magic_mapping: false,
             hero_memory: false,
-            shortsighted: false,
+            short_sighted: false,
             sokoban_rules: false,
             has_town: false,
-            deathdrops: false,
-            noautosearch: false,
+            death_drops: false,
+            no_auto_search: false,
             fumaroles: false,
             stormy: false,
-            rndmongen: false,
-            smeq: [0; MAX_ROOMS + 1],
+            random_monster_generation: false,
+            connected_room: [0; MAX_ROOMS + 1],
         }
     }
 }
@@ -686,23 +728,23 @@ impl Level {
         if room.irregular
             || self
                 .cell(Coord {
-                    x: room.lx,
-                    y: room.ly,
+                    x: room.low_x,
+                    y: room.low_y,
                 })
                 .is_ok_and(|cell| cell.room_no == room_no)
         {
             return;
         }
-        for x in room.lx..=room.hx {
-            for y in room.ly..=room.hy {
+        for x in room.low_x..=room.high_x {
+            for y in room.low_y..=room.high_y {
                 let cell = self
                     .cell_mut(Coord { x, y })
                     .expect("room interior in bounds");
                 cell.room_no = room_no;
             }
         }
-        for x in room.lx - 1..=room.hx + 1 {
-            for y in [room.ly - 1, room.hy + 1] {
+        for x in room.low_x - 1..=room.high_x + 1 {
+            for y in [room.low_y - 1, room.high_y + 1] {
                 let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
                 cell.edge = true;
                 if cell.room_no != 0 {
@@ -712,8 +754,8 @@ impl Level {
                 }
             }
         }
-        for x in [room.lx - 1, room.hx + 1] {
-            for y in room.ly..=room.hy {
+        for x in [room.low_x - 1, room.high_x + 1] {
+            for y in room.low_y..=room.high_y {
                 let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
                 cell.edge = true;
                 if cell.room_no != 0 {
@@ -730,8 +772,8 @@ impl Level {
 
     pub fn add_room(&mut self, room: Room) {
         let room_no = (self.rooms.len() as u8) + ROOM_OFFSET;
-        for x in room.lx..=room.hx {
-            for y in room.ly..=room.hy {
+        for x in room.low_x..=room.high_x {
+            for y in room.low_y..=room.high_y {
                 let cell = self.cell_mut(Coord { x, y }).expect("room is in bounds");
                 cell.terrain = Terrain::Room;
                 cell.room_no = room_no;
@@ -746,20 +788,20 @@ impl Level {
 
     /// C `levl[x][y].seenv`.
     pub fn seenv(&self, position: Coord) -> u8 {
-        self.memory[cell_index(position.x, position.y)].seenv
+        self.memory[cell_index(position.x, position.y)].seen_angles
     }
 
     pub fn set_seenv(&mut self, position: Coord, seenv: u8) {
-        self.memory[cell_index(position.x, position.y)].seenv = seenv;
+        self.memory[cell_index(position.x, position.y)].seen_angles = seenv;
     }
 
     /// C `levl[x][y].waslit`.
     pub fn waslit(&self, position: Coord) -> bool {
-        self.memory[cell_index(position.x, position.y)].waslit
+        self.memory[cell_index(position.x, position.y)].was_lit
     }
 
     pub fn set_waslit(&mut self, position: Coord, waslit: bool) {
-        self.memory[cell_index(position.x, position.y)].waslit = waslit;
+        self.memory[cell_index(position.x, position.y)].was_lit = waslit;
     }
 
     /// The level in the text format of the C oracle's level dump
@@ -778,7 +820,7 @@ impl Level {
                 let cell = &self.cells[x * ROWNO + y];
                 if cell.terrain == Terrain::Stone
                     && cell.room_no == 0
-                    && cell.doormask == 0
+                    && cell.door_flags == 0
                     && !cell.lit
                     && !cell.horizontal
                     && !cell.edge
@@ -789,7 +831,7 @@ impl Level {
                     "cell {x} {y} typ={} roomno={} flags={} lit={} horizontal={} edge={}",
                     cell.terrain as u8,
                     cell.room_no,
-                    cell.doormask,
+                    cell.door_flags,
                     u8::from(cell.lit),
                     u8::from(cell.horizontal),
                     u8::from(cell.edge)
@@ -807,16 +849,16 @@ impl Level {
             line(format_args!(
                 "{label} {index} lx={} ly={} hx={} hy={} rtype={rtype} rlit={} \
                  needjoining={} doorct={} fdoor={} irregular={} roomnoidx={} nsubrooms={}",
-                room.lx,
-                room.ly,
-                room.hx,
-                room.hy,
-                u8::from(room.rlit),
-                u8::from(room.needjoining),
-                room.doorct,
-                room.fdoor,
+                room.low_x,
+                room.low_y,
+                room.high_x,
+                room.high_y,
+                u8::from(room.lit),
+                u8::from(room.needs_joining),
+                room.door_count,
+                room.first_door,
                 u8::from(room.irregular),
-                room.roomnoidx,
+                room.room_index,
                 room.subrooms.len()
             ));
         }
@@ -948,7 +990,7 @@ impl Level {
 
     /// C: mklev.c:generate_stairs_room_good()
     fn stairs_room_good(&self, index: usize, room: &Room, phase: i32) -> bool {
-        (room.needjoining || phase < 0)
+        (room.needs_joining || phase < 0)
             && ((!self.has_downstairs(index) && !self.has_upstairs(index)) || phase < 1)
             && (room.kind == RoomKind::Ordinary || (phase < 2 && room.kind == RoomKind::Themed))
     }
@@ -1014,7 +1056,7 @@ impl Level {
             .cell_mut(position)
             .expect("stair position is in bounds");
         cell.terrain = Terrain::Stairs;
-        cell.doormask = if up { LA_UP } else { LA_DOWN };
+        cell.door_flags = if up { LA_UP } else { LA_DOWN };
         debug_assert!(dungeon_levels >= 1);
     }
 
@@ -1030,7 +1072,7 @@ impl Level {
         let Ok(cell) = self.cell(position) else {
             return false;
         };
-        let under = (cell.terrain == Terrain::DrawbridgeUp).then_some(cell.doormask & DB_UNDER);
+        let under = (cell.terrain == Terrain::DrawbridgeUp).then_some(cell.door_flags & DB_UNDER);
         self.traps.iter().any(|trap| trap.position == position)
             || (Terrain::Stairs..=Terrain::Altar).contains(&cell.terrain)
             || matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall)
@@ -1038,21 +1080,21 @@ impl Level {
             || matches!(cell.terrain, Terrain::Pool | Terrain::Moat | Terrain::Water)
             || under == Some(DB_MOAT)
             // C invocation_pos()
-            || self.invocation_pos == Some(position)
+            || self.invocation_position == Some(position)
     }
 
     /// A random column of room `reference`'s floor.
     /// C: mkroom.c:somex()
     pub(crate) fn somex(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
-        rng.rn1(i32::from(r.hx - r.lx + 1), i32::from(r.lx)) as i16
+        rng.rn1(i32::from(r.high_x - r.low_x + 1), i32::from(r.low_x)) as i16
     }
 
     /// A random row of room `reference`'s floor.
     /// C: mkroom.c:somey()
     pub(crate) fn somey(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
-        rng.rn1(i32::from(r.hy - r.ly + 1), i32::from(r.ly)) as i16
+        rng.rn1(i32::from(r.high_y - r.low_y + 1), i32::from(r.low_y)) as i16
     }
 
     /// A random free floor spot in a room or subroom; on failure, the last
@@ -1126,8 +1168,8 @@ impl Level {
                 }
             }
             // Try harder; exhaustively search until one is found.
-            for x in room.lx..=room.hx {
-                for y in room.ly..=room.hy {
+            for x in room.low_x..=room.high_x {
+                for y in room.low_y..=room.high_y {
                     if in_room(Coord { x, y }) {
                         return (true, Coord { x, y });
                     }
@@ -1136,8 +1178,8 @@ impl Level {
             return (
                 false,
                 Coord {
-                    x: room.hx + 1,
-                    y: room.hy + 1,
+                    x: room.high_x + 1,
+                    y: room.high_y + 1,
                 },
             );
         }
@@ -1166,8 +1208,8 @@ impl Level {
 
     fn random_room_position(&self, room: &Room, rng: &mut GameRng) -> Coord {
         Coord {
-            x: rng.rn1((room.hx - room.lx + 1) as i32, i32::from(room.lx)) as i16,
-            y: rng.rn1((room.hy - room.ly + 1) as i32, i32::from(room.ly)) as i16,
+            x: rng.rn1((room.high_x - room.low_x + 1) as i32, i32::from(room.low_x)) as i16,
+            y: rng.rn1((room.high_y - room.low_y + 1) as i32, i32::from(room.low_y)) as i16,
         }
     }
 
@@ -1258,7 +1300,7 @@ impl Level {
     /// C: mkmaze.c:wall_cleanup()
     /// C `within_bounded_area()` of `gb.bughack.inarea`.
     fn in_bughack(&self, x: i16, y: i16) -> bool {
-        self.bughack
+        self.kept_walls_area
             .is_some_and(|[x1, y1, x2, y2]| x >= x1 && x <= x2 && y >= y1 && y <= y2)
     }
 
@@ -1530,8 +1572,8 @@ impl crate::game::Game {
                 }
             }
         }
-        self.level.nfountains = fountains;
-        self.level.nsinks = sinks;
+        self.level.fountain_count = fountains;
+        self.level.sink_count = sinks;
     }
 
     /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `typ`
@@ -1547,7 +1589,7 @@ impl crate::game::Game {
         let old = cell.terrain;
         // Secret doors in garden themed rooms stay secret doors.
         if old == Terrain::SecretDoor && new == Terrain::Air {
-            cell.candig = true;
+            cell.can_dig = true;
             return true;
         }
         if matches!(old, Terrain::Ladder | Terrain::Stairs) {
@@ -1602,7 +1644,7 @@ impl crate::game::Game {
         match cell.terrain {
             Terrain::SecretDoor | Terrain::Door => {
                 if cell.terrain == Terrain::SecretDoor {
-                    cell.doormask = D_CLOSED;
+                    cell.door_flags = D_CLOSED;
                 }
                 if horizontal_left {
                     cell.horizontal = true;
@@ -1614,7 +1656,7 @@ impl crate::game::Game {
                 if let Some(coder) = &self.level_script
                     && coder.init_present
                 {
-                    cell.doormask = if coder.icedpools { 8 } else { 16 };
+                    cell.door_flags = if coder.icedpools { 8 } else { 16 };
                 }
             }
             Terrain::Cloud => {
@@ -1758,7 +1800,7 @@ impl Level {
             _ => return,
         };
         let cell = self.cell_mut(Coord { x, y }).expect("on the map");
-        cell.doormask = (cell.doormask & !0x07) | wmode;
+        cell.door_flags = (cell.door_flags & !0x07) | wmode;
     }
 
     /// C: display.c:set_wall_state()
@@ -1777,7 +1819,7 @@ impl Level {
             self.cell(Coord { x, y })
                 .map_or(Terrain::Stone, |cell| cell.terrain)
         };
-        let margin = |nonwall: bool| if nonwall || !self.is_maze_lev { 2 } else { 1 };
+        let margin = |nonwall: bool| if nonwall || !self.is_maze { 2 } else { 1 };
         let scan_column = |x: i16| {
             let (mut found, mut nonwall) = (false, false);
             for y in 0..ROWNO as i16 {

@@ -151,19 +151,19 @@ impl Game {
             !self.is_pool(ux, uy) && !self.is_lava(ux, uy),
             "picking up in water is Phase 9.1"
         );
-        if self.level.obj_at[crate::level::cell_index(ux, uy)].is_none() {
+        if self.level.objects_at[crate::level::cell_index(ux, uy)].is_none() {
             let cell = *self.level.cell(Coord { x: ux, y: uy }).expect("on the map");
             const D_ISOPEN: u8 = 2;
             match cell.terrain {
                 Terrain::Throne => {
                     // C `looted`, which is in the same flag bits.
-                    let almost = if cell.doormask != 0 { " almost" } else { "" };
+                    let almost = if cell.door_flags != 0 { " almost" } else { "" };
                     self.pline(&format!("It must weigh{almost} a ton!"));
                 }
                 Terrain::Sink => self.pline_the("plumbing connects it to the floor."),
                 Terrain::Grave => self.you("don't need a gravestone.  Yet."),
                 Terrain::Fountain => self.you("could drink the water..."),
-                Terrain::Door if cell.doormask & D_ISOPEN != 0 => {
+                Terrain::Door if cell.door_flags & D_ISOPEN != 0 => {
                     self.pline("It won't come off the hinges.");
                 }
                 Terrain::Altar => self.pline("Moving the altar would be a very bad idea."),
@@ -253,10 +253,10 @@ impl Game {
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let index = crate::level::cell_index(ux, uy);
-        let obj_here = self.level.obj_at[index].is_some();
+        let obj_here = self.level.objects_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
-            && (self.action_context.nopick
+            && (self.action_context.no_pickup
                 || !obj_here
                 || (self.is_pool(ux, uy) && !self.underwater())
                 || self.is_lava(ux, uy))
@@ -273,7 +273,7 @@ impl Game {
         if !self.can_reach_floor(pit) {
             self.describe_decor();
             assert!(!pit, "teetering at a pit is Phase 9.1");
-            if (self.multi_turn != 0 && self.action_context.run == 0)
+            if (self.multi_turn != 0 && self.action_context.run_mode == 0)
                 || (autopickup && !self.flags.pickup)
             {
                 self.read_engr_at(ux, uy);
@@ -282,7 +282,7 @@ impl Game {
         }
         // In the middle of some other action, or not picking up.
         let notake = self.monster_types[self.hero.current_species as usize].notake();
-        if (self.multi_turn != 0 && self.action_context.run == 0)
+        if (self.multi_turn != 0 && self.action_context.run_mode == 0)
             || (autopickup && !self.flags.pickup)
             || notake
         {
@@ -294,14 +294,14 @@ impl Game {
         }
         // Anything here stops running.
         if obj_here
-            && self.action_context.run != 0
-            && self.action_context.run != 8
-            && !self.action_context.nopick
+            && self.action_context.run_mode != 0
+            && self.action_context.run_mode != 8
+            && !self.action_context.no_pickup
         {
             self.nomul(0);
         }
         self.loop_state.menu_classes.add(0);
-        let head = self.level.obj_at[index];
+        let head = self.level.objects_at[index];
         let picks: Vec<(ObjectId, i64)> = if autopickup {
             self.autopick(head)
         } else {
@@ -376,12 +376,15 @@ impl Game {
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let ct = self
-            .obj_list(self.level.obj_at[crate::level::cell_index(ux, uy)], true)
+            .obj_list(
+                self.level.objects_at[crate::level::cell_index(ux, uy)],
+                true,
+            )
             .into_iter()
             .filter(|&o| Some(o) != self.worn.uchain)
             .count() as i32;
         if ct != 0 {
-            if self.action_context.run != 0 {
+            if self.action_context.run_mode != 0 {
                 self.nomul(0);
             }
             self.flush_screen(true);
@@ -628,8 +631,8 @@ impl Game {
                 "Auto-select every relevant item",
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
-            self.loop_state.a_first_hint += 1;
-            if self.loop_state.a_first_hint == 1 || self.instance_flags.cmdassist {
+            self.loop_state.a_command_first_hint += 1;
+            if self.loop_state.a_command_first_hint == 1 || self.instance_flags.cmdassist {
                 self.add_menu_str(
                     win,
                     "    (ignored unless some other choices are also picked)",

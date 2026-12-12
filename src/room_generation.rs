@@ -14,10 +14,10 @@ pub const MKROOM_C_SIZE: usize = 224;
 /// Orders rooms by `lx` alone, as C does.
 /// C: mklev.c:mkroom_cmp()
 fn mkroom_cmp(a: &Room, b: &Room) -> i32 {
-    if a.lx < b.lx {
+    if a.low_x < b.low_x {
         -1
     } else {
-        i32::from(a.lx > b.lx)
+        i32::from(a.low_x > b.low_x)
     }
 }
 const YLIM: i16 = 3;
@@ -283,8 +283,8 @@ impl Level {
         };
         self.topologize_ref(reference);
         let room = self.room_mut(reference);
-        room.needfill = spec.needfill;
-        room.needjoining = spec.joined;
+        room.fill = spec.needfill;
+        room.needs_joining = spec.joined;
         Ok(Some(reference))
     }
 
@@ -298,8 +298,8 @@ impl Level {
         depth: i32,
     ) -> Option<crate::level::RoomRef> {
         let parent_room = self.room(parent).clone();
-        let width = parent_room.hx - parent_room.lx + 1;
-        let height = parent_room.hy - parent_room.ly + 1;
+        let width = parent_room.high_x - parent_room.low_x + 1;
+        let height = parent_room.high_y - parent_room.low_y + 1;
         if width < 4 || height < 4 {
             return None;
         }
@@ -332,7 +332,7 @@ impl Level {
             y += 1;
         }
         let lit = litstate_rnd(spec.rlit, depth, rng);
-        let (lx, ly) = (parent_room.lx + x, parent_room.ly + y);
+        let (lx, ly) = (parent_room.low_x + x, parent_room.low_y + y);
         let (hx, hy) = (lx + w - 1, ly + h - 1);
         for xx in lx - 1..=hx + 1 {
             for yy in ly - 1..=hy + 1 {
@@ -366,19 +366,19 @@ impl Level {
         }
         let index = self.subrooms.len();
         self.subrooms.push(Room {
-            lx,
-            hx,
-            ly,
-            hy,
+            low_x: lx,
+            high_x: hx,
+            low_y: ly,
+            high_y: hy,
             kind: spec.kind,
-            orig_kind: RoomKind::Ordinary,
-            needfill: 0,
-            needjoining: true,
+            original_kind: RoomKind::Ordinary,
+            fill: 0,
+            needs_joining: true,
             irregular: false,
-            roomnoidx: crate::level::MAX_ROOMS + 1 + index,
-            rlit: lit,
-            doorct: 0,
-            fdoor: self.doors.len(),
+            room_index: crate::level::MAX_ROOMS + 1 + index,
+            lit,
+            door_count: 0,
+            first_door: self.doors.len(),
             subrooms: Vec::new(),
         });
         let parent_room = self.room_mut(parent);
@@ -401,7 +401,7 @@ impl Level {
         let index = self.add_special_room(
             bounds.lx, bounds.ly, bounds.hx, bounds.hy, false, kind, needfill, joined,
         );
-        self.rooms[index].rlit = lit;
+        self.rooms[index].lit = lit;
         self.rooms[index].irregular = true;
         index
     }
@@ -444,19 +444,19 @@ impl Level {
         }
         let roomnoidx = self.rooms.len();
         self.rooms.push(Room {
-            lx: lowx,
-            hx: hix,
-            ly: lowy,
-            hy: hiy,
+            low_x: lowx,
+            high_x: hix,
+            low_y: lowy,
+            high_y: hiy,
             kind,
-            orig_kind: RoomKind::Ordinary,
-            needfill,
-            needjoining: joined,
+            original_kind: RoomKind::Ordinary,
+            fill: needfill,
+            needs_joining: joined,
             irregular: false,
-            roomnoidx,
-            rlit: lit,
-            doorct: 0,
-            fdoor: self.doors.len(),
+            room_index: roomnoidx,
+            lit,
+            door_count: 0,
+            first_door: self.doors.len(),
             subrooms: Vec::new(),
         });
         roomnoidx
@@ -642,7 +642,7 @@ impl Level {
         if vault {
             return Ok(Some(CreatedRoom::Vault(Coord { x: xabs, y: yabs })));
         }
-        self.smeq[self.rooms.len()] = self.rooms.len();
+        self.connected_room[self.rooms.len()] = self.rooms.len();
         let index = self.rooms.len();
         self.add_generated_room_of_kind(
             xabs,
@@ -810,19 +810,19 @@ impl Level {
                 .terrain = terrain;
         }
         self.rooms.push(Room {
-            lx: lowx,
-            hx: hix,
-            ly: lowy,
-            hy: hiy,
+            low_x: lowx,
+            high_x: hix,
+            low_y: lowy,
+            high_y: hiy,
             kind,
-            orig_kind: RoomKind::Ordinary,
-            needfill: 0,
-            needjoining: true,
+            original_kind: RoomKind::Ordinary,
+            fill: 0,
+            needs_joining: true,
             irregular: false,
-            roomnoidx,
-            rlit: lit,
-            doorct: 0,
-            fdoor: self.doors.len(),
+            room_index: roomnoidx,
+            lit,
+            door_count: 0,
+            first_door: self.doors.len(),
             subrooms: Vec::new(),
         });
     }
@@ -838,16 +838,16 @@ impl Level {
     pub(crate) fn topologize_room(&mut self, room_index: usize) {
         let room = self.rooms[room_index].clone();
         let room_no = room_index as u8 + ROOM_OFFSET;
-        for x in room.lx..=room.hx {
-            for y in room.ly..=room.hy {
+        for x in room.low_x..=room.high_x {
+            for y in room.low_y..=room.high_y {
                 let cell = self
                     .cell_mut(Coord { x, y })
                     .expect("room interior in bounds");
                 cell.room_no = room_no;
             }
         }
-        for x in room.lx - 1..=room.hx + 1 {
-            for y in [room.ly - 1, room.hy + 1] {
+        for x in room.low_x - 1..=room.high_x + 1 {
+            for y in [room.low_y - 1, room.high_y + 1] {
                 let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
                 cell.edge = true;
                 if cell.room_no != 0 {
@@ -857,8 +857,8 @@ impl Level {
                 }
             }
         }
-        for x in [room.lx - 1, room.hx + 1] {
-            for y in room.ly..=room.hy {
+        for x in [room.low_x - 1, room.high_x + 1] {
+            for y in room.low_y..=room.high_y {
                 let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
                 cell.edge = true;
                 if cell.room_no != 0 {
@@ -879,7 +879,7 @@ impl Level {
         // ri[old index] = new index, as C builds it.
         let mut ri = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {
-            ri[room.roomnoidx] = index;
+            ri[room.room_index] = index;
         }
         // C starts at x = 1; column 0 is never part of a room.
         for cell in &mut self.cells[ROWNO..] {
@@ -922,7 +922,12 @@ mod tests {
             .make_rooms(&mut GameRng::new(1, 1))
             .expect("generate ordinary rooms");
         assert!(!level.rooms.is_empty());
-        assert!(level.rooms.windows(2).all(|pair| pair[0].lx <= pair[1].lx));
+        assert!(
+            level
+                .rooms
+                .windows(2)
+                .all(|pair| pair[0].low_x <= pair[1].low_x)
+        );
         assert!(level.rooms.iter().enumerate().all(|(index, _room)| {
             level.cells.iter().any(|cell| {
                 cell.room_no == index as u8 + ROOM_OFFSET && cell.terrain == Terrain::Room

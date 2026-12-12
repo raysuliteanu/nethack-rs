@@ -7,44 +7,64 @@ use crate::level::Coord;
 /// The original C type is `context_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ActionContext {
-    pub ident: u32,
-    pub no_of_wizards: u32,
-    pub run: u32,
-    pub startingpet_mid: u32,
+    /// C: svc.context.ident
+    pub next_id: u32,
+    /// C: svc.context.no_of_wizards
+    pub wizard_count: u32,
+    /// C: svc.context.run
+    pub run_mode: u32,
+    /// C: svc.context.startingpet_mid
+    pub starting_pet_id: u32,
     pub current_fruit: i32,
-    pub mysteryforce: i32,
-    pub rndencode: i32,
-    pub startingpet_typ: i32,
-    pub warnlevel: i32,
-    pub next_attrib_check: i64,
+    /// C: svc.context.mysteryforce
+    pub mysterious_force: i32,
+    /// C: svc.context.rndencode
+    pub random_encoding: i32,
+    /// C: svc.context.startingpet_typ
+    pub starting_pet_species: i32,
+    /// C: svc.context.warnlevel
+    pub warning_level: i32,
+    /// C: svc.context.next_attrib_check
+    pub next_attribute_check: i64,
     pub seer_turn: i64,
     pub snickersnee_turn: i64,
-    pub stethoscope_seq: i64,
+    /// C: svc.context.stethoscope_seq
+    pub stethoscope_sequence: i64,
     pub travel: bool,
-    pub travel1: bool,
-    pub forcefight: bool,
-    pub nopick: bool,
+    /// C: svc.context.travel1
+    pub travel_first_step: bool,
+    /// C: svc.context.forcefight
+    pub force_fight: bool,
+    /// C: svc.context.nopick
+    pub no_pickup: bool,
     pub made_amulet: bool,
-    pub mon_moving: bool,
-    /// C `move`.
-    pub move_: bool,
-    pub mv: bool,
+    /// C: svc.context.mon_moving
+    pub monster_moving: bool,
+    /// C: move
+    pub hero_moved: bool,
+    /// C: svc.context.mv
+    pub multi_turn_move: bool,
     pub bypasses: bool,
     pub door_opened: bool,
     pub resume_wish: bool,
     pub tips: u64,
     pub digging: DigInfo,
-    pub victual: MealInfo,
+    /// C: svc.context.victual
+    pub meal: MealInfo,
     pub engraving: EngraveInfo,
     pub tin: TinInfo,
-    pub spbook: BookInfo,
+    /// C: svc.context.spbook
+    pub spellbook: BookInfo,
     pub takeoff: TakeoffInfo,
-    pub warntype: WarningTypeInfo,
+    /// C: svc.context.warntype
+    pub warning_type: WarningTypeInfo,
     pub polearm: PolearmInfo,
-    pub objsplit: ObjectSplit,
+    /// C: svc.context.objsplit
+    pub object_split: ObjectSplit,
     pub tribute: TributeInfo,
     pub novel: NovelTracking,
-    pub achieveo: AchievementTracking,
+    /// C: svc.context.achieveo
+    pub achievements: AchievementTracking,
     pub lifelist: Lifelists,
     pub jingle: [i8; 6],
 }
@@ -54,8 +74,10 @@ pub struct ActionContext {
 pub struct DigInfo {
     pub effort: i32,
     pub level: LevelAddress,
-    pub pos: Coord,
-    pub lastdigtime: i64,
+    /// C: svc.context.digging.pos
+    pub position: Coord,
+    /// C: svc.context.digging.lastdigtime
+    pub last_dig_time: i64,
     pub down: bool,
     pub chew: bool,
     pub warned: bool,
@@ -66,16 +88,20 @@ pub struct DigInfo {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TinInfo {
     pub tin: Option<ObjectId>,
-    pub o_id: u32,
-    pub usedtime: i32,
-    pub reqtime: i32,
+    /// C: svc.context.tin.o_id
+    pub tin_id: u32,
+    /// C: svc.context.tin.usedtime
+    pub used_time: i32,
+    /// C: svc.context.tin.reqtime
+    pub required_time: i32,
 }
 
 /// The original C type is `book_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BookInfo {
     pub book: Option<ObjectId>,
-    pub o_id: u32,
+    /// C: svc.context.spbook.o_id
+    pub book_id: u32,
     pub delay: i8,
 }
 
@@ -85,7 +111,8 @@ pub struct TakeoffInfo {
     pub mask: i64,
     pub what: i64,
     pub delay: i32,
-    pub cancelled_don: bool,
+    /// C: svc.context.takeoff.cancelled_don
+    pub cancelled_donning: bool,
     pub disrobing: [i8; 31],
 }
 
@@ -93,62 +120,81 @@ pub struct TakeoffInfo {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MealInfo {
     pub piece: Option<ObjectId>,
-    pub o_id: u32,
-    pub usedtime: i32,
-    pub reqtime: i32,
-    pub nmod: i32,
+    /// C: svc.context.victual.o_id
+    pub piece_id: u32,
+    /// C: svc.context.victual.usedtime
+    pub used_time: i32,
+    /// C: svc.context.victual.reqtime
+    pub required_time: i32,
+    /// C: svc.context.victual.nmod
+    pub nutrition_modifier: i32,
     /// A C bitfield.
-    pub canchoke: bool,
+    /// C: svc.context.victual.canchoke
+    pub can_choke: bool,
     /// A C bitfield.
-    pub fullwarn: bool,
+    /// C: svc.context.victual.fullwarn
+    pub full_warning: bool,
     /// A C bitfield.
     pub eating: bool,
     /// A C bitfield.
-    pub doreset: bool,
+    /// C: svc.context.victual.doreset
+    pub do_reset: bool,
 }
 
 /// The original C type is `engrave_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EngraveInfo {
     pub text: [i8; 256],
-    pub nextc: Option<usize>,
+    /// C: svc.context.engraving.nextc
+    pub next_char: Option<usize>,
     pub stylus: Option<ObjectId>,
-    /// C `type`.
-    pub type_: i8,
-    pub pos: Coord,
-    pub actionct: i32,
+    /// C: type
+    pub kind: i8,
+    /// C: svc.context.engraving.pos
+    pub position: Coord,
+    /// C: svc.context.engraving.actionct
+    pub action_count: i32,
 }
 
 /// The original C type is `warntype_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WarningTypeInfo {
-    pub obj: u64,
-    pub polyd: u64,
+    /// C: svc.context.warntype.obj
+    pub object: u64,
+    /// C: svc.context.warntype.polyd
+    pub polymorphed: u64,
     pub species: Option<usize>,
-    pub speciesidx: i16,
+    /// C: svc.context.warntype.speciesidx
+    pub species_index: i16,
 }
 
 /// The original C type is `polearm_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PolearmInfo {
-    pub hitmon: Option<MonsterId>,
-    pub m_id: u32,
+    /// C: svc.context.polearm.hitmon
+    pub hit_monster: Option<MonsterId>,
+    /// C: svc.context.polearm.m_id
+    pub monster_id: u32,
 }
 
 /// The original C type is `obj_split`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjectSplit {
-    pub parent_oid: u32,
-    pub child_oid: u32,
+    /// C: svc.context.objsplit.parent_oid
+    pub parent_id: u32,
+    /// C: svc.context.objsplit.child_oid
+    pub child_id: u32,
 }
 
 /// The original C type is `tribute_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TributeInfo {
-    pub tributesz: usize,
+    /// C: svc.context.tribute.tributesz
+    pub tribute_size: usize,
     pub enabled: bool,
     /// A C bitfield.
-    pub bookstock: bool,
+    /// C: svc.context.tribute.bookstock
+    pub book_stocked: bool,
     /// C `Deathnotice` (a bitfield).
     pub death_notice: bool,
 }
@@ -158,19 +204,27 @@ pub struct TributeInfo {
 pub struct NovelTracking {
     pub id: u32,
     pub count: i32,
-    pub pasg: [i8; 30],
+    /// C: svc.context.novel.pasg
+    pub passages: [i8; 30],
 }
 
 /// The original C type is `achievement_tracking`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AchievementTracking {
-    pub mines_prize_oid: u32,
-    pub soko_prize_oid: u32,
-    pub castle_prize_old: u32,
-    pub mines_prize_otyp: i16,
-    pub soko_prize_otyp: i16,
-    pub castle_prize_otyp: i16,
-    pub minetn_reached: bool,
+    /// C: svc.context.achieveo.mines_prize_oid
+    pub mines_prize_id: u32,
+    /// C: svc.context.achieveo.soko_prize_oid
+    pub sokoban_prize_id: u32,
+    /// C: svc.context.achieveo.castle_prize_old
+    pub castle_prize_id: u32,
+    /// C: svc.context.achieveo.mines_prize_otyp
+    pub mines_prize_type: i16,
+    /// C: svc.context.achieveo.soko_prize_otyp
+    pub sokoban_prize_type: i16,
+    /// C: svc.context.achieveo.castle_prize_otyp
+    pub castle_prize_type: i16,
+    /// C: svc.context.achieveo.minetn_reached
+    pub minetown_reached: bool,
 }
 
 /// The original C type is `lifelists`.

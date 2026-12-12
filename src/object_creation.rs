@@ -1450,7 +1450,7 @@ impl Game {
             "place_object: obj not free"
         );
         let index = x as usize * crate::level::ROWNO + y as usize;
-        let mut top = self.level.obj_at[index];
+        let mut top = self.level.objects_at[index];
         self.obj_no_longer_held(obj);
         let otyp = self.obj(obj).kind;
         if otyp == BOULDER && top.is_none_or(|t| self.obj(t).kind != BOULDER) {
@@ -1471,16 +1471,16 @@ impl Game {
             self.obj_mut(t).next_here = Some(obj);
         } else {
             self.obj_mut(obj).next_here = top.take();
-            self.level.obj_at[index] = Some(obj);
+            self.level.objects_at[index] = Some(obj);
         }
-        let fobj = self.level.objlist;
+        let fobj = self.level.floor_objects;
         let o = self.obj_mut(obj);
         o.x = x;
         o.y = y;
         o.location = OBJ_FLOOR;
         assert!(!o.no_charge, "shops are not ported yet");
         o.next = fobj;
-        self.level.objlist = Some(obj);
+        self.level.floor_objects = Some(obj);
         if self.obj(obj).timer_count != 0 {
             self.obj_timer_checks(obj, x, y, 0);
         }
@@ -1503,17 +1503,17 @@ impl Game {
         assert_eq!(self.obj(obj).kind, BOULDER);
         assert_eq!(self.obj(obj).timer_count, 0);
         let index = x as usize * crate::level::ROWNO + y as usize;
-        let top = level.obj_at[index];
+        let top = level.objects_at[index];
         self.obj_no_longer_held(obj);
         self.obj_mut(obj).next_here = top;
-        level.obj_at[index] = Some(obj);
-        let fobj = level.objlist;
+        level.objects_at[index] = Some(obj);
+        let fobj = level.floor_objects;
         let o = self.obj_mut(obj);
         o.x = x;
         o.y = y;
         o.location = OBJ_FLOOR;
         o.next = fobj;
-        level.objlist = Some(obj);
+        level.floor_objects = Some(obj);
         level.objects.push(crate::level::LevelObject {
             kind: crate::level::ObjectKind::Boulder,
             position: crate::level::Coord { x, y },
@@ -1528,21 +1528,21 @@ impl Game {
         };
         cell.terrain == crate::level::Terrain::Ice
             || (cell.terrain == crate::level::Terrain::DrawbridgeUp
-                && cell.doormask & DB_UNDER == DB_ICE)
+                && cell.door_flags & DB_UNDER == DB_ICE)
     }
 
     /// Adjusts the rot timers of the objects at (`x`, `y`), and of those
     /// buried there with `do_buried`, for the ice there coming or going.
     /// C: mkobj.c:obj_ice_effects()
     pub fn obj_ice_effects(&mut self, x: i16, y: i16, do_buried: bool) {
-        let here = self.level.obj_at[x as usize * crate::level::ROWNO + y as usize];
+        let here = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
         for otmp in self.objects.nexthere_chain(here) {
             if self.objects.get(otmp).timer_count != 0 {
                 self.obj_timer_checks(otmp, x, y, 0);
             }
         }
         if do_buried {
-            for otmp in self.objects.nobj_chain(self.level.buriedobjlist) {
+            for otmp in self.objects.nobj_chain(self.level.buried_objects) {
                 let o = self.objects.get(otmp);
                 if (o.x, o.y) == (x, y) && o.timer_count != 0 {
                     self.obj_timer_checks(otmp, x, y, 0);
@@ -1609,7 +1609,7 @@ impl Game {
             // C calls costly_alteration(), which does nothing for a free,
             // unpaid-free object such as a new one.
             assert!(
-                self.action_context.mon_moving || !self.obj(obj).unpaid,
+                self.action_context.monster_moving || !self.obj(obj).unpaid,
                 "costly_alteration() is not ported yet"
             );
             let o = self.obj_mut(obj);
@@ -1624,12 +1624,12 @@ impl Game {
         let o = self.obj(obj);
         assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
         let index = o.x as usize * crate::level::ROWNO + o.y as usize;
-        let mut head = self.level.obj_at[index];
+        let mut head = self.level.objects_at[index];
         self.extract_nexthere(obj, &mut head);
-        self.level.obj_at[index] = head;
-        let mut fobj = self.level.objlist;
+        self.level.objects_at[index] = head;
+        let mut fobj = self.level.floor_objects;
         self.extract_nobj(obj, &mut fobj);
-        self.level.objlist = fobj;
+        self.level.floor_objects = fobj;
         if self.obj(obj).kind == BOULDER {
             let (x, y) = (self.obj(obj).x, self.obj(obj).y);
             self.recalc_block_point(x, y);
@@ -1668,9 +1668,9 @@ impl Game {
                 self.migrating_objects = head;
             }
             OBJ_BURIED => {
-                let mut head = self.level.buriedobjlist;
+                let mut head = self.level.buried_objects;
                 self.extract_nobj(obj, &mut head);
-                self.level.buriedobjlist = head;
+                self.level.buried_objects = head;
             }
             OBJ_ONBILL => {
                 let mut head = self.bill_objects;
@@ -1822,11 +1822,11 @@ impl Game {
             OBJ_FREE,
             "add_to_buried: obj not free"
         );
-        let head = self.level.buriedobjlist;
+        let head = self.level.buried_objects;
         let o = self.obj_mut(obj);
         o.location = OBJ_BURIED;
         o.next = head;
-        self.level.buriedobjlist = Some(obj);
+        self.level.buried_objects = Some(obj);
     }
 
     /// Recomputes `obj`'s weight and that of the containers it is in.
@@ -2044,7 +2044,7 @@ impl Game {
     pub fn stackobj(&mut self, object: ObjectId) {
         let position = self.obj(object);
         let index = position.x as usize * crate::level::ROWNO + position.y as usize;
-        for other in self.objects.nexthere_chain(self.level.obj_at[index]) {
+        for other in self.objects.nexthere_chain(self.level.objects_at[index]) {
             if other != object && self.merged(object, other).is_some() {
                 break;
             }
@@ -2102,10 +2102,10 @@ impl Game {
             o.corpse_species = 0; // C `next_boulder`
         }
         let oid = o.id;
-        let split = &mut self.action_context.objsplit;
-        if oid == split.parent_oid || oid == split.child_oid {
-            split.parent_oid = 0;
-            split.child_oid = 0;
+        let split = &mut self.action_context.object_split;
+        if oid == split.parent_id || oid == split.child_id {
+            split.parent_id = 0;
+            split.child_id = 0;
         }
         if self.obj(obj).lua_reference_count != 0 {
             // C keeps it as OBJ_LUAFREE for the script's references, which
@@ -2145,11 +2145,11 @@ impl Game {
         let o = self.obj(old).clone();
         // The list head or predecessor that points at the object.
         let head: Option<ObjectId> = match o.location {
-            OBJ_FLOOR => self.level.objlist,
+            OBJ_FLOOR => self.level.floor_objects,
             OBJ_CONTAINED => self.obj(o.container.expect("contained")).contents,
             OBJ_MINVENT => self.monsters.get(o.carrier.expect("carried")).inventory,
             OBJ_MIGRATING => self.migrating_objects,
-            OBJ_BURIED => self.level.buriedobjlist,
+            OBJ_BURIED => self.level.buried_objects,
             OBJ_ONBILL => self.bill_objects,
             OBJ_INVENT => self.inventory,
             _ => None,
@@ -2164,9 +2164,9 @@ impl Game {
         }
         match o.location {
             OBJ_FLOOR => {
-                repoint(&mut self.level.objlist);
+                repoint(&mut self.level.floor_objects);
                 let index = o.x as usize * crate::level::ROWNO + o.y as usize;
-                let pile = self.level.obj_at[index];
+                let pile = self.level.objects_at[index];
                 if let Some(prev) = self
                     .objects
                     .nexthere_chain(pile)
@@ -2175,7 +2175,7 @@ impl Game {
                 {
                     repoint(&mut self.obj_mut(prev).next_here);
                 }
-                repoint(&mut self.level.obj_at[index]);
+                repoint(&mut self.level.objects_at[index]);
             }
             OBJ_CONTAINED => {
                 let container = o.container.expect("contained");
@@ -2187,7 +2187,7 @@ impl Game {
                 repoint(&mut mon.weapon);
             }
             OBJ_MIGRATING => repoint(&mut self.migrating_objects),
-            OBJ_BURIED => repoint(&mut self.level.buriedobjlist),
+            OBJ_BURIED => repoint(&mut self.level.buried_objects),
             OBJ_ONBILL => repoint(&mut self.bill_objects),
             OBJ_INVENT => repoint(&mut self.inventory),
             _ => {}
@@ -2263,8 +2263,8 @@ impl Game {
         self.obj_mut(obj).quantity -= num;
         self.obj_mut(obj).weight = self.weight(obj) as u32;
         self.obj_mut(otmp).weight = self.weight(otmp) as u32;
-        self.action_context.objsplit.parent_oid = o.id;
-        self.action_context.objsplit.child_oid = oid;
+        self.action_context.object_split.parent_id = o.id;
+        self.action_context.object_split.child_id = oid;
         self.obj_mut(obj).next = Some(otmp);
         if o.location == OBJ_FLOOR {
             self.obj_mut(obj).next_here = Some(otmp);
@@ -2293,8 +2293,8 @@ impl Game {
             OBJ_CONTAINED => self.obj(o.container.expect("a container")).contents,
             _ => return None,
         };
-        let split = &self.action_context.objsplit;
-        let (parent_oid, child_oid) = (split.parent_oid, split.child_oid);
+        let split = &self.action_context.object_split;
+        let (parent_oid, child_oid) = (split.parent_id, split.child_id);
         if o.id != child_oid && o.id != parent_oid {
             return None;
         }
@@ -2309,7 +2309,7 @@ impl Game {
     /// C: mkobj.c:nextoid()
     fn nextoid(&mut self, oldobj: ObjectId, newobj: &Object) -> u32 {
         let mut trylimit = 256;
-        let mut oid = self.action_context.ident.wrapping_sub(1);
+        let mut oid = self.action_context.next_id.wrapping_sub(1);
         let old = self.obj(oldobj);
         let olddif = self.oid_price_adjustment(old, old.id);
         loop {
@@ -2323,7 +2323,7 @@ impl Game {
                 break;
             }
         }
-        self.action_context.ident = oid;
+        self.action_context.next_id = oid;
         self.next_ident();
         oid
     }
@@ -2403,7 +2403,7 @@ impl Game {
     pub fn g_at(&self, x: i16, y: i16) -> Option<ObjectId> {
         let index = x as usize * crate::level::ROWNO + y as usize;
         self.objects
-            .nexthere_chain(self.level.obj_at[index])
+            .nexthere_chain(self.level.objects_at[index])
             .into_iter()
             .find(|&o| self.obj(o).class == COIN_CLASS)
     }

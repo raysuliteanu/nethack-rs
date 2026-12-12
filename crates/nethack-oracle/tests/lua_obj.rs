@@ -215,7 +215,7 @@ fn assert_same_things(game: &Game, context: &str) {
     let c_floor = unsafe { c_nobj_chain((*(&raw const g::svl)).level.objlist) };
     assert_eq!(
         c_floor,
-        game.objects.nobj_trees(game.level.objlist),
+        game.objects.nobj_trees(game.level.floor_objects),
         "{context}: floor objects (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
@@ -223,7 +223,7 @@ fn assert_same_things(game: &Game, context: &str) {
     assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(ident, game.action_context.ident, "{context}: ident");
+    assert_eq!(ident, game.action_context.next_id, "{context}: ident");
 }
 
 #[test]
@@ -236,7 +236,7 @@ fn obj_api_matches_c() {
         };
         let mut game = start(&mut oracle, &options, seed + 100);
         let room = game.level.rooms[0].clone();
-        let source = format!("X = {}\nY = {}\n{SCRIPT}", room.lx, room.ly);
+        let source = format!("X = {}\nY = {}\n{SCRIPT}", room.low_x, room.low_y);
         let context = format!("seed {seed}");
 
         let ((c_state, c_result), c_draws) = oracle.call(|| c_run(&source));
@@ -264,7 +264,7 @@ fn obj_api_matches_c() {
         drop(engine);
         assert_same_things(&game, &format!("{context}, after close"));
         // Every object left is on the floor: the free ones were freed.
-        let floor = game.objects.nobj_trees(game.level.objlist).len();
+        let floor = game.objects.nobj_trees(game.level.floor_objects).len();
         assert_eq!(game.objects.len(), floor, "{context}: objects left");
     }
 }

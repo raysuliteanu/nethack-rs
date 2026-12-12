@@ -299,8 +299,7 @@ impl Game {
     pub fn fill_rooms(&mut self) -> Result<(), LevelGenerationError> {
         use crate::level::RoomKind;
         let fillable = |room: &crate::level::Room| {
-            matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed)
-                && room.needfill == FILL_NORMAL
+            matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) && room.fill == FILL_NORMAL
         };
         let fillable_room_count = self.level.rooms.iter().filter(|r| fillable(r)).count() as i32;
         // The room for the bonus items, if there are any.
@@ -391,8 +390,8 @@ impl Game {
     pub fn clear_level_structures(&mut self) {
         self.level = Level::default();
         self.level.hero_memory = true;
-        self.level.rndmongen = true;
-        self.level.deathdrops = true;
+        self.level.random_monster_generation = true;
+        self.level.death_drops = true;
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.made_branch = false;
         self.level_message = None;
@@ -492,11 +491,11 @@ impl Game {
         self.level.has_vault = true;
         *room_threshold += 1;
         let vault = self.level.rooms.len() - 1;
-        self.level.rooms[vault].needfill = FILL_NORMAL;
+        self.level.rooms[vault].fill = FILL_NORMAL;
         self.fill_special_room(crate::level::RoomRef::Room(vault))
             .expect("vaults are ported");
         self.mk_knox_portal(vault_x + w, vault_y + h);
-        if !self.level.noteleport && self.rng.rn2(3) == 0 {
+        if !self.level.no_teleport && self.rng.rn2(3) == 0 {
             self.makevtele();
         }
     }
@@ -515,11 +514,10 @@ impl Game {
             self.fill_special_room(crate::level::RoomRef::Subroom(subroom))?;
         }
         let room = self.level.room(reference).clone();
-        if matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) || room.needfill == FILL_NONE
-        {
+        if matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) || room.fill == FILL_NONE {
             return Ok(());
         }
-        if room.needfill == FILL_NORMAL {
+        if room.fill == FILL_NORMAL {
             if room.kind >= RoomKind::Shop {
                 self.stock_room(
                     usize::from(room.kind as u8 - RoomKind::Shop as u8),
@@ -531,8 +529,8 @@ impl Game {
             match room.kind {
                 RoomKind::Vault => {
                     let depth = self.topology.depth(self.hero.level);
-                    for x in room.lx..=room.hx {
-                        for y in room.ly..=room.hy {
+                    for x in room.low_x..=room.high_x {
+                        for y in room.low_y..=room.high_y {
                             let amount = self.rng.rn1(depth.abs() * 100, 51);
                             self.mkgold(i64::from(amount), x, y);
                         }
@@ -660,7 +658,7 @@ impl Game {
             self.level
                 .cell_mut(Coord { x, y })
                 .expect("on the map")
-                .doormask = if goes_up {
+                .door_flags = if goes_up {
                 crate::level::LA_UP
             } else {
                 crate::level::LA_DOWN
@@ -711,7 +709,7 @@ impl Game {
         if self.rng.rn2(7) == 0 {
             self.level.cell_mut(m).expect("in the room").horizontal = true;
         }
-        self.level.nfountains = self.level.nfountains.wrapping_add(1);
+        self.level.fountain_count = self.level.fountain_count.wrapping_add(1);
     }
 
     /// C: mklev.c:mksink()
@@ -722,7 +720,7 @@ impl Game {
         if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Sink as i8) {
             return;
         }
-        self.level.nsinks = self.level.nsinks.wrapping_add(1);
+        self.level.sink_count = self.level.sink_count.wrapping_add(1);
     }
 
     /// C: mklev.c:mkaltar()
@@ -743,7 +741,7 @@ impl Game {
             0 => 2,
             _ => 4,
         };
-        self.level.cell_mut(m).expect("in the room").doormask = amask;
+        self.level.cell_mut(m).expect("in the room").door_flags = amask;
     }
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
@@ -801,7 +799,7 @@ impl Game {
         for subroom in room.subrooms.clone() {
             self.fill_ordinary_room(crate::level::RoomRef::Subroom(subroom), false);
         }
-        if room.needfill != FILL_NORMAL {
+        if room.fill != FILL_NORMAL {
             return;
         }
         // A sleeping monster, which may be on the stairs.
@@ -1070,7 +1068,7 @@ impl Game {
         if self.level.has_morgue {
             self.level.graveyard = true;
         }
-        if !self.level.is_maze_lev {
+        if !self.level.is_maze {
             for index in 0..self.level.rooms.len() {
                 self.level
                     .topologize_ref(crate::level::RoomRef::Room(index));
@@ -1080,7 +1078,7 @@ impl Game {
         // Entering many kinds of room clears their kind; orig_kind keeps it.
         // C's rooms array holds the subrooms too.
         for room in self.level.rooms.iter_mut().chain(&mut self.level.subrooms) {
-            room.orig_kind = room.kind;
+            room.original_kind = room.kind;
         }
     }
 
@@ -1091,7 +1089,7 @@ impl Game {
         let mut level = self.level.clone();
         level.objects.clear();
         let mut text = level.dump(address);
-        for obj in self.objects.nobj_chain(self.level.objlist) {
+        for obj in self.objects.nobj_chain(self.level.floor_objects) {
             let o = self.objects.get(obj);
             let name = self.object_types.classes[o.kind as usize]
                 .name
@@ -1181,7 +1179,10 @@ impl Game {
         };
         self.level.stairway_add(Coord { x, y }, up, false, dest);
         self.set_levltyp(x, y, Terrain::Stairs as i8);
-        self.level.cell_mut(Coord { x, y }).expect("isok").doormask = if up {
+        self.level
+            .cell_mut(Coord { x, y })
+            .expect("isok")
+            .door_flags = if up {
             crate::level::LA_UP
         } else {
             crate::level::LA_DOWN
@@ -1202,10 +1203,10 @@ impl Game {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain <= crate::level::Terrain::DrawbridgeWall {
                     if y <= ymin || y >= ymax || x <= xmin || x >= xmax {
-                        cell.doormask |= W_NONDIGGABLE;
+                        cell.door_flags |= W_NONDIGGABLE;
                     }
                     if y < ymin || y > ymax || x < xmin || x > xmax {
-                        cell.doormask |= W_NONPASSWALL;
+                        cell.door_flags |= W_NONPASSWALL;
                     }
                 }
             }
@@ -1293,7 +1294,7 @@ impl Game {
                     .level
                     .cell(Coord { x, y })
                     .expect("on the map")
-                    .doormask
+                    .door_flags
                     & crate::level::W_NONDIGGABLE
                     == 0
                     && [

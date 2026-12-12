@@ -165,17 +165,17 @@ fn assert_level_matches_c_as(
     };
     assert_eq!(
         c_floor,
-        rust_object_list(&rust, rust.level.objlist),
+        rust_object_list(&rust, rust.level.floor_objects),
         "{context}: floor objects"
     );
     assert_eq!(
         c_buried,
-        rust_object_list(&rust, rust.level.buriedobjlist),
+        rust_object_list(&rust, rust.level.buried_objects),
         "{context}: buried objects"
     );
     let rust_monsters = rust
         .monsters
-        .nmon_chain(rust.level.monlist)
+        .nmon_chain(rust.level.monsters)
         .into_iter()
         .map(|id| rust.monsters.get(id).clone())
         .collect::<Vec<_>>();
@@ -216,14 +216,14 @@ fn assert_level_matches_c_as(
                     x: x.place.x,
                     y: x.place.y,
                 },
-                typ: x.typ,
+                terrain: x.typ,
                 flags: x.flags,
             });
             d = x.next;
         }
         list
     };
-    assert_eq!(c_damage, rust.level.damagelist, "{context}: shop damage");
+    assert_eq!(c_damage, rust.level.damage, "{context}: shop damage");
     // SAFETY: the C bubble list is well formed.
     let c_bubbles = unsafe {
         let mut list = Vec::new();
@@ -241,7 +241,7 @@ fn assert_level_matches_c_as(
                 y: x.y,
                 dx: x.dx,
                 dy: x.dy,
-                bm,
+                bitmap: bm,
             });
             b = x.next;
         }

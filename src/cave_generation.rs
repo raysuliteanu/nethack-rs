@@ -175,7 +175,7 @@ impl Level {
                 }
             }
             for room in &mut self.rooms {
-                room.rlit = true;
+                room.lit = true;
             }
         }
         // Light lava even if everything else is unlit; ice might be a
@@ -186,7 +186,7 @@ impl Level {
                 if cell.terrain == Terrain::LavaPool {
                     cell.lit = true;
                 } else if cell.terrain == Terrain::Ice {
-                    cell.doormask = if icedpools { ICED_POOL } else { ICED_MOAT };
+                    cell.door_flags = if icedpools { ICED_POOL } else { ICED_MOAT };
                 }
             }
         }
@@ -233,9 +233,9 @@ impl Game {
                     // C add_room() of an unlit, wall-less ("special") room.
                     let index = self.level.rooms.len();
                     let mut room = Room::ordinary(bounds.lx, bounds.hx, bounds.ly, bounds.hy);
-                    room.roomnoidx = index;
+                    room.room_index = index;
                     room.irregular = true;
-                    room.fdoor = self.level.doors.len();
+                    room.first_door = self.level.doors.len();
                     self.level.rooms.push(room);
                     if self.level.rooms.len() >= crate::level::MAX_ROOMS * 2 {
                         break 'joinm;
@@ -272,12 +272,12 @@ impl Game {
                 // C reports this with impossible() and uses the centers.
                 let (r1, r2) = (&self.level.rooms[croom], &self.level.rooms[croom2]);
                 sm = Coord {
-                    x: r1.lx + (r1.hx - r1.lx) / 2,
-                    y: r1.ly + (r1.hy - r1.ly) / 2,
+                    x: r1.low_x + (r1.high_x - r1.low_x) / 2,
+                    y: r1.low_y + (r1.high_y - r1.low_y) / 2,
                 };
                 em = Coord {
-                    x: r2.lx + (r2.hx - r2.lx) / 2,
-                    y: r2.ly + (r2.hy - r2.ly) / 2,
+                    x: r2.low_x + (r2.high_x - r2.low_x) / 2,
+                    y: r2.low_y + (r2.high_y - r2.low_y) / 2,
                 };
             }
             self.with_corridor_hooks(|level, rng, game| {
@@ -285,7 +285,9 @@ impl Game {
             });
             // Move on only if the two don't overlap.
             let (r1, r2) = (&self.level.rooms[croom], &self.level.rooms[croom2]);
-            if r2.lx > r1.hx || ((r2.ly > r1.hy || r2.hy < r1.ly) && self.rng.rn2(3) != 0) {
+            if r2.low_x > r1.high_x
+                || ((r2.low_y > r1.high_y || r2.high_y < r1.low_y) && self.rng.rn2(3) != 0)
+            {
                 croom = croom2;
             }
             croom2 += 1;
@@ -326,8 +328,8 @@ impl Game {
             .finish_map(fg_typ, bg_typ, lit, init_lev.walled, init_lev.icedpools);
         // A walled, joined level is cavernous, not mazelike.
         if init_lev.walled && init_lev.joined {
-            self.level.is_maze_lev = false;
-            self.level.is_cavernous_lev = true;
+            self.level.is_maze = false;
+            self.level.is_cavernous = true;
         }
     }
 }

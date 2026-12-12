@@ -892,11 +892,15 @@ impl Game {
     pub fn unconscious(&self) -> bool {
         self.multi_turn < 0
             && (self.hero.fell_asleep_at != 0
-                || self.loop_state.nomovemsg.as_deref().is_some_and(|m| {
-                    ["You awake", "You regain con", "You are consci"]
-                        .iter()
-                        .any(|p| m.starts_with(p))
-                }))
+                || self
+                    .loop_state
+                    .can_move_message
+                    .as_deref()
+                    .is_some_and(|m| {
+                        ["You awake", "You regain con", "You are consci"]
+                            .iter()
+                            .any(|p| m.starts_with(p))
+                    }))
     }
 
     /// C `See_invisible`.
@@ -920,7 +924,7 @@ impl Game {
         let typ = cell.terrain;
         if typ.is_obstructed()
             || typ == Terrain::Tree
-            || (typ == Terrain::Door && cell.doormask & (D_CLOSED | D_LOCKED | D_TRAPPED) != 0)
+            || (typ == Terrain::Door && cell.door_flags & (D_CLOSED | D_LOCKED | D_TRAPPED) != 0)
         {
             return 1;
         }
@@ -928,7 +932,7 @@ impl Game {
         if typ == Terrain::Cloud || typ == Terrain::Water || typ == Terrain::LavaWall {
             return 1;
         }
-        let mut obj = self.level.obj_at[x as usize * ROWNO + y as usize];
+        let mut obj = self.level.objects_at[x as usize * ROWNO + y as usize];
         while let Some(o) = obj {
             if self.objects.get(o).kind == BOULDER {
                 return 1;
@@ -1308,13 +1312,13 @@ impl Game {
         let rnum = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
         if rnum >= 0 {
             let room = self.level.rooms[rnum as usize].clone();
-            for zy in room.ly - 1..=room.hy + 1 {
-                let (start, stop) = (room.lx - 1, room.hx + 1);
+            for zy in room.low_y - 1..=room.high_y + 1 {
+                let (start, stop) = (room.low_x - 1, room.high_x + 1);
                 let t = &mut self.vision.tables[next];
                 t.rmin[zy as usize] = start;
                 t.rmax[zy as usize] = stop;
                 for zx in start..=stop {
-                    if room.rlit {
+                    if room.lit {
                         self.vision.tables[next].rows[zy as usize][zx as usize] =
                             COULD_SEE | IN_SIGHT;
                         self.level_seenv_set(zx, zy, SVALL);

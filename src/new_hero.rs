@@ -1218,23 +1218,23 @@ impl Game {
     /// C: polyself.c:polysense()
     fn polysense(&mut self) {
         let mut warnidx = NON_PM;
-        let warntype = &mut self.action_context.warntype;
-        warntype.speciesidx = NON_PM;
+        let warntype = &mut self.action_context.warning_type;
+        warntype.species_index = NON_PM;
         warntype.species = None;
-        warntype.polyd = 0;
+        warntype.polymorphed = 0;
         self.hero.properties[WARN_OF_MON].intrinsic &= !FROMRACE;
         match self.hero.current_species {
             PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warnidx = PM_SHRIEKER,
             PM_VAMPIRE | PM_VAMPIRE_LEADER => {
-                self.action_context.warntype.polyd = M2_HUMAN | M2_ELF;
+                self.action_context.warning_type.polymorphed = M2_HUMAN | M2_ELF;
                 self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
                 return;
             }
             _ => {}
         }
         if warnidx >= LOW_PM {
-            self.action_context.warntype.speciesidx = warnidx;
-            self.action_context.warntype.species = Some(warnidx as usize);
+            self.action_context.warning_type.species_index = warnidx;
+            self.action_context.warning_type.species = Some(warnidx as usize);
             self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
         }
     }
@@ -1667,8 +1667,8 @@ impl Game {
         {
             panic!("carrying invocation items and artifacts is not ported yet");
         }
-        let achieveo = &self.action_context.achieveo;
-        if o.id == achieveo.mines_prize_oid || o.id == achieveo.soko_prize_oid {
+        let achieveo = &self.action_context.achievements;
+        if o.id == achieveo.mines_prize_id || o.id == achieveo.sokoban_prize_id {
             panic!("record_achievement() is not ported yet");
         }
     }
@@ -1884,7 +1884,7 @@ impl Game {
         // Boots of levitation do not help until they are fully on.
         let save_elev = self.hero.properties[LEVITATION].extrinsic;
         let boots_on = AfterMove::ArmorOn(crate::wear::ArmorSlot::Boots);
-        if self.loop_state.afternmv == Some(boots_on) && save_elev & W_ARMF != 0 {
+        if self.loop_state.after_move == Some(boots_on) && save_elev & W_ARMF != 0 {
             self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
             self.float_vs_flight();
         }

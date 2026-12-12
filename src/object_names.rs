@@ -3328,7 +3328,7 @@ impl Game {
                 // C: shk.c:get_cost_of_shop_item(), which needs the
                 // shopkeeper; a monster-free shop has none.
                 assert!(
-                    self.hero.shops[0] == 0 || self.level.monlist.is_none(),
+                    self.hero.shops[0] == 0 || self.level.monsters.is_none(),
                     "shop prices are Phase 8.6"
                 );
             }

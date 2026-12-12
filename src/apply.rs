@@ -800,7 +800,7 @@ impl Game {
             );
         } else if dz > 0 || (dx == 0 && dy == 0) {
             if self.levitation() || self.flying() {
-                let top = self.level.obj_at[crate::level::cell_index(ux, uy)];
+                let top = self.level.objects_at[crate::level::cell_index(ux, uy)];
                 if let Some(top) = top {
                     let o = self.objects.get(top);
                     let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(i32::from);
@@ -916,7 +916,7 @@ impl Game {
         }
         match tohit {
             1 => {
-                let top = self.level.obj_at[crate::level::cell_index(cc.x, cc.y)];
+                let top = self.level.objects_at[crate::level::cell_index(cc.x, cc.y)];
                 if let Some(top) = top {
                     self.you(&format!("snag an object from the {surface}!"));
                     self.pickup_object(top, 1, false);
@@ -1475,7 +1475,7 @@ impl Game {
                 format!("produce a {how} whistling sound.")
             });
             assert!(
-                self.level.monlist.is_none(),
+                self.level.monsters.is_none(),
                 "whistling for pets is Phase 8.5"
             );
         }
@@ -1495,12 +1495,12 @@ impl Game {
         if !self.getdir(None) {
             return ECMD_CANCEL;
         }
-        let mut res = if self.loop_state.hero_seq == self.action_context.stethoscope_seq {
+        let mut res = if self.loop_state.hero_sequence == self.action_context.stethoscope_sequence {
             ECMD_TIME
         } else {
             ECMD_OK
         };
-        self.action_context.stethoscope_seq = self.loop_state.hero_seq;
+        self.action_context.stethoscope_sequence = self.loop_state.hero_sequence;
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
@@ -1552,7 +1552,7 @@ impl Game {
                 self.you_hear("a hollow sound.  This must be a secret passage!");
                 let cell = self.level.cell_mut(at).expect("on the map");
                 cell.terrain = Terrain::Corridor;
-                cell.doormask = 0;
+                cell.door_flags = 0;
                 self.unblock_point(rx, ry);
                 self.feel_newsym(rx, ry);
                 return res;
@@ -1571,7 +1571,7 @@ impl Game {
     fn its_dead(&mut self, rx: i16, ry: i16, res: &mut i32) -> bool {
         let pile = self
             .objects
-            .nexthere_chain(self.level.obj_at[crate::level::cell_index(rx, ry)]);
+            .nexthere_chain(self.level.objects_at[crate::level::cell_index(rx, ry)]);
         let reaches = self.can_reach_floor(true);
         let tiny = |g: &Game, o: ObjectId| {
             g.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
@@ -1876,7 +1876,7 @@ impl Game {
             self.pline(&format!("{name}'s {s} burn{end}"));
         }
         assert!(
-            self.level.invocation_pos != Some(self.hero.position),
+            self.level.invocation_position != Some(self.hero.position),
             "the invocation is Phase 10.5"
         );
         let are = vtense(Some(s), "are");
@@ -2137,7 +2137,7 @@ impl Game {
         self.teleds(cc.x, cc.y, false);
         self.nomul(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
-        self.loop_state.nomovemsg = Some(String::new());
+        self.loop_state.can_move_message = Some(String::new());
         let n = self.rng.rnd(25);
         self.morehungry(n);
         ECMD_TIME
@@ -2203,7 +2203,7 @@ impl Game {
         let door_blocks = |c: Coord| {
             let cell = self.level.cell(c).expect("on the map");
             cell.terrain == Terrain::Door
-                && cell.doormask & D_ISOPEN != 0
+                && cell.door_flags & D_ISOPEN != 0
                 && (traj == DIAG || (traj & HORZ != 0) == cell.horizontal)
         };
         if diag == DIAG && door_blocks(at) {
@@ -2325,7 +2325,7 @@ impl Game {
     /// C: apply.c:use_figurine()
     fn use_figurine(&mut self, obj: ObjectId) -> i32 {
         if !self.getdir(None) {
-            self.action_context.move_ = false;
+            self.action_context.hero_moved = false;
             self.multi_turn = 0;
             return ECMD_CANCEL;
         }
@@ -2442,7 +2442,7 @@ impl Game {
         };
         if let Some(what) = what {
             self.you_cant(&format!("set a trap {what}!"));
-            self.loop_state.trapinfo.tobj = None;
+            self.loop_state.trap_setting.tobj = None;
             return;
         }
         let ttyp = if self.objects.get(obj).kind == LAND_MINE {
@@ -2451,7 +2451,7 @@ impl Game {
             BEAR_TRAP
         };
         let your = self.shk_your(obj);
-        let info = self.loop_state.trapinfo;
+        let info = self.loop_state.trap_setting;
         if info.tobj == Some(obj) && self.u_at(info.tx, info.ty) {
             let name = self.trapname(ttyp as u8, false);
             self.you(&format!("resume setting {your}{name}."));
@@ -2474,7 +2474,7 @@ impl Game {
                     _ => 4,
                 };
             }
-            self.loop_state.trapinfo = TrapSetting {
+            self.loop_state.trap_setting = TrapSetting {
                 tobj: Some(obj),
                 tx: ux,
                 ty: uy,
@@ -2497,16 +2497,16 @@ impl Game {
     /// C: apply.c:reset_trapset()
     /// C: trap.c:feeltrap()
     pub fn set_trap(&mut self) -> i32 {
-        let info = self.loop_state.trapinfo;
+        let info = self.loop_state.trap_setting;
         let obj = info
             .tobj
             .filter(|&o| self.carried(o) && self.u_at(info.tx, info.ty));
         let Some(obj) = obj else {
-            self.loop_state.trapinfo.tobj = None;
+            self.loop_state.trap_setting.tobj = None;
             return 0;
         };
-        self.loop_state.trapinfo.time_needed -= 1;
-        if self.loop_state.trapinfo.time_needed > 0 {
+        self.loop_state.trap_setting.time_needed -= 1;
+        if self.loop_state.trap_setting.time_needed > 0 {
             return 1;
         }
         let o = self.objects.get(obj);
@@ -2540,7 +2540,7 @@ impl Game {
             self.your("trap setting attempt fails.");
         }
         self.useup(obj);
-        self.loop_state.trapinfo.tobj = None;
+        self.loop_state.trap_setting.tobj = None;
         0
     }
 

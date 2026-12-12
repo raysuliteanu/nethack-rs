@@ -50,7 +50,7 @@ const SHK_LIGHT: usize = 11;
 
 /// C: mkroom.c:isbig()
 fn isbig(room: &crate::level::Room) -> bool {
-    (room.hx - room.lx + 1) * (room.hy - room.ly + 1) > 20
+    (room.high_x - room.low_x + 1) * (room.high_y - room.low_y + 1) > 20
 }
 
 impl Game {
@@ -91,7 +91,7 @@ impl Game {
             if self.level.has_downstairs(index) || self.level.has_upstairs(index) {
                 continue;
             }
-            if room.doorct == 1 {
+            if room.door_count == 1 {
                 if self.invalid_shop_shape(index) {
                     continue;
                 }
@@ -104,16 +104,16 @@ impl Game {
             return;
         };
         let room = self.level.rooms[index].clone();
-        if !room.rlit {
-            for x in room.lx - 1..=room.hx + 1 {
-                for y in room.ly - 1..=room.hy + 1 {
+        if !room.lit {
+            for x in room.low_x - 1..=room.high_x + 1 {
+                for y in room.low_y - 1..=room.high_y + 1 {
                     self.level
                         .cell_mut(Coord { x, y })
                         .expect("room in bounds")
                         .lit = true;
                 }
             }
-            self.level.rooms[index].rlit = true;
+            self.level.rooms[index].lit = true;
         }
         // Pick a shop type at random.
         let mut j = self.rng.rnd(100);
@@ -133,7 +133,7 @@ impl Game {
             RoomKind::from_c(RoomKind::Shop as u8 + i as u8).expect("a shop type");
         self.level
             .topologize_ref(crate::level::RoomRef::Room(index));
-        self.level.rooms[index].needfill = FILL_NORMAL;
+        self.level.rooms[index].fill = FILL_NORMAL;
     }
 
     /// Whether a shopkeeper standing just inside room `index`'s first door
@@ -141,7 +141,7 @@ impl Game {
     /// C: mkroom.c:invalid_shop_shape()
     fn invalid_shop_shape(&self, index: usize) -> bool {
         let room = &self.level.rooms[index];
-        let door = self.level.doors[room.fdoor];
+        let door = self.level.doors[room.first_door];
         let is_room = |x, y| {
             self.level
                 .cell(Coord { x, y })
@@ -149,8 +149,8 @@ impl Game {
         };
         // Squares inside the room and next to the door.
         let (mut insidex, mut insidey, mut insidect) = (0, 0, 0);
-        for x in (door.x - 1).max(room.lx)..=(door.x + 1).min(room.hx) {
-            for y in (door.y - 1).max(room.ly)..=(door.y + 1).min(room.hy) {
+        for x in (door.x - 1).max(room.low_x)..=(door.x + 1).min(room.high_x) {
+            for y in (door.y - 1).max(room.low_y)..=(door.y + 1).min(room.high_y) {
                 if is_room(x, y) {
                     (insidex, insidey) = (x, y);
                     insidect += 1;
@@ -163,8 +163,8 @@ impl Game {
         }
         if insidect == 1 {
             insidect = 0;
-            for x in (insidex - 1).max(room.lx)..=(insidex + 1).min(room.hx) {
-                for y in (insidey - 1).max(room.ly)..=(insidey + 1).min(room.hy) {
+            for x in (insidex - 1).max(room.low_x)..=(insidex + 1).min(room.high_x) {
+                for y in (insidey - 1).max(room.low_y)..=(insidey + 1).min(room.high_y) {
                     if (x, y) != (insidex, insidey) && is_room(x, y) {
                         insidect += 1;
                     }
@@ -196,7 +196,9 @@ impl Game {
                         || (self.level.has_downstairs(index) && self.rng.rn2(3) != 0))
                 };
             if eligible
-                && (self.level.rooms[index].doorct == 1 || self.rng.rn2(5) == 0 || self.wizard_mode)
+                && (self.level.rooms[index].door_count == 1
+                    || self.rng.rn2(5) == 0
+                    || self.wizard_mode)
             {
                 return Some(index);
             }
@@ -210,7 +212,7 @@ impl Game {
         if let Some(index) = self.pick_room(false) {
             let room = &mut self.level.rooms[index];
             room.kind = kind;
-            room.needfill = FILL_NORMAL;
+            room.fill = FILL_NORMAL;
         }
     }
 
@@ -244,16 +246,16 @@ impl Game {
             let rmno = index as u8 + ROOM_OFFSET;
             self.level.rooms[index].kind = RoomKind::Swamp;
             let room = self.level.rooms[index].clone();
-            for sx in room.lx..=room.hx {
-                for sy in room.ly..=room.hy {
+            for sx in room.low_x..=room.high_x {
+                for sy in room.low_y..=room.high_y {
                     let position = Coord { x: sx, y: sy };
                     let cell = *self.level.cell(position).expect("room in bounds");
                     if cell.terrain < Terrain::Room || cell.room_no != rmno {
                         continue;
                     }
                     let index = sx as usize * crate::level::ROWNO + sy as usize;
-                    if self.level.obj_at[index].is_some()
-                        || self.level.mon_at[index].is_some()
+                    if self.level.objects_at[index].is_some()
+                        || self.level.monster_at[index].is_some()
                         || self.t_at(position).is_some()
                         || self.nexttodoor(sx, sy)
                     {
@@ -289,7 +291,7 @@ impl Game {
     /// C: mkroom.c:shrine_pos()
     fn shrine_pos(&mut self, index: usize) -> Coord {
         let room = &self.level.rooms[index];
-        let (lx, hx, ly, hy) = (room.lx, room.hx, room.ly, room.hy);
+        let (lx, hx, ly, hy) = (room.low_x, room.high_x, room.low_y, room.high_y);
         let delta = hx - lx;
         let mut x = lx + delta / 2;
         if delta % 2 != 0 && self.rng.rn2(2) != 0 {
@@ -314,9 +316,9 @@ impl Game {
         let spot = self.shrine_pos(index);
         self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
         let altarmask = self.induced_align(80);
-        self.level.cell_mut(spot).expect("in the room").doormask = altarmask as u8;
+        self.level.cell_mut(spot).expect("in the room").door_flags = altarmask as u8;
         self.priestini(index, spot, false);
-        self.level.cell_mut(spot).expect("in the room").doormask |= AM_SHRINE;
+        self.level.cell_mut(spot).expect("in the room").door_flags |= AM_SHRINE;
         self.level.has_temple = true;
     }
 
@@ -352,7 +354,7 @@ impl Game {
         let Some(priest) = self.makemon(Some(prim), px, py, MM_EPRI) else {
             return;
         };
-        let altarmask = self.level.cell(shrine).expect("in the room").doormask;
+        let altarmask = self.level.cell(shrine).expect("in the room").door_flags;
         // C: align.h:Amask2align()
         let shralign = match altarmask & 7 {
             0 => crate::artifact::A_NONE,
@@ -568,16 +570,16 @@ impl Game {
         let sroom = self.level.room(reference).clone();
         let kind = sroom.kind;
         let rmno = self.level.room_no(reference);
-        let sh = sroom.fdoor;
+        let sh = sroom.first_door;
         let door = |game: &Game| game.level.doors.get(sh).copied().unwrap_or_default();
         let mut goldlim = 0;
         let (mut tx, mut ty) = (0, 0);
         match kind {
             K::Court => {
                 let mut placed = false;
-                if self.level.is_maze_lev {
-                    'search: for x in sroom.lx..=sroom.hx {
-                        for y in sroom.ly..=sroom.hy {
+                if self.level.is_maze {
+                    'search: for x in sroom.low_x..=sroom.high_x {
+                        for y in sroom.low_y..=sroom.high_y {
                             if self.level.cell(Coord { x, y }).expect("in room").terrain
                                 == Terrain::Throne
                             {
@@ -602,8 +604,8 @@ impl Game {
                 self.mk_zoo_thronemon(tx, ty);
             }
             K::Beehive => {
-                tx = sroom.lx + (sroom.hx - sroom.lx + 1) / 2;
-                ty = sroom.ly + (sroom.hy - sroom.ly + 1) / 2;
+                tx = sroom.low_x + (sroom.high_x - sroom.low_x + 1) / 2;
+                ty = sroom.low_y + (sroom.high_y - sroom.low_y + 1) / 2;
                 if sroom.irregular {
                     // The center might not be valid; put the queen elsewhere.
                     let cell = *self.level.cell(Coord { x: tx, y: ty }).expect("in room");
@@ -617,23 +619,23 @@ impl Game {
             _ => {}
         }
 
-        for sx in sroom.lx..=sroom.hx {
-            for sy in sroom.ly..=sroom.hy {
+        for sx in sroom.low_x..=sroom.high_x {
+            for sy in sroom.low_y..=sroom.high_y {
                 let cell = *self.level.cell(Coord { x: sx, y: sy }).expect("in room");
                 let d = door(self);
                 if sroom.irregular {
                     if cell.room_no != rmno
                         || cell.edge
-                        || (sroom.doorct != 0 && crate::util::distmin(sx, sy, d.x, d.y) <= 1)
+                        || (sroom.door_count != 0 && crate::util::distmin(sx, sy, d.x, d.y) <= 1)
                     {
                         continue;
                     }
                 } else if cell.terrain <= Terrain::Door
-                    || (sroom.doorct != 0
-                        && ((sx == sroom.lx && d.x == sx - 1)
-                            || (sx == sroom.hx && d.x == sx + 1)
-                            || (sy == sroom.ly && d.y == sy - 1)
-                            || (sy == sroom.hy && d.y == sy + 1)))
+                    || (sroom.door_count != 0
+                        && ((sx == sroom.low_x && d.x == sx - 1)
+                            || (sx == sroom.high_x && d.x == sx + 1)
+                            || (sy == sroom.low_y && d.y == sy - 1)
+                            || (sy == sroom.high_y && d.y == sy + 1)))
                 {
                     continue;
                 }
@@ -664,7 +666,7 @@ impl Game {
                 }
                 match kind {
                     K::Zoo | K::Leprehall => {
-                        let mut i = if sroom.doorct != 0 {
+                        let mut i = if sroom.door_count != 0 {
                             let distval = crate::util::dist2(sx, sy, d.x, d.y);
                             distval * distval
                         } else {
@@ -763,19 +765,19 @@ impl Game {
             return;
         };
         // No doorways without doors, and no trapped doors, in shops.
-        let fdoor = self.level.doors[self.level.room(reference).fdoor];
+        let fdoor = self.level.doors[self.level.room(reference).first_door];
         let cell = self.level.cell_mut(fdoor).expect("door on the map");
-        if cell.doormask == D_NODOOR {
-            cell.doormask = D_ISOPEN;
+        if cell.door_flags == D_NODOOR {
+            cell.door_flags = D_ISOPEN;
         }
         if cell.terrain == Terrain::SecretDoor {
             self.cvt_sdoor_to_door(fdoor);
         }
         let cell = self.level.cell_mut(fdoor).expect("door on the map");
-        if cell.doormask & D_TRAPPED != 0 {
-            cell.doormask = D_LOCKED;
+        if cell.door_flags & D_TRAPPED != 0 {
+            cell.door_flags = D_LOCKED;
         }
-        if cell.doormask == D_LOCKED {
+        if cell.door_flags == D_LOCKED {
             let (sx, sy) = (fdoor.x, fdoor.y);
             let (mut m, mut n) = (sx, sy);
             if self.inside_shop(sx + 1, sy) {
@@ -810,10 +812,10 @@ impl Game {
         let sroom = self.level.room(reference).clone();
         let mut specialspot = 0;
         let mut stockcount = 0;
-        if self.action_context.tribute.enabled && !self.action_context.tribute.bookstock {
+        if self.action_context.tribute.enabled && !self.action_context.tribute.book_stocked {
             // Of the spots that will get stock, single out one at random.
-            for sx in sroom.lx..=sroom.hx {
-                for sy in sroom.ly..=sroom.hy {
+            for sx in sroom.low_x..=sroom.high_x {
+                for sy in sroom.low_y..=sroom.high_y {
                     if self.stock_room_goodpos(&sroom, rmno, sh, sx, sy) {
                         stockcount += 1;
                     }
@@ -822,8 +824,8 @@ impl Game {
             specialspot = self.rng.rnd(stockcount);
             stockcount = 0;
         }
-        for sx in sroom.lx..=sroom.hx {
-            for sy in sroom.ly..=sroom.hy {
+        for sx in sroom.low_x..=sroom.high_x {
+            for sy in sroom.low_y..=sroom.high_y {
                 if self.stock_room_goodpos(&sroom, rmno, sh, sx, sy) {
                     stockcount += 1;
                     self.mkshobj_at(shp_indx, sx, sy, stockcount == specialspot);
@@ -835,7 +837,7 @@ impl Game {
             // C: shk.c:shop_keeper(), the room's resident.
             let shk = self
                 .monsters
-                .nmon_chain(self.level.monlist)
+                .nmon_chain(self.level.monsters)
                 .into_iter()
                 .find(|&id| {
                     let m = self.monsters.get(id);
@@ -867,10 +869,10 @@ impl Game {
             if cell.edge || cell.room_no != rmno || crate::util::distmin(sx, sy, d.x, d.y) <= 1 {
                 return false;
             }
-        } else if (sx == sroom.lx && d.x == sx - 1)
-            || (sx == sroom.hx && d.x == sx + 1)
-            || (sy == sroom.ly && d.y == sy - 1)
-            || (sy == sroom.hy && d.y == sy + 1)
+        } else if (sx == sroom.low_x && d.x == sx - 1)
+            || (sx == sroom.high_x && d.x == sx + 1)
+            || (sy == sroom.low_y && d.y == sy - 1)
+            || (sy == sroom.high_y && d.y == sy + 1)
         {
             return false;
         }
@@ -896,7 +898,7 @@ impl Game {
         const WM_MASK: u8 = 0x07;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         let cell = self.level.cell_mut(position).expect("on the map");
-        let mut newmask = cell.doormask & !WM_MASK;
+        let mut newmask = cell.door_flags & !WM_MASK;
         if rogue {
             // Rogue had no doors, only doorways.
             newmask = D_NODOOR;
@@ -905,8 +907,8 @@ impl Game {
             newmask |= D_CLOSED;
         }
         cell.terrain = Terrain::Door;
-        cell.doormask = newmask;
-        cell.candig = false;
+        cell.door_flags = newmask;
+        cell.can_dig = false;
     }
 
     /// The door of shop room `reference` a shopkeeper can stand inside: its
@@ -915,7 +917,7 @@ impl Game {
     fn good_shopdoor(&self, reference: crate::level::RoomRef) -> Option<(usize, Coord)> {
         let sroom = self.level.room(reference);
         let rmno = self.level.room_no(reference);
-        for di in sroom.fdoor..sroom.fdoor + sroom.doorct {
+        for di in sroom.first_door..sroom.first_door + sroom.door_count {
             let Coord { mut x, mut y } = self.level.doors[di];
             if sroom.irregular {
                 let in_room = |x: i16, y: i16| {
@@ -936,13 +938,13 @@ impl Game {
                 } else {
                     continue;
                 }
-            } else if x == sroom.lx - 1 {
+            } else if x == sroom.low_x - 1 {
                 x += 1;
-            } else if x == sroom.hx + 1 {
+            } else if x == sroom.high_x + 1 {
                 x -= 1;
-            } else if y == sroom.ly - 1 {
+            } else if y == sroom.low_y - 1 {
                 y += 1;
-            } else if y == sroom.hy + 1 {
+            } else if y == sroom.high_y + 1 {
                 y -= 1;
             } else {
                 continue;
@@ -1056,7 +1058,7 @@ impl Game {
                 // Is the name already in use on this level?
                 let in_use = self
                     .monsters
-                    .nmon_chain(self.level.monlist)
+                    .nmon_chain(self.level.monsters)
                     .into_iter()
                     .filter(|&id| id != shk)
                     .map(|id| self.monsters.get(id))
@@ -1095,7 +1097,7 @@ impl Game {
         // The 3.6 tribute.
         if mkspecl && (shp.name == "rare books" || shp.name == "second-hand bookstore") {
             self.mksobj_at(SPE_NOVEL, sx, sy, false, false);
-            self.action_context.tribute.bookstock = true;
+            self.action_context.tribute.book_stocked = true;
             return;
         }
         if self.rng.rn2(100) < self.topology.depth(self.hero.level)

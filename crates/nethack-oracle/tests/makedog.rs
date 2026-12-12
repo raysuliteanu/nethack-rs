@@ -151,9 +151,9 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             assert_eq!(
                 (svc.startingpet_mid, svc.startingpet_typ, svc.ident),
                 (
-                    game.action_context.startingpet_mid,
-                    game.action_context.startingpet_typ,
-                    game.action_context.ident
+                    game.action_context.starting_pet_id,
+                    game.action_context.starting_pet_species,
+                    game.action_context.next_id
                 ),
                 "{context}: starting pet records"
             );

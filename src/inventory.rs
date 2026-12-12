@@ -690,11 +690,11 @@ impl Game {
         let save_sortloot = self.flags.sortloot;
         if inuse {
             self.flags.sortloot = b'i' as i8;
-            self.loop_state.inuse_label = label;
+            self.loop_state.in_use_label = label;
         }
         let c = self.display_inventory(lets, menumode);
         self.flags.sortloot = save_sortloot;
-        self.loop_state.inuse_label = None;
+        self.loop_state.in_use_label = None;
         self.instance_flags.force_invmenu = save_force_invmenu;
         if c != 0 && c != 0x1b {
             let found = self.invent_at(c);
@@ -1000,7 +1000,7 @@ impl Game {
                     1 => "Miscellaneous",
                     2 => "Worn Armor",
                     3 => "Wielded/Readied Weapons",
-                    _ => self.loop_state.inuse_label.unwrap_or("Accessories"),
+                    _ => self.loop_state.in_use_label.unwrap_or("Accessories"),
                 };
                 self.add_menu_heading(win, text);
                 lines.push(0);
@@ -1325,8 +1325,8 @@ impl Game {
         }
         if splitting.is_some() {
             // C: clear_splitobjs()
-            self.action_context.objsplit.parent_oid = 0;
-            self.action_context.objsplit.child_oid = 0;
+            self.action_context.object_split.parent_id = 0;
+            self.action_context.object_split.child_id = 0;
         }
         self.update_inventory();
         ECMD_OK
@@ -1395,7 +1395,7 @@ impl Game {
             .find(|s| s.position == Coord { x, y });
 
         if ltyp == Terrain::Door {
-            match lev.doormask {
+            match lev.door_flags {
                 D_NODOOR => cmap = Some(S_ndoor),
                 D_ISOPEN => cmap = Some(S_vodoor),
                 D_BROKEN => dfeature = Some("broken door".to_owned()),
@@ -1428,14 +1428,14 @@ impl Game {
         } else if ltyp == Terrain::Altar {
             const AM_SANCTUM: u8 = 0x10;
             // C altarmask; align.h:Amask2align(), as in a_gname_at().
-            let align: i8 = match lev.doormask & 7 {
+            let align: i8 = match lev.door_flags & 7 {
                 0 => -128,
                 4 => 1,
                 m => m as i8 - 2,
             };
             dfeature = Some(format!(
                 "{}altar to {} ({})",
-                if lev.doormask & AM_SANCTUM != 0 {
+                if lev.door_flags & AM_SANCTUM != 0 {
                     "high "
                 } else {
                     ""
@@ -1535,7 +1535,7 @@ impl Game {
             }
         }
 
-        let otmp = self.level.obj_at[ux as usize * crate::level::ROWNO + uy as usize];
+        let otmp = self.level.objects_at[ux as usize * crate::level::ROWNO + uy as usize];
         let dfeature = self.dfeature_at(ux, uy);
         let mut skip_dfeature = skip_dfeature;
         if blind {
@@ -1675,7 +1675,7 @@ impl Game {
         if !self.blind() || self.worn.uarmg.is_some() || self.has_prop(STONE_RES) {
             return;
         }
-        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let head = self.level.objects_at[crate::level::cell_index(x, y)];
         let touched = self.objects.nexthere_chain(head).into_iter().any(|o| {
             let o = self.objects.get(o);
             o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
@@ -1849,7 +1849,7 @@ impl Game {
                 !self.instance_flags.force_invmenu,
                 "the force_invmenu option is Phase 11.2"
             );
-            let mut ilet = if self.loop_state.in_doagain {
+            let mut ilet = if self.loop_state.repeating_command {
                 self.readchar()
             } else {
                 self.yn_function(&ask, "", 0, false)
@@ -1932,7 +1932,7 @@ impl Game {
             );
             // The amount of money may have changed.
             self.display_state.update_status = true;
-            if otmp.is_some() && !self.loop_state.in_doagain {
+            if otmp.is_some() && !self.loop_state.repeating_command {
                 if let Some(n) = cnt
                     && n > 0
                 {
@@ -1948,14 +1948,14 @@ impl Game {
                 Some(o) if cnt.is_some_and(|n| n > self.objects.get(o).quantity) => {
                     let quan = self.objects.get(o).quantity;
                     self.you(&format!("don't have that many!  You have only {quan}."));
-                    if self.loop_state.in_doagain {
+                    if self.loop_state.repeating_command {
                         return None;
                     }
                 }
                 Some(o) => break (o, cnt),
                 None => {
                     self.you("don't have that object.");
-                    if self.loop_state.in_doagain {
+                    if self.loop_state.repeating_command {
                         return None;
                     }
                 }
@@ -2204,7 +2204,7 @@ impl Game {
         }
         if self.action_context.tin.tin == Some(obj) {
             self.action_context.tin.tin = None;
-            self.action_context.tin.o_id = 0;
+            self.action_context.tin.tin_id = 0;
         }
     }
 }

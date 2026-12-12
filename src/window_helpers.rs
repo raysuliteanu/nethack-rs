@@ -28,7 +28,10 @@ impl Game {
     /// Text that stands for `glyph` in a message, for [`Game::putmixed`].
     /// C: windows.c:encglyph()
     pub fn encglyph(&self, glyph: i32) -> String {
-        format!("\\G{:04X}{:04X}", self.action_context.rndencode, glyph)
+        format!(
+            "\\G{:04X}{:04X}",
+            self.action_context.random_encoding, glyph
+        )
     }
 
     /// Reads the glyph after "\G" in `s`: how many hex digits it read
@@ -45,7 +48,7 @@ impl Game {
             rndchk = rndchk * 16 + d;
             i += 1;
         }
-        if rndchk != self.action_context.rndencode {
+        if rndchk != self.action_context.random_encoding {
             return (0, 0);
         }
         let mut glyph = 0;
@@ -409,7 +412,7 @@ mod tests {
     fn mixed_text_starts_with_a_glyph_or_not() {
         let mut game = Game::new(1, 1);
         game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
-        game.action_context.rndencode = 7;
+        game.action_context.random_encoding = 7;
         let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
         let (gi, rest) = game.mixed_to_glyphinfo(&enc);
         assert_eq!(gi.map(|g| g.ttychar), Some(b'a'));
@@ -421,7 +424,7 @@ mod tests {
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
         game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
-        game.action_context.rndencode = 0x1234;
+        game.action_context.random_encoding = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
         let enc = game.encglyph(hero);
         assert_eq!(game.decode_mixed(&format!("{enc}  x")), "a  x");

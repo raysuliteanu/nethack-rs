@@ -117,14 +117,14 @@ impl Game {
             FAINTING
         };
         // The state of hunger at the start of a meal is kept for its end.
-        if self.eating_now() || self.loop_state.force_save_hs {
+        if self.eating_now() || self.loop_state.force_save_hunger_state {
             self.loop_state
-                .save_hs
+                .saved_hunger_state
                 .get_or_insert(self.hero.hunger_state);
             self.hero.hunger_state = newhs;
             return;
         }
-        if let Some(save_hs) = self.loop_state.save_hs.take() {
+        if let Some(save_hs) = self.loop_state.saved_hunger_state.take() {
             self.hero.hunger_state = save_hs;
         }
         let mut newhs = newhs;
@@ -143,8 +143,8 @@ impl Game {
                     self.display_state.update_status = true;
                     self.nomul(-duration);
                     self.loop_state.multi_reason = Some("fainted from lack of food".to_owned());
-                    self.loop_state.nomovemsg = Some("You regain consciousness.".to_owned());
-                    self.loop_state.afternmv = Some(AfterMove::Unfaint);
+                    self.loop_state.can_move_message = Some("You regain consciousness.".to_owned());
+                    self.loop_state.after_move = Some(AfterMove::Unfaint);
                     newhs = FAINTED;
                     // C: selftouch(), of a wielded cockatrice corpse.
                 }
@@ -164,7 +164,7 @@ impl Game {
                 self.hero.attribute_temporary.a[A_STR] = 0;
             }
             let busy = self.loop_state.occupation.as_ref().is_some_and(|o| {
-                !matches!(o.func, OccupationAction::Eat | OccupationAction::OpenTin)
+                !matches!(o.action, OccupationAction::Eat | OccupationAction::OpenTin)
             });
             match newhs {
                 HUNGRY => {
@@ -238,9 +238,9 @@ impl Game {
     /// Marks an interrupted meal to be reset.
     /// C: eat.c:reset_eat()
     pub fn reset_eat(&mut self) {
-        let v = &mut self.action_context.victual;
-        if v.eating && !v.doreset {
-            v.doreset = true;
+        let v = &mut self.action_context.meal;
+        if v.eating && !v.do_reset {
+            v.do_reset = true;
         }
     }
 
@@ -248,8 +248,8 @@ impl Game {
     /// true if it did.
     /// C: eat.c:maybe_finished_meal()
     pub fn maybe_finished_meal(&mut self, stopping: bool) -> bool {
-        let v = &self.action_context.victual;
-        if !self.eating_now() || v.usedtime < v.reqtime {
+        let v = &self.action_context.meal;
+        if !self.eating_now() || v.used_time < v.required_time {
             return false;
         }
         if stopping {
@@ -291,7 +291,7 @@ pub const SICK_ALL: u32 = 3;
 /// C: eat.c:eat_ok()
 fn eat_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.loop_state.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None if game.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         None => ObjectSuitability::Exclude,
         Some(o) if game.is_edible(o) => ObjectSuitability::Suggest,
         Some(o) if game.objects.get(o).class == COIN_CLASS => ObjectSuitability::Exclude,
@@ -311,7 +311,7 @@ fn tinnable(game: &Game, obj: ObjectId) -> bool {
 /// C: eat.c:tin_ok()
 fn tin_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
     match obj {
-        None if game.loop_state.getobj_else => ObjectSuitability::ExcludeNoninvent,
+        None if game.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         None => ObjectSuitability::Exclude,
         Some(o) if game.objects.get(o).class != FOOD_CLASS => ObjectSuitability::Exclude,
         Some(o) if tinnable(game, o) => ObjectSuitability::Suggest,
@@ -339,22 +339,22 @@ fn nonrotting_corpse(g: &Game, mnum: i32) -> bool {
 impl Game {
     /// No meal is under way (C `zero_victual`).
     fn clear_victual(&mut self) {
-        let v = &mut self.action_context.victual;
+        let v = &mut self.action_context.meal;
         v.piece = None;
-        v.o_id = 0;
-        v.usedtime = 0;
-        v.reqtime = 0;
-        v.nmod = 0;
-        v.canchoke = false;
-        v.fullwarn = false;
+        v.piece_id = 0;
+        v.used_time = 0;
+        v.required_time = 0;
+        v.nutrition_modifier = 0;
+        v.can_choke = false;
+        v.full_warning = false;
         v.eating = false;
-        v.doreset = false;
+        v.do_reset = false;
     }
 
     /// Forgets a meal of `obj`, which is going away.
     /// C: eat.c:food_disappears()
     pub fn food_disappears(&mut self, obj: ObjectId) {
-        if self.action_context.victual.piece == Some(obj) {
+        if self.action_context.meal.piece == Some(obj) {
             self.clear_victual();
         }
         if self.objects.get(obj).timer_count != 0 {
@@ -440,7 +440,7 @@ impl Game {
     /// Works out the weight of the meal again.
     /// C: eat.c:recalc_wt()
     fn recalc_wt(&mut self) {
-        if let Some(piece) = self.action_context.victual.piece {
+        if let Some(piece) = self.action_context.meal.piece {
             self.objects.get_mut(piece).weight = self.weight(piece) as u32;
         }
     }
@@ -448,8 +448,8 @@ impl Game {
     /// The nutrition of the next bite, for the hero's race.
     /// C: eat.c:adj_victual_nutrition()
     fn adj_victual_nutrition(&self) -> i32 {
-        let piece = self.action_context.victual.piece.expect("a meal");
-        let mut nut = -self.action_context.victual.nmod;
+        let piece = self.action_context.meal.piece.expect("a meal");
+        let mut nut = -self.action_context.meal.nutrition_modifier;
         match (self.objects.get(piece).kind, self.race.mnum) {
             (LEMBAS_WAFER, PM_ELF) => nut += (nut + 2) / 4,
             (LEMBAS_WAFER, PM_ORC) => nut -= (nut + 2) / 4,
@@ -491,19 +491,19 @@ impl Game {
     /// Ends an interrupted meal.
     /// C: eat.c:do_reset_eat()
     fn do_reset_eat(&mut self) {
-        if let Some(piece) = self.action_context.victual.piece {
-            self.action_context.victual.o_id = 0;
+        if let Some(piece) = self.action_context.meal.piece {
+            self.action_context.meal.piece_id = 0;
             let obj = self.touchfood(piece);
-            self.action_context.victual.piece = obj;
+            self.action_context.meal.piece = obj;
             if let Some(o) = obj {
-                self.action_context.victual.o_id = self.objects.get(o).id;
+                self.action_context.meal.piece_id = self.objects.get(o).id;
                 self.recalc_wt();
             }
         }
-        let v = &mut self.action_context.victual;
-        v.fullwarn = false;
+        let v = &mut self.action_context.meal;
+        v.full_warning = false;
         v.eating = false;
-        v.doreset = false;
+        v.do_reset = false;
         self.stop_occupation();
         self.newuhs(false);
     }
@@ -513,7 +513,7 @@ impl Game {
     pub fn obj_here(&self, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.objects
-            .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
+            .nexthere_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             .contains(&obj)
     }
 
@@ -522,18 +522,18 @@ impl Game {
     pub fn eatfood(&mut self) -> i32 {
         let food = self
             .action_context
-            .victual
+            .meal
             .piece
             .filter(|&f| self.carried(f) || self.obj_here(f));
         if food.is_none() {
             self.do_reset_eat();
             return 0;
         }
-        if !self.action_context.victual.eating {
+        if !self.action_context.meal.eating {
             return 0;
         }
-        self.action_context.victual.usedtime += 1;
-        if self.action_context.victual.usedtime <= self.action_context.victual.reqtime {
+        self.action_context.meal.used_time += 1;
+        if self.action_context.meal.used_time <= self.action_context.meal.required_time {
             i32::from(!self.bite())
         } else {
             self.done_eating(true);
@@ -544,11 +544,11 @@ impl Game {
     /// The meal is over.
     /// C: eat.c:done_eating()
     fn done_eating(&mut self, message: bool) {
-        let piece = self.action_context.victual.piece.expect("a meal");
+        let piece = self.action_context.meal.piece.expect("a meal");
         self.objects.get_mut(piece).in_use = true;
         self.loop_state.occupation = None;
         self.newuhs(false);
-        if let Some(msg) = self.loop_state.nomovemsg.take() {
+        if let Some(msg) = self.loop_state.can_move_message.take() {
             if message {
                 self.pline(&msg);
             }
@@ -941,7 +941,7 @@ impl Game {
             self.useupf(tin, 1);
         }
         self.action_context.tin.tin = None;
-        self.action_context.tin.o_id = 0;
+        self.action_context.tin.tin_id = 0;
     }
 
     /// The hero opens the tin they have been opening, and perhaps eats
@@ -1102,13 +1102,13 @@ impl Game {
         if !self.carried(tin) && (!self.obj_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
-        let used = self.action_context.tin.usedtime;
-        self.action_context.tin.usedtime += 1;
+        let used = self.action_context.tin.used_time;
+        self.action_context.tin.used_time += 1;
         if used >= 50 {
             self.you("give up your attempt to open the tin.");
             return 0;
         }
-        if self.action_context.tin.usedtime < self.action_context.tin.reqtime {
+        if self.action_context.tin.used_time < self.action_context.tin.required_time {
             return 1;
         }
         self.consume_tin("You succeed in opening the tin.");
@@ -1186,12 +1186,12 @@ impl Game {
             }
         };
         self.action_context.tin.tin = Some(obj);
-        self.action_context.tin.o_id = self.objects.get(obj).id;
+        self.action_context.tin.tin_id = self.objects.get(obj).id;
         if tmp == 0 {
             self.consume_tin(mesg.expect("opened at once"));
         } else {
-            self.action_context.tin.reqtime = tmp;
-            self.action_context.tin.usedtime = 0;
+            self.action_context.tin.required_time = tmp;
+            self.action_context.tin.used_time = 0;
             self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
         }
     }
@@ -1245,8 +1245,8 @@ impl Game {
             self.display_state.update_status = true;
             self.nomul(-duration);
             self.loop_state.multi_reason = Some("unconscious from rotten food".to_owned());
-            self.loop_state.nomovemsg = Some("You are conscious again.".to_owned());
-            self.loop_state.afternmv = Some(AfterMove::HearAgain);
+            self.loop_state.can_move_message = Some("You are conscious again.".to_owned());
+            self.loop_state.after_move = Some(AfterMove::HearAgain);
             return true;
         }
         false
@@ -1394,7 +1394,7 @@ impl Game {
         } else {
             weight
         };
-        self.action_context.victual.reqtime = 3 + (weight >> 6) as i32;
+        self.action_context.meal.required_time = 3 + (weight >> 6) as i32;
         let mut retcode = 0;
         if !told && !nonrotting && (self.objects.get(obj).erosion != 0 || self.rng.rn2(7) == 0) {
             let mut obj = obj;
@@ -1508,37 +1508,37 @@ impl Game {
     /// Starts eating `obj`.
     /// C: eat.c:start_eating()
     fn start_eating(&mut self, obj: ObjectId, already_partly_eaten: bool) {
-        let v = &mut self.action_context.victual;
-        v.fullwarn = false;
-        v.doreset = false;
+        let v = &mut self.action_context.meal;
+        v.full_warning = false;
+        v.do_reset = false;
         v.eating = true;
         let o = self.objects.get(obj);
         if o.kind == CORPSE || o.globby {
             let mnum = o.corpse_species as i16;
             self.cprefx(mnum);
-            if self.action_context.victual.piece.is_none() || !self.action_context.victual.eating {
+            if self.action_context.meal.piece.is_none() || !self.action_context.meal.eating {
                 return;
             }
         }
-        let had_nomovemsg = self.loop_state.nomovemsg.is_some();
+        let had_nomovemsg = self.loop_state.can_move_message.is_some();
         if self.bite() {
             // Choked and lived: finish what is nearly done.
-            self.action_context.victual.usedtime += 1;
-            if self.action_context.victual.usedtime >= self.action_context.victual.reqtime {
-                let save = self.loop_state.nomovemsg.clone();
+            self.action_context.meal.used_time += 1;
+            if self.action_context.meal.used_time >= self.action_context.meal.required_time {
+                let save = self.loop_state.can_move_message.clone();
                 if !had_nomovemsg {
-                    self.loop_state.nomovemsg = None;
+                    self.loop_state.can_move_message = None;
                 }
                 self.done_eating(false);
                 if !had_nomovemsg {
-                    self.loop_state.nomovemsg = save;
+                    self.loop_state.can_move_message = save;
                 }
             }
             return;
         }
-        self.action_context.victual.usedtime += 1;
-        if self.action_context.victual.usedtime >= self.action_context.victual.reqtime {
-            let message = self.action_context.victual.reqtime > 1 || already_partly_eaten;
+        self.action_context.meal.used_time += 1;
+        if self.action_context.meal.used_time >= self.action_context.meal.required_time {
+            let message = self.action_context.meal.required_time > 1 || already_partly_eaten;
             self.done_eating(message);
             return;
         }
@@ -1593,7 +1593,7 @@ impl Game {
                     self.more_experienced(1, 0);
                     self.newexplevel();
                     if self.rng.rn2(2) != 0 && !self.cannibal_allowed() {
-                        let n = self.rng.rn1(self.action_context.victual.reqtime, 14);
+                        let n = self.rng.rn1(self.action_context.meal.required_time, 14);
                         self.make_vomiting(i64::from(n), false);
                     }
                 }
@@ -1751,7 +1751,7 @@ impl Game {
         self.nomul(how_long);
         self.loop_state.multi_reason = Some("sleeping".to_owned());
         self.hero.fell_asleep_at = self.moves;
-        self.loop_state.nomovemsg = Some(
+        self.loop_state.can_move_message = Some(
             if wakeup_msg {
                 "You wake up."
             } else {
@@ -1986,18 +1986,18 @@ impl Game {
         }
         // Only food, for a hero in their own form: C's doeat_nonfood()
         // and eatspecial() are for polymorphed ones (Phase 9.3).
-        if self.action_context.victual.piece == Some(obj) {
+        if self.action_context.meal.piece == Some(obj) {
             let one_bite_left =
-                self.action_context.victual.usedtime + 1 >= self.action_context.victual.reqtime;
+                self.action_context.meal.used_time + 1 >= self.action_context.meal.required_time;
             if self.hero.hunger_state != SATIATED {
-                self.action_context.victual.canchoke = false;
+                self.action_context.meal.can_choke = false;
             }
-            self.action_context.victual.o_id = 0;
+            self.action_context.meal.piece_id = 0;
             let obj = self.touchfood(obj);
             match obj {
                 Some(o) => {
-                    self.action_context.victual.piece = Some(o);
-                    self.action_context.victual.o_id = self.objects.get(o).id;
+                    self.action_context.meal.piece = Some(o);
+                    self.action_context.meal.piece_id = self.objects.get(o).id;
                 }
                 None => self.do_reset_eat(),
             }
@@ -2022,9 +2022,9 @@ impl Game {
             self.do_reset_eat();
             return ECMD_TIME;
         };
-        self.action_context.victual.piece = Some(obj);
-        self.action_context.victual.o_id = self.objects.get(obj).id;
-        self.action_context.victual.usedtime = 0;
+        self.action_context.meal.piece = Some(obj);
+        self.action_context.meal.piece_id = self.objects.get(obj).id;
+        self.action_context.meal.used_time = 0;
         let o = self.objects.get(obj);
         let mut dont_start = false;
         if o.kind == CORPSE || o.globby {
@@ -2040,23 +2040,23 @@ impl Game {
             self.do_reset_eat();
             return ECMD_TIME;
         }
-        let obj = self.action_context.victual.piece.unwrap_or(obj);
+        let obj = self.action_context.meal.piece.unwrap_or(obj);
         let basenutrit = self.obj_nutrition(obj) as i32;
         let oeaten = self.objects.get(obj).nutrition_left as i32;
-        let v = &mut self.action_context.victual;
-        v.reqtime = if basenutrit == 0 {
+        let v = &mut self.action_context.meal;
+        v.required_time = if basenutrit == 0 {
             0
         } else {
-            rounddiv(i64::from(v.reqtime) * i64::from(oeaten), basenutrit)
+            rounddiv(i64::from(v.required_time) * i64::from(oeaten), basenutrit)
         };
-        v.nmod = if v.reqtime == 0 || oeaten == 0 {
+        v.nutrition_modifier = if v.required_time == 0 || oeaten == 0 {
             0
-        } else if oeaten >= v.reqtime {
-            -(oeaten / v.reqtime)
+        } else if oeaten >= v.required_time {
+            -(oeaten / v.required_time)
         } else {
-            v.reqtime % oeaten
+            v.required_time % oeaten
         };
-        v.canchoke = self.hero.hunger_state == SATIATED;
+        v.can_choke = self.hero.hunger_state == SATIATED;
         if dont_start {
             self.objects.get_mut(obj).weight = self.weight(obj) as u32;
         } else {
@@ -2088,7 +2088,7 @@ impl Game {
         ) {
             self.hero.conduct.unvegan += 1;
         }
-        self.action_context.victual.reqtime = i32::from(ocl.delay);
+        self.action_context.meal.required_time = i32::from(ocl.delay);
         // C nonrotting_food()
         let keeps = otyp == LEMBAS_WAFER || otyp == CRAM_RATION;
         if otyp != FORTUNE_COOKIE
@@ -2105,7 +2105,7 @@ impl Game {
         } else if !already_partly_eaten {
             return self.fprefx(obj);
         } else {
-            let verb = if self.action_context.victual.reqtime == 1 {
+            let verb = if self.action_context.meal.required_time == 1 {
                 "eat"
             } else {
                 "begin eating"
@@ -2156,19 +2156,19 @@ impl Game {
     /// Takes one bite: whether the hero choked on it.
     /// C: eat.c:bite()
     fn bite(&mut self) -> bool {
-        let v = &self.action_context.victual;
-        if v.canchoke && self.hero.nutrition >= 2000 {
+        let v = &self.action_context.meal;
+        if v.can_choke && self.hero.nutrition >= 2000 {
             let piece = v.piece;
             self.choke(piece);
             return true;
         }
-        if v.doreset {
+        if v.do_reset {
             self.do_reset_eat();
             return false;
         }
-        let (nmod, usedtime) = (v.nmod, v.usedtime);
+        let (nmod, usedtime) = (v.nutrition_modifier, v.used_time);
         let piece = v.piece.expect("a meal");
-        self.loop_state.force_save_hs = true;
+        self.loop_state.force_save_hunger_state = true;
         if nmod < 0 {
             let nut = self.adj_victual_nutrition();
             self.lesshungry(nut);
@@ -2177,7 +2177,7 @@ impl Game {
             self.lesshungry(1);
             self.consume_oeaten(piece, -1);
         }
-        self.loop_state.force_save_hs = false;
+        self.loop_state.force_save_hunger_state = false;
         self.recalc_wt();
         false
     }
@@ -2194,18 +2194,18 @@ impl Game {
         self.loop_state
             .occupation
             .as_ref()
-            .is_some_and(|o| o.func == OccupationAction::Eat)
+            .is_some_and(|o| o.action == OccupationAction::Eat)
     }
 
     /// The hero gets `num` nutrition, and might choke.
     /// C: eat.c:lesshungry()
     pub fn lesshungry(&mut self, num: i32) {
-        let iseating = self.eating_now() || self.loop_state.force_save_hs;
+        let iseating = self.eating_now() || self.loop_state.force_save_hunger_state;
         self.hero.nutrition += num;
         if self.hero.nutrition >= 2000 {
             if iseating {
-                if self.action_context.victual.canchoke {
-                    let piece = self.action_context.victual.piece;
+                if self.action_context.meal.can_choke {
+                    let piece = self.action_context.meal.piece;
                     self.choke(piece);
                     self.reset_eat();
                 }
@@ -2214,24 +2214,24 @@ impl Game {
                     .loop_state
                     .occupation
                     .as_ref()
-                    .is_some_and(|o| o.func == OccupationAction::OpenTin);
+                    .is_some_and(|o| o.action == OccupationAction::OpenTin);
                 let food = self.action_context.tin.tin.filter(|_| opening);
                 self.choke(food);
             }
         } else if self.hero.nutrition >= 1500 && !self.hunger() {
-            let v = &self.action_context.victual;
-            if !v.eating || !v.fullwarn {
+            let v = &self.action_context.meal;
+            if !v.eating || !v.full_warning {
                 let eating = v.eating;
-                let ask = v.canchoke && v.reqtime - v.usedtime > 1;
+                let ask = v.can_choke && v.required_time - v.used_time > 1;
                 self.pline("You're having a hard time getting all of it down.");
-                self.loop_state.nomovemsg = Some("You're finally finished.".to_owned());
+                self.loop_state.can_move_message = Some("You're finally finished.".to_owned());
                 if !eating {
                     self.multi_turn = -2;
                 } else {
-                    self.action_context.victual.fullwarn = true;
+                    self.action_context.meal.full_warning = true;
                     if ask && !self.paranoid_query("Continue eating?") {
                         self.reset_eat();
-                        self.loop_state.nomovemsg = None;
+                        self.loop_state.can_move_message = None;
                     }
                 }
             }
@@ -2255,12 +2255,12 @@ impl Game {
     /// C: eat.c:floorfood()
     pub fn floorfood(&mut self, verb: &str) -> Option<ObjectId> {
         let tin = verb == "tin";
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         if !self.instance_flags.menu_requested && self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             for obj in self
                 .objects
-                .nexthere_chain(self.level.obj_at[crate::level::cell_index(x, y)])
+                .nexthere_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             {
                 let ok = if tin {
                     tinnable(self, obj)
@@ -2285,13 +2285,13 @@ impl Game {
                 match self.yn_function(&query, "ynq", b'n', true) {
                     b'y' => return Some(obj),
                     b'q' => return None,
-                    _ => self.loop_state.getobj_else = true,
+                    _ => self.loop_state.allow_other_choice = true,
                 }
             }
         }
         let ok = if tin { tin_ok } else { eat_ok };
         let chosen = self.getobj(verb, ok, false, false);
-        self.loop_state.getobj_else = false;
+        self.loop_state.allow_other_choice = false;
         match chosen {
             Some(Chosen::Object(obj)) if tin && !tinnable(self, obj) => {
                 self.you_cant("tin that!");
@@ -2326,7 +2326,7 @@ impl Game {
         if self.multi_turn >= -2 {
             self.nomul(-2);
             self.loop_state.multi_reason = Some("vomiting".to_owned());
-            self.loop_state.nomovemsg = Some("You can move again.".to_owned());
+            self.loop_state.can_move_message = Some("You can move again.".to_owned());
         }
     }
 
@@ -2346,8 +2346,8 @@ impl Game {
         }
         if o.nutrition_left == 0 {
             o.nutrition_left = 1;
-            if self.action_context.victual.piece == Some(obj) {
-                self.action_context.victual.reqtime = self.action_context.victual.usedtime;
+            if self.action_context.meal.piece == Some(obj) {
+                self.action_context.meal.required_time = self.action_context.meal.used_time;
             }
         }
     }

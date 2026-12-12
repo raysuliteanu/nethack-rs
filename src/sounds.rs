@@ -24,7 +24,10 @@ impl Game {
     /// no monsters until Phase 8.
     /// C: mon.c:get_iter_mons()
     fn get_iter_mons_sound(&self) -> bool {
-        assert!(self.level.monlist.is_none(), "monster sounds are Phase 9.3");
+        assert!(
+            self.level.monsters.is_none(),
+            "monster sounds are Phase 9.3"
+        );
         false
     }
 
@@ -35,7 +38,7 @@ impl Game {
             return;
         }
         let hallu = usize::from(self.hallucination());
-        if self.level.nfountains != 0 && self.rng.rn2(400) == 0 {
+        if self.level.fountain_count != 0 && self.rng.rn2(400) == 0 {
             const FOUNTAIN_MSG: [&str; 4] = [
                 "bubbling water.",
                 "water falling on coins.",
@@ -45,7 +48,7 @@ impl Game {
             let i = self.rng.rn2(3) as usize + hallu;
             self.you_hear(FOUNTAIN_MSG[i]);
         }
-        if self.level.nsinks != 0 && self.rng.rn2(300) == 0 {
+        if self.level.sink_count != 0 && self.rng.rn2(300) == 0 {
             const SINK_MSG: [&str; 3] =
                 ["a slow drip.", "a gurgling noise.", "dishes being washed!"];
             let i = self.rng.rn2(2) as usize + hallu;
@@ -70,14 +73,14 @@ impl Game {
             // C: vault.c:gd_sound(); no guard exists until Phase 8.6.
             let urooms = self.hero.rooms;
             if self.vault_occupied(&urooms) == 0 {
-                assert!(self.level.monlist.is_none(), "findgd() is Phase 8.6");
+                assert!(self.level.monsters.is_none(), "findgd() is Phase 8.6");
                 match self.rng.rn2(2) as usize + hallu {
                     1 => {
                         let room = self
                             .level
                             .room_by_c_index(vault)
                             .expect("search_special() found it");
-                        let (lx, hx, ly, hy) = (room.lx, room.hx, room.ly, room.hy);
+                        let (lx, hx, ly, hy) = (room.low_x, room.high_x, room.low_y, room.high_y);
                         let mut gold_in_vault = false;
                         for vx in lx..=hx {
                             for vy in ly..=hy {
@@ -117,7 +120,7 @@ impl Game {
         }
         if self.level.has_barracks && self.rng.rn2(200) == 0 {
             assert!(
-                self.level.monlist.is_none(),
+                self.level.monsters.is_none(),
                 "barracks sounds are Phase 9.3"
             );
         }
@@ -131,7 +134,7 @@ impl Game {
                 return;
             }
             // C: shk.c:tended_shop(); no shopkeeper exists until Phase 8.6.
-            assert!(self.level.monlist.is_none(), "shop sounds are Phase 8.6");
+            assert!(self.level.monsters.is_none(), "shop sounds are Phase 8.6");
             return;
         }
         let uz = self.hero.level;
@@ -193,7 +196,7 @@ impl Game {
             !(self.worn.uarmg.is_none() && wields_mkot),
             "the Master Key's trap warning is Phase 9.3"
         );
-        self.loop_state.mkot_trap_warn_count = 0;
+        self.loop_state.master_key_trap_warn_count = 0;
     }
 
     /// Spell knowledge fades a turn.

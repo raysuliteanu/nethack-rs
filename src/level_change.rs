@@ -152,7 +152,7 @@ impl Game {
         }
         let buried_here = self
             .objects
-            .nobj_chain(self.level.buriedobjlist)
+            .nobj_chain(self.level.buried_objects)
             .into_iter()
             .any(|o| {
                 let ob = self.objects.get(o);
