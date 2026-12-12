@@ -140,13 +140,13 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
         let lobox = check_obj(state, 1);
         let lo = check_obj(state, 2);
         let game = game(state);
-        let (Some(boxobj), Some(obj)) = (lua_object(game, lobox), lua_object(game, lo)) else {
+        let (Some(boxobj), Some(item)) = (lua_object(game, lobox), lua_object(game, lo)) else {
             return 0;
         };
-        let refs = game.objects.get(obj).lua_reference_count;
-        game.extract_object(obj);
-        let object = game.add_to_container(boxobj, obj);
-        if object != obj {
+        let refs = game.objects.get(item).lua_reference_count;
+        game.extract_object(item);
+        let object = game.add_to_container(boxobj, item);
+        if object != item {
             game.lua_object_slots[lo.slot] = Some(Some(object));
             game.objects.get_mut(object).lua_reference_count += refs;
         }
@@ -379,7 +379,7 @@ pub(super) unsafe fn find_object_type(
     state: *mut ffi::lua_State,
     game: &Game,
     s: Option<&str>,
-    oclass: i8,
+    object_class: i8,
 ) -> i16 {
     let Some(s) = s.filter(|s| !s.is_empty()) else {
         return STRANGE_OBJECT;
@@ -391,7 +391,7 @@ pub(super) unsafe fn find_object_type(
         ("spellbook of ", SPBOOK_CLASS),
         ("wand of ", WAND_CLASS),
     ];
-    let mut class = object_class_from_char(oclass);
+    let mut class = object_class_from_char(object_class);
     if class == MAXOCLASSES {
         class = 0;
     }
@@ -454,15 +454,15 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
         let id_name = table_string(state, c"id");
         let class_name = table_string(state, c"class");
         // C get_table_objclass(): a one-character class, else -1.
-        let oclass = match class_name.as_deref().map(str::as_bytes) {
+        let object_class = match class_name.as_deref().map(str::as_bytes) {
             Some([c]) => *c as i8,
             _ => -1,
         };
-        let id = find_object_type(state, game, id_name.as_deref(), oclass);
+        let id = find_object_type(state, game, id_name.as_deref(), object_class);
         let object = if id >= FIRST_OBJECT {
             game.make_object(id, true, false)
         } else {
-            let mut class = object_class_from_char(oclass);
+            let mut class = object_class_from_char(object_class);
             if class >= MAXOCLASSES {
                 class = crate::object_creation::RANDOM_CLASS;
             }
@@ -479,8 +479,8 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:cvt_to_abscoord()
 pub(crate) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
     match game.level_script.as_ref().and(game.current_room) {
-        Some(croom) => {
-            let room = game.level.room(croom);
+        Some(current_room) => {
+            let room = game.level.room(current_room);
             (x + room.low_x, y + room.low_y)
         }
         None => (x + game.map_origin_x, y + game.map_origin_y),

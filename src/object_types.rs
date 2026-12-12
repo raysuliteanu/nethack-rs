@@ -118,22 +118,22 @@ impl ObjectTypes {
         let mut first = MAXOCLASSES;
         let mut prevoclass = -1;
         while first < NUM_OBJECTS {
-            let oclass = self.types[first].class;
+            let object_class = self.types[first].class;
             assert!(
-                i32::from(oclass) >= prevoclass,
-                "objects[{first}] class #{oclass} not in order!"
+                i32::from(object_class) >= prevoclass,
+                "objects[{first}] class #{object_class} not in order!"
             );
             let mut last = first + 1;
-            while last < NUM_OBJECTS && self.types[last].class == oclass {
+            while last < NUM_OBJECTS && self.types[last].class == object_class {
                 last += 1;
             }
-            self.bases[oclass as usize] = first as i32;
-            if oclass as usize == GEM_CLASS {
+            self.bases[object_class as usize] = first as i32;
+            if object_class as usize == GEM_CLASS {
                 self.set_gem_probabilities(0);
                 self.randomize_gem_colors(rng);
             }
             first = last;
-            prevoclass = i32::from(oclass);
+            prevoclass = i32::from(object_class);
         }
         self.bases[MAXOCLASSES] = NUM_OBJECTS as i32;
         self.bases[MAXOCLASSES + 1] = NUM_OBJECTS as i32;

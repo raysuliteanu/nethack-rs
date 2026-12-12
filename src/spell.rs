@@ -818,8 +818,8 @@ impl Game {
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
             _ => panic!("Unknown spell {object_type} attempted."),
         }
-        let lev = self.spellbook[spell].level;
-        self.use_skill(skill, lev.into());
+        let level = self.spellbook[spell].level;
+        self.use_skill(skill, level.into());
         self.delete_object(pseudo, None);
         ECMD_TIME
     }

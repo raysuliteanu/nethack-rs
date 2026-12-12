@@ -42,18 +42,18 @@ impl Game {
     /// C: trap.c:erode_obj()
     pub fn erode_object(
         &mut self,
-        obj: ObjectId,
+        object: ObjectId,
         ostr: Option<&str>,
         kind: ErosionType,
         flags: u32,
     ) -> ErosionOutcome {
         let spot = self.loop_state.erode_spot;
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         assert!(
             o.location != crate::object::OBJ_MINVENT,
             "eroding what monsters carry is Phase 8"
         );
-        let uvictim = self.carried(obj);
+        let uvictim = self.carried(object);
         let visobj = !uvictim
             && spot
                 .is_some_and(|c| self.vision.can_see_location(c.x, c.y) && !self.is_pool(c.x, c.y));
@@ -72,42 +72,42 @@ impl Game {
                     return ErosionOutcome::Nothing;
                 }
                 check_grease = false;
-                self.is_flammable(obj)
+                self.is_flammable(object)
             }
-            ErosionType::Rust => self.is_rust_prone(obj),
+            ErosionType::Rust => self.is_rust_prone(object),
             ErosionType::Rot => {
                 check_grease = false;
-                self.is_rottable(obj)
+                self.is_rottable(object)
             }
             ErosionType::Corrode => {
                 if uvictim && self.inventory_resistance_check(AD_ACID) {
                     return ErosionOutcome::Nothing;
                 }
-                self.is_corrodeable(obj)
+                self.is_corrodeable(object)
             }
-            ErosionType::Crack => self.is_crackable(obj),
+            ErosionType::Crack => self.is_crackable(object),
         };
         let primary = !matches!(kind, ErosionType::Rot | ErosionType::Corrode);
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let erosion = if primary { o.erosion } else { o.corrosion };
         let ostr = match ostr {
             Some(s) => s.to_owned(),
-            None => self.object_name_with_corpse(obj),
+            None => self.object_name_with_corpse(object),
         };
         let mut ostr = ostr.as_str();
         if visobj && crate::util::compare_ignore_case_n(ostr.as_bytes(), b"the ", 4) == 0 {
             ostr = &ostr[4..];
         }
         let whose = if uvictim { "Your" } else { "The" };
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         if check_grease && o.greased {
-            self.grease_protect(obj, Some(ostr));
+            self.grease_protect(object, Some(ostr));
             return ErosionOutcome::Greased;
         }
-        if !self.erosion_matters(obj) {
+        if !self.erosion_matters(object) {
             return ErosionOutcome::Nothing;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         if !vulnerable || (o.erodeproof && o.erodeproof_known) {
             if self.flags.verbose && print && uvictim {
                 let are = verb_tense(Some(ostr), "are");
@@ -126,7 +126,7 @@ impl Game {
                 ));
             }
             if proof {
-                self.objects.get_mut(obj).erodeproof_known = true;
+                self.objects.get_mut(object).erodeproof_known = true;
                 if uvictim {
                     self.update_inventory();
                 }
@@ -145,7 +145,7 @@ impl Game {
                 let action = verb_tense(Some(ostr), action);
                 self.print_message(&format!("{whose} {ostr} {action}{adverb}!"));
             }
-            let o = self.objects.get_mut(obj);
+            let o = self.objects.get_mut(object);
             if primary {
                 o.erosion += 1;
             } else {
@@ -157,7 +157,7 @@ impl Game {
             return ErosionOutcome::Damaged;
         }
         if flags & EF_DESTROY != 0 {
-            self.objects.get_mut(obj).in_use = true;
+            self.objects.get_mut(object).in_use = true;
             if uvictim || visobj {
                 let act = if kind == ErosionType::Crack {
                     "shatters".to_owned()
@@ -166,10 +166,10 @@ impl Game {
                 };
                 self.print_message(&format!("{whose} {ostr} {act}!"));
             }
-            if self.objects.get(obj).worn_mask != 0 {
-                self.remove_worn_item(obj);
+            if self.objects.get(object).worn_mask != 0 {
+                self.remove_worn_item(object);
             }
-            self.destroy_object(obj);
+            self.destroy_object(object);
             return ErosionOutcome::Destroyed;
         }
         if self.flags.verbose && print && (uvictim || visobj) {
@@ -245,7 +245,7 @@ impl Game {
         }
         let ostr = self.object_name_with_corpse(object);
         let o = self.objects.get(object);
-        let (object_type, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let (object_type, class, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
         let waterproof = matches!(object_type, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
         if object_type == CAN_OF_GREASE && spe > 0 {
             return ErosionOutcome::Nothing;
@@ -298,7 +298,7 @@ impl Game {
                 g.your(&format!("{ostr} {fade}."));
             }
         };
-        match oclass {
+        match class {
             SCROLL_CLASS => {
                 if object_type == SCR_BLANK_PAPER || object_type == SCR_MAIL {
                     return ErosionOutcome::Nothing;

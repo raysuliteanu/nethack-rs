@@ -126,12 +126,12 @@ impl Game {
                 .into_iter()
                 .find(|&o| g.objects.get(o).kind == glyphotyp)
         };
-        let mut otmp = at(
+        let mut object = at(
             self,
             self.level.objects_at[x as usize * crate::level::ROWNO + y as usize],
         );
-        if otmp.is_none() {
-            otmp = self
+        if object.is_none() {
+            object = self
                 .objects
                 .object_chain(self.level.buried_objects)
                 .into_iter()
@@ -144,31 +144,31 @@ impl Game {
             self.monster_at_position(x, y).is_none(),
             "mimics posing as objects are Phase 8"
         );
-        let Some(otmp) = otmp else {
+        let Some(object) = object else {
             panic!("describing a remembered object that is gone is Phase 9.4");
         };
         // An object next to the hero is seen up close.
         if crate::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y) <= 2
             && !self.blind()
             && !self.hallucination()
-            && self.objects.get(otmp).location == crate::object::OBJ_FLOOR
+            && self.objects.get(object).location == crate::object::OBJ_FLOOR
             && self.instance_flags.terrainmode == 0
         {
-            self.observe_object(otmp);
+            self.observe_object(object);
         }
-        let mut buf = if self.objects.get(otmp).kind != STRANGE_OBJECT {
+        let mut buf = if self.objects.get(object).kind != STRANGE_OBJECT {
             let func: fn(&mut Game, crate::game::ObjectId) -> String =
-                if self.objects.get(otmp).description_known {
+                if self.objects.get(object).description_known {
                     Game::full_object_name_with_price
                 } else {
                     Game::full_object_name_vague_quantity
                 };
-            self.distant_name(otmp, func)
+            self.distant_name(object, func)
         } else {
             "strange object".to_owned()
         };
         let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        if self.objects.get(otmp).location == crate::object::OBJ_BURIED {
+        if self.objects.get(object).location == crate::object::OBJ_BURIED {
             buf.push_str(" (buried)");
         } else if typ == Terrain::Tree {
             panic!("objects in trees are Phase 9.4");
@@ -281,14 +281,14 @@ impl Game {
         &mut self,
         cc: Coord,
         looked: bool,
-        sym: u8,
+        symbol: u8,
     ) -> (i32, String, String) {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
         let glyph = self.glyph_buffer.rows[cc.y as usize][cc.x as usize].glyph;
-        let sym = if looked {
+        let symbol = if looked {
             self.glyph_info(cc.x, cc.y, glyph, 0).tty_char
         } else {
-            sym
+            symbol
         };
         let prefix = format!("{}        ", self.encode_glyph(glyph));
         let mut out_str = String::new();
@@ -312,7 +312,7 @@ impl Game {
             if i == S_invisible as usize {
                 continue;
             }
-            if sym == m.symbol as u8
+            if symbol == m.symbol as u8
                 && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
             {
                 need_to_look = true;
@@ -326,7 +326,7 @@ impl Game {
             }
         }
         // '@' for a hero who is not normally shown as one.
-        if sym == DEF_MONSYMS[S_HUMAN as usize].symbol as u8
+        if symbol == DEF_MONSYMS[S_HUMAN as usize].symbol as u8
             && cc == self.hero.position
             && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
             && !self.hero_polymorphed()
@@ -341,16 +341,16 @@ impl Game {
         for i in 1..MAXOCLASSES as usize {
             let oc_sym = self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + i];
             let hit = if i != ROCK_CLASS as usize {
-                sym == oc_sym
+                symbol == oc_sym
             } else {
-                glyph_is_statue(glyph) || sym == bouldersym
+                glyph_is_statue(glyph) || symbol == bouldersym
             };
             if !hit {
                 continue;
             }
             let mut oc_ptr = DEF_OC_SYMS[i].explanation.unwrap_or("");
             if i == ROCK_CLASS as usize && oc_ptr == "boulder or statue" {
-                if sym == bouldersym {
+                if symbol == bouldersym {
                     oc_ptr = "boulder";
                 } else if glyph_is_statue(glyph) {
                     oc_ptr = "statue";
@@ -372,7 +372,7 @@ impl Game {
             }
         }
         // C `DEF_INVISIBLE`: a remembered, unseen monster.
-        if sym == b'I' {
+        if symbol == b'I' {
             let unseen = if self.blind() {
                 "unseen creature"
             } else {
@@ -388,7 +388,9 @@ impl Game {
         }
         let showsym = |g: &Game, i: usize| g.symbols.shown_symbols[i];
         use crate::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
-        if glyph == GLYPH_NOTHING_OFF || (looked && sym == showsym(self, SYM_NOTHING + SYM_OFF_X)) {
+        if glyph == GLYPH_NOTHING_OFF
+            || (looked && symbol == showsym(self, SYM_NOTHING + SYM_OFF_X))
+        {
             let x_str = "the dark part of a room";
             if found == 0 {
                 out_str = format!("{prefix}{x_str}");
@@ -399,7 +401,7 @@ impl Game {
             }
         }
         if glyph == crate::display::GLYPH_UNEXPLORED
-            || (looked && sym == showsym(self, SYM_UNEXPLORED + SYM_OFF_X))
+            || (looked && symbol == showsym(self, SYM_UNEXPLORED + SYM_OFF_X))
         {
             let x_str = "unexplored";
             if found == 0 {
@@ -428,7 +430,7 @@ impl Game {
             else {
                 continue;
             };
-            if sym != showsym(self, alt_i as usize) {
+            if symbol != showsym(self, alt_i as usize) {
                 continue;
             }
             if alt_i == S_darkroom && glyph == GLYPH_NOTHING_OFF {
@@ -478,7 +480,7 @@ impl Game {
         }
         // Warnings.
         for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
-            if sym == showsym(self, crate::symbols::SYM_OFF_W + i) {
+            if symbol == showsym(self, crate::symbols::SYM_OFF_W + i) {
                 let x_str = w.explanation.unwrap_or("");
                 if found == 0 {
                     out_str = format!("{prefix}{x_str}");

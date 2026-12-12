@@ -1497,11 +1497,11 @@ impl Game {
     pub fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
         let mut object = self.level.buried_objects;
         while let Some(o) = object {
-            let obj = self.objects.get(o);
-            if obj.kind == crate::tables::ids::CORPSE
-                && obj.timer_count != 0
-                && (x - 1..=x + 1).contains(&obj.x)
-                && (y - 1..=y + 1).contains(&obj.y)
+            let item = self.objects.get(o);
+            if item.kind == crate::tables::ids::CORPSE
+                && item.timer_count != 0
+                && (x - 1..=x + 1).contains(&item.x)
+                && (y - 1..=y + 1).contains(&item.y)
                 && self.peek_timer(crate::timer::ZOMBIFY_MON, crate::timer::TimerArg::Object(o)) > 0
             {
                 let arg = crate::timer::TimerArg::Object(o);
@@ -1582,9 +1582,9 @@ impl Game {
             panic!("dosinkfall() is Phase 9.1");
         }
         // C: !gi.in_steed_dismounting
-        let lev = self.hero.properties[crate::tables::ids::LEVITATION];
+        let level = self.hero.properties[crate::tables::ids::LEVITATION];
         assert!(
-            !(trap.is_some() && lev.intrinsic & crate::attributes::TIMEOUT == 1),
+            !(trap.is_some() && level.intrinsic & crate::attributes::TIMEOUT == 1),
             "levitation timing out over a trap is Phase 9.1"
         );
         let pit = trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));

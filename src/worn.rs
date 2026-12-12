@@ -154,32 +154,32 @@ impl Game {
     pub fn extract_from_monster_inventory(
         &mut self,
         monster: MonsterId,
-        obj: ObjectId,
+        object: ObjectId,
         do_extrinsics: bool,
     ) {
         use crate::tables::ids::{W_ARM, W_WEP};
         const I_SPECIAL: i64 = 0x2000_0000;
         const NEED_WEAPON: i16 = 1;
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
         let unwornmask = o.worn_mask;
         assert!(
-            !(unwornmask & W_ARM != 0 && o.lit && self.artifact_light(obj)),
+            !(unwornmask & W_ARM != 0 && o.lit && self.artifact_light(object)),
             "end_burn() is not ported yet"
         );
-        self.extract_object(obj);
-        self.objects.get_mut(obj).worn_mask = 0;
+        self.extract_object(object);
+        self.objects.get_mut(object).worn_mask = 0;
         if unwornmask != 0 {
             if self.monsters.get(monster).hit_points >= 1 && do_extrinsics {
-                self.update_monster_extrinsics(monster, obj, false);
+                self.update_monster_extrinsics(monster, object, false);
             }
             let m = self.monsters.get_mut(monster);
             m.worn_mask &= !unwornmask;
             // Wear other gear next move, without waiting for a pickup.
             m.worn_mask |= I_SPECIAL;
         }
-        self.object_no_longer_held(obj);
+        self.object_no_longer_held(object);
         if unwornmask & W_WEP != 0
             && let Some(mwep) = self.monsters.get(monster).weapon
         {

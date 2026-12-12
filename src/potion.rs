@@ -2040,7 +2040,7 @@ impl Game {
         let (ptyp, pquan, pdknown, pcursed) = (p.kind, p.quantity, p.description_known, p.cursed);
         let pdiluted = p.erosion != 0;
         let o = self.objects.get(object);
-        let (object_type, oclass) = (o.kind, o.class);
+        let (object_type, class) = (o.kind, o.class);
         if ptyp == POT_WATER {
             let glows = self.your_object_with_verb_capitalized(object, Some("glow"));
             if self.water_potion_dip(potion, object, &glows) {
@@ -2049,7 +2049,7 @@ impl Game {
             }
         } else if object_type == POT_POLYMORPH || ptyp == POT_POLYMORPH {
             return self.dip_polymorph(object, potion);
-        } else if oclass == POTION_CLASS && object_type != ptyp {
+        } else if class == POTION_CLASS && object_type != ptyp {
             self.mix_potions(object, potion);
             return ECMD_TIME;
         }
@@ -2111,7 +2111,7 @@ impl Game {
             self.poof(potion);
             return ECMD_TIME;
         }
-        let weapon = oclass == WEAPON_CLASS || self.is_weapon_tool(object);
+        let weapon = class == WEAPON_CLASS || self.is_weapon_tool(object);
         if ptyp == POT_OIL && (weapon || pcursed || self.objects.get(potion).lit) {
             let mut wisx = false;
             let o = self.objects.get(object);

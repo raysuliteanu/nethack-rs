@@ -1564,13 +1564,13 @@ impl Game {
     fn food_pre_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, spe) = (o.kind, o.cursed, o.special);
-        let (age, mnum) = (o.age, o.corpse_species);
+        let (age, species) = (o.age, o.corpse_species);
         let hallu = self.hallucination();
         let race = self.race.species;
         match object_type {
             EGG => {
                 assert!(
-                    mnum != i32::from(PM_PYROLISK),
+                    species != i32::from(PM_PYROLISK),
                     "an exploding egg is Phase 8.3"
                 );
                 // C stale_egg()
@@ -1667,7 +1667,7 @@ impl Game {
     /// C: eat.c:fpostfx()
     fn food_post_effects(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (object_type, cursed, mnum) = (o.kind, o.cursed, o.corpse_species);
+        let (object_type, cursed, species) = (o.kind, o.cursed, o.corpse_species);
         match object_type {
             SPRIG_OF_WOLFSBANE => {
                 assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3");
@@ -1705,8 +1705,8 @@ impl Game {
             }
             EGG => {
                 assert!(
-                    mnum < 0
-                        || !self.monster_types[mnum as usize].flesh_petrifies()
+                    species < 0
+                        || !self.monster_types[species as usize].flesh_petrifies()
                         || self.has_property(STONE_RES),
                     "turning to stone is Phase 10.6"
                 );
@@ -1908,23 +1908,23 @@ impl Game {
     /// C: eat.c:edibility_prompts()
     fn edibility_prompts(&mut self, object: ObjectId) -> Option<bool> {
         let o = self.objects.get(object);
-        let (object_type, mnum, quan) = (o.kind, o.corpse_species, o.quantity);
+        let (object_type, species, quan) = (o.kind, o.corpse_species, o.quantity);
         let (cursed, blessed, orotten) = (o.cursed, o.blessed, o.erosion != 0);
         let material = self.object_types.types[object_type as usize].material;
         let smell = self.the_object_with_verb(object, Some("smell"));
         let it = if quan == 1 { "it" } else { "they" };
         let cadaver = object_type == CORPSE;
-        let pd = (mnum >= 0).then(|| &self.monster_types[mnum as usize]);
+        let pd = (species >= 0).then(|| &self.monster_types[species as usize]);
         let is = |f: fn(&crate::tables::MonsterType) -> bool| pd.is_some_and(f);
         let mut dangerous = false;
         let mut rotted = 0;
         if cadaver || object_type == EGG || object_type == TIN || object_type == GLOB_OF_GREEN_SLIME
         {
             dangerous = is(|p| p.flesh_petrifies()) && !self.has_property(STONE_RES);
-            if mnum == i32::from(PM_GREEN_SLIME) || object_type == GLOB_OF_GREEN_SLIME {
+            if species == i32::from(PM_GREEN_SLIME) || object_type == GLOB_OF_GREEN_SLIME {
                 dangerous = !self.unchanging();
             }
-            if cadaver && !non_rotting_corpse(self, mnum) {
+            if cadaver && !non_rotting_corpse(self, species) {
                 rotted = (self.moves - self.peek_at_iced_corpse_age(object)) / 10;
                 if cursed {
                     rotted += 2;

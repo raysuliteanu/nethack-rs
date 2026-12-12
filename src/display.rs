@@ -424,7 +424,7 @@ impl Game {
 
     /// C `hero_glyph`.
     fn hero_glyph(&self) -> i32 {
-        let mnum = if self.hero_polymorphed() || !self.flags.showrace {
+        let species = if self.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
             self.race.species
@@ -433,7 +433,7 @@ impl Game {
             !self.hero_polymorphed(),
             "a polymorphed hero's gender is not ported yet"
         );
-        monster_glyph(mnum, self.flags.female)
+        monster_glyph(species, self.flags.female)
     }
 
     /// Whether floor object `obj` is on top of a pile (C
@@ -610,11 +610,11 @@ impl Game {
                 color = ZAPCOLORS[(offset >> 2) as usize];
             } else if glyph >= GLYPH_CMAP_B_OFF {
                 let cmap = S_grave + (glyph - GLYPH_CMAP_B_OFF) as u32;
-                let sym = showsyms[cmap as usize + SYM_OFF_P];
+                let symbol = showsyms[cmap as usize + SYM_OFF_P];
                 symidx = cmap as usize + SYM_OFF_P;
                 color = DEFSYMS[cmap as usize].color;
                 if !use_color {
-                    let same = |c: u32| sym == showsyms[c as usize + SYM_OFF_P];
+                    let same = |c: u32| symbol == showsyms[c as usize + SYM_OFF_P];
                     if (cmap == S_lava || cmap == S_lavawall) && (same(S_pool) || same(S_water)) {
                         flags |= MG_BW_LAVA;
                     } else if cmap == S_ice && (same(S_room) || same(S_darkroom)) {
@@ -629,13 +629,13 @@ impl Game {
             } else if glyph >= GLYPH_CMAP_A_OFF {
                 let cmap = S_ndoor + (glyph - GLYPH_CMAP_A_OFF) as u32;
                 symidx = cmap as usize + SYM_OFF_P;
-                let sym = showsyms[symidx];
+                let symbol = showsyms[symidx];
                 let mut c = DEFSYMS[cmap as usize].color;
-                if cmap == S_litcorr && sym == showsyms[S_corr as usize + SYM_OFF_P] {
+                if cmap == S_litcorr && symbol == showsyms[S_corr as usize + SYM_OFF_P] {
                     c = CLR_WHITE;
                 } else if cmap == S_engrcorr
-                    && (sym == showsyms[S_corr as usize + SYM_OFF_P]
-                        || sym == showsyms[S_litcorr as usize + SYM_OFF_P])
+                    && (symbol == showsyms[S_corr as usize + SYM_OFF_P]
+                        || symbol == showsyms[S_litcorr as usize + SYM_OFF_P])
                 {
                     flags |= MG_BW_ENGR;
                 }
@@ -915,8 +915,8 @@ impl Game {
 /// Reports a T wall whose seen angles make no sense. C reports it with
 /// `impossible()` and goes on; no consistent level can get here.
 /// C: display.c:t_warn()
-fn t_warn(lev: &crate::level::Cell) {
-    let wname = match lev.terrain {
+fn t_warn(level: &crate::level::Cell) {
+    let wname = match level.terrain {
         Terrain::TUpWall => "tuwall",
         Terrain::TLeftWall => "tlwall",
         Terrain::TRightWall => "trwall",
@@ -931,7 +931,7 @@ fn t_warn(lev: &crate::level::Cell) {
     };
     panic!(
         "wall_angle: {wname}: case {}: (impossible)",
-        lev.door_flags & WM_MASK
+        level.door_flags & WM_MASK
     );
 }
 
@@ -1400,11 +1400,11 @@ impl Game {
     /// `detected_mon_to_glyph()`: offset `male_off`/`female_off`.
     fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {
         let m = self.monsters.get(monster);
-        let (mndx, female) = (
+        let (species, female) = (
             self.monster_types[m.species as usize].species_index_of(),
             m.female,
         );
-        i32::from(self.what_monster(mndx)) + if female { female_off } else { male_off }
+        i32::from(self.what_monster(species)) + if female { female_off } else { male_off }
     }
 
     /// The glyph object `obj` shows as; hallucination shows a random
@@ -1413,7 +1413,7 @@ impl Game {
     pub(crate) fn object_to_glyph(&mut self, object: ObjectId) -> i32 {
         let piletop = self.object_is_pile_top(object);
         let o = self.objects.get(object);
-        let (object_type, oclass, corpsenm, spe, dknown) = (
+        let (object_type, class, corpsenm, spe, dknown) = (
             o.kind,
             o.class,
             o.corpse_species,
@@ -1457,7 +1457,7 @@ impl Game {
                 };
         }
         let generic = !dknown
-            && (oclass == POTION_CLASS
+            && (class == POTION_CLASS
                 || (FIRST_REAL_GEM..=LAST_GLASS_GEM).contains(&object_type)
                 || (FIRST_SPELL..=LAST_SPELL).contains(&object_type));
         let base = if piletop {
@@ -1466,7 +1466,7 @@ impl Game {
             GLYPH_OBJ_OFF
         };
         if generic {
-            i32::from(oclass) + base
+            i32::from(class) + base
         } else {
             i32::from(object_type) + base
         }

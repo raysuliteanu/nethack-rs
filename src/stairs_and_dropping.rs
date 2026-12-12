@@ -84,20 +84,20 @@ impl Game {
             stairs_down = !self.level.stairs[s].is_ladder;
             ladder_down = !stairs_down;
         }
-        let lev = self.hero.properties[crate::tables::ids::LEVITATION];
-        if lev.intrinsic != 0 || lev.extrinsic != 0 {
+        let level = self.hero.properties[crate::tables::ids::LEVITATION];
+        if level.intrinsic != 0 || level.extrinsic != 0 {
             // C: levitation from an artifact (Phase 9.3).
-            if lev.intrinsic & I_SPECIAL != 0 {
+            if level.intrinsic & I_SPECIAL != 0 {
                 if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, 0) {
                     return ECMD_TIME;
                 }
-                let lev = self.hero.properties[LEVITATION];
-                if lev.intrinsic == 0 && lev.extrinsic == 0 {
+                let level = self.hero.properties[LEVITATION];
+                if level.intrinsic == 0 && level.extrinsic == 0 {
                     self.your("latent levitation ceases.");
                     return ECMD_TIME;
                 }
             }
-            if lev.blocked == 0 && self.blind() {
+            if level.blocked == 0 && self.blind() {
                 // Does not give away stairs the hero does not know of.
                 let glyph = self.level.memory[crate::level::cell_index(hero_x, hero_y)].glyph;
                 let shown = crate::display::glyph_map_symbol(glyph);
@@ -776,7 +776,7 @@ impl Game {
             return ECMD_FAIL;
         }
         let o = self.objects.get(object);
-        let (object_type, oclass) = (o.kind, o.class);
+        let (object_type, class) = (o.kind, o.class);
         if object_type == CORPSE {
             let stone = self.hero.properties[STONE_RES];
             // C: better_not_try_to_drop_that()
@@ -797,7 +797,7 @@ impl Game {
             .expect("on the map")
             .terrain;
         assert!(
-            !((oclass == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink),
+            !((class == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink),
             "dropping a ring down a sink is Phase 9.1"
         );
         if !self.can_reach_floor(true) {
@@ -1030,10 +1030,10 @@ impl Game {
         let mut changed = false;
         for content in self.objects.object_chain(o.contents) {
             let c = self.objects.get(content);
-            let (object_type, oclass) = (c.kind, c.class);
+            let (object_type, class) = (c.kind, c.class);
             let (spe, corpsenm, quan) = (c.special, c.corpse_species, c.quantity);
             let glass = self.object_types.types[object_type as usize].material == GLASS;
-            let result = if glass && oclass != GEM_CLASS && !self.object_resists(content, 33, 100) {
+            let result = if glass && class != GEM_CLASS && !self.object_resists(content, 33, 100) {
                 "shatter"
             } else if object_type == EGG && self.rng.rn2(3) == 0 {
                 "cracking"
@@ -1374,7 +1374,7 @@ impl Game {
         // C then charges for a shop's goods (Phase 8.6).
         let o = self.objects.get(object);
         assert!(!o.unpaid, "unpaid objects are Phase 8.6");
-        let (object_type, oclass, worn) = (o.kind, o.class, o.worn_mask);
+        let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
         assert!(worn == 0, "things are taken off before they fall");
         if self.break_test(object) {
             let o = self.objects.get(object);
@@ -1396,7 +1396,7 @@ impl Game {
             self.delete_object(object, None);
             return true;
         }
-        if oclass != COIN_CLASS {
+        if class != COIN_CLASS {
             self.objects.get_mut(object).no_charge = false;
         }
         self.migrate_object(object, &fall);
@@ -1582,17 +1582,17 @@ impl Game {
     /// Destroys `obj`.
     /// C: invent.c:delobj()
     /// C: invent.c:delobj_core()
-    pub fn destroy_object(&mut self, obj: ObjectId) {
-        if self.object_resists(obj, 0, 0) {
-            self.objects.get_mut(obj).in_use = false;
+    pub fn destroy_object(&mut self, object: ObjectId) {
+        if self.object_resists(object, 0, 0) {
+            self.objects.get_mut(object).in_use = false;
             return;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
-        self.extract_object(obj);
+        self.extract_object(object);
         if on_floor {
             self.update_location(x, y);
         }
-        self.delete_object(obj, None);
+        self.delete_object(object, None);
     }
 }

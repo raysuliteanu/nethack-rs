@@ -157,8 +157,8 @@ impl Game {
         if let Some(i) = crate::util::find_substring_ignore_case(nm.as_bytes(), b" armour") {
             nm.replace_range(i..i + 7, " armor");
         }
-        let oclass = if book { SPBOOK_CLASS } else { SCROLL_CLASS };
-        let Some((object_type, by_descr)) = self.type_to_write(oclass, &nm) else {
+        let class = if book { SPBOOK_CLASS } else { SCROLL_CLASS };
+        let Some((object_type, by_descr)) = self.type_to_write(class, &nm) else {
             self.there(&format!("is no such {typeword}!"));
             return ECMD_TIME;
         };

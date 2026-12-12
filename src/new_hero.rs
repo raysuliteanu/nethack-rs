@@ -1305,10 +1305,10 @@ impl Game {
     /// C: u_init.c:ini_inv_mkobj_filter()
     fn initial_inventory_make_object_filter(
         &mut self,
-        oclass: i8,
+        class: i8,
         got_level1_spellbook: bool,
     ) -> ObjectId {
-        let mut object = self.make_random_object(oclass, false);
+        let mut object = self.make_random_object(class, false);
         let mut object_type = self.objects.get(object).kind;
         let mut trycnt = 0;
         while object_type == WAN_WISHING
@@ -1338,7 +1338,7 @@ impl Game {
                 object = self.make_object(PANCAKE, true, false);
                 break;
             }
-            object = self.make_random_object(oclass, false);
+            object = self.make_random_object(class, false);
             object_type = self.objects.get(object).kind;
         }
         object
@@ -1367,8 +1367,8 @@ impl Game {
         if trop.class == COIN_CLASS {
             self.objects.get_mut(object).quantity = self.hero.starting_gold;
         } else {
-            let otyp = self.objects.get(object).kind;
-            let class = self.object_types.types[otyp as usize];
+            let object_type = self.objects.get(object).kind;
+            let class = self.object_types.types[object_type as usize];
             let chaotic = self.hero.alignment.kind == A_CHAOTIC;
             let o = self.objects.get_mut(object);
             if class.uses_known {
@@ -1377,7 +1377,7 @@ impl Game {
             o.description_known = true;
             o.buc_known = true;
             o.erodeproof_known = true;
-            if Self::is_container(otyp) || otyp == STATUE {
+            if Self::is_container(object_type) || object_type == STATUE {
                 o.contents_known = true;
                 o.lock_known = true;
                 o.trapped = false;
@@ -1391,8 +1391,8 @@ impl Game {
                 self.objects.get_mut(object).quantity = quan;
                 stop = true;
             } else if o.class == GEM_CLASS
-                && matches!(otyp, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)
-                && otyp != FLINT
+                && matches!(object_type, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)
+                && object_type != FLINT
             {
                 o.quantity = 1;
             }
@@ -1487,8 +1487,8 @@ impl Game {
                 self.make_object(trop.object_type, true, false)
             } else {
                 let object = self.initial_inventory_make_object_filter(trop.class, got_sp1);
-                let otyp = self.objects.get(object).kind;
-                match otyp {
+                let object_type = self.objects.get(object).kind;
+                match object_type {
                     WAN_POLYMORPH | RIN_POLYMORPH | POT_POLYMORPH => {
                         self.no_create_types[0] = RIN_POLYMORPH_CONTROL;
                     }
@@ -1499,9 +1499,9 @@ impl Game {
                     }
                     _ => {}
                 }
-                let oclass = self.objects.get(object).class;
-                if oclass == RING_CLASS || oclass == SPBOOK_CLASS {
-                    self.no_create_types[3] = otyp;
+                let class = self.objects.get(object).class;
+                if class == RING_CLASS || class == SPBOOK_CLASS {
+                    self.no_create_types[3] = object_type;
                 }
                 object
             };
@@ -1557,9 +1557,9 @@ impl Game {
     /// C: u_init.c:u_init_skills_discoveries()
     pub fn hero_init_skills_discoveries(&mut self) {
         let mut object = self.inventory;
-        while let Some(obj) = object {
-            self.initial_inventory_use_object(obj);
-            object = self.objects.get(obj).next;
+        while let Some(item) = object {
+            self.initial_inventory_use_object(item);
+            object = self.objects.get(item).next;
         }
         self.skill_init(self.skills_for_role());
         assert!(
@@ -1593,8 +1593,8 @@ impl Game {
     /// `update_perm_invent` asks. C can also put `obj` back before
     /// another object, for a thrown weapon that returns (Phase 8).
     /// C: invent.c:addinv_core0()
-    pub(crate) fn add_to_inventory_core0(&mut self, obj: ObjectId) -> ObjectId {
-        let o = self.objects.get_mut(obj);
+    pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
+        let o = self.objects.get_mut(item);
         assert!(o.location == OBJ_FREE, "addinv: obj not free");
         assert!(
             o.how_lost != LOST_EXPLODING,
@@ -1602,64 +1602,64 @@ impl Game {
         );
         o.no_charge = false;
         if o.contents.is_some() {
-            self.picked_container(obj);
+            self.picked_container(item);
         }
-        let o = self.objects.get_mut(obj);
+        let o = self.objects.get_mut(item);
         let obj_was_thrown = o.how_lost == LOST_THROWN;
         o.how_lost = LOST_NONE;
         if std::mem::take(&mut self.loot_reset_just_picked) {
             self.reset_just_picked();
         }
-        self.add_to_inventory_core1(obj);
+        self.add_to_inventory_core1(item);
 
-        let mut obj = obj;
+        let mut item = item;
         let added = 'added: {
             if let Some(q) = self.worn.quiver
-                && let Some(merged) = self.merged(q, obj)
+                && let Some(merged) = self.merged(q, item)
             {
                 break 'added merged;
             }
             let mut prev = None;
             let mut object = self.inventory;
             while let Some(o) = object {
-                if let Some(merged) = self.merged(o, obj) {
+                if let Some(merged) = self.merged(o, item) {
                     break 'added merged;
                 }
                 prev = Some(o);
                 object = self.objects.get(o).next;
             }
-            self.assign_inventory_letter(obj);
+            self.assign_inventory_letter(item);
             match prev {
                 Some(p) if !self.flags.invlet_constant => {
-                    self.objects.get_mut(p).next = Some(obj);
-                    self.objects.get_mut(obj).next = None;
+                    self.objects.get_mut(p).next = Some(item);
+                    self.objects.get_mut(item).next = None;
                 }
                 _ => {
-                    self.objects.get_mut(obj).next = self.inventory;
-                    self.inventory = Some(obj);
+                    self.objects.get_mut(item).next = self.inventory;
+                    self.inventory = Some(item);
                     if self.flags.invlet_constant {
                         self.reorder_invent();
                     }
                 }
             }
-            self.objects.get_mut(obj).location = OBJ_INVENT;
+            self.objects.get_mut(item).location = OBJ_INVENT;
             assert!(
                 !(obj_was_thrown && self.flags.pickup_thrown),
                 "refilling the quiver is Phase 8 (throwing)"
             );
-            obj
+            item
         };
-        obj = added;
-        self.objects.get_mut(obj).previously_picked_up = true;
-        self.add_to_inventory_core2(obj);
-        self.carry_object_effects(obj);
-        obj
+        item = added;
+        self.objects.get_mut(item).previously_picked_up = true;
+        self.add_to_inventory_core2(item);
+        self.carry_object_effects(item);
+        item
     }
 
     /// Clears the no-charge marks of what container `obj` holds.
     /// C: shk.c:picked_container()
-    fn picked_container(&mut self, obj: ObjectId) {
-        let mut object = self.objects.get(obj).contents;
+    fn picked_container(&mut self, item: ObjectId) {
+        let mut object = self.objects.get(item).contents;
         while let Some(o) = object {
             if self.objects.get(o).class != COIN_CLASS {
                 self.objects.get_mut(o).no_charge = false;
@@ -1764,8 +1764,8 @@ impl Game {
             return;
         }
         let mut inuse = [false; INVLET_BASIC as usize];
-        let mut obj = self.inventory;
-        while let Some(o) = obj {
+        let mut item = self.inventory;
+        while let Some(o) = item {
             if o != object {
                 let i = i32::from(self.objects.get(o).inventory_letter);
                 if (i32::from(b'a')..=i32::from(b'z')).contains(&i) {
@@ -1777,7 +1777,7 @@ impl Game {
                     self.objects.get_mut(object).inventory_letter = 0;
                 }
             }
-            obj = self.objects.get(o).next;
+            item = self.objects.get(o).next;
         }
         let i = self.objects.get(object).inventory_letter as u8;
         if i != 0 && i.is_ascii_alphabetic() {
@@ -1855,9 +1855,9 @@ impl Game {
 
     /// The gold in container `obj` and the containers inside it.
     /// C: shk.c:contained_gold()
-    fn contained_gold(&self, obj: ObjectId, even_if_unknown: bool) -> i64 {
+    fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut object = self.objects.get(obj).contents;
+        let mut object = self.objects.get(item).contents;
         while let Some(o) = object {
             let ob = self.objects.get(o);
             if ob.class == COIN_CLASS {
@@ -1914,8 +1914,8 @@ impl Game {
             !self.hero_polymorphed(),
             "a polymorphed hero's capacity is not ported yet"
         );
-        let lev = self.hero.properties[LEVITATION];
-        let levitation = (lev.intrinsic != 0 || lev.extrinsic != 0) && lev.blocked == 0;
+        let level = self.hero.properties[LEVITATION];
+        let levitation = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
         let on_air = self
             .topology
             .is_special(self.hero.level)

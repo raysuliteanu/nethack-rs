@@ -130,17 +130,17 @@ impl Game {
         }
 
         let mut kept: Vec<ObjectId> = Vec::new();
-        for obj in self.objects.object_chain(self.migrating_objects) {
-            let o = self.objects.get(obj);
+        for object in self.objects.object_chain(self.migrating_objects) {
+            let o = self.objects.get(object);
             if endgame(self, o.x, o.y) {
-                kept.push(obj);
+                kept.push(object);
                 continue;
             }
-            let o = self.objects.get_mut(obj);
+            let o = self.objects.get_mut(object);
             o.next = None;
             o.location = crate::object::OBJ_FREE;
             o.worn_mask = 0;
-            self.free_object_tree(obj);
+            self.free_object_tree(object);
         }
         self.migrating_objects = kept.first().copied();
         for pair in kept.windows(2) {

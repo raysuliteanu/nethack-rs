@@ -269,9 +269,9 @@ impl Game {
             }
         }
         // Join the areas; they are already in order.
-        let (mut croom, mut croom2) = (0, 1);
+        let (mut current_room, mut croom2) = (0, 1);
         while croom2 < self.level.rooms.len() {
-            let a = crate::level::RoomRef::Room(croom);
+            let a = crate::level::RoomRef::Room(current_room);
             let b = crate::level::RoomRef::Room(croom2);
             let (ok_a, mut sm) = self.level.random_room_spot(a, &mut self.rng);
             let (ok_b, mut em) = if ok_a {
@@ -281,7 +281,7 @@ impl Game {
             };
             if !ok_a || !ok_b {
                 // C reports this with impossible() and uses the centers.
-                let (r1, r2) = (&self.level.rooms[croom], &self.level.rooms[croom2]);
+                let (r1, r2) = (&self.level.rooms[current_room], &self.level.rooms[croom2]);
                 sm = Coord {
                     x: r1.low_x + (r1.high_x - r1.low_x) / 2,
                     y: r1.low_y + (r1.high_y - r1.low_y) / 2,
@@ -295,11 +295,11 @@ impl Game {
                 level.dig_corridor(sm, em, false, fg_typ, bg_typ, rng, game);
             });
             // Move on only if the two don't overlap.
-            let (r1, r2) = (&self.level.rooms[croom], &self.level.rooms[croom2]);
+            let (r1, r2) = (&self.level.rooms[current_room], &self.level.rooms[croom2]);
             if r2.low_x > r1.high_x
                 || ((r2.low_y > r1.high_y || r2.high_y < r1.low_y) && self.rng.rn2(3) != 0)
             {
-                croom = croom2;
+                current_room = croom2;
             }
             croom2 += 1;
         }

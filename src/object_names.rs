@@ -1780,20 +1780,17 @@ impl Game {
         let name = |d: &ObjectNameParse, at: Option<usize>| {
             at.map(|at| d.s(at).to_vec()).unwrap_or_default()
         };
-        let oclass = d.class;
-        d.kind = self.random_type_by_name_or_description(&name(d, d.actual_name), oclass, 1);
+        let class = d.class;
+        d.kind = self.random_type_by_name_or_description(&name(d, d.actual_name), class, 1);
         if d.kind == STRANGE_OBJECT && d.description != d.actual_name {
-            d.kind = self.random_type_by_name_or_description(&name(d, d.description), oclass, 1);
+            d.kind = self.random_type_by_name_or_description(&name(d, d.description), class, 1);
         }
         if d.kind == STRANGE_OBJECT {
-            d.kind = self.random_type_by_name_or_description(&name(d, d.called), oclass, 1);
+            d.kind = self.random_type_by_name_or_description(&name(d, d.called), class, 1);
         }
         if d.kind == STRANGE_OBJECT && Some(d.original_start) != d.actual_name {
-            d.kind = self.random_type_by_name_or_description(
-                &name(d, Some(d.original_start)),
-                oclass,
-                1,
-            );
+            d.kind =
+                self.random_type_by_name_or_description(&name(d, Some(d.original_start)), class, 1);
         }
         if d.kind != STRANGE_OBJECT {
             return Ok(Next::Typfnd);
@@ -1888,9 +1885,9 @@ impl Game {
         }
         // A class but no type: alternate spellings in that class.
         if d.class != 0 && d.kind == 0 {
-            let oclass = d.class;
+            let class = d.class;
             if let Some(&(_, ob)) = SPELLINGS.iter().find(|(sp, ob)| {
-                self.object_types.types[*ob as usize].class == oclass
+                self.object_types.types[*ob as usize].class == class
                     && wish_match(d.s(d.cursor), sp, true)
             }) {
                 d.kind = ob;
@@ -3788,8 +3785,8 @@ impl Game {
     /// The most basic name of `obj`: its type's description or, if
     /// discovered, its name, without the hero's own name for it.
     /// C: objnam.c:minimal_xname()
-    pub fn minimal_object_name(&mut self, obj: ObjectId) -> String {
-        let o = self.objects.get(obj).clone();
+    pub fn minimal_object_name(&mut self, object: ObjectId) -> String {
+        let o = self.objects.get(object).clone();
         let object_type = o.kind;
         let save_nn = self.object_types.types[object_type as usize].name_known;
         let save_un = self.object_types.called_names[object_type as usize].take();
@@ -3933,8 +3930,8 @@ impl Game {
     /// shops and in monsters' inventories (which need shop and monster
     /// names) are Phases 8.6 and 7.3.
     /// C: shk.c:shk_your()
-    pub fn shopkeeper_your(&self, obj: ObjectId) -> String {
-        let o = self.objects.get(obj);
+    pub fn shopkeeper_your(&self, object: ObjectId) -> String {
+        let o = self.objects.get(object);
         let chk_pm = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
         if chk_pm && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
             return String::new();
@@ -3976,8 +3973,8 @@ impl Game {
     }
 
     /// Whether `obj` is in the hero's inventory (C `carried()`).
-    pub(crate) fn carried(&self, obj: ObjectId) -> bool {
-        self.objects.get(obj).location == crate::object::OBJ_INVENT
+    pub(crate) fn carried(&self, object: ObjectId) -> bool {
+        self.objects.get(object).location == crate::object::OBJ_INVENT
     }
 
     /// "your name" for `obj` (or "the name"); a carried, identified

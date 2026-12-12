@@ -508,16 +508,16 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let argc = ffi::lua_gettop(state);
             let game = game(state);
-            let mut croom = None;
+            let mut current_room = None;
             if argc == 1 {
                 let i = ffi::luaL_checkinteger(state, -1);
                 if (0..game.level.rooms.len() as i64).contains(&i) {
-                    croom = Some(crate::level::RoomRef::Room(i as usize));
+                    current_room = Some(crate::level::RoomRef::Room(i as usize));
                 }
             }
-            let croom = croom.or(game.current_room);
+            let current_room = current_room.or(game.current_room);
             let mut selection = Selection::default();
-            if let Some(room_index) = croom {
+            if let Some(room_index) = current_room {
                 let room = game.level.room(room_index);
                 let room_no = game.level.room_no(room_index);
                 for y in room.low_y..=room.high_y {

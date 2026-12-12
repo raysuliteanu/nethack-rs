@@ -1654,14 +1654,14 @@ impl Game {
     /// C: do_wear.c:already_wearing2()
     fn accessory_or_armor_on(&mut self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
-        let (object_type, oclass, worn) = (o.kind, o.class, o.worn_mask);
+        let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
         if worn & (W_ACCESSORY | W_ARMOR) != 0 {
             self.you("are already wearing that!");
             return ECMD_OK;
         }
-        let armor = oclass == ARMOR_CLASS;
-        let ring = oclass == RING_CLASS || object_type == MEAT_RING;
-        let amulet = oclass == AMULET_CLASS;
+        let armor = class == ARMOR_CLASS;
+        let ring = class == RING_CLASS || object_type == MEAT_RING;
+        let amulet = class == AMULET_CLASS;
         let eyewear = matches!(object_type, BLINDFOLD | TOWEL | LENSES);
         let mut mask = 0;
         if armor {

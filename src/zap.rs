@@ -966,7 +966,7 @@ impl Game {
     /// C: zap.c:cancel_item()
     pub fn cancel_item(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (object_type, oclass, spe) = (o.kind, o.class, o.special);
+        let (object_type, class, spe) = (o.kind, o.class, o.special);
         let (worn, wet) = (o.worn_mask, o.blessed || o.cursed);
         if self.carried(object) {
             let ring = worn & W_RING != 0;
@@ -989,7 +989,7 @@ impl Game {
             }
         }
         let enchanted = spe != 0
-            && (oclass == ARMOR_CLASS || oclass == WEAPON_CLASS || self.is_weapon_tool(object));
+            && (class == ARMOR_CLASS || class == WEAPON_CLASS || self.is_weapon_tool(object));
         if self.object_types.types[object_type as usize].magic
             || enchanted
             || object_type == POT_ACID
@@ -997,7 +997,7 @@ impl Game {
             || (object_type == POT_WATER && wet)
             || object_type == SPE_NOVEL
         {
-            let cancelled = if oclass == WAND_CLASS || object_type == CRYSTAL_BALL {
+            let cancelled = if class == WAND_CLASS || object_type == CRYSTAL_BALL {
                 -1
             } else {
                 0
@@ -1009,7 +1009,7 @@ impl Game {
             ) {
                 o.special = cancelled;
             }
-            match oclass {
+            match class {
                 SCROLL_CLASS => {
                     o.kind = SCR_BLANK_PAPER;
                     o.special = 0;
@@ -2192,8 +2192,8 @@ impl Game {
             ROCK_CLASS | TOOL_CLASS => match object_type {
                 BOULDER => ENORMOUS_MEATBALL,
                 STATUE | FIGURINE => {
-                    let mnum = self.objects.get(object).corpse_species;
-                    let pd = &self.monster_types[mnum as usize];
+                    let species = self.objects.get(object).corpse_species;
+                    let pd = &self.monster_types[species as usize];
                     assert!(
                         !pd.is_golem() && pd.vegetarian(),
                         "animating statues is Phase 8"
@@ -2913,16 +2913,16 @@ impl Game {
             return;
         }
         let o = self.objects.get(object);
-        let (object_type, oclass, worn) = (o.kind, o.class, o.worn_mask);
+        let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
         let mut quan = o.quantity;
         let mut xresist = false;
-        let (dindx, dmg) = match (dmgtyp, oclass) {
+        let (dindx, dmg) = match (dmgtyp, class) {
             (AD_COLD, _) => (0, self.rng.rnd(4)),
             (AD_FIRE, _) => {
-                xresist = oclass != POTION_CLASS
+                xresist = class != POTION_CLASS
                     && object_type != GLOB_OF_GREEN_SLIME
                     && self.has_property(FIRE_RES);
-                match oclass {
+                match class {
                     _ if object_type == SPE_BOOK_OF_THE_DEAD => {
                         panic!("the Book of the Dead is Phase 10.5")
                     }
@@ -2979,7 +2979,7 @@ impl Game {
         };
         let how = DESTROY_STRINGS[dindx][usize::from(count > 1)];
         self.print_message(&format!("{mult}{name} {how}!"));
-        if oclass == POTION_CLASS && dmgtyp != AD_COLD {
+        if class == POTION_CLASS && dmgtyp != AD_COLD {
             self.potion_vapors(object);
         }
         if worn != 0 {

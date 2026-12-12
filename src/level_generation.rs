@@ -376,11 +376,11 @@ impl Game {
 
     /// C: o_init.c:oinit()
     pub fn init_level_objects(&mut self) {
-        let lev = self
+        let level = self
             .topology
             .ledger_no(self.hero.level)
             .min(self.topology.max_ledger_number());
-        self.object_types.set_gem_probabilities(lev);
+        self.object_types.set_gem_probabilities(level);
     }
 
     /// Starts a new, empty level. The level's object and monster records
@@ -724,11 +724,11 @@ impl Game {
     }
 
     /// C: mklev.c:mkaltar()
-    fn make_altar(&mut self, croom: crate::level::RoomRef) {
-        if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
+    fn make_altar(&mut self, room: crate::level::RoomRef) {
+        if self.level.room(room).kind != crate::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_ok_room_position(croom) else {
+        let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Altar as i8) {
@@ -746,13 +746,13 @@ impl Game {
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
-    fn make_room_grave(&mut self, croom: crate::level::RoomRef) {
+    fn make_room_grave(&mut self, room: crate::level::RoomRef) {
         use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
         let dobell = self.rng.rn2(10) == 0;
-        if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
+        if self.level.room(room).kind != crate::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_ok_room_position(croom) else {
+        let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
         self.make_grave(m.x, m.y, dobell.then_some("Saved by the bell!"));
@@ -785,12 +785,12 @@ impl Game {
     /// themed room (and its subrooms) that is due its contents.
     /// `bonus_items` makes it the level's room for bonus items.
     /// C: mklev.c:fill_ordinary_room()
-    pub fn fill_ordinary_room(&mut self, croom: crate::level::RoomRef, bonus_items: bool) {
+    pub fn fill_ordinary_room(&mut self, current_room: crate::level::RoomRef, bonus_items: bool) {
         use crate::level::RoomKind;
         use crate::tables::ids::{
             CHEST, LARGE_BOX, MM_NOGRP, PM_GIANT_SPIDER, RANDOM_CLASS, STATUE, WEB,
         };
-        let room = self.level.room(croom).clone();
+        let room = self.level.room(current_room).clone();
         if !matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) {
             return;
         }
@@ -804,7 +804,9 @@ impl Game {
         }
         // A sleeping monster, which may be on the stairs.
         if self.hero.special_items.amulet || self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+            let (found, pos) = self
+                .level
+                .random_room_free_spot(current_room, &mut self.rng);
             if found
                 && let Some(tmonst) = self.make_monster(None, pos.x, pos.y, MM_NOGRP)
                 && self.monsters.get(tmonst).species == PM_GIANT_SPIDER
@@ -822,10 +824,12 @@ impl Game {
             if trycnt >= 1000 {
                 break;
             }
-            self.make_random_trap(0, crate::trap::MKTRAP_NOFLAGS, Some(croom), None);
+            self.make_random_trap(0, crate::trap::MKTRAP_NOFLAGS, Some(current_room), None);
         }
         if self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+            let (found, pos) = self
+                .level
+                .random_room_free_spot(current_room, &mut self.rng);
             if found {
                 self.make_gold(0, pos.x, pos.y);
             }
@@ -833,21 +837,23 @@ impl Game {
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         if !rogue {
             if self.rng.rn2(10) == 0 {
-                self.make_fountain(croom);
+                self.make_fountain(current_room);
             }
             if self.rng.rn2(60) == 0 {
-                self.make_sink(croom);
+                self.make_sink(current_room);
             }
             if self.rng.rn2(60) == 0 {
-                self.make_altar(croom);
+                self.make_altar(current_room);
             }
             let x = (80 - self.topology.depth(self.hero.level) * 2).max(2);
             if self.rng.rn2(x) == 0 {
-                self.make_room_grave(croom);
+                self.make_room_grave(current_room);
             }
             // Statues.
             if self.rng.rn2(20) == 0 {
-                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+                let (found, pos) = self
+                    .level
+                    .random_room_free_spot(current_room, &mut self.rng);
                 if found {
                     self.make_corpse_or_statue(
                         STATUE,
@@ -860,7 +866,9 @@ impl Game {
             }
             let mut skip_chests = false;
             if bonus_items {
-                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+                let (found, pos) = self
+                    .level
+                    .random_room_free_spot(current_room, &mut self.rng);
                 if found {
                     skip_chests = self.make_bonus_items(pos);
                 }
@@ -869,7 +877,9 @@ impl Game {
             // 7.5%, more almost never.
             let nroom = self.level.rooms.len() as i32;
             if !skip_chests && self.rng.rn2(nroom * 5 / 2) == 0 {
-                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+                let (found, pos) = self
+                    .level
+                    .random_room_free_spot(current_room, &mut self.rng);
                 if found {
                     let box_ = if self.rng.rn2(3) != 0 {
                         LARGE_BOX
@@ -889,7 +899,9 @@ impl Game {
                 if !mesg.is_empty() {
                     let mut pos;
                     loop {
-                        (_, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+                        (_, pos) = self
+                            .level
+                            .random_room_free_spot(current_room, &mut self.rng);
                         let terrain = self.level.cell(pos).expect("in the room").terrain;
                         if !(terrain != crate::level::Terrain::Room && self.rng.rn2(40) == 0) {
                             break;
@@ -912,7 +924,9 @@ impl Game {
         }
         // skip_nonrogue:
         if self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+            let (found, pos) = self
+                .level
+                .random_room_free_spot(current_room, &mut self.rng);
             if found {
                 self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
                 let mut trycnt = 0;
@@ -922,7 +936,9 @@ impl Game {
                         // C reports this with impossible().
                         break;
                     }
-                    let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
+                    let (found, pos) = self
+                        .level
+                        .random_room_free_spot(current_room, &mut self.rng);
                     if found {
                         self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
                     }

@@ -1033,7 +1033,7 @@ impl Game {
         } else {
             0
         };
-        let mut cnt: i64 = 0;
+        let mut number: i64 = 0;
         let mut count = 0;
         let mut backspaced = false;
         let mut showzero = true;
@@ -1045,38 +1045,38 @@ impl Game {
             };
             if key.is_ascii_digit() {
                 // C: hacklib.c:AppendLongDigit()
-                cnt = cnt
+                number = number
                     .checked_mul(10)
                     .and_then(|c| c.checked_add(i64::from(key - b'0')))
                     .unwrap_or(-1);
-                if cnt < 0 {
-                    cnt = 0;
-                } else if maxcount > 0 && cnt > maxcount {
-                    cnt = maxcount;
+                if number < 0 {
+                    number = 0;
+                } else if maxcount > 0 && number > maxcount {
+                    number = maxcount;
                 }
                 // Backed up to nothing, then typed 0: show that 0.
                 showzero = key == b'0';
             } else if key == b'\x08' || key == STANDBY_ERASE_CHAR {
-                if cnt == 0 && !echoalways {
+                if number == 0 && !echoalways {
                     break key;
                 }
                 showzero = false;
-                cnt /= 10;
+                number /= 10;
                 backspaced = true;
             } else if key == ESC {
                 break key;
             } else if allowchars.is_none_or(|a| a.contains(&key)) {
-                count = cnt as i32;
+                count = number as i32;
                 break key;
             }
-            if cnt > 9 || backspaced || echoalways {
+            if number > 9 || backspaced || echoalways {
                 let win = self.windows.message;
                 self.window.clear_window(win);
-                let qbuf = if backspaced && cnt == 0 && !showzero {
+                let qbuf = if backspaced && number == 0 && !showzero {
                     "Count: ".to_owned()
                 } else {
                     backspaced = false;
-                    format!("Count: {cnt}")
+                    format!("Count: {number}")
                 };
                 self.custom_message(crate::message::SUPPRESS_HISTORY, &qbuf);
                 self.window.mark_synch();

@@ -550,14 +550,14 @@ impl Game {
         if epri.shrine_room as u8 != temple || epri.shrine_level != self.hero.level {
             return false;
         }
-        let Ok(lev) = self.level.cell(epri.shrine_position) else {
+        let Ok(level) = self.level.cell(epri.shrine_position) else {
             return false;
         };
-        if lev.terrain != crate::level::Terrain::Altar || lev.door_flags & AM_SHRINE == 0 {
+        if level.terrain != crate::level::Terrain::Altar || level.door_flags & AM_SHRINE == 0 {
             return false;
         }
         // C: align.h:Amask2align()
-        let align = match lev.door_flags & !AM_SHRINE & 7 {
+        let align = match level.door_flags & !AM_SHRINE & 7 {
             0 => crate::artifact::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,

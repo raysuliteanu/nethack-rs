@@ -1526,9 +1526,9 @@ impl Game {
 
     /// Where object `obj` is on the map, if it is (C passes no flags here).
     /// C: zap.c:get_obj_location()
-    pub fn object_location(&self, obj: crate::game::ObjectId) -> Option<(i16, i16)> {
+    pub fn object_location(&self, object: crate::game::ObjectId) -> Option<(i16, i16)> {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         match o.location {
             OBJ_INVENT => Some((self.hero.position.x, self.hero.position.y)),
             OBJ_FLOOR => Some((o.x, o.y)),

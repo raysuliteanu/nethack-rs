@@ -329,14 +329,14 @@ impl Game {
         };
         self.objects.get_mut(scroll).previously_picked_up = false;
         let o = self.objects.get(scroll);
-        let (object_type, oclass) = (o.kind, o.class);
-        if oclass != SCROLL_CLASS && oclass != SPBOOK_CLASS {
+        let (object_type, class) = (o.kind, o.class);
+        if class != SCROLL_CLASS && class != SPBOOK_CLASS {
             return self.read_thing(scroll);
         }
         if self.blind() && object_type != SPE_BOOK_OF_THE_DEAD {
             let what = if object_type == SPE_NOVEL {
                 "words"
-            } else if oclass == SPBOOK_CLASS {
+            } else if class == SPBOOK_CLASS {
                 "mystic runes"
             } else if !o.description_known {
                 "formula on the scroll"
@@ -355,7 +355,7 @@ impl Game {
         ) {
             self.hero.conduct.literate += 1;
         }
-        if oclass == SPBOOK_CLASS {
+        if class == SPBOOK_CLASS {
             return if self.study_book(scroll) {
                 ECMD_TIME
             } else {
@@ -610,9 +610,9 @@ impl Game {
     pub fn recharge(&mut self, object: ObjectId, curse_bless: i32) {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(object);
-        let (object_type, oclass) = (o.kind, o.class);
+        let (object_type, class) = (o.kind, o.class);
         let ocl = self.object_types.types[object_type as usize];
-        if oclass == WAND_CLASS {
+        if class == WAND_CLASS {
             let lim = if object_type == WAN_WISHING {
                 1
             } else if ocl.direction != crate::object_types::NODIR {
@@ -660,7 +660,7 @@ impl Game {
                     self.glow_message(object);
                 }
             }
-        } else if oclass == RING_CLASS && ocl.charged {
+        } else if class == RING_CLASS && ocl.charged {
             let s = if is_blessed {
                 self.rng.rnd(3)
             } else if is_cursed {
@@ -695,7 +695,7 @@ impl Game {
                 self.set_worn(Some(object), mask);
                 self.ring_on(object);
             }
-        } else if oclass == TOOL_CLASS {
+        } else if class == TOOL_CLASS {
             let rechrg = self.objects.get(object).recharge_count;
             if ocl.charged && rechrg < 7 {
                 self.objects.get_mut(object).recharge_count += 1;
@@ -1561,8 +1561,8 @@ impl Game {
             while let Some(object) = next {
                 let o = self.objects.get(object);
                 next = o.next;
-                let (oclass, owornmask, uotyp) = (o.class, o.worn_mask, o.kind);
-                if oclass == COIN_CLASS || (object == sobj && squan == 1) {
+                let (class, owornmask, uotyp) = (o.class, o.worn_mask, o.kind);
+                if class == COIN_CLASS || (object == sobj && squan == 1) {
                     continue;
                 }
                 let mut worn = owornmask & !(W_BALL | W_ART | W_ARTI) != 0;
@@ -1570,7 +1570,7 @@ impl Game {
                     if self.worn.swap_weapon == Some(object) {
                         worn = self.hero.two_weapon;
                     } else if self.worn.quiver == Some(object) {
-                        worn = match oclass {
+                        worn = match class {
                             WEAPON_CLASS => self.object_types.types[uotyp as usize].merge,
                             GEM_CLASS => self
                                 .worn

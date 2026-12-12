@@ -61,12 +61,13 @@ fn artifact_names_match_c() {
     for q in &queries {
         for fuzzy in [false, true] {
             let cq = CString::new(q.as_str()).expect("no NUL");
-            let mut otyp: std::ffi::c_short = 0;
+            let mut object_type: std::ffi::c_short = 0;
             // SAFETY: a NUL-terminated query and a place for the type.
-            let c_found = c_str(unsafe { c::artifact_name(cq.as_ptr(), &mut otyp, fuzzy.into()) });
+            let c_found =
+                c_str(unsafe { c::artifact_name(cq.as_ptr(), &mut object_type, fuzzy.into()) });
             let rust = find_artifact_by_name(list, q.as_bytes(), fuzzy);
             assert_eq!(
-                c_found.map(|n| (n, otyp)),
+                c_found.map(|n| (n, object_type)),
                 rust.map(|(n, t)| (n.to_owned(), t)),
                 "artifact_name({q:?}, fuzzy {fuzzy})"
             );
@@ -85,11 +86,11 @@ fn restricted_names_match_c() {
             .map(|a| a.name.expect("named"))
             .chain(["", "Fred", "the Orb of Detection"])
             .collect();
-        for otyp in MAXOCLASSES as i16..NUM_OBJECTS {
+        for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
             // SAFETY: the game is set up for object creation.
-            let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 0, 0) });
+            let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 0, 0) });
             game.rng.start_trace();
-            let object = game.make_object(otyp, false, false);
+            let object = game.make_object(object_type, false, false);
             assert_same_draws(&draws, &game.rng.take_trace(), "mksobj");
             for quan in [1, 2] {
                 // SAFETY: c_obj is live.
@@ -102,7 +103,7 @@ fn restricted_names_match_c() {
                     assert_eq!(
                         c_restricted,
                         game.restrict_name(object, name.as_bytes()),
-                        "{role}: restrict_name(type {otyp} x{quan}, {name:?})"
+                        "{role}: restrict_name(type {object_type} x{quan}, {name:?})"
                     );
                 }
             }
@@ -127,14 +128,14 @@ fn existence_and_discoveries_match_c() {
             .take_while(|a| a.object_type != 0)
             .map(|a| a.object_type)
             .collect();
-        for otyp in types {
+        for object_type in types {
             // SAFETY: the game is set up for object creation.
             let (c_obj, draws) = oracle.call(|| unsafe {
-                let o = c::mksobj(otyp.into(), 0, 0);
+                let o = c::mksobj(object_type.into(), 0, 0);
                 c::mk_artifact(o, -128, 99, 1)
             });
             game.rng.start_trace();
-            let object = game.make_object(otyp, false, false);
+            let object = game.make_object(object_type, false, false);
             let object = game.make_artifact(object, nethack_rs::artifact::A_NONE, 99, true);
             assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {

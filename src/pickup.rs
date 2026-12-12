@@ -476,8 +476,8 @@ impl Game {
             let mut printed_type_name = false;
             for &object in &sorted {
                 let o = self.objects.get(object);
-                let (oclass, invlet) = (o.class, o.inventory_letter as u8);
-                if class.is_some_and(|c| c != oclass) {
+                let (object_class, invlet) = (o.class, o.inventory_letter as u8);
+                if class.is_some_and(|c| c != object_class) {
                     continue;
                 }
                 if let Some(c) = class
@@ -495,7 +495,7 @@ impl Game {
                 let glyph = self.object_to_glyph(object);
                 let ch = if flags.use_invlet {
                     invlet
-                } else if first && oclass == COIN_CLASS {
+                } else if first && object_class == COIN_CLASS {
                     b'$'
                 } else {
                     0
@@ -505,7 +505,7 @@ impl Game {
                     win,
                     glyph,
                     ch,
-                    DEF_OC_SYMS[oclass as usize].symbol as u8,
+                    DEF_OC_SYMS[object_class as usize].symbol as u8,
                     TextAttribute::NONE.0,
                     NO_COLOR,
                     &name,
@@ -680,13 +680,13 @@ impl Game {
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
                 let name = self.let_to_name(class, false, false);
-                let sym = DEF_OC_SYMS[class as usize].symbol as u8;
+                let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(
                     self,
                     &mut lines,
                     i32::from(class),
                     invlet,
-                    sym,
+                    symbol,
                     &name,
                     MENU_ITEMFLAGS_NONE,
                 );
@@ -776,24 +776,24 @@ impl Game {
         if !class && !bucx && !picked {
             return false;
         }
-        let oclass = self.objects.get(object).class;
-        if oclass == COIN_CLASS && class {
+        let object_class = self.objects.get(object).class;
+        if object_class == COIN_CLASS && class {
             return classes.0.contains(&i32::from(COIN_CLASS));
         }
         if self.role.species == PM_CLERIC {
             self.set_buc_known(object, true);
         }
-        !(class && !classes.0.contains(&i32::from(oclass))
+        !(class && !classes.0.contains(&i32::from(object_class))
             || bucx && !classes.has(self.curse_status_of(object))
             || picked && !self.objects.get(object).previously_picked_up)
     }
 
     /// Notes whether the hero knows `obj`'s curse state.
     /// C: mkobj.c:set_bknown()
-    pub fn set_buc_known(&mut self, obj: ObjectId, known: bool) {
-        if self.objects.get(obj).buc_known != known {
-            self.objects.get_mut(obj).buc_known = known;
-            if self.objects.get(obj).location == crate::object::OBJ_INVENT && self.moves > 1 {
+    pub fn set_buc_known(&mut self, object: ObjectId, known: bool) {
+        if self.objects.get(object).buc_known != known {
+            self.objects.get_mut(object).buc_known = known;
+            if self.objects.get(object).location == crate::object::OBJ_INVENT && self.moves > 1 {
                 self.update_inventory();
             }
         }
@@ -869,16 +869,16 @@ impl Game {
 
     /// Moves floor object `obj` to the inventory; returns what it became.
     /// C: pickup.c:pick_obj()
-    pub fn pick_object(&mut self, obj: ObjectId) -> ObjectId {
-        let o = self.objects.get(obj);
+    pub fn pick_object(&mut self, object: ObjectId) -> ObjectId {
+        let o = self.objects.get(object);
         let fromfloor = o.location == crate::object::OBJ_FLOOR;
         let (ox, oy) = (o.x, o.y);
-        self.extract_object(obj);
+        self.extract_object(object);
         if fromfloor {
             self.update_location(ox, oy);
         }
         // C then bills the hero for a shop's goods (Phase 8.6).
-        self.add_to_inventory(obj)
+        self.add_to_inventory(object)
     }
 
     /// Says what was just picked up, with any trouble lifting it.
@@ -901,25 +901,25 @@ impl Game {
     /// C: pickup.c:lift_object()
     pub(crate) fn lift_object(
         &mut self,
-        obj: ObjectId,
+        object: ObjectId,
         container: Option<ObjectId>,
         count: &mut i64,
         telekinesis: bool,
     ) -> i32 {
-        let o = self.objects.get(obj);
-        let (object_type, oclass) = (o.kind, o.class);
+        let o = self.objects.get(object);
+        let (object_type, class) = (o.kind, o.class);
         assert!(
             !(object_type == BOULDER && self.topology.in_sokoban(self.hero.level)),
             "Sokoban is Phase 9"
         );
         let room = self.inventory_count(false) < INVLET_BASIC;
         if object_type == LOADSTONE {
-            if room || self.carrying(object_type).is_none() || self.merge_choice(obj).is_some() {
+            if room || self.carrying(object_type).is_none() || self.merge_choice(object).is_some() {
                 // Lifted regardless.
                 return 1;
             }
-            let name = self.object_name(obj);
-            let how = if self.objects.get(obj).quantity == 1 {
+            let name = self.object_name(object);
+            let how = if self.objects.get(object).quantity == 1 {
                 "another"
             } else {
                 "more"
@@ -929,14 +929,14 @@ impl Game {
             ));
             return -1;
         }
-        let (n, old_wt, new_wt) = self.carry_count(obj, container, *count, telekinesis);
+        let (n, old_wt, new_wt) = self.carry_count(object, container, *count, telekinesis);
         *count = n;
         let mut result;
         if n < 1 {
             result = -1;
-        } else if oclass != COIN_CLASS && !room && self.merge_choice(obj).is_none() {
+        } else if class != COIN_CLASS && !room && self.merge_choice(object).is_none() {
             // C: nxtobj(), the gold after `obj` in its pile or container.
-            let o = self.objects.get(obj);
+            let o = self.objects.get(object);
             let floor = o.location == crate::object::OBJ_FLOOR;
             let rest = self.object_list(if floor { o.next_here } else { o.next }, floor);
             let gold = if rest
@@ -959,8 +959,8 @@ impl Game {
                 if telekinesis {
                     result = 0;
                 } else {
-                    let savequan = self.objects.get(obj).quantity;
-                    self.objects.get_mut(obj).quantity = n;
+                    let savequan = self.objects.get(object).quantity;
+                    self.objects.get_mut(object).quantity = n;
                     let pfx = load_prefix(next).expect("a heavier load");
                     let verb = if container.is_some() {
                         "removing"
@@ -970,14 +970,14 @@ impl Game {
                     let rest = format!("{pfx} {verb} .  Continue?").len();
                     let name = self
                         .fit_name(
-                            obj,
+                            object,
                             rest,
                             |g, o| g.full_object_name(o),
                             |g, o| g.a_simple_object_name(o),
                         )
                         .unwrap_or_else(|| "something".to_owned());
                     let query = format!("{pfx} {verb} {name}.  Continue?");
-                    self.objects.get_mut(obj).quantity = savequan;
+                    self.objects.get_mut(object).quantity = savequan;
                     match self.yn_function(&query, "ynq", b'q', true) {
                         b'q' => result = -1,
                         b'n' => result = 0,
@@ -989,7 +989,7 @@ impl Game {
             }
         }
         if object_type == SCR_SCARE_MONSTER && result <= 0 && container.is_none() {
-            self.objects.get_mut(obj).special = 0;
+            self.objects.get_mut(object).special = 0;
         }
         result
     }

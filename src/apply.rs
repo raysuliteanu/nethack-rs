@@ -1284,7 +1284,7 @@ impl Game {
             return ECMD_CANCEL;
         };
         let o = self.objects.get(object);
-        let (object_type, oclass, quan, okn) = (o.kind, o.class, o.quantity, o.known);
+        let (object_type, class, quan, okn) = (o.kind, o.class, o.quantity, o.known);
         if object == tstone && quan == 1 {
             let name = self.object_name(object);
             let name = self.the(&name);
@@ -1293,7 +1293,7 @@ impl Game {
         }
         if touchstone
             && cursed
-            && oclass == GEM_CLASS
+            && class == GEM_CLASS
             && !is_gray_stone(object_type)
             && !self.object_resists(object, 80, 100)
         {
@@ -1319,12 +1319,12 @@ impl Game {
         }
         let ocl = self.object_types.types[object_type as usize];
         let color = OBJ_COLORS[ocl.color as usize];
-        let gemmy = oclass == GEM_CLASS
-            || (oclass == RING_CLASS && matches!(ocl.material, GEMSTONE | MINERAL));
+        let gemmy = class == GEM_CLASS
+            || (class == RING_CLASS && matches!(ocl.material, GEMSTONE | MINERAL));
         let (scratch, streak) = if gemmy {
             if !touchstone {
                 (true, Some(color))
-            } else if oclass == GEM_CLASS
+            } else if class == GEM_CLASS
                 && (blessed
                     || (!cursed
                         && (self.role.species == PM_ARCHEOLOGIST || self.race.species == PM_GNOME)))
@@ -2439,7 +2439,7 @@ impl Game {
 
     /// Starts setting trap `obj`.
     /// C: apply.c:use_trap()
-    fn use_trap(&mut self, obj: ObjectId) {
+    fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let typ = self.terrain_at(hero_x, hero_y);
         let uz = self.hero.level;
@@ -2480,14 +2480,14 @@ impl Game {
             self.loop_state.trap_setting.object = None;
             return;
         }
-        let ttyp = if self.objects.get(obj).kind == LAND_MINE {
+        let ttyp = if self.objects.get(item).kind == LAND_MINE {
             LANDMINE
         } else {
             BEAR_TRAP
         };
-        let your = self.shopkeeper_your(obj);
+        let your = self.shopkeeper_your(item);
         let info = self.loop_state.trap_setting;
-        if info.object == Some(obj) && self.hero_at(info.x, info.y) {
+        if info.object == Some(item) && self.hero_at(info.x, info.y) {
             let name = self.trap_name(ttyp as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -2510,7 +2510,7 @@ impl Game {
                 };
             }
             self.loop_state.trap_setting = TrapSetting {
-                object: Some(obj),
+                object: Some(item),
                 x: hero_x,
                 y: hero_y,
                 time_needed: needed,
@@ -2520,7 +2520,7 @@ impl Game {
             self.you(&format!("begin setting {your}{name}."));
             // C: use_unpaid_trapobj()
             assert!(
-                !self.objects.get(obj).unpaid,
+                !self.objects.get(item).unpaid,
                 "unpaid objects are Phase 8.6"
             );
         }
@@ -2533,10 +2533,10 @@ impl Game {
     /// C: trap.c:feeltrap()
     pub fn set_trap(&mut self) -> i32 {
         let info = self.loop_state.trap_setting;
-        let obj = info
+        let object = info
             .object
             .filter(|&o| self.carried(o) && self.hero_at(info.x, info.y));
-        let Some(obj) = obj else {
+        let Some(object) = object else {
             self.loop_state.trap_setting.object = None;
             return 0;
         };
@@ -2544,7 +2544,7 @@ impl Game {
         if self.loop_state.trap_setting.time_needed > 0 {
             return 1;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let cursed = o.cursed;
         let ttyp = if o.kind == LAND_MINE {
             LANDMINE
@@ -2574,7 +2574,7 @@ impl Game {
         } else {
             self.your("trap setting attempt fails.");
         }
-        self.use_up(obj);
+        self.use_up(object);
         self.loop_state.trap_setting.object = None;
         0
     }

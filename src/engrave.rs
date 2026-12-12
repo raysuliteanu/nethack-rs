@@ -734,12 +734,12 @@ impl Game {
     ) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
-        let (object_type, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let (object_type, class, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
         let ocl = self.object_types.types[object_type as usize];
         let kind = self
             .engraving_at(x, y)
             .map(|i| self.level.engravings[i].kind);
-        match oclass {
+        match class {
             RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
             ARMOR_CLASS if ocl.subtype == ARM_BOOTS => de.kind = DUST,
             ARMOR_CLASS | BALL_CLASS | ROCK_CLASS => {
@@ -1223,19 +1223,19 @@ impl Game {
         let kind = self.action_context.engraving.kind;
         let firsttime = self.action_context.engraving.action_count == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
-        let (oclass, object_type) = stylus.map_or((0, 0), |s| {
+        let (class, object_type) = stylus.map_or((0, 0), |s| {
             let o = self.objects.get(s);
             (o.class, o.kind)
         });
         let dulling_wep = carving
             && stylus.is_some_and(|s| {
-                oclass == WEAPON_CLASS && (object_type != ATHAME || self.objects.get(s).cursed)
+                class == WEAPON_CLASS && (object_type != ATHAME || self.objects.get(s).cursed)
             });
         let marker = object_type == MAGIC_MARKER && kind == MARK;
         self.action_context.engraving.action_count += 1;
         let actionct = self.action_context.engraving.action_count;
         let mut rate = 10;
-        if carving && (dulling_wep || oclass == RING_CLASS || oclass == GEM_CLASS) {
+        if carving && (dulling_wep || class == RING_CLASS || class == GEM_CLASS) {
             rate = 1;
         } else if let Some(s) = stylus.filter(|_| marker) {
             rate = rate.min(i32::from(self.objects.get(s).special) * 2);

@@ -221,8 +221,8 @@ impl Oracle {
             let svm = &mut *(&raw mut g::svm);
             let mons = &*(&raw const g::mons);
             svm.mvitals = std::mem::zeroed();
-            for (vitals, mon) in svm.mvitals.iter_mut().zip(mons) {
-                vitals.mvflags = (u32::from(mon.geno) & g::G_NOCORPSE) as u8;
+            for (vitals, target_monster) in svm.mvitals.iter_mut().zip(mons) {
+                vitals.mvflags = (u32::from(target_monster.geno) & g::G_NOCORPSE) as u8;
             }
             c::init_objects();
             flags.pantheon = -1;

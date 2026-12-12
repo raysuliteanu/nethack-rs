@@ -168,15 +168,15 @@ impl Game {
             "a blind or hallucinating hero is not ported yet"
         );
         let m = self.monsters.get(monster);
-        let mut mndx = self.monster_type_of(monster).species_index_of();
+        let mut species = self.monster_type_of(monster).species_index_of();
         assert!(
             m.appearance_type != M_AP_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
         );
-        if mndx == PM_LONG_WORM && self.not_on_head {
-            mndx = PM_LONG_WORM_TAIL;
+        if species == PM_LONG_WORM && self.not_on_head {
+            species = PM_LONG_WORM_TAIL;
         }
-        let vitals = &mut self.monster_vitals[mndx as usize];
+        let vitals = &mut self.monster_vitals[species as usize];
         if !vitals.seen_up_close {
             vitals.seen_up_close = true;
             self.action_context.lifelist.total_seen_upclose += 1;
@@ -186,16 +186,16 @@ impl Game {
             && !m.invisible
             && !m.undetected
             && (m.appearance_type == M_AP_NOTHING || m.appearance_type == M_AP_MONSTER)
-            && !self.monster_vitals[mndx as usize].photographed
+            && !self.monster_vitals[species as usize].photographed
         {
-            self.monster_vitals[mndx as usize].photographed = true;
+            self.monster_vitals[species as usize].photographed = true;
             self.action_context.lifelist.total_photographed += 1;
             let is_starting_pet = m.id == self.action_context.starting_pet_id
-                && i32::from(mndx) == self.action_context.starting_pet_species;
+                && i32::from(species) == self.action_context.starting_pet_species;
             assert!(
                 self.role.species != PM_TOURIST
                     || is_starting_pet
-                    || mndx != self.monster_type_of(monster).species_index_of(),
+                    || species != self.monster_type_of(monster).species_index_of(),
                 "a Tourist's experience for photographs is not ported yet"
             );
         }

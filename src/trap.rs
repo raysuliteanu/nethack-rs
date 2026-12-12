@@ -96,11 +96,11 @@ impl Game {
         &mut self,
         num: i32,
         mktrapflags: u32,
-        croom: Option<crate::level::RoomRef>,
+        current_room: Option<crate::level::RoomRef>,
         tm: Option<Coord>,
     ) {
         let lvl = self.level_difficulty();
-        if tm.is_none() && croom.is_none() && mktrapflags & MKTRAP_MAZEFLAG == 0 {
+        if tm.is_none() && current_room.is_none() && mktrapflags & MKTRAP_MAZEFLAG == 0 {
             // C logs the invalid arguments with paniclog() once.
             return;
         }
@@ -143,7 +143,7 @@ impl Game {
                     let m = if mktrapflags & MKTRAP_MAZEFLAG != 0 {
                         self.random_maze_position()
                     } else {
-                        let room = croom.expect("checked above");
+                        let room = current_room.expect("checked above");
                         let (found, m) = self.level.random_room_free_spot(room, &mut self.rng);
                         if !found {
                             return;
@@ -210,7 +210,7 @@ impl Game {
         if typ == TRAPPED_DOOR || typ == TRAPPED_CHEST {
             return None;
         }
-        let lev = *self.level.cell(position).expect("trap on the map");
+        let level = *self.level.cell(position).expect("trap on the map");
         let existing = self.t_at(position);
         if let Some(index) = existing {
             let ttyp = i32::from(self.level.traps[index].kind);
@@ -219,14 +219,14 @@ impl Game {
             }
             // C also releases the hero from a trap of another kind here; the
             // hero is not on a level being made.
-        } else if matches!(lev.terrain, Terrain::Stairs | Terrain::Ladder)
+        } else if matches!(level.terrain, Terrain::Stairs | Terrain::Ladder)
             || self.is_pool(x, y)
             || self.is_lava(x, y)
-            || ((Terrain::Stairs..=Terrain::Altar).contains(&lev.terrain)
+            || ((Terrain::Stairs..=Terrain::Altar).contains(&level.terrain)
                 && typ != PIT
                 && typ != HOLE)
-            || (lev.terrain == Terrain::DrawbridgeUp && typ == MAGIC_PORTAL)
-            || (matches!(lev.terrain, Terrain::Air | Terrain::Cloud) && typ != MAGIC_PORTAL)
+            || (level.terrain == Terrain::DrawbridgeUp && typ == MAGIC_PORTAL)
+            || (matches!(level.terrain, Terrain::Air | Terrain::Cloud) && typ != MAGIC_PORTAL)
         {
             return None;
         }
@@ -256,7 +256,7 @@ impl Game {
                 if is_hole(typ) {
                     trap.destination = self.hole_destination();
                 }
-                let door_or_wall = lev.terrain == Terrain::Door || lev.terrain.is_wall();
+                let door_or_wall = level.terrain == Terrain::Door || level.terrain.is_wall();
                 if !self
                     .level
                     .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
@@ -271,13 +271,13 @@ impl Game {
                     };
                     self.add_damage(x, y, cost);
                 }
-                if lev.terrain == Terrain::DrawbridgeUp {
+                if level.terrain == Terrain::DrawbridgeUp {
                     panic!("pits on drawbridge spans are not ported yet");
-                } else if lev.terrain >= Terrain::Room {
+                } else if level.terrain >= Terrain::Room {
                     self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
-                } else if matches!(lev.terrain, Terrain::Stone | Terrain::SecretCorridor) {
+                } else if matches!(level.terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     self.set_terrain_if_allowed(x, y, Terrain::Corridor as i8);
-                } else if lev.terrain.is_wall() || lev.terrain == Terrain::SecretDoor {
+                } else if level.terrain.is_wall() || level.terrain == Terrain::SecretDoor {
                     let typ = if self.level.is_maze {
                         Terrain::Room
                     } else {
@@ -479,12 +479,12 @@ impl Game {
 
     /// Whether one can dig down from level `lev`.
     /// C: dungeon.c:Can_dig_down()
-    pub fn can_dig_down(&self, lev: crate::dungeon::LevelAddress) -> bool {
+    pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
-        let num_levels = topology.dungeons[lev.dungeon as usize].level_count;
+        let num_levels = topology.dungeons[level.dungeon as usize].level_count;
         // C: dungeon.c:Is_botlevel() and Invocation_lev()
-        let botlevel = lev.level == num_levels;
-        let invocation = topology.in_hell(lev) && lev.level == num_levels - 1;
+        let botlevel = level.level == num_levels;
+        let invocation = topology.in_hell(level) && level.level == num_levels - 1;
         !self.level.hard_floor && !botlevel && !invocation
     }
 

@@ -102,8 +102,8 @@ impl Game {
 
     /// Whether the artifact of type `otyp` named `name` exists.
     /// C: artifact.c:exist_artifact()
-    pub fn exist_artifact(&self, otyp: i16, name: &str) -> bool {
-        if otyp == 0 || name.is_empty() {
+    pub fn exist_artifact(&self, object_type: i16, name: &str) -> bool {
+        if object_type == 0 || name.is_empty() {
             return false;
         }
         self.artifacts
@@ -112,7 +112,7 @@ impl Game {
             .enumerate()
             .skip(1)
             .take_while(|(_, a)| a.object_type != 0)
-            .find(|(_, a)| a.object_type == otyp && a.name == Some(name))
+            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
             .is_some_and(|(m, _)| self.artifacts.states[m].exists)
     }
 
@@ -123,7 +123,7 @@ impl Game {
         if name.is_empty() {
             return;
         }
-        let otyp = self.objects.get(object).kind;
+        let object_type = self.objects.get(object).kind;
         let Some(m) = self
             .artifacts
             .list
@@ -131,7 +131,7 @@ impl Game {
             .enumerate()
             .skip(1)
             .take_while(|(_, a)| a.object_type != 0)
-            .find(|(_, a)| a.object_type == otyp && a.name == Some(name))
+            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
             .map(|(m, _)| m)
         else {
             return;
@@ -201,8 +201,8 @@ impl Game {
         adjust_spe: bool,
     ) -> ObjectId {
         assert_eq!(alignment, A_NONE, "divine gifts are not ported yet");
-        let otyp = self.objects.get(object).kind;
-        let unique = self.object_types.types[otyp as usize].unique;
+        let object_type = self.objects.get(object).kind;
+        let unique = self.object_types.types[object_type as usize].unique;
         let role = self.role.species;
         let eligible: Vec<usize> = self
             .artifacts
@@ -216,7 +216,7 @@ impl Game {
                     && a.special_effects & SPFX_NOGEN == 0
                     && !unique
                     && !(a.gift_value > max_giftvalue && a.role != role)
-                    && a.object_type == otyp
+                    && a.object_type == object_type
             })
             .map(|(m, _)| m)
             .collect();
@@ -362,14 +362,14 @@ impl Game {
         }
         let name = skip_the(name);
         let o = self.objects.get(object);
-        let otyp = o.kind as usize;
-        let ocls = self.object_types.types[otyp].class;
+        let object_type = o.kind as usize;
+        let ocls = self.object_types.types[object_type].class;
         let mut sametype = vec![false; NUM_OBJECTS as usize];
-        sametype[otyp] = true;
-        if !self.object_types.types[otyp].name_known
-            && let Some(odesc) = self.object_types.description(otyp)
+        sametype[object_type] = true;
+        if !self.object_types.types[object_type].name_known
+            && let Some(odesc) = self.object_types.description(object_type)
         {
-            let (lo, hi) = self.object_types.object_shuffle_range(otyp);
+            let (lo, hi) = self.object_types.object_shuffle_range(object_type);
             for i in self.object_types.bases[ocls as usize] as usize..NUM_OBJECTS as usize {
                 if self.object_types.types[i].class != ocls {
                     break;

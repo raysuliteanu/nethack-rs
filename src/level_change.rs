@@ -138,9 +138,9 @@ impl Game {
         if self.race.species != crate::tables::ids::PM_DWARF || self.hero_polymorphed() {
             return;
         }
-        let lev = self.hero.properties[crate::tables::ids::LEVITATION];
+        let level = self.hero.properties[crate::tables::ids::LEVITATION];
         let fly = self.hero.properties[crate::tables::ids::FLYING];
-        let levitating = (lev.intrinsic != 0 || lev.extrinsic != 0) && lev.blocked == 0;
+        let levitating = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
         let flying = (fly.intrinsic != 0 || fly.extrinsic != 0) && fly.blocked == 0;
         if levitating || flying {
             return;

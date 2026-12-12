@@ -653,10 +653,10 @@ impl DungeonTopology {
 
     /// The level's depth below the surface.
     /// C: dungeon.c:depth()
-    pub fn depth(&self, lev: LevelAddress) -> i32 {
-        let dungeon = self.dungeon(lev);
+    pub fn depth(&self, level: LevelAddress) -> i32 {
+        let dungeon = self.dungeon(level);
         // C returns schar.
-        i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(lev.level) - 1) as i8)
+        i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(level.level) - 1) as i8)
     }
 
     /// The level at depth `levnum`, for a hero on `uz`: in this dungeon or
@@ -689,8 +689,8 @@ impl DungeonTopology {
     }
 
     /// C: dungeon.c:ledger_no()
-    pub fn ledger_no(&self, lev: LevelAddress) -> i32 {
-        i32::from((i32::from(lev.level) + self.dungeon(lev).ledger_start) as i16)
+    pub fn ledger_no(&self, level: LevelAddress) -> i32 {
+        i32::from((i32::from(level.level) + self.dungeon(level).ledger_start) as i16)
     }
 
     /// The index in `connections` of the branch into dungeon `name`.
@@ -760,18 +760,18 @@ impl DungeonTopology {
 
     /// The special level at `lev`, if any.
     /// C: dungeon.c:Is_special()
-    pub fn is_special(&self, lev: LevelAddress) -> Option<&PlacedLevel> {
+    pub fn is_special(&self, level_address: LevelAddress) -> Option<&PlacedLevel> {
         self.special_levels
             .iter()
-            .find(|level| level.address == lev)
+            .find(|level| level.address == level_address)
     }
 
     /// Whether `lev` is the named special level (C `Lcheck()` on, for
     /// example, `castle` for `stronghold_level`).
-    pub fn is_named(&self, lev: LevelAddress, name: &str) -> bool {
+    pub fn is_named(&self, level: LevelAddress, name: &str) -> bool {
         self.named_levels
             .get(name)
-            .is_some_and(|named| named.level != 0 && *named == lev)
+            .is_some_and(|named| named.level != 0 && *named == level)
     }
 
     /// C: dungeon.c:In_quest()
@@ -808,10 +808,10 @@ impl DungeonTopology {
 
     /// The level's alignment for monster generation: the special level's,
     /// or else the dungeon's (C `AM_*`).
-    pub fn generation_alignment(&self, lev: LevelAddress) -> i32 {
-        match self.is_special(lev) {
+    pub fn generation_alignment(&self, level_address: LevelAddress) -> i32 {
+        match self.is_special(level_address) {
             Some(level) => alignment_mask(level.flags.alignment),
-            None => self.dungeon_flags_align(lev),
+            None => self.dungeon_flags_align(level_address),
         }
     }
 

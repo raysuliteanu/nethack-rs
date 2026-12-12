@@ -473,36 +473,36 @@ impl Game {
     /// Takes `obj` out of the current container: 1 if it came out, 0 if
     /// not, -1 to stop.
     /// C: pickup.c:out_container()
-    fn out_container(&mut self, obj: ObjectId) -> i32 {
+    fn out_container(&mut self, item: ObjectId) -> i32 {
         let cont = self
             .loop_state
             .current_container
             .expect("using a container");
-        let is_gold = self.objects.get(obj).class == COIN_CLASS;
+        let is_gold = self.objects.get(item).class == COIN_CLASS;
         if is_gold {
-            self.objects.get_mut(obj).weight = self.weight(obj) as u32;
+            self.objects.get_mut(item).weight = self.weight(item) as u32;
         }
         assert!(
-            self.objects.get(obj).artifact == 0,
+            self.objects.get(item).artifact == 0,
             "touch_artifact() is Phase 9.3"
         );
-        self.check_not_fatal_corpse(obj);
-        let mut count = self.objects.get(obj).quantity;
-        let res = self.lift_object(obj, Some(cont), &mut count, false);
+        self.check_not_fatal_corpse(item);
+        let mut count = self.objects.get(item).quantity;
+        let res = self.lift_object(item, Some(cont), &mut count, false);
         if res <= 0 {
             return res;
         }
-        let mut obj = obj;
-        let o = self.objects.get(obj);
+        let mut item = item;
+        let o = self.objects.get(item);
         if o.quantity != count && o.kind != LOADSTONE {
-            obj = self.split_object(obj, count);
+            item = self.split_object(item, count);
         }
-        self.extract_object(obj);
+        self.extract_object(item);
         self.objects.get_mut(cont).weight = self.weight(cont) as u32;
         if self.objects.get(cont).kind == ICE_BOX {
-            self.removed_from_icebox(obj);
+            self.removed_from_icebox(item);
         }
-        let object = self.add_to_inventory(obj);
+        let object = self.add_to_inventory(item);
         self.pickup_print_inventory(object, count, "removing");
         if is_gold {
             self.bot();
@@ -594,21 +594,21 @@ impl Game {
     /// Uses container `obj`, `held` or on the floor. C's other menu
     /// styles are Phase 11.2.
     /// C: pickup.c:use_container()
-    pub fn use_container(&mut self, obj: ObjectId, held: bool, more_containers: bool) -> i32 {
+    pub fn use_container(&mut self, item: ObjectId, held: bool, more_containers: bool) -> i32 {
         let mut used = ECMD_OK;
         self.loop_state.abort_looting = false;
         if !self.hero_has_hands() {
             return ECMD_OK;
         }
-        if !self.objects.get(obj).lock_known {
-            self.objects.get_mut(obj).lock_known = true;
+        if !self.objects.get(item).lock_known {
+            self.objects.get_mut(item).lock_known = true;
             if held {
                 self.update_inventory();
             }
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(item);
         if o.locked {
-            let name = self.the_object_with_verb(obj, Some("are"));
+            let name = self.the_object_with_verb(item, Some("are"));
             self.print_message(&format!("{name} locked."));
             if held {
                 self.you("must put it down to unlock.");
@@ -616,20 +616,20 @@ impl Game {
             return ECMD_OK;
         }
         assert!(!o.trapped, "trapped containers are Phase 9.1");
-        self.loop_state.current_container = Some(obj);
-        let quantum_cat = self.is_schroedingers_box(obj);
+        self.loop_state.current_container = Some(item);
+        let quantum_cat = self.is_schroedingers_box(item);
         if quantum_cat {
-            self.observe_quantum_cat(obj);
+            self.observe_quantum_cat(item);
             used = ECMD_TIME;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(item);
         let cursed_mbag = Self::is_magic_bag(o.kind) && o.cursed && o.contents.is_some();
         if cursed_mbag {
             // C works out the weight again only if it lost shop goods.
-            self.bag_of_holding_loss(obj);
+            self.bag_of_holding_loss(item);
         }
-        let mut inokay = self.carries_besides(obj);
-        let outokay = self.objects.get(obj).contents.is_some();
+        let mut inokay = self.carries_besides(item);
+        let outokay = self.objects.get(item).contents.is_some();
         let mut emptymsg = String::new();
         if !outokay {
             let now = if quantum_cat || cursed_mbag {
@@ -637,17 +637,17 @@ impl Game {
             } else {
                 ""
             };
-            emptymsg = format!("{} is {now}empty.", self.your_simple_name_capitalized(obj));
+            emptymsg = format!("{} is {now}empty.", self.your_simple_name_capitalized(item));
         }
         assert!(
             self.flags.menu_style == 2,
             "the menustyle option is Phase 11.2"
         );
         let c = loop {
-            let outmaybe = outokay || !self.objects.get(obj).contents_known;
+            let outmaybe = outokay || !self.objects.get(item).contents_known;
             let qbuf = if outmaybe {
                 let name = self.fit_name(
-                    obj,
+                    item,
                     "Do what with ?".len(),
                     |g, o| g.your_object_name(o),
                     |g, o| g.your_simple_name(o),
@@ -656,7 +656,7 @@ impl Game {
             } else {
                 let tail = " is empty.  Do what with it?";
                 let name = self.fit_name(
-                    obj,
+                    item,
                     tail.len(),
                     |g, o| g.your_object_name_capitalized(o),
                     |g, o| g.your_simple_name_capitalized(o),
@@ -669,7 +669,7 @@ impl Game {
             } else {
                 self.in_or_out_menu(
                     &qbuf,
-                    obj,
+                    item,
                     outmaybe,
                     inokay,
                     used != ECMD_OK,
@@ -679,10 +679,10 @@ impl Game {
             if c != b':' {
                 break c;
             }
-            if !self.objects.get(obj).contents_known {
+            if !self.objects.get(item).contents_known {
                 used = ECMD_TIME;
             }
-            self.container_contents(obj);
+            self.container_contents(item);
         };
         if c == b'q' {
             self.loop_state.abort_looting = true;
@@ -692,8 +692,8 @@ impl Game {
             let mut loot_in = matches!(c, b'i' | b'b' | b'r');
             let mut stash_one = c == b's';
             if loot_out && c != b'r' {
-                used |= self.loot_out(obj, &emptymsg);
-                inokay = self.carries_besides(obj);
+                used |= self.loot_out(item, &emptymsg);
+                inokay = self.carries_besides(item);
             }
             if (loot_in || stash_one) && !inokay {
                 let else_ = if self.inventory.is_some() {
@@ -720,11 +720,11 @@ impl Game {
                 }
             }
             if loot_out && c == b'r' {
-                used |= self.loot_out(obj, &emptymsg);
+                used |= self.loot_out(item, &emptymsg);
             }
         }
         if used != ECMD_OK {
-            self.objects.get_mut(obj).contents_known = true;
+            self.objects.get_mut(item).contents_known = true;
             self.update_inventory();
         }
         self.loop_state.current_container = None;
@@ -1276,46 +1276,47 @@ impl Game {
             };
             self.print_message(&format!("{what} out{}", if terse { ':' } else { '.' }));
         }
-        for (i, &otmp) in contents.iter().enumerate() {
+        for (i, &object) in contents.iter().enumerate() {
             let last = i + 1 == contents.len();
-            self.extract_object(otmp);
-            let o = self.objects.get_mut(otmp);
+            self.extract_object(object);
+            let o = self.objects.get_mut(object);
             o.x = ox;
             o.y = oy;
             if icebox {
-                self.removed_from_icebox(otmp);
+                self.removed_from_icebox(object);
             } else if cursed_mbag && self.is_bag_of_holding_item_gone() {
-                self.magic_bag_item_gone(otmp);
+                self.magic_bag_item_gone(object);
                 terse = false;
                 continue;
             }
             if let Some(t) = target {
-                if Self::is_magic_bag(self.objects.get(t).kind) && self.magic_bag_explodes(otmp, 0)
+                if Self::is_magic_bag(self.objects.get(t).kind)
+                    && self.magic_bag_explodes(object, 0)
                 {
                     panic!("a bag of holding exploding is Phase 8.3");
                 }
-                self.add_to_container(t, otmp);
+                self.add_to_container(t, object);
                 continue;
             }
             if highdrop {
-                self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
-                self.hit_floor(otmp, true);
+                self.objects.get_mut(object).how_lost = LOST_DROPPED;
+                self.hit_floor(object, true);
                 continue;
             }
             if altarizing {
-                self.altar_object(otmp);
+                self.altar_object(object);
             } else if !terse {
-                let name = self.full_object_name_capitalized(otmp);
-                let drop = self.object_tense(otmp, "drop");
+                let name = self.full_object_name_capitalized(object);
+                let drop = self.object_tense(object, "drop");
                 let floor = self.surface(ox, oy);
                 self.print_message(&format!("{name} {drop} to the {floor}."));
             } else {
-                let name = self.full_object_name(otmp);
+                let name = self.full_object_name(object);
                 self.print_message(&format!("{name}{}", if last { '.' } else { ',' }));
                 self.instance_flags.last_msg = PLNMSG_OBJNAM_ONLY;
             }
-            self.objects.get_mut(otmp).how_lost = LOST_DROPPED;
-            self.drop_free(otmp, false);
+            self.objects.get_mut(object).how_lost = LOST_DROPPED;
+            self.drop_free(object, false);
             if self.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
                 terse = false;
             }

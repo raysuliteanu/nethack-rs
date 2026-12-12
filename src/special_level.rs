@@ -773,7 +773,7 @@ impl Game {
         area: [i16; 4],
         del: [i16; 4],
         rtype: i16,
-        lev: Option<crate::dungeon::LevelAddress>,
+        level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<(), LevelGenerationError> {
         let [mut lx, mut ly, mut hx, mut hy] = area;
         if lx == 0 {
@@ -793,13 +793,13 @@ impl Game {
         for _ in 0..200 {
             let x = self.rng.rn1(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
             let y = self.rng.rn1(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
-            if self.put_level_region_here(x, y, del, rtype, oneshot, lev)? {
+            if self.put_level_region_here(x, y, del, rtype, oneshot, level)? {
                 return Ok(());
             }
         }
         for x in lx..=hx {
             for y in ly..=hy {
-                if self.put_level_region_here(x, y, del, rtype, true, lev)? {
+                if self.put_level_region_here(x, y, del, rtype, true, level)? {
                     return Ok(());
                 }
             }
@@ -816,7 +816,7 @@ impl Game {
         del: [i16; 4],
         rtype: i16,
         oneshot: bool,
-        lev: Option<crate::dungeon::LevelAddress>,
+        level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<bool, LevelGenerationError> {
         if self.bad_location(x, y, del) || self.is_exclusion_zone(rtype, x, y) {
             if !oneshot {
@@ -844,7 +844,7 @@ impl Game {
                     "placing the hero (u_on_newpos()) is not ported yet",
                 ));
             }
-            LR_PORTAL => self.make_portal(x, y, lev.expect("a portal has a destination")),
+            LR_PORTAL => self.make_portal(x, y, level.expect("a portal has a destination")),
             LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, rtype == LR_UPSTAIR, false),
             LR_BRANCH => {
                 let br = self.topology.is_branch_level(self.hero.level);
@@ -890,10 +890,10 @@ impl Game {
         }
         if let Some(w) = was {
             self.set_corpse_species(object, wastyp);
-            while let Some(obj) = self.monsters.get(w).inventory {
-                self.objects.get_mut(obj).worn_mask = 0;
-                self.extract_object(obj);
-                self.add_to_container(object, obj);
+            while let Some(item) = self.monsters.get(w).inventory {
+                self.objects.get_mut(item).worn_mask = 0;
+                self.extract_object(item);
+                self.add_to_container(object, item);
             }
             let owt = self.weight(object) as u32;
             self.objects.get_mut(object).weight = owt;
@@ -1233,7 +1233,7 @@ impl Game {
                         .destination_name
                         .as_deref()
                         .expect("a portal names its level");
-                    let lev = if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                    let level_address = if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
                         // "Chutes and ladders".
                         crate::dungeon::LevelAddress {
                             level: name.parse().unwrap_or(0),
@@ -1246,7 +1246,7 @@ impl Game {
                             .copied()
                             .expect("a portal goes to a known level")
                     };
-                    self.place_level_region(r.area, r.excluded_area, r.kind, Some(lev))?;
+                    self.place_level_region(r.area, r.excluded_area, r.kind, Some(level_address))?;
                 }
                 LR_UPSTAIR | LR_DOWNSTAIR => {
                     self.place_level_region(r.area, r.excluded_area, r.kind, None)?;

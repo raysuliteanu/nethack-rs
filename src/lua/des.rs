@@ -178,10 +178,10 @@ fn get_location(
     x: &mut i16,
     y: &mut i16,
     humidity: i32,
-    croom: Option<crate::level::RoomRef>,
+    current_room: Option<crate::level::RoomRef>,
 ) {
-    let (mx, my, sx, sy) = if let Some(croom) = croom {
-        let room = game.level.room(croom);
+    let (mx, my, sx, sy) = if let Some(current_room) = current_room {
+        let room = game.level.room(current_room);
         (
             room.low_x,
             room.low_y,
@@ -202,8 +202,8 @@ fn get_location(
     } else {
         let mut cpt = 0;
         loop {
-            if let Some(croom) = croom {
-                let (_, position) = game.level.random_room_spot(croom, &mut game.rng);
+            if let Some(current_room) = current_room {
+                let (_, position) = game.level.random_room_spot(current_room, &mut game.rng);
                 (*x, *y) = (position.x, position.y);
             } else {
                 *x = mx + game.rng.rn2(i32::from(sx)) as i16;
@@ -772,8 +772,8 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                 if lr == -1 && tb == -1 {
                     if game.making_themed_rooms && (ox == -1 || oy == -1) {
                         if ox == -1 {
-                            x = if let Some(croom) = game.current_room {
-                                let room = game.level.room(croom);
+                            x = if let Some(current_room) = game.current_room {
+                                let room = game.level.room(current_room);
                                 let somex = game.rng.rn1(
                                     i32::from(room.high_x - room.low_x + 1),
                                     i32::from(room.low_x),
@@ -784,8 +784,8 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             };
                         }
                         if oy == -1 {
-                            y = if let Some(croom) = game.current_room {
-                                let room = game.level.room(croom);
+                            y = if let Some(current_room) = game.current_room {
+                                let room = game.level.room(current_room);
                                 let somey = game.rng.rn1(
                                     i32::from(room.high_y - room.low_y + 1),
                                     i32::from(room.low_y),
@@ -802,8 +802,8 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             "Map requires either x,y or halign,valign params",
                         );
                     }
-                    if let Some(croom) = game.current_room {
-                        let room = game.level.room(croom);
+                    if let Some(current_room) = game.current_room {
+                        let room = game.level.room(current_room);
                         game.map_origin_x = x + room.low_x;
                         game.map_origin_y = y + room.low_y;
                         game.map_width = mf.width.min(room.high_x - room.low_x);
@@ -1591,17 +1591,17 @@ fn create_object(
         game.make_object_at(o.id, x, y, true, !named)
     } else {
         // Level scripts use the default object class symbols.
-        let oclass = super::obj::object_class_from_char(c as i8);
+        let class = super::obj::object_class_from_char(c as i8);
         assert!(
-            oclass != MAXOCLASSES,
+            class != MAXOCLASSES,
             "create_object:  unexpected object class '{}'",
             c as u8 as char
         );
         // Create piles of gold properly.
-        if oclass == COIN_CLASS {
+        if class == COIN_CLASS {
             game.make_gold(0, x, y)
         } else {
-            game.make_random_object_at(oclass, x, y, !named)
+            game.make_random_object_at(class, x, y, !named)
         }
     };
     if o.special != -127 {
@@ -1634,36 +1634,36 @@ fn create_object(
             return Err("novels (lookup_novel()) are not ported yet");
         }
     }
-    let obj = game.objects.get_mut(object);
+    let item = game.objects.get_mut(object);
     if o.eroded != 0 {
         if o.eroded < 0 {
-            obj.erodeproof = true;
+            item.erodeproof = true;
         } else {
-            obj.erosion = (o.eroded % 4) as u8;
-            obj.corrosion = ((o.eroded >> 2) % 4) as u8;
+            item.erosion = (o.eroded % 4) as u8;
+            item.corrosion = ((o.eroded >> 2) % 4) as u8;
         }
     } else {
-        obj.erosion = 0;
-        obj.corrosion = 0;
-        obj.erodeproof = false;
+        item.erosion = 0;
+        item.corrosion = 0;
+        item.erodeproof = false;
     }
     if o.recharged != 0 {
-        obj.recharge_count = (o.recharged % 8) as u8;
+        item.recharge_count = (o.recharged % 8) as u8;
     }
     if o.locked == 0 || o.locked == 1 {
-        obj.locked = o.locked != 0;
+        item.locked = o.locked != 0;
     } else if o.broken {
-        obj.lock_broken = true;
-        obj.locked = false;
+        item.lock_broken = true;
+        item.locked = false;
     }
     if o.trapped == 0 || o.trapped == 1 {
-        obj.trapped = o.trapped != 0;
+        item.trapped = o.trapped != 0;
     }
     if o.trapped != 0 && (o.trap_known == 0 || o.trap_known == 1) {
-        obj.trap_known = o.trap_known != 0;
+        item.trap_known = o.trap_known != 0;
     }
-    obj.greased = o.greased;
-    let object_type = obj.kind;
+    item.greased = o.greased;
+    let object_type = item.kind;
     if o.quantity > 0 && game.object_types.types[object_type as usize].merge {
         game.objects.get_mut(object).quantity = o.quantity;
         game.objects.get_mut(object).weight = game.weight(object) as u32;
@@ -2390,10 +2390,10 @@ fn create_monster(
     // C also checks the hero's Protection_from_shape_changers, which the
     // hero cannot have yet.
     if let Some(appear_as) = &m.appearance {
-        let mon = game.monsters.get(monster);
-        let is_mimic =
-            game.monster_types[mon.species as usize].symbol == crate::tables::ids::S_MIMIC;
-        let shapechanger = mon.shapeshifter_species != crate::tables::ids::NON_PM;
+        let target_monster = game.monsters.get(monster);
+        let is_mimic = game.monster_types[target_monster.species as usize].symbol
+            == crate::tables::ids::S_MIMIC;
+        let shapechanger = target_monster.shapeshifter_species != crate::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appearance_type == M_AP_MONSTER) {
             match m.appearance_type {
                 M_AP_FURNITURE => {
@@ -2402,9 +2402,9 @@ fn create_monster(
                         .position(|d| d.explanation == Some(appear_as.as_str()));
                     // C reports an unknown feature with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsters.get_mut(monster);
-                        mon.appearance_type = M_AP_FURNITURE;
-                        mon.appearance = i as u32;
+                        let target_monster = game.monsters.get_mut(monster);
+                        target_monster.appearance_type = M_AP_FURNITURE;
+                        target_monster.appearance = i as u32;
                     }
                 }
                 M_AP_OBJECT => {
@@ -2412,9 +2412,9 @@ fn create_monster(
                         .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsters.get_mut(monster);
-                        mon.appearance_type = M_AP_OBJECT;
-                        mon.appearance = i as u32;
+                        let target_monster = game.monsters.get_mut(monster);
+                        target_monster.appearance_type = M_AP_OBJECT;
+                        target_monster.appearance = i as u32;
                         // Upstream bug UB-017 (docs/upstream-bugs.md):
                         // bug-compatible with C, whose retry to keep a mimic
                         // boulder off traps never runs.
@@ -2431,63 +2431,64 @@ fn create_monster(
         }
     }
 
-    let mon = game.monsters.get_mut(monster);
-    mon.female = m.female != 0;
+    let target_monster = game.monsters.get_mut(monster);
+    target_monster.female = m.female != 0;
     if m.peaceful > BOOL_RANDOM {
-        mon.peaceful = m.peaceful != 0;
+        target_monster.peaceful = m.peaceful != 0;
         // Changed mpeaceful again; have to reset malign.
         game.set_malign(monster);
     }
-    let mon = game.monsters.get_mut(monster);
+    let target_monster = game.monsters.get_mut(monster);
     if m.asleep > BOOL_RANDOM {
-        mon.sleeping = m.asleep != 0;
+        target_monster.sleeping = m.asleep != 0;
     }
     if m.cancelled {
-        mon.cancelled = true;
+        target_monster.cancelled = true;
     }
     if m.revived {
-        mon.revived = true;
+        target_monster.revived = true;
     }
     if m.avenge {
-        mon.deserves_retaliation = true;
+        target_monster.deserves_retaliation = true;
     }
     if m.stunned {
-        mon.stunned = true;
+        target_monster.stunned = true;
     }
     if m.confused {
-        mon.confused = true;
+        target_monster.confused = true;
     }
     if m.invisible {
-        mon.invisible = true;
-        mon.permanently_invisible = true;
+        target_monster.invisible = true;
+        target_monster.permanently_invisible = true;
     }
     if m.blinded != 0 {
-        mon.can_see = false;
-        mon.blinded_timeout = (m.blinded % 127) as u8;
+        target_monster.can_see = false;
+        target_monster.blinded_timeout = (m.blinded % 127) as u8;
     }
     if m.paralyzed != 0 {
-        mon.can_move = false;
-        mon.frozen_timeout = (m.paralyzed % 127) as u8;
+        target_monster.can_move = false;
+        target_monster.frozen_timeout = (m.paralyzed % 127) as u8;
     }
     if m.fleeing != 0 {
-        mon.fleeing = true;
-        mon.flee_timeout = (m.fleeing % 127) as u8;
+        target_monster.fleeing = true;
+        target_monster.flee_timeout = (m.fleeing % 127) as u8;
     }
     if m.waiting {
-        mon.strategy |= STRAT_WAITFORU;
+        target_monster.strategy |= STRAT_WAITFORU;
         // A vampire made already shifted into bat, fog or wolf form shifts
         // back unless the script asked for a shape.
-        let (cham, data) = (mon.shapeshifter_species, mon.species);
+        let (cham, data) = (target_monster.shapeshifter_species, target_monster.species);
         // C: monst.h:vampshifted()
-        let vampshifted =
-            mon.is_vampire_shapeshifter() && !game.monster_types[data as usize].is_vampire();
+        let vampshifted = target_monster.is_vampire_shapeshifter()
+            && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appearance_type != M_AP_MONSTER {
             game.new_shape(monster, Some(cham));
         }
     }
-    let mon = game.monsters.get_mut(monster);
+    let target_monster = game.monsters.get_mut(monster);
     if m.level_adjustment != 0 {
-        mon.level = (i16::from(mon.level) + m.level_adjustment).clamp(0, 49) as u8;
+        target_monster.level =
+            (i16::from(target_monster.level) + m.level_adjustment).clamp(0, 49) as u8;
     }
     if m.inventory_flags & DEFAULT_INVENT == 0 {
         // Quest nemeses and the like keep the Bell or artifact they need.
@@ -2587,7 +2588,7 @@ fn create_altar(
     crd: ScriptCoord,
     sp_amask: i32,
     shrine: i32,
-    croom: Option<crate::level::RoomRef>,
+    room: Option<crate::level::RoomRef>,
 ) -> Result<(), &'static str> {
     const AM_SHRINE: u8 = 0x08;
     const AM_SANCTUM: u8 = 0x10;
@@ -2595,14 +2596,14 @@ fn create_altar(
     // C `croom - svr.rooms`, for the priest's shrine room.
     let mut index = None;
     let croom_is_temple;
-    if let Some(croom) = croom {
-        (x, y) = free_room_location(game, croom, crd);
-        croom_is_temple = game.level.room(croom).kind == RoomKind::Temple;
+    if let Some(room) = room {
+        (x, y) = free_room_location(game, room, crd);
+        croom_is_temple = game.level.room(room).kind == RoomKind::Temple;
         index = Some(usize::from(
-            game.level.room_no(croom) - crate::level::ROOM_OFFSET,
+            game.level.room_no(room) - crate::level::ROOM_OFFSET,
         ));
     } else {
-        (x, y) = location_coord(game, DRY, croom, crd);
+        (x, y) = location_coord(game, DRY, room, crd);
         let sproom = game
             .level
             .in_rooms(x, y, Some(RoomKind::Temple))
@@ -3998,14 +3999,14 @@ fn room_location(
     game: &mut Game,
     mut x: i16,
     mut y: i16,
-    croom: crate::level::RoomRef,
+    current_room: crate::level::RoomRef,
 ) -> (i16, i16) {
     if x < 0 && y < 0 {
-        let (found, c) = game.level.random_room_spot(croom, &mut game.rng);
+        let (found, c) = game.level.random_room_spot(current_room, &mut game.rng);
         assert!(found, "get_room_loc : can't find a place!");
         (c.x, c.y)
     } else {
-        let room = game.level.room(croom).clone();
+        let room = game.level.room(current_room).clone();
         if x < 0 {
             x = game.rng.rn2(i32::from(room.high_x - room.low_x + 1)) as i16;
         }

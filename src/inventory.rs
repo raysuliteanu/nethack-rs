@@ -103,13 +103,13 @@ impl Game {
             BALL_CLASS,
             CHAIN_CLASS,
         ];
-        let obj = item.object;
+        let object = item.object;
         if !self.blind() {
             // xname() does this; sorting wants it sooner.
-            self.observe_object(obj);
+            self.observe_object(object);
         }
-        let o = self.objects.get(obj);
-        let (object_type, oclass) = (o.kind, o.class);
+        let o = self.objects.get(object);
+        let (object_type, class) = (o.kind, o.class);
         let ocl = &self.object_types.types[object_type as usize];
         let discovered = ocl.name_known;
         let seen = o.description_known;
@@ -126,12 +126,12 @@ impl Game {
         } else {
             &DEF_SRT_ORDER
         };
-        item.order_class = match classorder.iter().position(|&c| c == oclass) {
+        item.order_class = match classorder.iter().position(|&c| c == class) {
             Some(p) => 1 + p as i16,
-            None => 1 + classorder.len() as i16 + i16::from(oclass != VENOM_CLASS),
+            None => 1 + classorder.len() as i16 + i16::from(class != VENOM_CLASS),
         };
 
-        item.subclass = match oclass {
+        item.subclass = match class {
             ARMOR_CLASS => {
                 // A different order from the ARM_* values.
                 const ARMCAT: [i16; 8] = [7, 4, 1, 2, 3, 5, 6, 8];
@@ -630,11 +630,12 @@ impl Game {
         for class in passes {
             let mut classcount = 0;
             for &object in &sorted {
-                let (oclass, ilet) = {
+                let (object_class, ilet) = {
                     let o = self.objects.get(object);
                     (o.class, o.inventory_letter as u8)
                 };
-                if class.is_some_and(|c| oclass != c) || (!lets.is_empty() && !lets.contains(&ilet))
+                if class.is_some_and(|c| object_class != c)
+                    || (!lets.is_empty() && !lets.contains(&ilet))
                 {
                     continue;
                 }
@@ -1182,9 +1183,9 @@ impl Game {
     /// Asks for a letter for `obj`, and moves it there, merging or
     /// swapping with what is there.
     /// C: invent.c:doorganize_core()
-    fn organize_core(&mut self, obj: ObjectId) -> i32 {
-        let mut obj = obj;
-        let invlet = self.objects.get(obj).inventory_letter;
+    fn organize_core(&mut self, item: ObjectId) -> i32 {
+        let mut item = item;
+        let invlet = self.objects.get(item).inventory_letter;
         // The stack it was split from comes before it, if it was.
         let splitting = self
             .objects
@@ -1192,13 +1193,13 @@ impl Game {
             .into_iter()
             .find(|&o| {
                 let o = self.objects.get(o);
-                o.next == Some(obj) && o.inventory_letter == invlet
+                o.next == Some(item) && o.inventory_letter == invlet
             });
         // The letters free, or of stacks it would merge with.
         let mut free: Vec<u8> = (b'a'..=b'z').chain(b'A'..=b'Z').collect();
-        for otmp in self.objects.object_chain(self.inventory) {
-            if otmp != obj && !self.mergeable(otmp, obj) {
-                let let_ = self.objects.get(otmp).inventory_letter as u8;
+        for object in self.objects.object_chain(self.inventory) {
+            if object != item && !self.mergeable(object, item) {
+                let let_ = self.objects.get(object).inventory_letter as u8;
                 if let_ == b'#' {
                     free.push(let_);
                 } else {
@@ -1210,7 +1211,7 @@ impl Game {
             free = compactify(&free);
         }
         let what = if splitting.is_some() {
-            format!("Split {}", self.objects.get(obj).quantity)
+            format!("Split {}", self.objects.get(item).quantity)
         } else {
             "Adjust letter".to_owned()
         };
@@ -1251,7 +1252,7 @@ impl Game {
                 }
             }
             if let Some(s) = splitting {
-                self.merged(s, obj);
+                self.merged(s, item);
             }
             if !ever_mind {
                 self.print_message("Never mind.");
@@ -1267,80 +1268,80 @@ impl Game {
         } else {
             "Splitting:"
         };
-        let extract = |g: &mut Game, obj| {
+        let extract = |g: &mut Game, item| {
             let mut head = g.inventory;
-            g.extract_from_chain(obj, &mut head);
+            g.extract_from_chain(item, &mut head);
             g.inventory = head;
         };
         let name = |g: &Game, o: ObjectId| g.objects.get(o).given_name().map(str::to_owned);
-        extract(self, obj);
+        extract(self, item);
         let mut bumped = None;
-        for otmp in self.objects.object_chain(self.inventory) {
-            let (otmpname, objname) = (name(self, otmp), name(self, obj));
+        for object in self.objects.object_chain(self.inventory) {
+            let (otmpname, objname) = (name(self, object), name(self, item));
             let names_fit = otmpname.is_none() || otmpname == objname;
             if collect {
-                if names_fit && let Some(m) = self.merged(otmp, obj) {
-                    obj = m;
-                    extract(self, obj);
+                if names_fit && let Some(m) = self.merged(object, item) {
+                    item = m;
+                    extract(self, item);
                 }
                 continue;
             }
-            if self.objects.get(otmp).inventory_letter != let_ {
+            if self.objects.get(object).inventory_letter != let_ {
                 continue;
             }
-            if names_fit && let Some(m) = self.merged(otmp, obj) {
+            if names_fit && let Some(m) = self.merged(object, item) {
                 adj_type = "Merging:";
-                obj = m;
-                extract(self, obj);
+                item = m;
+                extract(self, item);
                 break;
             }
             let Some(splitting) = splitting else {
                 adj_type = "Swapping:";
-                self.objects.get_mut(otmp).inventory_letter = invlet;
+                self.objects.get_mut(object).inventory_letter = invlet;
                 break;
             };
             // Only the stack left behind keeps the name, if merging.
-            if objname.is_some() && self.objects.get(obj).artifact == 0 {
+            if objname.is_some() && self.objects.get(item).artifact == 0 {
                 let set = |g: &mut Game, n| {
-                    if let Some(x) = g.objects.get_mut(obj).extensions.as_mut() {
+                    if let Some(x) = g.objects.get_mut(item).extensions.as_mut() {
                         x.name = n;
                     }
                 };
                 set(self, None);
-                if !self.mergeable(otmp, obj) {
+                if !self.mergeable(object, item) {
                     set(self, objname);
                 }
             }
-            if let Some(m) = self.merged(otmp, obj) {
+            if let Some(m) = self.merged(object, item) {
                 adj_type = "Splitting and merging:";
-                obj = m;
-                extract(self, obj);
+                item = m;
+                extract(self, item);
             } else if self.inventory_count(false) >= 52 {
                 // Undo the split.
-                self.merged(splitting, obj);
+                self.merged(splitting, item);
                 self.your("pack is too full.");
                 return ECMD_OK;
             } else {
-                bumped = Some(otmp);
-                extract(self, otmp);
+                bumped = Some(object);
+                extract(self, object);
             }
             break;
         }
-        let insert = |g: &mut Game, obj| {
+        let insert = |g: &mut Game, item| {
             let head = g.inventory;
-            let o = g.objects.get_mut(obj);
+            let o = g.objects.get_mut(item);
             o.next = head;
             o.location = crate::object::OBJ_INVENT;
-            g.inventory = Some(obj);
+            g.inventory = Some(item);
             g.reorder_invent();
         };
-        self.objects.get_mut(obj).inventory_letter = let_;
-        insert(self, obj);
+        self.objects.get_mut(item).inventory_letter = let_;
+        insert(self, item);
         if let Some(b) = bumped {
             self.assign_inventory_letter(b);
             insert(self, b);
         }
-        self.print_inventory_item(adj_type, obj, 0);
+        self.print_inventory_item(adj_type, item, 0);
         if let Some(b) = bumped {
             self.print_inventory_item("Moving:", b, 0);
         }
@@ -1405,8 +1406,8 @@ impl Game {
         const D_NODOOR: u8 = 0;
         const D_ISOPEN: u8 = 2;
         const D_BROKEN: u8 = 1;
-        let lev = *self.level.cell(Coord { x, y }).expect("a map position");
-        let ltyp = lev.terrain;
+        let level = *self.level.cell(Coord { x, y }).expect("a map position");
+        let ltyp = level.terrain;
         let mut cmap: Option<u32> = None;
         let mut dfeature: Option<String> = None;
         let stway = self
@@ -1416,7 +1417,7 @@ impl Game {
             .find(|s| s.position == Coord { x, y });
 
         if ltyp == Terrain::Door {
-            match lev.door_flags {
+            match level.door_flags {
                 D_NODOOR => cmap = Some(S_ndoor),
                 D_ISOPEN => cmap = Some(S_vodoor),
                 D_BROKEN => dfeature = Some("broken door".to_owned()),
@@ -1449,14 +1450,14 @@ impl Game {
         } else if ltyp == Terrain::Altar {
             const AM_SANCTUM: u8 = 0x10;
             // C altarmask; align.h:Amask2align(), as in a_gname_at().
-            let align: i8 = match lev.door_flags & 7 {
+            let align: i8 = match level.door_flags & 7 {
                 0 => -128,
                 4 => 1,
                 m => m as i8 - 2,
             };
             dfeature = Some(format!(
                 "{}altar to {} ({})",
-                if lev.door_flags & AM_SANCTUM != 0 {
+                if level.door_flags & AM_SANCTUM != 0 {
                     "high "
                 } else {
                     ""
@@ -1680,11 +1681,11 @@ impl Game {
             self.window
                 .put_string(tmpwin, crate::window::TextAttribute::NONE, &buf);
             let mut o = Some(object);
-            while let Some(obj) = o {
-                let name = self.full_object_name_with_price(obj);
+            while let Some(item) = o {
+                let name = self.full_object_name_with_price(item);
                 self.window
                     .put_string(tmpwin, crate::window::TextAttribute::NONE, &name);
-                o = self.objects.get(obj).next_here;
+                o = self.objects.get(item).next_here;
             }
             self.window.display_window(tmpwin, true);
             self.window.destroy_window(tmpwin);

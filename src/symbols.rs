@@ -110,7 +110,7 @@ impl Symbols {
     /// C: symbols.c:get_othersym()
     pub fn other_symbol(&self, idx: usize, which_set: GraphicsSet) -> u8 {
         let oidx = idx + SYM_OFF_X;
-        let mut sym = match which_set {
+        let mut symbol = match which_set {
             GraphicsSet::Rogue if self.override_rogue_symbols[oidx] != 0 => {
                 self.override_rogue_symbols[oidx]
             }
@@ -120,8 +120,8 @@ impl Symbols {
             }
             GraphicsSet::Primary => self.primary_symbols[oidx],
         };
-        if sym == 0 {
-            sym = match idx {
+        if symbol == 0 {
+            symbol = match idx {
                 SYM_NOTHING | SYM_UNEXPLORED => DEF_NOTHING,
                 SYM_BOULDER => DEF_OC_SYMS[ROCK_CLASS as usize].symbol as u8,
                 SYM_INVISIBLE => DEF_INVISIBLE,
@@ -129,7 +129,7 @@ impl Symbols {
                 _ => 0,
             };
         }
-        sym
+        symbol
     }
 
     /// C: symbols.c:init_primary_symbols()

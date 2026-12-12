@@ -172,7 +172,7 @@ impl Game {
         let (mx, my) = (m.x, m.y);
         let uppercase_only = self.rogue_level();
         let mut wolfchance = 10;
-        let mut mndx = cham;
+        let mut species = cham;
         let mut stage = cham;
         if stage == PM_VLAD_THE_IMPALER {
             if self.monster_has_special_item(monster) {
@@ -187,23 +187,23 @@ impl Game {
                 && !uppercase_only
                 && !(self.is_pool(mx, my) || self.is_lava(mx, my))
             {
-                mndx = PM_WOLF;
+                species = PM_WOLF;
                 stage = NON_PM;
             } else {
                 stage = PM_VAMPIRE;
             }
         }
         if stage == PM_VAMPIRE {
-            mndx = if self.rng.rn2(4) == 0 && !uppercase_only {
+            species = if self.rng.rn2(4) == 0 && !uppercase_only {
                 PM_FOG_CLOUD
             } else {
                 PM_VAMPIRE_BAT
             };
         }
-        if self.genocided(mndx) || (!in_own_form && self.rng.rn2(4) == 0) {
+        if self.genocided(species) || (!in_own_form && self.rng.rn2(4) == 0) {
             return cham;
         }
-        mndx
+        species
     }
 
     /// C: mon.c:isspecmon()
@@ -374,8 +374,8 @@ impl Game {
                 let mut mdat = None;
                 let rogue = self.rogue_level();
                 for tryct in (1..=20).rev() {
-                    let mndx = self.select_new_form(monster);
-                    mdat = self.accept_new_form(monster, mndx);
+                    let species = self.select_new_form(monster);
+                    mdat = self.accept_new_form(monster, species);
                     if tryct > 15
                         && rogue
                         && mdat
