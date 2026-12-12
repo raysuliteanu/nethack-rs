@@ -1,14 +1,43 @@
 # AGENTS.md
 
-Use Rust standard naming conventions in Rust code. If type names differ from the
-upstream C code as a result, note the original C type name in a comment for
-traceability.
+## Naming
 
-Mark every Rust function that ports a C function with a doc line
-`/// C: file.c:function()`, one line per C function it covers, so divergences
-found by the RNG trace can be traced back. `just port-coverage` checks that
-each marker names a real function in the pinned C source and reports
-coverage.
+The port keeps C's behaviour, not C's names. Name everything for a reader
+who knows Rust and NetHack the game but has not read the C source.
+
+- Follow Rust conventions: `snake_case` modules, functions, fields and
+  variables; `CamelCase` types; `SCREAMING_CASE` constants.
+- Do not copy C names. Choose descriptive names for files, types, fields,
+  methods, functions, variables and parameters, and spell words out:
+  `monster.rs`, not `monst.rs`; `level_generation.rs`, not `mklev.rs`;
+  `hit_points`, not `mhp`; `shopkeeper`, not `shk`.
+- Do not repeat the type in its members: `Monster::id`, not
+  `Monster::m_id`. Drop C's struct prefixes (`m`, `m_`, `o`, `u`, ...).
+- Expand C's type prefixes into words: C `struct edog` is `PetMemory` or
+  similar, not `EDog`; C `struct mextra` is `MonsterExtensions`, not
+  `MExtra`.
+- Names that look related must be related. If two modules or types could
+  be confused (an object instance and the object class table, say), name
+  each for what it holds.
+- Real game vocabulary stays as words (tame, peaceful, bones, mimic,
+  shopkeeper); only abbreviations of it are expanded.
+- Keep C's names where they are part of an external interface: text the
+  player sees, the Lua API that level scripts call, and the C-side types
+  of the oracle crates. Item and monster constants (`BOULDER`, `NON_PM`)
+  keep their C names; expand cryptic constant prefixes
+  (`M_AP_NOTHING` becomes `APPEARANCE_NOTHING`).
+
+Trace every renamed item back to C with a doc comment naming the original:
+
+- modules: `//! C: mklev.c` (one line per C file the module covers);
+- types: `/// C: struct monst`;
+- fields and constants: `/// C: nmon`;
+- functions: `/// C: file.c:function()`, one line per C function it covers,
+  so divergences found by the RNG trace can be traced back.
+  `just port-coverage` checks that each marker names a real function in
+  the pinned C source and reports coverage.
+
+When a doc comment already explains an item, put the `C:` line last.
 
 Porting work follows `docs/porting-plan.md` and is tracked in
 `docs/porting-checklist.md`. Before starting, pick an open item from the
