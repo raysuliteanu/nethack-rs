@@ -167,7 +167,7 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
-        game.u_on_upstairs();
+        game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
@@ -362,7 +362,7 @@ fn rogue_level_vision_matches() {
         game.hero.level = rogue;
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
-        game.u_on_upstairs();
+        game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);
@@ -448,7 +448,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.reset_glyph_map(nethack_rs::display::GlyphmapTrigger::NewGame);
         game.make_level(data_dir, None).expect("Rust mklev");
-        game.u_on_upstairs();
+        game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
         assert_same_draws(&draws, &game.rng.take_trace(), &context);

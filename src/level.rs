@@ -1639,7 +1639,7 @@ impl crate::game::Game {
         }
         if was_ice && new != Terrain::Ice {
             // Frozen corpses resume rotting; no more ice to melt away.
-            self.obj_ice_effects(x, y, true);
+            self.object_ice_effects(x, y, true);
             self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         }
         if (old == Terrain::Fountain) != (new == Terrain::Fountain)
@@ -1718,7 +1718,7 @@ impl Level {
     /// `which` if (`x`, `y`) means an unfinished exterior (rock, a
     /// corridor, off the map), otherwise 0.
     /// C: display.c:check_pos()
-    fn check_pos(&self, x: i16, y: i16, which: u8) -> u8 {
+    fn check_position(&self, x: i16, y: i16, which: u8) -> u8 {
         if !crate::teleport::is_on_map(x, y) {
             return which;
         }
@@ -1742,9 +1742,9 @@ impl Level {
 
     /// C: display.c:set_twall()
     fn set_t_wall(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16)) -> u8 {
-        let is_1 = self.check_pos(p1.0, p1.1, 1); // WM_T_LONG
-        let is_2 = self.check_pos(p2.0, p2.1, 2); // WM_T_BL
-        let is_3 = self.check_pos(p3.0, p3.1, 3); // WM_T_BR
+        let is_1 = self.check_position(p1.0, p1.1, 1); // WM_T_LONG
+        let is_2 = self.check_position(p2.0, p2.1, 2); // WM_T_BL
+        let is_3 = self.check_position(p3.0, p3.1, 3); // WM_T_BR
         if Self::more_than_one(is_1, is_2, is_3) {
             0
         } else {
@@ -1755,9 +1755,15 @@ impl Level {
     /// C: display.c:set_wall()
     fn set_wall(&self, x: i16, y: i16, horiz: bool) -> u8 {
         let (is_1, is_2) = if horiz {
-            (self.check_pos(x, y - 1, 1), self.check_pos(x, y + 1, 2))
+            (
+                self.check_position(x, y - 1, 1),
+                self.check_position(x, y + 1, 2),
+            )
         } else {
-            (self.check_pos(x - 1, y, 1), self.check_pos(x + 1, y, 2))
+            (
+                self.check_position(x - 1, y, 1),
+                self.check_position(x + 1, y, 2),
+            )
         };
         if Self::more_than_one(is_1, is_2, 0) {
             0
@@ -1771,10 +1777,10 @@ impl Level {
     fn set_corn(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16), p4: (i16, i16)) -> u8 {
         const WM_C_OUTER: u8 = 1;
         const WM_C_INNER: u8 = 2;
-        let is_1 = self.check_pos(p1.0, p1.1, 1);
-        let is_2 = self.check_pos(p2.0, p2.1, 1);
-        let is_3 = self.check_pos(p3.0, p3.1, 1);
-        let is_4 = self.check_pos(p4.0, p4.1, 1);
+        let is_1 = self.check_position(p1.0, p1.1, 1);
+        let is_2 = self.check_position(p2.0, p2.1, 1);
+        let is_3 = self.check_position(p3.0, p3.1, 1);
+        let is_4 = self.check_position(p4.0, p4.1, 1);
         if is_4 != 0 {
             WM_C_INNER
         } else if is_1 != 0 && is_2 != 0 && is_3 != 0 {
@@ -1787,10 +1793,10 @@ impl Level {
 
     /// C: display.c:set_crosswall()
     fn set_cross_wall(&self, x: i16, y: i16) -> u8 {
-        let is_1 = self.check_pos(x - 1, y - 1, 1);
-        let is_2 = self.check_pos(x + 1, y - 1, 1);
-        let is_3 = self.check_pos(x + 1, y + 1, 1);
-        let is_4 = self.check_pos(x - 1, y + 1, 1);
+        let is_1 = self.check_position(x - 1, y - 1, 1);
+        let is_2 = self.check_position(x + 1, y - 1, 1);
+        let is_3 = self.check_position(x + 1, y + 1, 1);
+        let is_4 = self.check_position(x - 1, y + 1, 1);
         let wmode = is_1 + is_2 + is_3 + is_4;
         if wmode > 1 {
             if is_1 != 0 && is_3 != 0 && is_2 + is_4 == 0 {

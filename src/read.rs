@@ -270,7 +270,7 @@ impl Game {
 
     /// `text` on garment `obj`, with what wear has rubbed out.
     /// C: read.c:erode_obj_text()
-    fn erode_obj_text(&mut self, obj: ObjectId, text: &str) -> String {
+    fn erode_object_text(&mut self, obj: ObjectId, text: &str) -> String {
         let o = self.objects.get(obj);
         let erosion = o.erosion.max(o.corrosion) as usize;
         let seed = o.id ^ self.birthday as u32;
@@ -286,14 +286,14 @@ impl Game {
     /// C: read.c:tshirt_text()
     pub fn t_shirt_text(&mut self, obj: ObjectId) -> String {
         let id = self.objects.get(obj).id as usize;
-        self.erode_obj_text(obj, SHIRT_MSGS[id % SHIRT_MSGS.len()])
+        self.erode_object_text(obj, SHIRT_MSGS[id % SHIRT_MSGS.len()])
     }
 
     /// What apron `obj` says.
     /// C: read.c:apron_text()
     pub fn apron_text(&mut self, obj: ObjectId) -> String {
         let id = self.objects.get(obj).id as usize;
-        self.erode_obj_text(obj, APRON_MSGS[id % APRON_MSGS.len()])
+        self.erode_object_text(obj, APRON_MSGS[id % APRON_MSGS.len()])
     }
 
     /// What Hawaiian shirt `obj` is patterned with.
@@ -1057,7 +1057,7 @@ impl Game {
                 continue;
             };
             let name = self.object_name(obj);
-            let r = self.erode_obj(obj, Some(&name), kind, EF_DESTROY);
+            let r = self.erode_object(obj, Some(&name), kind, EF_DESTROY);
             ret |= r != ErosionOutcome::Nothing;
             if r == ErosionOutcome::Destroyed {
                 break;
@@ -1467,7 +1467,7 @@ impl Game {
         let o = self.objects.get(sobj);
         let (sblessed, scursed, scroll) = (o.blessed, o.cursed, o.class == SCROLL_CLASS);
         // C `Invisible`: invisible even to the hero.
-        let dull = self.blind() || (self.invis() && !self.see_invisible());
+        let dull = self.blind() || (self.invisible() && !self.see_invisible());
         let hands = plural(self.body_part(HAND));
         let human = self.monster_types[self.hero.current_species as usize].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
@@ -1689,7 +1689,7 @@ impl Game {
                 self.make_known(sotyp);
             }
             if multiple {
-                self.encumber_msg();
+                self.encumbrance_message();
             }
             return true;
         }
@@ -1835,7 +1835,7 @@ impl Game {
             cell.lit = on;
             if on {
                 assert!(
-                    g.m_at(x, y)
+                    g.monster_at_position(x, y)
                         .is_none_or(|m| { g.monsters.get(m).species != PM_GREMLIN }),
                     "light on gremlins is Phase 8"
                 );
@@ -1965,7 +1965,7 @@ impl Game {
                     {
                         // C: drop_boulder_on_monster()
                         assert!(
-                            self.m_at(x, y).is_none(),
+                            self.monster_at_position(x, y).is_none(),
                             "boulders falling on monsters are Phase 8"
                         );
                         let obj = self.falling_rock(confused);
@@ -2115,7 +2115,7 @@ impl Game {
 
     /// C: invent.c:identify()
     fn identify(&mut self, obj: ObjectId) {
-        self.fully_identify_obj(obj);
+        self.fully_identify_object(obj);
         self.print_inventory_item("", obj, 0);
     }
 
@@ -2191,7 +2191,7 @@ impl Game {
 
     /// Whether gas can be at (`x`, `y`).
     /// C: read.c:valid_cloud_pos()
-    pub fn valid_cloud_pos(&self, x: i16, y: i16) -> bool {
+    pub fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
         crate::teleport::is_on_map(x, y) && {
             // C: ACCESSIBLE(), which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
@@ -2201,7 +2201,7 @@ impl Game {
     /// Whether a stinking cloud can be put at (`x`, `y`).
     /// C: read.c:can_center_cloud()
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
-        self.valid_cloud_pos(x, y)
+        self.valid_cloud_position(x, y)
             && self.vision.can_see_location(x, y)
             && self.distance_to_hero(x, y) < 32
     }

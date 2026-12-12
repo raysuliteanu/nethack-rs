@@ -40,7 +40,7 @@ impl Game {
     /// Erodes `obj`, called `ostr` in messages. One that nothing carries
     /// is at C's `gb.bhitpos`, here `spot`.
     /// C: trap.c:erode_obj()
-    pub fn erode_obj(
+    pub fn erode_object(
         &mut self,
         obj: ObjectId,
         ostr: Option<&str>,
@@ -311,7 +311,7 @@ impl Game {
             }
             SPBOOK_CLASS => {
                 if otyp == SPE_BOOK_OF_THE_DEAD {
-                    if let Some((x, y)) = self.get_obj_location(obj)
+                    if let Some((x, y)) = self.object_location(obj)
                         && self.vision.can_see_location(x, y)
                     {
                         let name = self.object_name(obj);
@@ -361,7 +361,7 @@ impl Game {
                     o.erosion = 1;
                 }
             }
-            _ => return self.erode_obj(obj, Some(&ostr), ErosionType::Rust, EF_NONE),
+            _ => return self.erode_object(obj, Some(&ostr), ErosionType::Rust, EF_NONE),
         }
         if in_invent {
             self.update_inventory();
@@ -380,7 +380,7 @@ impl Game {
             holder = box_;
         }
         let save_spot = self.loop_state.erode_spot;
-        if let Some((x, y)) = self.get_obj_location(holder) {
+        if let Some((x, y)) = self.object_location(holder) {
             self.loop_state.erode_spot = Some(Coord { x, y });
         }
         let list = if here {

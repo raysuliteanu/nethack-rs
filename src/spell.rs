@@ -65,7 +65,7 @@ fn spell_letter(i: usize) -> u8 {
 
 /// The spell cast with letter `ilet`.
 /// C: spell.c:spell_let_to_idx()
-fn spell_let_to_idx(ilet: u8) -> Option<usize> {
+fn spell_letter_to_index(ilet: u8) -> Option<usize> {
     match ilet {
         b'a'..=b'z' => Some(usize::from(ilet - b'a')),
         b'A'..=b'Z' => Some(usize::from(ilet - b'A') + 26),
@@ -110,7 +110,7 @@ impl Game {
             5 => {
                 self.print_message_the("book was coated with contact poison!");
                 if let Some(gloves) = self.worn.gloves {
-                    self.erode_obj(
+                    self.erode_object(
                         gloves,
                         Some("gloves"),
                         ErosionType::Corrode,
@@ -386,7 +386,7 @@ impl Game {
                 7 => -8 * delay,
                 _ => panic!("Unknown spellbook level {level}, book {booktype};"),
             } as i8;
-            let known = self.spell_idx(booktype);
+            let known = self.spell_index(booktype);
             if known.is_some_and(|i| self.spellbook[i].retention > KEEN / 10) {
                 let name = self.spell_name(booktype);
                 self.you(&format!("know \"{name}\" quite well already."));
@@ -487,7 +487,7 @@ impl Game {
 impl Game {
     /// Which of the hero's spells is type `otyp`.
     /// C: spell.c:spell_idx()
-    pub fn spell_idx(&self, otyp: i16) -> Option<usize> {
+    pub fn spell_index(&self, otyp: i16) -> Option<usize> {
         (0..self.spell_count()).find(|&i| self.spellbook[i].id == otyp)
     }
 
@@ -533,7 +533,7 @@ impl Game {
         }
         match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => {
-                return spell_let_to_idx(key).filter(|&i| i < nspells);
+                return spell_letter_to_index(key).filter(|&i| i < nspells);
             }
             Some(_) => return None,
             None => {}
@@ -617,7 +617,7 @@ impl Game {
         if self.hero.spell_protection_timeout == 0 {
             self.hero.spell_protection_timeout = self.hero.spell_protection_period;
         }
-        self.find_ac();
+        self.find_armor_class();
     }
 
     /// Casting a forgotten spell goes wrong.
@@ -737,7 +737,7 @@ impl Game {
     /// `atme`.
     /// C: spell.c:spelleffects()
     pub fn spell_effects(&mut self, otyp: i16, atme: bool) -> i32 {
-        let Some(spell) = self.spell_idx(otyp) else {
+        let Some(spell) = self.spell_index(otyp) else {
             return ECMD_OK;
         };
         let energy = match self.spell_effects_check(spell) {
@@ -869,7 +869,7 @@ impl Game {
                     return;
                 }
                 assert!(
-                    g.m_at(zap.x, zap.y).is_none(),
+                    g.monster_at_position(zap.x, zap.y).is_none(),
                     "lightning hitting monsters is Phase 8"
                 );
                 if zap.strength == 0 || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y)) {
@@ -937,7 +937,7 @@ impl Game {
         let before = self.can_advance(skill);
         self.hero.weapon_skills[skill as usize].advance += degree as u16;
         if !before && self.can_advance(skill) {
-            self.give_may_advance_msg(skill);
+            self.give_may_advance_message(skill);
         }
     }
 
@@ -983,7 +983,7 @@ impl Game {
             let mut let_ = b'a' + i as u8;
             if i == SORTRETAINORDER {
                 let_ = b'z';
-                self.add_menu_str(win, "");
+                self.add_menu_text(win, "");
             }
             let flags = if i == sortmode {
                 MENU_ITEMFLAGS_SELECTED

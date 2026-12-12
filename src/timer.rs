@@ -289,7 +289,7 @@ impl Game {
             if self.hero.spell_protection_timeout == 0 && self.hero.spell_protection != 0 {
                 self.hero.spell_protection_timeout = self.hero.spell_protection_period;
                 self.hero.spell_protection -= 1;
-                self.find_ac();
+                self.find_armor_class();
                 if !self.blind() {
                     let color = self.hallucination_color(Some("golden"));
                     let msg = format!(
@@ -383,7 +383,7 @@ impl Game {
             }
             INVIS => {
                 self.update_location(self.hero.position.x, self.hero.position.y);
-                if !self.invis() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
+                if !self.invisible() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
                     self.you(if self.see_invisible() {
                         "can no longer see through yourself."
                     } else {
@@ -679,7 +679,7 @@ impl Game {
             return false;
         }
         let tin = self.action_context.tin.tin.expect("a tin");
-        (self.carried(tin) || (self.obj_here(tin) && self.can_reach_floor(true)))
+        (self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true)))
             && !self.objects.get(tin).known
     }
 
@@ -689,7 +689,7 @@ impl Game {
         use crate::tables::ids::*;
         let i = self.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
-            if self.u_breathless() || self.rng.rn2(50) == 0 {
+            if self.hero_breathless() || self.rng.rn2(50) == 0 {
                 let neck = self.body_part(crate::object_names::NECK);
                 let msg = match i {
                     5 => format!("Your {neck} is becoming constricted."),
@@ -785,7 +785,9 @@ impl Game {
             return false;
         };
         let o = self.objects.get(food);
-        if o.kind != CORPSE || o.corpse_species < 0 || !(self.carried(food) || self.obj_here(food))
+        if o.kind != CORPSE
+            || o.corpse_species < 0
+            || !(self.carried(food) || self.object_here(food))
         {
             return false;
         }
@@ -828,7 +830,7 @@ impl Game {
             ),
             o.corpse_species as i16,
         );
-        let mut spot = self.get_obj_location(obj);
+        let mut spot = self.object_location(obj);
         if carried && let Some((x, y)) = spot {
             spot = self.nearby_position(x, y, mnum).map(|c| (c.x, c.y));
         }
@@ -843,7 +845,7 @@ impl Game {
         if self.carried(obj) {
             self.use_up(obj);
         } else {
-            self.obj_extract_self(obj);
+            self.extract_object(obj);
             self.delete_object(obj, None);
         }
     }
@@ -857,9 +859,9 @@ impl Game {
             let c = self.objects.get_mut(content);
             c.x = ox;
             c.y = oy;
-            self.bury_an_obj(content);
+            self.bury_an_object(content);
         }
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         self.delete_object(obj, None);
     }
 
@@ -900,9 +902,12 @@ impl Game {
         }
         if on_floor {
             // A hiding monster may be exposed.
-            assert!(self.m_at(x, y).is_none(), "hiding monsters are Phase 8");
             assert!(
-                !(self.u_at(x, y) && self.hero.undetected),
+                self.monster_at_position(x, y).is_none(),
+                "hiding monsters are Phase 8"
+            );
+            assert!(
+                !(self.hero_at(x, y) && self.hero.undetected),
                 "a hiding hero is Phase 9.3"
             );
             self.update_location(x, y);
@@ -966,7 +971,7 @@ impl Game {
         }
         if self.objects.get(obj).lit && !already_lit {
             let (x, y) = self
-                .get_obj_location(obj)
+                .object_location(obj)
                 .expect("begin_burn: can't get obj position");
             self.new_light_source(
                 x,
@@ -1027,7 +1032,7 @@ impl Game {
         if self.objects.get(obj).location == crate::object::OBJ_INVENT {
             self.use_up_all(obj);
         } else {
-            self.obj_extract_self(obj);
+            self.extract_object(obj);
             // C: maybe_unhide_at(); no monsters yet.
             assert!(
                 self.level.monsters.is_none(),
@@ -1077,7 +1082,7 @@ impl Game {
             matches!(where_, OBJ_INVENT | OBJ_FLOOR | OBJ_MIGRATING),
             "a monster's light going out is Phase 8"
         );
-        let location = self.get_obj_location(obj);
+        let location = self.object_location(obj);
         let canseeit =
             location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);

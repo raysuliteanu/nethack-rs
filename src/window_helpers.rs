@@ -132,7 +132,7 @@ impl Game {
 
     /// Adds a line of text to menu `win`.
     /// C: windows.c:add_menu_str()
-    pub fn add_menu_str(&mut self, win: WindowId, text: &str) {
+    pub fn add_menu_text(&mut self, win: WindowId, text: &str) {
         self.add_menu(
             win,
             NO_GLYPH,

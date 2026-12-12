@@ -385,7 +385,7 @@ impl DungeonTopology {
         wizard: bool,
         role_filecode: &str,
     ) -> Result<Self, DungeonError> {
-        let count = engine.global_table_len("dungeon")?;
+        let count = engine.global_table_length("dungeon")?;
         if count >= MAX_DUNGEONS {
             return Err(DungeonError::TooManyDungeons(count));
         }
@@ -400,7 +400,7 @@ impl DungeonTopology {
 
             let dungeon_index = topology.dungeons.len() as i16;
             let level_start = topology.levels.len();
-            let level_count = engine.table_len_at("dungeon", lua_dungeon, "levels")?;
+            let level_count = engine.table_length_at("dungeon", lua_dungeon, "levels")?;
             for lua_level in 1..=level_count as i64 {
                 topology.levels.push(LevelDefinition::from_lua(
                     engine,
@@ -410,7 +410,7 @@ impl DungeonTopology {
                 )?);
                 topology.placed_levels.push(None);
             }
-            let branch_count = engine.table_len_at("dungeon", lua_dungeon, "branches")?;
+            let branch_count = engine.table_length_at("dungeon", lua_dungeon, "branches")?;
             for lua_branch in 1..=branch_count as i64 {
                 topology.branches.push(BranchDefinition::from_lua(
                     engine,

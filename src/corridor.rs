@@ -718,7 +718,7 @@ impl Level {
     /// Whether a room square (not its edge) of room `room_index` is beside
     /// (`x`, `y`).
     /// C: mklev.c:cardinal_nextto_room()
-    fn cardinal_nextto_room(&self, room_index: usize, x: i16, y: i16) -> bool {
+    fn cardinal_next_to_room(&self, room_index: usize, x: i16, y: i16) -> bool {
         let rmno = room_index as u8 + ROOM_OFFSET;
         [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
             .into_iter()
@@ -752,7 +752,7 @@ impl Level {
                 !matches!(t, Terrain::Pool | Terrain::Moat | Terrain::Water)
                     && !(Terrain::Stairs..=Terrain::Altar).contains(&t)
             })
-            && self.cardinal_nextto_room(room_index, xx, yy);
+            && self.cardinal_next_to_room(room_index, xx, yy);
         ok.then_some((dy, dd))
     }
 }

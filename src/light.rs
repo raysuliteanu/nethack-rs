@@ -117,7 +117,7 @@ impl Game {
 
     /// Gives stack `dest`, split off lit stack `src`, its own light.
     /// C: light.c:obj_split_light_source()
-    pub fn obj_split_light_source(&mut self, src: ObjectId, dest: ObjectId) {
+    pub fn object_split_light_source(&mut self, src: ObjectId, dest: ObjectId) {
         let Some(i) = self
             .lights
             .iter()

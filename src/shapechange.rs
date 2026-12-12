@@ -412,7 +412,7 @@ impl Game {
         if m.hit_points == 0 {
             m.hit_points = 1;
         }
-        m.set_mon_data(&self.monster_types, mdat);
+        m.set_monster_species(&self.monster_types, mdat);
         let old_light = self.monster_types[olddata as usize].emits_light();
         let new_light = self.monster_types[mdat as usize].emits_light();
         if old_light != new_light {

@@ -105,7 +105,7 @@ unsafe extern "C" fn obj_gc(state: *mut ffi::lua_State) -> c_int {
             }
             if o.lua_reference_count == 0 && o.location == OBJ_FREE {
                 while let Some(content) = game.objects.get(obj).contents {
-                    game.obj_extract_self(content);
+                    game.extract_object(content);
                     game.free_object(content);
                 }
                 game.free_object(obj);
@@ -140,7 +140,7 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
             return 0;
         };
         let refs = game.objects.get(obj).lua_reference_count;
-        game.obj_extract_self(obj);
+        game.extract_object(obj);
         let otmp = game.add_to_container(boxobj, obj);
         if otmp != obj {
             game.lua_object_slots[lo.slot] = Some(Some(otmp));
@@ -160,7 +160,7 @@ unsafe fn set_int(state: *mut ffi::lua_State, name: &CStr, value: i64) {
     }
 }
 
-unsafe fn set_str(state: *mut ffi::lua_State, name: &CStr, value: &str) {
+unsafe fn set_string_field(state: *mut ffi::lua_State, name: &CStr, value: &str) {
     unsafe {
         ffi::lua_pushstring(state, name.as_ptr());
         ffi::lua_pushlstring(state, value.as_ptr().cast(), value.len());
@@ -205,10 +205,10 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
         let o = game.object_types.types[otyp];
         ffi::lua_createtable(state, 0, 0);
         if let Some(name) = o.name {
-            set_str(state, c"name", name);
+            set_string_field(state, c"name", name);
         }
         if let Some(descr) = game.object_types.description(otyp) {
-            set_str(state, c"descr", descr);
+            set_string_field(state, c"descr", descr);
         }
         set_int(state, c"name_known", i64::from(o.name_known));
         set_int(state, c"merge", i64::from(o.merge));
@@ -225,7 +225,7 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
         set_int(state, c"big", i64::from(o.big));
         set_int(state, c"tough", i64::from(o.tough));
         set_int(state, c"dir", i64::from(o.direction));
-        set_str(state, c"material", MATERIALNM[o.material as usize]);
+        set_string_field(state, c"material", MATERIALNM[o.material as usize]);
         set_int(state, c"oprop", i64::from(o.property));
         let class = crate::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
         set_char(state, c"class", class);
@@ -264,10 +264,10 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
         set_int(state, c"oy", i64::from(o.y));
         set_int(state, c"otyp", i64::from(o.kind));
         if let Some(name) = game.object_types.types[otyp].name {
-            set_str(state, c"otyp_name", name);
+            set_string_field(state, c"otyp_name", name);
         }
         if let Some(descr) = game.object_types.description(otyp) {
-            set_str(state, c"otyp_descr", descr);
+            set_string_field(state, c"otyp_descr", descr);
         }
         set_int(state, c"owt", i64::from(o.weight));
         set_int(state, c"quan", o.quantity);
@@ -329,7 +329,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             && matches!(o.kind, TIN | CORPSE | EGG | FIGURINE | STATUE)
         {
             let name = game.monster_types[o.corpse_species as usize].names[2].unwrap_or_default();
-            set_str(state, c"corpsenm_name", name);
+            set_string_field(state, c"corpsenm_name", name);
         }
         set_int(state, c"usecount", i64::from(o.use_count));
         set_int(state, c"oeaten", i64::from(o.nutrition_left));
@@ -338,7 +338,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
         let oname = o.extensions.as_ref().and_then(|x| x.name.clone());
         set_int(state, c"has_oname", i64::from(oname.is_some()));
         if let Some(name) = oname {
-            set_str(state, c"oname", &name);
+            set_string_field(state, c"oname", &name);
         }
     }
     1
@@ -514,7 +514,7 @@ unsafe extern "C" fn obj_place(state: *mut ffi::lua_State) -> c_int {
         let (x, y) = to_absolute_coord(game, x, y);
         ffi::lua_settop(state, -4);
         if let Some(obj) = lua_object(game, lo) {
-            game.obj_extract_self(obj);
+            game.extract_object(obj);
             game.place_object(obj, x, y);
         }
     }
@@ -602,7 +602,7 @@ unsafe fn timer_type(state: *mut ffi::lua_State, index: c_int) -> i16 {
 }
 
 /// C `timer_is_obj()` (`timeout.h`).
-fn timer_is_obj(t: i16) -> bool {
+fn timer_is_object(t: i16) -> bool {
     (crate::timer::ROT_ORGANIC..=crate::timer::SHRINK_GLOB).contains(&t)
 }
 
@@ -616,7 +616,7 @@ unsafe extern "C" fn obj_timer_has(state: *mut ffi::lua_State) -> c_int {
         let t = timer_type(state, 2);
         let game = game(state);
         let has = match lua_object(game, lo) {
-            Some(obj) if timer_is_obj(t) => {
+            Some(obj) if timer_is_object(t) => {
                 game.peek_timer(t, crate::timer::TimerArg::Object(obj)) != 0
             }
             _ => false,
@@ -636,7 +636,9 @@ unsafe extern "C" fn obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
         let t = timer_type(state, 2);
         let game = game(state);
         let when = match lua_object(game, lo) {
-            Some(obj) if timer_is_obj(t) => game.peek_timer(t, crate::timer::TimerArg::Object(obj)),
+            Some(obj) if timer_is_object(t) => {
+                game.peek_timer(t, crate::timer::TimerArg::Object(obj))
+            }
             _ => 0,
         };
         ffi::lua_pushinteger(state, when);
@@ -660,7 +662,7 @@ unsafe extern "C" fn obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
             2 => {
                 let t = timer_type(state, 2);
                 let left = match lua_object(game, lo) {
-                    Some(obj) if timer_is_obj(t) => {
+                    Some(obj) if timer_is_object(t) => {
                         game.stop_timer(t, crate::timer::TimerArg::Object(obj))
                     }
                     _ => 0,
@@ -684,7 +686,7 @@ unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
         let when = ffi::luaL_checkinteger(state, 3);
         let game = game(state);
         if let Some(obj) = lua_object(game, lo)
-            && timer_is_obj(t)
+            && timer_is_object(t)
             && when > 0
         {
             let arg = crate::timer::TimerArg::Object(obj);

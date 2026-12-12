@@ -342,7 +342,7 @@ impl Game {
     /// start to rot. C also handles the hero's ball and chain and leashes,
     /// which a level being made has none of.
     /// C: dig.c:bury_an_obj()
-    pub fn bury_an_obj(&mut self, otmp: crate::game::ObjectId) -> bool {
+    pub fn bury_an_object(&mut self, otmp: crate::game::ObjectId) -> bool {
         use crate::tables::ids::{BOULDER, POT_OIL, POTION_CLASS, ROCK};
         if self.object_resists(otmp, 0, 0) {
             return false;
@@ -351,7 +351,7 @@ impl Game {
         if o.lit && o.kind != POT_OIL {
             self.end_burn(otmp, true);
         }
-        self.obj_extract_self(otmp);
+        self.extract_object(otmp);
         let o = self.objects.get(otmp);
         let under_ice = self.is_ice(o.x, o.y);
         if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
@@ -417,7 +417,7 @@ impl Game {
             let o = self.objects.get(otmp);
             next = o.next;
             if (o.x, o.y) == (x, y) {
-                self.obj_extract_self(otmp);
+                self.extract_object(otmp);
                 if self.objects.get(otmp).timer_count != 0 {
                     self.stop_timer(
                         crate::timer::ROT_ORGANIC,
@@ -796,7 +796,7 @@ impl Game {
         };
         while let Some(object) = self.monsters.get(temporary).inventory {
             self.objects.get_mut(object).worn_mask = 0;
-            self.obj_extract_self(object);
+            self.extract_object(object);
             self.add_to_container(statue, object);
         }
         let weight = self.weight(statue) as u32;

@@ -12,7 +12,7 @@ use crate::game_loop::OccupationAction;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
-use crate::look::{glyph_is_statue, glyph_to_obj};
+use crate::look::{glyph_is_statue, glyph_object};
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::tables::ids::*;
 use crate::throw::walk_path;
@@ -172,7 +172,7 @@ fn display_positions(
     let at = game.hero.position;
     for x in at.x - reach..=at.x + reach {
         for y in at.y - reach..=at.y + reach {
-            if valid(game, x, y) && (own || !game.u_at(x, y)) {
+            if valid(game, x, y) && (own || !game.hero_at(x, y)) {
                 game.temporary_glyph_at(x, y);
             }
         }
@@ -478,7 +478,7 @@ impl Game {
 
     /// Uses a charge of `obj`. C also charges for a shop's (Phase 8.6).
     /// C: invent.c:consume_obj_charge()
-    pub fn consume_obj_charge(&mut self, obj: ObjectId) {
+    pub fn consume_object_charge(&mut self, obj: ObjectId) {
         assert!(
             !self.objects.get(obj).unpaid,
             "unpaid objects are Phase 8.6"
@@ -493,7 +493,7 @@ impl Game {
     /// There is no monster at (`x`, `y`) for a tool to act on.
     fn assert_no_monster(&self, x: i16, y: i16) {
         assert!(
-            self.m_at(x, y).is_none() && !self.hero.swallowed,
+            self.monster_at_position(x, y).is_none() && !self.hero.swallowed,
             "using tools on monsters is Phase 8"
         );
     }
@@ -697,7 +697,7 @@ impl Game {
             }
         }
         self.set_not_worn(Some(obj));
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         self.destroy_object(obj);
         ECMD_OK
     }
@@ -1046,7 +1046,7 @@ impl Game {
         } else {
             self.unmap_invisible(x, y);
             let typ = self.terrain_at(x, y);
-            if glyph_to_obj(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
+            if glyph_object(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
                 self.wake_near_to(x, y);
             } else if !self.accessible(x, y) || typ.is_furniture() {
@@ -1084,7 +1084,7 @@ impl Game {
             }
             return 0;
         }
-        self.consume_obj_charge(bag);
+        self.consume_object_charge(bag);
         let mut creatcnt = 1;
         if self.rng.rn2(23) == 0 {
             creatcnt += self.rng.rnd(7);
@@ -1117,7 +1117,7 @@ impl Game {
             }
             return 0;
         }
-        self.consume_obj_charge(horn);
+        self.consume_object_charge(horn);
         let (obj, what) = if self.rng.rn2(13) == 0 {
             let obj = self.make_random_object(POTION_CLASS, false);
             let otyp = self.objects.get(obj).kind;
@@ -1175,7 +1175,7 @@ impl Game {
             let wt = self.weight(target) as u32;
             self.objects.get_mut(target).weight = wt;
             if self.carried(target) {
-                self.encumber_msg();
+                self.encumbrance_message();
                 self.update_inventory();
             }
         } else if !self.can_reach_floor(true) {
@@ -1213,7 +1213,7 @@ impl Game {
         let (spe, cursed, known) = (o.special, o.cursed, o.known);
         if spe > 0 {
             if (cursed || self.fumbling()) && self.rng.rn2(2) == 0 {
-                self.consume_obj_charge(obj);
+                self.consume_object_charge(obj);
                 return slips(self);
             }
             let Some(chosen) = self.get_object("grease", grease_ok, false, true) else {
@@ -1224,7 +1224,7 @@ impl Game {
             {
                 return ECMD_OK;
             }
-            self.consume_obj_charge(obj);
+            self.consume_object_charge(obj);
             let oldglib = self.intrinsic_timeout_of(GLIB);
             match chosen {
                 Chosen::Object(o) => {
@@ -1275,7 +1275,7 @@ impl Game {
         let ok = if known {
             touchstone_ok
         } else {
-            crate::stairs_and_dropping::any_obj_ok
+            crate::stairs_and_dropping::any_object_ok
         };
         let Some(Chosen::Object(obj)) =
             self.get_object(&format!("rub on the {stones}"), ok, false, true)
@@ -1399,7 +1399,7 @@ impl Game {
             self.print_message("That's too insubstantial to tin.");
             return;
         }
-        self.consume_obj_charge(obj);
+        self.consume_object_charge(obj);
         let can = self.make_object(TIN, false, false);
         let kit = self.objects.get(obj);
         let (cursed, blessed) = (kit.cursed, kit.blessed);
@@ -1434,11 +1434,14 @@ impl Game {
         if !crate::teleport::is_on_map(x, y) {
             return ECMD_OK;
         }
-        if self.u_at(x, y) {
+        if self.hero_at(x, y) {
             self.print_message("Leash yourself?  Very funny...");
             return ECMD_OK;
         }
-        assert!(self.m_at(x, y).is_none(), "leashing pets is Phase 8.5");
+        assert!(
+            self.monster_at_position(x, y).is_none(),
+            "leashing pets is Phase 8.5"
+        );
         self.print_message("There is no creature there.");
         self.unmap_invisible(x, y);
         ECMD_TIME
@@ -1622,7 +1625,7 @@ impl Game {
             .filter(|&o| self.objects.get(o).kind == CORPSE)
             .collect();
         let one = quan == 1 && corpses.len() == 1;
-        let here = self.u_at(rx, ry);
+        let here = self.hero_at(rx, ry);
         let pd = &self.monster_types[corpsenm as usize];
         let healer = self.role.species == PM_HEALER;
         if self.hallucination() {
@@ -1640,7 +1643,7 @@ impl Game {
             self.you_hear(&format!("a voice say, \"{who}, Jim.\""));
             *res = ECMD_TIME;
         } else if is_corpse {
-            let glyph = self.obj_to_glyph(obj);
+            let glyph = self.object_to_glyph(obj);
             if self.blind() && self.glyph_at(rx, ry) != glyph {
                 self.map_object(obj, true);
             }
@@ -1693,7 +1696,7 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let useeit = !self.blind() && (!self.invis() || self.see_invisible());
+        let useeit = !self.blind() && (!self.invisible() || self.see_invisible());
         let visage = self.beautiful();
         let mirror = self.simple_object_names(obj);
         if self.objects.get(obj).cursed && self.rng.rn2(2) == 0 {
@@ -1766,7 +1769,7 @@ impl Game {
             self.print_message("Nothing happens.");
             return ECMD_TIME;
         }
-        self.consume_obj_charge(obj);
+        self.consume_object_charge(obj);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
         if self.objects.get(obj).cursed && self.rng.rn2(2) == 0 {
@@ -2012,7 +2015,7 @@ impl Game {
         self.make_known(POT_OIL);
         self.begin_burn(obj, false);
         if split {
-            self.obj_extract_self(obj);
+            self.extract_object(obj);
             self.objects.get_mut(obj).no_merge = true;
             let name = self.full_object_name(obj);
             let held = self.hold_another_object(obj, Some(&format!("You drop {name}!")), None);
@@ -2148,7 +2151,7 @@ impl Game {
             self.hero.trap_turns == 0,
             "jumping out of traps is Phase 9.1"
         );
-        if self.u_at(cc.x, cc.y) {
+        if self.hero_at(cc.x, cc.y) {
             assert!(
                 self.t_at(cc).is_none(),
                 "triggering a trap (dotrap()) is Phase 9.1"
@@ -2483,7 +2486,7 @@ impl Game {
         };
         let your = self.shopkeeper_your(obj);
         let info = self.loop_state.trap_setting;
-        if info.object == Some(obj) && self.u_at(info.x, info.y) {
+        if info.object == Some(obj) && self.hero_at(info.x, info.y) {
             let name = self.trap_name(ttyp as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -2531,7 +2534,7 @@ impl Game {
         let info = self.loop_state.trap_setting;
         let obj = info
             .object
-            .filter(|&o| self.carried(o) && self.u_at(info.x, info.y));
+            .filter(|&o| self.carried(o) && self.hero_at(info.x, info.y));
         let Some(obj) = obj else {
             self.loop_state.trap_setting.object = None;
             return 0;

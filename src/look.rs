@@ -23,7 +23,7 @@ pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
 /// Adds " or " and `new_str` to `buf` unless `buf` has it already;
 /// whether it added anything.
 /// C: pager.c:append_str()
-fn append_str(buf: &mut String, new_str: &str) -> bool {
+fn append_text(buf: &mut String, new_str: &str) -> bool {
     const SEP: &str = " or ";
     if find_substring_ignore_case(buf.as_bytes(), new_str.as_bytes()).is_some() {
         return false;
@@ -44,7 +44,7 @@ fn append_str(buf: &mut String, new_str: &str) -> bool {
 
 /// C `glyph_to_obj()`: the object type an object, corpse or statue glyph
 /// shows.
-pub(crate) fn glyph_to_obj(glyph: i32) -> i16 {
+pub(crate) fn glyph_object(glyph: i32) -> i16 {
     let n = i32::from(NUMMONS);
     let objs = i32::from(NUM_OBJECTS);
     let in_range = |off: i32, len: i32| (off..off + len).contains(&glyph);
@@ -62,7 +62,7 @@ pub(crate) fn glyph_to_obj(glyph: i32) -> i16 {
 }
 
 /// Whether lookat() called the spot plain "ice".
-fn look_buf_is_ice(s: &str) -> bool {
+fn look_text_is_ice(s: &str) -> bool {
     s == "ice"
 }
 
@@ -119,7 +119,7 @@ impl Game {
     /// C: pager.c:look_at_object()
     /// C: pager.c:object_from_map()
     fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
-        let glyphotyp = glyph_to_obj(glyph);
+        let glyphotyp = glyph_object(glyph);
         let at = |g: &Self, head: Option<crate::game::ObjectId>| {
             g.objects
                 .next_here_chain(head)
@@ -141,7 +141,7 @@ impl Game {
                 });
         }
         assert!(
-            self.m_at(x, y).is_none(),
+            self.monster_at_position(x, y).is_none(),
             "mimics posing as objects are Phase 8"
         );
         let Some(otmp) = otmp else {
@@ -199,7 +199,7 @@ impl Game {
         );
         let glyph = self.glyph_at(x, y);
         let mut pm = None;
-        let buf = if self.u_at(x, y) && self.can_spot_self() {
+        let buf = if self.hero_at(x, y) && self.can_spot_self() {
             if self.role.species == PM_WIZARD && self.race.species == PM_GNOME {
                 pm = Some(PM_WIZARD);
             }
@@ -321,7 +321,7 @@ impl Game {
                     firstmatch = explain.to_owned();
                     found += 1;
                 } else {
-                    found += i32::from(append_str(&mut out_str, &an(explain)));
+                    found += i32::from(append_text(&mut out_str, &an(explain)));
                 }
             }
         }
@@ -331,7 +331,7 @@ impl Game {
             && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
             && !self.hero_polymorphed()
         {
-            found += i32::from(append_str(&mut out_str, "you"));
+            found += i32::from(append_text(&mut out_str, "you"));
         }
 
         // Objects.
@@ -368,7 +368,7 @@ impl Game {
                 firstmatch = oc_ptr.to_owned();
                 found += 1;
             } else {
-                found += i32::from(append_str(&mut out_str, &an(oc_ptr)));
+                found += i32::from(append_text(&mut out_str, &an(oc_ptr)));
             }
         }
         // C `DEF_INVISIBLE`: a remembered, unseen monster.
@@ -383,7 +383,7 @@ impl Game {
                 firstmatch = unseen.to_owned();
                 found += 1;
             } else {
-                found += i32::from(append_str(&mut out_str, &an(unseen)));
+                found += i32::from(append_text(&mut out_str, &an(unseen)));
             }
         }
         let showsym = |g: &Game, i: usize| g.symbols.shown_symbols[i];
@@ -395,7 +395,7 @@ impl Game {
                 firstmatch = x_str.to_owned();
                 found += 1;
             } else {
-                found += i32::from(append_str(&mut out_str, x_str));
+                found += i32::from(append_text(&mut out_str, x_str));
             }
         }
         if glyph == crate::display::GLYPH_UNEXPLORED
@@ -407,7 +407,7 @@ impl Game {
                 firstmatch = x_str.to_owned();
                 found += 1;
             } else {
-                found += i32::from(append_str(&mut out_str, x_str));
+                found += i32::from(append_text(&mut out_str, x_str));
             }
         }
         // Map symbols, with water first among water and lava.
@@ -485,7 +485,7 @@ impl Game {
                     firstmatch = x_str.to_owned();
                     found += 1;
                 } else {
-                    found += i32::from(append_str(&mut out_str, x_str));
+                    found += i32::from(append_text(&mut out_str, x_str));
                 }
                 if looked && self.object_kind_at(BOULDER, cc.x, cc.y) {
                     out_str.push_str(" co-located with a boulder");
@@ -500,7 +500,7 @@ impl Game {
                 firstmatch = x_str.to_owned();
                 found += 1;
             } else {
-                found += i32::from(append_str(&mut out_str, &an(x_str)));
+                found += i32::from(append_text(&mut out_str, &an(x_str)));
             }
         }
         // C's symbol overrides (pet and hero) come only from the
@@ -515,7 +515,7 @@ impl Game {
             if !look_buf.is_empty() {
                 firstmatch = look_buf;
             }
-            if look_buf_is_ice(&firstmatch) {
+            if look_text_is_ice(&firstmatch) {
                 firstmatch = self.ice_description(cc.x, cc.y);
             }
             assert!(
@@ -642,7 +642,7 @@ impl Game {
                 || glyph == self.map_symbol_glyph(S_vibrating_square))
         {
             let s = with_article(self, &x_str);
-            found += i32::from(append_str(out_str, &s));
+            found += i32::from(append_text(out_str, &s));
             if is_trap && idx != S_vibrating_square {
                 *hit_trap = true;
             }
@@ -710,7 +710,7 @@ impl Game {
             );
         }
         if self.distance_to_hero(x, y) > neardist
-            || (!self.vision.can_see_location(x, y) && (!self.u_at(x, y) || self.levitation()))
+            || (!self.vision.can_see_location(x, y) && (!self.hero_at(x, y) || self.levitation()))
         {
             return self.water_body_name(x, y);
         }

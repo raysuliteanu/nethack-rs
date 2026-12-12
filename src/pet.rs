@@ -94,7 +94,7 @@ impl Game {
         if self.action_context.starting_pet_id == 0 {
             self.action_context.starting_pet_id = self.monsters.get(mtmp).id;
             if !self.hero.roleplay.pauper && pettype == PM_PONY {
-                self.put_saddle_on_mon(None, mtmp);
+                self.put_saddle_on_monster(None, mtmp);
             }
             let m = self.monsters.get(mtmp);
             self.projectile_position = crate::level::Coord { x: m.x, y: m.y };
@@ -119,7 +119,7 @@ impl Game {
     /// C: dog.c:initedog()
     pub fn init_pet_memory(&mut self, mtmp: MonsterId, everything: bool) {
         let minhungry = self.moves + 1000;
-        let domestic = self.mon_data(mtmp).is_domestic();
+        let domestic = self.monster_type_of(mtmp).is_domestic();
         let minimumtame = if domestic { 10 } else { 5 };
         let m = self.monsters.get_mut(mtmp);
         m.tameness = m.tameness.max(minimumtame);
@@ -168,7 +168,7 @@ impl Game {
             "a blind or hallucinating hero is not ported yet"
         );
         let m = self.monsters.get(mtmp);
-        let mut mndx = self.mon_data(mtmp).species_index_of();
+        let mut mndx = self.monster_type_of(mtmp).species_index_of();
         assert!(
             m.appearance_type != M_AP_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
@@ -195,7 +195,7 @@ impl Game {
             assert!(
                 self.role.species != PM_TOURIST
                     || is_starting_pet
-                    || mndx != self.mon_data(mtmp).species_index_of(),
+                    || mndx != self.monster_type_of(mtmp).species_index_of(),
                 "a Tourist's experience for photographs is not ported yet"
             );
         }

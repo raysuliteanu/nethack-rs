@@ -636,7 +636,7 @@ impl Game {
                     lines.push(0);
                     classcount += 1;
                 }
-                let tmpglyph = self.obj_to_glyph(otmp);
+                let tmpglyph = self.object_to_glyph(otmp);
                 let formattedobj = self.full_object_name(otmp);
                 self.add_menu(
                     win,
@@ -1021,7 +1021,7 @@ impl Game {
             }
             let (glyph, name) = match obj {
                 Some(obj) => {
-                    let glyph = self.obj_to_glyph(obj);
+                    let glyph = self.object_to_glyph(obj);
                     (glyph, self.full_object_name(obj))
                 }
                 None => {
@@ -1366,7 +1366,7 @@ impl Game {
                     self.add_menu_heading(win, &heading);
                     lines.push(0);
                 }
-                let glyph = self.obj_to_glyph(obj);
+                let glyph = self.object_to_glyph(obj);
                 let name = self.full_object_name(obj);
                 self.add_menu(
                     win,
@@ -1454,7 +1454,7 @@ impl Game {
                     ""
                 },
                 self.alignment_god_name(align),
-                crate::quest_text::align_str(align)
+                crate::quest_text::alignment_text(align)
             ));
         } else if let Some(stway) = stway {
             dfeature = Some(self.stairs_description(stway, true));
@@ -2156,7 +2156,7 @@ impl Game {
                     self.print_inventory_item(hold_msg.unwrap_or(""), obj, oquan);
                 }
                 self.update_inventory();
-                self.encumber_msg();
+                self.encumbrance_message();
             }
         }
         if !drop {

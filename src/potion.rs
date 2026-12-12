@@ -625,7 +625,7 @@ impl Game {
             self.you("are no longer able to control your flight.");
         }
         self.float_vs_flight();
-        self.encumber_msg();
+        self.encumbrance_message();
     }
 
     /// The hero stops levitating from sources `hmask` (intrinsic) and
@@ -643,7 +643,7 @@ impl Game {
                 "floating from a trap is Phase 9.1"
             );
             self.float_vs_flight();
-            self.encumber_msg();
+            self.encumbrance_message();
             return false;
         }
         self.display_state.update_status = true;
@@ -652,7 +652,7 @@ impl Game {
             self.float_vs_flight();
             if self.flying() {
                 self.you("have stopped levitating and are now flying.");
-                self.encumber_msg();
+                self.encumbrance_message();
                 return true;
             }
         }
@@ -678,7 +678,7 @@ impl Game {
                 self.you(&format!("float gently to the {what}."));
             }
         }
-        self.encumber_msg();
+        self.encumbrance_message();
         let trap = self.t_at(crate::level::Coord { x, y });
         assert!(
             trap.is_none_or(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP),
@@ -1307,7 +1307,7 @@ impl Game {
             self.you_feel(&format!("rather itchy under {name}."));
             return;
         }
-        if self.invis() || self.blind() || blocked {
+        if self.invisible() || self.blind() || blocked {
             fb.nothing += 1;
         } else {
             self.self_invisibility_message();
@@ -1361,7 +1361,7 @@ impl Game {
     /// C: potion.c:peffect_see_invisible()
     fn potion_effect_see_invisible(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
         // C `Invisible`: invisible even to the hero.
-        let msg = self.invis() && !self.see_invisible() && !self.blind();
+        let msg = self.invisible() && !self.see_invisible() && !self.blind();
         let o = self.objects.get(obj);
         let (otyp, diluted, cursed, blessed) = (o.kind, o.erosion != 0, o.cursed, o.blessed);
         let p = &self.hero.properties;
@@ -1813,7 +1813,7 @@ impl Game {
                 self.make_confused(n, false);
             }
             POT_INVISIBILITY => {
-                if !self.blind() && !self.invis() {
+                if !self.blind() && !self.invisible() {
                     known = true;
                     let how = if self.see_invisible() {
                         "could see right through yourself"
@@ -2102,7 +2102,8 @@ impl Game {
             }
         }
         if ptyp == POT_ACID
-            && self.erode_obj(obj, None, ErosionType::Corrode, EF_GREASE) != ErosionOutcome::Nothing
+            && self.erode_object(obj, None, ErosionType::Corrode, EF_GREASE)
+                != ErosionOutcome::Nothing
         {
             self.poof(potion);
             return ECMD_TIME;
@@ -2180,7 +2181,7 @@ impl Game {
             return ECMD_TIME;
         }
         self.hero.conduct.polymorphed_objects += 1;
-        match self.poly_obj(obj, STRANGE_OBJECT) {
+        match self.polymorph_object(obj, STRANGE_OBJECT) {
             None => self.make_known(POT_POLYMORPH),
             Some(new) if self.objects.get(new).kind != otyp => {
                 self.make_known(POT_POLYMORPH);
@@ -2416,7 +2417,7 @@ impl Game {
         self.flags.pickup_burden = save.max(cap);
         // C's obj_extract_self(), which unlike freeinv() does nothing
         // else about what is carried.
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         self.hold_another_object(obj, Some(drop_msg), None);
         self.flags.pickup_burden = save;
         self.update_inventory();

@@ -171,7 +171,7 @@ impl Game {
                 if can {
                     self.add_choice(win, 0, &text, MENU_ITEMFLAGS_NONE);
                 } else {
-                    self.add_menu_str(win, &text);
+                    self.add_menu_text(win, &text);
                 }
                 lines.push(skill);
             }
@@ -200,7 +200,7 @@ impl Game {
                 "if skill slots become available"
             };
             let s = plural_suffix(eventually as i64);
-            self.add_menu_str(
+            self.add_menu_text(
                 win,
                 &format!("(Skill{s} flagged by \"*\" may be enhanced {when}.)"),
             );
@@ -208,14 +208,14 @@ impl Game {
         }
         if maxxed > 0 {
             let s = plural_suffix(maxxed as i64);
-            self.add_menu_str(
+            self.add_menu_text(
                 win,
                 &format!("(Skill{s} flagged by \"#\" cannot be enhanced any further.)"),
             );
             legend += 1;
         }
         if legend > 0 {
-            self.add_menu_str(win, "");
+            self.add_menu_text(win, "");
             legend += 1;
         }
         let lines = self.add_skills_to_menu(win, can + eventually + maxxed > 0);

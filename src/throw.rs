@@ -119,7 +119,7 @@ impl Game {
             }
         }
         assert!(
-            self.m_at(x, y).is_none(),
+            self.monster_at_position(x, y).is_none(),
             "bumping into monsters is Phase 8"
         );
         if squeezing && self.topology.in_sokoban(self.hero.level) {

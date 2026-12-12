@@ -287,7 +287,7 @@ pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::level::Coord
 }
 
 /// C: nhlua.c:get_table_str_opt()
-unsafe fn table_str_opt(state: *mut ffi::lua_State, name: &CStr) -> Option<Vec<u8>> {
+unsafe fn table_string_opt(state: *mut ffi::lua_State, name: &CStr) -> Option<Vec<u8>> {
     unsafe {
         ffi::lua_getfield(state, -1, name.as_ptr());
         let value = (ffi::lua_type(state, -1) != super::LUA_TNIL).then(|| {
@@ -317,7 +317,7 @@ unsafe fn table_map_char(state: *mut ffi::lua_State, name: &CStr) -> i8 {
 /// C: nhlua.c:get_table_mapchr_opt()
 unsafe fn table_map_char_opt(state: *mut ffi::lua_State, name: &CStr, defval: i8) -> i8 {
     unsafe {
-        match table_str_opt(state, name) {
+        match table_string_opt(state, name) {
             Some(ter) if !ter.is_empty() => {
                 let typ = check_map_char(std::str::from_utf8(&ter).ok());
                 if typ == INVALID_TYPE {
@@ -382,7 +382,7 @@ unsafe fn table_room_type_opt(
     defval: RoomKind,
 ) -> RoomKind {
     unsafe {
-        match table_str_opt(state, name) {
+        match table_string_opt(state, name) {
             // C reports an unknown type with impossible() and keeps the
             // default.
             Some(name) if !name.is_empty() => RoomKind::from_name(&name).unwrap_or(defval),
@@ -1438,7 +1438,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                     std::ptr::null(),
                 ];
                 o.curse_state = i32::from(table_option(state, c"buc", c"random", &BUCS));
-                o.name = table_str_opt(state, c"name")
+                o.name = table_string_opt(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
                 o.quantity = i64::from(table_int_or_random(state, c"quantity", -1));
                 o.buried = table_boolean(state, c"buried", false);
@@ -1453,12 +1453,12 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 o.achievement = table_boolean(state, c"achievement", false);
                 (ox, oy) = table_xy_or_coord(state);
                 // C: sp_lev.c:get_table_objtype() and get_table_objclass()
-                let class = |state| match table_str_opt(state, c"class") {
+                let class = |state| match table_string_opt(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
                 };
-                let id =
-                    table_str_opt(state, c"id").map(|id| String::from_utf8_lossy(&id).into_owned());
+                let id = table_string_opt(state, c"id")
+                    .map(|id| String::from_utf8_lossy(&id).into_owned());
                 o.id = super::obj::find_object_type(
                     state,
                     game(state),
@@ -1479,7 +1479,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
             if matches!(o.id, STATUE | EGG | CORPSE | TIN | FIGURINE) {
                 let mut pm = None;
                 let mut nonpmobj = false;
-                if let Some(montype) = table_str_opt(state, c"montype") {
+                if let Some(montype) = table_string_opt(state, c"montype") {
                     let is = |name: &[u8]| crate::util::compare_ignore_case(&montype, name) == 0;
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
@@ -1675,7 +1675,7 @@ fn create_object(
         // A monster's custom inventory.
         game.remove_object(otmp);
         if game.objects.get(otmp).kind == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
-            game.put_saddle_on_mon(Some(otmp), carrier);
+            game.put_saddle_on_monster(Some(otmp), carrier);
         } else {
             game.monster_pick_up(carrier, otmp);
         }
@@ -1736,7 +1736,7 @@ fn create_object(
         if o.lit {
             game.begin_burn(otmp, false);
         }
-        if o.buried && game.bury_an_obj(otmp) {
+        if o.buried && game.bury_an_object(otmp) {
             if let Some(top) = game.filling_containers.last_mut() {
                 *top = None;
             }
@@ -2168,7 +2168,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 check_param_table(state);
                 m.peaceful = table_boolean_opt(state, c"peaceful", BOOL_RANDOM);
                 m.asleep = table_boolean_opt(state, c"asleep", BOOL_RANDOM);
-                m.name = table_str_opt(state, c"name")
+                m.name = table_string_opt(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
                 m.alignment_mask = table_align(state);
                 m.female = table_boolean_opt(state, c"female", BOOL_RANDOM);
@@ -2202,7 +2202,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 if !table_boolean(state, c"countbirth", true) {
                     m.creation_flags |= MM_NOCOUNTBIRTH;
                 }
-                if let Some(mappear) = table_str_opt(state, c"appear_as") {
+                if let Some(mappear) = table_string_opt(state, c"appear_as") {
                     m.appearance_type = match mappear.get(..4) {
                         Some(b"obj:") => M_AP_OBJECT,
                         Some(b"mon:") => M_AP_MONSTER,
@@ -2214,7 +2214,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 (mx, my) = table_xy_or_coord(state);
                 // C: sp_lev.c:get_table_montype()
                 let mut mgend = NEUTRAL;
-                if let Some(id) = table_str_opt(state, c"id") {
+                if let Some(id) = table_string_opt(state, c"id") {
                     let game = self::game(state);
                     (m.id, mgend) = find_monster_type(game, &String::from_utf8_lossy(&id));
                     if m.id == crate::tables::ids::NON_PM {
@@ -2231,7 +2231,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                     m.female = 0;
                 }
                 // C: sp_lev.c:get_table_monclass()
-                m.class = match table_str_opt(state, c"class") {
+                m.class = match table_string_opt(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
                 };
@@ -2843,7 +2843,7 @@ unsafe extern "C" fn des_level_region(state: *mut ffi::lua_State) -> c_int {
             // The LR_* values are the option indices.
             let rtype = table_option(state, c"type", c"stair-down", &REGIONTYPES);
             let rname =
-                table_str_opt(state, c"name").map(|n| String::from_utf8_lossy(&n).into_owned());
+                table_string_opt(state, c"name").map(|n| String::from_utf8_lossy(&n).into_owned());
             add_level_region(state, rtype, rname);
         }
         0
@@ -3100,7 +3100,8 @@ unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         } else {
             check_param_table(state);
             (x, y) = table_xy_or_coord(state);
-            txt = table_str_opt(state, c"text").map(|t| String::from_utf8_lossy(&t).into_owned());
+            txt =
+                table_string_opt(state, c"text").map(|t| String::from_utf8_lossy(&t).into_owned());
         }
         let game = game(state);
         let croom = script_current_room(game);
@@ -3887,7 +3888,7 @@ unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
             } else {
                 check_param_table(state);
                 (x, y) = table_xy_or_coord(state);
-                ttyp = match table_str_opt(state, c"type") {
+                ttyp = match table_string_opt(state, c"type") {
                     Some(name) if !name.is_empty() => trap_type_by_name(&name).or(Some(-1)),
                     _ => Some(-1),
                 };

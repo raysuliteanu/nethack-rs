@@ -136,8 +136,8 @@ proptest! {
         unsafe {
             prop_assert_eq!(c::strncmpi(ca.as_ptr(), cb.as_ptr(), n), h::compare_ignore_case_n(&a, &b, n));
             prop_assert_eq!(c::case_insensitive_comp(ca.as_ptr(), cb.as_ptr()), h::case_insensitive_comp(&a, &b));
-            prop_assert_eq!(c::str_start_is(ca.as_ptr(), cb.as_ptr(), blind.into()) != 0, h::str_start_is(&a, &b, blind));
-            prop_assert_eq!(c::str_end_is(ca.as_ptr(), cb.as_ptr()) != 0, h::str_end_is(&a, &b));
+            prop_assert_eq!(c::str_start_is(ca.as_ptr(), cb.as_ptr(), blind.into()) != 0, h::starts_with(&a, &b, blind));
+            prop_assert_eq!(c::str_end_is(ca.as_ptr(), cb.as_ptr()) != 0, h::ends_with(&a, &b));
             let found = c::strstri(ca.as_ptr(), cb.as_ptr());
             let c_found = (!found.is_null()).then(|| found.offset_from(ca.as_ptr()) as usize);
             prop_assert_eq!(c_found, h::find_substring_ignore_case(&a, &b));
@@ -235,7 +235,7 @@ proptest! {
             prop_assert_eq!(c::swapbits(n, a, b), h::swap_bits(n, a, b));
             prop_assert_eq!(c::distmin(x0, y0, x1, y1), h::chebyshev_distance(x0, y0, x1, y1));
             prop_assert_eq!(c::dist2(x0, y0, x1, y1), h::distance_squared(x0, y0, x1, y1));
-            prop_assert_eq!(c::online2(x0, y0, x1, y1) != 0, h::in_line_with(x0, y0, x1, y1));
+            prop_assert_eq!(c::online2(x0, y0, x1, y1) != 0, h::shares_line(x0, y0, x1, y1));
             let mut out = [0_u8; 8];
             let encoded = c::unicodeval_to_utf8str(n, out.as_mut_ptr(), out.len());
             let c_utf8 = (encoded != 0).then(|| read(out.as_ptr().cast()));

@@ -26,13 +26,16 @@ impl Game {
         assert!(x > 0 && y >= 0, "get_adjacent_loc() is Phase 9.1");
         let cc = Coord { x, y };
         // Opening at the hero's own spot loots instead.
-        assert!(!self.u_at(x, y), "doloot() is Phase 9.1");
+        assert!(!self.hero_at(x, y), "doloot() is Phase 9.1");
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
             return ECMD_OK;
         }
         // C: stumble_on_door_mimic()
-        assert!(self.m_at(x, y).is_none(), "door mimics are Phase 8");
+        assert!(
+            self.monster_at_position(x, y).is_none(),
+            "door mimics are Phase 8"
+        );
         // Impaired direction choosing uses a turn either way.
         if self.confusion() || self.stunned() {
             res = ECMD_TIME;

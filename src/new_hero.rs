@@ -775,7 +775,7 @@ impl Game {
     /// The role's starting inventory and the object types it knows. C
     /// starts the turn counter here.
     /// C: u_init.c:u_init_role()
-    fn u_init_role(&mut self) {
+    fn hero_init_role(&mut self) {
         self.moves = 1;
         match self.role.species {
             PM_ARCHEOLOGIST => {
@@ -906,7 +906,7 @@ impl Game {
 
     /// The race's extra starting objects and the object types it knows.
     /// C: u_init.c:u_init_race()
-    fn u_init_race(&mut self) {
+    fn hero_init_race(&mut self) {
         match self.race.species {
             PM_ELF => {
                 if self.role_if(PM_CLERIC) || self.role_if(PM_WIZARD) {
@@ -1537,8 +1537,8 @@ impl Game {
             "rerolling the starting inventory (useupall()) is not ported yet"
         );
         self.hero.starting_gold = 0;
-        self.u_init_role();
-        self.u_init_race();
+        self.hero_init_role();
+        self.hero_init_race();
         if self.explore_mode {
             self.initial_inventory(&INI_WISHING);
         }
@@ -1573,7 +1573,7 @@ impl Game {
             let ulevel = self.hero.experience_level as usize;
             self.hero.energy_increases[ulevel] = pw as i16;
         }
-        self.find_ac();
+        self.find_armor_class();
     }
 
     // invent.c
@@ -1651,7 +1651,7 @@ impl Game {
         obj = added;
         self.objects.get_mut(obj).previously_picked_up = true;
         self.add_to_inventory_core2(obj);
-        self.carry_obj_effects(obj);
+        self.carry_object_effects(obj);
         obj
     }
 
@@ -1744,7 +1744,7 @@ impl Game {
     }
 
     /// C: invent.c:carry_obj_effects()
-    fn carry_obj_effects(&mut self, obj: ObjectId) {
+    fn carry_object_effects(&mut self, obj: ObjectId) {
         let o = self.objects.get(obj);
         if o.kind == FIGURINE
             && o.cursed
@@ -2162,33 +2162,33 @@ impl Game {
 
     // obj.h predicates
 
-    fn obj_skill(&self, obj: ObjectId) -> i8 {
+    fn object_skill(&self, obj: ObjectId) -> i8 {
         self.object_types.types[self.objects.get(obj).kind as usize].subtype
     }
 
     /// C `is_weptool()`.
     pub(crate) fn is_weapon_tool(&self, obj: ObjectId) -> bool {
-        self.objects.get(obj).class == TOOL_CLASS && self.obj_skill(obj) != P_NONE
+        self.objects.get(obj).class == TOOL_CLASS && self.object_skill(obj) != P_NONE
     }
 
     /// C `is_ammo()`.
     pub(crate) fn is_ammo(&self, obj: ObjectId) -> bool {
         let c = self.objects.get(obj).class;
         (c == WEAPON_CLASS || c == GEM_CLASS)
-            && (-P_CROSSBOW..=-P_BOW).contains(&self.obj_skill(obj))
+            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(obj))
     }
 
     /// C `is_missile()`.
     pub(crate) fn is_missile(&self, obj: ObjectId) -> bool {
         let c = self.objects.get(obj).class;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
-            && (-P_BOOMERANG..=-P_DART).contains(&self.obj_skill(obj))
+            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(obj))
     }
 
     /// C `is_launcher()`.
     pub(crate) fn is_launcher(&self, obj: ObjectId) -> bool {
         self.objects.get(obj).class == WEAPON_CLASS
-            && (P_BOW..=P_CROSSBOW).contains(&self.obj_skill(obj))
+            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(obj))
     }
 
     /// C `bimanual()`.
@@ -2210,7 +2210,7 @@ impl Game {
         if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
             return P_NONE;
         }
-        self.obj_skill(obj).abs()
+        self.object_skill(obj).abs()
     }
 
     /// Sets the hero's skills from the role's table and the starting
@@ -2349,7 +2349,7 @@ impl Game {
 
     /// Recomputes the hero's armor class.
     /// C: do_wear.c:find_ac()
-    pub fn find_ac(&mut self) {
+    pub fn find_armor_class(&mut self) {
         let mut uac = i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
         let w = self.worn;
         for o in [

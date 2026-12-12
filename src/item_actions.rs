@@ -47,7 +47,7 @@ impl Game {
     /// The menu's words for naming `obj` and its type.
     /// C: iactions.c:item_naming_classification()
     fn item_naming_classification(&mut self, obj: ObjectId) -> (Option<String>, Option<String>) {
-        let unique = self.the_unique_obj(obj);
+        let unique = self.the_unique_object(obj);
         let mut onamebuf = None;
         if name_ok(self, Some(obj)) == ObjectSuitability::Suggest {
             let verb = if self.objects.get(obj).given_name().is_none() {

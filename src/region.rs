@@ -231,7 +231,7 @@ impl Game {
     pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloudsize: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.action_context.monster_moving && self.u_at(x, y) && cloudsize == 1 {
+        if !self.action_context.monster_moving && self.hero_at(x, y) && cloudsize == 1 {
             assert!(damage == 0, "hero's own gas is Phase 9.3");
             inside_cloud = true;
         }
@@ -249,7 +249,7 @@ impl Game {
             let mut nvalid = 0;
             for (dx, dy) in dirs {
                 let spot = (xx + dx, yy + dy);
-                if self.valid_cloud_pos(spot.0, spot.1) {
+                if self.valid_cloud_position(spot.0, spot.1) {
                     nvalid += 1;
                     let unpicked = !spots.contains(&spot);
                     // So that clouds in the open are not all diamonds.
@@ -375,7 +375,7 @@ impl Game {
         }
         if !self.blind() && !self.hero.swallowed {
             for &(x, y) in &spots {
-                if self.u_at(x, y) {
+                if self.hero_at(x, y) {
                     *within = true;
                 } else if self.vision.can_see_location(x, y) {
                     *seen += 1;
@@ -420,7 +420,7 @@ impl Game {
         }
         let dam = region.argument;
         // C: m_poisongas_ok()
-        if dam < 1 || self.hero.invulnerable || self.u_breathless() || self.underwater() {
+        if dam < 1 || self.hero.invulnerable || self.hero_breathless() || self.underwater() {
             return;
         }
         if !self.blind() {

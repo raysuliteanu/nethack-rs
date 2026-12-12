@@ -95,7 +95,7 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 
 impl Game {
     /// The objects of the list from `head`, by pile or by `nobj`.
-    fn obj_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
+    fn object_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
         if by_nexthere {
             self.objects.next_here_chain(head)
         } else {
@@ -320,7 +320,7 @@ impl Game {
             };
             if count != 0 {
                 let enough: Vec<ObjectId> = self
-                    .obj_list(head, true)
+                    .object_list(head, true)
                     .into_iter()
                     .filter(|&o| {
                         Some(o) != self.worn.chain && self.objects.get(o).quantity >= count
@@ -334,7 +334,7 @@ impl Game {
                     .collect()
             } else {
                 let all: Vec<ObjectId> = self
-                    .obj_list(head, true)
+                    .object_list(head, true)
                     .into_iter()
                     .filter(|&o| Some(o) != self.worn.chain)
                     .collect();
@@ -378,7 +378,7 @@ impl Game {
         );
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let ct = self
-            .obj_list(
+            .object_list(
                 self.level.objects_at[crate::level::cell_index(ux, uy)],
                 true,
             )
@@ -426,7 +426,7 @@ impl Game {
     /// What autopickup takes from the pile at `head`.
     /// C: pickup.c:autopick()
     fn autopickup_objects(&self, head: Option<ObjectId>) -> Vec<(ObjectId, i64)> {
-        self.obj_list(head, true)
+        self.object_list(head, true)
             .into_iter()
             .filter(|&o| self.autopickup_test_object(o))
             .map(|o| (o, self.objects.get(o).quantity))
@@ -455,7 +455,7 @@ impl Game {
         // The object each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = Vec::new();
         if let Some(title) = flags.title {
-            self.add_menu_str(win, title);
+            self.add_menu_text(win, title);
             lines.push(None);
         }
         let mut first = true;
@@ -480,7 +480,7 @@ impl Game {
                     lines.push(None);
                     printed_type_name = true;
                 }
-                let glyph = self.obj_to_glyph(obj);
+                let glyph = self.object_to_glyph(obj);
                 let ch = if flags.use_invlet {
                     invlet
                 } else if first && oclass == COIN_CLASS {
@@ -556,7 +556,7 @@ impl Game {
         flags: CategoryFlags,
         how: i32,
     ) -> Vec<(i32, i64)> {
-        let mut list = self.obj_list(head, flags.by_nexthere);
+        let mut list = self.object_list(head, flags.by_nexthere);
         if list.is_empty() {
             return Vec::new();
         }
@@ -635,13 +635,13 @@ impl Game {
             );
             self.loop_state.a_command_first_hint += 1;
             if self.loop_state.a_command_first_hint == 1 || self.instance_flags.cmdassist {
-                self.add_menu_str(
+                self.add_menu_text(
                     win,
                     "    (ignored unless some other choices are also picked)",
                 );
                 lines.push(None);
             }
-            self.add_menu_str(win, "");
+            self.add_menu_text(win, "");
             lines.push(None);
         }
         let mut invlet = b'a';
@@ -682,7 +682,7 @@ impl Game {
             }
         }
         if !bucx.is_empty() || !just.is_empty() {
-            self.add_menu_str(win, "");
+            self.add_menu_text(win, "");
             lines.push(None);
         }
         for c in bucx {
@@ -849,7 +849,7 @@ impl Game {
         if o.quantity != count && o.kind != LOADSTONE {
             obj = self.split_object(obj, count);
         }
-        let obj = self.pick_obj(obj);
+        let obj = self.pick_object(obj);
         // C's mrg_to_wielded only shortens the "welded" note in names.
         self.pickup_print_inventory(obj, count, "lifting");
         1
@@ -857,11 +857,11 @@ impl Game {
 
     /// Moves floor object `obj` to the inventory; returns what it became.
     /// C: pickup.c:pick_obj()
-    pub fn pick_obj(&mut self, obj: ObjectId) -> ObjectId {
+    pub fn pick_object(&mut self, obj: ObjectId) -> ObjectId {
         let o = self.objects.get(obj);
         let fromfloor = o.location == crate::object::OBJ_FLOOR;
         let (ox, oy) = (o.x, o.y);
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         if fromfloor {
             self.update_location(ox, oy);
         }
@@ -926,7 +926,7 @@ impl Game {
             // C: nxtobj(), the gold after `obj` in its pile or container.
             let o = self.objects.get(obj);
             let floor = o.location == crate::object::OBJ_FLOOR;
-            let rest = self.obj_list(if floor { o.next_here } else { o.next }, floor);
+            let rest = self.object_list(if floor { o.next_here } else { o.next }, floor);
             let gold = if rest
                 .into_iter()
                 .any(|o| self.objects.get(o).kind == GOLD_PIECE)

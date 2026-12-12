@@ -369,7 +369,7 @@ impl Game {
         if !self.object_types.types[otyp].name_known
             && let Some(odesc) = self.object_types.description(otyp)
         {
-            let (lo, hi) = self.object_types.obj_shuffle_range(otyp);
+            let (lo, hi) = self.object_types.object_shuffle_range(otyp);
             for i in self.object_types.bases[ocls as usize] as usize..NUM_OBJECTS as usize {
                 if self.object_types.types[i].class != ocls {
                     break;

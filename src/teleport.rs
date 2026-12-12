@@ -81,7 +81,7 @@ impl Game {
     }
 
     /// C `m_at()`: the monster at (`x`, `y`).
-    pub fn m_at(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
+    pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
         if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
             return None;
         }
@@ -89,7 +89,7 @@ impl Game {
     }
 
     /// C `u_at()`.
-    pub fn u_at(&self, x: i16, y: i16) -> bool {
+    pub fn hero_at(&self, x: i16, y: i16) -> bool {
         self.hero.position == Coord { x, y }
     }
 
@@ -165,7 +165,7 @@ impl Game {
     }
 
     /// C: mon.c:m_in_air()
-    pub fn m_in_air(&self, mon: &Monster) -> bool {
+    pub fn monster_in_air(&self, mon: &Monster) -> bool {
         let ptr = &self.monster_types[mon.species as usize];
         ptr.is_flyer()
             || ptr.is_floater()
@@ -270,7 +270,7 @@ impl Game {
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
         elbereth
-            && (self.u_at(x, y) || (ep.guards_objects && objects_here))
+            && (self.hero_at(x, y) || (ep.guards_objects && objects_here))
             && !(mon.is_shopkeeper
                 || mon.is_guard
                 || !mon.can_see
@@ -296,15 +296,15 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        if !allow_u && self.u_at(x, y) {
+        if !allow_u && self.hero_at(x, y) {
             return false;
         }
-        if self.m_at(x, y).is_some() && avoid_monpos {
+        if self.monster_at_position(x, y).is_some() && avoid_monpos {
             return false;
         }
         let mut mdat = None;
         if let Some(mon) = mon {
-            if let Some(other) = self.m_at(x, y)
+            if let Some(other) = self.monster_at_position(x, y)
                 && (other.0 != mon.id || mon.worm_number != 0)
             {
                 return false;
@@ -315,14 +315,14 @@ impl Game {
                 return ptr.is_swimmer()
                     || (!self.topology.is_named(self.hero.level, "water")
                         && !self.is_water_wall(x, y)
-                        && self.m_in_air(mon));
+                        && self.monster_in_air(mon));
             } else if ptr.symbol == S_EEL && self.rng.rn2(13) != 0 && !ignorewater {
                 return false;
             } else if self.is_lava(x, y) && !ignorelava {
                 if ptr.index == i32::from(PM_FLOATING_EYE) {
                     return false;
                 }
-                return self.m_in_air(mon) || ptr.likes_lava();
+                return self.monster_in_air(mon) || ptr.likes_lava();
             }
             if ptr.passes_walls() && self.may_pass_wall(x, y) {
                 return true;
@@ -411,7 +411,7 @@ impl Game {
                         continue;
                     }
                     let (x16, y16) = (x as i16, y as i16);
-                    if (skip_mons && self.m_at(x16, y16).is_some())
+                    if (skip_mons && self.monster_at_position(x16, y16).is_some())
                         || (skip_inaccessible && self.terrain(x16, y16) < Terrain::Pool)
                     {
                         continue;
@@ -456,7 +456,7 @@ impl Game {
         } else {
             mdat
         };
-        fakemon.set_mon_data(&self.monster_types, mdat);
+        fakemon.set_monster_species(&self.monster_types, mdat);
         let near = self.collect_coordinates(xx, yy, 3, CC_NO_FLAGS);
         for cc in &near {
             if self.good_position(cc.x, cc.y, Some(&fakemon), entflags) {
@@ -647,7 +647,7 @@ impl Game {
         }
         // Try harder: every candidate spot, shuffled here.
         let mut cc_flags = CC_INCL_CENTER | CC_UNSHUFFLED | CC_SKIP_MONS;
-        if !self.mon_data(mon).passes_walls() {
+        if !self.monster_type_of(mon).passes_walls() {
             cc_flags |= CC_SKIP_INACCS;
         }
         let mut candy = self.collect_coordinates(COLNO as i16 / 2, ROWNO as i16 / 2, 0, cc_flags);
@@ -683,7 +683,7 @@ impl Game {
     pub(crate) fn relocate_monster_to(&mut self, mon: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(mon);
         let (oldx, oldy) = (m.x, m.y);
-        if (x, y) == (oldx, oldy) && self.m_at(x, y) == Some(mon) {
+        if (x, y) == (oldx, oldy) && self.monster_at_position(x, y) == Some(mon) {
             return;
         }
         let resident_shk = m.is_shopkeeper && self.in_his_shop(mon);
@@ -713,10 +713,10 @@ impl Game {
             self.place_worm_tail_randomly(mon, x, y);
         }
         // A hiding monster here may have to come out.
-        if let Some(here) = self.m_at(x, y)
+        if let Some(here) = self.monster_at_position(x, y)
             && self.monsters.get(here).undetected
         {
-            let data = self.mon_data(here);
+            let data = self.monster_type_of(here);
             let obj_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
             let trapped = self.monsters.get(here).trapped;
             assert!(
@@ -767,7 +767,7 @@ impl Game {
         let invis = p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0;
         let invis = invis && p[INVIS].blocked == 0;
         let displaced = p[DISPLACED].intrinsic != 0 || p[DISPLACED].extrinsic != 0;
-        let data = self.mon_data(mtmp);
+        let data = self.monster_type_of(mtmp);
         let notseen = !m.can_see || (invis && !data.perceives());
         let notthere = displaced && data.species_index_of() != PM_DISPLACER_BEAST;
         let displ = if notseen {

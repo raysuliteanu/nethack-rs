@@ -98,7 +98,7 @@ impl Game {
         {
             return;
         }
-        if self.u_at(cc.x, cc.y) {
+        if self.hero_at(cc.x, cc.y) {
             let line = format!(
                 "This {} creature is called {} and cannot be renamed.",
                 self.beautiful(),
@@ -108,7 +108,7 @@ impl Game {
             return;
         }
         assert!(
-            self.m_at(cc.x, cc.y).is_none() && !self.hero.swallowed,
+            self.monster_at_position(cc.x, cc.y).is_none() && !self.hero.swallowed,
             "naming monsters is Phase 8"
         );
         self.print_message("I see no monster there.");
@@ -383,7 +383,7 @@ impl Game {
         if self.get_position(&mut cc, false, Some(goal)) < 0 || cc.x <= 0 {
             return;
         }
-        let here = self.u_at(cc.x, cc.y);
+        let here = self.hero_at(cc.x, cc.y);
         let obj = if here {
             self.visible_object_at(cc.x, cc.y)
         } else {

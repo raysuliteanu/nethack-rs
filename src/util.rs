@@ -129,7 +129,7 @@ pub fn strip_newline(s: &[u8]) -> &[u8] {
 
 /// Whether `s` starts with `prefix`, optionally ignoring case.
 /// C: hacklib.c:str_start_is()
-pub fn str_start_is(s: &[u8], prefix: &[u8], caseblind: bool) -> bool {
+pub fn starts_with(s: &[u8], prefix: &[u8], caseblind: bool) -> bool {
     s.len() >= prefix.len()
         && s.iter().zip(prefix).all(|(&a, &b)| {
             if caseblind {
@@ -141,7 +141,7 @@ pub fn str_start_is(s: &[u8], prefix: &[u8], caseblind: bool) -> bool {
 }
 
 /// C: hacklib.c:str_end_is()
-pub fn str_end_is(s: &[u8], suffix: &[u8]) -> bool {
+pub fn ends_with(s: &[u8], suffix: &[u8]) -> bool {
     s.ends_with(suffix)
 }
 
@@ -511,7 +511,7 @@ pub fn integer_sqrt(mut val: i32) -> i32 {
 
 /// Whether two points share a row, column or diagonal.
 /// C: hacklib.c:online2()
-pub fn in_line_with(
+pub fn shares_line(
     x0: crate::Coordxy,
     y0: crate::Coordxy,
     x1: crate::Coordxy,

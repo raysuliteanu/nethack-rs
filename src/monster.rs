@@ -458,7 +458,7 @@ impl crate::game::Game {
         if x > 0 && self.monster_types[monster.species as usize].emits_light() != 0 {
             self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Monster(id));
         }
-        self.mon_leaving_level(id);
+        self.monster_leaving_level(id);
         if self.migrating_monsters == Some(id) {
             self.migrating_monsters = next;
         }
@@ -479,7 +479,7 @@ impl crate::game::Game {
     /// releases a monster stuck to the hero and a remembered polearm
     /// target, neither of which exists while a level is made.
     /// C: mon.c:mon_leaving_level()
-    pub(crate) fn mon_leaving_level(&mut self, id: crate::game::MonsterId) {
+    pub(crate) fn monster_leaving_level(&mut self, id: crate::game::MonsterId) {
         let monster = self.monsters.get(id);
         let (x, y) = (monster.x, monster.y);
         self.monsters.get_mut(id).trapped = false;
@@ -522,7 +522,7 @@ impl crate::game::Game {
     /// longer anyone's free goods. Returns its tail's length (C counts
     /// a long worm's segments, which nothing migrates yet).
     /// C: dog.c:mon_leave()
-    fn mon_leave(&mut self, id: crate::game::MonsterId) -> u8 {
+    fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
         let m = self.monsters.get(id);
         assert!(
             !m.is_shopkeeper,
@@ -543,7 +543,7 @@ impl crate::game::Game {
     /// migrating monsters.
     /// C: mon.c:relmon()
     fn release_monster_to_migrating(&mut self, id: crate::game::MonsterId) {
-        self.mon_leaving_level(id);
+        self.monster_leaving_level(id);
         let next = self.monsters.get(id).next;
         if self.level.monsters == Some(id) {
             self.level.monsters = next;
@@ -580,7 +580,7 @@ impl crate::game::Game {
             "migrating from the Wizard's Tower is not ported yet"
         );
         let (mx, my) = (self.monsters.get(id).x, self.monsters.get(id).y);
-        let num_segs = self.mon_leave(id);
+        let num_segs = self.monster_leave(id);
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
         let xyflags = i16::from(self.topology.depth(tolev) < self.topology.depth(uz));

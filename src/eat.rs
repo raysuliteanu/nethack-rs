@@ -364,7 +364,7 @@ impl Game {
 
     /// The nutrition of `obj`.
     /// C: eat.c:obj_nutrition()
-    pub fn obj_nutrition(&self, obj: ObjectId) -> u32 {
+    pub fn object_nutrition(&self, obj: ObjectId) -> u32 {
         let o = self.objects.get(obj);
         if o.kind == CORPSE {
             u32::from(self.monster_types[o.corpse_species as usize].corpse_nutrition)
@@ -378,7 +378,7 @@ impl Game {
     /// The part of `base` that is left of partly eaten `obj`.
     /// C: eat.c:eaten_stat()
     pub fn eaten_portion(&self, base: i32, obj: ObjectId) -> i32 {
-        let full = i64::from(self.obj_nutrition(obj));
+        let full = i64::from(self.object_nutrition(obj));
         let uneaten = i64::from(self.objects.get(obj).nutrition_left).min(full);
         let left = if full == 0 {
             0
@@ -419,7 +419,7 @@ impl Game {
         self.exercise(A_CON, false);
         let hunger = self.hunger();
         let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
-        if self.u_breathless() || hunger || (!strangled && self.rng.rn2(20) == 0) {
+        if self.hero_breathless() || hunger || (!strangled && self.rng.rn2(20) == 0) {
             if strangler {
                 self.you("choke, but recover your composure.");
                 return;
@@ -474,7 +474,7 @@ impl Game {
         }
         if self.objects.get(obj).nutrition_left == 0 {
             // C: costly_alteration(), in a shop (Phase 8.6).
-            let nut = self.obj_nutrition(obj);
+            let nut = self.object_nutrition(obj);
             self.objects.get_mut(obj).nutrition_left = nut;
         }
         if self.carried(obj) {
@@ -510,7 +510,7 @@ impl Game {
 
     /// Whether `obj` is on the floor with the hero.
     /// C: invent.c:obj_here()
-    pub fn obj_here(&self, obj: ObjectId) -> bool {
+    pub fn object_here(&self, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.objects
             .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
@@ -524,7 +524,7 @@ impl Game {
             .action_context
             .meal
             .piece
-            .filter(|&f| self.carried(f) || self.obj_here(f));
+            .filter(|&f| self.carried(f) || self.object_here(f));
         if food.is_none() {
             self.do_reset_eat();
             return 0;
@@ -815,7 +815,7 @@ impl Game {
             }
             PM_STALKER | PM_YELLOW_LIGHT | PM_GIANT_BAT | PM_BAT => {
                 if mnum == PM_STALKER {
-                    if !self.invis() {
+                    if !self.invisible() {
                         let n = self.rng.rn1(100, 50);
                         self.set_intrinsic_timeout(INVIS, i64::from(n));
                         if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
@@ -1105,7 +1105,7 @@ impl Game {
     /// C: eat.c:opentin()
     pub fn open_tin(&mut self) -> i32 {
         let tin = self.action_context.tin.tin.expect("a tin");
-        if !self.carried(tin) && (!self.obj_here(tin) || !self.can_reach_floor(true)) {
+        if !self.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
         let used = self.action_context.tin.used_time;
@@ -1793,7 +1793,7 @@ impl Game {
         self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
         self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
         if how == 0 {
-            self.encumber_msg();
+            self.encumbrance_message();
         }
     }
 
@@ -2054,7 +2054,7 @@ impl Game {
             return ECMD_TIME;
         }
         let obj = self.action_context.meal.piece.unwrap_or(obj);
-        let basenutrit = self.obj_nutrition(obj) as i32;
+        let basenutrit = self.object_nutrition(obj) as i32;
         let oeaten = self.objects.get(obj).nutrition_left as i32;
         let v = &mut self.action_context.meal;
         v.required_time = if basenutrit == 0 {
@@ -2353,7 +2353,7 @@ impl Game {
     /// C: eat.c:consume_oeaten()
     pub fn consume_eaten_nutrition(&mut self, obj: ObjectId, amt: i32) {
         assert!(
-            self.obj_nutrition(obj) != 0,
+            self.object_nutrition(obj) != 0,
             "oeaten: attempting to set 0 nutrition food partially eaten"
         );
         let o = self.objects.get_mut(obj);

@@ -62,7 +62,7 @@ pub const CIRCLE_START: [usize; 17] = [
 ];
 
 /// C `circle_ptr(z)`: the index of radius `z`'s first entry.
-pub fn circle_ptr(z: i32) -> usize {
+pub fn circle_start(z: i32) -> usize {
     CIRCLE_START[z as usize]
 }
 
@@ -807,7 +807,7 @@ impl Vision {
             );
             left = left.max(scol_i - range);
             right = right.min(scol_i + range);
-            Some(circle_ptr(range) + 1)
+            Some(circle_start(range) + 1)
         } else {
             None
         };
@@ -945,7 +945,7 @@ impl Game {
             }
             obj = self.objects.get(o).next_here;
         }
-        if let Some(mon) = self.m_at(x, y) {
+        if let Some(mon) = self.monster_at_position(x, y) {
             let m = self.monsters.get(mon);
             const M_AP_FURNITURE: u8 = 1;
             const M_AP_OBJECT: u8 = 2;
@@ -1145,7 +1145,7 @@ impl Game {
             let xray = self.hero.xray_range;
             if xray >= 0 {
                 if xray > 0 {
-                    let base = circle_ptr(xray);
+                    let base = circle_start(xray);
                     for row in i32::from(uy) - xray..=i32::from(uy) + xray {
                         if row < 0 {
                             continue;
@@ -1194,7 +1194,7 @@ impl Game {
                     t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
                     t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
                 } else if nv > 0 {
-                    let base = circle_ptr(nv);
+                    let base = circle_start(nv);
                     for row in i32::from(uy) - nv..=i32::from(uy) + nv {
                         if row < 0 {
                             continue;
@@ -1389,7 +1389,7 @@ impl Game {
         if self.vision.full_recalc {
             self.recalculate_vision(0);
         }
-        let base = circle_ptr(range);
+        let base = circle_start(range);
         let max_y = (i32::from(srow) + range).min(ROWNO as i32 - 1);
         for y in (i32::from(srow) - range).max(0)..=max_y {
             let offset =
@@ -1417,7 +1417,7 @@ impl Game {
         } else {
             self.vision.can_see_location(m.x, m.y) && self.vision.could_see(m.x, m.y)
         };
-        if normally && self.mon_visible(mon) && !m.invisible {
+        if normally && self.monster_visible(mon) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
         }
         if useemon && m.invisible {
@@ -1435,7 +1435,7 @@ impl Game {
         if self.detect_monsters() {
             how_seen |= MONSEEN_DETECT;
         }
-        if self.match_warn_of_mon(mon) {
+        if self.match_warn_of_monster(mon) {
             how_seen |= MONSEEN_WARNMON;
         }
         how_seen
@@ -1462,7 +1462,7 @@ impl Game {
             ls.flags &= !LSF_SHOW;
             match ls.id {
                 crate::light::LightId::Object(obj) => {
-                    if let Some((x, y)) = self.get_obj_location(obj) {
+                    if let Some((x, y)) = self.object_location(obj) {
                         (ls.x, ls.y) = (x, y);
                         ls.flags |= LSF_SHOW;
                     } else {
@@ -1492,7 +1492,7 @@ impl Game {
             if ls.flags & LSF_SHOW == 0 {
                 continue;
             }
-            let base = circle_ptr(i32::from(ls.range));
+            let base = circle_start(i32::from(ls.range));
             let max_y = (ls.y + ls.range).min(ROWNO as i16 - 1);
             let mut y = (ls.y - ls.range).max(0);
             while y <= max_y {
@@ -1523,7 +1523,7 @@ impl Game {
 
     /// Where object `obj` is on the map, if it is (C passes no flags here).
     /// C: zap.c:get_obj_location()
-    pub fn get_obj_location(&self, obj: crate::game::ObjectId) -> Option<(i16, i16)> {
+    pub fn object_location(&self, obj: crate::game::ObjectId) -> Option<(i16, i16)> {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
         let o = self.objects.get(obj);
         match o.location {

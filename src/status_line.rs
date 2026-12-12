@@ -251,7 +251,7 @@ impl Game {
 
     /// The strength as the status line shows it.
     /// C: botl.c:get_strength_str()
-    fn get_strength_str(&self) -> String {
+    fn strength_text(&self) -> String {
         let st = i32::from(self.current_attribute(A_STR));
         if st > 18 {
             if st > crate::attributes::str18(100) {
@@ -347,7 +347,7 @@ impl Game {
         }
         stats[BL_TITLE].text = format!("{:<30}", format!("{nb} the {titl}"));
         stats[BL_STR].value = i64::from(self.current_attribute(A_STR));
-        stats[BL_STR].text = self.get_strength_str();
+        stats[BL_STR].text = self.strength_text();
         for (fld, attr) in [
             (BL_DX, A_DEX),
             (BL_CO, A_CON),

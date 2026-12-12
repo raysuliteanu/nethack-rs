@@ -291,7 +291,7 @@ impl Game {
 
     /// Where room `index`'s shrine goes: its center, or next to it.
     /// C: mkroom.c:shrine_pos()
-    fn shrine_pos(&mut self, index: usize) -> Coord {
+    fn shrine_position(&mut self, index: usize) -> Coord {
         let room = &self.level.rooms[index];
         let (lx, hx, ly, hy) = (room.low_x, room.high_x, room.low_y, room.high_y);
         let delta = hx - lx;
@@ -315,7 +315,7 @@ impl Game {
         };
         self.level.rooms[index].kind = RoomKind::Temple;
         // In temples, shrines are blessed altars in the center of the room.
-        let spot = self.shrine_pos(index);
+        let spot = self.shrine_position(index);
         self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
         let altarmask = self.induced_align(80);
         self.level.cell_mut(spot).expect("in the room").door_flags = altarmask as u8;
@@ -349,7 +349,7 @@ impl Game {
             spot = shrine;
         }
         let (px, py) = (spot.x, spot.y);
-        if let Some(m) = self.m_at(px, py) {
+        if let Some(m) = self.monster_at_position(px, py) {
             // Insurance.
             self.relocate_monster(m);
         }
@@ -382,7 +382,7 @@ impl Game {
         self.set_malign(priest);
         // Now his or her goodies.
         if sanctum && shralign == crate::artifact::A_NONE && self.topology.is_named(uz, "sanctum") {
-            self.monster_gets(priest, AMULET_OF_YENDOR);
+            self.give_monster_object(priest, AMULET_OF_YENDOR);
         }
         // 2 to 4 spellbooks.
         for _ in 0..self.rng.rn1(3, 2) {
@@ -524,7 +524,7 @@ impl Game {
             m.peaceful = false;
             self.set_malign(mon);
             // Give him a sceptre to pound in judgment.
-            self.monster_gets(mon, MACE);
+            self.give_monster_object(mon, MACE);
         }
     }
 
@@ -973,7 +973,7 @@ impl Game {
         reference: crate::level::RoomRef,
     ) -> Option<usize> {
         let (sh, spot) = self.good_shop_door(reference)?;
-        if let Some(m) = self.m_at(spot.x, spot.y) {
+        if let Some(m) = self.monster_at_position(spot.x, spot.y) {
             // Insurance.
             self.relocate_monster(m);
         }
@@ -1004,14 +1004,14 @@ impl Game {
         let capital = 1000 + 30 * i64::from(self.rng.rnd(100));
         self.give_monster_gold(shk, capital);
         if shp_indx == SHK_RINGS {
-            self.monster_gets(shk, TOUCHSTONE);
+            self.give_monster_object(shk, TOUCHSTONE);
         }
         if shp_indx == SHK_TOOLS
             || shp_indx == SHK_WANDS
             || (shp_indx == SHK_RINGS && self.rng.rn2(2) != 0)
             || (shp_indx == SHK_GENERAL && self.rng.rn2(5) != 0)
         {
-            self.monster_gets(shk, SCR_CHARGING);
+            self.give_monster_object(shk, SCR_CHARGING);
         }
         self.name_shopkeeper(shk, shp_indx);
         Some(sh)
@@ -1117,7 +1117,7 @@ impl Game {
             return;
         }
         if self.rng.rn2(100) < self.topology.depth(self.hero.level)
-            && self.m_at(sx, sy).is_none()
+            && self.monster_at_position(sx, sy).is_none()
             && let Some(ptr) = self.random_species_of_class(S_MIMIC, 0)
             && self.make_monster(Some(ptr), sx, sy, NO_MM_FLAGS).is_some()
         {

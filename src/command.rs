@@ -647,7 +647,7 @@ impl Game {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
-        } else if self.u_at(cc.x, cc.y) {
+        } else if self.hero_at(cc.x, cc.y) {
             self.you("are already here.");
             self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
             return ECMD_OK;

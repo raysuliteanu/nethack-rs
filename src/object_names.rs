@@ -1404,7 +1404,8 @@ impl Game {
                     d.s(of + 4).to_vec()
                 }
             };
-            d.species = crate::monster_type::name_to_mon(&String::from_utf8_lossy(&monster), None);
+            d.species =
+                crate::monster_type::name_to_monster(&String::from_utf8_lossy(&monster), None);
             if d.species == NON_PM {
                 d.species = self.rng.rn1(
                     i32::from(PM_BLACK_PUDDING - PM_GRAY_OOZE),
@@ -1452,7 +1453,8 @@ impl Game {
                 d.scan
             } {
                 let name = String::from_utf8_lossy(d.s(p + 4)).into_owned();
-                d.species = crate::monster_type::name_to_mon(&name, Some(&mut d.monster_gender));
+                d.species =
+                    crate::monster_type::name_to_monster(&name, Some(&mut d.monster_gender));
                 if d.species >= LOW_PM {
                     d.mem[p] = 0;
                 }
@@ -2999,7 +3001,7 @@ impl Game {
 
     /// Whether `obj` is a unique object that "the" goes with.
     /// C: objnam.c:the_unique_obj()
-    pub fn the_unique_obj(&self, obj: ObjectId) -> bool {
+    pub fn the_unique_object(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         let known = o.known || self.instance_flags.override_id != 0;
         if !o.description_known && self.instance_flags.override_id == 0 {
@@ -3127,7 +3129,7 @@ impl Game {
             }
         } else if o.kind == CORPSE {
             // No article: corpse_xname() supplies it.
-        } else if force_the || self.object_is_proper_name(obj) || self.the_unique_obj(obj) {
+        } else if force_the || self.object_is_proper_name(obj) || self.the_unique_object(obj) {
             if compare_ignore_case_n(bp.as_bytes(), b"the ", 4) == 0 {
                 bp.drain(..4);
             }
@@ -3533,7 +3535,7 @@ impl Game {
                 && crate::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
                     .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
         };
-        if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capital_mon(s) {
+        if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capitalized_monster_name(s) {
             insert_the = true;
         } else {
             // Probably a proper name.
@@ -3712,7 +3714,7 @@ impl Game {
             self.object_name(obj)
         };
         if save_obj.quantity == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
-            buf = if self.object_is_proper_name(obj) || self.the_unique_obj(obj) {
+            buf = if self.object_is_proper_name(obj) || self.the_unique_object(obj) {
                 self.the(&buf)
             } else {
                 an(&buf)
@@ -3834,7 +3836,7 @@ impl Game {
         if self.program_state.gameover {
             self.objects.get_mut(obj).id = 0;
         }
-        let near = self.get_obj_location(obj).is_some_and(|(ox, oy)| {
+        let near = self.object_location(obj).is_some_and(|(ox, oy)| {
             self.vision.can_see_location(ox, oy)
                 && (self.objects.get(obj).artifact != 0
                     || self.distance_to_hero(ox, oy) <= neardist)
@@ -4186,7 +4188,7 @@ impl Game {
 
     /// What a mimic posing as an object is called.
     /// C: objnam.c:mimic_obj_name()
-    pub fn mimic_obj_name(&self, mtmp: crate::game::MonsterId) -> String {
+    pub fn mimic_object_name(&self, mtmp: crate::game::MonsterId) -> String {
         const M_AP_OBJECT: u8 = 2;
         let m = self.monsters.get(mtmp);
         if m.appearance_type == M_AP_OBJECT {
@@ -4203,7 +4205,7 @@ impl Game {
     /// Whether `word` starts with a capitalized monster name (real or
     /// hallucinatory) that takes "the".
     /// C: rumors.c:CapitalMon()
-    pub fn capital_mon(&mut self, word: &str) -> bool {
+    pub fn capitalized_monster_name(&mut self, word: &str) -> bool {
         let w = word.as_bytes();
         if w.is_empty() || w[0] == lower_char(w[0]) {
             return false;

@@ -43,7 +43,7 @@ impl Game {
         if !self.monster_types[ptr as usize].is_player_monster() {
             return None;
         }
-        if let Some(m) = self.m_at(x, y) {
+        if let Some(m) = self.monster_at_position(x, y) {
             // Insurance.
             self.relocate_monster(m);
         }
@@ -230,7 +230,7 @@ impl Game {
             let quan = self.rng.rnd(3);
             for _ in 0..quan {
                 let otyp = pick(self, mtmp);
-                self.monster_gets(mtmp, otyp);
+                self.give_monster_object(mtmp, otyp);
             }
         }
         Some(mtmp)

@@ -394,7 +394,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:cantweararm()
     pub fn cant_wear_armor(&self) -> bool {
-        self.breaks_armor() || self.sliparm()
+        self.breaks_armor() || self.slips_out_of_armor()
     }
     /// C macro: mondata.h:throws_rocks()
     pub fn throws_rocks(&self) -> bool {
@@ -653,13 +653,13 @@ impl MonsterType {
     }
 
     /// C: mondata.c:sliparm()
-    pub fn sliparm(&self) -> bool {
+    pub fn slips_out_of_armor(&self) -> bool {
         self.is_whirly() || self.size <= MZ_SMALL || self.noncorporeal()
     }
 
     /// C: mondata.c:breakarm()
     pub fn breaks_armor(&self) -> bool {
-        if self.sliparm() {
+        if self.slips_out_of_armor() {
             return false;
         }
         self.is_big()
@@ -981,7 +981,7 @@ impl crate::monster::Monster {
     /// Changes the monster's form to `ptr` (an index into `monsters`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
-    pub fn set_mon_data(&mut self, monsters: &[MonsterType], ptr: i16) {
+    pub fn set_monster_species(&mut self, monsters: &[MonsterType], ptr: i16) {
         let old_speed = if self.species >= 0 {
             i32::from(monsters[self.species as usize].speed)
         } else {
@@ -1305,14 +1305,14 @@ const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
 /// The monster type whose rank title `s` starts with, and the title's
 /// length.
 /// C: botl.c:title_to_mon()
-pub fn title_to_mon(s: &[u8]) -> (i16, usize) {
+pub fn title_to_monster(s: &[u8]) -> (i16, usize) {
     for role in crate::tables::ROLES
         .iter()
         .take_while(|r| r.name.male.is_some())
     {
         for rank in &role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
-                if crate::util::str_start_is(s, title.as_bytes(), true) {
+                if crate::util::starts_with(s, title.as_bytes(), true) {
                     return (role.species, title.len());
                 }
             }
@@ -1408,7 +1408,7 @@ pub fn name_to_monster_plus(
         }
     }
     if mntmp == NON_PM {
-        (mntmp, len) = title_to_mon(s);
+        (mntmp, len) = title_to_monster(s);
     }
     let remainder = (len != 0).then_some(start + len);
     if let Some(g) = gender_name_var
@@ -1421,6 +1421,6 @@ pub fn name_to_monster_plus(
 }
 
 /// C: mondata.c:name_to_mon()
-pub fn name_to_mon(in_str: &str, gender_name_var: Option<&mut i32>) -> i16 {
+pub fn name_to_monster(in_str: &str, gender_name_var: Option<&mut i32>) -> i16 {
     name_to_monster_plus(in_str, gender_name_var).0
 }

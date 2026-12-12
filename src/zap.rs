@@ -219,7 +219,7 @@ fn zap_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 }
 
 /// C `ZAP_POS()`: rays pass through.
-fn zap_pos(typ: Terrain) -> bool {
+fn zap_position(typ: Terrain) -> bool {
     !typ.is_obstructed()
 }
 
@@ -319,7 +319,10 @@ impl Game {
         self.do_clear_area(ux, uy, BOLT_LIM, false, |g, x, y| {
             let at = Coord { x, y };
             let cell = *g.level.cell(at).expect("on the map");
-            assert!(g.m_at(x, y).is_none(), "finding monsters is Phase 8");
+            assert!(
+                g.monster_at_position(x, y).is_none(),
+                "finding monsters is Phase 8"
+            );
             if cell.terrain == Terrain::SecretDoor {
                 let sym = if cell.horizontal { S_hcdoor } else { S_vcdoor };
                 let glyph = g.map_symbol_glyph(sym);
@@ -361,7 +364,7 @@ impl Game {
             );
             for o in g.all_boxes() {
                 assert!(
-                    !g.objects.get(o).trapped || g.get_obj_location(o) != Some((x, y)),
+                    !g.objects.get(o).trapped || g.object_location(o) != Some((x, y)),
                     "finding trapped boxes is Phase 9.1"
                 );
             }
@@ -594,7 +597,7 @@ impl Game {
             );
             // C: obstructed()
             assert!(
-                self.m_at(x, y).is_none(),
+                self.monster_at_position(x, y).is_none(),
                 "monsters in doorways are Phase 8"
             );
             if self.level.objects_at[crate::level::cell_index(x, y)].is_some() {
@@ -636,7 +639,10 @@ impl Game {
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_BROKEN };
             if trapped {
-                assert!(self.m_at(x, y).is_none(), "mb_trapped() is Phase 8");
+                assert!(
+                    self.monster_at_position(x, y).is_none(),
+                    "mb_trapped() is Phase 8"
+                );
                 self.unblock_point(x, y);
                 self.update_location(x, y);
             } else {
@@ -764,7 +770,7 @@ impl Game {
                     self.cancel_item(o);
                 }
                 self.display_state.update_status = true;
-                self.find_ac();
+                self.find_armor_class();
                 learn_it = false;
             }
             SPE_DRAIN_LIFE => {
@@ -778,7 +784,7 @@ impl Game {
             WAN_MAKE_INVISIBLE => {
                 learn_it = false;
                 let blocked = self.hero.properties[INVIS].blocked != 0;
-                let msg = !self.invis() && !self.blind() && !blocked;
+                let msg = !self.invisible() && !self.blind() && !blocked;
                 if blocked
                     && let Some(cloak) = self
                         .worn
@@ -1222,7 +1228,10 @@ impl Game {
             }
             self.zap_map(x, y, obj);
             let typ = self.terrain_at(x, y);
-            assert!(self.m_at(x, y).is_none(), "zapping monsters is Phase 8");
+            assert!(
+                self.monster_at_position(x, y).is_none(),
+                "zapping monsters is Phase 8"
+            );
             let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
             if otyp == WAN_PROBING && crate::display::glyph_is_invisible(mem) {
                 self.unmap_object(x, y);
@@ -1247,7 +1256,7 @@ impl Game {
             {
                 self.learn_wand(obj);
             }
-            if !zap_pos(typ) || self.closed_door(x, y) {
+            if !zap_position(typ) || self.closed_door(x, y) {
                 break;
             }
         }
@@ -1437,7 +1446,7 @@ impl Game {
             if otyp == BOULDER && prevotyp != BOULDER {
                 // C: recreate_pile_at()
                 for &o in &pile {
-                    self.obj_extract_self(o);
+                    self.extract_object(o);
                 }
                 for &o in pile.iter().rev() {
                     self.place_object(o, x, y);
@@ -1481,7 +1490,7 @@ impl Game {
                         learn_it = self.vision.can_see_location(x, y);
                         self.object_shock(obj);
                     } else {
-                        let new = self.poly_obj(obj, STRANGE_OBJECT);
+                        let new = self.polymorph_object(obj, STRANGE_OBJECT);
                         let o = self.objects.get(new.expect("on the floor"));
                         let (x, y) = (o.x, o.y);
                         self.update_location(x, y);
@@ -1565,7 +1574,7 @@ impl Game {
                 learn_it = boxy && self.box_lock(obj, wand);
                 res = i32::from(learn_it);
             }
-            SPE_STONE_TO_FLESH => res = self.stone_to_flesh_obj(obj),
+            SPE_STONE_TO_FLESH => res = self.stone_to_flesh_object(obj),
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER | WAN_SPEED_MONSTER | WAN_NOTHING | SPE_HEALING
             | SPE_EXTRA_HEALING => res = 0,
             otyp => panic!("What an interesting effect ({otyp})"),
@@ -1659,7 +1668,7 @@ impl Game {
         o.weight = wt;
         o.known = known;
         if floor {
-            self.obj_extract_self(obj);
+            self.extract_object(obj);
             self.place_object(obj, x, y);
             if self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
@@ -1677,7 +1686,7 @@ impl Game {
         let o = self.objects.get(obj);
         let (x, y, spe) = (o.x, o.y, o.special);
         while let Some(item) = self.objects.get(obj).contents {
-            self.obj_extract_self(item);
+            self.extract_object(item);
             self.place_object(item, x, y);
         }
         const CORPSTAT_HISTORIC: i8 = 0x04;
@@ -1715,7 +1724,7 @@ impl Game {
             "reviving Riders is Phase 10.5"
         );
         let (ox, oy) = (o.x, o.y);
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         let mut try_limit = 4000;
         let (x, y) = loop {
             let x = self.rng.rn1(crate::level::COLNO as i32 - 3, 2) as i16;
@@ -1853,7 +1862,7 @@ impl Game {
     /// Polymorphs `obj` into something like it, or into an `id`: what it
     /// becomes, unless that is gone.
     /// C: zap.c:poly_obj()
-    pub fn poly_obj(&mut self, obj: ObjectId, id: i16) -> Option<ObjectId> {
+    pub fn polymorph_object(&mut self, obj: ObjectId, id: i16) -> Option<ObjectId> {
         let o = self.objects.get(obj).clone();
         let any = id == STRANGE_OBJECT;
         if o.kind == BOULDER && self.topology.in_sokoban(self.hero.level) {
@@ -2160,14 +2169,14 @@ impl Game {
 
     /// Stone `obj` turns to flesh: 1 if it does.
     /// C: zap.c:stone_to_flesh_obj()
-    fn stone_to_flesh_obj(&mut self, obj: ObjectId) -> i32 {
+    fn stone_to_flesh_object(&mut self, obj: ObjectId) -> i32 {
         let o = self.objects.get(obj);
         let otyp = o.kind;
         let ocl = self.object_types.types[otyp as usize];
         if !matches!(ocl.material, MINERAL | GEMSTONE) || self.object_resists(obj, 2, 98) {
             return 0;
         }
-        let loc = self.get_obj_location(obj);
+        let loc = self.object_location(obj);
         let id = match ocl.class {
             ROCK_CLASS | TOOL_CLASS => match otyp {
                 BOULDER => ENORMOUS_MEATBALL,
@@ -2187,7 +2196,7 @@ impl Game {
             GEM_CLASS => MEATBALL,
             _ => return 0,
         };
-        self.poly_obj(obj, id);
+        self.polymorph_object(obj, id);
         let herb = self.role.species == PM_MONK || self.hero.conduct.unvegetarian == 0;
         self.message_no_repeat(if herb {
             "You smell the odor of meat."
@@ -2319,7 +2328,7 @@ impl Game {
 
     /// What a ray of type `typ` is called.
     /// C: zap.c:flash_str()
-    fn flash_str(&mut self, typ: i32) -> String {
+    fn flash_text(&mut self, typ: i32) -> String {
         if self.hallucination() {
             // C: rnd_hallublast()
             let i = self.rng.rn2(HALLUBLASTS.len() as i32) as usize;
@@ -2366,20 +2375,23 @@ impl Game {
             sy += dy as i16;
             let mut bounces = spot(self, sx, sy) == Terrain::Stone;
             if !bounces {
-                assert!(self.m_at(sx, sy).is_none(), "zapping monsters is Phase 8");
+                assert!(
+                    self.monster_at_position(sx, sy).is_none(),
+                    "zapping monsters is Phase 8"
+                );
                 if self.vision.can_see_location(sx, sy) {
                     self.unmap_invisible(sx, sy);
-                    if zap_pos(self.terrain_at(sx, sy)) || sees(self, lsx, lsy) {
+                    if zap_position(self.terrain_at(sx, sy)) || sees(self, lsx, lsy) {
                         self.temporary_glyph_at(sx, sy);
                     }
                     self.window.delay_output();
                 }
                 range += self.zap_over_floor(sx, sy, typ);
-                if self.u_at(sx, sy) && range >= 0 {
+                if self.hero_at(sx, sy) && range >= 0 {
                     self.set_multi_turn(0);
                     if self.zap_hit(i32::from(self.hero.armor_class)) {
                         range -= 2;
-                        let what = self.flash_str(typ);
+                        let what = self.flash_text(typ);
                         let what = self.the_upper(&what);
                         self.print_message(&format!("{what} hits you!"));
                         if self.has_property(REFLECTING) {
@@ -2395,7 +2407,7 @@ impl Game {
                             self.zap_hit_hero(typ, nd);
                         }
                     } else if !self.blind() {
-                        let what = self.flash_str(typ);
+                        let what = self.flash_text(typ);
                         let what = self.the_upper(&what);
                         self.print_message(&format!("{what} whizzes by you!"));
                     } else if damgtype == ZT_LIGHTNING {
@@ -2409,8 +2421,8 @@ impl Game {
                     self.stop_occupation();
                     self.set_multi_turn(0);
                 }
-                bounces =
-                    !zap_pos(self.terrain_at(sx, sy)) || (self.closed_door(sx, sy) && range >= 0);
+                bounces = !zap_position(self.terrain_at(sx, sy))
+                    || (self.closed_door(sx, sy) && range >= 0);
             }
             if bounces {
                 let typ_here = spot(self, sx, sy);
@@ -2423,7 +2435,7 @@ impl Game {
                 };
                 range -= 1;
                 if range > 0 && sees(self, lsx, lsy) {
-                    let what = self.flash_str(typ);
+                    let what = self.flash_text(typ);
                     if self.topology.is_named(self.hero.level, "air") {
                         self.print_message_the(&format!("{what} vanishes into the aether!"));
                         break;
@@ -2466,7 +2478,8 @@ impl Game {
         // Whether the ray could go on from (`x`, `y`), past it to
         // (`x2`, `y2`).
         let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
-            let passes = |x, y| crate::teleport::is_on_map(x, y) && zap_pos(g.terrain_at(x, y));
+            let passes =
+                |x, y| crate::teleport::is_on_map(x, y) && zap_position(g.terrain_at(x, y));
             passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
         };
         let mut bounce = 0;
@@ -2736,7 +2749,7 @@ impl Game {
         if o.lit || !(fueled || (otyp == MAGIC_LAMP && spe > 0)) {
             return false;
         }
-        let Some((x, y)) = self.get_obj_location(obj) else {
+        let Some((x, y)) = self.object_location(obj) else {
             return false;
         };
         if (otyp == CANDELABRUM_OF_INVOCATION && (spe == 0 || cursed)) || (fueled && age == 0) {
@@ -2791,12 +2804,12 @@ impl Game {
                 1 => {
                     if let Some(cloak) = w.cloak {
                         let name = self.armor_simple_name(cloak);
-                        self.erode_obj(cloak, Some(&name), ErosionType::Burn, EF_GREASE);
+                        self.erode_object(cloak, Some(&name), ErosionType::Burn, EF_GREASE);
                     } else if let Some(suit) = w.body_armor {
                         let name = self.object_name(suit);
-                        self.erode_obj(suit, Some(&name), ErosionType::Burn, EF_GREASE);
+                        self.erode_object(suit, Some(&name), ErosionType::Burn, EF_GREASE);
                     } else if let Some(shirt) = w.shirt {
-                        self.erode_obj(shirt, Some("shirt"), ErosionType::Burn, EF_GREASE);
+                        self.erode_object(shirt, Some("shirt"), ErosionType::Burn, EF_GREASE);
                     }
                     return true;
                 }
@@ -2805,7 +2818,7 @@ impl Game {
                 _ => (w.boots, "boots".to_owned()),
             };
             let hit = item.is_some_and(|o| {
-                self.erode_obj(o, Some(&name), ErosionType::Burn, EF_GREASE)
+                self.erode_object(o, Some(&name), ErosionType::Burn, EF_GREASE)
                     != ErosionOutcome::Nothing
             });
             if hit {

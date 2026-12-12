@@ -925,11 +925,11 @@ impl Game {
         self.core_init(data_dir)?;
         self.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         self.make_level(data_dir, strong_seed)?;
-        self.u_on_upstairs();
+        self.hero_on_up_stairs();
         self.vision_reset();
         self.check_special_room(false);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        if let Some(mtmp) = self.m_at(ux, uy) {
+        if let Some(mtmp) = self.monster_at_position(ux, uy) {
             self.move_monster_next_to(mtmp);
         }
         self.make_starting_pet();

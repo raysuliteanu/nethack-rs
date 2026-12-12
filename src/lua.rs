@@ -488,7 +488,7 @@ impl LuaState {
         unsafe { ffi::lua_settop(self.pointer, 0) };
     }
 
-    fn global_table_len(&mut self, name: &str) -> Result<usize, LuaError> {
+    fn global_table_length(&mut self, name: &str) -> Result<usize, LuaError> {
         let name_c = c_string(name)?;
         unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
         self.expect_table(name)?;
@@ -607,7 +607,7 @@ impl LuaState {
         Ok(())
     }
 
-    fn table_len_at(&mut self, table: &str, index: i64, field: &str) -> Result<usize, LuaError> {
+    fn table_length_at(&mut self, table: &str, index: i64, field: &str) -> Result<usize, LuaError> {
         self.push_table_field(table, index, field)?;
         if unsafe { ffi::lua_type(self.pointer, -1) } == LUA_TNIL {
             self.reset();
@@ -883,7 +883,7 @@ impl LuaState {
     /// The `nhc` table of constants. The game's data files are in a DLB
     /// archive, as in the build the oracle uses.
     /// C: nhlua.c:init_nhc_data()
-    fn initialize_nhc(&mut self) {
+    fn initialize_constants_table(&mut self) {
         use crate::tables::ids::{FIRST_OBJECT, LOW_PM, NUM_OBJECTS, NUMMONS};
         let consts: [(&std::ffi::CStr, i64); 8] = [
             (c"COLNO", crate::level::COLNO as i64),
@@ -906,7 +906,7 @@ impl LuaState {
     }
 
     /// C: nhlua.c:init_u_data()
-    fn initialize_u(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
+    fn initialize_hero_table(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 0);
             ffi::lua_createtable(self.pointer, 0, 1);
@@ -952,8 +952,8 @@ impl<'g> LuaEngine<'g> {
         state.game.set(game.as_ptr());
         let cell: *mut GameCell = &mut *state.game;
         state.register_nethack_functions(cell)?;
-        state.initialize_nhc();
-        state.initialize_u(cell)?;
+        state.initialize_constants_table();
+        state.initialize_hero_table(cell)?;
         // SAFETY: the state is new and its cell outlives it.
         unsafe {
             des::register_des(state.pointer, cell);
@@ -1017,8 +1017,8 @@ impl<'g> LuaEngine<'g> {
         self.state.execute(name, source)
     }
 
-    pub fn global_table_len(&mut self, name: &str) -> Result<usize, LuaError> {
-        self.state.global_table_len(name)
+    pub fn global_table_length(&mut self, name: &str) -> Result<usize, LuaError> {
+        self.state.global_table_length(name)
     }
 
     pub fn table_string_entry(&mut self, table: &str, index: i64) -> Result<String, LuaError> {
@@ -1041,13 +1041,13 @@ impl<'g> LuaEngine<'g> {
         unsafe { ffi::lua_gc(self.state.pointer, LUA_GCCOLLECT) };
     }
 
-    pub fn table_len_at(
+    pub fn table_length_at(
         &mut self,
         table: &str,
         index: i64,
         field: &str,
     ) -> Result<usize, LuaError> {
-        self.state.table_len_at(table, index, field)
+        self.state.table_length_at(table, index, field)
     }
 
     pub fn optional_string_at(
@@ -1258,7 +1258,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
             .to_string_lossy()
             .into_owned();
         let mut mgend = 0;
-        let i = crate::monster_type::name_to_mon(&name, Some(&mut mgend));
+        let i = crate::monster_type::name_to_monster(&name, Some(&mut mgend));
         let game = &*game_from_upvalue(state);
         let genocided = i != crate::tables::ids::NON_PM
             && game.monster_vitals[i as usize].flags & crate::tables::ids::G_GENOD as u8 != 0;
@@ -1340,7 +1340,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
                 .to_bytes()
                 .to_vec();
                 for line in text_lines(&s) {
-                    game.add_menu_str(tmpwin, &String::from_utf8_lossy(&line));
+                    game.add_menu_text(tmpwin, &String::from_utf8_lossy(&line));
                 }
                 ffi::lua_settop(state, -2);
             }
@@ -1591,7 +1591,10 @@ mod tests {
             .load_baseline_data(Path::new(crate::REFERENCE_DAT_DIR))
             .expect("load baseline Lua data");
 
-        assert_eq!(engine.global_table_len("align").expect("align length"), 3);
+        assert_eq!(
+            engine.global_table_length("align").expect("align length"),
+            3
+        );
         let expected = ["neutral", "chaos", "law"];
         for (index, expected) in expected.into_iter().enumerate() {
             assert_eq!(
@@ -1603,7 +1606,9 @@ mod tests {
         }
 
         assert_eq!(
-            engine.global_table_len("dungeon").expect("dungeon length"),
+            engine
+                .global_table_length("dungeon")
+                .expect("dungeon length"),
             9
         );
         assert_eq!(

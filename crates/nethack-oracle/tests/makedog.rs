@@ -102,7 +102,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
-        game.u_on_upstairs();
+        game.hero_on_up_stairs();
         assert_same_draws(&draws, &game.rng.take_trace(), &format!("{context}: level"));
         assert_eq!(oracle.hero(), game.hero, "{context}: hero on the stairs");
 
@@ -117,7 +117,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         });
         game.rng.start_trace();
         let (ux, uy) = (game.hero.position.x, game.hero.position.y);
-        if let Some(here) = game.m_at(ux, uy) {
+        if let Some(here) = game.monster_at_position(ux, uy) {
             game.move_monster_next_to(here);
         }
         let pet = game.make_starting_pet();

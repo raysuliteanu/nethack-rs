@@ -32,7 +32,7 @@ impl Game {
         self.free_dead_monsters();
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
-            self.deferred_goto();
+            self.do_deferred_level_change();
             self.loop_state.somebody_can_move = false;
         }
         self.loop_state.somebody_can_move
@@ -91,7 +91,7 @@ impl Game {
             for y in uy - 1..=uy + 1 {
                 if is_on_map(x, y) {
                     assert!(
-                        self.m_at(x, y).is_none(),
+                        self.monster_at_position(x, y).is_none(),
                         "see_monster_closeup() is Phase 8"
                     );
                 }
@@ -105,11 +105,11 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if !is_on_map(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 assert!(
-                    self.m_at(x, y).is_none(),
+                    self.monster_at_position(x, y).is_none(),
                     "monster_nearby() with monsters is Phase 8"
                 );
             }

@@ -176,8 +176,8 @@ impl Game {
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
             b'G' => crate::role::alignment_god_title(&self.role, original).to_owned(),
-            b'a' => align_str(original).to_owned(),
-            b'A' => align_str(self.hero.alignment.kind).to_owned(),
+            b'a' => alignment_text(original).to_owned(),
+            b'A' => alignment_text(self.hero.alignment.kind).to_owned(),
             b'd' => self.alignment_god_name(original).to_owned(),
             b'D' => self.alignment_god_name(1).to_owned(),
             b'C' => "chaotic".to_owned(),
@@ -232,7 +232,7 @@ impl Game {
 
 /// The name of an alignment.
 /// C: insight.c:align_str()
-pub fn align_str(alignment: i8) -> &'static str {
+pub fn alignment_text(alignment: i8) -> &'static str {
     match alignment {
         -1 => "chaotic",
         0 => "neutral",

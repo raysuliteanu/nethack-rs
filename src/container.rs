@@ -61,7 +61,7 @@ fn tip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 
 impl Game {
     /// "the" and the name of `obj`.
-    fn the_xname(&mut self, obj: ObjectId) -> String {
+    fn the_object_name(&mut self, obj: ObjectId) -> String {
         let name = self.object_name(obj);
         self.the(&name)
     }
@@ -279,7 +279,7 @@ impl Game {
         let o = self.objects.get(cobj);
         if o.locked {
             let lknown = o.lock_known;
-            let name = self.the_xname(cobj);
+            let name = self.the_object_name(cobj);
             if lknown {
                 self.print_message(&format!("{} is locked.", upstart_string(name)));
             } else {
@@ -294,7 +294,7 @@ impl Game {
         }
         self.objects.get_mut(cobj).lock_known = true;
         if self.objects.get(cobj).kind == BAG_OF_TRICKS {
-            let name = self.the_xname(cobj);
+            let name = self.the_object_name(cobj);
             self.you(&format!("carefully open {name}..."));
             self.print_message("It develops a huge set of teeth and bites you!");
             let dmg = self.rng.rnd(10);
@@ -354,7 +354,7 @@ impl Game {
             .object_chain(self.objects.get(container).contents)
         {
             if self.is_bag_of_holding_item_gone() {
-                self.obj_extract_self(obj);
+                self.extract_object(obj);
                 self.magic_bag_item_gone(obj);
             }
         }
@@ -406,7 +406,7 @@ impl Game {
             otyp,
             AMULET_OF_YENDOR | CANDELABRUM_OF_INVOCATION | BELL_OF_OPENING | SPE_BOOK_OF_THE_DEAD
         ) {
-            let name = upstart_string(self.the_xname(obj));
+            let name = upstart_string(self.the_object_name(obj));
             self.print_message(&format!("{name} cannot be confined in such trappings."));
             return 0;
         } else if otyp == LEASH && self.objects.get(obj).corpse_species > 0 {
@@ -430,8 +430,8 @@ impl Game {
         if matches!(otyp, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
             || (otyp == STATUE && self.monster_types[o.corpse_species as usize].is_big())
         {
-            let name = self.the_xname(obj);
-            let into = self.the_xname(cont);
+            let name = self.the_object_name(obj);
+            let into = self.the_object_name(cont);
             self.you(&format!("cannot fit {name} into {into}."));
             return 0;
         }
@@ -460,7 +460,7 @@ impl Game {
         {
             panic!("a bag of holding exploding is Phase 8.3");
         }
-        let into = self.the_xname(cont);
+        let into = self.the_object_name(cont);
         let name = self.full_object_name(obj);
         self.you(&format!("put {name} into {into}."));
         self.add_to_container(cont, obj);
@@ -496,7 +496,7 @@ impl Game {
         if o.quantity != count && o.kind != LOADSTONE {
             obj = self.split_object(obj, count);
         }
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         self.objects.get_mut(cont).weight = self.weight(cont) as u32;
         if self.objects.get(cont).kind == ICE_BOX {
             self.removed_from_icebox(obj);
@@ -549,7 +549,7 @@ impl Game {
     /// C: pickup.c:observe_quantum_cat()
     fn observe_quantum_cat(&mut self, box_: ObjectId) {
         let itsalive = self.rng.rn2(2) == 0;
-        if let Some((x, y)) = self.get_obj_location(box_) {
+        if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
             o.x = x;
             o.y = y;
@@ -1013,7 +1013,7 @@ impl Game {
             self.add_choice(win, b's', &text, MENU_ITEMFLAGS_NONE);
             lines.push(b's');
         }
-        self.add_menu_str(win, "");
+        self.add_menu_text(win, "");
         lines.push(0);
         if more_containers {
             self.add_choice(win, b'n', "loot next container", MENU_ITEMFLAGS_SELECTED);
@@ -1064,7 +1064,7 @@ impl Game {
         }
         let win = self.window.create_window(WindowKind::Menu);
         let cat = self.is_schroedingers_box(box_);
-        let name = self.the_xname(box_);
+        let name = self.the_object_name(box_);
         let title = format!("Contents of {name}:");
         self.window.put_string(win, TextAttribute::NONE, &title);
         self.window.put_string(win, TextAttribute::NONE, "");
@@ -1193,7 +1193,7 @@ impl Game {
             self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
         }
         if self.inventory.is_some() {
-            self.add_menu_str(win, "");
+            self.add_menu_text(win, "");
             let ch = if boxes.len() <= usize::from(b'i' - b'a') && !self.flags.lootabc {
                 b'i'
             } else {
@@ -1224,7 +1224,7 @@ impl Game {
     /// Empties container `box_` onto the floor or into another.
     /// C: pickup.c:tipcontainer()
     fn tip_container(&mut self, box_: ObjectId) {
-        if let Some((x, y)) = self.get_obj_location(box_) {
+        if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
             o.x = x;
             o.y = y;
@@ -1260,7 +1260,7 @@ impl Game {
         self.objects.get_mut(box_).contents_known = true;
         let many = contents.len() > 1;
         if let Some(t) = target {
-            let into = self.the_xname(t);
+            let into = self.the_object_name(t);
             let what = if many {
                 "Objects tumble"
             } else {
@@ -1277,7 +1277,7 @@ impl Game {
         }
         for (i, &otmp) in contents.iter().enumerate() {
             let last = i + 1 == contents.len();
-            self.obj_extract_self(otmp);
+            self.extract_object(otmp);
             let o = self.objects.get_mut(otmp);
             o.x = ox;
             o.y = oy;
@@ -1324,7 +1324,7 @@ impl Game {
             self.objects.get_mut(t).weight = self.weight(t) as u32;
         }
         if srcheld || dstheld {
-            self.encumber_msg();
+            self.encumbrance_message();
             self.update_inventory();
         }
     }
@@ -1336,7 +1336,7 @@ impl Game {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         self.add_choice(win, b'-', "on the floor", MENU_ITEMFLAGS_SELECTED);
-        self.add_menu_str(win, "");
+        self.add_menu_text(win, "");
         // The container each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = vec![None, None];
         let mut hands = None;
@@ -1360,7 +1360,7 @@ impl Game {
             let invlet = o.inventory_letter as u8;
             let name = self.full_object_name(otmp);
             if excluded {
-                self.add_menu_str(win, &format!("    {name}"));
+                self.add_menu_text(win, &format!("    {name}"));
             } else {
                 self.add_choice(win, invlet, &name, MENU_ITEMFLAGS_NONE);
             }

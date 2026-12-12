@@ -94,7 +94,7 @@ impl Game {
     /// Puts the hero on the up stairs, as on starting a game. C falls back
     /// on special stairs or a random spot, which level 1 never needs.
     /// C: stairs.c:u_on_upstairs()
-    pub fn u_on_upstairs(&mut self) {
+    pub fn hero_on_up_stairs(&mut self) {
         let stairs = self
             .level
             .stairs

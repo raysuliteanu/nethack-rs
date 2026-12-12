@@ -24,19 +24,19 @@ impl Game {
             .into_iter()
             .filter(|l| match l.id {
                 crate::light::LightId::Flash => true,
-                crate::light::LightId::Object(o) => !self.obj_is_local(o),
-                crate::light::LightId::Monster(m) => !self.mon_is_local(m),
+                crate::light::LightId::Object(o) => !self.object_is_local(o),
+                crate::light::LightId::Monster(m) => !self.monster_is_local(m),
             })
             .collect();
         for mon in self.monsters.monster_chain(self.level.monsters) {
             for obj in self.objects.object_chain(self.monsters.get(mon).inventory) {
-                self.free_obj_tree(obj);
+                self.free_saved_object_tree(obj);
             }
             self.monsters.remove(mon);
         }
         for head in [self.level.floor_objects, self.level.buried_objects] {
             for obj in self.objects.object_chain(head) {
-                self.free_obj_tree(obj);
+                self.free_saved_object_tree(obj);
             }
         }
         // C then clears the level structures and zeroes the rooms
@@ -45,9 +45,9 @@ impl Game {
     }
 
     /// Frees object `obj` and its contents.
-    fn free_obj_tree(&mut self, obj: ObjectId) {
+    fn free_saved_object_tree(&mut self, obj: ObjectId) {
         for content in self.objects.object_chain(self.objects.get(obj).contents) {
-            self.free_obj_tree(content);
+            self.free_saved_object_tree(content);
         }
         self.objects.remove(obj);
     }
@@ -58,8 +58,8 @@ impl Game {
         match (timer.kind, timer.argument) {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
-            (TIMER_OBJECT, TimerArg::Object(o)) => self.obj_is_local(o),
-            (TIMER_MONSTER, TimerArg::Monster(m)) => self.mon_is_local(m),
+            (TIMER_OBJECT, TimerArg::Object(o)) => self.object_is_local(o),
+            (TIMER_MONSTER, TimerArg::Monster(m)) => self.monster_is_local(m),
             _ => panic!("timer_is_local"),
         }
     }
@@ -67,12 +67,12 @@ impl Game {
     /// Whether object `obj` is on the current level: on the floor, buried,
     /// or held there.
     /// C: timeout.c:obj_is_local()
-    pub(crate) fn obj_is_local(&self, obj: ObjectId) -> bool {
+    pub(crate) fn object_is_local(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
-            OBJ_CONTAINED => self.obj_is_local(o.container.expect("contained")),
-            OBJ_MINVENT => self.mon_is_local(o.carrier.expect("carried")),
+            OBJ_CONTAINED => self.object_is_local(o.container.expect("contained")),
+            OBJ_MINVENT => self.monster_is_local(o.carrier.expect("carried")),
             // The hero's inventory and migrating objects go along.
             _ => false,
         }
@@ -81,7 +81,7 @@ impl Game {
     /// Whether monster `mon` is on the current level rather than migrating
     /// or following the hero.
     /// C: timeout.c:mon_is_local()
-    pub(crate) fn mon_is_local(&self, mon: MonsterId) -> bool {
+    pub(crate) fn monster_is_local(&self, mon: MonsterId) -> bool {
         !self
             .monsters
             .monster_chain(self.migrating_monsters)
@@ -199,8 +199,8 @@ impl Game {
         let (local_lights, global_lights): (Vec<_>, Vec<_>) =
             lights.into_iter().partition(|l| match l.id {
                 crate::light::LightId::Flash => false,
-                crate::light::LightId::Object(o) => self.obj_is_local(o),
-                crate::light::LightId::Monster(m) => self.mon_is_local(m),
+                crate::light::LightId::Object(o) => self.object_is_local(o),
+                crate::light::LightId::Monster(m) => self.monster_is_local(m),
             });
         self.lights = global_lights;
         let utcnt = self.hero_track_count;

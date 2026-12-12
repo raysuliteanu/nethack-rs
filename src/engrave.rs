@@ -436,7 +436,7 @@ impl Game {
         use crate::level::Terrain;
         let levtyp = self.surface_at(x, y);
         assert!(
-            !(self.u_at(x, y) && self.hero.swallowed),
+            !(self.hero_at(x, y) && self.hero.swallowed),
             "an engulfer's surface is Phase 8.3"
         );
         let uz = self.hero.level;
@@ -561,7 +561,7 @@ struct EngravingAttempt {
 impl Game {
     /// Whether the hero can engrave here, saying why not.
     /// C: engrave.c:u_can_engrave()
-    fn u_can_engrave(&mut self) -> bool {
+    fn hero_can_engrave(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let levtyp = self.surface_at(x, y);
         assert!(!self.hero.swallowed, "engulfers are Phase 8.3");
@@ -873,7 +873,7 @@ impl Game {
     /// C: engrave.c:doengrave()
     /// C: engrave.c:doengrave_ctx_init()
     pub fn engrave_command(&mut self) -> i32 {
-        if !self.u_can_engrave() {
+        if !self.hero_can_engrave() {
             return ECMD_FAIL;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);

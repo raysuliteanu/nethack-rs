@@ -232,7 +232,7 @@ impl Game {
         let ocl = self.object_types.types[otyp as usize];
         // C: known_spell()
         let know = self
-            .spell_idx(otyp)
+            .spell_index(otyp)
             .filter(|_| book)
             .map_or(0, |i| self.spellbook[i].retention);
         let fresh = know > KEEN / 10;

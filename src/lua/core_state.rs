@@ -104,7 +104,7 @@ impl Game {
             }
             ffi::lua_getfield(state, -1, NHCORE_CALL_NAMES[callidx].as_ptr());
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
-                pcall_or_panic(state, 0, 1, "l_nhcore_call");
+                protected_call_or_panic(state, 0, 1, "l_nhcore_call");
             } else {
                 (*game).core_callbacks_available[callidx] = false;
             }
@@ -130,7 +130,7 @@ impl Game {
             (*cell).set(game);
             ffi::lua_getglobal(state, c"nh_callback_run".as_ptr());
             ffi::lua_pushstring(state, name.as_ptr());
-            pcall_or_panic(state, 1, 0, caller);
+            protected_call_or_panic(state, 1, 0, caller);
             ffi::lua_settop(state, 0);
             (*cell).set(std::ptr::null_mut());
         }
@@ -142,7 +142,12 @@ impl Game {
 /// # Safety
 ///
 /// `state` is a live Lua state with the function and its arguments pushed.
-unsafe fn pcall_or_panic(state: *mut ffi::lua_State, nargs: i32, nresults: i32, name: &str) {
+unsafe fn protected_call_or_panic(
+    state: *mut ffi::lua_State,
+    nargs: i32,
+    nresults: i32,
+    name: &str,
+) {
     // SAFETY: as the caller promises.
     unsafe {
         if protected_call(state, nargs, nresults) != LUA_OK {
@@ -220,10 +225,10 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
                 LUA_TTABLE => {
                     ffi::lua_getglobal(core, c"nh_get_variables_string".as_ptr());
                     ffi::lua_pushvalue(core, -2);
-                    pcall_or_panic(core, 1, 1, "nhl_variable");
+                    protected_call_or_panic(core, 1, 1, "nhl_variable");
                     let source = to_cstring(core, -1);
                     ffi::luaL_loadstring(state, source.as_ptr());
-                    pcall_or_panic(state, 0, 1, "nhl_variable-1");
+                    protected_call_or_panic(state, 0, 1, "nhl_variable-1");
                 }
                 _ => return raise_error(state, "Cannot get variable of that type"),
             }
@@ -255,10 +260,10 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
                     ffi::lua_getglobal(state, c"nh_set_variables_string".as_ptr());
                     ffi::lua_pushstring(state, key);
                     ffi::lua_pushvalue(state, -3);
-                    pcall_or_panic(state, 2, 1, "nhl_variable-2");
+                    protected_call_or_panic(state, 2, 1, "nhl_variable-2");
                     let source = to_cstring(state, -1);
                     ffi::luaL_loadstring(core, source.as_ptr());
-                    pcall_or_panic(core, 0, 0, "nhl_variable-3");
+                    protected_call_or_panic(core, 0, 0, "nhl_variable-3");
                 }
                 _ => return raise_error(state, "Cannot set variable of that type"),
             }
@@ -315,7 +320,7 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
         ffi::lua_getglobal(core, setter.as_ptr());
         ffi::lua_pushstring(core, cb);
         ffi::lua_pushstring(core, function);
-        pcall_or_panic(core, 2, 0, "nhl_callback");
+        protected_call_or_panic(core, 2, 0, "nhl_callback");
         0
     }
 }

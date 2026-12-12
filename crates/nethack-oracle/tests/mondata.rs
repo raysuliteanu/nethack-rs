@@ -348,7 +348,11 @@ fn mondata_functions_match_c() {
                 rust.passes_bars(),
                 "{context} passes_bars"
             );
-            assert_eq!(c::sliparm(ptr) != 0, rust.sliparm(), "{context} sliparm");
+            assert_eq!(
+                c::sliparm(ptr) != 0,
+                rust.slips_out_of_armor(),
+                "{context} sliparm"
+            );
             assert_eq!(
                 c::breakarm(ptr) != 0,
                 rust.breaks_armor(),

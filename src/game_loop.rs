@@ -106,7 +106,7 @@ impl Game {
         let female = self.flags.female;
         let mut buf = format!(
             " {}",
-            crate::quest_text::align_str(self.hero.base_alignments[0])
+            crate::quest_text::alignment_text(self.hero.base_alignments[0])
         );
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;
@@ -175,7 +175,7 @@ impl Game {
         self.hero.movement = NORMAL_SPEED as i16;
         self.init_hero_track();
         self.display_state.redraw_status = true;
-        self.encumber_msg();
+        self.encumbrance_message();
         assert!(!self.defer_see_monsters, "see_monsters() is not ported yet");
         self.hero.previous_level.level = self.hero.level.level;
         self.action_context.hero_moved = false;
@@ -206,7 +206,7 @@ impl Game {
             self.hero.movement -= NORMAL_SPEED as i16;
             loop {
                 // The hero can't move this turn.
-                self.encumber_msg();
+                self.encumbrance_message();
                 self.action_context.monster_moving = true;
                 let mut monscanmove;
                 loop {
@@ -232,7 +232,7 @@ impl Game {
 
             // Once per action that took the hero time.
             self.loop_state.hero_sequence += 1;
-            self.encumber_msg();
+            self.encumbrance_message();
             // C: status_eval_next_unhilite() with hilite_delta, which is
             // off.
             if self.moves >= self.action_context.seer_turn {
@@ -270,7 +270,7 @@ impl Game {
             !(self.hero.special_items.amulet && !self.hero.events.amulet_wish),
             "the Amulet's wish is not ported yet"
         );
-        self.find_ac();
+        self.find_armor_class();
         if !self.action_context.multi_turn_move || self.blind() {
             if self.hallucination() {
                 // Everything looks different again.
@@ -280,7 +280,7 @@ impl Game {
                 assert!(!self.hero.swallowed, "swallowed() is Phase 8.3");
             } else if self.unblind_telepathy()
                 || self.warning()
-                || self.warn_of_mon()
+                || self.warn_of_monster()
                 || self.any_visible_region()
             {
                 self.see_monsters();
@@ -345,7 +345,7 @@ impl Game {
         }
         if self.hero.level_change_flags != 0 {
             // Change level after rhack().
-            self.deferred_goto();
+            self.do_deferred_level_change();
         }
         if self.vision.full_recalc {
             self.recalculate_vision(0);
@@ -389,7 +389,7 @@ impl Game {
             mtmp = self.monsters.get(m).next;
         }
         // Occasionally another monster; it loses its first turn.
-        self.maybe_generate_rnd_mon();
+        self.maybe_generate_random_monster();
         let wtcap = self.loop_state.encumbrance;
         self.hero_movement_amount(wtcap);
         self.record_hero_track();
@@ -433,7 +433,7 @@ impl Game {
                 10
             };
             if self.moves % period == 0 {
-                self.overexert_hp();
+                self.overexert_hit_points();
             }
         }
         let wtcap = self.loop_state.encumbrance;
@@ -508,7 +508,7 @@ impl Game {
                 self.end_multi_turn(None);
                 // If unmul() caused a level change, take it now.
                 if self.hero.level_change_flags != 0 {
-                    self.deferred_goto();
+                    self.do_deferred_level_change();
                 }
             }
         }
@@ -516,7 +516,7 @@ impl Game {
 
     /// A small chance of a new random monster.
     /// C: allmain.c:maybe_generate_rnd_mon()
-    fn maybe_generate_rnd_mon(&mut self) {
+    fn maybe_generate_random_monster(&mut self) {
         let uz = self.hero.level;
         let deeper_than_castle = self
             .topology

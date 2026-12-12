@@ -348,7 +348,7 @@ impl Game {
             ));
         }
         if self.program_state.in_moveloop && (ndx == A_STR || ndx == A_CON) {
-            self.encumber_msg();
+            self.encumbrance_message();
         }
         true
     }
@@ -688,7 +688,7 @@ impl Game {
     }
 
     /// C `Warn_of_mon`.
-    pub fn warn_of_mon(&self) -> bool {
+    pub fn warn_of_monster(&self) -> bool {
         self.has_property(WARN_OF_MON)
     }
 
@@ -756,13 +756,13 @@ impl Game {
     }
 
     /// C `Amphibious`.
-    pub fn u_amphibious(&self) -> bool {
+    pub fn hero_amphibious(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].amphibious()
     }
 
     /// C `Breathless`.
-    pub fn u_breathless(&self) -> bool {
+    pub fn hero_breathless(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].breathless()
     }
@@ -808,7 +808,7 @@ impl Game {
                 (i32::from(self.hero.attribute_exercise.values[i]) + delta) as i8;
         }
         if self.moves > 0 && (i == A_STR || i == A_CON) {
-            self.encumber_msg();
+            self.encumbrance_message();
         }
     }
 
@@ -1116,7 +1116,7 @@ impl Game {
         let before = self.skills_to_advance();
         self.hero.skill_slots += n;
         if before < self.skills_to_advance() {
-            self.give_may_advance_msg(P_NONE);
+            self.give_may_advance_message(P_NONE);
         }
     }
 
@@ -1168,7 +1168,7 @@ impl Game {
 
     /// Says that the hero can advance skill `skill`.
     /// C: weapon.c:give_may_advance_msg()
-    pub fn give_may_advance_msg(&mut self, skill: i8) {
+    pub fn give_may_advance_message(&mut self, skill: i8) {
         let kind = if skill == P_NONE {
             ""
         } else if skill <= P_UNICORN_HORN {

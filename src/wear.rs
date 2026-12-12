@@ -115,7 +115,7 @@ impl Game {
     }
 
     /// C: do_wear.c:off_msg()
-    fn off_msg(&mut self, obj: ObjectId) {
+    fn off_message(&mut self, obj: ObjectId) {
         if self.flags.verbose {
             let name = self.full_object_name(obj);
             self.you(&format!("were wearing {name}."));
@@ -123,7 +123,7 @@ impl Game {
     }
 
     /// C: do_wear.c:on_msg()
-    fn on_msg(&mut self, obj: ObjectId) {
+    fn on_message(&mut self, obj: ObjectId) {
         let mask = self.objects.get(obj).worn_mask;
         if mask & (W_RING | W_AMUL) != 0 || (mask & W_TOOL != 0 && !self.flags.verbose) {
             self.print_inventory_item("", obj, 0);
@@ -192,7 +192,7 @@ impl Game {
             return;
         }
         let blind = self.blind();
-        let invisible = self.invis() && !self.see_invisible();
+        let invisible = self.invisible() && !self.see_invisible();
         let telepat = self.hero.properties[TELEPAT];
         let detect = self.hero.properties[DETECT_MONSTERS];
         let sees_self = !blind && !self.hero.swallowed && !invisible;
@@ -214,7 +214,7 @@ impl Game {
     }
 
     /// C `Invis`: the hero is invisible.
-    pub fn invis(&self) -> bool {
+    pub fn invisible(&self) -> bool {
         let p = self.hero.properties[INVIS];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
@@ -483,7 +483,7 @@ impl Game {
                 }
                 self.set_worn(None, mask);
                 self.action_context.takeoff.cancelled_donning = false;
-                self.encumber_msg();
+                self.encumbrance_message();
                 if self.glib() {
                     self.make_glib(0);
                 }
@@ -534,7 +534,7 @@ impl Game {
                     ELVEN_CLOAK => self.toggle_stealth(obj, oldprop, false),
                     CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(obj), oldprop, false),
                     MUMMY_WRAPPING => {
-                        if self.invis() && !self.blind() {
+                        if self.invisible() && !self.blind() {
                             self.update_location(x, y);
                             self.you(if self.see_invisible() {
                                 "can see through yourself."
@@ -636,7 +636,7 @@ impl Game {
                 self.hero.properties[MAGICAL_BREATHING].extrinsic |= W_AMUL;
                 if danger {
                     self.make_known(otyp);
-                    self.on_msg(obj);
+                    self.on_message(obj);
                     on_msg_done = true;
                     self.you("are no longer bothered by the poison gas.");
                 }
@@ -650,7 +650,7 @@ impl Game {
             AMULET_OF_CHANGE => {
                 self.change_sex();
                 self.make_known(otyp);
-                self.on_msg(obj);
+                self.on_message(obj);
                 on_msg_done = true;
                 self.update_location(self.hero.position.x, self.hero.position.y);
                 self.display_state.update_status = true;
@@ -669,7 +669,7 @@ impl Game {
                     self.make_known(otyp);
                     self.hero.properties[STRANGLED].intrinsic = 6;
                     self.display_state.update_status = true;
-                    self.on_msg(obj);
+                    self.on_message(obj);
                     on_msg_done = true;
                     self.print_message("It constricts your throat!");
                 }
@@ -690,7 +690,7 @@ impl Game {
                     self.hero.properties[FLYING].extrinsic |= W_AMUL;
                     if !already {
                         self.make_known(otyp);
-                        self.on_msg(obj);
+                        self.on_message(obj);
                         on_msg_done = true;
                         self.display_state.update_status = true;
                         self.you("are now in flight.");
@@ -699,12 +699,12 @@ impl Game {
             }
             AMULET_OF_GUARDING => {
                 self.make_known(otyp);
-                self.find_ac();
+                self.find_armor_class();
             }
             _ => {}
         }
         if !on_msg_done && let Some(uamul) = self.worn.amulet {
-            self.on_msg(uamul);
+            self.on_message(uamul);
         }
     }
 
@@ -726,7 +726,7 @@ impl Game {
         let was_flying = self.flying();
         if early {
             self.set_worn(None, W_AMUL);
-            self.off_msg(obj);
+            self.off_message(obj);
         }
         match otyp {
             AMULET_OF_ESP => self.see_monsters(),
@@ -768,12 +768,12 @@ impl Game {
                     self.spot_effects(true);
                 }
             }
-            AMULET_OF_GUARDING => self.find_ac(),
+            AMULET_OF_GUARDING => self.find_armor_class(),
             _ => {}
         }
         self.set_worn(None, W_AMUL);
         if !early {
-            self.off_msg(obj);
+            self.off_message(obj);
         }
         if mkn {
             self.make_known(otyp);
@@ -802,7 +802,7 @@ impl Game {
 
     /// Adds `val` to the hero's attribute `which`, from ring `obj`.
     /// C: do_wear.c:adjust_attrib()
-    fn adjust_attrib(&mut self, obj: ObjectId, which: usize, val: i8) {
+    fn adjust_attribute_from_ring(&mut self, obj: ObjectId, which: usize, val: i8) {
         let old = self.current_attribute(which);
         self.hero.attribute_bonus.values[which] += val;
         let observable = old != self.current_attribute(which);
@@ -857,7 +857,7 @@ impl Game {
             RIN_SEE_INVISIBLE => {
                 self.set_mimic_blocking();
                 self.see_monsters();
-                if self.invis()
+                if self.invisible()
                     && oldprop == 0
                     && self.hero.properties[SEE_INVIS].intrinsic == 0
                     && !self.blind()
@@ -887,16 +887,16 @@ impl Game {
                     self.float_vs_flight();
                 }
             }
-            RIN_GAIN_STRENGTH => self.adjust_attrib(obj, A_STR, spe),
-            RIN_GAIN_CONSTITUTION => self.adjust_attrib(obj, A_CON, spe),
-            RIN_ADORNMENT => self.adjust_attrib(obj, A_CHA, spe),
+            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(obj, A_STR, spe),
+            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(obj, A_CON, spe),
+            RIN_ADORNMENT => self.adjust_attribute_from_ring(obj, A_CHA, spe),
             RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus += spe,
             RIN_INCREASE_DAMAGE => self.hero.damage_bonus += spe,
             // C: rescham(), for monsters (Phase 8).
             RIN_PROTECTION => {
                 self.learn_ring(obj, spe != 0);
                 if spe != 0 {
-                    self.find_ac();
+                    self.find_armor_class();
                 }
             }
             _ => {}
@@ -1118,14 +1118,14 @@ impl Game {
                     self.set_mimic_blocking();
                     self.see_monsters();
                 }
-                if self.invis() && !self.see_invisible() && !self.blind() {
+                if self.invisible() && !self.see_invisible() && !self.blind() {
                     self.update_location(x, y);
                     self.print_message("Suddenly you cannot see yourself.");
                     self.learn_ring(obj, true);
                 }
             }
             RIN_INVISIBILITY => {
-                if !self.invis() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
+                if !self.invisible() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
                     self.update_location(x, y);
                     let how = if self.see_invisible() {
                         " completely"
@@ -1146,15 +1146,15 @@ impl Game {
                     self.float_vs_flight();
                 }
             }
-            RIN_GAIN_STRENGTH => self.adjust_attrib(obj, A_STR, -spe),
-            RIN_GAIN_CONSTITUTION => self.adjust_attrib(obj, A_CON, -spe),
-            RIN_ADORNMENT => self.adjust_attrib(obj, A_CHA, -spe),
+            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(obj, A_STR, -spe),
+            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(obj, A_CON, -spe),
+            RIN_ADORNMENT => self.adjust_attribute_from_ring(obj, A_CHA, -spe),
             RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus -= spe,
             RIN_INCREASE_DAMAGE => self.hero.damage_bonus -= spe,
             RIN_PROTECTION => {
                 self.learn_ring(obj, spe != 0);
                 if spe != 0 {
-                    self.find_ac();
+                    self.find_armor_class();
                 }
             }
             // C: restartcham(), for monsters (Phase 8).
@@ -1168,7 +1168,7 @@ impl Game {
         let already_blind = self.blind();
         self.remove_worn_item(obj);
         self.set_worn(Some(obj), W_TOOL);
-        self.on_msg(obj);
+        self.on_message(obj);
         let blind = self.blind();
         if blind && !already_blind {
             if self.flags.verbose {
@@ -1193,7 +1193,7 @@ impl Game {
         let was_blind = self.blind();
         self.action_context.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
-        self.off_msg(obj);
+        self.off_message(obj);
         let blind = self.blind();
         if blind && was_blind {
             if self.objects.get(obj).kind != LENSES {
@@ -1412,7 +1412,7 @@ impl Game {
         if mask & W_ARMOR != 0 {
             self.take_off_armor(obj);
         } else if is(w.right_ring) || is(w.left_ring) {
-            self.off_msg(obj);
+            self.off_message(obj);
             self.ring_off(obj, false);
         } else if is(w.amulet) {
             self.amulet_off();
@@ -1518,7 +1518,7 @@ impl Game {
             self.loop_state.can_move_message = Some(format!("You finish taking off your {what}."));
         } else {
             self.armor_off(slot);
-            self.off_msg(obj);
+            self.off_message(obj);
         }
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.what = 0;
@@ -1718,7 +1718,7 @@ impl Game {
                     Some("You finish your dressing maneuver.".to_owned());
             } else {
                 self.end_multi_turn(Some(""));
-                self.on_msg(obj);
+                self.on_message(obj);
             }
             self.action_context.takeoff.mask = 0;
             self.action_context.takeoff.what = 0;
@@ -1726,7 +1726,7 @@ impl Game {
             self.set_worn(Some(obj), mask);
             self.ring_on(obj);
             if self.objects.get(obj).worn_mask & W_RING != 0 {
-                self.on_msg(obj);
+                self.on_message(obj);
             }
         } else if amulet {
             self.amulet_on(obj);
@@ -2069,7 +2069,7 @@ impl Game {
                 return 1;
             }
             if let Some(obj) = self.take_off_item() {
-                self.off_msg(obj);
+                self.off_message(obj);
             }
             let what = self.action_context.takeoff.what;
             self.action_context.takeoff.mask &= !what;

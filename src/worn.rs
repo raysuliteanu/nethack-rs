@@ -84,7 +84,7 @@ impl Game {
     /// C also reports a speed change the hero sees; vision is not ported
     /// yet, so the hero sees none.
     /// C: worn.c:mon_adjust_speed()
-    pub fn mon_adjust_speed(&mut self, mon: MonsterId, adjust: i32) {
+    pub fn monster_adjust_speed(&mut self, mon: MonsterId, adjust: i32) {
         let m = self.monsters.get_mut(mon);
         match adjust {
             2 => m.permanent_speed = MFAST,
@@ -168,7 +168,7 @@ impl Game {
             !(unwornmask & W_ARM != 0 && o.lit && self.artifact_light(obj)),
             "end_burn() is not ported yet"
         );
-        self.obj_extract_self(obj);
+        self.extract_object(obj);
         self.objects.get_mut(obj).worn_mask = 0;
         if unwornmask != 0 {
             if self.monsters.get(mon).hit_points >= 1 && do_extrinsics {
@@ -255,7 +255,7 @@ impl Game {
                             let m = self.monsters.get_mut(mon);
                             m.invisible = !m.invisibility_blocked;
                         }
-                        FAST => self.mon_adjust_speed(mon, 0),
+                        FAST => self.monster_adjust_speed(mon, 0),
                         ANTIMAGIC | REFLECTING | PROTECTION | CLAIRVOYANT | STEALTH | TELEPAT
                         | LEVITATION | FLYING | WWALKING | DISPLACED | FUMBLING | JUMPING => {}
                         _ => {
@@ -269,7 +269,7 @@ impl Game {
                             let m = self.monsters.get_mut(mon);
                             m.invisible = m.permanently_invisible;
                         }
-                        FAST => self.mon_adjust_speed(mon, 0),
+                        FAST => self.monster_adjust_speed(mon, 0),
                         FIRE_RES..=STONE_RES => {
                             let minvent = self.monsters.get(mon).inventory;
                             let still = self.objects.object_chain(minvent).into_iter().any(|o| {

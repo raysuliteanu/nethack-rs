@@ -370,7 +370,7 @@ impl Game {
                     .into_iter()
                     .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
-                    self.obj_extract_self(otmp);
+                    self.extract_object(otmp);
                     self.free_object_tree(otmp);
                 }
                 if let Some(t) = self.t_at(Coord { x, y }) {
@@ -892,7 +892,7 @@ impl Game {
             self.set_corpse_species(otmp, wastyp);
             while let Some(obj) = self.monsters.get(w).inventory {
                 self.objects.get_mut(obj).worn_mask = 0;
-                self.obj_extract_self(obj);
+                self.extract_object(obj);
                 self.add_to_container(otmp, obj);
             }
             let owt = self.weight(otmp) as u32;
@@ -1180,7 +1180,7 @@ impl Game {
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
-            if let Some(m) = self.m_at(x, y) {
+            if let Some(m) = self.monster_at_position(x, y) {
                 self.relocate_monster(m);
             }
         }
@@ -1202,7 +1202,7 @@ impl Game {
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
-            if let Some(m) = self.m_at(x, y) {
+            if let Some(m) = self.monster_at_position(x, y) {
                 self.relocate_monster(m);
             }
         }

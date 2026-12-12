@@ -111,7 +111,7 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..ux + 2 {
             for y in uy - 1..uy + 2 {
-                if !is_on_map(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 if !aflag && (self.blind() || self.visible_region_at(x, y).is_some()) {
@@ -147,7 +147,7 @@ impl Game {
                 } else {
                     // Be careful not to find anything in a secret door or
                     // corridor.
-                    let mtmp = self.m_at(x, y);
+                    let mtmp = self.monster_at_position(x, y);
                     assert!(
                         mtmp.is_none() || aflag,
                         "finding a hidden monster (mfind0()) is Phase 8"
@@ -203,11 +203,11 @@ impl Game {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
-                if !is_on_map(x, y) || self.u_at(x, y) {
+                if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 assert!(
-                    self.m_at(x, y).is_none(),
+                    self.monster_at_position(x, y).is_none(),
                     "revealing a warned-of monster (mfind0()) is Phase 8"
                 );
             }
