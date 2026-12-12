@@ -213,7 +213,7 @@ impl ObjectStore {
     }
 
     /// Moves object `old` to id `new` (which must be free), as C does when
-    /// it changes an object's `o_id`; links to it are the caller's to fix.
+    /// it changes an object's id (C `o_id`); links to it are the caller's to fix.
     pub fn rekey(&mut self, old: ObjectId, new: ObjectId) {
         let mut object = self.remove(old);
         object.id = new.0;

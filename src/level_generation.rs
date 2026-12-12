@@ -681,7 +681,7 @@ impl Game {
 }
 
 impl Game {
-    /// A free spot in `croom` away from doors and features, if one turns up
+    /// A free spot in `room` away from doors and features, if one turns up
     /// in 200 tries.
     /// C: mklev.c:find_okay_roompos()
     fn find_ok_room_position(&mut self, room: crate::level::RoomRef) -> Option<Coord> {

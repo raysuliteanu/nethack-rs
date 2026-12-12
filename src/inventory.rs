@@ -426,14 +426,14 @@ impl Game {
         self.sort_loot(objs, mode)
     }
 
-    /// Shows `object` as an inventory line after `prefix`; `quan`, if not 0,
+    /// Shows `object` as an inventory line after `prefix`; `quantity`, if not 0,
     /// is how many of the stack to name.
     /// C: invent.c:prinv()
-    pub fn print_inventory_item(&mut self, prefix: &str, object: ObjectId, quan: i64) {
+    pub fn print_inventory_item(&mut self, prefix: &str, object: ObjectId, quantity: i64) {
         let total = self.objects.get(object).quantity;
-        let total_of = quan != 0 && quan < total;
+        let total_of = quantity != 0 && quantity < total;
         let space = if prefix.is_empty() { "" } else { " " };
-        let line = self.inventory_line(object, !total_of, quan);
+        let line = self.inventory_line(object, !total_of, quantity);
         let totalbuf = if total_of && self.flags.verbose {
             format!(" ({total} in total).")
         } else {
@@ -442,22 +442,22 @@ impl Game {
         self.print_message(&format!("{prefix}{space}{line}{totalbuf}"));
     }
 
-    /// An inventory line for `object`, with a full stop if `dot`; `quan`, if
+    /// An inventory line for `object`, with a full stop if `dot`; `quantity`, if
     /// not 0, is how many of the stack to name. C's other text, letters
     /// and costs are for shop bills (Phase 8.6).
     /// C: invent.c:xprname()
     /// C: invent.c:obj_to_let()
-    pub fn inventory_line(&mut self, object: ObjectId, dot: bool, quan: i64) -> String {
+    pub fn inventory_line(&mut self, object: ObjectId, dot: bool, quantity: i64) -> String {
         assert!(
             self.flags.invlet_constant,
             "reassigning inventory letters is Phase 11.2"
         );
-        let savequan = self.objects.get(object).quantity;
-        if quan != 0 {
-            self.objects.get_mut(object).quantity = quan;
+        let saved_quantity = self.objects.get(object).quantity;
+        if quantity != 0 {
+            self.objects.get_mut(object).quantity = quantity;
         }
         let txt = self.full_object_name(object);
-        self.objects.get_mut(object).quantity = savequan;
+        self.objects.get_mut(object).quantity = saved_quantity;
         let let_ = char::from(self.objects.get(object).inventory_letter as u8);
         format!("{let_} - {txt}{}", if dot { "." } else { "" })
     }
@@ -2001,7 +2001,7 @@ impl Game {
         }
     }
 
-    /// `cnt` of carried stack `object`, split off if it can be.
+    /// `count` of carried stack `object`, split off if it can be.
     /// C: invent.c:getobj()
     fn split_chosen(&mut self, object: ObjectId, count: i64) -> ObjectId {
         if count == self.objects.get(object).quantity {

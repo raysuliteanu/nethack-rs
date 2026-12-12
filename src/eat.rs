@@ -574,7 +574,7 @@ impl Game {
         self.clear_victual();
     }
 
-    /// The conducts eating a `mnum` breaks.
+    /// The conducts eating a `species` breaks.
     /// C: eat.c:eating_conducts()
     fn eating_conducts(&mut self, species: i16) {
         self.hero.conduct.food += 1;
@@ -602,7 +602,7 @@ impl Game {
         self.role.species == PM_CAVE_DWELLER || self.race.species == PM_ORC
     }
 
-    /// Whether eating a `mnum` was eating the hero's own kind, which has
+    /// Whether eating a `species` was eating the hero's own kind, which has
     /// its price.
     /// C: eat.c:maybe_cannibal()
     fn maybe_cannibal(&mut self, species: i16, allowmsg: bool) -> bool {
@@ -623,7 +623,7 @@ impl Game {
         true
     }
 
-    /// What eating a `mnum` does at the first bite.
+    /// What eating a `species` does at the first bite.
     /// C: eat.c:cprefx()
     fn corpse_pre_effects(&mut self, species: i16) {
         self.maybe_cannibal(species, true);
@@ -672,7 +672,7 @@ impl Game {
         self.make_stoned(0, Some(&msg));
     }
 
-    /// Whether eating a `mnum` can give property `prop`.
+    /// Whether eating a `species` can give property `prop`.
     /// C: eat.c:intrinsic_possible()
     fn intrinsic_possible(&self, prop: u8, species: i16) -> bool {
         let pd = &self.monster_types[species as usize];
@@ -693,7 +693,7 @@ impl Game {
         }
     }
 
-    /// Whether eating a `mnum` gives property `prop`, which it can.
+    /// Whether eating a `species` gives property `prop`, which it can.
     /// C: eat.c:should_givit()
     fn should_give_intrinsic(&mut self, prop: u8, species: i16) -> bool {
         let chance = match prop {
@@ -722,7 +722,7 @@ impl Game {
         i32::from(self.monster_types[species as usize].level) > self.rng.below(chance)
     }
 
-    /// Perhaps gives the hero property `prop` from eating a `mnum`.
+    /// Perhaps gives the hero property `prop` from eating a `species`.
     /// C: eat.c:givit()
     fn give_intrinsic(&mut self, prop: u8, species: i16) {
         if !self.should_give_intrinsic(prop, species) && !self.temporary_intrinsic(prop, species) {
@@ -800,7 +800,7 @@ impl Game {
         }
     }
 
-    /// What eating all of a `mnum` does.
+    /// What eating all of a `species` does.
     /// C: eat.c:cpostfx()
     fn corpse_post_effects(&mut self, species: i16) {
         let mut check_intrinsics = false;
@@ -920,7 +920,7 @@ impl Game {
         }
     }
 
-    /// What eating a `mnum` might give: a property, or strength
+    /// What eating a `species` might give: a property, or strength
     /// (`Some(None)`).
     /// C: eat.c:corpse_intrinsic()
     fn corpse_intrinsic(&mut self, species: i16) -> Option<Option<u8>> {

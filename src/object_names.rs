@@ -568,7 +568,7 @@ pub fn make_plural(oldstr: &[u8]) -> Vec<u8> {
 pub struct Fruit {
     /// C: fname
     pub name: Vec<u8>,
-    /// C `fid`, kept in a slime mold's `spe`.
+    /// C `fid`, kept in a slime mold's `Object::special`.
     /// C: fid
     pub id: i32,
 }
@@ -916,7 +916,7 @@ impl ObjectNameParse {
         find_substring_ignore_case(self.s(at), sub).map(|i| at + i)
     }
 
-    /// C `BSTRCMPI(bp, ptr, word)` for a `ptr` given as an index.
+    /// C `BSTRCMPI(bp, ptr, word)` for a `monster_type` given as an index.
     fn differs_at_ignore_case(&self, monster_type: isize, word: &[u8]) -> bool {
         monster_type < self.cursor as isize
             || compare_ignore_case(self.s(monster_type as usize), word) != 0
@@ -2494,7 +2494,7 @@ pub fn plural_suffix(n: i64) -> &'static str {
 }
 
 impl Game {
-    /// The name of object type `otyp` the hero would see, with its
+    /// The name of object type `object_type` the hero would see, with its
     /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()
     pub fn object_type_name(&self, object_type: i16) -> String {
@@ -3481,7 +3481,7 @@ impl Game {
         out
     }
 
-    /// Whether the hero lacks some knowledge of `otmp`.
+    /// Whether the hero lacks some knowledge of `object`.
     /// C: objnam.c:not_fully_identified()
     pub fn not_fully_identified(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -3515,7 +3515,7 @@ impl Game {
         }
     }
 
-    /// `func`'s name for `otmp` as if there were only one; a corpse's
+    /// `func`'s name for `object` as if there were only one; a corpse's
     /// `object_name()` becomes its `object_name_with_corpse()`.
     /// C: objnam.c:singular()
     pub fn singular(
@@ -3604,7 +3604,7 @@ impl Game {
         upstart_string(self.the(s))
     }
 
-    /// The name of corpse (or glob) `otmp` with its monster type,
+    /// The name of corpse (or glob) `object` with its monster type,
     /// `adjective` (C's curse state, "partly eaten" and the like) placed
     /// to suit the name, and the article `cxn_flags` asks for.
     /// C: objnam.c:corpse_xname()
@@ -3744,7 +3744,7 @@ impl Game {
         buf
     }
 
-    /// "N name verbs" for `otmp`: its count (if more than one), its
+    /// "N name verbs" for `object`: its count (if more than one), its
     /// `object_name_with_corpse()` and `verb` in the right tense.
     /// C: objnam.c:aobjnam()
     pub fn object_name_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
@@ -3760,7 +3760,7 @@ impl Game {
         bp
     }
 
-    /// "The name verbs" for `otmp`.
+    /// "The name verbs" for `object`.
     /// C: objnam.c:Tobjnam()
     pub fn the_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let x = self.object_name(object);
@@ -3781,7 +3781,7 @@ impl Game {
                 && !self.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
     }
 
-    /// `verb` (given in the plural) in the tense `otmp` takes.
+    /// `verb` (given in the plural) in the tense `object` takes.
     /// C: objnam.c:otense()
     pub fn object_tense(&self, object: ObjectId, verb: &str) -> String {
         if !self.is_plural(object) {
@@ -4058,7 +4058,7 @@ impl Game {
         upstart_string(self.full_object_name(object))
     }
 
-    /// The name of the type of `otyp` without the hero's name for it or
+    /// The name of the type of `object_type` without the hero's name for it or
     /// its description.
     /// C: objnam.c:simple_typename()
     pub fn simple_type_name(&self, object_type: i16) -> String {
@@ -4303,7 +4303,7 @@ pub const CXN_PFX_THE: u32 = 4;
 pub const CXN_ARTICLE: u32 = 8;
 pub const CXN_NOCORPSE: u32 = 16;
 
-/// Whether monster type `ptr` is unique and takes "the" ("the Oracle").
+/// Whether monster type `monster_type` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
 pub fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
     if monster_type.type_is_proper_name() {

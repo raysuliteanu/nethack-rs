@@ -90,7 +90,7 @@ impl Default for ObjectTypes {
 }
 
 impl ObjectTypes {
-    /// C `OBJ_DESCR(objects[otyp])`: the description `otyp` shows while
+    /// C `OBJ_DESCR(objects[otyp])`: the description `object_type` shows while
     /// its name is unknown.
     pub fn description(&self, object_type: usize) -> Option<&'static str> {
         OBJECTS[self.description_index[object_type] as usize].description
@@ -159,7 +159,7 @@ impl ObjectTypes {
         self.types[WAN_NOTHING].direction = if rng.below(2) != 0 { NODIR } else { IMMEDIATE };
     }
 
-    /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
+    /// Sets the gem probabilities for a level `level` ledgers deep (0 at
     /// the start of a game): the cheapest gems only appear deeper.
     /// C: o_init.c:setgemprobs()
     pub(crate) fn set_gem_probabilities(&mut self, level: i32) {
@@ -228,7 +228,7 @@ impl ObjectTypes {
     }
 
     /// The range of object types whose descriptions are shuffled with
-    /// `otyp`'s, as `(low, high)`; just `otyp` if it is not shuffled.
+    /// `object_type`'s, as `(low, high)`; just `object_type` if it is not shuffled.
     /// C: o_init.c:obj_shuffle_range()
     pub fn object_shuffle_range(&self, object_type: usize) -> (usize, usize) {
         let class = self.types[object_type].class as usize;

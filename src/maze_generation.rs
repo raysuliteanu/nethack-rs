@@ -205,7 +205,7 @@ impl Game {
         }
     }
 
-    /// Carves a maze of `typ` (a corridor or floor by the level's kind of
+    /// Carves a maze of `terrain` (a corridor or floor by the level's kind of
     /// maze for `None`) from (`x`, `y`). Like C's, it recurses, and each
     /// call carries on from where its last recursion started.
     /// C: mkmaze.c:walkfrom()
@@ -413,7 +413,7 @@ impl Game {
         s
     }
 
-    /// Names orc `mtmp` a member of `gang`, or else with the suffix
+    /// Names orc `monster` a member of `gang`, or else with the suffix
     /// `other`.
     /// C: do_name.c:christen_orc()
     pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
@@ -433,7 +433,7 @@ impl Game {
         self.name_monster(monster, &name);
     }
 
-    /// Gives orc `mtmp` some gold, a gem and a shiny ring, perhaps.
+    /// Gives orc `monster` some gold, a gem and a shiny ring, perhaps.
     /// C: mkmaze.c:shiny_orc_stuff()
     fn shiny_orc_stuff(&mut self, monster: MonsterId) {
         let is_captain = self.monsters.get(monster).species == PM_ORC_CAPTAIN;
@@ -465,7 +465,7 @@ impl Game {
         }
     }
 
-    /// Sends orc `mtmp` deeper into this dungeon: its leader to the
+    /// Sends orc `monster` deeper into this dungeon: its leader to the
     /// bottom, to collect what is left of the loot.
     /// C: mkmaze.c:migrate_orc()
     /// C: dungeon.c:get_level()

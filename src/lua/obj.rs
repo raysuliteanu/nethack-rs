@@ -3,7 +3,7 @@
 //!
 //! A C userdata holds an object pointer. Here it holds an index into
 //! `Game::lua_object_slots`, which names the object by id (C changes an
-//! object's `o_id` when a merge hands it over, and that slot follows), or
+//! object's id (C `o_id`) when a merge hands it over, and that slot follows), or
 //! records that the object was freed while the script held it (C's
 //! `OBJ_LUAFREE`). As in C, each reference counts in the object's
 //! `lua_reference_count`, and collecting the last reference to a free object frees
@@ -70,7 +70,7 @@ fn lua_object(game: &Game, lo: &LuaObject) -> Option<ObjectId> {
     game.lua_object_slots[lo.slot].flatten()
 }
 
-/// Pushes a new reference to `obj` (possibly none).
+/// Pushes a new reference to `object` (possibly none).
 /// C: nhlobj.c:l_obj_push()
 pub(super) unsafe fn push_obj(
     state: *mut ffi::lua_State,

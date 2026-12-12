@@ -60,7 +60,7 @@ pub struct TrapSetting {
     pub time_needed: i32,
 }
 
-/// Whether `otyp` is a gray stone.
+/// Whether `object_type` is a gray stone.
 /// C macro: is_graystone()
 fn is_gray_stone(object_type: i16) -> bool {
     matches!(object_type, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)

@@ -60,7 +60,7 @@ const NASTIES: [i16; 44] = [
     PM_BARBED_DEVIL,
 ];
 
-/// The shapechanger type monster type `mndx` changes as, or `NON_PM`.
+/// The shapechanger type monster type `species` changes as, or `NON_PM`.
 /// C: mon.c:pm_to_cham()
 pub fn shapeshifter_of(species: i16) -> i16 {
     if (0..NUMMONS).contains(&species)
@@ -314,7 +314,7 @@ impl Game {
         species
     }
 
-    /// Monster type `mndx` if shapechanger `monster` may take that form.
+    /// Monster type `species` if shapechanger `monster` may take that form.
     /// C: mon.c:accept_newcham_form()
     fn accept_new_form(&self, monster: MonsterId, species: i16) -> Option<i16> {
         if species == NON_PM || self.genocided(species) {

@@ -32,7 +32,7 @@ fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
 }
 
 impl Game {
-    /// The ink writing scroll or book type `otyp` takes.
+    /// The ink writing scroll or book type `object_type` takes.
     /// C: write.c:cost()
     fn writing_cost(&self, object_type: i16) -> i32 {
         let ocl = &self.object_types.types[object_type as usize];

@@ -184,7 +184,7 @@ pub fn undead_to_corpse(species: i32) -> i32 {
     i32::from(living)
 }
 
-/// The zombie a corpse of monster type `pm` rises as, or `NON_PM`.
+/// The zombie a corpse of monster type `monster_type` rises as, or `NON_PM`.
 /// C: mon.c:zombie_form()
 pub fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
     let zombie = match monster_type.symbol {
@@ -965,7 +965,7 @@ impl Game {
         self.rng.exponential(x, ulevel)
     }
 
-    /// Makes an object of type `otyp`, initialized by its type with
+    /// Makes an object of type `object_type`, initialized by its type with
     /// `init`, possibly an artifact with `artif`; it is free (on no list).
     /// C: mkobj.c:mksobj()
     pub fn make_object(&mut self, object_type: i16, init: bool, artif: bool) -> ObjectId {
@@ -1184,7 +1184,7 @@ impl Game {
         self.start_timer(when, TIMER_OBJECT, SHRINK_GLOB, TimerArg::Object(object));
     }
 
-    /// The egg type monster type `mnum` hatches from, or `NON_PM`.
+    /// The egg type monster type `species` hatches from, or `NON_PM`.
     /// C: mon.c:can_be_hatched()
     pub fn can_be_hatched(&mut self, species: i32) -> i32 {
         let mut species = species;
@@ -2368,7 +2368,7 @@ impl Game {
     }
 
     /// Makes a corpse or statue (`objtype`) at (`x`, `y`), of monster type
-    /// `ptr` if given, with the gender and historic bits of
+    /// `monster_type` if given, with the gender and historic bits of
     /// `corpstatflags` (C `CORPSTAT_*`).
     ///
     /// C also places it at random for (0, 0) and records a dead monster's

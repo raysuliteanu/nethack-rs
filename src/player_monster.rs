@@ -34,7 +34,7 @@ const RWEP: [i16; 24] = [
 ];
 
 impl Game {
-    /// Makes a player monster of role `ptr` at (`x`, `y`) with a role's
+    /// Makes a player monster of role `monster_type` at (`x`, `y`) with a role's
     /// weapon and a few useful items. The level loader never asks for
     /// the endgame's special ones (C `special`), with their names,
     /// fake Amulets, armor and riches.

@@ -100,7 +100,7 @@ impl Game {
             .count() as i32
     }
 
-    /// Whether the artifact of type `otyp` named `name` exists.
+    /// Whether the artifact of type `object_type` named `name` exists.
     /// C: artifact.c:exist_artifact()
     pub fn exist_artifact(&self, object_type: i16, name: &str) -> bool {
         if object_type == 0 || name.is_empty() {

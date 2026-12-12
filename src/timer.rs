@@ -502,7 +502,7 @@ impl Game {
         }
     }
 
-    /// The hero learns what eggs of monster `mnum` look like.
+    /// The hero learns what eggs of monster `species` look like.
     /// C: timeout.c:learn_egg_type()
     pub fn learn_egg_type(&mut self, species: i32) {
         let species = crate::monster_type::little_to_big(species);

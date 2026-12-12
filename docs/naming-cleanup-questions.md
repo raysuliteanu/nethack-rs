@@ -169,4 +169,4 @@ Settled answers are marked in bold.
     `spe` mean different things in different places). Those can be
     reviewed by hand if you want.
     ok let's review each situation
-   **Open: to review together.**
+   **Done: doc comments that named a renamed parameter now use its new name (93 lines, plus a few by hand); references that are really to C read as C references (`o_id`, the `wizard`/`discover` globals, the `align` option).**

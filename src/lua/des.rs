@@ -170,7 +170,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     humidity & HOT != 0 && game.is_lava(x, y)
 }
 
-/// Turns a script coordinate into a map position: relative to `croom` or
+/// Turns a script coordinate into a map position: relative to `current_room` or
 /// the map being placed, or a random acceptable spot when `x` is negative.
 /// C: sp_lev.c:get_location()
 fn get_location(
@@ -3059,7 +3059,7 @@ fn create_corridor(game: &mut Game, src: (i32, i32, i32), dest: (i32, i32, i32))
     game.rng = rng;
 }
 
-/// The `cnt`th door (from 0) in wall `wall` of room `room`.
+/// The `count`th door (from 0) in wall `wall` of room `room`.
 /// C: sp_lev.c:search_door()
 fn search_door(game: &Game, room: usize, wall: i32, mut count: i32) -> Option<crate::level::Coord> {
     let r = &game.level.rooms[room];

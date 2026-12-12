@@ -2338,7 +2338,7 @@ impl Game {
         self.temporary_glyph_at(DISP_END, 0);
     }
 
-    /// What a ray of type `typ` is called.
+    /// What a ray of type `beam_type` is called.
     /// C: zap.c:flash_str()
     fn flash_text(&mut self, beam_type: i32) -> String {
         if self.hallucination() {
@@ -2350,7 +2350,7 @@ impl Game {
         }
     }
 
-    /// The hero's ray of type `typ`, of `nd` dice, flies and bounces
+    /// The hero's ray of type `beam_type`, of `nd` dice, flies and bounces
     /// about. What it does to monsters is Phase 8.
     /// C: zap.c:ubuzz()
     /// C: zap.c:dobuzz()
@@ -2525,7 +2525,7 @@ impl Game {
         }
     }
 
-    /// A ray of type `typ`, of `nd` dice, hits the hero.
+    /// A ray of type `beam_type`, of `nd` dice, hits the hero.
     /// C: zap.c:zhitu()
     fn zap_hit_hero(&mut self, beam_type: i32, nd: i32) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -2606,7 +2606,7 @@ impl Game {
         self.lose_hit_points(dam, FLASH_TYPES[beam_type as usize]);
     }
 
-    /// A ray of type `typ` passes over (`x`, `y`): the change to its
+    /// A ray of type `beam_type` passes over (`x`, `y`): the change to its
     /// range.
     /// C: zap.c:zap_over_floor()
     fn zap_over_floor(&mut self, x: i16, y: i16, beam_type: i32) -> i32 {

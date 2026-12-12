@@ -730,7 +730,7 @@ impl Game {
         self.discover_object(object, true, false, false);
     }
 
-    /// Learns the ordinary (non-magical) object types of class `sym`.
+    /// Learns the ordinary (non-magical) object types of class `symbol`.
     /// C: u_init.c:knows_class()
     fn knows_class(&mut self, symbol: i8) {
         if self.hero.roleplay.pauper {
@@ -1285,7 +1285,7 @@ impl Game {
         }
     }
 
-    /// Whether the role cannot learn the school of spellbook `otyp`.
+    /// Whether the role cannot learn the school of spellbook `object_type`.
     /// C: u_init.c:restricted_spell_discipline()
     fn restricted_spell_discipline(&self, object_type: i16) -> bool {
         let this_skill = self.spell_skill_type(object_type);

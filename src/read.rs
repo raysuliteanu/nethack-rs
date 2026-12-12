@@ -240,7 +240,7 @@ fn any_worn_armor_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability
 }
 
 impl Game {
-    /// Learns what scrolls of type `otyp` are: whether that is news.
+    /// Learns what scrolls of type `object_type` are: whether that is news.
     /// C: read.c:learnscrolltyp()
     fn learn_scroll_type(&mut self, object_type: i16) -> bool {
         if self.object_types.types[object_type as usize].name_known {
@@ -1200,7 +1200,7 @@ impl Game {
         gone
     }
 
-    /// Makes `cnt` monsters, of type `ptr` or any: whether the hero sees
+    /// Makes `count` monsters, of type `monster_type` or any: whether the hero sees
     /// any. That any appear is Phase 8.
     /// C: makemon.c:create_critters()
     pub fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {

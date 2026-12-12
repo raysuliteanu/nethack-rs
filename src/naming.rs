@@ -48,7 +48,7 @@ pub fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// Whether the hero can name object type `otyp`.
+    /// Whether the hero can name object type `object_type`.
     /// C: do_name.c:objtyp_is_callable()
     pub fn object_type_is_callable(&self, object_type: i16) -> bool {
         if self.object_types.called_names[object_type as usize].is_some() {
@@ -360,7 +360,7 @@ impl Game {
         }
     }
 
-    /// Asks for a name for object type `otyp`, of which the hero has none
+    /// Asks for a name for object type `object_type`, of which the hero has none
     /// at hand.
     /// C: do_name.c:docall()
     pub fn call_object_type_by_kind(&mut self, object_type: i16) {

@@ -94,7 +94,7 @@ impl Game {
         self.topology.in_hell(self.hero.level)
     }
 
-    /// Whether monster type `ptr` is the elemental native to the hero's
+    /// Whether monster type `monster_type` is the elemental native to the hero's
     /// elemental plane.
     /// C: makemon.c:is_home_elemental()
     pub fn is_home_elemental(&self, monster_type: &MonsterType) -> bool {
@@ -112,7 +112,7 @@ impl Game {
         self.topology.is_named(uz, plane)
     }
 
-    /// Whether monster type `ptr` cannot live on the hero's elemental
+    /// Whether monster type `monster_type` cannot live on the hero's elemental
     /// plane.
     /// C: makemon.c:wrong_elem_type()
     fn wrong_element_type(&self, monster_type: &MonsterType) -> bool {
@@ -137,7 +137,7 @@ impl Game {
         }
     }
 
-    /// Whether monster type `mndx` is too rare for random generation here.
+    /// Whether monster type `species` is too rare for random generation here.
     /// C: makemon.c:uncommon()
     fn uncommon(&self, species: usize) -> bool {
         let m = &self.monster_types[species];
@@ -154,7 +154,7 @@ impl Game {
         }
     }
 
-    /// How much the level's alignment favors monster type `ptr` (0-5).
+    /// How much the level's alignment favors monster type `monster_type` (0-5).
     /// C caches the special-level lookup by turn in statics, which the port
     /// keeps in `align_shift_cache`. The cache ignores the level, which is
     /// upstream bug UB-008; this is bug-compatible with C.
@@ -184,7 +184,7 @@ impl Game {
         }
     }
 
-    /// 3 if monster type `ptr` resists the level's heat or cold, else 0.
+    /// 3 if monster type `monster_type` resists the level's heat or cold, else 0.
     /// C: makemon.c:temperature_shift()
     fn temperature_shift(&self, monster_type: &MonsterType) -> i32 {
         let temperature = self.level.temperature;
@@ -357,7 +357,7 @@ impl Game {
         (nums[monsi(first)] != 0).then_some(monsi(first) as i16)
     }
 
-    /// Whether `random_species_of_class()` may pick monster type `mndx`.
+    /// Whether `random_species_of_class()` may pick monster type `species`.
     /// C: makemon.c:mk_gen_ok()
     fn can_generate(&self, species: usize, mvflagsmask: u16, genomask: u16) -> bool {
         let monster_type = &self.monster_types[species];
@@ -367,7 +367,7 @@ impl Game {
             && monster_type.index != i32::from(PM_MAIL_DAEMON)
     }
 
-    /// Monster type `ptr`'s level, adjusted for the level's difficulty and
+    /// Monster type `monster_type`'s level, adjusted for the level's difficulty and
     /// the hero's experience level.
     /// C: makemon.c:adj_lev()
     pub fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
@@ -504,7 +504,7 @@ pub fn golem_hit_points(type_: i16) -> i32 {
     }
 }
 
-/// How many of monster type `mndx` can be born.
+/// How many of monster type `species` can be born.
 /// C: makemon.c:mbirth_limit()
 pub fn birth_limit(species: i16) -> i32 {
     match species {
@@ -527,7 +527,7 @@ impl Game {
         self.monster_types[self.monster(id).species as usize]
     }
 
-    /// Counts a birth of monster type `mndx` (with `tally`) and makes it
+    /// Counts a birth of monster type `species` (with `tally`) and makes it
     /// extinct when it reaches its limit or is unique; true if one may be
     /// made.
     /// C: makemon.c:propagate()
@@ -552,7 +552,7 @@ impl Game {
         result
     }
 
-    /// Sets a new monster's level and hit points for type `mndx`.
+    /// Sets a new monster's level and hit points for type `species`.
     /// C: makemon.c:newmonhp()
     pub fn new_monster_hit_points(&mut self, monster: crate::game::MonsterId, species: i16) {
         let monster_type = self.monster_types[species as usize];
@@ -615,7 +615,7 @@ impl Game {
         }
     }
 
-    /// Whether monster type `ptr` would be peaceful toward the hero.
+    /// Whether monster type `monster_type` would be peaceful toward the hero.
     /// C: makemon.c:peace_minded()
     pub fn peace_minded(&mut self, monster_type: &MonsterType) -> bool {
         let mal = i32::from(monster_type.alignment);
@@ -749,7 +749,7 @@ impl Game {
         self.add_to_monster_inventory(monster, object)
     }
 
-    /// Gives monster `monster` a new object of type `otyp`, suited to it; the
+    /// Gives monster `monster` a new object of type `object_type`, suited to it; the
     /// object, unless it merged into one it had.
     /// C: makemon.c:mongets()
     pub fn give_monster_object(
@@ -839,7 +839,7 @@ impl Game {
         }
     }
 
-    /// Gives monster `monster` a stack of `otyp` to throw, 3 to `oquan` + 2.
+    /// Gives monster `monster` a stack of `object_type` to throw, 3 to `oquan` + 2.
     /// C: makemon.c:m_initthrow()
     fn give_monster_missiles(
         &mut self,
@@ -2447,7 +2447,7 @@ impl Game {
         None
     }
 
-    /// Makes a monster of type `ptr` (a random one for the level with
+    /// Makes a monster of type `monster_type` (a random one for the level with
     /// `None`) at (`x`, `y`) (anywhere with (0, 0)), with `MM_*` flags.
     ///
     /// Not ported yet, and asserted: shapechangers, long worm tails, vault
@@ -2874,7 +2874,7 @@ impl Game {
         Some(monster)
     }
 
-    /// Gives new monster `mtmp` the first migrating object waiting for
+    /// Gives new monster `monster` the first migrating object waiting for
     /// its kind, as an orc gang's loot waits for the gang's orcs. C's
     /// other callers deliver several (`DF_RANDOM`, `DF_ALL`).
     /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE.

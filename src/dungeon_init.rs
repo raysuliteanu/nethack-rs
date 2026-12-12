@@ -708,7 +708,7 @@ impl DungeonTopology {
             .unwrap_or_else(|| panic!("dgn_entrance: can't find entrance to {name}"))
     }
 
-    /// The index in `connections` of the branch with an end on `lev`.
+    /// The index in `connections` of the branch with an end on `level`.
     /// C: dungeon.c:Is_branchlev()
     pub fn is_branch_level(&self, level: LevelAddress) -> Option<usize> {
         self.connections
@@ -758,7 +758,7 @@ impl DungeonTopology {
         i32::from(deepest as i16)
     }
 
-    /// The special level at `lev`, if any.
+    /// The special level at `level_address`, if any.
     /// C: dungeon.c:Is_special()
     pub fn is_special(&self, level_address: LevelAddress) -> Option<&PlacedLevel> {
         self.special_levels
@@ -766,7 +766,7 @@ impl DungeonTopology {
             .find(|level| level.address == level_address)
     }
 
-    /// Whether `lev` is the named special level (C `Lcheck()` on, for
+    /// Whether `level` is the named special level (C `Lcheck()` on, for
     /// example, `castle` for `stronghold_level`).
     pub fn is_named(&self, level: LevelAddress, name: &str) -> bool {
         self.named_levels

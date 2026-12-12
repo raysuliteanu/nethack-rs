@@ -272,7 +272,7 @@ impl Game {
         )
     }
 
-    /// Describes the symbol at `cc` (with `looked`) or symbol `sym`.
+    /// Describes the symbol at `cc` (with `looked`) or symbol `symbol`.
     /// Returns how many things it could be and the description, which
     /// starts with the symbol; `firstmatch` is the first thing it could
     /// be, to look up in the data file.

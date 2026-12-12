@@ -174,7 +174,7 @@ impl Game {
                 && monster.undetected)
     }
 
-    /// C `sobj_at()`: whether an object of type `otyp` lies at (`x`, `y`).
+    /// C `sobj_at()`: whether an object of type `object_type` lies at (`x`, `y`).
     pub fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
@@ -763,7 +763,7 @@ impl Game {
 }
 
 impl Game {
-    /// Sets where monster `mtmp` believes the hero is: exactly, unless the
+    /// Sets where monster `monster` believes the hero is: exactly, unless the
     /// hero is invisible to it or displaced, when C guesses near the hero
     /// with draws that need vision (`could_see()`, Phase 5.5.4); those cases
     /// panic until then. The hero is never underwater yet.

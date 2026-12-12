@@ -1612,7 +1612,7 @@ impl crate::game::Game {
         self.level.sink_count = sinks;
     }
 
-    /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `typ`
+    /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `terrain`
     /// is a C location type; values outside `STONE..MAX_TYPE` are refused.
     /// C: mkmaze.c:set_levltyp()
     pub(crate) fn set_terrain_if_allowed(&mut self, x: i16, y: i16, terrain: i8) -> bool {

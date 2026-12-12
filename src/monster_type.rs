@@ -978,7 +978,7 @@ pub fn attack_damage_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
 }
 
 impl crate::monster::Monster {
-    /// Changes the monster's form to `ptr` (an index into `monster_types`),
+    /// Changes the monster's form to `monster_type` (an index into `monster_types`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
     pub fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {

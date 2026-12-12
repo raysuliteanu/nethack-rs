@@ -317,27 +317,27 @@ impl GameRng {
         result
     }
 
-    /// `0 <= rn2(x) < x` for positive `x`.
+    /// `0 <= below(x) < x` for positive `x`.
     /// C: rnd.c:rn2()
     #[track_caller]
     pub fn below(&mut self, bound: i32) -> i32 {
         self.core_draw(bound)
     }
 
-    /// `base + rn2(range)`, the C `rn1()` macro.
+    /// `base + below(range)`, the C `rn1()` macro.
     #[track_caller]
     pub fn range(&mut self, range: i32, base: i32) -> i32 {
         self.below(range) + base
     }
 
-    /// `1 <= rnd(x) <= x` for positive `x`.
+    /// `1 <= roll(x) <= x` for positive `x`.
     /// C: rnd.c:rnd()
     #[track_caller]
     pub fn roll(&mut self, bound: i32) -> i32 {
         self.core_draw(bound) + 1
     }
 
-    /// Rolls `count` dice with `sides` sides: `count <= d() <= count * sides`.
+    /// Rolls `count` dice with `sides` sides: `count <= dice() <= count * sides`.
     /// C: rnd.c:d()
     #[track_caller]
     pub fn dice(&mut self, count: i32, sides: i32) -> i32 {
@@ -354,7 +354,7 @@ impl GameRng {
         total
     }
 
-    /// `0 <= rnl(x) < x`, adjusted by `luck` (C `Luck`, `u.uluck +
+    /// `0 <= luck_adjusted(x) < x`, adjusted by `luck` (C `Luck`, `u.uluck +
     /// u.moreluck`): good luck pulls the result towards 0, bad luck towards
     /// `x - 1`.
     /// C: rnd.c:rnl()
@@ -377,12 +377,17 @@ impl GameRng {
         result
     }
 
-    /// `1 <= rne(x) <= max(ulevel / 3, 5)`: counts consecutive `rn2(x)`
-    /// zeros. `ulevel` is the hero's experience level (C `u.ulevel`).
+    /// `1 <= exponential(x) <= max(experience_level / 3, 5)`: counts
+    /// consecutive `below(x)` zeros. `experience_level` is the hero's
+    /// experience level (C `u.ulevel`).
     /// C: rnd.c:rne()
     #[track_caller]
-    pub fn exponential(&mut self, bound: i32, ulevel: i32) -> i32 {
-        let limit = if ulevel < 15 { 5 } else { ulevel / 3 };
+    pub fn exponential(&mut self, bound: i32, experience_level: i32) -> i32 {
+        let limit = if experience_level < 15 {
+            5
+        } else {
+            experience_level / 3
+        };
         let mut result = 1;
         while result < limit && self.below(bound) == 0 {
             result += 1;
@@ -391,15 +396,15 @@ impl GameRng {
     }
 
     /// Scales `i` up or down by a random factor that is usually near 1.
-    /// `ulevel` is the hero's experience level, for `rne()`.
+    /// `experience_level` is the hero's experience level, for `exponential()`.
     /// C: rnd.c:rnz()
     #[track_caller]
-    pub fn rnz_distribution(&mut self, i: i32, ulevel: i32) -> i32 {
+    pub fn rnz_distribution(&mut self, i: i32, experience_level: i32) -> i32 {
         // C computes in long, which is 64-bit on every lane.
         let mut x = i64::from(i);
         let mut tmp: i64 = 1000;
         tmp += i64::from(self.below(1000));
-        tmp *= i64::from(self.exponential(4, ulevel));
+        tmp *= i64::from(self.exponential(4, experience_level));
         if self.below(2) != 0 {
             x *= tmp;
             x /= 1000;

@@ -1164,7 +1164,7 @@ impl Game {
         result
     }
 
-    /// Drops `cnt` (all if 0) of `object`.
+    /// Drops `count` (all if 0) of `object`.
     /// C: do.c:menudrop_split()
     fn menu_drop_split(&mut self, object: ObjectId, count: i64) -> i32 {
         let mut object = object;

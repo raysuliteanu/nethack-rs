@@ -1834,7 +1834,7 @@ impl Game {
     }
 
     /// Whether monster `monster` (or a remembered unseen one) shows through a
-    /// gas cloud at (`mx`, `my`).
+    /// gas cloud at (`monster_x`, `monster_y`).
     /// C: display.c:mon_overrides_region()
     fn monster_overrides_region(
         &self,
@@ -2025,7 +2025,7 @@ impl Game {
         x != m.x || y != m.y
     }
 
-    /// The first object of type `otyp` at (`x`, `y`).
+    /// The first object of type `object_type` at (`x`, `y`).
     pub(crate) fn object_kind_id_at(&self, object_type: i16, x: i16, y: i16) -> Option<ObjectId> {
         let mut o = self.visible_object_at(x, y);
         while let Some(id) = o {
@@ -2358,7 +2358,7 @@ impl Game {
         }
     }
 
-    /// The glyph of part `loc` (`S_sw_tl` ..) of monster `mnum`'s
+    /// The glyph of part `loc` (`S_sw_tl` ..) of monster `species`'s
     /// stomach.
     /// C: display.c:swallow_to_glyph()
     pub fn swallow_to_glyph(&mut self, species: i16, loc: u32) -> i32 {
@@ -2973,7 +2973,7 @@ pub const DOCRT_MAP_ONLY: u32 = 1;
 pub const DOCRT_REFRESH: u32 = 2;
 pub const DOCRT_NOCLS: u32 = 4;
 
-/// The terrain mimic furniture symbol `sym` stands for.
+/// The terrain mimic furniture symbol `symbol` stands for.
 /// C: mkroom.c:cmap_to_type()
 #[allow(non_upper_case_globals)] // C's S_* names in the patterns
 pub fn map_symbol_terrain(symbol: u32) -> Terrain {

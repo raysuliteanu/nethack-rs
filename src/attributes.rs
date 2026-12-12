@@ -1092,7 +1092,7 @@ impl Game {
         result
     }
 
-    /// Says how poison affects attribute `typ`.
+    /// Says how poison affects attribute `attribute`.
     /// C: attrib.c:poisontell()
     pub fn poison_message(&mut self, attribute: usize, exclaim: bool) {
         let acurr = i32::from(self.current_attribute(attribute));

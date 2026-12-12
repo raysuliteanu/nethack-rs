@@ -1146,7 +1146,7 @@ pub fn direction_name(dir: Option<usize>) -> &'static str {
 }
 
 impl Game {
-    /// Whether key `sym` moves the hero (in way `mode`, or any way with
+    /// Whether key `symbol` moves the hero (in way `mode`, or any way with
     /// `MV_ANY`): sets the hero's `dx`, `dy` and `dz` and returns true
     /// for a move on the level, false for up or down or no move (with
     /// `dz` cleared).

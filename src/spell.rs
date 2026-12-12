@@ -75,7 +75,7 @@ fn spell_letter_to_index(ilet: u8) -> Option<usize> {
 
 // Studying.
 impl Game {
-    /// What spell type `otyp` is called.
+    /// What spell type `object_type` is called.
     fn spell_name(&self, object_type: i16) -> &'static str {
         self.object_types.types[object_type as usize]
             .name
@@ -488,13 +488,13 @@ impl Game {
 
 // Casting.
 impl Game {
-    /// Which of the hero's spells is type `otyp`.
+    /// Which of the hero's spells is type `object_type`.
     /// C: spell.c:spell_idx()
     pub fn spell_index(&self, object_type: i16) -> Option<usize> {
         (0..self.spell_count()).find(|&i| self.spellbook[i].id == object_type)
     }
 
-    /// The skill level the hero has in spells like `otyp`.
+    /// The skill level the hero has in spells like `object_type`.
     fn spell_skill(&self, object_type: i16) -> i32 {
         let skill = self.spell_skill_type(object_type);
         self.hero.weapon_skills[skill as usize].skill.into()
@@ -736,7 +736,7 @@ impl Game {
         Ok(energy)
     }
 
-    /// Casts spell type `otyp`, which the hero knows, at themselves if
+    /// Casts spell type `object_type`, which the hero knows, at themselves if
     /// `atme`.
     /// C: spell.c:spelleffects()
     pub fn spell_effects(&mut self, object_type: i16, atme: bool) -> i32 {

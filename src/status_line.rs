@@ -229,7 +229,7 @@ pub(crate) fn level_to_rank(xlev: i32) -> usize {
 }
 
 impl Game {
-    /// The rank title for experience level `lev` of the hero's role.
+    /// The rank title for experience level `level` of the hero's role.
     /// C: botl.c:rank_of()
     /// C: botl.c:xlev_to_rank()
     pub fn rank_of(&self, level: i32, female: bool) -> &'static str {

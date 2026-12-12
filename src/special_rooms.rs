@@ -1154,7 +1154,7 @@ impl Game {
         shp.item_probabilities[i].item_type
     }
 
-    /// Whether object type `otyp` counts as vegetarian for a health food
+    /// Whether object type `object_type` counts as vegetarian for a health food
     /// store: tins and corpses are assumed to be, since the caller handles
     /// them.
     /// C: shknam.c:veggy_item()

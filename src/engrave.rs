@@ -239,7 +239,7 @@ impl Game {
         self.level.engravings.insert(0, ep);
     }
 
-    /// Wears away `cnt` characters of the engraving at (`x`, `y`).
+    /// Wears away `count` characters of the engraving at (`x`, `y`).
     /// C: engrave.c:wipe_engr_at()
     pub fn wipe_engraving_at(&mut self, x: i16, y: i16, mut count: i16, magical: bool) {
         let Some(index) = self.engraving_at(x, y) else {
@@ -274,7 +274,7 @@ impl Game {
         }
     }
 
-    /// Degrades `cnt` characters of `engr`, randomly or, with a nonzero
+    /// Degrades `count` characters of `engr`, randomly or, with a nonzero
     /// `seed`, reproducibly.
     /// C: engrave.c:wipeout_text()
     pub fn wipeout_text(&mut self, engr: &mut Vec<u8>, mut count: i32, mut seed: u32) {

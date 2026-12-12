@@ -114,7 +114,7 @@ impl Game {
         Some(monster)
     }
 
-    /// Makes `mtmp` a tame pet; with `everything`, also resets what it
+    /// Makes `monster` a tame pet; with `everything`, also resets what it
     /// has learned.
     /// C: dog.c:initedog()
     pub fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
@@ -158,7 +158,7 @@ impl Game {
         self.hero.conduct.pets += 1;
     }
 
-    /// Records that the hero has seen monster `mtmp` up close, and with
+    /// Records that the hero has seen monster `monster` up close, and with
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
     pub fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
@@ -201,7 +201,7 @@ impl Game {
         }
     }
 
-    /// Moves monster `mtmp` next to the hero.
+    /// Moves monster `monster` next to the hero.
     ///
     /// C first keeps a steed with the hero and lets wizard mode choose the
     /// spot; the hero has no steed and the oracle no wizard mode yet.
@@ -217,7 +217,7 @@ impl Game {
         }
     }
 
-    /// The first object of type `otyp` in the hero's inventory.
+    /// The first object of type `object_type` in the hero's inventory.
     /// C: invent.c:carrying()
     pub fn carrying(&self, object_type: i16) -> Option<ObjectId> {
         let mut object = self.inventory;

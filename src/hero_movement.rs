@@ -605,7 +605,7 @@ impl Game {
         0
     }
 
-    /// Whether the hero may move from (`ux`, `uy`) by (`dx`, `dy`); with
+    /// Whether the hero may move from (`hero_x`, `hero_y`) by (`dx`, `dy`); with
     /// `DO_MOVE` it is the real move, which may say why not or open a
     /// door.
     /// C: hack.c:test_move()
@@ -1984,7 +1984,7 @@ impl Game {
         0
     }
 
-    /// Moves the boulder `otmp` from (`sx`, `sy`) to (`rx`, `ry`).
+    /// Moves the boulder `object` from (`sx`, `sy`) to (`rx`, `ry`).
     /// C: hack.c:dopush()
     fn push_command(
         &mut self,

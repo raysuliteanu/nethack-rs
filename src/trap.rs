@@ -90,7 +90,7 @@ impl Game {
     }
 
     /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a
-    /// random spot in `croom` or the maze, then perhaps a victim on it.
+    /// random spot in `current_room` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
     pub fn make_random_trap(
         &mut self,
@@ -203,7 +203,7 @@ impl Game {
     }
 
     /// Makes a trap at `position`, or turns the trap already there into one
-    /// of type `typ`. Returns its index in `Level::traps`.
+    /// of type `terrain`. Returns its index in `Level::traps`.
     /// C: trap.c:maketrap()
     pub fn make_trap(&mut self, position: Coord, terrain: i32) -> Option<usize> {
         let (x, y) = (position.x, position.y);
@@ -337,7 +337,7 @@ impl Game {
         self.rng.below(100) < chance
     }
 
-    /// Buries object `otmp` where it is: rocks and boulders merge into the
+    /// Buries object `object` where it is: rocks and boulders merge into the
     /// ground and are freed (the result is then true), organic objects
     /// start to rot. C also handles the hero's ball and chain and leashes,
     /// which a level being made has none of.
@@ -477,7 +477,7 @@ impl Game {
         }
     }
 
-    /// Whether one can dig down from level `lev`.
+    /// Whether one can dig down from level `level`.
     /// C: dungeon.c:Can_dig_down()
     pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
@@ -488,7 +488,7 @@ impl Game {
         !self.level.hard_floor && !botlevel && !invocation
     }
 
-    /// Whether one can fall through level `lev`.
+    /// Whether one can fall through level `level`.
     /// C: dungeon.c:Can_fall_thru()
     pub fn can_fall_through(&self, level: crate::dungeon::LevelAddress) -> bool {
         self.can_dig_down(level) || self.topology.is_named(level, "castle")
