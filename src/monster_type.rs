@@ -388,7 +388,7 @@ impl MonsterType {
     pub fn could_twoweap(&self) -> bool {
         self.attacks[..3]
             .iter()
-            .filter(|a| i32::from(a.aatyp) == AT_WEAP)
+            .filter(|a| i32::from(a.kind) == AT_WEAP)
             .count()
             > 1
     }
@@ -494,7 +494,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:unique_corpstat()
     pub fn unique_corpstat(&self) -> bool {
-        self.geno & G_UNIQ != 0
+        self.generation_flags & G_UNIQ != 0
     }
     /// The radius of light the type gives off, 0 for none.
     /// C macro: mondata.h:emits_light()
@@ -593,9 +593,9 @@ impl MonsterType {
     /// `AD_ANY`).
     /// C: mondata.c:attacktype_fordmg()
     pub fn attacktype_fordmg(&self, atyp: i32, dtyp: i32) -> Option<&Attack> {
-        self.attacks
-            .iter()
-            .find(|a| i32::from(a.aatyp) == atyp && (dtyp == AD_ANY || i32::from(a.adtyp) == dtyp))
+        self.attacks.iter().find(|a| {
+            i32::from(a.kind) == atyp && (dtyp == AD_ANY || i32::from(a.damage_type) == dtyp)
+        })
     }
 
     /// C: mondata.c:attacktype()
@@ -608,7 +608,7 @@ impl MonsterType {
     pub fn noattacks(&self) -> bool {
         self.attacks
             .iter()
-            .all(|a| i32::from(a.aatyp) == AT_BOOM || a.aatyp == 0)
+            .all(|a| i32::from(a.kind) == AT_BOOM || a.kind == 0)
     }
 
     /// Whether the type turns into a stone golem when petrified, given
@@ -622,7 +622,7 @@ impl MonsterType {
     pub fn ranged_attk(&self) -> bool {
         self.attacks
             .iter()
-            .any(|a| distance_attk_type(i32::from(a.aatyp)))
+            .any(|a| distance_attk_type(i32::from(a.kind)))
     }
 
     /// C: mondata.c:hates_silver()
@@ -696,9 +696,9 @@ impl MonsterType {
     /// `dtyp`.
     /// C: mondata.c:dmgtype_fromattack()
     pub fn dmgtype_fromattack(&self, dtyp: i32, atyp: i32) -> Option<&Attack> {
-        self.attacks
-            .iter()
-            .find(|a| i32::from(a.adtyp) == dtyp && (atyp == AT_ANY || i32::from(a.aatyp) == atyp))
+        self.attacks.iter().find(|a| {
+            i32::from(a.damage_type) == dtyp && (atyp == AT_ANY || i32::from(a.kind) == atyp)
+        })
     }
 
     /// C: mondata.c:dmgtype()
@@ -1084,21 +1084,21 @@ impl MonsterType {
         if tmp > 49 {
             tmp = 2 * (tmp - 6) / 4;
         }
-        let mut n = i32::from(self.geno & G_SGROUP != 0);
-        n += i32::from(self.geno & G_LGROUP != 0) << 1;
+        let mut n = i32::from(self.generation_flags & G_SGROUP != 0);
+        n += i32::from(self.generation_flags & G_LGROUP != 0) << 1;
         if self.mstrength_ranged_attk() {
             n += 1;
         }
-        n += i32::from(self.ac < 4);
-        n += i32::from(self.ac < 0);
+        n += i32::from(self.armor_class < 4);
+        n += i32::from(self.armor_class < 0);
         n += i32::from(self.speed >= 18);
         for a in &self.attacks {
-            let at = i32::from(a.aatyp);
+            let at = i32::from(a.kind);
             n += i32::from(at > 0);
             n += i32::from(at == AT_MAGC);
             n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
             if at == AT_EXPL {
-                let ad = i32::from(a.adtyp);
+                let ad = i32::from(a.damage_type);
                 n += if ad == AD_COLD || ad == AD_FIRE {
                     3
                 } else if ad == AD_ELEC {
@@ -1110,7 +1110,7 @@ impl MonsterType {
         }
         let neuter = self.names[NEUTRAL as usize].unwrap_or_default();
         for a in &self.attacks {
-            let ad = i32::from(a.adtyp);
+            let ad = i32::from(a.damage_type);
             if matches!(
                 ad,
                 AD_DRLI | AD_STON | AD_DRST | AD_DRDX | AD_DRCO | AD_WERE
@@ -1119,7 +1119,7 @@ impl MonsterType {
             } else if neuter != "grid bug" {
                 n += i32::from(ad != AD_PHYS);
             }
-            n += i32::from(i32::from(a.damd) * i32::from(a.damn) > 23);
+            n += i32::from(i32::from(a.dice_sides) * i32::from(a.dice_count) > 23);
         }
         if neuter == "leprechaun" {
             n -= 2;
@@ -1142,7 +1142,7 @@ impl MonsterType {
     pub fn mstrength_ranged_attk(&self) -> bool {
         let atk_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
         self.attacks.iter().any(|a| {
-            let j = i32::from(a.aatyp);
+            let j = i32::from(a.kind);
             j >= AT_WEAP || (j < 32 && atk_mask & (1 << j) != 0)
         })
     }
@@ -1196,7 +1196,7 @@ impl MonsterType {
             PM_ICE_VORTEX | PM_GLASS_GOLEM => "melting",
             PM_STONE_GOLEM | PM_CLAY_GOLEM | PM_GOLD_GOLEM | PM_AIR_ELEMENTAL
             | PM_EARTH_ELEMENTAL | PM_DUST_VORTEX | PM_ENERGY_VORTEX => "heating up",
-            _ if i32::from(mattk.aatyp) == AT_HUGS => "being roasted",
+            _ if i32::from(mattk.kind) == AT_HUGS => "being roasted",
             _ => "on fire",
         }
     }
@@ -1313,7 +1313,7 @@ pub fn title_to_mon(s: &[u8]) -> (i16, usize) {
         for rank in &role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
                 if crate::util::str_start_is(s, title.as_bytes(), true) {
-                    return (role.mnum, title.len());
+                    return (role.species, title.len());
                 }
             }
         }

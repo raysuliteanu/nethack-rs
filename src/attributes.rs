@@ -180,12 +180,12 @@ impl Game {
             ndx != A_STR || self.hero.current_species == self.hero.original_species,
             "uasmon_maxStr() for a polymorphed hero is not ported yet"
         );
-        i32::from(self.race.attrmax[ndx])
+        i32::from(self.race.attribute_max[ndx])
     }
 
     /// C `ATTRMIN(x)`.
     pub(crate) fn attrmin(&self, ndx: usize) -> i32 {
-        i32::from(self.race.attrmin[ndx])
+        i32::from(self.race.attribute_min[ndx])
     }
 
     /// The current value of attribute `chridx`, with bonuses, temporary
@@ -354,7 +354,7 @@ impl Game {
         let mut x = self.rng.rn2(100);
         let mut i = 0;
         while i < A_MAX {
-            x -= i32::from(self.role.attrdist[i]);
+            x -= i32::from(self.role.attribute_distribution[i]);
             if x < 0 {
                 break;
             }
@@ -395,7 +395,7 @@ impl Game {
     /// C: attrib.c:init_attr()
     pub fn init_attr(&mut self, mut np: i32) {
         for i in 0..A_MAX {
-            let base = self.role.attrbase[i];
+            let base = self.role.attribute_base[i];
             self.hero.attributes.a[i] = base as i8;
             self.hero.attribute_max.a[i] = base as i8;
             self.hero.attribute_temporary.a[i] = 0;
@@ -426,12 +426,12 @@ impl Game {
     pub fn adjabil(&mut self, oldlevel: i32, newlevel: i32) {
         // C has no race list for dwarves and gnomes here (their infravision
         // comes from their monster form).
-        let rabil: &[InnateIntrinsic] = match self.race.mnum {
+        let rabil: &[InnateIntrinsic] = match self.race.species {
             PM_ELF => &ELF_ABIL,
             PM_ORC => &ORC_ABIL,
             _ => &[],
         };
-        let lists = [(role_abil(self.role.mnum), FROMEXPER), (rabil, FROMRACE)];
+        let lists = [(role_abil(self.role.species), FROMEXPER), (rabil, FROMRACE)];
         for (list, mask) in lists {
             for abil in list {
                 let prop = &mut self.hero.properties[abil.ability];
@@ -483,37 +483,37 @@ impl Game {
     /// new level. A new hero also gets the starting alignment here.
     /// C: attrib.c:newhp()
     pub fn newhp(&mut self) -> i32 {
-        let (role, race) = (self.role.hpadv, self.race.hpadv);
+        let (role, race) = (self.role.hit_point_advance, self.race.hit_point_advance);
         let mut hp;
         if self.hero.experience_level == 0 {
-            hp = i32::from(role.infix) + i32::from(race.infix);
-            if role.inrnd > 0 {
-                hp += self.rng.rnd(role.inrnd.into());
+            hp = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
+            if role.initial_random > 0 {
+                hp += self.rng.rnd(role.initial_random.into());
             }
-            if race.inrnd > 0 {
-                hp += self.rng.rnd(race.inrnd.into());
+            if race.initial_random > 0 {
+                hp += self.rng.rnd(race.initial_random.into());
             }
             if self.moves == 0 {
                 self.hero.alignment.kind =
                     crate::tables::ALIGNS[self.flags.initalign as usize].value;
-                self.hero.alignment.record = self.role.initrecord.into();
+                self.hero.alignment.record = self.role.initial_alignment_record.into();
             }
         } else {
-            if self.hero.experience_level < i32::from(self.role.xlev) {
-                hp = i32::from(role.lofix) + i32::from(race.lofix);
-                if role.lornd > 0 {
-                    hp += self.rng.rnd(role.lornd.into());
+            if self.hero.experience_level < i32::from(self.role.cutoff_level) {
+                hp = i32::from(role.low_fixed) + i32::from(race.low_fixed);
+                if role.low_random > 0 {
+                    hp += self.rng.rnd(role.low_random.into());
                 }
-                if race.lornd > 0 {
-                    hp += self.rng.rnd(race.lornd.into());
+                if race.low_random > 0 {
+                    hp += self.rng.rnd(race.low_random.into());
                 }
             } else {
-                hp = i32::from(role.hifix) + i32::from(race.hifix);
-                if role.hirnd > 0 {
-                    hp += self.rng.rnd(role.hirnd.into());
+                hp = i32::from(role.high_fixed) + i32::from(race.high_fixed);
+                if role.high_random > 0 {
+                    hp += self.rng.rnd(role.high_random.into());
                 }
-                if race.hirnd > 0 {
-                    hp += self.rng.rnd(race.hirnd.into());
+                if race.high_random > 0 {
+                    hp += self.rng.rnd(race.high_random.into());
                 }
             }
             hp += match self.acurr(A_CON) {
@@ -543,21 +543,27 @@ impl Game {
     /// level.
     /// C: exper.c:newpw()
     pub fn newpw(&mut self) -> i32 {
-        let (role, race) = (self.role.enadv, self.race.enadv);
+        let (role, race) = (self.role.energy_advance, self.race.energy_advance);
         let mut en;
         if self.hero.experience_level == 0 {
-            en = i32::from(role.infix) + i32::from(race.infix);
-            if role.inrnd > 0 {
-                en += self.rng.rnd(role.inrnd.into());
+            en = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
+            if role.initial_random > 0 {
+                en += self.rng.rnd(role.initial_random.into());
             }
-            if race.inrnd > 0 {
-                en += self.rng.rnd(race.inrnd.into());
+            if race.initial_random > 0 {
+                en += self.rng.rnd(race.initial_random.into());
             }
         } else {
-            let (rnd, fix) = if self.hero.experience_level < i32::from(self.role.xlev) {
-                (role.lornd + race.lornd, role.lofix + race.lofix)
+            let (rnd, fix) = if self.hero.experience_level < i32::from(self.role.cutoff_level) {
+                (
+                    role.low_random + race.low_random,
+                    role.low_fixed + race.low_fixed,
+                )
             } else {
-                (role.hirnd + race.hirnd, role.hifix + race.hifix)
+                (
+                    role.high_random + race.high_random,
+                    role.high_fixed + race.high_fixed,
+                )
             };
             let enrnd = i32::from(self.acurr(A_WIS)) / 2 + i32::from(rnd);
             let rolled = self.rng.rn1(enrnd, fix.into());
@@ -580,7 +586,7 @@ impl Game {
     /// Scales an energy gain by role.
     /// C: exper.c:enermod()
     fn enermod(&self, en: i32) -> i32 {
-        match self.role.mnum {
+        match self.role.species {
             PM_CLERIC | PM_WIZARD => 2 * en,
             PM_HEALER | PM_KNIGHT => (3 * en) / 2,
             PM_BARBARIAN | PM_VALKYRIE => (3 * en) / 4,
@@ -815,7 +821,7 @@ impl Game {
             } else {
                 FAINTING
             };
-            let monk = self.role.mnum == PM_MONK;
+            let monk = self.role.species == PM_MONK;
             match hs {
                 SATIATED => {
                     self.exercise(A_DEX, false);
@@ -944,7 +950,7 @@ impl Game {
         if newrexp != oldrexp {
             self.hero.score_experience = newrexp;
         }
-        let threshold = if self.role.mnum == PM_WIZARD {
+        let threshold = if self.role.species == PM_WIZARD {
             1000
         } else {
             2000
@@ -1009,7 +1015,7 @@ impl Game {
             return;
         }
         if self.hero.experience_level > 1 || drainer.is_some() {
-            let bye = match self.role.mnum {
+            let bye = match self.role.species {
                 PM_KNIGHT => "Fare thee well",
                 PM_SAMURAI => "Sayonara",
                 PM_TOURIST => "Aloha",

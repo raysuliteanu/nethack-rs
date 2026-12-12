@@ -732,7 +732,7 @@ impl Game {
             if ct == CORNUTHAUM || ct == DUNCE_CAP || ct == SMALL_SHIELD {
                 continue;
             }
-            let skill = self.object_types.classes[ct as usize].subtyp;
+            let skill = self.object_types.classes[ct as usize].subtype;
             if sym == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS || skill == P_LANCE;
@@ -758,7 +758,7 @@ impl Game {
 
     /// C `Role_if()`.
     fn role_if(&self, pm: i16) -> bool {
-        self.role.mnum == pm
+        self.role.species == pm
     }
 
     /// The role's starting inventory and the object types it knows. C
@@ -766,7 +766,7 @@ impl Game {
     /// C: u_init.c:u_init_role()
     fn u_init_role(&mut self) {
         self.moves = 1;
-        match self.role.mnum {
+        match self.role.species {
             PM_ARCHEOLOGIST => {
                 self.ini_inv(&INI_ARCHEOLOGIST);
                 if self.rng.rn2(10) == 0 {
@@ -896,7 +896,7 @@ impl Game {
     /// The race's extra starting objects and the object types it knows.
     /// C: u_init.c:u_init_race()
     fn u_init_race(&mut self) {
-        match self.race.mnum {
+        match self.race.species {
             PM_ELF => {
                 if self.role_if(PM_CLERIC) || self.role_if(PM_WIZARD) {
                     const TROTYP: [i16; 6] = [
@@ -996,8 +996,8 @@ impl Game {
         self.hero.moved = false;
         self.hero.deaths = 0;
         self.hero.rises_as = NON_PM;
-        self.hero.current_species = self.role.mnum;
-        self.hero.original_species = self.role.mnum;
+        self.hero.current_species = self.role.species;
+        self.hero.original_species = self.role.species;
         self.hero.lycanthropy = NON_PM;
         self.set_uasmon();
 
@@ -1116,7 +1116,7 @@ impl Game {
                 let form = if self.upolyd() {
                     mdat
                 } else {
-                    self.monster_types[self.race.mnum as usize]
+                    self.monster_types[self.race.species as usize]
                 };
                 form.infravision()
             }),
@@ -1255,7 +1255,7 @@ impl Game {
     /// The skills the role can learn.
     /// C: u_init.c:skills_for_role()
     fn skills_for_role(&self) -> &'static [(i8, i8)] {
-        match self.role.mnum {
+        match self.role.species {
             PM_ARCHEOLOGIST => &SKILL_A,
             PM_BARBARIAN => &SKILL_B,
             PM_CAVE_DWELLER => &SKILL_C,
@@ -1285,7 +1285,7 @@ impl Game {
 
     /// C: spell.c:spell_skilltype()
     pub(crate) fn spell_skilltype(&self, booktype: i16) -> i8 {
-        self.object_types.classes[booktype as usize].subtyp
+        self.object_types.classes[booktype as usize].subtype
     }
 
     /// A random object of class `oclass` that is neither too powerful nor
@@ -1307,7 +1307,7 @@ impl Game {
             || otyp == RIN_AGGRAVATE_MONSTER
             || otyp == RIN_HUNGER
             || otyp == WAN_NOTHING
-            || (otyp == RIN_POISON_RESISTANCE && self.race.mnum == PM_ORC)
+            || (otyp == RIN_POISON_RESISTANCE && self.race.species == PM_ORC)
             || (otyp == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (otyp == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(obj).class == SPBOOK_CLASS
@@ -1331,11 +1331,11 @@ impl Game {
     /// Substitutes the race's version of a starting object.
     /// C: u_init.c:ini_inv_obj_substitution()
     fn ini_inv_obj_substitution(&mut self, obj: ObjectId) -> i16 {
-        if self.race.mnum != PM_HUMAN {
+        if self.race.species != PM_HUMAN {
             let otyp = self.objects.get(obj).kind;
             if let Some(&(_, _, subs)) = INV_SUBS
                 .iter()
-                .find(|&&(race, item, _)| race == self.race.mnum && item == otyp)
+                .find(|&&(race, item, _)| race == self.race.species && item == otyp)
             {
                 self.objects.get_mut(obj).kind = subs;
             }
@@ -1413,7 +1413,7 @@ impl Game {
         if o.kind == OIL_LAMP {
             self.discover_object(POT_OIL, true, true, false);
         }
-        let armcat = class.subtyp;
+        let armcat = class.subtype;
         if o.class == ARMOR_CLASS {
             let w = self.worn;
             let uwep_bimanual = w.uwep.is_some_and(|u| self.bimanual(u));
@@ -1950,7 +1950,7 @@ impl Game {
                 }
                 self.objects.get_mut(oobj).worn_mask &= !wmask;
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
-                    let p = self.object_types.classes[otyp as usize].oprop;
+                    let p = self.object_types.classes[otyp as usize].property;
                     self.hero.properties[p].extrinsic &= !wmask;
                     // C: monstunseesu_prop(), for monsters (Phase 8).
                     let p = self.w_blocks(oobj, mask);
@@ -1967,7 +1967,7 @@ impl Game {
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
                     let ob = self.objects.get(o);
                     if ob.class == WEAPON_CLASS || self.is_weptool(o) || mask != W_WEP {
-                        let p = self.object_types.classes[ob.kind as usize].oprop;
+                        let p = self.object_types.classes[ob.kind as usize].property;
                         self.hero.properties[p].extrinsic |= wmask;
                         let p = self.w_blocks(o, mask);
                         if p != 0 {
@@ -1987,7 +1987,7 @@ impl Game {
             self.hero.roleplay.nudist = false;
         }
         self.instance_flags.tux_penalty =
-            self.worn.uarm.is_some() && self.role_if(PM_MONK) && self.role.spelarmr != 0;
+            self.worn.uarm.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask & W_WEP != 0)
             || (self.flags.armorstatus && mask & W_ARMOR != 0)
         {
@@ -2015,7 +2015,7 @@ impl Game {
             let ob = self.objects.get_mut(o);
             ob.worn_mask &= !wmask;
             let (otyp, oartifact) = (ob.kind, ob.artifact);
-            let p = self.object_types.classes[otyp as usize].oprop;
+            let p = self.object_types.classes[otyp as usize].property;
             self.hero.properties[p].extrinsic &= !wmask;
             assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
             let p = self.w_blocks(o, wmask);
@@ -2074,7 +2074,7 @@ impl Game {
         let mut nobjs = 0;
         for wmask in WORN_MASKS {
             if let Some(o) = *self.worn_slot(wmask)
-                && self.object_types.classes[self.objects.get(o).kind as usize].oprop == TELEPAT
+                && self.object_types.classes[self.objects.get(o).kind as usize].property == TELEPAT
             {
                 nobjs += 1;
             }
@@ -2110,7 +2110,7 @@ impl Game {
             Some(o) => {
                 let ob = self.objects.get(o);
                 if ob.class == WEAPON_CLASS {
-                    let skill = self.object_types.classes[ob.kind as usize].subtyp;
+                    let skill = self.object_types.classes[ob.kind as usize].subtype;
                     self.is_launcher(o)
                         || self.is_ammo(o)
                         || self.is_missile(o)
@@ -2147,7 +2147,7 @@ impl Game {
     // obj.h predicates
 
     fn obj_skill(&self, obj: ObjectId) -> i8 {
-        self.object_types.classes[self.objects.get(obj).kind as usize].subtyp
+        self.object_types.classes[self.objects.get(obj).kind as usize].subtype
     }
 
     /// C `is_weptool()`.
@@ -2217,11 +2217,11 @@ impl Game {
             obj = self.objects.get(o).next;
         }
         let skills = &mut self.hero.weapon_skills;
-        if self.role.mnum == PM_HEALER || self.role.mnum == PM_MONK {
+        if self.role.species == PM_HEALER || self.role.species == PM_MONK {
             skills[P_HEALING_SPELL as usize].skill = P_BASIC.into();
-        } else if self.role.mnum == PM_CLERIC {
+        } else if self.role.species == PM_CLERIC {
             skills[P_CLERIC_SPELL as usize].skill = P_BASIC.into();
-        } else if self.role.mnum == PM_WIZARD {
+        } else if self.role.species == PM_WIZARD {
             skills[P_ATTACK_SPELL as usize].skill = P_BASIC.into();
             skills[P_ENCHANTMENT_SPELL as usize].skill = P_BASIC.into();
         }
@@ -2236,7 +2236,7 @@ impl Game {
         if bare.max_skill > i16::from(P_EXPERT) {
             bare.skill = P_BASIC.into();
         }
-        if self.role.petnum == PM_PONY {
+        if self.role.pet_species == PM_PONY {
             skills[P_RIDING as usize].skill = P_BASIC.into();
         }
         for s in skills.iter_mut() {
@@ -2247,7 +2247,7 @@ impl Game {
                 s.advance = (level * level * 20) as u16;
             }
         }
-        let special = self.spell_skilltype(self.role.spelspec as i16);
+        let special = self.spell_skilltype(self.role.special_spell as i16);
         self.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
@@ -2334,7 +2334,7 @@ impl Game {
     /// Recomputes the hero's armor class.
     /// C: do_wear.c:find_ac()
     pub fn find_ac(&mut self) {
-        let mut uac = i32::from(self.monster_types[self.hero.current_species as usize].ac);
+        let mut uac = i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
         let w = self.worn;
         for o in [w.uarm, w.uarmc, w.uarmh, w.uarmf, w.uarms, w.uarmg, w.uarmu]
             .into_iter()

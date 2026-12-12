@@ -410,7 +410,7 @@ impl Game {
                         i32::from(self.acurr(A_INT)) + 4 + self.hero.experience_level / 2
                             - 2 * level
                             + if lenses { 2 } else { 0 };
-                    if self.role.mnum == PM_WIZARD && read_ability < 20 && !confused {
+                    if self.role.species == PM_WIZARD && read_ability < 20 && !confused {
                         let very = if read_ability < 12 { "very " } else { "" };
                         let query =
                             format!("This spellbook is {very}difficult to comprehend.  Continue?");
@@ -708,7 +708,7 @@ impl Game {
             return Err(ECMD_OK);
         }
         if sp_id != SPE_DETECT_FOOD {
-            let intell = if self.role.mnum == PM_WIZARD {
+            let intell = if self.role.species == PM_WIZARD {
                 self.acurr(A_INT)
             } else {
                 10
@@ -1019,7 +1019,7 @@ impl Game {
         let key = |i: usize| {
             let otyp = self.spellbook[i].sp_id;
             let ocl = &self.object_types.classes[otyp as usize];
-            let (lev, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtyp));
+            let (lev, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtype));
             let name = self.spell_name(otyp).to_ascii_lowercase();
             match sortmode {
                 SORTBY_LETTER => (i as i32, 0, String::new()),
@@ -1105,7 +1105,8 @@ impl Game {
         let sp_lev = i32::from(sp_lev);
         let role = &self.role;
         let w = &self.worn;
-        let paladin_bonus = role.mnum == PM_KNIGHT && self.spell_skilltype(sp_id) == P_CLERIC_SPELL;
+        let paladin_bonus =
+            role.species == PM_KNIGHT && self.spell_skilltype(sp_id) == P_CLERIC_SPELL;
         let metallic = |obj: Option<ObjectId>| {
             obj.is_some_and(|o| {
                 let otyp = self.objects.get(o).kind;
@@ -1115,19 +1116,19 @@ impl Game {
         let is = |obj: Option<ObjectId>, otyp: i16| {
             obj.is_some_and(|o| self.objects.get(o).kind == otyp)
         };
-        let special = sp_id == role.spelspec as i16;
-        let mut splcaster = role.spelbase;
+        let special = sp_id == role.special_spell as i16;
+        let mut splcaster = role.spell_base;
         if metallic(w.uarm) && !paladin_bonus {
             splcaster += if is(w.uarmc, ROBE) {
-                role.spelarmr / 2
+                role.spell_armor / 2
             } else {
-                role.spelarmr
+                role.spell_armor
             };
         } else if is(w.uarmc, ROBE) {
-            splcaster -= role.spelarmr;
+            splcaster -= role.spell_armor;
         }
         if w.uarms.is_some() {
-            splcaster += role.spelshld;
+            splcaster += role.spell_shield;
         }
         if is(w.uwep, QUARTERSTAFF) {
             splcaster -= 3;
@@ -1144,7 +1145,7 @@ impl Game {
             }
         }
         if special {
-            splcaster += role.spelsbon;
+            splcaster += role.special_spell_bonus;
         }
         if matches!(
             sp_id,
@@ -1155,10 +1156,10 @@ impl Game {
                 | SPE_RESTORE_ABILITY
                 | SPE_REMOVE_CURSE
         ) {
-            splcaster += role.spelheal;
+            splcaster += role.spell_heal;
         }
         splcaster = splcaster.min(20);
-        let mut chance = 11 * i32::from(self.acurr(role.spelstat as usize)) / 2;
+        let mut chance = 11 * i32::from(self.acurr(role.spell_stat as usize)) / 2;
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {

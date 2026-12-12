@@ -2215,7 +2215,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
             let game = self::game(state);
             if m.id != crate::tables::ids::NON_PM && m.class == -1 {
                 let symbol = game.monster_types[m.id as usize].symbol;
-                m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].sym as u8);
+                m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
             let croom = coder_croom(game);
             if let Err(message) = create_monster(game, &m, croom) {
@@ -2239,7 +2239,7 @@ unsafe extern "C" fn lspo_monster(state: *mut ffi::lua_State) -> c_int {
 /// C: drawing.c:def_char_to_monclass()
 fn def_char_to_monclass(ch: u8) -> i8 {
     (1..crate::tables::ids::MAXMCLASSES)
-        .find(|&i| crate::tables::DEF_MONSYMS[i as usize].sym as u8 == ch)
+        .find(|&i| crate::tables::DEF_MONSYMS[i as usize].symbol as u8 == ch)
         .unwrap_or(crate::tables::ids::MAXMCLASSES)
 }
 
@@ -2289,7 +2289,9 @@ fn create_monster(
         None
     } else if m.id != crate::tables::ids::NON_PM {
         let g_mvflags = u16::from(game.monster_vitals[m.id as usize].flags);
-        if game.monster_types[m.id as usize].geno & G_UNIQ != 0 && g_mvflags & G_EXTINCT != 0 {
+        if game.monster_types[m.id as usize].generation_flags & G_UNIQ != 0
+            && g_mvflags & G_EXTINCT != 0
+        {
             return Ok(());
         }
         (g_mvflags & G_GONE == 0).then_some(m.id)
@@ -2298,9 +2300,9 @@ fn create_monster(
         game.mkclass(class, G_NOGEN)
     };
     if game.topology.in_mines(game.hero.level)
-        && pm.is_some_and(|pm| game.monster_types[pm as usize].your_race(game.race.selfmask))
+        && pm.is_some_and(|pm| game.monster_types[pm as usize].your_race(game.race.self_mask))
         && matches!(
-            game.race.mnum,
+            game.race.species,
             crate::tables::ids::PM_DWARF | crate::tables::ids::PM_GNOME
         )
         && game.rng.rn2(3) != 0

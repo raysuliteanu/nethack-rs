@@ -44,7 +44,7 @@ fn res_to_mr(r: u8) -> u16 {
 impl Game {
     fn armcat(&self, obj: ObjectId) -> Option<i8> {
         let o = self.objects.get(obj);
-        (o.class == ARMOR_CLASS).then(|| self.object_types.classes[o.kind as usize].subtyp)
+        (o.class == ARMOR_CLASS).then(|| self.object_types.classes[o.kind as usize].subtype)
     }
 
     /// C `w_blocks()` (`worn.c`): the property `obj` blocks when worn in
@@ -53,7 +53,7 @@ impl Game {
         let o = self.objects.get(obj);
         if o.kind == MUMMY_WRAPPING && mask & W_ARMC != 0 {
             INVIS
-        } else if o.kind == CORNUTHAUM && mask & W_ARMH != 0 && self.role.mnum != PM_WIZARD {
+        } else if o.kind == CORNUTHAUM && mask & W_ARMH != 0 && self.role.species != PM_WIZARD {
             CLAIRVOYANT
         } else if i16::from(o.artifact) == ART_EYES_OF_THE_OVERWORLD && mask & W_TOOL != 0 {
             BLINDED
@@ -81,7 +81,7 @@ impl Game {
         let minvent = m.inventory;
         let boots = self.objects.nobj_chain(minvent).into_iter().any(|o| {
             let obj = self.objects.get(o);
-            obj.worn_mask != 0 && self.object_types.classes[obj.kind as usize].oprop == FAST
+            obj.worn_mask != 0 && self.object_types.classes[obj.kind as usize].property == FAST
         });
         let m = self.monsters.get_mut(mon);
         m.speed = if boots { MFAST } else { m.permanent_speed };
@@ -117,7 +117,7 @@ impl Game {
         for id in self.objects.nobj_chain(m.inventory) {
             let o = self.objects.get(id);
             if (o.worn_mask & slotmask != 0
-                && self.object_types.classes[o.kind as usize].oprop == propindx)
+                && self.object_types.classes[o.kind as usize].property == propindx)
                 || (o.worn_mask & W_ARMC == W_ARMC
                     && o.kind == ALCHEMY_SMOCK
                     && (propindx == POISON_RES || propindx == ACID_RES))
@@ -203,7 +203,7 @@ impl Game {
         for obj in self.objects.nobj_chain(minvent) {
             let quest_artifact = {
                 let a = self.objects.get(obj).artifact;
-                a != 0 && i16::from(a) == self.role.questarti
+                a != 0 && i16::from(a) == self.role.quest_artifact
             };
             if self.obj_resists(obj, 0, 0) || quest_artifact {
                 panic!("dropping a monster's special objects (mdrop_obj()) is not ported yet");
@@ -219,7 +219,7 @@ impl Game {
     /// C: worn.c:update_mon_extrinsics()
     pub fn update_mon_extrinsics(&mut self, mon: MonsterId, obj: ObjectId, on: bool) {
         let otyp = self.objects.get(obj).kind;
-        let oprop = self.object_types.classes[otyp as usize].oprop;
+        let oprop = self.object_types.classes[otyp as usize].property;
         let altprop = if otyp == ALCHEMY_SMOCK {
             POISON_RES + ACID_RES - oprop
         } else {
@@ -250,7 +250,7 @@ impl Game {
                             let minvent = self.monsters.get(mon).inventory;
                             let still = self.objects.nobj_chain(minvent).into_iter().any(|o| {
                                 let other = self.objects.get(o);
-                                let oprop = self.object_types.classes[other.kind as usize].oprop;
+                                let oprop = self.object_types.classes[other.kind as usize].property;
                                 let alt = if other.kind == ALCHEMY_SMOCK {
                                     POISON_RES + ACID_RES - oprop
                                 } else {

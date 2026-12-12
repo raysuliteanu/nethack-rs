@@ -420,7 +420,7 @@ impl Game {
         let mnum = if self.upolyd() || !self.flags.showrace {
             self.hero.current_species
         } else {
-            self.race.mnum
+            self.race.species
         };
         assert!(
             !self.upolyd(),

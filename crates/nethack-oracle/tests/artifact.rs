@@ -47,7 +47,7 @@ fn artifact_names_match_c() {
         assert_eq!(c_name, artiname(list, m), "artiname({m})");
     }
     let mut queries: Vec<String> = Vec::new();
-    for a in list[1..].iter().take_while(|a| a.otyp != 0) {
+    for a in list[1..].iter().take_while(|a| a.object_type != 0) {
         let name = a.name.expect("artifacts have names");
         queries.push(name.to_owned());
         queries.push(name.to_uppercase());
@@ -81,7 +81,7 @@ fn restricted_names_match_c() {
         let mut game = start(&mut oracle, role, seed);
         let names: Vec<&str> = game.artifacts.list[1..]
             .iter()
-            .take_while(|a| a.otyp != 0)
+            .take_while(|a| a.object_type != 0)
             .map(|a| a.name.expect("named"))
             .chain(["", "Fred", "the Orb of Detection"])
             .collect();
@@ -120,8 +120,8 @@ fn existence_and_discoveries_match_c() {
         // Make every artifact that can be made from an ordinary object.
         let types: Vec<i16> = game.artifacts.list[1..]
             .iter()
-            .take_while(|a| a.otyp != 0)
-            .map(|a| a.otyp)
+            .take_while(|a| a.object_type != 0)
+            .map(|a| a.object_type)
             .collect();
         for otyp in types {
             // SAFETY: the game is set up for object creation.

@@ -714,7 +714,7 @@ impl Game {
         let kind = self.engr_at(x, y).map(|i| self.level.engravings[i].kind);
         match oclass {
             RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
-            ARMOR_CLASS if ocl.subtyp == ARM_BOOTS => de.kind = DUST,
+            ARMOR_CLASS if ocl.subtype == ARM_BOOTS => de.kind = DUST,
             ARMOR_CLASS | BALL_CLASS | ROCK_CLASS => {
                 self.you_cant("engrave with such a large object!");
                 de.ptext = false;
@@ -819,7 +819,7 @@ impl Game {
     pub fn is_blade(&self, obj: ObjectId) -> bool {
         let o = self.objects.get(obj);
         o.class == WEAPON_CLASS
-            && (P_DAGGER..=P_SABER).contains(&self.object_types.classes[o.kind as usize].subtyp)
+            && (P_DAGGER..=P_SABER).contains(&self.object_types.classes[o.kind as usize].subtype)
     }
 
     /// Dries towel `obj`: to wetness `amt`, or by `-amt`.

@@ -940,15 +940,15 @@ impl Game {
                 || descr.is_some_and(partial)
             {
                 validobjs.push(i16_);
-                maxprob += i32::from(self.object_types.classes[i as usize].prob) + xtra_prob;
+                maxprob += i32::from(self.object_types.classes[i as usize].probability) + xtra_prob;
             }
         }
         if !validobjs.is_empty() && maxprob != 0 {
             let mut prob = self.rng.rn2(maxprob);
             let mut i = 0;
             while i < validobjs.len() - 1 {
-                prob -=
-                    i32::from(self.object_types.classes[validobjs[i] as usize].prob) + xtra_prob;
+                prob -= i32::from(self.object_types.classes[validobjs[i] as usize].probability)
+                    + xtra_prob;
                 if prob < 0 {
                     break;
                 }
@@ -1822,7 +1822,7 @@ impl Game {
                 BELL_OF_OPENING => d.typ = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.typ = SPE_BLANK_PAPER,
                 MAGIC_LAMP => d.typ = OIL_LAMP,
-                _ if self.object_types.classes[d.typ as usize].nowish => return Ok(Wish::Nothing),
+                _ if self.object_types.classes[d.typ as usize].no_wish => return Ok(Wish::Nothing),
                 _ => {}
             }
         }
@@ -1845,7 +1845,7 @@ impl Game {
             return Err("wishing for globs is not ported yet");
         } else if d.cnt > 0 {
             // C's is_missile() and is_ammo(), by oc_skill.
-            let skill = class.subtyp;
+            let skill = class.subtype;
             let is_missile = (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
                 && (-P_BOOMERANG..=-P_DART).contains(&skill);
             let is_ammo = (o.class == WEAPON_CLASS || o.class == GEM_CLASS)
@@ -1878,7 +1878,7 @@ impl Game {
         } else if self.wizard_mode {
         } else if d.oclass == ARMOR_CLASS
             || d.oclass == WEAPON_CLASS
-            || (o.class == TOOL_CLASS && class.subtyp != P_NONE)
+            || (o.class == TOOL_CLASS && class.subtype != P_NONE)
             || (d.oclass == RING_CLASS && class.charged)
         {
             if d.spe > self.rng.rnd(5) && d.spe > i32::from(o.special) {
@@ -2409,7 +2409,7 @@ impl Game {
         let mut actualn = ocl.name;
         let mut dn = self.object_types.description(otyp as usize);
         let mut nn = ocl.name_known;
-        if self.role.mnum == PM_SAMURAI {
+        if self.role.species == PM_SAMURAI {
             actualn = actualn.map(|n| japanese_item_name(otyp, n));
             if otyp == WOODEN_HARP || otyp == MAGIC_HARP {
                 dn = Some("koto");
@@ -2451,7 +2451,7 @@ impl Game {
             }
             _ => {
                 if ocl.class == ARMOR_CLASS {
-                    if ocl.subtyp == ARM_GLOVES || ocl.subtyp == ARM_BOOTS {
+                    if ocl.subtype == ARM_GLOVES || ocl.subtype == ARM_BOOTS {
                         buf.push_str("pair of ");
                     } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&otyp) {
                         buf.push_str("set of ");
@@ -2527,7 +2527,7 @@ impl Game {
         };
         let mut pluralize = o.quantity != 1 && !singular;
 
-        if self.role.mnum == PM_SAMURAI {
+        if self.role.species == PM_SAMURAI {
             actualn = actualn.map(|n| japanese_item_name(typ, n));
             if typ == WOODEN_HARP || typ == MAGIC_HARP {
                 dn = Some("koto");
@@ -2546,7 +2546,7 @@ impl Game {
         if !self.blind() && self.naming_from_afar == 0 {
             self.observe_object(obj);
         }
-        if self.role.mnum == PM_CLERIC {
+        if self.role.species == PM_CLERIC {
             self.objects.get_mut(obj).buc_known = true;
         }
         let o = self.objects.get(obj).clone();
@@ -2604,16 +2604,16 @@ impl Game {
                 if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&typ) {
                     buf = format!("set of {actualn}");
                 } else {
-                    if ocl.subtyp == ARM_BOOTS || ocl.subtyp == ARM_GLOVES {
+                    if ocl.subtype == ARM_BOOTS || ocl.subtype == ARM_GLOVES {
                         buf.push_str("pair of ");
-                    } else if ocl.subtyp == ARM_SHIELD && !dknown {
+                    } else if ocl.subtype == ARM_SHIELD && !dknown {
                         if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ) {
                             buf.push_str("shield");
                         } else if typ == SHIELD_OF_REFLECTION {
                             buf.push_str("smooth shield");
                         }
                     }
-                    if !(ocl.subtyp == ARM_SHIELD
+                    if !(ocl.subtype == ARM_SHIELD
                         && !dknown
                         && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&typ)
                             || typ == SHIELD_OF_REFLECTION))
@@ -2680,7 +2680,9 @@ impl Game {
                     };
                     buf = format!(
                         "{}{actualn} of {article}{statue_pmname}",
-                        if self.role.mnum == PM_ARCHEOLOGIST && o.special & CORPSTAT_HISTORIC != 0 {
+                        if self.role.species == PM_ARCHEOLOGIST
+                            && o.special & CORPSTAT_HISTORIC != 0
+                        {
                             "historic "
                         } else {
                             ""
@@ -3068,7 +3070,7 @@ impl Game {
                     && o.kind != SCR_MAIL
                     && o.kind != FAKE_AMULET_OF_YENDOR
                     && o.kind != AMULET_OF_YENDOR
-                    && self.role.mnum != PM_CLERIC)
+                    && self.role.species != PM_CLERIC)
             {
                 prefix.push_str("uncursed ");
             }
@@ -3304,7 +3306,7 @@ impl Game {
                 WEAPON_CLASS => {
                     if !self.is_ammo(obj) {
                         3
-                    } else if self.object_types.classes[o.kind as usize].subtyp != -P_BOW {
+                    } else if self.object_types.classes[o.kind as usize].subtype != -P_BOW {
                         2
                     } else {
                         1
@@ -3979,7 +3981,7 @@ impl Game {
         let otyp = o.kind;
         let dknown = o.description_known;
         let ocl = self.object_types.classes[otyp as usize];
-        match ocl.subtyp {
+        match ocl.subtype {
             ARM_SUIT => {
                 // C: objnam.c:suit_simple_name()
                 if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&otyp) {
@@ -4060,7 +4062,7 @@ impl Game {
             ARM_SHIRT => "shirt".to_owned(),
             _ => {
                 let s = self.simpleonames(armor);
-                panic!("unknown armor category ({s} => {})", ocl.subtyp);
+                panic!("unknown armor category ({s} => {})", ocl.subtype);
             }
         }
     }
@@ -4113,7 +4115,7 @@ impl Game {
             if i >= NUMMONS as usize {
                 break;
             }
-            if ptr.geno & G_UNIQ != 0 && !the_unique_pm(ptr) {
+            if ptr.generation_flags & G_UNIQ != 0 && !the_unique_pm(ptr) {
                 continue;
             }
             for nam in ptr.names.iter().flatten() {
@@ -4164,7 +4166,7 @@ pub fn the_unique_pm(ptr: &crate::tables::MonsterType) -> bool {
         return false;
     }
     let idx = ptr.monsndx();
-    let mut uniq = ptr.geno & G_UNIQ != 0;
+    let mut uniq = ptr.generation_flags & G_UNIQ != 0;
     if idx == PM_HIGH_CLERIC || idx == PM_LONG_WORM_TAIL {
         uniq = false;
     }

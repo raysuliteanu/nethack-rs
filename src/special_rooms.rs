@@ -119,14 +119,14 @@ impl Game {
         let mut j = self.rng.rnd(100);
         let mut i = 0;
         loop {
-            j -= SHTYPES[i].prob;
+            j -= SHTYPES[i].probability;
             if j <= 0 {
                 break;
             }
             i += 1;
         }
         // Big rooms cannot be wand or book shops; make them general stores.
-        if isbig(&room) && (SHTYPES[i].symb == WAND_CLASS || SHTYPES[i].symb == SPBOOK_CLASS) {
+        if isbig(&room) && (SHTYPES[i].symbol == WAND_CLASS || SHTYPES[i].symbol == SPBOOK_CLASS) {
             i = 0;
         }
         self.level.rooms[index].kind =
@@ -1028,23 +1028,24 @@ impl Game {
             }
             female = name_wanted & 1 != 0;
             let mut nlp = shp_indx;
-            let mut names_avail = SHTYPES[nlp].shknms.len() as i32;
+            let mut names_avail = SHTYPES[nlp].shopkeeper_names.len() as i32;
             name_wanted %= names_avail;
             let mut shname = "";
             for _ in 0..50 {
                 if nlp == SHK_TOOLS {
-                    shname = SHTYPES[SHK_TOOLS].shknms[self.rng.rn2(names_avail) as usize];
+                    shname =
+                        SHTYPES[SHK_TOOLS].shopkeeper_names[self.rng.rn2(names_avail) as usize];
                     female = false; // reversed below for a '_' prefix
                 } else if name_wanted < names_avail {
-                    shname = SHTYPES[nlp].shknms[name_wanted as usize];
+                    shname = SHTYPES[nlp].shopkeeper_names[name_wanted as usize];
                 } else {
                     let i = self.rng.rn2(names_avail);
                     if i != 0 {
-                        shname = SHTYPES[nlp].shknms[i as usize - 1];
+                        shname = SHTYPES[nlp].shopkeeper_names[i as usize - 1];
                     } else if nlp != SHK_GENERAL {
                         // Try the general names.
                         nlp = SHK_GENERAL;
-                        names_avail = SHTYPES[nlp].shknms.len() as i32;
+                        names_avail = SHTYPES[nlp].shopkeeper_names.len() as i32;
                         continue;
                     } else {
                         shname = if female { "-Lucrezia" } else { "+Dirk" };
@@ -1125,13 +1126,13 @@ impl Game {
         let mut j = self.rng.rnd(100);
         let mut i = 0;
         loop {
-            j -= shp.iprobs[i].iprob;
+            j -= shp.item_probabilities[i].probability;
             if j <= 0 {
                 break;
             }
             i += 1;
         }
-        shp.iprobs[i].itype
+        shp.item_probabilities[i].item_type
     }
 
     /// Whether object type `otyp` counts as vegetarian for a health food
@@ -1161,14 +1162,14 @@ impl Game {
             .collect();
         let maxprob: i32 = ok
             .iter()
-            .map(|&i| i32::from(self.object_types.classes[i].prob))
+            .map(|&i| i32::from(self.object_types.classes[i].probability))
             .sum();
         assert!(maxprob >= 1, "shkveg no veggy objects");
         let mut prob = self.rng.rnd(maxprob);
         let mut j = 0;
         let mut i = ok[0];
         loop {
-            prob -= i32::from(self.object_types.classes[i].prob);
+            prob -= i32::from(self.object_types.classes[i].probability);
             if prob <= 0 {
                 break;
             }

@@ -467,7 +467,7 @@ impl Game {
                 }
                 self.pline(&format!("\"{mesg}\"{endpunct}"));
             }
-            DUNCE_CAP | CORNUTHAUM if self.role.mnum == PM_TOURIST => {
+            DUNCE_CAP | CORNUTHAUM if self.role.species == PM_TOURIST => {
                 let name = self.simpleonames(obj);
                 if !o_id.is_multiple_of(3) {
                     self.you_cant(&format!("find anything to read on this {name}."));
@@ -615,7 +615,7 @@ impl Game {
         if oclass == WAND_CLASS {
             let lim = if otyp == WAN_WISHING {
                 1
-            } else if ocl.dir != crate::object_types::NODIR {
+            } else if ocl.direction != crate::object_types::NODIR {
                 8
             } else {
                 15
@@ -1242,7 +1242,7 @@ impl Game {
         let otyp = self.objects.get(obj).kind;
         let ocl = self.object_types.classes[otyp as usize];
         if self.confusion() {
-            let layer = if ocl.subtyp == ARM_SHIELD {
+            let layer = if ocl.subtype == ARM_SHIELD {
                 "layer"
             } else {
                 "shield"
@@ -1253,7 +1253,7 @@ impl Game {
         let special_armor = matches!(
             otyp,
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
-        ) || (self.role.mnum == PM_WIZARD && otyp == CORNUTHAUM);
+        ) || (self.role.species == PM_WIZARD && otyp == CORNUTHAUM);
         let same_color = !blind
             && if scursed {
                 matches!(otyp, BLACK_DRAGON_SCALE_MAIL | BLACK_DRAGON_SCALES)

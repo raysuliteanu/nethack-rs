@@ -558,7 +558,7 @@ impl Game {
                 .rn1(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
                 as i16;
             if otyp != LEMBAS_WAFER
-                && (self.object_types.classes[otyp as usize].prob != 0
+                && (self.object_types.classes[otyp as usize].probability != 0
                     || otyp == C_RATION
                     || otyp == K_RATION)
                 && otyp != CORPSE

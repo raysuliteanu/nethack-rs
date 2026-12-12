@@ -230,7 +230,7 @@ impl Game {
 
     /// C `Role_if()`.
     fn role_is(&self, pm: i16) -> bool {
-        self.role.mnum == pm
+        self.role.species == pm
     }
 
     /// Whether `obj` is Grimtooth, which is always poisoned.
@@ -242,7 +242,7 @@ impl Game {
     /// C macro: obj.h:is_multigen()
     pub fn is_multigen(&self, obj: ObjectId) -> bool {
         let o = self.obj(obj);
-        let skill = self.otyp_class(o.kind).subtyp;
+        let skill = self.otyp_class(o.kind).subtype;
         o.class == WEAPON_CLASS && (-P_SHURIKEN..=-P_BOW).contains(&skill)
     }
 
@@ -284,7 +284,7 @@ impl Game {
         if Self::is_candle(otyp) {
             return false;
         }
-        if self.otyp_class(otyp).oprop == FIRE_RES || otyp == WAN_FIRE {
+        if self.otyp_class(otyp).property == FIRE_RES || otyp == WAN_FIRE {
             return false;
         }
         let omat = self.material(obj);
@@ -327,7 +327,7 @@ impl Game {
     pub fn erosion_matters(&self, obj: ObjectId) -> bool {
         let o = self.obj(obj);
         match o.class {
-            TOOL_CLASS => self.otyp_class(o.kind).subtyp != P_NONE,
+            TOOL_CLASS => self.otyp_class(o.kind).subtype != P_NONE,
             WEAPON_CLASS | ARMOR_CLASS | BALL_CLASS | CHAIN_CLASS => true,
             _ => false,
         }
@@ -385,14 +385,14 @@ impl Game {
     pub fn rnd_class(&mut self, first: i16, last: i16) -> i16 {
         if last > first {
             let sum: i32 = (first..=last)
-                .map(|i| i32::from(self.otyp_class(i).prob))
+                .map(|i| i32::from(self.otyp_class(i).probability))
                 .sum();
             if sum == 0 {
                 return self.rng.rn1(i32::from(last - first) + 1, i32::from(first)) as i16;
             }
             let mut x = self.rng.rnd(sum);
             for i in first..=last {
-                x -= i32::from(self.otyp_class(i).prob);
+                x -= i32::from(self.otyp_class(i).probability);
                 if x <= 0 {
                     return i;
                 }
@@ -434,7 +434,7 @@ impl Game {
             ));
             i = self.object_types.bases[oclass as usize] as i16;
             loop {
-                prob -= i32::from(self.otyp_class(i).prob);
+                prob -= i32::from(self.otyp_class(i).probability);
                 if prob <= 0 {
                     break;
                 }
@@ -554,7 +554,7 @@ impl Game {
             let i = self
                 .rng
                 .rn1(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM));
-            if self.monster_types[i as usize].geno & excludeflags == 0 {
+            if self.monster_types[i as usize].generation_flags & excludeflags == 0 {
                 return i;
             }
         }
@@ -787,7 +787,7 @@ impl Game {
                 } else if otyp == WAN_STASIS {
                     self.rng.rn1(4, 3)
                 } else {
-                    let base = if self.otyp_class(otyp).dir == crate::object_types::NODIR {
+                    let base = if self.otyp_class(otyp).direction == crate::object_types::NODIR {
                         11
                     } else {
                         4
@@ -977,7 +977,7 @@ impl Game {
         if kind == CORPSE && self.obj(obj).corpse_species == i32::from(NON_PM) {
             let mut mndx = undead_to_corpse(self.rndmonnum());
             if u16::from(self.monster_vitals[mndx as usize].flags) & (G_NOCORPSE | G_GONE) != 0 {
-                mndx = i32::from(self.role.mnum);
+                mndx = i32::from(self.role.species);
             }
             self.obj_mut(obj).corpse_species = mndx;
         }

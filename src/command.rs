@@ -68,7 +68,7 @@ pub(crate) fn func_of(name: &str) -> u16 {
         .iter()
         .find(|e| e.name == name)
         .unwrap_or_else(|| panic!("no command {name}"))
-        .func
+        .function
 }
 
 impl KeyBindings {
@@ -120,7 +120,7 @@ impl KeyBindings {
     fn bind_key_fn(&mut self, key: u8, func: u16) -> bool {
         let found = EXTCMDLIST
             .iter()
-            .position(|e| e.func == func && e.flags & INTERNALCMD == 0);
+            .position(|e| e.function == func && e.flags & INTERNALCMD == 0);
         if let Some(i) = found {
             self.add(key, Some(i));
         }
@@ -170,7 +170,7 @@ impl KeyBindings {
             if (i.is_ascii_digit() || (i == b'-' && func == fight)) && !self.num_pad {
                 continue;
             }
-            if bind.cmd.is_some_and(|c| EXTCMDLIST[c].func == func) {
+            if bind.cmd.is_some_and(|c| EXTCMDLIST[c].function == func) {
                 if (b' '..=b'~').contains(&i) {
                     return i;
                 }
@@ -180,7 +180,7 @@ impl KeyBindings {
         if let Some(b) = self.get(b' ')
             && self.binds[b]
                 .cmd
-                .is_some_and(|c| EXTCMDLIST[c].func == func)
+                .is_some_and(|c| EXTCMDLIST[c].function == func)
         {
             return b' ';
         }
@@ -264,7 +264,7 @@ impl Game {
         let Some(extcmd) = EXTCMDLIST.iter().find(|e: &&Command| e.name == ecname) else {
             return String::new();
         };
-        match self.key_bindings.cmd_from_func(extcmd.func) {
+        match self.key_bindings.cmd_from_func(extcmd.function) {
             0 => format!("#{ecname}"),
             key => visctrl(key),
         }
@@ -434,10 +434,10 @@ impl Game {
                     == 0
             {
                 // A prefix before a command that takes none.
-                let pfxidx = self.key_bindings.cmd_from_func(EXTCMDLIST[prefix].func);
+                let pfxidx = self.key_bindings.cmd_from_func(EXTCMDLIST[prefix].function);
                 let which = if pfxidx != 0 {
                     visctrl(pfxidx)
-                } else if EXTCMDLIST[prefix].func == func_of("reqmenu") {
+                } else if EXTCMDLIST[prefix].function == func_of("reqmenu") {
                     "move-no-pickup or request-menu".to_owned()
                 } else {
                     EXTCMDLIST[prefix].name.to_owned()
@@ -452,7 +452,7 @@ impl Game {
                     );
                 } else {
                     let ch = EXTCMDLIST[tlist].key;
-                    let func = EXTCMDLIST[tlist].func;
+                    let func = EXTCMDLIST[tlist].function;
                     let up = ch == b'<' || func == func_of("up");
                     let down = ch == b'>' || func == func_of("down");
                     self.pline(&format!(
@@ -505,7 +505,7 @@ impl Game {
                         return;
                     }
                     prefix_seen = Some(tlist);
-                    if EXTCMDLIST[tlist].func == func_of("reqmenu") {
+                    if EXTCMDLIST[tlist].function == func_of("reqmenu") {
                         was_m_prefix = true;
                     }
                     continue;
@@ -1136,7 +1136,7 @@ impl Game {
             .key_bindings
             .get(sym)
             .and_then(|b| self.key_bindings.binds[b].cmd)
-            .map(|c| EXTCMDLIST[c].func);
+            .map(|c| EXTCMDLIST[c].function);
         let d = func.and_then(|fnc| {
             (0..MOVE_CMDS.len()).rev().find(|&d| {
                 let modes: &[usize] = if mode == MV_ANY {

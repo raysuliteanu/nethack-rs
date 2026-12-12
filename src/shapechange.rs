@@ -71,7 +71,7 @@ pub fn pm_to_cham(mndx: i16) -> i16 {
 }
 
 fn monsym_upper(ptr: &MonsterType) -> bool {
-    (crate::tables::DEF_MONSYMS[ptr.symbol as usize].sym as u8).is_ascii_uppercase()
+    (crate::tables::DEF_MONSYMS[ptr.symbol as usize].symbol as u8).is_ascii_uppercase()
 }
 
 impl Game {
@@ -91,7 +91,7 @@ impl Game {
             res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
         }
         let m = &self.monster_types[res as usize];
-        let wrong_place = m.geno & if self.inhell() { G_NOHELL } else { G_HELL } != 0;
+        let wrong_place = m.generation_flags & if self.inhell() { G_NOHELL } else { G_HELL } != 0;
         let alt = if self.genocided(res)
             || (difcap > 0 && i32::from(m.difficulty) >= difcap)
             || wrong_place
@@ -245,7 +245,7 @@ impl Game {
                         i32::from(PM_APPRENTICE - PM_STUDENT) + 1,
                         i32::from(PM_STUDENT),
                     ) as i16;
-                    if mndx == self.role.guardnum {
+                    if mndx == self.role.guard_species {
                         mndx = NON_PM;
                     }
                 } else {

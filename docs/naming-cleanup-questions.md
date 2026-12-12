@@ -41,3 +41,27 @@ revisited. This file is deleted once every question is settled.
    became `MonsterExtensions` and `ObjectExtensions`. OK?
 9. C `victual_info` became `MealInfo`; the other `ActionContext` members
    keep their `*Info` names (`DigInfo`, `TinInfo`, ...). OK?
+
+## Fields
+
+10. `Flags` and `InstanceFlags` (C `flags`, `iflags`): most fields are
+    named after the options players set in their config (`autopickup`,
+    `pickup_burden`, `menu_style`, ...), so they keep those names for now.
+    Some `iflags` fields are internal (`purge_monsters`, `in_lua`, the
+    `wc_*`/`wc2_*` window capabilities). Rename the internal ones, all of
+    them, or none?
+11. `ObjectType::oc1` and `oc2` (C `oc_oc1`, `oc_oc2`) are overloaded: to-hit
+    bonus or armor class, and spellbook level or magic cancellation. Kept.
+    Better names?
+12. `Object::spe` became `special` (enchantment, charges, candles, and a
+    dozen other uses). `enchantment` reads better in most places but is
+    wrong for wands and tins. OK?
+13. `Object::otyp` became `kind` (an index into `objects[]`) and
+    `Monster::data` became `species` (the current form). OK?
+14. `Monster::mux`/`muy` became `believed_hero_x`/`believed_hero_y`
+    (where the monster thinks the hero is; migration reuses them for the
+    destination level). OK?
+15. `Game::multi` became `multi_turn` (commands still to repeat if
+    positive, turns the hero is helpless if negative). Better name?
+16. `Hero::youmonst_cham` and `Hero::mcham` became `shapeshifter_species`
+    and `vampire_species`. OK?

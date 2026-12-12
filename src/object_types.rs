@@ -151,7 +151,7 @@ impl ObjectTypes {
         }
         self.init_oclass_probs();
         self.shuffle_all(rng);
-        self.classes[WAN_NOTHING].dir = if rng.rn2(2) != 0 { NODIR } else { IMMEDIATE };
+        self.classes[WAN_NOTHING].direction = if rng.rn2(2) != 0 { NODIR } else { IMMEDIATE };
     }
 
     /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
@@ -161,7 +161,7 @@ impl ObjectTypes {
         let gems = self.bases[GEM_CLASS] as usize;
         let mut j = 0;
         while (j as i32) < 9 - lev / 3 {
-            self.classes[gems + j].prob = 0;
+            self.classes[gems + j].probability = 0;
             j += 1;
         }
         let first = gems + j;
@@ -169,10 +169,10 @@ impl ObjectTypes {
         // which cannot happen at the start of a game.
         let real_gems = LAST_REAL_GEM + 1 - first;
         for (offset, gem) in self.classes[first..=LAST_REAL_GEM].iter_mut().enumerate() {
-            gem.prob = ((171 + offset) / real_gems) as i16;
+            gem.probability = ((171 + offset) / real_gems) as i16;
         }
         let sum: i32 = (gems..self.bases[GEM_CLASS + 1] as usize)
-            .map(|otyp| i32::from(self.classes[otyp].prob))
+            .map(|otyp| i32::from(self.classes[otyp].probability))
             .sum();
         self.oclass_prob_totals[GEM_CLASS] = sum as i16;
     }
@@ -209,12 +209,12 @@ impl ObjectTypes {
             // C sums into a short.
             let mut sum: i16 = 0;
             for otyp in members.clone() {
-                sum = sum.wrapping_add(self.classes[otyp].prob);
+                sum = sum.wrapping_add(self.classes[otyp].probability);
             }
             if sum <= 0 && oclass != ILLOBJ_CLASS && !members.is_empty() {
                 // C also reports this with impossible().
                 for otyp in members {
-                    self.classes[otyp].prob = 1;
+                    self.classes[otyp].probability = 1;
                     sum = sum.wrapping_add(1);
                 }
             }
@@ -357,7 +357,7 @@ impl crate::game::Game {
             return;
         }
         let i = oindx as usize;
-        let japanese = self.role.mnum == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
+        let japanese = self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
         let types = &mut self.object_types;
         let known = types.classes[i].name_known;
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {

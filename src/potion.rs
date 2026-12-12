@@ -329,7 +329,7 @@ impl Game {
                 break name;
             }
             let pd = &self.monster_types[name as usize];
-            if !pd.type_is_pname() && pd.geno & G_NOGEN == 0 {
+            if !pd.type_is_pname() && pd.generation_flags & G_NOGEN == 0 {
                 break name;
             }
         };
@@ -730,10 +730,10 @@ impl Game {
             return;
         }
         self.loop_state.wail_message_turn = self.moves;
-        let role = self.role.mnum;
+        let role = self.role.species;
         let namesake = role == PM_WIZARD || role == PM_VALKYRIE;
         let last = self.hero.hit_points == 1;
-        if namesake || self.race.mnum == PM_ELF {
+        if namesake || self.race.species == PM_ELF {
             let who = if namesake {
                 self.role.name.male.unwrap_or_default()
             } else {
@@ -765,8 +765,8 @@ impl Game {
         if self.blind() {
             return;
         }
-        let cleric = self.role.mnum == PM_CLERIC;
-        let archeologist = self.role.mnum == PM_ARCHEOLOGIST;
+        let cleric = self.role.species == PM_CLERIC;
+        let archeologist = self.role.species == PM_ARCHEOLOGIST;
         let mut updated = false;
         for obj in self.objects.nobj_chain(self.inventory) {
             let o = self.objects.get(obj);
@@ -1429,7 +1429,7 @@ impl Game {
         // C `fromsink`
         let (blessed, cursed, fromsink) = (o.blessed, o.cursed, o.corpse_species != 0);
         self.pline("Yecch!  This stuff tastes like poison.");
-        let healer = self.role.mnum == PM_HEALER;
+        let healer = self.role.species == PM_HEALER;
         let resists = self.has_prop(POISON_RES);
         if blessed {
             let juice = self.fruitname(true);
@@ -1786,7 +1786,7 @@ impl Game {
                 self.exercise(A_CON, true);
             }
             POT_SICKNESS => {
-                if self.role.mnum != PM_HEALER {
+                if self.role.species != PM_HEALER {
                     self.hero.hit_points = (self.hero.hit_points - 5).max(1);
                     self.display_state.update_status = true;
                     self.exercise(A_CON, false);

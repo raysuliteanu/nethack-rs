@@ -85,7 +85,7 @@ impl Game {
     /// C: pager.c:self_lookat()
     fn self_lookat(&self) -> String {
         assert!(!self.upolyd(), "looking at a polymorphed self is Phase 9.3");
-        let race = format!("{} ", self.race.adj.expect("a race adjective"));
+        let race = format!("{} ", self.race.adjective.expect("a race adjective"));
         let p = self.hero.properties[INVIS];
         let senseself = self.has_prop(TELEPAT) || self.has_prop(DETECT_MONSTERS);
         let invis = self.has_prop(INVIS) && p.blocked == 0 && (senseself || !self.blind());
@@ -197,7 +197,7 @@ impl Game {
         let glyph = self.glyph_at(x, y);
         let mut pm = None;
         let buf = if self.u_at(x, y) && self.canspotself() {
-            if self.role.mnum == PM_WIZARD && self.race.mnum == PM_GNOME {
+            if self.role.species == PM_WIZARD && self.race.species == PM_GNOME {
                 pm = Some(PM_WIZARD);
             }
             // C then notes how an invisible or hidden hero sees themself.
@@ -309,8 +309,8 @@ impl Game {
             if i == S_invisible as usize {
                 continue;
             }
-            if sym == m.sym as u8
-                && let Some(explain) = m.explain.filter(|e| !e.is_empty())
+            if sym == m.symbol as u8
+                && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
             {
                 need_to_look = true;
                 if found == 0 {
@@ -323,9 +323,9 @@ impl Game {
             }
         }
         // '@' for a hero who is not normally shown as one.
-        if sym == DEF_MONSYMS[S_HUMAN as usize].sym as u8
+        if sym == DEF_MONSYMS[S_HUMAN as usize].symbol as u8
             && cc == self.hero.position
-            && !(self.race.mnum == PM_HUMAN || self.race.mnum == PM_ELF)
+            && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
             && !self.upolyd()
         {
             found += i32::from(append_str(&mut out_str, "you"));
@@ -345,7 +345,7 @@ impl Game {
             if !hit {
                 continue;
             }
-            let mut oc_ptr = DEF_OC_SYMS[i].explain.unwrap_or("");
+            let mut oc_ptr = DEF_OC_SYMS[i].explanation.unwrap_or("");
             if i == ROCK_CLASS as usize && oc_ptr == "boulder or statue" {
                 if sym == bouldersym {
                     oc_ptr = "boulder";
@@ -491,7 +491,7 @@ impl Game {
             }
         }
         if skipped_venom != 0 && found < 2 {
-            let x_str = DEF_OC_SYMS[VENOM_CLASS as usize].explain.unwrap_or("");
+            let x_str = DEF_OC_SYMS[VENOM_CLASS as usize].explanation.unwrap_or("");
             if found == 0 {
                 out_str = format!("{prefix}{}", an(x_str));
                 firstmatch = x_str.to_owned();
@@ -669,7 +669,7 @@ impl Game {
                     "shallow sea"
                 } else if self.topology.is_named(uz, "juiblex") {
                     "swamp"
-                } else if self.role.mnum == PM_SAMURAI && self.topology.is_named(uz, "x-strt") {
+                } else if self.role.species == PM_SAMURAI && self.topology.is_named(uz, "x-strt") {
                     "pond"
                 } else {
                     "moat"

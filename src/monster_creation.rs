@@ -55,7 +55,7 @@ fn mongen_order() -> &'static MonsterGenerationOrder {
         let mut order: Vec<i32> = (0..i32::from(NUMMONS)).collect();
         let mut mclass_maxf = [0i8; MAXMCLASSES];
         for m in &MONSTERS[..NUMMONS as usize] {
-            let freq = (m.geno & G_FREQ) as i8;
+            let freq = (m.generation_flags & G_FREQ) as i8;
             let class = m.symbol as usize;
             if freq > mclass_maxf[class] {
                 mclass_maxf[class] = freq;
@@ -137,7 +137,7 @@ impl Game {
     /// C: makemon.c:uncommon()
     fn uncommon(&self, mndx: usize) -> bool {
         let m = &self.monster_types[mndx];
-        if m.geno & (G_NOGEN | G_UNIQ) != 0 {
+        if m.generation_flags & (G_NOGEN | G_UNIQ) != 0 {
             return true;
         }
         if u16::from(self.monster_vitals[mndx].flags) & G_GONE != 0 {
@@ -146,7 +146,7 @@ impl Game {
         if self.inhell() {
             m.alignment > A_NEUTRAL
         } else {
-            m.geno & G_HELL != 0
+            m.generation_flags & G_HELL != 0
         }
     }
 
@@ -222,7 +222,7 @@ impl Game {
             if ptr.montooweak(minmlev) || ptr.montoostrong(maxmlev) {
                 continue;
             }
-            let monsym = crate::tables::DEF_MONSYMS[ptr.symbol as usize].sym as u8;
+            let monsym = crate::tables::DEF_MONSYMS[ptr.symbol as usize].symbol as u8;
             if upper && !monsym.is_ascii_uppercase() {
                 continue;
             }
@@ -232,10 +232,10 @@ impl Game {
             if self.uncommon(mndx) {
                 continue;
             }
-            if inhell && ptr.geno & G_NOHELL != 0 {
+            if inhell && ptr.generation_flags & G_NOHELL != 0 {
                 continue;
             }
-            let mut weight = i32::from(ptr.geno & G_FREQ) + self.align_shift(&ptr);
+            let mut weight = i32::from(ptr.generation_flags & G_FREQ) + self.align_shift(&ptr);
             weight += self.temperature_shift(&ptr);
             if !(0..=127).contains(&weight) {
                 // C reports this with impossible().
@@ -316,7 +316,7 @@ impl Game {
                 {
                     break;
                 }
-                let mut k = i32::from(self.monster_types[m].geno & G_FREQ);
+                let mut k = i32::from(self.monster_types[m].generation_flags & G_FREQ);
                 if k == 0 && zero_freq_for_entire_class {
                     k = 1;
                 }
@@ -348,7 +348,7 @@ impl Game {
     fn mk_gen_ok(&self, mndx: usize, mvflagsmask: u16, genomask: u16) -> bool {
         let ptr = &self.monster_types[mndx];
         u16::from(self.monster_vitals[mndx].flags) & mvflagsmask == 0
-            && ptr.geno & genomask == 0
+            && ptr.generation_flags & genomask == 0
             && !ptr.is_placeholder()
             && ptr.index != i32::from(PM_MAIL_DAEMON)
     }
@@ -384,9 +384,9 @@ impl Game {
     /// C: questpgr.c:qt_montype()
     pub fn qt_montype(&mut self) -> Option<i16> {
         let (num, sym) = if self.rng.rn2(5) != 0 {
-            (self.role.enemy1num, self.role.enemy1sym)
+            (self.role.enemy1_species, self.role.enemy1_class)
         } else {
-            (self.role.enemy2num, self.role.enemy2sym)
+            (self.role.enemy2_species, self.role.enemy2_class)
         };
         if num != NON_PM
             && self.rng.rn2(5) != 0
@@ -519,7 +519,7 @@ impl Game {
         let i = mndx as usize;
         let gone = u16::from(self.monster_vitals[i].flags) & G_GONE != 0;
         let result = i32::from(self.monster_vitals[i].born) < lim && !gone;
-        let geno = self.monster_types[i].geno;
+        let geno = self.monster_types[i].generation_flags;
         if geno & G_UNIQ != 0 && mndx != PM_HIGH_CLERIC {
             self.monster_vitals[i].flags |= G_EXTINCT as u8;
         }
@@ -581,7 +581,7 @@ impl Game {
     /// C `quest_mon_represents_role()`.
     fn quest_mon_represents_role(&self, ptr: &MonsterType, role_pm: i16) -> bool {
         ptr.symbol == S_HUMAN
-            && self.role.mnum == role_pm
+            && self.role.species == role_pm
             && (ptr.sound == MS_LEADER || ptr.sound == MS_NEMESIS)
     }
 
@@ -590,10 +590,10 @@ impl Game {
     /// C: questpgr.c:quest_info()
     pub fn quest_info(&self, typ: u8) -> i16 {
         match typ {
-            0 => self.role.questarti,
-            MS_LEADER => self.role.ldrnum,
-            MS_NEMESIS => self.role.neminum,
-            MS_GUARDIAN => self.role.guardnum,
+            0 => self.role.quest_artifact,
+            MS_LEADER => self.role.leader_species,
+            MS_NEMESIS => self.role.nemesis_species,
+            MS_GUARDIAN => self.role.guard_species,
             _ => 0,
         }
     }
@@ -618,10 +618,10 @@ impl Game {
         if ptr.index == i32::from(PM_ERINYS) {
             return self.hero.alignment.abuse == 0;
         }
-        if ptr.race_peaceful(self.race.lovemask) {
+        if ptr.race_peaceful(self.race.love_mask) {
             return true;
         }
-        if ptr.race_hostile(self.race.hatemask) {
+        if ptr.race_hostile(self.race.hate_mask) {
             return false;
         }
         if sgn(mal) != sgn(ual) {
@@ -859,7 +859,7 @@ impl Game {
         let Some(obj) = obj else { return false };
         let o = self.objects.get(obj);
         let class = &self.object_types.classes[o.kind as usize];
-        let is_helmet = o.class == ARMOR_CLASS && class.subtyp == ARM_HELM;
+        let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(obj))
     }
 
@@ -1439,7 +1439,7 @@ impl Game {
                                 .rng
                                 .rn1(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
                                 as i16;
-                            if self.object_types.classes[w1 as usize].subtyp == P_POLEARMS {
+                            if self.object_types.classes[w1 as usize].subtype == P_POLEARMS {
                                 break;
                             }
                         }
@@ -2581,7 +2581,7 @@ impl Game {
                 }
             }
             S_ORC => {
-                if self.race.mnum == PM_ELF {
+                if self.race.species == PM_ELF {
                     self.mon_mut(mon).peaceful = false;
                 }
             }
@@ -2712,9 +2712,9 @@ impl Game {
         self.set_malign(mon);
         if anymon && mmflags & MM_NOGRP == 0 {
             let (mx, my) = (self.mon(mon).x, self.mon(mon).y);
-            if pm.geno & G_SGROUP != 0 && self.rng.rn2(2) != 0 {
+            if pm.generation_flags & G_SGROUP != 0 && self.rng.rn2(2) != 0 {
                 self.m_initgrp(mon, mx, my, 3, mmflags);
-            } else if pm.geno & G_LGROUP != 0 {
+            } else if pm.generation_flags & G_LGROUP != 0 {
                 if self.rng.rn2(3) != 0 {
                     self.m_initgrp(mon, mx, my, 10, mmflags);
                 } else {

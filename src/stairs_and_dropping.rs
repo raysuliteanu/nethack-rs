@@ -592,7 +592,7 @@ impl Game {
         self.temperature_change_msg(prev_temperature);
         if new {
             // C: livelog "entered ..." is not kept by the oracle build.
-            if self.role.mnum == crate::tables::ids::PM_TOURIST {
+            if self.role.species == crate::tables::ids::PM_TOURIST {
                 let diff = self.level_difficulty();
                 self.more_experienced(diff, 0);
                 self.newexplevel();

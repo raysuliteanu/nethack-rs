@@ -225,21 +225,21 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
         set_int(state, c"magic", i64::from(o.magic));
         set_int(state, c"charged", i64::from(o.charged));
         set_int(state, c"unique", i64::from(o.unique));
-        set_int(state, c"nowish", i64::from(o.nowish));
+        set_int(state, c"nowish", i64::from(o.no_wish));
         set_int(state, c"big", i64::from(o.big));
         set_int(state, c"tough", i64::from(o.tough));
-        set_int(state, c"dir", i64::from(o.dir));
+        set_int(state, c"dir", i64::from(o.direction));
         set_str(state, c"material", MATERIALNM[o.material as usize]);
-        set_int(state, c"oprop", i64::from(o.oprop));
-        let class = crate::tables::DEF_OC_SYMS[o.class as usize].sym as u8;
+        set_int(state, c"oprop", i64::from(o.property));
+        let class = crate::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
         set_char(state, c"class", class);
         set_int(state, c"delay", i64::from(o.delay));
         set_int(state, c"color", i64::from(o.color));
-        set_int(state, c"prob", i64::from(o.prob));
+        set_int(state, c"prob", i64::from(o.probability));
         set_int(state, c"weight", i64::from(o.weight));
         set_int(state, c"cost", i64::from(o.cost));
-        set_int(state, c"damage_small", i64::from(o.wsdam));
-        set_int(state, c"damage_large", i64::from(o.wldam));
+        set_int(state, c"damage_small", i64::from(o.small_damage));
+        set_int(state, c"damage_large", i64::from(o.large_damage));
         set_int(state, c"nutrition", i64::from(o.nutrition));
     }
     1
@@ -291,7 +291,7 @@ unsafe extern "C" fn l_obj_to_table(state: *mut ffi::lua_State) -> c_int {
                 i64::from(o.special & CORPSTAT_FEMALE != 0),
             );
         }
-        let class = crate::tables::DEF_OC_SYMS[o.class as usize].sym as u8;
+        let class = crate::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
         set_char(state, c"oclass", class);
         set_char(state, c"invlet", o.inventory_letter as u8);
         set_int(state, c"where", i64::from(o.location));
@@ -368,7 +368,7 @@ pub(super) unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Op
 /// C: drawing.c:def_char_to_objclass()
 pub(crate) fn def_char_to_objclass(ch: i8) -> i8 {
     (1..MAXOCLASSES)
-        .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].sym == ch)
+        .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].symbol == ch)
         .unwrap_or(MAXOCLASSES)
 }
 

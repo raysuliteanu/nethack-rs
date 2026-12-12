@@ -132,7 +132,7 @@ pub fn str2role(input: &str) -> i32 {
                 .name
                 .female
                 .is_some_and(|female| abbreviates(input, female))
-            || role.filecode.is_some_and(|code| strcmpi(input, code))
+            || role.file_code.is_some_and(|code| strcmpi(input, code))
         {
             return i as i32;
         }
@@ -185,8 +185,8 @@ pub fn str2race(input: &str) -> i32 {
     for (i, race) in RACES.iter().enumerate() {
         let Some(noun) = race.noun else { break };
         if abbreviates(input, noun)
-            || race.adj.is_some_and(|adj| abbreviates(input, adj))
-            || race.filecode.is_some_and(|code| strcmpi(input, code))
+            || race.adjective.is_some_and(|adj| abbreviates(input, adj))
+            || race.file_code.is_some_and(|code| strcmpi(input, code))
         {
             return i as i32;
         }
@@ -224,8 +224,8 @@ pub fn str2gend(input: &str) -> i32 {
         return ROLE_NONE;
     }
     for (i, gender) in GENDERS[..ROLE_GENDERS as usize].iter().enumerate() {
-        if gender.adj.is_some_and(|adj| abbreviates(input, adj))
-            || gender.filecode.is_some_and(|code| strcmpi(input, code))
+        if gender.adjective.is_some_and(|adj| abbreviates(input, adj))
+            || gender.file_code.is_some_and(|code| strcmpi(input, code))
         {
             return i as i32;
         }
@@ -263,8 +263,8 @@ pub fn str2align(input: &str) -> i32 {
         return ROLE_NONE;
     }
     for (i, align) in ALIGNS[..ROLE_ALIGNS as usize].iter().enumerate() {
-        if align.adj.is_some_and(|adj| abbreviates(input, adj))
-            || align.filecode.is_some_and(|code| strcmpi(input, code))
+        if align.adjective.is_some_and(|adj| abbreviates(input, adj))
+            || align.file_code.is_some_and(|code| strcmpi(input, code))
         {
             return i as i32;
         }
@@ -353,7 +353,7 @@ pub fn ok_race(
 ) -> bool {
     let ok = |i: usize| {
         let race = &RACES[i];
-        rfilter.mask & race.selfmask == 0
+        rfilter.mask & race.self_mask == 0
             && !(validrole(rolenum)
                 && race.allow & ROLES[rolenum as usize].allow & ROLE_RACEMASK == 0)
             && compatible(race.allow, ROLE_NONE, gendnum, alignnum)
@@ -465,9 +465,9 @@ pub fn pick_align(
 /// C: pray.c:align_gtitle()
 pub fn align_gtitle(urole: &Role, alignment: i8) -> &'static str {
     let name = match alignment {
-        1 => urole.lgod,
-        0 => urole.ngod,
-        -1 => urole.cgod,
+        1 => urole.lawful_god,
+        0 => urole.neutral_god,
+        -1 => urole.chaotic_god,
         _ => None,
     };
     if name.is_some_and(|name| name.starts_with('_')) {
@@ -620,7 +620,7 @@ impl Game {
         self.role = *role;
         self.race = RACES[flags.initrace as usize];
 
-        let ldrnum = self.role.ldrnum;
+        let ldrnum = self.role.leader_species;
         if ldrnum >= 0 {
             let leader = &mut self.monster_types[ldrnum as usize];
             leader.sound = MS_LEADER;
@@ -629,13 +629,13 @@ impl Game {
             leader.alignment = alignment.wrapping_mul(3);
             self.quest_status.ldrgend = monster_gender(leader.flags2, &mut self.rng);
         }
-        let guardnum = self.role.guardnum;
+        let guardnum = self.role.guard_species;
         if guardnum >= 0 {
             let guardian = &mut self.monster_types[guardnum as usize];
             guardian.flags2 |= M2_PEACEFUL;
             guardian.alignment = alignment.wrapping_mul(3);
         }
-        let neminum = self.role.neminum;
+        let neminum = self.role.nemesis_species;
         if neminum >= 0 {
             let nemesis = &mut self.monster_types[neminum as usize];
             nemesis.sound = MS_NEMESIS;
@@ -651,30 +651,30 @@ impl Game {
             // A new game uses the role's own gods, unless it has none.
             let mut trycnt = 0;
             flags.pantheon = flags.initrole;
-            while ROLES[flags.pantheon as usize].lgod.is_none() && {
+            while ROLES[flags.pantheon as usize].lawful_god.is_none() && {
                 trycnt += 1;
                 trycnt < 100
             } {
                 flags.pantheon = randrole(&mut self.rng, false);
             }
-            if ROLES[flags.pantheon as usize].lgod.is_none()
+            if ROLES[flags.pantheon as usize].lawful_god.is_none()
                 && let Some(i) = ROLES[..ROLES.len() - 1]
                     .iter()
-                    .position(|r| r.lgod.is_some())
+                    .position(|r| r.lawful_god.is_some())
             {
                 flags.pantheon = i as i32;
             }
         }
-        if self.role.lgod.is_none() {
+        if self.role.lawful_god.is_none() {
             let pantheon = &ROLES[flags.pantheon as usize];
-            self.role.lgod = pantheon.lgod;
-            self.role.ngod = pantheon.ngod;
-            self.role.cgod = pantheon.cgod;
+            self.role.lawful_god = pantheon.lawful_god;
+            self.role.neutral_god = pantheon.neutral_god;
+            self.role.chaotic_god = pantheon.chaotic_god;
         }
         self.quest_status.godgend = u8::from(align_gtitle(&self.role, alignment) == "goddess");
 
-        if self.role.mnum == PM_CLERIC {
-            self.object_types.classes[SPE_LIGHT as usize].subtyp = P_CLERIC_SPELL;
+        if self.role.species == PM_CLERIC {
+            self.object_types.classes[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL;
         }
     }
 }

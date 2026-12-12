@@ -95,21 +95,21 @@ pub fn c_objects() -> Vec<ObjectType> {
                 magic: o.oc_magic() != 0,
                 charged: o.oc_charged() != 0,
                 unique: o.oc_unique() != 0,
-                nowish: o.oc_nowish() != 0,
+                no_wish: o.oc_nowish() != 0,
                 big: o.oc_big() != 0,
                 tough: o.oc_tough() != 0,
-                dir: o.oc_dir() as u8,
+                direction: o.oc_dir() as u8,
                 material: o.oc_material() as u8,
-                subtyp: o.oc_subtyp,
-                oprop: o.oc_oprop,
+                subtype: o.oc_subtyp,
+                property: o.oc_oprop,
                 class: c_char_value(o.oc_class),
                 delay: o.oc_delay,
                 color: o.oc_color,
-                prob: o.oc_prob,
+                probability: o.oc_prob,
                 weight: o.oc_weight,
                 cost: o.oc_cost,
-                wsdam: o.oc_wsdam,
-                wldam: o.oc_wldam,
+                small_damage: o.oc_wsdam,
+                large_damage: o.oc_wldam,
                 oc1: o.oc_oc1,
                 oc2: o.oc_oc2,
                 nutrition: o.oc_nutrition,
@@ -130,10 +130,10 @@ pub fn c_monsters() -> Vec<MonsterType> {
             symbol: c_char_value(m.mlet),
             level: m.mlevel,
             speed: m.mmove,
-            ac: m.ac,
-            mr: m.mr,
+            armor_class: m.ac,
+            magic_resistance: m.mr,
             alignment: m.maligntyp,
-            geno: m.geno,
+            generation_flags: m.geno,
             attacks: m.mattk.each_ref().map(attack),
             corpse_weight: m.cwt,
             corpse_nutrition: m.cnutrit,
@@ -152,10 +152,10 @@ pub fn c_monsters() -> Vec<MonsterType> {
 
 fn attack(a: &c::attack) -> Attack {
     Attack {
-        aatyp: a.aatyp,
-        adtyp: a.adtyp,
-        damn: a.damn,
-        damd: a.damd,
+        kind: a.aatyp,
+        damage_type: a.adtyp,
+        dice_count: a.damn,
+        dice_sides: a.damd,
     }
 }
 
@@ -168,12 +168,12 @@ fn role_name(name: &c::RoleName) -> RoleName {
 
 fn advance(a: &c::RoleAdvance) -> RoleAdvance {
     RoleAdvance {
-        infix: a.infix,
-        inrnd: a.inrnd,
-        lofix: a.lofix,
-        lornd: a.lornd,
-        hifix: a.hifix,
-        hirnd: a.hirnd,
+        initial_fixed: a.infix,
+        initial_random: a.inrnd,
+        low_fixed: a.lofix,
+        low_random: a.lornd,
+        high_fixed: a.hifix,
+        high_random: a.hirnd,
     }
 }
 
@@ -202,36 +202,36 @@ pub fn c_role(r: &c::Role) -> Role {
     Role {
         name: role_name(&r.name),
         rank: r.rank.each_ref().map(role_name),
-        lgod: c_string(r.lgod),
-        ngod: c_string(r.ngod),
-        cgod: c_string(r.cgod),
-        filecode: c_string(r.filecode),
-        homebase: c_string(r.homebase),
-        intermed: c_string(r.intermed),
-        mnum: r.mnum,
-        petnum: r.petnum,
-        ldrnum: r.ldrnum,
-        guardnum: r.guardnum,
-        neminum: r.neminum,
-        enemy1num: r.enemy1num,
-        enemy2num: r.enemy2num,
-        enemy1sym: c_char_value(r.enemy1sym),
-        enemy2sym: c_char_value(r.enemy2sym),
-        questarti: r.questarti,
+        lawful_god: c_string(r.lgod),
+        neutral_god: c_string(r.ngod),
+        chaotic_god: c_string(r.cgod),
+        file_code: c_string(r.filecode),
+        home_base: c_string(r.homebase),
+        intermediate_goal: c_string(r.intermed),
+        species: r.mnum,
+        pet_species: r.petnum,
+        leader_species: r.ldrnum,
+        guard_species: r.guardnum,
+        nemesis_species: r.neminum,
+        enemy1_species: r.enemy1num,
+        enemy2_species: r.enemy2num,
+        enemy1_class: c_char_value(r.enemy1sym),
+        enemy2_class: c_char_value(r.enemy2sym),
+        quest_artifact: r.questarti,
         allow: r.allow,
-        attrbase: r.attrbase,
-        attrdist: r.attrdist,
-        hpadv: advance(&r.hpadv),
-        enadv: advance(&r.enadv),
-        xlev: r.xlev,
-        initrecord: r.initrecord,
-        spelbase: r.spelbase,
-        spelheal: r.spelheal,
-        spelshld: r.spelshld,
-        spelarmr: r.spelarmr,
-        spelstat: r.spelstat,
-        spelspec: r.spelspec,
-        spelsbon: r.spelsbon,
+        attribute_base: r.attrbase,
+        attribute_distribution: r.attrdist,
+        hit_point_advance: advance(&r.hpadv),
+        energy_advance: advance(&r.enadv),
+        cutoff_level: r.xlev,
+        initial_alignment_record: r.initrecord,
+        spell_base: r.spelbase,
+        spell_heal: r.spelheal,
+        spell_shield: r.spelshld,
+        spell_armor: r.spelarmr,
+        spell_stat: r.spelstat,
+        special_spell: r.spelspec,
+        special_spell_bonus: r.spelsbon,
     }
 }
 
@@ -239,21 +239,21 @@ pub fn c_role(r: &c::Role) -> Role {
 pub fn c_race(r: &c::Race) -> Race {
     Race {
         noun: c_string(r.noun),
-        adj: c_string(r.adj),
-        coll: c_string(r.coll),
-        filecode: c_string(r.filecode),
+        adjective: c_string(r.adj),
+        collective: c_string(r.coll),
+        file_code: c_string(r.filecode),
         individual: role_name(&r.individual),
-        mnum: r.mnum,
-        mummynum: r.mummynum,
-        zombienum: r.zombienum,
+        species: r.mnum,
+        mummy_species: r.mummynum,
+        zombie_species: r.zombienum,
         allow: r.allow,
-        selfmask: r.selfmask,
-        lovemask: r.lovemask,
-        hatemask: r.hatemask,
-        attrmin: r.attrmin,
-        attrmax: r.attrmax,
-        hpadv: advance(&r.hpadv),
-        enadv: advance(&r.enadv),
+        self_mask: r.selfmask,
+        love_mask: r.lovemask,
+        hate_mask: r.hatemask,
+        attribute_min: r.attrmin,
+        attribute_max: r.attrmax,
+        hit_point_advance: advance(&r.hpadv),
+        energy_advance: advance(&r.enadv),
     }
 }
 
@@ -263,11 +263,11 @@ pub fn c_genders() -> Vec<Gender> {
     genders
         .iter()
         .map(|gender| Gender {
-            adj: c_string(gender.adj),
+            adjective: c_string(gender.adj),
             he: c_string(gender.he),
             him: c_string(gender.him),
             his: c_string(gender.his),
-            filecode: c_string(gender.filecode),
+            file_code: c_string(gender.filecode),
             allow: gender.allow,
         })
         .collect()
@@ -280,8 +280,8 @@ pub fn c_aligns() -> Vec<AlignmentChoice> {
         .iter()
         .map(|align| AlignmentChoice {
             noun: c_string(align.noun),
-            adj: c_string(align.adj),
-            filecode: c_string(align.filecode),
+            adjective: c_string(align.adj),
+            file_code: c_string(align.filecode),
             allow: align.allow,
             value: align.value,
         })
@@ -296,22 +296,22 @@ pub fn c_artifacts() -> Vec<Artifact> {
     artifacts
         .iter()
         .map(|a| Artifact {
-            otyp: a.otyp,
+            object_type: a.otyp,
             name: c_string(a.name),
-            spfx: a.spfx,
-            cspfx: a.cspfx,
-            mtype: a.mtype,
-            attk: attack(&a.attk),
-            defn: attack(&a.defn),
-            cary: attack(&a.cary),
-            inv_prop: a.inv_prop,
+            special_effects: a.spfx,
+            carried_special_effects: a.cspfx,
+            target: a.mtype,
+            attack: attack(&a.attk),
+            defense: attack(&a.defn),
+            carried_defense: attack(&a.cary),
+            invoke_property: a.inv_prop,
             alignment: a.alignment,
             role: a.role,
             race: a.race,
-            gen_spe: a.gen_spe,
+            generation_bonus: a.gen_spe,
             gift_value: a.gift_value,
             cost: a.cost,
-            acolor: c_char_value(a.acolor),
+            color: c_char_value(a.acolor),
         })
         .collect()
 }
@@ -349,9 +349,9 @@ fn class_symbols(table: &[c::class_sym]) -> Vec<ClassSymbol> {
     table
         .iter()
         .map(|s| ClassSymbol {
-            sym: c_char_value(s.sym),
+            symbol: c_char_value(s.sym),
             name: c_string(s.name),
-            explain: c_string(s.explain),
+            explanation: c_string(s.explain),
         })
         .collect()
 }
@@ -360,7 +360,7 @@ fn symbol_defs(table: &[c::symdef]) -> Vec<SymbolDef> {
     table
         .iter()
         .map(|s| SymbolDef {
-            sym: s.sym,
+            symbol: s.sym,
             explanation: c_string(s.explanation),
             color: s.color,
         })
@@ -409,7 +409,7 @@ pub fn c_loadsyms() -> Vec<SymbolParse> {
         .iter()
         .map(|s| SymbolParse {
             range: s.range as i32,
-            idx: s.idx,
+            index: s.idx,
             name: c_string(s.name),
         })
         .collect()
@@ -525,9 +525,15 @@ impl std::fmt::Debug for ShopClassSource {
         let s = &self.0;
         write!(
             f,
-            "ShopClass {{ name: {:?}, annotation: {:?}, symb: {:?}, prob: {:?}, shdist: {:?}, \
-             iprobs: {:?}, shknms: &{:?} }}",
-            s.name, s.annotation, s.symb, s.prob, s.shdist, s.iprobs, s.shknms
+            "ShopClass {{ name: {:?}, annotation: {:?}, symbol: {:?}, probability: {:?}, placement: {:?}, \
+             item_probabilities: {:?}, shopkeeper_names: &{:?} }}",
+            s.name,
+            s.annotation,
+            s.symbol,
+            s.probability,
+            s.placement,
+            s.item_probabilities,
+            s.shopkeeper_names
         )
     }
 }
@@ -555,14 +561,14 @@ pub fn c_shtypes() -> Vec<ShopClassSource> {
             out.push(ShopClassSource(ShopClass {
                 name: c_string(s.name).expect("not null"),
                 annotation: c_string(s.annotation),
-                symb: c_char_value(s.symb),
-                prob: s.prob,
-                shdist: s.shdist,
-                iprobs: s.iprobs.map(|itp| ShopItemProb {
-                    iprob: itp.iprob,
-                    itype: itp.itype,
+                symbol: c_char_value(s.symb),
+                probability: s.prob,
+                placement: s.shdist,
+                item_probabilities: s.iprobs.map(|itp| ShopItemProb {
+                    probability: itp.iprob,
+                    item_type: itp.itype,
                 }),
-                shknms: names.leak(),
+                shopkeeper_names: names.leak(),
             }));
             shp = shp.add(1);
         }
@@ -601,7 +607,7 @@ pub fn c_extcmdlist() -> Vec<Command> {
             out.push(Command {
                 key: x.key,
                 name: c_string(x.ef_txt).expect("not null"),
-                func: funcs.iter().position(|&g| g == f).expect("just pushed") as u16,
+                function: funcs.iter().position(|&g| g == f).expect("just pushed") as u16,
                 flags: x.flags,
             });
             e = e.add(1);

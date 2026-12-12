@@ -46,7 +46,7 @@ fn filters() -> [RoleFilter; 3] {
         roles.roles[excluded] = true;
     }
     let human_lawful = RoleFilter {
-        mask: nethack_rs::tables::RACES[0].selfmask | nethack_rs::tables::ALIGNS[0].allow,
+        mask: nethack_rs::tables::RACES[0].self_mask | nethack_rs::tables::ALIGNS[0].allow,
         ..RoleFilter::default()
     };
     [RoleFilter::default(), roles, human_lawful]

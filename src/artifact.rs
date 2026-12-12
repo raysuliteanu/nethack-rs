@@ -61,9 +61,9 @@ impl Game {
     /// C: artifact.c:hack_artifacts()
     fn hack_artifacts(&mut self) {
         let alignment = ALIGNS[self.flags.initalign as usize].value;
-        let role = self.role.mnum;
+        let role = self.role.species;
         let list = &mut self.artifacts.list;
-        for art in list[1..].iter_mut().take_while(|art| art.otyp != 0) {
+        for art in list[1..].iter_mut().take_while(|art| art.object_type != 0) {
             if art.role == role && art.alignment != A_NONE {
                 art.alignment = alignment;
             }
@@ -71,7 +71,7 @@ impl Game {
         if role != PM_KNIGHT {
             list[ART_EXCALIBUR].role = crate::tables::ids::NON_PM;
         }
-        let questarti = self.role.questarti as usize;
+        let questarti = self.role.quest_artifact as usize;
         if questarti != 0 {
             list[questarti].alignment = alignment;
             list[questarti].role = role;
@@ -106,8 +106,8 @@ impl Game {
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.otyp != 0)
-            .find(|(_, a)| a.otyp == otyp && a.name == Some(name))
+            .take_while(|(_, a)| a.object_type != 0)
+            .find(|(_, a)| a.object_type == otyp && a.name == Some(name))
             .is_some_and(|(m, _)| self.artifacts.exist[m].exists)
     }
 
@@ -125,8 +125,8 @@ impl Game {
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.otyp != 0)
-            .find(|(_, a)| a.otyp == otyp && a.name == Some(name))
+            .take_while(|(_, a)| a.object_type != 0)
+            .find(|(_, a)| a.object_type == otyp && a.name == Some(name))
             .map(|(m, _)| m)
         else {
             return;
@@ -198,20 +198,20 @@ impl Game {
         assert_eq!(alignment, A_NONE, "divine gifts are not ported yet");
         let otyp = self.objects.get(obj).kind;
         let unique = self.object_types.classes[otyp as usize].unique;
-        let role = self.role.mnum;
+        let role = self.role.species;
         let eligible: Vec<usize> = self
             .artifacts
             .list
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.otyp != 0)
+            .take_while(|(_, a)| a.object_type != 0)
             .filter(|&(m, a)| {
                 !self.artifacts.exist[m].exists
-                    && a.spfx & SPFX_NOGEN == 0
+                    && a.special_effects & SPFX_NOGEN == 0
                     && !unique
                     && !(a.gift_value > max_giftvalue && a.role != role)
-                    && a.otyp == otyp
+                    && a.object_type == otyp
             })
             .map(|(m, _)| m)
             .collect();
@@ -231,7 +231,7 @@ impl Game {
             self.artifact_origin(obj, ONAME_RANDOM);
             if adjust_spe {
                 let o = self.objects.get_mut(obj);
-                let new_spe = i32::from(o.special) + i32::from(art.gen_spe);
+                let new_spe = i32::from(o.special) + i32::from(art.generation_bonus);
                 if (-10..10).contains(&new_spe) {
                     o.special = new_spe as i8;
                 }
@@ -307,7 +307,7 @@ pub fn artifact_name(list: &[Artifact], name: &[u8], fuzzy: bool) -> Option<(&'s
     let name = skip_the(name);
     list[1..]
         .iter()
-        .take_while(|a| a.otyp != 0)
+        .take_while(|a| a.object_type != 0)
         .find(|a| {
             let aname = skip_the(a.name.unwrap_or_default().as_bytes());
             if fuzzy {
@@ -316,7 +316,7 @@ pub fn artifact_name(list: &[Artifact], name: &[u8], fuzzy: bool) -> Option<(&'s
                 crate::util::strcmpi(name, aname) == 0
             }
         })
-        .map(|a| (a.name.unwrap_or_default(), a.otyp))
+        .map(|a| (a.name.unwrap_or_default(), a.object_type))
 }
 
 impl Game {
@@ -373,13 +373,16 @@ impl Game {
                 }
             }
         }
-        for a in self.artifacts.list[1..].iter().take_while(|a| a.otyp != 0) {
-            if !sametype[a.otyp as usize] {
+        for a in self.artifacts.list[1..]
+            .iter()
+            .take_while(|a| a.object_type != 0)
+        {
+            if !sametype[a.object_type as usize] {
                 continue;
             }
             let aname = skip_the(a.name.unwrap_or_default().as_bytes());
             if aname == name {
-                return a.spfx & (SPFX_NOGEN | SPFX_RESTR) != 0 || o.quantity > 1;
+                return a.special_effects & (SPFX_NOGEN | SPFX_RESTR) != 0 || o.quantity > 1;
             }
         }
         false
@@ -390,7 +393,7 @@ impl Game {
     pub fn spec_ability(&self, obj: ObjectId, abil: u64) -> bool {
         let artidx = self.objects.get(obj).artifact as i16;
         let is_artifact = artidx > 0 && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT;
-        is_artifact && self.get_artifact(obj).spfx & abil != 0
+        is_artifact && self.get_artifact(obj).special_effects & abil != 0
     }
 
     /// Whether carrying `obj` changes luck.
@@ -449,7 +452,7 @@ impl Game {
         if self.objects.get(obj).artifact as i16 > 0
             && (self.objects.get(obj).artifact as i16) < AFTER_LAST_ARTIFACT
         {
-            return self.get_artifact(obj).defn.adtyp == adtyp;
+            return self.get_artifact(obj).defense.damage_type == adtyp;
         }
         let mut otyp = self.objects.get(obj).kind;
         // C: obj.h:Is_dragon_mail(), Is_dragon_scales()
@@ -483,6 +486,6 @@ impl Game {
         let artidx = self.objects.get(obj).artifact as i16;
         artidx > 0
             && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT
-            && self.get_artifact(obj).cary.adtyp == adtyp
+            && self.get_artifact(obj).carried_defense.damage_type == adtyp
     }
 }

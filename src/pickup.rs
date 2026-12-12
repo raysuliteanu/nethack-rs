@@ -127,7 +127,7 @@ impl Game {
                 .pickup_types
                 .iter()
                 .take_while(|&&c| c != 0)
-                .map(|&c| char::from(DEF_OC_SYMS[c as usize].sym as u8))
+                .map(|&c| char::from(DEF_OC_SYMS[c as usize].symbol as u8))
                 .collect();
             let types = if types.is_empty() { "all" } else { &types };
             // C adds that there are exceptions, set by options (11.2).
@@ -491,7 +491,7 @@ impl Game {
                     win,
                     glyph,
                     ch,
-                    DEF_OC_SYMS[oclass as usize].sym as u8,
+                    DEF_OC_SYMS[oclass as usize].symbol as u8,
                     TextAttribute::NONE.0,
                     NO_COLOR,
                     &name,
@@ -565,7 +565,7 @@ impl Game {
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut bucx = Vec::new();
         if flags.bucx {
-            if self.role.mnum == PM_CLERIC {
+            if self.role.species == PM_CLERIC {
                 for &o in &list {
                     let o = self.objects.get_mut(o);
                     o.buc_known = o.class != COIN_CLASS;
@@ -666,7 +666,7 @@ impl Game {
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
                 let name = self.let_to_name(class, false, false);
-                let sym = DEF_OC_SYMS[class as usize].sym as u8;
+                let sym = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(
                     self,
                     &mut lines,
@@ -766,7 +766,7 @@ impl Game {
         if oclass == COIN_CLASS && class {
             return classes.0.contains(&i32::from(COIN_CLASS));
         }
-        if self.role.mnum == PM_CLERIC {
+        if self.role.species == PM_CLERIC {
             self.set_bknown(obj, true);
         }
         !(class && !classes.0.contains(&i32::from(oclass))

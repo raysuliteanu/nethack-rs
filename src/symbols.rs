@@ -112,7 +112,7 @@ impl Symbols {
         if sym == 0 {
             sym = match idx {
                 SYM_NOTHING | SYM_UNEXPLORED => DEF_NOTHING,
-                SYM_BOULDER => DEF_OC_SYMS[ROCK_CLASS as usize].sym as u8,
+                SYM_BOULDER => DEF_OC_SYMS[ROCK_CLASS as usize].symbol as u8,
                 SYM_INVISIBLE => DEF_INVISIBLE,
                 // The overrides intentionally have no defaults.
                 _ => 0,
@@ -161,16 +161,16 @@ impl Symbols {
 /// The built-in symbols of the map, objects, monsters and warnings.
 fn default_syms(syms: &mut [u8; SYM_MAX]) {
     for (i, d) in DEFSYMS.iter().enumerate().take(MAXPCHARS as usize) {
-        syms[i + SYM_OFF_P] = d.sym;
+        syms[i + SYM_OFF_P] = d.symbol;
     }
     for (i, d) in DEF_OC_SYMS.iter().enumerate() {
-        syms[i + SYM_OFF_O] = d.sym as u8;
+        syms[i + SYM_OFF_O] = d.symbol as u8;
     }
     for (i, d) in DEF_MONSYMS.iter().enumerate() {
-        syms[i + SYM_OFF_M] = d.sym as u8;
+        syms[i + SYM_OFF_M] = d.symbol as u8;
     }
     for (i, d) in DEF_WARNSYMS.iter().enumerate() {
-        syms[i + SYM_OFF_W] = d.sym;
+        syms[i + SYM_OFF_W] = d.symbol;
     }
 }
 

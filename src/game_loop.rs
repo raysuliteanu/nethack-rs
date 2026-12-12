@@ -113,7 +113,7 @@ impl Game {
         if self.role.name.female.is_none()
             && self.role.allow & crate::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
         {
-            let adj = crate::tables::GENDERS[usize::from(female)].adj;
+            let adj = crate::tables::GENDERS[usize::from(female)].adjective;
             buf.push_str(&format!(" {}", adj.unwrap_or_default()));
         }
         let rolename = match (female, self.role.name.female) {
@@ -122,10 +122,10 @@ impl Game {
         };
         buf.push_str(&format!(
             " {} {}",
-            self.race.adj.unwrap_or_default(),
+            self.race.adjective.unwrap_or_default(),
             rolename
         ));
-        let hello = match self.role.mnum {
+        let hello = match self.role.species {
             crate::tables::ids::PM_KNIGHT => "Salutations",
             crate::tables::ids::PM_SAMURAI => "Konnichi wa",
             crate::tables::ids::PM_TOURIST => "Aloha",
@@ -606,7 +606,7 @@ impl Game {
     fn regen_pw(&mut self, wtcap: i32) {
         let period = (i64::from(crate::tables::ids::MAXULEV as i32) + 8
             - i64::from(self.hero.experience_level))
-            * if self.role.mnum == crate::tables::ids::PM_WIZARD {
+            * if self.role.species == crate::tables::ids::PM_WIZARD {
                 3
             } else {
                 4

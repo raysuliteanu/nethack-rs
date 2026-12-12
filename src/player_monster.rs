@@ -209,7 +209,7 @@ impl Game {
             let class = &self.object_types.classes[o.kind as usize];
             if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
                 // C: obj.h:is_spear()
-                let spear = o.class == WEAPON_CLASS && class.subtyp == P_SPEAR;
+                let spear = o.class == WEAPON_CLASS && class.subtype == P_SPEAR;
                 let more = self.rng.rn2(if spear { 4 } else { 8 });
                 self.objects.get_mut(otmp).quantity += i64::from(more);
             }

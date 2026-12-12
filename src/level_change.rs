@@ -135,7 +135,7 @@ impl Game {
     /// A dwarf senses buried objects underfoot.
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
-        if self.race.mnum != crate::tables::ids::PM_DWARF || self.upolyd() {
+        if self.race.species != crate::tables::ids::PM_DWARF || self.upolyd() {
             return;
         }
         let lev = self.hero.properties[crate::tables::ids::LEVITATION];

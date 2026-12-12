@@ -190,7 +190,7 @@ impl Game {
                     self.end_running(true);
                 }
                 WEAK => {
-                    let role = self.role.mnum;
+                    let role = self.role.species;
                     if self.hallucination() {
                         self.pline(if !incr {
                             "You still have the munchies."
@@ -198,7 +198,7 @@ impl Game {
                             "The munchies are interfering with your motor capabilities."
                         });
                     } else if incr
-                        && (role == PM_WIZARD || self.race.mnum == PM_ELF || role == PM_VALKYRIE)
+                        && (role == PM_WIZARD || self.race.species == PM_ELF || role == PM_VALKYRIE)
                     {
                         let who = if role == PM_WIZARD || role == PM_VALKYRIE {
                             self.role.name.male.unwrap_or_default()
@@ -412,7 +412,7 @@ impl Game {
             if !strangler {
                 return;
             }
-        } else if self.role.mnum == PM_KNIGHT && self.hero.alignment.kind == 1 {
+        } else if self.role.species == PM_KNIGHT && self.hero.alignment.kind == 1 {
             self.adjalign(-1);
             self.you_feel("like a glutton!");
         }
@@ -450,7 +450,7 @@ impl Game {
     fn adj_victual_nutrition(&self) -> i32 {
         let piece = self.action_context.meal.piece.expect("a meal");
         let mut nut = -self.action_context.meal.nutrition_modifier;
-        match (self.objects.get(piece).kind, self.race.mnum) {
+        match (self.objects.get(piece).kind, self.race.species) {
             (LEMBAS_WAFER, PM_ELF) => nut += (nut + 2) / 4,
             (LEMBAS_WAFER, PM_ORC) => nut -= (nut + 2) / 4,
             (CRAM_RATION, PM_DWARF) => nut += (nut + 3) / 6,
@@ -588,7 +588,7 @@ impl Game {
     /// C: eat.c:violated_vegetarian()
     fn violated_vegetarian(&mut self) {
         self.hero.conduct.unvegetarian += 1;
-        if self.role.mnum == PM_MONK {
+        if self.role.species == PM_MONK {
             self.you_feel("guilty.");
             self.adjalign(-1);
         }
@@ -596,7 +596,7 @@ impl Game {
 
     /// C `CANNIBAL_ALLOWED()`.
     fn cannibal_allowed(&self) -> bool {
-        self.role.mnum == PM_CAVE_DWELLER || self.race.mnum == PM_ORC
+        self.role.species == PM_CAVE_DWELLER || self.race.species == PM_ORC
     }
 
     /// Whether eating a `mnum` was eating the hero's own kind, which has
@@ -607,7 +607,7 @@ impl Game {
             return false;
         }
         self.loop_state.ate_brains = self.moves;
-        let own = self.monster_types[mnum as usize].your_race(self.race.selfmask);
+        let own = self.monster_types[mnum as usize].your_race(self.race.self_mask);
         if self.cannibal_allowed() || !own {
             return false;
         }
@@ -1554,7 +1554,7 @@ impl Game {
         let (otyp, cursed, spe) = (o.kind, o.cursed, o.special);
         let (age, mnum) = (o.age, o.corpse_species);
         let hallu = self.hallucination();
-        let race = self.race.mnum;
+        let race = self.race.species;
         match otyp {
             EGG => {
                 assert!(
@@ -1712,7 +1712,7 @@ impl Game {
                     self.you("fall asleep.");
                 } else {
                     assert!(
-                        !(self.race.mnum == PM_DWARF && self.hallucination()),
+                        !(self.race.species == PM_DWARF && self.hallucination()),
                         "verbalize() is Phase 8"
                     );
                     self.you_hear("sinister laughter as you fall asleep...");
@@ -1935,7 +1935,7 @@ impl Game {
         } else if cadaver
             && !is(|p| p.vegetarian())
             && conduct.unvegetarian == 0
-            && self.role.mnum == PM_MONK
+            && self.role.species == PM_MONK
         {
             "unhealthy.".to_owned()
         } else if cadaver && is(|p| p.acidic()) && !self.has_prop(ACID_RES) {

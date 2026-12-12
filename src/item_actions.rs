@@ -202,7 +202,7 @@ impl Game {
     /// C macro: obj.h:ammo_and_launcher()
     pub fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
         let skill =
-            |o: ObjectId| self.object_types.classes[self.objects.get(o).kind as usize].subtyp;
+            |o: ObjectId| self.object_types.classes[self.objects.get(o).kind as usize].subtype;
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 
@@ -321,7 +321,7 @@ impl Game {
             );
         } else if matches!(oclass, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS) {
             // C: is_blade()
-            let blade = oclass == WEAPON_CLASS && (P_DAGGER..=P_SABER).contains(&ocl.subtyp);
+            let blade = oclass == WEAPON_CLASS && (P_DAGGER..=P_SABER).contains(&ocl.subtype);
             let hard = matches!(oclass, GEM_CLASS | RING_CLASS) && ocl.tough;
             let verb = if blade || oclass == WAND_CLASS || hard {
                 "Engrave"
@@ -489,7 +489,7 @@ impl Game {
         if !already_worn && oclass == ARMOR_CLASS {
             let w = &self.worn;
             // C: armcat_to_wornmask(), wearmask_to_obj()
-            let worn = match ocl.subtyp {
+            let worn = match ocl.subtype {
                 ARM_SHIELD => w.uarms,
                 ARM_HELM => w.uarmh,
                 ARM_GLOVES => w.uarmg,

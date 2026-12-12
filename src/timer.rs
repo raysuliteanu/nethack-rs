@@ -216,7 +216,7 @@ impl Game {
         if self.quest_status.killed_leader {
             baseluck -= 4;
         }
-        if self.role.mnum == PM_ARCHEOLOGIST
+        if self.role.species == PM_ARCHEOLOGIST
             && self
                 .worn
                 .uarmh

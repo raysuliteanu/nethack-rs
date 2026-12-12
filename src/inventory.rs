@@ -131,11 +131,11 @@ impl Game {
             ARMOR_CLASS => {
                 // A different order from the ARM_* values.
                 const ARMCAT: [i16; 8] = [7, 4, 1, 2, 3, 5, 6, 8];
-                let k = ocl.subtyp;
+                let k = ocl.subtype;
                 ARMCAT[if (0..7).contains(&k) { k as usize } else { 7 }]
             }
             WEAPON_CLASS => {
-                let k = ocl.subtyp;
+                let k = ocl.subtype;
                 if k < 0 {
                     if (-P_CROSSBOW..=-P_BOW).contains(&k) {
                         1

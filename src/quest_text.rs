@@ -220,9 +220,9 @@ impl Game {
     pub fn align_gname(&self, alignment: i8) -> &'static str {
         let name = match alignment {
             -128 => Some("Moloch"),
-            1 => self.role.lgod,
-            0 => self.role.ngod,
-            -1 => self.role.cgod,
+            1 => self.role.lawful_god,
+            0 => self.role.neutral_god,
+            -1 => self.role.chaotic_god,
             _ => panic!("unknown alignment."),
         }
         .unwrap_or_default();

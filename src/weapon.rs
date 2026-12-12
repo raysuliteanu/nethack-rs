@@ -58,7 +58,7 @@ impl Game {
     /// C: weapon.c:skill_name()
     fn skill_name(&self, skill: i8) -> &'static str {
         // C: martial_bonus()
-        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.mnum, PM_SAMURAI | PM_MONK) {
+        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
             "martial arts"
         } else {
             SKILL_NAMES[skill as usize]

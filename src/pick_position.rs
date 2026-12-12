@@ -868,7 +868,7 @@ impl Game {
             {
                 continue;
             }
-            if c == DEFSYMS[sidx as usize].sym
+            if c == DEFSYMS[sidx as usize].symbol
                 || c == self.symbols.showsyms[sidx as usize]
                 || (c == b'^' && is_cmap_trap(sidx))
                 || (c == self.symbols.showsyms[S_engroom as usize] && is_cmap_engraving(sidx))

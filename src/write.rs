@@ -237,7 +237,7 @@ impl Game {
         let fresh = know > KEEN / 10;
         if !ocl.name_known && !(by_descr && self.object_types.encountered[otyp as usize]) && !fresh
         {
-            let easy = (self.role.mnum == PM_WIZARD && !book) || know > 0;
+            let easy = (self.role.species == PM_WIZARD && !book) || know > 0;
             let luck = self.luck();
             if self.rng.rnl(if easy { 5 } else { 15 }, luck) != 0 {
                 let how = if by_descr { "fail" } else { "don't know how" };

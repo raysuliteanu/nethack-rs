@@ -47,8 +47,8 @@ fn new_hero_attributes_match_c() {
                 .expect("Rust newgame");
             game.init_artifacts();
             game.moves = 0;
-            game.hero.current_species = game.role.mnum;
-            game.hero.original_species = game.role.mnum;
+            game.hero.current_species = game.role.species;
+            game.hero.original_species = game.role.species;
             // u_init_misc() zeroes C's u, which an earlier game in this
             // process has changed.
             // SAFETY: the oracle owns the C globals; u is plain data.
@@ -63,7 +63,7 @@ fn new_hero_attributes_match_c() {
             let c_race = unsafe { (*(&raw const g::gu)).urace };
             let context = format!(
                 "{role} seed {seed} (C race {} {:?}, Rust race {} {:?})",
-                c_race.mnum, c_race.attrmax, game.race.mnum, game.race.attrmax
+                c_race.mnum, c_race.attrmax, game.race.species, game.race.attribute_max
             );
 
             // SAFETY: the hero is set up as u_init_misc() leaves it.
@@ -114,8 +114,8 @@ fn raising_and_lowering_attributes_matches_c() {
         let mut game = options.game();
         game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("Rust newgame");
-        game.hero.current_species = game.role.mnum;
-        game.hero.original_species = game.role.mnum;
+        game.hero.current_species = game.role.species;
+        game.hero.original_species = game.role.species;
         // SAFETY: as in new_hero_attributes_match_c.
         unsafe { *(&raw mut g::u) = std::mem::zeroed() };
         oracle.load_hero(&game.hero);

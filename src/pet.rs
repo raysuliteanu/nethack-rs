@@ -39,8 +39,8 @@ impl Game {
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
     pub fn pet_type(&mut self) -> i16 {
-        if self.role.petnum != NON_PM {
-            self.role.petnum
+        if self.role.pet_species != NON_PM {
+            self.role.pet_species
         } else if self.preferred_pet == b'c' {
             PM_KITTEN
         } else if self.preferred_pet == b'd' {
@@ -68,7 +68,7 @@ impl Game {
             _ => String::new(),
         };
         if petname.is_empty() && pettype == PM_LITTLE_DOG {
-            let role = self.role.mnum;
+            let role = self.role.species;
             if role == PM_CAVE_DWELLER {
                 petname = "Slasher".to_owned();
             }
@@ -187,7 +187,7 @@ impl Game {
             let is_starting_pet = m.id == self.action_context.starting_pet_id
                 && i32::from(mndx) == self.action_context.starting_pet_species;
             assert!(
-                self.role.mnum != PM_TOURIST
+                self.role.species != PM_TOURIST
                     || is_starting_pet
                     || mndx != self.mon_data(mtmp).monsndx(),
                 "a Tourist's experience for photographs is not ported yet"

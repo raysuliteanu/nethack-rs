@@ -1265,7 +1265,7 @@ impl Game {
         }
         if self.topology.is_named(uz, "medusa") {
             self.fixup_medusa_statues();
-        } else if self.topology.in_quest(uz) && self.role.mnum == crate::tables::ids::PM_CLERIC {
+        } else if self.topology.in_quest(uz) && self.role.species == crate::tables::ids::PM_CLERIC {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;
         } else if self.topology.is_named(uz, "castle") {

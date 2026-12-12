@@ -169,7 +169,7 @@ impl Game {
         }
         if on {
             let boots = self.object_types.classes[otyp as usize].class == ARMOR_CLASS
-                && self.object_types.classes[otyp as usize].subtyp == ARM_BOOTS;
+                && self.object_types.classes[otyp as usize].subtype == ARM_BOOTS;
             self.you(if !boots {
                 "move very quietly."
             } else if self.levitation() || self.flying() {
@@ -221,7 +221,7 @@ impl Game {
 
     /// The worn item `obj`'s property from other sources than `mask`.
     fn oldprop(&self, otyp: i16, mask: i64) -> i64 {
-        let p = self.object_types.classes[otyp as usize].oprop;
+        let p = self.object_types.classes[otyp as usize].property;
         self.hero.properties[p].extrinsic & !mask
     }
 
@@ -346,13 +346,13 @@ impl Game {
             }
             GAUNTLETS_OF_DEXTERITY | HELM_OF_BRILLIANCE => self.adj_abon(obj, spe),
             FEDORA => {
-                if self.role.mnum == PM_ARCHEOLOGIST {
+                if self.role.species == PM_ARCHEOLOGIST {
                     self.change_luck(1);
                 }
             }
             HELM_OF_CAUTION => self.see_monsters(),
             CORNUTHAUM => {
-                let wizard = self.role.mnum == PM_WIZARD;
+                let wizard = self.role.species == PM_WIZARD;
                 self.hero.attribute_bonus.a[A_CHA] += if wizard { 1 } else { -1 };
                 self.display_state.update_status = true;
                 self.makeknown(otyp);
@@ -400,7 +400,7 @@ impl Game {
             self.curse(obj);
             if self.blind() {
                 self.set_bknown(obj, false);
-            } else if self.role.mnum == PM_CLERIC {
+            } else if self.role.species == PM_CLERIC {
                 self.set_bknown(obj, true);
             } else if self.objects.get(obj).buc_known {
                 self.update_inventory();
@@ -445,13 +445,13 @@ impl Game {
             ArmorSlot::Helmet => {
                 match otyp {
                     FEDORA => {
-                        if self.role.mnum == PM_ARCHEOLOGIST {
+                        if self.role.species == PM_ARCHEOLOGIST {
                             self.change_luck(-1);
                         }
                     }
                     DUNCE_CAP => self.display_state.update_status = true,
                     CORNUTHAUM if !cancelled => {
-                        let wizard = self.role.mnum == PM_WIZARD;
+                        let wizard = self.role.species == PM_WIZARD;
                         self.hero.attribute_bonus.a[A_CHA] += if wizard { -1 } else { 1 };
                         self.display_state.update_status = true;
                     }
@@ -837,7 +837,7 @@ impl Game {
     pub(crate) fn ring_on(&mut self, obj: ObjectId) {
         let o = self.objects.get(obj);
         let (otyp, spe) = (o.kind, o.special);
-        let p = self.object_types.classes[otyp as usize].oprop;
+        let p = self.object_types.classes[otyp as usize].property;
         let mut oldprop = self.hero.properties[p].extrinsic;
         if Some(obj) == self.worn.uwep {
             self.setuwep(None);
@@ -1472,7 +1472,7 @@ impl Game {
             return false;
         }
         let o = self.objects.get(obj);
-        let subtyp = self.object_types.classes[o.kind as usize].subtyp;
+        let subtyp = self.object_types.classes[o.kind as usize].subtype;
         let plural = (o.class == ARMOR_CLASS && (subtyp == ARM_BOOTS || subtyp == ARM_GLOVES))
             || o.kind == LENSES
             || quan > 1;
@@ -1498,7 +1498,7 @@ impl Game {
             return;
         }
         let ocl = self.object_types.classes[self.objects.get(obj).kind as usize];
-        let slot = ArmorSlot::of_armcat(ocl.subtyp);
+        let slot = ArmorSlot::of_armcat(ocl.subtype);
         if ocl.delay != 0 {
             self.nomul(-i32::from(ocl.delay));
             self.loop_state.multi_reason = Some("disrobing".to_owned());
@@ -1557,7 +1557,7 @@ impl Game {
         if o.worn_mask & W_ARMOR != 0 {
             return you("are already wearing that!");
         }
-        let slot = ArmorSlot::of_armcat(ocl.subtyp);
+        let slot = ArmorSlot::of_armcat(ocl.subtype);
         let welded = w.uwep.filter(|&u| self.will_weld(u));
         let sword = |u: ObjectId| if self.is_sword(u) { "sword" } else { "weapon" };
         if let Some(u) = welded

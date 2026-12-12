@@ -427,7 +427,7 @@ impl Game {
     /// C: spell.c:spelleffects()
     pub fn zap_spell(&mut self, pseudo: ObjectId, atme: bool) {
         let otyp = self.objects.get(pseudo).kind;
-        if self.object_types.classes[otyp as usize].dir == NODIR {
+        if self.object_types.classes[otyp as usize].direction == NODIR {
             self.weffects(pseudo);
             return;
         }
@@ -466,7 +466,7 @@ impl Game {
         };
         let o = self.objects.get(obj);
         let (otyp, cursed) = (o.kind, o.cursed);
-        let need_dir = self.object_types.classes[otyp as usize].dir != NODIR;
+        let need_dir = self.object_types.classes[otyp as usize].direction != NODIR;
         let mut wand = Some(obj);
         if !self.zappable(obj) {
             self.pline("Nothing happens.");
@@ -540,7 +540,7 @@ impl Game {
             WAN_OPENING | SPE_KNOCK => false,
             _ => return false,
         };
-        let wizard = self.role.mnum == PM_WIZARD;
+        let wizard = self.role.species == PM_WIZARD;
         let olocked = self.objects.get(box_).locked;
         if olocked == lock {
             if !lock {
@@ -1165,7 +1165,7 @@ impl Game {
         self.exercise(A_WIS, true);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let mut disclose = false;
-        if ocl.dir == IMMEDIATE {
+        if ocl.direction == IMMEDIATE {
             // C: zapsetup()
             self.loop_state.object_zapped = false;
             assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
@@ -1180,7 +1180,7 @@ impl Game {
                 self.you_feel("shuddering vibrations.");
             }
             self.loop_state.object_zapped = false;
-        } else if ocl.dir == NODIR {
+        } else if ocl.direction == NODIR {
             self.zapnodir(obj);
         } else {
             let level = self.hero.experience_level / 2 + 1;
@@ -1679,7 +1679,7 @@ impl Game {
             self.place_object(item, x, y);
         }
         const CORPSTAT_HISTORIC: i8 = 0x04;
-        if self.role.mnum == PM_ARCHEOLOGIST && spe & CORPSTAT_HISTORIC != 0 {
+        if self.role.species == PM_ARCHEOLOGIST && spe & CORPSTAT_HISTORIC != 0 {
             self.you_feel("guilty about damaging such a historic statue.");
             self.adjalign(-1);
         }
@@ -2108,7 +2108,7 @@ impl Game {
         match o.class {
             AMULET_CLASS => W_AMUL,
             RING_CLASS => W_RING,
-            ARMOR_CLASS => match ocl.subtyp {
+            ARMOR_CLASS => match ocl.subtype {
                 ARM_SUIT => W_ARM,
                 ARM_SHIELD => W_ARMS,
                 ARM_HELM => W_ARMH,
@@ -2186,7 +2186,7 @@ impl Game {
             _ => return 0,
         };
         self.poly_obj(obj, id);
-        let herb = self.role.mnum == PM_MONK || self.hero.conduct.unvegetarian == 0;
+        let herb = self.role.species == PM_MONK || self.hero.conduct.unvegetarian == 0;
         self.norep(if herb {
             "You smell the odor of meat."
         } else {
@@ -2857,7 +2857,7 @@ impl Game {
         // What keeps the hero up goes last.
         let deferred = |g: &Game, obj: ObjectId| {
             let o = g.objects.get(obj);
-            let prop = g.object_types.classes[o.kind as usize].oprop;
+            let prop = g.object_types.classes[o.kind as usize].property;
             o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING)
         };
         let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));

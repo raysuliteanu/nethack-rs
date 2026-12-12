@@ -952,13 +952,13 @@ impl Game {
         self.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
         for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
-            vitals.flags = (monster.geno & G_NOCORPSE) as u8;
+            vitals.flags = (monster.generation_flags & G_NOCORPSE) as u8;
         }
         self.object_types.init_objects(&mut self.rng);
         self.flags.pantheon = -1; // role_init() sets it
         self.role_init();
 
-        let filecode = self.role.filecode.expect("role_init() chose a role");
+        let filecode = self.role.file_code.expect("role_init() chose a role");
         self.rng.trace_mark("begin init_dungeons");
         let result = self.init_dungeons(data_dir, wizard, filecode);
         self.rng.trace_mark("end init_dungeons");

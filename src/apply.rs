@@ -187,10 +187,10 @@ fn apply_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         COIN_CLASS => return ObjectSuitability::Downplay,
         // C: is_pick(), is_axe(), is_pole()
         WEAPON_CLASS
-            if i32::from(class.subtyp) == i32::from(P_PICK_AXE)
-                || i32::from(class.subtyp) == i32::from(P_AXE)
-                || i32::from(class.subtyp) == i32::from(P_POLEARMS)
-                || i32::from(class.subtyp) == i32::from(P_LANCE)
+            if i32::from(class.subtype) == i32::from(P_PICK_AXE)
+                || i32::from(class.subtype) == i32::from(P_AXE)
+                || i32::from(class.subtype) == i32::from(P_POLEARMS)
+                || i32::from(class.subtype) == i32::from(P_LANCE)
                 || o.kind == BULLWHIP =>
         {
             return ObjectSuitability::Suggest;
@@ -378,7 +378,7 @@ impl Game {
             }
             _ => {
                 let skill = if self.objects.get(obj).class == WEAPON_CLASS {
-                    self.object_types.classes[otyp as usize].subtyp
+                    self.object_types.classes[otyp as usize].subtype
                 } else {
                     P_NONE
                 };
@@ -775,7 +775,7 @@ impl Game {
         self.assert_no_monster(rx, ry);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let dex = i32::from(self.acurr(A_DEX));
-        let mut proficient = i32::from(self.role.mnum == PM_ARCHEOLOGIST);
+        let mut proficient = i32::from(self.role.species == PM_ARCHEOLOGIST);
         if dex < 6 {
             proficient -= 1;
         } else if dex >= 14 {
@@ -1299,7 +1299,7 @@ impl Game {
             } else if oclass == GEM_CLASS
                 && (blessed
                     || (!cursed
-                        && (self.role.mnum == PM_ARCHEOLOGIST || self.race.mnum == PM_GNOME)))
+                        && (self.role.species == PM_ARCHEOLOGIST || self.race.species == PM_GNOME)))
             {
                 self.makeknown(TOUCHSTONE);
                 self.makeknown(otyp);
@@ -1597,7 +1597,7 @@ impl Game {
         let one = quan == 1 && corpses.len() == 1;
         let here = self.u_at(rx, ry);
         let pd = &self.monster_types[corpsenm as usize];
-        let healer = self.role.mnum == PM_HEALER;
+        let healer = self.role.species == PM_HEALER;
         if self.hallucination() {
             let who = if !is_corpse {
                 "You're both stoned"
