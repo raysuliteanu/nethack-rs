@@ -2,7 +2,7 @@
 //! find hidden doors, passages and traps next to the hero. The detection
 //! spells and objects are Phase 9.4.
 
-use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::tables::DEFSYMS;
@@ -235,7 +235,7 @@ impl Game {
         }
         self.set_msg_xy(x, y);
         let name = self.trapname(ttyp, false);
-        self.you(&format!("find {}.", crate::objnam::an(&name)));
+        self.you(&format!("find {}.", crate::object_names::an(&name)));
         if cleared {
             let map = self.windows.map;
             self.window.display_window(map, true);
@@ -295,10 +295,10 @@ impl Game {
             let first = *flagcounter == 0;
             *flagcounter += 1;
             if self.iflags.cmdassist || first {
-                let key = self.cmd.cmd_from_func(crate::cmd::func_of("reqmenu"));
+                let key = self.cmd.cmd_from_func(crate::command::func_of("reqmenu"));
                 buf = format!(
                     "  Use '{}' prefix to force {cmddesc}.",
-                    crate::cmd::visctrl(key)
+                    crate::command::visctrl(key)
                 );
             }
             if self.monster_nearby() {

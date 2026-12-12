@@ -298,7 +298,7 @@ fn makemon_matches_c_for_candles() {
             lit_candles += usize::from(
                 game.timers
                     .iter()
-                    .any(|t| t.func_index == nethack_rs::timeout::BURN_OBJECT),
+                    .any(|t| t.func_index == nethack_rs::timer::BURN_OBJECT),
             );
             // SAFETY: as above.
             let (_, c_draws) = oracle

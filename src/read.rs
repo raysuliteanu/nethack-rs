@@ -1,16 +1,16 @@
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
 
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::erode::{EF_DESTROY, Erode, Eroded};
+use crate::erosion::{EF_DESTROY, Erode, Eroded};
 use crate::game::{Game, ObjectId};
-use crate::iactions::plural;
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
-use crate::objnam::{HAND, HEAD, an, vtense};
+use crate::object_names::{HAND, HEAD, an, vtense};
 use crate::pickup::ObjlistFlags;
 use crate::tables::ids::*;
-use crate::windows::PICK_ANY;
+use crate::window_helpers::PICK_ANY;
 
 /// C `shirt_msgs[]`: what T-shirts say.
 const SHIRT_MSGS: [&str; 70] = [
@@ -527,7 +527,7 @@ impl Game {
                 let pm = RED_MONS[o_id as usize % RED_MONS.len()];
                 let name = self.monsters[pm as usize].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
-                crate::hacklib::upwords(&mut name);
+                crate::util::upwords(&mut name);
                 let name = String::from_utf8_lossy(&name);
                 self.pline(&format!(
                     "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
@@ -615,7 +615,7 @@ impl Game {
         if oclass == WAND_CLASS {
             let lim = if otyp == WAN_WISHING {
                 1
-            } else if ocl.dir != crate::objects::NODIR {
+            } else if ocl.dir != crate::object_types::NODIR {
                 8
             } else {
                 15
@@ -1133,7 +1133,7 @@ impl Game {
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
-                } else if crate::hacklib::strncmpi(self.plname.as_bytes(), b"Maud", 4) == 0 {
+                } else if crate::util::strncmpi(self.plname.as_bytes(), b"Maud", 4) == 0 {
                     self.pline("As your mind turns inward on itself, you forget everything else.");
                 } else if self.rng.rn2(2) != 0 {
                     self.pline("Who was that Maud person anyway?");

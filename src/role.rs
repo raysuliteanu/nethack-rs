@@ -2,13 +2,13 @@
 //! constraints between them, random choices and `role_init()`.
 
 use crate::game::Game;
-use crate::hacklib::strncmpi;
 use crate::rng::GameRng;
 use crate::tables::ids::{
     M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
     M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, PM_CLERIC, SPE_LIGHT,
 };
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
+use crate::util::strncmpi;
 
 /// No choice made (C `ROLE_NONE`).
 pub const ROLE_NONE: i32 = -1;

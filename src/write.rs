@@ -1,10 +1,10 @@
 //! Writing with a magic marker (`write.c`).
 
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::new_hero::KEEN;
 use crate::tables::ids::*;
-use crate::u_init::KEEN;
 
 /// C: write.c:write_ok()
 fn write_ok(game: &Game, obj: Option<ObjectId>) -> GetobjOk {
@@ -142,7 +142,7 @@ impl Game {
         self.makeknown(SCR_BLANK_PAPER);
         let query = format!("What type of {typeword} do you want to write?");
         let answer = self.getlin(&query);
-        let name = crate::hacklib::mungspaces(answer.as_bytes());
+        let name = crate::util::mungspaces(answer.as_bytes());
         let name = String::from_utf8_lossy(&name).into_owned();
         if name.is_empty() || name.starts_with('\x1b') {
             return ECMD_TIME;
@@ -153,7 +153,7 @@ impl Game {
         }
         let nm = strip_prefix_ci(nm, "of ");
         let mut nm = nm.to_owned();
-        if let Some(i) = crate::hacklib::strstri(nm.as_bytes(), b" armour") {
+        if let Some(i) = crate::util::strstri(nm.as_bytes(), b" armour") {
             nm.replace_range(i..i + 7, " armor");
         }
         let oclass = if book { SPBOOK_CLASS } else { SCROLL_CLASS };

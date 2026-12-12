@@ -261,7 +261,7 @@ impl RoomKind {
     pub fn from_name(name: &[u8]) -> Option<Self> {
         ROOM_TYPE_NAMES
             .iter()
-            .find(|(candidate, _)| crate::hacklib::strcmpi(candidate.to_bytes(), name) == 0)
+            .find(|(candidate, _)| crate::util::strcmpi(candidate.to_bytes(), name) == 0)
             .map(|&(_, kind)| kind)
     }
 }
@@ -457,7 +457,7 @@ pub struct Level {
     pub(crate) cells: Vec<Cell>,
     /// The hero's memory of each position, indexed like `cells`.
     pub memory: Vec<MapMemory>,
-    pub(crate) rects: crate::roomgen::RectList,
+    pub(crate) rects: crate::room_generation::RectList,
     pub rooms: Vec<Room>,
     /// C `gv.vault_x`, `gv.vault_y`: the room-sized hole reserved by
     /// `makerooms()` for a vault, before `makelevel()` fills it.
@@ -566,7 +566,7 @@ impl Default for Level {
         Self {
             cells: vec![Cell::default(); COLNO * ROWNO],
             memory: vec![MapMemory::default(); COLNO * ROWNO],
-            rects: crate::roomgen::RectList::default(),
+            rects: crate::room_generation::RectList::default(),
             rooms: Vec::new(),
             vault_position: None,
             subrooms: Vec::new(),
@@ -1378,7 +1378,7 @@ impl Level {
         room_no: u8,
         lit: bool,
         anyroom: bool,
-        bounds: &mut crate::roomgen::Rect,
+        bounds: &mut crate::room_generation::Rect,
         n_loc_filled: &mut i32,
     ) {
         let fg_typ = self
@@ -1562,7 +1562,7 @@ impl crate::game::Game {
         if was_ice && new != Terrain::Ice {
             // Frozen corpses resume rotting; no more ice to melt away.
             self.obj_ice_effects(x, y, true);
-            self.spot_stop_timers(x, y, crate::timeout::MELT_ICE_AWAY);
+            self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         }
         if (old == Terrain::Fountain) != (new == Terrain::Fountain)
             || (old == Terrain::Sink) != (new == Terrain::Sink)

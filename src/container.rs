@@ -1,16 +1,16 @@
 //! Containers (`pickup.c`): `#loot`, `#tip`, and putting things in and
 //! taking them out.
 
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
 use crate::level::Terrain;
-use crate::objnam::{upstart_string, vtense};
+use crate::message::PLNMSG_OBJNAM_ONLY;
+use crate::object_names::{upstart_string, vtense};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjlistFlags};
-use crate::pline::PLNMSG_OBJNAM_ONLY;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::windows::{
+use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
     PICK_ONE, QBUFSZ,
 };
@@ -439,13 +439,13 @@ impl Game {
             let o = self.objs.get_mut(obj);
             o.age = moves - o.age;
             let (timed, globby) = (o.timed != 0, o.globby);
-            let arg = crate::timeout::TimerArg::Object(obj);
+            let arg = crate::timer::TimerArg::Object(obj);
             if otyp == CORPSE && timed {
                 // Corpses do not rot in the cold.
-                self.stop_timer(crate::timeout::ROT_CORPSE, arg);
-                self.stop_timer(crate::timeout::REVIVE_MON, arg);
+                self.stop_timer(crate::timer::ROT_CORPSE, arg);
+                self.stop_timer(crate::timer::REVIVE_MON, arg);
             } else if globby && timed {
-                self.stop_timer(crate::timeout::SHRINK_GLOB, arg);
+                self.stop_timer(crate::timer::SHRINK_GLOB, arg);
             }
         } else if Self::is_mbag(self.objs.get(cont).otyp) && self.mbag_explodes(obj, 0) {
             panic!("a bag of holding exploding is Phase 8.3");
@@ -1200,7 +1200,7 @@ impl Game {
         }
         let o = self.objs.get(box_);
         let (ox, oy) = (o.ox, o.oy);
-        let srcheld = o.where_ == crate::obj::OBJ_INVENT;
+        let srcheld = o.where_ == crate::object::OBJ_INVENT;
         let icebox = o.otyp == ICE_BOX;
         let cursed_mbag = Self::is_mbag(o.otyp) && o.cursed;
         let contents = self.objs.nobj_chain(o.cobj);
@@ -1346,7 +1346,7 @@ impl Game {
             return TipCheck::No;
         }
         let o = self.objs.get(box_);
-        let carried = o.where_ == crate::obj::OBJ_INVENT;
+        let carried = o.where_ == crate::object::OBJ_INVENT;
         if !o.lknown {
             self.objs.get_mut(box_).lknown = true;
             if carried {

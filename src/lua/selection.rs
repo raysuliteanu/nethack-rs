@@ -9,7 +9,7 @@ use super::{LUA_TFUNCTION, nhl_error};
 const LUA_TNUMBER: c_int = 3;
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO};
-use crate::roomgen::Rect;
+use crate::room_generation::Rect;
 
 const SELECTION_META: &CStr = c"selection";
 

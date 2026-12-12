@@ -2,8 +2,8 @@
 //! Phase 10; until then a level that is left is freed.
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::obj::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT};
-use crate::timeout::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
+use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT};
+use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 
 impl Game {
     /// Frees the current level as C `savelev()` does in `FREEING` mode,
@@ -54,7 +54,7 @@ impl Game {
 
     /// Whether timer `timer` belongs to the current level.
     /// C: timeout.c:timer_is_local()
-    pub(crate) fn timer_is_local(&self, timer: &crate::timeout::Timer) -> bool {
+    pub(crate) fn timer_is_local(&self, timer: &crate::timer::Timer) -> bool {
         match (timer.kind, timer.arg) {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
@@ -129,7 +129,7 @@ impl Game {
             }
             let o = self.objs.get_mut(obj);
             o.nobj = None;
-            o.where_ = crate::obj::OBJ_FREE;
+            o.where_ = crate::object::OBJ_FREE;
             o.owornmask = 0;
             self.obfree_tree(obj);
         }
@@ -149,15 +149,15 @@ impl Game {
 #[derive(Clone, Debug)]
 pub struct SavedLevel {
     pub level: crate::level::Level,
-    pub timers: Vec<crate::timeout::Timer>,
+    pub timers: Vec<crate::timer::Timer>,
     pub lights: Vec<crate::light::LightSource>,
     /// C `svm.moves` when it was saved (read back into `svo.omoves`).
     pub omoves: i64,
     pub utrack: Vec<crate::level::Coord>,
     pub utcnt: i32,
     pub utpnt: i32,
-    pub updest: crate::sp_lev::DestArea,
-    pub dndest: crate::sp_lev::DestArea,
+    pub updest: crate::special_level::DestArea,
+    pub dndest: crate::special_level::DestArea,
     pub billobjs: Option<ObjectId>,
 }
 
@@ -239,7 +239,7 @@ impl Game {
         self.level.obj_at.iter_mut().for_each(|o| *o = None);
         self.level.objlist = None;
         for &o in objs.iter().rev() {
-            self.objs.get_mut(o).where_ = crate::obj::OBJ_FREE;
+            self.objs.get_mut(o).where_ = crate::object::OBJ_FREE;
             self.objs.get_mut(o).nobj = None;
         }
         // C reverses the chain, then places each object from the old

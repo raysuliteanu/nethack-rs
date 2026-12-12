@@ -1,15 +1,15 @@
 //! Spells (`spell.c`): studying spellbooks, and casting.
 
-use crate::allmain::OccFn;
-use crate::cmd::{CmdqEntry, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::erode::{EF_GREASE, EF_VERBOSE, Erode};
+use crate::command::{CmdqEntry, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::erosion::{EF_GREASE, EF_VERBOSE, Erode};
 use crate::game::{Game, ObjectId};
+use crate::game_loop::OccFn;
 use crate::level::{Coord, Terrain};
-use crate::objnam::{FACE, HEAD, an};
+use crate::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
+use crate::object_names::{FACE, HEAD, an};
 use crate::tables::ids::*;
-use crate::u_init::{KEEN, MAXSPELL, NO_SPELL, Spell};
 use crate::window::WindowKind;
-use crate::windows::{
+use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
 };
 
@@ -351,7 +351,7 @@ impl Game {
                 dullbook -= self.rng.rnd(level);
             }
             if dullbook > 0 {
-                let eyes = crate::iactions::plural(self.body_part(crate::objnam::EYE));
+                let eyes = crate::item_actions::plural(self.body_part(crate::object_names::EYE));
                 self.pline(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
                 ));
@@ -841,7 +841,7 @@ impl Game {
             ZT_LIGHTNING
         };
         let propagate = |g: &mut Game, q: &mut Vec<Zap>, mut zap: Zap| {
-            let (dx, dy) = (crate::cmd::XDIR[zap.dir], crate::cmd::YDIR[zap.dir]);
+            let (dx, dy) = (crate::command::XDIR[zap.dir], crate::command::YDIR[zap.dir]);
             zap.x += i16::from(dx);
             zap.y += i16::from(dy);
             if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::isok(zap.x, zap.y) {
@@ -1155,7 +1155,7 @@ impl Game {
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.ulevel / 3 + 1);
         if difficulty > 0 {
-            chance -= crate::hacklib::isqrt(900 * difficulty + 2000);
+            chance -= crate::util::isqrt(900 * difficulty + 2000);
         } else {
             chance += (15 * -difficulty / sp_lev).min(20);
         }

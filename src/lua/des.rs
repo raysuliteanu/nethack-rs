@@ -8,7 +8,7 @@ use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, nhl_error};
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO, RoomKind, Terrain};
-use crate::roomgen::RoomSpec;
+use crate::room_generation::RoomSpec;
 use crate::tables::ids::{CORPSE, LOW_PM, NO_MM_FLAGS, NUMMONS, STATUE, STRAT_WAITFORU};
 
 const LUA_TBOOLEAN: c_int = 1;
@@ -628,8 +628,8 @@ pub(super) struct MapFragment {
 impl MapFragment {
     /// C: sp_lev.c:mapfrag_fromstr()
     pub(super) fn from_str(text: &[u8]) -> Option<Self> {
-        let data = crate::hacklib::stripdigits(text);
-        let wid = crate::hacklib::str_lines_maxlen(&data) as i16;
+        let data = crate::util::stripdigits(text);
+        let wid = crate::util::str_lines_maxlen(&data) as i16;
         let mut hei = 0;
         let mut rest: &[u8] = &data;
         while !rest.is_empty() {
@@ -1115,7 +1115,7 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
 
             let game = game(state);
             let depth = game.topology.depth(game.hero.level);
-            let rlit = crate::roomgen::litstate_rnd(rlit, depth, &mut game.rng);
+            let rlit = crate::room_generation::litstate_rnd(rlit, depth, &mut game.rng);
             get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
             get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
 
@@ -1132,7 +1132,7 @@ unsafe extern "C" fn lspo_region(state: *mut ffi::lua_State) -> c_int {
             let room_index = game.level.rooms.len();
             let reference = crate::level::RoomRef::Room(room_index);
             if irregular {
-                let mut bounds = crate::roomgen::Rect {
+                let mut bounds = crate::room_generation::Rect {
                     lx: dx1,
                     ly: dy1,
                     hx: dx1,
@@ -1301,7 +1301,7 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, rndval: i
             LUA_TNUMBER => ffi::luaL_checkinteger(state, -1) as i32,
             _ => {
                 let text = ffi::luaL_checklstring(state, -1, std::ptr::null_mut());
-                if crate::hacklib::strcmpi(CStr::from_ptr(text).to_bytes(), b"random") != 0 {
+                if crate::util::strcmpi(CStr::from_ptr(text).to_bytes(), b"random") != 0 {
                     let message = format!(
                         "Expected integer or \"random\" for \"{}\", got \"{}\"",
                         name.to_string_lossy(),
@@ -1439,7 +1439,7 @@ unsafe extern "C" fn lspo_object(state: *mut ffi::lua_State) -> c_int {
                 let mut pm = None;
                 let mut nonpmobj = false;
                 if let Some(montype) = table_str_opt(state, c"montype") {
-                    let is = |name: &[u8]| crate::hacklib::strcmpi(&montype, name) == 0;
+                    let is = |name: &[u8]| crate::util::strcmpi(&montype, name) == 0;
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
                     {
@@ -2022,7 +2022,7 @@ fn find_montype(game: &mut Game, s: &str) -> (i16, i32) {
     const FEMALE: i32 = 1;
     const NEUTRAL: i32 = 2;
     let mut mgend = NEUTRAL;
-    let (i, _) = crate::mondata::name_to_monplus(s, Some(&mut mgend));
+    let (i, _) = crate::monster_type::name_to_monplus(s, Some(&mut mgend));
     if (LOW_PM..NUMMONS).contains(&i) {
         let data = &game.monsters[i as usize];
         let mgend = if data.is_male() || data.is_female() {
@@ -2601,7 +2601,7 @@ unsafe fn add_lregion(state: *mut ffi::lua_State, rtype: i16, rname: Option<Stri
             get_location(game, &mut d1, &mut e1, ANY_LOC, None);
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
-        game.lregions.push(crate::sp_lev::LevRegion {
+        game.lregions.push(crate::special_level::LevRegion {
             inarea: [x1, y1, x2, y2],
             delarea: [d1, e1, d2, e2],
             rtype,
@@ -2791,7 +2791,7 @@ unsafe extern "C" fn lspo_levregion(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:lspo_teleport_region()
 unsafe extern "C" fn lspo_teleport_region(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
-        use crate::sp_lev::{LR_DOWNTELE, LR_TELE, LR_UPTELE};
+        use crate::special_level::{LR_DOWNTELE, LR_TELE, LR_UPTELE};
         const TELEDIRS: [*const std::ffi::c_char; 4] = [
             c"both".as_ptr(),
             c"down".as_ptr(),
@@ -3272,7 +3272,7 @@ unsafe extern "C" fn lspo_level_init(state: *mut ffi::lua_State) -> c_int {
                         game.lvlfill_solid(filling, 0);
                     }
                     let icedpools = game.des_coder().icedpools;
-                    game.mkmap(&crate::mkmap::LevInit {
+                    game.mkmap(&crate::cave_generation::LevInit {
                         fg: terrain(fg).expect("a map character"),
                         bg: terrain(bg).expect("a map character"),
                         smoothed,
@@ -3307,7 +3307,7 @@ unsafe extern "C" fn lspo_level_flags(state: *mut ffi::lua_State) -> c_int {
             for i in 1..=argc {
                 let s = CStr::from_ptr(ffi::luaL_checklstring(state, i, std::ptr::null_mut()));
                 let s = s.to_bytes();
-                let is = |w: &[u8]| crate::hacklib::strcmpi(s, w) == 0;
+                let is = |w: &[u8]| crate::util::strcmpi(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
                 let coder = game.sp_coder.as_mut().expect("made above");
@@ -3780,7 +3780,7 @@ const TRAP_TYPES: [(&[u8], i32); 24] = [
 fn traptype_byname(name: &[u8]) -> Option<i32> {
     TRAP_TYPES
         .iter()
-        .find(|(candidate, _)| crate::hacklib::strcmpi(candidate, name) == 0)
+        .find(|(candidate, _)| crate::util::strcmpi(candidate, name) == 0)
         .map(|&(_, ttyp)| ttyp)
 }
 

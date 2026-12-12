@@ -12,7 +12,7 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::obj::Obj;
+use nethack_rs::object::Obj;
 use nethack_rs::startup::StartupOptions;
 
 /// C `nhl_sandbox_info` (`global.h`).

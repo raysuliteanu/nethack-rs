@@ -1,0 +1,639 @@
+//! The status lines through the window port (`botl.c`): the values of each
+//! status field, which of them changed since the last update, and the
+//! `status_update` calls that report them. Status highlighting rules, the
+//! hit point bar and the optional fields (score, time, experience points,
+//! version, weapon, armor, terrain) are Phase 6.4; they stay off here, as
+//! in the oracle's options.
+//!
+//! C: botl.c
+
+use crate::game::Game;
+use crate::tables::ids::*;
+
+/// C `enum statusfields` (`botl.h`).
+pub const BL_RESET: i32 = -2;
+pub const BL_FLUSH: i32 = -1;
+pub const BL_TITLE: usize = 0;
+pub const BL_STR: usize = 1;
+pub const BL_DX: usize = 2;
+pub const BL_CO: usize = 3;
+pub const BL_IN: usize = 4;
+pub const BL_WI: usize = 5;
+pub const BL_CH: usize = 6;
+pub const BL_ALIGN: usize = 7;
+pub const BL_SCORE: usize = 8;
+pub const BL_CAP: usize = 9;
+pub const BL_GOLD: usize = 10;
+pub const BL_ENE: usize = 11;
+pub const BL_ENEMAX: usize = 12;
+pub const BL_XP: usize = 13;
+pub const BL_AC: usize = 14;
+pub const BL_HD: usize = 15;
+pub const BL_TIME: usize = 16;
+pub const BL_HUNGER: usize = 17;
+pub const BL_HP: usize = 18;
+pub const BL_HPMAX: usize = 19;
+pub const BL_LEVELDESC: usize = 20;
+pub const BL_EXP: usize = 21;
+pub const BL_CONDITION: usize = 22;
+pub const BL_WEAPON: usize = 23;
+pub const BL_ARMOR: usize = 24;
+pub const BL_TERRAIN: usize = 25;
+pub const BL_VERS: usize = 26;
+pub const MAXBLSTATS: usize = 27;
+
+/// C `NO_COLOR` (`color.h`).
+pub const NO_COLOR: i32 = 8;
+
+/// How a status field's value compares (C `enum any_types` as
+/// `initblstats[]` uses them).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AnyType {
+    Int,
+    Long,
+    Str,
+    Mask32,
+}
+
+/// C `initblstats[]`: each field and its type, in C's order (which is the
+/// order fields are reported in).
+const INITBLSTATS: [(usize, AnyType); MAXBLSTATS] = [
+    (BL_TITLE, AnyType::Str),
+    (BL_STR, AnyType::Int),
+    (BL_DX, AnyType::Int),
+    (BL_CO, AnyType::Int),
+    (BL_IN, AnyType::Int),
+    (BL_WI, AnyType::Int),
+    (BL_CH, AnyType::Int),
+    (BL_ALIGN, AnyType::Str),
+    (BL_SCORE, AnyType::Long),
+    (BL_CAP, AnyType::Int),
+    (BL_GOLD, AnyType::Long),
+    (BL_ENE, AnyType::Int),
+    (BL_ENEMAX, AnyType::Int),
+    (BL_XP, AnyType::Int),
+    (BL_AC, AnyType::Int),
+    (BL_HD, AnyType::Int),
+    (BL_TIME, AnyType::Long),
+    (BL_HUNGER, AnyType::Int),
+    (BL_HP, AnyType::Int),
+    (BL_HPMAX, AnyType::Int),
+    (BL_LEVELDESC, AnyType::Str),
+    (BL_EXP, AnyType::Long),
+    (BL_CONDITION, AnyType::Mask32),
+    (BL_VERS, AnyType::Str),
+    (BL_WEAPON, AnyType::Str),
+    (BL_ARMOR, AnyType::Str),
+    (BL_TERRAIN, AnyType::Str),
+];
+
+/// C `enc_stat[]` and `hu_stat[]` (`eat.c`).
+const ENC_STAT: [&str; 6] = [
+    "",
+    "Burdened",
+    "Stressed",
+    "Strained",
+    "Overtaxed",
+    "Overloaded",
+];
+const HU_STAT: [&str; 7] = [
+    "Satiated", "        ", "Hungry  ", "Weak    ", "Fainting", "Fainted ", "Starved ",
+];
+
+/// C `enum blconditions` (`botl.h`): each condition's index, which is
+/// also its bit in the condition mask (C `BL_MASK_*`).
+const BL_BAREH: usize = 0;
+const BL_BLIND: usize = 1;
+const BL_CONF: usize = 3;
+const BL_DEAF: usize = 4;
+const BL_FLY: usize = 6;
+const BL_FOODPOIS: usize = 7;
+const BL_GLOWHANDS: usize = 8;
+const BL_GRAB: usize = 9;
+const BL_HALLU: usize = 10;
+const BL_HELD: usize = 11;
+const BL_INLAVA: usize = 13;
+const BL_LEV: usize = 14;
+const BL_RIDE: usize = 16;
+const BL_SLIME: usize = 18;
+const BL_STONE: usize = 20;
+const BL_STRNGL: usize = 21;
+const BL_STUN: usize = 22;
+const BL_SUBMERGED: usize = 23;
+const BL_TERMILL: usize = 24;
+const BL_TETHERED: usize = 25;
+const BL_TRAPPED: usize = 26;
+const BL_HOLDING: usize = 29;
+const CONDITION_COUNT: usize = 30;
+
+/// C `condtests[].enabled` at its defaults: the opt-out conditions.
+const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
+    let mut e = [false; CONDITION_COUNT];
+    let opt_out = [
+        BL_BLIND,
+        BL_CONF,
+        BL_DEAF,
+        5, /* elf_iron */
+        BL_FLY,
+        BL_FOODPOIS,
+        BL_GRAB,
+        BL_HALLU,
+        BL_INLAVA,
+        BL_LEV,
+        BL_RIDE,
+        BL_SLIME,
+        BL_STONE,
+        BL_STRNGL,
+        BL_STUN,
+        BL_TERMILL,
+    ];
+    let mut i = 0;
+    while i < opt_out.len() {
+        e[opt_out[i]] = true;
+        i += 1;
+    }
+    e
+};
+const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
+
+/// One status field's value; the original C type is `struct istat_s`,
+/// without what highlighting needs.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Stat {
+    /// C `a`: the numeric value (or mask).
+    a: i64,
+    /// C `rawval`: before capping, for hit points, energy and gold.
+    rawval: i64,
+    /// C `val`: the text.
+    val: String,
+}
+
+/// The status line's state: C `gb.blstats[2][]`, `gn.now_or_before_idx`,
+/// `gu.update_all`, `gb.blinit` and `eval_notify_windowport_field()`'s
+/// statics.
+#[derive(Clone, Debug, Default)]
+pub struct Botl {
+    stats: [[Stat; MAXBLSTATS]; 2],
+    now_or_before_idx: usize,
+    pub update_all: bool,
+    pub blinit: bool,
+    oldrndencode: i32,
+    oldgoldsym: u8,
+    /// C `gb.bot_disabled`: no status updates while a prompt or menu is
+    /// up.
+    pub bot_disabled: bool,
+}
+
+/// The lowest experience level of rank `rank`.
+/// C: botl.c:rank_to_xlev()
+pub fn rank_to_xlev(rank: i32) -> i32 {
+    if rank < 1 {
+        1
+    } else if rank < 2 {
+        3
+    } else if rank < 8 {
+        rank * 4 - 2
+    } else {
+        30
+    }
+}
+
+/// `val` as a percentage of `max`, never 0 for a nonzero `val`.
+/// C: botl.c:percentage()
+pub fn percentage(val: i64, max: i64) -> i32 {
+    if max == 0 {
+        return 0;
+    }
+    let result = ((100 * val) / max) as i32;
+    if result == 0 && val != 0 { 1 } else { result }
+}
+
+/// C `xlev_to_rank()`.
+pub(crate) fn xlev_to_rank(xlev: i32) -> usize {
+    if xlev <= 2 {
+        0
+    } else if xlev <= 30 {
+        ((xlev + 2) / 4) as usize
+    } else {
+        8
+    }
+}
+
+impl Game {
+    /// The rank title for experience level `lev` of the hero's role.
+    /// C: botl.c:rank_of()
+    /// C: botl.c:xlev_to_rank()
+    pub fn rank_of(&self, lev: i32, female: bool) -> &'static str {
+        let role = &self.urole;
+        for i in (0..=xlev_to_rank(lev)).rev() {
+            if female && let Some(f) = role.rank[i].female {
+                return f;
+            }
+            if let Some(m) = role.rank[i].male {
+                return m;
+            }
+        }
+        if female && let Some(f) = role.name.female {
+            f
+        } else {
+            role.name.male.unwrap_or("Player")
+        }
+    }
+
+    /// The strength as the status line shows it.
+    /// C: botl.c:get_strength_str()
+    fn get_strength_str(&self) -> String {
+        let st = i32::from(self.acurr(A_STR));
+        if st > 18 {
+            if st > crate::attributes::str18(100) {
+                format!("{:2}", st - 100)
+            } else if st < crate::attributes::str18(100) {
+                format!("18/{:02}", st - 18)
+            } else {
+                "18/**".to_owned()
+            }
+        } else {
+            st.to_string()
+        }
+    }
+
+    /// The hero's level as the status line names it, with a trailing
+    /// space (`dflgs` 1).
+    /// C: botl.c:describe_level()
+    pub fn describe_level(&self) -> String {
+        let uz = self.hero.level;
+        assert!(
+            !self.topology.is_named(uz, "knox")
+                && !self.topology.in_quest(uz)
+                && !self.topology.in_endgame(uz),
+            "describe_level() for Ludios, the quest and the endgame is not ported yet"
+        );
+        let name = if uz.dungeon == self.topology.special_dungeons.tutorial {
+            "Tutorial"
+        } else {
+            "Dlvl"
+        };
+        format!("{name}:{:<2} ", self.topology.depth(uz))
+    }
+
+    /// Sets up the status line and tells the window port.
+    /// C: botl.c:status_initialize()
+    /// C: botl.c:init_blstats()
+    pub fn status_initialize(&mut self, reassessment: bool) {
+        if !reassessment {
+            assert!(!self.botl.blinit, "2nd status_initialize with full init.");
+            self.botl.stats = Default::default();
+            self.window.status_init();
+            self.botl.blinit = true;
+        } else {
+            assert!(self.botl.blinit, "status 'reassess' before init");
+        }
+        // C then enables each field (status_enablefield()), which the
+        // shim window port does not report.
+        self.botl.update_all = true;
+        self.disp.botlx = true;
+    }
+
+    /// Updates the status lines, if they can be shown now.
+    /// C: botl.c:bot()
+    pub fn bot(&mut self) {
+        if self.botl.bot_disabled {
+            return;
+        }
+        if self.hero.uhp != -1 && self.iflags.status_updates && !self.in_mklev {
+            self.bot_via_windowport();
+        }
+        self.disp.botl = false;
+        self.disp.botlx = false;
+        self.disp.time_botl = false;
+    }
+
+    /// C: botl.c:bot_via_windowport()
+    fn bot_via_windowport(&mut self) {
+        assert!(self.botl.blinit, "bot before init.");
+        assert!(
+            !self.upolyd(),
+            "a polymorphed hero's status is not ported yet"
+        );
+        let idx = 1 - self.botl.now_or_before_idx;
+        self.botl.now_or_before_idx = idx;
+
+        let mut stats: [Stat; MAXBLSTATS] = Default::default();
+        let mut name = self.plname.clone();
+        if let Some(first) = name.get_mut(0..1) {
+            first.make_ascii_uppercase();
+        }
+        let titl = self.rank_of(self.hero.ulevel, self.flags.female);
+        let mut nb = name;
+        let len = nb.len() + " the ".len() + titl.len();
+        if len > 30 {
+            let i = 30 - (" the ".len() + titl.len()) as i32;
+            nb.truncate(i.max(10) as usize); // C BOTL_NSIZ
+        }
+        stats[BL_TITLE].val = format!("{:<30}", format!("{nb} the {titl}"));
+        stats[BL_STR].a = i64::from(self.acurr(A_STR));
+        stats[BL_STR].val = self.get_strength_str();
+        for (fld, attr) in [
+            (BL_DX, A_DEX),
+            (BL_CO, A_CON),
+            (BL_IN, A_INT),
+            (BL_WI, A_WIS),
+            (BL_CH, A_CHA),
+        ] {
+            stats[fld].a = i64::from(self.acurr(attr));
+        }
+        stats[BL_ALIGN].val = match self.hero.ualign.type_ {
+            -1 => "Chaotic",
+            0 => "Neutral",
+            _ => "Lawful",
+        }
+        .to_owned();
+        let hp = self.hero.uhp.max(0);
+        stats[BL_HP].rawval = i64::from(hp);
+        stats[BL_HP].a = i64::from(hp.min(9999));
+        stats[BL_HPMAX].rawval = i64::from(self.hero.uhpmax);
+        stats[BL_HPMAX].a = i64::from(self.hero.uhpmax.min(9999));
+        stats[BL_LEVELDESC].val = self.describe_level();
+        let money = self.money_cnt().max(0);
+        stats[BL_GOLD].rawval = money;
+        stats[BL_GOLD].a = money.min(999_999);
+        let goldsym = if self.iflags.in_dumplog || self.iflags.invis_goldsym {
+            "$".to_owned()
+        } else {
+            self.encglyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
+        };
+        stats[BL_GOLD].val = format!("{goldsym}:{}", stats[BL_GOLD].a);
+        stats[BL_ENE].rawval = i64::from(self.hero.uen);
+        stats[BL_ENE].a = i64::from(self.hero.uen.min(9999));
+        stats[BL_ENEMAX].rawval = i64::from(self.hero.uenmax);
+        stats[BL_ENEMAX].a = i64::from(self.hero.uenmax.min(9999));
+        stats[BL_AC].a = i64::from(self.hero.uac);
+        stats[BL_XP].a = i64::from(self.hero.ulevel);
+        stats[BL_EXP].a = self.hero.uexp;
+        stats[BL_TIME].a = self.moves;
+        stats[BL_HUNGER].a = i64::from(self.hero.uhs);
+        stats[BL_HUNGER].val = if self.hero.uhs != NOT_HUNGRY {
+            HU_STAT[self.hero.uhs as usize].to_owned()
+        } else {
+            String::new()
+        };
+        let cap = self.near_capacity();
+        stats[BL_CAP].a = i64::from(cap);
+        stats[BL_CAP].val = ENC_STAT[cap as usize].to_owned();
+        stats[BL_VERS].a = i64::from(self.flags.versinfo);
+        stats[BL_TERRAIN].a = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
+        stats[BL_CONDITION].a = self.condition_mask() as i64;
+        self.botl.stats[idx] = stats;
+        self.evaluate_and_notify_windowport(idx);
+    }
+
+    /// The conditions the status line shows, as C's `BL_MASK_*` bits:
+    /// those that apply and are enabled (C `condtests[].enabled`, at the
+    /// defaults; the options that change them are Phase 11.2).
+    /// C: botl.c:bot_via_windowport()
+    fn condition_mask(&self) -> u64 {
+        let prop = |p: u8| {
+            let q = self.hero.uprops[p];
+            q.intrinsic != 0 || q.extrinsic != 0
+        };
+        let mut tests = [false; CONDITION_COUNT];
+        if self.hero.utrap != 0 {
+            const TT_LAVA: u32 = 3;
+            const TT_BURIEDBALL: u32 = 5;
+            let enabled = |c: usize| CONDTEST_ENABLED[c];
+            if enabled(BL_INLAVA) {
+                tests[BL_INLAVA] = self.hero.utraptype == TT_LAVA;
+            }
+            if enabled(BL_TETHERED) {
+                tests[BL_TETHERED] = self.hero.utraptype == TT_BURIEDBALL;
+            }
+            if enabled(BL_TRAPPED) {
+                tests[BL_TRAPPED] = !tests[BL_INLAVA] && !tests[BL_TETHERED];
+            }
+        }
+        if let Some(stuck) = self.hero.ustuck {
+            if self.hero.uswallow {
+                tests[BL_HELD] = CONDTEST_ENABLED[BL_HELD];
+            } else if self.upolyd() && self.monsters[self.hero.umonnum as usize].sticks() {
+                tests[BL_HOLDING] = CONDTEST_ENABLED[BL_HOLDING];
+            } else {
+                let eel = self.monsters[self.monsts.get(stuck).data as usize].symbol == S_EEL;
+                if CONDTEST_ENABLED[BL_GRAB] {
+                    tests[BL_GRAB] = eel;
+                }
+                if CONDTEST_ENABLED[BL_HELD] {
+                    tests[BL_HELD] = !tests[BL_GRAB];
+                }
+            }
+        }
+        if prop(SICK) {
+            use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+            tests[BL_FOODPOIS] = self.hero.usick_type & SICK_VOMITABLE != 0;
+            tests[BL_TERMILL] = self.hero.usick_type & SICK_NONVOMITABLE != 0;
+        }
+        tests[BL_BLIND] = self.blind();
+        tests[BL_CONF] = prop(CONFUSION);
+        tests[BL_DEAF] = self.deaf();
+        tests[BL_FLY] = self.flying();
+        tests[BL_GLOWHANDS] = self.hero.umconf != 0;
+        tests[BL_HALLU] = self.hallucination();
+        tests[BL_LEV] = self.levitation();
+        tests[BL_RIDE] = self.hero.usteed.is_some();
+        tests[BL_SLIME] = prop(SLIMED);
+        tests[BL_STONE] = prop(STONED);
+        tests[BL_STRNGL] = prop(STRANGLED);
+        tests[BL_STUN] = prop(STUNNED);
+        tests[BL_SUBMERGED] = self.underwater();
+        // The opt-in tests (barehanded, icy, slippery, wounded legs, and
+        // how the hero is helpless) and the always-false iron test are
+        // off.
+        let mut mask = 0;
+        for (i, &test) in tests.iter().enumerate() {
+            if CONDTEST_ENABLED[i] && test {
+                mask |= 1u64 << i;
+            }
+        }
+        mask
+    }
+
+    /// The symbol shown for gold (C `gs.showsyms[COIN_CLASS + SYM_OFF_O]`).
+    fn gold_showsym(&self) -> u8 {
+        self.symbols.showsyms[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
+    }
+
+    /// Notes whether the gold symbol is a blank, in which case the status
+    /// line shows "$" instead.
+    /// C: botl.c:check_gold_symbol()
+    pub fn check_gold_symbol(&mut self) {
+        self.iflags.invis_goldsym = self.gold_showsym() <= b' ';
+    }
+
+    /// The hero's rank title.
+    /// C: botl.c:rank()
+    pub fn rank(&self) -> &'static str {
+        self.rank_of(self.hero.ulevel, self.flags.female)
+    }
+
+    /// How far the hero is toward the next experience level, in percent.
+    /// C: botl.c:exp_percentage()
+    pub fn exp_percentage(&self) -> i32 {
+        if self.hero.ulevel >= 30 {
+            return 0;
+        }
+        let curlvlstart = crate::attributes::newuexp(self.hero.ulevel - 1);
+        let exp_val = self.hero.uexp - curlvlstart;
+        let nxt_exp_val = crate::attributes::newuexp(self.hero.ulevel) - curlvlstart;
+        if exp_val == nxt_exp_val - 1 {
+            100
+        } else {
+            percentage(exp_val, nxt_exp_val)
+        }
+    }
+
+    /// Whether the experience percentage changed enough to pick another
+    /// highlight rule; with no highlight rules, never.
+    /// C: botl.c:exp_percent_changing()
+    pub fn exp_percent_changing(&self) -> bool {
+        false
+    }
+
+    /// The encumbrance the status line shows.
+    /// C: botl.c:stat_cap_indx()
+    pub fn stat_cap_indx(&self) -> i32 {
+        self.botl.stats[self.botl.now_or_before_idx][BL_CAP].a as i32
+    }
+
+    /// The hunger state the status line shows.
+    /// C: botl.c:stat_hunger_indx()
+    pub fn stat_hunger_indx(&self) -> i32 {
+        self.botl.stats[self.botl.now_or_before_idx][BL_HUNGER].a as i32
+    }
+
+    /// Ends the status display: the shim's `status_finish` is C's
+    /// `genl_status_finish()`, which does nothing; then the fields are
+    /// forgotten.
+    /// C: botl.c:status_finish()
+    pub fn status_finish(&mut self) {
+        self.botl.stats = Default::default();
+    }
+
+    /// Updates only the turn counter on the status line, when only time
+    /// has passed. C also skips this while the status display is
+    /// disabled, which nothing ported does.
+    /// C: botl.c:timebot()
+    pub fn timebot(&mut self) {
+        if self.botl.bot_disabled {
+            return;
+        }
+        if self.flags.time && self.iflags.status_updates && !self.suppress_map_output() {
+            self.stat_update_time();
+        }
+        self.disp.time_botl = false;
+    }
+
+    /// Reports the turn counter, then flushes the status window.
+    /// C: botl.c:stat_update_time()
+    fn stat_update_time(&mut self) {
+        let idx = self.botl.now_or_before_idx;
+        self.botl.stats[idx][BL_TIME].a = self.moves;
+        self.eval_notify_windowport_field(BL_TIME, AnyType::Long, idx);
+        // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
+        self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
+    }
+
+    /// Sends the fields that changed (all of them after a full redraw)
+    /// to the window port, then a reset or flush.
+    /// C: botl.c:evaluate_and_notify_windowport()
+    fn evaluate_and_notify_windowport(&mut self, idx: usize) {
+        let mut updated = 0;
+        for (fld, anytype) in INITBLSTATS {
+            let f = &self.flags;
+            let skip = (fld == BL_SCORE && !f.showscore)
+                || (fld == BL_EXP && !f.showexp)
+                || (fld == BL_TIME && !f.time)
+                || fld == BL_HD
+                || (fld == BL_VERS && !f.showvers)
+                || (fld == BL_TERRAIN && !f.terrainstatus)
+                || (fld == BL_WEAPON && !f.weaponstatus)
+                || (fld == BL_ARMOR && !f.armorstatus);
+            if skip {
+                continue;
+            }
+            if self.eval_notify_windowport_field(fld, anytype, idx) {
+                updated += 1;
+            }
+        }
+        // The shim window port asks for both resets and flushes.
+        if self.disp.botlx {
+            self.window.status_update(BL_RESET, None, 0, 0, NO_COLOR);
+        } else if updated != 0 {
+            self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
+        }
+        self.disp.botl = false;
+        self.disp.botlx = false;
+        self.disp.time_botl = false;
+        self.botl.update_all = false;
+    }
+
+    /// Reports field `fld` if it changed or everything is being redrawn.
+    /// With no highlighting rules the color is always `NO_COLOR` and the
+    /// percentage 0.
+    /// C: botl.c:eval_notify_windowport_field()
+    /// C: botl.c:compare_blstats()
+    fn eval_notify_windowport_field(&mut self, fld: usize, anytype: AnyType, idx: usize) -> bool {
+        let curr = &self.botl.stats[idx][fld];
+        let prev = &self.botl.stats[1 - idx][fld];
+        let mut chg = if self.botl.update_all {
+            0
+        } else {
+            let raw = matches!(fld, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
+            let (a1, a2) = if raw {
+                (prev.rawval, curr.rawval)
+            } else {
+                (prev.a, curr.a)
+            };
+            match anytype {
+                AnyType::Int | AnyType::Long => (a2 - a1).signum() as i32,
+                AnyType::Str => match prev.val.cmp(&curr.val) {
+                    std::cmp::Ordering::Less => -1,
+                    std::cmp::Ordering::Equal => 0,
+                    std::cmp::Ordering::Greater => 1,
+                },
+                AnyType::Mask32 => i32::from(a1 != a2),
+            }
+        };
+        assert!(
+            !self.iflags.wc2_hitpointbar,
+            "the hit point bar is not ported yet"
+        );
+        if fld == BL_GOLD
+            && (self.context.rndencode != self.botl.oldrndencode
+                || self.botl.oldgoldsym != self.gold_showsym())
+        {
+            self.botl.update_all = true;
+            self.botl.oldrndencode = self.context.rndencode;
+            self.botl.oldgoldsym = self.gold_showsym();
+        }
+        if self.botl.update_all {
+            chg = 0;
+        }
+        if self.botl.update_all || chg != 0 {
+            // C: botl.c:anything_to_s() for the fields whose text
+            // bot_via_windowport() left unset.
+            let curr = &self.botl.stats[idx][fld];
+            let value = match anytype {
+                AnyType::Mask32 => format!("{:x}", curr.a),
+                AnyType::Int | AnyType::Long
+                    if !matches!(fld, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
+                {
+                    curr.a.to_string()
+                }
+                _ => curr.val.clone(),
+            };
+            self.window
+                .status_update(fld as i32, Some(&value), chg, 0, NO_COLOR);
+            return true;
+        }
+        false
+    }
+}

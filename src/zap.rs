@@ -1,18 +1,18 @@
 //! Wands, rays and spells that work like them (`zap.c`). What they do to
 //! monsters is Phase 8.
 
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zapdir_to_glyph};
-use crate::erode::{EF_GREASE, Erode, Eroded};
+use crate::erosion::{EF_GREASE, Erode, Eroded};
 use crate::game::{Game, ObjectId};
-use crate::iactions::plural;
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
-use crate::obj::{OBJ_FLOOR, OBJ_INVENT};
-use crate::objects::{IMMEDIATE, NODIR};
-use crate::objnam::{ARM, FACE, FOOT, HEAD};
+use crate::object::{OBJ_FLOOR, OBJ_INVENT};
+use crate::object_names::{ARM, FACE, FOOT, HEAD};
+use crate::object_types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
-use crate::timeout::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
+use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
 /// C `WAND_BACKFIRE_CHANCE`: one in this many zaps of a cursed wand.
 pub const WAND_BACKFIRE_CHANCE: i32 = 100;
@@ -815,7 +815,7 @@ impl Game {
             }
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER => {
                 let fast = self.hero.uprops[FAST].intrinsic;
-                if fast & (crate::attrib::TIMEOUT | INTRINSIC) != 0 {
+                if fast & (crate::attributes::TIMEOUT | INTRINSIC) != 0 {
                     // C: u_slow_down()
                     self.hero.uprops[FAST].intrinsic = 0;
                     if self.fast() {
@@ -1343,7 +1343,7 @@ impl Game {
                     let name = if the {
                         format!("{}!", self.the(&name))
                     } else {
-                        format!("{}.", crate::objnam::an(&name))
+                        format!("{}.", crate::object_names::an(&name))
                     };
                     self.you(&format!("find {name}"));
                     learn_it = !hallu;
@@ -1382,7 +1382,7 @@ impl Game {
             } else if let Some(e) = self.engr_at(x, y).filter(|_| !confused) {
                 self.map_engraving(e, true);
             } else if crate::display::glyph_is_trap(oldglyph)
-                || crate::getpos::glyph_is_object(oldglyph)
+                || crate::pick_position::glyph_is_object(oldglyph)
             {
                 self.show_glyph(x, y, oldglyph);
                 if self.level.hero_memory {
@@ -1596,7 +1596,7 @@ impl Game {
             } else {
                 "cat".to_owned()
             };
-            let cat = crate::objnam::an(&cat);
+            let cat = crate::object_names::an(&cat);
             self.you(&format!(
                 "aren't sure whether {name} has {cat} or its corpse inside."
             ));
@@ -1620,7 +1620,7 @@ impl Game {
                 ..Default::default()
             };
             let prompt = format!("Contents of {name}:");
-            self.query_objlist(&prompt, &contents, flags, crate::windows::PICK_NONE);
+            self.query_objlist(&prompt, &contents, flags, crate::window_helpers::PICK_NONE);
             self.objs.get_mut(obj).cknown = true;
         }
     }

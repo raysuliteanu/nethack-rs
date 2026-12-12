@@ -10,7 +10,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::lua::nhcore::{
+use nethack_rs::lua::core_state::{
     NHCORE_GAME_EXIT, NHCORE_MOVELOOP_TURN, NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME,
     NUM_NHCB, NUM_NHCORE_CALLS,
 };

@@ -7,7 +7,7 @@ use crate::level::{ROOM_OFFSET, RoomKind};
 
 impl Game {
     /// C: vault.c:vault_occupied()
-    pub fn vault_occupied(&self, rooms: &crate::hack::RoomString) -> u8 {
+    pub fn vault_occupied(&self, rooms: &crate::hero_movement::RoomString) -> u8 {
         rooms
             .iter()
             .take_while(|&&c| c != 0)
@@ -201,8 +201,8 @@ impl Game {
         for spell in self
             .spl_book
             .iter_mut()
-            .take(crate::u_init::MAXSPELL)
-            .take_while(|s| s.sp_id != crate::u_init::NO_SPELL)
+            .take(crate::new_hero::MAXSPELL)
+            .take_while(|s| s.sp_id != crate::new_hero::NO_SPELL)
         {
             if spell.sp_know != 0 {
                 spell.sp_know -= 1;

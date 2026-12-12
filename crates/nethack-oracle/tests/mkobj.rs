@@ -11,7 +11,7 @@ use nethack_oracle::{Draw, Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
-use nethack_rs::obj::Obj;
+use nethack_rs::object::Obj;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
@@ -116,7 +116,9 @@ fn mkobj_matches_c_for_every_class() {
                 .chain(
                     (2..MAXOCLASSES).filter(|&c| game.objects.oclass_prob_totals[c as usize] > 0),
                 )
-                .chain(std::iter::once(nethack_rs::mkobj::SPBOOK_NO_NOVEL));
+                .chain(std::iter::once(
+                    nethack_rs::object_creation::SPBOOK_NO_NOVEL,
+                ));
             for oclass in classes.collect::<Vec<_>>() {
                 let context = format!("seed {seed} round {round}, mkobj({oclass})");
                 // SAFETY: as above.

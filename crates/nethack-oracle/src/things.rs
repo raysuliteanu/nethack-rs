@@ -7,8 +7,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::level::Coord;
-use nethack_rs::monst::{EMin, MExtra, Monst};
-use nethack_rs::obj::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, OExtra, Obj};
+use nethack_rs::monster::{EMin, MExtra, Monst};
+use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, OExtra, Obj};
 
 use crate::tables::c_char_value;
 
@@ -142,7 +142,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above.
             edog: (!x.edog.is_null()).then(|| {
                 let e = unsafe { &*x.edog };
-                nethack_rs::monst::EDog {
+                nethack_rs::monster::EDog {
                     parentmid: e.parentmid,
                     droptime: e.droptime,
                     dropdist: e.dropdist,
@@ -168,7 +168,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above.
             epri: (!x.epri.is_null()).then(|| {
                 let e = unsafe { &*x.epri };
-                nethack_rs::monst::EPri {
+                nethack_rs::monster::EPri {
                     parentmid: e.parentmid,
                     shralign: e.shralign,
                     shroom: e.shroom,
@@ -184,7 +184,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
             // SAFETY: as above; bill_p points at bill or is null.
             eshk: (!x.eshk.is_null()).then(|| {
                 let e = unsafe { &*x.eshk };
-                nethack_rs::monst::EShk {
+                nethack_rs::monster::EShk {
                     parentmid: e.parentmid,
                     robbed: e.robbed,
                     credit: e.credit,
@@ -199,7 +199,7 @@ pub fn c_monst(m: &c::monst) -> Monst {
                     shd: coord(e.shd),
                     shoplevel: level_address(e.shoplevel),
                     billct: e.billct,
-                    bill: Box::new(e.bill.map(|b| nethack_rs::monst::BillX {
+                    bill: Box::new(e.bill.map(|b| nethack_rs::monster::BillX {
                         bo_id: b.bo_id,
                         useup: b.useup != 0,
                         price: b.price,
@@ -334,8 +334,8 @@ pub unsafe fn c_nmon_chain(head: *const c::monst) -> Vec<Monst> {
 }
 
 /// C's timer queue (`gt.timer_base`) and next timer id (`svt.timer_id`).
-pub fn c_timers() -> (Vec<nethack_rs::timeout::Timer>, u64) {
-    use nethack_rs::timeout::{
+pub fn c_timers() -> (Vec<nethack_rs::timer::Timer>, u64) {
+    use nethack_rs::timer::{
         TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg,
     };
 
@@ -393,7 +393,7 @@ pub fn c_exclusion_zones() -> Vec<nethack_rs::level::ExclusionZone> {
 
 /// C's regions (`gr.regions`), in order.
 pub fn c_regions() -> Vec<nethack_rs::region::Region> {
-    use nethack_rs::roomgen::Rect;
+    use nethack_rs::room_generation::Rect;
     let rect = |r: &c::NhRect| Rect {
         lx: r.lx,
         ly: r.ly,

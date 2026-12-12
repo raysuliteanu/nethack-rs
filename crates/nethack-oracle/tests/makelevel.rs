@@ -11,8 +11,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::{Game, ObjectId};
-use nethack_rs::mklev::LevelGenerationError;
-use nethack_rs::obj::Obj;
+use nethack_rs::level_generation::LevelGenerationError;
+use nethack_rs::object::Obj;
 use nethack_rs::startup::StartupOptions;
 
 /// How a game ended.

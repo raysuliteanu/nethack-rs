@@ -6,7 +6,7 @@ use std::ffi::c_int;
 
 use nethack_oracle::tables::load_compiled_tables;
 use nethack_oracle_sys as c;
-use nethack_rs::mondata::{
+use nethack_rs::monster_type::{
     big_little_match, big_to_little, cvt_adtyp_to_mseenres, little_to_big, same_race,
 };
 use nethack_rs::tables::MONSTERS;
@@ -452,7 +452,7 @@ fn mondata_strength_and_verbs_match_c() {
         // SAFETY: a pure conversion.
         assert_eq!(
             unsafe { c::cvt_prop_to_mseenres(prop) },
-            nethack_rs::mondata::cvt_prop_to_mseenres(prop),
+            nethack_rs::monster_type::cvt_prop_to_mseenres(prop),
             "cvt_prop_to_mseenres({prop})"
         );
     }
@@ -530,7 +530,7 @@ fn name_to_monplus_matches_c() {
             let c_offset =
                 (!c_rest.is_null()).then(|| unsafe { c_rest.offset_from(cname.as_ptr()) } as usize);
             let mut gender = initial;
-            let (pm, offset) = nethack_rs::mondata::name_to_monplus(&name, Some(&mut gender));
+            let (pm, offset) = nethack_rs::monster_type::name_to_monplus(&name, Some(&mut gender));
             assert_eq!(
                 (c_pm, c_offset, c_gender),
                 (i32::from(pm), offset, gender),

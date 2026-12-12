@@ -1,12 +1,12 @@
 //! Engravings (`engrave.c`): making, wearing away and reading them, and
 //! the `E` command.
 
-use crate::cmd::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
 use crate::level::Terrain;
-use crate::objnam::upstart_string;
-use crate::pline::BUFSZ;
+use crate::message::BUFSZ;
+use crate::object_names::upstart_string;
 use crate::tables::ids::*;
 
 /// C engraving types (`engr_type`).
@@ -1080,7 +1080,7 @@ impl Game {
         self.you(&format!("{everb} the {eloc} with {with}."));
         let query = format!("What do you want to {everb} the {eloc} here?");
         let answer = self.getlin(&query);
-        let mut text = crate::hacklib::mungspaces(answer.as_bytes());
+        let mut text = crate::util::mungspaces(answer.as_bytes());
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match obj {
@@ -1129,7 +1129,7 @@ impl Game {
         engraving.pos = self.hero.position;
         engraving.actionct = 0;
         self.ml.engraving_by_hand = obj.is_none();
-        self.set_occupation(crate::allmain::OccFn::Engrave, "engraving", 0);
+        self.set_occupation(crate::game_loop::OccFn::Engrave, "engraving", 0);
         if !de.post_engr_text.is_empty() {
             let text = de.post_engr_text.clone();
             self.pline(&text);

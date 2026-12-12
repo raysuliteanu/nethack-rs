@@ -364,9 +364,9 @@ impl Game {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
                 self.start_timer(
                     when,
-                    crate::timeout::TIMER_OBJECT,
-                    crate::timeout::ROT_ORGANIC,
-                    crate::timeout::TimerArg::Object(otmp),
+                    crate::timer::TIMER_OBJECT,
+                    crate::timer::ROT_ORGANIC,
+                    crate::timer::TimerArg::Object(otmp),
                 );
             }
         }
@@ -411,8 +411,8 @@ impl Game {
                 self.obj_extract_self(otmp);
                 if self.objs.get(otmp).timed != 0 {
                     self.stop_timer(
-                        crate::timeout::ROT_ORGANIC,
-                        crate::timeout::TimerArg::Object(otmp),
+                        crate::timer::ROT_ORGANIC,
+                        crate::timer::TimerArg::Object(otmp),
                     );
                 }
                 self.place_object(otmp, x, y);

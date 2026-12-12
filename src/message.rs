@@ -1,0 +1,522 @@
+//! Messages (`pline.c`): a message is shown in the message window after
+//! the map and status lines are brought up to date. Callers format the
+//! text with `format!`, where C passes a `printf` format and arguments; the
+//! variants that add a prefix (`You()`, `There()`, ...) add it to the
+//! formatted text, which gives the same message.
+//!
+//! The `MSGTYPE` option's patterns are not ported (no option sets them),
+//! so `msgtype_type()` only tells `Norep()` from other messages.
+//!
+//! C: pline.c
+
+use crate::game::Game;
+use crate::window::TextAttribute;
+
+/// C `BUFSZ`.
+pub const BUFSZ: usize = 256;
+
+/// C `DUMPLOG_MSG_COUNT`: how many messages the dumplog keeps.
+pub const DUMPLOG_MSG_COUNT: usize = 50;
+
+/// C `pline_flags` bits (`hack.h`).
+pub const PLINE_NOREPEAT: u32 = 1;
+pub const OVERRIDE_MSGTYPE: u32 = 2;
+pub const SUPPRESS_HISTORY: u32 = 4;
+pub const URGENT_MESSAGE: u32 = 8;
+pub const PLINE_VERBALIZE: u32 = 16;
+pub const NO_CURS_ON_U: u32 = 64;
+
+/// C `MSGTYP_*`.
+const MSGTYP_NORMAL: i32 = 0;
+const MSGTYP_NOREP: i32 = 1;
+const MSGTYP_NOSHOW: i32 = 2;
+const MSGTYP_STOP: i32 = 3;
+
+/// C `PLNMSG_UNKNOWN`: no particular message was the last one.
+pub const PLNMSG_UNKNOWN: i32 = 0;
+/// C `PLNMSG_OBJNAM_ONLY`: only an object's name, from `#tip`.
+pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
+
+/// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
+/// `in_pline` and the dumplog's `gs.saved_plines`).
+#[derive(Clone, Debug, Default)]
+pub struct PlineState {
+    /// C `gp.pline_flags`: how the next message is shown.
+    pub flags: u32,
+    /// C `in_pline`: a message is being shown.
+    pub in_pline: bool,
+    /// C `gp.prevmsg`: the last message shown.
+    pub prevmsg: String,
+    /// C `gs.saved_plines[]` and `gs.saved_pline_index`: the last
+    /// messages, for the dumplog, in a ring.
+    pub saved_plines: Vec<String>,
+    pub saved_pline_index: usize,
+    /// C `a11y.msg_loc`: where the next message happens, for the
+    /// `accessiblemsg` option (off by default, so only kept).
+    pub msg_loc: crate::level::Coord,
+    /// C `program_state.in_impossible`.
+    pub in_impossible: bool,
+    /// C `ge.early_raw_messages`: messages shown before the game began.
+    pub early_raw_messages: i32,
+    /// C `gg.gamelog`: the major events of the game (`#chronicle`), each
+    /// with its `LL_*` flags and turn.
+    pub gamelog: Vec<(i64, i64, String)>,
+}
+
+/// C `BUFSZ - 1` truncation: the start and the last three characters,
+/// with "..." between.
+fn truncate_message(line: &str) -> String {
+    let text = line.as_bytes();
+    if text.len() < BUFSZ {
+        return line.to_owned();
+    }
+    let ln = text.len();
+    let mut buf = text[..BUFSZ - 1].to_vec();
+    buf[BUFSZ - 7] = b'.';
+    buf[BUFSZ - 6] = b'.';
+    buf[BUFSZ - 5] = b'.';
+    buf[BUFSZ - 4] = text[ln - 3];
+    buf[BUFSZ - 3] = text[ln - 2];
+    buf[BUFSZ - 2] = text[ln - 1];
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+impl Game {
+    /// Keeps `line` among the dumplog's last messages.
+    /// C: pline.c:dumplogmsg()
+    pub(crate) fn dumplogmsg(&mut self, line: &str) {
+        if line.starts_with("Unknown command") {
+            return;
+        }
+        let p = &mut self.pline_state;
+        let indx = p.saved_pline_index;
+        if p.saved_plines.len() <= indx {
+            p.saved_plines.resize(DUMPLOG_MSG_COUNT, String::new());
+        }
+        p.saved_plines[indx] = line.to_owned();
+        p.saved_pline_index = (indx + 1) % DUMPLOG_MSG_COUNT;
+    }
+
+    /// Sends a message to the message window.
+    /// C: pline.c:putmesg()
+    fn putmesg(&mut self, line: &str) {
+        if self.iflags.debug_prevent_pline {
+            return;
+        }
+        let mut attr = TextAttribute::NONE.0;
+        // The ports ported (the shim's and the headless one) say they can
+        // keep messages out of their history, but not that they show
+        // urgent ones (C `WC2_SUPPRESS_HIST`, not `WC2_URGENT_MESG`).
+        if self.pline_state.flags & SUPPRESS_HISTORY != 0 {
+            attr |= TextAttribute::NOHISTORY.0;
+        }
+        let win = self.windows.message;
+        self.window.put_string(win, TextAttribute(attr), line);
+    }
+
+    /// The `MSGTYPE` handling for `msg`: with no patterns set, a
+    /// `Norep()` message is not repeated and others are normal.
+    /// C: options.c:msgtype_type()
+    fn msgtype_type(&self, _msg: &str, norepeat: bool) -> i32 {
+        if norepeat {
+            MSGTYP_NOREP
+        } else {
+            MSGTYP_NORMAL
+        }
+    }
+
+    /// Shows message `line`.
+    /// C: pline.c:pline()
+    /// C: pline.c:vpline()
+    pub fn pline(&mut self, line: &str) {
+        // C puts a11y.msg_loc's location in front for the `accessiblemsg`
+        // option, which is off by default, and always resets it.
+        self.pline_state.msg_loc = crate::level::Coord { x: 0, y: 0 };
+        if line.is_empty() {
+            return;
+        }
+        let line = truncate_message(line);
+        let mut msgtyp = MSGTYP_NORMAL;
+
+        if self.pline_state.flags & SUPPRESS_HISTORY == 0 {
+            self.dumplogmsg(&line);
+        }
+        if self.pline_state.in_pline || !self.iflags.window_inited {
+            self.window.raw_print(&line);
+            self.iflags.last_msg = PLNMSG_UNKNOWN;
+            return;
+        }
+        self.pline_state.in_pline = true;
+
+        let no_repeat = self.pline_state.flags & PLINE_NOREPEAT != 0;
+        if self.pline_state.flags & OVERRIDE_MSGTYPE == 0 {
+            msgtyp = self.msgtype_type(&line, no_repeat);
+            if self.pline_state.flags & URGENT_MESSAGE == 0
+                && (msgtyp == MSGTYP_NOSHOW
+                    || (msgtyp == MSGTYP_NOREP && line == self.pline_state.prevmsg))
+            {
+                self.pline_state.in_pline = false;
+                return;
+            }
+        }
+
+        if self.vision.full_recalc {
+            self.pline_state.in_pline = false;
+            self.vision_recalc(0);
+            self.pline_state.in_pline = true;
+        }
+        if self.hero.position.x != 0 {
+            self.flush_screen(self.pline_state.flags & NO_CURS_ON_U == 0);
+        }
+        self.putmesg(&line);
+
+        self.execplinehandler(&line);
+        self.iflags.last_msg = PLNMSG_UNKNOWN;
+        self.pline_state.prevmsg = line;
+        if msgtyp == MSGTYP_STOP {
+            let win = self.windows.message;
+            self.window.display_window(win, true);
+        }
+        self.pline_state.in_pline = false;
+    }
+
+    /// Sets where the next message happens: direction `dir` from the
+    /// hero.
+    /// C: pline.c:set_msg_dir()
+    pub fn set_msg_dir(&mut self, dir: usize) {
+        const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+        const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+        let mut loc = crate::level::Coord { x: 0, y: 0 };
+        // C: cmd.c:dirtocoord(), for a valid direction.
+        if dir < XDIR.len() {
+            loc = crate::level::Coord {
+                x: XDIR[dir],
+                y: YDIR[dir],
+            };
+        }
+        loc.x += self.hero.position.x;
+        loc.y += self.hero.position.y;
+        self.pline_state.msg_loc = loc;
+    }
+
+    /// Sets where the next message happens.
+    /// C: pline.c:set_msg_xy()
+    pub fn set_msg_xy(&mut self, x: i16, y: i16) {
+        self.pline_state.msg_loc = crate::level::Coord { x, y };
+    }
+
+    /// [`Game::pline`] for something in direction `dir`.
+    /// C: pline.c:pline_dir()
+    pub fn pline_dir(&mut self, dir: usize, line: &str) {
+        self.set_msg_dir(dir);
+        self.pline(line);
+    }
+
+    /// [`Game::pline`] for something at (`x`, `y`).
+    /// C: pline.c:pline_xy()
+    pub fn pline_xy(&mut self, x: i16, y: i16, line: &str) {
+        self.set_msg_xy(x, y);
+        self.pline(line);
+    }
+
+    /// [`Game::pline`] for something monster `mon` (the hero when `None`)
+    /// does.
+    /// C: pline.c:pline_mon()
+    pub fn pline_mon(&mut self, mon: Option<crate::game::MonsterId>, line: &str) {
+        match mon {
+            None => self.set_msg_xy(0, 0),
+            Some(m) => {
+                let mm = self.monsts.get(m);
+                let (x, y) = (mm.mx, mm.my);
+                self.set_msg_xy(x, y);
+            }
+        }
+        self.pline(line);
+    }
+
+    /// Shows `line` outside the windows, cut to `BUFSZ - 1`.
+    /// C: pline.c:raw_printf()
+    /// C: pline.c:vraw_printf()
+    pub fn raw_printf(&mut self, line: &str) {
+        let mut b = line.as_bytes().to_vec();
+        b.truncate(BUFSZ - 1);
+        let line = String::from_utf8_lossy(&b).into_owned();
+        self.window.raw_print(&line);
+        self.execplinehandler(&line);
+        if !self.program_state.beyond_savefile_load {
+            self.pline_state.early_raw_messages += 1;
+        }
+    }
+
+    /// Reports a should-not-happen condition to the player and goes on.
+    /// C also appends it to the paniclog file (Phase 10.3, `files.c`) and
+    /// may offer a crash report, which the oracle's sysconf does not set
+    /// up.
+    /// C: pline.c:impossible()
+    pub fn impossible(&mut self, s: &str) {
+        assert!(
+            !self.pline_state.in_impossible,
+            "impossible called impossible"
+        );
+        self.pline_state.in_impossible = true;
+        let mut b = s.as_bytes().to_vec();
+        b.truncate(BUFSZ - 1);
+        let pbuf = String::from_utf8_lossy(&b).into_owned();
+        self.urgent_pline(&pbuf);
+        let mut pbuf2 = "Program in disorder!".to_owned();
+        if self.program_state.something_worth_saving {
+            pbuf2.push_str("  (Saving and reloading may fix this problem.)");
+        }
+        self.pline(&pbuf2);
+        self.pline("Please report these messages to devteam@nethack.org.");
+        // C then names sysopt.support, which the oracle's sysconf leaves
+        // unset.
+        self.pline_state.in_impossible = false;
+    }
+
+    /// Reports a failed `nhassert()`.
+    /// C: pline.c:nhassert_failed()
+    pub fn nhassert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
+        let filename = filepath.rsplit(['/', '\\']).next().unwrap_or(filepath);
+        self.impossible(&format!(
+            "nhassert({expression}) failed in file '{filename}' at line {line}"
+        ));
+    }
+
+    /// Adds `s` to the game's chronicle with flags `glflags` at turn
+    /// `gltime`.
+    /// C: pline.c:gamelog_add()
+    pub fn gamelog_add(&mut self, glflags: i64, gltime: i64, s: &str) {
+        self.pline_state
+            .gamelog
+            .push((glflags, gltime, s.to_owned()));
+    }
+
+    /// Records a major event in the chronicle and the live log. The live
+    /// log file (C `livelog_add()`) is written only when sysconf's
+    /// LIVELOG asks for the event's type, which the oracle's does not.
+    /// C: pline.c:livelog_printf()
+    pub fn livelog_printf(&mut self, ll_type: i64, line: &str) {
+        let mut b = line.as_bytes().to_vec();
+        b.truncate(BUFSZ * 2 - 1);
+        let text = String::from_utf8_lossy(&b).into_owned();
+        self.gamelog_add(ll_type, self.moves, &text);
+    }
+
+    /// Runs sysconf's MSGHANDLER program on each message; the oracle's
+    /// empty sysconf names none, so there is nothing to run.
+    /// C: pline.c:execplinehandler()
+    fn execplinehandler(&self, _line: &str) {}
+
+    /// Forgets the dumplog's messages.
+    /// C: pline.c:dumplogfreemessages()
+    pub fn dumplogfreemessages(&mut self) {
+        self.pline_state.saved_plines.clear();
+        self.pline_state.saved_pline_index = 0;
+    }
+
+    /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
+    /// ...) in effect.
+    /// C: pline.c:custompline()
+    pub fn custompline(&mut self, pflags: u32, line: &str) {
+        self.pline_state.flags = pflags;
+        self.pline(line);
+        self.pline_state.flags = 0;
+    }
+
+    /// Shows `line` even if the player dismissed messages with ESC.
+    /// C: pline.c:urgent_pline()
+    pub fn urgent_pline(&mut self, line: &str) {
+        self.custompline(URGENT_MESSAGE, line);
+    }
+
+    /// Shows `line` unless it is the message shown last.
+    /// C: pline.c:Norep()
+    pub fn norep(&mut self, line: &str) {
+        self.custompline(PLINE_NOREPEAT, line);
+    }
+
+    /// C: pline.c:You()
+    pub fn you(&mut self, line: &str) {
+        self.pline(&format!("You {line}"));
+    }
+
+    /// C: pline.c:Your()
+    pub fn your(&mut self, line: &str) {
+        self.pline(&format!("Your {line}"));
+    }
+
+    /// C: pline.c:You_feel()
+    pub fn you_feel(&mut self, line: &str) {
+        let prefix = if self.unaware() {
+            "You dream that you feel "
+        } else {
+            "You feel "
+        };
+        self.pline(&format!("{prefix}{line}"));
+    }
+
+    /// C: pline.c:You_cant()
+    pub fn you_cant(&mut self, line: &str) {
+        self.pline(&format!("You can't {line}"));
+    }
+
+    /// C: pline.c:pline_The()
+    pub fn pline_the(&mut self, line: &str) {
+        self.pline(&format!("The {line}"));
+    }
+
+    /// C: pline.c:There()
+    pub fn there(&mut self, line: &str) {
+        self.pline(&format!("There {line}"));
+    }
+
+    /// Shows what the hero hears, if the hero can hear.
+    /// C: pline.c:You_hear()
+    pub fn you_hear(&mut self, line: &str) {
+        if (self.deaf() && !self.unaware()) || !self.flags.acoustics {
+            return;
+        }
+        let prefix = if self.underwater() {
+            "You barely hear "
+        } else if self.unaware() {
+            "You dream that you hear "
+        } else {
+            "You hear "
+        };
+        self.pline(&format!("{prefix}{line}"));
+    }
+
+    /// C: pline.c:You_see()
+    pub fn you_see(&mut self, line: &str) {
+        let prefix = if self.unaware() {
+            "You dream that you see "
+        } else if self.blind() {
+            "You sense "
+        } else {
+            "You see "
+        };
+        self.pline(&format!("{prefix}{line}"));
+    }
+
+    /// Shows `line` in double quotes, as speech.
+    /// C: pline.c:verbalize()
+    pub fn verbalize(&mut self, line: &str) {
+        self.pline_state.flags |= PLINE_VERBALIZE;
+        self.pline(&format!("\"{line}\""));
+        self.pline_state.flags &= !PLINE_VERBALIZE;
+    }
+
+    /// Starts the window port. C's `init_nhwindows` is a call through
+    /// `windowprocs`, and each port (tty, the oracle's shim) sets
+    /// `iflags.window_inited` itself; here the core does it for every port.
+    pub fn init_nhwindows(&mut self) {
+        self.window.init_nhwindows();
+        self.iflags.window_inited = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::window::{HeadlessWindowPort, WindowEvent};
+
+    fn game_with_port() -> (Game, std::rc::Rc<std::cell::RefCell<Vec<WindowEvent>>>) {
+        let mut game = Game::new(1, 1);
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_nhwindows();
+        log.borrow_mut().clear();
+        (game, log)
+    }
+
+    fn texts(log: &std::cell::RefCell<Vec<WindowEvent>>) -> Vec<(i32, String)> {
+        log.borrow()
+            .iter()
+            .filter_map(|e| match e {
+                WindowEvent::PutString {
+                    attribute, text, ..
+                } => Some((attribute.0, text.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn norep_skips_a_repeat_of_the_last_message_only() {
+        let (mut game, log) = game_with_port();
+        game.norep("You hear a sound.");
+        game.norep("You hear a sound.");
+        game.pline("You hear a sound.");
+        assert_eq!(
+            texts(&log),
+            [
+                (0, "You hear a sound.".to_owned()),
+                (0, "You hear a sound.".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn prefixes_and_flags() {
+        let (mut game, log) = game_with_port();
+        game.you("see no objects here.");
+        game.there("is a staircase up here.");
+        game.verbalize("Hello!");
+        game.custompline(SUPPRESS_HISTORY, "Unknown command 'x'.");
+        assert_eq!(
+            texts(&log),
+            [
+                (0, "You see no objects here.".to_owned()),
+                (0, "There is a staircase up here.".to_owned()),
+                (0, "\"Hello!\"".to_owned()),
+                (32, "Unknown command 'x'.".to_owned()),
+            ]
+        );
+        assert_eq!(game.pline_state.flags, 0);
+        // The dumplog skips suppressed messages.
+        assert_eq!(game.pline_state.saved_pline_index, 3);
+        assert_eq!(game.pline_state.saved_plines[2], "\"Hello!\"");
+    }
+
+    #[test]
+    fn impossible_reports_and_recovers() {
+        let (mut game, log) = game_with_port();
+        game.impossible("show_glyph:  bad glyph 99999 at <1,1>.");
+        game.program_state.something_worth_saving = true;
+        game.impossible("again");
+        let t = texts(&log);
+        assert_eq!(t[0].1, "show_glyph:  bad glyph 99999 at <1,1>.");
+        assert_eq!(t[1].1, "Program in disorder!");
+        assert_eq!(
+            t[2].1,
+            "Please report these messages to devteam@nethack.org."
+        );
+        assert_eq!(
+            t[4].1,
+            "Program in disorder!  (Saving and reloading may fix this problem.)"
+        );
+    }
+
+    #[test]
+    fn message_locations_reset_after_each_message() {
+        let (mut game, _log) = game_with_port();
+        game.hero.position = crate::level::Coord { x: 10, y: 5 };
+        game.set_msg_dir(2);
+        assert_eq!(
+            game.pline_state.msg_loc,
+            crate::level::Coord { x: 10, y: 4 }
+        );
+        game.pline("x");
+        assert_eq!(game.pline_state.msg_loc, crate::level::Coord { x: 0, y: 0 });
+    }
+
+    #[test]
+    fn long_messages_keep_their_last_three_characters() {
+        let line = "x".repeat(300) + "end";
+        let short = truncate_message(&line);
+        assert_eq!(short.len(), BUFSZ - 1);
+        assert!(short.ends_with("...end"));
+    }
+}

@@ -6,7 +6,7 @@ use std::ffi::{CStr, c_char};
 
 use nethack_oracle_sys as cc;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::context::*;
+use nethack_rs::action_context::*;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};

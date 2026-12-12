@@ -5,8 +5,8 @@
 use std::mem::offset_of;
 
 use nethack_oracle_sys as c;
-use nethack_rs::monst::MONST_C_SIZE;
-use nethack_rs::obj::OBJ_C_SIZE;
+use nethack_rs::monster::MONST_C_SIZE;
+use nethack_rs::object::OBJ_C_SIZE;
 
 /// Checks each `(field, offset)` pair against bindgen's layout.
 macro_rules! assert_layout {
@@ -55,7 +55,7 @@ fn monst_layout_matches_the_record() {
 
 #[test]
 fn epri_layout_matches_the_record() {
-    assert_layout!(c::epri, nethack_rs::monst::EPRI_C_SIZE;
+    assert_layout!(c::epri, nethack_rs::monster::EPRI_C_SIZE;
         parentmid = 0, shralign = 4, shroom = 5, shrpos = 6, shrlevel = 10,
         cheapskate_count = 16, intone_time = 24, enter_time = 32,
         hostile_time = 40, peaceful_time = 48,
@@ -64,10 +64,10 @@ fn epri_layout_matches_the_record() {
 
 #[test]
 fn eshk_layout_matches_the_record() {
-    assert_layout!(c::bill_x, nethack_rs::monst::BILL_X_C_SIZE;
+    assert_layout!(c::bill_x, nethack_rs::monster::BILL_X_C_SIZE;
         bo_id = 0, useup = 4, price = 8, bquan = 16,
     );
-    assert_layout!(c::eshk, nethack_rs::monst::ESHK_C_SIZE;
+    assert_layout!(c::eshk, nethack_rs::monster::ESHK_C_SIZE;
         parentmid = 0, robbed = 8, credit = 16, debit = 24, loan = 32,
         shoptype = 40, shoproom = 44, unused = 45, following = 46,
         surcharge = 47, dismiss_kops = 48, shk = 50, shd = 54, shoplevel = 58,
@@ -76,7 +76,7 @@ fn eshk_layout_matches_the_record() {
     );
     // C BILLSZ: `bill` runs up to `bill_p`.
     assert_eq!(
-        nethack_rs::monst::BILLSZ * size_of::<c::bill_x>(),
+        nethack_rs::monster::BILLSZ * size_of::<c::bill_x>(),
         offset_of!(c::eshk, bill_p) - offset_of!(c::eshk, bill)
     );
 }

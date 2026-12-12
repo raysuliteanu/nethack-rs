@@ -1,0 +1,1148 @@
+//! Commands and their key bindings: the default bindings, and reading and
+//! running commands. The binding options are Phase 11.2.
+//!
+//! C: cmd.c
+
+use crate::game::Game;
+use crate::tables::{EXTCMDLIST, ExtCmd};
+
+/// C `INTERNALCMD`: a command no key may be bound to.
+const INTERNALCMD: u32 = 0x0040;
+
+/// C `C(c)`: the control key for `c`.
+const fn ctrl(c: u8) -> u8 {
+    0x1f & c
+}
+
+/// C `M(c)`: the meta key for `c`.
+const fn meta(c: u8) -> u8 {
+    0x80 | c
+}
+
+/// One key's binding; the original C type is `struct Cmd_bind`. C also
+/// keeps a parameter for commands that take one and whether the player
+/// bound it, which only binding options set.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CmdBind {
+    pub key: u8,
+    /// The command's index in `EXTCMDLIST`; `None` for a key bound to no
+    /// command, as space is while `rest_on_space` is off.
+    pub cmd: Option<usize>,
+}
+
+/// The key bindings; the original C type is `struct cmd`. C's other
+/// fields (special keys, `number_pad` variants, the extended command
+/// key) come with the options and commands that use them.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Cmd {
+    /// C `cmdbinds`, newest first.
+    pub binds: Vec<CmdBind>,
+    /// C `num_pad`.
+    pub num_pad: bool,
+    /// C `dirchars`: the keys for the ten directions.
+    pub dirchars: &'static [u8],
+    /// C `update_rest_on_space()`'s `unrestonspace`: space's command
+    /// while `rest_on_space` is off.
+    unrestonspace: Option<usize>,
+}
+
+/// The commands for moving in each direction (C `dirchars` order), by
+/// walking, running and rushing; up and down have only one.
+/// C `cmd.c:move_funcs[][]`
+const MOVE_CMDS: [[&str; 3]; 10] = [
+    ["movewest", "runwest", "rushwest"],
+    ["movenorthwest", "runnorthwest", "rushnorthwest"],
+    ["movenorth", "runnorth", "rushnorth"],
+    ["movenortheast", "runnortheast", "rushnortheast"],
+    ["moveeast", "runeast", "rusheast"],
+    ["movesoutheast", "runsoutheast", "rushsoutheast"],
+    ["movesouth", "runsouth", "rushsouth"],
+    ["movesouthwest", "runsouthwest", "rushsouthwest"],
+    ["down", "down", "down"],
+    ["up", "up", "up"],
+];
+
+/// The function of the command named `name`.
+pub(crate) fn func_of(name: &str) -> u16 {
+    EXTCMDLIST
+        .iter()
+        .find(|e| e.name == name)
+        .unwrap_or_else(|| panic!("no command {name}"))
+        .func
+}
+
+impl Cmd {
+    /// C: cmd.c:cmdbind_get()
+    pub(crate) fn get(&self, key: u8) -> Option<usize> {
+        if key == 0 {
+            return None;
+        }
+        self.binds.iter().position(|b| b.key == key)
+    }
+
+    /// Binds `key` to command `extcmd`, in place if it is bound already.
+    /// C: cmd.c:cmdbind_add()
+    fn add(&mut self, key: u8, extcmd: Option<usize>) {
+        if key == 0 {
+            return;
+        }
+        let bind = self.get(key);
+        match (extcmd, bind) {
+            (None, Some(_)) => self.remove(key),
+            (_, Some(i)) => self.binds[i].cmd = extcmd,
+            (_, None) => self.binds.insert(0, CmdBind { key, cmd: extcmd }),
+        }
+    }
+
+    /// C: cmd.c:cmdbind_remove()
+    fn remove(&mut self, key: u8) {
+        if let Some(i) = self.binds.iter().position(|b| b.key == key) {
+            self.binds.remove(i);
+        }
+    }
+
+    /// Binds `key` to the command named `command`. C also takes "nothing"
+    /// to unbind a key, and a parameter in parentheses, which only
+    /// binding options use.
+    /// C: cmd.c:bind_key()
+    fn bind_key(&mut self, key: u8, command: &str) -> bool {
+        let found = EXTCMDLIST
+            .iter()
+            .position(|e| e.name.eq_ignore_ascii_case(command) && e.flags & INTERNALCMD == 0);
+        if let Some(i) = found {
+            self.add(key, Some(i));
+        }
+        found.is_some()
+    }
+
+    /// Binds `key` to the first command with function `func`.
+    /// C: cmd.c:bind_key_fn()
+    fn bind_key_fn(&mut self, key: u8, func: u16) -> bool {
+        let found = EXTCMDLIST
+            .iter()
+            .position(|e| e.func == func && e.flags & INTERNALCMD == 0);
+        if let Some(i) = found {
+            self.add(key, Some(i));
+        }
+        found.is_some()
+    }
+
+    /// The default bindings. C also binds the mouse buttons, which are
+    /// kept apart from the keys.
+    /// C: cmd.c:commands_init()
+    fn commands_init(&mut self) {
+        for (i, extcmd) in EXTCMDLIST.iter().enumerate() {
+            if extcmd.key != 0 {
+                self.add(extcmd.key, Some(i));
+            }
+        }
+        // For number_pad.
+        self.bind_key(ctrl(b'l'), "redraw");
+        self.bind_key(b'h', "help");
+        self.bind_key(b'j', "jump");
+        self.bind_key(b'k', "kick");
+        self.bind_key(b'l', "loot");
+        self.bind_key(ctrl(b'n'), "annotate");
+        self.bind_key(b'N', "name");
+        self.bind_key(b'u', "untrap");
+        self.bind_key(b'5', "run");
+        self.bind_key(meta(b'5'), "rush");
+        self.bind_key(b'-', "fight");
+        // Alt keys.
+        self.bind_key(meta(b'O'), "overview");
+        self.bind_key(meta(b'2'), "twoweapon");
+        self.bind_key(meta(b'N'), "name");
+    }
+
+    /// The key for function `func`: a printable one if there is any,
+    /// space only as a last resort, or 0.
+    /// C: cmd.c:cmd_from_func()
+    pub(crate) fn cmd_from_func(&self, func: u16) -> u8 {
+        let fight = func_of("fight");
+        let mut ret = 0;
+        for bind in &self.binds {
+            let i = bind.key;
+            // Space comes last; digits (and '-' for fighting) only with
+            // number_pad.
+            if i == b' ' {
+                continue;
+            }
+            if (i.is_ascii_digit() || (i == b'-' && func == fight)) && !self.num_pad {
+                continue;
+            }
+            if bind.cmd.is_some_and(|c| EXTCMDLIST[c].func == func) {
+                if (b' '..=b'~').contains(&i) {
+                    return i;
+                }
+                ret = i;
+            }
+        }
+        if let Some(b) = self.get(b' ')
+            && self.binds[b]
+                .cmd
+                .is_some_and(|c| EXTCMDLIST[c].func == func)
+        {
+            return b' ';
+        }
+        ret
+    }
+}
+
+/// How key `c` is shown: `^X` for a control key, `M-x` for a meta key.
+/// C: hacklib.c:visctrl()
+pub fn visctrl(c: u8) -> String {
+    let mut s = String::new();
+    if c & 0o200 != 0 {
+        s.push_str("M-");
+    }
+    let c = c & 0o177;
+    if c < 0o40 {
+        s.push('^');
+        s.push((c | 0o100) as char);
+    } else if c == 0o177 {
+        s.push('^');
+        s.push((c & !0o100) as char);
+    } else {
+        s.push(c as char);
+    }
+    s
+}
+
+impl Game {
+    /// Sets up the key bindings as C does at startup: the defaults, then
+    /// the movement keys without number_pad. C also redoes them when the
+    /// number_pad options change, which nothing can do yet.
+    /// C: cmd.c:reset_commands()
+    pub fn reset_commands_initial(&mut self) {
+        let cmd = &mut self.cmd;
+        cmd.num_pad = false;
+        cmd.commands_init();
+        // C `sdir`: without number_pad or swap_yz.
+        cmd.dirchars = b"hykulnjb><";
+        // Movement keys replace whatever the defaults bound them to.
+        for dir in 0..MOVE_CMDS.len() {
+            for mode in 0..3 {
+                let mut di = cmd.dirchars[dir];
+                if mode == 1 {
+                    di = crate::util::highc(di);
+                } else if mode == 2 {
+                    di = ctrl(di);
+                }
+                cmd.remove(di);
+            }
+        }
+        for (i, funcs) in MOVE_CMDS.iter().enumerate() {
+            let d = cmd.dirchars[i];
+            cmd.bind_key_fn(d, func_of(funcs[0]));
+            cmd.bind_key_fn(crate::util::highc(d), func_of(funcs[1]));
+            cmd.bind_key_fn(ctrl(d), func_of(funcs[2]));
+        }
+        self.update_rest_on_space();
+    }
+
+    /// Binds space to waiting if `rest_on_space` is on, else to what it
+    /// was before.
+    /// C: cmd.c:update_rest_on_space()
+    fn update_rest_on_space(&mut self) {
+        assert!(
+            !self.flags.rest_on_space,
+            "the rest_on_space option is not ported yet"
+        );
+        let cmd = &mut self.cmd;
+        if let Some(b) = cmd.get(b' ') {
+            cmd.unrestonspace = cmd.binds[b].cmd;
+        }
+        let space = cmd.unrestonspace;
+        cmd.add(b' ', space);
+    }
+
+    /// The key for the command named `ecname`, as shown to the player,
+    /// or `#ecname` if no key runs it; empty if there is no such
+    /// command.
+    /// C: cmd.c:cmd_from_ecname()
+    pub fn cmd_from_ecname(&self, ecname: &str) -> String {
+        let Some(extcmd) = EXTCMDLIST.iter().find(|e: &&ExtCmd| e.name == ecname) else {
+            return String::new();
+        };
+        match self.cmd.cmd_from_func(extcmd.func) {
+            0 => format!("#{ecname}"),
+            key => visctrl(key),
+        }
+    }
+}
+
+/// One entry of a command queue; the original C type is
+/// `struct _cmd_queue`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CmdqEntry {
+    /// A command, by index in `EXTCMDLIST`.
+    ExtCmd(usize),
+    Key(u8),
+    Dir(i8, i8, i8),
+    /// The player answers here.
+    UserInput,
+    Int(i32),
+}
+
+/// C `ECMD_*`: what a command did.
+pub const ECMD_OK: i32 = 0x00;
+pub const ECMD_TIME: i32 = 0x01;
+pub const ECMD_CANCEL: i32 = 0x02;
+pub const ECMD_FAIL: i32 = 0x04;
+
+/// C `func_tab.h` command flags.
+const WIZMODECMD: u32 = 0x0004;
+const CMD_M_PREFIX: u32 = 0x0080;
+const PREFIXCMD: u32 = 0x0200;
+const MOVEMENTCMD: u32 = 0x0400;
+const CMD_GGF_PREFIX: u32 = 0x0100;
+const CMD_INSANE: u32 = 0x1000;
+
+use crate::hero_movement::{DOMOVE_RUSH, DOMOVE_WALK};
+
+/// The text of command `extcmd`'s occupation (C `f_text`), for the
+/// commands that have one.
+fn occupation_text(extcmd: usize) -> Option<&'static str> {
+    match EXTCMDLIST[extcmd].name {
+        "search" => Some("searching"),
+        "wait" => Some("waiting"),
+        _ => None,
+    }
+}
+
+/// The occupation function of a command with occupation text.
+fn occupation_fn(extcmd: usize) -> crate::game_loop::OccFn {
+    match EXTCMDLIST[extcmd].name {
+        "search" => crate::game_loop::OccFn::Search,
+        _ => crate::game_loop::OccFn::Wait,
+    }
+}
+
+/// C `LARGEST_INT` (`global.h`).
+pub(crate) const LARGEST_INT: i64 = 32767;
+/// C `get_count()` flags (`GC_*`).
+pub(crate) const GC_SAVEHIST: u32 = 0x01;
+pub(crate) const GC_CONDHIST: u32 = 0x02;
+pub(crate) const GC_ECHOFIRST: u32 = 0x04;
+
+/// C `'\033'`, the default `NHKF_ESC` key.
+const ESC: u8 = 0x1b;
+
+impl Game {
+    /// Clears the state of the command being run.
+    /// C: cmd.c:reset_cmd_vars()
+    pub fn reset_cmd_vars(&mut self, reset_cmdq: bool) {
+        self.context.run = 0;
+        self.context.nopick = false;
+        self.context.forcefight = false;
+        self.context.move_ = false;
+        self.context.mv = false;
+        self.domove_attempting = 0;
+        self.multi = 0;
+        self.iflags.menu_requested = false;
+        self.context.travel = false;
+        self.context.travel1 = false;
+        self.ml.travelmap = None;
+        if reset_cmdq {
+            self.ml.canned_queue.clear();
+            self.ml.repeat_queue.clear();
+        }
+    }
+
+    /// Whether the hero may use command `extcmd` now, saying why not.
+    /// C: cmd.c:can_do_extcmd()
+    fn can_do_extcmd(&mut self, extcmd: usize) -> bool {
+        assert!(
+            self.nhcb_counts[crate::lua::core_state::NHCB_CMD_BEFORE] == 0,
+            "the tutorial's command callbacks are not ported yet"
+        );
+        let ec = &EXTCMDLIST[extcmd];
+        if !self.wizard && ec.flags & WIZMODECMD != 0 {
+            self.pline(&format!("Unavailable command '{}'.", ec.name));
+            return false;
+        }
+        // C then refuses most commands to a buried hero, which nothing
+        // can make the hero yet, and some to the fuzzer.
+        true
+    }
+
+    /// Reads and runs one command, after any prefixes; `key` 0 reads it,
+    /// else `key` repeats the last command for a count. C's queue of
+    /// canned commands (do-again, autounlock) is not ported yet.
+    /// C: cmd.c:rhack()
+    pub fn rhack(&mut self, key: u8) {
+        let firsttime = key == 0;
+        let mut key = key;
+        let mut prefix_seen: Option<usize> = None;
+        let mut was_m_prefix = false;
+        self.iflags.menu_requested = false;
+        self.context.nopick = false;
+        loop {
+            // got_prefix_input:
+            let mut cmdq_ec = None;
+            if let Some(entry) = self.cmdq_pop() {
+                match entry {
+                    CmdqEntry::ExtCmd(ec) => cmdq_ec = Some(ec),
+                    CmdqEntry::Key(k) => key = k,
+                    _ => key = 0,
+                }
+            } else if firsttime {
+                key = self.parse();
+            }
+            // Nothing to do but reset.
+            if cmdq_ec.is_none() && (key == 0 || key == 0xff || key == ESC) {
+                assert!(key == ESC, "nhbell() is not ported yet");
+                self.iflags.sanity_no_check = self.iflags.sanity_check;
+                self.reset_cmd_vars(true);
+                return;
+            }
+            // Most movement commands.
+            if cmdq_ec.is_none() {
+                self.context.travel = false;
+                self.context.travel1 = false;
+            }
+            let bound = cmdq_ec.or_else(|| self.cmd.get(key).and_then(|b| self.cmd.binds[b].cmd));
+            let Some(mut tlist) = bound else {
+                self.custompline(
+                    crate::message::SUPPRESS_HISTORY,
+                    &format!("Unknown command '{}'.", visctrl(key)),
+                );
+                self.ml.canned_queue.clear();
+                self.ml.repeat_queue.clear();
+                self.iflags.sanity_no_check = self.iflags.sanity_check;
+                self.context.move_ = false;
+                self.multi = 0;
+                return;
+            };
+            let mut flags = EXTCMDLIST[tlist].flags;
+            let res;
+            if !self.can_do_extcmd(tlist) {
+                self.reset_cmd_vars(true);
+                res = ECMD_OK;
+            } else if let Some(prefix) = prefix_seen
+                && flags & PREFIXCMD == 0
+                && flags
+                    & (if was_m_prefix {
+                        CMD_M_PREFIX
+                    } else {
+                        CMD_GGF_PREFIX
+                    })
+                    == 0
+            {
+                // A prefix before a command that takes none.
+                let pfxidx = self.cmd.cmd_from_func(EXTCMDLIST[prefix].func);
+                let which = if pfxidx != 0 {
+                    visctrl(pfxidx)
+                } else if EXTCMDLIST[prefix].func == func_of("reqmenu") {
+                    "move-no-pickup or request-menu".to_owned()
+                } else {
+                    EXTCMDLIST[prefix].name.to_owned()
+                };
+                if was_m_prefix {
+                    self.custompline(
+                        crate::message::SUPPRESS_HISTORY,
+                        &format!(
+                            "The {} command does not accept '{which}' prefix.",
+                            EXTCMDLIST[tlist].name
+                        ),
+                    );
+                } else {
+                    let ch = EXTCMDLIST[tlist].key;
+                    let func = EXTCMDLIST[tlist].func;
+                    let up = ch == b'<' || func == func_of("up");
+                    let down = ch == b'>' || func == func_of("down");
+                    self.pline(&format!(
+                        "The '{which}' prefix should be followed by a movement command{}.",
+                        if up || down {
+                            " other than up or down"
+                        } else {
+                            ""
+                        }
+                    ));
+                }
+                res = ECMD_FAIL;
+            } else {
+                if let Some(text) = occupation_text(tlist)
+                    && self.ml.occupation.is_none()
+                    && self.multi != 0
+                {
+                    self.set_occupation(occupation_fn(tlist), text, self.multi);
+                }
+                let name = EXTCMDLIST[tlist].name;
+                if !self.ml.in_doagain && name != "repeat" && name != "#" {
+                    if prefix_seen.is_none() {
+                        self.ml.repeat_queue.clear();
+                    }
+                    self.ml.repeat_queue.push_back(CmdqEntry::ExtCmd(tlist));
+                } else if name == "#" {
+                    self.ml.repeat_queue.clear();
+                }
+                if flags & CMD_INSANE != 0 {
+                    self.iflags.sanity_no_check = self.iflags.sanity_check;
+                }
+                self.ml.ext_tlist = None;
+                let r = self.run_extcmd(tlist);
+                if let Some(ext) = self.ml.ext_tlist.take() {
+                    // '#' says which command it ran, which goes first in
+                    // what ^A repeats.
+                    tlist = ext;
+                    flags = EXTCMDLIST[tlist].flags;
+                    self.ml.repeat_queue.push_front(CmdqEntry::ExtCmd(tlist));
+                }
+                if flags & PREFIXCMD != 0 {
+                    // A prefix: mark it and read another command.
+                    if r & ECMD_CANCEL != 0 {
+                        // Prefixes cancel when pressed twice.
+                        self.reset_cmd_vars(true);
+                        return;
+                    }
+                    prefix_seen = Some(tlist);
+                    if EXTCMDLIST[tlist].func == func_of("reqmenu") {
+                        was_m_prefix = true;
+                    }
+                    continue;
+                } else if flags & MOVEMENTCMD == 0 && self.domove_attempting != 0 {
+                    // Not a movement command after a movement prefix.
+                } else if self.domove_attempting & (DOMOVE_RUSH | DOMOVE_WALK) != 0
+                    && !self.context.travel
+                    && !self.dxdy_moveok()
+                {
+                    // A grid bug moving diagonally.
+                    self.you_cant("get there from here...");
+                    self.reset_cmd_vars(true);
+                    return;
+                } else if self.domove_attempting & DOMOVE_WALK != 0 {
+                    if self.multi != 0 {
+                        self.context.mv = true;
+                    }
+                    self.domove();
+                    self.context.forcefight = false;
+                    self.iflags.menu_requested = false;
+                    return;
+                } else if self.domove_attempting & DOMOVE_RUSH != 0 {
+                    if firsttime {
+                        if self.multi == 0 {
+                            self.multi = crate::level::COLNO.max(crate::level::ROWNO) as i32;
+                        }
+                        self.hero.last_str_turn = 0;
+                    }
+                    self.context.mv = true;
+                    self.domove();
+                    self.iflags.menu_requested = false;
+                    return;
+                }
+                res = r;
+            }
+            // Time used takes precedence over cancelling.
+            if res & (ECMD_CANCEL | ECMD_FAIL) != 0 {
+                self.reset_cmd_vars(true);
+            } else if res & (ECMD_OK | ECMD_TIME) == ECMD_OK {
+                self.reset_cmd_vars(self.multi < 0);
+            }
+            // reset_cmd_vars() clears context.move.
+            if res & ECMD_TIME != 0 {
+                self.context.move_ = true;
+                // Not a kick, so pets need not avoid the kicked spot.
+                self.ml.kickedloc = crate::level::Coord { x: 0, y: 0 };
+            }
+            return;
+        }
+    }
+
+    /// C: cmd.c:dxdy_moveok()
+    fn dxdy_moveok(&mut self) -> bool {
+        if self.hero.dx != 0
+            && self.hero.dy != 0
+            && self.hero.umonnum == crate::tables::ids::PM_GRID_BUG
+        {
+            self.hero.dx = 0;
+            self.hero.dy = 0;
+        }
+        self.hero.dx != 0 || self.hero.dy != 0
+    }
+
+    /// Sets the direction of a movement command, and how it moves.
+    /// C: cmd.c:set_move_cmd()
+    pub(crate) fn set_move_cmd(&mut self, dir: usize, run: u32) {
+        self.hero.dz = i32::from(ZDIR[dir]);
+        self.hero.dx = i32::from(XDIR[dir]);
+        self.hero.dy = i32::from(YDIR[dir]);
+        // The m prefix disables autopickup while moving.
+        if self.iflags.menu_requested {
+            self.context.nopick = true;
+        }
+        self.context.travel = false;
+        self.context.travel1 = false;
+        if self.domove_attempting == 0 && self.hero.dz == 0 {
+            self.context.run = run;
+            self.domove_attempting |= if run == 0 { DOMOVE_WALK } else { DOMOVE_RUSH };
+        }
+    }
+
+    /// Starts occupation `func`, repeated `xtime` times if nonzero.
+    /// C: cmd.c:set_occupation()
+    pub fn set_occupation(&mut self, func: crate::game_loop::OccFn, txt: &str, xtime: i32) {
+        self.ml.occupation = Some(crate::game_loop::Occupation {
+            func,
+            timed: xtime != 0,
+        });
+        self.ml.occtxt = Some(txt.to_owned());
+        self.ml.occtime = 0;
+    }
+
+    /// The `_` command: travel to a spot picked with the cursor.
+    /// C: cmd.c:dotravel()
+    fn dotravel(&mut self) -> i32 {
+        let mut cc = self.iflags.travelcc;
+        if cc.x == 0 && cc.y == 0 {
+            // No cached destination: start from the hero's spot.
+            cc = self.hero.position;
+        }
+        self.iflags.getloc_travelmode = true;
+        if self.iflags.menu_requested {
+            panic!("travel with a menu (getpos_menu()) is not ported yet");
+        }
+        self.pline("Where do you want to travel to?");
+        if self.getpos(&mut cc, true, Some("the desired destination")) < 0 {
+            // ESC.
+            self.iflags.getloc_travelmode = false;
+            return ECMD_CANCEL;
+        }
+        self.iflags.travelcc = cc;
+        self.hero.tx = cc.x;
+        self.hero.ty = cc.y;
+        self.dotravel_target()
+    }
+
+    /// Travels to `iflags.travelcc`.
+    /// C: cmd.c:dotravel_target()
+    fn dotravel_target(&mut self) -> i32 {
+        let cc = self.iflags.travelcc;
+        if !crate::teleport::isok(cc.x, cc.y) {
+            // <0,0>, set when travel reaches its destination.
+            self.pline("No travel destination set.");
+            return ECMD_OK;
+        } else if self.u_at(cc.x, cc.y) {
+            self.you("are already here.");
+            self.iflags.travelcc = crate::level::Coord { x: 0, y: 0 };
+            return ECMD_OK;
+        }
+        self.iflags.getloc_travelmode = false;
+        self.context.travel = true;
+        self.context.travel1 = true;
+        self.context.run = 8;
+        self.context.nopick = true;
+        self.domove_attempting |= DOMOVE_RUSH;
+        if self.multi == 0 {
+            self.multi = crate::level::COLNO.max(crate::level::ROWNO) as i32;
+        }
+        self.hero.last_str_turn = 0;
+        self.context.mv = true;
+        self.domove();
+        ECMD_TIME
+    }
+
+    /// The `m` prefix: the next command asks with a menu, or a move
+    /// picks nothing up.
+    /// C: cmd.c:do_reqmenu()
+    fn do_reqmenu(&mut self) -> i32 {
+        if self.iflags.menu_requested {
+            let key = visctrl(self.cmd.cmd_from_func(func_of("reqmenu")));
+            self.norep(&format!("Double {key} prefix, canceled."));
+            self.iflags.menu_requested = false;
+            return ECMD_CANCEL;
+        }
+        self.iflags.menu_requested = true;
+        ECMD_OK
+    }
+
+    /// The next entry of the queue commands come from: what is being
+    /// repeated, or canned commands.
+    /// C: cmd.c:cmdq_pop()
+    pub fn cmdq_pop(&mut self) -> Option<CmdqEntry> {
+        if self.ml.in_doagain {
+            self.ml.repeat_queue.pop_front()
+        } else {
+            self.ml.canned_queue.pop_front()
+        }
+    }
+
+    /// The `^A` command: repeats the last one.
+    /// C: cmd.c:do_repeat()
+    fn do_repeat(&mut self) -> i32 {
+        if self.ml.in_doagain {
+            return ECMD_OK;
+        }
+        if self.ml.repeat_queue.is_empty() {
+            self.norep("There is no command available to repeat.");
+            return ECMD_FAIL;
+        }
+        let copy = self.ml.repeat_queue.clone();
+        self.ml.in_doagain = true;
+        self.rhack(0);
+        self.ml.in_doagain = false;
+        self.ml.repeat_queue = copy;
+        self.iflags.menu_requested = false;
+        if self.context.move_ {
+            ECMD_TIME
+        } else {
+            ECMD_OK
+        }
+    }
+
+    /// The `#` command: runs a command by name.
+    /// C: cmd.c:doextcmd()
+    fn doextcmd(&mut self) -> i32 {
+        let name = self
+            .window
+            .get_ext_cmd()
+            .unwrap_or_else(|_| self.input_ended());
+        let Some(idx) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
+            return ECMD_OK;
+        };
+        if !self.can_do_extcmd(idx) {
+            return ECMD_OK;
+        }
+        let flags = EXTCMDLIST[idx].flags;
+        if self.iflags.menu_requested && flags & CMD_M_PREFIX == 0 {
+            let key = visctrl(self.cmd.cmd_from_func(func_of("reqmenu")));
+            self.pline(&format!(
+                "'{key}' prefix has no effect for the {} command.",
+                EXTCMDLIST[idx].name
+            ));
+            self.iflags.menu_requested = false;
+        }
+        self.ml.ext_tlist = Some(idx);
+        // C asks again after the help (#?), which is Phase 9.4.
+        self.run_extcmd(idx)
+    }
+
+    /// The rush prefix.
+    /// C: cmd.c:do_rush()
+    fn do_rush(&mut self) -> i32 {
+        if self.domove_attempting & DOMOVE_RUSH != 0 {
+            self.norep("Double rush prefix, canceled.");
+            self.context.run = 0;
+            self.domove_attempting = 0;
+            return ECMD_CANCEL;
+        }
+        self.context.run = 2;
+        self.domove_attempting |= DOMOVE_RUSH;
+        ECMD_OK
+    }
+
+    /// The run prefix.
+    /// C: cmd.c:do_run()
+    fn do_run(&mut self) -> i32 {
+        if self.domove_attempting & DOMOVE_RUSH != 0 {
+            self.norep("Double run prefix, canceled.");
+            self.context.run = 0;
+            self.domove_attempting = 0;
+            return ECMD_CANCEL;
+        }
+        self.context.run = 3;
+        self.domove_attempting |= DOMOVE_RUSH;
+        ECMD_OK
+    }
+
+    /// The fight prefix.
+    /// C: cmd.c:do_fight()
+    fn do_fight(&mut self) -> i32 {
+        if self.context.forcefight {
+            self.norep("Double fight prefix, canceled.");
+            self.context.forcefight = false;
+            self.domove_attempting = 0;
+            return ECMD_CANCEL;
+        }
+        self.context.forcefight = true;
+        self.domove_attempting |= DOMOVE_WALK;
+        ECMD_OK
+    }
+
+    /// Asks for a direction, as `prompt` says: false if there is none.
+    /// Sets the hero's `dx`, `dy` and `dz`. C's `_`, for a click, is
+    /// Phase 11.
+    /// C: cmd.c:getdir()
+    pub fn getdir(&mut self, prompt: Option<&str>) -> bool {
+        let mut queued = match self.cmdq_pop() {
+            Some(CmdqEntry::Dir(dx, dy, dz)) => Some(if dz != 0 {
+                self.cmd.dirchars[if dz > 0 { DIR_DOWN } else { DIR_UP }]
+            } else {
+                let dir = xytodir(i32::from(dx), i32::from(dy)).expect("a direction");
+                self.cmd.dirchars[dir]
+            }),
+            Some(CmdqEntry::Key(key)) => Some(key),
+            Some(_) => panic!("getdir: command queue had no dir?"),
+            None => None,
+        };
+        loop {
+            let sym = match queued.take() {
+                Some(key) => key,
+                None => {
+                    let query = prompt
+                        .filter(|p| !p.starts_with('^'))
+                        .unwrap_or("In what direction?");
+                    let sym = self.yn_function(query, "", 0, false);
+                    let win = self.windows.message;
+                    self.window.clear_window(win);
+                    const REDRAW: u8 = 0x12;
+                    if sym == REDRAW {
+                        self.docrt_flags(crate::display::DOCRT_REFRESH);
+                        continue;
+                    }
+                    if !self.ml.in_doagain {
+                        self.ml.repeat_queue.push_back(CmdqEntry::Key(sym));
+                    }
+                    sym
+                }
+            };
+            match sym {
+                b'.' | b's' => {
+                    self.hero.dx = 0;
+                    self.hero.dy = 0;
+                    self.hero.dz = 0;
+                }
+                b'_' => panic!("choosing a direction by clicking is Phase 11"),
+                _ => {
+                    if !self.movecmd(sym, MV_ANY) && self.hero.dz == 0 {
+                        if matches!(sym, b' ' | b'\r' | b'\n' | 0x1b) {
+                            return false;
+                        }
+                        let help = sym == b'?';
+                        if help || self.iflags.cmdassist {
+                            self.help_dir((!help).then_some("Invalid direction key!"));
+                            if help {
+                                continue;
+                            }
+                        } else {
+                            self.pline("What a strange direction!");
+                        }
+                        return false;
+                    }
+                }
+            }
+            if self.hero.dz == 0 {
+                self.confdir(false);
+            }
+            return true;
+        }
+    }
+
+    /// Shows the direction keys, with `msg` if the player did not ask.
+    /// C: cmd.c:help_dir()
+    /// C: cmd.c:show_direction_keys()
+    fn help_dir(&mut self, msg: Option<&str>) {
+        let win = self.window.create_window(crate::window::WindowKind::Text);
+        let put = |g: &mut Game, text: &str| {
+            g.window
+                .put_string(win, crate::window::TextAttribute::NONE, text);
+        };
+        if let Some(msg) = msg {
+            put(self, &format!("cmdassist: {msg}"));
+            put(self, "");
+        }
+        put(self, "Valid direction keys are:");
+        let key = |g: &Game, name: &str| visctrl(g.cmd.cmd_from_func(func_of(name)));
+        let [h, y, k, u, l, n, j, b] = MOVE_CMDS[..N_DIRS]
+            .iter()
+            .map(|funcs| key(self, funcs[0]))
+            .collect::<Vec<_>>()
+            .try_into()
+            .expect("eight directions");
+        put(self, &format!("          {y}  {k}  {u}"));
+        put(self, "           \\ | / ");
+        put(self, &format!("          {h}- . -{l}"));
+        put(self, "           / | \\ ");
+        put(self, &format!("          {b}  {j}  {n}"));
+        put(self, "");
+        put(self, "          <  up");
+        put(self, "          >  down");
+        put(self, "          .  direct at yourself");
+        if msg.is_some() {
+            put(self, "");
+            put(
+                self,
+                "(Suppress this message with !cmdassist in config file.)",
+            );
+        }
+        self.window.display_window(win, false);
+        self.window.destroy_window(win);
+    }
+
+    /// Runs command `extcmd`'s function (C `ef_funct`).
+    fn run_extcmd(&mut self, extcmd: usize) -> i32 {
+        let name = EXTCMDLIST[extcmd].name;
+        // The movement commands: C do_move_west() and the rest.
+        for (dir, funcs) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
+            if let Some(mode) = funcs.iter().position(|&f| f == name) {
+                // C: walking is run mode 0, running 1 and rushing 3.
+                self.set_move_cmd(dir, [0, 1, 3][mode]);
+                return ECMD_TIME;
+            }
+        }
+        match name {
+            "travel" => self.dotravel(),
+            "apply" => self.doapply(),
+            "#" => self.doextcmd(),
+            "repeat" => self.do_repeat(),
+            "down" => self.dodown(),
+            "up" => self.doup(),
+            "search" => self.dosearch(),
+            "wait" => self.donull(),
+            "rush" => self.do_rush(),
+            "run" => self.do_run(),
+            "fight" => self.do_fight(),
+            "reqmenu" => self.do_reqmenu(),
+            "look" => self.dolook(),
+            "glance" => self.doquickwhatis(),
+            "inventory" => self.ddoinv(),
+            "loot" => self.doloot(),
+            "tip" => self.dotip(),
+            "call" | "name" => self.docallcmd(),
+            "adjust" => self.doorganize(),
+            "altadjust" => self.adjust_split(),
+            "inventtype" => self.dotypeinv(),
+            "seeamulet" => self.dopramulet(),
+            "seearmor" => self.doprarm(),
+            "showgold" => self.doprgold(),
+            "seerings" => self.doprring(),
+            "seetools" => self.doprtool(),
+            "seeweapon" => self.doprwep(),
+            "seeall" => self.doprinuse(),
+            "engrave" => self.doengrave(),
+            "autopickup" => self.dotogglepickup(),
+            "wield" => self.dowield(),
+            "swap" => self.doswapweapon(),
+            "quiver" => self.dowieldquiver(),
+            "twoweapon" => self.dotwoweapon(),
+            "wear" => self.dowear(),
+            "takeoff" => self.dotakeoff(),
+            "puton" => self.doputon(),
+            "remove" => self.doremring(),
+            "takeoffall" => self.doddoremarm(),
+            "alttakeoff" => self.ia_dotakeoff(),
+            "altunwield" => self.remarm_swapwep(),
+            "eat" => self.doeat(),
+            "zap" => self.dozap(),
+            "enhance" => self.enhance_weapon_skill(),
+            "jump" => self.jump(0),
+            "rub" => self.dorub(),
+            "wipe" => self.dowipe(),
+            "read" => self.doread(),
+            "cast" => self.docast(),
+            "showspells" => self.dovspell(),
+            "quaff" => self.dodrink(),
+            "dip" => self.dodip(),
+            "altdip" => self.dip_into(),
+            "pickup" => self.dopickup(),
+            "drop" => self.dodrop(),
+            "droptype" => self.doddrop(),
+            name => panic!("the {name} command is not ported yet"),
+        }
+    }
+
+    /// Reads a command key, after any count.
+    /// C: cmd.c:parse()
+    fn parse(&mut self) -> u8 {
+        self.iflags.in_parse = true;
+        self.command_count = 0;
+        // Assume the next command takes game time.
+        self.context.move_ = true;
+        self.flush_screen(true);
+        assert!(!self.cmd.num_pad, "number_pad is not ported yet");
+        let (key, count) = self.get_count(None, 0, LARGEST_INT, 0);
+        self.command_count = count;
+        self.last_command_count = self.command_count;
+        let repeatish = self
+            .cmd
+            .get(key)
+            .and_then(|b| self.cmd.binds[b].cmd)
+            .is_some_and(|c| matches!(EXTCMDLIST[c].name, "repeat" | "prevmsg" | "#"));
+        if key == ESC {
+            // ESC cancels the count.
+            let win = self.windows.message;
+            self.window.clear_window(win);
+            self.command_count = 0;
+            self.last_command_count = 0;
+        } else if self.ml.in_doagain || (key != 0 && repeatish) {
+            self.command_count = self.last_command_count;
+        }
+        self.multi = self.command_count;
+        if self.multi != 0 {
+            self.multi -= 1;
+        }
+        self.cmd_key = key;
+        let win = self.windows.message;
+        self.window.clear_window(win);
+        self.iflags.in_parse = false;
+        self.cmd_key
+    }
+
+    /// Reads a count and the key after it, which must be in `allowchars`
+    /// if given; `inkey` is a first digit already read. The count is at
+    /// most `maxcount` if that is positive.
+    /// C: cmd.c:get_count()
+    pub fn get_count(
+        &mut self,
+        allowchars: Option<&[u8]>,
+        inkey: u8,
+        maxcount: i64,
+        gc_flags: u32,
+    ) -> (u8, i32) {
+        // The erase character the port would know.
+        const STANDBY_ERASE_CHAR: u8 = 0x7f;
+        let echoalways = gc_flags & GC_ECHOFIRST != 0;
+        let mut inkey = inkey;
+        let first = if inkey != 0 {
+            i32::from(inkey) - i32::from(b'0')
+        } else {
+            0
+        };
+        let mut cnt: i64 = 0;
+        let mut count = 0;
+        let mut backspaced = false;
+        let mut showzero = true;
+        let key = loop {
+            let key = if inkey != 0 {
+                std::mem::take(&mut inkey)
+            } else {
+                self.readchar()
+            };
+            if key.is_ascii_digit() {
+                // C: hacklib.c:AppendLongDigit()
+                cnt = cnt
+                    .checked_mul(10)
+                    .and_then(|c| c.checked_add(i64::from(key - b'0')))
+                    .unwrap_or(-1);
+                if cnt < 0 {
+                    cnt = 0;
+                } else if maxcount > 0 && cnt > maxcount {
+                    cnt = maxcount;
+                }
+                // Backed up to nothing, then typed 0: show that 0.
+                showzero = key == b'0';
+            } else if key == b'\x08' || key == STANDBY_ERASE_CHAR {
+                if cnt == 0 && !echoalways {
+                    break key;
+                }
+                showzero = false;
+                cnt /= 10;
+                backspaced = true;
+            } else if key == ESC {
+                break key;
+            } else if allowchars.is_none_or(|a| a.contains(&key)) {
+                count = cnt as i32;
+                break key;
+            }
+            if cnt > 9 || backspaced || echoalways {
+                let win = self.windows.message;
+                self.window.clear_window(win);
+                let qbuf = if backspaced && cnt == 0 && !showzero {
+                    "Count: ".to_owned()
+                } else {
+                    backspaced = false;
+                    format!("Count: {cnt}")
+                };
+                self.custompline(crate::message::SUPPRESS_HISTORY, &qbuf);
+                self.window.mark_synch();
+            }
+        };
+        if gc_flags & GC_SAVEHIST != 0 || (gc_flags & GC_CONDHIST != 0 && count != first) {
+            let qbuf = format!("Count: {count} {}", crate::window_helpers::key2txt(key));
+            self.window.putmsghistory(&qbuf, false);
+        }
+        (key, count)
+    }
+
+    /// Reads a key from the window port. C's `altmeta` handling and
+    /// mouse clicks are not ported.
+    /// C: cmd.c:readchar()
+    /// C: cmd.c:readchar_core()
+    pub fn readchar(&mut self) -> u8 {
+        if let Some(mut hook) = self.input_hook.take() {
+            hook(self);
+            self.input_hook = Some(hook);
+        }
+        let sym = self.window.nh_poskey();
+        assert!(sym != 0, "mouse clicks are not ported yet");
+        sym
+    }
+}
+
+/// C `xdir[]`, `ydir[]`, `zdir[]` (`decl.c`): each direction's step.
+pub const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+pub const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+pub const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
+/// C `DIR_DOWN`, `DIR_UP`.
+pub const DIR_DOWN: usize = 8;
+pub const DIR_UP: usize = 9;
+/// C `N_DIRS`: the eight compass directions.
+pub const N_DIRS: usize = 8;
+
+/// C `MV_WALK`, `MV_RUN`, `MV_RUSH`, `MV_ANY` (`movecmd()` modes).
+pub const MV_WALK: usize = 0;
+pub const MV_RUN: usize = 1;
+pub const MV_RUSH: usize = 2;
+pub const MV_ANY: usize = 3;
+
+/// The direction (C `DIR_*`) of step (`x`, `y`), if it is one.
+/// C: cmd.c:xytodir()
+pub fn xytodir(x: i32, y: i32) -> Option<usize> {
+    (0..N_DIRS).find(|&dd| x == i32::from(XDIR[dd]) && y == i32::from(YDIR[dd]))
+}
+
+/// The name of direction `dir`.
+/// C: cmd.c:directionname()
+pub fn directionname(dir: Option<usize>) -> &'static str {
+    const DIRNAMES: [&str; 10] = [
+        "west",
+        "northwest",
+        "north",
+        "northeast",
+        "east",
+        "southeast",
+        "south",
+        "southwest",
+        "down",
+        "up",
+    ];
+    dir.and_then(|d| DIRNAMES.get(d).copied())
+        .unwrap_or("invalid")
+}
+
+impl Game {
+    /// Whether key `sym` moves the hero (in way `mode`, or any way with
+    /// `MV_ANY`): sets the hero's `dx`, `dy` and `dz` and returns true
+    /// for a move on the level, false for up or down or no move (with
+    /// `dz` cleared).
+    /// C: cmd.c:movecmd()
+    pub fn movecmd(&mut self, sym: u8, mode: usize) -> bool {
+        let func = self
+            .cmd
+            .get(sym)
+            .and_then(|b| self.cmd.binds[b].cmd)
+            .map(|c| EXTCMDLIST[c].func);
+        let d = func.and_then(|fnc| {
+            (0..MOVE_CMDS.len()).rev().find(|&d| {
+                let modes: &[usize] = if mode == MV_ANY {
+                    &[MV_WALK, MV_RUN, MV_RUSH]
+                } else {
+                    &[mode]
+                };
+                modes.iter().any(|&m| fnc == func_of(MOVE_CMDS[d][m]))
+            })
+        });
+        match d {
+            Some(d) => {
+                self.hero.dx = i32::from(XDIR[d]);
+                self.hero.dy = i32::from(YDIR[d]);
+                self.hero.dz = i32::from(ZDIR[d]);
+                self.hero.dz == 0
+            }
+            None => {
+                self.hero.dz = 0;
+                false
+            }
+        }
+    }
+}

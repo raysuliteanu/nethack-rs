@@ -1,7 +1,7 @@
 //! Doors and locks (`lock.c`): opening a door the hero walks into. The
 //! `o`pen and `c`lose commands, locking and forcing are Phase 9.1.
 
-use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::tables::ids::*;

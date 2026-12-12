@@ -4,7 +4,7 @@
 
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::monst::Monst;
+use crate::monster::Monst;
 use crate::tables::ids::*;
 
 /// C `drawbridgemask` values for what is under a raised drawbridge.
@@ -211,7 +211,7 @@ impl Game {
             let ep = &self.level.engravings[i];
             ep.kind != crate::engrave::HEADSTONE
                 && ep.time <= self.moves
-                && crate::hacklib::strcmpi(ep.actual.as_bytes(), s.as_bytes()) == 0
+                && crate::util::strcmpi(ep.actual.as_bytes(), s.as_bytes()) == 0
         })
     }
 

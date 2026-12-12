@@ -5,9 +5,9 @@ use std::path::Path;
 
 use nethack_oracle::{Oracle, assert_same_draws, assert_same_level};
 use nethack_oracle_sys::boolean;
+use nethack_rs::cave_generation::LevInit;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::level::Terrain;
-use nethack_rs::mkmap::LevInit;
 use nethack_rs::startup::StartupOptions;
 
 /// C `lev_init` (`sp_lev.h`).

@@ -1,5 +1,5 @@
 //! A new `Game` holds C's built-in option defaults, game context and turn
-//! counter, field by field. A failure means `src/state_defaults.rs` is stale
+//! counter, field by field. A failure means `src/option_defaults.rs` is stale
 //! or the types changed: run `just gen-tables`.
 
 use nethack_oracle::state::{c_context, c_flags, c_iflags, c_moves, load_option_defaults};

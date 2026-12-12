@@ -1,14 +1,14 @@
 //! Potions (`potion.c`): what troubles the hero's senses, for how long,
 //! drinking and dipping.
 
-use crate::attrib::TIMEOUT;
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::attributes::TIMEOUT;
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::eat::SICK_ALL;
-use crate::erode::{EF_GREASE, Erode, Eroded};
+use crate::erosion::{EF_GREASE, Erode, Eroded};
 use crate::game::{Game, ObjectId};
-use crate::invent::{Chosen, GetobjOk};
+use crate::inventory::{Chosen, GetobjOk};
 use crate::level::{RoomKind, Terrain};
-use crate::objnam::an;
+use crate::object_names::an;
 use crate::tables::ids::*;
 
 impl Game {
@@ -1054,7 +1054,7 @@ impl Game {
                         !self.upolyd() && self.hero.uprops[SLIMED].intrinsic == 0,
                         "polymorphed or slimed heroes are Phase 9.3"
                     );
-                    let face = self.body_part(crate::objnam::FACE);
+                    let face = self.body_part(crate::object_names::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_prop(FIRE_RES) || self.has_prop(COLD_RES);
                     let dmg = self.rng.d(if vulnerable { 4 } else { 2 }, 4);
@@ -1333,9 +1333,9 @@ impl Game {
             .iter()
             .find(|f| f.fid == self.context.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.fname);
-        let of = crate::hacklib::strstri(name, b" of ");
+        let of = crate::util::strstri(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
-        let name = crate::objnam::makesingular(name);
+        let name = crate::object_names::makesingular(name);
         let juice = if juice { " juice" } else { "" };
         format!("{}{juice}", String::from_utf8_lossy(&name))
     }
@@ -1403,7 +1403,7 @@ impl Game {
         } else if self.hero.usteed.is_some() {
             self.you("are frozen in place!");
         } else {
-            let feet = crate::iactions::plural(self.body_part(crate::objnam::FOOT));
+            let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
         }
@@ -1509,7 +1509,7 @@ impl Game {
     /// C: potion.c:speed_up()
     pub fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
-            let legs = crate::iactions::plural(self.body_part(crate::objnam::LEG));
+            let legs = crate::item_actions::plural(self.body_part(crate::object_names::LEG));
             self.your(&format!("{legs} get new energy."));
         } else {
             let much = if self.fast() { "" } else { "much " };
@@ -1629,7 +1629,7 @@ impl Game {
                     Some(_) => 3,
                 };
                 let dmg = self.rng.rnd(sides);
-                let head = self.body_part(crate::objnam::HEAD);
+                let head = self.body_part(crate::object_names::HEAD);
                 let ceiling = self.ceiling(x, y);
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let dmg = self.maybe_half_phys(dmg);
@@ -1896,7 +1896,7 @@ impl Game {
         self.ml.getobj_else = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
-                let hands = crate::iactions::plural(self.body_part(crate::objnam::HAND));
+                let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
                 (format!("your {hands}"), "them")
             }
             Chosen::Object(obj) => {
@@ -2000,7 +2000,7 @@ impl Game {
             return ECMD_OK;
         }
         let Chosen::Object(obj) = dipped else {
-            let hand = self.body_part(crate::objnam::HAND);
+            let hand = self.body_part(crate::object_names::HAND);
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));

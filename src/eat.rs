@@ -1,11 +1,11 @@
 //! Hunger and eating (`eat.c`).
 
-use crate::allmain::{AfterMove, OccFn};
-use crate::cmd::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::iactions::plural;
-use crate::invent::{Chosen, GetobjOk};
-use crate::objnam::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
+use crate::game_loop::{AfterMove, OccFn};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::item_actions::plural;
+use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::ids::*;
 
 impl Game {
@@ -31,7 +31,7 @@ impl Game {
             if regen.intrinsic & !FROMFORM != 0 || regen.extrinsic & !(W_ARTI | W_WEP) != 0 {
                 self.hero.uhunger -= 1;
             }
-            if self.near_capacity() > crate::hack::SLT_ENCUMBER {
+            if self.near_capacity() > crate::hero_movement::SLT_ENCUMBER {
                 self.hero.uhunger -= 1;
             }
         } else {
@@ -1022,7 +1022,7 @@ impl Game {
         } else if hallu {
             let name = self.rndmonnam();
             plural(&name)
-        } else if crate::objnam::the_unique_pm(&self.monsters[mnum as usize]) {
+        } else if crate::object_names::the_unique_pm(&self.monsters[mnum as usize]) {
             self.the(name)
         } else if self.monsters[mnum as usize].type_is_pname() {
             name.to_owned()
@@ -1430,7 +1430,7 @@ impl Game {
         let (carn, herb) = (you.carnivorous(), you.herbivorous());
         let pd = &self.monsters[mnum];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
-        let (pname, unique) = (pd.type_is_pname(), crate::objnam::the_unique_pm(pd));
+        let (pname, unique) = (pd.type_is_pname(), crate::object_names::the_unique_pm(pd));
         let yummy = if vegan { !carn && herb } else { carn && !herb };
         let palatable = (if vegetarian { herb } else { carn })
             && self.rng.rn2(10) != 0
@@ -1463,7 +1463,7 @@ impl Game {
             (_, _, true) => taste,
             _ => "terrible",
         };
-        let name = if crate::hacklib::strncmpi(name.as_bytes(), b"the ", 4) == 0 {
+        let name = if crate::util::strncmpi(name.as_bytes(), b"the ", 4) == 0 {
             &name[4..]
         } else {
             &name

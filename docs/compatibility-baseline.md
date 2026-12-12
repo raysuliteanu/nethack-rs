@@ -347,14 +347,14 @@ files, loaded at run time, and are not part of these tables.
 ## Option and context defaults
 
 `Game` holds C's `flags`, `iflags`, `svc.context` and `svm.moves`
-(`src/flags.rs`, `src/context.rs`), with the same fields as C; object and
+(`src/flags.rs`, `src/action_context.rs`), with the same fields as C; object and
 monster pointers become `ObjectId` and `MonsterId` ([ADR
 0004](adr/0004-game-state-model.md)). A new `Game` starts from the values
 C startup leaves before it reads any configuration: `just gen-tables` runs
 the global-state steps of `early_init()`, chooses the window port as the
 libnh `main()` does, runs `initoptions_init()` with `$TERM` unset and an
 empty system configuration, and writes the result to
-`src/state_defaults.rs`. The oracle test `new_game_state_matches_c_defaults`
+`src/option_defaults.rs`. The oracle test `new_game_state_matches_c_defaults`
 compares every field. The window-port defaults in `iflags` are those of the
 libnh oracle build, which has no tty port (`prevmsg_window`, for example,
 is 0 there and `'s'` in the tty build), so the tty port (Phase 11) must

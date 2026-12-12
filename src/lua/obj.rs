@@ -14,7 +14,7 @@ use std::ffi::{CStr, c_char, c_int};
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, nhl_error};
 use crate::game::{Game, ObjectId};
-use crate::obj::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
+use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
 use crate::tables::ids::*;
 
 const LUA_TNUMBER: c_int = 3;
@@ -391,11 +391,11 @@ pub(super) unsafe fn find_objtype(
     if class == MAXOCLASSES {
         class = 0;
     }
-    let eq = |a: &str, b: &str| crate::hacklib::strncmpi(a.as_bytes(), b.as_bytes(), -1) == 0;
+    let eq = |a: &str, b: &str| crate::util::strncmpi(a.as_bytes(), b.as_bytes(), -1) == 0;
     let mut s = s;
-    if crate::hacklib::strstri(s.as_bytes(), b" of ").is_some() {
+    if crate::util::strstri(s.as_bytes(), b" of ").is_some() {
         for (prefix, pclass) in PREFIXES {
-            if crate::hacklib::strncmpi(s.as_bytes(), prefix.as_bytes(), prefix.len() as i32) == 0 {
+            if crate::util::strncmpi(s.as_bytes(), prefix.as_bytes(), prefix.len() as i32) == 0 {
                 class = pclass;
                 s = &s[prefix.len()..];
                 break;
@@ -431,7 +431,7 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
                     .to_vec();
             ffi::lua_settop(state, -2);
             let otmp = match game.readobjnam(Some(&name)) {
-                Ok(crate::objnam::Wish::Object(otmp)) => Some(otmp),
+                Ok(crate::object_names::Wish::Object(otmp)) => Some(otmp),
                 Ok(_) => None,
                 Err(message) => return nhl_error(state, message),
             };
@@ -454,7 +454,7 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
         } else {
             let mut class = def_char_to_objclass(oclass);
             if class >= MAXOCLASSES {
-                class = crate::mkobj::RANDOM_CLASS;
+                class = crate::object_creation::RANDOM_CLASS;
             }
             game.mkobj(class, false)
         };
@@ -597,7 +597,7 @@ unsafe fn timertype(state: *mut ffi::lua_State, index: c_int) -> i16 {
 
 /// C `timer_is_obj()` (`timeout.h`).
 fn timer_is_obj(t: i16) -> bool {
-    (crate::timeout::ROT_ORGANIC..=crate::timeout::SHRINK_GLOB).contains(&t)
+    (crate::timer::ROT_ORGANIC..=crate::timer::SHRINK_GLOB).contains(&t)
 }
 
 /// C: nhlobj.c:l_obj_timer_has()
@@ -611,7 +611,7 @@ unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         let has = match lobj(game, lo) {
             Some(obj) if timer_is_obj(t) => {
-                game.peek_timer(t, crate::timeout::TimerArg::Object(obj)) != 0
+                game.peek_timer(t, crate::timer::TimerArg::Object(obj)) != 0
             }
             _ => false,
         };
@@ -630,9 +630,7 @@ unsafe extern "C" fn l_obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
         let t = timertype(state, 2);
         let game = game(state);
         let when = match lobj(game, lo) {
-            Some(obj) if timer_is_obj(t) => {
-                game.peek_timer(t, crate::timeout::TimerArg::Object(obj))
-            }
+            Some(obj) if timer_is_obj(t) => game.peek_timer(t, crate::timer::TimerArg::Object(obj)),
             _ => 0,
         };
         ffi::lua_pushinteger(state, when);
@@ -657,7 +655,7 @@ unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
                 let t = timertype(state, 2);
                 let left = match lobj(game, lo) {
                     Some(obj) if timer_is_obj(t) => {
-                        game.stop_timer(t, crate::timeout::TimerArg::Object(obj))
+                        game.stop_timer(t, crate::timer::TimerArg::Object(obj))
                     }
                     _ => 0,
                 };
@@ -683,11 +681,11 @@ unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
             && timer_is_obj(t)
             && when > 0
         {
-            let arg = crate::timeout::TimerArg::Object(obj);
+            let arg = crate::timer::TimerArg::Object(obj);
             if game.peek_timer(t, arg) != 0 {
                 game.stop_timer(t, arg);
             }
-            game.start_timer(when, crate::timeout::TIMER_OBJECT, t, arg);
+            game.start_timer(when, crate::timer::TIMER_OBJECT, t, arg);
         }
     }
     0

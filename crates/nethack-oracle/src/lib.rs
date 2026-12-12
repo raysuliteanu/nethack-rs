@@ -204,7 +204,7 @@ impl Oracle {
                 *to = from as std::ffi::c_char;
             }
             let context = &mut (*(&raw mut g::svc)).context;
-            // C startup leaves the context zeroed (see state_defaults.rs).
+            // C startup leaves the context zeroed (see option_defaults.rs).
             *context = std::mem::zeroed();
             context.ident = 2;
             context.warnlevel = 1;
@@ -417,7 +417,7 @@ impl Oracle {
     }
 
     pub fn hero(&self) -> Hero {
-        use nethack_rs::attrib::{Attribs, Prop, Props};
+        use nethack_rs::attributes::{Attribs, Prop, Props};
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &*(&raw const g::u) };
         Hero {
@@ -465,7 +465,7 @@ impl Oracle {
                 blocked: p.blocked,
                 intrinsic: p.intrinsic,
             })),
-            uroleplay: nethack_rs::u_init::URoleplay {
+            uroleplay: nethack_rs::new_hero::URoleplay {
                 blind: u.uroleplay.blind != 0,
                 nudist: u.uroleplay.nudist != 0,
                 deaf: u.uroleplay.deaf != 0,
@@ -500,7 +500,7 @@ impl Oracle {
             ulevelpeak: u.ulevelpeak,
             weapon_slots: u.weapon_slots,
             skills_advanced: u.skills_advanced,
-            skill_record: nethack_rs::u_init::SkillRecord(u.skill_record),
+            skill_record: nethack_rs::new_hero::SkillRecord(u.skill_record),
             umconf: u.umconf,
             uhitinc: u.uhitinc,
             udaminc: u.udaminc,
@@ -512,8 +512,8 @@ impl Oracle {
             utraptype: u.utraptype,
             umoney0: u.umoney0,
             twoweap: u.twoweap != 0,
-            weapon_skills: nethack_rs::u_init::Skills(u.weapon_skills.map(|s| {
-                nethack_rs::u_init::Skill {
+            weapon_skills: nethack_rs::new_hero::Skills(u.weapon_skills.map(|s| {
+                nethack_rs::new_hero::Skill {
                     skill: s.skill,
                     max_skill: s.max_skill,
                     advance: s.advance,
@@ -586,7 +586,7 @@ impl Oracle {
             uachieved: u.uachieved,
             uconduct: {
                 let c = &u.uconduct;
-                nethack_rs::dog::UConduct {
+                nethack_rs::pet::UConduct {
                     unvegetarian: c.unvegetarian,
                     unvegan: c.unvegan,
                     food: c.food,

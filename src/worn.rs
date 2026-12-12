@@ -141,7 +141,7 @@ impl Game {
         const NEED_WEAPON: i16 = 1;
         let o = self.objs.get(obj);
         // C reports an object not in a monster's inventory with impossible().
-        assert_eq!(o.where_, crate::obj::OBJ_MINVENT);
+        assert_eq!(o.where_, crate::object::OBJ_MINVENT);
         let unwornmask = o.owornmask;
         assert!(
             !(unwornmask & W_ARM != 0 && o.lamplit && self.artifact_light(obj)),

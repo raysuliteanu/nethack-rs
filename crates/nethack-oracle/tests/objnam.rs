@@ -7,7 +7,7 @@ use std::path::Path;
 use nethack_oracle::things::c_obj_tree;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::objnam::{Wish, makeplural, makesingular};
+use nethack_rs::object_names::{Wish, makeplural, makesingular};
 use nethack_rs::startup::StartupOptions;
 
 #[test]

@@ -11,7 +11,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::obj::OBJ_FLOOR;
+use crate::object::OBJ_FLOOR;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
@@ -2581,7 +2581,7 @@ impl Game {
     /// C: display.c:doredraw()
     pub fn doredraw(&mut self) -> i32 {
         self.docrt();
-        crate::cmd::ECMD_OK
+        crate::command::ECMD_OK
     }
 
     /// Redraws the whole map from memory, then what the hero now sees.

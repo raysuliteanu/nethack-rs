@@ -7,8 +7,8 @@ use std::sync::Once;
 
 use nethack_oracle_sys as c;
 use nethack_rs::calendar::{self as cal, LocalTime};
-use nethack_rs::hacklib::{self as h, BUFSZ};
-use nethack_rs::strutil;
+use nethack_rs::string_util;
+use nethack_rs::util::{self as h, BUFSZ};
 use proptest::prelude::*;
 
 /// Claims the C engine once for all the cases of a test.
@@ -142,8 +142,8 @@ proptest! {
                 c::fuzzymatch(ca.as_ptr(), cb.as_ptr(), ignore.as_ptr(), blind.into()) != 0,
                 h::fuzzymatch(&a, &b, b" \t-", blind)
             );
-            prop_assert_eq!(c::pmatch(cb.as_ptr(), ca.as_ptr()) != 0, strutil::pmatch(&b, &a));
-            prop_assert_eq!(c::pmatchi(cb.as_ptr(), ca.as_ptr()) != 0, strutil::pmatchi(&b, &a));
+            prop_assert_eq!(c::pmatch(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pmatch(&b, &a));
+            prop_assert_eq!(c::pmatchi(cb.as_ptr(), ca.as_ptr()) != 0, string_util::pmatchi(&b, &a));
         }
     }
 

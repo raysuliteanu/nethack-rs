@@ -1,14 +1,14 @@
 //! Picking things up (`pickup.c`): the `,` command, autopickup, and the
 //! menus of objects that other commands share.
 
-use crate::cmd::{ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::hack::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
+use crate::hero_movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::level::{Coord, Terrain};
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
 use crate::window::{MenuPick, TextAttribute, WindowKind};
-use crate::windows::{
+use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
@@ -204,7 +204,7 @@ impl Game {
             !self.flags.mention_decor && !self.is_ice(x, y) && !self.underwater(),
             "describing ice and water is Phase 9.1"
         );
-        if self.hero.uprops[FUMBLING].intrinsic & crate::attrib::TIMEOUT == 1 {
+        if self.hero.uprops[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1 {
             // C defers this until the hero trips, for an option that is
             // off.
             return;
@@ -224,12 +224,12 @@ impl Game {
             let df = if df == "swamp" {
                 df
             } else {
-                crate::objnam::an(&df)
+                crate::object_names::an(&df)
             };
             self.pline(&if self.flags.verbose {
                 format!("There is {df} here.")
             } else {
-                format!("{}.", crate::objnam::upstart_string(df))
+                format!("{}.", crate::object_names::upstart_string(df))
             });
         }
         self.iflags.prev_decor = 0;
@@ -772,7 +772,7 @@ impl Game {
     pub fn set_bknown(&mut self, obj: ObjectId, known: bool) {
         if self.objs.get(obj).bknown != known {
             self.objs.get_mut(obj).bknown = known;
-            if self.objs.get(obj).where_ == crate::obj::OBJ_INVENT && self.moves > 1 {
+            if self.objs.get(obj).where_ == crate::object::OBJ_INVENT && self.moves > 1 {
                 self.update_inventory();
             }
         }
@@ -850,7 +850,7 @@ impl Game {
     /// C: pickup.c:pick_obj()
     pub fn pick_obj(&mut self, obj: ObjectId) -> ObjectId {
         let o = self.objs.get(obj);
-        let fromfloor = o.where_ == crate::obj::OBJ_FLOOR;
+        let fromfloor = o.where_ == crate::object::OBJ_FLOOR;
         let (ox, oy) = (o.ox, o.oy);
         self.obj_extract_self(obj);
         if fromfloor {
@@ -916,7 +916,7 @@ impl Game {
         } else if oclass != COIN_CLASS && !room && self.merge_choice(obj).is_none() {
             // C: nxtobj(), the gold after `obj` in its pile or container.
             let o = self.objs.get(obj);
-            let floor = o.where_ == crate::obj::OBJ_FLOOR;
+            let floor = o.where_ == crate::object::OBJ_FLOOR;
             let rest = self.obj_list(if floor { o.nexthere } else { o.nobj }, floor);
             let gold = if rest
                 .into_iter()

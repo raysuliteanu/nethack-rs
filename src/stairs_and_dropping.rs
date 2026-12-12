@@ -1,0 +1,1578 @@
+//! `do.c`: going up and down stairs and changing level. The module is
+//! named after the C file, whose name is a Rust keyword. Dropping
+//! objects, and their fall to other levels (`dokick.c`), are here too.
+//!
+//! C: do.c
+
+use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::LevelAddress;
+use crate::game::{Game, ObjectId};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::level::{Coord, Terrain};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjlistFlags};
+use crate::tables::ids::*;
+use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
+use crate::window_helpers::PICK_ANY;
+
+/// C `UTOTYPE_*` (`you.h`): how a scheduled level change arrives.
+pub const UTOTYPE_NONE: i32 = 0x00;
+pub const UTOTYPE_ATSTAIRS: i32 = 0x01;
+pub const UTOTYPE_FALLING: i32 = 0x02;
+pub const UTOTYPE_PORTAL: i32 = 0x04;
+pub const UTOTYPE_RMPORTAL: i32 = 0x10;
+pub const UTOTYPE_DEFERRED: i32 = 0x20;
+
+/// C `ACH_MINE`, `ACH_SOKO`, `ACH_BGRM` (`you.h`).
+const ACH_MINE: i8 = 15;
+const ACH_SOKO: i8 = 21;
+const ACH_BGRM: i8 = 22;
+
+impl Game {
+    /// The stairway at (`x`, `y`), by index in `level.stairs`.
+    /// C: stairs.c:stairway_at()
+    pub fn stairway_at(&self, x: i16, y: i16) -> Option<usize> {
+        self.level
+            .stairs
+            .iter()
+            .position(|s| s.position == crate::level::Coord { x, y })
+    }
+
+    /// The stairway (or ladder, with `isladder`) leading to `fromdlev`.
+    /// C: stairs.c:stairway_find_from()
+    fn stairway_find_from(&self, fromdlev: LevelAddress, isladder: bool) -> Option<usize> {
+        self.level
+            .stairs
+            .iter()
+            .position(|s| s.destination == fromdlev && s.is_ladder == isladder)
+    }
+
+    /// Puts the hero on the down stairs, or the special equivalent.
+    /// C: stairs.c:u_on_dnstairs()
+    fn u_on_dnstairs(&mut self) {
+        let stairs = self
+            .level
+            .stairs
+            .iter()
+            .find(|s| !s.up)
+            .expect("u_on_sstairs() is not ported yet")
+            .position;
+        self.u_on_newpos(stairs.x, stairs.y);
+    }
+
+    /// Whether the hero is held or engulfed and so can't take the stairs.
+    /// C: do.c:u_stuck_cannot_go()
+    fn u_stuck_cannot_go(&mut self, _updn: &str) -> bool {
+        assert!(self.hero.ustuck.is_none(), "being held is Phase 8.3");
+        false
+    }
+
+    /// The `>` command.
+    /// C: do.c:dodown()
+    pub fn dodown(&mut self) -> i32 {
+        self.set_move_cmd(crate::command::DIR_DOWN, 0);
+        // C: u_rooted()
+        assert!(
+            self.monsters[self.hero.umonnum as usize].speed != 0,
+            "a rooted hero is Phase 9.3"
+        );
+        assert!(self.hero.usteed.is_none(), "stucksteed() is Phase 9.2");
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (mut stairs_down, mut ladder_down) = (false, false);
+        if let Some(s) = self.stairway_at(ux, uy)
+            && !self.level.stairs[s].up
+        {
+            stairs_down = !self.level.stairs[s].is_ladder;
+            ladder_down = !stairs_down;
+        }
+        let lev = self.hero.uprops[crate::tables::ids::LEVITATION];
+        if lev.intrinsic != 0 || lev.extrinsic != 0 {
+            // C: levitation from an artifact (Phase 9.3).
+            if lev.intrinsic & I_SPECIAL != 0 {
+                if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, 0) {
+                    return ECMD_TIME;
+                }
+                let lev = self.hero.uprops[LEVITATION];
+                if lev.intrinsic == 0 && lev.extrinsic == 0 {
+                    self.your("latent levitation ceases.");
+                    return ECMD_TIME;
+                }
+            }
+            if lev.blocked == 0 && self.blind() {
+                // Does not give away stairs the hero does not know of.
+                let glyph = self.level.memory[crate::level::cell_index(ux, uy)].glyph;
+                let shown = crate::display::glyph_to_cmap(glyph);
+                stairs_down &= shown == S_dnstair;
+                ladder_down &= shown == S_dnladder;
+            }
+            let uz = self.hero.level;
+            let surface = self.surface(ux, uy);
+            if self.topology.is_named(uz, "air") {
+                self.you(&format!("are floating in the {surface}."));
+            } else if self.topology.is_named(uz, "water") {
+                self.you(if self.is_pool(ux, uy) {
+                    "are floating in the water."
+                } else {
+                    "are floating in a bubble of air."
+                });
+            } else {
+                // C: floating_above()
+                assert!(self.hero.utrap == 0, "being trapped is Phase 9.1");
+                let what = if stairs_down {
+                    "stairs"
+                } else if ladder_down {
+                    "ladder"
+                } else {
+                    surface
+                };
+                self.you(&format!("are floating high above the {what}."));
+            }
+            return ECMD_OK;
+        }
+        assert!(
+            !(self.upolyd() && self.hero.uundetected),
+            "a hiding hero is Phase 9.3"
+        );
+        if self.u_stuck_cannot_go("down") {
+            return ECMD_TIME;
+        }
+        if !stairs_down && !ladder_down {
+            let trap = self.t_at(crate::level::Coord { x: ux, y: uy });
+            assert!(trap.is_none(), "going down a hole or pit is Phase 9.1");
+            assert!(
+                !(self.flags.autodig
+                    && !self.context.nopick
+                    && self.uworn.uwep.is_some_and(|w| {
+                        let o = self.objs.get(w).otyp;
+                        o == crate::tables::ids::PICK_AXE
+                            || o == crate::tables::ids::DWARVISH_MATTOCK
+                    })),
+                "digging down (use_pick_axe2()) is Phase 9.1"
+            );
+            self.you_cant("go down here.");
+            return ECMD_OK;
+        }
+        assert!(
+            !(self.topology.is_named(self.hero.level, "valley")
+                && !self.hero.uevent.gehennom_entered),
+            "the gate to Gehennom is Phase 9"
+        );
+        // C: next_to_u() checks leashed pets; none are ported.
+        self.ml.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
+        self.next_level(true);
+        self.ml.at_ladder = false;
+        ECMD_TIME
+    }
+
+    /// The `<` command.
+    /// C: do.c:doup()
+    pub fn doup(&mut self) -> i32 {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let stway = self.stairway_at(ux, uy);
+        self.set_move_cmd(crate::command::DIR_UP, 0);
+        assert!(
+            self.monsters[self.hero.umonnum as usize].speed != 0,
+            "a rooted hero is Phase 9.3"
+        );
+        assert!(
+            !(self.hero.utrap != 0 && self.hero.utraptype == crate::trap::TT_PIT),
+            "climb_pit() is Phase 9.1"
+        );
+        if stway.is_none_or(|s| !self.level.stairs[s].up) {
+            self.you_cant("go up here.");
+            return ECMD_OK;
+        }
+        assert!(self.hero.usteed.is_none(), "stucksteed() is Phase 9.2");
+        if self.u_stuck_cannot_go("up") {
+            return ECMD_TIME;
+        }
+        if self.near_capacity() > crate::hero_movement::SLT_ENCUMBER {
+            let what = if self.terrain_at(ux, uy) == Terrain::Stairs {
+                "stairs"
+            } else {
+                "ladder"
+            };
+            self.your(&format!("load is too heavy to climb the {what}."));
+            return ECMD_TIME;
+        }
+        if self.topology.ledger_no(self.hero.level) == 1 {
+            assert!(self.iflags.debug_fuzzer == 0, "the fuzzer is not ported");
+            // C: y_n()
+            if self.yn_function(
+                "Beware, there will be no return!  Still climb?",
+                "yn",
+                b'n',
+                true,
+            ) != b'y'
+            {
+                return ECMD_OK;
+            }
+            panic!("leaving the dungeon is Phase 10.6");
+        }
+        self.ml.at_ladder = self.terrain_at(ux, uy) == Terrain::Ladder;
+        self.prev_level(true);
+        self.ml.at_ladder = false;
+        ECMD_TIME
+    }
+
+    /// Goes to the next level down, or where the stairs lead.
+    /// C: dungeon.c:next_level()
+    fn next_level(&mut self, at_stairs: bool) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let stway = self.stairway_at(ux, uy);
+        if at_stairs && let Some(s) = stway {
+            self.level.stairs[s].traversed = true;
+            let newlevel = self.level.stairs[s].destination;
+            self.goto_level(newlevel, at_stairs, false, false);
+        } else {
+            let uz = self.hero.level;
+            let newlevel = LevelAddress {
+                dungeon: uz.dungeon,
+                level: uz.level + 1,
+            };
+            self.goto_level(newlevel, at_stairs, !at_stairs, false);
+        }
+    }
+
+    /// Goes to the previous level up, or where the stairs lead.
+    /// C: dungeon.c:prev_level()
+    fn prev_level(&mut self, at_stairs: bool) {
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let stway = self.stairway_at(ux, uy);
+        if at_stairs && let Some(s) = stway {
+            self.level.stairs[s].traversed = true;
+        }
+        let uz = self.hero.level;
+        if at_stairs
+            && let Some(s) = stway
+            && self.level.stairs[s].destination.dungeon != uz.dungeon
+        {
+            // An up dungeon branch.
+            assert!(
+                !(uz.dungeon == 0 && uz.level == 1 && !self.hero.uhave.amulet),
+                "escaping the dungeon is Phase 10.6"
+            );
+            let newlevel = self.level.stairs[s].destination;
+            self.goto_level(newlevel, at_stairs, false, false);
+        } else {
+            let newlevel = LevelAddress {
+                dungeon: uz.dungeon,
+                level: uz.level - 1,
+            };
+            self.goto_level(newlevel, at_stairs, false, false);
+        }
+    }
+
+    /// Schedules a level change for the end of this turn.
+    /// C: do.c:schedule_goto()
+    pub fn schedule_goto(
+        &mut self,
+        tolev: LevelAddress,
+        utotype_flags: i32,
+        pre_msg: Option<&str>,
+        post_msg: Option<&str>,
+    ) {
+        self.hero.utotype = utotype_flags | UTOTYPE_DEFERRED;
+        self.hero.utolev = tolev;
+        if let Some(m) = pre_msg {
+            self.ml.dfr_pre_msg = Some(m.to_owned());
+        }
+        if let Some(m) = post_msg {
+            self.ml.dfr_post_msg = Some(m.to_owned());
+        }
+    }
+
+    /// Takes a level change that was scheduled for the end of the move.
+    /// C: do.c:deferred_goto()
+    pub fn deferred_goto(&mut self) {
+        if self.hero.level != self.hero.utolev {
+            let dest = self.hero.utolev;
+            let oldlev = self.hero.level;
+            // goto_level() zeroes u.utotype.
+            let typmask = self.hero.utotype;
+            if let Some(m) = self.ml.dfr_pre_msg.clone() {
+                self.pline(&m);
+            }
+            self.goto_level(
+                dest,
+                typmask & UTOTYPE_ATSTAIRS != 0,
+                typmask & UTOTYPE_FALLING != 0,
+                typmask & UTOTYPE_PORTAL != 0,
+            );
+            assert!(
+                typmask & UTOTYPE_RMPORTAL == 0,
+                "removing a portal is Phase 9.2"
+            );
+            if let Some(m) = self.ml.dfr_post_msg.clone()
+                && self.hero.level != oldlev
+            {
+                self.pline(&m);
+            }
+        }
+        self.hero.utotype = UTOTYPE_NONE;
+        self.ml.dfr_pre_msg = None;
+        self.ml.dfr_post_msg = None;
+    }
+
+    /// Records achievement `achidx` (C `ACH_*`), once.
+    /// C: insight.c:record_achievement()
+    pub fn record_achievement(&mut self, achidx: i8) {
+        let mut i = 0;
+        while self.hero.uachieved[i] != 0 {
+            if self.hero.uachieved[i].abs() == achidx.abs() {
+                // Already recorded.
+                return;
+            }
+            i += 1;
+        }
+        self.hero.uachieved[i] = achidx;
+        // C's livelog entry is not kept by the oracle build.
+    }
+
+    /// Takes the hero to level `newlevel`: leaves and keeps the current
+    /// level, makes or reloads the new one, and places the hero there, by
+    /// the stairs (`at_stairs`), falling, or through a portal.
+    /// C: do.c:goto_level()
+    pub fn goto_level(
+        &mut self,
+        newlevel: LevelAddress,
+        at_stairs: bool,
+        falling: bool,
+        portal: bool,
+    ) {
+        let mut newlevel = newlevel;
+        let uz = self.hero.level;
+        let up = self.topology.depth(newlevel) < self.topology.depth(uz);
+        let newdungeon = uz.dungeon != newlevel.dungeon;
+        let prev_temperature = self.level.temperature;
+        let nlevels = self.topology.dungeons[newlevel.dungeon as usize].num_levels;
+        if newlevel.level > nlevels {
+            newlevel.level = nlevels;
+        }
+        assert!(
+            !(newdungeon
+                && (self.topology.in_endgame(newlevel)
+                    || newlevel.dungeon == self.topology.special_dungeons.tutorial
+                    || uz.dungeon == self.topology.special_dungeons.tutorial)),
+            "the endgame and the tutorial are Phase 9"
+        );
+        let new_ledger = self.topology.ledger_no(newlevel);
+        assert!(new_ledger > 0, "escaping is Phase 10.6");
+        // C: the mysterious force, for a hero with the Amulet.
+        assert!(!self.hero.uhave.amulet, "the mysterious force is Phase 9");
+        assert!(
+            !self.topology.is_named(uz, "x-strt") || newdungeon,
+            "ok_to_quest() is Phase 9.4"
+        );
+        if newlevel == uz {
+            return;
+        }
+        assert!(
+            self.nhcb_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
+            "the tutorial's level callbacks are not ported yet"
+        );
+        // C: currentlevel_rewrite() flushes output before writing.
+        self.window.mark_synch();
+        // Context that applies to the level being left.
+        self.iflags.travelcc = crate::level::Coord { x: 0, y: 0 };
+        self.context.polearm.hitmon = None;
+        assert!(!falling, "impact_drop() is Phase 9.1");
+        self.check_special_room(true);
+        assert!(
+            self.uworn.uball.is_none(),
+            "the ball and chain are Phase 9.2"
+        );
+        // C: reset_utrap(FALSE), fill_pit(), set_ustuck(NULL),
+        // set_uinwater(0)
+        self.hero.utrap = 0;
+        self.hero.utraptype = 0;
+        assert!(
+            self.t_at(self.hero.position).is_none(),
+            "fill_pit() is Phase 9.1"
+        );
+        self.hero.ustuck = None;
+        self.hero.uswallow = false;
+        self.hero.uinwater = false;
+        self.hero.uundetected = false;
+        // C: keepdogs(FALSE); no monster can follow yet.
+        assert!(self.level.monlist.is_none(), "keepdogs() is Phase 8.5");
+        // C: recalc_mapseen(), whose overview the port does not keep,
+        // updates the hero's spot.
+        if !self.levitation() {
+            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+            self.update_lastseentyp(ux, uy);
+        }
+        // The hero sees nothing on the level any more.
+        self.vision_recalc(2);
+        // Keep the level being left.
+        self.savelev_keep();
+        assert!(
+            !(self.topology.is_named(newlevel, "rogue") || self.topology.is_named(uz, "rogue")),
+            "the Rogue level's symbols are not ported yet"
+        );
+        // C: check_gold_symbol() and recbranch_mapseen() for the overview.
+        self.hero.uz0 = uz;
+        self.hero.level = newlevel;
+        self.hero.utolev = newlevel;
+        self.hero.utotype = UTOTYPE_NONE;
+        let builds_up = self.topology.builds_up(newlevel);
+        let reached = &mut self.topology.dungeons[newlevel.dungeon as usize].deepest_reached;
+        if !builds_up {
+            if newlevel.level > *reached {
+                *reached = newlevel.level;
+            }
+        } else if *reached == 0 || newlevel.level < *reached {
+            *reached = newlevel.level;
+        }
+        // The special level code may override these.
+        self.updest = Default::default();
+        self.dndest = Default::default();
+
+        let new = !self.saved_levels.contains_key(&new_ledger);
+        if new {
+            let data_dir = self.data_dir.clone();
+            let strong_seed = self.strong_seed;
+            self.mklev(&data_dir, strong_seed)
+                .unwrap_or_else(|e| panic!("mklev: {e:?}"));
+        } else {
+            // Returning to a level: C reseeds from a strong seed, then
+            // reloads it.
+            if let Some(seed) = self.strong_seed {
+                self.rng
+                    .reseed_random(crate::rng::RngStream::Core, true, || seed);
+                self.rng
+                    .reseed_random(crate::rng::RngStream::Display, true, || seed);
+            }
+            self.getlev(new_ledger);
+            self.oinit();
+        }
+        self.reglyph_darkroom();
+        self.hero.uinwater = false;
+        // Before the level change messages.
+        self.vision_reset();
+        self.vision.full_recalc = false;
+        self.flush_screen_postpone();
+
+        let at_ladder = self.ml.at_ladder;
+        if portal {
+            panic!("arriving through a portal is Phase 9.2");
+        } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
+            let uz0 = self.hero.uz0;
+            if let Some(s) = self.stairway_find_from(uz0, at_ladder) {
+                let p = self.level.stairs[s].position;
+                self.u_on_newpos(p.x, p.y);
+                self.level.stairs[s].traversed = true;
+            } else if newdungeon {
+                panic!("u_on_sstairs() is not ported yet");
+            } else if up {
+                self.u_on_dnstairs();
+            } else {
+                self.u_on_upstairs();
+            }
+            if up {
+                let great_effort = false;
+                if self.flags.verbose || great_effort {
+                    let climb = self.u_locomotion("climb");
+                    self.pline(&format!(
+                        "You {climb} up{} the {}.",
+                        if self.flying() && at_ladder {
+                            " along"
+                        } else {
+                            ""
+                        },
+                        if at_ladder { "ladder" } else { "stairs" }
+                    ));
+                }
+            } else if self.hero.dz == 0 {
+                // Stayed on the same level?
+            } else if self.flying() {
+                if self.flags.verbose {
+                    self.you(&format!(
+                        "fly down {}.",
+                        if at_ladder {
+                            "along the ladder"
+                        } else {
+                            "the stairs"
+                        }
+                    ));
+                }
+            } else if self.near_capacity() > crate::hero_movement::UNENCUMBERED || self.fumbling() {
+                let what = if at_ladder { "ladder" } else { "stairs" };
+                self.you(&format!("fall down the {what}."));
+                // C: a ball and chain (Phase 9.2).
+                assert!(self.hero.usteed.is_none(), "riding is Phase 9.2");
+                let dmg = self.rng.rnd(3);
+                let dmg = self.maybe_half_phys(dmg);
+                self.losehp(
+                    dmg,
+                    if at_ladder {
+                        "falling off a ladder"
+                    } else {
+                        "tumbling down a flight of stairs"
+                    },
+                );
+                self.selftouch();
+            } else if self.flags.verbose {
+                self.you(if at_ladder {
+                    "climb down the ladder."
+                } else {
+                    "descend the stairs."
+                });
+            }
+        } else {
+            panic!("u_on_rndspot() is Phase 9.2");
+        }
+
+        self.obj_delivery(false);
+        self.losedogs();
+        // C: kill_genocided_monsters(); no monsters yet.
+        // Timers that went off while the hero was away.
+        self.run_timers();
+        assert!(
+            self.m_at(self.hero.position.x, self.hero.position.y)
+                .is_none(),
+            "u_collide_m() is Phase 8"
+        );
+        let uz = self.hero.level;
+        assert!(
+            !(self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air")),
+            "movebubbles() is Phase 9"
+        );
+        assert!(!self.level.fumaroles, "fumaroles() is Phase 9");
+
+        // Reset the screen.
+        self.vision_reset();
+        self.reset_glyphmap(crate::display::GlyphmapTrigger::LevelChange);
+        // C: notice_mon_off()
+        self.docrt();
+        self.flush_screen_postpone();
+
+        // Messages after the screen reset.
+        assert!(
+            self.ml.dfr_post_msg.is_none(),
+            "maybe_lvltport_feedback() is Phase 9.2"
+        );
+        // C: questpgr.c:deliver_splev_message()
+        if let Some(msg) = self.lev_message.take() {
+            self.deliver_by_pline(&msg);
+        }
+        assert!(
+            self.topology.in_hell(self.hero.uz0) || !self.topology.in_hell(uz),
+            "entering Gehennom is Phase 9"
+        );
+        if self.topology.in_endgame(uz) || self.topology.in_quest(uz) {
+            panic!("arriving in the endgame or the quest is Phase 9");
+        } else if self.topology.is_named(uz, "knox") {
+            panic!("Fort Ludios is Phase 9");
+        } else if self.topology.in_mines(uz) {
+            if newdungeon {
+                self.record_achievement(ACH_MINE);
+            }
+        } else if self.topology.in_sokoban(uz) {
+            if newdungeon {
+                self.record_achievement(ACH_SOKO);
+            }
+        } else {
+            if new && self.topology.is_named(uz, "rogue") {
+                self.you("enter what seems to be an older, more primitive world.");
+            } else if new && self.topology.is_named(uz, "bigrm") {
+                self.record_achievement(ACH_BGRM);
+            }
+            // The quest leader's call from the quest's entrance level.
+            assert!(
+                self.topology.in_quest(self.hero.uz0) || !self.at_quest_entrance(),
+                "the quest leader's call is Phase 9.4"
+            );
+        }
+        self.temperature_change_msg(prev_temperature);
+        if new {
+            // C: livelog "entered ..." is not kept by the oracle build.
+            if self.urole.mnum == crate::tables::ids::PM_TOURIST {
+                let diff = self.level_difficulty();
+                self.more_experienced(diff, 0);
+                self.newexplevel();
+            }
+        }
+        self.hero.uz0 = self.hero.level;
+        self.save_currentstate();
+        // C: notice_mon_on() and notice_all_mons(TRUE); no monsters yet.
+        // C: print_level_annotation(); no level can be annotated yet.
+        self.check_special_room(false);
+        self.obj_delivery(true);
+        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        self.in_out_region(ux, uy);
+        if !new {
+            // C: shk.c:fix_shop_damage(); repairs need a shopkeeper.
+            assert!(
+                self.level.damagelist.is_empty(),
+                "shop repairs are Phase 8.6"
+            );
+        }
+        self.pickup(1);
+    }
+
+    /// Whether this level has the quest's entrance.
+    /// C: dungeon.c:at_dgn_entrance("The Quest")
+    fn at_quest_entrance(&self) -> bool {
+        let quest = self.topology.special_dungeons.quest;
+        self.topology
+            .connections
+            .iter()
+            .any(|b| b.end1 == self.hero.level && b.end2.dungeon == quest)
+    }
+
+    /// Messages for a change in the level's temperature.
+    /// C: do.c:temperature_change_msg()
+    fn temperature_change_msg(&mut self, prev_temperature: i8) {
+        if prev_temperature != self.level.temperature {
+            if self.level.temperature != 0 {
+                panic!("hellish_smoke_mesg() is Phase 9");
+            } else if prev_temperature > 0 {
+                let what = if self.topology.in_hell(self.hero.uz0) {
+                    "and smoke are"
+                } else {
+                    "is"
+                };
+                self.pline_the(&format!("heat {what} gone."));
+            } else if prev_temperature < 0 {
+                self.you("are out of the cold.");
+            }
+        }
+    }
+
+    /// Places the monsters arriving with the hero or migrating here.
+    /// C: dog.c:losedogs()
+    fn losedogs(&mut self) {
+        assert!(self.mydogs.is_none(), "arriving pets are Phase 8.5");
+        let uz = self.hero.level;
+        for m in self.monsts.nmon_chain(self.migrating_mons) {
+            let mon = self.monsts.get(m);
+            assert!(
+                !(mon.mux == uz.dungeon && mon.muy == uz.level),
+                "arriving migrating monsters are Phase 8"
+            );
+        }
+    }
+
+    /// How the hero moves: "climb" and the like, or flying or a form's
+    /// own locomotion.
+    /// C: hack.c:u_locomotion()
+    pub fn u_locomotion(&self, def: &'static str) -> String {
+        if self.levitation() {
+            "float".to_owned()
+        } else if self.flying() {
+            "fly".to_owned()
+        } else {
+            self.monsters[self.hero.umonnum as usize]
+                .locomotion(def)
+                .to_owned()
+        }
+    }
+}
+
+/// C `MIGR_*` (`dungeon.h`): how something arrives on another level.
+const MIGR_RANDOM: i64 = 0;
+const MIGR_STAIRS_UP: i64 = 3;
+const MIGR_LADDER_UP: i64 = 5;
+const MIGR_SSTAIRS: i64 = 7;
+const MIGR_WITH_HERO: i64 = 9;
+const MIGR_NOBREAK: i64 = 1024;
+const MIGR_NOSCATTER: i64 = 2048;
+const MIGR_TO_SPECIES: i64 = 4096;
+
+/// Where a thing dropped on a spot falls to; C's `down_gate()` and
+/// `drop_to()` results.
+struct Fall {
+    /// C `MIGR_*`.
+    how: i64,
+    to: LevelAddress,
+    /// C `gg.gate_str`.
+    gate: &'static str,
+}
+
+/// C: invent.c:any_obj_ok()
+pub(crate) fn any_obj_ok(_: &Game, obj: Option<ObjectId>) -> GetobjOk {
+    match obj {
+        Some(_) => GetobjOk::Suggest,
+        None => GetobjOk::Exclude,
+    }
+}
+
+// Dropping things. Shops (`sellobj()`) are Phase 8.6.
+impl Game {
+    /// The `d` command.
+    /// C: do.c:dodrop()
+    pub fn dodrop(&mut self) -> i32 {
+        let result = match self.getobj("drop", any_obj_ok, true, true) {
+            Some(Chosen::Object(obj)) => self.drop_obj(obj),
+            _ => ECMD_FAIL,
+        };
+        if result != 0 {
+            self.reset_occupations();
+        }
+        result
+    }
+
+    /// Whether the hero can let go of `obj`, saying why not if `word`
+    /// says what for.
+    /// C: do.c:canletgo()
+    pub fn canletgo(&mut self, obj: ObjectId, word: &str) -> bool {
+        let o = self.objs.get(obj);
+        let (worn, otyp, cursed, quan, some) =
+            (o.owornmask, o.otyp, o.cursed, o.quan, o.corpsenm != 0);
+        if worn & (W_ARMOR | W_ACCESSORY) != 0 {
+            if !word.is_empty() {
+                self.norep(&format!("You cannot {word} something you are wearing."));
+            }
+            return false;
+        }
+        if self.welded(obj) {
+            if !word.is_empty() {
+                let hand = if self.bimanual(obj) { "hands" } else { "hand" };
+                self.norep(&format!(
+                    "You cannot {word} something welded to your {hand}."
+                ));
+            }
+            return false;
+        }
+        if otyp == LOADSTONE && cursed {
+            if !word.is_empty() {
+                // getobj() leaves the count asked for in corpsenm.
+                let any = if some { " any of" } else { "" };
+                let s = if quan == 1 { "" } else { "s" };
+                self.pline(&format!(
+                    "For some reason, you cannot {word}{any} the stone{s}!"
+                ));
+            }
+            self.objs.get_mut(obj).corpsenm = 0;
+            self.set_bknown(obj, true);
+            return false;
+        }
+        if otyp == LEASH && self.objs.get(obj).corpsenm > 0 {
+            if !word.is_empty() {
+                self.pline_the("leash is tied around your hand.");
+            }
+            return false;
+        }
+        // C also keeps a saddle being sat on (Phase 9.6).
+        true
+    }
+
+    /// Drops `obj`.
+    /// C: do.c:drop()
+    pub fn drop_obj(&mut self, obj: ObjectId) -> i32 {
+        if !self.canletgo(obj, "drop") {
+            return ECMD_FAIL;
+        }
+        let o = self.objs.get(obj);
+        let (otyp, oclass) = (o.otyp, o.oclass);
+        if otyp == CORPSE {
+            let stone = self.hero.uprops[STONE_RES];
+            // C: better_not_try_to_drop_that()
+            assert!(
+                self.uworn.uarmg.is_some()
+                    || !self.monsters[o.corpsenm as usize].touch_petrifies()
+                    || stone.intrinsic != 0
+                    || stone.extrinsic != 0,
+                "handling a cockatrice corpse is Phase 10.6"
+            );
+        }
+        // C checks for a welded weapon again, which canletgo() refused.
+        self.unwield_dropped(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let terrain = self
+            .level
+            .cell(self.hero.position)
+            .expect("on the map")
+            .terrain;
+        assert!(
+            !((oclass == RING_CLASS || otyp == MEAT_RING) && terrain == Terrain::Sink),
+            "dropping a ring down a sink is Phase 9.1"
+        );
+        if !self.can_reach_floor(true) {
+            if self.flags.verbose {
+                let name = self.doname(obj);
+                self.you(&format!("drop {name}."));
+            }
+            self.freeinv(obj);
+            self.hitfloor(obj, true);
+            return ECMD_TIME;
+        }
+        if terrain != Terrain::Altar && self.flags.verbose {
+            let name = self.doname(obj);
+            self.you(&format!("drop {name}."));
+        }
+        self.objs.get_mut(obj).how_lost = crate::pickup::LOST_DROPPED;
+        self.dropx(obj);
+        ECMD_TIME
+    }
+
+    /// Takes `obj` out of the hero's hands and quiver.
+    fn unwield_dropped(&mut self, obj: ObjectId) {
+        if Some(obj) == self.uworn.uwep {
+            self.setuwep(None);
+        }
+        if Some(obj) == self.uworn.uquiver {
+            self.setuqwep(None);
+        }
+        if Some(obj) == self.uworn.uswapwep {
+            self.setuswapwep(None);
+        }
+    }
+
+    /// Drops carried `obj` silently.
+    /// C: do.c:dropx()
+    pub fn dropx(&mut self, obj: ObjectId) {
+        self.freeinv(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if self.ship_object(obj, x, y) {
+            return;
+        }
+        if self
+            .level
+            .cell(self.hero.position)
+            .expect("on the map")
+            .terrain
+            == Terrain::Altar
+        {
+            self.doaltarobj(obj);
+        }
+        self.dropz(obj, false);
+    }
+
+    /// Puts free `obj` on the floor under the hero, hard if
+    /// `with_impact`.
+    /// C: do.c:dropz()
+    /// C: do.c:dropy()
+    pub fn dropz(&mut self, obj: ObjectId, with_impact: bool) {
+        self.unwield_dropped(obj);
+        assert!(!self.hero.uswallow, "dropping while engulfed is Phase 8.3");
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if self.flooreffects(obj, x, y) {
+            return;
+        }
+        self.place_object(obj, x, y);
+        if with_impact {
+            self.container_impact_dmg(obj);
+        }
+        self.impact_disturbs_zombies(obj, with_impact);
+        assert!(
+            Some(obj) != self.uworn.uball,
+            "a ball and chain is Phase 9.1"
+        );
+        // C: sellobj(), which does nothing outside a shop.
+        assert!(
+            !self.level.has_shop || self.hero.ushops[0] == 0,
+            "dropping things in shops is Phase 8.6"
+        );
+        self.stackobj(obj);
+        if self.blind() && self.levitation() {
+            self.map_object(obj, false);
+        }
+        self.newsym(x, y);
+        self.encumber_msg();
+    }
+
+    /// Free `obj` falls to the floor under a hero who cannot reach it.
+    /// C: dothrow.c:hitfloor()
+    pub fn hitfloor(&mut self, obj: ObjectId, verbosely: bool) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let terrain = self.terrain_at(x, y);
+        if matches!(terrain, Terrain::Air | Terrain::Cloud)
+            || self.is_pool(x, y)
+            || self.hero.uinwater
+        {
+            self.dropz(obj, false);
+            return;
+        }
+        if terrain == Terrain::Altar {
+            self.doaltarobj(obj);
+        } else if verbosely {
+            let verb = if self.objs.get(obj).otyp == WAN_STRIKING {
+                "strike"
+            } else {
+                "hit"
+            };
+            let mut surf = self.surface(x, y);
+            if let Some(t) = self
+                .t_at(Coord { x, y })
+                .filter(|&t| self.level.traps[t].seen)
+            {
+                match i32::from(self.level.traps[t].ttyp) {
+                    TRAPDOOR => surf = "trap door",
+                    HOLE => surf = "edge of the hole",
+                    PIT | SPIKED_PIT => surf = "edge of the pit",
+                    _ => {}
+                }
+            }
+            let name = self.doname2(obj);
+            let verb = self.otense(obj, verb);
+            self.pline(&format!("{name} {verb} the {surf}."));
+        }
+        // C: hero_breaks()
+        if self.breaktest(obj) {
+            let in_view = !self.blind();
+            self.breakmsg(obj, in_view);
+            if self.breakobj(obj, x, y, true) {
+                return;
+            }
+        }
+        if self.ship_object(obj, x, y) {
+            return;
+        }
+        self.dropz(obj, true);
+    }
+
+    /// Says that `obj` breaks.
+    /// C: dothrow.c:breakmsg()
+    pub fn breakmsg(&mut self, obj: ObjectId, in_view: bool) {
+        // Which erode_obj() will say.
+        if self.is_crackable(obj) {
+            return;
+        }
+        let o = self.objs.get(obj);
+        match o.otyp {
+            EGG | MELON => self.pline("Splat!"),
+            CREAM_PIE => {
+                if in_view {
+                    self.pline("What a mess!");
+                }
+            }
+            ACID_VENOM | BLINDING_VENOM => self.pline("Splash!"),
+            _ if !in_view => self.you_hear("something shatter!"),
+            _ => {
+                let s = if o.quan == 1 { "s" } else { "" };
+                let pieces = if o.oclass == POTION_CLASS {
+                    ""
+                } else {
+                    " into a thousand pieces"
+                };
+                let name = self.doname2(obj);
+                self.pline(&format!("{name} shatter{s}{pieces}!"));
+            }
+        }
+    }
+
+    /// `obj` breaks at (`x`, `y`): false if it does not after all. Shops
+    /// are Phase 8.6.
+    /// C: dothrow.c:breakobj()
+    pub fn breakobj(&mut self, obj: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
+        use crate::erosion::{EF_DESTROY, EF_VERBOSE, Erode, Eroded};
+        if self.is_crackable(obj) {
+            let name = self.armor_simple_name(obj);
+            return self.erode_obj(obj, Some(&name), Erode::Crack, EF_DESTROY | EF_VERBOSE)
+                == Eroded::Destroyed;
+        }
+        let o = self.objs.get(obj);
+        match o.otyp {
+            MIRROR if hero_caused => self.change_luck(-2),
+            EXPENSIVE_CAMERA => panic!("release_camera_demon() is Phase 8"),
+            EGG => {
+                assert!(
+                    o.corpsenm != i32::from(PM_PYROLISK),
+                    "an exploding egg is Phase 8.3"
+                );
+                if hero_caused && o.spe != 0 && o.corpsenm >= 0 {
+                    let n = o.quan.min(5) as i8;
+                    self.change_luck(-n);
+                }
+            }
+            otyp if o.oclass == POTION_CLASS => {
+                assert!(!o.lamplit, "explode_oil() is Phase 8.3");
+                self.objs.get_mut(obj).in_use = true;
+                let near =
+                    (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
+                if near {
+                    let towel = self.uworn.ublindf.is_some_and(|b| {
+                        let b = self.objs.get(b);
+                        b.otyp == TOWEL && b.spe > 0
+                    });
+                    if otyp != POT_WATER && !towel {
+                        self.you("smell a peculiar odor...");
+                    }
+                    self.potionbreathe(obj);
+                }
+            }
+            _ => {}
+        }
+        assert!(
+            self.hero.ushops[0] == 0 && !self.objs.get(obj).unpaid,
+            "breaking a shop's goods is Phase 8.6"
+        );
+        self.delobj(obj);
+        true
+    }
+
+    /// Breaks what is fragile in container `obj`, which lands hard. C
+    /// charges for a shop's goods (Phase 8.6).
+    /// C: dokick.c:container_impact_dmg()
+    pub fn container_impact_dmg(&mut self, obj: ObjectId) {
+        let o = self.objs.get(obj);
+        if !Self::is_container(o.otyp) || Self::is_mbag(o.otyp) {
+            return;
+        }
+        let mut changed = false;
+        for content in self.objs.nobj_chain(o.cobj) {
+            let c = self.objs.get(content);
+            let (otyp, oclass) = (c.otyp, c.oclass);
+            let (spe, corpsenm, quan) = (c.spe, c.corpsenm, c.quan);
+            let glass = self.objects.classes[otyp as usize].material == GLASS;
+            let result = if glass && oclass != GEM_CLASS && !self.obj_resists(content, 33, 100) {
+                "shatter"
+            } else if otyp == EGG && self.rng.rn2(3) == 0 {
+                "cracking"
+            } else {
+                continue;
+            };
+            if otyp == MIRROR {
+                self.change_luck(-2);
+            }
+            if otyp == EGG && spe != 0 && corpsenm >= 0 {
+                self.change_luck(-1);
+            }
+            self.you_hear(&format!("a muffled {result}."));
+            if quan > 1 {
+                self.useup(content);
+            } else {
+                self.obj_extract_self(content);
+                self.obfree(content, None);
+            }
+            self.objs.get_mut(obj).cknown = false;
+            changed = true;
+        }
+        if changed {
+            let wt = self.weight(obj) as u32;
+            self.objs.get_mut(obj).owt = wt;
+        }
+    }
+
+    /// What happens to free `obj` as it lands at (`x`, `y`): whether it
+    /// is gone.
+    /// C: do.c:flooreffects()
+    pub fn flooreffects(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
+        let trap = self.t_at(Coord { x, y }).map(|t| self.level.traps[t].ttyp);
+        let pit_or_hole = trap.is_some_and(|t| {
+            let t = i32::from(t);
+            crate::trap::is_pit(t) || crate::trap::is_hole(t)
+        });
+        let o = self.objs.get(obj);
+        assert!(
+            !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
+            "things landing in pits, holes, water or lava are Phase 9.1"
+        );
+        assert!(!o.globby, "globs sticking together are Phase 9.1");
+        assert!(
+            !(o.oclass == POTION_CLASS && self.level.temperature > 0),
+            "potions landing on hot ground are Phase 9.1"
+        );
+        // C: doaltarobj(), for what a monster drops (Phase 8).
+        assert!(!self.context.mon_moving, "monsters drop things in Phase 8");
+        false
+    }
+
+    /// Disturbs the zombies buried near where heavy `obj` landed.
+    /// C: hack.c:impact_disturbs_zombies()
+    /// C: hack.c:disturb_buried_zombies()
+    fn impact_disturbs_zombies(&mut self, obj: ObjectId, violent: bool) {
+        let o = self.objs.get(obj);
+        let class = &self.objects.classes[o.otyp as usize];
+        // C is_flimsy()
+        let flimsy = class.material <= LEATHER || o.otyp == RUBBER_HOSE;
+        if o.owt < if violent { 10 } else { 100 } || flimsy {
+            return;
+        }
+        let (x, y) = (o.ox, o.oy);
+        for z in self.objs.nobj_chain(self.level.buriedobjlist) {
+            let b = self.objs.get(z);
+            let near = (b.ox - x).abs() <= 1 && (b.oy - y).abs() <= 1;
+            if !(b.otyp == CORPSE && b.timed != 0 && near) {
+                continue;
+            }
+            let arg = TimerArg::Object(z);
+            if self.peek_timer(ZOMBIFY_MON, arg) > 0 {
+                let t = self.stop_timer(ZOMBIFY_MON, arg);
+                self.start_timer((t * 2 / 3).max(1), TIMER_OBJECT, ZOMBIFY_MON, arg);
+            }
+        }
+    }
+
+    /// Shows the hero the curse state of `obj`, dropped on an altar.
+    /// C: do.c:doaltarobj()
+    pub(crate) fn doaltarobj(&mut self, obj: ObjectId) {
+        if self.blind() {
+            return;
+        }
+        let o = self.objs.get_mut(obj);
+        if o.oclass != COIN_CLASS {
+            self.hero.uconduct.gnostic += 1;
+        } else {
+            o.blessed = false;
+            o.cursed = false;
+        }
+        let o = self.objs.get(obj);
+        let (blessed, cursed, coins) = (o.blessed, o.cursed, o.oclass == COIN_CLASS);
+        if blessed || cursed {
+            let color = self.hcolor(Some(if blessed { "amber" } else { "black" }));
+            let color = crate::object_names::an(color);
+            let name = self.doname(obj);
+            let hit = self.otense(obj, "hit");
+            self.there(&format!("is {color} flash as {name} {hit} the altar."));
+            if !self.hallucination() {
+                self.objs.get_mut(obj).bknown = true;
+            }
+        } else {
+            let name = self.doname2(obj);
+            let land = self.otense(obj, "land");
+            self.pline(&format!("{name} {land} on the altar."));
+            if !coins {
+                self.objs.get_mut(obj).bknown = true;
+            }
+        }
+    }
+
+    /// The `D` command.
+    /// C: do.c:doddrop()
+    pub fn doddrop(&mut self) -> i32 {
+        if self.invent.is_none() {
+            self.you("have nothing to drop.");
+            return ECMD_OK;
+        }
+        self.ml.menu_classes.add(0);
+        let result = self.menu_drop();
+        if result != 0 {
+            self.reset_occupations();
+        }
+        result
+    }
+
+    /// Drops `cnt` (all if 0) of `obj`.
+    /// C: do.c:menudrop_split()
+    fn menudrop_split(&mut self, obj: ObjectId, cnt: i64) -> i32 {
+        let mut obj = obj;
+        if cnt != 0 && cnt < self.objs.get(obj).quan && !self.welded(obj) {
+            let o = self.objs.get_mut(obj);
+            if o.otyp == LOADSTONE && o.cursed {
+                // For canletgo()'s message.
+                o.corpsenm = cnt as i32;
+            } else {
+                obj = self.splitobj(obj, cnt);
+            }
+        }
+        self.drop_obj(obj)
+    }
+
+    /// Drops things chosen with menus.
+    /// C: do.c:menu_drop()
+    fn menu_drop(&mut self) -> i32 {
+        const MENU_FULL: i8 = 2;
+        assert!(
+            self.flags.menu_style == MENU_FULL,
+            "the menustyle option is Phase 11.2"
+        );
+        let flags = CategoryFlags {
+            all_types: true,
+            choose_all: true,
+            bucx: true,
+            justpicked: true,
+            include_venom: true,
+            ..CategoryFlags::default()
+        };
+        let picks = self.query_category("Drop what type of items?", self.invent, flags, PICK_ANY);
+        if picks.is_empty() {
+            return ECMD_OK;
+        }
+        let mut all_categories = false;
+        let mut drop_everything = false;
+        let mut autopick = false;
+        let mut justpicked = None;
+        for (id, count) in picks {
+            if id == ALL_TYPES_SELECTED {
+                all_categories = true;
+            } else if id == i32::from(b'A') {
+                drop_everything = true;
+                autopick = true;
+            } else {
+                if id == i32::from(b'P') {
+                    justpicked = Some(count.max(0));
+                }
+                self.ml.menu_classes.add(id);
+                drop_everything = false;
+            }
+        }
+        let invent = self.objs.nobj_chain(self.invent);
+        let just: Vec<ObjectId> = invent
+            .iter()
+            .copied()
+            .filter(|&o| self.objs.get(o).pickup_prev)
+            .collect();
+        let mut n_dropped = 0;
+        if autopick {
+            self.bypass_objlist(self.invent, false);
+            while let Some(obj) = self.nxt_unbypassed_obj(self.invent) {
+                if drop_everything || all_categories || self.allow_category(obj) {
+                    n_dropped += self.drop_obj(obj) & ECMD_TIME;
+                }
+            }
+            self.bypass_objlist(self.invent, false);
+        } else if let (Some(quan), [only]) = (justpicked, &just[..]) {
+            n_dropped += self.menudrop_split(*only, quan) & ECMD_TIME;
+        } else {
+            let mut allowed = Vec::new();
+            for obj in invent {
+                if all_categories || self.allow_category(obj) {
+                    allowed.push(obj);
+                }
+            }
+            let flags = ObjlistFlags {
+                use_invlet: true,
+                invorder_sort: true,
+                include_venom: true,
+                ..ObjlistFlags::default()
+            };
+            let picks = self
+                .query_objlist("What would you like to drop?", &allowed, flags, PICK_ANY)
+                .unwrap_or_default();
+            if !picks.is_empty() {
+                // What is still in the inventory, and was there before.
+                self.bypass_objlist(self.invent, true);
+                for (obj, count) in picks {
+                    let still = self.objs.nobj_chain(self.invent).contains(&obj)
+                        && self.objs.get(obj).bypass;
+                    if still {
+                        n_dropped += self.menudrop_split(obj, count) & ECMD_TIME;
+                    }
+                }
+                self.bypass_objlist(self.invent, false);
+            }
+        }
+        if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
+    }
+
+    /// Marks the objects from `head` as already dealt with, or not.
+    /// C: worn.c:bypass_objlist()
+    pub fn bypass_objlist(&mut self, head: Option<ObjectId>, on: bool) {
+        if on && head.is_some() {
+            self.context.bypasses = true;
+        }
+        for obj in self.objs.nobj_chain(head) {
+            self.objs.get_mut(obj).bypass = on;
+        }
+    }
+
+    /// The next object from `head` not dealt with yet, which is now
+    /// marked.
+    /// C: worn.c:nxt_unbypassed_obj()
+    /// C: worn.c:bypass_obj()
+    pub fn nxt_unbypassed_obj(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
+        let obj = self
+            .objs
+            .nobj_chain(head)
+            .into_iter()
+            .find(|&o| !self.objs.get(o).bypass)?;
+        self.objs.get_mut(obj).bypass = true;
+        self.context.bypasses = true;
+        Some(obj)
+    }
+
+    // dokick.c: things falling to another level.
+
+    /// Where what is dropped at (`x`, `y`) falls to.
+    /// C: dokick.c:down_gate()
+    /// C: dokick.c:drop_to()
+    fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
+        let uz = self.hero.level;
+        assert!(
+            !self.topology.is_named(uz, "x-strt"),
+            "ok_to_quest() is Phase 9.4"
+        );
+        if let Some(i) = self.stairway_at(x, y) {
+            let stway = &self.level.stairs[i];
+            if stway.up {
+                return None;
+            }
+            let to = stway.destination;
+            // C has no destination on level 0 of a dungeon.
+            if to.level == 0 {
+                return None;
+            }
+            return Some(if stway.is_ladder {
+                Fall {
+                    how: MIGR_LADDER_UP,
+                    to,
+                    gate: "down the ladder",
+                }
+            } else {
+                Fall {
+                    how: if to.dungeon == uz.dungeon {
+                        MIGR_STAIRS_UP
+                    } else {
+                        MIGR_SSTAIRS
+                    },
+                    to,
+                    gate: "down the stairs",
+                }
+            });
+        }
+        let hole = self.t_at(Coord { x, y }).is_some_and(|t| {
+            let t = &self.level.traps[t];
+            t.seen && crate::trap::is_hole(i32::from(t.ttyp))
+        });
+        assert!(!hole, "things falling down holes are Phase 9.1");
+        None
+    }
+
+    /// Lets free `obj` fall down the stairs at (`x`, `y`): whether it
+    /// went.
+    /// C: dokick.c:ship_object()
+    pub fn ship_object(&mut self, obj: ObjectId, x: i16, y: i16) -> bool {
+        let Some(fall) = self.down_gate(x, y) else {
+            return false;
+        };
+        let ball_or_chain = Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain;
+        let nodrop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.rn2(3) != 0);
+        let mut chainthere = false;
+        let mut n = 0;
+        let here = self.level.obj_at[crate::level::cell_index(x, y)];
+        for o in self.objs.nexthere_chain(here) {
+            if Some(o) == self.uworn.uchain {
+                chainthere = true;
+            } else if o != obj {
+                n += self.objs.get(o).quan;
+            }
+        }
+        let impact = n != 0;
+        if self.vision.cansee(x, y) {
+            self.otransit_msg(obj, nodrop, chainthere, n, fall.gate);
+        }
+        if nodrop {
+            if impact {
+                self.impact_drop(Some(obj), x, y);
+                // C: maybe_unhide_at(), for monsters (Phase 8).
+            }
+            return false;
+        }
+        // C then charges for a shop's goods (Phase 8.6).
+        let o = self.objs.get(obj);
+        assert!(!o.unpaid, "unpaid objects are Phase 8.6");
+        let (otyp, oclass, worn) = (o.otyp, o.oclass, o.owornmask);
+        assert!(worn == 0, "things are taken off before they fall");
+        if self.breaktest(obj) {
+            let o = self.objs.get(obj);
+            let glass = self.objects.classes[otyp as usize].material == GLASS;
+            let result = if glass || otyp == EXPENSIVE_CAMERA {
+                if otyp == MIRROR {
+                    self.change_luck(-2);
+                }
+                "crash"
+            } else {
+                // Eggs the hero laid.
+                if otyp == EGG && o.spe != 0 && o.corpsenm >= 0 {
+                    let n = o.quan.min(5) as i8;
+                    self.change_luck(-n);
+                }
+                "splat"
+            };
+            self.you_hear(&format!("a muffled {result}."));
+            self.obfree(obj, None);
+            return true;
+        }
+        if oclass != COIN_CLASS {
+            self.objs.get_mut(obj).no_charge = false;
+        }
+        self.migrate_obj(obj, &fall);
+        if impact {
+            self.impact_drop(Some(obj), x, y);
+            self.newsym(x, y);
+        }
+        true
+    }
+
+    /// Sends free `obj` on its way to another level.
+    fn migrate_obj(&mut self, obj: ObjectId, fall: &Fall) {
+        self.add_to_migration(obj);
+        let o = self.objs.get_mut(obj);
+        o.ox = fall.to.dungeon;
+        o.oy = fall.to.level;
+        o.owornmask = fall.how;
+        if o.otyp == BOULDER {
+            o.otrapped = false;
+        }
+    }
+
+    /// Tells of `obj` going down through `gate`, or not (`nodrop`),
+    /// hitting `num` things.
+    /// C: dokick.c:otransit_msg()
+    fn otransit_msg(
+        &mut self,
+        obj: ObjectId,
+        nodrop: bool,
+        chainthere: bool,
+        num: i64,
+        gate: &str,
+    ) {
+        let name = if self.objs.get(obj).otyp == CORPSE {
+            let mut name = self
+                .corpse_xname(obj, None, crate::object_names::CXN_PFX_THE)
+                .into_bytes();
+            crate::util::upstart(&mut name);
+            String::from_utf8_lossy(&name).into_owned()
+        } else {
+            self.tobjnam(obj, None)
+        };
+        let fall = self.otense(obj, "fall");
+        if num != 0 || chainthere {
+            let what = if num != 0 {
+                let hit = self.otense(obj, "hit");
+                let objects = if num == 1 {
+                    "another object"
+                } else {
+                    "other objects"
+                };
+                format!("{hit} {objects}")
+            } else {
+                format!("{} your chain", self.otense(obj, "rattle"))
+            };
+            let end = if nodrop {
+                ".".to_owned()
+            } else {
+                format!(" and {fall} {gate}.")
+            };
+            self.pline(&format!("{name} {what}{end}"));
+        } else if !nodrop {
+            self.pline(&format!("{name} {fall} {gate}."));
+        }
+    }
+
+    /// Knocks some of the objects at (`x`, `y`) down the stairs there,
+    /// as `missile` hits them. C's `dlev` is for trap doors (Phase 9.1).
+    /// C: dokick.c:impact_drop()
+    fn impact_drop(&mut self, missile: Option<ObjectId>, x: i16, y: i16) {
+        let head = self.level.obj_at[crate::level::cell_index(x, y)];
+        let Some(fall) = head.and_then(|_| self.down_gate(x, y)) else {
+            return;
+        };
+        // C: shop goods are charged for (Phase 8.6).
+        let isrock = missile.is_some_and(|m| self.objs.get(m).otyp == ROCK);
+        let (mut oct, mut dct) = (0, 0);
+        for obj in self.objs.nexthere_chain(head) {
+            if Some(obj) == missile {
+                continue;
+            }
+            let o = self.objs.get(obj);
+            let (quan, boulder) = (o.quan, o.otyp == BOULDER);
+            oct += quan;
+            if Some(obj) == self.uworn.uball || Some(obj) == self.uworn.uchain {
+                continue;
+            }
+            if (isrock && boulder) || self.rng.rn2(if boulder { 30 } else { 3 }) != 0 {
+                continue;
+            }
+            self.obj_extract_self(obj);
+            self.migrate_obj(obj, &fall);
+            dct += quan;
+        }
+        if dct != 0 && self.vision.cansee(x, y) {
+            let gate = fall.gate;
+            let what = if dct == 1 {
+                "object falls"
+            } else {
+                "objects fall"
+            };
+            let all = oct == dct;
+            let line = match (missile, dct) {
+                (Some(_), _) => {
+                    let other = match (all, dct) {
+                        (true, _) => "the ",
+                        (_, 1) => "an",
+                        _ => "",
+                    };
+                    format!("From the impact, {other}other {what}.")
+                }
+                (None, 1) if all => format!("The adjacent {what} {gate}."),
+                (None, _) if all => format!("All the adjacent {what} {gate}."),
+                (None, 1) => format!("One of the adjacent objects falls {gate}."),
+                (None, _) => format!("Some of the adjacent {what} {gate}."),
+            };
+            self.pline(&line);
+        }
+    }
+
+    /// Delivers the objects migrating to this level, or with `near_hero`
+    /// those that fell with the hero.
+    /// C: dokick.c:obj_delivery()
+    fn obj_delivery(&mut self, near_hero: bool) {
+        let uz = self.hero.level;
+        for obj in self.objs.nobj_chain(self.migrating_objs) {
+            let o = self.objs.get(obj);
+            if o.ox != uz.dungeon || o.oy != uz.level {
+                continue;
+            }
+            let dest = o.owornmask & 0x7fff;
+            if dest & MIGR_TO_SPECIES != 0 {
+                continue;
+            }
+            let nobreak = dest & MIGR_NOBREAK != 0;
+            let how = dest & !(MIGR_NOBREAK | MIGR_NOSCATTER);
+            // Bug-compatible with C (UB-025): the two calls have each
+            // other's objects.
+            if near_hero == (how == MIGR_WITH_HERO) {
+                continue;
+            }
+            let from = LevelAddress {
+                dungeon: o.omigr_from_dnum,
+                level: o.omigr_from_dlevel,
+            };
+            self.obj_extract_self(obj);
+            let o = self.objs.get_mut(obj);
+            o.owornmask = 0;
+            o.omigr_from_dnum = 0;
+            o.omigr_from_dlevel = 0;
+            let spot = match how {
+                MIGR_LADDER_UP | MIGR_STAIRS_UP | MIGR_SSTAIRS => self
+                    .stairway_find_from(from, how == MIGR_LADDER_UP)
+                    .map(|i| self.level.stairs[i].position),
+                MIGR_WITH_HERO => Some(self.hero.position),
+                _ => None,
+            };
+            let Some(Coord { x, y }) = spot else {
+                assert!(how != MIGR_RANDOM, "falling through holes is Phase 9.1");
+                panic!("objects arriving at a random place are Phase 9.1");
+            };
+            self.place_object(obj, x, y);
+            let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+            let soft = matches!(terrain, Terrain::Air | Terrain::Cloud)
+                || (Terrain::Pool..=Terrain::Water).contains(&terrain);
+            if !nobreak && !soft {
+                assert!(how != MIGR_WITH_HERO, "breaks() is Phase 8");
+                if self.breaktest(obj) {
+                    // It broke before the hero came.
+                    self.delobj(obj);
+                    continue;
+                }
+            }
+            self.stackobj(obj);
+            // Bug-compatible with C (UB-026): nothing scatters, since
+            // every `how` with a spot shares a bit with MIGR_WITH_HERO,
+            // which C tests instead of MIGR_NOSCATTER.
+            assert!(how & MIGR_WITH_HERO != 0);
+            self.newsym(x, y);
+        }
+    }
+
+    /// Destroys `obj`.
+    /// C: invent.c:delobj()
+    /// C: invent.c:delobj_core()
+    pub fn delobj(&mut self, obj: ObjectId) {
+        if self.obj_resists(obj, 0, 0) {
+            self.objs.get_mut(obj).in_use = false;
+            return;
+        }
+        let o = self.objs.get(obj);
+        let (on_floor, x, y) = (o.where_ == crate::object::OBJ_FLOOR, o.ox, o.oy);
+        self.obj_extract_self(obj);
+        if on_floor {
+            self.newsym(x, y);
+        }
+        self.obfree(obj, None);
+    }
+}

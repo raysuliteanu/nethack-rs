@@ -399,7 +399,7 @@ impl HeadlessWindowPort {
 
     /// Picks from the menu by the shim oracle's rules (`prompt_menu()`).
     fn prompt_menu(&mut self, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded> {
-        use crate::windows::{PICK_ANY, PICK_NONE, PICK_ONE};
+        use crate::window_helpers::{PICK_ANY, PICK_NONE, PICK_ONE};
         if how == PICK_NONE {
             return Ok(Some(Vec::new()));
         }

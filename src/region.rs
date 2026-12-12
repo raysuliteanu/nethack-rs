@@ -1,7 +1,7 @@
 //! Regions (`region.c`): areas of a level with effects, such as gas clouds.
 
 use crate::game::Game;
-use crate::roomgen::Rect;
+use crate::room_generation::Rect;
 use crate::tables::ids::{POISON_RES, TOWEL};
 
 /// C `NO_CALLBACK`: a region without that callback.
@@ -412,7 +412,7 @@ impl Game {
             return;
         }
         if !self.blind() {
-            let eyes = crate::iactions::plural(self.body_part(crate::objnam::EYE));
+            let eyes = crate::item_actions::plural(self.body_part(crate::object_names::EYE));
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
         }
@@ -422,7 +422,7 @@ impl Game {
             self.wake_nearby();
             return;
         }
-        let lungs = crate::iactions::plural(self.body_part(crate::objnam::LUNG));
+        let lungs = crate::item_actions::plural(self.body_part(crate::object_names::LUNG));
         self.pline(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         self.wake_nearby();

@@ -183,8 +183,8 @@ mod ffi {
     }
 }
 
+pub mod core_state;
 pub(crate) mod des;
-pub mod nhcore;
 pub(crate) mod obj;
 pub mod quest;
 pub(crate) mod selection;
@@ -854,8 +854,8 @@ impl LuaState {
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
             let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 12] = [
-                (c"variable".as_ptr(), Some(nhcore::variable_callback)),
-                (c"callback".as_ptr(), Some(nhcore::callback_callback)),
+                (c"variable".as_ptr(), Some(core_state::variable_callback)),
+                (c"callback".as_ptr(), Some(core_state::callback_callback)),
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
@@ -1255,7 +1255,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
             .to_string_lossy()
             .into_owned();
         let mut mgend = 0;
-        let i = crate::mondata::name_to_mon(&name, Some(&mut mgend));
+        let i = crate::monster_type::name_to_mon(&name, Some(&mut mgend));
         let game = &*game_from_upvalue(state);
         let genocided = i != crate::tables::ids::NON_PM
             && game.mvitals[i as usize].mvflags & crate::tables::ids::G_GENOD as u8 != 0;
@@ -1327,7 +1327,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
             let game = &mut *game_from_upvalue(state);
             let tmpwin = game.window.create_window(crate::window::WindowKind::Menu);
             game.window
-                .start_menu(tmpwin, crate::windows::MENU_BEHAVE_STANDARD);
+                .start_menu(tmpwin, crate::window_helpers::MENU_BEHAVE_STANDARD);
             while ffi::lua_gettop(state) > 0 {
                 let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
                     state,
@@ -1342,7 +1342,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
                 ffi::lua_settop(state, -2);
             }
             game.window.end_menu(tmpwin, None);
-            game.select_menu(tmpwin, crate::windows::PICK_NONE);
+            game.select_menu(tmpwin, crate::window_helpers::PICK_NONE);
             game.window.destroy_window(tmpwin);
         }
     }
@@ -1414,12 +1414,12 @@ unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 
         let game = game_from_upvalue(state);
         let position = des::absolute_coord(&*game, x, y);
         if crate::teleport::isok(position.x, position.y) {
-            let arg = crate::timeout::TimerArg::Location(position);
-            (*game).stop_timer(crate::timeout::MELT_ICE_AWAY, arg);
+            let arg = crate::timer::TimerArg::Location(position);
+            (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);
             (*game).start_timer(
                 when,
-                crate::timeout::TIMER_LEVEL,
-                crate::timeout::MELT_ICE_AWAY,
+                crate::timer::TIMER_LEVEL,
+                crate::timer::MELT_ICE_AWAY,
                 arg,
             );
         }

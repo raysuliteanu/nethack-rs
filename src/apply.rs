@@ -1,23 +1,23 @@
 //! Using tools (`apply.c`): the `a` command, jumping and rubbing. What
 //! tools do to monsters is Phase 8.
 
-use crate::allmain::OccFn;
-use crate::attrib::TIMEOUT;
-use crate::cmd::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::attributes::TIMEOUT;
+use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END, glyph_is_cmap, glyph_is_invisible, glyph_to_cmap};
-use crate::dothrow::walk_path;
 use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::game::{Game, ObjectId};
-use crate::hacklib::{isqrt, s_suffix};
-use crate::iactions::plural;
-use crate::invent::{Chosen, GetobjOk};
+use crate::game_loop::OccFn;
+use crate::inventory::{Chosen, GetobjOk};
+use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
-use crate::objnam::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plur, vtense};
-use crate::pager::{glyph_is_statue, glyph_to_obj};
+use crate::look::{glyph_is_statue, glyph_to_obj};
+use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plur, vtense};
 use crate::tables::ids::*;
-use crate::timeout::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
+use crate::throw::walk_path;
+use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
+use crate::util::{isqrt, s_suffix};
 use crate::window::WindowKind;
-use crate::windows::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
+use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 
 /// C `D_ISOPEN` (`rm.h`): the state of a door.
 const D_ISOPEN: u8 = 2;
@@ -223,7 +223,7 @@ impl Game {
     /// Whether the hero carries too much to do something.
     /// C: hack.c:check_capacity()
     pub fn check_capacity(&mut self, msg: Option<&str>) -> bool {
-        if self.near_capacity() < crate::hack::EXT_ENCUMBER {
+        if self.near_capacity() < crate::hero_movement::EXT_ENCUMBER {
             return false;
         }
         match msg {
@@ -1236,7 +1236,7 @@ impl Game {
         let ok = if known {
             touchstone_ok
         } else {
-            crate::do_c::any_obj_ok
+            crate::stairs_and_dropping::any_obj_ok
         };
         let Some(Chosen::Object(obj)) =
             self.getobj(&format!("rub on the {stones}"), ok, false, true)

@@ -117,7 +117,7 @@ impl StartupOptions {
         // C's initoptions_finish() adds the player's fruit, "slime mold"
         // until the port reads the fruit option, which becomes the current
         // fruit. Its check against food names does nothing then (UB-015).
-        game.ffruit = vec![crate::objnam::Fruit {
+        game.ffruit = vec![crate::object_names::Fruit {
             fname: b"slime mold".to_vec(),
             fid: 1,
         }];

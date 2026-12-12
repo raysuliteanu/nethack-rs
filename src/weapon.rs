@@ -1,11 +1,11 @@
 //! The hero's skills (`weapon.c`). Fighting with them is Phase 8.3.
 
-use crate::cmd::ECMD_OK;
+use crate::command::ECMD_OK;
 use crate::game::Game;
-use crate::objnam::plur;
+use crate::object_names::plur;
 use crate::tables::ids::*;
 use crate::window::{WindowId, WindowKind};
-use crate::windows::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE};
+use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE};
 
 /// C `P_NAME()`, but for bare-handed combat.
 const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
@@ -182,7 +182,7 @@ impl Game {
     /// The `#enhance` command. Wizard mode's is Phase 9.5.
     /// C: weapon.c:enhance_weapon_skill()
     pub fn enhance_weapon_skill(&mut self) -> i32 {
-        self.context.tips |= 1 << crate::getpos::TIP_ENHANCE;
+        self.context.tips |= 1 << crate::pick_position::TIP_ENHANCE;
         let skills = 0..P_NUM_SKILLS;
         let can = skills.clone().filter(|&s| self.can_advance(s)).count();
         let eventually = skills

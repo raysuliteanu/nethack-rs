@@ -10,9 +10,9 @@ use std::path::Path;
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
-use crate::monst::MonsterStore;
-use crate::obj::ObjectStore;
-use crate::objects::ObjectTypes;
+use crate::monster::MonsterStore;
+use crate::object::ObjectStore;
+use crate::object_types::ObjectTypes;
 use crate::rng::GameRng;
 use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::tables::ids::G_NOCORPSE;
@@ -56,12 +56,12 @@ pub struct Hero {
     pub umonnum: i16,
     /// C `u.acurr` (the base values, `ABASE()`), `u.aexe`, `u.abon`,
     /// `u.amax`, `u.atemp` and `u.atime`.
-    pub acurr: crate::attrib::Attribs,
-    pub aexe: crate::attrib::Attribs,
-    pub abon: crate::attrib::Attribs,
-    pub amax: crate::attrib::Attribs,
-    pub atemp: crate::attrib::Attribs,
-    pub atime: crate::attrib::Attribs,
+    pub acurr: crate::attributes::Attribs,
+    pub aexe: crate::attributes::Attribs,
+    pub abon: crate::attributes::Attribs,
+    pub amax: crate::attributes::Attribs,
+    pub atemp: crate::attributes::Attribs,
+    pub atime: crate::attributes::Attribs,
     /// C `u.uhp`, `u.uhpmax`, `u.uhppeak`: hit points.
     pub uhp: i32,
     pub uhpmax: i32,
@@ -74,9 +74,9 @@ pub struct Hero {
     pub uhpinc: [i16; crate::tables::ids::MAXULEV],
     pub ueninc: [i16; crate::tables::ids::MAXULEV],
     /// C `u.uprops`: the hero's properties, by `prop_types` index.
-    pub uprops: crate::attrib::Props,
+    pub uprops: crate::attributes::Props,
     /// C `u.uroleplay`: the options that change how the game starts.
-    pub uroleplay: crate::u_init::URoleplay,
+    pub uroleplay: crate::new_hero::URoleplay,
     /// C `u.uz0`, `u.utolev`: the level of the previous turn, and where a
     /// level change takes the hero.
     pub uz0: LevelAddress,
@@ -98,7 +98,7 @@ pub struct Hero {
     /// C `u.skills_advanced` and `u.skill_record[]`: the skills advanced,
     /// in order.
     pub skills_advanced: i32,
-    pub skill_record: crate::u_init::SkillRecord,
+    pub skill_record: crate::new_hero::SkillRecord,
     /// C `u.uhunger`, `u.uhs`: nutrition and hunger state.
     pub uhunger: i32,
     pub uhs: u32,
@@ -129,24 +129,24 @@ pub struct Hero {
     /// C `u.twoweap`: fighting with two weapons.
     pub twoweap: bool,
     /// C `u.weapon_skills`.
-    pub weapon_skills: crate::u_init::Skills,
+    pub weapon_skills: crate::new_hero::Skills,
     /// C `u.uac`: armor class.
     pub uac: i8,
     /// C `u.uconduct`.
-    pub uconduct: crate::dog::UConduct,
+    pub uconduct: crate::pet::UConduct,
     /// C `u.uluck`, `u.moreluck`: luck, and the bonus from a luckstone.
     pub uluck: i8,
     pub moreluck: i8,
     /// C `u.urooms`, `u.urooms0`, `u.uentered`, `u.ushops`, `u.ushops0`,
     /// `u.ushops_entered`, `u.ushops_left`: room numbers (plus
     /// `ROOMOFFSET`), NUL-terminated.
-    pub urooms: crate::hack::RoomString,
-    pub urooms0: crate::hack::RoomString,
-    pub uentered: crate::hack::RoomString,
-    pub ushops: crate::hack::RoomString,
-    pub ushops0: crate::hack::RoomString,
-    pub ushops_entered: crate::hack::RoomString,
-    pub ushops_left: crate::hack::RoomString,
+    pub urooms: crate::hero_movement::RoomString,
+    pub urooms0: crate::hero_movement::RoomString,
+    pub uentered: crate::hero_movement::RoomString,
+    pub ushops: crate::hero_movement::RoomString,
+    pub ushops0: crate::hero_movement::RoomString,
+    pub ushops_entered: crate::hero_movement::RoomString,
+    pub ushops_left: crate::hero_movement::RoomString,
     /// C `u.umovement`: movement points left this turn.
     pub umovement: i16,
     /// C `u.ux0`, `u.uy0`: the hero's previous position.
@@ -341,7 +341,7 @@ pub enum NewGameError {
     #[error(transparent)]
     Lua(#[from] crate::lua::LuaError),
     #[error(transparent)]
-    Level(#[from] crate::mklev::LevelGenerationError),
+    Level(#[from] crate::level_generation::LevelGenerationError),
 }
 
 /// All engine state. Fields are added as the C state they hold is ported.
@@ -359,7 +359,7 @@ pub struct Game {
     /// C `iflags`: the options of this session only.
     pub iflags: crate::flags::InstanceFlags,
     /// C `svc.context`.
-    pub context: crate::context::ContextInfo,
+    pub context: crate::action_context::ContextInfo,
     /// C `svm.moves`: the turn counter.
     pub moves: i64,
     /// C `objects[]` with `svb.bases` and `go.oclass_prob_totals`.
@@ -390,7 +390,7 @@ pub struct Game {
     /// C `uarm`, `uwep` and the hero's other worn and wielded objects.
     pub uworn: crate::worn::HeroWorn,
     /// C `svs.spl_book`: the spells the hero knows.
-    pub spl_book: Vec<crate::u_init::Spell>,
+    pub spl_book: Vec<crate::new_hero::Spell>,
     /// C `gl.lastinvnr`: the last inventory letter given, as 0..51.
     pub lastinvnr: i32,
     /// C `gn.nocreate`..`gn.nocreate4`: types `ini_inv()` must not make.
@@ -425,7 +425,7 @@ pub struct Game {
     /// C `gd.defer_see_monsters`.
     pub defer_see_monsters: bool,
     /// C `utrack[]`, `utcnt`, `utpnt` (`track.c`): the hero's trail.
-    pub utrack: [crate::level::Coord; crate::allmain::UTSZ],
+    pub utrack: [crate::level::Coord; crate::game_loop::UTSZ],
     pub utcnt: i32,
     pub utpnt: i32,
     /// The window port, and the ids of the game's windows (C
@@ -437,9 +437,9 @@ pub struct Game {
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
     /// The message state (`pline.c`).
-    pub pline_state: crate::pline::PlineState,
+    pub pline_state: crate::message::PlineState,
     /// The status lines' state (`botl.c`).
-    pub botl: Box<crate::botl::Botl>,
+    pub botl: Box<crate::status_line::Botl>,
     /// C `gg.gbuf`: what the map window shows.
     pub gbuf: Box<crate::display::GlyphBuffer>,
     /// C `flush_screen()`'s `flushing` static.
@@ -459,7 +459,7 @@ pub struct Game {
     pub mydogs: Option<MonsterId>,
     /// C `gt.timer_base` (in timeout order) and `svt.timer_id`, the next
     /// timer's id.
-    pub timers: Vec<crate::timeout::Timer>,
+    pub timers: Vec<crate::timer::Timer>,
     pub timer_id: u64,
     /// C `gl.luathemes[]`: each dungeon's themed-room Lua state, kept
     /// from the first level that loads it.
@@ -467,13 +467,13 @@ pub struct Game {
     /// C `gl.luacore`: the core Lua state, kept from `newgame()` until
     /// the game ends; `nhcore_call_available` (`nhlua.c`) marks the
     /// `nhcore` callbacks still worth looking up.
-    pub(crate) luacore: Option<crate::lua::nhcore::LuaCore>,
-    pub nhcore_call_available: [bool; crate::lua::nhcore::NUM_NHCORE_CALLS],
+    pub(crate) luacore: Option<crate::lua::core_state::LuaCore>,
+    pub nhcore_call_available: [bool; crate::lua::core_state::NUM_NHCORE_CALLS],
     /// C `nhcb_counts[]` (`nhlua.c`): how many callbacks Lua registered
     /// for each `NHCB_*` event.
-    pub nhcb_counts: [i32; crate::lua::nhcore::NUM_NHCB],
+    pub nhcb_counts: [i32; crate::lua::core_state::NUM_NHCB],
     /// C `gc.Cmd`: the key bindings.
-    pub cmd: crate::cmd::Cmd,
+    pub cmd: crate::command::Cmd,
     /// The artifacts of this game.
     pub artifacts: crate::artifact::Artifacts,
     /// C `gi.in_mklev`: a level is being made.
@@ -508,19 +508,19 @@ pub struct Game {
     pub invent_carrying_monster: Option<MonsterId>,
     /// C `gc.coder` and its file-level companions while a level script
     /// runs; `None` otherwise.
-    pub sp_coder: Option<crate::sp_lev::SpCoder>,
+    pub sp_coder: Option<crate::special_level::SpCoder>,
     /// C `gl.lregions`: the level regions a level script asked for.
-    pub lregions: Vec<crate::sp_lev::LevRegion>,
+    pub lregions: Vec<crate::special_level::LevRegion>,
     /// C `gl.lev_message`: shown when the hero arrives on the level.
     pub lev_message: Option<String>,
     /// C `gr.ransacked`: this Minetown is Orcish Town.
     pub ransacked: bool,
     /// C `svu.updest`, `svd.dndest`: where arrivals from below and above
     /// land on this level.
-    pub updest: crate::sp_lev::DestArea,
-    pub dndest: crate::sp_lev::DestArea,
+    pub updest: crate::special_level::DestArea,
+    pub dndest: crate::special_level::DestArea,
     /// C `gf.ffruit`: the names given to slime molds, newest first.
-    pub ffruit: Vec<crate::objnam::Fruit>,
+    pub ffruit: Vec<crate::object_names::Fruit>,
     /// C `gx.xstart`, `gy.ystart`: the origin of the map part a level
     /// script is placing, which script coordinates are relative to.
     pub xstart: i16,
@@ -576,9 +576,9 @@ pub struct Game {
     /// "the", read when first needed.
     pub capmons: Option<Vec<String>>,
     /// `getpos.c`'s state.
-    pub getpos_state: crate::getpos::GetposState,
+    pub getpos_state: crate::pick_position::GetposState,
     /// The move loop's state outside `struct you` and the context.
-    pub ml: crate::allmain::LoopState,
+    pub ml: crate::game_loop::LoopState,
     /// The levels the hero has left, by ledger number; C writes them to
     /// level files (Phase 10 writes the same data).
     pub saved_levels: std::collections::HashMap<i32, crate::save::SavedLevel>,
@@ -596,10 +596,10 @@ impl Game {
             topology: DungeonTopology::default(),
             level: Level::default(),
             hero: Hero::default(),
-            flags: crate::state_defaults::flags(),
-            iflags: crate::state_defaults::iflags(),
-            context: crate::state_defaults::context(),
-            moves: crate::state_defaults::moves(),
+            flags: crate::option_defaults::flags(),
+            iflags: crate::option_defaults::iflags(),
+            context: crate::option_defaults::context(),
+            moves: crate::option_defaults::moves(),
             objects: ObjectTypes::default(),
             monsters: MONSTERS.to_vec(),
             mvitals: vec![MonsterVitals::default(); MONSTERS.len() - 1],
@@ -614,7 +614,7 @@ impl Game {
             monsts: MonsterStore::default(),
             invent: None,
             uworn: crate::worn::HeroWorn::default(),
-            spl_book: vec![crate::u_init::Spell::default(); crate::u_init::MAXSPELL + 1],
+            spl_book: vec![crate::new_hero::Spell::default(); crate::new_hero::MAXSPELL + 1],
             lastinvnr: 51,
             nocreate: [0; 4],
             unweapon: false,
@@ -632,7 +632,7 @@ impl Game {
             oldcap: 0,
             initial_don: false,
             defer_see_monsters: false,
-            utrack: [crate::level::Coord { x: 0, y: 0 }; crate::allmain::UTSZ],
+            utrack: [crate::level::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
             utcnt: 0,
             utpnt: 0,
             window: Box::new(crate::window::HeadlessWindowPort::new()),
@@ -653,9 +653,9 @@ impl Game {
             timer_id: 1,
             luathemes: Vec::new(),
             luacore: None,
-            nhcore_call_available: [false; crate::lua::nhcore::NUM_NHCORE_CALLS],
-            nhcb_counts: [0; crate::lua::nhcore::NUM_NHCB],
-            cmd: crate::cmd::Cmd::default(),
+            nhcore_call_available: [false; crate::lua::core_state::NUM_NHCORE_CALLS],
+            nhcb_counts: [0; crate::lua::core_state::NUM_NHCB],
+            cmd: crate::command::Cmd::default(),
             artifacts: crate::artifact::Artifacts::default(),
             in_mklev: false,
             in_mk_themerooms: false,

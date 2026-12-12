@@ -11,7 +11,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
-use nethack_rs::obj::Obj;
+use nethack_rs::object::Obj;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::worn::HeroWorn;
 

@@ -1,9 +1,9 @@
 //! Wielding things (`wield.c`): the `w`, `x`, `Q` and `X` commands.
 
-use crate::cmd::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::invent::{Chosen, GetobjOk};
-use crate::objnam::{makeplural, vtense};
+use crate::inventory::{Chosen, GetobjOk};
+use crate::object_names::{makeplural, vtense};
 use crate::tables::ids::*;
 
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";
@@ -291,7 +291,7 @@ impl Game {
 
     /// "Your darts remain `how`."
     fn remains(&mut self, obj: ObjectId, how: &str) {
-        let your = crate::objnam::upstart_string(self.shk_your(obj));
+        let your = crate::object_names::upstart_string(self.shk_your(obj));
         let name = self.simpleonames(obj);
         let remain = self.otense(obj, "remain");
         self.pline(&format!("{your}{name} {remain} {how}."));
