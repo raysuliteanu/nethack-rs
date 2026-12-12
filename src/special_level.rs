@@ -364,14 +364,14 @@ impl Game {
                 ) {
                     continue;
                 }
-                while let Some(otmp) = self
+                while let Some(object) = self
                     .objects
                     .next_here_chain(self.level.objects_at[cell_index(x, y)])
                     .into_iter()
                     .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
-                    self.extract_object(otmp);
-                    self.free_object_tree(otmp);
+                    self.extract_object(object);
+                    self.free_object_tree(object);
                 }
                 if let Some(t) = self.t_at(Coord { x, y }) {
                     // C undestroyable_trap()
@@ -857,20 +857,20 @@ impl Game {
 
     /// Whether the monster type would become a stone golem when petrified.
     /// C: mondata.c:poly_when_stoned()
-    fn poly_when_stoned_now(&self, mndx: i32) -> bool {
+    fn poly_when_stoned_now(&self, species: i32) -> bool {
         use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-        self.monster_types[mndx as usize].poly_when_stoned(genocided)
+        self.monster_types[species as usize].poly_when_stoned(genocided)
     }
 
     /// Makes statue `otmp` on Medusa's level a petrified monster: of a type
     /// that would turn to stone, holding that monster's inventory.
     /// C: sp_lev.c:create_object(), the Medusa level case.
-    pub(crate) fn medusa_statue(&mut self, otmp: crate::game::ObjectId) {
+    pub(crate) fn medusa_statue(&mut self, object: crate::game::ObjectId) {
         use crate::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
         let mut was = None;
-        let mut wastyp = self.objects.get(otmp).corpse_species;
+        let mut wastyp = self.objects.get(object).corpse_species;
         // Bounded in case makemon always fails.
         for i in 0..1000 {
             if i > 0 {
@@ -889,14 +889,14 @@ impl Game {
             }
         }
         if let Some(w) = was {
-            self.set_corpse_species(otmp, wastyp);
+            self.set_corpse_species(object, wastyp);
             while let Some(obj) = self.monsters.get(w).inventory {
                 self.objects.get_mut(obj).worn_mask = 0;
                 self.extract_object(obj);
-                self.add_to_container(otmp, obj);
+                self.add_to_container(object, obj);
             }
-            let owt = self.weight(otmp) as u32;
-            self.objects.get_mut(otmp).weight = owt;
+            let owt = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = owt;
             self.remove_monster(w);
         }
     }
@@ -919,28 +919,29 @@ impl Game {
                 (x, game.level.random_y(r, &mut game.rng))
             }
         };
-        let resists =
-            |game: &Game, mndx: i32| game.monster_types[mndx as usize].resists & MR_STONE != 0;
+        let resists = |game: &Game, species: i32| {
+            game.monster_types[species as usize].resists & MR_STONE != 0
+        };
         for _ in 0..self.rng.rnd(4) {
             // Separate statements in C, so always x first.
             let r = crate::level::RoomRef::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
             let y = self.level.random_y(r, &mut self.rng);
             if self.good_position(x, y, None, 0) {
-                let otmp = self.make_topten_object(STATUE, x, y);
+                let object = self.make_topten_object(STATUE, x, y);
                 let mut tryct2 = 0;
                 loop {
                     tryct2 += 1;
-                    let pm = self.objects.get(otmp).corpse_species;
+                    let pm = self.objects.get(object).corpse_species;
                     if !(tryct2 < 100 && (self.poly_when_stoned_now(pm) || resists(self, pm))) {
                         break;
                     }
                     let n = self.random_monster_species();
-                    self.set_corpse_species(otmp, n);
+                    self.set_corpse_species(object, n);
                 }
             }
         }
-        let otmp = if self.rng.rn2(2) != 0 {
+        let object = if self.rng.rn2(2) != 0 {
             let (x, y) = somexy(self);
             self.make_topten_object(STATUE, x, y)
         } else {
@@ -951,12 +952,12 @@ impl Game {
         let mut tryct = 0;
         loop {
             tryct += 1;
-            let pm = self.objects.get(otmp).corpse_species;
+            let pm = self.objects.get(object).corpse_species;
             if !(tryct < 100 && (resists(self, pm) || self.poly_when_stoned_now(pm))) {
                 break;
             }
             let n = self.random_monster_species();
-            self.set_corpse_species(otmp, n);
+            self.set_corpse_species(object, n);
         }
     }
 
@@ -1059,8 +1060,8 @@ impl Game {
         }
         // Make one of the escape items.
         if let Some((x, y)) = ov2.random_coord(&mut self.rng, false) {
-            let otyp = ESCAPEITEMS[self.rng.rn2(ESCAPEITEMS.len() as i32) as usize];
-            self.make_object_at(otyp, x, y, true, false);
+            let object_type = ESCAPEITEMS[self.rng.rn2(ESCAPEITEMS.len() as i32) as usize];
+            self.make_object_at(object_type, x, y, true, false);
             return true;
         }
         false

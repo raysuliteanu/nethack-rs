@@ -87,8 +87,8 @@ impl Game {
         };
         self.next_timer_id = self.next_timer_id.wrapping_add(1);
         self.insert_timer(timer);
-        if let (TIMER_OBJECT, TimerArg::Object(obj)) = (kind, arg) {
-            self.objects.get_mut(obj).timer_count += 1;
+        if let (TIMER_OBJECT, TimerArg::Object(object)) = (kind, arg) {
+            self.objects.get_mut(object).timer_count += 1;
         }
         true
     }
@@ -120,11 +120,11 @@ impl Game {
         let Some(doomed) = self.remove_timer(func_index, arg) else {
             return 0;
         };
-        if let (TIMER_OBJECT, TimerArg::Object(obj)) = (doomed.kind, arg) {
-            self.objects.get_mut(obj).timer_count -= 1;
+        if let (TIMER_OBJECT, TimerArg::Object(object)) = (doomed.kind, arg) {
+            self.objects.get_mut(object).timer_count -= 1;
         }
-        if let (BURN_OBJECT, TimerArg::Object(obj)) = (doomed.function_index, arg) {
-            self.cleanup_burn(obj, doomed.timeout);
+        if let (BURN_OBJECT, TimerArg::Object(object)) = (doomed.function_index, arg) {
+            self.cleanup_burn(object, doomed.timeout);
         }
         doomed.timeout - self.moves
     }
@@ -140,8 +140,8 @@ impl Game {
 
     /// Stops every timer of object `obj`.
     /// C: timeout.c:obj_stop_timers()
-    pub fn object_stop_timers(&mut self, obj: ObjectId) {
-        let arg = TimerArg::Object(obj);
+    pub fn object_stop_timers(&mut self, object: ObjectId) {
+        let arg = TimerArg::Object(object);
         let burning = self
             .timers
             .iter()
@@ -152,9 +152,9 @@ impl Game {
         self.timers
             .retain(|t| !(t.kind == TIMER_OBJECT && t.argument == arg));
         if let Some(burn) = burning {
-            self.cleanup_burn(obj, burn.timeout);
+            self.cleanup_burn(object, burn.timeout);
         }
-        self.objects.get_mut(obj).timer_count = 0;
+        self.objects.get_mut(object).timer_count = 0;
     }
 
     /// Decides whether and when egg `egg` hatches, replacing any hatch
@@ -504,9 +504,9 @@ impl Game {
 
     /// The hero learns what eggs of monster `mnum` look like.
     /// C: timeout.c:learn_egg_type()
-    pub fn learn_egg_type(&mut self, mnum: i32) {
-        let mnum = crate::monster_type::little_to_big(mnum);
-        self.monster_vitals[mnum as usize].flags |= crate::object_names::MV_KNOWS_EGG;
+    pub fn learn_egg_type(&mut self, species: i32) {
+        let species = crate::monster_type::little_to_big(species);
+        self.monster_vitals[species as usize].flags |= crate::object_names::MV_KNOWS_EGG;
         self.update_inventory();
     }
 
@@ -533,11 +533,11 @@ impl Game {
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallu = self.hallucination();
-        let obj = self
+        let object = self
             .visible_object_at(x, y)
             .filter(|_| self.hero.underwater || !self.is_pool(x, y));
-        if let Some(obj) = obj {
-            let o = self.objects.get(obj);
+        if let Some(object) = object {
+            let o = self.objects.get(object);
             let one = o.quantity == 1;
             let dknown = o.description_known;
             let what = if self.instance_flags.last_msg == crate::inventory::PLNMSG_ONE_ITEM_HERE {
@@ -550,7 +550,7 @@ impl Game {
                 }
                 .to_owned()
             } else if dknown || !self.blind() {
-                self.full_object_name(obj)
+                self.full_object_name(object)
             } else {
                 match self.object_kind_id_at(ROCK, x, y) {
                     None => "something",
@@ -567,7 +567,7 @@ impl Game {
             } else {
                 self.you(&format!("trip over {what}."));
             }
-            let o = self.objects.get(obj);
+            let o = self.objects.get(object);
             assert!(
                 self.worn.boots.is_some()
                     || o.kind != CORPSE
@@ -823,7 +823,7 @@ impl Game {
     /// C: apply.c:fig_transform()
     fn fig_transform(&mut self, obj: ObjectId) {
         let o = self.objects.get(obj);
-        let (carried, mnum) = (
+        let (carried, species) = (
             matches!(
                 o.location,
                 crate::object::OBJ_INVENT | crate::object::OBJ_MINVENT
@@ -832,7 +832,7 @@ impl Game {
         );
         let mut spot = self.object_location(obj);
         if carried && let Some((x, y)) = spot {
-            spot = self.nearby_position(x, y, mnum).map(|c| (c.x, c.y));
+            spot = self.nearby_position(x, y, species).map(|c| (c.x, c.y));
         }
         let spot = spot.filter(|&(x, y)| self.figurine_obstacle(obj, x, y).is_none());
         let Some((x, y)) = spot else {
@@ -852,17 +852,17 @@ impl Game {
 
     /// An organic object rots away; its contents are buried.
     /// C: dig.c:rot_organic()
-    pub fn rot_organic(&mut self, obj: ObjectId) {
-        while let Some(content) = self.objects.get(obj).contents {
+    pub fn rot_organic(&mut self, object: ObjectId) {
+        while let Some(content) = self.objects.get(object).contents {
             // The contents need the map position, not to be placed.
-            let (ox, oy) = (self.objects.get(obj).x, self.objects.get(obj).y);
+            let (ox, oy) = (self.objects.get(object).x, self.objects.get(object).y);
             let c = self.objects.get_mut(content);
             c.x = ox;
             c.y = oy;
             self.bury_an_object(content);
         }
-        self.extract_object(obj);
-        self.delete_object(obj, None);
+        self.extract_object(object);
+        self.delete_object(object, None);
     }
 
     /// A corpse rots away completely.
@@ -985,28 +985,29 @@ impl Game {
 
     /// Puts out object `obj`, stopping its timer if it has one.
     /// C: timeout.c:end_burn()
-    pub fn end_burn(&mut self, obj: ObjectId, timer_attached: bool) {
-        let o = self.objects.get(obj);
+    pub fn end_burn(&mut self, object: ObjectId, timer_attached: bool) {
+        let o = self.objects.get(object);
         if !o.lit {
-            let name = self.object_name(obj);
+            let name = self.object_name(object);
             self.impossible(&format!("end_burn: obj {name} not lit"));
             return;
         }
-        let timed =
-            timer_attached && o.kind != crate::tables::ids::MAGIC_LAMP && !self.artifact_light(obj);
+        let timed = timer_attached
+            && o.kind != crate::tables::ids::MAGIC_LAMP
+            && !self.artifact_light(object);
         if timed {
-            self.stop_timer(BURN_OBJECT, TimerArg::Object(obj));
+            self.stop_timer(BURN_OBJECT, TimerArg::Object(object));
         } else {
-            self.darken(obj);
+            self.darken(object);
         }
     }
 
     /// A burning object's timer stopped: it keeps the fuel it had left.
     /// C: timeout.c:cleanup_burn()
-    fn cleanup_burn(&mut self, obj: ObjectId, expire_time: i64) {
+    fn cleanup_burn(&mut self, object: ObjectId, expire_time: i64) {
         let moves = self.moves;
-        self.objects.get_mut(obj).age += expire_time - moves;
-        self.darken(obj);
+        self.objects.get_mut(object).age += expire_time - moves;
+        self.darken(object);
     }
 
     /// Sets when cursed `figurine`, being carried, comes to life.
@@ -1052,9 +1053,9 @@ impl Game {
         use crate::object_names::an;
         use crate::tables::ids::*;
         let o = self.objects.get(obj);
-        let (otyp, where_) = (o.kind, o.location);
-        let menorah = otyp == CANDELABRUM_OF_INVOCATION;
-        let candle = otyp == TALLOW_CANDLE || otyp == WAX_CANDLE;
+        let (object_type, where_) = (o.kind, o.location);
+        let menorah = object_type == CANDELABRUM_OF_INVOCATION;
+        let candle = object_type == TALLOW_CANDLE || object_type == WAX_CANDLE;
         let many = if menorah {
             o.special > 1
         } else {
@@ -1069,7 +1070,7 @@ impl Game {
                 if menorah {
                     self.objects.get_mut(obj).special = 0;
                     self.objects.get_mut(obj).weight = self.weight(obj) as u32;
-                } else if candle || otyp == POT_OIL {
+                } else if candle || object_type == POT_OIL {
                     self.burnt_up(obj);
                 }
             } else {
@@ -1087,13 +1088,13 @@ impl Game {
             location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
         // The heat of a lit lamp or candle is felt, but not a lantern's.
-        let bytouch = where_ == OBJ_INVENT && otyp != BRASS_LANTERN;
+        let bytouch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;
         let mut need_newsym = false;
         let mut need_invupdate = false;
         // "Your ", for what the hero carries.
         let whose = "Your ";
         let age = o.age;
-        match otyp {
+        match object_type {
             POT_OIL => {
                 if canseeit && held {
                     need_invupdate = true;
@@ -1106,7 +1107,7 @@ impl Game {
                 self.burnt_up(obj);
             }
             BRASS_LANTERN | OIL_LAMP => {
-                let lantern = otyp == BRASS_LANTERN;
+                let lantern = object_type == BRASS_LANTERN;
                 match age {
                     150 | 100 | 50 | 25 if canseeit => {
                         if lantern {

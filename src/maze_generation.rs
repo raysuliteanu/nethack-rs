@@ -416,7 +416,7 @@ impl Game {
     /// Names orc `mtmp` a member of `gang`, or else with the suffix
     /// `other`.
     /// C: do_name.c:christen_orc()
-    pub(crate) fn christen_orc(&mut self, mtmp: MonsterId, gang: Option<&[u8]>, other: &str) {
+    pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
         let mut orcname = self.random_orc_name();
         crate::util::upstart(&mut orcname);
         let orcname = String::from_utf8_lossy(&orcname).into_owned();
@@ -430,37 +430,37 @@ impl Game {
             }
             None => format!("{orcname}{other}"),
         };
-        self.name_monster(mtmp, &name);
+        self.name_monster(monster, &name);
     }
 
     /// Gives orc `mtmp` some gold, a gem and a shiny ring, perhaps.
     /// C: mkmaze.c:shiny_orc_stuff()
-    fn shiny_orc_stuff(&mut self, mtmp: MonsterId) {
-        let is_captain = self.monsters.get(mtmp).species == PM_ORC_CAPTAIN;
+    fn shiny_orc_stuff(&mut self, monster: MonsterId) {
+        let is_captain = self.monsters.get(monster).species == PM_ORC_CAPTAIN;
         let goldprob = if is_captain { 600 } else { 300 };
         let gemprob = goldprob / 4;
         if self.rng.rn2(1000) < goldprob {
-            let otmp = self.make_object(GOLD_PIECE, true, false);
+            let object = self.make_object(GOLD_PIECE, true, false);
             let quan = 1 + i64::from(self.rng.rnd(goldprob));
-            self.objects.get_mut(otmp).quantity = quan;
-            let owt = self.weight(otmp) as u32;
-            self.objects.get_mut(otmp).weight = owt;
-            self.add_to_monster_inventory(mtmp, otmp);
+            self.objects.get_mut(object).quantity = quan;
+            let owt = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = owt;
+            self.add_to_monster_inventory(monster, object);
         }
         if self.rng.rn2(1000) < gemprob {
-            let otmp = self.make_random_object(GEM_CLASS, false);
-            if self.objects.get(otmp).kind == ROCK {
-                self.free_object(otmp);
+            let object = self.make_random_object(GEM_CLASS, false);
+            if self.objects.get(object).kind == ROCK {
+                self.free_object(object);
             } else {
-                self.add_to_monster_inventory(mtmp, otmp);
+                self.add_to_monster_inventory(monster, object);
             }
         }
         if is_captain || self.rng.rn2(8) == 0 {
             // C: objnam.c:shiny_obj()
-            let otyp = self.random_type_by_name_or_description(b"shiny", RING_CLASS, 0);
-            if otyp != STRANGE_OBJECT {
-                let otmp = self.make_object(otyp, true, false);
-                self.add_to_monster_inventory(mtmp, otmp);
+            let object_type = self.random_type_by_name_or_description(b"shiny", RING_CLASS, 0);
+            if object_type != STRANGE_OBJECT {
+                let object = self.make_object(object_type, true, false);
+                self.add_to_monster_inventory(monster, object);
             }
         }
     }
@@ -469,7 +469,7 @@ impl Game {
     /// bottom, to collect what is left of the loot.
     /// C: mkmaze.c:migrate_orc()
     /// C: dungeon.c:get_level()
-    fn migrate_orc(&mut self, mtmp: MonsterId, mflags: u64) {
+    fn migrate_orc(&mut self, monster: MonsterId, mflags: u64) {
         const MIGR_LEFTOVERS: i64 = 8192;
         const MIGR_RANDOM: i16 = 0;
         let uz = self.hero.level;
@@ -478,7 +478,7 @@ impl Game {
         let cur_depth = self.topology.depth(uz);
         let max_depth = i32::from(dungeon.level_count) + depth_start - 1;
         let nlev = if mflags == ORC_LEADER {
-            self.monsters.get_mut(mtmp).migration_flags |= MIGR_LEFTOVERS;
+            self.monsters.get_mut(monster).migration_flags |= MIGR_LEFTOVERS;
             // Once in a blue moon, not at the very bottom.
             if self.rng.rn2(40) == 0 {
                 max_depth - 1
@@ -490,7 +490,7 @@ impl Game {
             if nlev == cur_depth {
                 nlev += 1;
             }
-            self.monsters.get_mut(mtmp).migration_flags &= !MIGR_LEFTOVERS;
+            self.monsters.get_mut(monster).migration_flags &= !MIGR_LEFTOVERS;
             nlev.min(max_depth)
         };
         // Always within this dungeon here.
@@ -502,29 +502,29 @@ impl Game {
             dungeon: uz.dungeon,
             level: (nlev - depth_start + 1) as i16,
         };
-        self.migrate_to_level(mtmp, dest, MIGR_RANDOM);
+        self.migrate_to_level(monster, dest, MIGR_RANDOM);
     }
 
     /// Makes an object of the gang's loot, for orcs below to carry.
     /// C: mkmaze.c:migr_booty_item()
-    fn migrate_booty_item(&mut self, otyp: i16, gang: &[u8]) {
-        let otmp = self.make_object_migrating_to_species(otyp, M2_ORC, true, false);
+    fn migrate_booty_item(&mut self, object_type: i16, gang: &[u8]) {
+        let object = self.make_object_migrating_to_species(object_type, M2_ORC, true, false);
         // C: new_oname(), then the name copied in.
         self.objects
-            .get_mut(otmp)
+            .get_mut(object)
             .extensions
             .get_or_insert_with(Default::default)
             .name = Some(String::from_utf8_lossy(gang).into_owned());
-        if self.object_types.types[otyp as usize].class == FOOD_CLASS {
-            if otyp == SLIME_MOLD {
+        if self.object_types.types[object_type as usize].class == FOOD_CLASS {
+            if object_type == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.rn2(ORCFRUIT.len() as i32) as usize];
                 let fid = self.add_fruit(fruit);
-                self.objects.get_mut(otmp).special = fid as i8;
+                self.objects.get_mut(object).special = fid as i8;
             }
             let more = i64::from(self.rng.rn2(3));
-            self.objects.get_mut(otmp).quantity += more;
-            let owt = self.weight(otmp) as u32;
-            self.objects.get_mut(otmp).weight = owt;
+            self.objects.get_mut(object).quantity += more;
+            let owt = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = owt;
         }
     }
 
@@ -535,64 +535,64 @@ impl Game {
     pub(crate) fn stolen_booty(&mut self) {
         let mut gang = self.random_orc_name();
         // What the gang took.
-        let cnt = self.rng.rnd(4);
-        for _ in 0..cnt {
-            let otyp = if self.rng.rn2(4) != 0 {
+        let count = self.rng.rnd(4);
+        for _ in 0..count {
+            let object_type = if self.rng.rn2(4) != 0 {
                 TALLOW_CANDLE
             } else {
                 WAX_CANDLE
             };
-            self.migrate_booty_item(otyp, &gang);
+            self.migrate_booty_item(object_type, &gang);
         }
-        let cnt = self.rng.rnd(3);
-        for _ in 0..cnt {
+        let count = self.rng.rnd(3);
+        for _ in 0..count {
             self.migrate_booty_item(SKELETON_KEY, &gang);
         }
-        let otyp = self.rng.rn1(
+        let object_type = self.rng.rn1(
             i32::from(GAUNTLETS_OF_DEXTERITY - LEATHER_GLOVES) + 1,
             i32::from(LEATHER_GLOVES),
         ) as i16;
-        self.migrate_booty_item(otyp, &gang);
-        let cnt = self.rng.rnd(10);
-        for _ in 0..cnt {
+        self.migrate_booty_item(object_type, &gang);
+        let count = self.rng.rnd(10);
+        for _ in 0..count {
             // Food, but no lembas, nothing that is never made at random
             // apart from K- and C-rations, and nothing whose corpsenm the
             // delivery needs.
-            let otyp = self
+            let object_type = self
                 .rng
                 .rn1(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
                 as i16;
-            if otyp != LEMBAS_WAFER
-                && (self.object_types.types[otyp as usize].probability != 0
-                    || otyp == C_RATION
-                    || otyp == K_RATION)
-                && otyp != CORPSE
-                && otyp != EGG
-                && otyp != TIN
+            if object_type != LEMBAS_WAFER
+                && (self.object_types.types[object_type as usize].probability != 0
+                    || object_type == C_RATION
+                    || object_type == K_RATION)
+                && object_type != CORPSE
+                && object_type != EGG
+                && object_type != TIN
             {
-                self.migrate_booty_item(otyp, &gang);
+                self.migrate_booty_item(object_type, &gang);
             }
         }
-        let otyp = if self.rng.rn2(2) != 0 {
+        let object_type = if self.rng.rn2(2) != 0 {
             LONG_SWORD
         } else {
             SILVER_SABER
         };
-        self.migrate_booty_item(otyp, &gang);
+        self.migrate_booty_item(object_type, &gang);
         // C's upstart() capitalizes the gang's name in place from here on.
         crate::util::upstart(&mut gang);
         // The gang's leader.
-        if let Some(mtmp) = self.make_monster(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
-            self.name_monster(mtmp, &String::from_utf8_lossy(&gang));
-            self.monsters.get_mut(mtmp).peaceful = false;
-            self.set_malign(mtmp);
-            self.shiny_orc_stuff(mtmp);
-            self.migrate_orc(mtmp, ORC_LEADER);
+        if let Some(monster) = self.make_monster(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
+            self.name_monster(monster, &String::from_utf8_lossy(&gang));
+            self.monsters.get_mut(monster).peaceful = false;
+            self.set_malign(monster);
+            self.shiny_orc_stuff(monster);
+            self.migrate_orc(monster, ORC_LEADER);
         }
         // Most orcs on the level join the gang; the orc captain the
         // level places leads a rival horde.
-        for mtmp in self.monsters.monster_chain(self.level.monsters) {
-            let m = self.monsters.get(mtmp);
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
             if m.hit_points < 1 {
                 continue;
             }
@@ -602,19 +602,19 @@ impl Game {
                     .as_ref()
                     .is_some_and(|x| x.given_name.is_some())
                 && self.rng.rn2(10) != 0
-                && self.monsters.get(mtmp).species != PM_ORC_CAPTAIN
+                && self.monsters.get(monster).species != PM_ORC_CAPTAIN
             {
-                self.christen_orc(mtmp, Some(&gang), "");
+                self.christen_orc(monster, Some(&gang), "");
             }
         }
         // More of the gang along the way, who will carry the loot.
-        let cnt = self.rng.rn2(10) + 5;
-        for _ in 0..cnt {
+        let count = self.rng.rn2(10) + 5;
+        for _ in 0..count {
             let mtyp =
                 (self.rng.rn2(i32::from(PM_ORC_SHAMAN - PM_ORC) + 1) + i32::from(PM_ORC)) as i16;
-            if let Some(mtmp) = self.make_monster(Some(mtyp), 0, 0, MM_NONAME) {
-                self.shiny_orc_stuff(mtmp);
-                self.migrate_orc(mtmp, 0);
+            if let Some(monster) = self.make_monster(Some(mtyp), 0, 0, MM_NONAME) {
+                self.shiny_orc_stuff(monster);
+                self.migrate_orc(monster, 0);
             }
         }
         self.ransacked = false;

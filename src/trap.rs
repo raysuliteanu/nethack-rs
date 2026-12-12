@@ -320,11 +320,11 @@ impl Game {
     /// C: zap.c:obj_resists()
     pub fn object_resists(
         &mut self,
-        obj: crate::game::ObjectId,
+        object: crate::game::ObjectId,
         ochance: i32,
         achance: i32,
     ) -> bool {
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         if o.kind == AMULET_OF_YENDOR
             || o.kind == SPE_BOOK_OF_THE_DEAD
             || o.kind == CANDELABRUM_OF_INVOCATION
@@ -342,24 +342,24 @@ impl Game {
     /// start to rot. C also handles the hero's ball and chain and leashes,
     /// which a level being made has none of.
     /// C: dig.c:bury_an_obj()
-    pub fn bury_an_object(&mut self, otmp: crate::game::ObjectId) -> bool {
+    pub fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
         use crate::tables::ids::{BOULDER, POT_OIL, POTION_CLASS, ROCK};
-        if self.object_resists(otmp, 0, 0) {
+        if self.object_resists(object, 0, 0) {
             return false;
         }
-        let o = self.objects.get(otmp);
+        let o = self.objects.get(object);
         if o.lit && o.kind != POT_OIL {
-            self.end_burn(otmp, true);
+            self.end_burn(object, true);
         }
-        self.extract_object(otmp);
-        let o = self.objects.get(otmp);
+        self.extract_object(object);
+        let o = self.objects.get(object);
         let under_ice = self.is_ice(o.x, o.y);
         if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
             // Merges into the burying material.
-            self.free_object_tree(otmp);
+            self.free_object_tree(object);
             return true;
         }
-        let o = self.objects.get(otmp);
+        let o = self.objects.get(object);
         // Corpses already rot.
         if o.kind != CORPSE {
             // C is_organic()
@@ -369,17 +369,17 @@ impl Game {
             } else {
                 self.object_types.types[o.kind as usize].material <= WOOD
             };
-            if rots && !self.object_resists(otmp, 5, 95) {
+            if rots && !self.object_resists(object, 5, 95) {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.rnd(250));
                 self.start_timer(
                     when,
                     crate::timer::TIMER_OBJECT,
                     crate::timer::ROT_ORGANIC,
-                    crate::timer::TimerArg::Object(otmp),
+                    crate::timer::TimerArg::Object(object),
                 );
             }
         }
-        self.add_to_buried(otmp);
+        self.add_to_buried(object);
         false
     }
 
@@ -413,19 +413,19 @@ impl Game {
     /// C: dig.c:unearth_objs()
     pub fn unearth_objects(&mut self, x: i16, y: i16) {
         let mut next = self.level.buried_objects;
-        while let Some(otmp) = next {
-            let o = self.objects.get(otmp);
+        while let Some(object) = next {
+            let o = self.objects.get(object);
             next = o.next;
             if (o.x, o.y) == (x, y) {
-                self.extract_object(otmp);
-                if self.objects.get(otmp).timer_count != 0 {
+                self.extract_object(object);
+                if self.objects.get(object).timer_count != 0 {
                     self.stop_timer(
                         crate::timer::ROT_ORGANIC,
-                        crate::timer::TimerArg::Object(otmp),
+                        crate::timer::TimerArg::Object(object),
                     );
                 }
-                self.place_object(otmp, x, y);
-                self.stack_object(otmp);
+                self.place_object(object, x, y);
+                self.stack_object(object);
             }
         }
         self.delete_engraving_at(x, y);
@@ -490,8 +490,8 @@ impl Game {
 
     /// Whether one can fall through level `lev`.
     /// C: dungeon.c:Can_fall_thru()
-    pub fn can_fall_through(&self, lev: crate::dungeon::LevelAddress) -> bool {
-        self.can_dig_down(lev) || self.topology.is_named(lev, "castle")
+    pub fn can_fall_through(&self, level: crate::dungeon::LevelAddress) -> bool {
+        self.can_dig_down(level) || self.topology.is_named(level, "castle")
     }
 
     /// The level a hole or trap door on the hero's level leads to.

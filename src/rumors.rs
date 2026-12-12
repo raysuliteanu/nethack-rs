@@ -364,8 +364,8 @@ impl Game {
             pristine = self.get_rnd_text("engrave", MD_PAD_RUMORS, false);
         }
         let mut outbuf = pristine.clone().into_bytes();
-        let cnt = (outbuf.len() / 4) as i32;
-        self.wipeout_text(&mut outbuf, cnt, 0);
+        let count = (outbuf.len() / 4) as i32;
+        self.wipeout_text(&mut outbuf, count, 0);
         (String::from_utf8_lossy(&outbuf).into_owned(), pristine)
     }
 }

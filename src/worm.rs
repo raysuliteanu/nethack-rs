@@ -123,8 +123,8 @@ impl Game {
 
     /// The number of segments behind the head of long worm `mon`.
     /// C: worm.c:count_wsegs()
-    pub fn count_worm_segments(&self, mon: MonsterId) -> i32 {
-        let wnum = self.monsters.get(mon).worm_number as usize;
+    pub fn count_worm_segments(&self, monster: MonsterId) -> i32 {
+        let wnum = self.monsters.get(monster).worm_number as usize;
         if wnum == 0 {
             return 0;
         }
@@ -139,14 +139,14 @@ impl Game {
         &mut self,
         x: i16,
         y: i16,
-        mon: MonsterId,
+        monster: MonsterId,
     ) -> Option<Coord> {
         let mut dirs: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
         for i in (1..=8).rev() {
             let j = self.rng.rn2(i as i32) as usize;
             dirs.swap(j, i - 1);
         }
-        let m = self.monsters.get(mon).clone();
+        let m = self.monsters.get(monster).clone();
         for dir in dirs {
             let (nx, ny) = (x + XDIR[dir], y + YDIR[dir]);
             if self.good_position(nx, ny, Some(&m), 0) {

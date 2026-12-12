@@ -72,17 +72,17 @@ fn mksobj_every_type(role: &str) {
             ..StartupOptions::default()
         };
         let mut game = start(&mut oracle, &options);
-        for otyp in MAXOCLASSES as i16..NUM_OBJECTS {
+        for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
             for artif in [false, true] {
                 let context = format!(
-                    "{role} seed {seed}, mksobj({otyp} {:?}, artif {artif})",
-                    OBJECTS[otyp as usize].name
+                    "{role} seed {seed}, mksobj({object_type} {:?}, artif {artif})",
+                    OBJECTS[object_type as usize].name
                 );
                 // SAFETY: the game is set up as for level creation.
                 let (c_obj, c_draws) =
-                    oracle.call(|| unsafe { c::mksobj(otyp.into(), 1, artif.into()) });
+                    oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, artif.into()) });
                 game.rng.start_trace();
-                let rust_obj = game.make_object(otyp, true, artif);
+                let rust_obj = game.make_object(object_type, true, artif);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
         }
@@ -120,12 +120,12 @@ fn mkobj_matches_c_for_every_class() {
                 .chain(std::iter::once(
                     nethack_rs::object_creation::SPBOOK_NO_NOVEL,
                 ));
-            for oclass in classes.collect::<Vec<_>>() {
-                let context = format!("seed {seed} round {round}, mkobj({oclass})");
+            for class in classes.collect::<Vec<_>>() {
+                let context = format!("seed {seed} round {round}, mkobj({class})");
                 // SAFETY: as above.
-                let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(oclass.into(), 1) });
+                let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(class.into(), 1) });
                 game.rng.start_trace();
-                let rust_obj = game.make_random_object(oclass, true);
+                let rust_obj = game.make_random_object(class, true);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
         }
@@ -199,36 +199,36 @@ fn splitobj_matches_c() {
         // Stacks of weapons, gems, food, potions (merged by C's own rules)
         // on the floor, split at random points.
         let mut stacks = Vec::new();
-        for (i, otyp) in [ARROW, DART, ROCK, FOOD_RATION, GOLD_PIECE, CORPSE, EGG]
+        for (i, object_type) in [ARROW, DART, ROCK, FOOD_RATION, GOLD_PIECE, CORPSE, EGG]
             .into_iter()
             .enumerate()
         {
             let (x, y) = (10 + i as i16, 5);
-            let context = format!("seed {seed}, stack {otyp}");
+            let context = format!("seed {seed}, stack {object_type}");
             // SAFETY: as above.
             let (c_obj, c_draws) = oracle.call(|| unsafe {
-                let obj = c::mksobj_at(otyp.into(), x, y, 1, 0);
-                (*obj).quan = 20;
-                (*obj).owt = c::weight(obj) as u32;
-                obj
+                let object = c::mksobj_at(object_type.into(), x, y, 1, 0);
+                (*object).quan = 20;
+                (*object).owt = c::weight(object) as u32;
+                object
             });
             game.rng.start_trace();
-            let obj = game.make_object_at(otyp, x, y, true, false);
-            game.objects.get_mut(obj).quantity = 20;
-            game.objects.get_mut(obj).weight = game.weight(obj) as u32;
-            assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
-            stacks.push((c_obj, obj));
+            let object = game.make_object_at(object_type, x, y, true, false);
+            game.objects.get_mut(object).quantity = 20;
+            game.objects.get_mut(object).weight = game.weight(object) as u32;
+            assert_same_creation(&mut game, c_obj, &c_draws, object, &context);
+            stacks.push((c_obj, object));
         }
         for round in 0..3 {
-            for &(c_obj, obj) in &stacks {
-                let context = format!("seed {seed}, round {round}, split {obj:?}");
+            for &(c_obj, object) in &stacks {
+                let context = format!("seed {seed}, round {round}, split {object:?}");
                 let num = 1 + (round as i64 * 3) % 5;
                 // SAFETY: as above.
                 let ((), c_draws) = oracle.call(|| unsafe {
                     c::splitobj(c_obj, num);
                 });
                 game.rng.start_trace();
-                game.split_object(obj, num);
+                game.split_object(object, num);
                 assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
                 assert_eq!(
                     c_floor(),
@@ -260,28 +260,28 @@ fn mkcorpstat_matches_c_for_every_monster() {
     let options = StartupOptions::default();
     let mut game = start(&mut oracle, &options);
     let mons = (&raw mut g::mons).cast::<c::permonst>();
-    for mndx in 0..nethack_rs::tables::ids::NUMMONS {
+    for species in 0..nethack_rs::tables::ids::NUMMONS {
         for (objtype, flags) in [
             (CORPSE, 0),
             (STATUE, 0),
             (CORPSE, 8 | 2),
             (STATUE, 8 | 4 | 1),
         ] {
-            let context = format!("mkcorpstat({objtype}, {mndx}, flags {flags})");
+            let context = format!("mkcorpstat({objtype}, {species}, flags {flags})");
             // SAFETY: as above; mons has NUMMONS entries.
             let (c_obj, c_draws) = oracle.call(|| unsafe {
                 c::mkcorpstat(
                     objtype.into(),
                     std::ptr::null_mut(),
-                    mons.add(mndx as usize),
+                    mons.add(species as usize),
                     7,
                     7,
                     flags,
                 )
             });
             game.rng.start_trace();
-            let obj = game.make_corpse_or_statue(objtype, Some(mndx), 7, 7, flags as i8);
-            assert_same_creation(&mut game, c_obj, &c_draws, obj, &context);
+            let object = game.make_corpse_or_statue(objtype, Some(species), 7, 7, flags as i8);
+            assert_same_creation(&mut game, c_obj, &c_draws, object, &context);
         }
     }
     assert_eq!(

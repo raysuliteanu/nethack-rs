@@ -249,7 +249,7 @@ fn get_location(
 pub(super) fn location_coord(
     game: &mut Game,
     humidity: i32,
-    croom: Option<crate::level::RoomRef>,
+    room: Option<crate::level::RoomRef>,
     crd: ScriptCoord,
 ) -> (i16, i16) {
     let (mut x, mut y, flags, is_random) = match crd {
@@ -261,10 +261,10 @@ pub(super) fn location_coord(
         &mut x,
         &mut y,
         flags | if is_random { NO_LOC_WARN } else { 0 },
-        croom,
+        room,
     );
     if x == -1 && y == -1 && is_random {
-        get_location(game, &mut x, &mut y, humidity, croom);
+        get_location(game, &mut x, &mut y, humidity, room);
     }
     (x, y)
 }
@@ -1028,10 +1028,10 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                     if [x1, y1, x2, y2] == [-1; 4] {
                         sel.clear(true);
                     } else {
-                        let croom = script_current_room(game);
+                        let room = script_current_room(game);
                         let (mut rx1, mut ry1, mut rx2, mut ry2) = (x1, y1, x2, y2);
-                        get_location(game, &mut rx1, &mut ry1, ANY_LOC, croom);
-                        get_location(game, &mut rx2, &mut ry2, ANY_LOC, croom);
+                        get_location(game, &mut rx1, &mut ry1, ANY_LOC, room);
+                        get_location(game, &mut rx2, &mut ry2, ANY_LOC, room);
                         for x in rx1.max(0)..=rx2.min(COLNO as i16 - 1) {
                             for y in ry1.max(0)..=ry2.min(ROWNO as i16 - 1) {
                                 sel.set(x, y, true);
@@ -1539,10 +1539,10 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                     o.containment |= SP_OBJ_CONTAINER;
                 }
             }
-            let mut otmp;
+            let mut object;
             loop {
-                otmp = match create_object(game, &o, script_current_room(game)) {
-                    Ok(otmp) => otmp,
+                object = match create_object(game, &o, script_current_room(game)) {
+                    Ok(object) => object,
                     Err(message) => return raise_error(state, message),
                 };
                 quancnt -= 1;
@@ -1551,7 +1551,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 }
             }
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
-                super::obj::push_obj(state, game, otmp);
+                super::obj::push_obj(state, game, object);
                 if super::protected_call(state, 1, 0) != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
@@ -1566,7 +1566,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
             // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
             // which returns an object that stackobj() merged away; it is pushed
             // as one freed while the script held it.
-            let pushed = otmp.filter(|&otmp| game.objects.contains(otmp));
+            let pushed = object.filter(|&object| game.objects.contains(object));
             super::obj::push_obj(state, game, pushed);
         }
         1
@@ -1579,13 +1579,13 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
 fn create_object(
     game: &mut Game,
     o: &ScriptObject,
-    croom: Option<crate::level::RoomRef>,
+    room: Option<crate::level::RoomRef>,
 ) -> Result<Option<crate::game::ObjectId>, &'static str> {
     use crate::tables::ids::{COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS};
     let named = o.name.is_some();
-    let (x, y) = location_coord(game, DRY, croom, o.coord);
+    let (x, y) = location_coord(game, DRY, room, o.coord);
     let c = if o.class >= 0 { o.class } else { 0 };
-    let mut otmp = if c == 0 {
+    let mut object = if c == 0 {
         game.make_random_object_at(RANDOM_CLASS, x, y, !named)
     } else if o.id != -1 {
         game.make_object_at(o.id, x, y, true, !named)
@@ -1605,18 +1605,18 @@ fn create_object(
         }
     };
     if o.special != -127 {
-        game.objects.get_mut(otmp).special = o.special as i8;
+        game.objects.get_mut(object).special = o.special as i8;
     }
     match o.curse_state {
-        1 => game.bless(otmp),
+        1 => game.bless(object),
         2 => {
-            game.unbless(otmp);
-            game.uncurse(otmp);
+            game.unbless(object);
+            game.uncurse(object);
         }
-        3 => game.curse(otmp),
-        4 => game.uncurse(otmp),
-        5 => game.bless_or_curse(otmp, 1),
-        6 => game.unbless(otmp),
+        3 => game.curse(object),
+        4 => game.uncurse(object),
+        5 => game.bless_or_curse(object, 1),
+        6 => game.unbless(object),
         _ => {}
     }
     // corpsenm is "empty" if -1, random if -2, otherwise specific.
@@ -1626,15 +1626,15 @@ fn create_object(
         } else {
             o.corpse_species
         };
-        game.set_corpse_species(otmp, corpsenm);
+        game.set_corpse_species(object, corpsenm);
     }
     if let Some(name) = &o.name {
-        otmp = game.name_object(otmp, name, ONAME_LEVEL_DEF);
-        if game.objects.get(otmp).kind == crate::tables::ids::SPE_NOVEL {
+        object = game.name_object(object, name, ONAME_LEVEL_DEF);
+        if game.objects.get(object).kind == crate::tables::ids::SPE_NOVEL {
             return Err("novels (lookup_novel()) are not ported yet");
         }
     }
-    let obj = game.objects.get_mut(otmp);
+    let obj = game.objects.get_mut(object);
     if o.eroded != 0 {
         if o.eroded < 0 {
             obj.erodeproof = true;
@@ -1663,46 +1663,46 @@ fn create_object(
         obj.trap_known = o.trap_known != 0;
     }
     obj.greased = o.greased;
-    let otyp = obj.kind;
-    if o.quantity > 0 && game.object_types.types[otyp as usize].merge {
-        game.objects.get_mut(otmp).quantity = o.quantity;
-        game.objects.get_mut(otmp).weight = game.weight(otmp) as u32;
+    let object_type = obj.kind;
+    if o.quantity > 0 && game.object_types.types[object_type as usize].merge {
+        game.objects.get_mut(object).quantity = o.quantity;
+        game.objects.get_mut(object).weight = game.weight(object) as u32;
     }
     if o.containment & SP_OBJ_CONTENT == 0
         && game.filling_containers.is_empty()
         && let Some(carrier) = game.inventory_carrying_monster
     {
         // A monster's custom inventory.
-        game.remove_object(otmp);
-        if game.objects.get(otmp).kind == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
-            game.put_saddle_on_monster(Some(otmp), carrier);
+        game.remove_object(object);
+        if game.objects.get(object).kind == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
+            game.put_saddle_on_monster(Some(object), carrier);
         } else {
-            game.monster_pick_up(carrier, otmp);
+            game.monster_pick_up(carrier, object);
         }
     } else if o.containment & SP_OBJ_CONTENT != 0
         && let Some(&cobj) = game.filling_containers.last()
     {
-        game.remove_object(otmp);
+        game.remove_object(object);
         match cobj {
             Some(cobj) => {
-                otmp = game.add_to_container(cobj, otmp);
+                object = game.add_to_container(cobj, object);
                 game.objects.get_mut(cobj).weight = game.weight(cobj) as u32;
             }
             None => {
                 // The container was freed.
-                if game.objects.get(otmp).artifact != 0 {
+                if game.objects.get(object).artifact != 0 {
                     return Err("uncreating artifacts is not ported yet");
                 }
-                game.free_object_tree(otmp);
+                game.free_object_tree(object);
                 return Ok(None);
             }
         }
     }
     if o.containment & SP_OBJ_CONTAINER != 0 {
-        game.delete_contents(otmp);
+        game.delete_contents(object);
         // C reports deeper nesting with impossible().
         if game.filling_containers.len() < MAX_CONTAINMENT {
-            game.filling_containers.push(Some(otmp));
+            game.filling_containers.push(Some(object));
         }
     }
     if o.id == STATUE
@@ -1711,39 +1711,39 @@ fn create_object(
     {
         // Medusa's statues are petrified monsters: not stone-resistant, and
         // holding the monster's inventory.
-        game.medusa_statue(otmp);
+        game.medusa_statue(object);
     }
     if o.achievement {
         let uz = game.hero.level;
-        let (o_id, otyp) = (game.objects.get(otmp).id, game.objects.get(otmp).kind);
+        let (o_id, object_type) = (game.objects.get(object).id, game.objects.get(object).kind);
         let achieveo = &mut game.action_context.achievements;
         // C reports a second prize, or one elsewhere, with impossible().
         if game.topology.is_named(uz, "minend") {
             if achieveo.mines_prize_id == 0 {
                 achieveo.mines_prize_id = o_id;
-                achieveo.mines_prize_type = otyp;
+                achieveo.mines_prize_type = object_type;
                 // Prevent stacking; reset when picked up.
-                game.objects.get_mut(otmp).no_merge = true;
+                game.objects.get_mut(object).no_merge = true;
             }
         } else if game.topology.is_named(uz, "soko1") && achieveo.sokoban_prize_id == 0 {
             achieveo.sokoban_prize_id = o_id;
-            achieveo.sokoban_prize_type = otyp;
-            game.objects.get_mut(otmp).no_merge = true;
+            achieveo.sokoban_prize_type = object_type;
+            game.objects.get_mut(object).no_merge = true;
         }
     }
     if o.containment & SP_OBJ_CONTENT == 0 {
-        game.stack_object(otmp);
+        game.stack_object(object);
         if o.lit {
-            game.begin_burn(otmp, false);
+            game.begin_burn(object, false);
         }
-        if o.buried && game.bury_an_object(otmp) {
+        if o.buried && game.bury_an_object(object) {
             if let Some(top) = game.filling_containers.last_mut() {
                 *top = None;
             }
             return Ok(None);
         }
     }
-    Ok(Some(otmp))
+    Ok(Some(object))
 }
 
 const D_NODOOR: i32 = 0x00;
@@ -1821,12 +1821,12 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 let pos = table_int(state, c"pos", -1);
                 let wall = WALLDIRS2I[table_option(state, c"wall", c"all", &WALLDIRS) as usize];
                 let game = self::game(state);
-                let croom =
+                let room =
                     script_current_room(game).expect("des.door() without a position needs a room");
-                create_door(game, secret, msk, pos, wall, croom);
+                create_door(game, secret, msk, pos, wall, room);
             } else {
-                let croom = script_current_room(game);
-                let (x, y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
+                let room = script_current_room(game);
+                let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
                 if !crate::teleport::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
@@ -2252,8 +2252,8 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 let symbol = game.monster_types[m.id as usize].symbol;
                 m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
-            let croom = script_current_room(game);
-            if let Err(message) = create_monster(game, &m, croom) {
+            let room = script_current_room(game);
+            if let Err(message) = create_monster(game, &m, room) {
                 return raise_error(state, message);
             }
             if m.inventory_flags & CUSTOM_INVENT != 0 && ffi::lua_type(state, -1) == LUA_TFUNCTION {
@@ -2262,8 +2262,8 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 }
                 // C: sp_lev.c:spo_end_moninvent()
                 let game = self::game(state);
-                if let Some(mon) = game.inventory_carrying_monster.take() {
-                    game.monster_wear(mon, true);
+                if let Some(monster) = game.inventory_carrying_monster.take() {
+                    game.monster_wear(monster, true);
                 }
             }
         }
@@ -2306,7 +2306,7 @@ pub(crate) fn monster_humidity(game: &Game, pm: Option<i16>) -> i32 {
 fn create_monster(
     game: &mut Game,
     m: &ScriptMonster,
-    croom: Option<crate::level::RoomRef>,
+    room: Option<crate::level::RoomRef>,
 ) -> Result<(), &'static str> {
     use crate::tables::ids::{G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD};
     let class = if m.class >= 0 {
@@ -2349,13 +2349,13 @@ fn create_monster(
     if pm.is_some() {
         let mut loc = monster_humidity(game, pm);
         // A water-liking monster's first try is without DRY.
-        (x, y) = location_coord(game, loc | NO_LOC_WARN, croom, m.coord);
+        (x, y) = location_coord(game, loc | NO_LOC_WARN, room, m.coord);
         if x == -1 && y == -1 {
             loc |= DRY;
-            (x, y) = location_coord(game, loc, croom, m.coord);
+            (x, y) = location_coord(game, loc, room, m.coord);
         }
     } else {
-        (x, y) = location_coord(game, DRY, croom, m.coord);
+        (x, y) = location_coord(game, DRY, room, m.coord);
     }
     // Try to find a close place if someone else is already there.
     if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
@@ -2363,8 +2363,8 @@ fn create_monster(
     {
         (x, y) = (cc.x, cc.y);
     }
-    if let Some(croom) = croom
-        && !game.level.inside_ref(croom, crate::level::Coord { x, y })
+    if let Some(room) = room
+        && !game.level.inside_ref(room, crate::level::Coord { x, y })
     {
         return Ok(());
     }
@@ -2381,16 +2381,16 @@ fn create_monster(
     } else {
         game.make_monster(pm, x, y, m.creation_flags)
     };
-    let Some(mtmp) = made else {
+    let Some(monster) = made else {
         return Ok(());
     };
     if let Some(name) = &m.name {
-        game.name_monster(mtmp, name);
+        game.name_monster(monster, name);
     }
     // C also checks the hero's Protection_from_shape_changers, which the
     // hero cannot have yet.
     if let Some(appear_as) = &m.appearance {
-        let mon = game.monsters.get(mtmp);
+        let mon = game.monsters.get(monster);
         let is_mimic =
             game.monster_types[mon.species as usize].symbol == crate::tables::ids::S_MIMIC;
         let shapechanger = mon.shapeshifter_species != crate::tables::ids::NON_PM;
@@ -2402,7 +2402,7 @@ fn create_monster(
                         .position(|d| d.explanation == Some(appear_as.as_str()));
                     // C reports an unknown feature with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsters.get_mut(mtmp);
+                        let mon = game.monsters.get_mut(monster);
                         mon.appearance_type = M_AP_FURNITURE;
                         mon.appearance = i as u32;
                     }
@@ -2412,7 +2412,7 @@ fn create_monster(
                         .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
-                        let mon = game.monsters.get_mut(mtmp);
+                        let mon = game.monsters.get_mut(monster);
                         mon.appearance_type = M_AP_OBJECT;
                         mon.appearance = i as u32;
                         // Upstream bug UB-017 (docs/upstream-bugs.md):
@@ -2431,14 +2431,14 @@ fn create_monster(
         }
     }
 
-    let mon = game.monsters.get_mut(mtmp);
+    let mon = game.monsters.get_mut(monster);
     mon.female = m.female != 0;
     if m.peaceful > BOOL_RANDOM {
         mon.peaceful = m.peaceful != 0;
         // Changed mpeaceful again; have to reset malign.
-        game.set_malign(mtmp);
+        game.set_malign(monster);
     }
-    let mon = game.monsters.get_mut(mtmp);
+    let mon = game.monsters.get_mut(monster);
     if m.asleep > BOOL_RANDOM {
         mon.sleeping = m.asleep != 0;
     }
@@ -2482,20 +2482,20 @@ fn create_monster(
         let vampshifted =
             mon.is_vampire_shapeshifter() && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appearance_type != M_AP_MONSTER {
-            game.new_shape(mtmp, Some(cham));
+            game.new_shape(monster, Some(cham));
         }
     }
-    let mon = game.monsters.get_mut(mtmp);
+    let mon = game.monsters.get_mut(monster);
     if m.level_adjustment != 0 {
         mon.level = (i16::from(mon.level) + m.level_adjustment).clamp(0, 49) as u8;
     }
     if m.inventory_flags & DEFAULT_INVENT == 0 {
         // Quest nemeses and the like keep the Bell or artifact they need.
-        game.monster_drop_special_objects(mtmp);
-        game.discard_monster_inventory(mtmp, true);
+        game.monster_drop_special_objects(monster);
+        game.discard_monster_inventory(monster, true);
     }
     if m.inventory_flags & CUSTOM_INVENT != 0 {
-        game.inventory_carrying_monster = Some(mtmp);
+        game.inventory_carrying_monster = Some(monster);
     }
     Ok(())
 }
@@ -2570,9 +2570,9 @@ unsafe extern "C" fn des_altar(state: *mut ffi::lua_State) -> c_int {
             let al = table_align(state);
             let shrine = SHRINES2I[table_option(state, c"type", c"altar", &SHRINES) as usize];
             let game = game(state);
-            let croom = script_current_room(game);
+            let room = script_current_room(game);
             if let Err(message) =
-                create_altar(game, ScriptCoord::from_script(x, y), al, shrine, croom)
+                create_altar(game, ScriptCoord::from_script(x, y), al, shrine, room)
             {
                 return raise_error(state, message);
             }
@@ -2731,8 +2731,8 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
         let dir = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
         let mut db_open = DBOPENS2I[table_option(state, c"state", c"random", &DBOPENS) as usize];
         let game = game(state);
-        let croom = script_current_room(game);
-        let (x, y) = location_coord(game, DRY | WET | HOT, croom, ScriptCoord::pack(mx, my));
+        let room = script_current_room(game);
+        let (x, y) = location_coord(game, DRY | WET | HOT, room, ScriptCoord::pack(mx, my));
         // C tests the script's coordinates.
         if !crate::teleport::is_on_map(mx, my) {
             return raise_error(state, "drawbridge coord not ok");
@@ -2812,8 +2812,8 @@ unsafe extern "C" fn des_gold(state: *mut ffi::lua_State) -> c_int {
             return raise_error(state, "Wrong parameters");
         }
         let game = game(state);
-        let croom = script_current_room(game);
-        let (x, y) = location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
+        let room = script_current_room(game);
+        let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         let amount = if amount < 0 {
             i64::from(game.rng.rnd(200))
         } else {
@@ -3055,7 +3055,7 @@ fn create_corridor(game: &mut Game, src: (i32, i32, i32), dest: (i32, i32, i32))
 
 /// The `cnt`th door (from 0) in wall `wall` of room `room`.
 /// C: sp_lev.c:search_door()
-fn search_door(game: &Game, room: usize, wall: i32, mut cnt: i32) -> Option<crate::level::Coord> {
+fn search_door(game: &Game, room: usize, wall: i32, mut count: i32) -> Option<crate::level::Coord> {
     let r = &game.level.rooms[room];
     let (dx, dy, mut xx, mut yy) = match wall {
         W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
@@ -3071,10 +3071,10 @@ fn search_door(game: &Game, room: usize, wall: i32, mut cnt: i32) -> Option<crat
             .expect("by the room")
             .terrain;
         if t == Terrain::Door || t == Terrain::SecretDoor {
-            if cnt <= 0 {
+            if count <= 0 {
                 return Some(crate::level::Coord { x: xx, y: yy });
             }
-            cnt -= 1;
+            count -= 1;
         }
         xx += dx;
         yy += dy;
@@ -3104,8 +3104,8 @@ unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
                 table_string_opt(state, c"text").map(|t| String::from_utf8_lossy(&t).into_owned());
         }
         let game = game(state);
-        let croom = script_current_room(game);
-        let (x, y) = location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
+        let room = script_current_room(game);
+        let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         if crate::teleport::is_on_map(x, y) && game.t_at(crate::level::Coord { x, y }).is_none() {
             game.level
                 .cell_mut(crate::level::Coord { x, y })
@@ -3209,8 +3209,8 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
                 dir = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
             }
             let game = game(state);
-            let croom = script_current_room(game);
-            let (mut x, mut y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(mx, my));
+            let room = script_current_room(game);
+            let (mut x, mut y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(mx, my));
             if !crate::teleport::is_on_map(x, y) {
                 return raise_error(state, "mazewalk coord not ok");
             }
@@ -3484,8 +3484,8 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
         if random {
             game.des_coder().stair_locations = true;
         }
-        let croom = script_current_room(game);
-        let (x, y) = location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
+        let room = script_current_room(game);
+        let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
         if let Some(t) = game.t_at(crate::level::Coord { x, y }) {
             game.level.traps.remove(t);
@@ -3543,19 +3543,11 @@ unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_int {
                 EZ_TYPES2I[table_option(state, c"type", c"teleport", &EZ_TYPES) as usize];
             let [x1, y1, x2, y2] = table_region(state, c"region", false).expect("not optional");
             let game = game(state);
-            let croom = script_current_room(game);
-            let (lx, ly) = location_coord(
-                game,
-                ANY_LOC | NO_LOC_WARN,
-                croom,
-                ScriptCoord::pack(x1, y1),
-            );
-            let (hx, hy) = location_coord(
-                game,
-                ANY_LOC | NO_LOC_WARN,
-                croom,
-                ScriptCoord::pack(x2, y2),
-            );
+            let room = script_current_room(game);
+            let (lx, ly) =
+                location_coord(game, ANY_LOC | NO_LOC_WARN, room, ScriptCoord::pack(x1, y1));
+            let (hx, hy) =
+                location_coord(game, ANY_LOC | NO_LOC_WARN, room, ScriptCoord::pack(x2, y2));
             game.level.exclusion_zones.insert(
                 0,
                 crate::level::ExclusionZone {
@@ -3620,8 +3612,8 @@ unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "Wrong parameters");
             }
             let game = game(state);
-            let croom = script_current_room(game);
-            let (x, y) = location_coord(game, DRY, croom, ScriptCoord::from_script(x, y));
+            let room = script_current_room(game);
+            let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
             game.make_engraving_at(x, y, &txt, None, 0, etyp);
             if let Some(ep) = game.engraving_at(x, y) {
                 let ep = &mut game.level.engravings[ep];
@@ -3697,8 +3689,8 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
                 (ScriptCoord::pack(x, y), ANY_LOC)
             };
             let game = game(state);
-            let croom = script_current_room(game);
-            (x, y) = location_coord(game, humidity, croom, crd);
+            let room = script_current_room(game);
+            (x, y) = location_coord(game, humidity, room, crd);
             // C: sp_lev.c:sel_set_feature(), which does not recount fountains.
             if crate::teleport::is_on_map(x, y) {
                 let cell = game
@@ -3805,8 +3797,8 @@ unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int {
                     game.selection_set_terrain(x, y, ter, tlit);
                 }
             } else {
-                let croom = script_current_room(game);
-                let (x, y) = location_coord(game, ANY_LOC, croom, ScriptCoord::pack(x, y));
+                let room = script_current_room(game);
+                let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
                 if !crate::teleport::is_on_map(x, y) {
                     return raise_error(state, "terrain coord not ok");
                 }
@@ -3908,7 +3900,7 @@ unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "Unknown trap type");
             };
             let game = game(state);
-            let croom = script_current_room(game);
+            let room = script_current_room(game);
             create_trap(
                 game,
                 ttyp,
@@ -3916,7 +3908,7 @@ unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 seen,
                 novictim,
                 ScriptCoord::from_script(x, y),
-                croom,
+                room,
             );
             game.launch_place = crate::level::Coord { x: 0, y: 0 };
         }
@@ -3932,7 +3924,7 @@ fn create_trap(
     seen: bool,
     novictim: bool,
     crd: ScriptCoord,
-    croom: Option<crate::level::RoomRef>,
+    room: Option<crate::level::RoomRef>,
 ) {
     use crate::trap::{MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN};
     if ttyp == crate::tables::ids::VIBRATING_SQUARE {
@@ -3940,12 +3932,12 @@ fn create_trap(
         game.make_trap(pos, crate::tables::ids::VIBRATING_SQUARE);
         return;
     }
-    let (x, y) = if let Some(croom) = croom {
-        free_room_location(game, croom, crd)
+    let (x, y) = if let Some(room) = room {
+        free_room_location(game, room, crd)
     } else {
         let mut trycnt = 0;
         loop {
-            let (x, y) = location_coord(game, DRY, croom, crd);
+            let (x, y) = location_coord(game, DRY, room, crd);
             let typ = game
                 .level
                 .cell(crate::level::Coord { x, y })
@@ -3977,7 +3969,7 @@ fn create_trap(
 /// C: sp_lev.c:get_free_room_loc()
 fn free_room_location(
     game: &mut Game,
-    croom: crate::level::RoomRef,
+    room: crate::level::RoomRef,
     crd: ScriptCoord,
 ) -> (i16, i16) {
     let is_room = |game: &Game, x, y| {
@@ -3985,12 +3977,12 @@ fn free_room_location(
             .cell(crate::level::Coord { x, y })
             .is_ok_and(|cell| cell.terrain == Terrain::Room)
     };
-    let (mut try_x, mut try_y) = location_coord(game, DRY, Some(croom), crd);
+    let (mut try_x, mut try_y) = location_coord(game, DRY, Some(room), crd);
     if !is_room(game, try_x, try_y) {
         // C starts each retry from the caller's x and y, which are -1.
         let mut trycnt = 0;
         loop {
-            (try_x, try_y) = room_location(game, -1, -1, croom);
+            (try_x, try_y) = room_location(game, -1, -1, room);
             if is_room(game, try_x, try_y) {
                 break;
             }

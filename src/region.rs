@@ -161,10 +161,10 @@ impl Game {
                 if !inside {
                     continue;
                 }
-                if let Some(mon) =
+                if let Some(monster) =
                     self.level.monster_at[x as usize * crate::level::ROWNO + y as usize]
                 {
-                    let id = self.monsters.get(mon).id;
+                    let id = self.monsters.get(monster).id;
                     // A long worm is listed once, however many segments
                     // are inside.
                     if !region.monsters.contains(&id) {

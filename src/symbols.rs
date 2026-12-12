@@ -151,8 +151,8 @@ impl Symbols {
         }
         self.rogue_symbols[S_upstair as usize] = b'%';
         self.rogue_symbols[S_dnstair as usize] = b'%';
-        for (i, &sym) in DEF_R_OC_SYMS.iter().enumerate() {
-            self.rogue_symbols[i + SYM_OFF_O] = sym;
+        for (i, &symbol) in DEF_R_OC_SYMS.iter().enumerate() {
+            self.rogue_symbols[i + SYM_OFF_O] = symbol;
         }
         for i in 0..MAXOTHER {
             self.rogue_symbols[i + SYM_OFF_X] = self.other_symbol(i, GraphicsSet::Rogue);

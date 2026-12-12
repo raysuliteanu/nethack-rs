@@ -54,8 +54,8 @@ impl Game {
             // C: dungeon.c:update_mapseen_for(), whose recalc_mapseen()
             // updates the hero's own spot.
             if !self.levitation() {
-                let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-                self.update_last_seen_terrain(ux, uy);
+                let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+                self.update_last_seen_terrain(hero_x, hero_y);
             }
             let oldlastseentyp = self.level.memory[idx].last_seen_terrain;
             self.update_location(x, y);

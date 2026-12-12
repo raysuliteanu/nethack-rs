@@ -7,8 +7,8 @@ use crate::new_hero::KEEN;
 use crate::tables::ids::*;
 
 /// C: write.c:write_ok()
-fn write_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
-    let Some(o) = obj.map(|o| game.objects.get(o)) else {
+fn write_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    let Some(o) = object.map(|o| game.objects.get(o)) else {
         return ObjectSuitability::Exclude;
     };
     if o.class != SCROLL_CLASS && o.class != SPBOOK_CLASS {
@@ -34,12 +34,12 @@ fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
 impl Game {
     /// The ink writing scroll or book type `otyp` takes.
     /// C: write.c:cost()
-    fn writing_cost(&self, otyp: i16) -> i32 {
-        let ocl = &self.object_types.types[otyp as usize];
+    fn writing_cost(&self, object_type: i16) -> i32 {
+        let ocl = &self.object_types.types[object_type as usize];
         if ocl.class == SPBOOK_CLASS {
             return 10 * i32::from(ocl.oc2);
         }
-        match otyp {
+        match object_type {
             SCR_MAIL => 2,
             SCR_LIGHT | SCR_GOLD_DETECTION | SCR_FOOD_DETECTION | SCR_MAGIC_MAPPING
             | SCR_AMNESIA | SCR_FIRE | SCR_EARTH => 8,
@@ -56,16 +56,16 @@ impl Game {
     /// The type of `oclass` the player means by `name`, and whether that
     /// is by its description or the name the player gave it.
     /// C: write.c:dowrite()
-    fn type_to_write(&mut self, oclass: i8, name: &str) -> Option<(i16, bool)> {
-        let first = self.object_types.bases[oclass as usize] as usize;
-        let last = self.object_types.bases[oclass as usize + 1] as usize;
+    fn type_to_write(&mut self, class: i8, name: &str) -> Option<(i16, bool)> {
+        let first = self.object_types.bases[class as usize] as usize;
+        let last = self.object_types.bases[class as usize + 1] as usize;
         let mut deferred = None;
         let mut by_descr = false;
         for i in first..last {
             let ocl = self.object_types.types[i];
             let Some(real_name) = ocl.name else { continue };
             if same(real_name, name) {
-                if ocl.name_known || oclass == SPBOOK_CLASS {
+                if ocl.name_known || class == SPBOOK_CLASS {
                     return Some((i as i16, false));
                 }
                 // There may be something the player calls that.
@@ -158,11 +158,11 @@ impl Game {
             nm.replace_range(i..i + 7, " armor");
         }
         let oclass = if book { SPBOOK_CLASS } else { SCROLL_CLASS };
-        let Some((otyp, by_descr)) = self.type_to_write(oclass, &nm) else {
+        let Some((object_type, by_descr)) = self.type_to_write(oclass, &nm) else {
             self.there(&format!("is no such {typeword}!"));
             return ECMD_TIME;
         };
-        match otyp {
+        match object_type {
             SCR_BLANK_PAPER | SPE_BLANK_PAPER => {
                 self.you_cant("write that!");
                 self.print_message("It's obscene!");
@@ -195,17 +195,17 @@ impl Game {
                 self.print_message("No mere dungeon adventurer could write that.");
                 return ECMD_TIME;
             }
-            _ if by_descr && book && !self.object_types.types[otyp as usize].name_known => {
+            _ if by_descr && book && !self.object_types.types[object_type as usize].name_known => {
                 self.print_message("Unfortunately you don't have enough information to go on.");
                 return ECMD_TIME;
             }
             _ => {}
         }
         self.hero.conduct.literate += 1;
-        let new_obj = self.make_object(otyp, false, false);
+        let new_obj = self.make_object(object_type, false, false);
         let bknown = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;
         self.objects.get_mut(new_obj).buc_known = bknown;
-        let basecost = self.writing_cost(otyp);
+        let basecost = self.writing_cost(object_type);
         let ink = i32::from(self.objects.get(pen).special);
         if ink < basecost / 2 {
             self.your("marker is too dry to write that!");
@@ -229,14 +229,16 @@ impl Game {
             return ECMD_TIME;
         }
         self.objects.get_mut(pen).special -= actualcost as i8;
-        let ocl = self.object_types.types[otyp as usize];
+        let ocl = self.object_types.types[object_type as usize];
         // C: known_spell()
         let know = self
-            .spell_index(otyp)
+            .spell_index(object_type)
             .filter(|_| book)
             .map_or(0, |i| self.spellbook[i].retention);
         let fresh = know > KEEN / 10;
-        if !ocl.name_known && !(by_descr && self.object_types.encountered[otyp as usize]) && !fresh
+        if !ocl.name_known
+            && !(by_descr && self.object_types.encountered[object_type as usize])
+            && !fresh
         {
             let easy = (self.role.species == PM_WIZARD && !book) || know > 0;
             let luck = self.luck();
@@ -250,10 +252,10 @@ impl Game {
                     self.update_inventory();
                 } else {
                     let text = if by_descr {
-                        let descr = self.object_types.description(otyp as usize);
+                        let descr = self.object_types.description(object_type as usize);
                         let mut text = descr.unwrap_or_default().as_bytes().to_vec();
-                        let cnt = (6 + MAXULEV as i32 - self.hero.experience_level) / 6;
-                        self.wipeout_text(&mut text, cnt, 0);
+                        let count = (6 + MAXULEV as i32 - self.hero.experience_level) / 6;
+                        self.wipeout_text(&mut text, count, 0);
                         String::from_utf8_lossy(&text).into_owned()
                     } else {
                         format!("{} was here!", self.player_name)
@@ -277,7 +279,7 @@ impl Game {
             // C: new_book_description()
             let descr = self
                 .object_types
-                .description(otyp as usize)
+                .description(object_type as usize)
                 .unwrap_or_default();
             let into = if matches!(descr, "parchment" | "vellum" | "cloth") {
                 "into "
@@ -291,11 +293,11 @@ impl Game {
         let o = self.objects.get_mut(new_obj);
         o.blessed = curseval > 0;
         o.cursed = curseval < 0;
-        if otyp == SCR_MAIL {
+        if object_type == SCR_MAIL {
             o.special = 2;
         }
         o.description_known = false;
-        if self.object_types.types[otyp as usize].name_known || by_descr {
+        if self.object_types.types[object_type as usize].name_known || by_descr {
             self.observe_object(new_obj);
         }
         let name = self.the_object_with_verb(new_obj, Some("slip"));

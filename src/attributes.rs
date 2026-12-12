@@ -606,15 +606,15 @@ impl Game {
 
 /// The experience points needed for level `lev + 1`.
 /// C: exper.c:newuexp()
-pub fn experience_for_level(lev: i32) -> i64 {
-    if lev < 1 {
+pub fn experience_for_level(level: i32) -> i64 {
+    if level < 1 {
         0
-    } else if lev < 10 {
-        10 * (1 << lev)
-    } else if lev < 20 {
-        10_000 * (1 << (lev - 10))
+    } else if level < 10 {
+        10 * (1 << level)
+    } else if level < 20 {
+        10_000 * (1 << (level - 10))
     } else {
-        10_000_000 * i64::from(lev - 19)
+        10_000_000 * i64::from(level - 19)
     }
 }
 

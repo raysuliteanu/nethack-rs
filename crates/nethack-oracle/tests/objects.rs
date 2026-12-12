@@ -42,8 +42,8 @@ fn init_objects_matches_c() {
             )
         };
         let c_classes = c_objects();
-        for (otyp, (c_class, rust_class)) in c_classes.iter().zip(&types.types).enumerate() {
-            assert_eq!(c_class, rust_class, "{context}: objects[{otyp}]");
+        for (object_type, (c_class, rust_class)) in c_classes.iter().zip(&types.types).enumerate() {
+            assert_eq!(c_class, rust_class, "{context}: objects[{object_type}]");
         }
         let c_descr_idx: Vec<i16> = objects.iter().map(|o| o.oc_descr_idx).collect();
         assert_eq!(
@@ -54,7 +54,7 @@ fn init_objects_matches_c() {
             objects[..nethack_rs::tables::ids::NUM_OBJECTS as usize]
                 .iter()
                 .enumerate()
-                .all(|(otyp, o)| o.oc_name_idx as usize == otyp),
+                .all(|(object_type, o)| o.oc_name_idx as usize == object_type),
             "{context}: oc_name_idx"
         );
         assert_eq!(svb.bases, types.bases, "{context}: bases");

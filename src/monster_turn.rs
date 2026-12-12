@@ -48,8 +48,8 @@ impl Game {
     /// slowed or hasted, and with `m_moving` randomly rounded to a
     /// multiple of `NORMAL_SPEED`.
     /// C: mon.c:mcalcmove()
-    pub fn monster_movement(&mut self, mon: MonsterId, m_moving: bool) -> i16 {
-        let m = self.monsters.get(mon);
+    pub fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
+        let m = self.monsters.get(monster);
         let mut mmove = i32::from(self.monster_types[m.species as usize].speed);
         if m.speed == crate::worn::MSLOW {
             // Slowing works better against faster monsters.
@@ -61,7 +61,7 @@ impl Game {
         } else if m.speed == crate::worn::MFAST {
             mmove = (4 * mmove + 2) / 3;
         }
-        if self.hero.steed == Some(mon)
+        if self.hero.steed == Some(monster)
             && self.hero.gallop_turns != 0
             && self.action_context.multi_turn_move
         {
@@ -86,9 +86,9 @@ impl Game {
         if self.hallucination() || (self.blind() && !self.blind_telepathy()) {
             return;
         }
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        for x in ux - 1..=ux + 1 {
-            for y in uy - 1..=uy + 1 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        for x in hero_x - 1..=hero_x + 1 {
+            for y in hero_y - 1..=hero_y + 1 {
                 if is_on_map(x, y) {
                     assert!(
                         self.monster_at_position(x, y).is_none(),
@@ -102,9 +102,9 @@ impl Game {
     /// Whether a hostile monster the hero can see is next to the hero.
     /// C: hack.c:monster_nearby()
     pub fn monster_nearby(&mut self) -> bool {
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        for x in ux - 1..=ux + 1 {
-            for y in uy - 1..=uy + 1 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        for x in hero_x - 1..=hero_x + 1 {
+            for y in hero_y - 1..=hero_y + 1 {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }

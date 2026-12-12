@@ -585,7 +585,7 @@ impl Game {
             return None;
         }
         let mut map = vec![vec![false; ROWNO]; COLNO];
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let here = self
             .level
             .cell(self.hero.position)
@@ -593,10 +593,10 @@ impl Game {
             .terrain;
         let start = if here == Terrain::Door {
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-            ((dx != 0 || dy != 0) && crate::teleport::is_on_map(ux + dx, uy + dy))
-                .then_some((ux + dx, uy + dy))
+            ((dx != 0 || dy != 0) && crate::teleport::is_on_map(hero_x + dx, hero_y + dy))
+                .then_some((hero_x + dx, hero_y + dy))
         } else {
-            Some((ux, uy))
+            Some((hero_x, hero_y))
         };
         if let Some((sx, sy)) = start {
             let match_glyph = self.back_to_glyph(sx, sy);
@@ -666,7 +666,7 @@ impl Game {
             }
         }
         let glyph = self.glyph_at(x, y);
-        let sym = if glyph_is_map_symbol(glyph) {
+        let symbol = if glyph_is_map_symbol(glyph) {
             glyph_map_symbol(glyph)
         } else {
             u32::MAX
@@ -685,17 +685,19 @@ impl Game {
             }
             GLOC_DOOR => {
                 glyph_is_map_symbol(glyph)
-                    && (is_map_symbol_door(sym) || is_map_symbol_drawbridge(sym) || sym == S_ndoor)
+                    && (is_map_symbol_door(symbol)
+                        || is_map_symbol_drawbridge(symbol)
+                        || symbol == S_ndoor)
             }
             GLOC_EXPLORE => {
                 // C also tests glyph_is_nothing() on the symbol, which is
                 // never true.
                 glyph_is_map_symbol(glyph)
-                    && (is_map_symbol_door(sym)
-                        || is_map_symbol_drawbridge(sym)
-                        || sym == S_ndoor
-                        || is_map_symbol_room(sym)
-                        || is_map_symbol_corridor(sym))
+                    && (is_map_symbol_door(symbol)
+                        || is_map_symbol_drawbridge(symbol)
+                        || symbol == S_ndoor
+                        || is_map_symbol_room(symbol)
+                        || is_map_symbol_corridor(symbol))
                     && (unexplored(x + 1, y)
                         || unexplored(x - 1, y)
                         || unexplored(x, y + 1)
@@ -707,17 +709,17 @@ impl Game {
             GLOC_VALID | GLOC_INTERESTING => {
                 self.location_is_interesting(x, y, GLOC_DOOR, area)
                     || !((glyph_is_map_symbol(glyph)
-                        && (is_map_symbol_wall(sym)
-                            || sym == S_tree
-                            || sym == S_bars
-                            || sym == S_ice
-                            || sym == S_air
-                            || sym == S_cloud
-                            || is_map_symbol_lava(sym)
-                            || is_map_symbol_water(sym)
-                            || sym == S_ndoor
-                            || is_map_symbol_room(sym)
-                            || is_map_symbol_corridor(sym)))
+                        && (is_map_symbol_wall(symbol)
+                            || symbol == S_tree
+                            || symbol == S_bars
+                            || symbol == S_ice
+                            || symbol == S_air
+                            || symbol == S_cloud
+                            || is_map_symbol_lava(symbol)
+                            || is_map_symbol_water(symbol)
+                            || symbol == S_ndoor
+                            || is_map_symbol_room(symbol)
+                            || is_map_symbol_corridor(symbol)))
                         || glyph == GLYPH_NOTHING_OFF
                         || glyph == crate::display::GLYPH_UNEXPLORED)
                     || self.known_vibrating_square_at(x, y)
@@ -744,8 +746,8 @@ impl Game {
             }
         }
         // A total order, so any sort gives C's qsort() result.
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        out.sort_by_key(|c| ((ux - c.x).abs().max((uy - c.y).abs()), c.y, c.x));
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        out.sort_by_key(|c| ((hero_x - c.x).abs().max((hero_y - c.y).abs()), c.y, c.x));
         out
     }
 

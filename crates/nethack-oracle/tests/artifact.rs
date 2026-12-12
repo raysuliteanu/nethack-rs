@@ -89,19 +89,19 @@ fn restricted_names_match_c() {
             // SAFETY: the game is set up for object creation.
             let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 0, 0) });
             game.rng.start_trace();
-            let obj = game.make_object(otyp, false, false);
+            let object = game.make_object(otyp, false, false);
             assert_same_draws(&draws, &game.rng.take_trace(), "mksobj");
             for quan in [1, 2] {
                 // SAFETY: c_obj is live.
                 unsafe { (*c_obj).quan = quan };
-                game.objects.get_mut(obj).quantity = quan;
+                game.objects.get_mut(object).quantity = quan;
                 for name in &names {
                     let cname = CString::new(*name).expect("no NUL");
                     // SAFETY: as above.
                     let c_restricted = unsafe { c::restrict_name(c_obj, cname.as_ptr()) } != 0;
                     assert_eq!(
                         c_restricted,
-                        game.restrict_name(obj, name.as_bytes()),
+                        game.restrict_name(object, name.as_bytes()),
                         "{role}: restrict_name(type {otyp} x{quan}, {name:?})"
                     );
                 }
@@ -134,20 +134,20 @@ fn existence_and_discoveries_match_c() {
                 c::mk_artifact(o, -128, 99, 1)
             });
             game.rng.start_trace();
-            let obj = game.make_object(otyp, false, false);
-            let obj = game.make_artifact(obj, nethack_rs::artifact::A_NONE, 99, true);
+            let object = game.make_object(otyp, false, false);
+            let object = game.make_artifact(object, nethack_rs::artifact::A_NONE, 99, true);
             assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.
                 let c_has = unsafe { c::spec_ability(c_obj, abil as _) } != 0;
-                assert_eq!(c_has, game.spec_ability(obj, abil), "spec_ability");
+                assert_eq!(c_has, game.spec_ability(object, abil), "spec_ability");
             }
             // SAFETY: as above.
             let c_luck = unsafe { c::confers_luck(c_obj) } != 0;
-            assert_eq!(c_luck, game.confers_luck(obj), "confers_luck");
+            assert_eq!(c_luck, game.confers_luck(object), "confers_luck");
             // SAFETY: as above.
             unsafe { c::find_artifact(c_obj) };
-            game.find_artifact(obj);
+            game.find_artifact(object);
         }
         // SAFETY: the game is set up for object creation.
         let luck = unsafe { c::mksobj(LUCKSTONE.into(), 0, 0) };

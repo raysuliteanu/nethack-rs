@@ -393,9 +393,9 @@ pub struct MonsterStore {
 
 impl MonsterStore {
     /// Adds `mon`, which must have an id not in use.
-    pub fn insert(&mut self, mon: Monster) -> MonsterId {
-        let id = mon.id();
-        let previous = self.monsters.insert(id, mon);
+    pub fn insert(&mut self, monster: Monster) -> MonsterId {
+        let id = monster.id();
+        let previous = self.monsters.insert(id, monster);
         assert!(previous.is_none(), "monster id {} is already in use", id.0);
         id
     }
@@ -529,12 +529,12 @@ impl crate::game::Game {
             "migrating shopkeepers (set_residency()) is not ported yet"
         );
         assert!(m.worm_number == 0, "migrating long worms is not ported yet");
-        for obj in self.objects.object_chain(m.inventory) {
+        for object in self.objects.object_chain(m.inventory) {
             assert!(
-                self.objects.get(obj).contents.is_none(),
+                self.objects.get(object).contents.is_none(),
                 "picked_container() is not ported yet"
             );
-            self.objects.get_mut(obj).no_charge = false;
+            self.objects.get_mut(object).no_charge = false;
         }
         0
     }
@@ -614,9 +614,9 @@ impl crate::game::Game {
         let mut previous: Option<MonsterId> = None;
         let mut next = self.level.monsters;
         while let Some(id) = next {
-            let mon = self.monsters.get(id);
-            next = mon.next;
-            if mon.is_dead() && !mon.is_guard {
+            let monster = self.monsters.get(id);
+            next = monster.next;
+            if monster.is_dead() && !monster.is_guard {
                 match previous {
                     None => self.level.monsters = next,
                     Some(previous) => self.monsters.get_mut(previous).next = next,

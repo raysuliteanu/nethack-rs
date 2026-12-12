@@ -627,13 +627,13 @@ impl Game {
             let m = self.random_maze_position();
             (x, y) = (m.x, m.y);
         } else if x == 0 {
-            let croom = self
+            let room = self
                 .level
                 .find_stairs_room(&mut self.rng)
                 .expect("a level with rooms has a stairs room");
             let m = self
                 .level
-                .random_room_free_spot_by_index(croom, &mut self.rng)
+                .random_room_free_spot_by_index(room, &mut self.rng)
                 .expect("Can't place branch!");
             (x, y) = (m.x, m.y);
         }
@@ -683,9 +683,9 @@ impl Game {
     /// A free spot in `croom` away from doors and features, if one turns up
     /// in 200 tries.
     /// C: mklev.c:find_okay_roompos()
-    fn find_ok_room_position(&mut self, croom: crate::level::RoomRef) -> Option<Coord> {
+    fn find_ok_room_position(&mut self, room: crate::level::RoomRef) -> Option<Coord> {
         for _ in 0..200 {
-            let (found, crd) = self.level.random_room_free_spot(croom, &mut self.rng);
+            let (found, crd) = self.level.random_room_free_spot(room, &mut self.rng);
             if !found {
                 return None;
             }
@@ -697,8 +697,8 @@ impl Game {
     }
 
     /// C: mklev.c:mkfount()
-    fn make_fountain(&mut self, croom: crate::level::RoomRef) {
-        let Some(m) = self.find_ok_room_position(croom) else {
+    fn make_fountain(&mut self, room: crate::level::RoomRef) {
+        let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Fountain as i8) {
@@ -713,8 +713,8 @@ impl Game {
     }
 
     /// C: mklev.c:mksink()
-    fn make_sink(&mut self, croom: crate::level::RoomRef) {
-        let Some(m) = self.find_ok_room_position(croom) else {
+    fn make_sink(&mut self, room: crate::level::RoomRef) {
+        let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Sink as i8) {
@@ -769,11 +769,11 @@ impl Game {
             self.add_to_buried(gold);
         }
         for _ in 0..self.rng.rn2(5) {
-            let otmp = self.make_random_object(RANDOM_CLASS, true);
-            self.curse(otmp);
-            let o = self.objects.get_mut(otmp);
+            let object = self.make_random_object(RANDOM_CLASS, true);
+            self.curse(object);
+            let o = self.objects.get_mut(object);
             (o.x, o.y) = (m.x, m.y);
-            self.add_to_buried(otmp);
+            self.add_to_buried(object);
         }
         // A bell, in case someone was buried alive.
         if dobell {
@@ -953,14 +953,14 @@ impl Game {
             && uz.dungeon != mines
             && (branch.end1.dungeon == mines || branch.end2.dungeon == mines)
         {
-            let otyp = if self.rng.rn2(5) < 3 {
+            let object_type = if self.rng.rn2(5) < 3 {
                 FOOD_RATION
             } else if self.rng.rn2(2) != 0 {
                 CRAM_RATION
             } else {
                 LEMBAS_WAFER
             };
-            self.make_object_at(otyp, pos.x, pos.y, true, false);
+            self.make_object_at(object_type, pos.x, pos.y, true, false);
             return false;
         }
         if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.rn2(3) != 0) {
@@ -989,18 +989,18 @@ impl Game {
         let mut tryct = 0;
         loop {
             // Half the time a potion of healing.
-            let otyp = if self.rng.rn2(2) != 0 {
+            let object_type = if self.rng.rn2(2) != 0 {
                 POT_HEALING
             } else {
                 SUPPLY_ITEMS[self.rng.rn2(SUPPLY_ITEMS.len() as i32) as usize]
             };
-            let otmp = self.make_object(otyp, true, false);
-            if otyp == POT_HEALING && self.rng.rn2(2) != 0 {
-                self.objects.get_mut(otmp).quantity = 2;
-                self.objects.get_mut(otmp).weight = self.weight(otmp) as u32;
+            let object = self.make_object(object_type, true, false);
+            if object_type == POT_HEALING && self.rng.rn2(2) != 0 {
+                self.objects.get_mut(object).quantity = 2;
+                self.objects.get_mut(object).weight = self.weight(object) as u32;
             }
-            let cursed = self.objects.get(otmp).cursed;
-            self.add_to_container(supply_chest, otmp);
+            let cursed = self.objects.get(object).cursed;
+            self.add_to_container(supply_chest, object);
             tryct += 1;
             if tryct == 50 {
                 // C reports this with impossible().
@@ -1026,25 +1026,25 @@ impl Game {
                 SPBOOK_NO_NOVEL,
                 SPBOOK_NO_NOVEL,
             ];
-            let oclass = EXTRA_CLASSES[self.rng.rn2(EXTRA_CLASSES.len() as i32) as usize];
-            let mut otmp = self.make_random_object(oclass, false);
-            if oclass == SPBOOK_NO_NOVEL {
+            let class = EXTRA_CLASSES[self.rng.rn2(EXTRA_CLASSES.len() as i32) as usize];
+            let mut object = self.make_random_object(class, false);
+            if class == SPBOOK_NO_NOVEL {
                 // Keep the lower-level of several books.
                 let maxpass = if self.topology.depth(uz) > 2 { 2 } else { 3 };
                 for _ in 0..maxpass {
-                    let otmp2 = self.make_random_object(oclass, false);
+                    let otmp2 = self.make_random_object(class, false);
                     let level = |game: &Game, o| {
                         game.object_types.types[game.objects.get(o).kind as usize].oc2
                     };
-                    if level(self, otmp) <= level(self, otmp2) {
+                    if level(self, object) <= level(self, otmp2) {
                         self.free_object(otmp2);
                     } else {
-                        self.free_object(otmp);
-                        otmp = otmp2;
+                        self.free_object(object);
+                        object = otmp2;
                     }
                 }
             }
-            self.add_to_container(supply_chest, otmp);
+            self.add_to_container(supply_chest, object);
         }
         // add_to_container() leaves the container's weight alone.
         self.objects.get_mut(supply_chest).weight = self.weight(supply_chest) as u32;
@@ -1089,8 +1089,8 @@ impl Game {
         let mut level = self.level.clone();
         level.objects.clear();
         let mut text = level.dump(address);
-        for obj in self.objects.object_chain(self.level.floor_objects) {
-            let o = self.objects.get(obj);
+        for object in self.objects.object_chain(self.level.floor_objects) {
+            let o = self.objects.get(object);
             let name = self.object_types.types[o.kind as usize]
                 .name
                 .expect("every object type has a name");
@@ -1310,32 +1310,32 @@ impl Game {
                     .all(|(x, y)| typ(self, x, y) == Terrain::Stone)
                 {
                     if self.rng.rn2(1000) < goldprob {
-                        let otmp = self.make_object(GOLD_PIECE, false, false);
+                        let object = self.make_object(GOLD_PIECE, false, false);
                         let quan = 1 + self.rng.rnd(goldprob * 3);
-                        let o = self.objects.get_mut(otmp);
+                        let o = self.objects.get_mut(object);
                         (o.x, o.y) = (x, y);
                         o.quantity = i64::from(quan);
-                        let owt = self.weight(otmp) as u32;
-                        self.objects.get_mut(otmp).weight = owt;
+                        let owt = self.weight(object) as u32;
+                        self.objects.get_mut(object).weight = owt;
                         if self.rng.rn2(3) == 0 {
-                            self.add_to_buried(otmp);
+                            self.add_to_buried(object);
                         } else {
-                            self.place_object(otmp, x, y);
+                            self.place_object(object, x, y);
                         }
                     }
                     if self.rng.rn2(1000) < gemprob {
                         for _ in 0..self.rng.rnd(2 + i32::from(uz.level) / 3) {
-                            let otmp = self.make_random_object(GEM_CLASS, false);
-                            if self.objects.get(otmp).kind == ROCK {
+                            let object = self.make_random_object(GEM_CLASS, false);
+                            if self.objects.get(object).kind == ROCK {
                                 // Discard it.
-                                self.free_object(otmp);
+                                self.free_object(object);
                             } else {
-                                let o = self.objects.get_mut(otmp);
+                                let o = self.objects.get_mut(object);
                                 (o.x, o.y) = (x, y);
                                 if self.rng.rn2(3) == 0 {
-                                    self.add_to_buried(otmp);
+                                    self.add_to_buried(object);
                                 } else {
-                                    self.place_object(otmp, x, y);
+                                    self.place_object(object, x, y);
                                 }
                             }
                         }

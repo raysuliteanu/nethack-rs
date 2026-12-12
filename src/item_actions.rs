@@ -46,38 +46,42 @@ impl Game {
 
     /// The menu's words for naming `obj` and its type.
     /// C: iactions.c:item_naming_classification()
-    fn item_naming_classification(&mut self, obj: ObjectId) -> (Option<String>, Option<String>) {
-        let unique = self.the_unique_object(obj);
+    fn item_naming_classification(&mut self, object: ObjectId) -> (Option<String>, Option<String>) {
+        let unique = self.the_unique_object(object);
         let mut onamebuf = None;
-        if name_ok(self, Some(obj)) == ObjectSuitability::Suggest {
-            let verb = if self.objects.get(obj).given_name().is_none() {
+        if name_ok(self, Some(object)) == ObjectSuitability::Suggest {
+            let verb = if self.objects.get(object).given_name().is_none() {
                 "Name"
             } else {
                 "Rename or un-name"
             };
             let which = if unique {
                 "the"
-            } else if !self.is_plural(obj) {
+            } else if !self.is_plural(object) {
                 "this specific"
             } else {
                 "this stack of"
             };
-            onamebuf = Some(format!("{verb} {which} {}", self.simple_object_names(obj)));
+            onamebuf = Some(format!(
+                "{verb} {which} {}",
+                self.simple_object_names(object)
+            ));
         }
         let mut ocallbuf = None;
-        if call_ok(self, Some(obj)) == ObjectSuitability::Suggest {
-            let mut callname = self.simple_object_names(obj);
+        if call_ok(self, Some(object)) == ObjectSuitability::Suggest {
+            let mut callname = self.simple_object_names(object);
             if unique {
                 callname = self.the(&callname);
-            } else if !self.is_plural(obj) {
+            } else if !self.is_plural(object) {
                 callname = plural(&callname);
             }
-            let verb =
-                if self.object_types.called_names[self.objects.get(obj).kind as usize].is_none() {
-                    "Call"
-                } else {
-                    "Re-call or un-call"
-                };
+            let verb = if self.object_types.called_names[self.objects.get(object).kind as usize]
+                .is_none()
+            {
+                "Call"
+            } else {
+                "Re-call or un-call"
+            };
             ocallbuf = Some(format!("{verb} the type for {callname}"));
         }
         (onamebuf, ocallbuf)
@@ -85,17 +89,20 @@ impl Game {
 
     /// The menu's words for reading `obj`.
     /// C: iactions.c:item_reading_classification()
-    fn item_reading_classification(&mut self, obj: ObjectId) -> Option<String> {
-        let o = self.objects.get(obj);
-        let (otyp, oclass, dknown) = (o.kind, o.class, o.description_known);
-        let known = self.object_types.types[otyp as usize].name_known;
-        Some(match otyp {
+    fn item_reading_classification(&mut self, object: ObjectId) -> Option<String> {
+        let o = self.objects.get(object);
+        let (object_type, oclass, dknown) = (o.kind, o.class, o.description_known);
+        let known = self.object_types.types[object_type as usize].name_known;
+        Some(match object_type {
             FORTUNE_COOKIE => "Read the message inside this cookie".to_owned(),
             T_SHIRT => "Read the slogan on the shirt".to_owned(),
             ALCHEMY_SMOCK => "Read the slogan on the apron".to_owned(),
             HAWAIIAN_SHIRT => "Look at the pattern on the shirt".to_owned(),
             _ if oclass == SCROLL_CLASS => {
-                let magic = if dknown && otyp != SCR_MAIL && (otyp != SCR_BLANK_PAPER || !known) {
+                let magic = if dknown
+                    && object_type != SCR_MAIL
+                    && (object_type != SCR_BLANK_PAPER || !known)
+                {
                     " to activate its magic"
                 } else {
                     ""
@@ -103,9 +110,9 @@ impl Game {
                 format!("Read this scroll{magic}")
             }
             _ if oclass == SPBOOK_CLASS => {
-                let novel = otyp == SPE_NOVEL;
-                let tome = otyp == SPE_BOOK_OF_THE_DEAD && known;
-                let verb = if novel || (otyp == SPE_BLANK_PAPER && known) {
+                let novel = object_type == SPE_NOVEL;
+                let tome = object_type == SPE_BOOK_OF_THE_DEAD && known;
+                let verb = if novel || (object_type == SPE_BLANK_PAPER && known) {
                     "Read"
                 } else if tome {
                     "Examine"
@@ -113,7 +120,7 @@ impl Game {
                     "Study"
                 };
                 let what = if novel {
-                    self.simple_object_names(obj)
+                    self.simple_object_names(object)
                 } else if tome {
                     "tome".to_owned()
                 } else {
@@ -126,18 +133,18 @@ impl Game {
     }
 
     /// The menu's words for applying `obj`, with the command that does.
-    fn item_apply_text(&mut self, obj: ObjectId) -> Option<(&'static str, String)> {
-        let o = self.objects.get(obj);
-        let (otyp, oclass, lit, quan) = (o.kind, o.class, o.lit, o.quantity);
-        let known = self.object_types.types[otyp as usize].name_known;
+    fn item_apply_text(&mut self, object: ObjectId) -> Option<(&'static str, String)> {
+        let o = self.objects.get(object);
+        let (object_type, oclass, lit, quan) = (o.kind, o.class, o.lit, o.quantity);
+        let known = self.object_types.types[object_type as usize].name_known;
         let light = if lit { "Extinguish" } else { "Light" };
-        let text = match otyp {
+        let text = match object_type {
             _ if oclass == COIN_CLASS => "Flip a coin",
             CREAM_PIE => "Hit yourself with this cream pie",
             BULLWHIP => "Lash out with this whip",
             GRAPPLING_HOOK => "Grapple something with this hook",
             BAG_OF_TRICKS if known => "Reach into this bag",
-            _ if Self::is_container(otyp) => "Open this container",
+            _ if Self::is_container(object_type) => "Open this container",
             CAN_OF_GREASE => "Use the can to grease an item",
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => "Use this tool to pick a lock",
             TINNING_KIT => "Use this kit to tin a corpse",
@@ -166,7 +173,7 @@ impl Game {
                         let light = if lit { "extinguish" } else { "light" };
                         format!("Attach {these} to your candelabrum, or {light} {them}")
                     } else {
-                        format!("{light} {these} {}", self.simple_object_names(obj))
+                        format!("{light} {these} {}", self.simple_object_names(object))
                     },
                 ));
             }
@@ -175,7 +182,7 @@ impl Game {
             }
             POT_OIL if known => return Some(("apply", format!("{light} this oil"))),
             _ if oclass == POTION_CLASS => {
-                let which = if self.is_plural(obj) {
+                let which = if self.is_plural(object) {
                     "one of these"
                 } else {
                     "this"
@@ -209,8 +216,8 @@ impl Game {
 
     /// Whether the hero could eat `obj`.
     /// C: eat.c:is_edible()
-    pub fn is_edible(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub fn is_edible(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         assert!(!self.hero_polymorphed(), "a form's diet is Phase 9.3");
         !self.object_types.types[o.kind as usize].unique && o.class == FOOD_CLASS
     }
@@ -220,20 +227,20 @@ impl Game {
     /// C: iactions.c:itemactions()
     /// C: iactions.c:itemactions_pushkeys()
     /// C: iactions.c:ia_addmenu()
-    pub fn item_actions(&mut self, obj: ObjectId) -> i32 {
+    pub fn item_actions(&mut self, object: ObjectId) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Keys> = Vec::new();
-        let o = self.objects.get(obj).clone();
-        let (otyp, oclass) = (o.kind, o.class);
+        let o = self.objects.get(object).clone();
+        let (object_type, oclass) = (o.kind, o.class);
         let il = o.inventory_letter as u8;
-        let ocl = self.object_types.types[otyp as usize];
+        let ocl = self.object_types.types[object_type as usize];
         let one = o.quantity <= 1;
         let uwep = self.worn.weapon;
-        let is_uwep = Some(obj) == uwep;
-        let is_swap = Some(obj) == self.worn.swap_weapon;
-        let is_quiver = Some(obj) == self.worn.quiver;
-        let weptool = self.is_weapon_tool(obj);
+        let is_uwep = Some(object) == uwep;
+        let is_swap = Some(object) == self.worn.swap_weapon;
+        let is_quiver = Some(object) == self.worn.quiver;
+        let weptool = self.is_weapon_tool(object);
         let already_worn = o.worn_mask & (W_ARMOR | W_ACCESSORY) != 0;
         let stack = if one { "item" } else { "stack" };
         let mut add = |g: &mut Game, cmds: &[&'static str], keys: &[u8], ch: u8, text: &str| {
@@ -262,7 +269,7 @@ impl Game {
             } else {
                 "item"
             };
-            let (which, what) = if self.is_plural(obj) {
+            let (which, what) = if self.is_plural(object) {
                 ("these", plural(what))
             } else {
                 ("this", what.to_owned())
@@ -277,10 +284,10 @@ impl Game {
             let text = format!("{verb} '-' to {action} {which} {what}");
             add(self, &[cmd], b"-", b'-', &text);
         }
-        if let Some((cmd, text)) = self.item_apply_text(obj) {
+        if let Some((cmd, text)) = self.item_apply_text(object) {
             add(self, &[cmd], &[il], b'a', &text);
         }
-        let (name, call) = self.item_naming_classification(obj);
+        let (name, call) = self.item_naming_classification(object);
         if let Some(text) = name {
             add(self, &["call"], &[b'i', il], b'c', &text);
         }
@@ -291,7 +298,7 @@ impl Game {
             let text = format!("Drop this {stack}");
             add(self, &["drop"], &[il], b'd', &text);
         }
-        if otyp == TIN {
+        if object_type == TIN {
             let which = if one { "this tin" } else { "one of these tins" };
             let with = if uwep.is_some_and(|w| self.objects.get(w).kind == TIN_OPENER) {
                 " with your tin opener"
@@ -300,11 +307,11 @@ impl Game {
             };
             let text = format!("Open {which}{with} and eat the contents");
             add(self, &["reqmenu", "eat"], &[il], b'e', &text);
-        } else if self.is_edible(obj) {
+        } else if self.is_edible(object) {
             let text = if one { "Eat this" } else { "Eat one of these" };
             add(self, &["reqmenu", "eat"], &[il], b'e', text);
         }
-        if otyp == TOWEL {
+        if object_type == TOWEL {
             add(
                 self,
                 &["engrave"],
@@ -312,7 +319,7 @@ impl Game {
                 b'E',
                 "Wipe the floor with this towel",
             );
-        } else if otyp == MAGIC_MARKER {
+        } else if object_type == MAGIC_MARKER {
             add(
                 self,
                 &["engrave"],
@@ -338,7 +345,7 @@ impl Game {
             let text = format!("{verb} on the {floor} with {which}");
             add(self, &["engrave"], &[il], b'E', &text);
         }
-        let shoot = self.ammo_and_launcher(obj, uwep);
+        let shoot = self.ammo_and_launcher(object, uwep);
         let shoot_verb = if shoot { "Shoot" } else { "Throw" };
         if is_quiver {
             let which = if one { "this" } else { "one of these" };
@@ -364,7 +371,7 @@ impl Game {
             .cell(self.hero.position)
             .is_ok_and(|c| c.terrain == Terrain::Altar);
         if altar {
-            let what = match otyp {
+            let what = match object_type {
                 CORPSE => Some("corpse"),
                 AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR => Some("amulet"),
                 _ => None,
@@ -382,7 +389,7 @@ impl Game {
                 } else {
                     "[already wearing an amulet]"
                 })
-            } else if oclass == RING_CLASS || otyp == MEAT_RING {
+            } else if oclass == RING_CLASS || object_type == MEAT_RING {
                 Some(
                     if self.worn.left_ring.is_none() || self.worn.right_ring.is_none() {
                         "Put this ring on"
@@ -390,12 +397,12 @@ impl Game {
                         "[both ring fingers in use]"
                     },
                 )
-            } else if matches!(otyp, BLINDFOLD | TOWEL | LENSES) {
+            } else if matches!(object_type, BLINDFOLD | TOWEL | LENSES) {
                 Some(if self.worn.blindfold.is_some() {
                     "[already wearing eyewear]"
-                } else if otyp == LENSES {
+                } else if object_type == LENSES {
                     "Put these lenses on"
-                } else if otyp == TOWEL {
+                } else if object_type == TOWEL {
                     "Put this on to blindfold yourself"
                 } else {
                     "Put this on"
@@ -421,7 +428,7 @@ impl Game {
             let text = format!("Quiver this {stack} for easy {how} with 'f'ire");
             add(self, &["quiver"], &[il], b'Q', &text);
         }
-        if let Some(text) = self.item_reading_classification(obj) {
+        if let Some(text) = self.item_reading_classification(object) {
             add(self, &["read"], &[il], b'r', &text);
         }
         if o.worn_mask & W_ACCESSORY != 0 {
@@ -435,21 +442,21 @@ impl Game {
             let text = format!("Remove this {what}");
             add(self, &["alttakeoff"], &[il], b'R', &text);
         }
-        if matches!(otyp, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN) {
-            let text = format!("Rub this {}", self.simple_object_names(obj));
+        if matches!(object_type, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN) {
+            let text = format!("Rub this {}", self.simple_object_names(object));
             add(self, &["rub"], &[il], b'R', &text);
-        } else if matches!(otyp, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
+        } else if matches!(object_type, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
             add(self, &["rub"], &[il], b'R', "Rub something on this stone");
         }
         if !already_worn {
             let which = if o.quantity == 1 {
                 "this item"
-            } else if otyp == GOLD_PIECE {
+            } else if object_type == GOLD_PIECE {
                 "them"
             } else {
                 "one of these"
             };
-            let same = if is_quiver && (otyp != GOLD_PIECE || o.quantity == 1) {
+            let same = if is_quiver && (object_type != GOLD_PIECE || o.quantity == 1) {
                 " (same as 'f')"
             } else {
                 ""
@@ -460,16 +467,16 @@ impl Game {
         if o.worn_mask & W_ARMOR != 0 {
             add(self, &["alttakeoff"], &[il], b'T', "Take off this armor");
         }
-        if (Self::is_container(otyp) && (o.contents.is_some() || !o.contents_known))
-            || (otyp == HORN_OF_PLENTY && (o.special > 0 || !o.known))
+        if (Self::is_container(object_type) && (o.contents.is_some() || !o.contents_known))
+            || (object_type == HORN_OF_PLENTY && (o.special > 0 || !o.known))
         {
             let text = "Tip all the contents out of this container";
             add(self, &["reqmenu", "tip"], &[il], b'T', text);
         }
-        if (otyp == FAKE_AMULET_OF_YENDOR && !o.known)
+        if (object_type == FAKE_AMULET_OF_YENDOR && !o.known)
             || o.artifact != 0
             || ocl.unique
-            || otyp == CRYSTAL_BALL
+            || object_type == CRYSTAL_BALL
         {
             let text = "Try to invoke a unique power of this object";
             add(self, &["invoke"], &[il], b'V', text);
@@ -480,12 +487,12 @@ impl Game {
             // Already wielded, or never.
         } else if oclass == WEAPON_CLASS
             || weptool
-            || (otyp == TOWEL && o.special > 0)
-            || otyp == HEAVY_IRON_BALL
+            || (object_type == TOWEL && o.special > 0)
+            || object_type == HEAVY_IRON_BALL
         {
             let text = format!("Wield this {stack} as your weapon");
             add(self, &["wield"], &[il], b'w', &text);
-        } else if otyp == TIN_OPENER {
+        } else if object_type == TIN_OPENER {
             let text = "Wield the tin opener to easily open tins";
             add(self, &["wield"], &[il], b'w', text);
         } else if !already_worn {
@@ -548,13 +555,13 @@ impl Game {
             add(self, &["zap"], &[il], b'z', text);
         }
         // C: pager.c:ia_checkfile()
-        let itemnam = self.singular(obj, Game::object_name);
+        let itemnam = self.singular(object, Game::object_name);
         if self.check_file_has(&itemnam) {
             let which = if one { "this" } else { "these" };
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', il], b'/', &text);
         }
-        let name = self.object_name_with_corpse(obj);
+        let name = self.object_name_with_corpse(object);
         let name = self.the(&name);
         self.window
             .end_menu(win, Some(&format!("Do what with {name}?")));

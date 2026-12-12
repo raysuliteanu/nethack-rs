@@ -232,9 +232,9 @@ impl Game {
     /// The rank title for experience level `lev` of the hero's role.
     /// C: botl.c:rank_of()
     /// C: botl.c:xlev_to_rank()
-    pub fn rank_of(&self, lev: i32, female: bool) -> &'static str {
+    pub fn rank_of(&self, level: i32, female: bool) -> &'static str {
         let role = &self.role;
-        for i in (0..=level_to_rank(lev)).rev() {
+        for i in (0..=level_to_rank(level)).rev() {
             if female && let Some(f) = role.rank[i].female {
                 return f;
             }

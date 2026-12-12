@@ -938,15 +938,15 @@ impl Game {
         if typ == Terrain::Cloud || typ == Terrain::Water || typ == Terrain::LavaWall {
             return 1;
         }
-        let mut obj = self.level.objects_at[x as usize * ROWNO + y as usize];
-        while let Some(o) = obj {
+        let mut object = self.level.objects_at[x as usize * ROWNO + y as usize];
+        while let Some(o) = object {
             if self.objects.get(o).kind == BOULDER {
                 return 1;
             }
-            obj = self.objects.get(o).next_here;
+            object = self.objects.get(o).next_here;
         }
-        if let Some(mon) = self.monster_at_position(x, y) {
-            let m = self.monsters.get(mon);
+        if let Some(monster) = self.monster_at_position(x, y) {
+            let m = self.monsters.get(monster);
             const M_AP_FURNITURE: u8 = 1;
             const M_AP_OBJECT: u8 = 2;
             let blocker = (m.appearance_type == M_AP_OBJECT && m.appearance == BOULDER as u32)
@@ -1071,7 +1071,7 @@ impl Game {
             return;
         }
         let next = self.vision.unused_could_see_table();
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         // C also sees nothing while swallowed, which nothing ported does to
         // the hero yet (Phase 8).
         if control == 2 {
@@ -1080,7 +1080,7 @@ impl Game {
             // The could-see table still matters to monsters seeing the
             // hero; only the spots the hero saw before need redrawing.
             let mut table = std::mem::take(&mut self.vision.tables[next]);
-            self.vision.view_from(uy, ux, 0, &mut table, None);
+            self.vision.view_from(hero_y, hero_x, 0, &mut table, None);
             self.vision.tables[next] = table;
             let old = self.vision.current;
             self.vision.current = next;
@@ -1095,7 +1095,7 @@ impl Game {
                     }
                 }
             }
-            self.update_location(ux, uy);
+            self.update_location(hero_x, hero_y);
             return;
         } else if self.topology.is_named(self.hero.level, "rogue") {
             self.rogue_vision(next);
@@ -1104,9 +1104,9 @@ impl Game {
             if self.underwater() && !self.topology.is_named(self.hero.level, "water") {
                 // Only the water around the hero; x-ray still works.
                 has_night_vision = false;
-                let lo_col = (ux - 1).max(1);
-                for row in uy - 1..=uy + 1 {
-                    for col in lo_col..=ux + 1 {
+                let lo_col = (hero_x - 1).max(1);
+                for row in hero_y - 1..=hero_y + 1 {
+                    for col in lo_col..=hero_x + 1 {
                         if !crate::teleport::is_on_map(col, row) || !self.is_pool(col, row) {
                             continue;
                         }
@@ -1120,7 +1120,7 @@ impl Game {
             } else if self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT {
                 // In a pit: only the spots next to the hero.
                 let t = &mut self.vision.tables[next];
-                for row in i32::from(uy) - 1..=i32::from(uy) + 1 {
+                for row in i32::from(hero_y) - 1..=i32::from(hero_y) + 1 {
                     if row < 0 {
                         continue;
                     }
@@ -1128,8 +1128,8 @@ impl Game {
                         break;
                     }
                     let r = row as usize;
-                    t.row_min[r] = (ux - 1).max(1);
-                    t.row_max[r] = (ux + 1).min(COLNO as i16 - 1);
+                    t.row_min[r] = (hero_x - 1).max(1);
+                    t.row_max[r] = (hero_x + 1).min(COLNO as i16 - 1);
                     for col in t.row_min[r]..=t.row_max[r] {
                         t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
                     }
@@ -1138,7 +1138,7 @@ impl Game {
                 // view_from() reads the clear map and pointers and writes
                 // only the new table, which is taken out while it runs.
                 let mut table = std::mem::take(&mut self.vision.tables[next]);
-                self.vision.view_from(uy, ux, 0, &mut table, None);
+                self.vision.view_from(hero_y, hero_x, 0, &mut table, None);
                 self.vision.tables[next] = table;
             }
 
@@ -1146,17 +1146,17 @@ impl Game {
             if xray >= 0 {
                 if xray > 0 {
                     let base = circle_start(xray);
-                    for row in i32::from(uy) - xray..=i32::from(uy) + xray {
+                    for row in i32::from(hero_y) - xray..=i32::from(hero_y) + xray {
                         if row < 0 {
                             continue;
                         }
                         if row >= ROWNO as i32 {
                             break;
                         }
-                        let dy = (i32::from(uy) - row).abs();
+                        let dy = (i32::from(hero_y) - row).abs();
                         let reach = i32::from(CIRCLE_DATA[base + dy as usize]);
-                        let start = (i32::from(ux) - reach).max(1);
-                        let stop = (i32::from(ux) + reach).min(COLNO as i32 - 1);
+                        let start = (i32::from(hero_x) - reach).max(1);
+                        let stop = (i32::from(hero_x) + reach).min(COLNO as i32 - 1);
                         let r = row as usize;
                         for col in start..=stop {
                             let old_row_val = self.vision.tables[next].rows[r][col as usize];
@@ -1176,11 +1176,11 @@ impl Game {
                         t.row_max[r] = t.row_max[r].max(stop as i16);
                     }
                 } else {
-                    self.vision.tables[next].rows[uy as usize][ux as usize] |= IN_SIGHT;
-                    self.set_level_seen_angles(ux, uy, SVALL);
+                    self.vision.tables[next].rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
+                    self.set_level_seen_angles(hero_x, hero_y, SVALL);
                     let t = &mut self.vision.tables[next];
-                    t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
-                    t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
+                    t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
+                    t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
                 }
             }
 
@@ -1188,24 +1188,24 @@ impl Game {
             if has_night_vision && xray < nv {
                 let t = &mut self.vision.tables[next];
                 if nv == 0 {
-                    t.rows[uy as usize][ux as usize] |= IN_SIGHT;
-                    self.set_level_seen_angles(ux, uy, SVALL);
+                    t.rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
+                    self.set_level_seen_angles(hero_x, hero_y, SVALL);
                     let t = &mut self.vision.tables[next];
-                    t.row_min[uy as usize] = t.row_min[uy as usize].min(ux);
-                    t.row_max[uy as usize] = t.row_max[uy as usize].max(ux);
+                    t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
+                    t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
                 } else if nv > 0 {
                     let base = circle_start(nv);
-                    for row in i32::from(uy) - nv..=i32::from(uy) + nv {
+                    for row in i32::from(hero_y) - nv..=i32::from(hero_y) + nv {
                         if row < 0 {
                             continue;
                         }
                         if row >= ROWNO as i32 {
                             break;
                         }
-                        let dy = (i32::from(uy) - row).abs();
+                        let dy = (i32::from(hero_y) - row).abs();
                         let reach = i32::from(CIRCLE_DATA[base + dy as usize]);
-                        let start = (i32::from(ux) - reach).max(1);
-                        let stop = (i32::from(ux) + reach).min(COLNO as i32 - 1);
+                        let start = (i32::from(hero_x) - reach).max(1);
+                        let stop = (i32::from(hero_x) + reach).min(COLNO as i32 - 1);
                         let r = row as usize;
                         for col in start..=stop {
                             if t.rows[r][col as usize] != 0 {
@@ -1222,17 +1222,17 @@ impl Game {
 
         let old = self.vision.current;
         self.vision.current = next;
-        self.vision.column_bump[ux as usize] = 1;
-        self.vision.column_bump[ux as usize + 1] = 1;
+        self.vision.column_bump[hero_x as usize] = 1;
+        self.vision.column_bump[hero_x as usize + 1] = 1;
         for row in 0..ROWNO {
-            let dy = (i32::from(uy) - row as i32).signum();
+            let dy = (i32::from(hero_y) - row as i32).signum();
             let start =
                 self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
             let stop =
                 self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
-            let mut svc = if start < ux {
+            let mut svc = if start < hero_x {
                 0
-            } else if start > ux {
+            } else if start > hero_x {
                 2
             } else {
                 1
@@ -1262,7 +1262,7 @@ impl Game {
                     if (typ == Terrain::Door || typ == Terrain::SecretDoor || typ.is_wall())
                         && self.vision.clear[row][c] == 0
                     {
-                        let dx = (i32::from(ux) - i32::from(col)).signum();
+                        let dx = (i32::from(hero_x) - i32::from(col)).signum();
                         let fx = (i32::from(col) + dx) as usize;
                         let fy = (row as i32 + dy) as usize;
                         let flit = self
@@ -1300,9 +1300,9 @@ impl Game {
                 svc = (svc as i16 + self.vision.column_bump[col as usize]) as usize;
             }
         }
-        self.vision.column_bump[ux as usize] = 0;
-        self.vision.column_bump[ux as usize + 1] = 0;
-        self.update_location(ux, uy);
+        self.vision.column_bump[hero_x as usize] = 0;
+        self.vision.column_bump[hero_x as usize + 1] = 0;
+        self.update_location(hero_x, hero_y);
         // C: notice_all_mons(TRUE), which does nothing unless the
         // accessibility option `mon_notices` is on.
     }
@@ -1312,10 +1312,13 @@ impl Game {
     /// hero; into table `next`.
     /// C: vision.c:rogue_vision()
     fn rogue_vision(&mut self, next: usize) {
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let here = *self
             .level
-            .cell(crate::level::Coord { x: ux, y: uy })
+            .cell(crate::level::Coord {
+                x: hero_x,
+                y: hero_y,
+            })
             .expect("the hero is on the map");
         let rnum = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
         if rnum >= 0 {
@@ -1337,10 +1340,10 @@ impl Game {
             }
         }
         let in_door = here.terrain == Terrain::Door;
-        let ylo = (uy - 1).max(0);
-        let yhi = (uy + 1).min(ROWNO as i16 - 1);
-        let xlo = (ux - 1).max(1);
-        let xhi = (ux + 1).min(COLNO as i16 - 1);
+        let ylo = (hero_y - 1).max(0);
+        let yhi = (hero_y + 1).min(ROWNO as i16 - 1);
+        let xlo = (hero_x - 1).max(1);
+        let xhi = (hero_x + 1).min(COLNO as i16 - 1);
         for zy in ylo..=yhi {
             let t = &mut self.vision.tables[next];
             let r = zy as usize;
@@ -1349,7 +1352,7 @@ impl Game {
             for zx in xlo..=xhi {
                 self.vision.tables[next].rows[r][zx as usize] = COULD_SEE | IN_SIGHT;
                 // Walls first seen from a doorway need redrawing now.
-                if in_door && (zx == ux || zy == uy) {
+                if in_door && (zx == hero_x || zy == hero_y) {
                     self.update_location(zx, zy);
                 }
             }
@@ -1406,27 +1409,27 @@ impl Game {
 
     /// How the hero perceives monster `mon`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
-    pub fn how_monster_seen(&self, mon: crate::game::MonsterId) -> u32 {
-        let useemon = self.can_see_monster(mon);
+    pub fn how_monster_seen(&self, monster: crate::game::MonsterId) -> u32 {
+        let useemon = self.can_see_monster(monster);
         let xray = self.hero.xray_range;
         let xraydist = if xray < 0 { -1 } else { xray * xray };
-        let m = self.monsters.get(mon);
+        let m = self.monsters.get(monster);
         let mut how_seen = 0;
         let normally = if m.worm_number != 0 {
-            self.worm_known(mon)
+            self.worm_known(monster)
         } else {
             self.vision.can_see_location(m.x, m.y) && self.vision.could_see(m.x, m.y)
         };
-        if normally && self.monster_visible(mon) && !m.invisible {
+        if normally && self.monster_visible(monster) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
         }
         if useemon && m.invisible {
             how_seen |= MONSEEN_SEEINVIS;
         }
-        if (!m.invisible || self.see_invisible()) && self.see_with_infrared(mon) {
+        if (!m.invisible || self.see_invisible()) && self.see_with_infrared(monster) {
             how_seen |= MONSEEN_INFRAVIS;
         }
-        if self.telepathy_senses_monster(mon) {
+        if self.telepathy_senses_monster(monster) {
             how_seen |= MONSEEN_TELEPAT;
         }
         if useemon && xraydist > 0 && self.distance_to_hero(m.x, m.y) <= xraydist {
@@ -1435,7 +1438,7 @@ impl Game {
         if self.detect_monsters() {
             how_seen |= MONSEEN_DETECT;
         }
-        if self.match_warn_of_monster(mon) {
+        if self.match_warn_of_monster(monster) {
             how_seen |= MONSEEN_WARNMON;
         }
         how_seen
@@ -1461,8 +1464,8 @@ impl Game {
             let mut ls = self.lights[i];
             ls.flags &= !LSF_SHOW;
             match ls.id {
-                crate::light::LightId::Object(obj) => {
-                    if let Some((x, y)) = self.object_location(obj) {
+                crate::light::LightId::Object(object) => {
+                    if let Some((x, y)) = self.object_location(object) {
                         (ls.x, ls.y) = (x, y);
                         ls.flags |= LSF_SHOW;
                     } else {
@@ -1470,8 +1473,8 @@ impl Game {
                     }
                 }
                 crate::light::LightId::Flash => ls.flags |= LSF_SHOW,
-                crate::light::LightId::Monster(mon) => {
-                    let m = self.monsters.get(mon);
+                crate::light::LightId::Monster(monster) => {
+                    let m = self.monsters.get(monster);
                     if m.x > 0 && !m.buried {
                         (ls.x, ls.y) = (m.x, m.y);
                         ls.flags |= LSF_SHOW;

@@ -13,15 +13,15 @@ use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectEx
 use crate::tables::c_char_value;
 
 /// The id of the object `obj` points to.
-fn obj_id(obj: *const c::obj) -> Option<ObjectId> {
+fn obj_id(object: *const c::obj) -> Option<ObjectId> {
     // SAFETY: C object pointers are null or point to a live object.
-    (!obj.is_null()).then(|| ObjectId(unsafe { (*obj).o_id }))
+    (!object.is_null()).then(|| ObjectId(unsafe { (*object).o_id }))
 }
 
 /// The id of the monster `mon` points to.
-fn mon_id(mon: *const c::monst) -> Option<MonsterId> {
+fn mon_id(monster: *const c::monst) -> Option<MonsterId> {
     // SAFETY: C monster pointers are null or point to a live monster.
-    (!mon.is_null()).then(|| MonsterId(unsafe { (*mon).m_id }))
+    (!monster.is_null()).then(|| MonsterId(unsafe { (*monster).m_id }))
 }
 
 fn c_text(text: *const c_char) -> Option<String> {

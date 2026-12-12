@@ -37,9 +37,9 @@ fn c_invent() -> Vec<Object> {
 fn rust_invent(game: &Game) -> Vec<Object> {
     let mut out = Vec::new();
     let mut o = game.inventory;
-    while let Some(obj) = o {
-        out.push(game.objects.get(obj).clone());
-        o = game.objects.get(obj).next;
+    while let Some(object) = o {
+        out.push(game.objects.get(object).clone());
+        o = game.objects.get(object).next;
     }
     out
 }

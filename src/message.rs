@@ -228,8 +228,8 @@ impl Game {
     /// [`Game::pline`] for something monster `mon` (the hero when `None`)
     /// does.
     /// C: pline.c:pline_mon()
-    pub fn print_monster_message(&mut self, mon: Option<crate::game::MonsterId>, line: &str) {
-        match mon {
+    pub fn print_monster_message(&mut self, monster: Option<crate::game::MonsterId>, line: &str) {
+        match monster {
             None => self.set_message_location(0, 0),
             Some(m) => {
                 let mm = self.monsters.get(m);

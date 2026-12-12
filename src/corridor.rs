@@ -148,22 +148,22 @@ impl Level {
         rng: &mut GameRng,
         hooks: &mut dyn CorridorHooks,
     ) -> bool {
-        let croom = self.rooms[a].clone();
+        let room = self.rooms[a].clone();
         let troom = self.rooms[b].clone();
-        if !croom.needs_joining || !troom.needs_joining {
+        if !room.needs_joining || !troom.needs_joining {
             return false;
         }
 
-        let (cc_dir, tt_dir) = if troom.low_x > croom.high_x {
+        let (cc_dir, tt_dir) = if troom.low_x > room.high_x {
             (Direction::East, Direction::West)
-        } else if troom.high_y < croom.low_y {
+        } else if troom.high_y < room.low_y {
             (Direction::North, Direction::South)
-        } else if troom.high_x < croom.low_x {
+        } else if troom.high_x < room.low_x {
             (Direction::West, Direction::East)
         } else {
             (Direction::South, Direction::North)
         };
-        let Some(cc) = self.find_door_position(a, &croom, cc_dir, rng) else {
+        let Some(cc) = self.find_door_position(a, &room, cc_dir, rng) else {
             return false;
         };
         let Some(tt) = self.find_door_position(b, &troom, tt_dir, rng) else {

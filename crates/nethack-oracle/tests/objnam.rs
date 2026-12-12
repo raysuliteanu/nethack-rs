@@ -206,11 +206,11 @@ fn readobjnam_matches_c() {
                 .unwrap_or_else(|e| panic!("{context}: {e}"));
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             match wish {
-                Wish::Object(otmp) => {
+                Wish::Object(object) => {
                     assert!(!c_obj.is_null(), "{context}: C made nothing");
                     // SAFETY: C made this object.
                     let c_tree = c_obj_tree(unsafe { &*c_obj });
-                    assert_eq!(c_tree, rust.objects.tree(otmp), "{context}");
+                    assert_eq!(c_tree, rust.objects.tree(object), "{context}");
                 }
                 _ => assert!(c_obj.is_null(), "{context}: Rust made nothing"),
             }
@@ -252,15 +252,15 @@ fn object_names_match_c() {
         }
         oracle.seed(seed, seed);
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
-        for otyp in first..last {
-            if rust.object_types.types[otyp as usize].name.is_none() {
+        for object_type in first..last {
+            if rust.object_types.types[object_type as usize].name.is_none() {
                 continue;
             }
-            let context = format!("{role} otyp {otyp}");
+            let context = format!("{role} otyp {object_type}");
             // SAFETY: mksobj() makes a free object.
-            let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(otyp.into(), 1, 0) });
+            let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, 0) });
             rust.rng.start_trace();
-            let r_obj = rust.make_object(otyp, true, false);
+            let r_obj = rust.make_object(object_type, true, false);
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             for variant in ["as made", "identified", "stacked"] {
                 let ctx = format!("{context} {variant}");

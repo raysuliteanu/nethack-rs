@@ -152,12 +152,12 @@ impl Oracle {
             svd.disco = std::mem::zeroed();
             // Long worms' tails live in statics of worm.c that outlive a
             // game here; end them as leaving the level would.
-            let mut mtmp = (*(&raw const g::svl)).level.monlist;
-            while !mtmp.is_null() {
-                if (*mtmp).wormno() != 0 {
-                    c::wormgone(mtmp);
+            let mut monster = (*(&raw const g::svl)).level.monlist;
+            while !monster.is_null() {
+                if (*monster).wormno() != 0 {
+                    c::wormgone(monster);
                 }
-                mtmp = (*mtmp).nmon;
+                monster = (*monster).nmon;
             }
             // Nor objects, monsters or traps on the level (leaked here).
             let level = &mut (*(&raw mut g::svl)).level;
@@ -735,10 +735,16 @@ impl Oracle {
                 c::dealloc_obj(object);
             }
             for object in &level.objects {
-                let otyp = match object.kind {
+                let object_type = match object.kind {
                     ObjectKind::Boulder => c::objects_nums_BOULDER,
                 };
-                c::mksobj_at(otyp as c_int, object.position.x, object.position.y, 0, 0);
+                c::mksobj_at(
+                    object_type as c_int,
+                    object.position.x,
+                    object.position.y,
+                    0,
+                    0,
+                );
             }
         }
 

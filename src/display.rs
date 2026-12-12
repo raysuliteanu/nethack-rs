@@ -248,8 +248,8 @@ fn glyph_is_generic_object(glyph: i32) -> bool {
 }
 
 /// C `monnum_to_glyph()` and `petnum_to_glyph()`.
-fn monster_glyph(mnum: i16, female: bool) -> i32 {
-    i32::from(mnum)
+fn monster_glyph(species: i16, female: bool) -> i32 {
+    i32::from(species)
         + if female {
             GLYPH_MON_FEM_OFF
         } else {
@@ -257,8 +257,8 @@ fn monster_glyph(mnum: i16, female: bool) -> i32 {
         }
 }
 
-fn pet_glyph(mnum: i16, female: bool) -> i32 {
-    i32::from(mnum)
+fn pet_glyph(species: i16, female: bool) -> i32 {
+    i32::from(species)
         + if female {
             GLYPH_PET_FEM_OFF
         } else {
@@ -438,8 +438,8 @@ impl Game {
 
     /// Whether floor object `obj` is on top of a pile (C
     /// `obj_is_piletop()`).
-    fn object_is_pile_top(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    fn object_is_pile_top(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         if o.location != OBJ_FLOOR {
             return false;
         }
@@ -543,7 +543,7 @@ impl Game {
         }
         let use_color = self.instance_flags.wc_color;
         let showsyms = self.symbols.shown_symbols;
-        let mon = |i: i32| &self.monster_types[i as usize];
+        let monster = |i: i32| &self.monster_types[i as usize];
         let obj_color = |i: i32| self.object_types.types[i as usize].color;
         let mut map = vec![GlyphMap::default(); MAX_GLYPH as usize];
         for glyph in 0..MAX_GLYPH {
@@ -559,16 +559,16 @@ impl Game {
                 color = NO_COLOR;
                 flags |= MG_UNEXPL;
             } else if glyph >= GLYPH_STATUE_FEM_PILETOP_OFF {
-                symidx = mon(glyph - GLYPH_STATUE_FEM_PILETOP_OFF).symbol as usize + SYM_OFF_M;
+                symidx = monster(glyph - GLYPH_STATUE_FEM_PILETOP_OFF).symbol as usize + SYM_OFF_M;
                 color = obj_color(i32::from(STATUE));
                 flags |= MG_STATUE | MG_FEMALE | MG_OBJPILE;
             } else if glyph >= GLYPH_STATUE_MALE_PILETOP_OFF {
-                symidx = mon(glyph - GLYPH_STATUE_MALE_PILETOP_OFF).symbol as usize + SYM_OFF_M;
+                symidx = monster(glyph - GLYPH_STATUE_MALE_PILETOP_OFF).symbol as usize + SYM_OFF_M;
                 color = obj_color(i32::from(STATUE));
                 flags |= MG_STATUE | MG_MALE | MG_OBJPILE;
             } else if glyph >= GLYPH_BODY_PILETOP_OFF {
                 symidx = self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
-                color = mon(glyph - GLYPH_BODY_PILETOP_OFF).color;
+                color = monster(glyph - GLYPH_BODY_PILETOP_OFF).color;
                 flags |= MG_CORPSE | MG_OBJPILE;
             } else if glyph >= GLYPH_OBJ_PILETOP_OFF {
                 let offset = glyph - GLYPH_OBJ_PILETOP_OFF;
@@ -580,11 +580,11 @@ impl Game {
                 color = obj_color(offset);
                 flags |= MG_OBJPILE;
             } else if glyph >= GLYPH_STATUE_FEM_OFF {
-                symidx = mon(glyph - GLYPH_STATUE_FEM_OFF).symbol as usize + SYM_OFF_M;
+                symidx = monster(glyph - GLYPH_STATUE_FEM_OFF).symbol as usize + SYM_OFF_M;
                 color = obj_color(i32::from(STATUE));
                 flags |= MG_STATUE | MG_FEMALE;
             } else if glyph >= GLYPH_STATUE_MALE_OFF {
-                symidx = mon(glyph - GLYPH_STATUE_MALE_OFF).symbol as usize + SYM_OFF_M;
+                symidx = monster(glyph - GLYPH_STATUE_MALE_OFF).symbol as usize + SYM_OFF_M;
                 color = obj_color(i32::from(STATUE));
                 flags |= MG_STATUE | MG_MALE;
             } else if glyph >= GLYPH_WARNING_OFF {
@@ -599,7 +599,7 @@ impl Game {
             } else if glyph >= GLYPH_SWALLOW_OFF {
                 let offset = glyph - GLYPH_SWALLOW_OFF;
                 symidx = (S_sw_tl as usize + (offset & 0x7) as usize) + SYM_OFF_P;
-                color = mon(offset >> 3).color;
+                color = monster(offset >> 3).color;
             } else if glyph >= GLYPH_CMAP_C_OFF {
                 let cmap = S_digbeam as usize + (glyph - GLYPH_CMAP_C_OFF) as usize;
                 symidx = cmap + SYM_OFF_P;
@@ -659,44 +659,44 @@ impl Game {
                 };
                 color = obj_color(offset);
             } else if glyph >= GLYPH_RIDDEN_FEM_OFF {
-                symidx = mon(glyph - GLYPH_RIDDEN_FEM_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_RIDDEN_FEM_OFF).color;
+                symidx = monster(glyph - GLYPH_RIDDEN_FEM_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_RIDDEN_FEM_OFF).color;
                 flags |= MG_RIDDEN | MG_FEMALE;
             } else if glyph >= GLYPH_RIDDEN_MALE_OFF {
-                symidx = mon(glyph - GLYPH_RIDDEN_MALE_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_RIDDEN_MALE_OFF).color;
+                symidx = monster(glyph - GLYPH_RIDDEN_MALE_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_RIDDEN_MALE_OFF).color;
                 flags |= MG_RIDDEN | MG_MALE;
             } else if glyph >= GLYPH_BODY_OFF {
                 symidx = self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
-                color = mon(glyph - GLYPH_BODY_OFF).color;
+                color = monster(glyph - GLYPH_BODY_OFF).color;
                 flags |= MG_CORPSE;
             } else if glyph >= GLYPH_DETECT_FEM_OFF {
-                symidx = mon(glyph - GLYPH_DETECT_FEM_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_DETECT_FEM_OFF).color;
+                symidx = monster(glyph - GLYPH_DETECT_FEM_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_DETECT_FEM_OFF).color;
                 flags |= MG_DETECT | MG_FEMALE;
             } else if glyph >= GLYPH_DETECT_MALE_OFF {
-                symidx = mon(glyph - GLYPH_DETECT_MALE_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_DETECT_MALE_OFF).color;
+                symidx = monster(glyph - GLYPH_DETECT_MALE_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_DETECT_MALE_OFF).color;
                 flags |= MG_DETECT | MG_MALE;
             } else if glyph >= GLYPH_INVIS_OFF {
                 symidx = SYM_INVISIBLE + SYM_OFF_X;
                 color = NO_COLOR;
                 flags |= MG_INVIS;
             } else if glyph >= GLYPH_PET_FEM_OFF {
-                symidx = mon(glyph - GLYPH_PET_FEM_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_PET_FEM_OFF).color;
+                symidx = monster(glyph - GLYPH_PET_FEM_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_PET_FEM_OFF).color;
                 flags |= MG_PET | MG_FEMALE;
             } else if glyph >= GLYPH_PET_MALE_OFF {
-                symidx = mon(glyph - GLYPH_PET_MALE_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_PET_MALE_OFF).color;
+                symidx = monster(glyph - GLYPH_PET_MALE_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_PET_MALE_OFF).color;
                 flags |= MG_PET | MG_MALE;
             } else if glyph >= GLYPH_MON_FEM_OFF {
-                symidx = mon(glyph - GLYPH_MON_FEM_OFF).symbol as usize + SYM_OFF_M;
-                color = mon(glyph - GLYPH_MON_FEM_OFF).color;
+                symidx = monster(glyph - GLYPH_MON_FEM_OFF).symbol as usize + SYM_OFF_M;
+                color = monster(glyph - GLYPH_MON_FEM_OFF).color;
                 flags |= MG_FEMALE;
             } else {
-                symidx = mon(glyph).symbol as usize + SYM_OFF_M;
-                color = mon(glyph).color;
+                symidx = monster(glyph).symbol as usize + SYM_OFF_M;
+                color = monster(glyph).color;
                 flags |= MG_MALE;
             }
             // C's accessibility pet override is off (sysopt.accessibility).
@@ -785,15 +785,15 @@ impl Game {
     }
 
     /// C `mon_visible()`: not invisible to the hero, hiding or buried.
-    pub(crate) fn monster_visible(&self, mon: MonsterId) -> bool {
-        let m = self.monsters.get(mon);
+    pub(crate) fn monster_visible(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
         (!m.invisible || self.see_invisible()) && !m.undetected && !m.buried
     }
 
     /// C `see_with_infrared()`.
-    pub(crate) fn see_with_infrared(&self, mon: MonsterId) -> bool {
+    pub(crate) fn see_with_infrared(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[INFRAVISION];
-        let m = self.monsters.get(mon);
+        let m = self.monsters.get(monster);
         !self.blind()
             && (p.intrinsic != 0 || p.extrinsic != 0)
             && self.monster_types[m.species as usize].flags3 & M3_INFRAVISIBLE != 0
@@ -801,8 +801,8 @@ impl Game {
     }
 
     /// C `tp_sensemon()`: telepathy senses the monster.
-    pub(crate) fn telepathy_senses_monster(&self, mon: MonsterId) -> bool {
-        let m = self.monsters.get(mon);
+    pub(crate) fn telepathy_senses_monster(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         let mindless = self.monster_types[m.species as usize].mindless();
         let d = self.distance_to_hero(m.x, m.y);
@@ -812,12 +812,12 @@ impl Game {
     }
 
     /// C `MATCH_WARN_OF_MON()`.
-    pub(crate) fn match_warn_of_monster(&self, mon: MonsterId) -> bool {
+    pub(crate) fn match_warn_of_monster(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARN_OF_MON];
         if p.intrinsic == 0 && p.extrinsic == 0 {
             return false;
         }
-        let data = self.monsters.get(mon).species;
+        let data = self.monsters.get(monster).species;
         let flags2 = self.monster_types[data as usize].flags2;
         let w = &self.action_context.warning_type;
         w.object & flags2 != 0 || w.polymorphed & flags2 != 0 || w.species == Some(data as usize)
@@ -825,39 +825,39 @@ impl Game {
 
     /// Whether the hero sees monster `mon` (not just senses it).
     /// C: display.c:canseemon()
-    pub fn can_see_monster(&self, mon: MonsterId) -> bool {
-        let m = self.monsters.get(mon);
+    pub fn can_see_monster(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
         let seen = if m.worm_number != 0 {
-            self.worm_known(mon)
+            self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.x, m.y) || self.see_with_infrared(mon)
+            self.vision.can_see_location(m.x, m.y) || self.see_with_infrared(monster)
         };
-        seen && self.monster_visible(mon)
+        seen && self.monster_visible(monster)
     }
 
     /// Whether the hero senses monster `mon` other than by sight. C also
     /// limits this while the hero is swallowed (Phase 8).
     /// C: display.c:sensemon()
-    pub fn senses_monster(&self, mon: MonsterId) -> bool {
-        let m = self.monsters.get(mon);
+    pub fn senses_monster(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
         (!self.underwater() || (self.distance_to_hero(m.x, m.y) <= 2 && self.is_pool(m.x, m.y)))
             && (self.detect_monsters()
-                || self.telepathy_senses_monster(mon)
-                || self.match_warn_of_monster(mon))
+                || self.telepathy_senses_monster(monster)
+                || self.match_warn_of_monster(monster))
     }
 
     /// C `canspotmon()`: the hero sees or senses monster `mon`.
-    pub fn can_spot_monster(&self, mon: MonsterId) -> bool {
-        self.can_see_monster(mon) || self.senses_monster(mon)
+    pub fn can_spot_monster(&self, monster: MonsterId) -> bool {
+        self.can_see_monster(monster) || self.senses_monster(monster)
     }
 
     /// Whether the hero knows that monster `mon` is invisible.
     /// C: display.c:knowninvisible()
-    pub fn known_invisible(&self, mon: MonsterId) -> bool {
+    pub fn known_invisible(&self, monster: MonsterId) -> bool {
         const BOLT_LIM: i32 = 8;
         // C `INTRINSIC`: FROMOUTSIDE | FROMRACE | FROMEXPER.
         const INTRINSIC: i64 = 0x0700_0000;
-        let m = self.monsters.get(mon);
+        let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         m.invisible
             && ((self.vision.can_see_location(m.x, m.y)
@@ -869,23 +869,23 @@ impl Game {
 
     /// Whether moving into peaceful monster `mon` should not attack it.
     /// C: display.c:is_safemon()
-    pub fn is_safe_monster(&self, mon: MonsterId) -> bool {
+    pub fn is_safe_monster(&self, monster: MonsterId) -> bool {
         let prop = |i: u8| {
             let p = self.hero.properties[i];
             p.intrinsic != 0 || p.extrinsic != 0
         };
         self.flags.safe_dog
-            && self.monsters.get(mon).peaceful
-            && self.can_spot_monster(mon)
+            && self.monsters.get(monster).peaceful
+            && self.can_spot_monster(monster)
             && !prop(CONFUSION)
             && !self.hallucination()
             && !prop(STUNNED)
     }
 
     /// C `mon_warning()`.
-    pub(crate) fn monster_warning(&self, mon: MonsterId) -> bool {
+    pub(crate) fn monster_warning(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARNING];
-        let m = self.monsters.get(mon);
+        let m = self.monsters.get(monster);
         (p.intrinsic != 0 || p.extrinsic != 0)
             && !m.peaceful
             && self.distance_to_hero(m.x, m.y) < 100
@@ -1309,8 +1309,8 @@ fn object_glyph(onum: i16) -> i32 {
 }
 
 /// C `detected_monnum_to_glyph()`.
-fn detected_monster_glyph(mnum: i16, female: bool) -> i32 {
-    i32::from(mnum)
+fn detected_monster_glyph(species: i16, female: bool) -> i32 {
+    i32::from(species)
         + if female {
             GLYPH_DETECT_FEM_OFF
         } else {
@@ -1378,11 +1378,11 @@ impl Game {
     }
 
     /// C `what_mon()`: a random monster type while hallucinating.
-    fn what_monster(&mut self, mon: i16) -> i16 {
+    fn what_monster(&mut self, monster: i16) -> i16 {
         if self.hallucination() {
             self.random_monster()
         } else {
-            mon
+            monster
         }
     }
 
@@ -1398,8 +1398,8 @@ impl Game {
 
     /// C `mon_to_glyph()`, `pet_to_glyph()` and
     /// `detected_mon_to_glyph()`: offset `male_off`/`female_off`.
-    fn monster_glyph_at(&mut self, mon: MonsterId, male_off: i32, female_off: i32) -> i32 {
-        let m = self.monsters.get(mon);
+    fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {
+        let m = self.monsters.get(monster);
         let (mndx, female) = (
             self.monster_types[m.species as usize].species_index_of(),
             m.female,
@@ -1410,24 +1410,24 @@ impl Game {
     /// The glyph object `obj` shows as; hallucination shows a random
     /// object, or for a statue a random monster.
     /// C: display.h:obj_to_glyph()
-    pub(crate) fn object_to_glyph(&mut self, obj: ObjectId) -> i32 {
-        let piletop = self.object_is_pile_top(obj);
-        let o = self.objects.get(obj);
-        let (otyp, oclass, corpsenm, spe, dknown) = (
+    pub(crate) fn object_to_glyph(&mut self, object: ObjectId) -> i32 {
+        let piletop = self.object_is_pile_top(object);
+        let o = self.objects.get(object);
+        let (object_type, oclass, corpsenm, spe, dknown) = (
             o.kind,
             o.class,
             o.corpse_species,
             o.special,
             o.description_known,
         );
-        if otyp == STATUE {
+        if object_type == STATUE {
             if self.hallucination() {
                 // C leaves the order of these two draws to the compiler,
                 // as one expression; the oracle's compilers take them left
                 // to right.
-                let mnum = i32::from(self.random_monster());
+                let species = i32::from(self.random_monster());
                 let male = self.rng.rn2_on_display_rng(2) == 0;
-                return mnum
+                return species
                     + if male {
                         GLYPH_MON_MALE_OFF
                     } else {
@@ -1448,7 +1448,7 @@ impl Game {
         if self.hallucination() {
             return self.random_object_glyph();
         }
-        if otyp == CORPSE {
+        if object_type == CORPSE {
             return corpsenm
                 + if piletop {
                     GLYPH_BODY_PILETOP_OFF
@@ -1458,8 +1458,8 @@ impl Game {
         }
         let generic = !dknown
             && (oclass == POTION_CLASS
-                || (FIRST_REAL_GEM..=LAST_GLASS_GEM).contains(&otyp)
-                || (FIRST_SPELL..=LAST_SPELL).contains(&otyp));
+                || (FIRST_REAL_GEM..=LAST_GLASS_GEM).contains(&object_type)
+                || (FIRST_SPELL..=LAST_SPELL).contains(&object_type));
         let base = if piletop {
             GLYPH_OBJ_PILETOP_OFF
         } else {
@@ -1468,7 +1468,7 @@ impl Game {
         if generic {
             i32::from(oclass) + base
         } else {
-            i32::from(otyp) + base
+            i32::from(object_type) + base
         }
     }
 
@@ -1568,12 +1568,12 @@ impl Game {
         let (x, y) = (ep.x, ep.y);
         let typ = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         // C: engrave.h:engraving_to_defsym()
-        let sym = if typ == Terrain::Corridor {
+        let symbol = if typ == Terrain::Corridor {
             S_engrcorr
         } else {
             S_engroom
         };
-        let glyph = self.map_symbol_glyph(sym);
+        let glyph = self.map_symbol_glyph(symbol);
         self.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
@@ -1584,12 +1584,12 @@ impl Game {
     /// closely if it is near and still unidentified by appearance. A
     /// hallucinating hero remembers a statue as a random object.
     /// C: display.c:map_object()
-    pub fn map_object(&mut self, obj: ObjectId, show: bool) {
-        let (x, y, otyp) = {
-            let o = self.objects.get(obj);
+    pub fn map_object(&mut self, object: ObjectId, show: bool) {
+        let (x, y, object_type) = {
+            let o = self.objects.get(object);
             (o.x, o.y, o.kind)
         };
-        let mut glyph = self.object_to_glyph(obj);
+        let mut glyph = self.object_to_glyph(object);
         if glyph_is_generic_object(glyph)
             && self.vision.can_see_location(x, y)
             && !self.hallucination()
@@ -1601,12 +1601,12 @@ impl Game {
             };
             let neardist = (r * r) * 2 - r;
             if self.distance_to_hero(x, y) <= neardist {
-                self.observe_object(obj);
-                glyph = self.object_to_glyph(obj);
+                self.observe_object(object);
+                glyph = self.object_to_glyph(object);
             }
         }
         if self.level.hero_memory {
-            let remembered = if self.hallucination() && otyp == STATUE {
+            let remembered = if self.hallucination() && object_type == STATUE {
                 self.random_object_glyph()
             } else {
                 glyph
@@ -1683,10 +1683,10 @@ impl Game {
     /// C: display.c:map_location()
     pub fn map_location(&mut self, x: i16, y: i16, show: bool) {
         let pos = Coord { x, y };
-        if let Some(obj) = self.visible_object_at(x, y)
+        if let Some(object) = self.visible_object_at(x, y)
             && !self.covers_objects(x, y)
         {
-            self.map_object(obj, show);
+            self.map_object(object, show);
         } else if let Some(t) = self.t_at(pos)
             && self.level.traps[t].seen
             && !self.covers_objects(x, y)
@@ -1735,25 +1735,25 @@ impl Game {
         &mut self,
         x: i16,
         y: i16,
-        mon: MonsterId,
+        monster: MonsterId,
         sightflags: i32,
         worm_tail: bool,
     ) {
-        let m = self.monsters.get(mon).clone();
+        let m = self.monsters.get(monster).clone();
         let mon_mimic = m.appearance_type != M_AP_NOTHING;
         let p = self.hero.properties[PROT_FROM_SHAPE_CHANGERS];
         let sensed =
-            mon_mimic && (p.intrinsic != 0 || p.extrinsic != 0 || self.senses_monster(mon));
+            mon_mimic && (p.intrinsic != 0 || p.extrinsic != 0 || self.senses_monster(monster));
         if mon_mimic && sightflags == PHYSICALLY_SEEN {
             match m.appearance_type {
                 M_AP_FURNITURE => {
-                    let sym = m.appearance;
-                    let glyph = self.map_symbol_glyph(sym);
+                    let symbol = m.appearance;
+                    let glyph = self.map_symbol_glyph(symbol);
                     let idx = crate::level::cell_index(x, y);
                     self.level.memory[idx].glyph = glyph;
                     if !sensed {
                         self.show_glyph(x, y, glyph);
-                        self.level.memory[idx].last_seen_terrain = map_symbol_terrain(sym);
+                        self.level.memory[idx].last_seen_terrain = map_symbol_terrain(symbol);
                     }
                 }
                 M_AP_OBJECT => {
@@ -1762,12 +1762,13 @@ impl Game {
                     );
                 }
                 M_AP_MONSTER => {
-                    let mndx = self.what_monster(m.appearance as i16);
-                    self.show_glyph(x, y, monster_glyph(mndx, m.female));
+                    let species = self.what_monster(m.appearance as i16);
+                    self.show_glyph(x, y, monster_glyph(species, m.female));
                 }
                 _ => {
                     // C: impossible(), then shown as the monster.
-                    let glyph = self.monster_glyph_at(mon, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
+                    let glyph =
+                        self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
                     self.show_glyph(x, y, glyph);
                 }
             }
@@ -1777,44 +1778,44 @@ impl Game {
                 if worm_tail {
                     pet_glyph(PM_LONG_WORM_TAIL, m.female)
                 } else {
-                    self.monster_glyph_at(mon, GLYPH_PET_MALE_OFF, GLYPH_PET_FEM_OFF)
+                    self.monster_glyph_at(monster, GLYPH_PET_MALE_OFF, GLYPH_PET_FEM_OFF)
                 }
             } else if sightflags == DETECTED {
                 if worm_tail {
                     let t = self.what_monster(PM_LONG_WORM_TAIL);
                     detected_monster_glyph(t, m.female)
                 } else {
-                    self.monster_glyph_at(mon, GLYPH_DETECT_MALE_OFF, GLYPH_DETECT_FEM_OFF)
+                    self.monster_glyph_at(monster, GLYPH_DETECT_MALE_OFF, GLYPH_DETECT_FEM_OFF)
                 }
             } else if worm_tail {
                 let t = self.what_monster(PM_LONG_WORM_TAIL);
                 monster_glyph(t, m.female)
             } else {
-                self.monster_glyph_at(mon, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
+                self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
             };
             self.show_monster_or_warning(x, y, num);
-            self.monsters.get_mut(mon).ever_seen = true;
+            self.monsters.get_mut(monster).ever_seen = true;
         }
     }
 
     /// Shows the warning symbol for monster `mon` (not for a worm's tail).
     /// C: display.c:display_warning()
-    fn display_warning(&mut self, mon: MonsterId) {
+    fn display_warning(&mut self, monster: MonsterId) {
         let (x, y) = {
-            let m = self.monsters.get(mon);
+            let m = self.monsters.get(monster);
             (m.x, m.y)
         };
-        let glyph = if self.monster_warning(mon) {
+        let glyph = if self.monster_warning(monster) {
             let wl = if self.hallucination() {
                 self.rng
                     .rn2_on_display_rng(crate::symbols::WARNCOUNT as i32 - 1)
                     + 1
             } else {
-                self.warning_of(mon)
+                self.warning_of(monster)
             };
             warning_to_glyph(wl)
-        } else if self.match_warn_of_monster(mon) {
-            self.monster_glyph_at(mon, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
+        } else if self.match_warn_of_monster(monster) {
+            self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
         } else {
             panic!("display_warning did not match warning type?");
         };
@@ -1823,9 +1824,9 @@ impl Game {
 
     /// How strongly the hero is warned of monster `mon`.
     /// C: display.c:warning_of()
-    pub fn warning_of(&self, mon: MonsterId) -> i32 {
-        if self.monster_warning(mon) {
-            let tmp = i32::from(self.monsters.get(mon).level) / 4;
+    pub fn warning_of(&self, monster: MonsterId) -> i32 {
+        if self.monster_warning(monster) {
+            let tmp = i32::from(self.monsters.get(monster).level) / 4;
             tmp.min(crate::symbols::WARNCOUNT as i32 - 1)
         } else {
             0
@@ -1835,11 +1836,11 @@ impl Game {
     /// Whether monster `mon` (or a remembered unseen one) shows through a
     /// gas cloud at (`mx`, `my`).
     /// C: display.c:mon_overrides_region()
-    fn monster_overrides_region(&self, mon: Option<MonsterId>, mx: i16, my: i16) -> bool {
-        if self.hero.swallowed && (mon.is_none() || mon != self.hero.stuck_to) {
+    fn monster_overrides_region(&self, monster: Option<MonsterId>, mx: i16, my: i16) -> bool {
+        if self.hero.swallowed && (monster.is_none() || monster != self.hero.stuck_to) {
             return false;
         }
-        if let Some(m) = mon {
+        if let Some(m) = monster {
             let mm = self.monsters.get(m);
             if mx == mm.x && my == mm.y && (self.senses_monster(m) || self.monster_warning(m)) {
                 return true;
@@ -1889,9 +1890,9 @@ impl Game {
             return;
         }
         // C: display.c:set_seenv()
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let sv = crate::vision::SEENV_MATRIX[((uy - y).signum() + 1) as usize]
-            [((x - ux).signum() + 1) as usize];
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let sv = crate::vision::SEENV_MATRIX[((hero_y - y).signum() + 1) as usize]
+            [((x - hero_x).signum() + 1) as usize];
         let seenv = self.level.seen_angles_at(pos);
         self.level.set_seen_angles(pos, seenv | sv);
 
@@ -1978,12 +1979,12 @@ impl Game {
                 && glyph == self.map_symbol_glyph(S_room)
                 && (!waslit || (self.flags.dark_room && self.instance_flags.wc_color))
             {
-                let sym = if self.flags.dark_room {
+                let symbol = if self.flags.dark_room {
                     S_darkroom
                 } else {
                     S_stone
                 };
-                let g = self.map_symbol_glyph(sym);
+                let g = self.map_symbol_glyph(symbol);
                 self.level.memory[idx].glyph = g;
                 self.show_glyph(x, y, g);
             } else if cell.terrain == Terrain::Corridor
@@ -2011,20 +2012,20 @@ impl Game {
 
     /// C `is_worm_tail()` (`display.c`): monster `mon` shows at (`x`,
     /// `y`) by a tail segment, not its head.
-    fn is_worm_tail(&self, mon: MonsterId, x: i16, y: i16) -> bool {
-        let m = self.monsters.get(mon);
+    fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
         x != m.x || y != m.y
     }
 
     /// The first object of type `otyp` at (`x`, `y`).
-    pub(crate) fn object_kind_id_at(&self, otyp: i16, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn object_kind_id_at(&self, object_type: i16, x: i16, y: i16) -> Option<ObjectId> {
         let mut o = self.visible_object_at(x, y);
         while let Some(id) = o {
-            let obj = self.objects.get(id);
-            if obj.kind == otyp {
+            let object = self.objects.get(id);
+            if object.kind == object_type {
                 return Some(id);
             }
-            o = obj.next_here;
+            o = object.next_here;
         }
         None
     }
@@ -2059,8 +2060,8 @@ impl Game {
             let reg = self.visible_region_at(x, y);
             let lit = self.level.cell(pos).expect("on the map").lit;
             self.level.set_was_lit(pos, lit);
-            let mon = self.monster_at_position(x, y);
-            let worm_tail = mon.is_some_and(|m| self.is_worm_tail(m, x, y));
+            let monster = self.monster_at_position(x, y);
+            let worm_tail = monster.is_some_and(|m| self.is_worm_tail(m, x, y));
             if let Some(e) = self.engraving_at(x, y) {
                 self.level.engravings[e].revealed = true;
             }
@@ -2068,7 +2069,7 @@ impl Game {
                 let typ = self.level.cell(pos).expect("on the map").terrain;
                 let visible = self.level.regions[r].visible;
                 if (typ >= Terrain::Door || (visible && (self.is_pool(x, y) || self.is_lava(x, y))))
-                    && !self.monster_overrides_region(mon, x, y)
+                    && !self.monster_overrides_region(monster, x, y)
                 {
                     // C: region.c:show_region()
                     let glyph = self.level.regions[r].glyph;
@@ -2083,12 +2084,12 @@ impl Game {
                     self.display_self();
                 }
             } else {
-                let see_it = mon.is_some_and(|m| {
+                let see_it = monster.is_some_and(|m| {
                     self.monster_visible(m)
                         || (!worm_tail
                             && (self.telepathy_senses_monster(m) || self.match_warn_of_monster(m)))
                 });
-                if let Some(m) = mon
+                if let Some(m) = monster
                     && (see_it || (!worm_tail && self.detect_monsters()))
                 {
                     if self.monsters.get(m).trapped
@@ -2106,7 +2107,7 @@ impl Game {
                     self.map_location(x, y, false);
                     let sight = if see_it { PHYSICALLY_SEEN } else { DETECTED };
                     self.display_monster(x, y, m, sight, worm_tail);
-                } else if let Some(m) = mon
+                } else if let Some(m) = monster
                     && self.monster_warning(m)
                     && !worm_tail
                 {
@@ -2118,8 +2119,8 @@ impl Game {
                 }
             }
         } else if self.hero_at(x, y) {
-            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.feel_location(ux, uy);
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            self.feel_location(hero_x, hero_y);
             if self.can_spot_self() {
                 self.display_self();
             }
@@ -2168,8 +2169,8 @@ impl Game {
                 None
             };
             match darken {
-                Some(sym) => {
-                    let g = self.map_symbol_glyph(sym);
+                Some(symbol) => {
+                    let g = self.map_symbol_glyph(symbol);
                     self.level.memory[idx].glyph = g;
                     self.show_glyph(x, y, g);
                 }
@@ -2349,8 +2350,8 @@ impl Game {
     /// The glyph of part `loc` (`S_sw_tl` ..) of monster `mnum`'s
     /// stomach.
     /// C: display.c:swallow_to_glyph()
-    pub fn swallow_to_glyph(&mut self, mnum: i16, loc: u32) -> i32 {
-        let m_3 = i32::from(self.what_monster(mnum)) << 3;
+    pub fn swallow_to_glyph(&mut self, species: i16, loc: u32) -> i32 {
+        let m_3 = i32::from(self.what_monster(species)) << 3;
         let loc = if (S_sw_tl..=S_sw_br).contains(&loc) {
             loc
         } else {
@@ -2382,43 +2383,46 @@ impl Game {
             .expect("a swallowed hero has an engulfer");
         let swallower =
             self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let left_ok = crate::teleport::is_on_map(ux - 1, uy);
-        let rght_ok = crate::teleport::is_on_map(ux + 1, uy);
-        if crate::teleport::is_on_map(ux, uy - 1) {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let left_ok = crate::teleport::is_on_map(hero_x - 1, hero_y);
+        let rght_ok = crate::teleport::is_on_map(hero_x + 1, hero_y);
+        if crate::teleport::is_on_map(hero_x, hero_y - 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_tl);
-                self.show_glyph(ux - 1, uy - 1, g);
+                self.show_glyph(hero_x - 1, hero_y - 1, g);
             }
             let g = self.swallow_to_glyph(swallower, S_sw_tc);
-            self.show_glyph(ux, uy - 1, g);
+            self.show_glyph(hero_x, hero_y - 1, g);
             if rght_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_tr);
-                self.show_glyph(ux + 1, uy - 1, g);
+                self.show_glyph(hero_x + 1, hero_y - 1, g);
             }
         }
         if left_ok {
             let g = self.swallow_to_glyph(swallower, S_sw_ml);
-            self.show_glyph(ux - 1, uy, g);
+            self.show_glyph(hero_x - 1, hero_y, g);
         }
         self.display_self();
         if rght_ok {
             let g = self.swallow_to_glyph(swallower, S_sw_mr);
-            self.show_glyph(ux + 1, uy, g);
+            self.show_glyph(hero_x + 1, hero_y, g);
         }
-        if crate::teleport::is_on_map(ux, uy + 1) {
+        if crate::teleport::is_on_map(hero_x, hero_y + 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_bl);
-                self.show_glyph(ux - 1, uy + 1, g);
+                self.show_glyph(hero_x - 1, hero_y + 1, g);
             }
             let g = self.swallow_to_glyph(swallower, S_sw_bc);
-            self.show_glyph(ux, uy + 1, g);
+            self.show_glyph(hero_x, hero_y + 1, g);
             if rght_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_br);
-                self.show_glyph(ux + 1, uy + 1, g);
+                self.show_glyph(hero_x + 1, hero_y + 1, g);
             }
         }
-        self.display_statics.swallow_last = Coord { x: ux, y: uy };
+        self.display_statics.swallow_last = Coord {
+            x: hero_x,
+            y: hero_y,
+        };
     }
 
     /// Shows only the water next to a hero who is under water: `mode` 1
@@ -2444,9 +2448,9 @@ impl Game {
                 }
             }
         }
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        for x in ux - 1..=ux + 1 {
-            for y in uy - 1..=uy + 1 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        for x in hero_x - 1..=hero_x + 1 {
+            for y in hero_y - 1..=hero_y + 1 {
                 if crate::teleport::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
                 {
@@ -2458,7 +2462,10 @@ impl Game {
                 }
             }
         }
-        self.display_statics.water_last = Coord { x: ux, y: uy };
+        self.display_statics.water_last = Coord {
+            x: hero_x,
+            y: hero_y,
+        };
     }
 
     /// Shows only a buried hero: `mode` 1 redraws the screen, 2 delays
@@ -2474,8 +2481,8 @@ impl Game {
         } else if mode == 2 {
             self.display_statics.ground_delay = true;
         } else {
-            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.update_location(ux, uy);
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            self.update_location(hero_x, hero_y);
         }
     }
 
@@ -2493,10 +2500,10 @@ impl Game {
         }
         const MON_STILL_ARRIVING: i64 = 0x08;
         let mut new_warn_obj_cnt = 0;
-        let mut mon = self.level.monsters;
-        while let Some(m) = mon {
+        let mut monster = self.level.monsters;
+        while let Some(m) = monster {
             let mm = self.monsters.get(m);
-            mon = mm.next;
+            monster = mm.next;
             if mm.hit_points < 1 || mm.state & MON_STILL_ARRIVING != 0 {
                 continue;
             }
@@ -2519,16 +2526,16 @@ impl Game {
             panic!("Sting's glow is not ported yet");
         }
         if self.hero.steed.is_none() {
-            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.update_location(ux, uy);
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            self.update_location(hero_x, hero_y);
         }
     }
 
     /// Blocks or unblocks sight at an invisible mimic posing as something
     /// that blocks it, as See_invisible changes.
     /// C: display.c:mimic_light_blocking()
-    fn mimic_light_blocking(&mut self, mon: MonsterId) {
-        let m = self.monsters.get(mon);
+    fn mimic_light_blocking(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
         // C: monst.h:is_lightblocker_mappear()
         let blocker = (m.appearance_type == M_AP_OBJECT && m.appearance == BOULDER as u32)
             || (m.appearance_type == M_AP_FURNITURE
@@ -2548,9 +2555,9 @@ impl Game {
 
     /// C: display.c:set_mimic_blocking()
     pub fn set_mimic_blocking(&mut self) {
-        let mut mon = self.level.monsters;
-        while let Some(m) = mon {
-            mon = self.monsters.get(m).next;
+        let mut monster = self.level.monsters;
+        while let Some(m) = monster {
+            monster = self.monsters.get(m).next;
             if self.monsters.get(m).hit_points > 0 {
                 self.mimic_light_blocking(m);
             }
@@ -2561,10 +2568,10 @@ impl Game {
     /// starts or stops.
     /// C: display.c:see_objects()
     pub fn see_objects(&mut self) {
-        let mut obj = self.level.floor_objects;
-        while let Some(o) = obj {
+        let mut object = self.level.floor_objects;
+        while let Some(o) = object {
             let ob = self.objects.get(o);
-            obj = ob.next;
+            object = ob.next;
             let (x, y) = (ob.x, ob.y);
             if self.visible_object_at(x, y) == Some(o) {
                 self.update_location(x, y);
@@ -2589,17 +2596,17 @@ impl Game {
                 if !crate::teleport::is_on_map(ix, iy) {
                     continue;
                 }
-                let Some(obj) = self.visible_object_at(ix, iy) else {
+                let Some(object) = self.visible_object_at(ix, iy) else {
                     continue;
                 };
-                if self.objects.get(obj).description_known {
+                if self.objects.get(object).description_known {
                     continue;
                 }
                 if !self.vision.can_see_location(ix, iy) || self.distance_to_hero(ix, iy) > neardist
                 {
                     continue;
                 }
-                self.observe_object(obj);
+                self.observe_object(object);
                 let glyph = self.level.memory[crate::level::cell_index(ix, iy)].glyph;
                 if glyph_is_generic_object(glyph) {
                     self.update_location_forced(ix, iy);
@@ -2831,8 +2838,8 @@ impl Game {
         self.glyph_buffer.start = [COLNO as i16 - 1; ROWNO];
         self.glyph_buffer.stop = [0; ROWNO];
         if cursor_on_u {
-            let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.window.set_cursor(win_map, ux, uy);
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            self.window.set_cursor(win_map, hero_x, hero_y);
         }
         self.window.display_window(win_map, false);
         self.flushing = false;
@@ -2955,8 +2962,8 @@ pub const DOCRT_NOCLS: u32 = 4;
 /// The terrain mimic furniture symbol `sym` stands for.
 /// C: mkroom.c:cmap_to_type()
 #[allow(non_upper_case_globals)] // C's S_* names in the patterns
-pub fn map_symbol_terrain(sym: u32) -> Terrain {
-    match sym {
+pub fn map_symbol_terrain(symbol: u32) -> Terrain {
+    match symbol {
         S_vwall => Terrain::VerticalWall,
         S_hwall => Terrain::HorizontalWall,
         S_tlcorn => Terrain::TopLeftCorner,

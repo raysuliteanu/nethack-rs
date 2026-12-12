@@ -276,9 +276,9 @@ fn variants_match(game: &mut Game, context: &str) {
     game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, restored"));
 
-    let (ux, uy) = (game.hero.position.x, game.hero.position.y);
+    let (hero_x, hero_y) = (game.hero.position.x, game.hero.position.y);
     for (dx, dy, range) in [(0, 0, 5), (2, 1, 4), (-3, 0, 6), (0, -2, 1)] {
-        let (x, y) = (ux + dx, uy + dy);
+        let (x, y) = (hero_x + dx, hero_y + dy);
         if !(1..COLNO as i16).contains(&x) || !(0..ROWNO as i16).contains(&y) {
             continue;
         }

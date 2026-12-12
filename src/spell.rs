@@ -76,8 +76,8 @@ fn spell_letter_to_index(ilet: u8) -> Option<usize> {
 // Studying.
 impl Game {
     /// What spell type `otyp` is called.
-    fn spell_name(&self, otyp: i16) -> &'static str {
-        self.object_types.types[otyp as usize]
+    fn spell_name(&self, object_type: i16) -> &'static str {
+        self.object_types.types[object_type as usize]
             .name
             .unwrap_or_default()
     }
@@ -86,9 +86,9 @@ impl Game {
     /// book is destroyed.
     /// C: spell.c:cursed_book()
     fn cursed_book(&mut self, book: ObjectId) -> bool {
-        let otyp = self.objects.get(book).kind;
-        let lev = self.object_types.types[otyp as usize].oc2;
-        match self.rng.rn2(lev.into()) {
+        let object_type = self.objects.get(book).kind;
+        let level = self.object_types.types[object_type as usize].oc2;
+        match self.rng.rn2(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
                 panic!("teleportation is Phase 9.2");
@@ -171,22 +171,22 @@ impl Game {
         };
         let nobj = things(self).len() as i32;
         let div = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
-        let cnt = self.rng.rnd(6 / div);
+        let count = self.rng.rnd(6 / div);
         if nobj != 0 {
-            for _ in 0..cnt {
+            for _ in 0..count {
                 let onum = self.rng.rnd(nobj) as usize;
                 // Cursing a second weapon may drop it.
-                let Some(&obj) = things(self).get(onum - 1) else {
+                let Some(&object) = things(self).get(onum - 1) else {
                     continue;
                 };
-                let o = self.objects.get(obj);
+                let o = self.objects.get(object);
                 if o.cursed {
                     continue;
                 }
                 if o.blessed {
-                    self.unbless(obj);
+                    self.unbless(object);
                 } else {
-                    self.curse(obj);
+                    self.curse(object);
                 }
             }
             self.update_inventory();
@@ -487,13 +487,13 @@ impl Game {
 impl Game {
     /// Which of the hero's spells is type `otyp`.
     /// C: spell.c:spell_idx()
-    pub fn spell_index(&self, otyp: i16) -> Option<usize> {
-        (0..self.spell_count()).find(|&i| self.spellbook[i].id == otyp)
+    pub fn spell_index(&self, object_type: i16) -> Option<usize> {
+        (0..self.spell_count()).find(|&i| self.spellbook[i].id == object_type)
     }
 
     /// The skill level the hero has in spells like `otyp`.
-    fn spell_skill(&self, otyp: i16) -> i32 {
-        let skill = self.spell_skill_type(otyp);
+    fn spell_skill(&self, object_type: i16) -> i32 {
+        let skill = self.spell_skill_type(object_type);
         self.hero.weapon_skills[skill as usize].skill.into()
     }
 
@@ -555,8 +555,8 @@ impl Game {
         self.loop_state
             .repeat_queue
             .push_back(QueuedCommand::Key(spell_letter(spell)));
-        let otyp = self.spellbook[spell].id;
-        self.spell_effects(otyp, false)
+        let object_type = self.spellbook[spell].id;
+        self.spell_effects(object_type, false)
     }
 
     /// C: spell.c:spelltypemnemonic()
@@ -736,8 +736,8 @@ impl Game {
     /// Casts spell type `otyp`, which the hero knows, at themselves if
     /// `atme`.
     /// C: spell.c:spelleffects()
-    pub fn spell_effects(&mut self, otyp: i16, atme: bool) -> i32 {
-        let Some(spell) = self.spell_index(otyp) else {
+    pub fn spell_effects(&mut self, object_type: i16, atme: bool) -> i32 {
+        let Some(spell) = self.spell_index(object_type) else {
             return ECMD_OK;
         };
         let energy = match self.spell_effects_check(spell) {
@@ -748,15 +748,15 @@ impl Game {
         self.display_state.update_status = true;
         self.exercise(A_WIS, true);
         // An object for the spell to act through.
-        let pseudo = self.make_object(otyp, false, false);
+        let pseudo = self.make_object(object_type, false, false);
         let o = self.objects.get_mut(pseudo);
         o.blessed = false;
         o.cursed = false;
         o.quantity = 20;
-        let skill = self.spell_skill_type(otyp);
-        let role_skill = self.spell_skill(otyp);
+        let skill = self.spell_skill_type(object_type);
+        let role_skill = self.spell_skill(object_type);
         let skilled = role_skill >= i32::from(P_SKILLED);
-        match otyp {
+        match object_type {
             SPE_FIREBALL | SPE_CONE_OF_COLD if skilled => {
                 panic!("explode() is Phase 9.2")
             }
@@ -765,7 +765,7 @@ impl Game {
             | SPE_POLYMORPH | SPE_TELEPORT_AWAY | SPE_CANCELLATION | SPE_FINGER_OF_DEATH
             | SPE_LIGHT | SPE_DETECT_UNSEEN | SPE_HEALING | SPE_EXTRA_HEALING | SPE_DRAIN_LIFE
             | SPE_STONE_TO_FLESH => {
-                if skilled && matches!(otyp, SPE_HEALING | SPE_EXTRA_HEALING) {
+                if skilled && matches!(object_type, SPE_HEALING | SPE_EXTRA_HEALING) {
                     self.objects.get_mut(pseudo).blessed = true;
                 }
                 self.zap_spell(pseudo, atme);
@@ -773,14 +773,14 @@ impl Game {
             }
             SPE_REMOVE_CURSE | SPE_CONFUSE_MONSTER | SPE_DETECT_FOOD | SPE_CAUSE_FEAR
             | SPE_IDENTIFY | SPE_CHARM_MONSTER | SPE_MAGIC_MAPPING | SPE_CREATE_MONSTER => {
-                if skilled && !matches!(otyp, SPE_MAGIC_MAPPING | SPE_CREATE_MONSTER) {
+                if skilled && !matches!(object_type, SPE_MAGIC_MAPPING | SPE_CREATE_MONSTER) {
                     self.objects.get_mut(pseudo).blessed = true;
                 }
                 self.scroll_effects(pseudo);
             }
             SPE_HASTE_SELF | SPE_DETECT_TREASURE | SPE_DETECT_MONSTERS | SPE_LEVITATION
             | SPE_RESTORE_ABILITY | SPE_INVISIBILITY => {
-                if skilled && otyp != SPE_INVISIBILITY {
+                if skilled && object_type != SPE_INVISIBILITY {
                     self.objects.get_mut(pseudo).blessed = true;
                 }
                 self.spell_potion(pseudo);
@@ -816,7 +816,7 @@ impl Game {
                 }
             }
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
-            _ => panic!("Unknown spell {otyp} attempted."),
+            _ => panic!("Unknown spell {object_type} attempted."),
         }
         let lev = self.spellbook[spell].level;
         self.use_skill(skill, lev.into());
@@ -1029,18 +1029,18 @@ impl Game {
             return SORTBY_LETTER;
         }
         let key = |i: usize| {
-            let otyp = self.spellbook[i].id;
-            let ocl = &self.object_types.types[otyp as usize];
-            let (lev, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtype));
-            let name = self.spell_name(otyp).to_ascii_lowercase();
+            let object_type = self.spellbook[i].id;
+            let ocl = &self.object_types.types[object_type as usize];
+            let (level, skill) = (i32::from(ocl.oc2), i32::from(ocl.subtype));
+            let name = self.spell_name(object_type).to_ascii_lowercase();
             match sortmode {
                 SORTBY_LETTER => (i as i32, 0, String::new()),
                 SORTBY_ALPHA => (0, 0, name),
-                SORTBY_LVL_LO => (lev, 0, name),
-                SORTBY_LVL_HI => (-lev, 0, name),
+                SORTBY_LVL_LO => (level, 0, name),
+                SORTBY_LVL_HI => (-level, 0, name),
                 SORTBY_SKL_AL => (skill, 0, name),
-                SORTBY_SKL_LO => (skill, lev, name),
-                SORTBY_SKL_HI => (skill, -lev, name),
+                SORTBY_SKL_LO => (skill, level, name),
+                SORTBY_SKL_HI => (skill, -level, name),
                 _ => unreachable!("a sort mode"),
             }
         };
@@ -1127,14 +1127,14 @@ impl Game {
         let w = &self.worn;
         let paladin_bonus =
             role.species == PM_KNIGHT && self.spell_skill_type(sp_id) == P_CLERIC_SPELL;
-        let metallic = |obj: Option<ObjectId>| {
-            obj.is_some_and(|o| {
-                let otyp = self.objects.get(o).kind;
-                (IRON..=MITHRIL).contains(&self.object_types.types[otyp as usize].material)
+        let metallic = |object: Option<ObjectId>| {
+            object.is_some_and(|o| {
+                let object_type = self.objects.get(o).kind;
+                (IRON..=MITHRIL).contains(&self.object_types.types[object_type as usize].material)
             })
         };
-        let is = |obj: Option<ObjectId>, otyp: i16| {
-            obj.is_some_and(|o| self.objects.get(o).kind == otyp)
+        let is = |object: Option<ObjectId>, object_type: i16| {
+            object.is_some_and(|o| self.objects.get(o).kind == object_type)
         };
         let special = sp_id == role.special_spell as i16;
         let mut splcaster = role.spell_base;

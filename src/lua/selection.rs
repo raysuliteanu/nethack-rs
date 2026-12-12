@@ -481,11 +481,11 @@ fn selection_current_room(game: &Game) -> Option<crate::level::RoomRef> {
 
 /// A script coordinate made absolute, as C does with `ANY_LOC`.
 fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
-    let croom = selection_current_room(game);
+    let room = selection_current_room(game);
     super::des::location_coord(
         game,
         super::des::ANY_LOC,
-        croom,
+        room,
         super::des::ScriptCoord::pack(x, y),
     )
 }
@@ -579,11 +579,11 @@ unsafe extern "C" fn selection_get_point(state: *mut ffi::lua_State) -> c_int {
                 _ => return raise_error(state, "l_selection_getpoint: Incorrect params"),
             };
             let game = game(state);
-            let croom = selection_current_room(game);
+            let room = selection_current_room(game);
             let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
-                croom,
+                room,
                 super::des::ScriptCoord::from_script(x, y),
             );
             let val = selection_at(game, slot).get(x, y);
@@ -624,11 +624,11 @@ unsafe extern "C" fn selection_set_point(state: *mut ffi::lua_State) -> c_int {
                     ffi::luaL_checkinteger(state, 4)
                 };
             }
-            let croom = selection_current_room(game);
+            let room = selection_current_room(game);
             let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
-                croom,
+                room,
                 super::des::ScriptCoord::from_script(x, y),
             );
             selection_at(game, slot).set(x, y, val != 0);

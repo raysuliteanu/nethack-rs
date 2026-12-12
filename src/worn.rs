@@ -58,15 +58,15 @@ fn resistance_to_monster_resistance(r: u8) -> u16 {
 }
 
 impl Game {
-    fn armor_category(&self, obj: ObjectId) -> Option<i8> {
-        let o = self.objects.get(obj);
+    fn armor_category(&self, object: ObjectId) -> Option<i8> {
+        let o = self.objects.get(object);
         (o.class == ARMOR_CLASS).then(|| self.object_types.types[o.kind as usize].subtype)
     }
 
     /// C `w_blocks()` (`worn.c`): the property `obj` blocks when worn in
     /// `mask`.
-    pub(crate) fn worn_blocks(&self, obj: ObjectId, mask: i64) -> u8 {
-        let o = self.objects.get(obj);
+    pub(crate) fn worn_blocks(&self, object: ObjectId, mask: i64) -> u8 {
+        let o = self.objects.get(object);
         if o.kind == MUMMY_WRAPPING && mask & W_ARMC != 0 {
             INVIS
         } else if o.kind == CORNUTHAUM && mask & W_ARMH != 0 && self.role.species != PM_WIZARD {
@@ -84,8 +84,8 @@ impl Game {
     /// C also reports a speed change the hero sees; vision is not ported
     /// yet, so the hero sees none.
     /// C: worn.c:mon_adjust_speed()
-    pub fn monster_adjust_speed(&mut self, mon: MonsterId, adjust: i32) {
-        let m = self.monsters.get_mut(mon);
+    pub fn monster_adjust_speed(&mut self, monster: MonsterId, adjust: i32) {
+        let m = self.monsters.get_mut(monster);
         match adjust {
             2 => m.permanent_speed = MFAST,
             1 => m.permanent_speed = if m.permanent_speed == MSLOW { 0 } else { MFAST },
@@ -96,10 +96,10 @@ impl Game {
         }
         let minvent = m.inventory;
         let boots = self.objects.object_chain(minvent).into_iter().any(|o| {
-            let obj = self.objects.get(o);
-            obj.worn_mask != 0 && self.object_types.types[obj.kind as usize].property == FAST
+            let object = self.objects.get(o);
+            object.worn_mask != 0 && self.object_types.types[object.kind as usize].property == FAST
         });
-        let m = self.monsters.get_mut(mon);
+        let m = self.monsters.get_mut(monster);
         m.speed = if boots { MFAST } else { m.permanent_speed };
     }
 
@@ -107,11 +107,11 @@ impl Game {
     /// `STONE_RES`): by nature, intrinsically, or by what it wields,
     /// wears or carries.
     /// C: mondata.c:Resists_Elem()
-    pub fn resists_element(&self, mon: MonsterId, propindx: u8) -> bool {
+    pub fn resists_element(&self, monster: MonsterId, propindx: u8) -> bool {
         use crate::tables::ids::{
             ACID_RES, ALCHEMY_SMOCK, POISON_RES, W_ACCESSORY, W_ARMC, W_ARMOR, W_WEP,
         };
-        let m = self.monsters.get(mon);
+        let m = self.monsters.get(monster);
         let rsstmask = 1u16 << (propindx - 1);
         // C mon_resistancebits()
         let bits =
@@ -153,7 +153,7 @@ impl Game {
     /// C: mon.c:check_gear_next_turn()
     pub fn extract_from_monster_inventory(
         &mut self,
-        mon: MonsterId,
+        monster: MonsterId,
         obj: ObjectId,
         do_extrinsics: bool,
     ) {
@@ -171,62 +171,62 @@ impl Game {
         self.extract_object(obj);
         self.objects.get_mut(obj).worn_mask = 0;
         if unwornmask != 0 {
-            if self.monsters.get(mon).hit_points >= 1 && do_extrinsics {
-                self.update_monster_extrinsics(mon, obj, false);
+            if self.monsters.get(monster).hit_points >= 1 && do_extrinsics {
+                self.update_monster_extrinsics(monster, obj, false);
             }
-            let m = self.monsters.get_mut(mon);
+            let m = self.monsters.get_mut(monster);
             m.worn_mask &= !unwornmask;
             // Wear other gear next move, without waiting for a pickup.
             m.worn_mask |= I_SPECIAL;
         }
         self.object_no_longer_held(obj);
         if unwornmask & W_WEP != 0
-            && let Some(mwep) = self.monsters.get(mon).weapon
+            && let Some(mwep) = self.monsters.get(monster).weapon
         {
             assert!(
                 !(self.artifact_light(mwep) && self.objects.get(mwep).lit),
                 "end_burn() is not ported yet"
             );
-            let m = self.monsters.get_mut(mon);
+            let m = self.monsters.get_mut(monster);
             if m.weapon == Some(mwep) {
                 m.weapon = None;
             }
             self.objects.get_mut(mwep).worn_mask &= !W_WEP;
-            self.monsters.get_mut(mon).weapon_check = NEED_WEAPON;
+            self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
         }
     }
 
     /// Frees everything monster `mon` carries, uncreating its artifacts if
     /// `uncreate_artifacts`.
     /// C: mkobj.c:discard_minvent()
-    pub fn discard_monster_inventory(&mut self, mon: MonsterId, uncreate_artifacts: bool) {
-        while let Some(otmp) = self.monsters.get(mon).inventory {
-            self.extract_from_monster_inventory(mon, otmp, true);
-            if uncreate_artifacts && self.objects.get(otmp).artifact != 0 {
+    pub fn discard_monster_inventory(&mut self, monster: MonsterId, uncreate_artifacts: bool) {
+        while let Some(object) = self.monsters.get(monster).inventory {
+            self.extract_from_monster_inventory(monster, object, true);
+            if uncreate_artifacts && self.objects.get(object).artifact != 0 {
                 let name = self
                     .objects
-                    .get(otmp)
+                    .get(object)
                     .extensions
                     .as_ref()
                     .and_then(|x| x.name.clone())
                     .unwrap_or_default();
-                self.artifact_exists(otmp, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
+                self.artifact_exists(object, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
             }
-            self.free_object_tree(otmp);
+            self.free_object_tree(object);
         }
     }
 
     /// Drops what monster `mon` carries that must not be lost: the Amulet,
     /// the invocation items, Rider corpses and the hero's quest artifact.
     /// C: steal.c:mdrop_special_objs()
-    pub fn monster_drop_special_objects(&mut self, mon: MonsterId) {
-        let minvent = self.monsters.get(mon).inventory;
-        for obj in self.objects.object_chain(minvent) {
+    pub fn monster_drop_special_objects(&mut self, monster: MonsterId) {
+        let minvent = self.monsters.get(monster).inventory;
+        for object in self.objects.object_chain(minvent) {
             let quest_artifact = {
-                let a = self.objects.get(obj).artifact;
+                let a = self.objects.get(object).artifact;
                 a != 0 && i16::from(a) == self.role.quest_artifact
             };
-            if self.object_resists(obj, 0, 0) || quest_artifact {
+            if self.object_resists(object, 0, 0) || quest_artifact {
                 panic!("dropping a monster's special objects (mdrop_obj()) is not ported yet");
             }
         }
@@ -238,10 +238,10 @@ impl Game {
     /// C also redraws a monster whose visibility changed; display is not
     /// ported yet.
     /// C: worn.c:update_mon_extrinsics()
-    pub fn update_monster_extrinsics(&mut self, mon: MonsterId, obj: ObjectId, on: bool) {
-        let otyp = self.objects.get(obj).kind;
-        let oprop = self.object_types.types[otyp as usize].property;
-        let altprop = if otyp == ALCHEMY_SMOCK {
+    pub fn update_monster_extrinsics(&mut self, monster: MonsterId, object: ObjectId, on: bool) {
+        let object_type = self.objects.get(object).kind;
+        let oprop = self.object_types.types[object_type as usize].property;
+        let altprop = if object_type == ALCHEMY_SMOCK {
             POISON_RES + ACID_RES - oprop
         } else {
             0
@@ -252,26 +252,26 @@ impl Game {
                 if on {
                     match which {
                         INVIS => {
-                            let m = self.monsters.get_mut(mon);
+                            let m = self.monsters.get_mut(monster);
                             m.invisible = !m.invisibility_blocked;
                         }
-                        FAST => self.monster_adjust_speed(mon, 0),
+                        FAST => self.monster_adjust_speed(monster, 0),
                         ANTIMAGIC | REFLECTING | PROTECTION | CLAIRVOYANT | STEALTH | TELEPAT
                         | LEVITATION | FLYING | WWALKING | DISPLACED | FUMBLING | JUMPING => {}
                         _ => {
-                            self.monsters.get_mut(mon).extrinsics |=
+                            self.monsters.get_mut(monster).extrinsics |=
                                 resistance_to_monster_resistance(which)
                         }
                     }
                 } else {
                     match which {
                         INVIS => {
-                            let m = self.monsters.get_mut(mon);
+                            let m = self.monsters.get_mut(monster);
                             m.invisible = m.permanently_invisible;
                         }
-                        FAST => self.monster_adjust_speed(mon, 0),
+                        FAST => self.monster_adjust_speed(monster, 0),
                         FIRE_RES..=STONE_RES => {
-                            let minvent = self.monsters.get(mon).inventory;
+                            let minvent = self.monsters.get(monster).inventory;
                             let still = self.objects.object_chain(minvent).into_iter().any(|o| {
                                 let other = self.objects.get(o);
                                 let oprop = self.object_types.types[other.kind as usize].property;
@@ -280,10 +280,12 @@ impl Game {
                                 } else {
                                     0
                                 };
-                                o != obj && other.worn_mask != 0 && (oprop == which || alt == which)
+                                o != object
+                                    && other.worn_mask != 0
+                                    && (oprop == which || alt == which)
                             });
                             if !still {
-                                self.monsters.get_mut(mon).extrinsics &=
+                                self.monsters.get_mut(monster).extrinsics &=
                                     !resistance_to_monster_resistance(which);
                             }
                         }
@@ -297,8 +299,8 @@ impl Game {
                 break;
             }
         }
-        if self.worn_blocks(obj, !0) == INVIS {
-            let m = self.monsters.get_mut(mon);
+        if self.worn_blocks(object, !0) == INVIS {
+            let m = self.monsters.get_mut(monster);
             m.invisibility_blocked = on;
             m.invisible = if on { false } else { m.permanently_invisible };
         }
@@ -306,9 +308,9 @@ impl Game {
 
     /// Extra preference for armor beyond its armor class (speed boots).
     /// C: worn.c:extra_pref()
-    pub fn extra_preference(&self, mon: MonsterId, obj: ObjectId) -> i32 {
-        if self.objects.get(obj).kind == SPEED_BOOTS
-            && self.monsters.get(mon).permanent_speed != MFAST
+    pub fn extra_preference(&self, monster: MonsterId, object: ObjectId) -> i32 {
+        if self.objects.get(object).kind == SPEED_BOOTS
+            && self.monsters.get(monster).permanent_speed != MFAST
         {
             20
         } else {
@@ -319,20 +321,20 @@ impl Game {
     /// 1 if monster `mon`'s race may wear `obj` against the usual rules
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
-    pub fn racial_exception(&self, mon: MonsterId, obj: ObjectId) -> i32 {
-        let otyp = self.objects.get(obj).kind;
+    pub fn racial_exception(&self, monster: MonsterId, object: ObjectId) -> i32 {
+        let object_type = self.objects.get(object).kind;
         let elven = matches!(
-            otyp,
+            object_type,
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
         );
-        i32::from(self.monsters.get(mon).species == PM_HOBBIT && elven)
+        i32::from(self.monsters.get(monster).species == PM_HOBBIT && elven)
     }
 
     /// Whether `obj` gives light without burning: worn gold dragon scales
     /// or Sunsword.
     /// C: artifact.c:artifact_light()
-    pub fn artifact_light(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub fn artifact_light(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
             && o.worn_mask & W_ARM != 0)
             || i16::from(o.artifact) == ART_SUNSWORD
@@ -340,8 +342,8 @@ impl Game {
 
     /// Has monster `mon` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
-    pub fn monster_wear(&mut self, mon: MonsterId, creation: bool) {
-        let ptr = self.monster_types[self.monsters.get(mon).species as usize];
+    pub fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
+        let ptr = self.monster_types[self.monsters.get(monster).species as usize];
         if ptr.is_very_small() || ptr.has_no_hands() || ptr.is_animal() {
             return;
         }
@@ -350,10 +352,10 @@ impl Game {
         {
             return;
         }
-        self.monster_wear_type(mon, W_AMUL, creation, false);
+        self.monster_wear_type(monster, W_AMUL, creation, false);
         let can_wear_armor = !ptr.cant_wear_armor();
-        if can_wear_armor && self.monsters.get(mon).worn_mask & W_ARM == 0 {
-            self.monster_wear_type(mon, W_ARMU, creation, false);
+        if can_wear_armor && self.monsters.get(monster).worn_mask & W_ARM == 0 {
+            self.monster_wear_type(monster, W_ARMU, creation, false);
         }
         let wrapping_allowed = ptr.humanoid()
             && (MZ_SMALL..=MZ_HUGE).contains(&ptr.size)
@@ -362,22 +364,22 @@ impl Game {
             && ptr.index != i32::from(PM_WINGED_GARGOYLE)
             && ptr.index != i32::from(PM_MARILITH);
         if can_wear_armor || wrapping_allowed {
-            self.monster_wear_type(mon, W_ARMC, creation, false);
+            self.monster_wear_type(monster, W_ARMC, creation, false);
         }
-        self.monster_wear_type(mon, W_ARMH, creation, false);
-        let bimanual_weapon = self.monsters.get(mon).weapon.is_some_and(|w| {
+        self.monster_wear_type(monster, W_ARMH, creation, false);
+        let bimanual_weapon = self.monsters.get(monster).weapon.is_some_and(|w| {
             let o = self.objects.get(w);
             (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
                 && self.object_types.types[o.kind as usize].big
         });
         if !bimanual_weapon {
-            self.monster_wear_type(mon, W_ARMS, creation, false);
+            self.monster_wear_type(monster, W_ARMS, creation, false);
         }
-        self.monster_wear_type(mon, W_ARMG, creation, false);
+        self.monster_wear_type(monster, W_ARMG, creation, false);
         if !ptr.slithy() && ptr.symbol != S_CENTAUR {
-            self.monster_wear_type(mon, W_ARMF, creation, false);
+            self.monster_wear_type(monster, W_ARMF, creation, false);
         }
-        self.monster_wear_type(mon, W_ARM, creation, !can_wear_armor);
+        self.monster_wear_type(monster, W_ARM, creation, !can_wear_armor);
     }
 
     /// Has monster `mon` put on its best item for slot `flag`.
@@ -388,7 +390,7 @@ impl Game {
     /// C: worn.c:m_dowear_type()
     fn monster_wear_type(
         &mut self,
-        mon: MonsterId,
+        monster: MonsterId,
         flag: i64,
         creation: bool,
         racialexception: bool,
@@ -397,12 +399,12 @@ impl Game {
             creation,
             "putting on armor after creation is not ported yet"
         );
-        let m = self.monsters.get(mon).clone();
+        let m = self.monsters.get(monster).clone();
         if m.frozen_timeout != 0 {
             return;
         }
         let ptr = self.monster_types[m.species as usize];
-        let old = self.which_armor(mon, flag);
+        let old = self.which_armor(monster, flag);
         if let Some(old) = old {
             let o = self.objects.get(old);
             if o.cursed || (flag == W_AMUL && o.kind != AMULET_OF_GUARDING) {
@@ -410,9 +412,9 @@ impl Game {
             }
         }
         let mut best = old;
-        for obj in self.objects.object_chain(m.inventory) {
-            let o = self.objects.get(obj);
-            let armcat = self.armor_category(obj);
+        for object in self.objects.object_chain(m.inventory) {
+            let o = self.objects.get(object);
+            let armcat = self.armor_category(object);
             match flag {
                 W_AMUL => {
                     if o.class != AMULET_CLASS
@@ -424,7 +426,7 @@ impl Game {
                         continue;
                     }
                     if best.is_none() || o.kind != AMULET_OF_GUARDING {
-                        best = Some(obj);
+                        best = Some(object);
                         if o.kind != AMULET_OF_GUARDING {
                             break;
                         }
@@ -443,7 +445,7 @@ impl Game {
                     if ptr.size > MZ_HUMAN && o.kind != MUMMY_WRAPPING {
                         continue;
                     }
-                    if m.invisible && self.worn_blocks(obj, W_ARMC) == INVIS && !creation {
+                    if m.invisible && self.worn_blocks(object, W_ARMC) == INVIS && !creation {
                         continue;
                     }
                 }
@@ -479,7 +481,7 @@ impl Game {
                     if armcat != Some(ARM_SUIT) {
                         continue;
                     }
-                    if racialexception && self.racial_exception(mon, obj) < 1 {
+                    if racialexception && self.racial_exception(monster, object) < 1 {
                         continue;
                     }
                 }
@@ -489,12 +491,12 @@ impl Game {
                 continue;
             }
             if let Some(b) = best
-                && self.arm_bonus_of(b) + self.extra_preference(mon, b)
-                    >= self.arm_bonus_of(obj) + self.extra_preference(mon, obj)
+                && self.arm_bonus_of(b) + self.extra_preference(monster, b)
+                    >= self.arm_bonus_of(object) + self.extra_preference(monster, object)
             {
                 continue;
             }
-            best = Some(obj);
+            best = Some(object);
         }
         let Some(best) = best else { return };
         if Some(best) == old {
@@ -504,13 +506,13 @@ impl Game {
         let autocurse = (b.kind == HELM_OF_OPPOSITE_ALIGNMENT || b.kind == DUNCE_CAP) && !b.cursed;
         if let Some(old) = old {
             self.objects.get_mut(old).worn_mask = 0;
-            self.update_monster_extrinsics(mon, old, false);
+            self.update_monster_extrinsics(monster, old, false);
             assert!(
                 !self.objects.get(old).lit,
                 "light sources on armor are not ported yet"
             );
         }
-        self.monsters.get_mut(mon).worn_mask |= flag;
+        self.monsters.get_mut(monster).worn_mask |= flag;
         self.objects.get_mut(best).worn_mask |= flag;
         if autocurse {
             self.curse(best);
@@ -519,12 +521,12 @@ impl Game {
             !(self.artifact_light(best) && !self.objects.get(best).lit),
             "begin_burn() is not ported yet"
         );
-        self.update_monster_extrinsics(mon, best, true);
+        self.update_monster_extrinsics(monster, best, true);
     }
 
     /// C `ARM_BONUS()`.
-    fn arm_bonus_of(&self, obj: ObjectId) -> i32 {
-        let o = self.objects.get(obj);
+    fn arm_bonus_of(&self, object: ObjectId) -> i32 {
+        let o = self.objects.get(object);
         let a_ac = i32::from(self.object_types.types[o.kind as usize].oc1);
         a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
     }

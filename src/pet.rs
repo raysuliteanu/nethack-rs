@@ -88,19 +88,19 @@ impl Game {
                 petname = "Sirius".to_owned();
             }
         }
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let mtmp = self.make_monster(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let monster = self.make_monster(Some(pettype), hero_x, hero_y, MM_EDOG | NO_MINVENT)?;
 
         if self.action_context.starting_pet_id == 0 {
-            self.action_context.starting_pet_id = self.monsters.get(mtmp).id;
+            self.action_context.starting_pet_id = self.monsters.get(monster).id;
             if !self.hero.roleplay.pauper && pettype == PM_PONY {
-                self.put_saddle_on_monster(None, mtmp);
+                self.put_saddle_on_monster(None, monster);
             }
-            let m = self.monsters.get(mtmp);
+            let m = self.monsters.get(monster);
             self.projectile_position = crate::level::Coord { x: m.x, y: m.y };
             self.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
-            self.see_monster_close_up(mtmp, photo);
+            self.see_monster_close_up(monster, photo);
         } else {
             panic!("makedog() when startingpet_mid is already non-zero?");
         }
@@ -108,26 +108,26 @@ impl Game {
         let used = self.pet_name_used;
         self.pet_name_used += 1;
         if used == 0 && !petname.is_empty() {
-            self.name_monster(mtmp, &petname);
+            self.name_monster(monster, &petname);
         }
-        self.init_pet_memory(mtmp, true);
-        Some(mtmp)
+        self.init_pet_memory(monster, true);
+        Some(monster)
     }
 
     /// Makes `mtmp` a tame pet; with `everything`, also resets what it
     /// has learned.
     /// C: dog.c:initedog()
-    pub fn init_pet_memory(&mut self, mtmp: MonsterId, everything: bool) {
+    pub fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
         let minhungry = self.moves + 1000;
-        let domestic = self.monster_type_of(mtmp).is_domestic();
+        let domestic = self.monster_type_of(monster).is_domestic();
         let minimumtame = if domestic { 10 } else { 5 };
-        let m = self.monsters.get_mut(mtmp);
+        let m = self.monsters.get_mut(monster);
         m.tameness = m.tameness.max(minimumtame);
         m.peaceful = true;
         m.deserves_retaliation = false;
-        self.set_malign(mtmp);
+        self.set_malign(monster);
         let apport = i32::from(self.current_attribute(A_CHA));
-        let m = self.monsters.get_mut(mtmp);
+        let m = self.monsters.get_mut(monster);
         if everything {
             m.leashed = false;
             m.eating_timeout = 0;
@@ -161,14 +161,14 @@ impl Game {
     /// Records that the hero has seen monster `mtmp` up close, and with
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
-    pub fn see_monster_close_up(&mut self, mtmp: MonsterId, photo: bool) {
+    pub fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
         let p = &self.hero.properties;
         assert!(
             !self.hero.roleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
             "a blind or hallucinating hero is not ported yet"
         );
-        let m = self.monsters.get(mtmp);
-        let mut mndx = self.monster_type_of(mtmp).species_index_of();
+        let m = self.monsters.get(monster);
+        let mut mndx = self.monster_type_of(monster).species_index_of();
         assert!(
             m.appearance_type != M_AP_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
@@ -181,7 +181,7 @@ impl Game {
             vitals.seen_up_close = true;
             self.action_context.lifelist.total_seen_upclose += 1;
         }
-        let m = self.monsters.get(mtmp);
+        let m = self.monsters.get(monster);
         if photo
             && !m.invisible
             && !m.undetected
@@ -195,7 +195,7 @@ impl Game {
             assert!(
                 self.role.species != PM_TOURIST
                     || is_starting_pet
-                    || mndx != self.monster_type_of(mtmp).species_index_of(),
+                    || mndx != self.monster_type_of(monster).species_index_of(),
                 "a Tourist's experience for photographs is not ported yet"
             );
         }
@@ -206,12 +206,12 @@ impl Game {
     /// C first keeps a steed with the hero and lets wizard mode choose the
     /// spot; the hero has no steed and the oracle no wizard mode yet.
     /// C: mon.c:mnexto()
-    pub fn move_monster_next_to(&mut self, mtmp: MonsterId) {
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let data = self.monsters.get(mtmp).species;
-        match self.nearby_position(ux, uy, data) {
+    pub fn move_monster_next_to(&mut self, monster: MonsterId) {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let data = self.monsters.get(monster).species;
+        match self.nearby_position(hero_x, hero_y, data) {
             Some(mm) if crate::teleport::is_on_map(mm.x, mm.y) => {
-                self.relocate_monster_to(mtmp, mm.x, mm.y)
+                self.relocate_monster_to(monster, mm.x, mm.y)
             }
             _ => panic!("deal_with_overcrowding() is not ported yet"),
         }
@@ -219,13 +219,13 @@ impl Game {
 
     /// The first object of type `otyp` in the hero's inventory.
     /// C: invent.c:carrying()
-    pub fn carrying(&self, otyp: i16) -> Option<ObjectId> {
-        let mut otmp = self.inventory;
-        while let Some(o) = otmp {
-            if self.objects.get(o).kind == otyp {
+    pub fn carrying(&self, object_type: i16) -> Option<ObjectId> {
+        let mut object = self.inventory;
+        while let Some(o) = object {
+            if self.objects.get(o).kind == object_type {
                 return Some(o);
             }
-            otmp = self.objects.get(o).next;
+            object = self.objects.get(o).next;
         }
         None
     }

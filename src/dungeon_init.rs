@@ -647,8 +647,8 @@ pub fn alignment_mask(alignment: Option<Alignment>) -> i32 {
 /// Where a level is in the dungeon: the `dungeon.c` queries on a
 /// `d_level`.
 impl DungeonTopology {
-    pub(crate) fn dungeon(&self, lev: LevelAddress) -> &Dungeon {
-        &self.dungeons[lev.dungeon as usize]
+    pub(crate) fn dungeon(&self, level: LevelAddress) -> &Dungeon {
+        &self.dungeons[level.dungeon as usize]
     }
 
     /// The level's depth below the surface.
@@ -710,10 +710,10 @@ impl DungeonTopology {
 
     /// The index in `connections` of the branch with an end on `lev`.
     /// C: dungeon.c:Is_branchlev()
-    pub fn is_branch_level(&self, lev: LevelAddress) -> Option<usize> {
+    pub fn is_branch_level(&self, level: LevelAddress) -> Option<usize> {
         self.connections
             .iter()
-            .position(|branch| branch.end1 == lev || branch.end2 == lev)
+            .position(|branch| branch.end1 == level || branch.end2 == level)
     }
 
     /// C: dungeon.c:maxledgerno()
@@ -724,15 +724,15 @@ impl DungeonTopology {
 
     /// Whether the level's dungeon is entered from below.
     /// C: dungeon.c:builds_up()
-    pub fn builds_up(&self, lev: LevelAddress) -> bool {
-        let dungeon = self.dungeon(lev);
+    pub fn builds_up(&self, level: LevelAddress) -> bool {
+        let dungeon = self.dungeon(level);
         if dungeon.level_count > 1 {
             return dungeon.entry_level == dungeon.level_count;
         }
         // C reports a missing branch with impossible() and says no.
         self.connections
             .iter()
-            .find(|branch| branch.end2 == lev)
+            .find(|branch| branch.end2 == level)
             .is_some_and(|branch| branch.end1_up)
     }
 
@@ -775,35 +775,35 @@ impl DungeonTopology {
     }
 
     /// C: dungeon.c:In_quest()
-    pub fn in_quest(&self, lev: LevelAddress) -> bool {
-        lev.dungeon == self.special_dungeons.quest
+    pub fn in_quest(&self, level: LevelAddress) -> bool {
+        level.dungeon == self.special_dungeons.quest
     }
 
     /// C: dungeon.c:In_mines()
-    pub fn in_mines(&self, lev: LevelAddress) -> bool {
-        lev.dungeon == self.special_dungeons.mines
+    pub fn in_mines(&self, level: LevelAddress) -> bool {
+        level.dungeon == self.special_dungeons.mines
     }
 
     /// C: dungeon.c:In_V_tower()
-    pub fn in_v_tower(&self, lev: LevelAddress) -> bool {
-        lev.dungeon == self.special_dungeons.tower
+    pub fn in_v_tower(&self, level: LevelAddress) -> bool {
+        level.dungeon == self.special_dungeons.tower
     }
 
     /// C macro: dungeon.h:In_sokoban()
-    pub fn in_sokoban(&self, lev: LevelAddress) -> bool {
-        lev.dungeon == self.special_dungeons.sokoban
+    pub fn in_sokoban(&self, level: LevelAddress) -> bool {
+        level.dungeon == self.special_dungeons.sokoban
     }
 
     /// C: dungeon.c:In_hell()
-    pub fn in_hell(&self, lev: LevelAddress) -> bool {
-        self.dungeon(lev).definition.flags.hellish
+    pub fn in_hell(&self, level: LevelAddress) -> bool {
+        self.dungeon(level).definition.flags.hellish
     }
 
     /// C macro: dungeon.h:In_endgame()
-    pub fn in_endgame(&self, lev: LevelAddress) -> bool {
+    pub fn in_endgame(&self, level: LevelAddress) -> bool {
         self.named_levels
             .get("astral")
-            .is_some_and(|astral| astral.dungeon == lev.dungeon)
+            .is_some_and(|astral| astral.dungeon == level.dungeon)
     }
 
     /// The level's alignment for monster generation: the special level's,
@@ -820,8 +820,8 @@ impl DungeonTopology {
     /// Upstream bug UB-016 (docs/upstream-bugs.md): bug-compatible with C,
     /// which stores the dungeon's `D_ALIGN_*` value (an `AM_*` mask
     /// shifted left four bits) in a 3-bit bitfield that keeps none of it.
-    pub fn dungeon_flags_align(&self, lev: LevelAddress) -> i32 {
-        (alignment_mask(self.dungeon(lev).definition.flags.alignment) << 4) & 0x7
+    pub fn dungeon_flags_align(&self, level: LevelAddress) -> i32 {
+        (alignment_mask(self.dungeon(level).definition.flags.alignment) << 4) & 0x7
     }
 }
 

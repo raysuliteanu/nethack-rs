@@ -356,9 +356,9 @@ impl Game {
         if nroom == 0 {
             return;
         }
-        let croom = crate::level::RoomRef::Room(self.rng.rn2(nroom as i32) as usize);
-        let x = self.level.random_x(croom, &mut self.rng);
-        let y = self.level.random_y(croom, &mut self.rng);
+        let room = crate::level::RoomRef::Room(self.rng.rn2(nroom as i32) as usize);
+        let x = self.level.random_x(room, &mut self.rng);
+        let y = self.level.random_y(room, &mut self.rng);
         let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
             return;
         };

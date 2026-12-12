@@ -161,16 +161,16 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
             ..StartupOptions::default()
         };
         let mut game = start(&mut oracle, &options, 100 + batch as u64);
-        for &mndx in chunk {
+        for &species in chunk {
             let context = format!(
-                "{role} batch {batch}, makemon({mndx} {:?})",
-                MONSTERS[mndx as usize].names[2]
+                "{role} batch {batch}, makemon({species} {:?})",
+                MONSTERS[species as usize].names[2]
             );
             // SAFETY: the level and hero are loaded as for level creation.
-            let (_, c_draws) =
-                oracle.call(|| unsafe { c::makemon(mons.add(mndx as usize), 0, 0, NO_MM_FLAGS) });
+            let (_, c_draws) = oracle
+                .call(|| unsafe { c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS) });
             game.rng.start_trace();
-            game.make_monster(Some(mndx), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(species), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
             assert_same_state(&mut game, &context);
         }

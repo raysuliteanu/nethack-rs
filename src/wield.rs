@@ -14,21 +14,21 @@ const INVLET_BASIC: usize = 52;
 
 /// How suitable `obj` is to wield.
 /// C: wield.c:wield_ok()
-fn wield_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
-    let Some(obj) = obj else {
+fn wield_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    let Some(object) = object else {
         return ObjectSuitability::Suggest;
     };
-    match game.objects.get(obj).class {
+    match game.objects.get(object).class {
         COIN_CLASS => ObjectSuitability::Exclude,
         WEAPON_CLASS => ObjectSuitability::Suggest,
-        _ if game.is_weapon_tool(obj) => ObjectSuitability::Suggest,
+        _ if game.is_weapon_tool(object) => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Downplay,
     }
 }
 
 /// How suitable `obj` is to ready for throwing or shooting.
 /// C: wield.c:ready_ok()
-fn ready_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
+fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let suggest = |yes| {
         if yes {
             ObjectSuitability::Suggest
@@ -37,10 +37,10 @@ fn ready_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
         }
     };
     let w = &game.worn;
-    let Some(o) = obj else {
+    let Some(o) = object else {
         return suggest(w.quiver.is_some());
     };
-    if obj == w.weapon || (obj == w.swap_weapon && game.hero.two_weapon) {
+    if object == w.weapon || (object == w.swap_weapon && game.hero.two_weapon) {
         return suggest(game.objects.get(o).quantity != 1);
     }
     if game.is_ammo(o) {
@@ -53,26 +53,26 @@ fn ready_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 
 impl Game {
     /// C `TWOWEAPOK()`: `obj` can be one of two weapons.
-    fn two_weapon_ok(&self, obj: ObjectId) -> bool {
-        if self.objects.get(obj).class == WEAPON_CLASS {
-            !(self.is_launcher(obj) || self.is_ammo(obj) || self.is_missile(obj))
+    fn two_weapon_ok(&self, object: ObjectId) -> bool {
+        if self.objects.get(object).class == WEAPON_CLASS {
+            !(self.is_launcher(object) || self.is_ammo(object) || self.is_missile(object))
         } else {
-            self.is_weapon_tool(obj)
+            self.is_weapon_tool(object)
         }
     }
 
     /// C `is_sword()`.
-    pub fn is_sword(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub fn is_sword(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         o.class == WEAPON_CLASS
             && (P_SHORT_SWORD..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// "sword", "axe" or "weapon".
-    pub fn two_handed_kind(&self, obj: ObjectId) -> &'static str {
-        if self.is_sword(obj) {
+    pub fn two_handed_kind(&self, object: ObjectId) -> &'static str {
+        if self.is_sword(object) {
             "sword"
-        } else if self.objects.get(obj).kind == BATTLE_AXE {
+        } else if self.objects.get(object).kind == BATTLE_AXE {
             "axe"
         } else {
             "weapon"
@@ -162,11 +162,11 @@ impl Game {
     /// Gives `obj`, just split off a stack, its own inventory letter.
     /// C: wield.c:finish_splitting()
     /// C: invent.c:addinv_nomerge()
-    pub(crate) fn finish_splitting(&mut self, obj: ObjectId) {
-        self.remove_from_inventory(obj);
-        let save = std::mem::replace(&mut self.objects.get_mut(obj).no_merge, true);
-        self.add_to_inventory(obj);
-        self.objects.get_mut(obj).no_merge = save;
+    pub(crate) fn finish_splitting(&mut self, object: ObjectId) {
+        self.remove_from_inventory(object);
+        let save = std::mem::replace(&mut self.objects.get_mut(object).no_merge, true);
+        self.add_to_inventory(object);
+        self.objects.get_mut(object).no_merge = save;
     }
 
     /// Forgets the last stack split.
@@ -177,8 +177,8 @@ impl Game {
     }
 
     /// Whether `obj` was just split off a stack.
-    fn just_split(&self, obj: ObjectId) -> bool {
-        let id = self.objects.get(obj).id;
+    fn just_split(&self, object: ObjectId) -> bool {
+        let id = self.objects.get(object).id;
         id != 0 && id == self.action_context.object_split.child_id
     }
 
@@ -188,10 +188,10 @@ impl Game {
     }
 
     /// Whether a stack of `obj` can be split, with a letter free.
-    fn can_split_off(&mut self, obj: ObjectId) -> bool {
-        self.objects.get(obj).quantity > 1
+    fn can_split_off(&mut self, object: ObjectId) -> bool {
+        self.objects.get(object).quantity > 1
             && self.inventory_count(false) < INVLET_BASIC
-            && self.splittable(obj)
+            && self.splittable(object)
     }
 
     /// C `ynq()`.
@@ -201,8 +201,8 @@ impl Game {
 
     /// Whether `obj` is a pair of something.
     /// C macro: objclass.h:pair_of()
-    pub(crate) fn pair_of(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         let subtyp = self.object_types.types[o.kind as usize].subtype;
         o.kind == LENSES
             || (o.class == ARMOR_CLASS && (subtyp == ARM_GLOVES || subtyp == ARM_BOOTS))
@@ -285,8 +285,8 @@ impl Game {
     }
 
     /// "that" and "it", or "those" and "them", for `obj`.
-    fn that_it(&self, obj: ObjectId) -> (&'static str, &'static str) {
-        if self.is_plural(obj) || self.pair_of(obj) {
+    fn that_it(&self, object: ObjectId) -> (&'static str, &'static str) {
+        if self.is_plural(object) || self.pair_of(object) {
             ("those", "them")
         } else {
             ("that", "it")
@@ -294,10 +294,10 @@ impl Game {
     }
 
     /// "Your darts remain `how`."
-    fn remains(&mut self, obj: ObjectId, how: &str) {
-        let your = crate::object_names::upstart_string(self.shopkeeper_your(obj));
-        let name = self.simple_object_names(obj);
-        let remain = self.object_tense(obj, "remain");
+    fn remains(&mut self, object: ObjectId, how: &str) {
+        let your = crate::object_names::upstart_string(self.shopkeeper_your(object));
+        let name = self.simple_object_names(object);
+        let remain = self.object_tense(object, "remain");
         self.print_message(&format!("{your}{name} {remain} {how}."));
     }
 
@@ -488,16 +488,16 @@ impl Game {
     /// Wields `obj` to use it: whether the hero now does. `verb` is
     /// "wield", "rub" and so on.
     /// C: wield.c:wield_tool()
-    pub fn wield_tool(&mut self, obj: ObjectId, verb: &str) -> bool {
-        if self.worn.weapon == Some(obj) {
+    pub fn wield_tool(&mut self, object: ObjectId, verb: &str) -> bool {
+        if self.worn.weapon == Some(object) {
             return true;
         }
-        let what = self.object_name(obj);
+        let what = self.object_name(object);
         let pair = what.contains("pair of ");
-        let mut more = self.objects.get(obj).quantity > 1 || pair || what.contains("s of ");
+        let mut more = self.objects.get(object).quantity > 1 || pair || what.contains("s of ");
         let them = if more { "them" } else { "it" };
-        if self.objects.get(obj).worn_mask & (W_ARMOR | W_ACCESSORY) != 0 {
-            let name = self.your_object_name(obj);
+        if self.objects.get(object).worn_mask & (W_ARMOR | W_ACCESSORY) != 0 {
+            let name = self.your_object_name(object);
             self.you_cant(&format!("{verb} {name} while wearing {them}."));
             return false;
         }
@@ -510,7 +510,7 @@ impl Game {
                     more = false;
                 }
                 let that = if more { "those" } else { "that" };
-                let name = self.object_name(obj);
+                let name = self.object_name(object);
                 self.print_message(&format!(
                     "Since your weapon is welded to your {hand}, you cannot {verb} {that} {name}."
                 ));
@@ -523,8 +523,8 @@ impl Game {
             self.you_cant(&format!("hold {them} strongly enough."));
             return false;
         }
-        if self.worn.shield.is_some() && self.bimanual(obj) {
-            let kind = if self.objects.get(obj).class == WEAPON_CLASS {
+        if self.worn.shield.is_some() && self.bimanual(object) {
+            let kind = if self.objects.get(object).class == WEAPON_CLASS {
                 "weapon"
             } else {
                 "tool"
@@ -534,22 +534,22 @@ impl Game {
             ));
             return false;
         }
-        if self.worn.quiver == Some(obj) {
+        if self.worn.quiver == Some(object) {
             self.set_quiver(None);
         }
-        if self.worn.swap_weapon == Some(obj) {
+        if self.worn.swap_weapon == Some(object) {
             self.swap_weapon_command();
-            if self.worn.swap_weapon == Some(obj) {
+            if self.worn.swap_weapon == Some(object) {
                 return false;
             }
         } else {
             let oldwep = self.worn.weapon;
-            if self.will_weld(obj) {
-                self.ready_weapon(Some(obj));
+            if self.will_weld(object) {
+                self.ready_weapon(Some(object));
             } else {
-                let name = self.full_object_name(obj);
+                let name = self.full_object_name(object);
                 self.you(&format!("now wield {name}."));
-                self.set_weapon(Some(obj));
+                self.set_weapon(Some(object));
             }
             if self.flags.pushweapon && oldwep.is_some() && self.worn.weapon != oldwep {
                 self.set_swap_weapon(oldwep);
@@ -558,7 +558,7 @@ impl Game {
         if self.hero.two_weapon {
             self.stop_two_weapon();
         }
-        if self.objects.get(obj).class != WEAPON_CLASS {
+        if self.objects.get(object).class != WEAPON_CLASS {
             self.wielding_non_weapon = true;
         }
         true
@@ -635,21 +635,21 @@ impl Game {
     /// Drops the alternate weapon, which slipped or is cursed.
     /// C: wield.c:drop_uswapwep()
     pub fn drop_swap_weapon(&mut self) {
-        let obj = self.worn.swap_weapon.expect("an alternate weapon");
-        if !self.objects.get(obj).cursed {
-            let name = self.your_object_with_verb_capitalized(obj, Some("slip"));
+        let object = self.worn.swap_weapon.expect("an alternate weapon");
+        if !self.objects.get(object).cursed {
+            let name = self.your_object_with_verb_capitalized(object, Some("slip"));
             self.print_message(&format!("{name} from your left hand!"));
         } else if !self.hero.two_weapon {
-            let name = self.your_object_with_verb_capitalized(obj, Some("evade"));
-            let drop = self.object_tense(obj, "drop");
+            let name = self.your_object_with_verb_capitalized(object, Some("evade"));
+            let drop = self.object_tense(object, "drop");
             self.print_message(&format!(
                 "{name} your grasp and {drop} from your left hand!"
             ));
         } else {
-            let name = self.your_object_with_verb(obj, None);
+            let name = self.your_object_with_verb(object, None);
             self.your(&format!("left hand spasms and drops {name}!"));
         }
-        self.drop_carried(obj);
+        self.drop_carried(object);
     }
 
     /// The `X` command: starts or stops fighting with two weapons.

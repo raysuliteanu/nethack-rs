@@ -723,28 +723,28 @@ impl Game {
     /// Records that the hero knows object type `obj`, unless a pauper
     /// (without `override_pauper`).
     /// C: u_init.c:knows_object()
-    fn knows_object(&mut self, obj: i16, override_pauper: bool) {
+    fn knows_object(&mut self, object: i16, override_pauper: bool) {
         if self.hero.roleplay.pauper && !override_pauper {
             return;
         }
-        self.discover_object(obj, true, false, false);
+        self.discover_object(object, true, false, false);
     }
 
     /// Learns the ordinary (non-magical) object types of class `sym`.
     /// C: u_init.c:knows_class()
-    fn knows_class(&mut self, sym: i8) {
+    fn knows_class(&mut self, symbol: i8) {
         if self.hero.roleplay.pauper {
             return;
         }
-        let first = self.object_types.bases[sym as usize];
-        let last = self.object_types.bases[sym as usize + 1];
+        let first = self.object_types.bases[symbol as usize];
+        let last = self.object_types.bases[symbol as usize + 1];
         for ct in first..last {
             let ct = ct as i16;
             if ct == CORNUTHAUM || ct == DUNCE_CAP || ct == SMALL_SHIELD {
                 continue;
             }
             let skill = self.object_types.types[ct as usize].subtype;
-            if sym == WEAPON_CLASS {
+            if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS || skill == P_LANCE;
                 if !self.role_if(PM_KNIGHT) && !self.role_if(PM_SAMURAI) && is_pole {
@@ -761,7 +761,7 @@ impl Game {
                 }
             }
             let class = &self.object_types.types[ct as usize];
-            if class.class == sym && !class.magic {
+            if class.class == symbol && !class.magic {
                 self.knows_object(ct, false);
             }
         }
@@ -918,10 +918,10 @@ impl Game {
                         BUGLE,
                         LEATHER_DRUM,
                     ];
-                    let otyp = TROTYP[self.rng.rn2(TROTYP.len() as i32) as usize];
-                    self.initial_inventory(&[trobj(otyp, 0, TOOL_CLASS, 1, 1, 0)]);
+                    let object_type = TROTYP[self.rng.rn2(TROTYP.len() as i32) as usize];
+                    self.initial_inventory(&[trobj(object_type, 0, TOOL_CLASS, 1, 1, 0)]);
                 }
-                for otyp in [
+                for object_type in [
                     ELVEN_SHORT_SWORD,
                     ELVEN_ARROW,
                     ELVEN_BOW,
@@ -934,11 +934,11 @@ impl Game {
                     ELVEN_BOOTS,
                     ELVEN_CLOAK,
                 ] {
-                    self.knows_object(otyp, false);
+                    self.knows_object(object_type, false);
                 }
             }
             PM_DWARF => {
-                for otyp in [
+                for object_type in [
                     DWARVISH_SPEAR,
                     DWARVISH_SHORT_SWORD,
                     DWARVISH_MATTOCK,
@@ -947,14 +947,14 @@ impl Game {
                     DWARVISH_CLOAK,
                     DWARVISH_ROUNDSHIELD,
                 ] {
-                    self.knows_object(otyp, false);
+                    self.knows_object(object_type, false);
                 }
             }
             PM_ORC => {
                 if !self.role_if(PM_WIZARD) {
                     self.initial_inventory(&INI_XTRA_FOOD);
                 }
-                for otyp in [
+                for object_type in [
                     ORCISH_SHORT_SWORD,
                     ORCISH_ARROW,
                     ORCISH_BOW,
@@ -967,7 +967,7 @@ impl Game {
                     URUK_HAI_SHIELD,
                     ORCISH_CLOAK,
                 ] {
-                    self.knows_object(otyp, false);
+                    self.knows_object(object_type, false);
                 }
             }
             _ => {}
@@ -1170,27 +1170,28 @@ impl Game {
     /// C `resists_drli(&youmonst)` with the wielded weapon ignored, as
     /// `set_uasmon()` asks it.
     fn hero_resists_level_drain_by_form(&self, mdat: &crate::tables::MonsterType) -> bool {
-        let mndx = self.hero.current_species;
+        let species = self.hero.current_species;
         let vampshifter = {
             let cham = self.hero.shapeshifter_species;
             cham >= LOW_PM
                 && self.monster_types[cham as usize].is_vampire()
-                && (mndx == PM_VAMPIRE_BAT
-                    || mndx == PM_FOG_CLOUD
-                    || (mndx == PM_WOLF && cham != PM_VAMPIRE))
+                && (species == PM_VAMPIRE_BAT
+                    || species == PM_FOG_CLOUD
+                    || (species == PM_WOLF && cham != PM_VAMPIRE))
         };
         if mdat.is_undead()
             || mdat.is_demon()
             || mdat.is_were()
             || self.hero.lycanthropy >= LOW_PM
-            || mndx == PM_DEATH
+            || species == PM_DEATH
             || vampshifter
         {
             return true;
         }
         // C defended(): no weapon; worn dragon scales or an adult dragon form.
         assert!(
-            self.worn.body_armor.is_none() && !(PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&mndx),
+            self.worn.body_armor.is_none()
+                && !(PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species),
             "defended() for dragon armor is not ported yet"
         );
         false
@@ -1201,9 +1202,9 @@ impl Game {
     /// C: polyself.c:float_vs_flight()
     pub(crate) fn float_vs_flight(&mut self) {
         let stuck_in_floor = self.hero.trap_turns != 0 && self.hero.trap_type != TT_PIT;
-        let lev = self.hero.properties[LEVITATION];
+        let level = self.hero.properties[LEVITATION];
         let fly = self.hero.properties[FLYING];
-        let levitating = lev.intrinsic != 0 || lev.extrinsic != 0;
+        let levitating = level.intrinsic != 0 || level.extrinsic != 0;
         if levitating || ((fly.intrinsic != 0 || fly.extrinsic != 0) && stuck_in_floor) {
             self.hero.properties[FLYING].blocked |= I_SPECIAL;
         } else {
@@ -1286,8 +1287,8 @@ impl Game {
 
     /// Whether the role cannot learn the school of spellbook `otyp`.
     /// C: u_init.c:restricted_spell_discipline()
-    fn restricted_spell_discipline(&self, otyp: i16) -> bool {
-        let this_skill = self.spell_skill_type(otyp);
+    fn restricted_spell_discipline(&self, object_type: i16) -> bool {
+        let this_skill = self.spell_skill_type(object_type);
         !self
             .skills_for_role()
             .iter()
@@ -1307,69 +1308,69 @@ impl Game {
         oclass: i8,
         got_level1_spellbook: bool,
     ) -> ObjectId {
-        let mut obj = self.make_random_object(oclass, false);
-        let mut otyp = self.objects.get(obj).kind;
+        let mut object = self.make_random_object(oclass, false);
+        let mut object_type = self.objects.get(object).kind;
         let mut trycnt = 0;
-        while otyp == WAN_WISHING
-            || self.no_create_types.contains(&otyp)
-            || otyp == RIN_LEVITATION
-            || otyp == POT_HALLUCINATION
-            || otyp == POT_ACID
-            || otyp == SCR_AMNESIA
-            || otyp == SCR_FIRE
-            || otyp == SCR_BLANK_PAPER
-            || otyp == SPE_BLANK_PAPER
-            || otyp == RIN_AGGRAVATE_MONSTER
-            || otyp == RIN_HUNGER
-            || otyp == WAN_NOTHING
-            || (otyp == RIN_POISON_RESISTANCE && self.race.species == PM_ORC)
-            || (otyp == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
-            || (otyp == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
-            || (self.objects.get(obj).class == SPBOOK_CLASS
-                && (i32::from(self.object_types.types[otyp as usize].oc2)
+        while object_type == WAN_WISHING
+            || self.no_create_types.contains(&object_type)
+            || object_type == RIN_LEVITATION
+            || object_type == POT_HALLUCINATION
+            || object_type == POT_ACID
+            || object_type == SCR_AMNESIA
+            || object_type == SCR_FIRE
+            || object_type == SCR_BLANK_PAPER
+            || object_type == SPE_BLANK_PAPER
+            || object_type == RIN_AGGRAVATE_MONSTER
+            || object_type == RIN_HUNGER
+            || object_type == WAN_NOTHING
+            || (object_type == RIN_POISON_RESISTANCE && self.race.species == PM_ORC)
+            || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
+            || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
+            || (self.objects.get(object).class == SPBOOK_CLASS
+                && (i32::from(self.object_types.types[object_type as usize].oc2)
                     > if got_level1_spellbook { 3 } else { 1 }
-                    || self.restricted_spell_discipline(otyp)))
-            || otyp == SPE_NOVEL
+                    || self.restricted_spell_discipline(object_type)))
+            || object_type == SPE_NOVEL
         {
-            self.free_object(obj);
+            self.free_object(object);
             trycnt += 1;
             if trycnt > 1000 {
-                obj = self.make_object(PANCAKE, true, false);
+                object = self.make_object(PANCAKE, true, false);
                 break;
             }
-            obj = self.make_random_object(oclass, false);
-            otyp = self.objects.get(obj).kind;
+            object = self.make_random_object(oclass, false);
+            object_type = self.objects.get(object).kind;
         }
-        obj
+        object
     }
 
     /// Substitutes the race's version of a starting object.
     /// C: u_init.c:ini_inv_obj_substitution()
-    fn initial_inventory_substitution(&mut self, obj: ObjectId) -> i16 {
+    fn initial_inventory_substitution(&mut self, object: ObjectId) -> i16 {
         if self.race.species != PM_HUMAN {
-            let otyp = self.objects.get(obj).kind;
+            let object_type = self.objects.get(object).kind;
             if let Some(&(_, _, subs)) = INV_SUBS
                 .iter()
-                .find(|&&(race, item, _)| race == self.race.species && item == otyp)
+                .find(|&&(race, item, _)| race == self.race.species && item == object_type)
             {
-                self.objects.get_mut(obj).kind = subs;
+                self.objects.get_mut(object).kind = subs;
             }
         }
-        self.objects.get(obj).kind
+        self.objects.get(object).kind
     }
 
     /// Makes a starting object known and sets its quantity, enchantment
     /// and blessing; true to stop making more like it.
     /// C: u_init.c:ini_inv_adjust_obj()
-    fn initial_inventory_adjust_object(&mut self, trop: &StartingItem, obj: ObjectId) -> bool {
+    fn initial_inventory_adjust_object(&mut self, trop: &StartingItem, object: ObjectId) -> bool {
         let mut stop = false;
         if trop.class == COIN_CLASS {
-            self.objects.get_mut(obj).quantity = self.hero.starting_gold;
+            self.objects.get_mut(object).quantity = self.hero.starting_gold;
         } else {
-            let otyp = self.objects.get(obj).kind;
+            let otyp = self.objects.get(object).kind;
             let class = self.object_types.types[otyp as usize];
             let chaotic = self.hero.alignment.kind == A_CHAOTIC;
-            let o = self.objects.get_mut(obj);
+            let o = self.objects.get_mut(object);
             if class.uses_known {
                 o.known = true;
             }
@@ -1387,7 +1388,7 @@ impl Game {
             }
             if o.class == WEAPON_CLASS || o.class == TOOL_CLASS {
                 let quan = self.starting_quantity(trop);
-                self.objects.get_mut(obj).quantity = quan;
+                self.objects.get_mut(object).quantity = quan;
                 stop = true;
             } else if o.class == GEM_CLASS
                 && matches!(otyp, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)
@@ -1396,31 +1397,31 @@ impl Game {
                 o.quantity = 1;
             }
             if trop.enchantment != UNDEF_SPE {
-                self.objects.get_mut(obj).special = trop.enchantment;
-                if trop.object_type == MAGIC_MARKER && self.objects.get(obj).special < 96 {
+                self.objects.get_mut(object).special = trop.enchantment;
+                if trop.object_type == MAGIC_MARKER && self.objects.get(object).special < 96 {
                     let extra = self.rng.rn2(4) as i8;
-                    self.objects.get_mut(obj).special += extra;
+                    self.objects.get_mut(object).special += extra;
                 }
             } else if class.class == RING_CLASS
                 && class.charged
-                && self.objects.get(obj).special <= 0
+                && self.objects.get(object).special <= 0
             {
                 let spe = self.rng.rne(3, self.hero.experience_level) as i8;
-                self.objects.get_mut(obj).special = spe;
+                self.objects.get_mut(object).special = spe;
             }
             if trop.blessing != UNDEF_BLESS {
-                self.objects.get_mut(obj).blessed = trop.blessing != 0;
+                self.objects.get_mut(object).blessed = trop.blessing != 0;
             }
         }
-        let owt = self.weight(obj) as u32;
-        self.objects.get_mut(obj).weight = owt;
+        let owt = self.weight(object) as u32;
+        self.objects.get_mut(object).weight = owt;
         stop
     }
 
     /// Wears, wields or learns a starting object, and discovers its type.
     /// C: u_init.c:ini_inv_use_obj()
-    fn initial_inventory_use_object(&mut self, obj: ObjectId) {
-        let o = self.objects.get(obj).clone();
+    fn initial_inventory_use_object(&mut self, object: ObjectId) {
+        let o = self.objects.get(object).clone();
         let class = self.object_types.types[o.kind as usize];
         if self.object_types.description(o.kind as usize).is_some() && o.known {
             self.discover_object(o.kind, true, true, false);
@@ -1434,41 +1435,41 @@ impl Game {
             let uwep_bimanual = w.weapon.is_some_and(|u| self.bimanual(u));
             if armcat == ARM_SHIELD && w.shield.is_none() && !uwep_bimanual {
                 self.set_two_weapon(false);
-                self.set_worn(Some(obj), W_ARMS);
+                self.set_worn(Some(object), W_ARMS);
             } else if armcat == ARM_HELM && w.helmet.is_none() {
-                self.set_worn(Some(obj), W_ARMH);
+                self.set_worn(Some(object), W_ARMH);
             } else if armcat == ARM_GLOVES && w.gloves.is_none() {
-                self.set_worn(Some(obj), W_ARMG);
+                self.set_worn(Some(object), W_ARMG);
             } else if armcat == ARM_SHIRT && w.shirt.is_none() {
-                self.set_worn(Some(obj), W_ARMU);
+                self.set_worn(Some(object), W_ARMU);
             } else if armcat == ARM_CLOAK && w.cloak.is_none() {
-                self.set_worn(Some(obj), W_ARMC);
+                self.set_worn(Some(object), W_ARMC);
             } else if armcat == ARM_BOOTS && w.boots.is_none() {
-                self.set_worn(Some(obj), W_ARMF);
+                self.set_worn(Some(object), W_ARMF);
             } else if armcat == ARM_SUIT && w.body_armor.is_none() {
-                self.set_worn(Some(obj), W_ARM);
+                self.set_worn(Some(object), W_ARM);
             }
         }
         if o.class == WEAPON_CLASS
-            || self.is_weapon_tool(obj)
+            || self.is_weapon_tool(object)
             || o.kind == TIN_OPENER
             || o.kind == FLINT
             || o.kind == ROCK
         {
-            if self.is_ammo(obj) || self.is_missile(obj) {
+            if self.is_ammo(object) || self.is_missile(object) {
                 if self.worn.quiver.is_none() {
-                    self.set_quiver(Some(obj));
+                    self.set_quiver(Some(object));
                 }
             } else if self.worn.weapon.is_none()
-                && (self.worn.shield.is_none() || !self.bimanual(obj))
+                && (self.worn.shield.is_none() || !self.bimanual(object))
             {
-                self.set_weapon(Some(obj));
+                self.set_weapon(Some(object));
             } else if self.worn.swap_weapon.is_none() {
-                self.set_swap_weapon(Some(obj));
+                self.set_swap_weapon(Some(object));
             }
         }
         if o.class == SPBOOK_CLASS && o.kind != SPE_BLANK_PAPER {
-            self.initial_spell(obj);
+            self.initial_spell(object);
         }
     }
 
@@ -1482,11 +1483,11 @@ impl Game {
         let mut i = 0;
         let mut quan = trops.first().map_or(1, |t| self.starting_quantity(t));
         while let Some(trop) = trops.get(i) {
-            let obj = if trop.object_type != UNDEF_TYP {
+            let object = if trop.object_type != UNDEF_TYP {
                 self.make_object(trop.object_type, true, false)
             } else {
-                let obj = self.initial_inventory_make_object_filter(trop.class, got_sp1);
-                let otyp = self.objects.get(obj).kind;
+                let object = self.initial_inventory_make_object_filter(trop.class, got_sp1);
+                let otyp = self.objects.get(object).kind;
                 match otyp {
                     WAN_POLYMORPH | RIN_POLYMORPH | POT_POLYMORPH => {
                         self.no_create_types[0] = RIN_POLYMORPH_CONTROL;
@@ -1498,24 +1499,24 @@ impl Game {
                     }
                     _ => {}
                 }
-                let oclass = self.objects.get(obj).class;
+                let oclass = self.objects.get(object).class;
                 if oclass == RING_CLASS || oclass == SPBOOK_CLASS {
                     self.no_create_types[3] = otyp;
                 }
-                obj
+                object
             };
-            self.initial_inventory_substitution(obj);
-            if self.hero.roleplay.nudist && self.objects.get(obj).class == ARMOR_CLASS {
-                self.free_object(obj);
+            self.initial_inventory_substitution(object);
+            if self.hero.roleplay.nudist && self.objects.get(object).class == ARMOR_CLASS {
+                self.free_object(object);
                 i += 1;
                 // C goes on without drawing a new quantity.
                 continue;
             }
-            if self.initial_inventory_adjust_object(trop, obj) {
+            if self.initial_inventory_adjust_object(trop, object) {
                 quan = 1;
             }
-            let obj = self.add_to_inventory(obj);
-            let o = self.objects.get(obj);
+            let object = self.add_to_inventory(object);
+            let o = self.objects.get(object);
             if o.class == SPBOOK_CLASS && self.object_types.types[o.kind as usize].oc2 == 1 {
                 got_sp1 = true;
             }
@@ -1555,10 +1556,10 @@ impl Game {
     /// armor class.
     /// C: u_init.c:u_init_skills_discoveries()
     pub fn hero_init_skills_discoveries(&mut self) {
-        let mut otmp = self.inventory;
-        while let Some(obj) = otmp {
+        let mut object = self.inventory;
+        while let Some(obj) = object {
             self.initial_inventory_use_object(obj);
-            otmp = self.objects.get(obj).next;
+            object = self.objects.get(obj).next;
         }
         self.skill_init(self.skills_for_role());
         assert!(
@@ -1582,10 +1583,10 @@ impl Game {
     /// it can; returns what it became.
     /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
-    pub fn add_to_inventory(&mut self, obj: ObjectId) -> ObjectId {
-        let obj = self.add_to_inventory_core0(obj);
+    pub fn add_to_inventory(&mut self, object: ObjectId) -> ObjectId {
+        let object = self.add_to_inventory_core0(object);
         self.update_inventory();
-        obj
+        object
     }
 
     /// [`Game::addinv`] without showing the inventory, as C's
@@ -1619,13 +1620,13 @@ impl Game {
                 break 'added merged;
             }
             let mut prev = None;
-            let mut otmp = self.inventory;
-            while let Some(o) = otmp {
+            let mut object = self.inventory;
+            while let Some(o) = object {
                 if let Some(merged) = self.merged(o, obj) {
                     break 'added merged;
                 }
                 prev = Some(o);
-                otmp = self.objects.get(o).next;
+                object = self.objects.get(o).next;
             }
             self.assign_inventory_letter(obj);
             match prev {
@@ -1658,22 +1659,22 @@ impl Game {
     /// Clears the no-charge marks of what container `obj` holds.
     /// C: shk.c:picked_container()
     fn picked_container(&mut self, obj: ObjectId) {
-        let mut otmp = self.objects.get(obj).contents;
-        while let Some(o) = otmp {
+        let mut object = self.objects.get(obj).contents;
+        while let Some(o) = object {
             if self.objects.get(o).class != COIN_CLASS {
                 self.objects.get_mut(o).no_charge = false;
                 if self.objects.get(o).contents.is_some() {
                     self.picked_container(o);
                 }
             }
-            otmp = self.objects.get(o).next;
+            object = self.objects.get(o).next;
         }
     }
 
     /// The side effects of carrying `obj`: special items and achievements.
     /// C: invent.c:addinv_core1()
-    pub(crate) fn add_to_inventory_core1(&mut self, obj: ObjectId) {
-        let o = self.objects.get(obj);
+    pub(crate) fn add_to_inventory_core1(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
         if o.class == COIN_CLASS {
             self.display_state.update_status = true;
         } else if matches!(
@@ -1691,23 +1692,23 @@ impl Game {
 
     /// The side effects of carrying `obj` once it is in the inventory.
     /// C: invent.c:addinv_core2()
-    pub(crate) fn add_to_inventory_core2(&mut self, obj: ObjectId) {
-        if self.confers_luck(obj) {
+    pub(crate) fn add_to_inventory_core2(&mut self, object: ObjectId) {
+        if self.confers_luck(object) {
             self.set_luck_bonus();
         }
-        let o = self.objects.get(obj);
-        let otyp = o.kind;
+        let o = self.objects.get(object);
+        let object_type = o.kind;
         if self.role_if(PM_ARCHEOLOGIST)
             && o.class == SCROLL_CLASS
-            && otyp != SCR_BLANK_PAPER
+            && object_type != SCR_BLANK_PAPER
             && !self.blind()
-            && !self.object_types.types[otyp as usize].name_known
+            && !self.object_types.types[object_type as usize].name_known
         {
             // Archeologists can read a scroll's label.
-            self.observe_object(obj);
-            let name = self.your_object_name(obj);
+            self.observe_object(object);
+            let name = self.your_object_name(object);
             self.print_message(&format!("You decipher the label on {name}."));
-            self.make_known(otyp);
+            self.make_known(object_type);
             self.hero.conduct.literate += 1;
         }
     }
@@ -1730,9 +1731,9 @@ impl Game {
     /// C: attrib.c:stone_luck()
     pub(crate) fn stone_luck(&self, include_uncursed: bool) -> i64 {
         let mut bonchance = 0;
-        for obj in self.objects.object_chain(self.inventory) {
-            if self.confers_luck(obj) {
-                let o = self.objects.get(obj);
+        for object in self.objects.object_chain(self.inventory) {
+            if self.confers_luck(object) {
+                let o = self.objects.get(object);
                 if o.cursed {
                     bonchance -= o.quantity;
                 } else if o.blessed || include_uncursed {
@@ -1744,41 +1745,41 @@ impl Game {
     }
 
     /// C: invent.c:carry_obj_effects()
-    fn carry_object_effects(&mut self, obj: ObjectId) {
-        let o = self.objects.get(obj);
+    fn carry_object_effects(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
         if o.kind == FIGURINE
             && o.cursed
             && o.corpse_species != i32::from(NON_PM)
             && !self.dead_species(o.corpse_species, true)
         {
-            self.attach_figurine_transform_timeout(obj);
+            self.attach_figurine_transform_timeout(object);
         }
     }
 
     /// Gives `otmp` an inventory letter, keeping its own if that is free.
     /// C: invent.c:assigninvlet()
-    pub(crate) fn assign_inventory_letter(&mut self, otmp: ObjectId) {
-        if self.objects.get(otmp).class == COIN_CLASS {
-            self.objects.get_mut(otmp).inventory_letter = GOLD_SYM;
+    pub(crate) fn assign_inventory_letter(&mut self, object: ObjectId) {
+        if self.objects.get(object).class == COIN_CLASS {
+            self.objects.get_mut(object).inventory_letter = GOLD_SYM;
             return;
         }
         let mut inuse = [false; INVLET_BASIC as usize];
         let mut obj = self.inventory;
         while let Some(o) = obj {
-            if o != otmp {
+            if o != object {
                 let i = i32::from(self.objects.get(o).inventory_letter);
                 if (i32::from(b'a')..=i32::from(b'z')).contains(&i) {
                     inuse[(i - i32::from(b'a')) as usize] = true;
                 } else if (i32::from(b'A')..=i32::from(b'Z')).contains(&i) {
                     inuse[(i - i32::from(b'A') + 26) as usize] = true;
                 }
-                if i == i32::from(self.objects.get(otmp).inventory_letter) {
-                    self.objects.get_mut(otmp).inventory_letter = 0;
+                if i == i32::from(self.objects.get(object).inventory_letter) {
+                    self.objects.get_mut(object).inventory_letter = 0;
                 }
             }
             obj = self.objects.get(o).next;
         }
-        let i = self.objects.get(otmp).inventory_letter as u8;
+        let i = self.objects.get(object).inventory_letter as u8;
         if i != 0 && i.is_ascii_alphabetic() {
             return;
         }
@@ -1794,7 +1795,7 @@ impl Game {
             }
             i += 1;
         }
-        self.objects.get_mut(otmp).inventory_letter = if inuse[i as usize] {
+        self.objects.get_mut(object).inventory_letter = if inuse[i as usize] {
             NOINVSYM as i8
         } else if i < 26 {
             (b'a' + i as u8) as i8
@@ -1812,8 +1813,8 @@ impl Game {
         loop {
             let mut need_more_sorting = false;
             let mut prev: Option<ObjectId> = None;
-            let mut otmp = self.inventory;
-            while let Some(o) = otmp {
+            let mut object = self.inventory;
+            while let Some(o) = object {
                 let next = self.objects.get(o).next;
                 if let Some(n) = next
                     && rank(self, n) < rank(self, o)
@@ -1828,7 +1829,7 @@ impl Game {
                     prev = Some(n);
                 } else {
                     prev = Some(o);
-                    otmp = next;
+                    object = next;
                 }
             }
             if !need_more_sorting {
@@ -1841,13 +1842,13 @@ impl Game {
     /// C: vault.c:hidden_gold()
     pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut obj = self.inventory;
-        while let Some(o) = obj {
+        let mut object = self.inventory;
+        while let Some(o) = object {
             let ob = self.objects.get(o);
             if ob.contents.is_some() && (ob.contents_known || even_if_unknown) {
                 value += self.contained_gold(o, even_if_unknown);
             }
-            obj = ob.next;
+            object = ob.next;
         }
         value
     }
@@ -1856,15 +1857,15 @@ impl Game {
     /// C: shk.c:contained_gold()
     fn contained_gold(&self, obj: ObjectId, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut otmp = self.objects.get(obj).contents;
-        while let Some(o) = otmp {
+        let mut object = self.objects.get(obj).contents;
+        while let Some(o) = object {
             let ob = self.objects.get(o);
             if ob.class == COIN_CLASS {
                 value += ob.quantity;
             } else if ob.contents.is_some() && (ob.contents_known || even_if_unknown) {
                 value += self.contained_gold(o, even_if_unknown);
             }
-            otmp = ob.next;
+            object = ob.next;
         }
         value
     }
@@ -1875,16 +1876,16 @@ impl Game {
     /// C: hack.c:inv_weight()
     pub fn inventory_weight(&mut self) -> i32 {
         let mut wt = 0;
-        let mut otmp = self.inventory;
+        let mut object = self.inventory;
         let throws_rocks = self.monster_types[self.hero.current_species as usize].throws_rocks();
-        while let Some(o) = otmp {
+        while let Some(o) = object {
             let ob = self.objects.get(o);
             if ob.class == COIN_CLASS {
                 wt += ((ob.quantity + 50) / 100) as i32;
             } else if ob.kind != BOULDER || !throws_rocks {
                 wt += ob.weight as i32;
             }
-            otmp = ob.next;
+            object = ob.next;
         }
         self.weight_capacity = self.weight_cap();
         wt - self.weight_capacity
@@ -1948,7 +1949,7 @@ impl Game {
 
     /// Puts `obj` (or nothing) in the hero's equipment slots `mask`.
     /// C: worn.c:setworn()
-    pub fn set_worn(&mut self, obj: Option<ObjectId>, mask: i64) {
+    pub fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
         assert!(
             mask & (W_ARM | I_SPECIAL) != (W_ARM | I_SPECIAL),
             "restoring a hero's skin is not ported yet"
@@ -1959,14 +1960,14 @@ impl Game {
             }
             if let Some(oobj) = *self.worn_slot(wmask) {
                 let o = self.objects.get(oobj);
-                let (omask, oartifact, otyp) = (o.worn_mask, o.artifact, o.kind);
+                let (omask, oartifact, object_type) = (o.worn_mask, o.artifact, o.kind);
                 assert!(omask & wmask != 0, "Setworn: mask={wmask:#010x}.");
                 if self.hero.two_weapon && omask & (W_WEP | W_SWAPWEP) != 0 {
                     self.set_two_weapon(false);
                 }
                 self.objects.get_mut(oobj).worn_mask &= !wmask;
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
-                    let p = self.object_types.types[otyp as usize].property;
+                    let p = self.object_types.types[object_type as usize].property;
                     self.hero.properties[p].extrinsic &= !wmask;
                     // C: monstunseesu_prop(), for monsters (Phase 8).
                     let p = self.worn_blocks(oobj, mask);
@@ -1977,8 +1978,8 @@ impl Game {
                 }
                 self.cancel_doff(oobj, wmask);
             }
-            *self.worn_slot(wmask) = obj;
-            if let Some(o) = obj {
+            *self.worn_slot(wmask) = object;
+            if let Some(o) = object {
                 self.objects.get_mut(o).worn_mask |= wmask;
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
                     let ob = self.objects.get(o);
@@ -1997,7 +1998,7 @@ impl Game {
                 }
             }
         }
-        if let Some(o) = obj
+        if let Some(o) = object
             && self.objects.get(o).worn_mask & W_ARMOR != 0
         {
             self.hero.roleplay.nudist = false;
@@ -2015,14 +2016,14 @@ impl Game {
 
     /// Takes `obj` out of whatever equipment slots it is in.
     /// C: worn.c:setnotworn()
-    pub fn set_not_worn(&mut self, obj: Option<ObjectId>) {
-        let Some(o) = obj else { return };
-        if self.hero.two_weapon && (obj == self.worn.weapon || obj == self.worn.swap_weapon) {
+    pub fn set_not_worn(&mut self, object: Option<ObjectId>) {
+        let Some(o) = object else { return };
+        if self.hero.two_weapon && (object == self.worn.weapon || object == self.worn.swap_weapon) {
             self.set_two_weapon(false);
         }
         let mut unworn = 0;
         for wmask in WORN_MASKS {
-            if *self.worn_slot(wmask) != obj {
+            if *self.worn_slot(wmask) != object {
                 continue;
             }
             self.cancel_doff(o, wmask);
@@ -2030,8 +2031,8 @@ impl Game {
             unworn |= wmask;
             let ob = self.objects.get_mut(o);
             ob.worn_mask &= !wmask;
-            let (otyp, oartifact) = (ob.kind, ob.artifact);
-            let p = self.object_types.types[otyp as usize].property;
+            let (object_type, oartifact) = (ob.kind, ob.artifact);
+            let p = self.object_types.types[object_type as usize].property;
             self.hero.properties[p].extrinsic &= !wmask;
             assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
             let p = self.worn_blocks(o, wmask);
@@ -2054,35 +2055,39 @@ impl Game {
     /// Whether `obj` is welded to the hero's hand, which the hero learns
     /// is a curse.
     /// C: wield.c:welded()
-    pub fn welded(&mut self, obj: ObjectId) -> bool {
-        if Some(obj) != self.worn.weapon {
+    pub fn welded(&mut self, object: ObjectId) -> bool {
+        if Some(object) != self.worn.weapon {
             return false;
         }
-        let welded = self.will_weld(obj);
+        let welded = self.will_weld(object);
         if welded {
-            self.set_buc_known(obj, true);
+            self.set_buc_known(object, true);
         }
         welded
     }
 
     /// Whether `obj` welds itself to a hand that wields it.
     /// C macro: wield.c:will_weld()
-    pub fn will_weld(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub fn will_weld(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         o.cursed
             && (o.class == WEAPON_CLASS
-                || self.is_weapon_tool(obj)
+                || self.is_weapon_tool(object)
                 || matches!(o.kind, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
     }
 
     /// Says that welded `obj` cannot be let go.
     /// C: wield.c:weldmsg()
-    pub fn weld_message(&mut self, obj: ObjectId) {
-        let hand = if self.bimanual(obj) { "hands" } else { "hand" };
-        let savewornmask = std::mem::take(&mut self.objects.get_mut(obj).worn_mask);
-        let name = self.your_object_with_verb_capitalized(obj, Some("are"));
+    pub fn weld_message(&mut self, object: ObjectId) {
+        let hand = if self.bimanual(object) {
+            "hands"
+        } else {
+            "hand"
+        };
+        let savewornmask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
+        let name = self.your_object_with_verb_capitalized(object, Some("are"));
         self.print_message(&format!("{name} welded to your {hand}!"));
-        self.objects.get_mut(obj).worn_mask = savewornmask;
+        self.objects.get_mut(object).worn_mask = savewornmask;
     }
 
     /// C: worn.c:recalc_telepat_range()
@@ -2106,23 +2111,24 @@ impl Game {
     }
 
     /// C: wield.c:setuwep()
-    pub fn set_weapon(&mut self, obj: Option<ObjectId>) {
-        if obj == self.worn.weapon {
+    pub fn set_weapon(&mut self, object: Option<ObjectId>) {
+        if object == self.worn.weapon {
             return;
         }
         let olduwep = self.worn.weapon;
-        self.set_worn(obj, W_WEP);
+        self.set_worn(object, W_WEP);
         let is_ogre = |g: &Game, o: Option<ObjectId>| {
             o.is_some_and(|o| i16::from(g.objects.get(o).artifact) == ART_OGRESMASHER)
         };
-        if self.worn.weapon == obj && (is_ogre(self, self.worn.weapon) || is_ogre(self, olduwep)) {
+        if self.worn.weapon == object && (is_ogre(self, self.worn.weapon) || is_ogre(self, olduwep))
+        {
             self.display_state.update_status = true;
         }
         assert!(
             olduwep.is_none_or(|o| !self.objects.get(o).lit),
             "unwielding a lit artifact is not ported yet"
         );
-        self.wielding_non_weapon = match obj {
+        self.wielding_non_weapon = match object {
             Some(o) => {
                 let ob = self.objects.get(o);
                 if ob.class == WEAPON_CLASS {
@@ -2141,13 +2147,13 @@ impl Game {
     }
 
     /// C: wield.c:setuqwep()
-    pub fn set_quiver(&mut self, obj: Option<ObjectId>) {
-        self.set_worn(obj, W_QUIVER);
+    pub fn set_quiver(&mut self, object: Option<ObjectId>) {
+        self.set_worn(object, W_QUIVER);
     }
 
     /// C: wield.c:setuswapwep()
-    pub fn set_swap_weapon(&mut self, obj: Option<ObjectId>) {
-        self.set_worn(obj, W_SWAPWEP);
+    pub fn set_swap_weapon(&mut self, object: Option<ObjectId>) {
+        self.set_worn(object, W_SWAPWEP);
     }
 
     /// C: wield.c:set_twoweap()
@@ -2162,38 +2168,38 @@ impl Game {
 
     // obj.h predicates
 
-    fn object_skill(&self, obj: ObjectId) -> i8 {
-        self.object_types.types[self.objects.get(obj).kind as usize].subtype
+    fn object_skill(&self, object: ObjectId) -> i8 {
+        self.object_types.types[self.objects.get(object).kind as usize].subtype
     }
 
     /// C `is_weptool()`.
-    pub(crate) fn is_weapon_tool(&self, obj: ObjectId) -> bool {
-        self.objects.get(obj).class == TOOL_CLASS && self.object_skill(obj) != P_NONE
+    pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
+        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE
     }
 
     /// C `is_ammo()`.
-    pub(crate) fn is_ammo(&self, obj: ObjectId) -> bool {
-        let c = self.objects.get(obj).class;
+    pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
+        let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == GEM_CLASS)
-            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(obj))
+            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(object))
     }
 
     /// C `is_missile()`.
-    pub(crate) fn is_missile(&self, obj: ObjectId) -> bool {
-        let c = self.objects.get(obj).class;
+    pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
+        let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
-            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(obj))
+            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(object))
     }
 
     /// C `is_launcher()`.
-    pub(crate) fn is_launcher(&self, obj: ObjectId) -> bool {
-        self.objects.get(obj).class == WEAPON_CLASS
-            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(obj))
+    pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
+        self.objects.get(object).class == WEAPON_CLASS
+            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(object))
     }
 
     /// C `bimanual()`.
-    pub(crate) fn bimanual(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
             && self.object_types.types[o.kind as usize].big
     }
@@ -2202,15 +2208,15 @@ impl Game {
 
     /// The skill object `obj` is used with.
     /// C: weapon.c:weapon_type()
-    pub(crate) fn weapon_type(&self, obj: Option<ObjectId>) -> i8 {
-        let Some(obj) = obj else {
+    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> i8 {
+        let Some(object) = object else {
             return P_BARE_HANDED_COMBAT;
         };
-        let c = self.objects.get(obj).class;
+        let c = self.objects.get(object).class;
         if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
             return P_NONE;
         }
-        self.object_skill(obj).abs()
+        self.object_skill(object).abs()
     }
 
     /// Sets the hero's skills from the role's table and the starting
@@ -2222,15 +2228,15 @@ impl Game {
             s.max_skill = P_ISRESTRICTED.into();
             s.advance = 0;
         }
-        let mut obj = self.inventory;
-        while let Some(o) = obj {
+        let mut object = self.inventory;
+        while let Some(o) = object {
             if !self.is_ammo(o) {
                 let skill = self.weapon_type(Some(o));
                 if skill != P_NONE {
                     self.hero.weapon_skills[skill as usize].skill = P_BASIC.into();
                 }
             }
-            obj = self.objects.get(o).next;
+            object = self.objects.get(o).next;
         }
         let skills = &mut self.hero.weapon_skills;
         if self.role.species == PM_HEALER || self.role.species == PM_MONK {
@@ -2318,19 +2324,19 @@ impl Game {
 
     /// Learns the spell of a starting spellbook.
     /// C: spell.c:initialspell()
-    fn initial_spell(&mut self, obj: ObjectId) {
-        let otyp = self.objects.get(obj).kind;
+    fn initial_spell(&mut self, object: ObjectId) {
+        let object_type = self.objects.get(object).kind;
         let i = (0..MAXSPELL)
-            .find(|&i| self.spellbook[i].id == NO_SPELL || self.spellbook[i].id == otyp);
+            .find(|&i| self.spellbook[i].id == NO_SPELL || self.spellbook[i].id == object_type);
         match i {
             None => panic!("Too many spells memorized!"),
             Some(i) if self.spellbook[i].id != NO_SPELL => {
-                panic!("Spell {otyp} already known.")
+                panic!("Spell {object_type} already known.")
             }
             Some(i) => {
                 self.spellbook[i] = Spell {
-                    id: otyp,
-                    level: self.object_types.types[otyp as usize].oc2.into(),
+                    id: object_type,
+                    level: self.object_types.types[object_type as usize].oc2.into(),
                     retention: KEEN,
                 };
             }

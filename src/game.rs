@@ -928,9 +928,9 @@ impl Game {
         self.hero_on_up_stairs();
         self.vision_reset();
         self.check_special_room(false);
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        if let Some(mtmp) = self.monster_at_position(ux, uy) {
-            self.move_monster_next_to(mtmp);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        if let Some(monster) = self.monster_at_position(hero_x, hero_y) {
+            self.move_monster_next_to(monster);
         }
         self.make_starting_pet();
         self.new_game_after_pet(data_dir)

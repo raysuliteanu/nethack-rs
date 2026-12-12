@@ -28,15 +28,18 @@ impl Game {
                 crate::light::LightId::Monster(m) => !self.monster_is_local(m),
             })
             .collect();
-        for mon in self.monsters.monster_chain(self.level.monsters) {
-            for obj in self.objects.object_chain(self.monsters.get(mon).inventory) {
-                self.free_saved_object_tree(obj);
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            for object in self
+                .objects
+                .object_chain(self.monsters.get(monster).inventory)
+            {
+                self.free_saved_object_tree(object);
             }
-            self.monsters.remove(mon);
+            self.monsters.remove(monster);
         }
         for head in [self.level.floor_objects, self.level.buried_objects] {
-            for obj in self.objects.object_chain(head) {
-                self.free_saved_object_tree(obj);
+            for object in self.objects.object_chain(head) {
+                self.free_saved_object_tree(object);
             }
         }
         // C then clears the level structures and zeroes the rooms
@@ -45,11 +48,11 @@ impl Game {
     }
 
     /// Frees object `obj` and its contents.
-    fn free_saved_object_tree(&mut self, obj: ObjectId) {
-        for content in self.objects.object_chain(self.objects.get(obj).contents) {
+    fn free_saved_object_tree(&mut self, object: ObjectId) {
+        for content in self.objects.object_chain(self.objects.get(object).contents) {
             self.free_saved_object_tree(content);
         }
-        self.objects.remove(obj);
+        self.objects.remove(object);
     }
 
     /// Whether timer `timer` belongs to the current level.
@@ -67,8 +70,8 @@ impl Game {
     /// Whether object `obj` is on the current level: on the floor, buried,
     /// or held there.
     /// C: timeout.c:obj_is_local()
-    pub(crate) fn object_is_local(&self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
+    pub(crate) fn object_is_local(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
         match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
             OBJ_CONTAINED => self.object_is_local(o.container.expect("contained")),
@@ -81,15 +84,15 @@ impl Game {
     /// Whether monster `mon` is on the current level rather than migrating
     /// or following the hero.
     /// C: timeout.c:mon_is_local()
-    pub(crate) fn monster_is_local(&self, mon: MonsterId) -> bool {
+    pub(crate) fn monster_is_local(&self, monster: MonsterId) -> bool {
         !self
             .monsters
             .monster_chain(self.migrating_monsters)
-            .contains(&mon)
+            .contains(&monster)
             && !self
                 .monsters
                 .monster_chain(self.following_pets)
-                .contains(&mon)
+                .contains(&monster)
     }
 
     /// Drops the monsters and objects migrating anywhere but the endgame
@@ -102,21 +105,21 @@ impl Game {
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
         };
         let mut kept: Vec<MonsterId> = Vec::new();
-        for mon in self.monsters.monster_chain(self.migrating_monsters) {
-            let m = self.monsters.get(mon);
+        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+            let m = self.monsters.get(monster);
             if m.is_wizard || endgame(self, m.believed_hero_x, m.believed_hero_y) {
-                kept.push(mon);
+                kept.push(monster);
                 continue;
             }
-            self.monsters.get_mut(mon).next = None;
-            self.discard_monster_inventory(mon, false);
-            if self.monster_types[self.monsters.get(mon).species as usize].emits_light() != 0 {
+            self.monsters.get_mut(monster).next = None;
+            self.discard_monster_inventory(monster, false);
+            if self.monster_types[self.monsters.get(monster).species as usize].emits_light() != 0 {
                 self.del_light_source(
                     crate::light::LS_MONSTER,
-                    crate::light::LightId::Monster(mon),
+                    crate::light::LightId::Monster(monster),
                 );
             }
-            self.monsters.remove(mon);
+            self.monsters.remove(monster);
         }
         self.migrating_monsters = kept.first().copied();
         for pair in kept.windows(2) {

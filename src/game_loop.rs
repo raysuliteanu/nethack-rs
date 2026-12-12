@@ -165,10 +165,10 @@ impl Game {
         self.set_wear_all();
         // C: pickup.c:reset_justpicked() clears pickup_prev on the
         // inventory.
-        let mut otmp = self.inventory;
-        while let Some(o) = otmp {
+        let mut object = self.inventory;
+        while let Some(o) = object {
             self.objects.get_mut(o).previously_picked_up = false;
-            otmp = self.objects.get(o).next;
+            object = self.objects.get(o).next;
         }
         self.pickup(1);
         self.action_context.seer_turn = i64::from(self.rng.rnd(30));
@@ -382,11 +382,11 @@ impl Game {
         self.loop_state.lycanthropy_changes = 0;
         self.monster_distress();
         // Reallocate movement to the monsters.
-        let mut mtmp = self.level.monsters;
-        while let Some(m) = mtmp {
+        let mut monster = self.level.monsters;
+        while let Some(m) = monster {
             let mv = self.monster_movement(m, true);
             self.monsters.get_mut(m).movement += mv;
-            mtmp = self.monsters.get(m).next;
+            monster = self.monsters.get(m).next;
         }
         // Occasionally another monster; it loses its first turn.
         self.maybe_generate_random_monster();
@@ -485,8 +485,8 @@ impl Game {
         assert!(!self.hero.special_items.amulet, "amulet() is Phase 9");
         let dex = i32::from(self.current_attribute(crate::tables::ids::A_DEX));
         if self.rng.rn2(40 + dex * 3) == 0 {
-            let cnt = self.rng.rnd(3);
-            self.hero_wipe_engraving(cnt);
+            let count = self.rng.rnd(3);
+            self.hero_wipe_engraving(count);
         }
         assert!(
             !(self.hero.events.demigod && !self.hero.invulnerable),

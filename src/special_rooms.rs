@@ -438,16 +438,16 @@ impl Game {
         ];
         let sel_prob = self.rng.rnd(80 + self.level_difficulty());
         let mut cpro = 0;
-        let mut mndx = None;
+        let mut species = None;
         for (pm, prob) in SQUADPROB {
             cpro += prob;
             if cpro > sel_prob {
-                mndx = Some(pm);
+                species = Some(pm);
                 break;
             }
         }
-        let mndx = mndx.unwrap_or_else(|| SQUADPROB[self.rng.rn2(4) as usize].0);
-        (u16::from(self.monster_vitals[mndx as usize].flags) & G_GONE == 0).then_some(mndx)
+        let species = species.unwrap_or_else(|| SQUADPROB[self.rng.rn2(4) as usize].0);
+        (u16::from(self.monster_vitals[species as usize].flags) & G_GONE == 0).then_some(species)
     }
 
     /// An undead (or demon) for a graveyard square.
@@ -518,13 +518,13 @@ impl Game {
         } else {
             PM_GNOME_RULER
         };
-        if let Some(mon) = self.make_monster(Some(pm), x, y, NO_MM_FLAGS) {
-            let m = self.monsters.get_mut(mon);
+        if let Some(monster) = self.make_monster(Some(pm), x, y, NO_MM_FLAGS) {
+            let m = self.monsters.get_mut(monster);
             m.sleeping = true;
             m.peaceful = false;
-            self.set_malign(mon);
+            self.set_malign(monster);
             // Give him a sceptre to pound in judgment.
-            self.give_monster_object(mon, MACE);
+            self.give_monster_object(monster, MACE);
         }
     }
 
@@ -540,13 +540,13 @@ impl Game {
         y: i16,
     ) -> crate::game::ObjectId {
         // Player statues never contain books.
-        let otmp = self.make_object_at(objtype, x, y, objtype != STATUE, false);
+        let object = self.make_object_at(objtype, x, y, objtype != STATUE, false);
         let pm = self.rng.rn1(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
             i32::from(PM_ARCHEOLOGIST),
         );
-        self.set_corpse_species(otmp, pm);
-        otmp
+        self.set_corpse_species(object, pm);
+        object
     }
 
     /// A grave at (`x`, `y`) with a random epitaph, if the spot allows.
@@ -665,11 +665,11 @@ impl Game {
                     K::Anthole => self.anthole_monster(),
                     _ => None,
                 };
-                if let Some(mon) = self.make_monster(ptr, sx, sy, MM_ASLEEP | MM_NOGRP) {
-                    self.monsters.get_mut(mon).sleeping = true;
-                    if kind == K::Court && self.monsters.get(mon).peaceful {
-                        self.monsters.get_mut(mon).peaceful = false;
-                        self.set_malign(mon);
+                if let Some(monster) = self.make_monster(ptr, sx, sy, MM_ASLEEP | MM_NOGRP) {
+                    self.monsters.get_mut(monster).sleeping = true;
+                    if kind == K::Court && self.monsters.get(monster).peaceful {
+                        self.monsters.get_mut(monster).peaceful = false;
+                        self.set_malign(monster);
                     }
                 }
                 match kind {
@@ -722,8 +722,8 @@ impl Game {
                         if self.rng.rn2(3) == 0 {
                             let sobj = self.make_topten_object(STATUE, sx, sy);
                             for _ in 0..self.rng.rn2(5) {
-                                let obj = self.make_random_object(RANDOM_CLASS, false);
-                                self.add_to_container(sobj, obj);
+                                let object = self.make_random_object(RANDOM_CLASS, false);
+                                self.add_to_container(sobj, object);
                             }
                             self.objects.get_mut(sobj).weight = self.weight(sobj) as u32;
                         }
@@ -1154,16 +1154,16 @@ impl Game {
     /// store: tins and corpses are assumed to be, since the caller handles
     /// them.
     /// C: shknam.c:veggy_item()
-    fn veggy_type(&self, otyp: usize) -> bool {
-        let class = &self.object_types.types[otyp];
+    fn veggy_type(&self, object_type: usize) -> bool {
+        let class = &self.object_types.types[object_type];
         if class.class != FOOD_CLASS {
             return false;
         }
-        if class.material == VEGGY || otyp == EGG as usize {
+        if class.material == VEGGY || object_type == EGG as usize {
             return true;
         }
         // The vegetarian stand-in for a corpse type, a lichen.
-        (otyp == TIN as usize || otyp == CORPSE as usize)
+        (object_type == TIN as usize || object_type == CORPSE as usize)
             && self.monster_types[PM_LICHEN as usize].vegetarian()
     }
 
@@ -1197,12 +1197,12 @@ impl Game {
     /// A random item for a health food store.
     /// C: shknam.c:mkveggy_at()
     fn make_veggy_object_at(&mut self, sx: i16, sy: i16) {
-        let otyp = self.shopkeeper_vegetarian_food() as i16;
-        let obj = self.make_object_at(otyp, sx, sy, true, true);
+        let object_type = self.shopkeeper_vegetarian_food() as i16;
+        let object = self.make_object_at(object_type, sx, sy, true, true);
         // Upstream bug UB-012 (docs/upstream-bugs.md): bug-compatible with
         // C, which makes corpses meat or not at random here.
-        if self.objects.get(obj).kind == TIN {
-            self.set_tin_variety(obj, crate::object_creation::HEALTHY_TIN);
+        if self.objects.get(object).kind == TIN {
+            self.set_tin_variety(object, crate::object_creation::HEALTHY_TIN);
         }
     }
 }

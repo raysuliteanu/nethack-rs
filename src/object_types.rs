@@ -92,8 +92,8 @@ impl Default for ObjectTypes {
 impl ObjectTypes {
     /// C `OBJ_DESCR(objects[otyp])`: the description `otyp` shows while
     /// its name is unknown.
-    pub fn description(&self, otyp: usize) -> Option<&'static str> {
-        OBJECTS[self.description_index[otyp] as usize].description
+    pub fn description(&self, object_type: usize) -> Option<&'static str> {
+        OBJECTS[self.description_index[object_type] as usize].description
     }
 
     /// Sets up the class ranges and probabilities, randomizes the gem
@@ -145,13 +145,13 @@ impl ObjectTypes {
 
         // An entry without a description must have its name known, and
         // one with a description must not; C repairs a mismatch.
-        for otyp in MAXOCLASSES..NUM_OBJECTS {
-            let known = self.types[otyp].name_known;
-            if self.description(otyp).is_none() != known {
+        for object_type in MAXOCLASSES..NUM_OBJECTS {
+            let known = self.types[object_type].name_known;
+            if self.description(object_type).is_none() != known {
                 // C also reports this with impossible() when
                 // iflags.sanity_check is on; the compiled table has no
                 // such entry.
-                self.types[otyp].name_known = !known;
+                self.types[object_type].name_known = !known;
             }
         }
         self.init_class_probabilities();
@@ -162,10 +162,10 @@ impl ObjectTypes {
     /// Sets the gem probabilities for a level `lev` ledgers deep (0 at
     /// the start of a game): the cheapest gems only appear deeper.
     /// C: o_init.c:setgemprobs()
-    pub(crate) fn set_gem_probabilities(&mut self, lev: i32) {
+    pub(crate) fn set_gem_probabilities(&mut self, level: i32) {
         let gems = self.bases[GEM_CLASS] as usize;
         let mut j = 0;
-        while (j as i32) < 9 - lev / 3 {
+        while (j as i32) < 9 - level / 3 {
             self.types[gems + j].probability = 0;
             j += 1;
         }
@@ -177,7 +177,7 @@ impl ObjectTypes {
             gem.probability = ((171 + offset) / real_gems) as i16;
         }
         let sum: i32 = (gems..self.bases[GEM_CLASS + 1] as usize)
-            .map(|otyp| i32::from(self.types[otyp].probability))
+            .map(|object_type| i32::from(self.types[object_type].probability))
             .sum();
         self.class_probability_totals[GEM_CLASS] = sum as i16;
     }
@@ -209,29 +209,29 @@ impl ObjectTypes {
     /// whose total is not positive probability 1.
     /// C: o_init.c:init_oclass_probs()
     pub fn init_class_probabilities(&mut self) {
-        for oclass in 0..MAXOCLASSES {
-            let members = self.bases[oclass] as usize..self.bases[oclass + 1] as usize;
+        for class in 0..MAXOCLASSES {
+            let members = self.bases[class] as usize..self.bases[class + 1] as usize;
             // C sums into a short.
             let mut sum: i16 = 0;
-            for otyp in members.clone() {
-                sum = sum.wrapping_add(self.types[otyp].probability);
+            for object_type in members.clone() {
+                sum = sum.wrapping_add(self.types[object_type].probability);
             }
-            if sum <= 0 && oclass != ILLOBJ_CLASS && !members.is_empty() {
+            if sum <= 0 && class != ILLOBJ_CLASS && !members.is_empty() {
                 // C also reports this with impossible().
-                for otyp in members {
-                    self.types[otyp].probability = 1;
+                for object_type in members {
+                    self.types[object_type].probability = 1;
                     sum = sum.wrapping_add(1);
                 }
             }
-            self.class_probability_totals[oclass] = sum;
+            self.class_probability_totals[class] = sum;
         }
     }
 
     /// The range of object types whose descriptions are shuffled with
     /// `otyp`'s, as `(low, high)`; just `otyp` if it is not shuffled.
     /// C: o_init.c:obj_shuffle_range()
-    pub fn object_shuffle_range(&self, otyp: usize) -> (usize, usize) {
-        let class = self.types[otyp].class as usize;
+    pub fn object_shuffle_range(&self, object_type: usize) -> (usize, usize) {
+        let class = self.types[object_type].class as usize;
         let (low, high) = match class {
             ARMOR_CLASS => [
                 (HELMET, HELM_OF_TELEPATHY),
@@ -240,8 +240,8 @@ impl ObjectTypes {
                 (SPEED_BOOTS, LEVITATION_BOOTS),
             ]
             .into_iter()
-            .find(|&(low, high)| (low..=high).contains(&otyp))
-            .unwrap_or((otyp, otyp)),
+            .find(|&(low, high)| (low..=high).contains(&object_type))
+            .unwrap_or((object_type, object_type)),
             POTION_CLASS => (self.bases[POTION_CLASS] as usize, POT_WATER - 1),
             AMULET_CLASS | SCROLL_CLASS | SPBOOK_CLASS => {
                 // Non-magic and unique types keep their descriptions.
@@ -258,10 +258,10 @@ impl ObjectTypes {
                 self.bases[class] as usize,
                 self.bases[class + 1] as usize - 1,
             ),
-            _ => (otyp, otyp),
+            _ => (object_type, object_type),
         };
-        if otyp < low || otyp > high {
-            (otyp, otyp)
+        if object_type < low || object_type > high {
+            (object_type, object_type)
         } else {
             (low, high)
         }
@@ -285,8 +285,8 @@ impl ObjectTypes {
             let (low, high) = self.object_shuffle_range(self.bases[class] as usize);
             self.shuffle(rng, low, high, true);
         }
-        for otyp in SHUFFLE_TYPES {
-            let (low, high) = self.object_shuffle_range(otyp);
+        for object_type in SHUFFLE_TYPES {
+            let (low, high) = self.object_shuffle_range(object_type);
             self.shuffle(rng, low, high, false);
         }
     }
@@ -419,8 +419,8 @@ impl crate::game::Game {
     }
 
     /// C `makeknown()`.
-    pub fn make_known(&mut self, otyp: i16) {
-        self.discover_object(otyp, true, true, true);
+    pub fn make_known(&mut self, object_type: i16) {
+        self.discover_object(object_type, true, true, true);
     }
 
     /// The hero sees object `obj` up close.
@@ -428,11 +428,11 @@ impl crate::game::Game {
     /// C skips this while the hero hallucinates; the hero's intrinsics are
     /// not ported yet.
     /// C: o_init.c:observe_object()
-    pub fn observe_object(&mut self, obj: crate::game::ObjectId) {
-        let otyp = self.objects.get(obj).kind;
-        if otyp >= ids::FIRST_OBJECT {
-            self.objects.get_mut(obj).description_known = true;
-            self.discover_object(otyp, false, true, false);
+    pub fn observe_object(&mut self, object: crate::game::ObjectId) {
+        let object_type = self.objects.get(object).kind;
+        if object_type >= ids::FIRST_OBJECT {
+            self.objects.get_mut(object).description_known = true;
+            self.discover_object(object_type, false, true, false);
         }
     }
 }

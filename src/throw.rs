@@ -62,11 +62,11 @@ impl Game {
         }
         let stopping_short = jumping && *range < 2;
         let at = Coord { x, y };
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let ltyp = self.terrain_at(x, y);
-        let diagonal = ux != x && uy != y;
+        let diagonal = hero_x != x && hero_y != y;
         let you = self.hero.current_species;
-        let squeezing = diagonal && self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy);
+        let squeezing = diagonal && self.bad_rock(you, hero_x, y) && self.bad_rock(you, x, hero_y);
         let passes = self.has_property(PASSES_WALLS);
         let may_pass = !passes || self.may_pass_wall(x, y);
         if !passes || !may_pass {
@@ -128,10 +128,10 @@ impl Game {
         }
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         self.hero_on_new_position(x, y);
-        self.update_location(ux, uy);
+        self.update_location(hero_x, hero_y);
         self.recalculate_vision(1);
         self.flush_screen(true);
-        if ltyp != self.terrain_at(ux, uy) {
+        if ltyp != self.terrain_at(hero_x, hero_y) {
             self.switch_terrain();
         }
         self.check_special_room(false);

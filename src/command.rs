@@ -807,29 +807,29 @@ impl Game {
             None => None,
         };
         loop {
-            let sym = match queued.take() {
+            let symbol = match queued.take() {
                 Some(key) => key,
                 None => {
                     let query = prompt
                         .filter(|p| !p.starts_with('^'))
                         .unwrap_or("In what direction?");
-                    let sym = self.yn_function(query, "", 0, false);
+                    let symbol = self.yn_function(query, "", 0, false);
                     let win = self.windows.message;
                     self.window.clear_window(win);
                     const REDRAW: u8 = 0x12;
-                    if sym == REDRAW {
+                    if symbol == REDRAW {
                         self.redraw_screen_with_flags(crate::display::DOCRT_REFRESH);
                         continue;
                     }
                     if !self.loop_state.repeating_command {
                         self.loop_state
                             .repeat_queue
-                            .push_back(QueuedCommand::Key(sym));
+                            .push_back(QueuedCommand::Key(symbol));
                     }
-                    sym
+                    symbol
                 }
             };
-            match sym {
+            match symbol {
                 b'.' | b's' => {
                     self.hero.dx = 0;
                     self.hero.dy = 0;
@@ -837,11 +837,11 @@ impl Game {
                 }
                 b'_' => panic!("choosing a direction by clicking is Phase 11"),
                 _ => {
-                    if !self.movement_command(sym, MV_ANY) && self.hero.dz == 0 {
-                        if matches!(sym, b' ' | b'\r' | b'\n' | 0x1b) {
+                    if !self.movement_command(symbol, MV_ANY) && self.hero.dz == 0 {
+                        if matches!(symbol, b' ' | b'\r' | b'\n' | 0x1b) {
                             return false;
                         }
-                        let help = sym == b'?';
+                        let help = symbol == b'?';
                         if help || self.instance_flags.cmdassist {
                             self.direction_help((!help).then_some("Invalid direction key!"));
                             if help {
@@ -1098,9 +1098,9 @@ impl Game {
             hook(self);
             self.input_hook = Some(hook);
         }
-        let sym = self.window.poll_key();
-        assert!(sym != 0, "mouse clicks are not ported yet");
-        sym
+        let symbol = self.window.poll_key();
+        assert!(symbol != 0, "mouse clicks are not ported yet");
+        symbol
     }
 }
 
@@ -1151,10 +1151,10 @@ impl Game {
     /// for a move on the level, false for up or down or no move (with
     /// `dz` cleared).
     /// C: cmd.c:movecmd()
-    pub fn movement_command(&mut self, sym: u8, mode: usize) -> bool {
+    pub fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
         let func = self
             .key_bindings
-            .get(sym)
+            .get(symbol)
             .and_then(|b| self.key_bindings.bindings[b].command)
             .map(|c| EXTCMDLIST[c].function);
         let d = func.and_then(|fnc| {

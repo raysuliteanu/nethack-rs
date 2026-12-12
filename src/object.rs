@@ -198,9 +198,9 @@ pub struct ObjectStore {
 
 impl ObjectStore {
     /// Adds `obj`, which must have an id not in use.
-    pub fn insert(&mut self, obj: Object) -> ObjectId {
-        let id = obj.id();
-        let previous = self.objects.insert(id, obj);
+    pub fn insert(&mut self, object: Object) -> ObjectId {
+        let id = object.id();
+        let previous = self.objects.insert(id, object);
         assert!(previous.is_none(), "object id {} is already in use", id.0);
         id
     }
@@ -215,9 +215,9 @@ impl ObjectStore {
     /// Moves object `old` to id `new` (which must be free), as C does when
     /// it changes an object's `o_id`; links to it are the caller's to fix.
     pub fn rekey(&mut self, old: ObjectId, new: ObjectId) {
-        let mut obj = self.remove(old);
-        obj.id = new.0;
-        self.insert(obj);
+        let mut object = self.remove(old);
+        object.id = new.0;
+        self.insert(object);
     }
 
     pub fn get(&self, id: ObjectId) -> &Object {
@@ -261,9 +261,9 @@ impl ObjectStore {
     /// A copy of object `id` followed by everything inside it, depth first
     /// in `cobj` order.
     pub fn tree(&self, id: ObjectId) -> Vec<Object> {
-        let obj = self.get(id);
-        let mut objects = vec![obj.clone()];
-        objects.extend(self.object_trees(obj.contents));
+        let object = self.get(id);
+        let mut objects = vec![object.clone()];
+        objects.extend(self.object_trees(object.contents));
         objects
     }
 

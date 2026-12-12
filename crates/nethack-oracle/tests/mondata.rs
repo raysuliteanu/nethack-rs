@@ -278,16 +278,20 @@ fn mondata_macros_match_c() {
         (nhrs_vegetarian, vegetarian),
         (nhrs_corpse_eater, corpse_eater),
     );
-    for mndx in 0..NUMMONS {
-        let ptr = &MONSTERS[mndx as usize];
-        let mndx = c_int::from(mndx);
+    for species in 0..NUMMONS {
+        let ptr = &MONSTERS[species as usize];
+        let species = c_int::from(species);
         // SAFETY: as above.
         unsafe {
-            assert_eq!(nhrs_eyecount(mndx), ptr.eye_count(), "eyecount({mndx})");
             assert_eq!(
-                nhrs_emits_light(mndx),
+                nhrs_eyecount(species),
+                ptr.eye_count(),
+                "eyecount({species})"
+            );
+            assert_eq!(
+                nhrs_emits_light(species),
                 ptr.emits_light(),
-                "emits_light({mndx})"
+                "emits_light({species})"
             );
         }
     }
@@ -296,14 +300,14 @@ fn mondata_macros_match_c() {
 #[test]
 fn mondata_functions_match_c() {
     load_compiled_tables();
-    for mndx in 0..NUMMONS {
-        let rust = &MONSTERS[mndx as usize];
+    for species in 0..NUMMONS {
+        let rust = &MONSTERS[species as usize];
         // SAFETY: the tables are loaded and these functions only read them.
         unsafe {
             let ptr = (&raw mut nethack_oracle_sys::globals::mons)
                 .cast::<c::permonst>()
-                .add(mndx as usize);
-            let context = format!("mons[{mndx}]");
+                .add(species as usize);
+            let context = format!("mons[{species}]");
             for atyp in AT_ANY..=255 {
                 assert_eq!(
                     c::attacktype(ptr, atyp) != 0,
@@ -419,12 +423,12 @@ unsafe fn c_text(p: *const std::ffi::c_char) -> String {
 fn mondata_strength_and_verbs_match_c() {
     load_compiled_tables();
     let mons = (&raw mut nethack_oracle_sys::globals::mons).cast::<c::permonst>();
-    for mndx in 0..NUMMONS {
-        let rust = &MONSTERS[mndx as usize];
-        let context = format!("mons[{mndx}]");
+    for species in 0..NUMMONS {
+        let rust = &MONSTERS[species as usize];
+        let context = format!("mons[{species}]");
         // SAFETY: these functions only read the loaded tables.
         unsafe {
-            let ptr = mons.add(mndx as usize);
+            let ptr = mons.add(species as usize);
             assert_eq!(
                 c::mstrength(ptr),
                 rust.monster_strength(),

@@ -1205,14 +1205,14 @@ impl MonsterType {
     /// of "smoke" and so on.
     /// C: mondata.c:msummon_environ()
     pub fn summon_environment(&self) -> (&'static str, &'static str) {
-        let mndx = if self.symbol == S_ANGEL {
+        let species = if self.symbol == S_ANGEL {
             PM_ANGEL
         } else if self.symbol == S_LIGHT {
             PM_YELLOW_LIGHT
         } else {
             self.species_index_of()
         };
-        match mndx {
+        match species {
             PM_WATER_DEMON | PM_AIR_ELEMENTAL | PM_WATER_ELEMENTAL | PM_FOG_CLOUD
             | PM_ICE_VORTEX | PM_FREEZING_SPHERE => ("vapor", "cloud"),
             PM_STEAM_VORTEX => ("steam", "cloud"),

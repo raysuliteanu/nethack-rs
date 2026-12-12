@@ -187,19 +187,19 @@ impl Game {
     /// The grease on the hero's `obj`, called `ostr`, protects it, and
     /// may come off: whether it did.
     /// C: trap.c:grease_protect()
-    pub fn grease_protect(&mut self, obj: ObjectId, ostr: Option<&str>) -> bool {
-        if self.carried(obj) {
+    pub fn grease_protect(&mut self, object: ObjectId, ostr: Option<&str>) -> bool {
+        if self.carried(object) {
             let what = match ostr {
                 Some(s) => format!("Your {s} {}", verb_tense(Some(s), "are")),
-                None => self.your_object_with_verb_capitalized(obj, Some("are")),
+                None => self.your_object_with_verb_capitalized(object, Some("are")),
             };
             self.print_message(&format!("{what} protected by the layer of grease!"));
         }
         if self.rng.rn2(2) != 0 {
             return false;
         }
-        self.objects.get_mut(obj).greased = false;
-        if self.carried(obj) {
+        self.objects.get_mut(object).greased = false;
+        if self.carried(object) {
             self.print_message_the("grease dissolves.");
             self.update_inventory();
         }
@@ -238,45 +238,45 @@ impl Game {
 
     /// `obj` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
-    pub fn water_damage(&mut self, obj: ObjectId, force: bool) -> ErosionOutcome {
-        let in_invent = self.carried(obj);
-        if self.splash_lit(obj) {
+    pub fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
+        let in_invent = self.carried(object);
+        if self.splash_lit(object) {
             return ErosionOutcome::Damaged;
         }
-        let ostr = self.object_name_with_corpse(obj);
-        let o = self.objects.get(obj);
-        let (otyp, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
-        let waterproof = matches!(otyp, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
-        if otyp == CAN_OF_GREASE && spe > 0 {
+        let ostr = self.object_name_with_corpse(object);
+        let o = self.objects.get(object);
+        let (object_type, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let waterproof = matches!(object_type, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
+        if object_type == CAN_OF_GREASE && spe > 0 {
             return ErosionOutcome::Nothing;
         }
-        if otyp == TOWEL && spe < 7 {
+        if object_type == TOWEL && spe < 7 {
             let n = self.rng.rnd(7 - i32::from(spe)) as i8;
-            self.wet_a_towel(obj, -n, true);
+            self.wet_a_towel(object, -n, true);
             return ErosionOutcome::Nothing;
         }
         if o.greased {
             if self.rng.rn2(2) == 0 {
-                self.objects.get_mut(obj).greased = false;
+                self.objects.get_mut(object).greased = false;
                 if in_invent {
-                    let name = self.your_object_name(obj);
+                    let name = self.your_object_name(object);
                     self.print_message_the(&format!("grease on {name} washes off."));
                     self.update_inventory();
                 }
-                if otyp == POT_ACID {
-                    self.pot_acid_damage(obj, in_invent, in_invent);
+                if object_type == POT_ACID {
+                    self.pot_acid_damage(object, in_invent, in_invent);
                     return ErosionOutcome::Destroyed;
                 }
             }
             return ErosionOutcome::Greased;
         }
-        if Self::is_container(otyp) && (!waterproof || (cursed && self.rng.rn2(3) == 0)) {
+        if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.rn2(3) == 0)) {
             if in_invent {
                 let water = self.hallucination_liquid("water");
                 self.print_message(&format!("Some {water} gets into your {ostr}!"));
                 self.loop_state.mentioned_water = !self.hallucination();
             }
-            let contents = self.objects.get(obj).contents;
+            let contents = self.objects.get(object).contents;
             self.water_damage_chain(contents, false);
             return ErosionOutcome::Damaged;
         }
@@ -285,7 +285,7 @@ impl Game {
                 let water = self.hallucination_liquid("water");
                 self.print_message_the(&format!("{water} cannot get into your {ostr}."));
                 self.loop_state.mentioned_water = !self.hallucination();
-                self.make_known(otyp);
+                self.make_known(object_type);
             }
             return ErosionOutcome::Damaged;
         }
@@ -300,49 +300,49 @@ impl Game {
         };
         match oclass {
             SCROLL_CLASS => {
-                if otyp == SCR_BLANK_PAPER || otyp == SCR_MAIL {
+                if object_type == SCR_BLANK_PAPER || object_type == SCR_MAIL {
                     return ErosionOutcome::Nothing;
                 }
                 fade(self);
-                let o = self.objects.get_mut(obj);
+                let o = self.objects.get_mut(object);
                 o.kind = SCR_BLANK_PAPER;
                 o.description_known = false;
                 o.special = 0;
             }
             SPBOOK_CLASS => {
-                if otyp == SPE_BOOK_OF_THE_DEAD {
-                    if let Some((x, y)) = self.object_location(obj)
+                if object_type == SPE_BOOK_OF_THE_DEAD {
+                    if let Some((x, y)) = self.object_location(object)
                         && self.vision.can_see_location(x, y)
                     {
-                        let name = self.object_name(obj);
+                        let name = self.object_name(object);
                         let name = self.the(&name);
                         self.print_message(&format!("Steam rises from {name}."));
                     }
                     return ErosionOutcome::Nothing;
                 }
-                if otyp == SPE_BLANK_PAPER {
+                if object_type == SPE_BLANK_PAPER {
                     return ErosionOutcome::Nothing;
                 }
                 fade(self);
-                self.objects.get_mut(obj).kind = SPE_BLANK_PAPER;
+                self.objects.get_mut(object).kind = SPE_BLANK_PAPER;
                 // C `spestudied`
-                let studied = self.objects.get(obj).use_count;
+                let studied = self.objects.get(object).use_count;
                 if studied != 0 {
                     let n = self.rng.rn2(studied);
-                    self.objects.get_mut(obj).use_count = n;
+                    self.objects.get_mut(object).use_count = n;
                 }
-                self.objects.get_mut(obj).description_known = false;
-                if otyp == SPE_NOVEL {
-                    self.blank_novel(obj);
+                self.objects.get_mut(object).description_known = false;
+                if object_type == SPE_NOVEL {
+                    self.blank_novel(object);
                 }
             }
             POTION_CLASS => {
                 // C `odiluted`
-                let diluted = self.objects.get(obj).erosion != 0;
-                if otyp == POT_ACID {
-                    self.pot_acid_damage(obj, in_invent, false);
+                let diluted = self.objects.get(object).erosion != 0;
+                if object_type == POT_ACID {
+                    self.pot_acid_damage(object, in_invent, false);
                     return ErosionOutcome::Destroyed;
-                } else if !diluted && otyp == POT_WATER {
+                } else if !diluted && object_type == POT_WATER {
                     return ErosionOutcome::Nothing;
                 }
                 if in_invent {
@@ -350,7 +350,7 @@ impl Game {
                     let further = if diluted { " further" } else { "" };
                     self.your(&format!("{ostr} {dilute}{further}."));
                 }
-                let o = self.objects.get_mut(obj);
+                let o = self.objects.get_mut(object);
                 if diluted {
                     o.kind = POT_WATER;
                     o.description_known = false;
@@ -361,7 +361,7 @@ impl Game {
                     o.erosion = 1;
                 }
             }
-            _ => return self.erode_object(obj, Some(&ostr), ErosionType::Rust, EF_NONE),
+            _ => return self.erode_object(object, Some(&ostr), ErosionType::Rust, EF_NONE),
         }
         if in_invent {
             self.update_inventory();
@@ -388,8 +388,8 @@ impl Game {
         } else {
             self.objects.object_chain(head)
         };
-        for obj in list {
-            self.water_damage(obj, false);
+        for object in list {
+            self.water_damage(object, false);
         }
         self.loop_state.acid_booms = None;
         self.loop_state.erode_spot = save_spot;
@@ -397,11 +397,11 @@ impl Game {
 
     /// Wet potion of acid `obj` explodes; `described` if just named.
     /// C: trap.c:pot_acid_damage()
-    fn pot_acid_damage(&mut self, obj: ObjectId, in_invent: bool, described: bool) {
+    fn pot_acid_damage(&mut self, object: ObjectId, in_invent: bool, described: bool) {
         if self.blind() && !in_invent {
-            self.objects.get_mut(obj).description_known = false;
+            self.objects.get_mut(object).description_known = false;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let (one, dknown) = (o.quantity == 1, o.description_known);
         let before = self
             .loop_state
@@ -409,10 +409,10 @@ impl Game {
             .is_some_and(|(seen, unseen)| if dknown { seen } else { unseen } > 0);
         if described {
             let s = if one { "" } else { "s" };
-            let explode = self.object_tense(obj, "explode");
+            let explode = self.object_tense(object, "explode");
             self.print_message_the(&format!("potion{s} {explode}!"));
         } else {
-            let name = self.simple_object_names(obj);
+            let name = self.simple_object_names(object);
             let which = match (before, one) {
                 (false, true) => "A",
                 (false, false) => "Some",
@@ -429,8 +429,8 @@ impl Game {
                 *unseen += 1;
             }
         }
-        self.set_not_worn(Some(obj));
-        self.destroy_object(obj);
+        self.set_not_worn(Some(object));
+        self.destroy_object(object);
         if in_invent {
             self.update_inventory();
         }
@@ -438,16 +438,16 @@ impl Game {
 
     /// Water splashes `obj`: whether it was lit and went out.
     /// C: apply.c:splash_lit()
-    fn splash_lit(&mut self, obj: ObjectId) -> bool {
-        let o = self.objects.get(obj);
-        if o.lit && o.kind == BRASS_LANTERN && self.carried(obj) {
+    fn splash_lit(&mut self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.lit && o.kind == BRASS_LANTERN && self.carried(object) {
             assert!(
                 !self.is_pool(self.hero.position.x, self.hero.position.y),
                 "dunking a lantern is Phase 9.1"
             );
             let (see, hear) = (!self.blind(), !self.deaf());
             if see || hear {
-                let name = self.your_object_name_capitalized(obj);
+                let name = self.your_object_name_capitalized(object);
                 let how = match (hear, see) {
                     (true, true) => "crackles and flickers",
                     (true, false) => "crackles",
@@ -457,38 +457,38 @@ impl Game {
             }
             return false;
         }
-        self.snuff_lit(obj)
+        self.snuff_lit(object)
     }
 
     /// Wets towel `obj`: to wetness `amt`, or by `-amt`.
     /// C: weapon.c:wet_a_towel()
-    pub fn wet_a_towel(&mut self, obj: ObjectId, amt: i8, verbose: bool) {
-        let spe = self.objects.get(obj).special;
+    pub fn wet_a_towel(&mut self, object: ObjectId, amt: i8, verbose: bool) {
+        let spe = self.objects.get(object).special;
         let newspe = if amt <= 0 { spe - amt } else { amt };
-        if newspe > spe && verbose && self.carried(obj) {
+        if newspe > spe && verbose && self.carried(object) {
             let wetness = match (newspe < 3, spe == 0) {
                 (true, true) => "damp",
                 (true, false) => "damper",
                 (false, true) => "wet",
                 (false, false) => "wetter",
             };
-            let name = self.your_object_with_verb_capitalized(obj, None);
+            let name = self.your_object_with_verb_capitalized(object, None);
             self.print_message(&format!("{name} gets {wetness}."));
         }
         if newspe != spe {
-            self.finish_towel_change(obj, newspe);
+            self.finish_towel_change(object, newspe);
         }
     }
 
     /// Novel `obj` has become a blank spellbook.
     /// C: zap.c:blank_novel()
-    pub fn blank_novel(&mut self, obj: ObjectId) {
-        let o = self.objects.get_mut(obj);
+    pub fn blank_novel(&mut self, object: ObjectId) {
+        let o = self.objects.get_mut(object);
         // C `novelidx`
         o.corpse_species = 0;
         if let Some(extra) = &mut o.extensions {
             extra.name = None;
         }
-        self.container_weight(obj);
+        self.container_weight(object);
     }
 }

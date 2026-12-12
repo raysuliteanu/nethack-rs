@@ -771,8 +771,8 @@ impl Game {
         let cleric = self.role.species == PM_CLERIC;
         let archeologist = self.role.species == PM_ARCHEOLOGIST;
         let mut updated = false;
-        for obj in self.objects.object_chain(self.inventory) {
-            let o = self.objects.get(obj);
+        for object in self.objects.object_chain(self.inventory) {
+            let o = self.objects.get(object);
             if o.description_known
                 && (o.buc_known || !cleric)
                 && (o.class != SCROLL_CLASS || !archeologist)
@@ -780,8 +780,8 @@ impl Game {
                 continue;
             }
             updated = true;
-            self.object_name(obj);
-            self.add_to_inventory_core2(obj);
+            self.object_name(object);
+            self.add_to_inventory_core2(object);
         }
         if updated {
             self.update_inventory();
@@ -802,8 +802,8 @@ struct PotionFeedback {
 
 /// Which potion to drink or dip into.
 /// C: potion.c:drink_ok()
-fn drink_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
-    match obj {
+fn drink_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    match object {
         None if game.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         Some(o) if game.objects.get(o).class == POTION_CLASS => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
@@ -812,8 +812,8 @@ fn drink_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 
 /// What to dip.
 /// C: potion.c:dip_ok()
-fn dip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
-    match obj {
+fn dip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    match object {
         None => ObjectSuitability::Downplay,
         Some(o) if game.objects.get(o).class == COIN_CLASS => ObjectSuitability::Exclude,
         Some(o) if game.inaccessible_equipment(o, false) => ObjectSuitability::ExcludeInaccess,
@@ -823,11 +823,11 @@ fn dip_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
 
 /// What to dip where there is water to wash hands in.
 /// C: potion.c:dip_hands_ok()
-fn dip_hands_ok(game: &Game, obj: Option<ObjectId>) -> ObjectSuitability {
-    if obj.is_none() && game.glib() && game.can_reach_floor(false) {
+fn dip_hands_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    if object.is_none() && game.glib() && game.can_reach_floor(false) {
         return ObjectSuitability::Suggest;
     }
-    dip_ok(game, obj)
+    dip_ok(game, object)
 }
 
 // Drinking. A polymorphed hero's share of it is Phase 9.3.
@@ -862,20 +862,20 @@ impl Game {
         }
         let chosen = self.get_object("drink", drink_ok, false, false);
         self.loop_state.allow_other_choice = false;
-        let Some(Chosen::Object(mut obj)) = chosen else {
+        let Some(Chosen::Object(mut object)) = chosen else {
             return ECMD_CANCEL;
         };
-        if self.objects.get(obj).worn_mask != 0 {
-            if self.objects.get(obj).quantity > 1 {
-                obj = self.split_object(obj, 1);
-                self.objects.get_mut(obj).worn_mask = 0;
+        if self.objects.get(object).worn_mask != 0 {
+            if self.objects.get(object).quantity > 1 {
+                object = self.split_object(object, 1);
+                self.objects.get_mut(object).worn_mask = 0;
             } else {
-                self.remove_worn_item(obj);
+                self.remove_worn_item(object);
             }
         }
-        self.objects.get_mut(obj).in_use = true;
-        let otyp = self.objects.get(obj).kind;
-        let occupant = match self.object_types.description(otyp as usize) {
+        self.objects.get_mut(object).in_use = true;
+        let object_type = self.objects.get(object).kind;
+        let occupant = match self.object_types.description(object_type as usize) {
             Some("milky") => Some(PM_GHOST),
             Some("smoky") => Some(PM_DJINNI),
             _ => None,
@@ -887,26 +887,26 @@ impl Game {
             if v.flags & G_GONE == 0 && self.rng.rn2(chance) == 0 {
                 // C: ghost_from_bottle(), djinni_from_bottle()
                 let (x, y) = (self.hero.position.x, self.hero.position.y);
-                let mon = self.make_monster(Some(pm), x, y, MM_NOMSG);
-                assert!(mon.is_none(), "a monster in a bottle is Phase 8");
+                let monster = self.make_monster(Some(pm), x, y, MM_NOMSG);
+                assert!(monster.is_none(), "a monster in a bottle is Phase 8");
                 self.print_message(if pm == PM_GHOST {
                     "This bottle turns out to be empty."
                 } else {
                     "It turns out to be empty."
                 });
-                self.use_up(obj);
+                self.use_up(object);
                 return ECMD_TIME;
             }
         }
-        self.drink_potion(obj)
+        self.drink_potion(object)
     }
 
     /// The hero drinks potion `obj`.
     /// C: potion.c:dopotion()
-    pub fn drink_potion(&mut self, obj: ObjectId) -> i32 {
-        self.objects.get_mut(obj).in_use = true;
+    pub fn drink_potion(&mut self, object: ObjectId) -> i32 {
+        self.objects.get_mut(object).in_use = true;
         let mut fb = PotionFeedback::default();
-        self.potion_effects(obj, &mut fb);
+        self.potion_effects(object, &mut fb);
         if fb.nothing != 0 {
             fb.unidentified += 1;
             let how = if self.hallucination() {
@@ -918,23 +918,23 @@ impl Game {
                 "have a {how} feeling for a moment, then it passes."
             ));
         }
-        let o = self.objects.get(obj);
-        let otyp = o.kind;
-        if o.description_known && !self.object_types.types[otyp as usize].name_known {
+        let o = self.objects.get(object);
+        let object_type = o.kind;
+        if o.description_known && !self.object_types.types[object_type as usize].name_known {
             if fb.unidentified == 0 {
-                self.make_known(otyp);
+                self.make_known(object_type);
                 self.more_experienced(0, 10);
             } else {
-                self.try_call(obj);
+                self.try_call(object);
             }
         }
-        self.use_up(obj);
+        self.use_up(object);
         ECMD_TIME
     }
 
     /// What spell `obj`, which works as a potion does, does to the hero.
-    pub fn spell_potion(&mut self, obj: ObjectId) {
-        self.potion_effects(obj, &mut PotionFeedback::default());
+    pub fn spell_potion(&mut self, object: ObjectId) {
+        self.potion_effects(object, &mut PotionFeedback::default());
     }
 
     /// What potion (or spell) `obj` does to the hero.
@@ -951,17 +951,17 @@ impl Game {
     /// C: potion.c:peffect_oil()
     /// C: potion.c:peffect_acid()
     /// C: potion.c:peffect_polymorph()
-    fn potion_effects(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        let o = self.objects.get(obj);
+    fn potion_effects(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
+        let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
-        let bc = self.blessing_sign(obj);
+        let bc = self.blessing_sign(object);
         match o.kind {
             POT_RESTORE_ABILITY | SPE_RESTORE_ABILITY => {
-                self.potion_effect_restore_ability(obj, fb)
+                self.potion_effect_restore_ability(object, fb)
             }
-            POT_HALLUCINATION => self.potion_effect_hallucination(obj, fb),
-            POT_WATER => self.potion_effect_water(obj, fb),
-            POT_BOOZE => self.potion_effect_booze(obj, fb),
+            POT_HALLUCINATION => self.potion_effect_hallucination(object, fb),
+            POT_WATER => self.potion_effect_water(object, fb),
+            POT_BOOZE => self.potion_effect_booze(object, fb),
             POT_ENLIGHTENMENT => {
                 // C: peffect_enlightenment()
                 assert!(cursed, "enlightenment() is Phase 9.4");
@@ -969,8 +969,8 @@ impl Game {
                 self.you("have an uneasy feeling...");
                 self.exercise(A_WIS, false);
             }
-            POT_INVISIBILITY | SPE_INVISIBILITY => self.potion_effect_invisibility(obj, fb),
-            POT_SEE_INVISIBLE | POT_FRUIT_JUICE => self.potion_effect_see_invisible(obj, fb),
+            POT_INVISIBILITY | SPE_INVISIBILITY => self.potion_effect_invisibility(object, fb),
+            POT_SEE_INVISIBLE | POT_FRUIT_JUICE => self.potion_effect_see_invisible(object, fb),
             POT_PARALYSIS => self.potion_effect_paralysis(bc),
             POT_SLEEPING => {
                 // C: peffect_sleeping(), monstseesu() (Phase 8)
@@ -989,7 +989,7 @@ impl Game {
             POT_OBJECT_DETECTION | SPE_DETECT_TREASURE => {
                 panic!("detecting objects is Phase 9.4")
             }
-            POT_SICKNESS => self.potion_effect_sickness(obj),
+            POT_SICKNESS => self.potion_effect_sickness(object),
             POT_CONFUSION => {
                 // C: peffect_confusion()
                 if self.confusion() {
@@ -1005,7 +1005,7 @@ impl Game {
                 self.make_confused(n, false);
             }
             POT_GAIN_ABILITY => self.potion_effect_gain_ability(cursed, blessed, fb),
-            POT_SPEED | SPE_HASTE_SELF => self.potion_effect_speed(obj, fb),
+            POT_SPEED | SPE_HASTE_SELF => self.potion_effect_speed(object, fb),
             POT_BLINDNESS => {
                 // C: peffect_blindness()
                 let p = self.hero.properties[BLINDED];
@@ -1063,7 +1063,7 @@ impl Game {
             POT_GAIN_ENERGY => self.potion_effect_gain_energy(cursed, blessed),
             POT_OIL => {
                 // C: peffect_oil()
-                if self.objects.get(obj).lit {
+                if self.objects.get(object).lit {
                     // C: likes_fire() forms, and burn_away_slime()
                     assert!(
                         !self.hero_polymorphed() && self.hero.properties[SLIMED].intrinsic == 0,
@@ -1120,14 +1120,14 @@ impl Game {
                 self.you_feel(&format!("a little {how}."));
                 assert!(self.unchanging(), "polymorphing is Phase 9.3");
             }
-            otyp => panic!("What a funny potion! ({otyp})"),
+            object_type => panic!("What a funny potion! ({object_type})"),
         }
     }
 
     /// C: potion.c:peffect_restore_ability()
-    fn potion_effect_restore_ability(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
+    fn potion_effect_restore_ability(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
         fb.unidentified += 1;
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let (cursed, blessed, potion) = (o.cursed, o.blessed, o.kind == POT_RESTORE_ABILITY);
         if cursed {
             self.print_message("Ulch!  This makes you feel mediocre!");
@@ -1193,7 +1193,7 @@ impl Game {
     }
 
     /// C: potion.c:peffect_hallucination()
-    fn potion_effect_hallucination(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
+    fn potion_effect_hallucination(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
         if self.hero.properties[HALLUC_RES].extrinsic != 0 {
             fb.nothing += 1;
             return;
@@ -1201,9 +1201,9 @@ impl Game {
         if self.hallucination() {
             fb.nothing += 1;
         }
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
-        let bc = self.blessing_sign(obj);
+        let bc = self.blessing_sign(object);
         let n = self.rng.rn1(200, 600 - 300 * bc);
         let n = self.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, 0);
@@ -1213,8 +1213,8 @@ impl Game {
     }
 
     /// C: potion.c:peffect_water()
-    fn potion_effect_water(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        let o = self.objects.get(obj);
+    fn potion_effect_water(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
+        let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         if !blessed && !cursed {
             let water = self.hallucination_liquid("water");
@@ -1261,9 +1261,9 @@ impl Game {
     }
 
     /// C: potion.c:peffect_booze()
-    fn potion_effect_booze(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
+    fn potion_effect_booze(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
         fb.unidentified += 1;
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         // C `odiluted`
         let (diluted, cursed, blessed) = (o.erosion != 0, o.cursed, o.blessed);
         let what = if self.hallucination() {
@@ -1281,7 +1281,7 @@ impl Game {
         if !diluted {
             self.heal_up(1, 0, false, false);
         }
-        self.hero.nutrition += 10 * (2 + self.blessing_sign(obj));
+        self.hero.nutrition += 10 * (2 + self.blessing_sign(object));
         self.update_hunger_state(false);
         self.exercise(A_WIS, false);
         if cursed {
@@ -1292,8 +1292,8 @@ impl Game {
     }
 
     /// C: potion.c:peffect_invisibility()
-    fn potion_effect_invisibility(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        let o = self.objects.get(obj);
+    fn potion_effect_invisibility(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
+        let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let blocked = self.hero.properties[INVIS].blocked != 0;
         if o.class == SPBOOK_CLASS
@@ -1320,7 +1320,7 @@ impl Game {
         if blessed && self.rng.rn2(chance) == 0 {
             self.hero.properties[INVIS].intrinsic |= FROMOUTSIDE;
         } else {
-            let bc = self.blessing_sign(obj);
+            let bc = self.blessing_sign(object);
             let n = self.rng.d(6 - 3 * bc, 100) + 100;
             self.increment_intrinsic_timeout(INVIS, i64::from(n));
         }
@@ -1359,11 +1359,11 @@ impl Game {
 
     /// Of see invisible, and of fruit juice, which tastes like it.
     /// C: potion.c:peffect_see_invisible()
-    fn potion_effect_see_invisible(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
+    fn potion_effect_see_invisible(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
         // C `Invisible`: invisible even to the hero.
         let msg = self.invisible() && !self.see_invisible() && !self.blind();
-        let o = self.objects.get(obj);
-        let (otyp, diluted, cursed, blessed) = (o.kind, o.erosion != 0, o.cursed, o.blessed);
+        let o = self.objects.get(object);
+        let (object_type, diluted, cursed, blessed) = (o.kind, o.erosion != 0, o.cursed, o.blessed);
         let p = &self.hero.properties;
         let permchance = 10
             - if p[INVIS].intrinsic != 0 { 3 } else { 0 }
@@ -1382,8 +1382,8 @@ impl Game {
                 format!("This tastes like {re}{fruit}.")
             });
         }
-        if otyp == POT_FRUIT_JUICE {
-            self.hero.nutrition += if diluted { 5 } else { 10 } * (2 + self.blessing_sign(obj));
+        if object_type == POT_FRUIT_JUICE {
+            self.hero.nutrition += if diluted { 5 } else { 10 } * (2 + self.blessing_sign(object));
             self.update_hunger_state(false);
             return;
         }
@@ -1432,8 +1432,8 @@ impl Game {
     }
 
     /// C: potion.c:peffect_sickness()
-    fn potion_effect_sickness(&mut self, obj: ObjectId) {
-        let o = self.objects.get(obj);
+    fn potion_effect_sickness(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
         // C `fromsink`
         let (blessed, cursed, fromsink) = (o.blessed, o.cursed, o.corpse_species != 0);
         self.print_message("Yecch!  This stuff tastes like poison.");
@@ -1505,15 +1505,15 @@ impl Game {
     }
 
     /// C: potion.c:peffect_speed()
-    fn potion_effect_speed(&mut self, obj: ObjectId, fb: &mut PotionFeedback) {
-        let o = self.objects.get(obj);
+    fn potion_effect_speed(&mut self, object: ObjectId, fb: &mut PotionFeedback) {
+        let o = self.objects.get(object);
         let (is_potion, cursed) = (o.kind == POT_SPEED, o.cursed);
         if is_potion && self.has_property(WOUNDED_LEGS) && !cursed && self.hero.steed.is_none() {
             self.heal_legs(0);
             fb.unidentified += 1;
             return;
         }
-        let bc = self.blessing_sign(obj);
+        let bc = self.blessing_sign(object);
         let n = self.rng.rn1(10, 100 + 60 * bc);
         self.speed_up(i64::from(n));
         if is_potion && !cursed && self.hero.properties[FAST].intrinsic & INTRINSIC == 0 {
@@ -1725,7 +1725,7 @@ impl Game {
 
     /// The hero uses up `obj` to no effect, saying `txt`.
     /// C: potion.c:strange_feeling()
-    pub fn strange_feeling(&mut self, obj: Option<ObjectId>, txt: Option<&str>) {
+    pub fn strange_feeling(&mut self, object: Option<ObjectId>, txt: Option<&str>) {
         match txt.filter(|_| !self.flags.beginner) {
             Some(txt) => self.print_message(txt),
             None => {
@@ -1739,20 +1739,20 @@ impl Game {
                 ));
             }
         }
-        let Some(obj) = obj else { return };
-        if self.objects.get(obj).description_known {
-            self.try_call(obj);
+        let Some(object) = object else { return };
+        if self.objects.get(object).description_known {
+            self.try_call(object);
         }
-        self.use_up(obj);
+        self.use_up(object);
     }
 
     /// The hero breathes the vapors of potion `obj`.
     /// C: potion.c:potionbreathe()
-    pub fn potion_vapors(&mut self, obj: ObjectId) {
-        let o = self.objects.get(obj);
+    pub fn potion_vapors(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
         let already_in_use = o.in_use;
-        let (otyp, cursed, blessed) = (o.kind, o.cursed, o.blessed);
-        self.objects.get_mut(obj).in_use = true;
+        let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
+        self.objects.get_mut(object).in_use = true;
         let mut known = false;
         let free_action = self.hero.properties[FREE_ACTION].extrinsic != 0;
         // A wet towel over the face keeps them out.
@@ -1760,7 +1760,7 @@ impl Game {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0
         });
-        match otyp {
+        match object_type {
             _ if towel => self.print_message("Some vapor passes harmlessly around you."),
             POT_RESTORE_ABILITY | POT_GAIN_ABILITY => {
                 if cursed {
@@ -1780,7 +1780,7 @@ impl Game {
                 }
             }
             POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING => {
-                let n = match otyp {
+                let n = match object_type {
                     POT_FULL_HEALING => 3,
                     POT_EXTRA_HEALING => 2,
                     _ => 1,
@@ -1789,7 +1789,10 @@ impl Game {
                     self.hero.hit_points = (self.hero.hit_points + n).min(self.hero.max_hit_points);
                     self.display_state.update_status = true;
                 }
-                if blessed || otyp == POT_FULL_HEALING || (otyp == POT_EXTRA_HEALING && !cursed) {
+                if blessed
+                    || object_type == POT_FULL_HEALING
+                    || (object_type == POT_EXTRA_HEALING && !cursed)
+                {
                     let talk = self.hero.creamed == 0;
                     self.make_blinded(0, talk);
                     self.make_deaf(0, true);
@@ -1825,7 +1828,7 @@ impl Game {
             }
             POT_PARALYSIS | POT_SLEEPING => {
                 known = true;
-                let sleep = otyp == POT_SLEEPING;
+                let sleep = object_type == POT_SLEEPING;
                 if !free_action && !(sleep && self.has_property(SLEEP_RES)) {
                     if sleep {
                         self.you_feel("rather tired.");
@@ -1877,13 +1880,13 @@ impl Game {
             _ => {}
         }
         if !already_in_use {
-            self.objects.get_mut(obj).in_use = false;
+            self.objects.get_mut(object).in_use = false;
         }
-        if self.objects.get(obj).description_known {
+        if self.objects.get(object).description_known {
             if known {
-                self.make_known(otyp);
+                self.make_known(object_type);
             } else {
-                self.try_call(obj);
+                self.try_call(object);
             }
         }
     }
@@ -1908,8 +1911,8 @@ impl Game {
         let Some(chosen) = self.get_object("dip", what_ok, false, true) else {
             return ECMD_CANCEL;
         };
-        if let Chosen::Object(obj) = chosen
-            && self.refuse_inaccessible(obj, "dip")
+        if let Chosen::Object(object) = chosen
+            && self.refuse_inaccessible(object, "dip")
         {
             return ECMD_OK;
         }
@@ -1919,16 +1922,16 @@ impl Game {
                 let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
                 (format!("your {hands}"), "them")
             }
-            Chosen::Object(obj) => {
+            Chosen::Object(object) => {
                 // What fits in the longest prompt there could be.
                 const LIMIT: usize = 50;
                 let name = self.short_object_name(
-                    obj,
+                    object,
                     Game::full_object_name,
                     Some(Game::the_simple_object_name),
                     LIMIT,
                 );
-                let many = self.is_plural(obj) || self.pair_of(obj);
+                let many = self.is_plural(object) || self.pair_of(object);
                 (name, if many { "them" } else { "it" })
             }
         };
@@ -1973,8 +1976,8 @@ impl Game {
         let Some(chosen) = self.get_object(&word, dip_ok, false, true) else {
             return ECMD_CANCEL;
         };
-        if let Chosen::Object(obj) = chosen
-            && self.refuse_inaccessible(obj, "dip")
+        if let Chosen::Object(object) = chosen
+            && self.refuse_inaccessible(object, "dip")
         {
             return ECMD_OK;
         }
@@ -1984,15 +1987,15 @@ impl Game {
     /// Whether worn `obj` is covered by something else worn, saying that
     /// keeps the hero from doing `verb` to it.
     /// C: do_wear.c:inaccessible_equipment()
-    pub fn refuse_inaccessible(&mut self, obj: ObjectId, verb: &str) -> bool {
-        if !self.inaccessible_equipment(obj, false) {
+    pub fn refuse_inaccessible(&mut self, object: ObjectId, verb: &str) -> bool {
+        if !self.inaccessible_equipment(object, false) {
             return false;
         }
         let w = &self.worn;
         let (uarm, uarmc, uarmg) = (w.body_armor, w.cloak, w.gloves);
-        let cover = if w.body_armor == Some(obj) {
+        let cover = if w.body_armor == Some(object) {
             self.your_object_name(uarmc.expect("a cloak"))
-        } else if w.shirt == Some(obj) {
+        } else if w.shirt == Some(object) {
             match (uarmc, uarm) {
                 (Some(cloak), Some(suit)) => {
                     let cloak = self.your_object_name(cloak);
@@ -2003,7 +2006,7 @@ impl Game {
         } else {
             self.your_object_name(uarmg.expect("gloves"))
         };
-        let name = self.your_object_name(obj);
+        let name = self.your_object_name(object);
         self.you(&format!("need to take off {cover} to {verb} {name}."));
         true
     }
@@ -2024,39 +2027,39 @@ impl Game {
             self.print_message("That is a potion bottle, not a Klein bottle!");
             return ECMD_OK;
         }
-        let Chosen::Object(obj) = dipped else {
+        let Chosen::Object(object) = dipped else {
             let hand = self.body_part(crate::object_names::HAND);
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));
             return ECMD_OK;
         };
-        self.objects.get_mut(obj).previously_picked_up = false;
+        self.objects.get_mut(object).previously_picked_up = false;
         self.objects.get_mut(potion).in_use = true;
         let p = self.objects.get(potion);
         let (ptyp, pquan, pdknown, pcursed) = (p.kind, p.quantity, p.description_known, p.cursed);
         let pdiluted = p.erosion != 0;
-        let o = self.objects.get(obj);
-        let (otyp, oclass) = (o.kind, o.class);
+        let o = self.objects.get(object);
+        let (object_type, oclass) = (o.kind, o.class);
         if ptyp == POT_WATER {
-            let glows = self.your_object_with_verb_capitalized(obj, Some("glow"));
-            if self.water_potion_dip(potion, obj, &glows) {
+            let glows = self.your_object_with_verb_capitalized(object, Some("glow"));
+            if self.water_potion_dip(potion, object, &glows) {
                 self.poof(potion);
                 return ECMD_TIME;
             }
-        } else if otyp == POT_POLYMORPH || ptyp == POT_POLYMORPH {
-            return self.dip_polymorph(obj, potion);
-        } else if oclass == POTION_CLASS && otyp != ptyp {
-            self.mix_potions(obj, potion);
+        } else if object_type == POT_POLYMORPH || ptyp == POT_POLYMORPH {
+            return self.dip_polymorph(object, potion);
+        } else if oclass == POTION_CLASS && object_type != ptyp {
+            self.mix_potions(object, potion);
             return ECMD_TIME;
         }
         if ptyp == POT_ACID
-            && otyp == CORPSE
-            && self.objects.get(obj).corpse_species == i32::from(PM_LICHEN)
+            && object_type == CORPSE
+            && self.objects.get(object).corpse_species == i32::from(PM_LICHEN)
         {
-            let name = self.object_name_with_corpse(obj);
+            let name = self.object_name_with_corpse(object);
             let name = self.the_upper(&name);
-            let turn = self.object_tense(obj, "turn");
+            let turn = self.object_tense(object, "turn");
             let color = if self.blind() {
                 "wrinkled"
             } else {
@@ -2069,14 +2072,14 @@ impl Game {
             }
             return ECMD_TIME;
         }
-        if ptyp == POT_WATER && otyp == TOWEL {
+        if ptyp == POT_WATER && object_type == TOWEL {
             self.print_message_the("towel soaks it up!");
             self.poof(potion);
             return ECMD_TIME;
         }
-        if self.is_poisonable(obj) {
+        if self.is_poisonable(object) {
             // C `opoisoned`
-            let poisoned = self.objects.get(obj).trapped;
+            let poisoned = self.objects.get(object).trapped;
             if ptyp == POT_SICKNESS && !poisoned {
                 let name = self.object_name(potion);
                 let buf = if pquan > 1 {
@@ -2084,34 +2087,34 @@ impl Game {
                 } else {
                     self.the_upper(&name)
                 };
-                let name = self.object_name(obj);
+                let name = self.object_name(object);
                 let name = self.the(&name);
                 self.print_message(&format!("{buf} forms a coating on {name}."));
-                self.objects.get_mut(obj).trapped = true;
+                self.objects.get_mut(object).trapped = true;
                 self.poof(potion);
                 return ECMD_TIME;
             }
             // C: permapoisoned(), an artifact (Phase 9.3).
             if poisoned && matches!(ptyp, POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING) {
-                let name = self.object_name(obj);
+                let name = self.object_name(object);
                 let name = self.the(&name);
                 self.print_message(&format!("A coating wears off {name}."));
-                self.objects.get_mut(obj).trapped = false;
+                self.objects.get_mut(object).trapped = false;
                 self.poof(potion);
                 return ECMD_TIME;
             }
         }
         if ptyp == POT_ACID
-            && self.erode_object(obj, None, ErosionType::Corrode, EF_GREASE)
+            && self.erode_object(object, None, ErosionType::Corrode, EF_GREASE)
                 != ErosionOutcome::Nothing
         {
             self.poof(potion);
             return ECMD_TIME;
         }
-        let weapon = oclass == WEAPON_CLASS || self.is_weapon_tool(obj);
+        let weapon = oclass == WEAPON_CLASS || self.is_weapon_tool(object);
         if ptyp == POT_OIL && (weapon || pcursed || self.objects.get(potion).lit) {
             let mut wisx = false;
-            let o = self.objects.get(obj);
+            let o = self.objects.get(object);
             let (rust, corrosion) = (o.erosion, o.corrosion);
             if self.objects.get(potion).lit {
                 panic!("dipping into burning oil (explode()) is Phase 9.2");
@@ -2120,29 +2123,29 @@ impl Game {
                 self.print_message_the(&format!("potion spills and covers your {what} with oil."));
                 let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.d(2, 10));
                 self.make_glib(n);
-            } else if (!self.is_rust_prone(obj) && !self.is_corrodeable(obj))
-                || self.is_ammo(obj)
+            } else if (!self.is_rust_prone(object) && !self.is_corrodeable(object))
+                || self.is_ammo(object)
                 || (rust == 0 && corrosion == 0)
             {
-                let name = self.your_object_name_capitalized(obj);
+                let name = self.your_object_name_capitalized(object);
                 self.print_message(&if self.blind() {
-                    format!("{name} {} oily.", self.object_tense(obj, "feel"))
+                    format!("{name} {} oily.", self.object_tense(object, "feel"))
                 } else {
                     format!(
                         "{name} {} with an oily sheen.",
-                        self.object_tense(obj, "gleam")
+                        self.object_tense(object, "gleam")
                     )
                 });
             } else {
-                let name = self.your_object_name_capitalized(obj);
-                let are = self.object_tense(obj, if self.blind() { "feel" } else { "are" });
+                let name = self.your_object_name_capitalized(object);
+                let are = self.object_tense(object, if self.blind() { "feel" } else { "are" });
                 let what = match (rust, corrosion) {
                     (1.., 1..) => "corroded and rusty",
                     (1.., _) => "rusty",
                     _ => "corroded",
                 };
                 self.print_message(&format!("{name} {are} less {what}."));
-                let o = self.objects.get_mut(obj);
+                let o = self.objects.get_mut(object);
                 o.erosion = rust.saturating_sub(1);
                 o.corrosion = corrosion.saturating_sub(1);
                 wisx = true;
@@ -2154,16 +2157,16 @@ impl Game {
             self.use_up(potion);
             return ECMD_TIME;
         }
-        if (otyp == OIL_LAMP || otyp == MAGIC_LAMP) && ptyp == POT_OIL {
-            self.fill_lamp(obj, potion);
+        if (object_type == OIL_LAMP || object_type == MAGIC_LAMP) && ptyp == POT_OIL {
+            self.fill_lamp(object, potion);
             return ECMD_TIME;
         }
         self.objects.get_mut(potion).in_use = false;
-        if (otyp == UNICORN_HORN || otyp == AMETHYST)
-            && let mixture = self.mix_type(obj, potion)
+        if (object_type == UNICORN_HORN || object_type == AMETHYST)
+            && let mixture = self.mix_type(object, potion)
             && mixture != STRANGE_OBJECT
         {
-            self.neutralize_potion(obj, potion, mixture);
+            self.neutralize_potion(object, potion, mixture);
             return ECMD_TIME;
         }
         self.print_message("Interesting...");
@@ -2172,18 +2175,22 @@ impl Game {
 
     /// Dips `obj` in potion `potion`, one of which is of polymorph.
     /// C: potion.c:potion_dip()
-    fn dip_polymorph(&mut self, obj: ObjectId, potion: ObjectId) -> i32 {
-        let otyp = self.objects.get(obj).kind;
-        let other = if otyp == POT_POLYMORPH { potion } else { obj };
+    fn dip_polymorph(&mut self, object: ObjectId, potion: ObjectId) -> i32 {
+        let object_type = self.objects.get(object).kind;
+        let other = if object_type == POT_POLYMORPH {
+            potion
+        } else {
+            object
+        };
         if self.object_unpolymorphable(other) {
             self.print_message("Nothing happens.");
             self.objects.get_mut(potion).in_use = false;
             return ECMD_TIME;
         }
         self.hero.conduct.polymorphed_objects += 1;
-        match self.polymorph_object(obj, STRANGE_OBJECT) {
+        match self.polymorph_object(object, STRANGE_OBJECT) {
             None => self.make_known(POT_POLYMORPH),
-            Some(new) if self.objects.get(new).kind != otyp => {
+            Some(new) if self.objects.get(new).kind != object_type => {
                 self.make_known(POT_POLYMORPH);
                 self.use_up(potion);
                 self.print_inventory_item("", new, 0);
@@ -2198,25 +2205,25 @@ impl Game {
 
     /// Fills lamp `obj` from potion of oil `potion`.
     /// C: potion.c:potion_dip()
-    fn fill_lamp(&mut self, obj: ObjectId, potion: ObjectId) {
+    fn fill_lamp(&mut self, object: ObjectId, potion: ObjectId) {
         let p = self.objects.get(potion);
         let (page, pdiluted, pdknown) = (p.age, p.erosion != 0, p.description_known);
         let plit = p.lit;
-        let o = self.objects.get_mut(obj);
+        let o = self.objects.get_mut(object);
         assert!(!o.lit && !plit, "explode() is Phase 8.3");
         if o.kind == MAGIC_LAMP && o.special == 0 {
             o.kind = OIL_LAMP;
             o.age = 0;
         }
         if o.age > 1000 {
-            let name = self.your_object_name_capitalized(obj);
-            let are = self.object_tense(obj, "are");
+            let name = self.your_object_name_capitalized(object);
+            let are = self.object_tense(object, "are");
             self.print_message(&format!("{name} {are} full."));
             self.objects.get_mut(potion).in_use = false;
         } else {
-            let name = self.your_object_name(obj);
+            let name = self.your_object_name(object);
             self.you(&format!("fill {name} with oil."));
-            let o = self.objects.get_mut(obj);
+            let o = self.objects.get_mut(object);
             o.age = (o.age + if pdiluted { 3 } else { 4 } * page / 2).min(1500);
             self.use_up(potion);
             self.exercise(A_WIS, true);
@@ -2224,14 +2231,14 @@ impl Game {
         if pdknown {
             self.make_known(POT_OIL);
         }
-        self.objects.get_mut(obj).special = 1;
+        self.objects.get_mut(object).special = 1;
         self.update_inventory();
     }
 
     /// Neutralizes a potion of `potion` into a `mixture` with `obj`, a
     /// unicorn horn or an amethyst.
     /// C: potion.c:potion_dip()
-    fn neutralize_potion(&mut self, obj: ObjectId, potion: ObjectId, mixture: i16) {
+    fn neutralize_potion(&mut self, object: ObjectId, potion: ObjectId, mixture: i16) {
         let p = self.objects.get(potion);
         let (old_otyp, old_dknown, many) = (p.kind, p.description_known, p.quantity > 1);
         let mut oldbuf = String::new();
@@ -2244,7 +2251,7 @@ impl Game {
         } else {
             potion
         };
-        let cursed = self.objects.get(obj).cursed;
+        let cursed = self.objects.get(object).cursed;
         let s = self.objects.get_mut(single);
         s.kind = mixture;
         s.blessed = false;
@@ -2281,17 +2288,17 @@ impl Game {
 
     /// Dips potions `obj` into potion `potion`.
     /// C: potion.c:potion_dip()
-    fn mix_potions(&mut self, obj: ObjectId, potion: ObjectId) {
-        let mut obj = obj;
-        let o = self.objects.get(obj);
-        let (quan, diluted, otyp) = (o.quantity, o.erosion != 0, o.kind);
+    fn mix_potions(&mut self, object: ObjectId, potion: ObjectId) {
+        let mut object = object;
+        let o = self.objects.get(object);
+        let (quan, diluted, object_type) = (o.quantity, o.erosion != 0, o.kind);
         let mut amt = quan as i32;
-        let mixture = self.mix_type(obj, potion);
+        let mixture = self.mix_type(object, potion);
         let is_magic = |g: &Game, t: i16| g.object_types.types[t as usize].magic;
         let magic = if mixture != STRANGE_OBJECT {
             is_magic(self, mixture)
         } else {
-            is_magic(self, otyp) || is_magic(self, self.objects.get(potion).kind)
+            is_magic(self, object_type) || is_magic(self, self.objects.get(potion).kind)
         };
         let mut what = "The".to_owned();
         let most = if diluted {
@@ -2310,13 +2317,13 @@ impl Game {
                 self.rng.rnd(amt - 6) + 6
             };
             if i64::from(amt) < quan {
-                obj = self.split_object(obj, i64::from(amt));
-                what = format!("{} of the", self.objects.get(obj).quantity);
+                object = self.split_object(object, i64::from(amt));
+                what = format!("{} of the", self.objects.get(object).quantity);
             }
         }
         // C evaluates these arguments before it prints any of them.
-        let names = self.simple_object_names(obj);
-        let mix = self.object_tense(obj, "mix");
+        let names = self.simple_object_names(object);
+        let mix = self.object_tense(object, "mix");
         let one_of = if self.objects.get(potion).quantity > 1 {
             "one of "
         } else {
@@ -2326,11 +2333,11 @@ impl Game {
         self.print_message(&format!("{what} {names} {mix} with {one_of}{into}..."));
         self.use_up(potion);
         let dmg = amt + self.rng.rnd(9);
-        if self.dip_potion_explosion(obj, dmg) {
+        if self.dip_potion_explosion(object, dmg) {
             return;
         }
         let unseen = self.blind() || self.hallucination();
-        let o = self.objects.get_mut(obj);
+        let o = self.objects.get_mut(object);
         o.blessed = false;
         o.cursed = false;
         o.buc_known = false;
@@ -2341,21 +2348,21 @@ impl Game {
             o.kind = mixture;
         } else {
             match if diluted { 1 } else { self.rng.rnd(8) } {
-                1 => self.objects.get_mut(obj).kind = POT_WATER,
-                2 | 3 => self.objects.get_mut(obj).kind = POT_SICKNESS,
+                1 => self.objects.get_mut(object).kind = POT_WATER,
+                2 | 3 => self.objects.get_mut(object).kind = POT_SICKNESS,
                 4 => {
                     let other = self.make_random_object(POTION_CLASS, false);
                     let newtyp = self.objects.get(other).kind;
-                    self.objects.get_mut(obj).kind = newtyp;
+                    self.objects.get_mut(object).kind = newtyp;
                     // C: fixup_oil()
                     if newtyp == POT_OIL {
                         let age = self.objects.get(other).age;
-                        self.objects.get_mut(obj).age = age;
+                        self.objects.get_mut(object).age = age;
                     }
                     self.delete_object(other, None);
                 }
                 _ => {
-                    self.use_up_all(obj);
+                    self.use_up_all(object);
                     let glows = if self.blind() {
                         ""
                     } else {
@@ -2366,25 +2373,25 @@ impl Game {
                 }
             }
         }
-        let otyp = self.objects.get(obj).kind;
-        self.objects.get_mut(obj).erosion = u8::from(otyp != POT_WATER);
-        if otyp == POT_WATER && !self.hallucination() {
+        let object_type = self.objects.get(object).kind;
+        self.objects.get_mut(object).erosion = u8::from(object_type != POT_WATER);
+        if object_type == POT_WATER && !self.hallucination() {
             let clears = if self.blind() { "" } else { ", then clears" };
             self.print_message_the(&format!("mixture bubbles{clears}."));
         } else if !self.blind() {
-            let descr = self.object_types.description(otyp as usize);
+            let descr = self.object_types.description(object_type as usize);
             let color = self.hallucination_color(descr);
             self.print_message_the(&format!("mixture looks {color}."));
         }
-        self.remove_from_inventory(obj);
-        let name = self.full_object_name(obj);
-        self.hold_potion(obj, &format!("You drop {name}!"));
+        self.remove_from_inventory(object);
+        let name = self.full_object_name(object);
+        self.hold_potion(object, &format!("You drop {name}!"));
     }
 
     /// Whether mixing potions `obj` makes them explode.
     /// C: potion.c:dip_potion_explosion()
-    fn dip_potion_explosion(&mut self, obj: ObjectId, dmg: i32) -> bool {
-        let o = self.objects.get(obj);
+    fn dip_potion_explosion(&mut self, object: ObjectId, dmg: i32) -> bool {
+        let o = self.objects.get(object);
         let smock = self
             .worn
             .cloak
@@ -2396,14 +2403,14 @@ impl Game {
         {
             return false;
         }
-        self.objects.get_mut(obj).in_use = true;
+        self.objects.get_mut(object).in_use = true;
         let boom = if self.deaf() { "" } else { "BOOM!  " };
         self.print_message(&format!("{boom}They explode!"));
         // C: wake_nearto()
         self.wake_nearby();
         self.exercise(A_STR, false);
-        self.potion_vapors(obj);
-        self.use_up_all(obj);
+        self.potion_vapors(object);
+        self.use_up_all(object);
         self.lose_hit_points(dmg, "alchemic blast");
         true
     }
@@ -2411,27 +2418,27 @@ impl Game {
     /// Puts potion `obj` in the inventory, saying `drop_msg` if it will
     /// not go.
     /// C: potion.c:hold_potion()
-    fn hold_potion(&mut self, obj: ObjectId, drop_msg: &str) {
+    fn hold_potion(&mut self, object: ObjectId, drop_msg: &str) {
         let cap = self.near_capacity();
         let save = self.flags.pickup_burden;
         self.flags.pickup_burden = save.max(cap);
         // C's obj_extract_self(), which unlike freeinv() does nothing
         // else about what is carried.
-        self.extract_object(obj);
-        self.hold_another_object(obj, Some(drop_msg), None);
+        self.extract_object(object);
+        self.hold_another_object(object, Some(drop_msg), None);
         self.flags.pickup_burden = save;
         self.update_inventory();
     }
 
     /// Dips `obj` into potion of water `potion`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
-    fn water_potion_dip(&mut self, potion: ObjectId, obj: ObjectId, objphrase: &str) -> bool {
+    fn water_potion_dip(&mut self, potion: ObjectId, object: ObjectId, objphrase: &str) -> bool {
         let p = self.objects.get(potion);
         let (blessed, cursed, known) = (p.blessed, p.cursed, p.buc_known && p.description_known);
-        let o = self.objects.get(obj);
+        let o = self.objects.get(object);
         let blindf = self.hero.properties[BLINDED];
         let useeit = !self.blind()
-            || (self.worn.blindfold == Some(obj)
+            || (self.worn.blindfold == Some(object)
                 && blindf.extrinsic != 0
                 && (blindf.intrinsic == 0 || blindf.blocked != 0));
         let (func, color, aura): (fn(&mut Game, ObjectId), &'static str, bool) =
@@ -2442,8 +2449,8 @@ impl Game {
                 (_, true) if !o.cursed => (Game::curse, "black", true),
                 (false, false) => {
                     self.loop_state.mentioned_water = false;
-                    let damaged = self.carried(obj)
-                        && self.water_damage(obj, true) != ErosionOutcome::Nothing;
+                    let damaged = self.carried(object)
+                        && self.water_damage(object, true) != ErosionOutcome::Nothing;
                     if self.loop_state.mentioned_water {
                         self.make_known(POT_WATER);
                     }
@@ -2458,11 +2465,11 @@ impl Game {
             } else {
                 format!("{objphrase} {color}.")
             });
-            self.objects.get_mut(obj).buc_known = !self.hallucination();
+            self.objects.get_mut(object).buc_known = !self.hallucination();
         } else if !known {
-            self.objects.get_mut(obj).buc_known = false;
+            self.objects.get_mut(object).buc_known = false;
         }
-        func(self, obj);
+        func(self, object);
         true
     }
 

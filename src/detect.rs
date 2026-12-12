@@ -108,9 +108,9 @@ impl Game {
             // Lenses help searching.
             fund += 2;
         }
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        for x in ux - 1..ux + 2 {
-            for y in uy - 1..uy + 2 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        for x in hero_x - 1..hero_x + 2 {
+            for y in hero_y - 1..hero_y + 2 {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
@@ -147,14 +147,14 @@ impl Game {
                 } else {
                     // Be careful not to find anything in a secret door or
                     // corridor.
-                    let mtmp = self.monster_at_position(x, y);
+                    let monster = self.monster_at_position(x, y);
                     assert!(
-                        mtmp.is_none() || aflag,
+                        monster.is_none() || aflag,
                         "finding a hidden monster (mfind0()) is Phase 8"
                     );
                     // Whether an invisible monster has moved; blind,
                     // feel_location() did it.
-                    if !aflag && mtmp.is_none() && !self.blind() {
+                    if !aflag && monster.is_none() && !self.blind() {
                         self.unmap_invisible(x, y);
                     }
                     if let Some(trap) = self.t_at(at)
@@ -200,9 +200,9 @@ impl Game {
     /// Reveals a hidden monster next to the hero that warning senses.
     /// C: detect.c:warnreveal()
     pub fn reveal_warned_monsters(&mut self) {
-        let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        for x in ux - 1..=ux + 1 {
-            for y in uy - 1..=uy + 1 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        for x in hero_x - 1..=hero_x + 1 {
+            for y in hero_y - 1..=hero_y + 1 {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
@@ -272,8 +272,8 @@ impl Game {
             }
         }
         // C: trap_to_defsym()
-        let sym = S_arrow_trap + u32::from(ttyp) - 1;
-        DEFSYMS[sym as usize]
+        let symbol = S_arrow_trap + u32::from(ttyp) - 1;
+        DEFSYMS[symbol as usize]
             .explanation
             .unwrap_or_default()
             .to_owned()
