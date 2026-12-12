@@ -1,9 +1,9 @@
 # Naming cleanup: open questions
 
 Questions raised during the naming cleanup (see "Naming" in `AGENTS.md`).
-Each has the choice made so far; answer inline and the change will be
-revisited. This file is deleted once every question is settled.
-Settled answers are marked in bold.
+Each has the choice made so far, with the answer inline. Settled answers
+are marked in bold. Items deferred to post-port are tracked from "After
+parity" in `porting-plan.md`; delete this file once they are done.
 
 ## Modules
 

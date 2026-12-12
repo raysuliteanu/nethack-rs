@@ -678,6 +678,18 @@ under the same seed shows the same screens.
 7. **Release**: tag a version, write release notes listing any known
    divergence as a bug, and update the README.
 
+## After parity
+
+Work deferred until the port matches C, when behaviour no longer has to
+mirror C's structure:
+
+1. **Naming**: the items marked "Deferred to post-port" in
+   [naming-cleanup-questions.md](naming-cleanup-questions.md): merging or
+   better distinguishing similarly named function pairs, and naming the C
+   constant families as they become enums or bitflag types.
+2. **Module structure**: grouping the flat modules into directories
+   (level generation, monsters, objects, ...).
+
 ## Phase dependencies
 
 ```text
