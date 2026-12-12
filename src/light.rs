@@ -139,7 +139,7 @@ impl Game {
     /// Puts out lit stack `src`, which merged into `dest` (or is the
     /// candelabrum `dest` itself), whose light grows.
     /// C: light.c:obj_merge_light_sources()
-    pub fn obj_merge_light_sources(&mut self, src: ObjectId, dest: ObjectId) {
+    pub fn object_merge_light_sources(&mut self, src: ObjectId, dest: ObjectId) {
         if src != dest {
             self.end_burn(src, true);
         }

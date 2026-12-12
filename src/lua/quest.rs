@@ -28,7 +28,11 @@ impl LuaEngine<'_> {
     /// loaded `quest.lua`: its text, picking one of a list at random, its
     /// synopsis and how to show it. `None` where C reports an error.
     /// C: questpgr.c:com_pager_core()
-    pub fn questtext(&mut self, section: &str, msgid: &str) -> Result<Option<QuestText>, LuaError> {
+    pub fn quest_text(
+        &mut self,
+        section: &str,
+        msgid: &str,
+    ) -> Result<Option<QuestText>, LuaError> {
         let state = self.state.pointer;
         let section = super::c_string(section)?;
         let msgid = super::c_string(msgid)?;

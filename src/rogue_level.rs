@@ -92,7 +92,7 @@ impl Game {
         // C reports a missing wall with impossible().
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        level.dodoor(nroom, Coord { x, y }, &mut rng, self);
+        level.add_door(nroom, Coord { x, y }, &mut rng, self);
         self.level = level;
         self.rng = rng;
         self.level
@@ -357,9 +357,9 @@ impl Game {
             return;
         }
         let croom = crate::level::RoomRef::Room(self.rng.rn2(nroom as i32) as usize);
-        let x = self.level.somex(croom, &mut self.rng);
-        let y = self.level.somey(croom, &mut self.rng);
-        let Some(ghost) = self.makemon(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
+        let x = self.level.random_x(croom, &mut self.rng);
+        let y = self.level.random_y(croom, &mut self.rng);
+        let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
             return;
         };
         self.monsters.get_mut(ghost).sleeping = true;
@@ -374,7 +374,7 @@ impl Game {
         } else {
             "Glenn Wichman"
         };
-        self.christen_monst(ghost, name);
+        self.name_monster(ghost, name);
 
         if self.rng.rn2(4) != 0 {
             let o = self.mksobj_at(FOOD_RATION, x, y, false, false);

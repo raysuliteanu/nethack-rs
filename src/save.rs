@@ -28,7 +28,7 @@ impl Game {
                 crate::light::LightId::Monster(m) => !self.mon_is_local(m),
             })
             .collect();
-        for mon in self.monsters.nmon_chain(self.level.monsters) {
+        for mon in self.monsters.monster_chain(self.level.monsters) {
             for obj in self.objects.nobj_chain(self.monsters.get(mon).inventory) {
                 self.free_obj_tree(obj);
             }
@@ -84,9 +84,12 @@ impl Game {
     pub(crate) fn mon_is_local(&self, mon: MonsterId) -> bool {
         !self
             .monsters
-            .nmon_chain(self.migrating_monsters)
+            .monster_chain(self.migrating_monsters)
             .contains(&mon)
-            && !self.monsters.nmon_chain(self.following_pets).contains(&mon)
+            && !self
+                .monsters
+                .monster_chain(self.following_pets)
+                .contains(&mon)
     }
 
     /// Drops the monsters and objects migrating anywhere but the endgame
@@ -99,7 +102,7 @@ impl Game {
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
         };
         let mut kept: Vec<MonsterId> = Vec::new();
-        for mon in self.monsters.nmon_chain(self.migrating_monsters) {
+        for mon in self.monsters.monster_chain(self.migrating_monsters) {
             let m = self.monsters.get(mon);
             if m.is_wizard || endgame(self, m.believed_hero_x, m.believed_hero_y) {
                 kept.push(mon);
@@ -134,7 +137,7 @@ impl Game {
             o.next = None;
             o.location = crate::object::OBJ_FREE;
             o.worn_mask = 0;
-            self.obfree_tree(obj);
+            self.free_object_tree(obj);
         }
         self.migrating_objects = kept.first().copied();
         for pair in kept.windows(2) {
@@ -215,7 +218,7 @@ impl Game {
         };
         self.saved_levels.insert(ledger, saved);
         // C: release_data() in save_track().
-        self.initrack();
+        self.init_hero_track();
     }
 
     /// Brings back the level at ledger `ledger` as C `getlev()` reads its

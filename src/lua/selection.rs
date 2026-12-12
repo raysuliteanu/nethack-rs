@@ -4,7 +4,7 @@
 use std::ffi::{CStr, c_int};
 
 use super::ffi;
-use super::{LUA_TFUNCTION, nhl_error};
+use super::{LUA_TFUNCTION, raise_error};
 
 const LUA_TNUMBER: c_int = 3;
 use crate::game::Game;
@@ -575,7 +575,7 @@ unsafe extern "C" fn selection_getpoint(state: *mut ffi::lua_State) -> c_int {
                 1 if ffi::lua_type(state, 1) == super::LUA_TTABLE => {
                     super::des::table_coord_at(state, 1).unwrap_or((-1, -1))
                 }
-                _ => return nhl_error(state, "l_selection_getpoint: Incorrect params"),
+                _ => return raise_error(state, "l_selection_getpoint: Incorrect params"),
             };
             let game = game(state);
             let croom = coder_croom(game);
@@ -652,7 +652,7 @@ unsafe fn sel_2coords(state: *mut ffi::lua_State, what: &str) -> Option<(Selecti
                 (sel(game, slot).clone(), [int(2), int(3), int(4), int(5)])
             }
             _ => {
-                nhl_error(state, &format!("selection.{what}: illegal arguments"));
+                raise_error(state, &format!("selection.{what}: illegal arguments"));
                 return None;
             }
         };
@@ -762,16 +762,16 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             if ffi::lua_gettop(state) != 1 {
-                return nhl_error(state, "wrong parameters");
+                return raise_error(state, "wrong parameters");
             }
             let text = CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
                 .to_bytes()
                 .to_vec();
             let Some(mf) = super::des::MapFragment::from_str(&text) else {
-                return nhl_error(state, "Map data error");
+                return raise_error(state, "Map data error");
             };
             if let Some(err) = mf.error() {
-                return nhl_error(state, err);
+                return raise_error(state, err);
             }
             let game = game(state);
             let mut s = Selection::default();
@@ -799,7 +799,7 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let argc = ffi::lua_gettop(state);
             if !(argc == 2 || argc == 3) {
-                return nhl_error(state, "wrong parameters");
+                return raise_error(state, "wrong parameters");
             }
             let x = ffi::luaL_checkinteger(state, 1) as i16;
             let y = ffi::luaL_checkinteger(state, 2) as i16;
@@ -870,7 +870,7 @@ unsafe fn ellipse(state: *mut ffi::lua_State, circle: bool) -> c_int {
             (r1, r2) = radii(4);
             filled = opt(n + 2);
         } else {
-            return nhl_error(state, "wrong parameters");
+            return raise_error(state, "wrong parameters");
         }
         let (x, y) = abs_coord(game, x as i16, y as i16);
         sel(game, slot).do_ellipse(i32::from(x), i32::from(y), r1, r2, filled != 0);
@@ -896,7 +896,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             [c"radial".as_ptr(), c"square".as_ptr(), std::ptr::null()];
         unsafe {
             if !(ffi::lua_gettop(state) == 1 && ffi::lua_type(state, 1) == super::LUA_TTABLE) {
-                return nhl_error(state, "selection.gradient requires table argument");
+                return raise_error(state, "selection.gradient requires table argument");
             }
             super::des::lcheck_param_table(state);
             let square = super::des::table_option(state, c"type", c"radial", &GRADTYPES) == 1;
@@ -995,7 +995,7 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
     super::guard(state, || {
         unsafe {
             if ffi::lua_gettop(state) != 1 {
-                return nhl_error(state, "wrong parameters");
+                return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
             let s = sel(game(state), slot);
@@ -1109,7 +1109,7 @@ unsafe extern "C" fn selection_filter_mapchar(state: *mut ffi::lua_State) -> c_i
                 ffi::luaL_checkinteger(state, 3) as i32
             };
             if typ == super::des::INVALID_TYPE {
-                return nhl_error(state, "Erroneous map char");
+                return raise_error(state, "Erroneous map char");
             }
             let game = game(state);
             let bounds = sel(game, slot).getbounds();
@@ -1251,7 +1251,7 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             if !(ffi::lua_gettop(state) == 2 && ffi::lua_type(state, 2) == LUA_TFUNCTION) {
-                return nhl_error(state, "wrong parameters");
+                return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
             let bounds = sel(game(state), slot).getbounds();
@@ -1265,7 +1265,7 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_pushvalue(state, 2);
                     ffi::lua_pushinteger(state, i64::from(relative.0));
                     ffi::lua_pushinteger(state, i64::from(relative.1));
-                    let status = super::nhl_pcall(state, 2, 0);
+                    let status = super::protected_call(state, 2, 0);
                     if status != super::LUA_OK {
                         return ffi::lua_error(state);
                     }

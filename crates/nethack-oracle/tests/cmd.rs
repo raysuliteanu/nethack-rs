@@ -18,7 +18,7 @@ fn every_command_has_c_key() {
             .to_str()
             .expect("ASCII keys")
             .to_owned();
-        assert_eq!(game.cmd_from_ecname(extcmd.name), c_key, "{}", extcmd.name);
+        assert_eq!(game.command_by_name(extcmd.name), c_key, "{}", extcmd.name);
     }
     // The bindings are really there: movement keys, a control key, a meta
     // key, and a command with no key.
@@ -31,8 +31,8 @@ fn every_command_has_c_key() {
         ("pray", "M-p"),
         ("quaff", "q"),
     ] {
-        assert_eq!(game.cmd_from_ecname(name), key, "{name}");
+        assert_eq!(game.command_by_name(name), key, "{name}");
     }
     // A name that is no command has no key.
-    assert_eq!(game.cmd_from_ecname("no such command"), "");
+    assert_eq!(game.command_by_name("no such command"), "");
 }

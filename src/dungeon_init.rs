@@ -710,14 +710,14 @@ impl DungeonTopology {
 
     /// The index in `connections` of the branch with an end on `lev`.
     /// C: dungeon.c:Is_branchlev()
-    pub fn is_branchlev(&self, lev: LevelAddress) -> Option<usize> {
+    pub fn is_branch_level(&self, lev: LevelAddress) -> Option<usize> {
         self.connections
             .iter()
             .position(|branch| branch.end1 == lev || branch.end2 == lev)
     }
 
     /// C: dungeon.c:maxledgerno()
-    pub fn maxledgerno(&self) -> i32 {
+    pub fn max_ledger_number(&self) -> i32 {
         let last = self.dungeons.last().expect("init_dungeons() made dungeons");
         i32::from((last.ledger_start + i32::from(last.level_count)) as i16)
     }
@@ -739,7 +739,7 @@ impl DungeonTopology {
     /// The depth of the deepest level reached, leaving out the Quest with
     /// `noquest`.
     /// C: dungeon.c:deepest_lev_reached()
-    pub fn deepest_lev_reached(&self, noquest: bool) -> i32 {
+    pub fn deepest_level_reached(&self, noquest: bool) -> i32 {
         let mut deepest = 0;
         for (i, dungeon) in self.dungeons.iter().enumerate() {
             if noquest && i as i16 == self.special_dungeons.quest {
@@ -861,7 +861,7 @@ impl crate::game::Game {
                 .unwrap_or_default();
             topology.depth(sanctum) + self.hero.experience_level / 2
         } else if self.hero.special_items.amulet {
-            topology.deepest_lev_reached(false)
+            topology.deepest_level_reached(false)
         } else {
             let mut res = topology.depth(uz);
             if topology.builds_up(uz) {

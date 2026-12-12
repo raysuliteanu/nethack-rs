@@ -62,7 +62,7 @@ struct SortLootItem {
 }
 
 /// C `invletter_value()`: '$' first, then 'a'-'z', 'A'-'Z' and '#'.
-fn invletter_value(c: u8) -> i32 {
+fn inventory_letter_value(c: u8) -> i32 {
     const INVLET_BASIC: i32 = 52;
     match c {
         b'a'..=b'z' => i32::from(c - b'a') + 2,
@@ -237,7 +237,7 @@ impl Game {
 
     /// The name `obj` sorts by: without its prefixes or given name.
     /// C: invent.c:loot_xname()
-    fn loot_xname(&mut self, obj: ObjectId) -> String {
+    fn loot_name(&mut self, obj: ObjectId) -> String {
         let saved = self.objects.get(obj).clone();
         let o = self.objects.get_mut(obj);
         if o.class == POTION_CLASS {
@@ -322,7 +322,7 @@ impl Game {
     /// Objects `objs`, in sorted order.
     /// C: invent.c:sortloot()
     /// C: invent.c:sortloot_cmp()
-    fn sortloot(&mut self, objs: &[ObjectId], mode: u32) -> Vec<ObjectId> {
+    fn sort_loot(&mut self, objs: &[ObjectId], mode: u32) -> Vec<ObjectId> {
         let mut items: Vec<SortLootItem> = objs
             .iter()
             .enumerate()
@@ -367,8 +367,8 @@ impl Game {
                 }
                 if mode & SORTLOOT_INVLET != 0 {
                     let g = game.borrow();
-                    let va = invletter_value(g.objects.get(a.object).inventory_letter as u8);
-                    let vb = invletter_value(g.objects.get(b.object).inventory_letter as u8);
+                    let va = inventory_letter_value(g.objects.get(a.object).inventory_letter as u8);
+                    let vb = inventory_letter_value(g.objects.get(b.object).inventory_letter as u8);
                     if va != vb {
                         return va - vb;
                     }
@@ -377,7 +377,7 @@ impl Game {
                     let mut names = names.borrow_mut();
                     let mut g = game.borrow_mut();
                     for item in [a, b] {
-                        names[item.index as usize].get_or_insert_with(|| g.loot_xname(item.object));
+                        names[item.index as usize].get_or_insert_with(|| g.loot_name(item.object));
                     }
                     let name = |item: &SortLootItem| {
                         names[item.index as usize]
@@ -401,7 +401,7 @@ impl Game {
     }
 
     /// Objects `objs` in the order `query_objlist()` lists them.
-    pub(crate) fn sortloot_for_menu(
+    pub(crate) fn sort_loot_for_menu(
         &mut self,
         objs: &[ObjectId],
         use_invlet: bool,
@@ -415,17 +415,17 @@ impl Game {
         if self.flags.sortpack {
             mode |= SORTLOOT_PACK;
         }
-        self.sortloot(objs, mode)
+        self.sort_loot(objs, mode)
     }
 
     /// Shows `obj` as an inventory line after `prefix`; `quan`, if not 0,
     /// is how many of the stack to name.
     /// C: invent.c:prinv()
-    pub fn prinv(&mut self, prefix: &str, obj: ObjectId, quan: i64) {
+    pub fn print_inventory_item(&mut self, prefix: &str, obj: ObjectId, quan: i64) {
         let total = self.objects.get(obj).quantity;
         let total_of = quan != 0 && quan < total;
         let space = if prefix.is_empty() { "" } else { " " };
-        let line = self.xprname(obj, !total_of, quan);
+        let line = self.inventory_line(obj, !total_of, quan);
         let totalbuf = if total_of && self.flags.verbose {
             format!(" ({total} in total).")
         } else {
@@ -439,7 +439,7 @@ impl Game {
     /// and costs are for shop bills (Phase 8.6).
     /// C: invent.c:xprname()
     /// C: invent.c:obj_to_let()
-    pub fn xprname(&mut self, obj: ObjectId, dot: bool, quan: i64) -> String {
+    pub fn inventory_line(&mut self, obj: ObjectId, dot: bool, quan: i64) -> String {
         assert!(
             self.flags.invlet_constant,
             "reassigning inventory letters is Phase 11.2"
@@ -508,7 +508,7 @@ impl Game {
     /// typed or -1. Wizard mode identification, the in-use inventory and
     /// the permanent inventory window are Phase 11.2.
     /// C: invent.c:display_pickinv()
-    fn display_pickinv(
+    fn display_pick_inventory(
         &mut self,
         lets: &[u8],
         xtra_choice: Option<&str>,
@@ -563,7 +563,7 @@ impl Game {
                     .find(|&o| self.objects.get(o).inventory_letter as u8 == lets[0]);
                 match found {
                     Some(o) => {
-                        let mesg = self.xprname(o, true, 0);
+                        let mesg = self.inventory_line(o, true, 0);
                         let how = if want_reply { PICK_ONE } else { PICK_NONE };
                         self.window.message_menu(lets[0], how, &mesg)
                     }
@@ -585,7 +585,7 @@ impl Game {
         let sorted = if inuse {
             Vec::new()
         } else {
-            self.sortloot(&invent, sortflags)
+            self.sort_loot(&invent, sortflags)
         };
 
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -610,7 +610,7 @@ impl Game {
             lines.push(b'-');
         }
         if inuse {
-            self.add_inuse(win, lets, &mut lines);
+            self.add_in_use(win, lets, &mut lines);
         }
         // With sortpack, one pass per class in inv_order, then venom; else
         // one pass over everything.
@@ -666,7 +666,7 @@ impl Game {
 
     /// C: invent.c:display_inventory()
     fn display_inventory(&mut self, lets: &[u8], want_reply: bool) -> u8 {
-        if let Some(entry) = self.cmdq_pop() {
+        if let Some(entry) = self.pop_queued_command() {
             // C takes `lets` for class symbols here, but is only called
             // with a queue without them.
             if let crate::command::QueuedCommand::Key(key) = entry
@@ -677,13 +677,14 @@ impl Game {
             self.loop_state.canned_queue.clear();
             return 0;
         }
-        self.display_pickinv(lets, None, None, false, want_reply).0
+        self.display_pick_inventory(lets, None, None, false, want_reply)
+            .0
     }
 
     /// Shows the inventory, or `lets` of it, and what to do with the item
     /// picked. With `inuse`, it is listed by how it is used.
     /// C: invent.c:dispinv_with_action()
-    fn dispinv_with_action(
+    fn display_inventory_with_action(
         &mut self,
         lets: &[u8],
         inuse: bool,
@@ -703,7 +704,7 @@ impl Game {
         if c != 0 && c != 0x1b {
             let found = self.invent_at(c);
             if let Some(obj) = found {
-                return self.itemactions(obj);
+                return self.item_actions(obj);
             }
         }
         ECMD_OK
@@ -719,12 +720,12 @@ impl Game {
 
     /// The `i` command.
     /// C: invent.c:ddoinv()
-    pub fn ddoinv(&mut self) -> i32 {
-        self.dispinv_with_action(&[], false, None)
+    pub fn inventory_command(&mut self) -> i32 {
+        self.display_inventory_with_action(&[], false, None)
     }
 
     /// The letters of the objects in `slots`.
-    fn invlets(&self, slots: &[Option<ObjectId>]) -> Vec<u8> {
+    fn inventory_letters(&self, slots: &[Option<ObjectId>]) -> Vec<u8> {
         slots
             .iter()
             .flatten()
@@ -734,21 +735,21 @@ impl Game {
 
     /// The `"` command: the hero's amulet.
     /// C: invent.c:dopramulet()
-    pub fn dopramulet(&mut self) -> i32 {
-        let lets = self.invlets(&[self.worn.amulet]);
+    pub fn print_amulet_command(&mut self) -> i32 {
+        let lets = self.inventory_letters(&[self.worn.amulet]);
         if lets.is_empty() {
             self.you("are not wearing an amulet.");
             return ECMD_OK;
         }
-        self.dispinv_with_action(&lets, true, Some("Amulet"))
+        self.display_inventory_with_action(&lets, true, Some("Amulet"))
     }
 
     /// The `[` command: the hero's armor.
     /// C: invent.c:doprarm()
     /// C: invent.c:noarmor()
-    pub fn doprarm(&mut self) -> i32 {
+    pub fn print_armor_command(&mut self) -> i32 {
         let w = &self.worn;
-        let lets = self.invlets(&[
+        let lets = self.inventory_letters(&[
             w.body_armor,
             w.cloak,
             w.shield,
@@ -762,7 +763,7 @@ impl Game {
             self.you("are not wearing any armor.");
             return ECMD_OK;
         }
-        self.dispinv_with_action(&lets, true, None)
+        self.display_inventory_with_action(&lets, true, None)
     }
 
     /// What `amount` of money is called.
@@ -805,7 +806,7 @@ impl Game {
 
     /// The `$` command: the hero's gold.
     /// C: invent.c:doprgold()
-    pub fn doprgold(&mut self) -> i32 {
+    pub fn print_gold_command(&mut self) -> i32 {
         let umoney = self.money_cnt();
         let hmoney = self.hidden_gold(false);
         if self.flags.verbose {
@@ -834,16 +835,16 @@ impl Game {
         }
         // C: shopper_financial_report(), in a shop (Phase 8.6).
         if umoney != 0 && self.instance_flags.menu_requested {
-            self.dispinv_with_action(b"$", false, None);
+            self.display_inventory_with_action(b"$", false, None);
         }
         ECMD_OK
     }
 
     /// The `=` command: the hero's rings.
     /// C: invent.c:doprring()
-    pub fn doprring(&mut self) -> i32 {
+    pub fn print_rings_command(&mut self) -> i32 {
         let rings = [self.worn.right_ring, self.worn.left_ring];
-        let lets = self.invlets(&rings);
+        let lets = self.inventory_letters(&rings);
         if lets.is_empty() {
             self.you("are not wearing any rings.");
             return ECMD_OK;
@@ -854,12 +855,12 @@ impl Game {
             .any(|&r| self.objects.get(r).class != RING_CLASS);
         let inuse = odd || lets.len() > 1 || self.instance_flags.menu_requested;
         let label = if lets.len() == 1 { "Ring" } else { "Rings" };
-        self.dispinv_with_action(&lets, inuse, Some(label))
+        self.display_inventory_with_action(&lets, inuse, Some(label))
     }
 
     /// The `(` command: the tools the hero is using.
     /// C: invent.c:doprtool()
-    pub fn doprtool(&mut self) -> i32 {
+    pub fn print_tools_command(&mut self) -> i32 {
         let tools: Vec<_> = self
             .objects
             .nobj_chain(self.inventory)
@@ -872,13 +873,13 @@ impl Game {
             self.you("are not using any tools.");
             return ECMD_OK;
         }
-        let lets = self.invlets(&tools);
-        self.dispinv_with_action(&lets, true, None)
+        let lets = self.inventory_letters(&tools);
+        self.display_inventory_with_action(&lets, true, None)
     }
 
     /// The `)` command: what the hero wields.
     /// C: invent.c:doprwep()
-    pub fn doprwep(&mut self) -> i32 {
+    pub fn print_weapon_command(&mut self) -> i32 {
         let w = [self.worn.weapon, self.worn.swap_weapon, self.worn.quiver];
         let Some(uwep) = w[0] else {
             let how = self.empty_handed();
@@ -886,14 +887,14 @@ impl Game {
             return ECMD_OK;
         };
         if !self.instance_flags.menu_requested {
-            self.prinv("", uwep, 0);
+            self.print_inventory_item("", uwep, 0);
             if let Some(swap) = w[1].filter(|_| self.hero.two_weapon) {
-                self.prinv("", swap, 0);
+                self.print_inventory_item("", swap, 0);
             }
             return ECMD_OK;
         }
-        let lets = self.invlets(&w);
-        self.dispinv_with_action(&lets, true, None)
+        let lets = self.inventory_letters(&w);
+        self.display_inventory_with_action(&lets, true, None)
     }
 
     /// How a hero wielding nothing is described.
@@ -910,13 +911,13 @@ impl Game {
 
     /// The `*` command: everything the hero is using.
     /// C: invent.c:doprinuse()
-    pub fn doprinuse(&mut self) -> i32 {
+    pub fn print_in_use_command(&mut self) -> i32 {
         let invent = self.objects.nobj_chain(self.inventory);
-        if !invent.into_iter().any(|o| self.is_inuse(o)) {
+        if !invent.into_iter().any(|o| self.is_in_use(o)) {
             self.you("are not wearing or wielding anything.");
             return ECMD_OK;
         }
-        self.dispinv_with_action(&[], true, None)
+        self.display_inventory_with_action(&[], true, None)
     }
 
     /// Whether the hero is using tool `obj`.
@@ -932,7 +933,7 @@ impl Game {
 
     /// Whether carried `obj` is in use.
     /// C: invent.c:is_inuse()
-    fn is_inuse(&self, obj: ObjectId) -> bool {
+    fn is_in_use(&self, obj: ObjectId) -> bool {
         self.is_worn(obj) || self.tool_being_used(obj)
     }
 
@@ -945,7 +946,7 @@ impl Game {
     /// How `obj` sorts among things in use, most important highest, and
     /// its heading.
     /// C: invent.c:inuse_classify()
-    fn inuse_classify(&self, obj: ObjectId) -> (usize, usize) {
+    fn in_use_classify(&self, obj: ObjectId) -> (usize, usize) {
         const LEFT_HANDED: u8 = 1;
         let o = self.objects.get(obj);
         let w = o.worn_mask & (W_ACCESSORY | W_WEAPONS | W_ARMOR);
@@ -980,15 +981,15 @@ impl Game {
 
     /// Adds what the hero is using (of `lets`) to menu `win`, recording
     /// the letter each line picks; whether there was anything.
-    fn add_inuse(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>) {
+    fn add_in_use(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>) {
         // Bare hands take the place of a weapon: rating 12, "Weapons".
         let mut used: Vec<(Option<ObjectId>, usize, usize)> = Vec::new();
         if self.worn.weapon.is_none() {
             used.push((None, 12, 3));
         }
         for obj in self.objects.nobj_chain(self.inventory) {
-            if self.is_inuse(obj) {
-                let (rating, heading) = self.inuse_classify(obj);
+            if self.is_in_use(obj) {
+                let (rating, heading) = self.in_use_classify(obj);
                 used.push((Some(obj), rating, heading));
             }
         }
@@ -1053,7 +1054,7 @@ impl Game {
     /// The `I` command: the inventory of one kind.
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
-    pub fn dotypeinv(&mut self) -> i32 {
+    pub fn type_inventory_command(&mut self) -> i32 {
         if self.inventory.is_none() {
             self.you("aren't carrying anything.");
             return ECMD_OK;
@@ -1104,14 +1105,14 @@ impl Game {
         };
         let picks = self.query_objlist("", &objs, flags, PICK_ONE);
         if let Some(&(obj, _)) = picks.as_ref().and_then(|p| p.first()) {
-            self.itemactions(obj);
+            self.item_actions(obj);
         }
         ECMD_OK
     }
 
     /// The `#adjust` command: moves an object to another letter.
     /// C: invent.c:doorganize()
-    pub fn doorganize(&mut self) -> i32 {
+    pub fn organize_command(&mut self) -> i32 {
         let invent = self.objects.nobj_chain(self.inventory);
         let only_gold = match invent[..] {
             [only] => self.objects.get(only).class == COIN_CLASS,
@@ -1123,8 +1124,8 @@ impl Game {
             return ECMD_OK;
         }
         // C checks that gold is in its slot, or it can be adjusted.
-        match self.getobj("adjust", adjust_ok, true, true) {
-            Some(Chosen::Object(obj)) => self.doorganize_core(obj),
+        match self.get_object("adjust", adjust_ok, true, true) {
+            Some(Chosen::Object(obj)) => self.organize_core(obj),
             _ => ECMD_CANCEL,
         }
     }
@@ -1133,7 +1134,7 @@ impl Game {
     /// C: invent.c:adjust_split()
     pub fn adjust_split(&mut self) -> i32 {
         use crate::command::{GC_CONDHIST, GC_ECHOFIRST};
-        let Some(Chosen::Object(obj)) = self.getobj("split", adjust_ok, false, false) else {
+        let Some(Chosen::Object(obj)) = self.get_object("split", adjust_ok, false, false) else {
             return ECMD_FAIL;
         };
         let quan = self.objects.get(obj).quantity;
@@ -1167,13 +1168,13 @@ impl Game {
             return ECMD_CANCEL;
         }
         let obj = self.splitobj(obj, amount);
-        self.doorganize_core(obj)
+        self.organize_core(obj)
     }
 
     /// Asks for a letter for `obj`, and moves it there, merging or
     /// swapping with what is there.
     /// C: invent.c:doorganize_core()
-    fn doorganize_core(&mut self, obj: ObjectId) -> i32 {
+    fn organize_core(&mut self, obj: ObjectId) -> i32 {
         let mut obj = obj;
         let invlet = self.objects.get(obj).inventory_letter;
         // The stack it was split from comes before it, if it was.
@@ -1216,7 +1217,7 @@ impl Game {
             let mut quit = false;
             if let_ == b'?' || let_ == b'*' {
                 let avoid = if splitting.is_some() { invlet as u8 } else { 0 };
-                let_ = self.display_used_invlets(avoid);
+                let_ = self.display_used_inventory_letters(avoid);
                 if let_ == 0 {
                     // C's for loop counts this try.
                     trycnt += 1;
@@ -1331,9 +1332,9 @@ impl Game {
             self.assigninvlet(b);
             insert(self, b);
         }
-        self.prinv(adj_type, obj, 0);
+        self.print_inventory_item(adj_type, obj, 0);
         if let Some(b) = bumped {
-            self.prinv("Moving:", b, 0);
+            self.print_inventory_item("Moving:", b, 0);
         }
         if splitting.is_some() {
             // C: clear_splitobjs()
@@ -1347,7 +1348,7 @@ impl Game {
     /// Shows the letters in use but `avoidlet`, to pick one: 0 if none,
     /// ESC if cancelled.
     /// C: invent.c:display_used_invlets()
-    fn display_used_invlets(&mut self, avoidlet: u8) -> u8 {
+    fn display_used_inventory_letters(&mut self, avoidlet: u8) -> u8 {
         let win = self.window.create_window(crate::window::WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
@@ -1392,7 +1393,7 @@ impl Game {
 
     /// The name of the dungeon feature at (`x`, `y`), if any.
     /// C: invent.c:dfeature_at()
-    pub fn dfeature_at(&self, x: i16, y: i16) -> Option<String> {
+    pub fn feature_at(&self, x: i16, y: i16) -> Option<String> {
         const D_NODOOR: u8 = 0;
         const D_ISOPEN: u8 = 2;
         const D_BROKEN: u8 = 1;
@@ -1540,7 +1541,7 @@ impl Game {
             }
             if let Some(t) = trap {
                 let ttyp = self.level.traps[t].kind;
-                here.push(an(&self.trapname(ttyp, false)));
+                here.push(an(&self.trap_name(ttyp, false)));
             }
             if !here.is_empty() {
                 self.there(&format!("is {} here.", here.join(" and ")));
@@ -1548,7 +1549,7 @@ impl Game {
         }
 
         let otmp = self.level.objects_at[ux as usize * crate::level::ROWNO + uy as usize];
-        let dfeature = self.dfeature_at(ux, uy);
+        let dfeature = self.feature_at(ux, uy);
         let mut skip_dfeature = skip_dfeature;
         if blind {
             let uz = self.hero.level;
@@ -1602,7 +1603,7 @@ impl Game {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
             }
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
             if !skip_objects && (blind || dfeature.is_none()) {
                 self.you(&format!("{verb} no objects here."));
             }
@@ -1614,7 +1615,7 @@ impl Game {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
             }
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
             if obj_cnt == 1 && self.objects.get(otmp).quantity == 1 {
                 self.there(&format!(
                     "is {} object here.",
@@ -1639,7 +1640,7 @@ impl Game {
             if dfeature.is_some() && !skip_dfeature {
                 self.pline(&fbuf);
             }
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
             let name = self.doname_with_price(otmp);
             self.you(&format!("{verb} here {name}."));
             self.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
@@ -1673,7 +1674,7 @@ impl Game {
             }
             self.window.display_window(tmpwin, true);
             self.window.destroy_window(tmpwin);
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
         }
         res
     }
@@ -1684,7 +1685,7 @@ impl Game {
     /// C: invent.c:feel_cockatrice()
     pub fn feel_no_cockatrice(&self, x: i16, y: i16) {
         use crate::tables::ids::{CORPSE, STONE_RES};
-        if !self.blind() || self.worn.gloves.is_some() || self.has_prop(STONE_RES) {
+        if !self.blind() || self.worn.gloves.is_some() || self.has_property(STONE_RES) {
             return;
         }
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
@@ -1697,7 +1698,7 @@ impl Game {
 
     /// The `:` command.
     /// C: invent.c:dolook()
-    pub fn dolook(&mut self) -> i32 {
+    pub fn look_here_command(&mut self) -> i32 {
         // C hides MSGTYPE=norep and noshow around this; no patterns can be
         // set yet.
         self.look_here(0, 0)
@@ -1732,7 +1733,7 @@ impl Game {
     /// callback says what suits (`None` asks about bare hands); C's
     /// `GETOBJ_ALLOWCNT` and `GETOBJ_PROMPT` are `allowcnt` and `prompt`.
     /// C: invent.c:getobj()
-    pub fn getobj(
+    pub fn get_object(
         &mut self,
         word: &str,
         obj_ok: fn(&Game, Option<ObjectId>) -> ObjectSuitability,
@@ -1747,7 +1748,7 @@ impl Game {
             )
         };
         // A queued answer, perhaps after a queued count.
-        let mut queued = self.cmdq_pop();
+        let mut queued = self.pop_queued_command();
         let mut queued_count = None;
         if let Some(QueuedCommand::Int(n)) = queued {
             if !allowcnt {
@@ -1755,7 +1756,7 @@ impl Game {
                 return None;
             }
             queued_count = Some(i64::from(n));
-            queued = self.cmdq_pop();
+            queued = self.pop_queued_command();
             match queued {
                 None => return None,
                 // A second count.
@@ -1825,7 +1826,7 @@ impl Game {
             altlets.push(b'-');
         }
         let invent = self.objects.nobj_chain(self.inventory);
-        for o in self.sortloot(&invent, SORTLOOT_INVLET) {
+        for o in self.sort_loot(&invent, SORTLOOT_INVLET) {
             match obj_ok(self, Some(o)) {
                 ObjectSuitability::Suggest => lets.push(self.objects.get(o).inventory_letter as u8),
                 ObjectSuitability::Downplay => {
@@ -1862,7 +1863,7 @@ impl Game {
                 "the force_invmenu option is Phase 11.2"
             );
             let mut ilet = if self.loop_state.repeating_command {
-                self.readchar()
+                self.read_command_char()
             } else {
                 self.yn_function(&ask, "", 0, false)
             };
@@ -1903,10 +1904,10 @@ impl Game {
                 };
                 let hands = (matches!(allowed.first(), None | Some(b'-'))
                     || buf.first() == Some(&b'-'))
-                .then(|| self.getobj_hands_txt(word));
+                .then(|| self.get_object_hands_text(word));
                 let allowed = allowed.to_vec();
                 let (picked, n) =
-                    self.display_pickinv(&allowed, hands.as_deref(), None, allownone, true);
+                    self.display_pick_inventory(&allowed, hands.as_deref(), None, allownone, true);
                 ilet = picked;
                 match ilet {
                     0 => continue,
@@ -2010,7 +2011,7 @@ impl Game {
 
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
-    fn getobj_hands_txt(&mut self, action: &str) -> String {
+    fn get_object_hands_text(&mut self, action: &str) -> String {
         let hands = || crate::object_names::makeplural(b"hand");
         assert!(!self.upolyd(), "a form's hands are Phase 9.3");
         let hands = String::from_utf8_lossy(&hands()).into_owned();
@@ -2083,15 +2084,15 @@ impl Game {
 
     /// Uses up inventory object `obj`, the whole stack.
     /// C: invent.c:useupall()
-    pub fn useupall(&mut self, obj: ObjectId) {
+    pub fn use_up_all(&mut self, obj: ObjectId) {
         self.setnotworn(Some(obj));
-        self.freeinv(obj);
+        self.remove_from_inventory(obj);
         self.obfree(obj, None);
     }
 
     /// Uses up one of carried `obj`.
     /// C: invent.c:useup()
-    pub fn useup(&mut self, obj: ObjectId) {
+    pub fn use_up(&mut self, obj: ObjectId) {
         if self.objects.get(obj).quantity > 1 {
             let o = self.objects.get_mut(obj);
             o.in_use = false;
@@ -2099,14 +2100,14 @@ impl Game {
             self.objects.get_mut(obj).weight = self.weight(obj) as u32;
             self.update_inventory();
         } else {
-            self.useupall(obj);
+            self.use_up_all(obj);
         }
     }
 
     /// Uses up `numused` of floor object `obj`. C charges for a shop's
     /// goods (Phase 8.6).
     /// C: invent.c:useupf()
-    pub fn useupf(&mut self, obj: ObjectId, numused: i64) {
+    pub fn use_up_count(&mut self, obj: ObjectId, numused: i64) {
         let obj = if self.objects.get(obj).quantity > numused {
             self.splitobj(obj, numused)
         } else {
@@ -2152,7 +2153,7 @@ impl Game {
                     "the autoquiver option is Phase 11.2"
                 );
                 if hold_msg.is_some() || drop_msg.is_some() {
-                    self.prinv(hold_msg.unwrap_or(""), obj, oquan);
+                    self.print_inventory_item(hold_msg.unwrap_or(""), obj, oquan);
                 }
                 self.update_inventory();
                 self.encumber_msg();
@@ -2168,7 +2169,7 @@ impl Game {
         if self.can_reach_floor(true) {
             self.dropx(obj);
         } else {
-            self.freeinv(obj);
+            self.remove_from_inventory(obj);
             self.hitfloor(obj, false);
         }
         None
@@ -2176,17 +2177,17 @@ impl Game {
 
     /// Takes `obj` out of the inventory.
     /// C: invent.c:freeinv()
-    pub fn freeinv(&mut self, obj: ObjectId) {
+    pub fn remove_from_inventory(&mut self, obj: ObjectId) {
         let mut invent = self.inventory;
         self.extract_nobj(obj, &mut invent);
         self.inventory = invent;
-        self.freeinv_core(obj);
+        self.remove_from_inventory_core(obj);
         self.update_inventory();
     }
 
     /// The hero no longer carries `obj`.
     /// C: invent.c:freeinv_core()
-    pub(crate) fn freeinv_core(&mut self, obj: ObjectId) {
+    pub(crate) fn remove_from_inventory_core(&mut self, obj: ObjectId) {
         use crate::tables::ids::*;
         let o = self.objects.get_mut(obj);
         o.previously_picked_up = false;

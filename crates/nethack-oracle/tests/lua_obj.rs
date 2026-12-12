@@ -144,7 +144,7 @@ result = table.concat(out, "\n")
 fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
-    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game.hero.level = nethack_rs::dungeon::LevelAddress {
@@ -156,7 +156,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game
     let mut rng = GameRng::new(level_seed, level_seed);
     let mut level = Level::default();
     level.make_rooms(&mut rng).expect("rooms");
-    level.makecorridors(&mut rng);
+    level.make_corridors(&mut rng);
     level.objects.clear();
     game.level = level;
     oracle.load_level(&game.level);

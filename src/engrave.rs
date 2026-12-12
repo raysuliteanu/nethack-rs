@@ -177,7 +177,7 @@ impl Game {
 
     /// The index in `Level::engravings` of the engraving at (`x`, `y`).
     /// C: engrave.c:engr_at()
-    pub fn engr_at(&self, x: i16, y: i16) -> Option<usize> {
+    pub fn engraving_at(&self, x: i16, y: i16) -> Option<usize> {
         self.level
             .engravings
             .iter()
@@ -185,21 +185,21 @@ impl Game {
     }
 
     /// C: engrave.c:del_engr()
-    pub fn del_engr(&mut self, index: usize) {
+    pub fn delete_engraving(&mut self, index: usize) {
         self.level.engravings.remove(index);
     }
 
     /// C: engrave.c:del_engr_at()
-    pub fn del_engr_at(&mut self, x: i16, y: i16) {
-        if let Some(index) = self.engr_at(x, y) {
-            self.del_engr(index);
+    pub fn delete_engraving_at(&mut self, x: i16, y: i16) {
+        if let Some(index) = self.engraving_at(x, y) {
+            self.delete_engraving(index);
         }
     }
 
     /// Engraves `s` at (`x`, `y`), replacing any engraving there. A type of
     /// 0 or less picks a random one.
     /// C: engrave.c:make_engr_at()
-    pub fn make_engr_at(
+    pub fn make_engraving_at(
         &mut self,
         x: i16,
         y: i16,
@@ -208,8 +208,8 @@ impl Game {
         e_time: i64,
         e_type: i8,
     ) {
-        if let Some(index) = self.engr_at(x, y) {
-            self.del_engr(index);
+        if let Some(index) = self.engraving_at(x, y) {
+            self.delete_engraving(index);
         }
         let mut ep = Engraving {
             x,
@@ -240,8 +240,8 @@ impl Game {
 
     /// Wears away `cnt` characters of the engraving at (`x`, `y`).
     /// C: engrave.c:wipe_engr_at()
-    pub fn wipe_engr_at(&mut self, x: i16, y: i16, mut cnt: i16, magical: bool) {
-        let Some(index) = self.engr_at(x, y) else {
+    pub fn wipe_engraving_at(&mut self, x: i16, y: i16, mut cnt: i16, magical: bool) {
+        let Some(index) = self.engraving_at(x, y) else {
             return;
         };
         let ep = &self.level.engravings[index];
@@ -264,7 +264,7 @@ impl Game {
             let start = text.iter().position(|&c| c != b' ').unwrap_or(text.len());
             let text = String::from_utf8_lossy(&text[start..]).into_owned();
             if text.is_empty() {
-                self.del_engr(index);
+                self.delete_engraving(index);
             } else {
                 let ep = &mut self.level.engravings[index];
                 ep.actual = text;
@@ -328,10 +328,10 @@ impl Game {
 impl Game {
     /// Rubs out some of an engraving under the hero.
     /// C: engrave.c:u_wipe_engr()
-    pub fn u_wipe_engr(&mut self, cnt: i32) {
+    pub fn hero_wipe_engraving(&mut self, cnt: i32) {
         if self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            self.wipe_engr_at(x, y, cnt as i16, false);
+            self.wipe_engraving_at(x, y, cnt as i16, false);
         }
     }
 }
@@ -339,8 +339,8 @@ impl Game {
 impl Game {
     /// Tells the hero about an engraving at (`x`, `y`), and reads it.
     /// C: engrave.c:read_engr_at()
-    pub fn read_engr_at(&mut self, x: i16, y: i16) {
-        let Some(ep) = self.engr_at(x, y) else {
+    pub fn read_engraving_at(&mut self, x: i16, y: i16) {
+        let Some(ep) = self.engraving_at(x, y) else {
             return;
         };
         if self.level.engravings[ep].actual.is_empty() {
@@ -425,7 +425,7 @@ impl Game {
         engr.read = true;
         engr.revealed = true;
         if self.action_context.run_mode > 0 {
-            self.nomul(0);
+            self.set_multi_turn(0);
         }
     }
 
@@ -608,12 +608,12 @@ impl Game {
 
     /// What engraving with wand `obj` does.
     /// C: engrave.c:doengrave_sfx_item_WAN()
-    fn doengrave_wand(&mut self, de: &mut EngravingAttempt, obj: ObjectId) {
+    fn engrave_with_wand(&mut self, de: &mut EngravingAttempt, obj: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let blind = self.blind();
         let surface = self.surface(x, y);
         let otyp = self.objects.get(obj).kind;
-        let oep = self.engr_at(x, y);
+        let oep = self.engraving_at(x, y);
         let kind = oep.map(|i| self.level.engravings[i].kind);
         match otyp {
             WAN_LIGHT
@@ -722,12 +722,14 @@ impl Game {
 
     /// What engraving with `obj` does: whether to go on.
     /// C: engrave.c:doengrave_sfx_item()
-    fn doengrave_sfx_item(&mut self, de: &mut EngravingAttempt, obj: ObjectId) -> bool {
+    fn engrave_special_effects_item(&mut self, de: &mut EngravingAttempt, obj: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(obj);
         let (otyp, oclass, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
         let ocl = self.object_types.types[otyp as usize];
-        let kind = self.engr_at(x, y).map(|i| self.level.engravings[i].kind);
+        let kind = self
+            .engraving_at(x, y)
+            .map(|i| self.level.engravings[i].kind);
         match oclass {
             RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
             ARMOR_CLASS if ocl.subtype == ARM_BOOTS => de.kind = DUST,
@@ -756,7 +758,7 @@ impl Game {
                     if !self.can_reach_floor(true) {
                         de.can_write = false;
                     }
-                    self.doengrave_wand(de, obj);
+                    self.engrave_with_wand(de, obj);
                 } else {
                     de.can_write = false;
                     if self.can_reach_floor(true) {
@@ -869,7 +871,7 @@ impl Game {
     /// The `E` command.
     /// C: engrave.c:doengrave()
     /// C: engrave.c:doengrave_ctx_init()
-    pub fn doengrave(&mut self) -> i32 {
+    pub fn engrave_command(&mut self) -> i32 {
         if !self.u_can_engrave() {
             return ECMD_FAIL;
         }
@@ -884,19 +886,19 @@ impl Game {
         };
         self.multi_turn = 0;
         self.loop_state.can_move_message = None;
-        let Some(stylus) = self.getobj("write with", stylus_ok, false, true) else {
+        let Some(stylus) = self.get_object("write with", stylus_ok, false, true) else {
             return ECMD_CANCEL;
         };
-        self.doengrave_with(&mut de, stylus);
+        self.engrave_with(&mut de, stylus);
         if de.refresh_display {
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         de.result
     }
 
     /// The rest of [`Game::doengrave`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
-    fn doengrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
+    fn engrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let obj = match stylus {
             Chosen::Object(obj) => Some(obj),
@@ -941,7 +943,7 @@ impl Game {
             panic!("disturbing a grave is Phase 8");
         }
         if let Some(o) = obj
-            && !self.doengrave_sfx_item(de, o)
+            && !self.engrave_special_effects_item(de, o)
         {
             return;
         }
@@ -954,20 +956,20 @@ impl Game {
             }
         }
         if de.teleporting {
-            let i = self.engr_at(x, y).expect("an engraving");
-            self.rloc_engr(i);
+            let i = self.engraving_at(x, y).expect("an engraving");
+            self.relocate_engraving(i);
             de.refresh_display = true;
         }
         if de.destroying {
-            self.del_engr_at(x, y);
+            self.delete_engraving_at(x, y);
             de.refresh_display = true;
         }
         if !de.wand_text.is_empty() {
             let (buf, ebuf) = (de.wand_text.clone(), de.pristine_text.clone());
-            self.make_engr_at(x, y, &buf, Some(&ebuf), self.moves, de.kind);
+            self.make_engraving_at(x, y, &buf, Some(&ebuf), self.moves, de.kind);
             if !self.blind() {
                 self.pline_the(&format!("engraving now reads: \"{buf}\"."));
-                let i = self.engr_at(x, y).expect("just made");
+                let i = self.engraving_at(x, y).expect("just made");
                 let ep = &mut self.level.engravings[i];
                 ep.read = true;
                 ep.revealed = true;
@@ -992,7 +994,7 @@ impl Game {
             self.you(&format!(
                 "are not going to get anywhere trying to write in the {dust} with your dust."
             ));
-            self.useup(o);
+            self.use_up(o);
             obj = None;
             de.can_write = false;
         }
@@ -1006,7 +1008,7 @@ impl Game {
             return;
         }
         // Something is written here already.
-        let old = self.engr_at(x, y).map(|i| {
+        let old = self.engraving_at(x, y).map(|i| {
             let ep = &self.level.engravings[i];
             (ep.kind, ep.actual.len())
         });
@@ -1033,7 +1035,7 @@ impl Game {
                             _ => "written",
                         };
                         self.you(&format!("wipe out the message that was {how} here."));
-                        self.del_engr_at(x, y);
+                        self.delete_engraving_at(x, y);
                         de.refresh_display = true;
                     }
                 } else if matches!(de.kind, DUST | MARK | ENGR_BLOOD) {
@@ -1061,7 +1063,7 @@ impl Game {
             }
         }
         let mut eloc = self.surface(x, y);
-        let adding = self.engr_at(x, y).is_some() && !de.overwriting;
+        let adding = self.engraving_at(x, y).is_some() && !de.overwriting;
         let everb = match (de.kind, adding) {
             (DUST, true) => "add to the writing in",
             (DUST, false) => "write in",
@@ -1132,7 +1134,7 @@ impl Game {
             }
         }
         if de.overwriting {
-            self.del_engr_at(x, y);
+            self.delete_engraving_at(x, y);
             de.refresh_display = true;
         }
         let engraving = &mut self.action_context.engraving;
@@ -1163,7 +1165,7 @@ impl Game {
 
     /// Moves engraving `index` to a random place.
     /// C: engrave.c:rloc_engr()
-    pub(crate) fn rloc_engr(&mut self, index: usize) {
+    pub(crate) fn relocate_engraving(&mut self, index: usize) {
         let mut tryct = 200;
         let (tx, ty) = loop {
             tryct -= 1;
@@ -1172,14 +1174,14 @@ impl Game {
             }
             let tx = self.rng.rn2(crate::level::COLNO as i32 - 3) as i16 + 2;
             let ty = self.rng.rn2(crate::level::ROWNO as i32) as i16;
-            if self.engr_at(tx, ty).is_none() && self.goodpos(tx, ty, None, 0) {
+            if self.engraving_at(tx, ty).is_none() && self.goodpos(tx, ty, None, 0) {
                 break (tx, ty);
             }
         };
         let ep = &mut self.level.engravings[index];
         ep.x = tx;
         ep.y = ty;
-        self.newsym(tx, ty);
+        self.update_location(tx, ty);
         let ep = &mut self.level.engravings[index];
         ep.read = false;
         ep.revealed = false;
@@ -1272,11 +1274,11 @@ impl Game {
             }
             if split {
                 // C's obj_extract_self(), from the inventory.
-                self.freeinv(s);
+                self.remove_from_inventory(s);
                 let name = self.doname(s);
                 self.hold_another_object(s, Some(&format!("You drop one {name}!")), None);
             } else if dulled && self.objects.get(s).known {
-                self.prinv("", s, 1);
+                self.print_inventory_item("", s, 1);
                 self.update_inventory();
             }
         } else if let Some(s) = stylus.filter(|_| marker) {
@@ -1303,7 +1305,7 @@ impl Game {
             ENGR_BLOOD => "scrawling",
             _ => "your weird engraving",
         };
-        let mut buf = match self.engr_at(x, y) {
+        let mut buf = match self.engraving_at(x, y) {
             Some(i) => self.level.engravings[i].actual.clone(),
             None => String::new(),
         };
@@ -1323,8 +1325,8 @@ impl Game {
         }
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
         let time = self.moves - i64::from(self.multi_turn);
-        self.make_engr_at(x, y, &buf, None, time, kind);
-        let i = self.engr_at(x, y).expect("just made");
+        self.make_engraving_at(x, y, &buf, None, time, kind);
+        let i = self.engraving_at(x, y).expect("just made");
         let ep = &mut self.level.engravings[i];
         ep.read = true;
         ep.revealed = true;
@@ -1342,7 +1344,7 @@ impl Game {
             self.action_context.engraving.stylus = None;
         }
         if firsttime {
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         i32::from(more)
     }

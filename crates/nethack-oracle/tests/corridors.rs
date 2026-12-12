@@ -74,7 +74,7 @@ fn makecorridors_matches_c() {
         let mut rust = layout.clone();
         let mut rng = GameRng::new(seed, seed);
         rng.start_trace();
-        rust.makecorridors(&mut rng);
+        rust.make_corridors(&mut rng);
 
         assert_same_draws(&c_draws, &rng.take_trace(), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);
@@ -102,7 +102,7 @@ fn makecorridors_matches_c_on_generated_rooms() {
         let mut rust = layout;
         let mut rng = GameRng::new(seed, seed);
         rng.start_trace();
-        rust.makecorridors(&mut rng);
+        rust.make_corridors(&mut rng);
 
         assert_same_draws(&c_draws, &rng.take_trace(), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);

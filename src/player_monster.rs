@@ -47,7 +47,7 @@ impl Game {
             // Insurance.
             self.rloc(m);
         }
-        let mtmp = self.makemon(Some(ptr), x, y, NO_MM_FLAGS)?;
+        let mtmp = self.make_monster(Some(ptr), x, y, NO_MM_FLAGS)?;
         let m_lev = self.rng.rnd(16);
         let hp = self.rng.d(m_lev, 10) + 30;
         let m = self.monsters.get_mut(mtmp);
@@ -220,17 +220,17 @@ impl Game {
                 let spe = self.rng.rnd(4) as i8;
                 self.objects.get_mut(otmp).special = spe;
             }
-            self.mpickobj(mtmp, otmp);
+            self.monster_pick_up(mtmp, otmp);
         }
         for pick in [
             Game::rnd_offensive_item,
             Game::rnd_defensive_item,
-            Game::rnd_misc_item,
+            Game::random_misc_item,
         ] {
             let quan = self.rng.rnd(3);
             for _ in 0..quan {
                 let otyp = pick(self, mtmp);
-                self.mongets(mtmp, otyp);
+                self.monster_gets(mtmp, otyp);
             }
         }
         Some(mtmp)

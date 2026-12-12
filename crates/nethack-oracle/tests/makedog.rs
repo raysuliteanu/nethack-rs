@@ -84,7 +84,8 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         game.init_artifacts();
         // SAFETY: as above.
         unsafe { reset_c_game(&game) };
@@ -99,8 +100,8 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         });
         game.rng.start_trace();
         game.u_init_misc();
-        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
-        game.mklev(data_dir, None).expect("Rust mklev");
+        game.core_init(data_dir).expect("Rust l_nhcore_init");
+        game.make_level(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
         assert_same_draws(&draws, &game.rng.take_trace(), &format!("{context}: level"));
         assert_eq!(oracle.hero(), game.hero, "{context}: hero on the stairs");

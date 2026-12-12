@@ -89,7 +89,7 @@ impl Game {
             }
         }
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-        let mtmp = self.makemon(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
+        let mtmp = self.make_monster(Some(pettype), ux, uy, MM_EDOG | NO_MINVENT)?;
 
         if self.action_context.starting_pet_id == 0 {
             self.action_context.starting_pet_id = self.monsters.get(mtmp).id;
@@ -108,7 +108,7 @@ impl Game {
         let used = self.pet_name_used;
         self.pet_name_used += 1;
         if used == 0 && !petname.is_empty() {
-            self.christen_monst(mtmp, &petname);
+            self.name_monster(mtmp, &petname);
         }
         self.initedog(mtmp, true);
         Some(mtmp)
@@ -126,7 +126,7 @@ impl Game {
         m.peaceful = true;
         m.deserves_retaliation = false;
         self.set_malign(mtmp);
-        let apport = i32::from(self.acurr(A_CHA));
+        let apport = i32::from(self.current_attribute(A_CHA));
         let m = self.monsters.get_mut(mtmp);
         if everything {
             m.leashed = false;

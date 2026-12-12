@@ -64,7 +64,7 @@ impl Game {
     /// quest artifact take the hero's alignment, and Excalibur is for
     /// anyone lawful unless the hero is a Knight.
     /// C: artifact.c:hack_artifacts()
-    fn hack_artifacts(&mut self) {
+    fn customize_artifacts(&mut self) {
         let alignment = ALIGNS[self.flags.initalign as usize].value;
         let role = self.role.species;
         let list = &mut self.artifacts.list;
@@ -88,12 +88,12 @@ impl Game {
     pub fn init_artifacts(&mut self) {
         self.artifacts.states.fill(ArtifactState::default());
         self.artifacts.discovered.fill(0);
-        self.hack_artifacts();
+        self.customize_artifacts();
     }
 
     /// How many artifacts exist.
     /// C: artifact.c:nartifact_exist()
-    pub fn nartifact_exist(&self) -> i32 {
+    pub fn artifact_count(&self) -> i32 {
         self.artifacts.states[1..]
             .iter()
             .filter(|info| info.exists)
@@ -193,7 +193,7 @@ impl Game {
     /// C also makes divine gifts when given an alignment; that comes with
     /// prayer (Phase 9.3), so `alignment` must be `A_NONE`.
     /// C: artifact.c:mk_artifact()
-    pub fn mk_artifact(
+    pub fn make_artifact(
         &mut self,
         obj: ObjectId,
         alignment: i8,
@@ -226,7 +226,7 @@ impl Game {
             let o = self.objects.get_mut(obj);
             o.erosion = 0;
             o.corrosion = 0;
-            self.oname(
+            self.name_object(
                 obj,
                 art.name.unwrap_or_default(),
                 crate::tables::ids::ONAME_NO_FLAGS,
@@ -253,7 +253,7 @@ impl Game {
     /// exist yet. An artifact keeps its name.
     ///
     /// C: do_name.c:oname()
-    pub fn oname(&mut self, obj: ObjectId, name: &str, oflgs: u32) -> ObjectId {
+    pub fn name_object(&mut self, obj: ObjectId, name: &str, oflgs: u32) -> ObjectId {
         let name = if name.len() + 1 > PL_PSIZ {
             &name[..PL_PSIZ - 1]
         } else {
@@ -288,7 +288,7 @@ impl Game {
 
 /// The name of artifact `artinum`, or "" for none.
 /// C: artifact.c:artiname()
-pub fn artiname(list: &[Artifact], artinum: i32) -> &'static str {
+pub fn artifact_name(list: &[Artifact], artinum: i32) -> &'static str {
     if artinum <= 0 || artinum > i32::from(NROFARTIFACTS) {
         return "";
     }
@@ -308,7 +308,11 @@ fn skip_the(name: &[u8]) -> &[u8] {
 /// The full name and type of the artifact that `name` names, if any;
 /// `fuzzy` also allows extra or missing spaces and dashes.
 /// C: artifact.c:artifact_name()
-pub fn artifact_name(list: &[Artifact], name: &[u8], fuzzy: bool) -> Option<(&'static str, i16)> {
+pub fn find_artifact_by_name(
+    list: &[Artifact],
+    name: &[u8],
+    fuzzy: bool,
+) -> Option<(&'static str, i16)> {
     let name = skip_the(name);
     list[1..]
         .iter()

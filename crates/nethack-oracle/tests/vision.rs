@@ -146,7 +146,8 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         game.init_artifacts();
         // SAFETY: as above.
         unsafe { reset_c_game(&game) };
@@ -164,8 +165,8 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         });
         game.rng.start_trace();
         game.u_init_misc();
-        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
-        game.mklev(data_dir, None).expect("Rust mklev");
+        game.core_init(data_dir).expect("Rust l_nhcore_init");
+        game.make_level(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
         game.vision_reset();
         game.clear_glyph_buffer();
@@ -331,7 +332,8 @@ fn rogue_level_vision_matches() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         game.init_artifacts();
         // SAFETY: as above.
         unsafe { reset_c_game(&game) };
@@ -358,8 +360,8 @@ fn rogue_level_vision_matches() {
         game.rng.start_trace();
         game.u_init_misc();
         game.hero.level = rogue;
-        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
-        game.mklev(data_dir, None).expect("Rust mklev");
+        game.core_init(data_dir).expect("Rust l_nhcore_init");
+        game.make_level(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
         game.vision_reset();
         game.clear_glyph_buffer();
@@ -424,7 +426,8 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         game.init_artifacts();
         game.status_initialize(false);
         // SAFETY: as above.
@@ -442,9 +445,9 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         });
         game.rng.start_trace();
         game.u_init_misc();
-        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
-        game.reset_glyphmap(nethack_rs::display::GlyphmapTrigger::NewGame);
-        game.mklev(data_dir, None).expect("Rust mklev");
+        game.core_init(data_dir).expect("Rust l_nhcore_init");
+        game.reset_glyph_map(nethack_rs::display::GlyphmapTrigger::NewGame);
+        game.make_level(data_dir, None).expect("Rust mklev");
         game.u_on_upstairs();
         game.vision_reset();
         game.clear_glyph_buffer();
@@ -478,7 +481,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 }
                 // SAFETY: as above.
                 unsafe { c::docrt() };
-                game.docrt();
+                game.redraw_screen();
                 let ctx = format!("{context}, hero at {spot:?}, {name}");
                 assert_same_vision(&game, &ctx);
                 // SAFETY: as above.
@@ -502,7 +505,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 c::docrt();
             }
             game.vision_recalc(0);
-            game.docrt();
+            game.redraw_screen();
             assert_same_vision(&game, &format!("{context}, hero at {spot:?}, under water"));
             unsafe { (*(&raw mut g::u)).set_uinwater(0) };
             game.hero.underwater = false;
@@ -511,7 +514,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 c::docrt();
             }
             game.vision_recalc(0);
-            game.docrt();
+            game.redraw_screen();
 
             // Temporary glyphs: a beam, a flash and a tether that comes
             // back, along the row through the hero.
@@ -519,7 +522,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
                 .map(|d| (spot.x + d, spot.y))
                 .filter(|&(x, _)| x < COLNO as i16)
                 .collect();
-            let zap = nethack_rs::display::zapdir_to_glyph(1, 0, 1) as i16;
+            let zap = nethack_rs::display::zap_direction_glyph(1, 0, 1) as i16;
             for (style, end) in [
                 (nethack_rs::display::DISP_BEAM, 0),
                 (nethack_rs::display::DISP_FLASH, 0),
@@ -530,14 +533,14 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
             ] {
                 // SAFETY: as above.
                 unsafe { c::tmp_at(style, zap) };
-                game.tmp_at(style, zap);
+                game.temporary_glyph_at(style, zap);
                 for &(x, y) in &path {
                     unsafe { c::tmp_at(x, y) };
-                    game.tmp_at(x, y);
+                    game.temporary_glyph_at(x, y);
                     assert_same_vision(&game, &format!("{context}, tmp_at {style} at ({x}, {y})"));
                 }
                 unsafe { c::tmp_at(nethack_rs::display::DISP_END, end) };
-                game.tmp_at(nethack_rs::display::DISP_END, end);
+                game.temporary_glyph_at(nethack_rs::display::DISP_END, end);
                 assert_same_vision(&game, &format!("{context}, tmp_at {style} ended"));
             }
         }

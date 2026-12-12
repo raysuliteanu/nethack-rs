@@ -79,7 +79,7 @@ impl Game {
                         let (dcount, ggv) = self.decode_glyph(&s[i + 1..]);
                         if dcount != 0 {
                             i += dcount + 1;
-                            let gi = self.map_glyphinfo(0, 0, ggv, 0);
+                            let gi = self.glyph_info(0, 0, ggv, 0);
                             out.push(
                                 self.symbols.shown_symbols[gi.glyph_map.symbol_index as usize],
                             );
@@ -197,7 +197,7 @@ pub fn key2txt(c: u8) -> String {
         0x1b => "<esc>".to_owned(),
         b'\n' => "<enter>".to_owned(),
         0x7f => "<del>".to_owned(),
-        _ => crate::command::visctrl(c),
+        _ => crate::command::visible_control(c),
     }
 }
 
@@ -265,7 +265,11 @@ impl Game {
             !self.instance_flags.query_menu,
             "the query_menu option is not ported yet"
         );
-        let queued = if addcmdq { self.cmdq_pop() } else { None };
+        let queued = if addcmdq {
+            self.pop_queued_command()
+        } else {
+            None
+        };
         let mut res = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => key,
             None | Some(crate::command::QueuedCommand::UserInput) => {
@@ -293,8 +297,8 @@ impl Game {
             let altres = if def != 0 { def } else { 0x1b };
             self.impossible(&format!(
                 "yn_function() returned '{}'; using '{}' instead",
-                crate::command::visctrl(res),
-                crate::command::visctrl(altres)
+                crate::command::visible_control(res),
+                crate::command::visible_control(altres)
             ));
             res = altres;
         }
@@ -320,13 +324,13 @@ impl Game {
     /// The map symbol `glyph` shows.
     /// C: windows.c:glyph2ttychar()
     pub fn glyph2ttychar(&self, glyph: i32) -> u8 {
-        self.map_glyphinfo(0, 0, glyph, 0).tty_char
+        self.glyph_info(0, 0, glyph, 0).tty_char
     }
 
     /// The symbol index `glyph` shows.
     /// C: windows.c:glyph2symidx()
     pub fn glyph2symidx(&self, glyph: i32) -> u16 {
-        self.map_glyphinfo(0, 0, glyph, 0).glyph_map.symbol_index
+        self.glyph_info(0, 0, glyph, 0).glyph_map.symbol_index
     }
 
     /// If `s` starts with an encoded glyph, how it is drawn and the rest
@@ -339,7 +343,7 @@ impl Game {
         if let Some(rest) = s.strip_prefix("\\G") {
             let (dcount, ggv) = self.decode_glyph(rest.as_bytes());
             if dcount != 0 {
-                return (Some(self.map_glyphinfo(0, 0, ggv, 0)), &rest[dcount..]);
+                return (Some(self.glyph_info(0, 0, ggv, 0)), &rest[dcount..]);
             }
         }
         (None, s)
@@ -413,7 +417,7 @@ mod tests {
     #[test]
     fn mixed_text_starts_with_a_glyph_or_not() {
         let mut game = Game::new(1, 1);
-        game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         game.action_context.random_encoding = 7;
         let enc = format!("{}:42", game.encglyph(crate::tables::ids::GLYPH_MON_OFF));
         let (gi, rest) = game.mixed_to_glyphinfo(&enc);
@@ -425,7 +429,7 @@ mod tests {
     #[test]
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
-        game.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
         game.action_context.random_encoding = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
         let enc = game.encglyph(hero);

@@ -21,7 +21,7 @@ pub enum LevelGenerationError {
 
 impl Game {
     /// C: sp_lev.c:reset_xystart_size()
-    pub fn reset_xystart_size(&mut self) {
+    pub fn reset_map_origin_and_size(&mut self) {
         self.map_origin_x = 1;
         self.map_origin_y = 0;
         self.map_width = crate::level::COLNO as i16 - 1;
@@ -63,14 +63,14 @@ impl Game {
             Some(themes) => LuaEngine::resume(themes, self),
             None => {
                 let mut engine = LuaEngine::new(self)?;
-                engine.load_nhlib(data_dir)?;
+                engine.load_nethack_library(data_dir)?;
                 engine.load_file(&data_dir.join(theme_file))?;
                 engine
             }
         };
         // C clears des.coder's state here; the port's coder is made by
         // each des.* call.
-        engine.game_mut().reset_xystart_size();
+        engine.game_mut().reset_map_origin_and_size();
         engine.game_mut().making_themed_rooms = true;
         engine.game_mut().themed_room_failed = false;
         engine.call_global("pre_themerooms_generate")?;
@@ -116,18 +116,18 @@ impl Game {
         }
 
         let game = engine.game_mut();
-        game.reset_xystart_size();
+        game.reset_map_origin_and_size();
         game.making_themed_rooms = true;
         game.themed_room_failed = false;
         engine.call_global("post_themerooms_generate")?;
         engine.game_mut().making_themed_rooms = false;
         let themes = engine.into_themes();
-        self.store_luathemes(dnum, themes);
+        self.store_lua_themes(dnum, themes);
         Ok(())
     }
 
     /// Keeps dungeon `dnum`'s themed-room state for its next level.
-    fn store_luathemes(&mut self, dnum: usize, themes: crate::lua::LuaThemes) {
+    fn store_lua_themes(&mut self, dnum: usize, themes: crate::lua::LuaThemes) {
         if self.lua_themes.len() <= dnum {
             self.lua_themes.resize_with(dnum + 1, || None);
         }
@@ -139,7 +139,7 @@ impl Game {
     /// endgame's), or the tutorial's alone (C `tut_themes`) with
     /// `tutorial_only`; `None` all (C `all_themes`).
     /// C: mklev.c:free_luathemes()
-    pub fn free_luathemes(&mut self, keep: Option<usize>, tutorial_only: bool) {
+    pub fn free_lua_themes(&mut self, keep: Option<usize>, tutorial_only: bool) {
         let tutorial = self.topology.special_dungeons.tutorial as usize;
         for (i, themes) in self.lua_themes.iter_mut().enumerate() {
             if (tutorial_only && i != tutorial) || keep == Some(i) {
@@ -179,10 +179,10 @@ impl Game {
     /// through the real object and monster models, at the same point in the
     /// RNG stream as C.
     /// C: mklev.c:makecorridors()
-    pub fn makecorridors(&mut self) {
+    pub fn make_level_corridors(&mut self) {
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        level.makecorridors_with(&mut rng, self);
+        level.make_corridors_with(&mut rng, self);
         self.level = level;
         self.rng = rng;
     }
@@ -191,42 +191,42 @@ impl Game {
     /// Special levels, mazes and the post-corridor steps remain separate
     /// Phase 4 items.
     /// C: mklev.c:makelevel()
-    pub fn makelevel(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
-        self.makelevel_by_kind(data_dir)?;
+    pub fn generate_level(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
+        self.generate_level_by_kind(data_dir)?;
         // Every kind of level ends with the dungeon's themed-room hook, if
         // its state is loaded, then any level-entry callbacks Lua code
         // registered in the core state.
-        self.themerooms_post_level_generate()?;
-        self.nhcb_run(crate::lua::core_state::NHCB_LVL_ENTER, "makelevel");
+        self.themed_rooms_post_level_generate()?;
+        self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_ENTER, "makelevel");
         Ok(())
     }
 
     /// The level-kind-specific part of `makelevel()`, up to filling the
     /// special rooms.
     /// C: mklev.c:makelevel()
-    fn makelevel_by_kind(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
+    fn generate_level_by_kind(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         let address = self.hero.level;
-        self.oinit();
+        self.init_level_objects();
         self.clear_level_structures();
         let rogue_level = self.topology.is_named(address, "rogue");
         if let Some(slev) = self.topology.is_special(address)
             && !rogue_level
         {
             let name = slev.definition.name.clone();
-            return self.makemaz(data_dir, &name);
+            return self.make_maze(data_dir, &name);
         }
         let definition = &self.topology.dungeons[address.dungeon as usize].definition;
         if definition.proto_file.is_some() {
-            return self.makemaz(data_dir, "");
+            return self.make_maze(data_dir, "");
         }
         if let Some(fill) = definition.fill_level.clone() {
-            return self.makemaz(data_dir, &fill);
+            return self.make_maze(data_dir, &fill);
         }
         if self.topology.in_quest(address) {
             let filecode = self.role.file_code.expect("role_init() chose a role");
             let loca = self.topology.named_levels["x-loca"];
             let half = if address.level < loca.level { "a" } else { "b" };
-            return self.makemaz(data_dir, &format!("{filecode}-fil{half}"));
+            return self.make_maze(data_dir, &format!("{filecode}-fil{half}"));
         }
         let medusa = self
             .topology
@@ -240,7 +240,7 @@ impl Game {
         }
         if self.rng.rn2(5) != 0 && below_medusa {
             self.making_level = true;
-            self.makemaz_random();
+            self.make_random_maze();
             // A maze has no rooms to fill.
             return Ok(());
         }
@@ -248,17 +248,17 @@ impl Game {
         if rogue_level {
             self.makeroguerooms();
             self.makerogueghost();
-            return self.makelevel_rooms_rest(address, true);
+            return self.generate_rooms_level_rest(address, true);
         }
         self.make_rooms(data_dir)?;
-        self.makelevel_rooms_rest(address, false)
+        self.generate_rooms_level_rest(address, false)
     }
 
     /// The rest of a level of rooms once they are made: stairs, corridors
     /// and niches (none on the Rogue level), a vault, a special room, the
     /// dungeon branch, and the rooms' contents.
     /// C: mklev.c:makelevel()
-    fn makelevel_rooms_rest(
+    fn generate_rooms_level_rest(
         &mut self,
         address: crate::dungeon::LevelAddress,
         rogue_level: bool,
@@ -271,10 +271,10 @@ impl Game {
             &mut game.rng,
         )?;
         // A branch level needs one more room before it gets a special one.
-        let branchp = game.topology.is_branchlev(address);
+        let branchp = game.topology.is_branch_level(address);
         let mut room_threshold = if branchp.is_some() { 4 } else { 3 };
         if !rogue_level {
-            game.makecorridors();
+            game.make_level_corridors();
             game.make_niches();
             // C's mklev_sanity_check() only reports problems, and only
             // with sanity checking or the fuzzer on.
@@ -375,11 +375,11 @@ impl Game {
     }
 
     /// C: o_init.c:oinit()
-    pub fn oinit(&mut self) {
+    pub fn init_level_objects(&mut self) {
         let lev = self
             .topology
             .ledger_no(self.hero.level)
-            .min(self.topology.maxledgerno());
+            .min(self.topology.max_ledger_number());
         self.object_types.setgemprobs(lev);
     }
 
@@ -395,7 +395,7 @@ impl Game {
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.made_branch = false;
         self.level_message = None;
-        self.reset_xystart_size();
+        self.reset_map_origin_and_size();
     }
 }
 
@@ -403,7 +403,7 @@ impl Game {
 /// walls, teleportation hub traps and the like), then wallifies the map.
 /// C: mklev.c:themerooms_post_level_generate()
 impl Game {
-    fn themerooms_post_level_generate(&mut self) -> Result<(), LevelGenerationError> {
+    fn themed_rooms_post_level_generate(&mut self) -> Result<(), LevelGenerationError> {
         let dnum = self.hero.level.dungeon as usize;
         // Only once makerooms() has loaded the dungeon's state.
         let Some(state) = self.lua_themes.get_mut(dnum).and_then(Option::take) else {
@@ -411,14 +411,14 @@ impl Game {
         };
         let mut themes = LuaEngine::resume(state, self);
         let game = themes.game_mut();
-        game.reset_xystart_size();
+        game.reset_map_origin_and_size();
         game.making_themed_rooms = true;
         game.themed_room_failed = false;
         themes.call_global("post_level_generate")?;
         let game = themes.game_mut();
         game.making_themed_rooms = false;
         game.level_script = None;
-        game.level.wallification(
+        game.level.wallify(
             1,
             0,
             crate::level::COLNO as i16 - 1,
@@ -426,7 +426,7 @@ impl Game {
         );
         themes.collect_garbage();
         let state = themes.into_themes();
-        self.store_luathemes(dnum, state);
+        self.store_lua_themes(dnum, state);
         Ok(())
     }
 }
@@ -494,9 +494,9 @@ impl Game {
         self.level.rooms[vault].fill = FILL_NORMAL;
         self.fill_special_room(crate::level::RoomRef::Room(vault))
             .expect("vaults are ported");
-        self.mk_knox_portal(vault_x + w, vault_y + h);
+        self.make_knox_portal(vault_x + w, vault_y + h);
         if !self.level.no_teleport && self.rng.rn2(3) == 0 {
-            self.makevtele();
+            self.make_vault_teleporter();
         }
     }
 
@@ -564,13 +564,13 @@ impl Game {
     /// Perhaps makes this the level with the portal to Fort Ludios, at
     /// (`x`, `y`) in the vault.
     /// C: mklev.c:mk_knox_portal()
-    fn mk_knox_portal(&mut self, x: i16, y: i16) {
+    fn make_knox_portal(&mut self, x: i16, y: i16) {
         let uz = self.hero.level;
         let index = self.topology.dungeon_branch("Fort Ludios");
         let br = self.topology.connections[index].clone();
         let knox = self.topology.named_levels.get("knox").copied();
         let source_is_end2 = knox == Some(br.end1);
-        if !source_is_end2 && self.topology.is_branchlev(uz).is_some() {
+        if !source_is_end2 && self.topology.is_branch_level(uz).is_some() {
             // No Knox branch on a level that already has one.
             return;
         }
@@ -624,7 +624,7 @@ impl Game {
             return;
         }
         if x == 0 && self.level.rooms.is_empty() {
-            let m = self.mazexy();
+            let m = self.random_maze_position();
             (x, y) = (m.x, m.y);
         } else if x == 0 {
             let croom = self
@@ -633,7 +633,7 @@ impl Game {
                 .expect("a level with rooms has a stairs room");
             let m = self
                 .level
-                .some_xy_space(croom, &mut self.rng)
+                .random_room_free_spot_by_index(croom, &mut self.rng)
                 .expect("Can't place branch!");
             (x, y) = (m.x, m.y);
         }
@@ -645,7 +645,7 @@ impl Game {
             (branch.kind != BranchType::NoEnd2, branch.end1)
         };
         if branch.kind == BranchType::Portal {
-            self.mkportal(x, y, dest);
+            self.make_portal(x, y, dest);
         } else if make_stairs {
             let goes_up = if branch.end1 == uz {
                 branch.end1_up
@@ -654,7 +654,7 @@ impl Game {
             };
             self.level
                 .stairway_add(Coord { x, y }, goes_up, false, dest);
-            self.set_levltyp(x, y, crate::level::Terrain::Stairs as i8);
+            self.set_terrain_if_allowed(x, y, crate::level::Terrain::Stairs as i8);
             self.level
                 .cell_mut(Coord { x, y })
                 .expect("on the map")
@@ -671,7 +671,7 @@ impl Game {
 
     /// A magic portal at (`x`, `y`) to `dest`.
     /// C: mkmaze.c:mkportal()
-    pub fn mkportal(&mut self, x: i16, y: i16, dest: crate::dungeon::LevelAddress) {
+    pub fn make_portal(&mut self, x: i16, y: i16, dest: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
         if let Some(index) = self.maketrap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = dest;
@@ -683,13 +683,13 @@ impl Game {
     /// A free spot in `croom` away from doors and features, if one turns up
     /// in 200 tries.
     /// C: mklev.c:find_okay_roompos()
-    fn find_okay_roompos(&mut self, croom: crate::level::RoomRef) -> Option<Coord> {
+    fn find_ok_room_position(&mut self, croom: crate::level::RoomRef) -> Option<Coord> {
         for _ in 0..200 {
-            let (found, crd) = self.level.somexyspace(croom, &mut self.rng);
+            let (found, crd) = self.level.random_room_free_spot(croom, &mut self.rng);
             if !found {
                 return None;
             }
-            if !self.level.occupied(crd) && !self.level.bydoor(crd) {
+            if !self.level.occupied(crd) && !self.level.next_to_door(crd) {
                 return Some(crd);
             }
         }
@@ -697,11 +697,11 @@ impl Game {
     }
 
     /// C: mklev.c:mkfount()
-    fn mkfount(&mut self, croom: crate::level::RoomRef) {
-        let Some(m) = self.find_okay_roompos(croom) else {
+    fn make_fountain(&mut self, croom: crate::level::RoomRef) {
+        let Some(m) = self.find_ok_room_position(croom) else {
             return;
         };
-        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Fountain as i8) {
+        if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Fountain as i8) {
             return;
         }
         // A "blessed" fountain, which affects drinking from it (C
@@ -713,25 +713,25 @@ impl Game {
     }
 
     /// C: mklev.c:mksink()
-    fn mksink(&mut self, croom: crate::level::RoomRef) {
-        let Some(m) = self.find_okay_roompos(croom) else {
+    fn make_sink(&mut self, croom: crate::level::RoomRef) {
+        let Some(m) = self.find_ok_room_position(croom) else {
             return;
         };
-        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Sink as i8) {
+        if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Sink as i8) {
             return;
         }
         self.level.sink_count = self.level.sink_count.wrapping_add(1);
     }
 
     /// C: mklev.c:mkaltar()
-    fn mkaltar(&mut self, croom: crate::level::RoomRef) {
+    fn make_altar(&mut self, croom: crate::level::RoomRef) {
         if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_okay_roompos(croom) else {
+        let Some(m) = self.find_ok_room_position(croom) else {
             return;
         };
-        if !self.set_levltyp(m.x, m.y, crate::level::Terrain::Altar as i8) {
+        if !self.set_terrain_if_allowed(m.x, m.y, crate::level::Terrain::Altar as i8) {
             return;
         }
         // -1 chaotic, 0 neutral, 1 lawful (C Align2amask()).
@@ -746,13 +746,13 @@ impl Game {
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
-    fn mkgrave(&mut self, croom: crate::level::RoomRef) {
+    fn make_room_grave(&mut self, croom: crate::level::RoomRef) {
         use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
         let dobell = self.rng.rn2(10) == 0;
         if self.level.room(croom).kind != crate::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_okay_roompos(croom) else {
+        let Some(m) = self.find_ok_room_position(croom) else {
             return;
         };
         self.make_grave(m.x, m.y, dobell.then_some("Saved by the bell!"));
@@ -804,9 +804,9 @@ impl Game {
         }
         // A sleeping monster, which may be on the stairs.
         if self.hero.special_items.amulet || self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
             if found
-                && let Some(tmonst) = self.makemon(None, pos.x, pos.y, MM_NOGRP)
+                && let Some(tmonst) = self.make_monster(None, pos.x, pos.y, MM_NOGRP)
                 && self.monsters.get(tmonst).species == PM_GIANT_SPIDER
                 && !self.level.occupied(pos)
             {
@@ -825,7 +825,7 @@ impl Game {
             self.mktrap(0, crate::trap::MKTRAP_NOFLAGS, Some(croom), None);
         }
         if self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
             if found {
                 self.mkgold(0, pos.x, pos.y);
             }
@@ -833,21 +833,21 @@ impl Game {
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         if !rogue {
             if self.rng.rn2(10) == 0 {
-                self.mkfount(croom);
+                self.make_fountain(croom);
             }
             if self.rng.rn2(60) == 0 {
-                self.mksink(croom);
+                self.make_sink(croom);
             }
             if self.rng.rn2(60) == 0 {
-                self.mkaltar(croom);
+                self.make_altar(croom);
             }
             let x = (80 - self.topology.depth(self.hero.level) * 2).max(2);
             if self.rng.rn2(x) == 0 {
-                self.mkgrave(croom);
+                self.make_room_grave(croom);
             }
             // Statues.
             if self.rng.rn2(20) == 0 {
-                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                 if found {
                     self.mkcorpstat(
                         STATUE,
@@ -860,7 +860,7 @@ impl Game {
             }
             let mut skip_chests = false;
             if bonus_items {
-                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                 if found {
                     skip_chests = self.make_bonus_items(pos);
                 }
@@ -869,7 +869,7 @@ impl Game {
             // 7.5%, more almost never.
             let nroom = self.level.rooms.len() as i32;
             if !skip_chests && self.rng.rn2(nroom * 5 / 2) == 0 {
-                let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                 if found {
                     let box_ = if self.rng.rn2(3) != 0 {
                         LARGE_BOX
@@ -889,7 +889,7 @@ impl Game {
                 if !mesg.is_empty() {
                     let mut pos;
                     loop {
-                        (_, pos) = self.level.somexyspace(croom, &mut self.rng);
+                        (_, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                         let terrain = self.level.cell(pos).expect("in the room").terrain;
                         if !(terrain != crate::level::Terrain::Room && self.rng.rn2(40) == 0) {
                             break;
@@ -898,7 +898,7 @@ impl Game {
                     if self.level.cell(pos).expect("in the room").terrain
                         == crate::level::Terrain::Room
                     {
-                        self.make_engr_at(
+                        self.make_engraving_at(
                             pos.x,
                             pos.y,
                             &mesg,
@@ -912,7 +912,7 @@ impl Game {
         }
         // skip_nonrogue:
         if self.rng.rn2(3) == 0 {
-            let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+            let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
             if found {
                 self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
                 let mut trycnt = 0;
@@ -922,7 +922,7 @@ impl Game {
                         // C reports this with impossible().
                         break;
                     }
-                    let (found, pos) = self.level.somexyspace(croom, &mut self.rng);
+                    let (found, pos) = self.level.random_room_free_spot(croom, &mut self.rng);
                     if found {
                         self.mkobj_at(RANDOM_CLASS, pos.x, pos.y, true);
                     }
@@ -947,7 +947,7 @@ impl Game {
         let oracle = self.topology.named_levels["oracle"];
         let uz_branch = self
             .topology
-            .is_branchlev(uz)
+            .is_branch_level(uz)
             .map(|i| &self.topology.connections[i]);
         if let Some(branch) = uz_branch
             && uz.dungeon != mines
@@ -1071,7 +1071,7 @@ impl Game {
         if !self.level.is_maze {
             for index in 0..self.level.rooms.len() {
                 self.level
-                    .topologize_ref(crate::level::RoomRef::Room(index));
+                    .topologize_by_reference(crate::level::RoomRef::Room(index));
             }
         }
         self.level.set_wall_state();
@@ -1106,7 +1106,7 @@ impl Game {
     /// maze when a level file fails to load; the port reports the error.
     /// C: mkmaze.c:makemaz()
     /// C: mkmaze.c:check_ransacked()
-    fn makemaz(&mut self, data_dir: &Path, s: &str) -> Result<(), LevelGenerationError> {
+    fn make_maze(&mut self, data_dir: &Path, s: &str) -> Result<(), LevelGenerationError> {
         let uz = self.hero.level;
         let rndlevs = self
             .topology
@@ -1144,7 +1144,7 @@ impl Game {
         self.making_level = true;
         self.load_special(data_dir, &format!("{protofile}.lua"))?;
         // Some levels can end up with dead monsters.
-        self.dmonsfree();
+        self.free_dead_monsters();
         // C: mklev.c:makelevel(), after makemaz().
         for index in 0..self.level.rooms.len() {
             self.fill_special_room(crate::level::RoomRef::Room(index))
@@ -1156,7 +1156,7 @@ impl Game {
     /// Makes up (`up`) or down stairs at (`x`, `y`), unless the level is at
     /// that end of its dungeon; `force` makes the spot floor first.
     /// C: mklev.c:mkstairs()
-    pub fn mkstairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
+    pub fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
         use crate::level::Terrain;
         assert!(
             x != 0 && crate::teleport::isok(x, y),
@@ -1178,7 +1178,7 @@ impl Game {
             level: uz.level + if up { -1 } else { 1 },
         };
         self.level.stairway_add(Coord { x, y }, up, false, dest);
-        self.set_levltyp(x, y, Terrain::Stairs as i8);
+        self.set_terrain_if_allowed(x, y, Terrain::Stairs as i8);
         self.level
             .cell_mut(Coord { x, y })
             .expect("isok")
@@ -1197,7 +1197,7 @@ impl Game {
         if self.topology.is_named(self.hero.level, "earth") {
             return; // everything diggable here
         }
-        let (xmin, ymin, xmax, ymax) = self.level.get_level_extends();
+        let (xmin, ymin, xmax, ymax) = self.level.level_extents();
         for x in 0..crate::level::COLNO as i16 {
             for y in 0..crate::level::ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
@@ -1368,10 +1368,11 @@ impl crate::corridor::CorridorHooks for Game {
 
     fn door_mimic(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         self.with_level_and_rng(level, rng, |game| {
-            let ptr = game.mkclass(crate::tables::ids::S_MIMIC, 0);
-            let mimic = game.makemon(ptr, position.x, position.y, crate::tables::ids::NO_MM_FLAGS);
+            let ptr = game.random_species_of_class(crate::tables::ids::S_MIMIC, 0);
+            let mimic =
+                game.make_monster(ptr, position.x, position.y, crate::tables::ids::NO_MM_FLAGS);
             if let Some(mimic) = mimic {
-                game.set_mimic_sym(mimic);
+                game.set_mimic_appearance(mimic);
             }
         });
     }

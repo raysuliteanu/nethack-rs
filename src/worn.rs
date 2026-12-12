@@ -207,7 +207,7 @@ impl Game {
                     .unwrap_or_default();
                 self.artifact_exists(otmp, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
             }
-            self.obfree_tree(otmp);
+            self.free_object_tree(otmp);
         }
     }
 

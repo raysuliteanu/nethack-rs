@@ -308,7 +308,7 @@ fn calendar_matches_c_across_dates() {
             assert_eq!(c::friday_13th() != 0, cal::friday_13th(&now), "{t}");
             assert_eq!(c::night() != 0, cal::night(&now), "{t}");
             assert_eq!(c::midnight() != 0, cal::midnight(&now), "{t}");
-            assert_eq!(c::getyear(), cal::getyear(&now), "{t}");
+            assert_eq!(c::getyear(), cal::current_year(&now), "{t}");
             assert_eq!(c::yyyymmdd(0), cal::yyyymmdd(&now), "{t}");
             assert_eq!(c::hhmmss(0), cal::hhmmss(&now), "{t}");
             assert_eq!(

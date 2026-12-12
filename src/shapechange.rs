@@ -91,7 +91,13 @@ impl Game {
             res = NASTIES[self.rng.rn2(NASTIES.len() as i32) as usize];
         }
         let m = &self.monster_types[res as usize];
-        let wrong_place = m.generation_flags & if self.inhell() { G_NOHELL } else { G_HELL } != 0;
+        let wrong_place = m.generation_flags
+            & if self.hero_in_gehennom() {
+                G_NOHELL
+            } else {
+                G_HELL
+            }
+            != 0;
         let alt = if self.genocided(res)
             || (difcap > 0 && i32::from(m.difficulty) >= difcap)
             || wrong_place
@@ -396,7 +402,7 @@ impl Game {
         self.mgender_from_permonst(mon, mdat);
         let m = self.monsters.get(mon);
         let (hpn, hpd) = (m.hit_points, m.max_hit_points);
-        self.newmonhp(mon, mdat);
+        self.new_monster_hit_points(mon, mdat);
         let m = self.monsters.get_mut(mon);
         m.hit_points = (i64::from(hpn) * i64::from(m.hit_points) / i64::from(hpd)) as i32;
         if m.hit_points < 0 || m.hit_points > m.max_hit_points {
@@ -433,7 +439,7 @@ impl Game {
             m.permanently_invisible
         };
         if m.undetected {
-            self.hideunder(mon);
+            self.hide_under(mon);
         }
         if mdat == PM_LONG_WORM {
             let wormno = self.get_wormno();

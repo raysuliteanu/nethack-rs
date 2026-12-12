@@ -336,13 +336,13 @@ impl Game {
                 // Only food poisoning can be survived.
                 assert!(
                     self.hero.sickness_type & SICK_NONVOMITABLE == 0
-                        && self.rng.rn2(100) < i32::from(self.acurr(A_CON)),
+                        && self.rng.rn2(100) < i32::from(self.current_attribute(A_CON)),
                     "dying of an illness is Phase 10.6"
                 );
                 self.you("have recovered from your illness.");
                 self.make_sick(0, None, false, SICK_ALL);
                 self.exercise(A_CON, false);
-                self.adjattrib(A_CON, -1, 1);
+                self.adjust_attribute(A_CON, -1, 1);
             }
             FAST => {
                 if !self.very_fast() {
@@ -354,14 +354,14 @@ impl Game {
                 // For make_confused() to have something to end.
                 self.set_itimeout(CONFUSION, 1);
                 self.make_confused(0, true);
-                if !self.has_prop(CONFUSION) {
+                if !self.has_property(CONFUSION) {
                     self.stop_occupation();
                 }
             }
             STUNNED => {
                 self.set_itimeout(STUNNED, 1);
                 self.make_stunned(0, true);
-                if !self.has_prop(STUNNED) {
+                if !self.has_property(STUNNED) {
                     self.stop_occupation();
                 }
             }
@@ -382,7 +382,7 @@ impl Game {
                 }
             }
             INVIS => {
-                self.newsym(self.hero.position.x, self.hero.position.y);
+                self.update_location(self.hero.position.x, self.hero.position.y);
                 if !self.invis() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
                     self.you(if self.see_invisible() {
                         "can no longer see through yourself."
@@ -395,7 +395,7 @@ impl Game {
             SEE_INVIS => {
                 self.set_mimic_blocking();
                 self.see_monsters();
-                self.newsym(self.hero.position.x, self.hero.position.y);
+                self.update_location(self.hero.position.x, self.hero.position.y);
                 self.stop_occupation();
             }
             WOUNDED_LEGS => {
@@ -410,10 +410,10 @@ impl Game {
                 }
             }
             SLEEPY => {
-                if self.unconscious() || self.has_prop(SLEEP_RES) {
+                if self.unconscious() || self.has_property(SLEEP_RES) {
                     let n = self.rng.rnd(100);
                     self.incr_itimeout(SLEEPY, i64::from(n));
-                } else if self.has_prop(SLEEPY) {
+                } else if self.has_property(SLEEPY) {
                     self.you("fall asleep.");
                     let sleeptime = self.rng.rnd(20);
                     self.fall_asleep(-sleeptime, true);
@@ -432,11 +432,11 @@ impl Game {
                 if was_flying && !self.flying() {
                     self.display_state.update_status = true;
                     self.you("land.");
-                    self.spoteffects(true);
+                    self.spot_effects(true);
                 }
             }
             ACID_RES | STONE_RES => {
-                if self.has_prop(prop) {
+                if self.has_property(prop) {
                     return;
                 }
                 if self.eating_dangerous_corpse(prop) {
@@ -454,24 +454,24 @@ impl Game {
                 // C: wielding_corpse(), of a cockatrice (Phase 10.6).
             }
             FIRE_RES => {
-                if !self.has_prop(FIRE_RES) {
+                if !self.has_property(FIRE_RES) {
                     self.your("temporary ability to survive burning has ended.");
                 }
             }
             WWALKING => {
-                if !self.has_prop(WWALKING) {
+                if !self.has_property(WWALKING) {
                     self.your("temporary ability to walk on liquid has ended.");
                 }
             }
             DISPLACED => {
-                if !self.has_prop(DISPLACED) {
+                if !self.has_property(DISPLACED) {
                     self.toggle_displacement(None, 0, false);
                 }
             }
             FUMBLING => {
                 if self.hero.moved && !(self.levitation() || self.flying()) {
                     self.slip_or_trip();
-                    self.nomul(-2);
+                    self.set_multi_turn(-2);
                     self.loop_state.multi_reason = Some("fumbling".to_owned());
                     self.loop_state.can_move_message = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
@@ -484,7 +484,7 @@ impl Game {
                 }
                 // Slippery ice's share of it.
                 self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
-                if self.has_prop(FUMBLING) {
+                if self.has_property(FUMBLING) {
                     let n = self.rng.rnd(20);
                     self.incr_itimeout(FUMBLING, i64::from(n));
                 }
@@ -534,7 +534,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallu = self.hallucination();
         let obj = self
-            .vobj_at(x, y)
+            .visible_object_at(x, y)
             .filter(|_| self.hero.underwater || !self.is_pool(x, y));
         if let Some(obj) = obj {
             let o = self.objects.get(obj);
@@ -552,7 +552,7 @@ impl Game {
             } else if dknown || !self.blind() {
                 self.doname(obj)
             } else {
-                match self.sobj_at_id(ROCK, x, y) {
+                match self.object_kind_id_at(ROCK, x, y) {
                     None => "something",
                     Some(r) if self.objects.get(r).quantity == 1 => "a rock",
                     Some(_) => "some rocks",
@@ -572,7 +572,7 @@ impl Game {
                 self.worn.boots.is_some()
                     || o.kind != CORPSE
                     || !self.monster_types[o.corpse_species as usize].touch_petrifies()
-                    || self.has_prop(STONE_RES),
+                    || self.has_property(STONE_RES),
                 "turning to stone is Phase 10.6"
             );
             return;
@@ -613,7 +613,7 @@ impl Game {
         match v {
             14 => txt = Some("are feeling mildly nauseated."),
             11 => {
-                txt = Some(if self.has_prop(CONFUSION) {
+                txt = Some(if self.has_property(CONFUSION) {
                     "feel slightly more confused."
                 } else {
                     "feel slightly confused."
@@ -631,11 +631,11 @@ impl Game {
                 let n = self.itimeout_of(CONFUSION) + i64::from(self.rng.d(2, 4));
                 self.make_confused(n, false);
                 if self.multi_turn > 0 {
-                    self.nomul(0);
+                    self.set_multi_turn(0);
                 }
             }
             8 => {
-                txt = Some(if self.has_prop(STUNNED) {
+                txt = Some(if self.has_property(STUNNED) {
                     "can't think straight."
                 } else {
                     "can't seem to think straight."
@@ -654,7 +654,7 @@ impl Game {
             0 => {
                 self.stop_occupation();
                 if !cantvomit {
-                    self.morehungry(20);
+                    self.more_hungry(20);
                     if self.hero.hunger_state < FAINTING {
                         self.you(if hallu { "hurl chunks!" } else { "vomit!" });
                     }
@@ -841,7 +841,7 @@ impl Game {
         };
         self.make_figurine_familiar(obj, x, y, true);
         if self.carried(obj) {
-            self.useup(obj);
+            self.use_up(obj);
         } else {
             self.obj_extract_self(obj);
             self.obfree(obj, None);
@@ -905,7 +905,7 @@ impl Game {
                 !(self.u_at(x, y) && self.hero.undetected),
                 "a hiding hero is Phase 9.3"
             );
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
     }
 }
@@ -1025,7 +1025,7 @@ impl Game {
     /// Uses up a burnt-out object.
     fn burnt_up(&mut self, obj: ObjectId) {
         if self.objects.get(obj).location == crate::object::OBJ_INVENT {
-            self.useupall(obj);
+            self.use_up_all(obj);
         } else {
             self.obj_extract_self(obj);
             // C: maybe_unhide_at(); no monsters yet.
@@ -1245,7 +1245,7 @@ impl Game {
             }
         }
         if need_newsym && let Some((x, y)) = location {
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         if need_invupdate {
             self.update_inventory();

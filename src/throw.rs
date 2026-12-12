@@ -67,7 +67,7 @@ impl Game {
         let diagonal = ux != x && uy != y;
         let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, ux, y) && self.bad_rock(you, x, uy);
-        let passes = self.has_prop(PASSES_WALLS);
+        let passes = self.has_property(PASSES_WALLS);
         let may_pass = !passes || self.may_passwall(x, y);
         if !passes || !may_pass {
             let doormask = self.level.cell(at).expect("on the map").door_flags;
@@ -112,7 +112,7 @@ impl Game {
             }
             if let Some(why) = why {
                 let dmg = self.rng.rnd(2 + *range);
-                let dmg = self.maybe_half_phys(dmg);
+                let dmg = self.maybe_half_physical_damage(dmg);
                 self.losehp(dmg, why);
                 self.wake_nearto(x, y);
                 return false;
@@ -127,8 +127,8 @@ impl Game {
             return false;
         }
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
-        self.u_on_newpos(x, y);
-        self.newsym(ux, uy);
+        self.hero_on_new_position(x, y);
+        self.update_location(ux, uy);
         self.vision_recalc(1);
         self.flush_screen(true);
         if ltyp != self.terrain_at(ux, uy) {
@@ -138,7 +138,7 @@ impl Game {
         if self.is_pool(x, y) && !self.hero.underwater {
             assert!(
                 !self.is_waterwall(x, y)
-                    && (jumping || self.levitation() || self.flying() || self.wwalking()),
+                    && (jumping || self.levitation() || self.flying() || self.water_walking()),
                 "falling into water is Phase 9.1"
             );
             if !stopping_short {
@@ -162,7 +162,7 @@ impl Game {
                 return true;
             }
             if self.level.traps[t].seen {
-                let name = self.trapname(ttyp, false);
+                let name = self.trap_name(ttyp, false);
                 self.you(&format!("pass right over {}.", an(&name)));
             }
         }
@@ -184,7 +184,7 @@ impl Game {
         if range == 0 || (dx == 0 && dy == 0) {
             return;
         }
-        self.nomul(-range);
+        self.set_multi_turn(-range);
         self.loop_state.multi_reason = Some("moving through the air".to_owned());
         self.loop_state.can_move_message = Some(String::new());
         if verbose {

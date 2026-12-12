@@ -27,8 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     game.rng.start_trace();
     // C's startup before newgame(): the status line must exist for bot().
     game.init_nhwindows();
-    game.init_sound_disp_gamewindows();
-    game.newgame(data_dir, false, seed)?;
+    game.init_sound_display_windows();
+    game.new_game(data_dir, false, seed)?;
     let first = LevelAddress {
         dungeon: 0,
         level: 1,
@@ -36,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     dump.push_str(&game.dump_level(first));
     // The C driver builds the other levels when the game first asks for
     // input, then ends the run.
-    game.moveloop_preamble(false);
+    game.move_loop_preamble(false);
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         if let Err(error) = build_other_levels(game, first, seed, dump.clone(), &output, &rng_trace)
         {
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         std::process::exit(0);
     }));
-    game.moveloop_core();
+    game.move_loop_core();
     Err("the game did not ask for input".into())
 }
 

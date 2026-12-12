@@ -215,11 +215,11 @@ impl Game {
         // C's iflags.prev_decor, always stone with the option off.
         if typ != Terrain::Stone
             && let Some(df) = self
-                .dfeature_at(x, y)
+                .feature_at(x, y)
                 .filter(|d| d != "open door" && d != "doorway")
         {
             let df = if df == "pool of water" {
-                self.waterbody_name(x, y)
+                self.water_body_name(x, y)
             } else {
                 df
             };
@@ -267,7 +267,7 @@ impl Game {
                 !self.flags.mention_decor,
                 "describe_decor() is not ported yet"
             );
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
             return 0;
         }
         let t = self.t_at(Coord { x: ux, y: uy });
@@ -278,7 +278,7 @@ impl Game {
             if (self.multi_turn != 0 && self.action_context.run_mode == 0)
                 || (autopickup && !self.flags.pickup)
             {
-                self.read_engr_at(ux, uy);
+                self.read_engraving_at(ux, uy);
             }
             return 0;
         }
@@ -300,7 +300,7 @@ impl Game {
             && self.action_context.run_mode != 8
             && !self.action_context.no_pickup
         {
-            self.nomul(0);
+            self.set_multi_turn(0);
         }
         self.loop_state.menu_classes.add(0);
         let head = self.level.objects_at[index];
@@ -358,7 +358,7 @@ impl Game {
         assert!(!self.upolyd(), "a hiding hero is Phase 9.3");
         // The spot may need redrawing, for an invisible hero.
         if n_picked != 0 {
-            self.newsym_force(ux, uy);
+            self.update_location_forced(ux, uy);
         }
         // Whatever else is here after autopickup.
         if autopickup {
@@ -387,12 +387,12 @@ impl Game {
             .count() as i32;
         if ct != 0 {
             if self.action_context.run_mode != 0 {
-                self.nomul(0);
+                self.set_multi_turn(0);
             }
             self.flush_screen(true);
             self.look_here(ct, u32::from(picked_some));
         } else {
-            self.read_engr_at(ux, uy);
+            self.read_engraving_at(ux, uy);
         }
     }
 
@@ -449,7 +449,7 @@ impl Game {
         if let ([only], true) = (objs, flags.autoselect_single) {
             return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
-        let sorted = self.sortloot_for_menu(objs, flags.use_invlet);
+        let sorted = self.sort_loot_for_menu(objs, flags.use_invlet);
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The object each menu line picks.
@@ -863,7 +863,7 @@ impl Game {
         let (ox, oy) = (o.x, o.y);
         self.obj_extract_self(obj);
         if fromfloor {
-            self.newsym(ox, oy);
+            self.update_location(ox, oy);
         }
         // C then bills the hero for a shop's goods (Phase 8.6).
         self.addinv(obj)
@@ -880,7 +880,7 @@ impl Game {
             load_prefix(nearload)
         };
         let prefix = prefix.map_or(String::new(), |p| format!("{p} {verb}"));
-        self.prinv(&prefix, obj, count);
+        self.print_inventory_item(&prefix, obj, count);
     }
 
     /// Whether the hero can and will lift `count` of `obj`, perhaps out
@@ -942,7 +942,7 @@ impl Game {
         } else {
             result = 1;
             let prev = self.near_capacity().max(self.flags.pickup_burden);
-            let next = self.calc_capacity(new_wt - old_wt);
+            let next = self.calculate_capacity(new_wt - old_wt);
             if next > prev {
                 if telekinesis {
                     result = 0;

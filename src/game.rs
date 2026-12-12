@@ -892,7 +892,7 @@ impl Game {
     /// or 2, so that a player cannot predict the low bit of the next id.
     /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
     /// C: mkobj.c:next_ident()
-    pub fn next_ident(&mut self) -> u32 {
+    pub fn next_id(&mut self) -> u32 {
         let id = self.action_context.next_id;
         self.action_context.next_id = id.wrapping_add(self.rng.rnd(2) as u32);
         if self.action_context.next_id == 0 {
@@ -912,19 +912,19 @@ impl Game {
     /// UUID, which the oracle build leaves empty (see the compatibility
     /// baseline).
     /// C: allmain.c:newgame()
-    pub fn newgame(
+    pub fn new_game(
         &mut self,
         data_dir: &Path,
         wizard: bool,
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
         self.strong_seed = strong_seed;
-        self.newgame_prelude(data_dir, wizard)?;
+        self.new_game_prelude(data_dir, wizard)?;
         self.init_artifacts();
         self.u_init_misc();
-        self.l_nhcore_init(data_dir)?;
-        self.reset_glyphmap(crate::display::GlyphmapTrigger::NewGame);
-        self.mklev(data_dir, strong_seed)?;
+        self.core_init(data_dir)?;
+        self.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
+        self.make_level(data_dir, strong_seed)?;
         self.u_on_upstairs();
         self.vision_reset();
         self.check_special_room(false);
@@ -933,7 +933,7 @@ impl Game {
             self.mnexto(mtmp);
         }
         self.makedog();
-        self.newgame_after_pet(data_dir)
+        self.new_game_after_pet(data_dir)
     }
 
     /// The steps of C `newgame()` before the artifacts: resets the counters
@@ -941,7 +941,7 @@ impl Game {
     /// hero's role and builds the dungeon. Tests that compare a game with
     /// C at that point start here.
     /// C: allmain.c:newgame()
-    pub fn newgame_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
+    pub fn new_game_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
         self.rng.trace_mark("begin newgame");
         self.wizard_mode = wizard;
         self.data_dir = data_dir.to_path_buf();

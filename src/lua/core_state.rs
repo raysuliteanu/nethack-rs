@@ -7,7 +7,7 @@ use std::path::Path;
 
 use super::{
     LUA_OK, LUA_TBOOLEAN, LUA_TFUNCTION, LUA_TNIL, LUA_TNUMBER, LUA_TSTRING, LUA_TTABLE, LuaEngine,
-    LuaError, LuaState, ffi, nhl_error, nhl_pcall, upvalue_game,
+    LuaError, LuaState, ffi, protected_call, raise_error, upvalue_game,
 };
 use crate::game::Game;
 
@@ -51,10 +51,10 @@ impl Game {
     /// Makes the core Lua state: `nhlib.lua`, as every game state has it,
     /// then `nhcore.lua`. C keeps no state if either fails to load.
     /// C: nhlua.c:l_nhcore_init()
-    pub fn l_nhcore_init(&mut self, data_dir: &Path) -> Result<(), LuaError> {
+    pub fn core_init(&mut self, data_dir: &Path) -> Result<(), LuaError> {
         let state = {
             let mut engine = LuaEngine::new(self)?;
-            engine.load_nhlib(data_dir)?;
+            engine.load_nethack_library(data_dir)?;
             match engine.load_file(&data_dir.join("nhcore.lua")) {
                 Ok(()) => Some(engine.into_themes().0),
                 // C: nhl_loadlua() failed, so there is no core state.
@@ -70,7 +70,7 @@ impl Game {
 
     /// Closes the core Lua state.
     /// C: nhlua.c:l_nhcore_done()
-    pub fn l_nhcore_done(&mut self) {
+    pub fn core_done(&mut self) {
         self.lua_core = None;
     }
 
@@ -80,7 +80,7 @@ impl Game {
     /// Like C, this leaves the `nhcore` table and the result on the core
     /// state's stack.
     /// C: nhlua.c:l_nhcore_call()
-    pub fn l_nhcore_call(&mut self, callidx: usize) {
+    pub fn core_call(&mut self, callidx: usize) {
         if callidx >= NUM_NHCORE_CALLS || !self.core_callbacks_available[callidx] {
             return;
         }
@@ -114,7 +114,7 @@ impl Game {
 
     /// Runs the core's `nh_callback_run(name)` for event `cb`, if any
     /// callbacks are registered for it.
-    pub(crate) fn nhcb_run(&mut self, cb: usize, caller: &str) {
+    pub(crate) fn run_core_callbacks(&mut self, cb: usize, caller: &str) {
         if self.core_callback_counts[cb] == 0 {
             return;
         }
@@ -145,7 +145,7 @@ impl Game {
 unsafe fn pcall_or_panic(state: *mut ffi::lua_State, nargs: i32, nresults: i32, name: &str) {
     // SAFETY: as the caller promises.
     unsafe {
-        if nhl_pcall(state, nargs, nresults) != LUA_OK {
+        if protected_call(state, nargs, nresults) != LUA_OK {
             let mut length = 0;
             let text = ffi::lua_tolstring(state, -1, &mut length);
             let message = if text.is_null() {
@@ -166,7 +166,7 @@ unsafe fn pcall_or_panic(state: *mut ffi::lua_State, nargs: i32, nresults: i32, 
 ///
 /// `state` is running a native callback whose first upvalue is its game
 /// cell, which holds a live game.
-unsafe fn luacore_of(state: *mut ffi::lua_State) -> *mut ffi::lua_State {
+unsafe fn lua_core_of(state: *mut ffi::lua_State) -> *mut ffi::lua_State {
     // SAFETY: as the caller promises.
     unsafe {
         let game = upvalue_game(state);
@@ -199,7 +199,7 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
     // SAFETY: Lua calls this with its game cell as the first upvalue.
     unsafe {
         let argc = ffi::lua_gettop(state);
-        let core = luacore_of(state);
+        let core = lua_core_of(state);
         ffi::lua_getglobal(core, c"nh_lua_variables".as_ptr());
         if ffi::lua_type(core, -1) != LUA_TTABLE {
             panic!("nh_lua_variables is not a lua table");
@@ -225,7 +225,7 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
                     ffi::luaL_loadstring(state, source.as_ptr());
                     pcall_or_panic(state, 0, 1, "nhl_variable-1");
                 }
-                _ => return nhl_error(state, "Cannot get variable of that type"),
+                _ => return raise_error(state, "Cannot get variable of that type"),
             }
             1
         } else if argc == 2 {
@@ -260,11 +260,11 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
                     ffi::luaL_loadstring(core, source.as_ptr());
                     pcall_or_panic(core, 0, 0, "nhl_variable-3");
                 }
-                _ => return nhl_error(state, "Cannot set variable of that type"),
+                _ => return raise_error(state, "Cannot set variable of that type"),
             }
             0
         } else {
-            nhl_error(state, "Wrong number of arguments")
+            raise_error(state, "Wrong number of arguments")
         }
     }
 }
@@ -276,7 +276,7 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
     // SAFETY: Lua calls this with its game cell as the first upvalue.
     unsafe {
         let argc = ffi::lua_gettop(state);
-        let core = luacore_of(state);
+        let core = lua_core_of(state);
         if argc != 2 && argc != 3 {
             return 0;
         }

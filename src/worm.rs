@@ -108,7 +108,7 @@ impl Game {
         let segs = self.level.worms.segments[wnum].clone().unwrap_or_default();
         // The head is the last segment.
         for c in segs.iter().take(segs.len().saturating_sub(1)) {
-            self.newsym(c.x, c.y);
+            self.update_location(c.x, c.y);
         }
     }
 

@@ -108,7 +108,8 @@ impl Game {
             self.dropx(pen);
             return ECMD_TIME;
         }
-        let Some(Chosen::Object(paper)) = self.getobj("write on", write_ok, false, false) else {
+        let Some(Chosen::Object(paper)) = self.get_object("write on", write_ok, false, false)
+        else {
             return ECMD_CANCEL;
         };
         let p = self.objects.get(paper);
@@ -184,7 +185,7 @@ impl Game {
                 }
                 if tearup {
                     self.you("tear it up.");
-                    self.useup(paper);
+                    self.use_up(paper);
                 } else {
                     self.you("give up on the idea.");
                 }
@@ -222,7 +223,7 @@ impl Game {
                 self.update_inventory();
             } else {
                 self.pline_the("scroll is now useless and disappears!");
-                self.useup(paper);
+                self.use_up(paper);
             }
             self.obfree(new_obj, None);
             return ECMD_TIME;
@@ -258,7 +259,7 @@ impl Game {
                         format!("{} was here!", self.player_name)
                     };
                     self.you(&format!("write \"{text}\" and the scroll disappears."));
-                    self.useup(paper);
+                    self.use_up(paper);
                 }
                 self.obfree(new_obj, None);
                 return ECMD_TIME;
@@ -267,11 +268,11 @@ impl Game {
         let luck = self.luck();
         if self.blind() && self.rng.rnl(3, luck) != 0 {
             self.you("fail to write the scroll correctly and it disappears.");
-            self.useup(paper);
+            self.use_up(paper);
             self.obfree(new_obj, None);
             return ECMD_TIME;
         }
-        self.useup(paper);
+        self.use_up(paper);
         if book {
             // C: new_book_description()
             let descr = self

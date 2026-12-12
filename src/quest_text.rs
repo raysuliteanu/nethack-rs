@@ -37,9 +37,9 @@ impl Game {
     ) -> Result<bool, LuaError> {
         let found = {
             let mut engine = LuaEngine::new(self)?;
-            engine.load_nhlib(data_dir)?;
+            engine.load_nethack_library(data_dir)?;
             engine.load_file(&data_dir.join(QTEXT_FILE))?;
-            engine.questtext(section, msgid)?
+            engine.quest_text(section, msgid)?
         };
         let Some(found) = found else {
             return Ok(false);

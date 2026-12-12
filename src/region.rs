@@ -155,7 +155,7 @@ impl Game {
                         self.block_point(x, y);
                     }
                     if self.vision.cansee(x, y) {
-                        self.newsym(x, y);
+                        self.update_location(x, y);
                     }
                 }
                 if !inside {
@@ -196,8 +196,8 @@ impl Game {
         use crate::tables::ids::MAGICAL_BREATHING;
         // C: nonliving() forms (Phase 9.3).
         self.is_hero_inside_gas_cloud()
-            && !self.has_prop(MAGICAL_BREATHING)
-            && !self.has_prop(POISON_RES)
+            && !self.has_property(MAGICAL_BREATHING)
+            && !self.has_property(POISON_RES)
     }
 
     /// Makes `cloud` a gas cloud doing `damage` and adds it to the level.
@@ -403,7 +403,7 @@ impl Game {
         if !self.blind() {
             for &(x, y) in &spots {
                 if crate::teleport::isok(x, y) && self.vision.cansee(x, y) {
-                    self.newsym(x, y);
+                    self.update_location(x, y);
                 }
             }
         }
@@ -428,7 +428,7 @@ impl Game {
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
         }
-        if self.has_prop(POISON_RES) {
+        if self.has_property(POISON_RES) {
             self.you("cough!");
             // C: wake_nearto()
             self.wake_nearby();
@@ -439,7 +439,7 @@ impl Game {
         self.you("cough and spit blood!");
         self.wake_nearby();
         let dam = self.rng.rnd(dam) + 5;
-        let mut dam = self.maybe_half_phys(dam);
+        let mut dam = self.maybe_half_physical_damage(dam);
         let towel = self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0

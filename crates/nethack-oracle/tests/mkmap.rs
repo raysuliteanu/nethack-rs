@@ -57,7 +57,7 @@ fn mkmap_matches_c() {
             };
             oracle.newgame(&options);
             let mut rust = options.game();
-            rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            rust.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
                 .expect("initialize new game");
             // A Mines filler level.
             rust.hero.level = LevelAddress {
@@ -87,7 +87,7 @@ fn mkmap_matches_c() {
             // SAFETY: the oracle owns the C globals.
             let ((), c_draws) = oracle.call(|| unsafe { mkmap(&mut init) });
             rust.rng.start_trace();
-            rust.mkmap(&LevelInit {
+            rust.make_cave_map(&LevelInit {
                 foreground: fg,
                 background: bg,
                 smoothed,

@@ -17,7 +17,7 @@ impl Game {
     /// Tries to open the door at (`x`, `y`), as walking into it with the
     /// `autoopen` option does.
     /// C: lock.c:doopen_indir()
-    pub fn doopen_indir(&mut self, x: i16, y: i16) -> i32 {
+    pub fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
         let mut res = ECMD_OK;
         if self.monster_types[self.hero.current_species as usize].nohands() {
             self.you_cant("open anything -- you have no hands!");
@@ -52,10 +52,10 @@ impl Game {
             // updates the hero's own spot.
             if !self.levitation() {
                 let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-                self.update_lastseentyp(ux, uy);
+                self.update_last_seen_terrain(ux, uy);
             }
             let oldlastseentyp = self.level.memory[idx].last_seen_terrain;
-            self.newsym(x, y);
+            self.update_location(x, y);
             if self.level.memory[idx].glyph != oldglyph
                 || self.level.memory[idx].last_seen_terrain != oldlastseentyp
             {
@@ -77,7 +77,7 @@ impl Game {
             self.set_msg_xy(x, y);
             self.pline(&format!("This door{mesg}."));
             assert!(
-                !(locked && self.would_autounlock()),
+                !(locked && self.would_auto_unlock()),
                 "opening a door with a key is Phase 9.1"
             );
             return res;
@@ -88,9 +88,9 @@ impl Game {
         }
         // The door is known to be closed.
         let luck = self.luck();
-        let stat = (i32::from(self.acurrstr())
-            + i32::from(self.acurr(A_DEX))
-            + i32::from(self.acurr(A_CON)))
+        let stat = (i32::from(self.condensed_strength())
+            + i32::from(self.current_attribute(A_DEX))
+            + i32::from(self.current_attribute(A_CON)))
             / 3;
         if self.rng.rnl(20, luck) < stat {
             self.set_msg_xy(x, y);
@@ -101,7 +101,7 @@ impl Game {
             );
             self.level.cell_mut(cc).expect("on the map").door_flags = D_ISOPEN;
             // The hero knows the door is open.
-            self.feel_newsym(x, y);
+            self.feel_or_update_location(x, y);
             // Vision: a new view through there.
             self.recalc_block_point(x, y);
         } else {

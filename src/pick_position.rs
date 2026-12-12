@@ -5,8 +5,10 @@
 //!
 //! C: getpos.c
 
-use crate::command::{MV_RUN, MV_RUSH, MV_WALK, func_of, visctrl, xytodir};
-use crate::display::{glyph_is_cmap, glyph_to_cmap};
+use crate::command::{
+    MV_RUN, MV_RUSH, MV_WALK, command_function, direction_from_delta, visible_control,
+};
+use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
@@ -222,8 +224,8 @@ pub fn dxdy_to_dist_descr(dx: i16, dy: i16, fulldir: bool) -> String {
     if dx == 0 && dy == 0 {
         return "here".to_owned();
     }
-    if let Some(dst) = xytodir(i32::from(dx), i32::from(dy)) {
-        return crate::command::directionname(Some(dst)).to_owned();
+    if let Some(dst) = direction_from_delta(i32::from(dx), i32::from(dy)) {
+        return crate::command::direction_name(Some(dst)).to_owned();
     }
     const DIRNAMES: [[&str; 2]; 4] = [["n", "north"], ["s", "south"], ["w", "west"], ["e", "east"]];
     let f = usize::from(fulldir);
@@ -260,7 +262,7 @@ impl Game {
             self.action_context.tips |= 1 << tip;
             match tip {
                 TIP_GETPOS => {
-                    self.l_nhcore_call(crate::lua::core_state::NHCORE_GETPOS_TIP);
+                    self.core_call(crate::lua::core_state::NHCORE_GETPOS_TIP);
                 }
                 TIP_ENHANCE => {
                     self.pline("(Tip: use the #enhance command to advance them.)");
@@ -307,7 +309,7 @@ impl Game {
             sel.sort_by_key(|c| (c.x, c.y));
             sel.dedup();
             for c in sel {
-                self.newsym_force(c.x, c.y);
+                self.update_location_forced(c.x, c.y);
             }
         }
     }
@@ -379,8 +381,8 @@ impl Game {
         let usemenu = usize::from(self.instance_flags.getloc_usemenu);
         let sbuf = format!(
             "Use '{}'/'{}' to {}{}{filtertxt}.",
-            visctrl(k1),
-            visctrl(k2),
+            visible_control(k1),
+            visible_control(k2),
             if self.instance_flags.getloc_usemenu {
                 "get a menu of "
             } else {
@@ -400,7 +402,9 @@ impl Game {
         const TER_MON: u32 = 0x08;
         const TER_DETECT: u32 = 0x10;
         let tmpwin = self.window.create_window(WindowKind::Menu);
-        let key = |g: &Game, name: &str| visctrl(g.key_bindings.cmd_from_func(func_of(name)));
+        let key = |g: &Game, name: &str| {
+            visible_control(g.key_bindings.command_by_function(command_function(name)))
+        };
         let put = |g: &mut Game, s: &str| g.window.put_string(tmpwin, TextAttribute::NONE, s);
         let s = format!(
             "Use '{}', '{}', '{}', '{}' to move the cursor to {goal}.",
@@ -428,7 +432,7 @@ impl Game {
         put(self, "Or enter a background symbol (ex. '<').");
         let s = format!(
             "Use '{}' to move the cursor on yourself.",
-            visctrl(keys::SELF)
+            visible_control(keys::SELF)
         );
         put(self, &s);
         let tm = self.instance_flags.terrainmode;
@@ -454,19 +458,19 @@ impl Game {
             }
             let s = format!(
                 "Use '{}' to change fast-move mode to {}.",
-                visctrl(keys::MOVESKIP),
+                visible_control(keys::MOVESKIP),
                 FASTMOVEMODE[usize::from(!self.instance_flags.getloc_moveskip)]
             );
             put(self, &s);
             if tm == 0 || tm & TER_DETECT == 0 {
                 let s = format!(
                     "Use '{}' to toggle menu listing for possible targets.",
-                    visctrl(keys::MENU)
+                    visible_control(keys::MENU)
                 );
                 put(self, &s);
                 let s = format!(
                     "Use '{}' to change the mode of limiting possible targets.",
-                    visctrl(keys::LIMITVIEW)
+                    visible_control(keys::LIMITVIEW)
                 );
                 put(self, &s);
             }
@@ -476,21 +480,21 @@ impl Game {
                 if self.position_picker.valid_position_test.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
-                        visctrl(keys::VALID_NEXT),
-                        visctrl(keys::VALID_PREV)
+                        visible_control(keys::VALID_NEXT),
+                        visible_control(keys::VALID_PREV)
                     );
                     put(self, &s);
                 }
                 if self.position_picker.highlight_valid_positions.is_some() {
                     let s = format!(
                         "Use '{}' to toggle marking of valid locations.",
-                        visctrl(keys::SHOWVALID)
+                        visible_control(keys::SHOWVALID)
                     );
                     put(self, &s);
                 }
                 let s = format!(
                     "Use '{}' to toggle automatic description.",
-                    visctrl(keys::AUTODESC)
+                    visible_control(keys::AUTODESC)
                 );
                 put(self, &s);
                 // C formats a whatis_coord reminder here under cmdassist
@@ -499,13 +503,13 @@ impl Game {
             let kbuf = if doing_what_is {
                 format!(
                     "'{}' or '{}' or '{}' or '{}'",
-                    visctrl(keys::PICK),
-                    visctrl(keys::PICK_Q),
-                    visctrl(keys::PICK_O),
-                    visctrl(keys::PICK_V)
+                    visible_control(keys::PICK),
+                    visible_control(keys::PICK_Q),
+                    visible_control(keys::PICK_O),
+                    visible_control(keys::PICK_V)
                 )
             } else {
-                format!("'{}'", visctrl(keys::PICK))
+                format!("'{}'", visible_control(keys::PICK))
             };
             put(
                 self,
@@ -514,12 +518,12 @@ impl Game {
             if doing_what_is {
                 let s = format!(
                     "  '{}' describe current spot, show 'more info', move to another spot.",
-                    visctrl(keys::PICK_V)
+                    visible_control(keys::PICK_V)
                 );
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot,{} move to another spot;",
-                    visctrl(keys::PICK),
+                    visible_control(keys::PICK),
                     if self.flags.help && !force {
                         " prompt if 'more info',"
                     } else {
@@ -529,12 +533,12 @@ impl Game {
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot, move to another spot;",
-                    visctrl(keys::PICK_Q)
+                    visible_control(keys::PICK_Q)
                 );
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot, stop looking at things;",
-                    visctrl(keys::PICK_O)
+                    visible_control(keys::PICK_O)
                 );
                 put(self, &s);
             }
@@ -551,10 +555,10 @@ impl Game {
     /// floor, wall, corridor, water, lava, or 0.
     /// C: getpos.c:gloc_filter_classify_glyph()
     fn gloc_filter_classify_glyph(glyph: i32) -> i32 {
-        if !glyph_is_cmap(glyph) {
+        if !glyph_is_map_symbol(glyph) {
             return 0;
         }
-        let c = glyph_to_cmap(glyph);
+        let c = glyph_map_symbol(glyph);
         if is_cmap_room(c) || is_cmap_furniture(c) {
             1
         } else if is_cmap_wall(c) || c == S_tree {
@@ -597,7 +601,7 @@ impl Game {
         if let Some((sx, sy)) = start {
             let match_glyph = self.back_to_glyph(sx, sy);
             let matches = |x: i16, y: i16| {
-                if self.level.seenv(Coord { x, y }) == 0 {
+                if self.level.seen_angles_at(Coord { x, y }) == 0 {
                     return false;
                 }
                 let glyph = self.back_to_glyph(x, y);
@@ -658,8 +662,8 @@ impl Game {
             }
         }
         let glyph = self.glyph_at(x, y);
-        let sym = if glyph_is_cmap(glyph) {
-            glyph_to_cmap(glyph)
+        let sym = if glyph_is_map_symbol(glyph) {
+            glyph_map_symbol(glyph)
         } else {
             u32::MAX
         };
@@ -667,7 +671,7 @@ impl Game {
             crate::teleport::isok(x, y)
                 && self.level.memory[crate::level::cell_index(x, y)].glyph
                     == crate::display::GLYPH_UNEXPLORED
-                && self.level.seenv(Coord { x, y }) == 0
+                && self.level.seen_angles_at(Coord { x, y }) == 0
         };
         match gloc {
             GLOC_OBJS => {
@@ -676,13 +680,13 @@ impl Game {
                     && glyph != i32::from(ROCK) + GLYPH_OBJ_OFF
             }
             GLOC_DOOR => {
-                glyph_is_cmap(glyph)
+                glyph_is_map_symbol(glyph)
                     && (is_cmap_door(sym) || is_cmap_drawbridge(sym) || sym == S_ndoor)
             }
             GLOC_EXPLORE => {
                 // C also tests glyph_is_nothing() on the symbol, which is
                 // never true.
-                glyph_is_cmap(glyph)
+                glyph_is_map_symbol(glyph)
                     && (is_cmap_door(sym)
                         || is_cmap_drawbridge(sym)
                         || sym == S_ndoor
@@ -698,7 +702,7 @@ impl Game {
             }
             GLOC_VALID | GLOC_INTERESTING => {
                 self.gather_locs_interesting(x, y, GLOC_DOOR, area)
-                    || !((glyph_is_cmap(glyph)
+                    || !((glyph_is_map_symbol(glyph)
                         && (is_cmap_wall(sym)
                             || sym == S_tree
                             || sym == S_bars
@@ -768,7 +772,8 @@ impl Game {
             let invalid = self.instance_flags.autodescribe
                 && self.position_picker.valid_position_test.is_some()
                 && !self.mapxy_valid(cx, cy);
-            let no_path = self.instance_flags.getloc_travelmode && !self.is_valid_travelpt(cx, cy);
+            let no_path =
+                self.instance_flags.getloc_travelmode && !self.is_valid_travel_point(cx, cy);
             self.custompline(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
@@ -848,7 +853,7 @@ impl Game {
             f(self, false);
             self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
-        self.docrt_flags(crate::display::DOCRT_REFRESH);
+        self.redraw_screen_with_flags(crate::display::DOCRT_REFRESH);
         if self.position_picker.highlight_valid_positions.is_some()
             && self.position_picker.highlight_state == HighlightState::Background
         {
@@ -893,7 +898,8 @@ impl Game {
         if k == 0 {
             return None;
         }
-        let matches = |g: i32| glyph_is_cmap(g) && matching[glyph_to_cmap(g) as usize] != 0;
+        let matches =
+            |g: i32| glyph_is_map_symbol(g) && matching[glyph_map_symbol(g) as usize] != 0;
         for pass in 0..=1 {
             let lo_y = if pass == 0 { *cy } else { 0 };
             let hi_y = if pass == 0 { ROWNO as i16 - 1 } else { *cy };
@@ -911,7 +917,7 @@ impl Game {
                             && self.instance_flags.terrainmode == 0
                             && matches(self.level.memory[idx].glyph))
                         || (c == b'~' && self.known_vibrating_square_at(tx, ty))
-                        || (self.level.seenv(Coord { x: tx, y: ty }) != 0
+                        || (self.level.seen_angles_at(Coord { x: tx, y: ty }) != 0
                             && matches(self.back_to_glyph(tx, ty)));
                     if found {
                         *cx = tx;
@@ -939,7 +945,7 @@ impl Game {
     pub fn getpos(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.loop_state.repeating_command
-            && let Some(queued) = self.cmdq_pop()
+            && let Some(queued) = self.pop_queued_command()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
                 ccp.x = self.hero.position.x + i16::from(dx);
@@ -983,7 +989,7 @@ impl Game {
         if self.flags.verbose {
             self.pline(&format!(
                 "(For instructions type a '{}')",
-                visctrl(keys::HELP)
+                visible_control(keys::HELP)
             ));
             msg_given = true;
         }
@@ -995,8 +1001,12 @@ impl Game {
         let win_map = self.windows.map;
         self.window.curs(win_map, cx, cy);
         self.flush_screen(false);
-        let run_key = self.key_bindings.cmd_from_func(func_of("run"));
-        let rush_key = self.key_bindings.cmd_from_func(func_of("rush"));
+        let run_key = self
+            .key_bindings
+            .command_by_function(command_function("run"));
+        let rush_key = self
+            .key_bindings
+            .command_by_function(command_function("rush"));
         loop {
             if show_goal_msg {
                 self.pline(&format!("Move cursor to {goal}:"));
@@ -1007,7 +1017,7 @@ impl Game {
                 self.auto_describe(cx, cy);
             }
             let mut rushrun = false;
-            let mut c = self.readchar();
+            let mut c = self.read_command_char();
             if self.instance_flags.autodescribe {
                 msg_given = false;
             }
@@ -1019,18 +1029,21 @@ impl Game {
                 break;
             }
             if c == run_key || c == rush_key {
-                c = self.readchar();
+                c = self.read_command_char();
                 rushrun = true;
             }
             if let Some(&(_, ret)) = PICK_CHARS.iter().find(|(k, _)| *k == c) {
                 result = ret;
                 break;
             }
-            let walk = self.movecmd(c, MV_WALK);
+            let walk = self.movement_command(c, MV_WALK);
             if walk && !rushrun {
                 let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 truncate_to_map(&mut cx, &mut cy, dx, dy);
-            } else if (walk && rushrun) || self.movecmd(c, MV_RUSH) || self.movecmd(c, MV_RUN) {
+            } else if (walk && rushrun)
+                || self.movement_command(c, MV_RUSH)
+                || self.movement_command(c, MV_RUN)
+            {
                 let (sdx, sdy) = (self.hero.dx as i16, self.hero.dy as i16);
                 let (dx, dy) = if self.instance_flags.getloc_moveskip {
                     let glyph = self.glyph_at(cx, cy);
@@ -1161,7 +1174,9 @@ impl Game {
                                 "aborted".to_owned()
                             } else {
                                 let key = |g: &Game, name: &str| {
-                                    visctrl(g.key_bindings.cmd_from_func(func_of(name)))
+                                    visible_control(
+                                        g.key_bindings.command_by_function(command_function(name)),
+                                    )
                                 };
                                 format!(
                                     "use '{}', '{}', '{}', '{}' or '{}'",
@@ -1169,10 +1184,13 @@ impl Game {
                                     key(self, "movesouth"),
                                     key(self, "movenorth"),
                                     key(self, "moveeast"),
-                                    visctrl(keys::PICK)
+                                    visible_control(keys::PICK)
                                 )
                             };
-                            self.pline(&format!("Unknown direction: '{}' ({note}).", visctrl(c)));
+                            self.pline(&format!(
+                                "Unknown direction: '{}' ({note}).",
+                                visible_control(c)
+                            ));
                             msg_given = true;
                         }
                     }

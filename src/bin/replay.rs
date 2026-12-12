@@ -59,20 +59,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // C's Unix startup before newgame(), as far as it is ported.
     game.init_nhwindows();
-    game.init_sound_disp_gamewindows();
+    game.init_sound_display_windows();
     // C: role.c:player_selection(), through the window port; the oracle's
     // options settle every choice.
     game.window.player_selection();
     // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
-    game.newgame(
+    game.new_game(
         std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
         false,
         Some(options.seed),
     )?;
-    game.moveloop_preamble(false);
+    game.move_loop_preamble(false);
     // C: allmain.c:moveloop(); the input hook ends the run.
     loop {
-        game.moveloop_core();
+        game.move_loop_core();
     }
 }
 

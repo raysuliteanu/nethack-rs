@@ -113,7 +113,7 @@ fn c_run(source: &str) {
 fn rust_run(game: &mut Game, source: &str) {
     let mut engine = LuaEngine::new(game).expect("Rust Lua engine");
     engine
-        .load_nhlib(Path::new(nethack_rs::REFERENCE_DAT_DIR))
+        .load_nethack_library(Path::new(nethack_rs::REFERENCE_DAT_DIR))
         .expect("nhlib.lua");
     engine.execute("des_extra", source).expect("Rust script");
 }
@@ -130,7 +130,7 @@ fn unused_des_functions_match_c() {
         };
         oracle.newgame(&options);
         let mut rust = options.game();
-        rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        rust.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("new game");
         rust.hero.level = LevelAddress {
             dungeon: 0,

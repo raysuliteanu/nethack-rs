@@ -26,7 +26,7 @@ pub(crate) fn plural(s: &str) -> String {
 impl Game {
     /// Queues command `name` to run next.
     /// C: cmd.c:cmdq_add_ec()
-    pub fn cmdq_add_ec(&mut self, name: &str) {
+    pub fn queue_extended_command(&mut self, name: &str) {
         let ec = EXTCMDLIST
             .iter()
             .position(|e| e.name == name)
@@ -38,7 +38,7 @@ impl Game {
 
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
-    pub fn cmdq_add_key(&mut self, key: u8) {
+    pub fn queue_key(&mut self, key: u8) {
         self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Key(key));
@@ -220,7 +220,7 @@ impl Game {
     /// C: iactions.c:itemactions()
     /// C: iactions.c:itemactions_pushkeys()
     /// C: iactions.c:ia_addmenu()
-    pub fn itemactions(&mut self, obj: ObjectId) -> i32 {
+    pub fn item_actions(&mut self, obj: ObjectId) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Keys> = Vec::new();
@@ -546,7 +546,7 @@ impl Game {
         }
         // C: pager.c:ia_checkfile()
         let itemnam = self.singular(obj, Game::xname);
-        if self.checkfile_has(&itemnam) {
+        if self.check_file_has(&itemnam) {
             let which = if one { "this" } else { "these" };
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', il], b'/', &text);
@@ -559,10 +559,10 @@ impl Game {
         if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
             let (cmds, keys) = &lines[pick.line];
             for cmd in cmds {
-                self.cmdq_add_ec(cmd);
+                self.queue_extended_command(cmd);
             }
             for &key in keys {
-                self.cmdq_add_key(key);
+                self.queue_key(key);
             }
         }
         self.window.destroy_window(win);

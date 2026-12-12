@@ -297,7 +297,7 @@ impl Level {
         let Some(reference) = reference else {
             return Ok(None);
         };
-        self.topologize_ref(reference);
+        self.topologize_by_reference(reference);
         let room = self.room_mut(reference);
         room.fill = spec.fill;
         room.needs_joining = spec.joined;
@@ -400,7 +400,7 @@ impl Level {
         let parent_room = self.room_mut(parent);
         parent_room.subrooms.push(index);
         parent_room.irregular = true;
-        self.wallification(lx - 1, ly - 1, hx + 1, hy + 1);
+        self.wallify(lx - 1, ly - 1, hx + 1, hy + 1);
         Some(crate::level::RoomRef::Subroom(index))
     }
 

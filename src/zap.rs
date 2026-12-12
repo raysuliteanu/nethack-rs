@@ -2,7 +2,7 @@
 //! monsters is Phase 8.
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zapdir_to_glyph};
+use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
@@ -322,7 +322,7 @@ impl Game {
             assert!(g.m_at(x, y).is_none(), "finding monsters is Phase 8");
             if cell.terrain == Terrain::SecretDoor {
                 let sym = if cell.horizontal { S_hcdoor } else { S_vcdoor };
-                let glyph = g.cmap_to_glyph(sym);
+                let glyph = g.map_symbol_glyph(sym);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.cvt_sdoor_to_door(at);
                 g.recalc_block_point(x, y);
@@ -331,7 +331,7 @@ impl Game {
                 g.foundone(x, y, glyph);
                 found[0] += 1;
             } else if cell.terrain == Terrain::SecretCorridor {
-                let glyph = g.cmap_to_glyph(S_corr);
+                let glyph = g.map_symbol_glyph(S_corr);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
                 g.unblock_point(x, y);
@@ -345,7 +345,7 @@ impl Game {
             });
             if let Some(t) = trap {
                 let ttyp = i32::from(g.level.traps[t].kind);
-                let glyph = g.cmap_to_glyph(S_arrow_trap + ttyp as u32 - 1);
+                let glyph = g.map_symbol_glyph(S_arrow_trap + ttyp as u32 - 1);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.traps[t].seen = true;
                 // C: sense_trap()
@@ -410,7 +410,7 @@ impl Game {
     /// Shows what was found at (`x`, `y`).
     /// C: detect.c:foundone()
     fn foundone(&mut self, x: i16, y: i16, glyph: i32) {
-        if crate::display::glyph_is_cmap(glyph) {
+        if crate::display::glyph_is_map_symbol(glyph) {
             self.level.memory[crate::level::cell_index(x, y)].seen_angles = 0xff;
         }
         let blind = self.blind();
@@ -419,7 +419,7 @@ impl Game {
             use crate::vision::{COULD_SEE, IN_SIGHT};
             self.vision.set_viz(x, y, COULD_SEE | IN_SIGHT);
         }
-        self.newsym(x, y);
+        self.update_location(x, y);
         self.vision.set_viz(x, y, save);
     }
 
@@ -435,14 +435,14 @@ impl Game {
             self.hero.dx = 0;
             self.hero.dy = 0;
             self.hero.dz = 0;
-        } else if !self.getdir(None) {
+        } else if !self.get_direction(None) {
             self.pline_the("magical energy is released!");
         }
         if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
             let mut damage = self.zapyourself(pseudo, true);
             if damage != 0 {
                 if otyp == SPE_FORCE_BOLT {
-                    damage = self.maybe_half_phys(damage);
+                    damage = self.maybe_half_physical_damage(damage);
                 }
                 self.losehp(damage, "zapping themselves with a spell");
             }
@@ -461,7 +461,7 @@ impl Game {
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        let Some(Chosen::Object(obj)) = self.getobj("zap", zap_ok, false, false) else {
+        let Some(Chosen::Object(obj)) = self.get_object("zap", zap_ok, false, false) else {
             return ECMD_CANCEL;
         };
         let o = self.objects.get(obj);
@@ -474,7 +474,7 @@ impl Game {
             self.backfire(obj);
             self.exercise(A_STR, false);
             return ECMD_TIME;
-        } else if need_dir && !self.getdir(None) {
+        } else if need_dir && !self.get_direction(None) {
             if !self.blind() {
                 let name = self.xname(obj);
                 let name = self.the_upper(&name);
@@ -483,7 +483,7 @@ impl Game {
         } else if need_dir && (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
             let damage = self.zapyourself(obj, true);
             if damage != 0 {
-                let damage = self.maybe_half_phys(damage);
+                let damage = self.maybe_half_physical_damage(damage);
                 self.losehp(damage, "zapping themselves");
             }
         } else {
@@ -495,7 +495,7 @@ impl Game {
             Some(obj) if self.objects.get(obj).special < 0 => {
                 let name = self.tobjnam(obj, Some("turn"));
                 self.pline(&format!("{name} to dust."));
-                self.useupall(obj);
+                self.use_up_all(obj);
             }
             _ => self.update_inventory(),
         }
@@ -511,9 +511,9 @@ impl Game {
         self.pline(&format!("{name} suddenly explodes!"));
         let n = i32::from(self.objects.get(obj).special) + 2;
         let dmg = self.rng.d(n, 6);
-        let dmg = self.maybe_half_phys(dmg);
+        let dmg = self.maybe_half_physical_damage(dmg);
         self.losehp(dmg, "exploding wand");
-        self.useupall(obj);
+        self.use_up_all(obj);
     }
 
     /// Locks or unlocks the boxes the hero carries, with `obj`.
@@ -576,7 +576,7 @@ impl Game {
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.terrain = Terrain::Door;
             cell.door_flags = D_CLOSED | (cell.door_flags & D_TRAPPED);
-            self.newsym(x, y);
+            self.update_location(x, y);
             if self.vision.cansee(x, y) {
                 self.pline("A door appears in the wall!");
             }
@@ -619,7 +619,7 @@ impl Game {
             self.block_point(x, y);
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = D_LOCKED | (mask & D_TRAPPED);
-            self.newsym(x, y);
+            self.update_location(x, y);
         } else if opening {
             if mask & D_LOCKED != 0 {
                 msg = Some("The door unlocks!");
@@ -636,13 +636,13 @@ impl Game {
             if trapped {
                 assert!(self.m_at(x, y).is_none(), "mb_trapped() is Phase 8");
                 self.unblock_point(x, y);
-                self.newsym(x, y);
+                self.update_location(x, y);
             } else {
                 self.recalc_block_point(x, y);
             }
             let seeit = self.vision.cansee(x, y);
             if !trapped {
-                self.newsym(x, y);
+                self.update_location(x, y);
             }
             if self.flags.verbose {
                 if (sawit || seeit) && !self.unaware() {
@@ -654,7 +654,7 @@ impl Game {
                 } else if !self.deaf() {
                     let how = if !trapped {
                         "crashing sound"
-                    } else if self.distu(x, y) > 7 * 7 {
+                    } else if self.distance_to_hero(x, y) > 7 * 7 {
                         "distant explosion"
                     } else {
                         "nearby explosion"
@@ -690,8 +690,8 @@ impl Game {
         // C: monstseesu() and monstunseesu() (Phase 8).
         match otyp {
             WAN_STRIKING | SPE_FORCE_BOLT => {
-                if self.has_prop(ANTIMAGIC) {
-                    self.shieldeff(x, y);
+                if self.has_property(ANTIMAGIC) {
+                    self.shield_effect(x, y);
                     self.pline("Boing!");
                 } else {
                     if ordinary {
@@ -705,8 +705,8 @@ impl Game {
             }
             WAN_LIGHTNING => {
                 let orig = self.rng.d(12, 6);
-                if self.has_prop(SHOCK_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(SHOCK_RES) {
+                    self.shield_effect(x, y);
                     self.you("zap yourself, but seem unharmed.");
                 } else {
                     self.you("shock yourself!");
@@ -720,8 +720,8 @@ impl Game {
             SPE_FIREBALL => panic!("explode() is Phase 9.2"),
             WAN_FIRE | FIRE_HORN => {
                 let orig = self.rng.d(12, 6);
-                if self.has_prop(FIRE_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(FIRE_RES) {
+                    self.shield_effect(x, y);
                     self.you_feel("rather warm.");
                 } else {
                     self.pline("You've set yourself afire!");
@@ -733,8 +733,8 @@ impl Game {
             }
             WAN_COLD | SPE_CONE_OF_COLD | FROST_HORN => {
                 let orig = self.rng.d(12, 6);
-                if self.has_prop(COLD_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(COLD_RES) {
+                    self.shield_effect(x, y);
                     self.you_feel("a little chill.");
                 } else {
                     self.you("imitate a popsicle!");
@@ -743,8 +743,8 @@ impl Game {
                 self.destroy_items(AD_COLD, orig);
             }
             WAN_MAGIC_MISSILE | SPE_MAGIC_MISSILE => {
-                if self.has_prop(ANTIMAGIC) {
-                    self.shieldeff(x, y);
+                if self.has_property(ANTIMAGIC) {
+                    self.shield_effect(x, y);
                     self.pline_the("missiles bounce!");
                 } else {
                     damage = self.rng.d(4, 6);
@@ -767,10 +767,10 @@ impl Game {
             }
             SPE_DRAIN_LIFE => {
                 // C's Drain_resistance.
-                if self.has_prop(DRAIN_RES) {
+                if self.has_property(DRAIN_RES) {
                     learn_it = false;
                 } else {
-                    self.losexp(Some("life drainage"));
+                    self.lose_experience_level(Some("life drainage"));
                 }
             }
             WAN_MAKE_INVISIBLE => {
@@ -790,7 +790,7 @@ impl Game {
                     self.incr_itimeout(INVIS, i64::from(n));
                     if msg {
                         learn_it = true;
-                        self.newsym(x, y);
+                        self.update_location(x, y);
                         self.self_invis_message();
                     }
                 }
@@ -800,8 +800,8 @@ impl Game {
                 self.speed_up(i64::from(n));
             }
             WAN_SLEEP | SPE_SLEEP => {
-                if self.has_prop(SLEEP_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(SLEEP_RES) {
+                    self.shield_effect(x, y);
                     self.you("don't feel sleepy!");
                 } else {
                     if ordinary {
@@ -1119,7 +1119,7 @@ impl Game {
                     self.pline(&format!("Blood drips on your {face}."));
                 } else if self.level.objects_at[crate::level::cell_index(x, y)].is_none() {
                     let engraved = self
-                        .engr_at(x, y)
+                        .engraving_at(x, y)
                         .is_some_and(|e| self.level.engravings[e].kind == crate::engrave::ENGRAVE);
                     if !engraved {
                         assert!(
@@ -1147,13 +1147,13 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hard = self.hard_helmet(self.worn.helmet);
         let dmg = self.rng.rnd(if hard { 2 } else { 6 });
-        let dmg = self.maybe_half_phys(dmg);
+        let dmg = self.maybe_half_physical_damage(dmg);
         self.losehp(dmg, "falling rock");
         let rock = self.mksobj_at(ROCK, x, y, false, false);
         // C's xname() sees the rock.
         self.xname(rock);
         self.stackobj(rock);
-        self.newsym(x, y);
+        self.update_location(x, y);
     }
 
     /// Wand or spell `obj` takes effect, in the direction chosen.
@@ -1224,7 +1224,7 @@ impl Game {
             let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
             if otyp == WAN_PROBING && crate::display::glyph_is_invisible(mem) {
                 self.unmap_object(x, y);
-                self.newsym(x, y);
+                self.update_location(x, y);
             }
             if self.bhitpile(obj, x, y, 0) != 0 {
                 range -= 1;
@@ -1265,20 +1265,20 @@ impl Game {
         );
         if self.hero.dz > 0 {
             let engr = self
-                .engr_at(x, y)
+                .engraving_at(x, y)
                 .filter(|&e| self.level.engravings[e].kind != crate::engrave::HEADSTONE);
             if let Some(e) = engr {
                 match otyp {
                     WAN_POLYMORPH | SPE_POLYMORPH => {
-                        self.del_engr_at(x, y);
+                        self.delete_engraving_at(x, y);
                         let (text, pristine) = self.random_engraving();
                         let moves = self.moves;
-                        self.make_engr_at(x, y, &text, Some(&pristine), moves, 0);
+                        self.make_engraving_at(x, y, &text, Some(&pristine), moves, 0);
                     }
                     WAN_CANCELLATION | SPE_CANCELLATION | WAN_MAKE_INVISIBLE => {
-                        self.del_engr_at(x, y);
+                        self.delete_engraving_at(x, y);
                     }
-                    WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.rloc_engr(e),
+                    WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.relocate_engraving(e),
                     SPE_STONE_TO_FLESH => {
                         if self.level.engravings[e].kind == crate::engrave::ENGRAVE {
                             self.pline_the(if self.hallucination() {
@@ -1287,12 +1287,12 @@ impl Game {
                                 "edges on the floor get smoother."
                             });
                             let n = self.rng.d(2, 4);
-                            self.wipe_engr_at(x, y, n as i16, true);
+                            self.wipe_engraving_at(x, y, n as i16, true);
                         }
                     }
                     WAN_STRIKING | SPE_FORCE_BOLT => {
                         let n = self.rng.d(2, 4);
-                        self.wipe_engr_at(x, y, n as i16, true);
+                        self.wipe_engraving_at(x, y, n as i16, true);
                     }
                     _ => {}
                 }
@@ -1321,7 +1321,7 @@ impl Game {
             if typ == Terrain::SecretDoor {
                 self.cvt_sdoor_to_door(at);
                 self.recalc_block_point(x, y);
-                self.newsym(x, y);
+                self.update_location(x, y);
                 if self.vision.cansee(x, y) {
                     self.pline("Probing reveals a secret door.");
                     learn_it = true;
@@ -1329,7 +1329,7 @@ impl Game {
             } else if typ == Terrain::SecretCorridor {
                 self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
                 self.unblock_point(x, y);
-                self.newsym(x, y);
+                self.update_location(x, y);
                 self.pline("Probing exposes a secret corridor.");
                 learn_it = true;
             } else if (typ == Terrain::Ice || typ.is_furniture()) && self.hero.dz > 0 {
@@ -1340,10 +1340,10 @@ impl Game {
                 let ttyp = self.level.traps[t].kind;
                 let already = self.level.traps[t].seen;
                 self.level.traps[t].seen = true;
-                self.newsym(x, y);
+                self.update_location(x, y);
                 let hallu = self.hallucination();
                 if !already || hallu {
-                    let name = self.trapname(ttyp, false);
+                    let name = self.trap_name(ttyp, false);
                     let the = hallu && self.rng.rn2(4) == 0;
                     let name = if the {
                         format!("{}!", self.the(&name))
@@ -1376,7 +1376,7 @@ impl Game {
         let oldglyph = self.glyph_at(x, y);
         if self.level.hero_memory {
             self.magic_map_background(x, y, false);
-            self.newsym(x, y);
+            self.update_location(x, y);
         } else {
             self.magic_map_background(x, y, true);
         }
@@ -1384,7 +1384,7 @@ impl Game {
             let trap = self.t_at(at).filter(|&t| self.level.traps[t].seen);
             if let Some(t) = trap {
                 self.map_trap(t, true);
-            } else if let Some(e) = self.engr_at(x, y).filter(|_| !confused) {
+            } else if let Some(e) = self.engraving_at(x, y).filter(|_| !confused) {
                 self.map_engraving(e, true);
             } else if crate::display::glyph_is_trap(oldglyph)
                 || crate::pick_position::glyph_is_object(oldglyph)
@@ -1482,7 +1482,7 @@ impl Game {
                         let new = self.poly_obj(obj, STRANGE_OBJECT);
                         let o = self.objects.get(new.expect("on the floor"));
                         let (x, y) = (o.x, o.y);
-                        self.newsym(x, y);
+                        self.update_location(x, y);
                     }
                 }
             }
@@ -1536,7 +1536,7 @@ impl Game {
                         broke = self.breakobj(obj, x, y, true);
                     }
                     if broke {
-                        self.newsym_force(x, y);
+                        self.update_location_forced(x, y);
                     } else {
                         learn_it = false;
                     }
@@ -1545,7 +1545,7 @@ impl Game {
             }
             WAN_CANCELLATION | SPE_CANCELLATION => {
                 self.cancel_item(obj);
-                self.newsym(x, y);
+                self.update_location(x, y);
             }
             SPE_DRAIN_LIFE => {
                 self.drain_item(obj);
@@ -1664,7 +1664,7 @@ impl Game {
                 self.vision_recalc(0);
             }
             if self.vision.cansee(x, y) {
-                self.newsym(x, y);
+                self.update_location(x, y);
             }
         }
     }
@@ -1725,10 +1725,10 @@ impl Game {
             }
         };
         let gone = self.flooreffects(obj, x, y);
-        self.newsym(ox, oy);
+        self.update_location(ox, oy);
         if !gone {
             self.place_object(obj, x, y);
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
     }
 
@@ -1828,7 +1828,7 @@ impl Game {
         };
         let o = self.objects.get(pile[0]);
         let (x, y) = (o.x, o.y);
-        let mon = self.makemon(Some(pm), x, y, MM_NOMSG);
+        let mon = self.make_monster(Some(pm), x, y, MM_NOMSG);
         assert!(mon.is_none(), "golems arising from piles are Phase 8");
         let mut minwt = self.monster_types[pm as usize].corpse_weight as i32;
         for obj in pile {
@@ -2036,7 +2036,7 @@ impl Game {
         self.replace_object(obj, new);
         let mut result = Some(new);
         if carried {
-            self.freeinv_core(obj);
+            self.remove_from_inventory_core(obj);
             self.addinv_core1(new);
             self.addinv_core2(new);
             if old_wornmask != 0 {
@@ -2193,7 +2193,7 @@ impl Game {
             "You smell a delicious smell."
         });
         if let Some((x, y)) = loc {
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         1
     }
@@ -2235,8 +2235,8 @@ impl Game {
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (ux + dx, uy + dy);
         let mut digdepth = self.rng.rn1(18, 8);
-        let glyph = self.cmap_to_glyph(S_digbeam);
-        self.tmp_at(DISP_BEAM, glyph as i16);
+        let glyph = self.map_symbol_glyph(S_digbeam);
+        self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         loop {
             digdepth -= 1;
             if digdepth < 0 || !crate::teleport::isok(x, y) {
@@ -2244,7 +2244,7 @@ impl Game {
             }
             let at = Coord { x, y };
             let typ = self.terrain_at(x, y);
-            self.tmp_at(x, y);
+            self.temporary_glyph_at(x, y);
             self.window.delay_output();
             assert!(
                 self.level
@@ -2312,7 +2312,7 @@ impl Game {
             x += dx;
             y += dy;
         }
-        self.tmp_at(DISP_END, 0);
+        self.temporary_glyph_at(DISP_END, 0);
     }
 
     /// What a ray of type `typ` is called.
@@ -2354,7 +2354,7 @@ impl Game {
             }
         };
         let sees = |g: &Game, x: i16, y: i16| crate::teleport::isok(x, y) && g.vision.cansee(x, y);
-        self.tmp_at(DISP_BEAM, zapdir_to_glyph(dx, dy, hdmgtype) as i16);
+        self.temporary_glyph_at(DISP_BEAM, zap_direction_glyph(dx, dy, hdmgtype) as i16);
         while range > 0 {
             range -= 1;
             let (lsx, lsy) = (sx, sy);
@@ -2366,19 +2366,19 @@ impl Game {
                 if self.vision.cansee(sx, sy) {
                     self.unmap_invisible(sx, sy);
                     if zap_pos(self.terrain_at(sx, sy)) || sees(self, lsx, lsy) {
-                        self.tmp_at(sx, sy);
+                        self.temporary_glyph_at(sx, sy);
                     }
                     self.window.delay_output();
                 }
                 range += self.zap_over_floor(sx, sy, typ);
                 if self.u_at(sx, sy) && range >= 0 {
-                    self.nomul(0);
+                    self.set_multi_turn(0);
                     if self.zap_hit(i32::from(self.hero.armor_class)) {
                         range -= 2;
                         let what = self.flash_str(typ);
                         let what = self.the_upper(&what);
                         self.pline(&format!("{what} hits you!"));
-                        if self.has_prop(REFLECTING) {
+                        if self.has_property(REFLECTING) {
                             if self.blind() {
                                 self.pline("For some reason you are not affected.");
                             } else {
@@ -2386,7 +2386,7 @@ impl Game {
                             }
                             dx = -dx;
                             dy = -dy;
-                            self.shieldeff(sx, sy);
+                            self.shield_effect(sx, sy);
                         } else {
                             self.zhitu(typ, nd);
                         }
@@ -2403,7 +2403,7 @@ impl Game {
                         self.flashburn(i64::from(n));
                     }
                     self.stop_occupation();
-                    self.nomul(0);
+                    self.set_multi_turn(0);
                 }
                 bounces =
                     !zap_pos(self.terrain_at(sx, sy)) || (self.closed_door(sx, sy) && range >= 0);
@@ -2427,10 +2427,10 @@ impl Game {
                     self.pline_the(&format!("{what} bounces!"));
                 }
                 (dx, dy) = self.bounce_dir(sx, sy, dx, dy, bchance);
-                self.tmp_at(DISP_CHANGE, zapdir_to_glyph(dx, dy, hdmgtype) as i16);
+                self.temporary_glyph_at(DISP_CHANGE, zap_direction_glyph(dx, dy, hdmgtype) as i16);
             }
         }
-        self.tmp_at(DISP_END, 0);
+        self.temporary_glyph_at(DISP_END, 0);
     }
 
     /// Whether a ray hits something with armor class `ac`.
@@ -2496,8 +2496,8 @@ impl Game {
         let mut dam = 0;
         match typ % 10 {
             ZT_MAGIC_MISSILE => {
-                if self.has_prop(ANTIMAGIC) {
-                    self.shieldeff(x, y);
+                if self.has_property(ANTIMAGIC) {
+                    self.shield_effect(x, y);
                     self.pline_the("missiles bounce off!");
                 } else {
                     dam = self.rng.d(nd, 6);
@@ -2506,8 +2506,8 @@ impl Game {
             }
             ZT_FIRE => {
                 let orig = self.rng.d(nd, 6);
-                if self.has_prop(FIRE_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(FIRE_RES) {
+                    self.shield_effect(x, y);
                     self.you("don't feel hot!");
                 } else {
                     dam = orig;
@@ -2523,8 +2523,8 @@ impl Game {
             }
             ZT_COLD => {
                 let orig = self.rng.d(nd, 6);
-                if self.has_prop(COLD_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(COLD_RES) {
+                    self.shield_effect(x, y);
                     self.you("don't feel cold.");
                 } else {
                     dam = orig;
@@ -2534,8 +2534,8 @@ impl Game {
                 }
             }
             ZT_SLEEP => {
-                if self.has_prop(SLEEP_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(SLEEP_RES) {
+                    self.shield_effect(x, y);
                     self.you("don't feel sleepy.");
                 } else {
                     let n = self.rng.d(nd, 25);
@@ -2544,16 +2544,16 @@ impl Game {
             }
             ZT_DEATH => {
                 assert!(
-                    self.has_prop(ANTIMAGIC),
+                    self.has_property(ANTIMAGIC),
                     "dying of a death ray is Phase 10.6"
                 );
-                self.shieldeff(x, y);
+                self.shield_effect(x, y);
                 self.you("aren't affected.");
             }
             _ => {
                 let orig = self.rng.d(nd, 6);
-                if self.has_prop(SHOCK_RES) {
-                    self.shieldeff(x, y);
+                if self.has_property(SHOCK_RES) {
+                    self.shield_effect(x, y);
                     self.you("aren't affected.");
                 } else {
                     dam = orig;
@@ -2564,7 +2564,7 @@ impl Game {
                 }
             }
         }
-        if dam != 0 && self.has_prop(HALF_SPDAM) {
+        if dam != 0 && self.has_property(HALF_SPDAM) {
             dam = (dam + 1) / 2;
         }
         self.losehp(dam, FLASH_TYPES[typ as usize]);
@@ -2601,7 +2601,7 @@ impl Game {
         if terrain == Terrain::SecretDoor {
             self.cvt_sdoor_to_door(at);
             self.recalc_block_point(x, y);
-            self.newsym(x, y);
+            self.update_location(x, y);
             if see_it {
                 self.pline(&format!("Your {zapverb} reveals a secret door."));
             }
@@ -2629,7 +2629,7 @@ impl Game {
                     self.recalc_block_point(x, y);
                     if see_it {
                         self.pline(seen);
-                        self.newsym(x, y);
+                        self.update_location(x, y);
                     } else if damgtype == ZT_FIRE {
                         self.pline(sensed);
                     } else {
@@ -2649,7 +2649,7 @@ impl Game {
             && self.burn_floor_objects(x, y)
             && self.vision.couldsee(x, y)
         {
-            self.newsym(x, y);
+            self.update_location(x, y);
             let how = if self.blind() {
                 "smell a whiff"
             } else {
@@ -2682,7 +2682,7 @@ impl Game {
                 }
             }
             if delquan != 0 {
-                self.useupf(obj, delquan);
+                self.use_up_count(obj, delquan);
                 burned = true;
             }
         }
@@ -2883,7 +2883,7 @@ impl Game {
             (AD_FIRE, _) => {
                 xresist = oclass != POTION_CLASS
                     && otyp != GLOB_OF_GREEN_SLIME
-                    && self.has_prop(FIRE_RES);
+                    && self.has_property(FIRE_RES);
                 match oclass {
                     _ if otyp == SPE_BOOK_OF_THE_DEAD => {
                         panic!("the Book of the Dead is Phase 10.5")
@@ -2911,7 +2911,7 @@ impl Game {
                 (5, 0)
             }
             _ => {
-                xresist = self.has_prop(SHOCK_RES);
+                xresist = self.has_property(SHOCK_RES);
                 (6, self.rng.rnd(10))
             }
         };
@@ -2955,7 +2955,7 @@ impl Game {
             self.loop_state.current_wand = None;
         }
         for _ in 0..cnt {
-            self.useup(obj);
+            self.use_up(obj);
         }
         if dmg != 0 {
             if xresist {

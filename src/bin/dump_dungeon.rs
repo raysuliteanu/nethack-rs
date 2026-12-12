@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if rng_trace.is_some() {
         game.rng.start_trace();
     }
-    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
+    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
     std::fs::write(output, game.topology.render())?;
 
     if let Some(path) = rng_trace {

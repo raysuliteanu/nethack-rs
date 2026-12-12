@@ -886,8 +886,8 @@ impl Game {
         self.hero.underwater
     }
 
-    /// Asleep or fainted.
-    /// C: Unaware
+    /// Asleep or fainted (C `Unaware`).
+    /// C: eat.c:is_fainted()
     pub fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
         self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
@@ -1091,11 +1091,11 @@ impl Game {
                     self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
                 for col in start..=stop {
                     if self.vision.tables[old].rows[row][col as usize] & IN_SIGHT != 0 {
-                        self.newsym(col, row as i16);
+                        self.update_location(col, row as i16);
                     }
                 }
             }
-            self.newsym(ux, uy);
+            self.update_location(ux, uy);
             return;
         } else if self.topology.is_named(self.hero.level, "rogue") {
             self.rogue_vision(next);
@@ -1165,10 +1165,10 @@ impl Game {
                                 x: col as i16,
                                 y: row as i16,
                             };
-                            let oldseenv = self.level.seenv(pos);
+                            let oldseenv = self.level.seen_angles_at(pos);
                             self.level_seenv_set(col as i16, row as i16, SVALL);
                             if old_row_val & IN_SIGHT == 0 || oldseenv != SVALL {
-                                self.newsym(col as i16, row as i16);
+                                self.update_location(col as i16, row as i16);
                             }
                         }
                         let t = &mut self.vision.tables[next];
@@ -1249,10 +1249,10 @@ impl Game {
                     y: row as i16,
                 };
                 if next_v & IN_SIGHT != 0 {
-                    let oldseenv = self.level.seenv(pos);
+                    let oldseenv = self.level.seen_angles_at(pos);
                     self.level_seenv_or(col, row as i16, sv);
-                    if old_v & IN_SIGHT == 0 || oldseenv != self.level.seenv(pos) {
-                        self.newsym(col, row as i16);
+                    if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
+                        self.update_location(col, row as i16);
                     }
                 } else if next_v & COULD_SEE != 0
                     && (self.level.cell(pos).expect("on the map").lit || next_v & TEMP_LIT != 0)
@@ -1277,24 +1277,24 @@ impl Game {
                     }
                     if seen {
                         self.vision.tables[next].rows[row][c] |= IN_SIGHT;
-                        let oldseenv = self.level.seenv(pos);
+                        let oldseenv = self.level.seen_angles_at(pos);
                         self.level_seenv_or(col, row as i16, sv);
-                        if old_v & IN_SIGHT == 0 || oldseenv != self.level.seenv(pos) {
-                            self.newsym(col, row as i16);
+                        if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
+                            self.update_location(col, row as i16);
                         }
                     } else if (old_v & IN_SIGHT != 0
                         || (next_v & COULD_SEE) ^ (old_v & COULD_SEE) != 0)
                         && col != 0
                     {
-                        self.newsym(col, row as i16);
+                        self.update_location(col, row as i16);
                     }
-                } else if next_v & COULD_SEE != 0 && self.level.waslit(pos) {
-                    self.level.set_waslit(pos, false);
-                    self.newsym(col, row as i16);
+                } else if next_v & COULD_SEE != 0 && self.level.was_lit_at(pos) {
+                    self.level.set_was_lit(pos, false);
+                    self.update_location(col, row as i16);
                 } else if (old_v & IN_SIGHT != 0 || (next_v & COULD_SEE) ^ (old_v & COULD_SEE) != 0)
                     && col != 0
                 {
-                    self.newsym(col, row as i16);
+                    self.update_location(col, row as i16);
                 }
                 col += 1;
                 svc = (svc as i16 + self.vision.column_bump[col as usize]) as usize;
@@ -1302,7 +1302,7 @@ impl Game {
         }
         self.vision.column_bump[ux as usize] = 0;
         self.vision.column_bump[ux as usize + 1] = 0;
-        self.newsym(ux, uy);
+        self.update_location(ux, uy);
         // C: notice_all_mons(TRUE), which does nothing unless the
         // accessibility option `mon_notices` is on.
     }
@@ -1350,7 +1350,7 @@ impl Game {
                 self.vision.tables[next].rows[r][zx as usize] = COULD_SEE | IN_SIGHT;
                 // Walls first seen from a doorway need redrawing now.
                 if in_door && (zx == ux || zy == uy) {
-                    self.newsym(zx, zy);
+                    self.update_location(zx, zy);
                 }
             }
         }
@@ -1407,7 +1407,7 @@ impl Game {
     /// How the hero perceives monster `mon`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
     pub fn howmonseen(&self, mon: crate::game::MonsterId) -> u32 {
-        let useemon = self.canseemon(mon);
+        let useemon = self.can_see_monster(mon);
         let xray = self.hero.xray_range;
         let xraydist = if xray < 0 { -1 } else { xray * xray };
         let m = self.monsters.get(mon);
@@ -1426,10 +1426,10 @@ impl Game {
         if (!m.invisible || self.see_invisible()) && self.see_with_infrared(mon) {
             how_seen |= MONSEEN_INFRAVIS;
         }
-        if self.tp_sensemon(mon) {
+        if self.telepathy_senses_monster(mon) {
             how_seen |= MONSEEN_TELEPAT;
         }
-        if useemon && xraydist > 0 && self.distu(m.x, m.y) <= xraydist {
+        if useemon && xraydist > 0 && self.distance_to_hero(m.x, m.y) <= xraydist {
             how_seen |= MONSEEN_XRAYVIS;
         }
         if self.detect_monsters() {
@@ -1442,13 +1442,13 @@ impl Game {
     }
 
     fn level_seenv_set(&mut self, x: i16, y: i16, sv: u8) {
-        self.level.set_seenv(crate::level::Coord { x, y }, sv);
+        self.level.set_seen_angles(crate::level::Coord { x, y }, sv);
     }
 
     fn level_seenv_or(&mut self, x: i16, y: i16, sv: u8) {
         let pos = crate::level::Coord { x, y };
-        let old = self.level.seenv(pos);
-        self.level.set_seenv(pos, old | sv);
+        let old = self.level.seen_angles_at(pos);
+        self.level.set_seen_angles(pos, old | sv);
     }
 
     /// Lights the positions each light source reaches, in table `table`.

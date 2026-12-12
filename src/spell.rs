@@ -120,7 +120,7 @@ impl Game {
                 }
                 let was_in_use = self.objects.get(book).in_use;
                 self.objects.get_mut(book).in_use = false;
-                let resists = self.has_prop(POISON_RES);
+                let resists = self.has_property(POISON_RES);
                 // C evaluates these arguments in either order.
                 let (n, x) = if resists { (2, 1) } else { (4, 3) };
                 let sides = if resists { 6 } else { 10 };
@@ -131,12 +131,12 @@ impl Game {
                     let loss = self.rng.rn1(n, x);
                     (loss, self.rng.rnd(sides))
                 };
-                self.poison_strdmg(loss, dmg, "contact-poisoned spellbook");
+                self.poison_strength_damage(loss, dmg, "contact-poisoned spellbook");
                 self.objects.get_mut(book).in_use = was_in_use;
             }
             6 => {
-                if self.has_prop(ANTIMAGIC) {
-                    self.shieldeff(self.hero.position.x, self.hero.position.y);
+                if self.has_property(ANTIMAGIC) {
+                    self.shield_effect(self.hero.position.x, self.hero.position.y);
                     self.pline_the("book radiates explosive energy, but you are unharmed!");
                 } else {
                     let face = self.body_part(FACE);
@@ -144,7 +144,7 @@ impl Game {
                         "As you read the book, it radiates explosive energy in your {face}!"
                     ));
                     let dmg = 2 * self.rng.rnd(10) + 5;
-                    let dmg = self.maybe_half_phys(dmg);
+                    let dmg = self.maybe_half_physical_damage(dmg);
                     self.losehp(dmg, "exploding rune");
                 }
                 return true;
@@ -157,9 +157,9 @@ impl Game {
     /// Curses some of the hero's things.
     /// C: sit.c:rndcurse()
     pub fn rndcurse(&mut self) {
-        let antimagic = self.has_prop(ANTIMAGIC);
+        let antimagic = self.has_property(ANTIMAGIC);
         if antimagic {
-            self.shieldeff(self.hero.position.x, self.hero.position.y);
+            self.shield_effect(self.hero.position.x, self.hero.position.y);
         }
         self.you("feel a malignant aura surround you.");
         let things = |g: &Game| -> Vec<ObjectId> {
@@ -170,7 +170,7 @@ impl Game {
                 .collect()
         };
         let nobj = things(self).len() as i32;
-        let div = i32::from(antimagic) + i32::from(self.has_prop(HALF_SPDAM)) + 1;
+        let div = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
         let cnt = self.rng.rnd(6 / div);
         if nobj != 0 {
             for _ in 0..cnt {
@@ -204,7 +204,7 @@ impl Game {
             self.window.display_window(msgwin, false);
             self.you("accidentally tear the spellbook to pieces.");
             self.trycall(book);
-            self.useup(book);
+            self.use_up(book);
             return true;
         }
         let which = if self.action_context.spellbook.book == Some(book) {
@@ -244,7 +244,7 @@ impl Game {
 
     /// The hero cannot move for the rest of the time the book would take.
     fn lose_study_time(&mut self) {
-        self.nomul(self.action_context.spellbook.delay.into());
+        self.set_multi_turn(self.action_context.spellbook.delay.into());
         self.loop_state.multi_reason = Some("reading a book".to_owned());
         self.loop_state.can_move_message = None;
         self.action_context.spellbook.delay = 0;
@@ -333,7 +333,7 @@ impl Game {
             self.update_inventory();
         }
         if self.objects.get(book).cursed && self.cursed_book(book) {
-            self.useup(book);
+            self.use_up(book);
         }
         self.forget_book();
         0
@@ -349,8 +349,8 @@ impl Game {
         let continuing = self.action_context.spellbook.delay != 0
             && self.action_context.spellbook.book == Some(book);
         let dull = self.object_types.description(booktype as usize) == Some("dull");
-        if !confused && !self.has_prop(SLEEP_RES) && dull {
-            let mut dullbook = self.rng.rnd(25) - i32::from(self.acurr(A_WIS));
+        if !confused && !self.has_property(SLEEP_RES) && dull {
+            let mut dullbook = self.rng.rnd(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
                 dullbook -= self.rng.rnd(level);
             }
@@ -406,10 +406,11 @@ impl Game {
                         .worn
                         .blindfold
                         .is_some_and(|b| self.objects.get(b).kind == LENSES);
-                    let read_ability =
-                        i32::from(self.acurr(A_INT)) + 4 + self.hero.experience_level / 2
-                            - 2 * level
-                            + if lenses { 2 } else { 0 };
+                    let read_ability = i32::from(self.current_attribute(A_INT))
+                        + 4
+                        + self.hero.experience_level / 2
+                        - 2 * level
+                        + if lenses { 2 } else { 0 };
                     if self.role.species == PM_WIZARD && read_ability < 20 && !confused {
                         let very = if read_ability < 12 { "very " } else { "" };
                         let query =
@@ -430,7 +431,7 @@ impl Game {
                         self.pline_the("spellbook crumbles to dust!");
                     }
                     self.trycall(book);
-                    self.useup(book);
+                    self.use_up(book);
                 } else {
                     self.objects.get_mut(book).in_use = false;
                 }
@@ -530,7 +531,7 @@ impl Game {
         if self.rejectcasting() {
             return None;
         }
-        match self.cmdq_pop() {
+        match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => {
                 return spell_let_to_idx(key).filter(|&i| i < nspells);
             }
@@ -684,7 +685,7 @@ impl Game {
             self.you("are too hungry to cast that spell.");
             return Err(ECMD_OK);
         }
-        if self.acurr(A_STR) < 4 && sp_id != SPE_RESTORE_ABILITY {
+        if self.current_attribute(A_STR) < 4 && sp_id != SPE_RESTORE_ABILITY {
             self.you("lack the strength to cast spells.");
             return Err(ECMD_OK);
         }
@@ -709,7 +710,7 @@ impl Game {
         }
         if sp_id != SPE_DETECT_FOOD {
             let intell = if self.role.species == PM_WIZARD {
-                self.acurr(A_INT)
+                self.current_attribute(A_INT)
             } else {
                 10
             };
@@ -720,7 +721,7 @@ impl Game {
                 _ => energy * 2,
             };
             // Not quite into fainting.
-            self.morehungry(hungr.min(self.hero.nutrition - 3));
+            self.more_hungry(hungr.min(self.hero.nutrition - 3));
         }
         let chance = self.percent_success(spell);
         if confused || self.rng.rnd(100) > chance {
@@ -875,12 +876,12 @@ impl Game {
                     return;
                 }
                 q.push(zap);
-                let glyph = crate::display::zapdir_to_glyph(dx.into(), dy.into(), beam);
-                g.tmp_at(crate::display::DISP_CHANGE, glyph as i16);
-                g.tmp_at(zap.x, zap.y);
+                let glyph = crate::display::zap_direction_glyph(dx.into(), dy.into(), beam);
+                g.temporary_glyph_at(crate::display::DISP_CHANGE, glyph as i16);
+                g.temporary_glyph_at(zap.x, zap.y);
             };
-        let glyph = crate::display::zapdir_to_glyph(0, 1, beam);
-        self.tmp_at(crate::display::DISP_BEAM, glyph as i16);
+        let glyph = crate::display::zap_direction_glyph(0, 1, beam);
+        self.temporary_glyph_at(crate::display::DISP_BEAM, glyph as i16);
         let mut q = Vec::new();
         let Coord { x, y } = self.hero.position;
         for dir in 0..8 {
@@ -923,7 +924,7 @@ impl Game {
         }
         self.window.delay_output();
         self.window.delay_output();
-        self.tmp_at(crate::display::DISP_END, 0);
+        self.temporary_glyph_at(crate::display::DISP_END, 0);
     }
 
     /// The hero's use of skill `skill` trains it by `degree`.
@@ -1178,7 +1179,7 @@ impl Game {
             splcaster += role.spell_heal;
         }
         splcaster = splcaster.min(20);
-        let mut chance = 11 * i32::from(self.acurr(role.spell_stat as usize)) / 2;
+        let mut chance = 11 * i32::from(self.current_attribute(role.spell_stat as usize)) / 2;
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {

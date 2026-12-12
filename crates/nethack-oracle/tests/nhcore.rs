@@ -86,7 +86,8 @@ fn core_state_matches_c() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         game.init_artifacts();
         // SAFETY: the oracle owns the C globals; an earlier game in this
         // process left its core state and counts.
@@ -99,7 +100,7 @@ fn core_state_matches_c() {
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::l_nhcore_init() });
         game.rng.start_trace();
-        game.l_nhcore_init(data_dir).expect("Rust l_nhcore_init");
+        game.core_init(data_dir).expect("Rust l_nhcore_init");
         assert_same_draws(&draws, &game.rng.take_trace(), &format!("{context}: init"));
         // SAFETY: as above.
         assert!(!unsafe { (*(&raw const g::gl)).luacore }.is_null());
@@ -119,7 +120,7 @@ fn core_state_matches_c() {
                 // SAFETY: as above.
                 let ((), draws) = oracle.call(|| unsafe { c::l_nhcore_call(callidx as c_int) });
                 game.rng.start_trace();
-                game.l_nhcore_call(callidx);
+                game.core_call(callidx);
                 assert_same_draws(&draws, &game.rng.take_trace(), &context);
             }
         }
@@ -132,7 +133,7 @@ fn core_state_matches_c() {
         game.rng.start_trace();
         let rust_result = {
             let mut engine = LuaEngine::new(&mut game).expect("state");
-            engine.load_nhlib(data_dir).expect("nhlib");
+            engine.load_nethack_library(data_dir).expect("nhlib");
             engine
                 .execute("test", &SCRIPT.replace("rn2(", "nh.rn2("))
                 .expect("script");

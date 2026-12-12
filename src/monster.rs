@@ -432,7 +432,7 @@ impl MonsterStore {
     }
 
     /// The ids of an `nmon` chain from `head`, in list order.
-    pub fn nmon_chain(&self, head: Option<MonsterId>) -> Vec<MonsterId> {
+    pub fn monster_chain(&self, head: Option<MonsterId>) -> Vec<MonsterId> {
         std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 }
@@ -443,7 +443,7 @@ impl crate::game::Game {
     /// C also releases a monster stuck to the hero, which cannot happen
     /// while a level is made.
     /// C: mon.c:mongone()
-    pub fn mongone(&mut self, id: crate::game::MonsterId) {
+    pub fn remove_monster(&mut self, id: crate::game::MonsterId) {
         // Dead now, which skips some inventory bookkeeping.
         self.monsters.get_mut(id).hit_points = 0;
         assert!(
@@ -542,7 +542,7 @@ impl crate::game::Game {
     /// Takes monster `id` off the level and its monster list, onto the
     /// migrating monsters.
     /// C: mon.c:relmon()
-    fn relmon_to_migrating(&mut self, id: crate::game::MonsterId) {
+    fn release_monster_to_migrating(&mut self, id: crate::game::MonsterId) {
         self.mon_leaving_level(id);
         let next = self.monsters.get(id).next;
         if self.level.monsters == Some(id) {
@@ -550,7 +550,7 @@ impl crate::game::Game {
         } else {
             let prev = self
                 .monsters
-                .nmon_chain(self.level.monsters)
+                .monster_chain(self.level.monsters)
                 .into_iter()
                 .find(|&m| self.monsters.get(m).next == Some(id))
                 .expect("relmon: mon not in list");
@@ -581,7 +581,7 @@ impl crate::game::Game {
         );
         let (mx, my) = (self.monsters.get(id).x, self.monsters.get(id).y);
         let num_segs = self.mon_leave(id);
-        self.relmon_to_migrating(id);
+        self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
         let xyflags = i16::from(self.topology.depth(tolev) < self.topology.depth(uz));
         let moves = self.moves;
@@ -610,7 +610,7 @@ impl crate::game::Game {
     /// C reports a count that differs from `iflags.purge_monsters` with
     /// impossible(), which the port does not have yet.
     /// C: mon.c:dmonsfree()
-    pub fn dmonsfree(&mut self) {
+    pub fn free_dead_monsters(&mut self) {
         let mut previous: Option<MonsterId> = None;
         let mut next = self.level.monsters;
         while let Some(id) = next {
@@ -652,9 +652,9 @@ mod tests {
         }
         game.level.monsters = next;
         game.instance_flags.purge_monsters = 2;
-        game.dmonsfree();
+        game.free_dead_monsters();
         assert_eq!(
-            game.monsters.nmon_chain(game.level.monsters),
+            game.monsters.monster_chain(game.level.monsters),
             [MonsterId(4), MonsterId(3)]
         );
         assert_eq!(game.monsters.len(), 2);

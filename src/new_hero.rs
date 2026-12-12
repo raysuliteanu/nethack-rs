@@ -979,10 +979,10 @@ impl Game {
     /// C: u_init.c:u_init_carry_attr_boost()
     fn u_init_carry_attr_boost(&mut self) {
         while self.inv_weight() > 0 {
-            if self.adjattrib(A_STR, 1, 1) {
+            if self.adjust_attribute(A_STR, 1, 1) {
                 continue;
             }
-            if self.adjattrib(A_CON, 1, 1) {
+            if self.adjust_attribute(A_CON, 1, 1) {
                 continue;
             }
             break;
@@ -1013,16 +1013,16 @@ impl Game {
         self.set_uasmon();
 
         self.hero.experience_level = 0;
-        let hp = self.newhp();
+        let hp = self.new_hit_points();
         self.hero.hit_points = hp;
         self.hero.max_hit_points = hp;
         self.hero.peak_hit_points = hp;
-        let en = self.newpw();
+        let en = self.new_energy();
         self.hero.energy = en;
         self.hero.max_energy = en;
         self.hero.peak_energy = en;
         self.hero.spell_protection = 0;
-        self.adjabil(0, 1);
+        self.adjust_abilities(0, 1);
         self.hero.experience_level = 1;
         self.hero.max_experience_level = 1;
 
@@ -1542,8 +1542,8 @@ impl Game {
             self.ini_inv(&INI_MONEY);
         }
         self.hero.starting_gold += self.hidden_gold(true);
-        self.init_attr(75);
-        self.vary_init_attr();
+        self.init_attributes(75);
+        self.vary_initial_attributes();
         self.u_init_carry_attr_boost();
     }
 
@@ -1903,7 +1903,7 @@ impl Game {
         let save_blev = self.hero.properties[LEVITATION].blocked;
         self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
         let mut carrcap = WT_WEIGHTCAP_STRCON
-            * (i64::from(self.acurrstr()) + i64::from(self.acurr(A_CON)))
+            * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
             + WT_WEIGHTCAP_SPARE;
         assert!(
             !self.upolyd(),

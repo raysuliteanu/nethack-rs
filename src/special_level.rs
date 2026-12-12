@@ -93,7 +93,7 @@ impl Game {
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
             self.level.random_monster_generation = true;
             self.level.death_drops = true;
-            self.reset_xystart_size();
+            self.reset_map_origin_and_size();
             self.level_script = Some(LevelScriptState {
                 premapped: false,
                 solidify: false,
@@ -122,7 +122,7 @@ impl Game {
         self.des_coder();
         {
             let mut engine = LuaEngine::new(self)?;
-            engine.load_nhlib(data_dir)?;
+            engine.load_nethack_library(data_dir)?;
             engine.load_file(&data_dir.join(name))?;
         }
         self.link_doors_rooms();
@@ -132,8 +132,7 @@ impl Game {
         }
         self.map_cleanup();
         if !self.level.corridor_maze {
-            self.level
-                .wallification(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
+            self.level.wallify(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
         }
         let flips = self.des_coder().allow_flips;
         self.flip_level_rnd(flips)?;
@@ -154,7 +153,7 @@ impl Game {
     pub(crate) fn lvlfill_solid(&mut self, filling: i8, lit: i8) {
         for x in 2..=self.maze_max_x {
             for y in 0..=self.maze_max_y {
-                if !self.set_levltyp_lit(x, y, filling, lit) {
+                if !self.set_terrain_and_lit_if_allowed(x, y, filling, lit) {
                     continue;
                 }
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
@@ -203,16 +202,16 @@ impl Game {
         while x <= self.maze_max_x.min(COLNO as i16 - 2) {
             let mut y = 0;
             while y <= self.maze_max_y.min(ROWNO as i16 - 2) {
-                self.set_levltyp_lit(x, y, fg, lit);
+                self.set_terrain_and_lit_if_allowed(x, y, fg, lit);
                 let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
                     .iter()
                     .filter(|&&(cx, cy)| typ(self, cx, cy) == bg)
                     .count();
                 if c == 3 {
                     match self.rng.rn2(3) {
-                        0 => self.set_levltyp_lit(x + 1, y, fg, lit),
-                        1 => self.set_levltyp_lit(x, y + 1, fg, lit),
-                        _ => self.set_levltyp_lit(x + 1, y + 1, fg, lit),
+                        0 => self.set_terrain_and_lit_if_allowed(x + 1, y, fg, lit),
+                        1 => self.set_terrain_and_lit_if_allowed(x, y + 1, fg, lit),
+                        _ => self.set_terrain_and_lit_if_allowed(x + 1, y + 1, fg, lit),
                     };
                 }
                 y += 2;
@@ -284,11 +283,11 @@ impl Game {
         }
         for _ in 0..self.rng.rn2(2) {
             let mm = self.maze1xy(DRY);
-            self.makemon(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
+            self.make_monster(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.rnd(12 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
-            self.makemon(None, mm.x, mm.y, NO_MM_FLAGS);
+            self.make_monster(None, mm.x, mm.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.rn2(15 * mapfact / 100) {
             let mm = self.maze1xy(DRY);
@@ -379,7 +378,7 @@ impl Game {
                     .find(|&o| self.objects.get(o).kind == BOULDER)
                 {
                     self.obj_extract_self(otmp);
-                    self.obfree_tree(otmp);
+                    self.free_object_tree(otmp);
                 }
                 if let Some(t) = self.t_at(Coord { x, y }) {
                     // C undestroyable_trap()
@@ -388,8 +387,8 @@ impl Game {
                         self.level.traps.remove(t);
                     }
                 }
-                if self.engr_at(x, y).is_some() {
-                    self.del_engr_at(x, y);
+                if self.engraving_at(x, y).is_some() {
+                    self.delete_engraving_at(x, y);
                 }
             }
         }
@@ -468,7 +467,7 @@ impl Game {
         if flp & 3 == 0 {
             return;
         }
-        let (minx, miny, maxx, maxy) = self.level.get_level_extends();
+        let (minx, miny, maxx, maxy) = self.level.level_extents();
         let (minx, miny) = (minx.max(1), miny.max(0));
         let (maxx, maxy) = (maxx.min(COLNO as i16 - 1), maxy.min(ROWNO as i16 - 1));
         let (fy, fx) = (flp & 1 != 0, flp & 2 != 0);
@@ -577,7 +576,7 @@ impl Game {
             }
         }
         // Monsters.
-        for id in self.monsters.nmon_chain(self.level.monsters) {
+        for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get_mut(id);
             if m.is_guard && m.x == 0 {
                 continue;
@@ -787,7 +786,7 @@ impl Game {
         if lx == 0 {
             // Let place_branch() keep branches out of corridors.
             if rtype == LR_BRANCH && !self.level.rooms.is_empty() {
-                let br = self.topology.is_branchlev(self.hero.level);
+                let br = self.topology.is_branch_level(self.hero.level);
                 self.place_branch(br, 0, 0);
                 return Ok(());
             }
@@ -852,10 +851,10 @@ impl Game {
                     "placing the hero (u_on_newpos()) is not ported yet",
                 ));
             }
-            LR_PORTAL => self.mkportal(x, y, lev.expect("a portal has a destination")),
-            LR_DOWNSTAIR | LR_UPSTAIR => self.mkstairs(x, y, rtype == LR_UPSTAIR, false),
+            LR_PORTAL => self.make_portal(x, y, lev.expect("a portal has a destination")),
+            LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, rtype == LR_UPSTAIR, false),
             LR_BRANCH => {
-                let br = self.topology.is_branchlev(self.hero.level);
+                let br = self.topology.is_branch_level(self.hero.level);
                 self.place_branch(br, x, y);
             }
             _ => {}
@@ -885,13 +884,15 @@ impl Game {
                 wastyp = self.rndmonnum();
             }
             // makemon without rndmonst() might make a group.
-            if let Some(w) = self.makemon(Some(wastyp as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG) {
+            if let Some(w) =
+                self.make_monster(Some(wastyp as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
+            {
                 if !self.resists_elem(w, STONE_RES) && !self.poly_when_stoned_now(wastyp) {
                     self.propagate(wastyp as i16, true, false);
                     was = Some(w);
                     break;
                 }
-                self.mongone(w);
+                self.remove_monster(w);
             }
         }
         if let Some(w) = was {
@@ -903,7 +904,7 @@ impl Game {
             }
             let owt = self.weight(otmp) as u32;
             self.objects.get_mut(otmp).weight = owt;
-            self.mongone(w);
+            self.remove_monster(w);
         }
     }
 
@@ -918,11 +919,11 @@ impl Game {
         let somexy = |game: &mut Game| {
             let r = crate::level::RoomRef::Room(0);
             if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-                let y = game.level.somey(r, &mut game.rng);
-                (game.level.somex(r, &mut game.rng), y)
+                let y = game.level.random_y(r, &mut game.rng);
+                (game.level.random_x(r, &mut game.rng), y)
             } else {
-                let x = game.level.somex(r, &mut game.rng);
-                (x, game.level.somey(r, &mut game.rng))
+                let x = game.level.random_x(r, &mut game.rng);
+                (x, game.level.random_y(r, &mut game.rng))
             }
         };
         let resists =
@@ -930,8 +931,8 @@ impl Game {
         for _ in 0..self.rng.rnd(4) {
             // Separate statements in C, so always x first.
             let r = crate::level::RoomRef::Room(0);
-            let x = self.level.somex(r, &mut self.rng);
-            let y = self.level.somey(r, &mut self.rng);
+            let x = self.level.random_x(r, &mut self.rng);
+            let y = self.level.random_y(r, &mut self.rng);
             if self.goodpos(x, y, None, 0) {
                 let otmp = self.mk_tt_object(STATUE, x, y);
                 let mut tryct2 = 0;
@@ -1158,7 +1159,7 @@ impl Game {
                 }
             }
         }
-        self.level.wallification(
+        self.level.wallify(
             (in_x1 - 2).max(1),
             (in_y1 - 2).max(0),
             (in_x2 + 2).min(COLNO as i16 - 1),
@@ -1224,7 +1225,7 @@ impl Game {
         if self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air") {
             self.level.hero_memory = false;
             // Set up before the level regions are placed.
-            self.setup_waterlevel();
+            self.setup_water_level();
         }
         let mut added_branch = false;
         for r in std::mem::take(&mut self.level_regions) {
@@ -1278,7 +1279,7 @@ impl Game {
                 _ => {}
             }
         }
-        if !added_branch && self.topology.is_branchlev(uz).is_some() {
+        if !added_branch && self.topology.is_branch_level(uz).is_some() {
             self.place_lregion([0; 4], [0; 4], LR_BRANCH, None)?;
         }
         if self.topology.is_named(uz, "medusa") {

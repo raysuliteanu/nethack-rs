@@ -414,7 +414,7 @@ impl Game {
             let uz = self.hero.level;
             let probs: &[ClassProbability] = if self.topology.is_named(uz, "rogue") {
                 &ROGUE_PROBS
-            } else if self.inhell() {
+            } else if self.hero_in_gehennom() {
                 &HELL_PROBS
             } else {
                 &MKOBJ_PROBS
@@ -546,10 +546,16 @@ impl Game {
     /// [`Game::rndmonnum`] with the difficulty range shifted.
     /// C: mkobj.c:rndmonnum_adj()
     pub fn rndmonnum_adj(&mut self, minadj: i32, maxadj: i32) -> i32 {
-        if let Some(ptr) = self.rndmonst_adj(minadj, maxadj) {
+        if let Some(ptr) = self.random_species_adjusted(minadj, maxadj) {
             return i32::from(ptr);
         }
-        let excludeflags = G_UNIQ | G_NOGEN | if self.inhell() { G_NOHELL } else { G_HELL };
+        let excludeflags = G_UNIQ
+            | G_NOGEN
+            | if self.hero_in_gehennom() {
+                G_NOHELL
+            } else {
+                G_HELL
+            };
         loop {
             let i = self
                 .rng
@@ -623,8 +629,8 @@ impl Game {
                 if self.is_poisonable(obj) && self.rng.rn2(100) == 0 {
                     self.obj_mut(obj).trapped = true;
                 }
-                if artif && self.rng.rn2(20 + 10 * self.nartifact_exist()) == 0 {
-                    obj = self.mk_artifact(obj, crate::artifact::A_NONE, 99, true);
+                if artif && self.rng.rn2(20 + 10 * self.artifact_count()) == 0 {
+                    obj = self.make_artifact(obj, crate::artifact::A_NONE, 99, true);
                 }
             }
             FOOD_CLASS => {
@@ -768,8 +774,8 @@ impl Game {
                 } else {
                     self.blessorcurse(obj, 10);
                 }
-                if artif && self.rng.rn2(40 + 10 * self.nartifact_exist()) == 0 {
-                    obj = self.mk_artifact(obj, crate::artifact::A_NONE, 99, true);
+                if artif && self.rng.rn2(40 + 10 * self.artifact_count()) == 0 {
+                    obj = self.make_artifact(obj, crate::artifact::A_NONE, 99, true);
                 }
                 let uz = self.hero.level;
                 if self.role_is(PM_SAMURAI)
@@ -947,7 +953,7 @@ impl Game {
     /// C: mkobj.c:mksobj()
     pub fn mksobj(&mut self, otyp: i16, init: bool, artif: bool) -> ObjectId {
         let let_ = self.otyp_class(otyp).class;
-        let o_id = self.next_ident();
+        let o_id = self.next_id();
         let obj = self.objects.insert(Object {
             age: self.moves.max(1),
             id: o_id,
@@ -1019,13 +1025,13 @@ impl Game {
                 let mut novelidx = -1;
                 let title = self.noveltitle(&mut novelidx);
                 self.obj_mut(obj).corpse_species = novelidx;
-                obj = self.oname(obj, title, ONAME_NO_FLAGS);
+                obj = self.name_object(obj, title, ONAME_NO_FLAGS);
             }
             _ => {}
         }
 
         if self.otyp_class(otyp).unique && self.obj(obj).artifact == 0 {
-            obj = self.mk_artifact(obj, crate::artifact::A_NONE, 99, false);
+            obj = self.make_artifact(obj, crate::artifact::A_NONE, 99, false);
         }
         self.obj_mut(obj).weight = self.weight(obj) as u32;
         obj
@@ -1417,12 +1423,12 @@ impl Game {
                 o.quantity * i64::from(self.monster_types[o.corpse_species as usize].corpse_weight);
             let wt = long_wt.min(LARGEST_INT) as i32;
             return if o.nutrition_left != 0 {
-                self.eaten_stat(wt, obj)
+                self.eaten_portion(wt, obj)
             } else {
                 wt
             };
         } else if o.class == FOOD_CLASS && o.nutrition_left != 0 {
-            return self.eaten_stat(o.quantity as i32 * wt, obj);
+            return self.eaten_portion(o.quantity as i32 * wt, obj);
         } else if o.class == COIN_CLASS {
             return (((o.quantity + 50) / 100) as i32).max(1);
         } else if o.kind == HEAVY_IRON_BALL && o.weight != 0 {
@@ -1677,7 +1683,7 @@ impl Game {
                 self.extract_nobj(obj, &mut head);
                 self.bill_objects = head;
             }
-            OBJ_INVENT => self.freeinv(obj),
+            OBJ_INVENT => self.remove_from_inventory(obj),
             where_ => panic!("obj_extract_self, where={where_}"),
         }
     }
@@ -1978,14 +1984,14 @@ impl Game {
         if aname.is_none()
             && let Some(name) = b.extensions.as_ref().and_then(|x| x.name.clone())
         {
-            self.oname(otmp, &name, ONAME_SKIP_INVUPD);
+            self.name_object(otmp, &name, ONAME_SKIP_INVUPD);
         }
         self.obj_extract_self(obj);
         if b.previously_picked_up && self.obj(otmp).location == OBJ_INVENT {
             self.obj_mut(otmp).previously_picked_up = true;
         }
         if b.lit {
-            self.obj_merge_light_sources(obj, otmp);
+            self.object_merge_light_sources(obj, otmp);
         }
         if b.timer_count != 0 {
             self.obj_stop_timers(obj);
@@ -2219,7 +2225,7 @@ impl Game {
             .extensions
             .get_or_insert_with(Default::default);
         if let Some(name) = &x1.name {
-            self.oname(obj2, name, ONAME_SKIP_INVUPD);
+            self.name_object(obj2, name, ONAME_SKIP_INVUPD);
         }
         let x2 = self.obj_mut(obj2).extensions.as_mut().expect("just made");
         if let Some(omonst) = x1.monster {
@@ -2324,7 +2330,7 @@ impl Game {
             }
         }
         self.action_context.next_id = oid;
-        self.next_ident();
+        self.next_id();
         oid
     }
 

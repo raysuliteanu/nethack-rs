@@ -95,12 +95,12 @@ impl Direction {
 impl Level {
     /// Create random corridors between ordinary rooms.
     /// C: mklev.c:makecorridors()
-    pub fn makecorridors(&mut self, rng: &mut GameRng) {
-        self.makecorridors_with(rng, &mut LevelOneHooks);
+    pub fn make_corridors(&mut self, rng: &mut GameRng) {
+        self.make_corridors_with(rng, &mut LevelOneHooks);
     }
 
     /// C: mklev.c:makecorridors()
-    pub(crate) fn makecorridors_with(&mut self, rng: &mut GameRng, hooks: &mut dyn CorridorHooks) {
+    pub(crate) fn make_corridors_with(&mut self, rng: &mut GameRng, hooks: &mut dyn CorridorHooks) {
         for a in 0..self.rooms.len().saturating_sub(1) {
             self.join_with(a, a + 1, false, rng, hooks);
             if rng.rn2(50) == 0 {
@@ -163,10 +163,10 @@ impl Level {
         } else {
             (Direction::South, Direction::North)
         };
-        let Some(cc) = self.finddpos(a, &croom, cc_dir, rng) else {
+        let Some(cc) = self.find_door_position(a, &croom, cc_dir, rng) else {
             return false;
         };
-        let Some(tt) = self.finddpos(b, &troom, tt_dir, rng) else {
+        let Some(tt) = self.find_door_position(b, &troom, tt_dir, rng) else {
             return false;
         };
         let dx = cc_dir.dx();
@@ -199,14 +199,14 @@ impl Level {
             rng,
             hooks,
         );
-        if npoints > 0 && (self.okdoor(cc) || !nxcor) {
-            self.dodoor(a, cc, rng, hooks);
+        if npoints > 0 && (self.door_ok(cc) || !nxcor) {
+            self.add_door(a, cc, rng, hooks);
         }
         if !dig_result {
             return false;
         }
-        if self.okdoor(tt) || !nxcor {
-            self.dodoor(b, tt, rng, hooks);
+        if self.door_ok(tt) || !nxcor {
+            self.add_door(b, tt, rng, hooks);
         }
         let minimum = self.connected_room[a].min(self.connected_room[b]);
         self.connected_room[a] = minimum;
@@ -275,7 +275,7 @@ impl Level {
             if terrain == btyp {
                 npoints += 1;
                 if ftyp == Terrain::Corridor
-                    && Self::maybe_sdoor(100, hooks.door_context().depth, rng)
+                    && Self::maybe_secret_door(100, hooks.door_context().depth, rng)
                 {
                     self.cell_mut(Coord { x: xx, y: yy })
                         .expect("corridor position in bounds")
@@ -362,7 +362,7 @@ impl Level {
     }
 
     /// C: mklev.c:finddpos()
-    fn finddpos(
+    fn find_door_position(
         &self,
         room_index: usize,
         room: &Room,
@@ -386,7 +386,8 @@ impl Level {
             } else {
                 y1
             };
-            if let Some(position) = self.finddpos_shift(room_index, room, direction, Coord { x, y })
+            if let Some(position) =
+                self.find_door_position_shifted(room_index, room, direction, Coord { x, y })
             {
                 return Some(position);
             }
@@ -394,7 +395,7 @@ impl Level {
         for x in x1..=x2 {
             for y in y1..=y2 {
                 if let Some(position) =
-                    self.finddpos_shift(room_index, room, direction, Coord { x, y })
+                    self.find_door_position_shifted(room_index, room, direction, Coord { x, y })
                 {
                     return Some(position);
                 }
@@ -404,7 +405,7 @@ impl Level {
     }
 
     /// C: mklev.c:finddpos_shift()
-    fn finddpos_shift(
+    fn find_door_position_shifted(
         &self,
         room_index: usize,
         room: &Room,
@@ -412,7 +413,7 @@ impl Level {
         position: Coord,
     ) -> Option<Coord> {
         let direction = direction.opposite();
-        if self.good_rm_wall_doorpos(room_index, room, direction, position) {
+        if self.good_room_wall_door_position(room_index, room, direction, position) {
             return Some(position);
         }
         if !room.irregular {
@@ -430,7 +431,7 @@ impl Level {
             }
             x += dx;
             y += dy;
-            if self.good_rm_wall_doorpos(room_index, room, direction, Coord { x, y }) {
+            if self.good_room_wall_door_position(room_index, room, direction, Coord { x, y }) {
                 return Some(Coord { x, y });
             }
             if x < room.low_x || x > room.high_x || y < room.low_y || y > room.high_y {
@@ -440,7 +441,7 @@ impl Level {
     }
 
     /// C: mklev.c:good_rm_wall_doorpos()
-    fn good_rm_wall_doorpos(
+    fn good_room_wall_door_position(
         &self,
         room_index: usize,
         room: &Room,
@@ -459,7 +460,7 @@ impl Level {
         ) {
             return false;
         }
-        if self.bydoor(position) {
+        if self.next_to_door(position) {
             return false;
         }
         let next = Coord {
@@ -476,7 +477,7 @@ impl Level {
     }
 
     /// C: mklev.c:bydoor()
-    pub(crate) fn bydoor(&self, position: Coord) -> bool {
+    pub(crate) fn next_to_door(&self, position: Coord) -> bool {
         [
             Coord {
                 x: position.x - 1,
@@ -503,14 +504,14 @@ impl Level {
     }
 
     /// C: mklev.c:okdoor()
-    pub(crate) fn okdoor(&self, position: Coord) -> bool {
+    pub(crate) fn door_ok(&self, position: Coord) -> bool {
         let Ok(cell) = self.cell(position) else {
             return false;
         };
         if !matches!(
             cell.terrain,
             Terrain::HorizontalWall | Terrain::VerticalWall
-        ) || self.bydoor(position)
+        ) || self.next_to_door(position)
         {
             return false;
         }
@@ -540,12 +541,12 @@ impl Level {
     }
 
     /// C: mklev.c:maybe_sdoor()
-    fn maybe_sdoor(chance: i32, depth: i32, rng: &mut GameRng) -> bool {
+    fn maybe_secret_door(chance: i32, depth: i32, rng: &mut GameRng) -> bool {
         depth > 2 && rng.rn2(chance.max(2)) == 0
     }
 
     /// C: mklev.c:dodoor()
-    pub(crate) fn dodoor(
+    pub(crate) fn add_door(
         &mut self,
         room_index: usize,
         position: Coord,
@@ -553,16 +554,16 @@ impl Level {
         hooks: &mut dyn CorridorHooks,
     ) {
         let context = hooks.door_context();
-        let door_type = if Self::maybe_sdoor(8, context.depth, rng) {
+        let door_type = if Self::maybe_secret_door(8, context.depth, rng) {
             Terrain::SecretDoor
         } else {
             Terrain::Door
         };
-        self.dosdoor(room_index, position, door_type, &context, rng, hooks);
+        self.place_door(room_index, position, door_type, &context, rng, hooks);
     }
 
     /// C: mklev.c:dosdoor()
-    pub(crate) fn dosdoor(
+    pub(crate) fn place_door(
         &mut self,
         room_index: usize,
         position: Coord,
@@ -739,7 +740,7 @@ impl Level {
         } else {
             (-1, Direction::North)
         };
-        let dd = self.finddpos(room_index, &room, direction, rng)?;
+        let dd = self.find_door_position(room_index, &room, direction, rng)?;
         let (xx, yy) = (dd.x, dd.y);
         let terrain = |y: i16| {
             crate::teleport::isok(xx, y)
@@ -781,10 +782,10 @@ impl crate::game::Game {
     }
 
     /// C: mklev.c:dosdoor()
-    fn dosdoor_in_game(&mut self, room_index: usize, position: Coord, door_type: Terrain) {
+    fn place_door_in_game(&mut self, room_index: usize, position: Coord, door_type: Terrain) {
         self.with_corridor_hooks(|level, rng, game| {
             let context = game.door_context();
-            level.dosdoor(room_index, position, door_type, &context, rng, game);
+            level.place_door(room_index, position, door_type, &context, rng, game);
         });
     }
 
@@ -797,26 +798,26 @@ impl crate::game::Game {
         for _ in 0..ct {
             if ltptr && self.rng.rn2(6) == 0 {
                 ltptr = false;
-                self.makeniche(crate::tables::ids::LEVEL_TELEP);
+                self.make_niche(crate::tables::ids::LEVEL_TELEP);
             } else if vamp && self.rng.rn2(6) == 0 {
                 vamp = false;
-                self.makeniche(crate::tables::ids::TRAPDOOR);
+                self.make_niche(crate::tables::ids::TRAPDOOR);
             } else {
-                self.makeniche(crate::tables::ids::NO_TRAP);
+                self.make_niche(crate::tables::ids::NO_TRAP);
             }
         }
     }
 
     /// A vault teleporter: a niche with a teleport trap.
     /// C: mklev.c:makevtele()
-    pub fn makevtele(&mut self) {
-        self.makeniche(crate::tables::ids::TELEP_TRAP);
+    pub fn make_vault_teleporter(&mut self) {
+        self.make_niche(crate::tables::ids::TELEP_TRAP);
     }
 
     /// Makes a niche off an ordinary room, with a trap of `trap_type` (or
     /// none for `NO_TRAP`).
     /// C: mklev.c:makeniche()
-    pub fn makeniche(&mut self, mut trap_type: i32) {
+    pub fn make_niche(&mut self, mut trap_type: i32) {
         use crate::tables::ids::{
             CORPSTAT_FEMALE, NO_TRAP, RANDOM_CLASS, ROCKTRAP, S_HUMAN, SCR_TELEPORTATION,
         };
@@ -849,13 +850,20 @@ impl crate::game::Game {
                             self.level.traps[index].once = true;
                         }
                         if let Some(text) = trap_engraving(trap_type) {
-                            self.make_engr_at(xx, yy - dy, text, None, 0, crate::engrave::DUST);
+                            self.make_engraving_at(
+                                xx,
+                                yy - dy,
+                                text,
+                                None,
+                                0,
+                                crate::engrave::DUST,
+                            );
                             // Age it a little.
-                            self.wipe_engr_at(xx, yy - dy, 5, false);
+                            self.wipe_engraving_at(xx, yy - dy, 5, false);
                         }
                     }
                 }
-                self.dosdoor_in_game(aroom, Coord { x: xx, y: yy }, Terrain::SecretDoor);
+                self.place_door_in_game(aroom, Coord { x: xx, y: yy }, Terrain::SecretDoor);
             } else {
                 self.level.cell_mut(niche).expect("isok").terrain = Terrain::Corridor;
                 if self.rng.rn2(7) != 0 {
@@ -864,7 +872,7 @@ impl crate::game::Game {
                     } else {
                         Terrain::Door
                     };
-                    self.dosdoor_in_game(aroom, Coord { x: xx, y: yy }, door);
+                    self.place_door_in_game(aroom, Coord { x: xx, y: yy }, door);
                 } else {
                     // Inaccessible niches occasionally have iron bars.
                     if self.rng.rn2(5) == 0
@@ -873,9 +881,9 @@ impl crate::game::Game {
                             .cell(Coord { x: xx, y: yy })
                             .is_ok_and(|cell| cell.terrain.is_wall())
                     {
-                        self.set_levltyp(xx, yy, Terrain::IronBars as i8);
+                        self.set_terrain_if_allowed(xx, yy, Terrain::IronBars as i8);
                         if self.rng.rn2(3) != 0 {
-                            let ptr = self.mkclass(S_HUMAN, 0);
+                            let ptr = self.random_species_of_class(S_HUMAN, 0);
                             // Upstream bug UB-011 (docs/upstream-bugs.md):
                             // bug-compatible with C, which passes TRUE, that
                             // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.
@@ -917,13 +925,13 @@ mod tests {
 
         // C IS_OBSTRUCTED is `typ < POOL`, which includes SCORR, so the
         // only non-stone neighbor does not make this a usable door spot.
-        assert!(!level.okdoor(wall));
+        assert!(!level.door_ok(wall));
 
         level
             .cell_mut(Coord { x: 10, y: 9 })
             .expect("neighbor in bounds")
             .terrain = Terrain::Corridor;
-        assert!(level.okdoor(wall));
+        assert!(level.door_ok(wall));
     }
 
     #[test]

@@ -243,7 +243,7 @@ impl Game {
             return 0;
         }
         // C STR18(x) is 18 + x.
-        match i32::from(self.acurr(A_STR)) {
+        match i32::from(self.current_attribute(A_STR)) {
             ..6 => -1,
             6..16 => 0,
             16..18 => 1,

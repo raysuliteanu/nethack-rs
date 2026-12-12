@@ -141,10 +141,10 @@ impl Game {
                         return;
                     }
                     let m = if mktrapflags & MKTRAP_MAZEFLAG != 0 {
-                        self.mazexy()
+                        self.random_maze_position()
                     } else {
                         let room = croom.expect("checked above");
-                        let (found, m) = self.level.somexyspace(room, &mut self.rng);
+                        let (found, m) = self.level.random_room_free_spot(room, &mut self.rng);
                         if !found {
                             return;
                         }
@@ -162,7 +162,7 @@ impl Game {
         let trap = self.maketrap(m, kind);
         let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].kind));
         if kind == WEB && mktrapflags & MKTRAP_NOSPIDERONWEB == 0 {
-            self.makemon(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
+            self.make_monster(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
         }
         if let Some(index) = trap
             && mktrapflags & MKTRAP_SEEN != 0
@@ -274,16 +274,16 @@ impl Game {
                 if lev.terrain == Terrain::DrawbridgeUp {
                     panic!("pits on drawbridge spans are not ported yet");
                 } else if lev.terrain >= Terrain::Room {
-                    self.set_levltyp(x, y, Terrain::Room as i8);
+                    self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
                 } else if matches!(lev.terrain, Terrain::Stone | Terrain::SecretCorridor) {
-                    self.set_levltyp(x, y, Terrain::Corridor as i8);
+                    self.set_terrain_if_allowed(x, y, Terrain::Corridor as i8);
                 } else if lev.terrain.is_wall() || lev.terrain == Terrain::SecretDoor {
                     let typ = if self.level.is_maze {
                         Terrain::Room
                     } else {
                         Terrain::Door
                     };
-                    self.set_levltyp(x, y, typ as i8);
+                    self.set_terrain_if_allowed(x, y, typ as i8);
                 }
                 self.level
                     .cell_mut(position)
@@ -351,7 +351,7 @@ impl Game {
         let under_ice = self.is_ice(o.x, o.y);
         if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
             // Merges into the burying material.
-            self.obfree_tree(otmp);
+            self.free_object_tree(otmp);
             return true;
         }
         let o = self.objects.get(otmp);
@@ -423,7 +423,7 @@ impl Game {
                 self.stackobj(otmp);
             }
         }
-        self.del_engr_at(x, y);
+        self.delete_engraving_at(x, y);
     }
 
     /// A random trap type for the level, or `NO_TRAP` for one it may not
@@ -782,7 +782,8 @@ impl Game {
             position.y,
             CORPSTAT_NONE,
         );
-        let Some(temporary) = self.makemon(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
+        let Some(temporary) =
+            self.make_monster(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
         else {
             // "Should never happen", but does with debug_mongen.
             return;
@@ -794,7 +795,7 @@ impl Game {
         }
         let weight = self.weight(statue) as u32;
         self.objects.get_mut(statue).weight = weight;
-        self.mongone(temporary);
+        self.remove_monster(temporary);
     }
 }
 
@@ -816,7 +817,7 @@ impl Game {
                 .into_iter()
                 .any(|rmno| {
                     self.monsters
-                        .nmon_chain(self.level.monsters)
+                        .monster_chain(self.level.monsters)
                         .into_iter()
                         .any(|id| {
                             // C: shk.c:shop_keeper()

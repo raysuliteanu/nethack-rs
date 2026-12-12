@@ -324,7 +324,7 @@ impl Game {
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        let Some(Chosen::Object(scroll)) = self.getobj("read", read_ok, false, true) else {
+        let Some(Chosen::Object(scroll)) = self.get_object("read", read_ok, false, true) else {
             return ECMD_CANCEL;
         };
         self.objects.get_mut(scroll).previously_picked_up = false;
@@ -407,7 +407,7 @@ impl Game {
             }
             self.objects.get_mut(scroll).in_use = false;
             if otyp != SCR_BLANK_PAPER {
-                self.useup(scroll);
+                self.use_up(scroll);
             }
         }
         ECMD_TIME
@@ -427,11 +427,11 @@ impl Game {
                     self.you("break up the cookie and throw away the pieces.");
                 }
                 let truth = self.bcsign(obj);
-                self.read_cookie(truth);
+                self.read_fortune_cookie(truth);
                 if !blind {
                     self.hero.conduct.literate += 1;
                 }
-                self.useup(obj);
+                self.use_up(obj);
                 return ECMD_TIME;
             }
             T_SHIRT | ALCHEMY_SMOCK | HAWAIIAN_SHIRT => {
@@ -678,8 +678,8 @@ impl Game {
                     self.ring_off(obj, true);
                 }
                 let dmg = self.rng.rnd(3 * spe.abs());
-                self.useup(obj);
-                let dmg = self.maybe_half_phys(dmg);
+                self.use_up(obj);
+                let dmg = self.maybe_half_physical_damage(dmg);
                 self.losehp(dmg, "exploding ring");
                 return;
             }
@@ -880,9 +880,9 @@ impl Game {
         self.objects.get_mut(obj).in_use = true;
         let name = self.yname2(obj);
         self.pline(&format!("{name} {expl} explodes!"));
-        let dmg = self.maybe_half_phys(dmg);
+        let dmg = self.maybe_half_physical_damage(dmg);
         self.losehp(dmg, "exploding wand");
-        self.useup(obj);
+        self.use_up(obj);
         self.exercise(A_STR, false);
     }
 
@@ -1006,7 +1006,7 @@ impl Game {
         self.urgent_pline(&format!("Your {name} {how}"));
         self.remove_worn_item(obj);
         if self.objects.nobj_chain(self.inventory).contains(&obj) {
-            self.useup(obj);
+            self.use_up(obj);
         }
         // C: selftouch(), of a wielded cockatrice corpse (Phase 10.6).
         self.stop_occupation();
@@ -1195,7 +1195,7 @@ impl Game {
     pub fn create_critters(&mut self, cnt: i32, ptr: Option<i16>) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..cnt {
-            let mon = self.makemon(ptr, x, y, NO_MM_FLAGS);
+            let mon = self.make_monster(ptr, x, y, NO_MM_FLAGS);
             assert!(mon.is_none(), "creating monsters is Phase 8");
         }
         false
@@ -1301,7 +1301,7 @@ impl Game {
                 "{name} violently {glow}{color} for a while, then {evaporate}."
             ));
             self.remove_worn_item(obj);
-            self.useup(obj);
+            self.use_up(obj);
             return false;
         }
         s = (4 - s.max(-100)) / 2;
@@ -1421,7 +1421,7 @@ impl Game {
                 self.pline(&format!("This is {name}!"));
             }
             self.loop_state.effect_known = true;
-            let chosen = self.getobj("destroy", any_worn_armor_ok, false, true);
+            let chosen = self.get_object("destroy", any_worn_armor_ok, false, true);
             let mut armor = armor;
             if let Some(Chosen::Object(o)) = chosen
                 && any_worn_armor_ok(self, Some(o)) == ObjectSuitability::Suggest
@@ -1698,7 +1698,7 @@ impl Game {
                 format!("{name} {color} for a while and then {evaporate}.")
             };
             self.pline(&msg);
-            self.useupall(obj);
+            self.use_up_all(obj);
             return true;
         }
         if !blind {
@@ -1771,7 +1771,7 @@ impl Game {
         let numlights = self.rng.rn1(2, 3) + if sblessed { 2 } else { 0 };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..numlights {
-            let mon = self.makemon(Some(pm), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
+            let mon = self.make_monster(Some(pm), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
             assert!(mon.is_none(), "taming lights is Phase 8");
         }
     }
@@ -1875,8 +1875,8 @@ impl Game {
             self.pline("This is a charging scroll.");
             self.learnscroll(sobj);
         }
-        self.useup(sobj);
-        if let Some(Chosen::Object(obj)) = self.getobj("charge", charge_ok, true, true) {
+        self.use_up(sobj);
+        if let Some(Chosen::Object(obj)) = self.get_object("charge", charge_ok, true, true) {
             self.recharge(obj, i32::from(sblessed) - i32::from(scursed));
         }
         true
@@ -1887,14 +1887,14 @@ impl Game {
         let known = self.object_types.types[SCR_FIRE as usize].name_known;
         let cval = self.bcsign(sobj);
         let _dam = (2 * (self.rng.rn1(3, 3) + 2 * cval) + 1) / 3;
-        self.useup(sobj);
+        self.use_up(sobj);
         if !known {
             self.learnscrolltyp(SCR_FIRE);
         }
         assert!(self.confusion(), "explode() is Phase 9.2");
         let hands = plural(self.body_part(HAND));
-        if self.has_prop(FIRE_RES) {
-            self.shieldeff(self.hero.position.x, self.hero.position.y);
+        if self.has_property(FIRE_RES) {
+            self.shield_effect(self.hero.position.x, self.hero.position.y);
             // C: monstseesu() (Phase 8)
             if self.blind() {
                 self.you_feel(&format!("a pleasant warmth in your {hands}."));
@@ -1985,7 +1985,7 @@ impl Game {
         if !self.flooreffects(obj, x, y) {
             self.place_object(obj, x, y);
             self.stackobj(obj);
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
     }
 
@@ -1994,7 +1994,7 @@ impl Game {
     fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
         let obj = self.falling_rock(confused);
         assert!(
-            !self.upolyd() && !self.has_prop(PASSES_WALLS),
+            !self.upolyd() && !self.has_property(PASSES_WALLS),
             "what forms falling rocks hit is Phase 9.3"
         );
         let name = self.doname(obj);
@@ -2016,7 +2016,7 @@ impl Game {
         self.wake_nearby();
         self.land_falling_rock(obj, self.hero.position.x, self.hero.position.y);
         if dmg != 0 {
-            let dmg = self.maybe_half_phys(dmg);
+            let dmg = self.maybe_half_physical_damage(dmg);
             self.losehp(dmg, "scroll of earth");
         }
     }
@@ -2029,7 +2029,7 @@ impl Game {
         let known = !is_scroll || self.object_types.types[o.kind as usize].name_known;
         let confused = self.confusion();
         if is_scroll {
-            self.useup(sobj);
+            self.use_up(sobj);
             let only_itself = confused || (scursed && !known);
             if only_itself {
                 self.you("identify this as an identify scroll.");
@@ -2104,7 +2104,7 @@ impl Game {
     /// C: invent.c:identify()
     fn identify(&mut self, obj: ObjectId) {
         self.fully_identify_obj(obj);
-        self.prinv("", obj, 0);
+        self.print_inventory_item("", obj, 0);
     }
 
     /// Identifies `id_limit` things picked from menus.
@@ -2189,23 +2189,23 @@ impl Game {
     /// Whether a stinking cloud can be put at (`x`, `y`).
     /// C: read.c:can_center_cloud()
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
-        self.valid_cloud_pos(x, y) && self.vision.cansee(x, y) && self.distu(x, y) < 32
+        self.valid_cloud_pos(x, y) && self.vision.cansee(x, y) && self.distance_to_hero(x, y) < 32
     }
 
     /// Marks where a stinking cloud can be put, or stops marking it.
     /// C: read.c:display_stinking_cloud_positions()
     fn display_stinking_cloud_positions(&mut self, on: bool) {
         if !on {
-            self.tmp_at(DISP_END, 0);
+            self.temporary_glyph_at(DISP_END, 0);
             return;
         }
-        let glyph = self.cmap_to_glyph(S_goodpos);
-        self.tmp_at(DISP_BEAM, glyph as i16);
+        let glyph = self.map_symbol_glyph(S_goodpos);
+        self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 6..=ux + 6 {
             for y in uy - 6..=uy + 6 {
                 if (x, y) != (ux, uy) && self.can_center_cloud(x, y) {
-                    self.tmp_at(x, y);
+                    self.temporary_glyph_at(x, y);
                 }
             }
         }

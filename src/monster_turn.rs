@@ -29,7 +29,7 @@ impl Game {
         // C: clear_splitobjs()
         self.action_context.object_split.parent_id = 0;
         self.action_context.object_split.child_id = 0;
-        self.dmonsfree();
+        self.free_dead_monsters();
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
             self.deferred_goto();

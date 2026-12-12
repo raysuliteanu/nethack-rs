@@ -15,7 +15,7 @@ impl Game {
     /// `strong_seed`. C also starts the level's overview entry, which the
     /// port does not keep yet.
     /// C: mklev.c:mklev()
-    pub fn mklev(
+    pub fn make_level(
         &mut self,
         data_dir: &Path,
         strong_seed: Option<u64>,
@@ -32,7 +32,7 @@ impl Game {
             return Ok(());
         }
         self.making_level = true;
-        self.makelevel(data_dir)?;
+        self.generate_level(data_dir)?;
         self.level_finalize_topology();
         self.rng.trace_mark("end mklev");
         reseed(self);
@@ -63,10 +63,10 @@ impl Game {
         let cant_go_back = (newdungeon && self.topology.in_endgame(newlevel)) || leaving_tutorial;
         if cant_go_back {
             if leaving_tutorial {
-                self.free_luathemes(None, true);
+                self.free_lua_themes(None, true);
             } else {
                 let astral = self.topology.named_levels["astral"].dungeon as usize;
-                self.free_luathemes(Some(astral), false);
+                self.free_lua_themes(Some(astral), false);
             }
         }
         self.savelev_free();
@@ -88,7 +88,7 @@ impl Game {
         // The stairs went with the old level; the arrival areas reset.
         self.up_destination = Default::default();
         self.down_destination = Default::default();
-        self.mklev(data_dir, strong_seed)
+        self.make_level(data_dir, strong_seed)
     }
 
     /// Puts the hero on the up stairs, as on starting a game. C falls back
@@ -102,14 +102,14 @@ impl Game {
             .find(|s| s.up)
             .expect("u_on_sstairs() is not ported yet")
             .position;
-        self.u_on_newpos(stairs.x, stairs.y);
+        self.hero_on_new_position(stairs.x, stairs.y);
     }
 
     /// Puts the hero at (`x`, `y`): on a new level the hero remembers the
     /// spot, on the same level nearby objects may be recognized. The hero
     /// has no steed and cannot hide yet.
     /// C: dungeon.c:u_on_newpos()
-    pub fn u_on_newpos(&mut self, x: i16, y: i16) {
+    pub fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
             crate::teleport::isok(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"

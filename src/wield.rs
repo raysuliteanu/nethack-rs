@@ -136,7 +136,7 @@ impl Game {
             if self.objects.get(wep).kind == AKLYS {
                 self.you("secure the tether.");
             }
-            self.prinv("", wep, 0);
+            self.print_inventory_item("", wep, 0);
             self.objects.get_mut(wep).worn_mask = save;
         }
         self.setuwep(Some(wep));
@@ -163,7 +163,7 @@ impl Game {
     /// C: wield.c:finish_splitting()
     /// C: invent.c:addinv_nomerge()
     pub(crate) fn finish_splitting(&mut self, obj: ObjectId) {
-        self.freeinv(obj);
+        self.remove_from_inventory(obj);
         let save = std::mem::replace(&mut self.objects.get_mut(obj).no_merge, true);
         self.addinv(obj);
         self.objects.get_mut(obj).no_merge = save;
@@ -217,7 +217,7 @@ impl Game {
             return ECMD_FAIL;
         }
         self.clear_splitobjs();
-        let wep = match self.getobj("wield", wield_ok, true, true) {
+        let wep = match self.get_object("wield", wield_ok, true, true) {
             None => return ECMD_CANCEL,
             Some(Chosen::Hands) => None,
             Some(Chosen::Object(wep)) => Some(wep),
@@ -346,7 +346,7 @@ impl Game {
         } else {
             self.setuswapwep(oldwep);
             match self.worn.swap_weapon {
-                Some(swap) => self.prinv("", swap, 0),
+                Some(swap) => self.print_inventory_item("", swap, 0),
                 None => self.you("have no secondary weapon readied."),
             }
         }
@@ -372,7 +372,7 @@ impl Game {
             return ECMD_OK;
         }
         self.clear_splitobjs();
-        let mut new = match self.getobj(verb, ready_ok, true, true) {
+        let mut new = match self.get_object(verb, ready_ok, true, true) {
             None => return ECMD_CANCEL,
             Some(Chosen::Hands) => {
                 if self.worn.quiver.is_some() {
@@ -468,9 +468,9 @@ impl Game {
         }
         if verb == "ready" {
             self.setuqwep(Some(new));
-            self.prinv("", new, 0);
+            self.print_inventory_item("", new, 0);
         } else {
-            self.prinv("You ready:", new, 0);
+            self.print_inventory_item("You ready:", new, 0);
             self.setuqwep(Some(new));
         }
         if was_uwep {
@@ -665,7 +665,7 @@ impl Game {
             self.you("begin two-weapon combat.");
             self.set_twoweap(true);
             self.update_inventory();
-            if self.rng.rnd(20) > i32::from(self.acurr(A_DEX)) {
+            if self.rng.rnd(20) > i32::from(self.current_attribute(A_DEX)) {
                 return ECMD_TIME;
             }
         }

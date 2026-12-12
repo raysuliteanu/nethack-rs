@@ -12,7 +12,7 @@
 use std::ffi::{CStr, c_char, c_int};
 
 use super::ffi;
-use super::{LUA_TSTRING, LUA_TTABLE, nhl_error};
+use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
 use crate::tables::ids::*;
@@ -126,7 +126,7 @@ unsafe extern "C" fn l_obj_getcontents(state: *mut ffi::lua_State) -> c_int {
         let lo = l_obj_check(state, 1);
         let game = game(state);
         let Some(obj) = lobj(game, lo) else {
-            return nhl_error(state, "l_obj_getcontents: no obj");
+            return raise_error(state, "l_obj_getcontents: no obj");
         };
         let cobj = game.objects.get(obj).contents;
         l_obj_push(state, game, cobj);
@@ -187,7 +187,7 @@ unsafe fn set_char(state: *mut ffi::lua_State, name: &CStr, value: u8) {
 unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return nhl_error(state, "l_obj_objects_to_table: Wrong args");
+            return raise_error(state, "l_obj_objects_to_table: Wrong args");
         }
         let game = game(state);
         let mut otyp: i64 = -1;
@@ -203,7 +203,7 @@ unsafe extern "C" fn l_obj_objects_to_table(state: *mut ffi::lua_State) -> c_int
         }
         ffi::lua_settop(state, -2);
         if otyp == -1 {
-            return nhl_error(state, "l_obj_objects_to_table: Wrong args");
+            return raise_error(state, "l_obj_objects_to_table: Wrong args");
         }
         let otyp = otyp as usize;
         let o = game.object_types.types[otyp];
@@ -417,7 +417,7 @@ pub(super) unsafe fn find_objtype(
             return i as i16;
         }
     }
-    unsafe { nhl_error(state, "Unknown object id") };
+    unsafe { raise_error(state, "Unknown object id") };
     STRANGE_OBJECT
 }
 
@@ -437,13 +437,13 @@ unsafe extern "C" fn l_obj_new_readobjnam(state: *mut ffi::lua_State) -> c_int {
             let otmp = match game.readobjnam(Some(&name)) {
                 Ok(crate::object_names::Wish::Object(otmp)) => Some(otmp),
                 Ok(_) => None,
-                Err(message) => return nhl_error(state, message),
+                Err(message) => return raise_error(state, message),
             };
             l_obj_push(state, game, otmp);
             return 1;
         }
         if argc != 1 || ffi::lua_type(state, 1) != LUA_TTABLE {
-            return nhl_error(state, "l_obj_new_readobjname: Wrong args");
+            return raise_error(state, "l_obj_new_readobjname: Wrong args");
         }
         let id_name = table_string(state, c"id");
         let class_name = table_string(state, c"class");
@@ -485,7 +485,7 @@ pub(crate) fn cvt_to_abscoord(game: &Game, x: i16, y: i16) -> (i16, i16) {
 unsafe extern "C" fn l_obj_at(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
-            return nhl_error(state, "l_obj_at: Wrong args");
+            return raise_error(state, "l_obj_at: Wrong args");
         }
         let game = game(state);
         let x = ffi::luaL_checkinteger(state, 1) as i16;
@@ -504,7 +504,7 @@ unsafe extern "C" fn l_obj_placeobj(state: *mut ffi::lua_State) -> c_int {
         let argc = ffi::lua_gettop(state);
         let lo = l_obj_check(state, 1);
         if argc != 3 {
-            return nhl_error(state, "l_obj_placeobj: Wrong args");
+            return raise_error(state, "l_obj_placeobj: Wrong args");
         }
         let game = game(state);
         let x = ffi::luaL_checkinteger(state, 2) as i16;
@@ -608,7 +608,7 @@ fn timer_is_obj(t: i16) -> bool {
 unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
-            return nhl_error(state, "l_obj_timer_has: Wrong args");
+            return raise_error(state, "l_obj_timer_has: Wrong args");
         }
         let lo = l_obj_check(state, 1);
         let t = timertype(state, 2);
@@ -628,7 +628,7 @@ unsafe extern "C" fn l_obj_timer_has(state: *mut ffi::lua_State) -> c_int {
 unsafe extern "C" fn l_obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 2 {
-            return nhl_error(state, "l_obj_timer_peek: Wrong args");
+            return raise_error(state, "l_obj_timer_peek: Wrong args");
         }
         let lo = l_obj_check(state, 1);
         let t = timertype(state, 2);
@@ -666,7 +666,7 @@ unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
                 ffi::lua_pushinteger(state, left);
                 1
             }
-            _ => nhl_error(state, "l_obj_timer_stop: Wrong args"),
+            _ => raise_error(state, "l_obj_timer_stop: Wrong args"),
         }
     }
 }
@@ -675,7 +675,7 @@ unsafe extern "C" fn l_obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
 unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_gettop(state) != 3 {
-            return nhl_error(state, "l_obj_timer_start: Wrong args");
+            return raise_error(state, "l_obj_timer_start: Wrong args");
         }
         let lo = l_obj_check(state, 1);
         let t = timertype(state, 2);
@@ -698,7 +698,7 @@ unsafe extern "C" fn l_obj_timer_start(state: *mut ffi::lua_State) -> c_int {
 /// `o:bury()` needs `bury_an_obj()` (`dig.c`), not ported yet.
 /// C: nhlobj.c:l_obj_bury()
 unsafe extern "C" fn l_obj_bury(state: *mut ffi::lua_State) -> c_int {
-    unsafe { nhl_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }
+    unsafe { raise_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }
 }
 
 /// Registers the global `obj` table and the `obj` userdata metatable.

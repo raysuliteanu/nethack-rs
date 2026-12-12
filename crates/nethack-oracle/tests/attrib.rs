@@ -43,7 +43,7 @@ fn new_hero_attributes_match_c() {
             };
             oracle.newgame(&options);
             let mut game = options.game();
-            game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
                 .expect("Rust newgame");
             game.init_artifacts();
             game.moves = 0;
@@ -69,12 +69,12 @@ fn new_hero_attributes_match_c() {
             // SAFETY: the hero is set up as u_init_misc() leaves it.
             let (c_hp, draws) = oracle.call(|| unsafe { c::newhp() });
             game.rng.start_trace();
-            assert_eq!(c_hp, game.newhp(), "{context}: newhp");
+            assert_eq!(c_hp, game.new_hit_points(), "{context}: newhp");
             assert_same_draws(&draws, &game.rng.take_trace(), &context);
             // SAFETY: as above.
             let (c_en, draws) = oracle.call(|| unsafe { c::newpw() });
             game.rng.start_trace();
-            assert_eq!(c_en, game.newpw(), "{context}: newpw");
+            assert_eq!(c_en, game.new_energy(), "{context}: newpw");
             assert_same_draws(&draws, &game.rng.take_trace(), &context);
             // SAFETY: as above.
             let ((), draws) = oracle.call(|| unsafe {
@@ -84,19 +84,23 @@ fn new_hero_attributes_match_c() {
                 c::vary_init_attr();
             });
             game.rng.start_trace();
-            game.adjabil(0, 1);
+            game.adjust_abilities(0, 1);
             game.hero.experience_level = 1;
-            game.init_attr(75);
-            game.vary_init_attr();
+            game.init_attributes(75);
+            game.vary_initial_attributes();
             assert_same_draws(&draws, &game.rng.take_trace(), &context);
             assert_eq!(oracle.hero(), game.hero, "{context}: hero");
             for i in 0..nethack_rs::tables::ids::A_MAX {
                 // SAFETY: as above.
                 let c_acurr = unsafe { c::acurr(i as i32) };
-                assert_eq!(c_acurr, game.acurr(i), "{context}: acurr({i})");
+                assert_eq!(c_acurr, game.current_attribute(i), "{context}: acurr({i})");
             }
             // SAFETY: as above.
-            assert_eq!(unsafe { c::acurrstr() }, game.acurrstr(), "{context}");
+            assert_eq!(
+                unsafe { c::acurrstr() },
+                game.condensed_strength(),
+                "{context}"
+            );
         }
     }
 }
@@ -112,7 +116,7 @@ fn raising_and_lowering_attributes_matches_c() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("Rust newgame");
         game.hero.current_species = game.role.species;
         game.hero.original_species = game.role.species;
@@ -124,12 +128,12 @@ fn raising_and_lowering_attributes_matches_c() {
             youmonst_data(game.hero.current_species);
             oracle.call(|| c::init_attr(75));
         }
-        game.init_attr(75);
+        game.init_attributes(75);
         for (ndx, incr) in [(0, 30), (0, -40), (1, -20), (4, 3), (5, -2), (3, 99)] {
             // SAFETY: the hero is set up.
             let (c_changed, draws) = oracle.call(|| unsafe { c::adjattrib(ndx, incr, 1) });
             game.rng.start_trace();
-            let changed = game.adjattrib(ndx as usize, incr, 1);
+            let changed = game.adjust_attribute(ndx as usize, incr, 1);
             let context = format!("seed {seed}: adjattrib({ndx}, {incr})");
             assert_eq!(c_changed != 0, changed, "{context}");
             assert_same_draws(&draws, &game.rng.take_trace(), &context);

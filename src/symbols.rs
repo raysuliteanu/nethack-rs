@@ -204,6 +204,6 @@ impl Game {
             };
         }
         s.current_graphics = whichset;
-        self.reset_glyphmap(crate::display::GlyphmapTrigger::SymChange);
+        self.reset_glyph_map(crate::display::GlyphmapTrigger::SymChange);
     }
 }

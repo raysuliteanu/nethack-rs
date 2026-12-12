@@ -720,7 +720,7 @@ impl Level {
     /// Sets the room numbers of a room, its walls and its subrooms, unless
     /// it is irregular or already done.
     /// C: mklev.c:topologize()
-    pub(crate) fn topologize_ref(&mut self, reference: RoomRef) {
+    pub(crate) fn topologize_by_reference(&mut self, reference: RoomRef) {
         let room = self.room(reference).clone();
         let room_no = self.room_no(reference);
         // Skip a room already done (a shop handled out of order) or one that
@@ -766,7 +766,7 @@ impl Level {
             }
         }
         for subroom in room.subrooms {
-            self.topologize_ref(RoomRef::Subroom(subroom));
+            self.topologize_by_reference(RoomRef::Subroom(subroom));
         }
     }
 
@@ -787,20 +787,20 @@ impl Level {
     }
 
     /// C `levl[x][y].seenv`.
-    pub fn seenv(&self, position: Coord) -> u8 {
+    pub fn seen_angles_at(&self, position: Coord) -> u8 {
         self.memory[cell_index(position.x, position.y)].seen_angles
     }
 
-    pub fn set_seenv(&mut self, position: Coord, seenv: u8) {
+    pub fn set_seen_angles(&mut self, position: Coord, seenv: u8) {
         self.memory[cell_index(position.x, position.y)].seen_angles = seenv;
     }
 
     /// C `levl[x][y].waslit`.
-    pub fn waslit(&self, position: Coord) -> bool {
+    pub fn was_lit_at(&self, position: Coord) -> bool {
         self.memory[cell_index(position.x, position.y)].was_lit
     }
 
-    pub fn set_waslit(&mut self, position: Coord, waslit: bool) {
+    pub fn set_was_lit(&mut self, position: Coord, waslit: bool) {
         self.memory[cell_index(position.x, position.y)].was_lit = waslit;
     }
 
@@ -902,18 +902,22 @@ impl Level {
     ) -> Result<(), LevelError> {
         if address.level != dungeon_levels {
             let room = self.find_stairs_room(rng)?;
-            let position = self.some_xy_space(room, rng).unwrap_or_else(|| {
-                let room = &self.rooms[room];
-                self.random_room_position(room, rng)
-            });
+            let position = self
+                .random_room_free_spot_by_index(room, rng)
+                .unwrap_or_else(|| {
+                    let room = &self.rooms[room];
+                    self.random_room_position(room, rng)
+                });
             self.make_stairs(address, dungeon_levels, position, false);
         }
         if address.level != 1 {
             let room = self.find_stairs_room(rng)?;
-            let position = self.some_xy_space(room, rng).unwrap_or_else(|| {
-                let room = &self.rooms[room];
-                self.random_room_position(room, rng)
-            });
+            let position = self
+                .random_room_free_spot_by_index(room, rng)
+                .unwrap_or_else(|| {
+                    let room = &self.rooms[room];
+                    self.random_room_position(room, rng)
+                });
             self.make_stairs(address, dungeon_levels, position, true);
         }
         Ok(())
@@ -1085,14 +1089,14 @@ impl Level {
 
     /// A random column of room `reference`'s floor.
     /// C: mkroom.c:somex()
-    pub(crate) fn somex(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+    pub(crate) fn random_x(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
         rng.rn1(i32::from(r.high_x - r.low_x + 1), i32::from(r.low_x)) as i16
     }
 
     /// A random row of room `reference`'s floor.
     /// C: mkroom.c:somey()
-    pub(crate) fn somey(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+    pub(crate) fn random_y(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
         rng.rn1(i32::from(r.high_y - r.low_y + 1), i32::from(r.low_y)) as i16
     }
@@ -1100,10 +1104,14 @@ impl Level {
     /// A random free floor spot in a room or subroom; on failure, the last
     /// spot tried, which C callers go on to use.
     /// C: mkroom.c:somexyspace()
-    pub(crate) fn somexyspace(&self, reference: RoomRef, rng: &mut GameRng) -> (bool, Coord) {
+    pub(crate) fn random_room_free_spot(
+        &self,
+        reference: RoomRef,
+        rng: &mut GameRng,
+    ) -> (bool, Coord) {
         let mut last = Coord::default();
         for _ in 0..=100 {
-            let (found, position) = self.somexy(reference, rng);
+            let (found, position) = self.random_room_spot(reference, rng);
             last = position;
             let okay = found
                 && crate::teleport::isok(position.x, position.y)
@@ -1122,19 +1130,25 @@ impl Level {
     }
 
     /// C: mkroom.c:somexyspace()
-    pub(crate) fn some_xy_space(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
+    pub(crate) fn random_room_free_spot_by_index(
+        &mut self,
+        room: usize,
+        rng: &mut GameRng,
+    ) -> Option<Coord> {
         // C `do { ... } while (trycnt++ < 100 && !okay)` makes up to 101
         // attempts and keeps going when somexy() itself fails.
         for _ in 0..=100 {
-            let found = self.some_xy(room, rng).filter(|&position| {
-                !self.occupied(position)
-                    && self.cell(position).is_ok_and(|cell| {
-                        matches!(
-                            cell.terrain,
-                            Terrain::Room | Terrain::Corridor | Terrain::Ice
-                        )
-                    })
-            });
+            let found = self
+                .random_room_spot_by_index(room, rng)
+                .filter(|&position| {
+                    !self.occupied(position)
+                        && self.cell(position).is_ok_and(|cell| {
+                            matches!(
+                                cell.terrain,
+                                Terrain::Room | Terrain::Corridor | Terrain::Ice
+                            )
+                        })
+                });
             if found.is_some() {
                 return found;
             }
@@ -1143,8 +1157,12 @@ impl Level {
     }
 
     /// C: mkroom.c:somexy()
-    pub(crate) fn some_xy(&mut self, room: usize, rng: &mut GameRng) -> Option<Coord> {
-        let (found, position) = self.somexy(RoomRef::Room(room), rng);
+    pub(crate) fn random_room_spot_by_index(
+        &mut self,
+        room: usize,
+        rng: &mut GameRng,
+    ) -> Option<Coord> {
+        let (found, position) = self.random_room_spot(RoomRef::Room(room), rng);
         found.then_some(position)
     }
 
@@ -1152,7 +1170,7 @@ impl Level {
     /// the coordinate is the last one C left in its `coord`, which some
     /// callers go on to use.
     /// C: mkroom.c:somexy()
-    pub(crate) fn somexy(&self, reference: RoomRef, rng: &mut GameRng) -> (bool, Coord) {
+    pub(crate) fn random_room_spot(&self, reference: RoomRef, rng: &mut GameRng) -> (bool, Coord) {
         let room = self.room(reference);
         let room_no = self.room_no(reference);
         let in_room = |position: Coord| {
@@ -1263,7 +1281,7 @@ impl Level {
 
     /// Whether a wall spine can join `(x, y)`; out of bounds is not a wall.
     /// C: mkmaze.c:iswall()
-    fn iswall(&self, x: i16, y: i16) -> bool {
+    fn is_wall_for_spine(&self, x: i16, y: i16) -> bool {
         self.cell(Coord { x, y }).ok().is_some_and(|cell| {
             cell.terrain.is_wall()
                 || matches!(
@@ -1279,10 +1297,10 @@ impl Level {
 
     /// Out of bounds counts as stone.
     /// C: mkmaze.c:iswall_or_stone()
-    fn iswall_or_stone(&self, x: i16, y: i16) -> bool {
+    fn is_wall_or_stone(&self, x: i16, y: i16) -> bool {
         self.cell(Coord { x, y })
             .ok()
-            .is_none_or(|cell| cell.terrain == Terrain::Stone || self.iswall(x, y))
+            .is_none_or(|cell| cell.terrain == Terrain::Stone || self.is_wall_for_spine(x, y))
     }
 
     /// Out of bounds, stone or any wall (`IS_STWALL`).
@@ -1299,7 +1317,7 @@ impl Level {
     /// on the levels generated so far.
     /// C: mkmaze.c:wall_cleanup()
     /// C `within_bounded_area()` of `gb.bughack.inarea`.
-    fn in_bughack(&self, x: i16, y: i16) -> bool {
+    fn in_kept_walls_area(&self, x: i16, y: i16) -> bool {
         self.kept_walls_area
             .is_some_and(|[x1, y1, x2, y2]| x >= x1 && x <= x2 && y >= y1 && y <= y2)
     }
@@ -1307,7 +1325,7 @@ impl Level {
     fn wall_cleanup(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         for x in x1..=x2 {
             for y in y1..=y2 {
-                if self.in_bughack(x, y) {
+                if self.in_kept_walls_area(x, y) {
                     continue;
                 }
                 let terrain = self
@@ -1367,10 +1385,10 @@ impl Level {
                         if (i, j) != (1, 1) {
                             let (lx, ly) = (x - 1 + i as i16, y - 1 + j as i16);
                             // The baalz insect's legs stand in stone.
-                            *entry = if self.in_bughack(x, y) {
-                                self.iswall(lx, ly)
+                            *entry = if self.in_kept_walls_area(x, y) {
+                                self.is_wall_for_spine(lx, ly)
                             } else {
-                                self.iswall_or_stone(lx, ly)
+                                self.is_wall_or_stone(lx, ly)
                             };
                         }
                     }
@@ -1388,10 +1406,10 @@ impl Level {
                     };
                     usize::from(!surrounded)
                 };
-                let bits = (extend_spine(self.iswall(x, y - 1), 0, -1) << 3)
-                    | (extend_spine(self.iswall(x, y + 1), 0, 1) << 2)
-                    | (extend_spine(self.iswall(x + 1, y), 1, 0) << 1)
-                    | extend_spine(self.iswall(x - 1, y), -1, 0);
+                let bits = (extend_spine(self.is_wall_for_spine(x, y - 1), 0, -1) << 3)
+                    | (extend_spine(self.is_wall_for_spine(x, y + 1), 0, 1) << 2)
+                    | (extend_spine(self.is_wall_for_spine(x + 1, y), 1, 0) << 1)
+                    | extend_spine(self.is_wall_for_spine(x - 1, y), -1, 0);
                 if bits != 0 {
                     self.cell_mut(Coord { x, y })
                         .expect("wall spine cell")
@@ -1402,7 +1420,7 @@ impl Level {
     }
 
     /// C: mkmaze.c:wallification()
-    pub fn wallification(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
+    pub fn wallify(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         self.wall_cleanup(x1, y1, x2, y2);
         self.fix_wall_spines(x1, y1, x2, y2);
     }
@@ -1413,7 +1431,7 @@ impl Level {
     /// C: mkmap.c:flood_fill_rm()
     // C's own parameter list.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn flood_fill_rm(
+    pub(crate) fn flood_fill_room(
         &mut self,
         mut sx: i16,
         sy: i16,
@@ -1497,7 +1515,7 @@ impl Level {
                         .room_no
                         != room_no
                     {
-                        self.flood_fill_rm(i, dy, room_no, lit, anyroom, bounds, n_loc_filled);
+                        self.flood_fill_room(i, dy, room_no, lit, anyroom, bounds, n_loc_filled);
                     }
                 } else {
                     if (i > sx || self.cell(Coord { x: i - 1, y: dy }).is_ok())
@@ -1512,7 +1530,15 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_rm(i - 1, dy, room_no, lit, anyroom, bounds, n_loc_filled);
+                        self.flood_fill_room(
+                            i - 1,
+                            dy,
+                            room_no,
+                            lit,
+                            anyroom,
+                            bounds,
+                            n_loc_filled,
+                        );
                     }
                     if (i < nx - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
                         && self
@@ -1526,7 +1552,15 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_rm(i + 1, dy, room_no, lit, anyroom, bounds, n_loc_filled);
+                        self.flood_fill_room(
+                            i + 1,
+                            dy,
+                            room_no,
+                            lit,
+                            anyroom,
+                            bounds,
+                            n_loc_filled,
+                        );
                     }
                 }
             }
@@ -1579,7 +1613,7 @@ impl crate::game::Game {
     /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `typ`
     /// is a C location type; values outside `STONE..MAX_TYPE` are refused.
     /// C: mkmaze.c:set_levltyp()
-    pub(crate) fn set_levltyp(&mut self, x: i16, y: i16, typ: i8) -> bool {
+    pub(crate) fn set_terrain_if_allowed(&mut self, x: i16, y: i16, typ: i8) -> bool {
         let Some(new) = u8::try_from(typ).ok().and_then(Terrain::from_c) else {
             return false;
         };
@@ -1615,8 +1649,14 @@ impl crate::game::Game {
     }
 
     /// C: mkmaze.c:set_levltyp_lit()
-    pub(crate) fn set_levltyp_lit(&mut self, x: i16, y: i16, typ: i8, lit: i8) -> bool {
-        let set = self.set_levltyp(x, y, typ);
+    pub(crate) fn set_terrain_and_lit_if_allowed(
+        &mut self,
+        x: i16,
+        y: i16,
+        typ: i8,
+        lit: i8,
+    ) -> bool {
+        let set = self.set_terrain_if_allowed(x, y, typ);
         if set && lit != SET_LIT_NOCHANGE {
             let lit = if typ == Terrain::LavaPool as i8 || typ == Terrain::LavaWall as i8 {
                 true
@@ -1631,8 +1671,8 @@ impl crate::game::Game {
     }
 
     /// C: sp_lev.c:sel_set_ter()
-    pub(crate) fn sel_set_ter(&mut self, x: i16, y: i16, typ: i8, lit: i8) {
-        if !self.set_levltyp_lit(x, y, typ, lit) {
+    pub(crate) fn selection_set_terrain(&mut self, x: i16, y: i16, typ: i8, lit: i8) {
+        if !self.set_terrain_and_lit_if_allowed(x, y, typ, lit) {
             return;
         }
         let horizontal_left = x != 0
@@ -1661,7 +1701,7 @@ impl crate::game::Game {
             }
             Terrain::Cloud => {
                 // Clouds cannot have engravings.
-                self.del_engr_at(x, y);
+                self.delete_engraving_at(x, y);
             }
             _ => {}
         }
@@ -1699,7 +1739,7 @@ impl Level {
     }
 
     /// C: display.c:set_twall()
-    fn set_twall(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16)) -> u8 {
+    fn set_t_wall(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16)) -> u8 {
         let is_1 = self.check_pos(p1.0, p1.1, 1); // WM_T_LONG
         let is_2 = self.check_pos(p2.0, p2.1, 2); // WM_T_BL
         let is_3 = self.check_pos(p3.0, p3.1, 3); // WM_T_BR
@@ -1744,7 +1784,7 @@ impl Level {
     }
 
     /// C: display.c:set_crosswall()
-    fn set_crosswall(&self, x: i16, y: i16) -> u8 {
+    fn set_cross_wall(&self, x: i16, y: i16) -> u8 {
         let is_1 = self.check_pos(x - 1, y - 1, 1);
         let is_2 = self.check_pos(x + 1, y - 1, 1);
         let is_3 = self.check_pos(x + 1, y + 1, 1);
@@ -1774,16 +1814,16 @@ impl Level {
     /// Sets the display mode of the wall at (`x`, `y`): which of its sides
     /// face unfinished rock.
     /// C: display.c:xy_set_wall_state()
-    fn xy_set_wall_state(&mut self, x: i16, y: i16) {
+    fn set_wall_state_at(&mut self, x: i16, y: i16) {
         let cell = *self.cell(Coord { x, y }).expect("on the map");
         let wmode = match cell.terrain {
             Terrain::SecretDoor => self.set_wall(x, y, cell.horizontal),
             Terrain::VerticalWall => self.set_wall(x, y, false),
             Terrain::HorizontalWall => self.set_wall(x, y, true),
-            Terrain::TDownWall => self.set_twall((x, y - 1), (x - 1, y + 1), (x + 1, y + 1)),
-            Terrain::TUpWall => self.set_twall((x, y + 1), (x + 1, y - 1), (x - 1, y - 1)),
-            Terrain::TLeftWall => self.set_twall((x + 1, y), (x - 1, y - 1), (x - 1, y + 1)),
-            Terrain::TRightWall => self.set_twall((x - 1, y), (x + 1, y + 1), (x + 1, y - 1)),
+            Terrain::TDownWall => self.set_t_wall((x, y - 1), (x - 1, y + 1), (x + 1, y + 1)),
+            Terrain::TUpWall => self.set_t_wall((x, y + 1), (x + 1, y - 1), (x - 1, y - 1)),
+            Terrain::TLeftWall => self.set_t_wall((x + 1, y), (x - 1, y - 1), (x - 1, y + 1)),
+            Terrain::TRightWall => self.set_t_wall((x - 1, y), (x + 1, y + 1), (x + 1, y - 1)),
             Terrain::TopLeftCorner => {
                 self.set_corn((x - 1, y - 1), (x, y - 1), (x - 1, y), (x + 1, y + 1))
             }
@@ -1796,7 +1836,7 @@ impl Level {
             Terrain::BottomRightCorner => {
                 self.set_corn((x + 1, y), (x + 1, y + 1), (x, y + 1), (x - 1, y - 1))
             }
-            Terrain::CrossWall => self.set_crosswall(x, y),
+            Terrain::CrossWall => self.set_cross_wall(x, y),
             _ => return,
         };
         let cell = self.cell_mut(Coord { x, y }).expect("on the map");
@@ -1807,14 +1847,14 @@ impl Level {
     pub fn set_wall_state(&mut self) {
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                self.xy_set_wall_state(x, y);
+                self.set_wall_state_at(x, y);
             }
         }
     }
 
     /// The edges of what is not solid rock: (left, top, right, bottom).
     /// C: mkmaze.c:get_level_extends()
-    pub(crate) fn get_level_extends(&self) -> (i16, i16, i16, i16) {
+    pub(crate) fn level_extents(&self) -> (i16, i16, i16, i16) {
         let typ = |x: i16, y: i16| {
             self.cell(Coord { x, y })
                 .map_or(Terrain::Stone, |cell| cell.terrain)
@@ -2010,9 +2050,9 @@ mod tests {
                 (lx..=lx + width).contains(&p.x) && (ly..=ly + height).contains(&p.y)
             };
             let mut rng = GameRng::new(seed, 0);
-            let spot = level.some_xy(0, &mut rng).expect("an ordinary room always has a spot");
+            let spot = level.random_room_spot_by_index(0, &mut rng).expect("an ordinary room always has a spot");
             proptest::prop_assert!(inside(spot), "{spot:?}");
-            if let Some(spot) = level.some_xy_space(0, &mut rng) {
+            if let Some(spot) = level.random_room_free_spot_by_index(0, &mut rng) {
                 proptest::prop_assert!(inside(spot), "{spot:?}");
             }
         }
@@ -2059,7 +2099,10 @@ mod tests {
         );
 
         let mut level = walled_room_with_subroom();
-        assert_eq!(level.some_xy(0, &mut GameRng::new(SEED, 0)), None);
+        assert_eq!(
+            level.random_room_spot_by_index(0, &mut GameRng::new(SEED, 0)),
+            None
+        );
     }
 
     #[test]
@@ -2075,7 +2118,7 @@ mod tests {
             .terrain = Terrain::VerticalWall;
         let mut rng = GameRng::new(SEED, 0);
 
-        assert_eq!(level.some_xy_space(0, &mut rng), None);
+        assert_eq!(level.random_room_free_spot_by_index(0, &mut rng), None);
         assert_rng_calls(SEED, rng, 101 * 100 * 2);
     }
 }

@@ -119,7 +119,7 @@ impl Game {
     pub(crate) fn beautiful(&self) -> &'static str {
         const A_CHA: usize = 5;
         assert!(!self.upolyd(), "poly_gender() is Phase 9.3");
-        match self.acurr(A_CHA) {
+        match self.current_attribute(A_CHA) {
             25.. => "sublime",
             19.. => "splendorous",
             16.. if self.flags.female => "beautiful",
@@ -158,7 +158,7 @@ impl Game {
         }
         let otyp = o.kind;
         if let Some((aname, objtyp)) =
-            crate::artifact::artifact_name(&self.artifacts.list, buf.as_bytes(), true)
+            crate::artifact::find_artifact_by_name(&self.artifacts.list, buf.as_bytes(), true)
         {
             if self.restrict_name(obj, aname.as_bytes()) || self.exist_artifact(otyp, aname) {
                 // The hero's hand slips on an artifact's name.
@@ -184,13 +184,13 @@ impl Game {
                 buf = aname.to_owned();
             }
         }
-        self.oname(obj, &buf, ONAME_VIA_NAMING | ONAME_KNOW_ARTI);
+        self.name_object(obj, &buf, ONAME_VIA_NAMING | ONAME_KNOW_ARTI);
     }
 
     /// The `C` command: names a monster, an object or a type of object.
     /// C: do_name.c:docallcmd()
     pub fn docallcmd(&mut self) -> i32 {
-        let ch = match self.cmdq_pop() {
+        let ch = match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
                 self.loop_state.canned_queue.clear();
@@ -201,12 +201,12 @@ impl Game {
         match ch {
             b'm' => self.do_mgivenname(),
             b'i' => {
-                if let Some(Chosen::Object(obj)) = self.getobj("name", name_ok, false, true) {
+                if let Some(Chosen::Object(obj)) = self.get_object("name", name_ok, false, true) {
                     self.do_oname(obj);
                 }
             }
             b'o' => {
-                if let Some(Chosen::Object(obj)) = self.getobj("call", call_ok, false, false) {
+                if let Some(Chosen::Object(obj)) = self.get_object("call", call_ok, false, false) {
                     // As if examining it.
                     self.xname(obj);
                     if self.objects.get(obj).description_known {
@@ -374,7 +374,7 @@ impl Game {
         }
         let here = self.u_at(cc.x, cc.y);
         let obj = if here {
-            self.vobj_at(cc.x, cc.y)
+            self.visible_object_at(cc.x, cc.y)
         } else {
             assert!(
                 !crate::pick_position::glyph_is_object(self.glyph_at(cc.x, cc.y)),

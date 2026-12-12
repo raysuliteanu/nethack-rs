@@ -84,7 +84,7 @@ impl Game {
     /// Searches the spots next to the hero; `aflag` is true for the
     /// automatic search of a hero with the searching intrinsic.
     /// C: detect.c:dosearch0()
-    pub fn dosearch0(&mut self, aflag: bool) -> i32 {
+    pub fn search(&mut self, aflag: bool) -> i32 {
         if self.hero.swallowed {
             if !aflag {
                 self.norep("What are you looking for?  The exit?");
@@ -127,7 +127,7 @@ impl Game {
                     self.cvt_sdoor_to_door(at);
                     self.recalc_block_point(x, y);
                     self.exercise(A_WIS, true);
-                    self.nomul(0);
+                    self.set_multi_turn(0);
                     // Make sure it shows up.
                     self.feel_location(x, y);
                     self.set_msg_xy(x, y);
@@ -140,8 +140,8 @@ impl Game {
                     self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
                     self.unblock_point(x, y);
                     self.exercise(A_WIS, true);
-                    self.nomul(0);
-                    self.feel_newsym(x, y);
+                    self.set_multi_turn(0);
+                    self.feel_or_update_location(x, y);
                     self.set_msg_xy(x, y);
                     self.you("find a hidden passage.");
                 } else {
@@ -162,7 +162,7 @@ impl Game {
                     {
                         let luck = self.luck();
                         if self.rng.rnl(8, luck) == 0 {
-                            self.nomul(0);
+                            self.set_multi_turn(0);
                             assert!(
                                 i32::from(self.level.traps[trap].kind) != STATUE_TRAP,
                                 "activate_statue_trap() is Phase 9.1"
@@ -178,9 +178,9 @@ impl Game {
 
     /// The `s` command.
     /// C: detect.c:dosearch()
-    pub fn dosearch(&mut self) -> i32 {
+    pub fn search_command(&mut self) -> i32 {
         let mut flag = self.loop_state.already_found_count;
-        let prevented = self.cmd_safety_prevention(
+        let prevented = self.command_safety_prevention(
             "Searching",
             "another search",
             "You already found a monster.",
@@ -190,7 +190,7 @@ impl Game {
         if prevented {
             return ECMD_OK;
         }
-        if self.dosearch0(false) != 0 {
+        if self.search(false) != 0 {
             ECMD_TIME
         } else {
             ECMD_OK
@@ -199,7 +199,7 @@ impl Game {
 
     /// Reveals a hidden monster next to the hero that warning senses.
     /// C: detect.c:warnreveal()
-    pub fn warnreveal(&mut self) {
+    pub fn reveal_warned_monsters(&mut self) {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         for x in ux - 1..=ux + 1 {
             for y in uy - 1..=uy + 1 {
@@ -220,32 +220,32 @@ impl Game {
         self.level.traps[trap].seen = true;
         self.exercise(A_WIS, true);
         let Coord { x, y } = self.level.traps[trap].position;
-        self.feel_newsym(x, y);
+        self.feel_or_update_location(x, y);
         let ttyp = self.level.traps[trap].kind;
-        let trap_glyph = self.cmap_to_glyph(S_arrow_trap + u32::from(ttyp) - 1);
+        let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(ttyp) - 1);
         let mut cleared = false;
         if self.hallucination()
             || self.level.memory[crate::level::cell_index(x, y)].glyph != trap_glyph
         {
             // Too much clutter to see the find otherwise.
-            self.cls();
+            self.clear_screen();
             self.map_trap(trap, true);
             self.display_self();
             cleared = true;
         }
         self.set_msg_xy(x, y);
-        let name = self.trapname(ttyp, false);
+        let name = self.trap_name(ttyp, false);
         self.you(&format!("find {}.", crate::object_names::an(&name)));
         if cleared {
             let map = self.windows.map;
             self.window.display_window(map, true);
-            self.docrt();
+            self.redraw_screen();
         }
     }
 
     /// The name of trap type `ttyp`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
-    pub fn trapname(&mut self, ttyp: u8, override_: bool) -> String {
+    pub fn trap_name(&mut self, ttyp: u8, override_: bool) -> String {
         let mut ttyp = ttyp;
         if self.hallucination() && !override_ {
             let real = TRAPNUM as usize;
@@ -283,7 +283,7 @@ impl Game {
     /// monster or in danger, with the `safe_wait` option; `flagcounter`
     /// counts the refusals.
     /// C: do.c:cmd_safety_prevention()
-    pub fn cmd_safety_prevention(
+    pub fn command_safety_prevention(
         &mut self,
         ucverb: &str,
         cmddesc: &str,
@@ -297,16 +297,16 @@ impl Game {
             if self.instance_flags.cmdassist || first {
                 let key = self
                     .key_bindings
-                    .cmd_from_func(crate::command::func_of("reqmenu"));
+                    .command_by_function(crate::command::command_function("reqmenu"));
                 buf = format!(
                     "  Use '{}' prefix to force {cmddesc}.",
-                    crate::command::visctrl(key)
+                    crate::command::visible_control(key)
                 );
             }
             if self.monster_nearby() {
                 self.norep(&format!("{act}{buf}"));
                 return true;
-            } else if self.danger_uprops() {
+            } else if self.dangerous_properties() {
                 self.norep(&format!(
                     "{ucverb} doesn't feel like a good idea right now."
                 ));
@@ -318,7 +318,7 @@ impl Game {
     }
 
     /// C: do.c:danger_uprops()
-    fn danger_uprops(&self) -> bool {
+    fn dangerous_properties(&self) -> bool {
         let p = &self.hero.properties;
         p[STONED].intrinsic != 0
             || p[SLIMED].intrinsic != 0
@@ -328,9 +328,9 @@ impl Game {
 
     /// The `.` command: rest a move.
     /// C: do.c:donull()
-    pub fn donull(&mut self) -> i32 {
+    pub fn wait_command(&mut self) -> i32 {
         let mut flag = self.loop_state.did_nothing_count;
-        let prevented = self.cmd_safety_prevention(
+        let prevented = self.command_safety_prevention(
             "Waiting",
             "a no-op (to rest)",
             "Are you waiting to get hit?",

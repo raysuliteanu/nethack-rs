@@ -126,7 +126,7 @@ impl Game {
     fn on_msg(&mut self, obj: ObjectId) {
         let mask = self.objects.get(obj).worn_mask;
         if mask & (W_RING | W_AMUL) != 0 || (mask & W_TOOL != 0 && !self.flags.verbose) {
-            self.prinv("", obj, 0);
+            self.print_inventory_item("", obj, 0);
         } else if self.flags.verbose {
             let name = self.xname(obj);
             let how = if self.objects.get(obj).kind == TOWEL {
@@ -284,7 +284,7 @@ impl Game {
             MUMMY_WRAPPING => {
                 let p = self.hero.properties[INVIS];
                 if (p.intrinsic != 0 || p.extrinsic != 0) && !self.blind() {
-                    self.newsym(self.hero.position.x, self.hero.position.y);
+                    self.update_location(self.hero.position.x, self.hero.position.y);
                     self.you(if self.see_invisible() {
                         "can no longer see through yourself!"
                     } else {
@@ -295,7 +295,7 @@ impl Game {
             CLOAK_OF_INVISIBILITY => {
                 if oldprop == 0 && self.hero.properties[INVIS].intrinsic == 0 && !self.blind() {
                     self.makeknown(otyp);
-                    self.newsym(self.hero.position.x, self.hero.position.y);
+                    self.update_location(self.hero.position.x, self.hero.position.y);
                     let how = if self.see_invisible() {
                         " see through"
                     } else {
@@ -334,7 +334,7 @@ impl Game {
                     self.makeknown(otyp);
                     self.float_up();
                     if self.levitation() {
-                        self.spoteffects(false);
+                        self.spot_effects(false);
                     }
                 } else {
                     self.float_vs_flight();
@@ -414,7 +414,7 @@ impl Game {
             let usual = i32::from(h.attributes.values[A_INT])
                 + i32::from(h.attribute_bonus.values[A_INT])
                 + i32::from(h.attribute_temporary.values[A_INT]);
-            let how = if i32::from(self.acurr(A_INT)) <= usual {
+            let how = if i32::from(self.current_attribute(A_INT)) <= usual {
                 "like sitting in a corner"
             } else {
                 "giddy"
@@ -535,7 +535,7 @@ impl Game {
                     CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(obj), oldprop, false),
                     MUMMY_WRAPPING => {
                         if self.invis() && !self.blind() {
-                            self.newsym(x, y);
+                            self.update_location(x, y);
                             self.you(if self.see_invisible() {
                                 "can see through yourself."
                             } else {
@@ -549,7 +549,7 @@ impl Game {
                             && !self.blind()
                         {
                             self.makeknown(otyp);
-                            self.newsym(x, y);
+                            self.update_location(x, y);
                             let what = if self.see_invisible() {
                                 "no longer see through yourself"
                             } else {
@@ -652,7 +652,7 @@ impl Game {
                 self.makeknown(otyp);
                 self.on_msg(obj);
                 on_msg_done = true;
-                self.newsym(self.hero.position.x, self.hero.position.y);
+                self.update_location(self.hero.position.x, self.hero.position.y);
                 self.display_state.update_status = true;
                 let sex = if self.flags.female {
                     "feminine"
@@ -661,7 +661,7 @@ impl Game {
                 };
                 self.you(&format!("are suddenly very {sex}!"));
                 self.pline_the("amulet disintegrates!");
-                self.useup(obj);
+                self.use_up(obj);
             }
             AMULET_OF_STRANGULATION => {
                 // C: can_be_strangled(), of a hero in their own form.
@@ -765,7 +765,7 @@ impl Game {
                     // C: "stop flying" over water (Phase 9.1).
                     self.you("land.");
                     mkn = true;
-                    self.spoteffects(true);
+                    self.spot_effects(true);
                 }
             }
             AMULET_OF_GUARDING => self.find_ac(),
@@ -803,9 +803,9 @@ impl Game {
     /// Adds `val` to the hero's attribute `which`, from ring `obj`.
     /// C: do_wear.c:adjust_attrib()
     fn adjust_attrib(&mut self, obj: ObjectId, which: usize, val: i8) {
-        let old = self.acurr(which);
+        let old = self.current_attribute(which);
         self.hero.attribute_bonus.values[which] += val;
-        let observable = old != self.acurr(which);
+        let observable = old != self.current_attribute(which);
         if observable || !self.extremeattr(which) {
             self.learnring(obj, observable);
         }
@@ -816,7 +816,7 @@ impl Game {
     /// C: attrib.c:extremeattr()
     fn extremeattr(&self, which: usize) -> bool {
         let wears = |o: Option<ObjectId>, otyp| o.is_some_and(|o| self.objects.get(o).kind == otyp);
-        let cur = i32::from(self.acurr(which));
+        let cur = i32::from(self.current_attribute(which));
         let (mut lo, mut hi) = (3, 25);
         if which == A_STR {
             hi = crate::attributes::str19(25);
@@ -862,7 +862,7 @@ impl Game {
                     && self.hero.properties[SEE_INVIS].intrinsic == 0
                     && !self.blind()
                 {
-                    self.newsym(x, y);
+                    self.update_location(x, y);
                     self.pline("Suddenly you are transparent, but there!");
                     self.learnring(obj, true);
                 }
@@ -871,7 +871,7 @@ impl Game {
                 let i = self.hero.properties[INVIS];
                 if oldprop == 0 && i.intrinsic == 0 && i.blocked == 0 && !self.blind() {
                     self.learnring(obj, true);
-                    self.newsym(x, y);
+                    self.update_location(x, y);
                     self.self_invis_message();
                 }
             }
@@ -881,7 +881,7 @@ impl Game {
                     self.float_up();
                     self.learnring(obj, true);
                     if self.levitation() {
-                        self.spoteffects(false);
+                        self.spot_effects(false);
                     }
                 } else {
                     self.float_vs_flight();
@@ -1111,14 +1111,14 @@ impl Game {
                     self.see_monsters();
                 }
                 if self.invis() && !self.see_invisible() && !self.blind() {
-                    self.newsym(x, y);
+                    self.update_location(x, y);
                     self.pline("Suddenly you cannot see yourself.");
                     self.learnring(obj, true);
                 }
             }
             RIN_INVISIBILITY => {
                 if !self.invis() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
-                    self.newsym(x, y);
+                    self.update_location(x, y);
                     let how = if self.see_invisible() {
                         " completely"
                     } else {
@@ -1423,7 +1423,7 @@ impl Game {
             return ECMD_OK;
         }
         let obj = if armor != 1 || self.loop_state.item_action_in_progress {
-            match self.getobj("take off", takeoff_ok, false, false) {
+            match self.get_object("take off", takeoff_ok, false, false) {
                 Some(Chosen::Object(obj)) => obj,
                 _ => return ECMD_CANCEL,
             }
@@ -1451,7 +1451,7 @@ impl Game {
             return ECMD_OK;
         }
         let obj = if accessories != 1 || !self.loop_state.canned_queue.is_empty() {
-            match self.getobj("remove", remove_ok, false, false) {
+            match self.get_object("remove", remove_ok, false, false) {
                 Some(Chosen::Object(obj)) => obj,
                 _ => return ECMD_CANCEL,
             }
@@ -1503,7 +1503,7 @@ impl Game {
         let ocl = self.object_types.types[self.objects.get(obj).kind as usize];
         let slot = ArmorSlot::of_armcat(ocl.subtype);
         if ocl.delay != 0 {
-            self.nomul(-i32::from(ocl.delay));
+            self.set_multi_turn(-i32::from(ocl.delay));
             self.loop_state.multi_reason = Some("disrobing".to_owned());
             let what = self.armor_simple_name(obj);
             self.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
@@ -1704,12 +1704,12 @@ impl Game {
             self.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
             let delay = i32::from(self.object_types.types[otyp as usize].delay);
             if delay != 0 {
-                self.nomul(-delay);
+                self.set_multi_turn(-delay);
                 self.loop_state.multi_reason = Some("dressing up".to_owned());
                 self.loop_state.can_move_message =
                     Some("You finish your dressing maneuver.".to_owned());
             } else {
-                self.unmul(Some(""));
+                self.end_multi_turn(Some(""));
                 self.on_msg(obj);
             }
             self.action_context.takeoff.mask = 0;
@@ -1821,7 +1821,7 @@ impl Game {
             return ECMD_OK;
         }
         self.learn_weld();
-        match self.getobj("wear", wear_ok, false, false) {
+        match self.get_object("wear", wear_ok, false, false) {
             Some(Chosen::Object(obj)) => self.accessory_or_armor_on(obj),
             _ => ECMD_CANCEL,
         }
@@ -1842,7 +1842,7 @@ impl Game {
             return ECMD_OK;
         }
         self.learn_weld();
-        match self.getobj("put on", puton_ok, false, false) {
+        match self.get_object("put on", puton_ok, false, false) {
             Some(Chosen::Object(obj)) => self.accessory_or_armor_on(obj),
             _ => ECMD_CANCEL,
         }
@@ -2154,7 +2154,7 @@ impl Game {
     /// The item action for unwielding the alternate weapon.
     /// C: do_wear.c:remarm_swapwep()
     pub fn remarm_swapwep(&mut self) -> i32 {
-        let hands = matches!(self.cmdq_pop(), Some(QueuedCommand::Key(b'-')));
+        let hands = matches!(self.pop_queued_command(), Some(QueuedCommand::Key(b'-')));
         let Some(swap) = self.worn.swap_weapon.filter(|_| hands) else {
             return ECMD_FAIL;
         };

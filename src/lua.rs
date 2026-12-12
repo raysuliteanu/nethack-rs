@@ -243,7 +243,7 @@ struct Sandbox {
 /// but whether a finalizer then needs one depends on when Lua collected,
 /// which depends on C's Lua heap byte for byte.
 /// C: nhlua.c:nhl_getmeminuse()
-unsafe fn nhl_getmeminuse(state: *mut ffi::lua_State) -> Option<u32> {
+unsafe fn memory_in_use(state: *mut ffi::lua_State) -> Option<u32> {
     const LUA_GCCOUNT: i32 = 3;
     const LUA_GCCOUNTB: i32 = 4;
     unsafe {
@@ -262,7 +262,7 @@ unsafe extern "C" {
 /// already has more than its limit in use, which Lua reports as "not
 /// enough memory".
 /// C: nhlua.c:nhl_alloc()
-unsafe extern "C" fn nhl_alloc(
+unsafe extern "C" fn sandbox_alloc(
     ud: *mut std::ffi::c_void,
     ptr: *mut std::ffi::c_void,
     _osize: usize,
@@ -279,8 +279,7 @@ unsafe extern "C" fn nhl_alloc(
         if !sandbox.is_null()
             && !(*sandbox).state.is_null()
             && (*sandbox).memory_limit != 0
-            && nhl_getmeminuse((*sandbox).state)
-                .is_some_and(|inuse| inuse > (*sandbox).memory_limit)
+            && memory_in_use((*sandbox).state).is_some_and(|inuse| inuse > (*sandbox).memory_limit)
         {
             return std::ptr::null_mut();
         }
@@ -293,7 +292,7 @@ unsafe extern "C" fn nhl_alloc(
 /// later hook so that no script `pcall` can carry on, and `nhl_pcall`
 /// panics once the call returns.
 /// C: nhlua.c:nhl_hookfn()
-unsafe extern "C" fn nhl_hookfn(state: *mut ffi::lua_State, _ar: *mut ffi::lua_Debug) {
+unsafe extern "C" fn step_hook(state: *mut ffi::lua_State, _ar: *mut ffi::lua_Debug) {
     unsafe {
         let mut ud = std::ptr::null_mut();
         ffi::lua_getallocf(state, &mut ud);
@@ -313,7 +312,7 @@ unsafe extern "C" fn nhl_hookfn(state: *mut ffi::lua_State, _ar: *mut ffi::lua_D
 /// makes. C also adds a traceback handler, which only changes the error
 /// message's text.
 /// C: nhlua.c:nhl_pcall()
-pub(crate) unsafe fn nhl_pcall(state: *mut ffi::lua_State, nargs: i32, nresults: i32) -> i32 {
+pub(crate) unsafe fn protected_call(state: *mut ffi::lua_State, nargs: i32, nresults: i32) -> i32 {
     unsafe {
         let mut ud = std::ptr::null_mut();
         ffi::lua_getallocf(state, &mut ud);
@@ -346,7 +345,7 @@ impl LuaState {
             exceeded: false,
         });
         let ud: *mut Sandbox = &mut *sandbox;
-        let pointer = unsafe { ffi::lua_newstate(Some(nhl_alloc), ud.cast()) };
+        let pointer = unsafe { ffi::lua_newstate(Some(sandbox_alloc), ud.cast()) };
         if pointer.is_null() {
             return Err(LuaError::StateCreation);
         }
@@ -355,7 +354,7 @@ impl LuaState {
         unsafe {
             ffi::lua_sethook(
                 pointer,
-                Some(nhl_hookfn),
+                Some(step_hook),
                 LUA_MASKCOUNT,
                 NHL_SB_STEPSIZE as i32,
             )
@@ -435,7 +434,7 @@ impl LuaState {
         let name_c = c_string(name)?;
         self.reset();
         unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
-        let status = unsafe { nhl_pcall(self.pointer, 0, 0) };
+        let status = unsafe { protected_call(self.pointer, 0, 0) };
         if status != LUA_OK {
             return Err(self.runtime_error(format!("calling Lua global {name}")));
         }
@@ -462,7 +461,7 @@ impl LuaState {
     }
 
     fn call(&mut self) -> Result<(), LuaError> {
-        let status = unsafe { nhl_pcall(self.pointer, 0, LUA_MULTRET) };
+        let status = unsafe { protected_call(self.pointer, 0, LUA_MULTRET) };
         if status != LUA_OK {
             return Err(self.runtime_error("calling Lua chunk".to_owned()));
         }
@@ -848,7 +847,7 @@ impl LuaState {
         Ok(())
     }
 
-    fn register_nh(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
+    fn register_nethack_functions(&mut self, game: *mut GameCell) -> Result<(), LuaError> {
         let nh = c_string("nh")?;
         let rn2 = c_string("rn2")?;
         let random = c_string("random")?;
@@ -864,10 +863,10 @@ impl LuaState {
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
                 (level_difficulty.as_ptr(), Some(level_difficulty_callback)),
-                (debug_themerm.as_ptr(), Some(debug_themerm_callback)),
+                (debug_themerm.as_ptr(), Some(debug_themed_room_callback)),
                 (start_timer_at.as_ptr(), Some(start_timer_at_callback)),
-                (c"eckey".as_ptr(), Some(eckey_callback)),
-                (c"abscoord".as_ptr(), Some(abscoord_callback)),
+                (c"eckey".as_ptr(), Some(extended_command_key_callback)),
+                (c"abscoord".as_ptr(), Some(absolute_coord_callback)),
                 (c"parse_config".as_ptr(), Some(parse_config_callback)),
                 (c"text".as_ptr(), Some(text_callback)),
             ];
@@ -912,7 +911,7 @@ impl LuaState {
             ffi::lua_createtable(self.pointer, 0, 0);
             ffi::lua_createtable(self.pointer, 0, 1);
             ffi::lua_pushlightuserdata(self.pointer, game.cast());
-            ffi::lua_pushcclosure(self.pointer, Some(u_index_callback), 1);
+            ffi::lua_pushcclosure(self.pointer, Some(hero_index_callback), 1);
             ffi::lua_setfield(self.pointer, -2, c"__index".as_ptr());
             ffi::lua_setmetatable(self.pointer, -2);
             ffi::lua_setglobal(self.pointer, c"u".as_ptr());
@@ -952,7 +951,7 @@ impl<'g> LuaEngine<'g> {
         let mut state = LuaState::new()?;
         state.game.set(game.as_ptr());
         let cell: *mut GameCell = &mut *state.game;
-        state.register_nh(cell)?;
+        state.register_nethack_functions(cell)?;
         state.initialize_nhc();
         state.initialize_u(cell)?;
         // SAFETY: the state is new and its cell outlives it.
@@ -1001,12 +1000,12 @@ impl<'g> LuaEngine<'g> {
         self.state.load_file(path)
     }
 
-    pub fn load_nhlib(&mut self, data_dir: &Path) -> Result<(), LuaError> {
+    pub fn load_nethack_library(&mut self, data_dir: &Path) -> Result<(), LuaError> {
         self.load_file(&data_dir.join("nhlib.lua"))
     }
 
     pub fn load_baseline_data(&mut self, data_dir: &Path) -> Result<(), LuaError> {
-        self.load_nhlib(data_dir)?;
+        self.load_nethack_library(data_dir)?;
         self.load_file(&data_dir.join("dungeon.lua"))
     }
 
@@ -1174,7 +1173,7 @@ impl<'g> LuaEngine<'g> {
 unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return nhl_error(state, "Wrong args");
+            return raise_error(state, "Wrong args");
         }
         // C casts to int and draws whatever the bound (UB-004).
         let bound = ffi::luaL_checkinteger(state, 1) as i32;
@@ -1189,7 +1188,7 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let argc = ffi::lua_gettop(state);
         if argc != 1 && argc != 2 {
-            return nhl_error(state, "Wrong args");
+            return raise_error(state, "Wrong args");
         }
         // C's `+` leaves its operand order unspecified; check left to right.
         let lower = if argc == 2 {
@@ -1209,7 +1208,7 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
 /// The fields of the `u` table, read from the game. C also has fields
 /// for state the port does not keep yet; reading one is an error.
 /// C: nhlua.c:nhl_meta_u_index()
-unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
+unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let key = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
             .to_bytes();
@@ -1240,7 +1239,7 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
             }
             _ => {
                 let message = format!("u.{} is not ported yet", String::from_utf8_lossy(key));
-                return nhl_error(state, &message);
+                return raise_error(state, &message);
             }
         };
         ffi::lua_pushinteger(state, value);
@@ -1253,7 +1252,7 @@ unsafe extern "C" fn u_index_callback(state: *mut ffi::lua_State) -> i32 {
 unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return nhl_error(state, "Wrong args");
+            return raise_error(state, "Wrong args");
         }
         let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
             .to_string_lossy()
@@ -1272,7 +1271,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
 /// one: `nh.abscoord(x, y)` returns two values, `nh.abscoord({x=, y=})` a
 /// table.
 /// C: sp_lev.c:nhl_abs_coord()
-unsafe extern "C" fn abscoord_callback(state: *mut ffi::lua_State) -> i32 {
+unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let argc = ffi::lua_gettop(state);
         let game = &*game_from_upvalue(state);
@@ -1301,14 +1300,14 @@ unsafe extern "C" fn abscoord_callback(state: *mut ffi::lua_State) -> i32 {
             }
             1
         } else {
-            nhl_error(state, "nhl_abs_coord: Wrong args")
+            raise_error(state, "nhl_abs_coord: Wrong args")
         }
     }
 }
 
 /// The key that runs the command named, as shown to the player.
 /// C: nhlua.c:nhl_get_cmd_key()
-unsafe extern "C" fn eckey_callback(state: *mut ffi::lua_State) -> i32 {
+unsafe extern "C" fn extended_command_key_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
             return 0;
@@ -1317,7 +1316,7 @@ unsafe extern "C" fn eckey_callback(state: *mut ffi::lua_State) -> i32 {
             .to_string_lossy()
             .into_owned();
         let game = &*game_from_upvalue(state);
-        let key = CString::new(game.cmd_from_ecname(&name)).expect("keys have no NUL");
+        let key = CString::new(game.command_by_name(&name)).expect("keys have no NUL");
         ffi::lua_pushstring(state, key.as_ptr());
     }
     1
@@ -1389,14 +1388,14 @@ fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
 unsafe extern "C" fn parse_config_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return nhl_error(state, "Wrong args");
+            return raise_error(state, "Wrong args");
         }
         let text = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
             .to_string_lossy()
             .into_owned();
         let game = &mut *game_from_upvalue(state);
         if let Err(what) = game.parse_config(&text) {
-            return nhl_error(state, &what);
+            return raise_error(state, &what);
         }
     }
     0
@@ -1406,13 +1405,13 @@ unsafe extern "C" fn parse_config_callback(state: *mut ffi::lua_State) -> i32 {
 unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 4 {
-            return nhl_error(state, "nhl_timer_start_at: Wrong args");
+            return raise_error(state, "nhl_timer_start_at: Wrong args");
         }
         let x = ffi::luaL_checkinteger(state, 1) as i16;
         let y = ffi::luaL_checkinteger(state, 2) as i16;
         let timer_name = ffi::luaL_checklstring(state, 3, std::ptr::null_mut());
         if std::ffi::CStr::from_ptr(timer_name).to_bytes() != b"melt-ice" {
-            return nhl_error(state, "Unknown timer type");
+            return raise_error(state, "Unknown timer type");
         }
         let when = ffi::luaL_checkinteger(state, 4);
         let game = game_from_upvalue(state);
@@ -1435,7 +1434,7 @@ unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 
 unsafe extern "C" fn level_difficulty_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 0 {
-            return nhl_error(state, "level_difficulty should not have any args");
+            return raise_error(state, "level_difficulty should not have any args");
         }
         let game = game_from_upvalue(state);
         let difficulty = (*game).level_difficulty();
@@ -1445,10 +1444,10 @@ unsafe extern "C" fn level_difficulty_callback(state: *mut ffi::lua_State) -> i3
 }
 
 /// C: nhlua.c:nhl_get_debug_themerm_name()
-unsafe extern "C" fn debug_themerm_callback(state: *mut ffi::lua_State) -> i32 {
+unsafe extern "C" fn debug_themed_room_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) != 1 {
-            return nhl_error(state, "debug_themerm should have 1 boolean arg");
+            return raise_error(state, "debug_themerm should have 1 boolean arg");
         }
         let is_fill = ffi::lua_toboolean(state, 1) != 0;
         ffi::lua_settop(state, -2);
@@ -1469,7 +1468,7 @@ unsafe extern "C" fn debug_themerm_callback(state: *mut ffi::lua_State) -> i32 {
 /// Raises `"<message> (line <n> <short_src>)"` for the Lua
 /// code that called the current native function. Never returns.
 /// C: nhlua.c:nhl_error()
-unsafe fn nhl_error(state: *mut ffi::lua_State, message: &str) -> i32 {
+unsafe fn raise_error(state: *mut ffi::lua_State, message: &str) -> i32 {
     // SAFETY: lua_Debug is plain data; zeroed is a valid initial value.
     let mut ar: ffi::lua_Debug = unsafe { std::mem::zeroed() };
     unsafe {
@@ -1500,7 +1499,7 @@ pub(crate) fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i
                 .map(String::as_str)
                 .or_else(|| payload.downcast_ref::<&str>().copied())
                 .unwrap_or("panic in a native Lua function");
-            unsafe { nhl_error(state, message) }
+            unsafe { raise_error(state, message) }
         }
     }
 }

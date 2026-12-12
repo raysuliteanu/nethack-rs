@@ -252,7 +252,7 @@ impl Game {
     /// The strength as the status line shows it.
     /// C: botl.c:get_strength_str()
     fn get_strength_str(&self) -> String {
-        let st = i32::from(self.acurr(A_STR));
+        let st = i32::from(self.current_attribute(A_STR));
         if st > 18 {
             if st > crate::attributes::str18(100) {
                 format!("{:2}", st - 100)
@@ -346,7 +346,7 @@ impl Game {
             nb.truncate(i.max(10) as usize); // C BOTL_NSIZ
         }
         stats[BL_TITLE].text = format!("{:<30}", format!("{nb} the {titl}"));
-        stats[BL_STR].value = i64::from(self.acurr(A_STR));
+        stats[BL_STR].value = i64::from(self.current_attribute(A_STR));
         stats[BL_STR].text = self.get_strength_str();
         for (fld, attr) in [
             (BL_DX, A_DEX),
@@ -355,7 +355,7 @@ impl Game {
             (BL_WI, A_WIS),
             (BL_CH, A_CHA),
         ] {
-            stats[fld].value = i64::from(self.acurr(attr));
+            stats[fld].value = i64::from(self.current_attribute(attr));
         }
         stats[BL_ALIGN].text = match self.hero.alignment.kind {
             -1 => "Chaotic",
@@ -498,9 +498,10 @@ impl Game {
         if self.hero.experience_level >= 30 {
             return 0;
         }
-        let curlvlstart = crate::attributes::newuexp(self.hero.experience_level - 1);
+        let curlvlstart = crate::attributes::experience_for_level(self.hero.experience_level - 1);
         let exp_val = self.hero.experience - curlvlstart;
-        let nxt_exp_val = crate::attributes::newuexp(self.hero.experience_level) - curlvlstart;
+        let nxt_exp_val =
+            crate::attributes::experience_for_level(self.hero.experience_level) - curlvlstart;
         if exp_val == nxt_exp_val - 1 {
             100
         } else {

@@ -83,12 +83,12 @@ pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
 impl Game {
     /// What the hero looks like to themself.
     /// C: pager.c:self_lookat()
-    fn self_lookat(&self) -> String {
+    fn look_at_self(&self) -> String {
         assert!(!self.upolyd(), "looking at a polymorphed self is Phase 9.3");
         let race = format!("{} ", self.race.adjective.expect("a race adjective"));
         let p = self.hero.properties[INVIS];
-        let senseself = self.has_prop(TELEPAT) || self.has_prop(DETECT_MONSTERS);
-        let invis = self.has_prop(INVIS) && p.blocked == 0 && (senseself || !self.blind());
+        let senseself = self.has_property(TELEPAT) || self.has_property(DETECT_MONSTERS);
+        let invis = self.has_property(INVIS) && p.blocked == 0 && (senseself || !self.blind());
         let invis = if invis { "invisible " } else { "" };
         let ugender = if self.flags.female { FEMALE } else { 0 };
         let ptr = &self.monster_types[self.hero.current_species as usize];
@@ -189,19 +189,19 @@ impl Game {
     /// trap names) are the rest of farlook, Phase 9.4.
     /// C: pager.c:lookat()
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
-    fn lookat(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
+    fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
         assert!(
             self.instance_flags.terrainmode == 0 && !self.hero.swallowed,
             "farlook in #terrain or engulfed is not ported yet"
         );
         let glyph = self.glyph_at(x, y);
         let mut pm = None;
-        let buf = if self.u_at(x, y) && self.canspotself() {
+        let buf = if self.u_at(x, y) && self.can_spot_self() {
             if self.role.species == PM_WIZARD && self.race.species == PM_GNOME {
                 pm = Some(PM_WIZARD);
             }
             // C then notes how an invisible or hidden hero sees themself.
-            self.self_lookat()
+            self.look_at_self()
         } else if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
             || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
             || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
@@ -224,8 +224,8 @@ impl Game {
         } else if glyph == crate::display::GLYPH_UNEXPLORED {
             assert!(!self.underwater(), "farlook under water is not ported yet");
             "unexplored area".to_owned()
-        } else if crate::display::glyph_is_cmap(glyph) {
-            let symidx = crate::display::glyph_to_cmap(glyph);
+        } else if crate::display::glyph_is_map_symbol(glyph) {
+            let symidx = crate::display::glyph_map_symbol(glyph);
             let pos = Coord { x, y };
             let cell = *self.level.cell(pos).expect("on the map");
             if (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&symidx) {
@@ -248,9 +248,9 @@ impl Game {
                     "fog/vapor cloud"
                 }
                 .to_owned(),
-                S_pool | S_water | S_lava | S_lavawall | S_ice => self.waterbody_name(x, y),
+                S_pool | S_water | S_lava | S_lavawall | S_ice => self.water_body_name(x, y),
                 S_engroom | S_engrcorr => "engraving".to_owned(),
-                S_stone if self.level.seenv(pos) == 0 => "unexplored".to_owned(),
+                S_stone if self.level.seen_angles_at(pos) == 0 => "unexplored".to_owned(),
                 S_stone if matches!(cell.terrain, Terrain::Stone | Terrain::SecretCorridor) => {
                     "stone".to_owned()
                 }
@@ -283,7 +283,7 @@ impl Game {
         assert!(looked, "looking up a typed symbol is Phase 9.4");
         let glyph = self.glyph_buffer.rows[cc.y as usize][cc.x as usize].glyph;
         let sym = if looked {
-            self.map_glyphinfo(cc.x, cc.y, glyph, 0).tty_char
+            self.glyph_info(cc.x, cc.y, glyph, 0).tty_char
         } else {
             sym
         };
@@ -443,7 +443,7 @@ impl Game {
                 cmap_args.push((S_pool, true, "moat", 1));
             }
             for (idx, moat, x_str, article) in cmap_args {
-                let added = self.add_cmap_descr(
+                let added = self.add_map_symbol_description(
                     found,
                     idx,
                     moat,
@@ -508,12 +508,12 @@ impl Game {
             out_str = format!("{prefix}can be many things");
         }
         if looked && (found > 1 || need_to_look) {
-            let (look_buf, monbuf, _pm) = self.lookat(cc.x, cc.y);
+            let (look_buf, monbuf, _pm) = self.look_at(cc.x, cc.y);
             if !look_buf.is_empty() {
                 firstmatch = look_buf;
             }
             if look_buf_is_ice(&firstmatch) {
-                firstmatch = self.ice_descr(cc.x, cc.y);
+                firstmatch = self.ice_description(cc.x, cc.y);
             }
             assert!(
                 !(firstmatch == "staircase down"
@@ -540,7 +540,7 @@ impl Game {
     /// symbol). Returns the new count.
     /// C: pager.c:add_cmap_descr()
     #[allow(clippy::too_many_arguments)]
-    fn add_cmap_descr(
+    fn add_map_symbol_description(
         &mut self,
         found: i32,
         idx: u32,
@@ -586,7 +586,7 @@ impl Game {
             } else {
                 Terrain::Ice
             };
-            let mut mbuf = self.waterbody_name_as(typ);
+            let mut mbuf = self.water_body_name_as(typ);
             if mbuf == "pool of water" {
                 mbuf.truncate(4);
             } else if mbuf == "molten lava" {
@@ -634,7 +634,7 @@ impl Game {
             && !(found >= 3 && (S_vodbridge..=S_hcdbridge).contains(&idx))
             && (idx != S_vibrating_square
                 || self.topology.in_hell(self.hero.level)
-                || glyph == self.cmap_to_glyph(S_vibrating_square))
+                || glyph == self.map_symbol_glyph(S_vibrating_square))
         {
             let s = with_article(self, &x_str);
             found += i32::from(append_str(out_str, &s));
@@ -647,15 +647,15 @@ impl Game {
 
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
-    pub fn waterbody_name(&mut self, x: i16, y: i16) -> String {
+    pub fn water_body_name(&mut self, x: i16, y: i16) -> String {
         if !crate::teleport::isok(x, y) {
             return "drink".to_owned();
         }
-        self.waterbody_name_as(self.surface_at(x, y))
+        self.water_body_name_as(self.surface_at(x, y))
     }
 
     /// [`Game::waterbody_name`] for terrain `ltyp`.
-    fn waterbody_name_as(&mut self, ltyp: Terrain) -> String {
+    fn water_body_name_as(&mut self, ltyp: Terrain) -> String {
         let hallu = self.hallucination() && !self.program_state.gameover;
         let uz = self.hero.level;
         let (what, liquid) = match ltyp {
@@ -690,7 +690,7 @@ impl Game {
     /// Ice described by how soon it melts, when the hero is near enough
     /// to tell; else as [`Game::waterbody_name`] names it.
     /// C: pager.c:ice_descr()
-    pub fn ice_descr(&mut self, x: i16, y: i16) -> String {
+    pub fn ice_description(&mut self, x: i16, y: i16) -> String {
         let r = if self.hero.xray_range > 2 {
             self.hero.xray_range
         } else {
@@ -704,10 +704,10 @@ impl Game {
                 self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
             );
         }
-        if self.distu(x, y) > neardist
+        if self.distance_to_hero(x, y) > neardist
             || (!self.vision.cansee(x, y) && (!self.u_at(x, y) || self.levitation()))
         {
-            return self.waterbody_name(x, y);
+            return self.water_body_name(x, y);
         }
         panic!("melting ice (spot_time_left()) is not ported yet");
     }
@@ -716,7 +716,7 @@ impl Game {
     /// engraving itself (`buf` is " (engraving" or " (grave").
     /// C: pager.c:add_quoted_engraving()
     fn add_quoted_engraving(&self, x: i16, y: i16, buf: &mut String) -> bool {
-        let Some(ep) = self.engr_at(x, y) else {
+        let Some(ep) = self.engraving_at(x, y) else {
             return false;
         };
         let floorengr = buf == " (engraving";
@@ -802,7 +802,7 @@ impl Game {
 
     /// The `;` command.
     /// C: pager.c:doquickwhatis()
-    pub fn doquickwhatis(&mut self) -> i32 {
+    pub fn quick_what_is_command(&mut self) -> i32 {
         self.do_look(1)
     }
 }
@@ -811,7 +811,7 @@ impl Game {
     /// Whether the game's database has an entry for `inp`. Showing it
     /// (the `/` command) is Phase 9.4.
     /// C: pager.c:checkfile()
-    pub fn checkfile_has(&mut self, inp: &str) -> bool {
+    pub fn check_file_has(&mut self, inp: &str) -> bool {
         let strip = |s: &mut String, prefixes: &[&str]| match prefixes
             .iter()
             .find_map(|p| s.strip_prefix(p).map(str::to_owned))

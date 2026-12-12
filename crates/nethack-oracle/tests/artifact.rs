@@ -10,7 +10,7 @@ use std::path::Path;
 use nethack_oracle::tables::{c_artidisco, c_artiexist};
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::artifact::{artifact_name, artiname};
+use nethack_rs::artifact::{artifact_name, find_artifact_by_name};
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::ids::{
@@ -25,7 +25,7 @@ fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
     };
     oracle.newgame(&options);
     let mut game = options.game();
-    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game
@@ -44,7 +44,7 @@ fn artifact_names_match_c() {
     for m in -1..=i32::from(NROFARTIFACTS) + 1 {
         // SAFETY: artiname() checks its argument.
         let c_name = c_str(unsafe { c::artiname(m) }).expect("artiname");
-        assert_eq!(c_name, artiname(list, m), "artiname({m})");
+        assert_eq!(c_name, artifact_name(list, m), "artiname({m})");
     }
     let mut queries: Vec<String> = Vec::new();
     for a in list[1..].iter().take_while(|a| a.object_type != 0) {
@@ -64,7 +64,7 @@ fn artifact_names_match_c() {
             let mut otyp: std::ffi::c_short = 0;
             // SAFETY: a NUL-terminated query and a place for the type.
             let c_found = c_str(unsafe { c::artifact_name(cq.as_ptr(), &mut otyp, fuzzy.into()) });
-            let rust = artifact_name(list, q.as_bytes(), fuzzy);
+            let rust = find_artifact_by_name(list, q.as_bytes(), fuzzy);
             assert_eq!(
                 c_found.map(|n| (n, otyp)),
                 rust.map(|(n, t)| (n.to_owned(), t)),
@@ -135,7 +135,7 @@ fn existence_and_discoveries_match_c() {
             });
             game.rng.start_trace();
             let obj = game.mksobj(otyp, false, false);
-            let obj = game.mk_artifact(obj, nethack_rs::artifact::A_NONE, 99, true);
+            let obj = game.make_artifact(obj, nethack_rs::artifact::A_NONE, 99, true);
             assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.

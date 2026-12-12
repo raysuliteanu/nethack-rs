@@ -39,8 +39,8 @@ impl Game {
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = x0;
         self.hero.previous_y = y0;
-        self.u_hideunder();
-        self.u_on_newpos(nux, nuy);
+        self.hero_hide_under();
+        self.hero_on_new_position(nux, nuy);
         // C: fill_pit()
         let pit = self
             .t_at(Coord { x: x0, y: y0 })
@@ -50,10 +50,10 @@ impl Game {
             "boulders filling pits are Phase 9.1"
         );
         self.update_player_regions();
-        self.newsym(x0, y0);
+        self.update_location(x0, y0);
         self.see_monsters();
         self.vision.full_recalc = true;
-        self.nomul(0);
+        self.set_multi_turn(0);
         self.vision_recalc(0);
         if teleport && self.flags.verbose {
             let what = if (nux, nuy) == (x0, y0) {
@@ -66,7 +66,7 @@ impl Game {
         if self.terrain_at(nux, nuy) != self.terrain_at(x0, y0) {
             self.switch_terrain();
         }
-        self.spoteffects(true);
+        self.spot_effects(true);
         self.invocation_message();
     }
 
@@ -207,7 +207,7 @@ impl Game {
 
     /// C: engrave.c:sengr_at(), strictly.
     fn sengr_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
-        self.engr_at(x, y).is_some_and(|i| {
+        self.engraving_at(x, y).is_some_and(|i| {
             let ep = &self.level.engravings[i];
             ep.kind != crate::engrave::HEADSTONE
                 && ep.time <= self.moves
@@ -261,7 +261,7 @@ impl Game {
         }
         // An engraved Elbereth, where the hero is or guarding objects; not
         // in Gehennom or the endgame.
-        let Some(ep) = self.engr_at(x, y).map(|i| &self.level.engravings[i]) else {
+        let Some(ep) = self.engraving_at(x, y).map(|i| &self.level.engravings[i]) else {
             return false;
         };
         let elbereth = self.sengr_at_strict(x, y, "Elbereth");
@@ -679,7 +679,7 @@ impl Game {
                 self.remove_worm(mon);
             } else {
                 self.level.monster_at[oldx as usize * ROWNO + oldy as usize] = None;
-                self.newsym(oldx, oldy);
+                self.update_location(oldx, oldy);
             }
         }
         // C: monmove.c:mon_track_clear()
@@ -713,10 +713,10 @@ impl Game {
             if (data.hides_under() && (!obj_here || trapped))
                 || (data.symbol == crate::tables::ids::S_EEL && !self.is_pool(x, y))
             {
-                self.hideunder(here);
+                self.hide_under(here);
             }
         }
-        self.newsym(x, y);
+        self.update_location(x, y);
         self.set_apparxy(mon);
         assert!(
             !(resident_shk && !self.inhishop(mon)),

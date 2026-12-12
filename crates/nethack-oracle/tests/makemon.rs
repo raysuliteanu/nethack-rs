@@ -21,7 +21,7 @@ use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
 fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
-    game.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game.hero.level = nethack_rs::dungeon::LevelAddress {
@@ -34,7 +34,7 @@ fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game
     let mut rng = GameRng::new(level_seed, level_seed);
     let mut level = Level::default();
     level.make_rooms(&mut rng).expect("rooms");
-    level.makecorridors(&mut rng);
+    level.make_corridors(&mut rng);
     level.random_monster_generation = true;
     // Corridor boulders are not real objects in the Rust level yet
     // (Phase 4); leave them out of both.
@@ -60,7 +60,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
     let c_mons = unsafe { c_nmon_chain((*(&raw const g::svl)).level.monlist) };
     let rust_mons: Vec<_> = game
         .monsters
-        .nmon_chain(game.level.monsters)
+        .monster_chain(game.level.monsters)
         .into_iter()
         .map(|id| game.monsters.get(id).clone())
         .collect();
@@ -170,13 +170,13 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
             let (_, c_draws) =
                 oracle.call(|| unsafe { c::makemon(mons.add(mndx as usize), 0, 0, NO_MM_FLAGS) });
             game.rng.start_trace();
-            game.makemon(Some(mndx), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(mndx), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
             assert_same_state(&mut game, &context);
         }
         saddled += game
             .monsters
-            .nmon_chain(game.level.monsters)
+            .monster_chain(game.level.monsters)
             .into_iter()
             .filter(|&m| game.monsters.get(m).worn_mask & nethack_rs::tables::ids::W_SADDLE != 0)
             .count();
@@ -249,7 +249,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
             let (_, c_draws) =
                 oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags) });
             game.rng.start_trace();
-            game.makemon(None, 0, 0, flags);
+            game.make_monster(None, 0, 0, flags);
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
             assert_same_state(&mut game, &context);
         }
@@ -301,7 +301,7 @@ fn makemon_matches_c_for_candles() {
             let (_, c_draws) = oracle
                 .call(|| unsafe { c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS) });
             game.rng.start_trace();
-            game.makemon(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
             assert_same_state(&mut game, &context);
         }

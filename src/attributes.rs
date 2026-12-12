@@ -157,7 +157,7 @@ static ORC_ABIL: [InnateIntrinsic; 2] = [
 
 /// The innate abilities of role `r`.
 /// C: attrib.c:role_abil()
-fn role_abil(r: i16) -> &'static [InnateIntrinsic] {
+fn role_abilities(r: i16) -> &'static [InnateIntrinsic] {
     match r {
         PM_ARCHEOLOGIST => &ARC_ABIL,
         PM_BARBARIAN => &BAR_ABIL,
@@ -179,7 +179,7 @@ fn role_abil(r: i16) -> &'static [InnateIntrinsic] {
 
 impl Game {
     /// C `ATTRMAX(x)`.
-    pub(crate) fn attrmax(&self, ndx: usize) -> i32 {
+    pub(crate) fn attribute_maximum(&self, ndx: usize) -> i32 {
         assert!(
             ndx != A_STR || self.hero.current_species == self.hero.original_species,
             "uasmon_maxStr() for a polymorphed hero is not ported yet"
@@ -188,14 +188,14 @@ impl Game {
     }
 
     /// C `ATTRMIN(x)`.
-    pub(crate) fn attrmin(&self, ndx: usize) -> i32 {
+    pub(crate) fn attribute_minimum(&self, ndx: usize) -> i32 {
         i32::from(self.race.attribute_min[ndx])
     }
 
     /// The current value of attribute `chridx`, with bonuses, temporary
     /// changes and the items that override it.
     /// C: attrib.c:acurr()
-    pub fn acurr(&self, chridx: usize) -> i8 {
+    pub fn current_attribute(&self, chridx: usize) -> i8 {
         let h = &self.hero;
         let tmp = i32::from(h.attribute_bonus.values[chridx])
             + i32::from(h.attribute_temporary.values[chridx])
@@ -238,8 +238,8 @@ impl Game {
 
     /// Strength on the 3..25 scale.
     /// C: attrib.c:acurrstr()
-    pub fn acurrstr(&self) -> i8 {
-        let str = i32::from(self.acurr(A_STR));
+    pub fn condensed_strength(&self) -> i8 {
+        let str = i32::from(self.current_attribute(A_STR));
         let result = if str <= str18(0) {
             str.max(3)
         } else if str <= str19(21) {
@@ -254,7 +254,7 @@ impl Game {
     /// limits; true if its current value changed. `msgflg` positive means
     /// no message, zero a message, negative a message only on a change.
     /// C: attrib.c:adjattrib()
-    pub fn adjattrib(&mut self, ndx: usize, incr: i32, msgflg: i32) -> bool {
+    pub fn adjust_attribute(&mut self, ndx: usize, incr: i32, msgflg: i32) -> bool {
         const PLUSATTR: [&str; A_MAX] =
             ["strong", "smart", "wise", "agile", "tough", "charismatic"];
         const MINUSATTR: [&str; A_MAX] = [
@@ -287,7 +287,7 @@ impl Game {
             }
             return false;
         }
-        let old_acurr = self.acurr(ndx);
+        let old_acurr = self.current_attribute(ndx);
         let old_abase = self.hero.attributes.values[ndx];
         let old_amax = self.hero.attribute_max.values[ndx];
         let base = i32::from(self.hero.attributes.values[ndx]) + incr;
@@ -300,20 +300,20 @@ impl Game {
         if incr > 0 {
             if base > i32::from(self.hero.attribute_max.values[ndx]) {
                 self.hero.attribute_max.values[ndx] = base as i8;
-                if base > self.attrmax(ndx) {
-                    let max = self.attrmax(ndx) as i8;
+                if base > self.attribute_maximum(ndx) {
+                    let max = self.attribute_maximum(ndx) as i8;
                     self.hero.attributes.values[ndx] = max;
                     self.hero.attribute_max.values[ndx] = max;
                 }
             }
-        } else if base < self.attrmin(ndx) {
-            let decr = self.rng.rn2(self.attrmin(ndx) - base + 1);
-            self.hero.attributes.values[ndx] = self.attrmin(ndx) as i8;
-            let amax =
-                (i32::from(self.hero.attribute_max.values[ndx]) - decr).max(self.attrmin(ndx));
+        } else if base < self.attribute_minimum(ndx) {
+            let decr = self.rng.rn2(self.attribute_minimum(ndx) - base + 1);
+            self.hero.attributes.values[ndx] = self.attribute_minimum(ndx) as i8;
+            let amax = (i32::from(self.hero.attribute_max.values[ndx]) - decr)
+                .max(self.attribute_minimum(ndx));
             self.hero.attribute_max.values[ndx] = amax as i8;
         }
-        if self.acurr(ndx) == old_acurr {
+        if self.current_attribute(ndx) == old_acurr {
             if msgflg == 0 && self.flags.verbose {
                 if self.hero.attributes.values[ndx] == old_abase
                     && self.hero.attribute_max.values[ndx] == old_amax
@@ -356,7 +356,7 @@ impl Game {
     /// An attribute index drawn from the role's attribute distribution, or
     /// `A_MAX` if the distribution's total is under 100.
     /// C: attrib.c:rnd_attr()
-    fn rnd_attr(&mut self) -> usize {
+    fn random_attribute(&mut self) -> usize {
         let mut x = self.rng.rn2(100);
         let mut i = 0;
         while i < A_MAX {
@@ -373,16 +373,16 @@ impl Game {
     /// time to attributes drawn from the role's distribution; returns what
     /// is left after 100 draws in a row found no room.
     /// C: attrib.c:init_attr_role_redist()
-    fn init_attr_role_redist(&mut self, mut np: i32, addition: bool) -> i32 {
+    fn redistribute_role_attributes(&mut self, mut np: i32, addition: bool) -> i32 {
         let mut tryct = 0;
         let adj = if addition { 1 } else { -1 };
         while (if addition { np > 0 } else { np < 0 }) && tryct < 100 {
-            let i = self.rnd_attr();
+            let i = self.random_attribute();
             if i >= A_MAX
                 || (if addition {
-                    i32::from(self.hero.attributes.values[i]) >= self.attrmax(i)
+                    i32::from(self.hero.attributes.values[i]) >= self.attribute_maximum(i)
                 } else {
-                    i32::from(self.hero.attributes.values[i]) <= self.attrmin(i)
+                    i32::from(self.hero.attributes.values[i]) <= self.attribute_minimum(i)
                 })
             {
                 tryct += 1;
@@ -399,7 +399,7 @@ impl Game {
     /// Sets the attributes to the role's base values, then spreads the
     /// rest of `np` points.
     /// C: attrib.c:init_attr()
-    pub fn init_attr(&mut self, mut np: i32) {
+    pub fn init_attributes(&mut self, mut np: i32) {
         for i in 0..A_MAX {
             let base = self.role.attribute_base[i];
             self.hero.attributes.values[i] = base as i8;
@@ -408,17 +408,17 @@ impl Game {
             self.hero.attribute_timeouts.values[i] = 0;
             np -= i32::from(base);
         }
-        np = self.init_attr_role_redist(np, true);
-        self.init_attr_role_redist(np, false);
+        np = self.redistribute_role_attributes(np, true);
+        self.redistribute_role_attributes(np, false);
     }
 
     /// Varies each attribute a little, one time in twenty.
     /// C: attrib.c:vary_init_attr()
-    pub fn vary_init_attr(&mut self) {
+    pub fn vary_initial_attributes(&mut self) {
         for i in 0..A_MAX {
             if self.rng.rn2(20) == 0 {
                 let xd = self.rng.rn2(7) - 2;
-                self.adjattrib(i, xd, 1);
+                self.adjust_attribute(i, xd, 1);
                 if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
                     self.hero.attribute_max.values[i] = self.hero.attributes.values[i];
                 }
@@ -429,7 +429,7 @@ impl Game {
     /// Gives or takes away the role's and race's innate intrinsics for a
     /// change of experience level from `oldlevel` to `newlevel`.
     /// C: attrib.c:adjabil()
-    pub fn adjabil(&mut self, oldlevel: i32, newlevel: i32) {
+    pub fn adjust_abilities(&mut self, oldlevel: i32, newlevel: i32) {
         // C has no race list for dwarves and gnomes here (their infravision
         // comes from their monster form).
         let rabil: &[InnateIntrinsic] = match self.race.species {
@@ -437,7 +437,10 @@ impl Game {
             PM_ORC => &ORC_ABIL,
             _ => &[],
         };
-        let lists = [(role_abil(self.role.species), FROMEXPER), (rabil, FROMRACE)];
+        let lists = [
+            (role_abilities(self.role.species), FROMEXPER),
+            (rabil, FROMRACE),
+        ];
         for (list, mask) in lists {
             for abil in list {
                 let prop = &mut self.hero.properties[abil.ability];
@@ -462,7 +465,7 @@ impl Game {
                     }
                 }
                 if prevabil != self.hero.properties[abil.ability].intrinsic {
-                    self.postadjabil(abil.ability);
+                    self.post_adjust_abilities(abil.ability);
                 }
             }
         }
@@ -476,7 +479,7 @@ impl Game {
     }
 
     /// C: attrib.c:postadjabil()
-    fn postadjabil(&mut self, ability: u8) {
+    fn post_adjust_abilities(&mut self, ability: u8) {
         if self.hero.experience_level == 0 {
             return;
         }
@@ -488,7 +491,7 @@ impl Game {
     /// The hit points the hero starts with (at level 0) or gains with a
     /// new level. A new hero also gets the starting alignment here.
     /// C: attrib.c:newhp()
-    pub fn newhp(&mut self) -> i32 {
+    pub fn new_hit_points(&mut self) -> i32 {
         let (role, race) = (self.role.hit_point_advance, self.race.hit_point_advance);
         let mut hp;
         if self.hero.experience_level == 0 {
@@ -522,7 +525,7 @@ impl Game {
                     hp += self.rng.rnd(race.high_random.into());
                 }
             }
-            hp += match self.acurr(A_CON) {
+            hp += match self.current_attribute(A_CON) {
                 ..=3 => -2,
                 4..=6 => -1,
                 7..=14 => 0,
@@ -548,7 +551,7 @@ impl Game {
     /// The energy the hero starts with (at level 0) or gains with a new
     /// level.
     /// C: exper.c:newpw()
-    pub fn newpw(&mut self) -> i32 {
+    pub fn new_energy(&mut self) -> i32 {
         let (role, race) = (self.role.energy_advance, self.race.energy_advance);
         let mut en;
         if self.hero.experience_level == 0 {
@@ -571,9 +574,9 @@ impl Game {
                     role.high_fixed + race.high_fixed,
                 )
             };
-            let enrnd = i32::from(self.acurr(A_WIS)) / 2 + i32::from(rnd);
+            let enrnd = i32::from(self.current_attribute(A_WIS)) / 2 + i32::from(rnd);
             let rolled = self.rng.rn1(enrnd, fix.into());
-            en = self.enermod(rolled);
+            en = self.energy_modifier(rolled);
         }
         if en <= 0 {
             en = 1;
@@ -591,7 +594,7 @@ impl Game {
 
     /// Scales an energy gain by role.
     /// C: exper.c:enermod()
-    fn enermod(&self, en: i32) -> i32 {
+    fn energy_modifier(&self, en: i32) -> i32 {
         match self.role.species {
             PM_CLERIC | PM_WIZARD => 2 * en,
             PM_HEALER | PM_KNIGHT => (3 * en) / 2,
@@ -603,7 +606,7 @@ impl Game {
 
 /// The experience points needed for level `lev + 1`.
 /// C: exper.c:newuexp()
-pub fn newuexp(lev: i32) -> i64 {
+pub fn experience_for_level(lev: i32) -> i64 {
     if lev < 1 {
         0
     } else if lev < 10 {
@@ -618,14 +621,14 @@ pub fn newuexp(lev: i32) -> i64 {
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
     /// C `Hfoo || Efoo`: the hero has property `p` from any source.
-    pub(crate) fn has_prop(&self, p: u8) -> bool {
+    pub(crate) fn has_property(&self, p: u8) -> bool {
         let prop = self.hero.properties[p];
         prop.intrinsic != 0 || prop.extrinsic != 0
     }
 
     /// C `Fast`.
     pub fn fast(&self) -> bool {
-        self.has_prop(FAST)
+        self.has_property(FAST)
     }
 
     /// C `Very_fast`: speed from anything but an intrinsic.
@@ -636,72 +639,72 @@ impl Game {
 
     /// C `Searching`.
     pub fn searching(&self) -> bool {
-        self.has_prop(SEARCHING)
+        self.has_property(SEARCHING)
     }
 
     /// C `Stealth`.
     pub fn stealth(&self) -> bool {
-        self.has_prop(STEALTH) && self.hero.properties[STEALTH].blocked == 0
+        self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked == 0
     }
 
     /// C `Teleportation`.
     pub fn teleportation(&self) -> bool {
-        self.has_prop(TELEPORT)
+        self.has_property(TELEPORT)
     }
 
     /// C `Polymorph`.
     pub fn polymorph(&self) -> bool {
-        self.has_prop(POLYMORPH)
+        self.has_property(POLYMORPH)
     }
 
     /// C `Unchanging`.
     pub fn unchanging(&self) -> bool {
-        self.has_prop(UNCHANGING)
+        self.has_property(UNCHANGING)
     }
 
     /// C `Regeneration`.
     pub fn regeneration(&self) -> bool {
-        self.has_prop(REGENERATION)
+        self.has_property(REGENERATION)
     }
 
     /// C `Energy_regeneration`.
     pub fn energy_regeneration(&self) -> bool {
-        self.has_prop(ENERGY_REGENERATION)
+        self.has_property(ENERGY_REGENERATION)
     }
 
     /// C `Sleepy`.
     pub fn sleepy(&self) -> bool {
-        self.has_prop(SLEEPY)
+        self.has_property(SLEEPY)
     }
 
     /// C `U_CAN_REGEN()` (`allmain.c`).
-    pub fn u_can_regen(&self) -> bool {
+    pub fn hero_can_regenerate(&self) -> bool {
         self.regeneration() || (self.sleepy() && self.hero.fell_asleep_at != 0)
     }
 
     /// C `Warning`.
     pub fn warning(&self) -> bool {
-        self.has_prop(WARNING)
+        self.has_property(WARNING)
     }
 
     /// C `Warn_of_mon`.
     pub fn warn_of_mon(&self) -> bool {
-        self.has_prop(WARN_OF_MON)
+        self.has_property(WARN_OF_MON)
     }
 
     /// C `Unblind_telepat`: telepathy from a worn item.
-    pub fn unblind_telepat(&self) -> bool {
+    pub fn unblind_telepathy(&self) -> bool {
         self.hero.properties[TELEPAT].extrinsic != 0
     }
 
     /// C `BClairvoyant`.
-    pub fn bclairvoyant(&self) -> bool {
+    pub fn clairvoyance_blocked(&self) -> bool {
         self.hero.properties[CLAIRVOYANT].blocked != 0
     }
 
     /// C `Clairvoyant`.
     pub fn clairvoyant(&self) -> bool {
-        self.has_prop(CLAIRVOYANT) && !self.bclairvoyant()
+        self.has_property(CLAIRVOYANT) && !self.clairvoyance_blocked()
     }
 
     /// C `Stunned`.
@@ -716,37 +719,37 @@ impl Game {
 
     /// C `Fumbling`.
     pub fn fumbling(&self) -> bool {
-        self.has_prop(FUMBLING)
+        self.has_property(FUMBLING)
     }
 
     /// C `Passes_walls`.
-    pub fn u_passes_walls(&self) -> bool {
-        self.has_prop(PASSES_WALLS)
+    pub fn hero_passes_walls(&self) -> bool {
+        self.has_property(PASSES_WALLS)
     }
 
     /// C `Wwalking`.
-    pub fn wwalking(&self) -> bool {
-        self.has_prop(WWALKING) && !self.topology.is_named(self.hero.level, "water")
+    pub fn water_walking(&self) -> bool {
+        self.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
     }
 
     /// C `Hunger`.
     pub fn hunger(&self) -> bool {
-        self.has_prop(HUNGER)
+        self.has_property(HUNGER)
     }
 
     /// C `Slow_digestion`.
     pub fn slow_digestion(&self) -> bool {
-        self.has_prop(SLOW_DIGESTION)
+        self.has_property(SLOW_DIGESTION)
     }
 
     /// C `Cold_resistance`.
     pub fn cold_resistance(&self) -> bool {
-        self.has_prop(COLD_RES)
+        self.has_property(COLD_RES)
     }
 
     /// C `Swimming`.
     pub fn swimming(&self) -> bool {
-        self.has_prop(SWIMMING)
+        self.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
                 self.monster_types[self.monsters.get(s).species as usize].is_swimmer()
             })
@@ -754,13 +757,13 @@ impl Game {
 
     /// C `Amphibious`.
     pub fn u_amphibious(&self) -> bool {
-        self.has_prop(MAGICAL_BREATHING)
+        self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].amphibious()
     }
 
     /// C `Breathless`.
     pub fn u_breathless(&self) -> bool {
-        self.has_prop(MAGICAL_BREATHING)
+        self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].breathless()
     }
 }
@@ -797,7 +800,7 @@ impl Game {
         if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
             // Gain is harder at higher values; loss is even (50%).
             let delta = if inc_or_dec {
-                i32::from(self.rng.rn2(19) > i32::from(self.acurr(i)))
+                i32::from(self.rng.rn2(19) > i32::from(self.current_attribute(i)))
             } else {
                 -self.rng.rn2(2)
             };
@@ -812,7 +815,7 @@ impl Game {
     /// The exercise and abuse that hunger, the load and the hero's state
     /// add up over time.
     /// C: attrib.c:exerper()
-    fn exerper(&mut self) {
+    fn periodic_exercise(&mut self) {
         if self.moves % 10 == 0 {
             // Hunger checks.
             let h = self.hero.nutrition;
@@ -863,7 +866,7 @@ impl Game {
         // Status checks.
         if self.moves % 5 == 0 {
             if self.hero.properties[CLAIRVOYANT].intrinsic & (INTRINSIC | TIMEOUT) != 0
-                && !self.bclairvoyant()
+                && !self.clairvoyance_blocked()
             {
                 self.exercise(A_WIS, true);
             }
@@ -878,7 +881,7 @@ impl Game {
             if self.confusion() || self.hallucination() {
                 self.exercise(A_WIS, false);
             }
-            let wounded_legs = self.has_prop(WOUNDED_LEGS);
+            let wounded_legs = self.has_property(WOUNDED_LEGS);
             if (wounded_legs && self.hero.steed.is_none()) || self.fumbling() || self.stunned() {
                 self.exercise(A_DEX, false);
             }
@@ -887,8 +890,8 @@ impl Game {
 
     /// Adds up exercise, and now and then turns it into a gain or loss.
     /// C: attrib.c:exerchk()
-    pub fn exerchk(&mut self) {
-        self.exerper();
+    pub fn check_exercise(&mut self) {
+        self.periodic_exercise();
         if self.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
             for i in 0..A_MAX {
                 let mut ax = i32::from(self.hero.attribute_exercise.values[i]);
@@ -897,8 +900,8 @@ impl Game {
                     continue;
                 }
                 let mod_val = ax.signum();
-                let lolim = self.attrmin(i);
-                let hilim = self.attrmax(i).min(18);
+                let lolim = self.attribute_minimum(i);
+                let hilim = self.attribute_maximum(i).min(18);
                 let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if ax < 0 { base <= lolim } else { base >= hilim })
                     // No exercise but Wisdom while polymorphed.
@@ -910,7 +913,7 @@ impl Game {
                         } else {
                             ax.abs()
                         };
-                if !skip && self.adjattrib(i, mod_val, -1) {
+                if !skip && self.adjust_attribute(i, mod_val, -1) {
                     // An attribute changed: zero the accumulation.
                     ax = 0;
                     self.hero.attribute_exercise.values[i] = 0;
@@ -968,25 +971,25 @@ impl Game {
 
     /// The hero gains a level; `incr` if by experience.
     /// C: exper.c:pluslvl()
-    pub fn pluslvl(&mut self, incr: bool) {
+    pub fn gain_experience_level(&mut self, incr: bool) {
         assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
         if !incr {
             self.you_feel("more experienced.");
         }
-        let hpinc = self.newhp();
+        let hpinc = self.new_hit_points();
         self.hero.hit_points += hpinc;
-        self.setuhpmax(self.hero.max_hit_points + hpinc);
-        let eninc = self.newpw();
+        self.set_max_hit_points(self.hero.max_hit_points + hpinc);
+        let eninc = self.new_energy();
         self.hero.max_energy += eninc;
         self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
         self.hero.energy += eninc;
         if (self.hero.experience_level as usize) < MAXULEV {
             let oldrank = crate::status_line::xlev_to_rank(self.hero.experience_level);
             if incr {
-                let tmp = newuexp(self.hero.experience_level + 1);
+                let tmp = experience_for_level(self.hero.experience_level + 1);
                 self.hero.experience = self.hero.experience.min(tmp - 1);
             } else {
-                self.hero.experience = newuexp(self.hero.experience_level);
+                self.hero.experience = experience_for_level(self.hero.experience_level);
             }
             self.hero.experience_level += 1;
             let ulevel = self.hero.experience_level;
@@ -997,7 +1000,7 @@ impl Game {
             };
             self.pline(&format!("Welcome {back}to experience level {ulevel}."));
             self.hero.max_experience_level = self.hero.max_experience_level.max(ulevel);
-            self.adjabil(ulevel - 1, ulevel);
+            self.adjust_abilities(ulevel - 1, ulevel);
             let newrank = crate::status_line::xlev_to_rank(ulevel);
             if newrank > oldrank {
                 // C: achieve_rank()
@@ -1013,7 +1016,7 @@ impl Game {
     /// The hero loses a level; at level 1 that is death by `drainer`, or
     /// just no experience.
     /// C: exper.c:losexp()
-    pub fn losexp(&mut self, drainer: Option<&str>) {
+    pub fn lose_experience_level(&mut self, drainer: Option<&str>) {
         // C: resists_drli(), which a hero's form gives (Phase 9.3), as
         // artifacts do.
         assert!(!self.upolyd(), "a form's hit points are Phase 9.3");
@@ -1032,7 +1035,7 @@ impl Game {
         }
         if self.hero.experience_level > 1 {
             self.hero.experience_level -= 1;
-            self.adjabil(self.hero.experience_level + 1, self.hero.experience_level);
+            self.adjust_abilities(self.hero.experience_level + 1, self.hero.experience_level);
         } else {
             assert!(drainer.is_none(), "dying of level drain is Phase 10.6");
             self.hero.experience = 0;
@@ -1044,10 +1047,10 @@ impl Game {
         let num = i32::from(self.hero.hit_point_increases[ulevel as usize]);
         self.hero.max_hit_points -= num;
         if self.hero.max_hit_points < uhpmin {
-            self.setuhpmax(uhpmin);
+            self.set_max_hit_points(uhpmin);
         }
         if self.hero.max_hit_points > olduhpmax {
-            self.setuhpmax(olduhpmax);
+            self.set_max_hit_points(olduhpmax);
         }
         let h = &mut self.hero;
         h.hit_points = (h.hit_points - num).max(1).min(h.max_hit_points);
@@ -1055,7 +1058,7 @@ impl Game {
         h.max_energy = (h.max_energy - num).max(0);
         h.energy = (h.energy - num).max(0).min(h.max_energy);
         if h.experience > 0 {
-            h.experience = newuexp(ulevel) - 1;
+            h.experience = experience_for_level(ulevel) - 1;
         }
         self.display_state.update_status = true;
     }
@@ -1063,10 +1066,14 @@ impl Game {
     /// Random experience points for the hero's level; `gaining` if from a
     /// potion.
     /// C: exper.c:rndexp()
-    pub fn rndexp(&mut self, gaining: bool) -> i64 {
+    pub fn random_experience(&mut self, gaining: bool) -> i64 {
         let ulevel = self.hero.experience_level;
-        let minexp = if ulevel == 1 { 0 } else { newuexp(ulevel - 1) };
-        let mut diff = newuexp(ulevel) - minexp;
+        let minexp = if ulevel == 1 {
+            0
+        } else {
+            experience_for_level(ulevel - 1)
+        };
+        let mut diff = experience_for_level(ulevel) - minexp;
         let mut factor = 1;
         while diff >= i64::from(i32::MAX) {
             diff /= 2;
@@ -1081,8 +1088,8 @@ impl Game {
 
     /// Says how poison affects attribute `typ`.
     /// C: attrib.c:poisontell()
-    pub fn poisontell(&mut self, typ: usize, exclaim: bool) {
-        let acurr = i32::from(self.acurr(typ));
+    pub fn poison_message(&mut self, typ: usize, exclaim: bool) {
+        let acurr = i32::from(self.current_attribute(typ));
         let end = if exclaim { '!' } else { '.' };
         match typ {
             // C STR19(25)
@@ -1171,11 +1178,11 @@ impl Game {
 
     /// Gains a level if the experience is enough.
     /// C: exper.c:newexplevel()
-    pub fn newexplevel(&mut self) {
+    pub fn check_new_experience_level(&mut self) {
         if (self.hero.experience_level as usize) < MAXULEV
-            && self.hero.experience >= newuexp(self.hero.experience_level)
+            && self.hero.experience >= experience_for_level(self.hero.experience_level)
         {
-            self.pluslvl(true);
+            self.gain_experience_level(true);
         }
     }
 }
@@ -1186,11 +1193,11 @@ mod tests {
 
     #[test]
     fn newuexp_doubles_then_steps() {
-        assert_eq!(newuexp(0), 0);
-        assert_eq!(newuexp(1), 20);
-        assert_eq!(newuexp(9), 5120);
-        assert_eq!(newuexp(10), 10_000);
-        assert_eq!(newuexp(19), 5_120_000);
-        assert_eq!(newuexp(20), 10_000_000);
+        assert_eq!(experience_for_level(0), 0);
+        assert_eq!(experience_for_level(1), 20);
+        assert_eq!(experience_for_level(9), 5120);
+        assert_eq!(experience_for_level(10), 10_000);
+        assert_eq!(experience_for_level(19), 5_120_000);
+        assert_eq!(experience_for_level(20), 10_000_000);
     }
 }

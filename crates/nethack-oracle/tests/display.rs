@@ -59,7 +59,8 @@ fn glyphmap_matches_c() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.newgame_prelude(data_dir, false).expect("Rust newgame");
+        game.new_game_prelude(data_dir, false)
+            .expect("Rust newgame");
         let context = format!("seed {seed}");
         // SAFETY: as above.
         unsafe {
@@ -68,8 +69,8 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_newgame);
         }
-        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
-        game.reset_glyphmap(GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphmapTrigger::NewGame);
         assert_same_glyphmap(&game, &format!("{context}, level 1"));
 
         // The Rogue level: its symbols, and no color.
@@ -84,7 +85,7 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
         }
         game.assign_graphics(GraphicsSet::Rogue);
-        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
         assert_same_glyphmap(&game, &format!("{context}, Rogue level"));
 
         // And back.
@@ -96,7 +97,7 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
         }
         game.assign_graphics(GraphicsSet::Primary);
-        game.reset_glyphmap(GlyphmapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
         assert_same_glyphmap(&game, &format!("{context}, back on level 1"));
     }
 }

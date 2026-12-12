@@ -56,7 +56,7 @@ impl Game {
             .find(|s| !s.up)
             .expect("u_on_sstairs() is not ported yet")
             .position;
-        self.u_on_newpos(stairs.x, stairs.y);
+        self.hero_on_new_position(stairs.x, stairs.y);
     }
 
     /// Whether the hero is held or engulfed and so can't take the stairs.
@@ -69,7 +69,7 @@ impl Game {
     /// The `>` command.
     /// C: do.c:dodown()
     pub fn dodown(&mut self) -> i32 {
-        self.set_move_cmd(crate::command::DIR_DOWN, 0);
+        self.set_move_command(crate::command::DIR_DOWN, 0);
         // C: u_rooted()
         assert!(
             self.monster_types[self.hero.current_species as usize].speed != 0,
@@ -100,7 +100,7 @@ impl Game {
             if lev.blocked == 0 && self.blind() {
                 // Does not give away stairs the hero does not know of.
                 let glyph = self.level.memory[crate::level::cell_index(ux, uy)].glyph;
-                let shown = crate::display::glyph_to_cmap(glyph);
+                let shown = crate::display::glyph_map_symbol(glyph);
                 stairs_down &= shown == S_dnstair;
                 ladder_down &= shown == S_dnladder;
             }
@@ -168,7 +168,7 @@ impl Game {
     pub fn doup(&mut self) -> i32 {
         let (ux, uy) = (self.hero.position.x, self.hero.position.y);
         let stway = self.stairway_at(ux, uy);
-        self.set_move_cmd(crate::command::DIR_UP, 0);
+        self.set_move_command(crate::command::DIR_UP, 0);
         assert!(
             self.monster_types[self.hero.current_species as usize].speed != 0,
             "a rooted hero is Phase 9.3"
@@ -402,7 +402,7 @@ impl Game {
         // updates the hero's spot.
         if !self.levitation() {
             let (ux, uy) = (self.hero.position.x, self.hero.position.y);
-            self.update_lastseentyp(ux, uy);
+            self.update_last_seen_terrain(ux, uy);
         }
         // The hero sees nothing on the level any more.
         self.vision_recalc(2);
@@ -434,7 +434,7 @@ impl Game {
         if new {
             let data_dir = self.data_dir.clone();
             let strong_seed = self.strong_seed;
-            self.mklev(&data_dir, strong_seed)
+            self.make_level(&data_dir, strong_seed)
                 .unwrap_or_else(|e| panic!("mklev: {e:?}"));
         } else {
             // Returning to a level: C reseeds from a strong seed, then
@@ -446,9 +446,9 @@ impl Game {
                     .reseed_random(crate::rng::RngStream::Display, true, || seed);
             }
             self.getlev(new_ledger);
-            self.oinit();
+            self.init_level_objects();
         }
-        self.reglyph_darkroom();
+        self.reglyph_dark_room();
         self.hero.underwater = false;
         // Before the level change messages.
         self.vision_reset();
@@ -462,7 +462,7 @@ impl Game {
             let uz0 = self.hero.previous_level;
             if let Some(s) = self.stairway_find_from(uz0, at_ladder) {
                 let p = self.level.stairs[s].position;
-                self.u_on_newpos(p.x, p.y);
+                self.hero_on_new_position(p.x, p.y);
                 self.level.stairs[s].traversed = true;
             } else if newdungeon {
                 panic!("u_on_sstairs() is not ported yet");
@@ -504,7 +504,7 @@ impl Game {
                 // C: a ball and chain (Phase 9.2).
                 assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
                 let dmg = self.rng.rnd(3);
-                let dmg = self.maybe_half_phys(dmg);
+                let dmg = self.maybe_half_physical_damage(dmg);
                 self.losehp(
                     dmg,
                     if at_ladder {
@@ -513,7 +513,7 @@ impl Game {
                         "tumbling down a flight of stairs"
                     },
                 );
-                self.selftouch();
+                self.self_touch();
             } else if self.flags.verbose {
                 self.you(if at_ladder {
                     "climb down the ladder."
@@ -544,9 +544,9 @@ impl Game {
 
         // Reset the screen.
         self.vision_reset();
-        self.reset_glyphmap(crate::display::GlyphmapTrigger::LevelChange);
+        self.reset_glyph_map(crate::display::GlyphmapTrigger::LevelChange);
         // C: notice_mon_off()
-        self.docrt();
+        self.redraw_screen();
         self.flush_screen_postpone();
 
         // Messages after the screen reset.
@@ -592,11 +592,11 @@ impl Game {
             if self.role.species == crate::tables::ids::PM_TOURIST {
                 let diff = self.level_difficulty();
                 self.more_experienced(diff, 0);
-                self.newexplevel();
+                self.check_new_experience_level();
             }
         }
         self.hero.previous_level = self.hero.level;
-        self.save_currentstate();
+        self.save_current_state();
         // C: notice_mon_on() and notice_all_mons(TRUE); no monsters yet.
         // C: print_level_annotation(); no level can be annotated yet.
         self.check_special_room(false);
@@ -644,7 +644,7 @@ impl Game {
     fn losedogs(&mut self) {
         assert!(self.following_pets.is_none(), "arriving pets are Phase 8.5");
         let uz = self.hero.level;
-        for m in self.monsters.nmon_chain(self.migrating_monsters) {
+        for m in self.monsters.monster_chain(self.migrating_monsters) {
             let mon = self.monsters.get(m);
             assert!(
                 !(mon.believed_hero_x == uz.dungeon && mon.believed_hero_y == uz.level),
@@ -702,7 +702,7 @@ impl Game {
     /// The `d` command.
     /// C: do.c:dodrop()
     pub fn dodrop(&mut self) -> i32 {
-        let result = match self.getobj("drop", any_obj_ok, true, true) {
+        let result = match self.get_object("drop", any_obj_ok, true, true) {
             Some(Chosen::Object(obj)) => self.drop_obj(obj),
             _ => ECMD_FAIL,
         };
@@ -798,7 +798,7 @@ impl Game {
                 let name = self.doname(obj);
                 self.you(&format!("drop {name}."));
             }
-            self.freeinv(obj);
+            self.remove_from_inventory(obj);
             self.hitfloor(obj, true);
             return ECMD_TIME;
         }
@@ -827,7 +827,7 @@ impl Game {
     /// Drops carried `obj` silently.
     /// C: do.c:dropx()
     pub fn dropx(&mut self, obj: ObjectId) {
-        self.freeinv(obj);
+        self.remove_from_inventory(obj);
         assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.ship_object(obj, x, y) {
@@ -871,7 +871,7 @@ impl Game {
         if self.blind() && self.levitation() {
             self.map_object(obj, false);
         }
-        self.newsym(x, y);
+        self.update_location(x, y);
         self.encumber_msg();
     }
 
@@ -1038,7 +1038,7 @@ impl Game {
             }
             self.you_hear(&format!("a muffled {result}."));
             if quan > 1 {
-                self.useup(content);
+                self.use_up(content);
             } else {
                 self.obj_extract_self(content);
                 self.obfree(content, None);
@@ -1392,7 +1392,7 @@ impl Game {
         self.migrate_obj(obj, &fall);
         if impact {
             self.impact_drop(Some(obj), x, y);
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         true
     }
@@ -1565,7 +1565,7 @@ impl Game {
             // every `how` with a spot shares a bit with MIGR_WITH_HERO,
             // which C tests instead of MIGR_NOSCATTER.
             assert!(how & MIGR_WITH_HERO != 0);
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
     }
 
@@ -1581,7 +1581,7 @@ impl Game {
         let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
         self.obj_extract_self(obj);
         if on_floor {
-            self.newsym(x, y);
+            self.update_location(x, y);
         }
         self.obfree(obj, None);
     }

@@ -25,7 +25,7 @@ fn next_ident_matches_c() {
                     .map(|_| unsafe { c::next_ident() })
                     .collect::<Vec<_>>()
             });
-            let rust_ids: Vec<u32> = (0..8).map(|_| game.next_ident()).collect();
+            let rust_ids: Vec<u32> = (0..8).map(|_| game.next_id()).collect();
 
             assert_eq!(c_ids, rust_ids, "{context}: ids");
             // SAFETY: as above.

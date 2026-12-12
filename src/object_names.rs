@@ -3047,7 +3047,7 @@ impl Game {
         }
         // A fruit given an artifact's name is formatted like the artifact.
         let aname = if o.kind == SLIME_MOLD {
-            crate::artifact::artifact_name(&self.artifacts.list, bp.as_bytes(), false)
+            crate::artifact::find_artifact_by_name(&self.artifacts.list, bp.as_bytes(), false)
                 .map(|(name, _)| name)
         } else {
             None
@@ -3453,7 +3453,7 @@ impl Game {
         let mut insert_the = false;
         let fruit_like_artifact = || {
             self.fruit_from_name(b, true).is_ok()
-                && crate::artifact::artifact_name(&self.artifacts.list, b, false)
+                && crate::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
                     .is_none_or(|(a, _)| strncmpi(a.as_bytes(), b"the ", 4) == 0)
         };
         if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capital_mon(s) {
@@ -3759,7 +3759,8 @@ impl Game {
         }
         let near = self.get_obj_location(obj).is_some_and(|(ox, oy)| {
             self.vision.cansee(ox, oy)
-                && (self.objects.get(obj).artifact != 0 || self.distu(ox, oy) <= neardist)
+                && (self.objects.get(obj).artifact != 0
+                    || self.distance_to_hero(ox, oy) <= neardist)
         });
         let s = if near {
             func(self, obj)
@@ -3824,7 +3825,7 @@ impl Game {
         let art = self.objects.get(obj).artifact;
         if art != 0 {
             let mut out =
-                crate::artifact::artiname(&self.artifacts.list, i32::from(art)).to_owned();
+                crate::artifact::artifact_name(&self.artifacts.list, i32::from(art)).to_owned();
             if out.starts_with("The ") {
                 out.replace_range(0..1, "t");
             }

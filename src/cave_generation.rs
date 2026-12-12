@@ -44,11 +44,11 @@ pub struct LevelInit {
 }
 
 impl Level {
-    fn typ(&self, x: i16, y: i16) -> Terrain {
+    fn terrain_of(&self, x: i16, y: i16) -> Terrain {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 
-    fn set_typ(&mut self, x: i16, y: i16, typ: Terrain) {
+    fn set_terrain_of(&mut self, x: i16, y: i16, typ: Terrain) {
         self.cell_mut(Coord { x, y }).expect("on the map").terrain = typ;
     }
 
@@ -69,7 +69,7 @@ impl Level {
         if col <= 0 || row < 0 || col > WIDTH || row >= HEIGHT {
             bg_typ
         } else {
-            self.typ(col, row)
+            self.terrain_of(col, row)
         }
     }
 
@@ -85,8 +85,8 @@ impl Level {
             for y in 1..HEIGHT {
                 match self.count_neighbors(x, y, bg_typ, fg_typ) {
                     // Death.
-                    0..=2 => self.set_typ(x, y, bg_typ),
-                    5..=8 => self.set_typ(x, y, fg_typ),
+                    0..=2 => self.set_terrain_of(x, y, bg_typ),
+                    5..=8 => self.set_terrain_of(x, y, fg_typ),
                     _ => {}
                 }
             }
@@ -111,7 +111,7 @@ impl Level {
         }
         for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                self.set_typ(x, y, new_locations[new_loc(x, y)]);
+                self.set_terrain_of(x, y, new_locations[new_loc(x, y)]);
             }
         }
     }
@@ -126,14 +126,14 @@ impl Level {
             let lo_yy = if y > 0 { y - 1 } else { 0 };
             let hi_yy = if y < y2 { y + 1 } else { y2 };
             for x in x1..=x2 {
-                if self.typ(x, y) != Terrain::Stone {
+                if self.terrain_of(x, y) != Terrain::Stone {
                     continue;
                 }
                 let lo_xx = if x > 1 { x - 1 } else { 1 };
                 let hi_xx = if x < x2 { x + 1 } else { x2 };
                 'found: for yy in lo_yy..=hi_yy {
                     for xx in lo_xx..=hi_xx {
-                        let t = self.typ(xx, yy);
+                        let t = self.terrain_of(xx, yy);
                         // C IS_ROOM()
                         if t >= Terrain::Room || t == Terrain::CrossWall {
                             let wall = if yy != y {
@@ -141,7 +141,7 @@ impl Level {
                             } else {
                                 Terrain::VerticalWall
                             };
-                            self.set_typ(x, y, wall);
+                            self.set_terrain_of(x, y, wall);
                             break 'found;
                         }
                     }
@@ -167,7 +167,7 @@ impl Level {
             let open = |t: Terrain| t >= Terrain::Pool;
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    let t = self.typ(x, y);
+                    let t = self.terrain_of(x, y);
                     if (open(fg_typ) && t == fg_typ)
                         || (open(bg_typ) && t == bg_typ)
                         || (bg_typ == Terrain::Tree && t == bg_typ)
@@ -230,8 +230,15 @@ impl Game {
                     high_y: y,
                 };
                 let mut n_loc_filled = 0;
-                self.level
-                    .flood_fill_rm(x, y, rmno, false, false, &mut bounds, &mut n_loc_filled);
+                self.level.flood_fill_room(
+                    x,
+                    y,
+                    rmno,
+                    false,
+                    false,
+                    &mut bounds,
+                    &mut n_loc_filled,
+                );
                 if n_loc_filled > 3 {
                     // C add_room() of an unlit, wall-less ("special") room.
                     let index = self.level.rooms.len();
@@ -266,9 +273,9 @@ impl Game {
         while croom2 < self.level.rooms.len() {
             let a = crate::level::RoomRef::Room(croom);
             let b = crate::level::RoomRef::Room(croom2);
-            let (ok_a, mut sm) = self.level.somexy(a, &mut self.rng);
+            let (ok_a, mut sm) = self.level.random_room_spot(a, &mut self.rng);
             let (ok_b, mut em) = if ok_a {
-                self.level.somexy(b, &mut self.rng)
+                self.level.random_room_spot(b, &mut self.rng)
             } else {
                 (false, Coord::default())
             };
@@ -302,7 +309,7 @@ impl Game {
     /// Fills the map with a random cave of `init_lev`'s terrain.
     /// C: mkmap.c:mkmap()
     /// C: mkmap.c:init_fill()
-    pub fn mkmap(&mut self, init_lev: &LevelInit) {
+    pub fn make_cave_map(&mut self, init_lev: &LevelInit) {
         let (bg_typ, fg_typ) = (init_lev.background, init_lev.foreground);
         let depth = self.topology.depth(self.hero.level);
         let lit = crate::room_generation::litstate_rnd(init_lev.lit, depth, &mut self.rng);
@@ -313,8 +320,8 @@ impl Game {
         while count < limit {
             let x = self.rng.rn1(i32::from(WIDTH) - 1, 2) as i16;
             let y = self.rng.rnd(i32::from(HEIGHT) - 1) as i16;
-            if self.level.typ(x, y) == bg_typ {
-                self.level.set_typ(x, y, fg_typ);
+            if self.level.terrain_of(x, y) == bg_typ {
+                self.level.set_terrain_of(x, y, fg_typ);
                 count += 1;
             }
         }

@@ -185,7 +185,7 @@ fn readobjnam_matches_c() {
     };
     oracle.newgame(&options);
     let mut rust = options.game();
-    rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    rust.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
     oracle.load_game(&rust);
     for seed in 1..=20 {
@@ -241,7 +241,7 @@ fn object_names_match_c() {
         };
         oracle.newgame(&options);
         let mut rust = options.game();
-        rust.newgame_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        rust.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         oracle.load_game(&rust);
         // SAFETY: the oracle owns the C globals; the option defaults the

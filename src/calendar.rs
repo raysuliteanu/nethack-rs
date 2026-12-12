@@ -81,7 +81,7 @@ impl LocalTime {
 }
 
 /// C: calendar.c:getyear()
-pub fn getyear(now: &LocalTime) -> i32 {
+pub fn current_year(now: &LocalTime) -> i32 {
     1900 + now.year
 }
 
