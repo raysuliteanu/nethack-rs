@@ -917,8 +917,9 @@ impl ObjectNameParse {
     }
 
     /// C `BSTRCMPI(bp, ptr, word)` for a `ptr` given as an index.
-    fn differs_at_ignore_case(&self, ptr: isize, word: &[u8]) -> bool {
-        ptr < self.cursor as isize || compare_ignore_case(self.s(ptr as usize), word) != 0
+    fn differs_at_ignore_case(&self, monster_type: isize, word: &[u8]) -> bool {
+        monster_type < self.cursor as isize
+            || compare_ignore_case(self.s(monster_type as usize), word) != 0
     }
 
     /// Writes `src` and a NUL at `at`.
@@ -2770,10 +2771,10 @@ impl Game {
                 if typ == STATUE && omndx != i32::from(NON_PM) {
                     const CORPSTAT_HISTORIC: i8 = 0x04;
                     let statue_pmname = self.object_monster_name(object);
-                    let ptr = &self.monster_types[omndx as usize];
-                    let article = if ptr.type_is_proper_name() {
+                    let monster_type = &self.monster_types[omndx as usize];
+                    let article = if monster_type.type_is_proper_name() {
                         ""
-                    } else if the_unique_monster(ptr) {
+                    } else if the_unique_monster(monster_type) {
                         "the "
                     } else {
                         just_an(statue_pmname)
@@ -2995,9 +2996,9 @@ impl Game {
             } else {
                 buf.push_str(" of ");
             }
-            let ptr = &self.monster_types[species as usize];
-            let name = ptr.names[NEUTRAL as usize].expect("a neuter name");
-            if ptr.vegetarian() {
+            let monster_type = &self.monster_types[species as usize];
+            let name = monster_type.names[NEUTRAL as usize].expect("a neuter name");
+            if monster_type.vegetarian() {
                 buf.push_str(name);
             } else {
                 buf.push_str(&format!("{name} meat"));
@@ -3619,14 +3620,14 @@ impl Game {
             "thing".to_owned()
         } else {
             let mut mnam = self.object_monster_name(object).to_owned();
-            let ptr = &self.monster_types[omndx as usize];
-            if the_unique_monster(ptr) || ptr.type_is_proper_name() {
+            let monster_type = &self.monster_types[omndx as usize];
+            if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
                 mnam =
                     String::from_utf8_lossy(&crate::util::s_suffix(mnam.as_bytes())).into_owned();
                 possessive = true;
-                if ptr.type_is_proper_name() {
+                if monster_type.type_is_proper_name() {
                     no_prefix = true;
-                } else if the_unique_monster(ptr) && !no_prefix {
+                } else if the_unique_monster(monster_type) && !no_prefix {
                     the_prefix = true;
                 }
             }
@@ -4206,9 +4207,9 @@ impl Game {
     /// What a mimic posing as an object is called.
     /// C: objnam.c:mimic_obj_name()
     pub fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
-        const M_AP_OBJECT: u8 = 2;
+        const APPEARANCE_OBJECT: u8 = 2;
         let m = self.monsters.get(monster);
-        if m.appearance_type == M_AP_OBJECT {
+        if m.appearance_type == APPEARANCE_OBJECT {
             if m.appearance == GOLD_PIECE as u32 {
                 return "gold".to_owned();
             }
@@ -4247,14 +4248,14 @@ impl Game {
     /// C: rumors.c:init_CapMons()
     fn init_capitalized_monsters(&mut self) {
         let mut names = Vec::new();
-        for (i, ptr) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
+        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
             if i >= NUMMONS as usize {
                 break;
             }
-            if ptr.generation_flags & G_UNIQ != 0 && !the_unique_monster(ptr) {
+            if monster_type.generation_flags & G_UNIQ != 0 && !the_unique_monster(monster_type) {
                 continue;
             }
-            for nam in ptr.names.iter().flatten() {
+            for nam in monster_type.names.iter().flatten() {
                 let b = nam.as_bytes();
                 if b[0] != lower_char(b[0]) {
                     names.push((*nam).to_owned());
@@ -4297,12 +4298,12 @@ pub const CXN_NOCORPSE: u32 = 16;
 
 /// Whether monster type `ptr` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
-pub fn the_unique_monster(ptr: &crate::tables::MonsterType) -> bool {
-    if ptr.type_is_proper_name() {
+pub fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
+    if monster_type.type_is_proper_name() {
         return false;
     }
-    let idx = ptr.species_index_of();
-    let mut uniq = ptr.generation_flags & G_UNIQ != 0;
+    let idx = monster_type.species_index_of();
+    let mut uniq = monster_type.generation_flags & G_UNIQ != 0;
     if idx == PM_HIGH_CLERIC || idx == PM_LONG_WORM_TAIL {
         uniq = false;
     }
@@ -4340,9 +4341,9 @@ impl Game {
             "nose",
             "stomach",
         ];
-        let ptr = &self.monster_types[self.hero.current_species as usize];
+        let monster_type = &self.monster_types[self.hero.current_species as usize];
         assert!(
-            ptr.humanoid() && !self.has_special_body(self.hero.current_species),
+            monster_type.humanoid() && !self.has_special_body(self.hero.current_species),
             "body parts of polymorphed heroes are Phase 9.3"
         );
         HUMANOID_PARTS[part]
@@ -4351,13 +4352,13 @@ impl Game {
     /// The forms whose body parts `mbodypart()` special-cases before its
     /// humanoid test; a new hero is never one of them.
     fn has_special_body(&self, species: i16) -> bool {
-        let ptr = &self.monster_types[species as usize];
+        let monster_type = &self.monster_types[species as usize];
         species == PM_MIND_FLAYER
             || species == PM_MASTER_MIND_FLAYER
-            || ptr.symbol == S_DOG
-            || ptr.symbol == S_FELINE
-            || ptr.symbol == S_YETI
-            || ptr.symbol == S_LIGHT
+            || monster_type.symbol == S_DOG
+            || monster_type.symbol == S_FELINE
+            || monster_type.symbol == S_YETI
+            || monster_type.symbol == S_LIGHT
     }
 
     /// C `URIGHTY`: the hero is right-handed.

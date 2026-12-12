@@ -494,14 +494,16 @@ impl crate::game::Game {
             let monster = self.monsters.get_mut(id);
             monster.undetected = false;
             // C: display.c:seemimic(); vision is not ported.
-            const M_AP_NOTHING: u8 = 0;
-            const M_AP_MONSTER: u8 = 3;
-            if monster.appearance_type != M_AP_NOTHING && monster.appearance_type != M_AP_MONSTER {
+            const APPEARANCE_NOTHING: u8 = 0;
+            const APPEARANCE_MONSTER: u8 = 3;
+            if monster.appearance_type != APPEARANCE_NOTHING
+                && monster.appearance_type != APPEARANCE_MONSTER
+            {
                 // C: mon.c:freemcorpsenm()
                 if let Some(x) = monster.extensions.as_mut() {
                     x.corpse_species = i32::from(crate::tables::ids::NON_PM);
                 }
-                monster.appearance_type = M_AP_NOTHING;
+                monster.appearance_type = APPEARANCE_NOTHING;
                 monster.appearance = 0;
             }
             // C's fill_pit() drops a boulder into a pit the monster held up.

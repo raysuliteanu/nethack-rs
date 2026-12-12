@@ -883,13 +883,13 @@ impl crate::game::Game {
                     {
                         self.set_terrain_if_allowed(xx, yy, Terrain::IronBars as i8);
                         if self.rng.rn2(3) != 0 {
-                            let ptr = self.random_species_of_class(S_HUMAN, 0);
+                            let monster_type = self.random_species_of_class(S_HUMAN, 0);
                             // Upstream bug UB-011 (docs/upstream-bugs.md):
                             // bug-compatible with C, which passes TRUE, that
                             // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.
                             self.make_corpse_or_statue(
                                 crate::tables::ids::CORPSE,
-                                ptr,
+                                monster_type,
                                 xx,
                                 yy + dy,
                                 CORPSTAT_FEMALE,

@@ -97,12 +97,12 @@ impl Game {
     /// Whether monster type `ptr` is the elemental native to the hero's
     /// elemental plane.
     /// C: makemon.c:is_home_elemental()
-    pub fn is_home_elemental(&self, ptr: &MonsterType) -> bool {
-        if ptr.symbol != S_ELEMENTAL {
+    pub fn is_home_elemental(&self, monster_type: &MonsterType) -> bool {
+        if monster_type.symbol != S_ELEMENTAL {
             return false;
         }
         let uz = self.hero.level;
-        let plane = match ptr.species_index_of() {
+        let plane = match monster_type.species_index_of() {
             PM_AIR_ELEMENTAL => "air",
             PM_FIRE_ELEMENTAL => "fire",
             PM_EARTH_ELEMENTAL => "earth",
@@ -115,23 +115,23 @@ impl Game {
     /// Whether monster type `ptr` cannot live on the hero's elemental
     /// plane.
     /// C: makemon.c:wrong_elem_type()
-    fn wrong_element_type(&self, ptr: &MonsterType) -> bool {
+    fn wrong_element_type(&self, monster_type: &MonsterType) -> bool {
         let uz = self.hero.level;
         let topology = &self.topology;
-        if ptr.symbol == S_ELEMENTAL {
-            !self.is_home_elemental(ptr)
+        if monster_type.symbol == S_ELEMENTAL {
+            !self.is_home_elemental(monster_type)
         } else if topology.is_named(uz, "earth") {
             false
         } else if topology.is_named(uz, "water") {
-            !ptr.is_swimmer()
+            !monster_type.is_swimmer()
         } else if topology.is_named(uz, "fire") {
-            !ptr.species_resistance(MR_FIRE)
+            !monster_type.species_resistance(MR_FIRE)
         } else if topology.is_named(uz, "air") {
-            !(ptr.is_flyer() && ptr.symbol != S_TRAPPER)
-                && !ptr.is_floater()
-                && !ptr.amorphous()
-                && !ptr.noncorporeal()
-                && !ptr.is_whirly()
+            !(monster_type.is_flyer() && monster_type.symbol != S_TRAPPER)
+                && !monster_type.is_floater()
+                && !monster_type.amorphous()
+                && !monster_type.noncorporeal()
+                && !monster_type.is_whirly()
         } else {
             false
         }
@@ -159,7 +159,7 @@ impl Game {
     /// keeps in `align_shift_cache`. The cache ignores the level, which is
     /// upstream bug UB-008; this is bug-compatible with C.
     /// C: makemon.c:align_shift()
-    fn align_shift(&mut self, ptr: &MonsterType) -> i32 {
+    fn align_shift(&mut self, monster_type: &MonsterType) -> i32 {
         let uz = self.hero.level;
         let level_address = match self.align_shift_cache {
             Some((moves, level_address)) if moves == self.moves => level_address,
@@ -175,7 +175,7 @@ impl Game {
             // alignment is always none here.
             None => self.topology.dungeon_flags_align(uz),
         };
-        let maligntyp = i32::from(ptr.alignment);
+        let maligntyp = i32::from(monster_type.alignment);
         match align {
             AM_LAWFUL => (maligntyp + 20) / (2 * ALIGNWEIGHT),
             AM_NEUTRAL => (20 - maligntyp.abs()) / ALIGNWEIGHT,
@@ -186,10 +186,10 @@ impl Game {
 
     /// 3 if monster type `ptr` resists the level's heat or cold, else 0.
     /// C: makemon.c:temperature_shift()
-    fn temperature_shift(&self, ptr: &MonsterType) -> i32 {
+    fn temperature_shift(&self, monster_type: &MonsterType) -> i32 {
         let temperature = self.level.temperature;
         if temperature != 0
-            && ptr.species_resistance(if temperature > 0 { MR_FIRE } else { MR_COLD })
+            && monster_type.species_resistance(if temperature > 0 { MR_FIRE } else { MR_COLD })
         {
             3
         } else {
@@ -210,9 +210,9 @@ impl Game {
         let uz = self.hero.level;
         if uz.dungeon == self.topology.special_dungeons.quest
             && self.rng.rn2(7) != 0
-            && let Some(ptr) = self.quest_monster_type()
+            && let Some(monster_type) = self.quest_monster_type()
         {
-            return Some(ptr);
+            return Some(monster_type);
         }
         let zlevel = self.level_difficulty();
         let minmlev = min_monster_difficulty(zlevel) + minadj;
@@ -224,25 +224,26 @@ impl Game {
         let mut totalweight = 0;
         let mut selected = None;
         for species in LOW_PM as usize..SPECIAL_PM as usize {
-            let ptr = self.monster_types[species];
-            if ptr.monster_too_weak(minmlev) || ptr.monster_too_strong(maxmlev) {
+            let monster_type = self.monster_types[species];
+            if monster_type.monster_too_weak(minmlev) || monster_type.monster_too_strong(maxmlev) {
                 continue;
             }
-            let monsym = crate::tables::DEF_MONSYMS[ptr.symbol as usize].symbol as u8;
+            let monsym = crate::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8;
             if upper && !monsym.is_ascii_uppercase() {
                 continue;
             }
-            if elemlevel && self.wrong_element_type(&ptr) {
+            if elemlevel && self.wrong_element_type(&monster_type) {
                 continue;
             }
             if self.uncommon(species) {
                 continue;
             }
-            if inhell && ptr.generation_flags & G_NOHELL != 0 {
+            if inhell && monster_type.generation_flags & G_NOHELL != 0 {
                 continue;
             }
-            let mut weight = i32::from(ptr.generation_flags & G_FREQ) + self.align_shift(&ptr);
-            weight += self.temperature_shift(&ptr);
+            let mut weight =
+                i32::from(monster_type.generation_flags & G_FREQ) + self.align_shift(&monster_type);
+            weight += self.temperature_shift(&monster_type);
             if !(0..=127).contains(&weight) {
                 // C reports this with impossible().
                 weight = 0;
@@ -332,9 +333,11 @@ impl Game {
                     k = 1;
                 }
                 if k > 0 {
-                    let ptr = self.monster_types[m];
+                    let monster_type = self.monster_types[m];
                     nums[m] = k + 1
-                        - i32::from(self.adjusted_level(&ptr) > self.hero.experience_level * 2);
+                        - i32::from(
+                            self.adjusted_level(&monster_type) > self.hero.experience_level * 2,
+                        );
                     num += nums[m];
                 }
             }
@@ -357,19 +360,19 @@ impl Game {
     /// Whether `mkclass()` may pick monster type `mndx`.
     /// C: makemon.c:mk_gen_ok()
     fn can_generate(&self, species: usize, mvflagsmask: u16, genomask: u16) -> bool {
-        let ptr = &self.monster_types[species];
+        let monster_type = &self.monster_types[species];
         u16::from(self.monster_vitals[species].flags) & mvflagsmask == 0
-            && ptr.generation_flags & genomask == 0
-            && !ptr.is_placeholder()
-            && ptr.index != i32::from(PM_MAIL_DAEMON)
+            && monster_type.generation_flags & genomask == 0
+            && !monster_type.is_placeholder()
+            && monster_type.index != i32::from(PM_MAIL_DAEMON)
     }
 
     /// Monster type `ptr`'s level, adjusted for the level's difficulty and
     /// the hero's experience level.
     /// C: makemon.c:adj_lev()
-    pub fn adjusted_level(&self, ptr: &MonsterType) -> i32 {
-        let mlevel = i32::from(ptr.level);
-        if ptr.index == i32::from(PM_WIZARD_OF_YENDOR) {
+    pub fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
+        let mlevel = i32::from(monster_type.level);
+        if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR) {
             let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR as usize].died);
             return (mlevel + died).min(49);
         }
@@ -414,9 +417,12 @@ const MAXMONNO: i32 = 120;
 /// C `A_LAWFUL`.
 const A_LAWFUL: i32 = 1;
 /// C `M_AP_*`: what a mimic looks like.
-pub const M_AP_NOTHING: u8 = 0;
-pub const M_AP_FURNITURE: u8 = 1;
-pub const M_AP_OBJECT: u8 = 2;
+/// C: M_AP_NOTHING
+pub const APPEARANCE_NOTHING: u8 = 0;
+/// C: M_AP_FURNITURE
+pub const APPEARANCE_FURNITURE: u8 = 1;
+/// C: M_AP_OBJECT
+pub const APPEARANCE_OBJECT: u8 = 2;
 /// C `M_SEEN_NOTHING`.
 const M_SEEN_NOTHING: u64 = 0;
 /// C `C(MAXOCLASSES)` pseudo-class entries of `syms[]`: mimic furniture.
@@ -549,20 +555,20 @@ impl Game {
     /// Sets a new monster's level and hit points for type `mndx`.
     /// C: makemon.c:newmonhp()
     pub fn new_monster_hit_points(&mut self, monster: crate::game::MonsterId, species: i16) {
-        let ptr = self.monster_types[species as usize];
-        let m_lev = self.adjusted_level(&ptr);
+        let monster_type = self.monster_types[species as usize];
+        let m_lev = self.adjusted_level(&monster_type);
         let mut basehp = 0;
         let mut m_lev = m_lev;
         let mut hp;
-        if ptr.is_golem() {
+        if monster_type.is_golem() {
             hp = golem_hit_points(species);
-        } else if ptr.is_rider() {
+        } else if monster_type.is_rider() {
             basehp = 10;
             hp = self.rng.d(basehp, 8);
-        } else if ptr.level > 49 {
-            hp = 2 * (i32::from(ptr.level) - 6);
+        } else if monster_type.level > 49 {
+            hp = 2 * (i32::from(monster_type.level) - 6);
             m_lev = hp / 4;
-        } else if ptr.symbol == S_DRAGON && species >= PM_GRAY_DRAGON {
+        } else if monster_type.symbol == S_DRAGON && species >= PM_GRAY_DRAGON {
             basehp = m_lev;
             hp = if self.topology.in_endgame(self.hero.level) {
                 8 * basehp
@@ -575,7 +581,7 @@ impl Game {
         } else {
             basehp = m_lev;
             hp = self.rng.d(basehp, 8);
-            if self.is_home_elemental(&ptr) {
+            if self.is_home_elemental(&monster_type) {
                 hp *= 3;
             }
         }
@@ -590,10 +596,10 @@ impl Game {
     }
 
     /// C `quest_mon_represents_role()`.
-    fn quest_monster_represents_role(&self, ptr: &MonsterType, role_pm: i16) -> bool {
-        ptr.symbol == S_HUMAN
+    fn quest_monster_represents_role(&self, monster_type: &MonsterType, role_pm: i16) -> bool {
+        monster_type.symbol == S_HUMAN
             && self.role.species == role_pm
-            && (ptr.sound == MS_LEADER || ptr.sound == MS_NEMESIS)
+            && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
     }
 
     /// The quest artifact (0) or the role's leader, nemesis or guardian
@@ -611,28 +617,28 @@ impl Game {
 
     /// Whether monster type `ptr` would be peaceful toward the hero.
     /// C: makemon.c:peace_minded()
-    pub fn peace_minded(&mut self, ptr: &MonsterType) -> bool {
-        let mal = i32::from(ptr.alignment);
+    pub fn peace_minded(&mut self, monster_type: &MonsterType) -> bool {
+        let mal = i32::from(monster_type.alignment);
         let ual = i32::from(self.hero.alignment.kind);
-        if ptr.always_peaceful() {
+        if monster_type.always_peaceful() {
             return true;
         }
-        if ptr.always_hostile() {
+        if monster_type.always_hostile() {
             return false;
         }
-        if ptr.sound == MS_LEADER || ptr.sound == MS_GUARDIAN {
+        if monster_type.sound == MS_LEADER || monster_type.sound == MS_GUARDIAN {
             return true;
         }
-        if ptr.sound == MS_NEMESIS {
+        if monster_type.sound == MS_NEMESIS {
             return false;
         }
-        if ptr.index == i32::from(PM_ERINYS) {
+        if monster_type.index == i32::from(PM_ERINYS) {
             return self.hero.alignment.abuse == 0;
         }
-        if ptr.race_peaceful(self.race.love_mask) {
+        if monster_type.race_peaceful(self.race.love_mask) {
             return true;
         }
-        if ptr.race_hostile(self.race.hate_mask) {
+        if monster_type.race_hostile(self.race.hate_mask) {
             return false;
         }
         if sign(mal) != sign(ual) {
@@ -641,7 +647,7 @@ impl Game {
         if mal < i32::from(A_NEUTRAL) && self.hero.special_items.amulet {
             return false;
         }
-        if ptr.is_minion() {
+        if monster_type.is_minion() {
             return self.hero.alignment.record >= 0;
         }
         let record = self.hero.alignment.record.max(-15);
@@ -652,8 +658,8 @@ impl Game {
     /// C: makemon.c:set_malign()
     pub fn set_malign(&mut self, monster: crate::game::MonsterId) {
         let m = self.monster(monster);
-        let ptr = self.monster_types[m.species as usize];
-        let mut mal = i32::from(ptr.alignment);
+        let monster_type = self.monster_types[m.species as usize];
+        let mut mal = i32::from(monster_type.alignment);
         if m.is_priest || m.is_minion {
             // Some monsters have individual alignments.
             let extra = m.extensions.as_ref();
@@ -674,17 +680,17 @@ impl Game {
         let coaligned = sign(mal) == sign(i32::from(self.hero.alignment.kind));
         let peaceful = m.peaceful;
         let absmal = mal.abs();
-        let malign = if ptr.sound == MS_LEADER {
+        let malign = if monster_type.sound == MS_LEADER {
             -20
         } else if mal == i32::from(crate::artifact::A_NONE) {
             if peaceful { 0 } else { 20 }
-        } else if ptr.always_peaceful() {
+        } else if monster_type.always_peaceful() {
             if peaceful {
                 -3 * absmal.max(5)
             } else {
                 3 * absmal.max(5)
             }
-        } else if ptr.always_hostile() {
+        } else if monster_type.always_hostile() {
             if coaligned { 0 } else { absmal.max(5) }
         } else if coaligned {
             if peaceful {
@@ -755,9 +761,10 @@ impl Game {
             return None;
         }
         let object = self.make_object(object_type, true, false);
-        let ptr = self.monster_type_of(monster);
-        let lminion = ptr.is_minion() && self.monster_alignment_type(monster) == A_LAWFUL as i8;
-        if ptr.symbol == S_DEMON {
+        let monster_type = self.monster_type_of(monster);
+        let lminion =
+            monster_type.is_minion() && self.monster_alignment_type(monster) == A_LAWFUL as i8;
+        if monster_type.symbol == S_DEMON {
             if self.objects.get(object).blessed {
                 self.curse(object);
             }
@@ -770,7 +777,7 @@ impl Game {
             o.erodeproof = true;
             o.erosion = 0;
             o.corrosion = 0;
-        } else if ptr.is_player_monster() && self.is_sword(object) {
+        } else if monster_type.is_player_monster() && self.is_sword(object) {
             let spe = 3 + self.rng.rn2(4);
             self.objects.get_mut(object).special = spe as i8;
         }
@@ -793,7 +800,7 @@ impl Game {
             }
             _ => {}
         }
-        if ptr.is_prince() {
+        if monster_type.is_prince() {
             if o.class == WEAPON_CLASS && o.special < 1 {
                 o.special = 1;
             } else if o.class == ARMOR_CLASS && o.special < 0 {
@@ -888,7 +895,7 @@ impl Game {
     /// C: priest.c:mk_roamer()
     pub(crate) fn make_roamer(
         &mut self,
-        ptr: Option<i16>,
+        monster_type: Option<i16>,
         alignment: i8,
         x: i16,
         y: i16,
@@ -900,7 +907,7 @@ impl Game {
             // Insurance.
             self.relocate_monster(m);
         }
-        let roamer = self.make_monster(ptr, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
+        let roamer = self.make_monster(monster_type, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
         let m = self.monsters.get_mut(roamer);
         let emin = m
             .extensions
@@ -937,9 +944,11 @@ impl Game {
     /// C: teleport.c:m_blocks_teleporting()
     /// C: mon.c:get_iter_mons()
     fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
-        let ptr = self.monster_type_of(monster);
+        let monster_type = self.monster_type_of(monster);
         // The demon court in Gehennom keeps others from teleporting.
-        if self.hero_in_gehennom() && !(ptr.is_demon_lord() || ptr.is_demon_prince()) {
+        if self.hero_in_gehennom()
+            && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())
+        {
             let blocked = self
                 .monsters
                 .monster_chain(self.level.monsters)
@@ -956,24 +965,25 @@ impl Game {
                 return true;
             }
         }
-        (self.level.no_teleport && !ptr.is_covetous()) || self.level.stasis_until >= self.moves
+        (self.level.no_teleport && !monster_type.is_covetous())
+            || self.level.stasis_until >= self.moves
     }
 
     /// C `rnd_item_ok`: the shared refusal of the three `rnd_*_item()`.
-    fn monster_uses_items(&self, ptr: &MonsterType) -> bool {
-        !(ptr.is_animal()
-            || ptr.has_attack_type(AT_EXPL)
-            || ptr.mindless()
-            || ptr.symbol == S_GHOST
-            || ptr.symbol == S_KOP)
+    fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
+        !(monster_type.is_animal()
+            || monster_type.has_attack_type(AT_EXPL)
+            || monster_type.mindless()
+            || monster_type.symbol == S_GHOST
+            || monster_type.symbol == S_KOP)
     }
 
     /// A random defensive item for monster `mon`, or 0.
     /// C: muse.c:rnd_defensive_item()
     pub fn rnd_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let ptr = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
-        if !self.monster_uses_items(&ptr) {
+        let monster_type = self.monster_type_of(monster);
+        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        if !self.monster_uses_items(&monster_type) {
             return 0;
         }
         let mut trycnt = 0;
@@ -1007,7 +1017,7 @@ impl Game {
                 3 => return POT_HEALING,
                 4 => return POT_EXTRA_HEALING,
                 5 => {
-                    return if ptr.index != i32::from(PM_PESTILENCE) {
+                    return if monster_type.index != i32::from(PM_PESTILENCE) {
                         POT_FULL_HEALING
                     } else {
                         POT_SICKNESS
@@ -1018,7 +1028,7 @@ impl Game {
                         continue;
                     }
                     let m = self.monster(monster);
-                    if ptr.is_floater() || m.is_shopkeeper || m.is_guard || m.is_priest {
+                    if monster_type.is_floater() || m.is_shopkeeper || m.is_guard || m.is_priest {
                         return 0;
                     }
                     return WAN_DIGGING;
@@ -1031,9 +1041,9 @@ impl Game {
     /// A random offensive item for monster `mon`, or 0.
     /// C: muse.c:rnd_offensive_item()
     pub fn rnd_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let ptr = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
-        if !self.monster_uses_items(&ptr) {
+        let monster_type = self.monster_type_of(monster);
+        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        if !self.monster_uses_items(&monster_type) {
             return 0;
         }
         if difficulty > 7 && self.rng.rn2(35) == 0 {
@@ -1046,10 +1056,10 @@ impl Game {
             0 => {
                 let helmet = self.which_armor(monster, W_ARMH);
                 if self.hard_helmet(helmet)
-                    || ptr.amorphous()
-                    || ptr.passes_walls()
-                    || ptr.noncorporeal()
-                    || ptr.unsolid()
+                    || monster_type.amorphous()
+                    || monster_type.passes_walls()
+                    || monster_type.noncorporeal()
+                    || monster_type.unsolid()
                 {
                     SCR_EARTH
                 } else {
@@ -1077,9 +1087,9 @@ impl Game {
     /// ported yet, so the hero cannot see invisible.
     /// C: muse.c:rnd_misc_item()
     pub fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let ptr = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[ptr.index as usize].difficulty);
-        if !self.monster_uses_items(&ptr) {
+        let monster_type = self.monster_type_of(monster);
+        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        if !self.monster_uses_items(&monster_type) {
             return 0;
         }
         if difficulty < 6 && self.rng.rn2(30) == 0 {
@@ -1095,7 +1105,7 @@ impl Game {
             PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
         );
         let (isgd, peaceful) = (m.is_guard, m.peaceful);
-        if self.rng.rn2(40) == 0 && !ptr.nonliving() && !vampshifter {
+        if self.rng.rn2(40) == 0 && !monster_type.nonliving() && !vampshifter {
             return AMULET_OF_LIFE_SAVING;
         }
         let see_invisible = false;
@@ -1130,13 +1140,13 @@ impl Game {
     /// Gives an armed monster its weapons (and some its armor).
     /// C: makemon.c:m_initweap()
     fn give_monster_weapons(&mut self, monster: MonsterId) {
-        let ptr = self.monster_type_of(monster);
-        let mm = ptr.species_index_of();
+        let monster_type = self.monster_type_of(monster);
+        let mm = monster_type.species_index_of();
         if self.topology.is_named(self.hero.level, "rogue") {
             return;
         }
         let mut handled = true;
-        match ptr.symbol {
+        match monster_type.symbol {
             S_GIANT => {
                 if self.rng.rn2(2) != 0 {
                     self.give_monster_object(monster, if mm != PM_ETTIN { BOULDER } else { CLUB });
@@ -1150,9 +1160,9 @@ impl Game {
                     self.give_monster_object(monster, object_type);
                 }
             }
-            S_HUMAN => self.give_human_weapons(monster, &ptr, mm),
+            S_HUMAN => self.give_human_weapons(monster, &monster_type, mm),
             S_ANGEL => {
-                if ptr.humanoid() {
+                if monster_type.humanoid() {
                     let typ = if self.rng.rn2(3) != 0 {
                         LONG_SWORD
                     } else {
@@ -1171,9 +1181,10 @@ impl Game {
                             .and_then(|x| x.minion)
                             .map_or(0, |e| e.alignment)
                     } else {
-                        ptr.alignment
+                        monster_type.alignment
                     };
-                    if (self.rng.rn2(20) == 0 || ptr.is_lord()) && sign(i32::from(mal)) == A_LAWFUL
+                    if (self.rng.rn2(20) == 0 || monster_type.is_lord())
+                        && sign(i32::from(mal)) == A_LAWFUL
                     {
                         object = self.name_object(object, nam, ONAME_RANDOM);
                     }
@@ -1183,7 +1194,7 @@ impl Game {
                     o.erodeproof = true;
                     o.special = spe as i8;
                     self.monster_pick_up(monster, object);
-                    let shield = if self.rng.rn2(4) == 0 || ptr.is_lord() {
+                    let shield = if self.rng.rn2(4) == 0 || monster_type.is_lord() {
                         SHIELD_OF_REFLECTION
                     } else {
                         LARGE_SHIELD
@@ -1216,7 +1227,7 @@ impl Game {
                     if self.rng.rn2(10) == 0 {
                         self.give_monster_object(monster, DWARVISH_CLOAK);
                     }
-                } else if ptr.is_dwarf() {
+                } else if monster_type.is_dwarf() {
                     if self.rng.rn2(7) != 0 {
                         self.give_monster_object(monster, DWARVISH_CLOAK);
                     }
@@ -1399,15 +1410,15 @@ impl Game {
                 }
                 // Djinn and mail daemons get nothing more; real demons go
                 // on to the general case.
-                handled = !ptr.is_demon();
+                handled = !monster_type.is_demon();
             }
             _ => handled = false,
         }
         if !handled {
-            let bias = i32::from(ptr.is_lord())
-                + i32::from(ptr.is_prince()) * 2
-                + i32::from(ptr.extra_nasty());
-            let strong = ptr.is_strong();
+            let bias = i32::from(monster_type.is_lord())
+                + i32::from(monster_type.is_prince()) * 2
+                + i32::from(monster_type.extra_nasty());
+            let strong = monster_type.is_strong();
             match self.rng.rnd(14 - 2 * bias) {
                 1 => {
                     if strong {
@@ -1449,8 +1460,8 @@ impl Game {
     }
 
     /// The human part of [`Game::m_initweap`].
-    fn give_human_weapons(&mut self, monster: MonsterId, ptr: &MonsterType, mm: i16) {
-        if ptr.is_mercenary() {
+    fn give_human_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType, mm: i16) {
+        if monster_type.is_mercenary() {
             let (mut w1, mut w2) = (0, 0);
             match mm {
                 PM_WATCHMAN | PM_SOLDIER => {
@@ -1506,7 +1517,7 @@ impl Game {
             if w2 != 0 {
                 self.give_monster_object(monster, w2);
             }
-        } else if ptr.is_elf() {
+        } else if monster_type.is_elf() {
             if self.rng.rn2(2) != 0 {
                 let object_type = if self.rng.rn2(2) != 0 {
                     ELVEN_MITHRIL_COAT
@@ -1557,7 +1568,9 @@ impl Game {
                     self.give_monster_object(monster, CRYSTAL_BALL);
                 }
             }
-        } else if ptr.sound == MS_PRIEST || self.quest_monster_represents_role(ptr, PM_CLERIC) {
+        } else if monster_type.sound == MS_PRIEST
+            || self.quest_monster_represents_role(monster_type, PM_CLERIC)
+        {
             let object = self.make_object(MACE, false, false);
             let spe = self.rng.rnd(3);
             self.objects.get_mut(object).special = spe as i8;
@@ -1574,7 +1587,7 @@ impl Game {
                 AXE
             };
             self.give_monster_object(monster, object_type);
-        } else if ptr.sound == MS_GUARDIAN {
+        } else if monster_type.sound == MS_GUARDIAN {
             match mm {
                 PM_STUDENT | PM_ATTENDANT | PM_ABBOT | PM_ACOLYTE | PM_GUIDE | PM_APPRENTICE => {
                     if self.rng.rn2(2) != 0 {
@@ -1681,14 +1694,14 @@ impl Game {
     /// Gives a new monster its other starting items.
     /// C: makemon.c:m_initinv()
     fn give_monster_inventory(&mut self, monster: MonsterId) {
-        let ptr = self.monster_type_of(monster);
-        let mm = ptr.species_index_of();
+        let monster_type = self.monster_type_of(monster);
+        let mm = monster_type.species_index_of();
         if self.topology.is_named(self.hero.level, "rogue") {
             return;
         }
-        match ptr.symbol {
+        match monster_type.symbol {
             S_HUMAN => {
-                if ptr.is_mercenary() {
+                if monster_type.is_mercenary() {
                     let mut mac = match mm {
                         PM_GUARD => -1,
                         PM_SOLDIER => 3,
@@ -1775,8 +1788,8 @@ impl Game {
                     for &object_type in &items[start as usize..] {
                         self.give_monster_object(monster, object_type);
                     }
-                } else if ptr.sound == MS_PRIEST
-                    || self.quest_monster_represents_role(&ptr, PM_CLERIC)
+                } else if monster_type.sound == MS_PRIEST
+                    || self.quest_monster_represents_role(&monster_type, PM_CLERIC)
                 {
                     let object_type = if self.rng.rn2(7) != 0 {
                         ROBE
@@ -1789,7 +1802,7 @@ impl Game {
                     self.give_monster_object(monster, SMALL_SHIELD);
                     let amount = i64::from(self.rng.rn1(10, 20));
                     self.give_monster_gold(monster, amount);
-                } else if self.quest_monster_represents_role(&ptr, PM_MONK) {
+                } else if self.quest_monster_represents_role(&monster_type, PM_MONK) {
                     let object_type = if self.rng.rn2(11) != 0 {
                         ROBE
                     } else {
@@ -1813,7 +1826,7 @@ impl Game {
                     {
                         self.give_monster_object(monster, WAN_DIGGING);
                     }
-                } else if ptr.is_giant() {
+                } else if monster_type.is_giant() {
                     let mut count = self.rng.rn2(i32::from(self.monster(monster).level / 2));
                     while count > 0 {
                         let object_type = self.rnd_class(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
@@ -1946,7 +1959,7 @@ impl Game {
             .object_chain(minvent)
             .into_iter()
             .any(|o| self.objects.get(o).kind == GOLD_PIECE);
-        if ptr.likes_gold() && !has_gold && self.rng.rn2(5) == 0 {
+        if monster_type.likes_gold() && !has_gold && self.rng.rn2(5) == 0 {
             let difficulty = self.level_difficulty();
             let amount = i64::from(
                 self.rng
@@ -1973,11 +1986,11 @@ impl Game {
             count += 1;
         }
         let data = self.monster(monster).species;
-        let ptr = self.monster_types[data as usize];
+        let monster_type = self.monster_types[data as usize];
         let (mut mx, mut my) = (x, y);
         while count > 0 {
             count -= 1;
-            if self.peace_minded(&ptr) {
+            if self.peace_minded(&monster_type) {
                 continue;
             }
             if let Some(cc) = self.nearby_position_with_flags(mx, my, data, mmflags) {
@@ -2025,10 +2038,10 @@ impl Game {
         let (ap_type, appear): (u8, u32);
         let mut s_sym: Option<i8> = None;
         if let Some(obj) = obj_here {
-            ap_type = M_AP_OBJECT;
+            ap_type = APPEARANCE_OBJECT;
             appear = self.objects.get(obj).kind as u32;
         } else if typ == T::Door || is_wall || typ == T::SecretDoor || typ == T::SecretCorridor {
-            ap_type = M_AP_FURNITURE;
+            ap_type = APPEARANCE_FURNITURE;
             let left = if mx != 0 {
                 self.level
                     .cell(crate::level::Coord { x: mx - 1, y: my })
@@ -2058,24 +2071,24 @@ impl Game {
             && !self.topology.in_sokoban(self.hero.level)
             && self.rng.rn2(2) != 0
         {
-            ap_type = M_AP_OBJECT;
+            ap_type = APPEARANCE_OBJECT;
             appear = STATUE as u32;
         } else if roomno < 0 && self.t_at(crate::level::Coord { x: mx, y: my }).is_none() {
-            ap_type = M_AP_OBJECT;
+            ap_type = APPEARANCE_OBJECT;
             appear = BOULDER as u32;
         } else if rt == crate::tables::ids::ZOO || rt == crate::tables::ids::VAULT {
-            ap_type = M_AP_OBJECT;
+            ap_type = APPEARANCE_OBJECT;
             appear = GOLD_PIECE as u32;
         } else if rt == crate::tables::ids::DELPHI {
             if self.rng.rn2(2) != 0 {
-                ap_type = M_AP_OBJECT;
+                ap_type = APPEARANCE_OBJECT;
                 appear = STATUE as u32;
             } else {
-                ap_type = M_AP_FURNITURE;
+                ap_type = APPEARANCE_FURNITURE;
                 appear = crate::tables::ids::S_fountain;
             }
         } else if rt == crate::tables::ids::TEMPLE {
-            ap_type = M_AP_FURNITURE;
+            ap_type = APPEARANCE_FURNITURE;
             appear = crate::tables::ids::S_altar;
         // Not for beehives, morgues, barracks or throne rooms, which should
         // not hold many mimics.
@@ -2087,7 +2100,11 @@ impl Game {
             } else {
                 let item = self.get_shop_item((rt - crate::tables::ids::SHOPBASE) as usize);
                 if item < 0 {
-                    return self.finish_mimic_appearance(monster, M_AP_OBJECT, (-item) as u32);
+                    return self.finish_mimic_appearance(
+                        monster,
+                        APPEARANCE_OBJECT,
+                        (-item) as u32,
+                    );
                 } else if rt == crate::tables::ids::FODDERSHOP && item > i32::from(MAXOCLASSES) {
                     // A health food store's VEGETARIAN_CLASS: not worth
                     // choosing among every vegetarian food.
@@ -2096,7 +2113,7 @@ impl Game {
                     } else {
                         crate::tables::ids::SLIME_MOLD
                     };
-                    return self.finish_mimic_appearance(monster, M_AP_OBJECT, appear as u32);
+                    return self.finish_mimic_appearance(monster, APPEARANCE_OBJECT, appear as u32);
                 } else {
                     let mut symbol = item as i8;
                     if item == i32::from(RANDOM_CLASS) || item >= i32::from(MAXOCLASSES) {
@@ -2116,15 +2133,15 @@ impl Game {
                 const FURNSYMS: [u32; 8] = [
                     S_upstair, S_upstair, S_dnstair, S_dnstair, S_altar, S_grave, S_throne, S_sink,
                 ];
-                (M_AP_FURNITURE, FURNSYMS[self.rng.rn2(8) as usize])
+                (APPEARANCE_FURNITURE, FURNSYMS[self.rng.rn2(8) as usize])
             }
-            Some(S_MIMIC_DEF) => (M_AP_OBJECT, STRANGE_OBJECT as u32),
-            Some(COIN_CLASS) => (M_AP_OBJECT, GOLD_PIECE as u32),
+            Some(S_MIMIC_DEF) => (APPEARANCE_OBJECT, STRANGE_OBJECT as u32),
+            Some(COIN_CLASS) => (APPEARANCE_OBJECT, GOLD_PIECE as u32),
             Some(class) => {
                 let object = self.make_random_object(class, false);
                 let object_type = self.objects.get(object).kind;
                 self.free_object_tree(object);
-                (M_AP_OBJECT, object_type as u32)
+                (APPEARANCE_OBJECT, object_type as u32)
             }
         };
         self.finish_mimic_appearance(monster, ap_type, appear);
@@ -2138,7 +2155,9 @@ impl Game {
         m.appearance_type = ap_type;
         m.appearance = appear;
         let appear16 = appear as i16;
-        if ap_type == M_AP_OBJECT && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN) {
+        if ap_type == APPEARANCE_OBJECT
+            && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN)
+        {
             let mut species = self.random_monster_species();
             let nocorpse = u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0;
             if appear16 == CORPSE && nocorpse {
@@ -2154,11 +2173,11 @@ impl Game {
                 species = i32::from(NON_PM);
             }
             self.new_corpse_species(monster).corpse_species = species;
-        } else if ap_type == M_AP_OBJECT && appear16 == SLIME_MOLD {
+        } else if ap_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
             let fruit = self.action_context.current_fruit;
             self.new_corpse_species(monster).corpse_species = fruit;
             self.flags.made_fruit = true;
-        } else if ap_type == M_AP_FURNITURE && appear == S_altar {
+        } else if ap_type == APPEARANCE_FURNITURE && appear == S_altar {
             let algn = self.rng.rn2(3) - 1;
             let mask = if self.hero_in_gehennom() && self.rng.rn2(3) != 0 {
                 0
@@ -2221,7 +2240,7 @@ impl Game {
     /// C: mon.c:hideunder()
     pub fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
-        let ptr = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species as usize];
         let (x, y) = (m.x, m.y);
         let mut undetected = false;
         // No hiding while trapped, or on any trap but a pit.
@@ -2232,9 +2251,9 @@ impl Game {
             )
         });
         if m.trapped || on_trap {
-        } else if ptr.symbol == S_EEL {
+        } else if monster_type.symbol == S_EEL {
             undetected = self.is_pool(x, y) && !self.topology.is_named(self.hero.level, "water");
-        } else if ptr.hides_under() {
+        } else if monster_type.hides_under() {
             let index = x as usize * crate::level::ROWNO + y as usize;
             if let Some(top) = self.level.objects_at[index]
                 && self.can_hide_under_object(top)
@@ -2246,7 +2265,7 @@ impl Game {
                     "resists_ston() with items is not ported yet"
                 );
                 // C mon_resistancebits(), with no worn items yet.
-                let resists_ston = (u16::from(ptr.resists) | m.extrinsics | m.intrinsics)
+                let resists_ston = (u16::from(monster_type.resists) | m.extrinsics | m.intrinsics)
                     & u16::from(MR_STONE)
                     != 0;
                 let mut object = Some(top);
@@ -2401,12 +2420,12 @@ impl Game {
     /// C: makemon.c:makemon()
     pub fn make_monster(
         &mut self,
-        ptr: Option<i16>,
+        monster_type: Option<i16>,
         x: i16,
         y: i16,
         mmflags: u32,
     ) -> Option<MonsterId> {
-        let anymon = ptr.is_none();
+        let anymon = monster_type.is_none();
         let byyou = self.hero_at(x, y);
         let mut allow_minvent = mmflags & NO_MINVENT == 0;
         let countbirth = mmflags & MM_NOCOUNTBIRTH == 0;
@@ -2416,7 +2435,7 @@ impl Game {
             "the guard extension is not ported yet"
         );
         if self.instance_flags.debug_mongen
-            || (!self.level.random_monster_generation && ptr.is_none())
+            || (!self.level.random_monster_generation && monster_type.is_none())
         {
             return None;
         }
@@ -2426,7 +2445,7 @@ impl Game {
                 species: -1,
                 ..Default::default()
             };
-            let fake = ptr.map(|p| {
+            let fake = monster_type.map(|p| {
                 fakemon.set_monster_species(&self.monster_types, p);
                 fakemon.clone()
             });
@@ -2434,7 +2453,7 @@ impl Game {
             x = cc.x;
             y = cc.y;
         } else if byyou && !self.making_level {
-            let pm = ptr.unwrap_or(0);
+            let pm = monster_type.unwrap_or(0);
             let cc = match self.nearby_position_core(
                 self.hero.position.x,
                 self.hero.position.y,
@@ -2459,11 +2478,11 @@ impl Game {
             if mmflags & MM_ADJACENTOK == 0 {
                 return None;
             }
-            let cc = self.nearby_position_core(x, y, ptr.unwrap_or(0), gpflags)?;
+            let cc = self.nearby_position_core(x, y, monster_type.unwrap_or(0), gpflags)?;
             x = cc.x;
             y = cc.y;
         }
-        let (ptr, species_index) = match ptr {
+        let (monster_type, species_index) = match monster_type {
             Some(p) => {
                 if u16::from(self.monster_vitals[p as usize].flags) & G_GENOD != 0 {
                     return None;
@@ -2494,7 +2513,7 @@ impl Game {
                 (p, p)
             }
         };
-        let pm = self.monster_types[ptr as usize];
+        let pm = self.monster_types[monster_type as usize];
         self.propagate(species_index, countbirth, false);
 
         let m_id = self.next_id();
@@ -2519,7 +2538,7 @@ impl Game {
         if mmflags & MM_ASLEEP != 0 {
             monst.sleeping = true;
         }
-        monst.set_monster_species(&self.monster_types, ptr);
+        monst.set_monster_species(&self.monster_types, monster_type);
         let monster = self.monsters.insert(monst);
         self.level.monsters = Some(monster);
         if pm.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
@@ -2890,14 +2909,14 @@ impl Game {
     /// Whether monster `mon` can wear a saddle.
     /// C: steed.c:can_saddle()
     pub fn can_saddle(&self, monster: MonsterId) -> bool {
-        let ptr = self.monster_type_of(monster);
-        STEEDS.contains(&ptr.symbol)
-            && ptr.size >= MZ_MEDIUM
-            && (!ptr.humanoid() || ptr.symbol == S_CENTAUR)
-            && !ptr.amorphous()
-            && !ptr.noncorporeal()
-            && !ptr.is_whirly()
-            && !ptr.unsolid()
+        let monster_type = self.monster_type_of(monster);
+        STEEDS.contains(&monster_type.symbol)
+            && monster_type.size >= MZ_MEDIUM
+            && (!monster_type.humanoid() || monster_type.symbol == S_CENTAUR)
+            && !monster_type.amorphous()
+            && !monster_type.noncorporeal()
+            && !monster_type.is_whirly()
+            && !monster_type.unsolid()
     }
 
     /// Puts `saddle`, or a new, fully identified one, on monster `mon`, if

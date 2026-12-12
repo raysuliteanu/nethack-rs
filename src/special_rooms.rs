@@ -461,11 +461,12 @@ impl Game {
                 return self.random_species_of_class(S_DEMON, 0);
             }
             // C: minion.c:ndemon()
-            let ptr = self.random_aligned_species_of_class(S_DEMON, 0, crate::artifact::A_NONE);
-            if let Some(ptr) = ptr {
-                let data = &self.monster_types[ptr as usize];
+            let monster_type =
+                self.random_aligned_species_of_class(S_DEMON, 0, crate::artifact::A_NONE);
+            if let Some(monster_type) = monster_type {
+                let data = &self.monster_types[monster_type as usize];
                 if data.is_demon() && !data.is_lord() && !data.is_prince() {
-                    return Some(ptr);
+                    return Some(monster_type);
                 }
             }
             // Otherwise fall through to ghost, wraith or zombie.
@@ -651,7 +652,7 @@ impl Game {
                 if kind == K::Court && cell.terrain == Terrain::Throne {
                     continue;
                 }
-                let ptr = match kind {
+                let monster_type = match kind {
                     K::Court => self.court_monster(),
                     K::Barracks => self.squad_monster(),
                     K::Morgue => self.morgue_monster(),
@@ -665,7 +666,8 @@ impl Game {
                     K::Anthole => self.anthole_monster(),
                     _ => None,
                 };
-                if let Some(monster) = self.make_monster(ptr, sx, sy, MM_ASLEEP | MM_NOGRP) {
+                if let Some(monster) = self.make_monster(monster_type, sx, sy, MM_ASLEEP | MM_NOGRP)
+                {
                     self.monsters.get_mut(monster).sleeping = true;
                     if kind == K::Court && self.monsters.get(monster).peaceful {
                         self.monsters.get_mut(monster).peaceful = false;
@@ -1118,8 +1120,10 @@ impl Game {
         }
         if self.rng.rn2(100) < self.topology.depth(self.hero.level)
             && self.monster_at_position(sx, sy).is_none()
-            && let Some(ptr) = self.random_species_of_class(S_MIMIC, 0)
-            && self.make_monster(Some(ptr), sx, sy, NO_MM_FLAGS).is_some()
+            && let Some(monster_type) = self.random_species_of_class(S_MIMIC, 0)
+            && self
+                .make_monster(Some(monster_type), sx, sy, NO_MM_FLAGS)
+                .is_some()
         {
             return;
         }

@@ -981,16 +981,16 @@ impl crate::monster::Monster {
     /// Changes the monster's form to `ptr` (an index into `monsters`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
-    pub fn set_monster_species(&mut self, monsters: &[MonsterType], ptr: i16) {
+    pub fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {
         let old_speed = if self.species >= 0 {
             i32::from(monsters[self.species as usize].speed)
         } else {
             0
         };
-        self.species = ptr;
-        self.species_index = monsters[ptr as usize].species_index_of();
+        self.species = monster_type;
+        self.species_index = monsters[monster_type as usize].species_index_of();
         if self.movement != 0 {
-            let new_speed = i32::from(monsters[ptr as usize].speed);
+            let new_speed = i32::from(monsters[monster_type as usize].speed);
             if new_speed < old_speed {
                 let mut movement = i32::from(self.movement) * new_speed;
                 if old_speed > 0 {

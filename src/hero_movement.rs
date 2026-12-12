@@ -558,12 +558,12 @@ impl Game {
 
     /// C: hack.c:bad_rock()
     pub fn bad_rock(&self, mdat: i16, x: i16, y: i16) -> bool {
-        let ptr = &self.monster_types[mdat as usize];
+        let monster_type = &self.monster_types[mdat as usize];
         (self.topology.in_sokoban(self.hero.level)
             && self.object_kind_at(crate::tables::ids::BOULDER, x, y))
             || (self.terrain_at(x, y).is_obstructed()
-                && (!ptr.tunnels() || ptr.needs_pick() || !self.may_dig(x, y))
-                && !(ptr.passes_walls() && self.may_pass_wall(x, y)))
+                && (!monster_type.tunnels() || monster_type.needs_pick() || !self.may_dig(x, y))
+                && !(monster_type.passes_walls() && self.may_pass_wall(x, y)))
     }
 
     /// C: hack.c:may_dig()
@@ -585,9 +585,12 @@ impl Game {
         if self.hero_passes_walls() {
             return 0;
         }
-        let ptr = &self.monster_types[self.hero.current_species as usize];
-        if ptr.is_big()
-            && !(ptr.amorphous() || ptr.is_whirly() || ptr.noncorporeal() || ptr.slithy())
+        let monster_type = &self.monster_types[self.hero.current_species as usize];
+        if monster_type.is_big()
+            && !(monster_type.amorphous()
+                || monster_type.is_whirly()
+                || monster_type.noncorporeal()
+                || monster_type.slithy())
         {
             assert!(!self.hero_polymorphed(), "can_fog() is Phase 9.3");
             return 1;

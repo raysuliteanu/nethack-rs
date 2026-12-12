@@ -30,10 +30,10 @@ const PHYSICALLY_SEEN: i32 = 0x1;
 const DETECTED: i32 = 0x2;
 
 /// C `M_AP_*` (`monst.h`).
-const M_AP_NOTHING: u8 = 0;
-const M_AP_FURNITURE: u8 = 1;
-const M_AP_OBJECT: u8 = 2;
-const M_AP_MONSTER: u8 = 3;
+const APPEARANCE_NOTHING: u8 = 0;
+const APPEARANCE_FURNITURE: u8 = 1;
+const APPEARANCE_OBJECT: u8 = 2;
+const APPEARANCE_MONSTER: u8 = 3;
 
 /// C `WM_MASK` and the wall modes (`rm.h`).
 const WM_MASK: u8 = 0x07;
@@ -476,7 +476,7 @@ impl Game {
         );
         if let Some(m) = self.monster_at_position(x, y) {
             assert!(
-                self.monsters.get(m).appearance_type != M_AP_FURNITURE,
+                self.monsters.get(m).appearance_type != APPEARANCE_FURNITURE,
                 "cmap_to_type() for mimics is not ported yet"
             );
         }
@@ -1740,13 +1740,13 @@ impl Game {
         worm_tail: bool,
     ) {
         let m = self.monsters.get(monster).clone();
-        let mon_mimic = m.appearance_type != M_AP_NOTHING;
+        let mon_mimic = m.appearance_type != APPEARANCE_NOTHING;
         let p = self.hero.properties[PROT_FROM_SHAPE_CHANGERS];
         let sensed =
             mon_mimic && (p.intrinsic != 0 || p.extrinsic != 0 || self.senses_monster(monster));
         if mon_mimic && sightflags == PHYSICALLY_SEEN {
             match m.appearance_type {
-                M_AP_FURNITURE => {
+                APPEARANCE_FURNITURE => {
                     let symbol = m.appearance;
                     let glyph = self.map_symbol_glyph(symbol);
                     let idx = crate::level::cell_index(x, y);
@@ -1756,12 +1756,12 @@ impl Game {
                         self.level.memory[idx].last_seen_terrain = map_symbol_terrain(symbol);
                     }
                 }
-                M_AP_OBJECT => {
+                APPEARANCE_OBJECT => {
                     panic!(
                         "a mimic posing as an object (a fake object for map_object()) is not ported yet"
                     );
                 }
-                M_AP_MONSTER => {
+                APPEARANCE_MONSTER => {
                     let species = self.what_monster(m.appearance as i16);
                     self.show_glyph(x, y, monster_glyph(species, m.female));
                 }
@@ -1848,8 +1848,8 @@ impl Game {
             let r = self.hero.xray_range.max(1);
             if !self.blind()
                 && self.monster_visible(m)
-                && mm.appearance_type != M_AP_FURNITURE
-                && mm.appearance_type != M_AP_OBJECT
+                && mm.appearance_type != APPEARANCE_FURNITURE
+                && mm.appearance_type != APPEARANCE_OBJECT
                 && self.distance_to_hero(mx, my) <= r * (r + 1)
             {
                 return true;
@@ -2537,8 +2537,8 @@ impl Game {
     fn mimic_light_blocking(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         // C: monst.h:is_lightblocker_mappear()
-        let blocker = (m.appearance_type == M_AP_OBJECT && m.appearance == BOULDER as u32)
-            || (m.appearance_type == M_AP_FURNITURE
+        let blocker = (m.appearance_type == APPEARANCE_OBJECT && m.appearance == BOULDER as u32)
+            || (m.appearance_type == APPEARANCE_FURNITURE
                 && (m.appearance == S_hcdoor
                     || m.appearance == S_vcdoor
                     || m.appearance < S_ndoor

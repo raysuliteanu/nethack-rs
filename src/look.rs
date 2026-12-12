@@ -94,9 +94,9 @@ impl Game {
         let invis = self.has_property(INVIS) && p.blocked == 0 && (senseself || !self.blind());
         let invis = if invis { "invisible " } else { "" };
         let ugender = if self.flags.female { FEMALE } else { 0 };
-        let ptr = &self.monster_types[self.hero.current_species as usize];
-        let name = ptr.names[ugender as usize]
-            .or(ptr.names[NEUTRAL as usize])
+        let monster_type = &self.monster_types[self.hero.current_species as usize];
+        let name = monster_type.names[ugender as usize]
+            .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
         // C then adds the steed, hiding, a gas cloud, the ball and chain
         // and a trap the hero is in; a new hero has none of them.

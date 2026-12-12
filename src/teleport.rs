@@ -166,10 +166,12 @@ impl Game {
 
     /// C: mon.c:m_in_air()
     pub fn monster_in_air(&self, monster: &Monster) -> bool {
-        let ptr = &self.monster_types[monster.species as usize];
-        ptr.is_flyer()
-            || ptr.is_floater()
-            || (ptr.is_clinger() && self.has_ceiling(self.hero.level) && monster.undetected)
+        let monster_type = &self.monster_types[monster.species as usize];
+        monster_type.is_flyer()
+            || monster_type.is_floater()
+            || (monster_type.is_clinger()
+                && self.has_ceiling(self.hero.level)
+                && monster.undetected)
     }
 
     /// C `sobj_at()`: whether an object of type `otyp` lies at (`x`, `y`).
@@ -220,7 +222,7 @@ impl Game {
     /// C: monmove.c:onscary()
     fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
         use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
-        let ptr = &self.monster_types[monster.species as usize];
+        let monster_type = &self.monster_types[monster.species as usize];
         // C: minion.h:is_lminion(), with mon_aligntyp()
         let aligntyp = if monster.is_priest {
             monster
@@ -235,20 +237,20 @@ impl Game {
                 .and_then(|x| x.minion.as_ref())
                 .map_or(0, |e| e.alignment)
         } else {
-            ptr.alignment
+            monster_type.alignment
         };
         let lawful = aligntyp != crate::artifact::A_NONE && aligntyp > 0;
         // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
         if monster.is_wizard
-            || (ptr.is_minion() && lawful)
+            || (monster_type.is_minion() && lawful)
             || monster.species == PM_ANGEL
-            || ptr.is_rider()
+            || monster_type.is_rider()
         {
             return false;
         }
         // Resistant to magical scaring: humans and uniques. (<0,0> is
         // musical scaring, which goodpos() never asks about.)
-        if ptr.symbol == S_HUMAN || ptr.unique_corpse_statue() {
+        if monster_type.symbol == S_HUMAN || monster_type.unique_corpse_statue() {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
@@ -258,7 +260,7 @@ impl Game {
             return false;
         }
         if self.terrain(x, y) == Terrain::Altar
-            && (ptr.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())
+            && (monster_type.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())
         {
             return true;
         }
@@ -320,25 +322,25 @@ impl Game {
             {
                 return false;
             }
-            let ptr = self.monster_types[monster.species as usize];
-            mdat = Some(ptr);
+            let monster_type = self.monster_types[monster.species as usize];
+            mdat = Some(monster_type);
             if self.is_pool(x, y) && !ignorewater {
-                return ptr.is_swimmer()
+                return monster_type.is_swimmer()
                     || (!self.topology.is_named(self.hero.level, "water")
                         && !self.is_water_wall(x, y)
                         && self.monster_in_air(monster));
-            } else if ptr.symbol == S_EEL && self.rng.rn2(13) != 0 && !ignorewater {
+            } else if monster_type.symbol == S_EEL && self.rng.rn2(13) != 0 && !ignorewater {
                 return false;
             } else if self.is_lava(x, y) && !ignorelava {
-                if ptr.index == i32::from(PM_FLOATING_EYE) {
+                if monster_type.index == i32::from(PM_FLOATING_EYE) {
                     return false;
                 }
-                return self.monster_in_air(monster) || ptr.likes_lava();
+                return self.monster_in_air(monster) || monster_type.likes_lava();
             }
-            if ptr.passes_walls() && self.may_pass_wall(x, y) {
+            if monster_type.passes_walls() && self.may_pass_wall(x, y) {
                 return true;
             }
-            if ptr.amorphous() && self.closed_door(x, y) {
+            if monster_type.amorphous() && self.closed_door(x, y) {
                 return true;
             }
             if checkscary

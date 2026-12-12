@@ -947,10 +947,11 @@ impl Game {
         }
         if let Some(monster) = self.monster_at_position(x, y) {
             let m = self.monsters.get(monster);
-            const M_AP_FURNITURE: u8 = 1;
-            const M_AP_OBJECT: u8 = 2;
-            let blocker = (m.appearance_type == M_AP_OBJECT && m.appearance == BOULDER as u32)
-                || (m.appearance_type == M_AP_FURNITURE
+            const APPEARANCE_FURNITURE: u8 = 1;
+            const APPEARANCE_OBJECT: u8 = 2;
+            let blocker = (m.appearance_type == APPEARANCE_OBJECT
+                && m.appearance == BOULDER as u32)
+                || (m.appearance_type == APPEARANCE_FURNITURE
                     && (m.appearance == S_hcdoor
                         || m.appearance == S_vcdoor
                         || m.appearance < S_ndoor

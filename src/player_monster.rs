@@ -39,15 +39,20 @@ impl Game {
     /// the endgame's special ones (C `special`), with their names,
     /// fake Amulets, armor and riches.
     /// C: mplayer.c:mk_mplayer()
-    pub(crate) fn make_player_monster(&mut self, ptr: i16, x: i16, y: i16) -> Option<MonsterId> {
-        if !self.monster_types[ptr as usize].is_player_monster() {
+    pub(crate) fn make_player_monster(
+        &mut self,
+        monster_type: i16,
+        x: i16,
+        y: i16,
+    ) -> Option<MonsterId> {
+        if !self.monster_types[monster_type as usize].is_player_monster() {
             return None;
         }
         if let Some(m) = self.monster_at_position(x, y) {
             // Insurance.
             self.relocate_monster(m);
         }
-        let monster = self.make_monster(Some(ptr), x, y, NO_MM_FLAGS)?;
+        let monster = self.make_monster(Some(monster_type), x, y, NO_MM_FLAGS)?;
         let m_lev = self.rng.rnd(16);
         let hp = self.rng.d(m_lev, 10) + 30;
         let m = self.monsters.get_mut(monster);
@@ -81,7 +86,7 @@ impl Game {
             self.rnd_class(ELVEN_SHIELD, SHIELD_OF_REFLECTION)
         };
         // The role's choices; those of armor only draw numbers here.
-        match ptr {
+        match monster_type {
             PM_ARCHEOLOGIST => {
                 if self.rng.rn2(2) != 0 {
                     weapon = BULLWHIP;

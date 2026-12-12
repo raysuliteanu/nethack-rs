@@ -555,8 +555,8 @@ impl Game {
     /// [`Game::rndmonnum`] with the difficulty range shifted.
     /// C: mkobj.c:rndmonnum_adj()
     pub fn random_monster_species_adjusted(&mut self, minadj: i32, maxadj: i32) -> i32 {
-        if let Some(ptr) = self.random_species_adjusted(minadj, maxadj) {
-            return i32::from(ptr);
+        if let Some(monster_type) = self.random_species_adjusted(minadj, maxadj) {
+            return i32::from(monster_type);
         }
         let excludeflags = G_UNIQ
             | G_NOGEN
@@ -1007,12 +1007,12 @@ impl Game {
             }
             let species = self.object(object).corpse_species;
             if species != i32::from(NON_PM) {
-                let ptr = self.monster_types[species as usize];
-                let spe = if ptr.is_neuter() {
+                let monster_type = self.monster_types[species as usize];
+                let spe = if monster_type.is_neuter() {
                     CORPSTAT_NEUTER
-                } else if ptr.is_female() {
+                } else if monster_type.is_female() {
                     CORPSTAT_FEMALE
-                } else if ptr.is_male() {
+                } else if monster_type.is_male() {
                     CORPSTAT_MALE
                 } else if self.rng.rn2(2) != 0 {
                     CORPSTAT_FEMALE
@@ -1139,11 +1139,11 @@ impl Game {
         let ulevel = self.hero.experience_level;
         when += i64::from(self.rng.rnz(rot_adjust, ulevel) - rot_adjust);
 
-        let ptr = self.monster_types[corpsenm as usize];
-        if ptr.is_rider() {
+        let monster_type = self.monster_types[corpsenm as usize];
+        if monster_type.is_rider() {
             action = REVIVE_MON;
             when = self.rider_revival_time(body, false);
-        } else if ptr.symbol == S_TROLL {
+        } else if monster_type.symbol == S_TROLL {
             for age in 2..=TAINT_AGE {
                 if self.rng.rn2(TROLL_REVIVE_CHANCE) == 0 {
                     action = REVIVE_MON;
@@ -1152,7 +1152,7 @@ impl Game {
                 }
             }
         } else if self.zombify
-            && zombie_form(&ptr) != i32::from(NON_PM)
+            && zombie_form(&monster_type) != i32::from(NON_PM)
             && self.object(body).corrosion == 0
         {
             action = ZOMBIFY_MON;
@@ -2373,7 +2373,7 @@ impl Game {
     pub fn make_corpse_or_statue(
         &mut self,
         objtype: i16,
-        ptr: Option<i16>,
+        monster_type: Option<i16>,
         x: i16,
         y: i16,
         corpstatflags: i8,
@@ -2385,9 +2385,9 @@ impl Game {
         let o = self.object_mut(object);
         o.special = corpstatflags & CORPSTAT_SPE_VAL;
         o.corrosion = u8::from(norevive);
-        if let Some(ptr) = ptr {
+        if let Some(monster_type) = monster_type {
             let old_corpsenm = self.object(object).corpse_species;
-            self.object_mut(object).corpse_species = i32::from(ptr);
+            self.object_mut(object).corpse_species = i32::from(monster_type);
             self.object_mut(object).weight = self.weight(object) as u32;
             let special = |game: &Self, num: i32| {
                 num >= 0
@@ -2397,7 +2397,9 @@ impl Game {
                         || game.monster_types[num as usize].is_rider())
             };
             if self.object(object).kind == CORPSE
-                && (self.zombify || special(self, old_corpsenm) || special(self, i32::from(ptr)))
+                && (self.zombify
+                    || special(self, old_corpsenm)
+                    || special(self, i32::from(monster_type)))
             {
                 self.object_stop_timers(object);
                 self.start_corpse_timeout(object);

@@ -1390,13 +1390,15 @@ impl Game {
             self.you("cannot tin something which is partly eaten.");
             return;
         }
-        let ptr = &self.monster_types[corpsenm as usize];
+        let monster_type = &self.monster_types[corpsenm as usize];
         assert!(
-            !ptr.touch_petrifies() || self.has_property(STONE_RES) || self.worn.gloves.is_some(),
+            !monster_type.touch_petrifies()
+                || self.has_property(STONE_RES)
+                || self.worn.gloves.is_some(),
             "turning to stone is Phase 10.6"
         );
-        assert!(!ptr.is_rider(), "the Riders are Phase 10.5");
-        if ptr.corpse_nutrition == 0 {
+        assert!(!monster_type.is_rider(), "the Riders are Phase 10.5");
+        if monster_type.corpse_nutrition == 0 {
             self.print_message("That's too insubstantial to tin.");
             return;
         }
@@ -2398,19 +2400,22 @@ impl Game {
     /// Why figurine `obj` cannot go at (`x`, `y`).
     /// C: apply.c:figurine_location_checks()
     pub fn figurine_obstacle(&self, object: ObjectId, x: i16, y: i16) -> Option<&'static str> {
-        let ptr = &self.monster_types[self.objects.get(object).corpse_species as usize];
+        let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
         if !crate::teleport::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
         let typ = self.terrain_at(x, y);
-        if typ.is_obstructed() && !(ptr.passes_walls() && self.may_pass_wall(x, y)) {
+        if typ.is_obstructed() && !(monster_type.passes_walls() && self.may_pass_wall(x, y)) {
             return Some(if typ == Terrain::Tree {
                 "cannot place a figurine in a tree!"
             } else {
                 "cannot place a figurine in solid rock!"
             });
         }
-        if self.object_kind_at(BOULDER, x, y) && !ptr.passes_walls() && !ptr.throws_rocks() {
+        if self.object_kind_at(BOULDER, x, y)
+            && !monster_type.passes_walls()
+            && !monster_type.throws_rocks()
+        {
             return Some("cannot fit the figurine on the boulder.");
         }
         None

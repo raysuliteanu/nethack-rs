@@ -16,8 +16,10 @@ impl Game {
         if self.hero.invulnerable || self.instance_flags.debug_hunger {
             return;
         }
-        let ptr = &self.monster_types[self.hero.current_species as usize];
-        let eats = ptr.carnivorous() || ptr.herbivorous() || ptr.metallivorous();
+        let monster_type = &self.monster_types[self.hero.current_species as usize];
+        let eats = monster_type.carnivorous()
+            || monster_type.herbivorous()
+            || monster_type.metallivorous();
         // A slow metabolic rate while asleep.
         if (!self.unaware() || self.rng.rn2(10) == 0) && eats && !self.slow_digestion() {
             self.hero.nutrition -= 1;

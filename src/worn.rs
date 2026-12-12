@@ -343,26 +343,27 @@ impl Game {
     /// Has monster `mon` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
     pub fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
-        let ptr = self.monster_types[self.monsters.get(monster).species as usize];
-        if ptr.is_very_small() || ptr.has_no_hands() || ptr.is_animal() {
+        let monster_type = self.monster_types[self.monsters.get(monster).species as usize];
+        if monster_type.is_very_small() || monster_type.has_no_hands() || monster_type.is_animal() {
             return;
         }
-        if ptr.mindless()
-            && (!creation || (ptr.symbol != S_MUMMY && ptr.index != i32::from(PM_SKELETON)))
+        if monster_type.mindless()
+            && (!creation
+                || (monster_type.symbol != S_MUMMY && monster_type.index != i32::from(PM_SKELETON)))
         {
             return;
         }
         self.monster_wear_type(monster, W_AMUL, creation, false);
-        let can_wear_armor = !ptr.cant_wear_armor();
+        let can_wear_armor = !monster_type.cant_wear_armor();
         if can_wear_armor && self.monsters.get(monster).worn_mask & W_ARM == 0 {
             self.monster_wear_type(monster, W_ARMU, creation, false);
         }
-        let wrapping_allowed = ptr.humanoid()
-            && (MZ_SMALL..=MZ_HUGE).contains(&ptr.size)
-            && !ptr.noncorporeal()
-            && ptr.symbol != S_CENTAUR
-            && ptr.index != i32::from(PM_WINGED_GARGOYLE)
-            && ptr.index != i32::from(PM_MARILITH);
+        let wrapping_allowed = monster_type.humanoid()
+            && (MZ_SMALL..=MZ_HUGE).contains(&monster_type.size)
+            && !monster_type.noncorporeal()
+            && monster_type.symbol != S_CENTAUR
+            && monster_type.index != i32::from(PM_WINGED_GARGOYLE)
+            && monster_type.index != i32::from(PM_MARILITH);
         if can_wear_armor || wrapping_allowed {
             self.monster_wear_type(monster, W_ARMC, creation, false);
         }
@@ -376,7 +377,7 @@ impl Game {
             self.monster_wear_type(monster, W_ARMS, creation, false);
         }
         self.monster_wear_type(monster, W_ARMG, creation, false);
-        if !ptr.slithy() && ptr.symbol != S_CENTAUR {
+        if !monster_type.slithy() && monster_type.symbol != S_CENTAUR {
             self.monster_wear_type(monster, W_ARMF, creation, false);
         }
         self.monster_wear_type(monster, W_ARM, creation, !can_wear_armor);
@@ -403,7 +404,7 @@ impl Game {
         if m.frozen_timeout != 0 {
             return;
         }
-        let ptr = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species as usize];
         let old = self.which_armor(monster, flag);
         if let Some(old) = old {
             let o = self.objects.get(old);
@@ -442,7 +443,7 @@ impl Game {
                     if armcat != Some(ARM_CLOAK) {
                         continue;
                     }
-                    if ptr.size > MZ_HUMAN && o.kind != MUMMY_WRAPPING {
+                    if monster_type.size > MZ_HUMAN && o.kind != MUMMY_WRAPPING {
                         continue;
                     }
                     if m.invisible && self.worn_blocks(object, W_ARMC) == INVIS && !creation {
@@ -458,7 +459,7 @@ impl Game {
                     }
                     let class = &self.object_types.types[o.kind as usize];
                     let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
-                    if ptr.has_horns() && !flimsy {
+                    if monster_type.has_horns() && !flimsy {
                         continue;
                     }
                 }

@@ -72,8 +72,8 @@ pub fn shapeshifter_of(species: i16) -> i16 {
     }
 }
 
-fn monster_symbol_upper(ptr: &MonsterType) -> bool {
-    (crate::tables::DEF_MONSYMS[ptr.symbol as usize].symbol as u8).is_ascii_uppercase()
+fn monster_symbol_upper(monster_type: &MonsterType) -> bool {
+    (crate::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8).is_ascii_uppercase()
 }
 
 impl Game {
@@ -221,8 +221,8 @@ impl Game {
             return false;
         }
         if self.is_special_monster(monster) {
-            let ptr = &self.monster_types[species as usize];
-            if ptr.cant_pick_up() || !ptr.has_head() {
+            let monster_type = &self.monster_types[species as usize];
+            if monster_type.cant_pick_up() || !monster_type.has_head() {
                 return false;
             }
         }
@@ -338,14 +338,17 @@ impl Game {
     /// random.
     /// C: mon.c:mgender_from_permonst()
     fn gender_from_species(&mut self, monster: MonsterId, mdat: i16) {
-        let ptr = self.monster_types[mdat as usize];
+        let monster_type = self.monster_types[mdat as usize];
         let cham = self.monsters.get(monster).shapeshifter_species;
         let vampshifter = matches!(cham, PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER);
-        if ptr.is_male() {
+        if monster_type.is_male() {
             self.monsters.get_mut(monster).female = false;
-        } else if ptr.is_female() {
+        } else if monster_type.is_female() {
             self.monsters.get_mut(monster).female = true;
-        } else if !ptr.is_neuter() && self.rng.rn2(10) == 0 && !(ptr.is_vampire() || vampshifter) {
+        } else if !monster_type.is_neuter()
+            && self.rng.rn2(10) == 0
+            && !(monster_type.is_vampire() || vampshifter)
+        {
             let m = self.monsters.get_mut(monster);
             m.female = !m.female;
         }

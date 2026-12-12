@@ -7,8 +7,8 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::*;
 
 /// C `M_AP_NOTHING`, `M_AP_MONSTER` (`monst.h`): what a monster poses as.
-const M_AP_NOTHING: u8 = 0;
-const M_AP_MONSTER: u8 = 3;
+const APPEARANCE_NOTHING: u8 = 0;
+const APPEARANCE_MONSTER: u8 = 3;
 
 /// What the hero's conduct records; the original C type is
 /// `struct u_conduct`. Each counts how often the hero did it.
@@ -170,7 +170,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let mut species = self.monster_type_of(monster).species_index_of();
         assert!(
-            m.appearance_type != M_AP_MONSTER,
+            m.appearance_type != APPEARANCE_MONSTER,
             "sensemon() for a monster posing as another is not ported yet"
         );
         if species == PM_LONG_WORM && self.not_on_head {
@@ -185,7 +185,7 @@ impl Game {
         if photo
             && !m.invisible
             && !m.undetected
-            && (m.appearance_type == M_AP_NOTHING || m.appearance_type == M_AP_MONSTER)
+            && (m.appearance_type == APPEARANCE_NOTHING || m.appearance_type == APPEARANCE_MONSTER)
             && !self.monster_vitals[species as usize].photographed
         {
             self.monster_vitals[species as usize].photographed = true;

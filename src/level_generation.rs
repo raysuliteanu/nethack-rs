@@ -1384,9 +1384,13 @@ impl crate::corridor::CorridorHooks for Game {
 
     fn door_mimic(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         self.with_level_and_rng(level, rng, |game| {
-            let ptr = game.random_species_of_class(crate::tables::ids::S_MIMIC, 0);
-            let mimic =
-                game.make_monster(ptr, position.x, position.y, crate::tables::ids::NO_MM_FLAGS);
+            let monster_type = game.random_species_of_class(crate::tables::ids::S_MIMIC, 0);
+            let mimic = game.make_monster(
+                monster_type,
+                position.x,
+                position.y,
+                crate::tables::ids::NO_MM_FLAGS,
+            );
             if let Some(mimic) = mimic {
                 game.set_mimic_appearance(mimic);
             }

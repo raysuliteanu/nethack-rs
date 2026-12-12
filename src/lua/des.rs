@@ -2027,9 +2027,9 @@ const CUSTOM_INVENT: u8 = 0x01;
 const DEFAULT_INVENT: u8 = 0x02;
 /// C `AM_SPLEV_*` and `M_AP_*`.
 const AM_SPLEV_RANDOM: i32 = 0x80;
-const M_AP_FURNITURE: u8 = 1;
-const M_AP_OBJECT: u8 = 2;
-const M_AP_MONSTER: u8 = 3;
+const APPEARANCE_FURNITURE: u8 = 1;
+const APPEARANCE_OBJECT: u8 = 2;
+const APPEARANCE_MONSTER: u8 = 3;
 const BOOL_RANDOM: i32 = -1;
 
 /// A monster a level script asks for; the original C type is `monster`.
@@ -2204,9 +2204,9 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 }
                 if let Some(mappear) = table_string_opt(state, c"appear_as") {
                     m.appearance_type = match mappear.get(..4) {
-                        Some(b"obj:") => M_AP_OBJECT,
-                        Some(b"mon:") => M_AP_MONSTER,
-                        Some(b"ter:") => M_AP_FURNITURE,
+                        Some(b"obj:") => APPEARANCE_OBJECT,
+                        Some(b"mon:") => APPEARANCE_MONSTER,
+                        Some(b"ter:") => APPEARANCE_FURNITURE,
                         _ => return raise_error(state, "Unknown appear_as type"),
                     };
                     m.appearance = Some(String::from_utf8_lossy(&mappear[4..]).into_owned());
@@ -2394,33 +2394,33 @@ fn create_monster(
         let is_mimic = game.monster_types[target_monster.species as usize].symbol
             == crate::tables::ids::S_MIMIC;
         let shapechanger = target_monster.shapeshifter_species != crate::tables::ids::NON_PM;
-        if is_mimic || (shapechanger && m.appearance_type == M_AP_MONSTER) {
+        if is_mimic || (shapechanger && m.appearance_type == APPEARANCE_MONSTER) {
             match m.appearance_type {
-                M_AP_FURNITURE => {
+                APPEARANCE_FURNITURE => {
                     let found = crate::tables::DEFSYMS
                         .iter()
                         .position(|d| d.explanation == Some(appear_as.as_str()));
                     // C reports an unknown feature with impossible().
                     if let Some(i) = found {
                         let target_monster = game.monsters.get_mut(monster);
-                        target_monster.appearance_type = M_AP_FURNITURE;
+                        target_monster.appearance_type = APPEARANCE_FURNITURE;
                         target_monster.appearance = i as u32;
                     }
                 }
-                M_AP_OBJECT => {
+                APPEARANCE_OBJECT => {
                     let found = (0..crate::tables::ids::NUM_OBJECTS as usize)
                         .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
                         let target_monster = game.monsters.get_mut(monster);
-                        target_monster.appearance_type = M_AP_OBJECT;
+                        target_monster.appearance_type = APPEARANCE_OBJECT;
                         target_monster.appearance = i as u32;
                         // Upstream bug UB-017 (docs/upstream-bugs.md):
                         // bug-compatible with C, whose retry to keep a mimic
                         // boulder off traps never runs.
                     }
                 }
-                M_AP_MONSTER => {
+                APPEARANCE_MONSTER => {
                     return Err(
                         "monster appearances (Wizard clones, shapechangers) are not ported yet",
                     );
@@ -2481,7 +2481,7 @@ fn create_monster(
         // C: monst.h:vampshifted()
         let vampshifted = target_monster.is_vampire_shapeshifter()
             && !game.monster_types[data as usize].is_vampire();
-        if vampshifted && m.appearance_type != M_AP_MONSTER {
+        if vampshifted && m.appearance_type != APPEARANCE_MONSTER {
             game.new_shape(monster, Some(cham));
         }
     }

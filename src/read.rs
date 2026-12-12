@@ -1123,8 +1123,8 @@ impl Game {
                     } else {
                         self.rng.rnd(4)
                     };
-                let ptr = confused.then_some(PM_ACID_BLOB);
-                if self.create_critters(count, ptr) {
+                let monster_type = confused.then_some(PM_ACID_BLOB);
+                if self.create_critters(count, monster_type) {
                     self.loop_state.effect_known = true;
                 }
                 false
@@ -1203,10 +1203,10 @@ impl Game {
     /// Makes `cnt` monsters, of type `ptr` or any: whether the hero sees
     /// any. That any appear is Phase 8.
     /// C: makemon.c:create_critters()
-    pub fn create_critters(&mut self, count: i32, ptr: Option<i16>) -> bool {
+    pub fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         for _ in 0..count {
-            let monster = self.make_monster(ptr, x, y, NO_MM_FLAGS);
+            let monster = self.make_monster(monster_type, x, y, NO_MM_FLAGS);
             assert!(monster.is_none(), "creating monsters is Phase 8");
         }
         false
