@@ -103,10 +103,10 @@ fn load_c(choices: Choices, rfilter: &RoleFilter, plname: &str) {
 
 fn rust_game(seed: u64, choices: Choices, rfilter: &RoleFilter, plname: &str) -> Game {
     let mut game = Game::new(seed, seed);
-    game.flags.initrole = choices.role;
-    game.flags.initrace = choices.race;
-    game.flags.initgend = choices.gend;
-    game.flags.initalign = choices.align;
+    game.flags.initial_role = choices.role;
+    game.flags.initial_race = choices.race;
+    game.flags.initial_gender = choices.gend;
+    game.flags.initial_alignment = choices.align;
     game.flags.female = choices.female;
     game.flags.pantheon = -1;
     game.player_name = plname.to_owned();
@@ -138,10 +138,10 @@ fn assert_same_choices(game: &Game, context: &str) {
             flags.pantheon,
         ),
         (
-            game.flags.initrole,
-            game.flags.initrace,
-            game.flags.initgend,
-            game.flags.initalign,
+            game.flags.initial_role,
+            game.flags.initial_race,
+            game.flags.initial_gender,
+            game.flags.initial_alignment,
             game.flags.female,
             game.flags.pantheon,
         ),

@@ -193,10 +193,10 @@ impl Oracle {
             rename_fruit();
             c::monst_globals_init();
             let flags = &mut *(&raw mut g::flags);
-            flags.initrole = game.flags.initrole;
-            flags.initrace = game.flags.initrace;
-            flags.initgend = game.flags.initgend;
-            flags.initalign = game.flags.initalign;
+            flags.initrole = game.flags.initial_role;
+            flags.initrace = game.flags.initial_race;
+            flags.initgend = game.flags.initial_gender;
+            flags.initalign = game.flags.initial_alignment;
             flags.female = game.flags.female.into();
             let svp = &mut *(&raw mut g::svp);
             svp.plname = [0; g::PL_NSIZ as usize];

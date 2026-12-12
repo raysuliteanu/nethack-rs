@@ -371,19 +371,19 @@ impl Game {
     /// C: getpos.c:getpos_help_keyxhelp()
     fn position_key_help(&mut self, tmpwin: WindowId, k1: u8, k2: u8, gloc: usize) {
         let mut move_cursor_to = "move the cursor to ";
-        let mut filtertxt = GLOC_FILTERTXT[self.instance_flags.getloc_filter as usize].to_owned();
+        let mut filtertxt = GLOC_FILTERTXT[self.instance_flags.location_filter as usize].to_owned();
         if gloc == GLOC_EXPLORE {
             move_cursor_to = "move the cursor next to an ";
-            if self.instance_flags.getloc_usemenu {
+            if self.instance_flags.location_use_menu {
                 filtertxt = filtertxt.replacen("this area", "area", 1);
             }
         }
-        let usemenu = usize::from(self.instance_flags.getloc_usemenu);
+        let usemenu = usize::from(self.instance_flags.location_use_menu);
         let sbuf = format!(
             "Use '{}'/'{}' to {}{}{filtertxt}.",
             visible_control(k1),
             visible_control(k2),
-            if self.instance_flags.getloc_usemenu {
+            if self.instance_flags.location_use_menu {
                 "get a menu of "
             } else {
                 move_cursor_to
@@ -420,7 +420,7 @@ impl Game {
             key(self, "runsouth"),
             key(self, "runnorth"),
             key(self, "runeast"),
-            FASTMOVEMODE[usize::from(self.instance_flags.getloc_moveskip)]
+            FASTMOVEMODE[usize::from(self.instance_flags.location_move_skip)]
         );
         put(self, &s);
         let s = format!(
@@ -435,7 +435,7 @@ impl Game {
             visible_control(keys::SELF)
         );
         put(self, &s);
-        let tm = self.instance_flags.terrainmode;
+        let tm = self.instance_flags.terrain_mode;
         if tm == 0 || tm & TER_MON != 0 {
             self.position_key_help(tmpwin, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
         }
@@ -459,7 +459,7 @@ impl Game {
             let s = format!(
                 "Use '{}' to change fast-move mode to {}.",
                 visible_control(keys::MOVESKIP),
-                FASTMOVEMODE[usize::from(!self.instance_flags.getloc_moveskip)]
+                FASTMOVEMODE[usize::from(!self.instance_flags.location_move_skip)]
             );
             put(self, &s);
             if tm == 0 || tm & TER_DETECT == 0 {
@@ -581,7 +581,7 @@ impl Game {
     /// C: getpos.c:gloc_filter_floodfill_matcharea()
     /// C: getpos.c:gloc_filter_done()
     fn init_location_filter(&self) -> Option<Vec<Vec<bool>>> {
-        if self.instance_flags.getloc_filter != GFILTER_AREA {
+        if self.instance_flags.location_filter != GFILTER_AREA {
             return None;
         }
         let mut map = vec![vec![false; ROWNO]; COLNO];
@@ -648,11 +648,12 @@ impl Game {
         gloc: usize,
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
-        if self.instance_flags.getloc_filter == GFILTER_VIEW && !self.vision.can_see_location(x, y)
+        if self.instance_flags.location_filter == GFILTER_VIEW
+            && !self.vision.can_see_location(x, y)
         {
             return false;
         }
-        if self.instance_flags.getloc_filter == GFILTER_AREA {
+        if self.instance_flags.location_filter == GFILTER_AREA {
             let same = |x: i16, y: i16| {
                 crate::teleport::is_on_map(x, y) && area.is_some_and(|a| a[x as usize][y as usize])
             };
@@ -775,12 +776,12 @@ impl Game {
         let (found, _out, firstmatch) = self.do_screen_description(cc, true, 0);
         if found != 0 {
             let tmpbuf =
-                self.coordinate_description(cx, cy, self.instance_flags.getpos_coords as u8);
+                self.coordinate_description(cx, cy, self.instance_flags.position_coordinates as u8);
             let invalid = self.instance_flags.autodescribe
                 && self.position_picker.valid_position_test.is_some()
                 && !self.map_position_valid(cx, cy);
             let no_path =
-                self.instance_flags.getloc_travelmode && !self.is_valid_travel_point(cx, cy);
+                self.instance_flags.location_travel_mode && !self.is_valid_travel_point(cx, cy);
             self.custom_message(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
@@ -801,7 +802,7 @@ impl Game {
     fn position_menu(&mut self, gloc: usize) -> Option<Coord> {
         let garr = self.gather_locations(gloc);
         if garr.len() < 2 {
-            let verb = if self.instance_flags.getloc_filter == GFILTER_VIEW {
+            let verb = if self.instance_flags.location_filter == GFILTER_VIEW {
                 "see"
             } else {
                 "detect"
@@ -815,8 +816,11 @@ impl Game {
         for c in &garr[1..] {
             let (found, _out, firstmatch) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let tmpbuf =
-                    self.coordinate_description(c.x, c.y, self.instance_flags.getpos_coords as u8);
+                let tmpbuf = self.coordinate_description(
+                    c.x,
+                    c.y,
+                    self.instance_flags.position_coordinates as u8,
+                );
                 let full = format!(
                     "{firstmatch}{}{tmpbuf}",
                     if tmpbuf.is_empty() { "" } else { " " }
@@ -838,8 +842,8 @@ impl Game {
         let prompt = format!(
             "Pick {}{}{}",
             crate::object_names::an(GLOC_DESCR[gloc][1]),
-            GLOC_FILTERTXT[self.instance_flags.getloc_filter as usize],
-            if self.instance_flags.getloc_travelmode {
+            GLOC_FILTERTXT[self.instance_flags.location_filter as usize],
+            if self.instance_flags.location_travel_mode {
                 " for travel destination"
             } else {
                 ""
@@ -923,7 +927,7 @@ impl Game {
                     let idx = crate::level::cell_index(tx, ty);
                     let found = matches(self.glyph_at(tx, ty))
                         || (self.level.hero_memory
-                            && self.instance_flags.terrainmode == 0
+                            && self.instance_flags.terrain_mode == 0
                             && matches(self.level.memory[idx].glyph))
                         || (c == b'~' && self.known_vibrating_square_at(tx, ty))
                         || (self.level.seen_angles_at(Coord { x: tx, y: ty }) != 0
@@ -1054,7 +1058,7 @@ impl Game {
                 || self.movement_command(c, MV_RUN)
             {
                 let (sdx, sdy) = (self.hero.dx as i16, self.hero.dy as i16);
-                let (dx, dy) = if self.instance_flags.getloc_moveskip {
+                let (dx, dy) = if self.instance_flags.location_move_skip {
                     let glyph = self.glyph_at(cx, cy);
                     let (mut dx, mut dy) = (sdx, sdy);
                     while crate::teleport::is_on_map(cx + dx, cy + dy)
@@ -1109,25 +1113,25 @@ impl Game {
                     "Limiting targets to those in sight",
                     "Limiting targets to those in same area",
                 ];
-                self.instance_flags.getloc_filter =
-                    (self.instance_flags.getloc_filter + 1) % NUM_GFILTER;
+                self.instance_flags.location_filter =
+                    (self.instance_flags.location_filter + 1) % NUM_GFILTER;
                 garr = Default::default();
                 gidx = [0; NUM_GLOCS];
                 self.print_message(&format!(
                     "{}.",
-                    VIEW_FILTERS[self.instance_flags.getloc_filter as usize]
+                    VIEW_FILTERS[self.instance_flags.location_filter as usize]
                 ));
                 msg_given = true;
             } else if c == keys::MENU {
-                self.instance_flags.getloc_usemenu = !self.instance_flags.getloc_usemenu;
+                self.instance_flags.location_use_menu = !self.instance_flags.location_use_menu;
                 self.print_message(&format!(
                     "{} a menu to show possible targets{}.",
-                    if self.instance_flags.getloc_usemenu {
+                    if self.instance_flags.location_use_menu {
                         "Using"
                     } else {
                         "Not using"
                     },
-                    if self.instance_flags.getloc_usemenu {
+                    if self.instance_flags.location_use_menu {
                         " for 'm|M', 'o|O', 'd|D', and 'x|X'"
                     } else {
                         ""
@@ -1139,10 +1143,10 @@ impl Game {
                 cx = self.hero.position.x;
                 cy = self.hero.position.y;
             } else if c == keys::MOVESKIP {
-                self.instance_flags.getloc_moveskip = !self.instance_flags.getloc_moveskip;
+                self.instance_flags.location_move_skip = !self.instance_flags.location_move_skip;
                 self.print_message(&format!(
                     "{}kipping over similar terrain when fastmoving the cursor.",
-                    if self.instance_flags.getloc_moveskip {
+                    if self.instance_flags.location_move_skip {
                         "S"
                     } else {
                         "Not s"
@@ -1151,7 +1155,7 @@ impl Game {
                 msg_given = true;
             } else if let Some(gtmp) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
                 let gloc = gtmp >> 1;
-                if self.instance_flags.getloc_usemenu {
+                if self.instance_flags.location_use_menu {
                     if let Some(tmpcrd) = self.position_menu(gloc) {
                         cx = tmpcrd.x;
                         cy = tmpcrd.y;

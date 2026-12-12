@@ -618,22 +618,22 @@ impl Game {
     /// The `_` command: travel to a spot picked with the cursor.
     /// C: cmd.c:dotravel()
     fn travel_command(&mut self) -> i32 {
-        let mut cc = self.instance_flags.travelcc;
+        let mut cc = self.instance_flags.travel_destination;
         if cc.x == 0 && cc.y == 0 {
             // No cached destination: start from the hero's spot.
             cc = self.hero.position;
         }
-        self.instance_flags.getloc_travelmode = true;
+        self.instance_flags.location_travel_mode = true;
         if self.instance_flags.menu_requested {
             panic!("travel with a menu (getpos_menu()) is not ported yet");
         }
         self.print_message("Where do you want to travel to?");
         if self.get_position(&mut cc, true, Some("the desired destination")) < 0 {
             // ESC.
-            self.instance_flags.getloc_travelmode = false;
+            self.instance_flags.location_travel_mode = false;
             return ECMD_CANCEL;
         }
-        self.instance_flags.travelcc = cc;
+        self.instance_flags.travel_destination = cc;
         self.hero.travel_x = cc.x;
         self.hero.travel_y = cc.y;
         self.travel_target()
@@ -642,17 +642,17 @@ impl Game {
     /// Travels to `iflags.travelcc`.
     /// C: cmd.c:dotravel_target()
     fn travel_target(&mut self) -> i32 {
-        let cc = self.instance_flags.travelcc;
+        let cc = self.instance_flags.travel_destination;
         if !crate::teleport::is_on_map(cc.x, cc.y) {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
         } else if self.hero_at(cc.x, cc.y) {
             self.you("are already here.");
-            self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
+            self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
             return ECMD_OK;
         }
-        self.instance_flags.getloc_travelmode = false;
+        self.instance_flags.location_travel_mode = false;
         self.action_context.travel = true;
         self.action_context.travel_first_step = true;
         self.action_context.run_mode = 8;

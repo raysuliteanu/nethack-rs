@@ -994,7 +994,7 @@ impl Game {
     /// C: u_init.c:u_init_misc()
     pub fn hero_init_misc(&mut self) {
         let roleplay = self.hero.roleplay;
-        self.flags.female = self.flags.initgend != 0;
+        self.flags.female = self.flags.initial_gender != 0;
         self.flags.beginner = true;
         // C zeroes u, then sets the game's birthday from the clock, which
         // the oracle fixes (StartupOptions::birthday).
@@ -1031,7 +1031,7 @@ impl Game {
             spell.id = NO_SPELL;
         }
         self.hero.prayer_timeout = 300;
-        let align = crate::tables::ALIGNS[self.flags.initalign as usize].value;
+        let align = crate::tables::ALIGNS[self.flags.initial_alignment as usize].value;
         self.hero.base_alignments = [align, align];
         self.hero.alignment.kind = align;
 

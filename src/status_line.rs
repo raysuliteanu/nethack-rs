@@ -372,7 +372,8 @@ impl Game {
         let money = self.money_count().max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
-        let goldsym = if self.instance_flags.in_dumplog || self.instance_flags.invis_goldsym {
+        let goldsym = if self.instance_flags.in_dumplog || self.instance_flags.invisible_gold_symbol
+        {
             "$".to_owned()
         } else {
             self.encode_glyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
@@ -483,7 +484,7 @@ impl Game {
     /// line shows "$" instead.
     /// C: botl.c:check_gold_symbol()
     pub fn check_gold_symbol(&mut self) {
-        self.instance_flags.invis_goldsym = self.gold_symbol() <= b' ';
+        self.instance_flags.invisible_gold_symbol = self.gold_symbol() <= b' ';
     }
 
     /// The hero's rank title.

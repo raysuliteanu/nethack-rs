@@ -3455,7 +3455,7 @@ impl Game {
                 );
             }
             assert!(
-                !self.instance_flags.pricequotes,
+                !self.instance_flags.price_quotes,
                 "the pricequotes option is not ported yet"
             );
         }

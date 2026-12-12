@@ -978,7 +978,7 @@ impl Game {
             let mut engine = LuaEngine::new(self)?;
             engine.load_baseline_data(data_dir)?;
             let game = engine.game_mut();
-            if game.instance_flags.window_inited {
+            if game.instance_flags.window_initialized {
                 let map = game.windows.map;
                 game.window.clear_window(map);
             }

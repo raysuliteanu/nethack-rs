@@ -116,7 +116,7 @@ impl Game {
 
         let inv_order: Vec<i8> = self
             .flags
-            .inv_order
+            .inventory_order
             .iter()
             .take_while(|&&c| c != 0)
             .copied()

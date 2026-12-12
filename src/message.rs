@@ -106,7 +106,7 @@ impl Game {
     /// Sends a message to the message window.
     /// C: pline.c:putmesg()
     fn put_message(&mut self, line: &str) {
-        if self.instance_flags.debug_prevent_pline {
+        if self.instance_flags.debug_prevent_messages {
             return;
         }
         let mut attr = TextAttribute::NONE.0;
@@ -147,7 +147,7 @@ impl Game {
         if self.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplog_message(&line);
         }
-        if self.message_state.showing_message || !self.instance_flags.window_inited {
+        if self.message_state.showing_message || !self.instance_flags.window_initialized {
             self.window.raw_print(&line);
             self.instance_flags.last_msg = PLNMSG_UNKNOWN;
             return;
@@ -418,7 +418,7 @@ impl Game {
     /// `iflags.window_inited` itself; here the core does it for every port.
     pub fn init_windows(&mut self) {
         self.window.init_window_port();
-        self.instance_flags.window_inited = true;
+        self.instance_flags.window_initialized = true;
     }
 }
 

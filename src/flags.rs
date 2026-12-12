@@ -22,7 +22,8 @@ pub struct Flags {
     pub end_own: bool,
     pub explore: bool,
     pub female: bool,
-    pub friday13: bool,
+    /// C: flags.friday13
+    pub friday_13th: bool,
     /// C `goldX`.
     pub gold_x: bool,
     pub help: bool,
@@ -30,22 +31,26 @@ pub struct Flags {
     pub tutorial: bool,
     pub ignintr: bool,
     pub implicit_uncursed: bool,
-    pub ins_chkpt: bool,
+    /// C: flags.ins_chkpt
+    pub insurance_checkpoint: bool,
     pub invlet_constant: bool,
     pub legacy: bool,
     pub lit_corridor: bool,
     pub mention_decor: bool,
     pub mention_walls: bool,
     pub nap: bool,
-    pub nopick_dropped: bool,
+    /// C: flags.nopick_dropped
+    pub no_pickup_dropped: bool,
     pub null: bool,
-    pub pickup: bool,
+    /// C: flags.pickup
+    pub autopickup: bool,
     pub pickup_stolen: bool,
     pub pickup_thrown: bool,
     pub pushweapon: bool,
     pub quick_farsight: bool,
     pub rest_on_space: bool,
-    pub safe_dog: bool,
+    /// C: flags.safe_dog
+    pub safe_pet: bool,
     pub safe_wait: bool,
     pub showexp: bool,
     pub showscore: bool,
@@ -62,29 +67,39 @@ pub struct Flags {
     pub end_top: i32,
     pub end_around: i32,
     pub autounlock: u32,
-    pub moonphase: u32,
+    /// C: flags.moonphase
+    pub moon_phase: u32,
     pub suppress_alert: u64,
     pub paranoia_bits: u32,
     pub versinfo: u32,
     pub pickup_burden: i32,
     pub pile_limit: i32,
-    pub discosort: i8,
+    /// C: flags.discosort
+    pub discoveries_sort: i8,
     pub sortloot: i8,
-    pub vanq_sortmode: u8,
-    pub inv_order: [i8; 18],
+    /// C: flags.vanq_sortmode
+    pub vanquished_sort_mode: u8,
+    /// C: flags.inv_order
+    pub inventory_order: [i8; 18],
     pub pickup_types: [i8; 18],
     pub end_disclose: [i8; 7],
     pub menu_style: i8,
     pub made_fruit: bool,
-    pub initrole: i32,
-    pub initrace: i32,
-    pub initgend: i32,
-    pub initalign: i32,
-    pub randomall: i32,
+    /// C: flags.initrole
+    pub initial_role: i32,
+    /// C: flags.initrace
+    pub initial_race: i32,
+    /// C: flags.initgend
+    pub initial_gender: i32,
+    /// C: flags.initalign
+    pub initial_alignment: i32,
+    /// C: flags.randomall
+    pub random_all: i32,
     pub pantheon: i32,
     pub lootabc: bool,
     pub showrace: bool,
-    pub travelcmd: bool,
+    /// C: flags.travelcmd
+    pub travel_command: bool,
     pub runmode: i32,
     pub reserved1: i32,
     pub reserved2: i32,
@@ -99,15 +114,19 @@ pub struct Flags {
 /// The original C type is `instance_flags`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InstanceFlags {
-    pub defer_plname: bool,
-    pub fuzzerpending: bool,
+    /// C: iflags.defer_plname
+    pub defer_player_name: bool,
+    /// C: iflags.fuzzerpending
+    pub fuzzer_pending: bool,
     pub herecmd_menu: bool,
     pub idlecheckpoint: bool,
-    pub invis_goldsym: bool,
+    /// C: iflags.invis_goldsym
+    pub invisible_gold_symbol: bool,
     pub in_lua: bool,
     pub lua_testing: bool,
     pub term_gone: bool,
-    pub nofollowers: bool,
+    /// C: iflags.nofollowers
+    pub no_followers: bool,
     pub partly_eaten_hack: bool,
     pub query_menu: bool,
     pub remember_getpos: bool,
@@ -118,43 +137,65 @@ pub struct InstanceFlags {
     pub at_midnight: i32,
     pub at_night: i32,
     pub failing_untrap: i32,
-    pub getdir_click: i32,
-    pub getloc_filter: i32,
+    /// C: iflags.getdir_click
+    pub get_direction_click: i32,
+    /// C: iflags.getloc_filter
+    pub location_filter: i32,
     pub in_lava_effects: i32,
     pub last_msg: i32,
-    pub menuobjsyms: i32,
+    /// C: iflags.menuobjsyms
+    pub menu_object_symbols: i32,
     /// C `override_ID`.
     pub override_id: i32,
-    pub parse_config_file_src: i32,
-    pub purge_monsters: i32,
-    pub raw_printed: i32,
+    /// C: iflags.parse_config_file_src
+    pub config_file_source: i32,
+    /// C: iflags.purge_monsters
+    pub monsters_to_purge: i32,
+    /// C: iflags.raw_printed
+    pub raw_print_count: i32,
     pub suppress_price: i32,
-    pub terrainmode: u32,
+    /// C: iflags.terrainmode
+    pub terrain_mode: u32,
     pub bgcolors: bool,
-    pub getloc_moveskip: bool,
-    pub getloc_travelmode: bool,
-    pub getloc_usemenu: bool,
-    pub travelcc: Coord,
-    pub trav_debug: bool,
-    pub window_inited: bool,
-    pub vision_inited: bool,
+    /// C: iflags.getloc_moveskip
+    pub location_move_skip: bool,
+    /// C: iflags.getloc_travelmode
+    pub location_travel_mode: bool,
+    /// C: iflags.getloc_usemenu
+    pub location_use_menu: bool,
+    /// C: iflags.travelcc
+    pub travel_destination: Coord,
+    /// C: iflags.trav_debug
+    pub travel_debug: bool,
+    /// C: iflags.window_inited
+    pub window_initialized: bool,
+    /// C: iflags.vision_inited
+    pub vision_initialized: bool,
     pub sanity_check: bool,
     pub sanity_no_check: bool,
     pub debug_overwrite_stairs: bool,
     pub debug_mongen: bool,
     pub debug_hunger: bool,
-    pub debug_prevent_pline: bool,
-    pub mon_polycontrol: bool,
-    pub mon_telecontrol: bool,
+    /// C: iflags.debug_prevent_pline
+    pub debug_prevent_messages: bool,
+    /// C: iflags.mon_polycontrol
+    pub monster_polymorph_control: bool,
+    /// C: iflags.mon_telecontrol
+    pub monster_teleport_control: bool,
     pub in_dumplog: bool,
     pub in_parse: bool,
-    pub initoptions_noterminate: bool,
-    pub msg_history: u32,
-    pub getpos_coords: i32,
+    /// C: iflags.initoptions_noterminate
+    pub init_options_no_terminate: bool,
+    /// C: iflags.msg_history
+    pub message_history: u32,
+    /// C: iflags.getpos_coords
+    pub position_coordinates: i32,
     pub menuinvertmode: i32,
-    pub terrain_typ: i32,
+    /// C: iflags.terrain_typ
+    pub terrain_type: i32,
     pub menu_headings: ColorAttr,
-    pub colorcount: u32,
+    /// C: iflags.colorcount
+    pub color_count: u32,
     pub use_truecolor: bool,
     pub altmeta: bool,
     pub autodescribe: bool,
@@ -165,17 +206,22 @@ pub struct InstanceFlags {
     pub echo: bool,
     pub force_invmenu: bool,
     pub hilite_pile: bool,
-    pub menu_head_objsym: bool,
+    /// C: iflags.menu_head_objsym
+    pub menu_heading_object_symbol: bool,
     pub menu_overlay: bool,
     pub menu_requested: bool,
     pub menu_tab_sep: bool,
     pub news: bool,
     pub num_pad: bool,
     pub perm_invent: bool,
-    pub perm_invent_pending: bool,
-    pub pricequotes: bool,
-    pub renameallowed: bool,
-    pub renameinprogress: bool,
+    /// C: iflags.perm_invent_pending
+    pub permanent_inventory_pending: bool,
+    /// C: iflags.pricequotes
+    pub price_quotes: bool,
+    /// C: iflags.renameallowed
+    pub rename_allowed: bool,
+    /// C: iflags.renameinprogress
+    pub rename_in_progress: bool,
     pub sounds: bool,
     pub status_updates: bool,
     pub toptenwin: bool,
@@ -183,17 +229,24 @@ pub struct InstanceFlags {
     pub use_background_glyph: bool,
     pub use_menu_color: bool,
     pub use_menu_glyphs: bool,
-    pub hilite_delta: i64,
-    pub unhilite_deadline: i64,
+    /// C: iflags.hilite_delta
+    pub highlight_delta: i64,
+    /// C: iflags.unhilite_deadline
+    pub unhighlight_deadline: i64,
     pub voices: bool,
-    pub zerocomp: bool,
-    pub rlecomp: bool,
+    /// C: iflags.zerocomp
+    pub zero_compression: bool,
+    /// C: iflags.rlecomp
+    pub rle_compression: bool,
     pub ice_rating: i8,
-    pub prev_decor: i8,
+    /// C: iflags.prev_decor
+    pub previous_decor: i8,
     pub num_pad_mode: u8,
     pub perminv_mode: u8,
-    pub bouldersym: u8,
-    pub prevmsg_window: i8,
+    /// C: iflags.bouldersym
+    pub boulder_symbol: u8,
+    /// C: iflags.prevmsg_window
+    pub previous_message_window: i8,
     pub extmenu: bool,
     pub cmdassist: bool,
     pub fireassist: bool,
@@ -213,17 +266,23 @@ pub struct InstanceFlags {
     pub wc_align_status: i32,
     pub wc_align_message: i32,
     pub wc_vary_msgcount: i32,
-    pub wcolors: [WindowColors; 4],
+    /// C: iflags.wcolors
+    pub window_colors: [WindowColors; 4],
     pub wc_font_map: Option<String>,
     pub wc_font_message: Option<String>,
     pub wc_font_status: Option<String>,
     pub wc_font_menu: Option<String>,
     pub wc_font_text: Option<String>,
-    pub wc_fontsiz_map: i32,
-    pub wc_fontsiz_message: i32,
-    pub wc_fontsiz_status: i32,
-    pub wc_fontsiz_menu: i32,
-    pub wc_fontsiz_text: i32,
+    /// C: iflags.wc_fontsiz_map
+    pub wc_font_size_map: i32,
+    /// C: iflags.wc_fontsiz_message
+    pub wc_font_size_message: i32,
+    /// C: iflags.wc_fontsiz_status
+    pub wc_font_size_status: i32,
+    /// C: iflags.wc_fontsiz_menu
+    pub wc_font_size_menu: i32,
+    /// C: iflags.wc_fontsiz_text
+    pub wc_font_size_text: i32,
     pub wc_scroll_amount: i32,
     pub wc_scroll_margin: i32,
     pub wc_map_mode: i32,
@@ -252,11 +311,14 @@ pub struct InstanceFlags {
     pub explore_error_flag: bool,
     pub obsolete: bool,
     /// A C bitfield.
-    pub save_uswallow: bool,
+    /// C: iflags.save_uswallow
+    pub saved_swallowed: bool,
     /// A C bitfield.
-    pub save_uinwater: bool,
+    /// C: iflags.save_uinwater
+    pub saved_underwater: bool,
     /// A C bitfield.
-    pub save_uburied: bool,
+    /// C: iflags.save_uburied
+    pub saved_buried: bool,
 }
 
 /// The original C type is `color_and_attr`.

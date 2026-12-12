@@ -405,7 +405,7 @@ mod tests {
     fn yn_function_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);
         game.window = Box::new(crate::window::HeadlessWindowPort::new());
-        game.instance_flags.window_inited = true;
+        game.instance_flags.window_initialized = true;
         assert_eq!(game.yn_function("Really quit?", "yn", b'n', false), b'n');
         assert_eq!(game.message_state.saved_messages[0], "Really quit? n");
         // An answer outside the choices falls back to the default.

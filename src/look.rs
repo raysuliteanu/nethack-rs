@@ -152,7 +152,7 @@ impl Game {
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
-            && self.instance_flags.terrainmode == 0
+            && self.instance_flags.terrain_mode == 0
         {
             self.observe_object(object);
         }
@@ -194,7 +194,7 @@ impl Game {
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
     fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
         assert!(
-            self.instance_flags.terrainmode == 0 && !self.hero.swallowed,
+            self.instance_flags.terrain_mode == 0 && !self.hero.swallowed,
             "farlook in #terrain or engulfed is not ported yet"
         );
         let glyph = self.glyph_at(x, y);
@@ -296,7 +296,7 @@ impl Game {
         let mut found = 0;
         let mut need_to_look = false;
         assert!(
-            !self.underwater() && self.instance_flags.terrainmode == 0,
+            !self.underwater() && self.instance_flags.terrain_mode == 0,
             "farlook underwater or in #terrain is not ported yet"
         );
         // C handles an engulfed hero here (Phase 8).

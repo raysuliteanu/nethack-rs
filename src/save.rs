@@ -188,7 +188,7 @@ impl Game {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
         assert!(
-            self.instance_flags.purge_monsters == 0,
+            self.instance_flags.monsters_to_purge == 0,
             "dmonsfree() is Phase 8.1"
         );
         // C: save_adjust_levelflags()

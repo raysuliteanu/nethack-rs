@@ -65,7 +65,7 @@ impl Game {
     /// anyone lawful unless the hero is a Knight.
     /// C: artifact.c:hack_artifacts()
     fn customize_artifacts(&mut self) {
-        let alignment = ALIGNS[self.flags.initalign as usize].value;
+        let alignment = ALIGNS[self.flags.initial_alignment as usize].value;
         let role = self.role.species;
         let list = &mut self.artifacts.list;
         for art in list[1..].iter_mut().take_while(|art| art.object_type != 0) {

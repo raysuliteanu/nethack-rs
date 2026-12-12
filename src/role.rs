@@ -497,62 +497,84 @@ impl Game {
         let rfilter = self.role_filter;
         let rng = &mut self.rng;
         let flags = &mut self.flags;
-        if flags.initrole == ROLE_RANDOM {
-            flags.initrole = pick_role(
+        if flags.initial_role == ROLE_RANDOM {
+            flags.initial_role = pick_role(
                 &rfilter,
-                flags.initrace,
-                flags.initgend,
-                flags.initalign,
+                flags.initial_race,
+                flags.initial_gender,
+                flags.initial_alignment,
                 Pick::Random,
                 rng,
             );
-            if flags.initrole < 0 {
-                flags.initrole = random_role_filtered(&rfilter, rng);
+            if flags.initial_role < 0 {
+                flags.initial_role = random_role_filtered(&rfilter, rng);
             }
         }
-        if flags.initrace == ROLE_RANDOM {
+        if flags.initial_race == ROLE_RANDOM {
             let race = pick_race(
                 &rfilter,
-                flags.initrole,
-                flags.initgend,
-                flags.initalign,
+                flags.initial_role,
+                flags.initial_gender,
+                flags.initial_alignment,
                 Pick::Random,
                 rng,
             );
             if race != ROLE_NONE {
-                flags.initrace = race;
+                flags.initial_race = race;
             }
         }
-        if flags.initalign == ROLE_RANDOM {
-            let align = pick_align(&rfilter, flags.initrole, flags.initrace, Pick::Random, rng);
+        if flags.initial_alignment == ROLE_RANDOM {
+            let align = pick_align(
+                &rfilter,
+                flags.initial_role,
+                flags.initial_race,
+                Pick::Random,
+                rng,
+            );
             if align != ROLE_NONE {
-                flags.initalign = align;
+                flags.initial_alignment = align;
             }
         }
-        if flags.initgend == ROLE_RANDOM {
-            let gend = pick_gender(&rfilter, flags.initrole, flags.initrace, Pick::Random, rng);
+        if flags.initial_gender == ROLE_RANDOM {
+            let gend = pick_gender(
+                &rfilter,
+                flags.initial_role,
+                flags.initial_race,
+                Pick::Random,
+                rng,
+            );
             if gend != ROLE_NONE {
-                flags.initgend = gend;
+                flags.initial_gender = gend;
             }
         }
-        if flags.initrole != ROLE_NONE {
-            if flags.initrace == ROLE_NONE {
-                flags.initrace = pick_race(
+        if flags.initial_role != ROLE_NONE {
+            if flags.initial_race == ROLE_NONE {
+                flags.initial_race = pick_race(
                     &rfilter,
-                    flags.initrole,
-                    flags.initgend,
-                    flags.initalign,
+                    flags.initial_role,
+                    flags.initial_gender,
+                    flags.initial_alignment,
                     Pick::Rigid,
                     rng,
                 );
             }
-            if flags.initalign == ROLE_NONE {
-                flags.initalign =
-                    pick_align(&rfilter, flags.initrole, flags.initrace, Pick::Rigid, rng);
+            if flags.initial_alignment == ROLE_NONE {
+                flags.initial_alignment = pick_align(
+                    &rfilter,
+                    flags.initial_role,
+                    flags.initial_race,
+                    Pick::Rigid,
+                    rng,
+                );
             }
-            if flags.initgend == ROLE_NONE {
-                flags.initgend =
-                    pick_gender(&rfilter, flags.initrole, flags.initrace, Pick::Rigid, rng);
+            if flags.initial_gender == ROLE_NONE {
+                flags.initial_gender = pick_gender(
+                    &rfilter,
+                    flags.initial_role,
+                    flags.initial_race,
+                    Pick::Rigid,
+                    rng,
+                );
             }
         }
     }
@@ -572,22 +594,22 @@ impl Game {
             let flags = &mut self.flags;
             let mut i = role_from_name(token);
             if i != ROLE_NONE {
-                flags.initrole = i;
+                flags.initial_role = i;
                 continue;
             }
             i = race_from_name(token);
             if i != ROLE_NONE {
-                flags.initrace = i;
+                flags.initial_race = i;
                 continue;
             }
             i = gender_from_name(token);
             if i != ROLE_NONE {
-                flags.initgend = i;
+                flags.initial_gender = i;
                 continue;
             }
             i = alignment_from_name(token);
             if i != ROLE_NONE {
-                flags.initalign = i;
+                flags.initial_alignment = i;
             }
         }
         self.player_name = name.replace(',', " ");
@@ -601,36 +623,45 @@ impl Game {
         self.player_name_suffix();
 
         let flags = &mut self.flags;
-        if !valid_role(flags.initrole) {
-            flags.initrole = role_from_name(&self.role_name);
-            if flags.initrole < 0 {
-                flags.initrole = random_role_filtered(&self.role_filter, &mut self.rng);
+        if !valid_role(flags.initial_role) {
+            flags.initial_role = role_from_name(&self.role_name);
+            if flags.initial_role < 0 {
+                flags.initial_role = random_role_filtered(&self.role_filter, &mut self.rng);
             }
         }
-        let role = &ROLES[flags.initrole as usize];
+        let role = &ROLES[flags.initial_role as usize];
         // C copies at most PL_CSIZ - 1 bytes; every role name is shorter.
         self.role_name = role.name.male.unwrap_or_default().to_owned();
 
-        if !valid_race(flags.initrole, flags.initrace) {
-            flags.initrace = random_race(flags.initrole, &mut self.rng);
+        if !valid_race(flags.initial_role, flags.initial_race) {
+            flags.initial_race = random_race(flags.initial_role, &mut self.rng);
         }
         // A new game checks both the gender option and `female`; a
         // restored game trusts `female`.
         if flags.pantheon == -1
-            && !valid_gender(flags.initrole, flags.initrace, i32::from(flags.female))
+            && !valid_gender(
+                flags.initial_role,
+                flags.initial_race,
+                i32::from(flags.female),
+            )
         {
             flags.female = !flags.female;
         }
-        if !valid_gender(flags.initrole, flags.initrace, flags.initgend) {
-            flags.initgend = i32::from(flags.female);
+        if !valid_gender(flags.initial_role, flags.initial_race, flags.initial_gender) {
+            flags.initial_gender = i32::from(flags.female);
         }
-        if !valid_alignment(flags.initrole, flags.initrace, flags.initalign) {
-            flags.initalign = random_alignment(flags.initrole, flags.initrace, &mut self.rng);
+        if !valid_alignment(
+            flags.initial_role,
+            flags.initial_race,
+            flags.initial_alignment,
+        ) {
+            flags.initial_alignment =
+                random_alignment(flags.initial_role, flags.initial_race, &mut self.rng);
         }
-        let alignment = ALIGNS[flags.initalign as usize].value;
+        let alignment = ALIGNS[flags.initial_alignment as usize].value;
 
         self.role = *role;
-        self.race = RACES[flags.initrace as usize];
+        self.race = RACES[flags.initial_race as usize];
 
         let ldrnum = self.role.leader_species;
         if ldrnum >= 0 {
@@ -662,7 +693,7 @@ impl Game {
         if flags.pantheon == -1 {
             // A new game uses the role's own gods, unless it has none.
             let mut trycnt = 0;
-            flags.pantheon = flags.initrole;
+            flags.pantheon = flags.initial_role;
             while ROLES[flags.pantheon as usize].lawful_god.is_none() && {
                 trycnt += 1;
                 trycnt < 100

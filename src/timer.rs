@@ -215,8 +215,8 @@ impl Game {
     /// C: timeout.c:nh_timeout()
     pub fn process_timeouts(&mut self) {
         use crate::tables::ids::*;
-        let mut baseluck = i8::from(self.flags.moonphase == 4);
-        if self.flags.friday13 {
+        let mut baseluck = i8::from(self.flags.moon_phase == 4);
+        if self.flags.friday_13th {
             baseluck -= 1;
         }
         if self.quest_status.killed_leader {

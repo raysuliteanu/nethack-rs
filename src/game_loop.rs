@@ -77,14 +77,14 @@ impl Game {
     /// C: save.c:savestateinlock()
     /// C: save.c:save_msghistory()
     pub(crate) fn save_current_state(&mut self) {
-        if self.flags.ins_chkpt {
+        if self.flags.insurance_checkpoint {
             // C: currentlevel_rewrite() flushes output before writing.
             self.window.mark_synch();
             for ep in &mut self.level.engravings {
                 ep.unskip_spaces();
             }
         }
-        if self.flags.ins_chkpt {
+        if self.flags.insurance_checkpoint {
             // savegamestate()'s save_msghistory() asks for each saved
             // message.
             let mut init = true;
@@ -149,14 +149,14 @@ impl Game {
         // C starts `hero_sequence` at this too, for turn 1.
         self.loop_state.hero_sequence = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
-        self.flags.moonphase = phase_of_the_moon(&now) as u32;
+        self.flags.moon_phase = phase_of_the_moon(&now) as u32;
         assert!(
-            self.flags.moonphase as i32 != FULL_MOON && self.flags.moonphase as i32 != NEW_MOON,
+            self.flags.moon_phase as i32 != FULL_MOON && self.flags.moon_phase as i32 != NEW_MOON,
             "the moon's messages are not ported yet"
         );
-        self.flags.friday13 = friday_13th(&now);
+        self.flags.friday_13th = friday_13th(&now);
         assert!(
-            !self.flags.friday13,
+            !self.flags.friday_13th,
             "the Friday the 13th message is not ported yet"
         );
 

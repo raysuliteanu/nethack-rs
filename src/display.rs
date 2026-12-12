@@ -874,7 +874,7 @@ impl Game {
             let p = self.hero.properties[i];
             p.intrinsic != 0 || p.extrinsic != 0
         };
-        self.flags.safe_dog
+        self.flags.safe_pet
             && self.monsters.get(monster).peaceful
             && self.can_spot_monster(monster)
             && !prop(CONFUSION)

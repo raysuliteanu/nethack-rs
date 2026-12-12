@@ -382,7 +382,7 @@ impl Game {
         // C: currentlevel_rewrite() flushes output before writing.
         self.window.mark_synch();
         // Context that applies to the level being left.
-        self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
+        self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         assert!(!falling, "impact_drop() is Phase 9.1");
         self.check_special_room(true);

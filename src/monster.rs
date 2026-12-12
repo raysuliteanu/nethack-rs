@@ -628,7 +628,7 @@ impl crate::game::Game {
                 previous = Some(id);
             }
         }
-        self.instance_flags.purge_monsters = 0;
+        self.instance_flags.monsters_to_purge = 0;
     }
 }
 
@@ -653,13 +653,13 @@ mod tests {
             next = Some(MonsterId(m_id));
         }
         game.level.monsters = next;
-        game.instance_flags.purge_monsters = 2;
+        game.instance_flags.monsters_to_purge = 2;
         game.free_dead_monsters();
         assert_eq!(
             game.monsters.monster_chain(game.level.monsters),
             [MonsterId(4), MonsterId(3)]
         );
         assert_eq!(game.monsters.len(), 2);
-        assert_eq!(game.instance_flags.purge_monsters, 0);
+        assert_eq!(game.instance_flags.monsters_to_purge, 0);
     }
 }

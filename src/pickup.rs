@@ -122,8 +122,8 @@ impl Game {
     /// C: options.c:dotogglepickup()
     /// C: options.c:oc_to_str()
     pub fn toggle_autopickup_command(&mut self) -> i32 {
-        self.flags.pickup = !self.flags.pickup;
-        if self.flags.pickup {
+        self.flags.autopickup = !self.flags.autopickup;
+        if self.flags.autopickup {
             let types: String = self
                 .flags
                 .pickup_types
@@ -243,7 +243,7 @@ impl Game {
                 format!("{}.", crate::object_names::upstart_string(df))
             });
         }
-        self.instance_flags.prev_decor = 0;
+        self.instance_flags.previous_decor = 0;
     }
 
     /// Picks up what is at the hero's spot: automatically when the hero
@@ -253,7 +253,7 @@ impl Game {
     pub fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
         if autopickup && self.multi_turn < 0 && self.unaware() {
-            self.instance_flags.prev_decor = 0;
+            self.instance_flags.previous_decor = 0;
             return 0;
         }
         self.loop_state.pickup_encumbrance = 0;
@@ -288,7 +288,7 @@ impl Game {
             self.describe_decor();
             assert!(!pit, "teetering at a pit is Phase 9.1");
             if (self.multi_turn != 0 && self.action_context.run_mode == 0)
-                || (autopickup && !self.flags.pickup)
+                || (autopickup && !self.flags.autopickup)
             {
                 self.read_engraving_at(hero_x, hero_y);
             }
@@ -297,11 +297,11 @@ impl Game {
         // In the middle of some other action, or not picking up.
         let notake = self.monster_types[self.hero.current_species as usize].cant_pick_up();
         if (self.multi_turn != 0 && self.action_context.run_mode == 0)
-            || (autopickup && !self.flags.pickup)
+            || (autopickup && !self.flags.autopickup)
             || notake
         {
             self.check_here(false);
-            if notake && obj_here && (autopickup || self.flags.pickup) {
+            if notake && obj_here && (autopickup || self.flags.autopickup) {
                 self.you("are physically incapable of picking anything up.");
             }
             return 0;
@@ -427,7 +427,8 @@ impl Game {
         {
             return true;
         }
-        if (self.flags.nopick_dropped && o.how_lost == LOST_DROPPED) || o.how_lost == LOST_EXPLODING
+        if (self.flags.no_pickup_dropped && o.how_lost == LOST_DROPPED)
+            || o.how_lost == LOST_EXPLODING
         {
             return false;
         }
@@ -484,7 +485,7 @@ impl Game {
                     && !printed_type_name
                 {
                     assert!(
-                        !self.instance_flags.menu_head_objsym,
+                        !self.instance_flags.menu_heading_object_symbol,
                         "the menu_objsyms option is Phase 11.2"
                     );
                     let heading = self.let_to_name(c, false, false);
@@ -546,7 +547,7 @@ impl Game {
             return vec![None];
         }
         self.flags
-            .inv_order
+            .inventory_order
             .iter()
             .take_while(|&&c| c != 0)
             .copied()

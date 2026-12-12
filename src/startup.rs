@@ -133,20 +133,20 @@ impl StartupOptions {
         // `-p` and `-r` ignore a name that matches nothing or "random".
         let role = role_from_name(&self.role);
         if role >= 0 {
-            game.flags.initrole = role;
+            game.flags.initial_role = role;
         }
         let race = race_from_name(&self.race);
         if race >= 0 {
-            game.flags.initrace = race;
+            game.flags.initial_race = race;
         }
         // The `gender` and `align` options take any match; `gender` also
         // sets `female`.
         if !self.gender.is_empty() {
-            game.flags.initgend = gender_from_name(&self.gender);
-            game.flags.female = game.flags.initgend != 0;
+            game.flags.initial_gender = gender_from_name(&self.gender);
+            game.flags.female = game.flags.initial_gender != 0;
         }
         if !self.alignment.is_empty() {
-            game.flags.initalign = alignment_from_name(&self.alignment);
+            game.flags.initial_alignment = alignment_from_name(&self.alignment);
         }
         // C: options.c:optfn_pettype()
         for option in self.options.split(',') {
@@ -199,15 +199,15 @@ mod tests {
             ..StartupOptions::default()
         };
         let game = options.game();
-        assert_eq!(game.flags.initrole, role_from_name("Valkyrie"));
-        assert_eq!(game.flags.initrace, ROLE_NONE);
-        assert_eq!(game.flags.initgend, ROLE_NONE);
-        assert_eq!(game.flags.initalign, ROLE_NONE);
+        assert_eq!(game.flags.initial_role, role_from_name("Valkyrie"));
+        assert_eq!(game.flags.initial_race, ROLE_NONE);
+        assert_eq!(game.flags.initial_gender, ROLE_NONE);
+        assert_eq!(game.flags.initial_alignment, ROLE_NONE);
 
         let game = StartupOptions::default().game();
         assert_eq!(game.player_name, "Oracle");
-        assert_eq!(game.flags.initrace, race_from_name("human"));
-        assert_eq!((game.flags.initgend, game.flags.female), (0, false));
-        assert_eq!(game.flags.initalign, alignment_from_name("lawful"));
+        assert_eq!(game.flags.initial_race, race_from_name("human"));
+        assert_eq!((game.flags.initial_gender, game.flags.female), (0, false));
+        assert_eq!(game.flags.initial_alignment, alignment_from_name("lawful"));
     }
 }

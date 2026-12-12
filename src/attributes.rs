@@ -504,7 +504,7 @@ impl Game {
             }
             if self.moves == 0 {
                 self.hero.alignment.kind =
-                    crate::tables::ALIGNS[self.flags.initalign as usize].value;
+                    crate::tables::ALIGNS[self.flags.initial_alignment as usize].value;
                 self.hero.alignment.record = self.role.initial_alignment_record.into();
             }
         } else {

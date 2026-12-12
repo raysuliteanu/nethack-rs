@@ -1574,7 +1574,7 @@ impl Game {
         }
         let spotterrain = self.terrain_at(hero_x, hero_y);
         let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
-        if spotterrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_typ == MAX_TYPE {
+        if spotterrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_type == MAX_TYPE {
             self.switch_terrain();
         }
         if self.pool_effects(true) {
@@ -2227,7 +2227,7 @@ impl Game {
                     self.hero.dx = i32::from(utx - hux);
                     self.hero.dy = i32::from(uty - huy);
                     self.set_multi_turn(0);
-                    self.instance_flags.travelcc = crate::level::Coord { x: 0, y: 0 };
+                    self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
                 }
                 return true;
             }
@@ -2321,7 +2321,7 @@ impl Game {
                                         if visited {
                                             self.you("stop, unsure which way to go.");
                                         } else {
-                                            self.instance_flags.travelcc =
+                                            self.instance_flags.travel_destination =
                                                 crate::level::Coord { x: 0, y: 0 };
                                         }
                                     }
