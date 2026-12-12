@@ -423,7 +423,7 @@ impl crate::game::Game {
         self.discover_object(object_type, true, true, true);
     }
 
-    /// The hero sees object `obj` up close.
+    /// The hero sees object `object` up close.
     ///
     /// C skips this while the hero hallucinates; the hero's intrinsics are
     /// not ported yet.

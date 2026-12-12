@@ -56,7 +56,7 @@ pub struct Timer {
 }
 
 impl Game {
-    /// Starts timer `func_index` of `kind` for `arg`, going off `when`
+    /// Starts timer `function_index` of `kind` for `arg`, going off `when`
     /// turns from now, unless `arg` already has that timer. The queue is
     /// kept in timeout order, a new timer going before others due on the
     /// same turn.
@@ -103,7 +103,7 @@ impl Game {
         self.timers.insert(at, timer);
     }
 
-    /// Removes the first timer `func_index` for `arg`.
+    /// Removes the first timer `function_index` for `arg`.
     /// C: timeout.c:remove_timer()
     fn remove_timer(&mut self, func_index: i16, arg: TimerArg) -> Option<Timer> {
         let at = self
@@ -113,7 +113,7 @@ impl Game {
         Some(self.timers.remove(at))
     }
 
-    /// Stops timer `func_index` for `arg`, returning the turns it had left,
+    /// Stops timer `function_index` for `arg`, returning the turns it had left,
     /// or 0 if there was none.
     /// C: timeout.c:stop_timer()
     pub fn stop_timer(&mut self, func_index: i16, arg: TimerArg) -> i64 {
@@ -129,7 +129,7 @@ impl Game {
         doomed.timeout - self.moves
     }
 
-    /// The turn timer `func_index` for `arg` goes off, or 0 if none.
+    /// The turn timer `function_index` for `arg` goes off, or 0 if none.
     /// C: timeout.c:peek_timer()
     pub fn peek_timer(&self, func_index: i16, arg: TimerArg) -> i64 {
         self.timers
@@ -138,7 +138,7 @@ impl Game {
             .map_or(0, |t| t.timeout)
     }
 
-    /// Stops every timer of object `obj`.
+    /// Stops every timer of object `object`.
     /// C: timeout.c:obj_stop_timers()
     pub fn object_stop_timers(&mut self, object: ObjectId) {
         let arg = TimerArg::Object(object);
@@ -198,7 +198,7 @@ impl Game {
 }
 
 impl Game {
-    /// Stops every level timer `func_index` at `(x, y)`. MELT_ICE_AWAY, the
+    /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()
     pub fn spot_stop_timers(&mut self, x: i16, y: i16, func_index: i16) {
@@ -819,7 +819,7 @@ impl Game {
 }
 
 impl Game {
-    /// Figurine `obj` comes to life.
+    /// Figurine `object` comes to life.
     /// C: apply.c:fig_transform()
     fn fig_transform(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -916,7 +916,7 @@ impl Game {
 }
 
 impl Game {
-    /// Lights object `obj`, which burns until its fuel reaches the next
+    /// Lights object `object`, which burns until its fuel reaches the next
     /// point that says something; `already_lit` if it goes on burning.
     /// Its age becomes the fuel left then.
     /// C: timeout.c:begin_burn()
@@ -983,7 +983,7 @@ impl Game {
         }
     }
 
-    /// Puts out object `obj`, stopping its timer if it has one.
+    /// Puts out object `object`, stopping its timer if it has one.
     /// C: timeout.c:end_burn()
     pub fn end_burn(&mut self, object: ObjectId, timer_attached: bool) {
         let o = self.objects.get(object);
@@ -1019,7 +1019,7 @@ impl Game {
         self.start_timer(i64::from(i), TIMER_OBJECT, FIG_TRANSFORM, arg);
     }
 
-    /// Takes away lit object `obj`'s light.
+    /// Takes away lit object `object`'s light.
     fn darken(&mut self, object: ObjectId) {
         self.del_light_source(
             crate::light::LS_OBJECT,
@@ -1046,7 +1046,7 @@ impl Game {
         }
     }
 
-    /// Burning object `obj` reaches the point its timer was set for:
+    /// Burning object `object` reaches the point its timer was set for:
     /// getting low, or going out.
     /// C: timeout.c:burn_object()
     /// C: timeout.c:see_lamp_flicker()

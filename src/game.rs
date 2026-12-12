@@ -81,13 +81,13 @@ pub struct Hero {
     pub max_hit_points: i32,
     /// C: u.uhppeak
     pub peak_hit_points: i32,
-    /// C `u.uen`, `u.uenpeak`: magical energy (`uenmax` is above).
+    /// C `u.uen`, `u.uenpeak`: magical energy (`max_energy` is above).
     /// C: u.uen
     pub energy: i32,
     /// C: u.uenpeak
     pub peak_energy: i32,
-    /// C `u.uhpinc`, `u.ueninc`: what each level gain added to `uhpmax`
-    /// and `uenmax`.
+    /// C `u.uhpinc`, `u.ueninc`: what each level gain added to `max_hit_points`
+    /// and `max_energy`.
     /// C: u.uhpinc
     pub hit_point_increases: [i16; crate::tables::ids::MAXULEV],
     /// C: u.ueninc
@@ -252,7 +252,7 @@ pub struct Hero {
     /// C: u.usleep
     pub fell_asleep_at: i64,
     /// How far running has turned the hero
-    /// (`lookaround()`).
+    /// (`look_around()`).
     /// C: u.last_str_turn
     pub running_turn: i32,
     /// A pending level change's `UTOTYPE_*` flags, or 0.
@@ -363,7 +363,7 @@ pub struct HeroSpecialItems {
 }
 
 /// C `sizeof(struct tribute_info)`, which C saves in the context as
-/// `tributesz` so that later versions can skip the tribute data.
+/// `tribute_size` so that later versions can skip the tribute data.
 pub const TRIBUTE_INFO_C_SIZE: usize = 16;
 
 /// What the game has recorded about one monster type; the original C type
@@ -510,7 +510,7 @@ pub struct Game {
     /// The last inventory letter given, as 0..51.
     /// C: gl.lastinvnr
     pub last_inventory_letter: i32,
-    /// .`gn.nocreate4`: types `ini_inv()` must not make.
+    /// .`gn.nocreate4`: types `initial_inventory()` must not make.
     /// C: gn.nocreate
     pub no_create_types: [i16; 4],
     /// The wielded object is not a melee weapon.
@@ -604,8 +604,8 @@ pub struct Game {
     /// from the first level that loads it.
     /// C: gl.luathemes[]
     pub(crate) lua_themes: Vec<Option<crate::lua::LuaThemes>>,
-    /// The core Lua state, kept from `newgame()` until
-    /// the game ends; `nhcore_call_available` (`nhlua.c`) marks the
+    /// The core Lua state, kept from `new_game()` until
+    /// the game ends; `core_callbacks_available` (`nhlua.c`) marks the
     /// `nhcore` callbacks still worth looking up.
     /// C: gl.luacore
     pub(crate) lua_core: Option<crate::lua::core_state::LuaCore>,
@@ -647,7 +647,7 @@ pub struct Game {
     /// here. `Some(id)` names a live object; `None` one freed while the
     /// script held it (C's `OBJ_LUAFREE`) or no object.
     pub lua_object_slots: Vec<Option<Option<ObjectId>>>,
-    /// Selection userdata holds an index here, like `obj` holds object ids.
+    /// Selection userdata holds an index here, like `object` holds object ids.
     pub lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
     /// C `container_obj[]` (`sp_lev.c`), the containers that `des.object`
     /// contents functions are filling, innermost last; `None` is one that
@@ -763,7 +763,7 @@ pub struct Game {
 }
 
 impl Game {
-    /// Creates the state before `newgame()`: seeded RNG streams, the
+    /// Creates the state before `new_game()`: seeded RNG streams, the
     /// built-in option defaults and otherwise empty globals.
     pub fn new(core_seed: u64, display_seed: u64) -> Self {
         Self {
@@ -1003,7 +1003,7 @@ impl Game {
 
     /// Makes `level` level 1 of the Dungeons of Doom, generates its stairs and
     /// puts the hero on the up stairs, continuing the game RNG stream as
-    /// C `newgame()` does after `mklev()` has made the rooms.
+    /// C `newgame()` does after `make_level()` has made the rooms.
     pub fn enter_first_level(&mut self, level: Level) -> Result<(), LevelError> {
         let address = LevelAddress {
             dungeon: 0,

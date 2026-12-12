@@ -715,7 +715,7 @@ impl Game {
         result
     }
 
-    /// Whether the hero can let go of `obj`, saying why not if `word`
+    /// Whether the hero can let go of `object`, saying why not if `word`
     /// says what for.
     /// C: do.c:canletgo()
     pub fn can_let_go(&mut self, object: ObjectId, word: &str) -> bool {
@@ -769,7 +769,7 @@ impl Game {
         true
     }
 
-    /// Drops `obj`.
+    /// Drops `object`.
     /// C: do.c:drop()
     pub fn drop_object(&mut self, object: ObjectId) -> i32 {
         if !self.can_let_go(object, "drop") {
@@ -818,7 +818,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Takes `obj` out of the hero's hands and quiver.
+    /// Takes `object` out of the hero's hands and quiver.
     fn unwield_dropped(&mut self, object: ObjectId) {
         if Some(object) == self.worn.weapon {
             self.set_weapon(None);
@@ -831,7 +831,7 @@ impl Game {
         }
     }
 
-    /// Drops carried `obj` silently.
+    /// Drops carried `object` silently.
     /// C: do.c:dropx()
     pub fn drop_carried(&mut self, object: ObjectId) {
         self.remove_from_inventory(object);
@@ -852,7 +852,7 @@ impl Game {
         self.drop_free(object, false);
     }
 
-    /// Puts free `obj` on the floor under the hero, hard if
+    /// Puts free `object` on the floor under the hero, hard if
     /// `with_impact`.
     /// C: do.c:dropz()
     /// C: do.c:dropy()
@@ -885,7 +885,7 @@ impl Game {
         self.encumbrance_message();
     }
 
-    /// Free `obj` falls to the floor under a hero who cannot reach it.
+    /// Free `object` falls to the floor under a hero who cannot reach it.
     /// C: dothrow.c:hitfloor()
     pub fn hit_floor(&mut self, object: ObjectId, verbosely: bool) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -935,7 +935,7 @@ impl Game {
         self.drop_free(object, true);
     }
 
-    /// Says that `obj` breaks.
+    /// Says that `object` breaks.
     /// C: dothrow.c:breakmsg()
     pub fn break_message(&mut self, object: ObjectId, in_view: bool) {
         // Which erode_obj() will say.
@@ -965,7 +965,7 @@ impl Game {
         }
     }
 
-    /// `obj` breaks at (`x`, `y`): false if it does not after all. Shops
+    /// `object` breaks at (`x`, `y`): false if it does not after all. Shops
     /// are Phase 8.6.
     /// C: dothrow.c:breakobj()
     pub fn break_object(&mut self, object: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
@@ -1019,7 +1019,7 @@ impl Game {
         true
     }
 
-    /// Breaks what is fragile in container `obj`, which lands hard. C
+    /// Breaks what is fragile in container `object`, which lands hard. C
     /// charges for a shop's goods (Phase 8.6).
     /// C: dokick.c:container_impact_dmg()
     pub fn container_impact_damage(&mut self, object: ObjectId) {
@@ -1062,7 +1062,7 @@ impl Game {
         }
     }
 
-    /// What happens to free `obj` as it lands at (`x`, `y`): whether it
+    /// What happens to free `object` as it lands at (`x`, `y`): whether it
     /// is gone.
     /// C: do.c:flooreffects()
     pub fn floor_effects(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
@@ -1089,7 +1089,7 @@ impl Game {
         false
     }
 
-    /// Disturbs the zombies buried near where heavy `obj` landed.
+    /// Disturbs the zombies buried near where heavy `object` landed.
     /// C: hack.c:impact_disturbs_zombies()
     /// C: hack.c:disturb_buried_zombies()
     fn impact_disturbs_zombies(&mut self, object: ObjectId, violent: bool) {
@@ -1115,7 +1115,7 @@ impl Game {
         }
     }
 
-    /// Shows the hero the curse state of `obj`, dropped on an altar.
+    /// Shows the hero the curse state of `object`, dropped on an altar.
     /// C: do.c:doaltarobj()
     pub(crate) fn altar_object(&mut self, object: ObjectId) {
         if self.blind() {
@@ -1164,7 +1164,7 @@ impl Game {
         result
     }
 
-    /// Drops `cnt` (all if 0) of `obj`.
+    /// Drops `cnt` (all if 0) of `object`.
     /// C: do.c:menudrop_split()
     fn menu_drop_split(&mut self, object: ObjectId, count: i64) -> i32 {
         let mut object = object;
@@ -1341,7 +1341,7 @@ impl Game {
         None
     }
 
-    /// Lets free `obj` fall down the stairs at (`x`, `y`): whether it
+    /// Lets free `object` fall down the stairs at (`x`, `y`): whether it
     /// went.
     /// C: dokick.c:ship_object()
     pub fn ship_object(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
@@ -1407,7 +1407,7 @@ impl Game {
         true
     }
 
-    /// Sends free `obj` on its way to another level.
+    /// Sends free `object` on its way to another level.
     fn migrate_object(&mut self, object: ObjectId, fall: &Fall) {
         self.add_to_migration(object);
         let o = self.objects.get_mut(object);
@@ -1419,7 +1419,7 @@ impl Game {
         }
     }
 
-    /// Tells of `obj` going down through `gate`, or not (`nodrop`),
+    /// Tells of `object` going down through `gate`, or not (`nodrop`),
     /// hitting `num` things.
     /// C: dokick.c:otransit_msg()
     fn object_transit_message(
@@ -1579,7 +1579,7 @@ impl Game {
         }
     }
 
-    /// Destroys `obj`.
+    /// Destroys `object`.
     /// C: invent.c:delobj()
     /// C: invent.c:delobj_core()
     pub fn destroy_object(&mut self, object: ObjectId) {

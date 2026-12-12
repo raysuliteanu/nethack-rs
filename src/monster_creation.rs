@@ -262,7 +262,7 @@ impl Game {
     }
 
     /// A monster type of class `class` for the level; see
-    /// [`Game::mkclass_aligned`].
+    /// [`Game::random_aligned_species_of_class`].
     /// C: makemon.c:mkclass()
     pub fn random_species_of_class(&mut self, class: i8, spc: u16) -> Option<i16> {
         self.random_aligned_species_of_class(class, spc, crate::artifact::A_NONE)
@@ -357,7 +357,7 @@ impl Game {
         (nums[monsi(first)] != 0).then_some(monsi(first) as i16)
     }
 
-    /// Whether `mkclass()` may pick monster type `mndx`.
+    /// Whether `random_species_of_class()` may pick monster type `mndx`.
     /// C: makemon.c:mk_gen_ok()
     fn can_generate(&self, species: usize, mvflagsmask: u16, genomask: u16) -> bool {
         let monster_type = &self.monster_types[species];
@@ -654,7 +654,7 @@ impl Game {
         self.rng.rn2(16 + record) != 0 && self.rng.rn2(2 + mal.abs()) != 0
     }
 
-    /// Sets how killing monster `mon` changes the hero's alignment record.
+    /// Sets how killing monster `monster` changes the hero's alignment record.
     /// C: makemon.c:set_malign()
     pub fn set_malign(&mut self, monster: crate::game::MonsterId) {
         let m = self.monster(monster);
@@ -704,7 +704,7 @@ impl Game {
         self.monster_mut(monster).alignment = malign as i8;
     }
 
-    /// Puts monster `mon` at (`x`, `y`) on the map.
+    /// Puts monster `monster` at (`x`, `y`) on the map.
     ///
     /// C reports a bad position or an occupied one with impossible().
     /// C: steed.c:place_monster()
@@ -716,8 +716,8 @@ impl Game {
         self.level.monster_at[x as usize * crate::level::ROWNO + y as usize] = Some(monster);
     }
 
-    /// Gives free object `obj` to monster `mon`; true if it merged into a
-    /// stack (and `obj` is gone).
+    /// Gives free object `object` to monster `monster`; true if it merged into a
+    /// stack (and `object` is gone).
     ///
     /// C also handles thrown, kicked, unpaid and lit objects, and makes an
     /// unseen monster's new object unknown; the monsters made so far are
@@ -749,7 +749,7 @@ impl Game {
         self.add_to_monster_inventory(monster, object)
     }
 
-    /// Gives monster `mon` a new object of type `otyp`, suited to it; the
+    /// Gives monster `monster` a new object of type `otyp`, suited to it; the
     /// object, unless it merged into one it had.
     /// C: makemon.c:mongets()
     pub fn give_monster_object(
@@ -839,7 +839,7 @@ impl Game {
         }
     }
 
-    /// Gives monster `mon` a stack of `otyp` to throw, 3 to `oquan` + 2.
+    /// Gives monster `monster` a stack of `otyp` to throw, 3 to `oquan` + 2.
     /// C: makemon.c:m_initthrow()
     fn give_monster_missiles(
         &mut self,
@@ -857,7 +857,7 @@ impl Game {
         self.monster_pick_up(monster, object);
     }
 
-    /// Gives monster `mon` `amount` gold.
+    /// Gives monster `monster` `amount` gold.
     /// C: makemon.c:mkmonmoney()
     pub fn give_monster_gold(&mut self, monster: crate::game::MonsterId, amount: i64) {
         if amount > 0 {
@@ -868,7 +868,7 @@ impl Game {
         }
     }
 
-    /// The first object of monster `mon` worn in slot `flag` (`W_*`).
+    /// The first object of monster `monster` worn in slot `flag` (`W_*`).
     /// C: worn.c:which_armor()
     pub fn which_armor(
         &self,
@@ -939,7 +939,7 @@ impl Game {
         }
     }
 
-    /// Whether monster `mon` cannot teleport on this level.
+    /// Whether monster `monster` cannot teleport on this level.
     /// C: teleport.c:noteleport_level()
     /// C: teleport.c:m_blocks_teleporting()
     /// C: mon.c:get_iter_mons()
@@ -978,7 +978,7 @@ impl Game {
             || monster_type.symbol == S_KOP)
     }
 
-    /// A random defensive item for monster `mon`, or 0.
+    /// A random defensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_defensive_item()
     pub fn rnd_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
@@ -1038,7 +1038,7 @@ impl Game {
         }
     }
 
-    /// A random offensive item for monster `mon`, or 0.
+    /// A random offensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_offensive_item()
     pub fn rnd_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
@@ -1081,7 +1081,7 @@ impl Game {
         }
     }
 
-    /// A random miscellaneous item for monster `mon`, or 0.
+    /// A random miscellaneous item for monster `monster`, or 0.
     ///
     /// C checks the hero's `See_invisible`; the hero's intrinsics are not
     /// ported yet, so the hero cannot see invisible.
@@ -1459,7 +1459,7 @@ impl Game {
         }
     }
 
-    /// The human part of [`Game::m_initweap`].
+    /// The human part of [`Game::give_monster_weapons`].
     fn give_human_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType, mm: i16) {
         if monster_type.is_mercenary() {
             let (mut w1, mut w2) = (0, 0);
@@ -1969,7 +1969,7 @@ impl Game {
         }
     }
 
-    /// Makes a group of up to `n` more monsters like `mon` around
+    /// Makes a group of up to `n` more monsters like `monster` around
     /// (`x`, `y`).
     /// C: makemon.c:m_initgrp()
     fn make_group(&mut self, monster: MonsterId, x: i16, y: i16, n: i32, mmflags: u32) {
@@ -2006,7 +2006,7 @@ impl Game {
         }
     }
 
-    /// Makes mimic `mon` look like an object or furniture suiting its
+    /// Makes mimic `monster` look like an object or furniture suiting its
     /// place.
     ///
     /// C also blocks vision at a spot the mimic now hides; vision is not
@@ -2147,7 +2147,7 @@ impl Game {
         self.finish_mimic_appearance(monster, ap_type, appear);
     }
 
-    /// The end of `set_mimic_sym()`: sets the disguise, and for one based
+    /// The end of `set_mimic_appearance()`: sets the disguise, and for one based
     /// on a monster type or the fruit, which one.
     /// C: makemon.c:set_mimic_sym()
     fn finish_mimic_appearance(&mut self, monster: MonsterId, ap_type: u8, appear: u32) {
@@ -2199,7 +2199,7 @@ impl Game {
         self.level.in_town(self.hero.position)
     }
 
-    /// Gives monster `mon` an extension holding `mcorpsenm` (unset).
+    /// Gives monster `monster` an extension holding `corpse_species` (unset).
     /// C: makemon.c:newmcorpsenm()
     fn new_corpse_species(&mut self, monster: MonsterId) -> &mut crate::monster::MonsterExtensions {
         let x = self
@@ -2210,7 +2210,7 @@ impl Game {
         x
     }
 
-    /// Frees everything in container `obj`.
+    /// Frees everything in container `object`.
     /// C: shk.c:delete_contents()
     pub fn delete_contents(&mut self, object: crate::game::ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
@@ -2219,7 +2219,7 @@ impl Game {
         }
     }
 
-    /// Frees free object `obj` and everything in it (C `obfree()` with
+    /// Frees free object `object` and everything in it (C `obfree()` with
     /// `delete_contents()`).
     pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
@@ -2232,7 +2232,7 @@ impl Game {
         self.delete_object(object, None);
     }
 
-    /// Hides monster `mon` under an object or in water where it is, if it
+    /// Hides monster `monster` under an object or in water where it is, if it
     /// can; true if hidden.
     ///
     /// C also lets the hero hide this way and reports a monster seen
@@ -2322,7 +2322,7 @@ impl Game {
             .any(|o| self.objects.get(o).cursed)
     }
 
-    /// Names monster `mon` `name` (cut to `PL_PSIZ - 1` bytes).
+    /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
     /// C: do_name.c:christen_monst()
     pub fn name_monster(&mut self, monster: MonsterId, name: &str) {
         let name = if name.len() + 1 > crate::artifact::PL_PSIZ {
@@ -2347,7 +2347,7 @@ impl Game {
         }
     }
 
-    /// A random good position on the map for a new monster (of `mon`'s type,
+    /// A random good position on the map for a new monster (of `monster`'s type,
     /// or for anything with `None`).
     ///
     /// C prefers positions the hero cannot see outside level creation;
@@ -2906,7 +2906,7 @@ const STEEDS: [i8; 6] = [
 ];
 
 impl Game {
-    /// Whether monster `mon` can wear a saddle.
+    /// Whether monster `monster` can wear a saddle.
     /// C: steed.c:can_saddle()
     pub fn can_saddle(&self, monster: MonsterId) -> bool {
         let monster_type = self.monster_type_of(monster);
@@ -2919,7 +2919,7 @@ impl Game {
             && !monster_type.unsolid()
     }
 
-    /// Puts `saddle`, or a new, fully identified one, on monster `mon`, if
+    /// Puts `saddle`, or a new, fully identified one, on monster `monster`, if
     /// it can wear one and has none.
     /// C: steed.c:put_saddle_on_mon()
     pub fn put_saddle_on_monster(
@@ -2948,7 +2948,7 @@ impl Game {
         self.update_monster_extrinsics(monster, saddle, true);
     }
 
-    /// The hero learns everything about object `obj`.
+    /// The hero learns everything about object `object`.
     ///
     /// C also discovers an artifact, which does not reach this yet.
     /// C: invent.c:fully_identify_obj()
@@ -2977,7 +2977,7 @@ impl Game {
         }
     }
 
-    /// The light radius of lit candles `obj`.
+    /// The light radius of lit candles `object`.
     /// C: light.c:candle_light_range()
     pub(crate) fn candle_light_range(&self, object: crate::game::ObjectId) -> i16 {
         let o = self.objects.get(object);

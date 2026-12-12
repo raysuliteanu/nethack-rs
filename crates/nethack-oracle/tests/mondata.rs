@@ -474,7 +474,7 @@ fn mondata_strength_and_verbs_match_c() {
     }
 }
 
-/// `name_to_monplus` gives C's type, rest of input and gender for every
+/// `name_to_monster_plus` gives C's type, rest of input and gender for every
 /// monster name in many forms, the alternate spellings and rank titles.
 #[test]
 fn name_to_monplus_matches_c() {

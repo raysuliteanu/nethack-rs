@@ -2,11 +2,11 @@
 //! objects through `obj` userdata.
 //!
 //! A C userdata holds an object pointer. Here it holds an index into
-//! `Game::lua_obj_slots`, which names the object by id (C changes an
+//! `Game::lua_object_slots`, which names the object by id (C changes an
 //! object's `o_id` when a merge hands it over, and that slot follows), or
 //! records that the object was freed while the script held it (C's
 //! `OBJ_LUAFREE`). As in C, each reference counts in the object's
-//! `lua_ref_cnt`, and collecting the last reference to a free object frees
+//! `lua_reference_count`, and collecting the last reference to a free object frees
 //! it.
 
 use std::ffi::{CStr, c_char, c_int};
@@ -373,7 +373,7 @@ pub(crate) fn object_class_from_char(ch: i8) -> i8 {
 }
 
 /// The object type named `s` (by name, or failing that by its current
-/// description), within class `oclass` (a symbol) if given.
+/// description), within class `class` (a symbol) if given.
 /// C: sp_lev.c:find_objtype()
 pub(super) unsafe fn find_object_type(
     state: *mut ffi::lua_State,
@@ -428,7 +428,7 @@ pub(super) unsafe fn find_object_type(
 }
 
 /// `obj.new({ id = ..., class = ... })`; a name string needs the wish
-/// parser, `readobjnam()`, which is not ported yet.
+/// parser, `read_object_name()`, which is not ported yet.
 /// C: nhlobj.c:l_obj_new_readobjnam()
 unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
     unsafe {
@@ -703,7 +703,7 @@ unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
     0
 }
 
-/// `o:bury()` needs `bury_an_obj()` (`dig.c`), not ported yet.
+/// `o:bury()` needs `bury_an_object()` (`dig.c`), not ported yet.
 /// C: nhlobj.c:l_obj_bury()
 unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
     unsafe { raise_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }

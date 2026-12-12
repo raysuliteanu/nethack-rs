@@ -385,14 +385,14 @@ impl Monster {
 }
 
 /// Every monster of the game, by id; looked up by id, never iterated for
-/// game logic. Lists are kept by `nmon` and the list heads.
+/// game logic. Lists are kept by `next` and the list heads.
 #[derive(Clone, Debug, Default)]
 pub struct MonsterStore {
     monsters: HashMap<MonsterId, Monster>,
 }
 
 impl MonsterStore {
-    /// Adds `mon`, which must have an id not in use.
+    /// Adds `monster`, which must have an id not in use.
     pub fn insert(&mut self, monster: Monster) -> MonsterId {
         let id = monster.id();
         let previous = self.monsters.insert(id, monster);
@@ -431,7 +431,7 @@ impl MonsterStore {
         self.monsters.is_empty()
     }
 
-    /// The ids of an `nmon` chain from `head`, in list order.
+    /// The ids of an `next` chain from `head`, in list order.
     pub fn monster_chain(&self, head: Option<MonsterId>) -> Vec<MonsterId> {
         std::iter::successors(head, |&id| self.get(id).next).collect()
     }

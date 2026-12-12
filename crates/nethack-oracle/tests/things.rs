@@ -40,7 +40,7 @@ fn obj_layout_matches_the_record() {
 
 #[test]
 fn monst_layout_matches_the_record() {
-    // `_bitfield_1` holds the bitfields, `female` through `mgenmklev`.
+    // `_bitfield_1` holds the bitfields, `female` through `made_by_level_generation`.
     assert_layout!(c::monst, MONST_C_SIZE;
         nmon = 0, data = 8, m_id = 16, mnum = 20, cham = 22, movement = 24,
         m_lev = 26, malign = 27, mx = 28, my = 30, mux = 32, muy = 34,

@@ -5,7 +5,7 @@
 //! formatted text, which gives the same message.
 //!
 //! The `MSGTYPE` option's patterns are not ported (no option sets them),
-//! so `msgtype_type()` only tells `Norep()` from other messages.
+//! so `message_type()` only tells `Norep()` from other messages.
 //!
 //! C: pline.c
 
@@ -38,7 +38,7 @@ pub const PLNMSG_UNKNOWN: i32 = 0;
 pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
 
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
-/// `in_pline` and the dumplog's `gs.saved_plines`).
+/// `showing_message` and the dumplog's `gs.saved_plines`).
 #[derive(Clone, Debug, Default)]
 pub struct MessageState {
     /// C `gp.pline_flags`: how the next message is shown.
@@ -211,21 +211,21 @@ impl Game {
         self.message_state.message_location = crate::level::Coord { x, y };
     }
 
-    /// [`Game::pline`] for something in direction `dir`.
+    /// [`Game::print_message`] for something in direction `dir`.
     /// C: pline.c:pline_dir()
     pub fn print_message_direction(&mut self, dir: usize, line: &str) {
         self.set_message_direction(dir);
         self.print_message(line);
     }
 
-    /// [`Game::pline`] for something at (`x`, `y`).
+    /// [`Game::print_message`] for something at (`x`, `y`).
     /// C: pline.c:pline_xy()
     pub fn print_message_at(&mut self, x: i16, y: i16, line: &str) {
         self.set_message_location(x, y);
         self.print_message(line);
     }
 
-    /// [`Game::pline`] for something monster `mon` (the hero when `None`)
+    /// [`Game::print_message`] for something monster `monster` (the hero when `None`)
     /// does.
     /// C: pline.c:pline_mon()
     pub fn print_monster_message(&mut self, monster: Option<crate::game::MonsterId>, line: &str) {

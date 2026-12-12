@@ -1,5 +1,5 @@
-//! A new hero matches C: `u_init_misc()`, `u_init_inventory_attrs()` and
-//! `u_init_skills_discoveries()`, in `newgame()`'s order, for every role
+//! A new hero matches C: `hero_init_misc()`, `hero_init_inventory_attributes()` and
+//! `hero_init_skills_discoveries()`, in `new_game()`'s order, for every role
 //! with random races, genders and alignments. After each step the RNG
 //! draws, the hero, the inventory, the hero's equipment, the spells, the
 //! discoveries and the id counter must match.

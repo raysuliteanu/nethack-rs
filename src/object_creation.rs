@@ -233,7 +233,7 @@ impl Game {
         self.role.species == pm
     }
 
-    /// Whether `obj` is Grimtooth, which is always poisoned.
+    /// Whether `object` is Grimtooth, which is always poisoned.
     /// C: artifact.c:permapoisoned()
     pub fn permanently_poisoned(&self, object: ObjectId) -> bool {
         i16::from(self.object(object).artifact) == ART_GRIMTOOTH
@@ -403,7 +403,7 @@ impl Game {
         if first == last { first } else { STRANGE_OBJECT }
     }
 
-    /// A random object of class `oclass` (any class for `RANDOM_CLASS`,
+    /// A random object of class `class` (any class for `RANDOM_CLASS`,
     /// spellbooks other than the novel for [`SPBOOK_NO_NOVEL`]), possibly
     /// an artifact if `artif`.
     ///
@@ -552,7 +552,7 @@ impl Game {
         self.random_monster_species_adjusted(0, 0)
     }
 
-    /// [`Game::rndmonnum`] with the difficulty range shifted.
+    /// [`Game::random_monster_species`] with the difficulty range shifted.
     /// C: mkobj.c:rndmonnum_adj()
     pub fn random_monster_species_adjusted(&mut self, minadj: i32, maxadj: i32) -> i32 {
         if let Some(monster_type) = self.random_species_adjusted(minadj, maxadj) {
@@ -575,7 +575,7 @@ impl Game {
         }
     }
 
-    /// Forgets what the hero knows about object `obj`'s description.
+    /// Forgets what the hero knows about object `object`'s description.
     /// C: mkobj.c:clear_dknown()
     fn clear_description_known(&mut self, object: ObjectId) {
         let o = self.object(object);
@@ -593,7 +593,7 @@ impl Game {
         self.object_mut(object).description_known = dknown;
     }
 
-    /// Forgets what the hero knows about object `obj`.
+    /// Forgets what the hero knows about object `object`.
     /// C: mkobj.c:unknow_object()
     pub fn unknow_object(&mut self, object: ObjectId) {
         self.clear_description_known(object);
@@ -871,7 +871,7 @@ impl Game {
         object
     }
 
-    /// The tool part of [`Game::mksobj_init`].
+    /// The tool part of [`Game::make_object_init`].
     fn make_object_init_tool(&mut self, object: ObjectId, object_type: i16) {
         match object_type {
             TALLOW_CANDLE | WAX_CANDLE => {
@@ -1050,7 +1050,7 @@ impl Game {
         object
     }
 
-    /// Sets the monster type of corpse, figurine, egg or tin `obj`, and
+    /// Sets the monster type of corpse, figurine, egg or tin `object`, and
     /// restarts its timers.
     /// C: mkobj.c:set_corpsenm()
     pub fn set_corpse_species(&mut self, object: ObjectId, id: i32) {
@@ -1161,7 +1161,7 @@ impl Game {
         self.start_timer(when, TIMER_OBJECT, action, TimerArg::Object(body));
     }
 
-    /// Starts the timer that shrinks glob `obj`, after `when` turns or a
+    /// Starts the timer that shrinks glob `object`, after `when` turns or a
     /// random 23 to 27.
     ///
     /// C reports a non-glob with impossible() and makes no timer.
@@ -1217,7 +1217,7 @@ impl Game {
         genod(m_idx) || genod(alt_idx)
     }
 
-    /// Sets how tin `obj` was prepared (C `spe`), or makes it spinach.
+    /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
     /// C: eat.c:set_tin_variety()
     pub fn set_tin_variety(&mut self, object: ObjectId, forcetype: i32) {
         let species = self.object(object).corpse_species;
@@ -1253,7 +1253,7 @@ impl Game {
         self.object_mut(object).special = -(r + 1) as i8;
     }
 
-    /// How tin `obj` was prepared, perhaps rolling one; `displ` only looks.
+    /// How tin `object` was prepared, perhaps rolling one; `displ` only looks.
     /// C: eat.c:tin_variety()
     pub fn tin_variety(&mut self, object: ObjectId, displ: bool) -> i32 {
         let o = self.object(object);
@@ -1279,7 +1279,7 @@ impl Game {
         r
     }
 
-    /// Picks candy bar `obj`'s wrapper.
+    /// Picks candy bar `object`'s wrapper.
     /// C: read.c:assign_candy_wrapper()
     pub fn assign_candy_wrapper(&mut self, object: ObjectId) {
         if self.object(object).kind == CANDY_BAR {
@@ -1308,7 +1308,7 @@ impl Game {
         i32::from(o.blessed) - i32::from(o.cursed)
     }
 
-    /// What follows a change to whether `obj` is blessed or cursed. Lit
+    /// What follows a change to whether `object` is blessed or cursed. Lit
     /// artifacts (C `maybe_adjust_light()`) are Phase 9.3.
     /// C: mkobj.c:bless()
     fn blessing_changed(&mut self, object: ObjectId) {
@@ -1460,7 +1460,7 @@ impl Game {
         }
     }
 
-    /// Puts free object `obj` on the floor at (`x`, `y`): on top of the
+    /// Puts free object `object` on the floor at (`x`, `y`): on top of the
     /// pile, or under any boulders there.
     ///
     /// C also updates vision for a boulder and the object's shop and
@@ -1643,7 +1643,7 @@ impl Game {
         }
     }
 
-    /// Takes floor object `obj` off the floor.
+    /// Takes floor object `object` off the floor.
     /// C: mkobj.c:remove_object()
     pub fn remove_object(&mut self, object: ObjectId) {
         let o = self.object(object);
@@ -1665,7 +1665,7 @@ impl Game {
         }
     }
 
-    /// Takes `obj` off whatever list it is on.
+    /// Takes `object` off whatever list it is on.
     /// C: mkobj.c:obj_extract_self()
     pub fn extract_object(&mut self, object: ObjectId) {
         let o = self.object(object);
@@ -1707,7 +1707,7 @@ impl Game {
         }
     }
 
-    /// Unlinks `obj` from the `nobj` list at `head`, freeing it.
+    /// Unlinks `object` from the `next` list at `head`, freeing it.
     /// C: mkobj.c:extract_nobj()
     pub fn extract_from_chain(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
         let mut prev: Option<ObjectId> = None;
@@ -1730,7 +1730,7 @@ impl Game {
         o.next = None;
     }
 
-    /// Unlinks `obj` from the `nexthere` list at `head`.
+    /// Unlinks `object` from the `next_here` list at `head`.
     /// C: mkobj.c:extract_nexthere()
     pub fn extract_next_here(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
         let mut prev: Option<ObjectId> = None;
@@ -1751,8 +1751,8 @@ impl Game {
         self.object_mut(object).next_here = None;
     }
 
-    /// Gives free object `obj` to monster `mon`, merging it into a stack
-    /// it has if possible; true if it merged (and `obj` is gone).
+    /// Gives free object `object` to monster `monster`, merging it into a stack
+    /// it has if possible; true if it merged (and `object` is gone).
     /// C: mkobj.c:add_to_minv()
     pub fn add_to_monster_inventory(&mut self, monster: MonsterId, item: ObjectId) -> bool {
         assert_eq!(
@@ -1777,7 +1777,7 @@ impl Game {
         false
     }
 
-    /// Puts free object `obj` into `container`, merging it into a stack
+    /// Puts free object `object` into `container`, merging it into a stack
     /// there if possible, and returns the object it ended up as. The
     /// container's weight is not updated.
     /// C: mkobj.c:add_to_container()
@@ -1820,12 +1820,12 @@ impl Game {
         self.add_to_migration(object);
         let o = self.objects.get_mut(object);
         o.worn_mask = MIGR_TO_SPECIES;
-        // C `migr_species`, an alias of `corpsenm`.
+        // C `migr_species`, an alias of `corpse_species`.
         o.corpse_species = mflags2 as i32;
         object
     }
 
-    /// Sends free object `obj` to the migrating list, from the hero's level.
+    /// Sends free object `object` to the migrating list, from the hero's level.
     /// C: mkobj.c:add_to_migration()
     pub fn add_to_migration(&mut self, object: ObjectId) {
         let o = self.object(object);
@@ -1842,7 +1842,7 @@ impl Game {
         self.migrating_objects = Some(object);
     }
 
-    /// Buries free object `obj`.
+    /// Buries free object `object`.
     /// C: mkobj.c:add_to_buried()
     pub fn add_to_buried(&mut self, object: ObjectId) {
         assert_eq!(
@@ -1857,7 +1857,7 @@ impl Game {
         self.level.buried_objects = Some(object);
     }
 
-    /// Recomputes `obj`'s weight and that of the containers it is in.
+    /// Recomputes `object`'s weight and that of the containers it is in.
     /// C: mkobj.c:container_weight()
     pub fn container_weight(&mut self, object: ObjectId) {
         let wt = self.weight(object) as u32;
@@ -1868,7 +1868,7 @@ impl Game {
         }
     }
 
-    /// Whether free object `obj` can join stack `otmp`.
+    /// Whether free object `object` can join stack `otmp`.
     /// C: invent.c:mergable()
     pub fn mergeable(&self, object: ObjectId, item: ObjectId) -> bool {
         let (a, b) = (self.object(object), self.object(item));
@@ -1978,8 +1978,8 @@ impl Game {
         true
     }
 
-    /// Merges free object `obj` into stack `otmp` if they are mergable,
-    /// freeing `obj`, and returns the stack it became.
+    /// Merges free object `object` into stack `otmp` if they are mergable,
+    /// freeing `object`, and returns the stack it became.
     ///
     /// C also merges globs, which have no source before Phase 9.1.
     /// C: invent.c:merged()
@@ -2079,7 +2079,7 @@ impl Game {
         }
     }
 
-    /// Frees object `obj`, which is on no list. When it was merged into
+    /// Frees object `object`, which is on no list. When it was merged into
     /// stack `merge` and its id gives a higher shop price, the stack takes
     /// its id; returns `merge`'s id after that.
     ///
@@ -2102,7 +2102,7 @@ impl Game {
         Some(merge)
     }
 
-    /// Frees object `obj`, which is on no list, removes it from the store
+    /// Frees object `object`, which is on no list, removes it from the store
     /// and returns it. A Lua script that still refers to it then sees no
     /// object, as C's `OBJ_LUAFREE` makes it.
     ///
@@ -2151,7 +2151,7 @@ impl Game {
         self.objects.remove(object)
     }
 
-    /// 1 if a shop charges more for unidentified `obj` given id `oid`.
+    /// 1 if a shop charges more for unidentified `object` given id `oid`.
     /// C: shk.c:oid_price_adjustment()
     pub fn object_id_price_adjustment(&self, object: &Object, oid: u32) -> i32 {
         let class = self.class_of_type(object.kind);
@@ -2271,7 +2271,7 @@ impl Game {
         }
     }
 
-    /// Splits `num` objects off stack `obj` into a new stack right after it
+    /// Splits `num` objects off stack `object` into a new stack right after it
     /// on its list, which is returned.
     /// C: mkobj.c:splitobj()
     pub fn split_object(&mut self, item: ObjectId, num: i64) -> ObjectId {
@@ -2318,7 +2318,7 @@ impl Game {
         object
     }
 
-    /// Merges carried or contained `obj` with the stack it was last split
+    /// Merges carried or contained `object` with the stack it was last split
     /// from, or that was split from it: the whole stack, if so.
     /// C: mkobj.c:unsplitobj()
     pub fn unsplit_object(&mut self, object: ObjectId) -> Option<ObjectId> {

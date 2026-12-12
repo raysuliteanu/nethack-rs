@@ -121,10 +121,10 @@ impl Oracle {
         Self(())
     }
 
-    /// Starts a C game as `nethack_rs::game::Game::newgame` does, then
+    /// Starts a C game as `nethack_rs::game::Game::new_game` does, then
     /// runs `init_artifacts()`: the steps of C `newgame()` before the first
     /// level, from `game`'s seed state and options. Call it on a `game`
-    /// fresh from `StartupOptions::game()`, before its own `newgame_prelude()`.
+    /// fresh from `StartupOptions::game()`, before its own `new_game_prelude()`.
     ///
     /// C reads `dungeon.lua` from libnh's `nhdat`, so this changes the
     /// process's directory to libnh's `dat/`.
@@ -771,7 +771,7 @@ impl Oracle {
 
     /// Reads the C level back into a copy of `expected`, overwriting what
     /// the oracle maps: every cell, the rooms and subrooms, the doors,
-    /// `smeq`, the stairs, the traps and the floor objects (oldest first, the reverse of `fobj`).
+    /// `connected_room`, the stairs, the traps and the floor objects (oldest first, the reverse of `fobj`).
     /// `rects` is not mapped yet and keeps `expected`'s value: C keeps it in
     /// `static` variables of rect.c.
     /// Like [`Oracle::level`], for a level whose objects live in a game's

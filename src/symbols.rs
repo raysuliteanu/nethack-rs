@@ -38,7 +38,7 @@ pub enum GraphicsSet {
 
 /// The symbol state: C `gs.showsyms`, `gp.primary_syms`, `gr.rogue_syms`,
 /// `go.ov_primary_syms`, `go.ov_rogue_syms`, `gc.currentgraphics` and
-/// each set's `nocolor` (`gs.symset[].nocolor`).
+/// each set's `no_color` (`gs.symset[].nocolor`).
 #[derive(Clone, Debug)]
 pub struct Symbols {
     /// C: showsyms
@@ -84,7 +84,7 @@ impl Symbols {
         self.init_rogue_symbols();
     }
 
-    /// The default symbols, in every part of `showsyms`.
+    /// The default symbols, in every part of `shown_symbols`.
     /// C: symbols.c:init_showsyms()
     pub fn init_shown_symbols(&mut self) {
         let mut syms = [0; SYM_MAX];
@@ -161,7 +161,7 @@ impl Symbols {
         self.no_color[GraphicsSet::Rogue as usize] = true;
     }
 
-    /// Forgets set `which_set`'s symbol set file settings; only `nocolor`
+    /// Forgets set `which_set`'s symbol set file settings; only `no_color`
     /// is kept here (C also clears its name, handling and custom colors).
     /// C: symbols.c:clear_symsetentry()
     fn clear_symset_entry(&mut self, which_set: GraphicsSet) {

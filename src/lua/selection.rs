@@ -15,7 +15,7 @@ const SELECTION_META: &CStr = c"selection";
 
 /// C `struct selectionvar`. Like C's, its bounds are kept loosely:
 /// clearing a point marks them dirty, a point set while they are dirty does
-/// not grow them, and only `getbounds()` recalculates them. The `and`, `or`,
+/// not grow them, and only `bounds_of()` recalculates them. The `and`, `or`,
 /// `xor` and `-` operators read them as they are.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Selection {

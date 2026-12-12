@@ -12,13 +12,13 @@ use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectEx
 
 use crate::tables::c_char_value;
 
-/// The id of the object `obj` points to.
+/// The id of the object `object` points to.
 fn obj_id(object: *const c::obj) -> Option<ObjectId> {
     // SAFETY: C object pointers are null or point to a live object.
     (!object.is_null()).then(|| ObjectId(unsafe { (*object).o_id }))
 }
 
-/// The id of the monster `mon` points to.
+/// The id of the monster `monster` points to.
 fn mon_id(monster: *const c::monst) -> Option<MonsterId> {
     // SAFETY: C monster pointers are null or point to a live monster.
     (!monster.is_null()).then(|| MonsterId(unsafe { (*monster).m_id }))
@@ -308,7 +308,7 @@ pub unsafe fn c_nobj_chain(head: *const c::obj) -> Vec<Object> {
     objects
 }
 
-/// `o` followed by everything inside it, depth first in `cobj` order.
+/// `o` followed by everything inside it, depth first in `contents` order.
 pub fn c_obj_tree(o: &c::obj) -> Vec<Object> {
     let mut objects = vec![c_obj(o)];
     // SAFETY: a container's contents are a list of live objects.

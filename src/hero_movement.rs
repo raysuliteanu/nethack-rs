@@ -463,7 +463,7 @@ impl Game {
     }
 
     /// Leaving or entering water or lava where the hero stands; `newspot`
-    /// is true from `spoteffects()`. True if the hero ended up elsewhere.
+    /// is true from `spot_effects()`. True if the hero ended up elsewhere.
     /// C: hack.c:pooleffects()
     pub fn pool_effects(&mut self, newspot: bool) -> bool {
         let _ = newspot;
@@ -1837,7 +1837,7 @@ impl Game {
         let head = self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize];
         for o in self.objects.next_here_chain(head) {
             if self.objects.get(o).kind == crate::tables::ids::BOULDER {
-                // C `next_boulder`, which shares `corpsenm`.
+                // C `next_boulder`, which shares `corpse_species`.
                 self.objects.get_mut(o).corpse_species = 0;
             }
         }
@@ -2105,7 +2105,7 @@ impl Game {
         false
     }
 
-    /// Moves object `obj` on the floor to (`ox`, `oy`).
+    /// Moves object `object` on the floor to (`ox`, `oy`).
     /// C: hack.c:movobj()
     pub fn move_object(&mut self, object: crate::game::ObjectId, ox: i16, oy: i16) {
         self.remove_object(object);

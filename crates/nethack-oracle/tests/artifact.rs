@@ -1,4 +1,4 @@
-//! Artifact names, existence and discoveries match C: `artiname()`,
+//! Artifact names, existence and discoveries match C: `artifact_name()`,
 //! `artifact_name()`, `restrict_name()`, `spec_ability()`,
 //! `confers_luck()`, `found_artifact()`, `find_artifact()`,
 //! `discover_artifact()` and `undiscovered_artifact()`, and

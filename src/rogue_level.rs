@@ -87,7 +87,7 @@ impl Game {
         }
     }
 
-    /// A doorway in room `nroom`'s wall at `(x, y)`.
+    /// A doorway in room `room_index`'s wall at `(x, y)`.
     fn rogue_door(&mut self, x: i16, y: i16, nroom: usize) {
         // C reports a missing wall with impossible().
         let mut level = std::mem::take(&mut self.level);

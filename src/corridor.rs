@@ -31,7 +31,7 @@ pub(crate) trait CorridorHooks {
 }
 
 /// Level 1 of the Dungeons of Doom, with boulders kept in the legacy
-/// `Level::objects` list; `rnd(2)` stands for the draw `mksobj()` makes.
+/// `Level::objects` list; `rnd(2)` stands for the draw `make_object()` makes.
 struct LevelOneHooks;
 
 impl CorridorHooks for LevelOneHooks {

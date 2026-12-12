@@ -3,7 +3,7 @@
 //! C strings are bytes, and NetHack's text can hold bytes above 0x7f, so
 //! these work on byte slices and return owned byte strings where C edits a
 //! buffer in place. Functions that only manage C memory have no port,
-//! because Rust's slices and `Vec` do their work: `eos()`, `c_eos()`,
+//! because Rust's slices and `Vec` do their work: `end_of_string()`, `c_eos()`,
 //! `nh_snprintf()` and, in `strutil.c`, `Strlen_()` and the `strbuf_*()`
 //! functions. `copy_bytes()` copies between file descriptors and belongs
 //! with the file code (Phase 10).
@@ -205,7 +205,7 @@ pub fn copy_case(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
     buf.truncate(dst);
 }
 
-/// C `strcmpi()`: `strncmpi()` with no length limit.
+/// C `strcmpi()`: `compare_ignore_case_n()` with no length limit.
 pub fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
     compare_ignore_case_n(s1, s2, -1)
 }

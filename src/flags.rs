@@ -1,4 +1,4 @@
-//! The option flags: C `flags` (saved with the game) and `iflags` (this
+//! The option flags: C `flags` (saved with the game) and `instance_flags` (this
 //! session only). Their defaults are what `initoptions_init()` sets; option
 //! parsing comes in Phase 11.
 

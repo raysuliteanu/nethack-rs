@@ -1,5 +1,5 @@
 //! The glyph map and the symbols shown match C: after a new game's
-//! `reset_glyphmap()`, and on the Rogue level with its symbol set.
+//! `reset_glyph_map()`, and on the Rogue level with its symbol set.
 
 use std::path::Path;
 

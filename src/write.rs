@@ -53,7 +53,7 @@ impl Game {
         }
     }
 
-    /// The type of `oclass` the player means by `name`, and whether that
+    /// The type of `class` the player means by `name`, and whether that
     /// is by its description or the name the player gave it.
     /// C: write.c:dowrite()
     fn type_to_write(&mut self, class: i8, name: &str) -> Option<(i16, bool)> {

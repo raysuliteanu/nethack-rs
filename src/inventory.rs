@@ -47,7 +47,7 @@ const SORTLOOT_LOOT: u32 = 0x04;
 const SORTLOOT_ITEM_C_SIZE: usize = 32;
 
 /// One object being sorted; the original C type is `struct sortloot_item`
-/// (`Loot`).
+/// (`SortLootItem`).
 #[derive(Clone, Copy, Debug)]
 struct SortLootItem {
     /// C: obj
@@ -82,7 +82,7 @@ fn adjust_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// Sets how `obj` sorts: by class, subclass and discovery state.
+    /// Sets how `object` sorts: by class, subclass and discovery state.
     /// C: invent.c:loot_classify()
     fn loot_classify(&mut self, item: &mut SortLootItem) {
         // C `def_srt_order[]`, used without the sortpack option.
@@ -243,7 +243,7 @@ impl Game {
         };
     }
 
-    /// The name `obj` sorts by: without its prefixes or given name.
+    /// The name `object` sorts by: without its prefixes or given name.
     /// C: invent.c:loot_xname()
     fn loot_name(&mut self, object: ObjectId) -> String {
         let saved = self.objects.get(object).clone();
@@ -327,7 +327,7 @@ impl Game {
         0
     }
 
-    /// Objects `objs`, in sorted order.
+    /// Objects `objects`, in sorted order.
     /// C: invent.c:sortloot()
     /// C: invent.c:sortloot_cmp()
     fn sort_loot(&mut self, objs: &[ObjectId], mode: u32) -> Vec<ObjectId> {
@@ -408,7 +408,7 @@ impl Game {
         items.into_iter().map(|l| l.object).collect()
     }
 
-    /// Objects `objs` in the order `query_objlist()` lists them.
+    /// Objects `objects` in the order `query_object_list()` lists them.
     pub(crate) fn sort_loot_for_menu(
         &mut self,
         objs: &[ObjectId],
@@ -426,7 +426,7 @@ impl Game {
         self.sort_loot(objs, mode)
     }
 
-    /// Shows `obj` as an inventory line after `prefix`; `quan`, if not 0,
+    /// Shows `object` as an inventory line after `prefix`; `quan`, if not 0,
     /// is how many of the stack to name.
     /// C: invent.c:prinv()
     pub fn print_inventory_item(&mut self, prefix: &str, object: ObjectId, quan: i64) {
@@ -442,7 +442,7 @@ impl Game {
         self.print_message(&format!("{prefix}{space}{line}{totalbuf}"));
     }
 
-    /// An inventory line for `obj`, with a full stop if `dot`; `quan`, if
+    /// An inventory line for `object`, with a full stop if `dot`; `quan`, if
     /// not 0, is how many of the stack to name. C's other text, letters
     /// and costs are for shop bills (Phase 8.6).
     /// C: invent.c:xprname()
@@ -719,7 +719,7 @@ impl Game {
         ECMD_OK
     }
 
-    /// The carried object with letter `invlet`.
+    /// The carried object with letter `inventory_letter`.
     fn invent_at(&self, invlet: u8) -> Option<ObjectId> {
         self.objects
             .object_chain(self.inventory)
@@ -929,7 +929,7 @@ impl Game {
         self.display_inventory_with_action(&[], true, None)
     }
 
-    /// Whether the hero is using tool `obj`.
+    /// Whether the hero is using tool `object`.
     /// C: invent.c:tool_being_used()
     fn tool_being_used(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -940,19 +940,19 @@ impl Game {
                     || (o.kind == LEASH && o.corpse_species != 0)))
     }
 
-    /// Whether carried `obj` is in use.
+    /// Whether carried `object` is in use.
     /// C: invent.c:is_inuse()
     fn is_in_use(&self, object: ObjectId) -> bool {
         self.is_worn(object) || self.tool_being_used(object)
     }
 
-    /// Whether `obj` is worn or wielded.
+    /// Whether `object` is worn or wielded.
     /// C: invent.c:is_worn()
     pub fn is_worn(&self, object: ObjectId) -> bool {
         self.objects.get(object).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS) != 0
     }
 
-    /// How `obj` sorts among things in use, most important highest, and
+    /// How `object` sorts among things in use, most important highest, and
     /// its heading.
     /// C: invent.c:inuse_classify()
     fn in_use_classify(&self, object: ObjectId) -> (usize, usize) {
@@ -1180,7 +1180,7 @@ impl Game {
         self.organize_core(object)
     }
 
-    /// Asks for a letter for `obj`, and moves it there, merging or
+    /// Asks for a letter for `object`, and moves it there, merging or
     /// swapping with what is there.
     /// C: invent.c:doorganize_core()
     fn organize_core(&mut self, item: ObjectId) -> i32 {
@@ -1723,7 +1723,7 @@ impl Game {
 /// C `PLNMSG_ONE_ITEM_HERE`.
 pub const PLNMSG_ONE_ITEM_HERE: i32 = 1;
 
-/// How suitable `getobj()`'s callback finds an object; the original C
+/// How suitable `get_object()`'s callback finds an object; the original C
 /// type is `enum getobj_callback_returns`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd)]
 pub enum ObjectSuitability {
@@ -1735,7 +1735,7 @@ pub enum ObjectSuitability {
     Suggest,
 }
 
-/// What the player chose at a `getobj()` prompt.
+/// What the player chose at a `get_object()` prompt.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Chosen {
     Object(ObjectId),
@@ -2001,7 +2001,7 @@ impl Game {
         }
     }
 
-    /// `cnt` of carried stack `obj`, split off if it can be.
+    /// `cnt` of carried stack `object`, split off if it can be.
     /// C: invent.c:getobj()
     fn split_chosen(&mut self, object: ObjectId, count: i64) -> ObjectId {
         if count == self.objects.get(object).quantity {
@@ -2097,7 +2097,7 @@ impl Game {
         ));
     }
 
-    /// Uses up inventory object `obj`, the whole stack.
+    /// Uses up inventory object `object`, the whole stack.
     /// C: invent.c:useupall()
     pub fn use_up_all(&mut self, object: ObjectId) {
         self.set_not_worn(Some(object));
@@ -2105,7 +2105,7 @@ impl Game {
         self.delete_object(object, None);
     }
 
-    /// Uses up one of carried `obj`.
+    /// Uses up one of carried `object`.
     /// C: invent.c:useup()
     pub fn use_up(&mut self, object: ObjectId) {
         if self.objects.get(object).quantity > 1 {
@@ -2119,7 +2119,7 @@ impl Game {
         }
     }
 
-    /// Uses up `numused` of floor object `obj`. C charges for a shop's
+    /// Uses up `numused` of floor object `object`. C charges for a shop's
     /// goods (Phase 8.6).
     /// C: invent.c:useupf()
     pub fn use_up_count(&mut self, object: ObjectId, numused: i64) {
@@ -2131,7 +2131,7 @@ impl Game {
         self.destroy_object(object);
     }
 
-    /// Adds free `obj` to the inventory, or drops it, saying `drop_msg`,
+    /// Adds free `object` to the inventory, or drops it, saying `drop_msg`,
     /// if the hero cannot hold it. Says `hold_msg` with its name if held.
     /// C: invent.c:hold_another_object()
     pub fn hold_another_object(
@@ -2190,7 +2190,7 @@ impl Game {
         None
     }
 
-    /// Takes `obj` out of the inventory.
+    /// Takes `object` out of the inventory.
     /// C: invent.c:freeinv()
     pub fn remove_from_inventory(&mut self, object: ObjectId) {
         let mut invent = self.inventory;
@@ -2200,7 +2200,7 @@ impl Game {
         self.update_inventory();
     }
 
-    /// The hero no longer carries `obj`.
+    /// The hero no longer carries `object`.
     /// C: invent.c:freeinv_core()
     pub(crate) fn remove_from_inventory_core(&mut self, object: ObjectId) {
         use crate::tables::ids::*;

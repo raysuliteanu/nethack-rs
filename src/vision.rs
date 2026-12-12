@@ -1,6 +1,6 @@
 //! What the hero can see (`vision.c`): the clear/blocked map of the level,
 //! the line-of-sight algorithm ("Algorithm C"), and the could-see and
-//! in-sight tables that `vision_recalc()` rebuilds.
+//! in-sight tables that `recalculate_vision()` rebuilds.
 //!
 //! Positions are (row, column) inside the algorithm, as in C.
 
@@ -107,7 +107,7 @@ pub struct Vision {
     pub full_recalc: bool,
     /// C: iflags.vision_inited
     pub initialized: bool,
-    /// C `colbump[]` (a static of `vision_recalc()`).
+    /// C `colbump[]` (a static of `recalculate_vision()`).
     /// C: colbump
     column_bump: [i16; COLNO + 1],
 }
@@ -1408,7 +1408,7 @@ impl Game {
         }
     }
 
-    /// How the hero perceives monster `mon`: C's `MONSEEN_*` bits.
+    /// How the hero perceives monster `monster`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
     pub fn how_monster_seen(&self, monster: crate::game::MonsterId) -> u32 {
         let useemon = self.can_see_monster(monster);
@@ -1525,7 +1525,7 @@ impl Game {
         }
     }
 
-    /// Where object `obj` is on the map, if it is (C passes no flags here).
+    /// Where object `object` is on the map, if it is (C passes no flags here).
     /// C: zap.c:get_obj_location()
     pub fn object_location(&self, object: crate::game::ObjectId) -> Option<(i16, i16)> {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};

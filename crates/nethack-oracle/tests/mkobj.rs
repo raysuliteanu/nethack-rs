@@ -1,4 +1,4 @@
-//! `Game::mksobj` and `Game::mkobj` match C: for every object type and
+//! `Game::make_object` and `Game::make_random_object` match C: for every object type and
 //! class, in a game set up as C's `newgame()` sets it up, the new object
 //! and its contents, the RNG draws, the timers, the artifacts that exist
 //! and the id counter all match after each call.

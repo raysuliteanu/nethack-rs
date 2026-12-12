@@ -1,7 +1,7 @@
 //! The starting pet matches C: a new game is run on both sides in
-//! `newgame()`'s order (`u_init_misc()`, `l_nhcore_init()`, `mklev()`,
-//! `u_on_upstairs()`), then a monster on the up stairs is moved aside and
-//! `makedog()` makes the pet. The draws, the pet with its inventory (a
+//! `new_game()`'s order (`hero_init_misc()`, `core_init()`, `make_level()`,
+//! `hero_on_up_stairs()`), then a monster on the up stairs is moved aside and
+//! `make_starting_pet()` makes the pet. The draws, the pet with its inventory (a
 //! Knight's saddle), the monster records and the conduct must match, for
 //! every role with random races, genders and alignments.
 

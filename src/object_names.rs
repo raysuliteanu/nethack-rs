@@ -22,7 +22,7 @@ fn differs_at_ignore_case_n(s: &[u8], at: isize, word: &[u8], n: usize) -> bool 
     at < 0 || compare_ignore_case_n(&s[at as usize..], word, n as i32) != 0
 }
 
-/// C `special_subjs[]`: words `makesingular()` leaves alone.
+/// C `special_subjs[]`: words `make_singular()` leaves alone.
 const SPECIAL_SUBJS: [&[u8]; 11] = [
     b"erinys",
     b"manes",
@@ -802,7 +802,7 @@ const JAPANESE_ITEMS: [(i16, &[u8]); 13] = [
     (POT_BOOZE, b"sake"),
 ];
 
-/// What [`Game::readobjnam`] read.
+/// What [`Game::read_object_name`] read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Wish {
     /// An object.
@@ -952,7 +952,7 @@ fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
 }
 
 impl Game {
-    /// The object type named `name` in class `oclass` (any class if 0),
+    /// The object type named `name` in class `class` (any class if 0),
     /// chosen by probability among the matches; `xtra_prob` is added to
     /// each one's chance. `STRANGE_OBJECT` if none.
     ///
@@ -2078,7 +2078,7 @@ impl Game {
         }
         if d.poisoned {
             if self.is_poisonable(object) {
-                // C `opoisoned`, which shares `otrapped`.
+                // C `opoisoned`, which shares `trapped`.
                 self.objects.get_mut(object).trapped = luck >= 0;
             } else if d.class == FOOD_CLASS {
                 // As old as possible.
@@ -2117,7 +2117,7 @@ impl Game {
             self.objects.get_mut(object).greased = true;
         }
         if d.diluted && self.objects.get(object).class == POTION_CLASS {
-            // C `odiluted`, which is `oeroded`.
+            // C `odiluted`, which is `erosion`.
             let o = self.objects.get_mut(object);
             o.erosion = u8::from(o.kind != POT_WATER);
         }
@@ -2226,7 +2226,7 @@ fn sanitize_name(name: &mut [u8]) {
 }
 
 impl Game {
-    /// The index in `ffruit` of the fruit named `fname`, or by its prefix
+    /// The index in `fruits` of the fruit named `name`, or by its prefix
     /// unless `exact`; otherwise the highest fruit id.
     /// C: objnam.c:fruit_from_name()
     pub(crate) fn fruit_from_name(&self, fname: &[u8], exact: bool) -> Result<usize, i32> {
@@ -2304,7 +2304,7 @@ impl Game {
 // buffers (`nextobuf()`); these return owned strings, which callers can keep
 // as long as they like, so the ring has no counterpart.
 
-/// C `PREFIX`: room `xname()` leaves in front of the name for `doname()`.
+/// C `PREFIX`: room `object_name()` leaves in front of the name for `full_object_name()`.
 const PREFIX: usize = 80;
 
 /// C `vowels` (`hacklib.c`).
@@ -2502,7 +2502,7 @@ impl Game {
         )
     }
 
-    /// [`Game::obj_typename`] with the player's name `un`.
+    /// [`Game::object_type_name`] with the player's name `un`.
     fn type_name(&self, object_type: i16, un: Option<&str>) -> String {
         let ocl = &self.object_types.types[object_type as usize];
         let mut actualn = ocl.name;
@@ -2590,7 +2590,7 @@ impl Game {
         with_dn(buf)
     }
 
-    /// Whether `obj`'s name is a proper name: an artifact's, once it is
+    /// Whether `object`'s name is a proper name: an artifact's, once it is
     /// identified.
     /// C: objnam.c:obj_is_pname()
     pub fn object_is_proper_name(&self, object: ObjectId) -> bool {
@@ -2604,14 +2604,14 @@ impl Game {
         true
     }
 
-    /// The name of `obj` without its count, curse state, enchantment or
+    /// The name of `object` without its count, curse state, enchantment or
     /// what the hero does with it.
     /// C: objnam.c:xname()
     pub fn object_name(&mut self, object: ObjectId) -> String {
         self.object_name_with_flags(object, false)
     }
 
-    /// [`Game::xname`], always singular when `singular` (C `CXN_SINGULAR`).
+    /// [`Game::object_name`], always singular when `singular` (C `CXN_SINGULAR`).
     /// C: objnam.c:xname_flags()
     fn object_name_with_flags(&mut self, object: ObjectId, singular: bool) -> String {
         let o = self.objects.get(object);
@@ -2790,7 +2790,7 @@ impl Game {
                         }
                     );
                 } else if typ == BOULDER && o.corpse_species == 1 {
-                    // C `next_boulder`, which shares `corpsenm`.
+                    // C `next_boulder`, which shares `corpse_species`.
                     buf = format!("next {actualn}");
                     self.objects.get_mut(object).corpse_species = 0;
                 } else {
@@ -2804,7 +2804,7 @@ impl Game {
                 );
             }
             POTION_CLASS => {
-                // C `odiluted` shares `oeroded`.
+                // C `odiluted` shares `erosion`.
                 if dknown && o.erosion != 0 {
                     buf.push_str("diluted ");
                 }
@@ -2935,7 +2935,7 @@ impl Game {
         buf
     }
 
-    /// The end of `xname_flags()` (its `nameit` label): `buf` with `obj`'s
+    /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
     /// name added.
     fn object_name_with_given_name(
         &self,
@@ -2956,7 +2956,7 @@ impl Game {
         buf
     }
 
-    /// Adds what tin `obj` holds to `buf`, which ends with "tin".
+    /// Adds what tin `object` holds to `buf`, which ends with "tin".
     /// C: eat.c:tin_details()
     fn tin_details(&mut self, object: ObjectId, species: i32, buf: &mut String) {
         /// C `tintxts[].txt`.
@@ -3006,7 +3006,7 @@ impl Game {
         }
     }
 
-    /// Whether `obj` is a unique object that "the" goes with.
+    /// Whether `object` is a unique object that "the" goes with.
     /// C: objnam.c:the_unique_obj()
     pub fn the_unique_object(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -3020,7 +3020,7 @@ impl Game {
         }
     }
 
-    /// Adds "rusty ", "very burnt " and the like for `obj` to `prefix`.
+    /// Adds "rusty ", "very burnt " and the like for `object` to `prefix`.
     /// C: objnam.c:add_erosion_words()
     fn add_erosion_words(&self, object: ObjectId, prefix: &mut String) {
         let o = self.objects.get(object);
@@ -3075,20 +3075,20 @@ impl Game {
         }
     }
 
-    /// The full name of `obj`: its count or article, curse state,
+    /// The full name of `object`: its count or article, curse state,
     /// enchantment and what the hero does with it.
     /// C: objnam.c:doname()
     pub fn full_object_name(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, 0)
     }
 
-    /// [`Game::doname`] with a shop price for an object for sale.
+    /// [`Game::full_object_name`] with a shop price for an object for sale.
     /// C: objnam.c:doname_with_price()
     pub fn full_object_name_with_price(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_WITH_PRICE)
     }
 
-    /// [`Game::doname`] with "some" for a count the hero has not seen.
+    /// [`Game::full_object_name`] with "some" for a count the hero has not seen.
     /// C: objnam.c:doname_vague_quan()
     pub fn full_object_name_vague_quantity(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_VAGUE_QUAN)
@@ -3509,7 +3509,7 @@ impl Game {
     }
 
     /// `func`'s name for `otmp` as if there were only one; a corpse's
-    /// `xname()` becomes its `cxname()`.
+    /// `object_name()` becomes its `object_name_with_corpse()`.
     /// C: objnam.c:singular()
     pub fn singular(
         &mut self,
@@ -3671,7 +3671,7 @@ impl Game {
         nambuf
     }
 
-    /// [`Game::xname`] with a corpse's monster type.
+    /// [`Game::object_name`] with a corpse's monster type.
     /// C: objnam.c:cxname()
     pub fn object_name_with_corpse(&mut self, object: ObjectId) -> String {
         if self.objects.get(object).kind == CORPSE {
@@ -3680,7 +3680,7 @@ impl Game {
         self.object_name(object)
     }
 
-    /// [`Game::cxname`] as if there were only one.
+    /// [`Game::object_name_with_corpse`] as if there were only one.
     /// C: objnam.c:cxname_singular()
     pub fn object_name_with_corpse_singular(&mut self, object: ObjectId) -> String {
         if self.objects.get(object).kind == CORPSE {
@@ -3689,7 +3689,7 @@ impl Game {
         self.object_name_with_flags(object, true)
     }
 
-    /// The name of `obj` as the cause of the hero's death: fully known,
+    /// The name of `object` as the cause of the hero's death: fully known,
     /// without its curse state, erosion proofing, grease or poison.
     /// C: objnam.c:killer_xname()
     pub fn killer_object_name(&mut self, object: ObjectId) -> String {
@@ -3738,7 +3738,7 @@ impl Game {
     }
 
     /// "N name verbs" for `otmp`: its count (if more than one), its
-    /// `cxname()` and `verb` in the right tense.
+    /// `object_name_with_corpse()` and `verb` in the right tense.
     /// C: objnam.c:aobjnam()
     pub fn object_name_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let quan = self.objects.get(object).quantity;
@@ -3783,7 +3783,7 @@ impl Game {
         verb.to_owned()
     }
 
-    /// The most basic name of `obj`: its type's description or, if
+    /// The most basic name of `object`: its type's description or, if
     /// discovered, its name, without the hero's own name for it.
     /// C: objnam.c:minimal_xname()
     pub fn minimal_object_name(&mut self, object: ObjectId) -> String {
@@ -3829,7 +3829,7 @@ impl Game {
         s
     }
 
-    /// The name `func` gives object `obj` seen from where the hero is:
+    /// The name `func` gives object `object` seen from where the hero is:
     /// only near enough (or an artifact) does seeing it count as seeing it
     /// up close.
     /// C: objnam.c:distant_name()
@@ -3865,7 +3865,7 @@ impl Game {
         s
     }
 
-    /// [`Game::minimal_xname`], plural if there are several.
+    /// [`Game::minimal_object_name`], plural if there are several.
     /// C: objnam.c:simpleonames()
     pub fn simple_object_names(&mut self, object: ObjectId) -> String {
         let s = self.minimal_object_name(object);
@@ -3875,7 +3875,7 @@ impl Game {
         s
     }
 
-    /// [`Game::simpleonames`] with "a", "an" or (for a unique object
+    /// [`Game::simple_object_names`] with "a", "an" or (for a unique object
     /// known as such) "the".
     /// C: objnam.c:ansimpleoname()
     pub fn a_simple_object_name(&mut self, object: ObjectId) -> String {
@@ -3894,14 +3894,14 @@ impl Game {
         }
     }
 
-    /// [`Game::simpleonames`] with "the".
+    /// [`Game::simple_object_names`] with "the".
     /// C: objnam.c:thesimpleoname()
     pub fn the_simple_object_name(&mut self, object: ObjectId) -> String {
         let s = self.simple_object_names(object);
         self.the(&s)
     }
 
-    /// The actual name of `obj`'s type, discovered or not.
+    /// The actual name of `object`'s type, discovered or not.
     /// C: objnam.c:actualoname()
     pub fn actual_object_name(&mut self, object: ObjectId) -> String {
         self.instance_flags.override_id = 1;
@@ -3910,7 +3910,7 @@ impl Game {
         res
     }
 
-    /// An artifact's name without "The", or else [`Game::xname`].
+    /// An artifact's name without "The", or else [`Game::object_name`].
     /// C: objnam.c:bare_artifactname()
     pub fn bare_artifact_name(&mut self, object: ObjectId) -> String {
         let art = self.objects.get(object).artifact;
@@ -3927,7 +3927,7 @@ impl Game {
     }
 
     /// "your", "the" (or a shopkeeper's or monster's name) and a space,
-    /// for `obj`; nothing for a named unique monster's corpse. Objects in
+    /// for `object`; nothing for a named unique monster's corpse. Objects in
     /// shops and in monsters' inventories (which need shop and monster
     /// names) are Phases 8.6 and 7.3.
     /// C: shk.c:shk_your()
@@ -3973,12 +3973,12 @@ impl Game {
         buf
     }
 
-    /// Whether `obj` is in the hero's inventory (C `carried()`).
+    /// Whether `object` is in the hero's inventory (C `carried()`).
     pub(crate) fn carried(&self, object: ObjectId) -> bool {
         self.objects.get(object).location == crate::object::OBJ_INVENT
     }
 
-    /// "your name" for `obj` (or "the name"); a carried, identified
+    /// "your name" for `object` (or "the name"); a carried, identified
     /// artifact keeps its own name.
     /// C: objnam.c:yname()
     pub fn your_object_name(&mut self, object: ObjectId) -> String {
@@ -3996,13 +3996,13 @@ impl Game {
         s
     }
 
-    /// [`Game::yname`] capitalized.
+    /// [`Game::your_object_name`] capitalized.
     /// C: objnam.c:Yname2()
     pub fn your_object_name_capitalized(&mut self, object: ObjectId) -> String {
         upstart_string(self.your_object_name(object))
     }
 
-    /// "your name verbs" for `obj`.
+    /// "your name verbs" for `object`.
     /// C: objnam.c:yobjnam()
     pub fn your_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let s = self.object_name_with_verb(object, verb);
@@ -4019,7 +4019,7 @@ impl Game {
         s
     }
 
-    /// [`Game::yobjnam`] capitalized.
+    /// [`Game::your_object_with_verb`] capitalized.
     /// C: objnam.c:Yobjnam2()
     pub fn your_object_with_verb_capitalized(
         &mut self,
@@ -4029,7 +4029,7 @@ impl Game {
         upstart_string(self.your_object_with_verb(object, verb))
     }
 
-    /// "your simple name" for `obj`.
+    /// "your simple name" for `object`.
     /// C: objnam.c:ysimple_name()
     pub fn your_simple_name(&mut self, object: ObjectId) -> String {
         let mut out = self.shopkeeper_your(object);
@@ -4039,13 +4039,13 @@ impl Game {
         out
     }
 
-    /// [`Game::ysimple_name`] capitalized.
+    /// [`Game::your_simple_name`] capitalized.
     /// C: objnam.c:Ysimple_name2()
     pub fn your_simple_name_capitalized(&mut self, object: ObjectId) -> String {
         upstart_string(self.your_simple_name(object))
     }
 
-    /// [`Game::doname`] capitalized.
+    /// [`Game::full_object_name`] capitalized.
     /// C: objnam.c:Doname2()
     pub fn full_object_name_capitalized(&mut self, object: ObjectId) -> String {
         upstart_string(self.full_object_name(object))
@@ -4062,7 +4062,7 @@ impl Game {
         }
     }
 
-    /// [`Game::simple_typename`] as if the type were discovered, for
+    /// [`Game::simple_type_name`] as if the type were discovered, for
     /// debugging feedback.
     /// C: objnam.c:safe_typename()
     pub fn safe_type_name(&mut self, object_type: i16) -> String {
@@ -4078,7 +4078,7 @@ impl Game {
         res
     }
 
-    /// The monster type named by corpse, statue or figurine `obj`, in its
+    /// The monster type named by corpse, statue or figurine `object`, in its
     /// recorded gender.
     /// C: do_name.c:obj_pmname()
     pub fn object_monster_name(&self, object: ObjectId) -> &'static str {
@@ -4244,7 +4244,7 @@ impl Game {
     }
 
     /// The capitalized monster names that take "the": those in `mons[]`
-    /// (but personal names) and those in the `bogusmon` file.
+    /// (but personal names) and those in the `bogus_monster_name` file.
     /// C: rumors.c:init_CapMons()
     fn init_capitalized_monsters(&mut self) {
         let mut names = Vec::new();
@@ -4288,7 +4288,7 @@ impl Game {
     }
 }
 
-/// C `CXN_*` (`hack.h`): `corpse_xname()` and `xname_flags()` options.
+/// C `CXN_*` (`hack.h`): `corpse_name()` and `object_name_with_flags()` options.
 pub const CXN_NORMAL: u32 = 0;
 pub const CXN_SINGULAR: u32 = 1;
 pub const CXN_NO_PFX: u32 = 2;

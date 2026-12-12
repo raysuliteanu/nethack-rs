@@ -301,7 +301,7 @@ impl MonsterType {
     pub fn is_human(&self) -> bool {
         self.has_flag2(M2_HUMAN)
     }
-    /// Whether the type is of the hero's race, given its `selfmask`.
+    /// Whether the type is of the hero's race, given its `self_mask`.
     /// C macro: mondata.h:your_race()
     pub fn your_race(&self, urace_selfmask: i16) -> bool {
         self.flags2 & race_mask(urace_selfmask) != 0
@@ -358,12 +358,12 @@ impl MonsterType {
     pub fn always_peaceful(&self) -> bool {
         self.has_flag2(M2_PEACEFUL)
     }
-    /// Whether the hero's race (with `hatemask`) hates this type.
+    /// Whether the hero's race (with `hate_mask`) hates this type.
     /// C macro: mondata.h:race_hostile()
     pub fn race_hostile(&self, urace_hatemask: i16) -> bool {
         self.flags2 & race_mask(urace_hatemask) != 0
     }
-    /// Whether the hero's race (with `lovemask`) likes this type.
+    /// Whether the hero's race (with `love_mask`) likes this type.
     /// C macro: mondata.h:race_peaceful()
     pub fn race_peaceful(&self, urace_lovemask: i16) -> bool {
         self.flags2 & race_mask(urace_lovemask) != 0
@@ -707,7 +707,7 @@ impl MonsterType {
     }
 }
 
-/// A race's `selfmask`, `lovemask` or `hatemask` (C `short`, sign-extended
+/// A race's `self_mask`, `love_mask` or `hate_mask` (C `short`, sign-extended
 /// as C converts it to `unsigned long`) as an `mflags2` mask.
 fn race_mask(mask: i16) -> u64 {
     i64::from(mask) as u64
@@ -948,7 +948,7 @@ impl MonsterType {
     }
 }
 
-/// The resistance a monster sees the hero show against damage `adtyp`.
+/// The resistance a monster sees the hero show against damage `damage_type`.
 /// C: mondata.c:cvt_adtyp_to_mseenres()
 pub fn damage_type_seen_resistance(adtyp: u8) -> u64 {
     match i32::from(adtyp) {
@@ -964,7 +964,7 @@ pub fn damage_type_seen_resistance(adtyp: u8) -> u64 {
     }
 }
 
-/// A random breath type for `AD_RBRE`, else `adtyp`.
+/// A random breath type for `AD_RBRE`, else `damage_type`.
 /// C: mondata.c:get_atkdam_type()
 pub fn attack_damage_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
     const RND_BREATH_TYP: [i32; 8] = [
@@ -978,7 +978,7 @@ pub fn attack_damage_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
 }
 
 impl crate::monster::Monster {
-    /// Changes the monster's form to `ptr` (an index into `monsters`),
+    /// Changes the monster's form to `ptr` (an index into `monster_types`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
     pub fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {
@@ -1011,7 +1011,7 @@ impl crate::monster::Monster {
         }
     }
 
-    /// Whether the monster knows traps of type `ttyp` (or, for
+    /// Whether the monster knows traps of type `kind` (or, for
     /// `ALL_TRAPS`, any; for `NO_TRAP`, none).
     /// C: mondata.c:mon_knows_traps()
     pub fn monster_knows_traps(&self, ttyp: i32) -> bool {
@@ -1022,7 +1022,7 @@ impl crate::monster::Monster {
         }
     }
 
-    /// The monster learns traps of type `ttyp` (all for `ALL_TRAPS`, none
+    /// The monster learns traps of type `kind` (all for `ALL_TRAPS`, none
     /// for `NO_TRAP`).
     /// C: mondata.c:mon_learns_traps()
     pub fn monster_learns_traps(&mut self, ttyp: i32) {
@@ -1242,7 +1242,7 @@ pub fn property_seen_resistance(prop: u8) -> u64 {
     }
 }
 
-/// C `alt_spl` names that `name_to_monplus()` takes before the monster
+/// C `alt_spl` names that `name_to_monster_plus()` takes before the monster
 /// names: alternate spellings, old names and irregular plurals.
 const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
     ("grey dragon", PM_GRAY_DRAGON, NEUTRAL),

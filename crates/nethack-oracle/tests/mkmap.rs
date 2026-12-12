@@ -1,4 +1,4 @@
-//! Random cave maps: C `mkmap()` against `Game::mkmap()`.
+//! Random cave maps: C `mkmap()` against `Game::make_cave_map()`.
 
 use std::ffi::{c_char, c_int, c_long};
 use std::path::Path;

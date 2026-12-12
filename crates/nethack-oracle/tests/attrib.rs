@@ -1,6 +1,6 @@
 //! A new hero's hit points, energy, intrinsics and attributes match C:
-//! `newhp()`, `newpw()`, `adjabil(0, 1)`, `init_attr(75)` and
-//! `vary_init_attr()`, called in `u_init()`'s order, for every role with
+//! `new_hit_points()`, `new_energy()`, `adjabil(0, 1)`, `init_attr(75)` and
+//! `vary_initial_attributes()`, called in `u_init()`'s order, for every role with
 //! random races, genders and alignments.
 
 use std::path::Path;
@@ -14,13 +14,13 @@ const ROLES: [&str; 13] = [
     "Arc", "Bar", "Cav", "Hea", "Kni", "Mon", "Pri", "Rog", "Ran", "Sam", "Tou", "Val", "Wiz",
 ];
 
-/// What `set_uasmon()` sets that `acurr()` reads: the hero's form.
+/// What `set_hero_as_monster()` sets that `current_attribute()` reads: the hero's form.
 ///
 /// # Safety
 ///
 /// The caller owns the C globals.
 unsafe fn youmonst_data(umonnum: i16) {
-    // SAFETY: the caller owns the C globals; `umonnum` indexes `mons[]`.
+    // SAFETY: the caller owns the C globals; `current_species` indexes `mons[]`.
     unsafe {
         (*(&raw mut g::gy)).youmonst.data = (&raw mut g::mons)
             .cast::<c::permonst>()

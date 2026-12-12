@@ -22,7 +22,7 @@ pub const LOST_EXPLODING: u8 = 4;
 /// What an object menu lists, from C's `query_objlist()` flags.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ObjectListFlags {
-    /// `BY_NEXTHERE`: a pile on the floor, not a `nobj` list.
+    /// `BY_NEXTHERE`: a pile on the floor, not a `next` list.
     pub by_nexthere: bool,
     /// `AUTOSELECT_SINGLE`: take the only choice without asking.
     pub autoselect_single: bool,
@@ -94,7 +94,7 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 }
 
 impl Game {
-    /// The objects of the list from `head`, by pile or by `nobj`.
+    /// The objects of the list from `head`, by pile or by `next`.
     fn object_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
         if by_nexthere {
             self.objects.next_here_chain(head)
@@ -416,7 +416,7 @@ impl Game {
         }
     }
 
-    /// Whether autopickup takes floor object `obj`.
+    /// Whether autopickup takes floor object `object`.
     /// C: pickup.c:autopick_testobj()
     fn autopickup_test_object(&self, object: ObjectId) -> bool {
         // C first leaves a shop's goods, whose shopkeeper is Phase 8.6,
@@ -445,7 +445,7 @@ impl Game {
             .collect()
     }
 
-    /// Asks with a menu which of `objs` (those a callback allows) to act
+    /// Asks with a menu which of `objects` (those a callback allows) to act
     /// on: the choices with their counts, or `None` if it was cancelled.
     /// C: pickup.c:query_objlist()
     pub fn query_object_list(
@@ -748,7 +748,7 @@ impl Game {
         picks
     }
 
-    /// What the hero knows of `obj`'s curse state, as a menu letter.
+    /// What the hero knows of `object`'s curse state, as a menu letter.
     pub(crate) fn curse_status_of(&self, object: ObjectId) -> u8 {
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
@@ -765,7 +765,7 @@ impl Game {
         }
     }
 
-    /// Whether `obj` is of a kind the menu is limited to.
+    /// Whether `object` is of a kind the menu is limited to.
     /// C: pickup.c:allow_category()
     pub fn allow_category(&mut self, object: ObjectId) -> bool {
         let classes = self.loop_state.menu_classes.clone();
@@ -788,7 +788,7 @@ impl Game {
             || picked && !self.objects.get(object).previously_picked_up)
     }
 
-    /// Notes whether the hero knows `obj`'s curse state.
+    /// Notes whether the hero knows `object`'s curse state.
     /// C: mkobj.c:set_bknown()
     pub fn set_buc_known(&mut self, object: ObjectId, known: bool) {
         if self.objects.get(object).buc_known != known {
@@ -799,7 +799,7 @@ impl Game {
         }
     }
 
-    /// Picks up `count` of `obj`: 1 if picked (or used up trying), 0 if
+    /// Picks up `count` of `object`: 1 if picked (or used up trying), 0 if
     /// not, -1 to stop picking up.
     /// C: pickup.c:pickup_object()
     pub fn pickup_object(&mut self, object: ObjectId, count: i64, telekinesis: bool) -> i32 {
@@ -867,7 +867,7 @@ impl Game {
         1
     }
 
-    /// Moves floor object `obj` to the inventory; returns what it became.
+    /// Moves floor object `object` to the inventory; returns what it became.
     /// C: pickup.c:pick_obj()
     pub fn pick_object(&mut self, object: ObjectId) -> ObjectId {
         let o = self.objects.get(object);
@@ -895,7 +895,7 @@ impl Game {
         self.print_inventory_item(&prefix, object, count);
     }
 
-    /// Whether the hero can and will lift `count` of `obj`, perhaps out
+    /// Whether the hero can and will lift `count` of `object`, perhaps out
     /// of `container`; `count` becomes how many. 1 to lift, 0 to leave it,
     /// -1 to stop.
     /// C: pickup.c:lift_object()
@@ -994,7 +994,7 @@ impl Game {
         result
     }
 
-    /// How many of `count` of `obj` the hero can carry, saying so if
+    /// How many of `count` of `object` the hero can carry, saying so if
     /// fewer; with the load before and after.
     /// C: pickup.c:carry_count()
     fn carry_count(
@@ -1134,7 +1134,7 @@ impl Game {
         (0, before, wt)
     }
 
-    /// How much lighter `container` is without `obj`.
+    /// How much lighter `container` is without `object`.
     /// C: pickup.c:delta_cwt()
     fn weight_change(&mut self, container: ObjectId, object: ObjectId) -> i32 {
         let c = self.objects.get(container);
@@ -1187,7 +1187,7 @@ impl Game {
             .count()
     }
 
-    /// The carried stack `obj` would merge into.
+    /// The carried stack `object` would merge into.
     /// C: invent.c:merge_choice()
     fn merge_choice(&self, object: ObjectId) -> Option<ObjectId> {
         if self.objects.get(object).kind == SCR_SCARE_MONSTER {

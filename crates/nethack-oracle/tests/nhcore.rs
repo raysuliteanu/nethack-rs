@@ -1,4 +1,4 @@
-//! The core Lua state matches C: making it (`l_nhcore_init()`, whose
+//! The core Lua state matches C: making it (`core_init()`, whose
 //! `nhlib.lua` draws from the RNG), calling its `nhcore` callbacks, and
 //! `nh.variable()` and `nh.callback()` used from a game script's state,
 //! which reach the core state.

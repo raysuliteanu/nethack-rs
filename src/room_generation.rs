@@ -11,7 +11,7 @@ const XLIM: i16 = 4;
 /// it against C.
 pub const MKROOM_C_SIZE: usize = 224;
 
-/// Orders rooms by `lx` alone, as C does.
+/// Orders rooms by `low_x` alone, as C does.
 /// C: mklev.c:mkroom_cmp()
 fn room_order(a: &Room, b: &Room) -> i32 {
     if a.low_x < b.low_x {
@@ -430,7 +430,7 @@ impl Level {
     }
 
     /// Adds a room whose terrain the caller makes, so without walls. Like C,
-    /// `needfill` and `needjoining` are the caller's.
+    /// `fill` and `needs_joining` are the caller's.
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
     #[allow(clippy::too_many_arguments)]
@@ -486,7 +486,7 @@ impl Level {
     }
 
     /// The `create_vault()` macro: reserve a 2 by 2 room, but do not add it
-    /// to `rooms` until `makelevel()`'s vault step.
+    /// to `rooms` until `generate_level()`'s vault step.
     /// C: sp_lev.c:create_room()
     pub(crate) fn create_vault(
         &mut self,

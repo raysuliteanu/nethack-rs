@@ -1,4 +1,4 @@
-//! Object names: `makesingular()`, `makeplural()` and reading wished-for
+//! Object names: `make_singular()`, `make_plural()` and reading wished-for
 //! objects.
 
 use std::ffi::{CStr, CString};

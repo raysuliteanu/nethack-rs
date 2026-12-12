@@ -44,7 +44,7 @@ pub struct KeyBindings {
     /// The keys for the ten directions.
     /// C: dirchars
     pub direction_keys: &'static [u8],
-    /// C `update_rest_on_space()`'s `unrestonspace`: space's command
+    /// C `update_rest_on_space()`'s `space_command_without_rest`: space's command
     /// while `rest_on_space` is off.
     /// C: unrestonspace
     space_command_without_rest: Option<usize>,
@@ -1114,7 +1114,7 @@ pub const DIR_UP: usize = 9;
 /// C `N_DIRS`: the eight compass directions.
 pub const N_DIRS: usize = 8;
 
-/// C `MV_WALK`, `MV_RUN`, `MV_RUSH`, `MV_ANY` (`movecmd()` modes).
+/// C `MV_WALK`, `MV_RUN`, `MV_RUSH`, `MV_ANY` (`movement_command()` modes).
 pub const MV_WALK: usize = 0;
 pub const MV_RUN: usize = 1;
 pub const MV_RUSH: usize = 2;

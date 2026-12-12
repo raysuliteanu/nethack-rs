@@ -243,7 +243,7 @@ impl Game {
         }
     }
 
-    /// The name of trap type `ttyp`; `override_` ignores hallucination.
+    /// The name of trap type `kind`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
     pub fn trap_name(&mut self, ttyp: u8, override_: bool) -> String {
         let mut ttyp = ttyp;

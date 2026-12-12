@@ -182,12 +182,12 @@ pub struct RoleAdvance {
     pub initial_fixed: i16,
     /// C: inrnd
     pub initial_random: i16,
-    /// C `lofix`, `lornd`: per level below the role's `xlev`.
+    /// C `lofix`, `lornd`: per level below the role's `cutoff_level`.
     /// C: lofix
     pub low_fixed: i16,
     /// C: lornd
     pub low_random: i16,
-    /// C `hifix`, `hirnd`: per level from `xlev` on.
+    /// C `hifix`, `hirnd`: per level from `cutoff_level` on.
     /// C: hifix
     pub high_fixed: i16,
     /// C: hirnd
@@ -404,7 +404,7 @@ pub struct SymbolParse {
 }
 
 /// One kind of item a shop stocks, with its chance in percent; the
-/// original C type is `struct itp`. A nonnegative `itype` is an object
+/// original C type is `struct itp`. A nonnegative `item_type` is an object
 /// class, a negative one a specific object type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ShopItemProb {

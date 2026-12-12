@@ -1,8 +1,8 @@
-//! Looking up quest and common texts in `quest.lua` for `com_pager()`.
+//! Looking up quest and common texts in `quest.lua` for `show_quest_text()`.
 
 use super::{LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaError, ffi};
 
-/// One message of `quest.lua`, as `com_pager_core()` picks it.
+/// One message of `quest.lua`, as `show_quest_text_core()` picks it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct QuestText {
     /// The text, before its `%` escapes are converted.

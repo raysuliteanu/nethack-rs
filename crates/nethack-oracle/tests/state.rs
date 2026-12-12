@@ -23,7 +23,7 @@ fn new_game_state_matches_c_defaults() {
     assert_eq!(c_moves(), game.moves, "moves");
 }
 
-/// The C size that `Game::newgame` writes as a constant.
+/// The C size that `Game::new_game` writes as a constant.
 #[test]
 fn newgame_constants_match_c() {
     assert_eq!(

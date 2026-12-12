@@ -231,7 +231,7 @@ struct Sandbox {
     /// How often the hook ran in this call.
     /// C: statctr
     hook_count: u32,
-    /// The steps ran out: C longjmps to `nhl_pcall()` and panics there.
+    /// The steps ran out: C longjmps to `protected_call()` and panics there.
     exceeded: bool,
 }
 
@@ -289,7 +289,7 @@ unsafe extern "C" fn sandbox_alloc(
 
 /// Counts down the steps of a protected call. C longjmps out when they run
 /// out and panics; the port raises a Lua error instead, again at every
-/// later hook so that no script `pcall` can carry on, and `nhl_pcall`
+/// later hook so that no script `pcall` can carry on, and `protected_call`
 /// panics once the call returns.
 /// C: nhlua.c:nhl_hookfn()
 unsafe extern "C" fn step_hook(state: *mut ffi::lua_State, _ar: *mut ffi::lua_Debug) {
@@ -1163,7 +1163,7 @@ impl<'g> LuaEngine<'g> {
 //
 // 1. Lua API calls that can raise (`luaL_check*`, allocating pushes) happen
 //    only while the callback holds nothing but `Copy` values, as in C.
-// 2. Errors whose text Rust builds are raised only through [`nhl_error`],
+// 2. Errors whose text Rust builds are raised only through [`raise_error`],
 //    which drops its `String` before calling `lua_error`.
 //
 // A Rust panic cannot unwind out of an `extern "C"` function; it aborts the

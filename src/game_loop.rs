@@ -40,7 +40,7 @@ impl Game {
     /// and `welcome()`.
     ///
     /// C redraws the screen and the status line after the inventory
-    /// (`docrt()`, `flush_screen()`, `bot()`), shows the legacy text, and
+    /// (`redraw_screen()`, `flush_screen()`, `bot()`), shows the legacy text, and
     /// `welcome()` greets the hero; those come with Phase 5.5.4 to 5.5.6.
     /// C has no `reroll` or wizard-mode kit here unless the options ask.
     /// C: allmain.c:newgame()
@@ -146,7 +146,7 @@ impl Game {
     /// C: allmain.c:moveloop_preamble()
     pub fn move_loop_preamble(&mut self, resuming: bool) {
         assert!(!resuming, "restoring a game is Phase 10");
-        // C starts `hero_seq` at this too, for turn 1.
+        // C starts `hero_sequence` at this too, for turn 1.
         self.loop_state.hero_sequence = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
         self.flags.moonphase = phase_of_the_moon(&now) as u32;
@@ -818,9 +818,9 @@ pub struct LoopState {
     /// The command `#` ran, by index in `EXTCMDLIST`.
     /// C: ge.ext_tlist
     pub extended_command: Option<usize>,
-    /// `u_entered_shop()`'s static `empty_shops`.
+    /// `hero_entered_shop()`'s static `empty_shops`.
     pub empty_shops: crate::hero_movement::RoomString,
-    /// C `gf.force_save_hs`, and `newuhs()`'s statics `save_hs` and
+    /// C `gf.force_save_hs`, and `newuhs()`'s statics `saved_hunger_state` and
     /// `saved_hs`: the hunger state at the start of a meal.
     /// C: force_save_hs
     pub force_save_hunger_state: bool,
@@ -884,9 +884,9 @@ pub struct LoopState {
     /// C `ga.acid_ctx`: how many potions of acid, seen and unseen, have
     /// exploded, while things get wet.
     pub acid_booms: Option<(u32, u32)>,
-    /// C `gb.bhitpos`, as `erode_obj()` uses it.
+    /// C `gb.bhitpos`, as `erode_object()` uses it.
     pub erode_spot: Option<crate::level::Coord>,
-    /// C `eat.c`'s `getobj_else` and `potion.c`'s `drink_ok_extra`.
+    /// C `eat.c`'s `allow_other_choice` and `potion.c`'s `drink_ok_extra`.
     /// C: getobj_else
     pub allow_other_choice: bool,
     /// C `maybe_cannibal()`'s `ate_brains` static.

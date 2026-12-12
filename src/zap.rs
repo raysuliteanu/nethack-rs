@@ -238,7 +238,7 @@ impl Game {
         true
     }
 
-    /// Discovers wand `obj`'s type, its effect having been observed.
+    /// Discovers wand `object`'s type, its effect having been observed.
     /// C: zap.c:learnwand()
     pub fn learn_wand(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -259,7 +259,7 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Zaps wand (or spell) `obj`, which needs no direction.
+    /// Zaps wand (or spell) `object`, which needs no direction.
     /// C: zap.c:zapnodir()
     pub fn zap_no_direction(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -505,7 +505,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Cursed wand `obj` blows up.
+    /// Cursed wand `object` blows up.
     /// C: zap.c:backfire()
     fn backfire(&mut self, object: ObjectId) {
         self.objects.get_mut(object).in_use = true;
@@ -519,7 +519,7 @@ impl Game {
         self.use_up_all(object);
     }
 
-    /// Locks or unlocks the boxes the hero carries, with `obj`.
+    /// Locks or unlocks the boxes the hero carries, with `object`.
     /// C: zap.c:boxlock_invent()
     fn box_lock_inventory(&mut self, object: ObjectId) {
         let mut boxing = false;
@@ -534,7 +534,7 @@ impl Game {
         }
     }
 
-    /// Locks or unlocks `box_` with wand or spell `obj`: whether that
+    /// Locks or unlocks `box_` with wand or spell `object`: whether that
     /// changed anything. C also gives up picking its lock (Phase 9.1).
     /// C: lock.c:boxlock()
     pub fn box_lock(&mut self, box_: ObjectId, object: ObjectId) -> bool {
@@ -561,7 +561,7 @@ impl Game {
         true
     }
 
-    /// Wand or spell `obj` acts on the door at (`x`, `y`): whether that
+    /// Wand or spell `object` acts on the door at (`x`, `y`): whether that
     /// did anything.
     /// C: lock.c:doorlock()
     fn door_lock(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
@@ -687,7 +687,7 @@ impl Game {
         res
     }
 
-    /// The hero zaps themselves with `obj`: the damage.
+    /// The hero zaps themselves with `object`: the damage.
     /// C: zap.c:zapyourself()
     pub fn zap_yourself(&mut self, object: ObjectId, ordinary: bool) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -962,7 +962,7 @@ impl Game {
         true
     }
 
-    /// Cancels `obj`.
+    /// Cancels `object`.
     /// C: zap.c:cancel_item()
     pub fn cancel_item(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1050,7 +1050,7 @@ impl Game {
         self.uncurse(object);
     }
 
-    /// The hero zaps `obj` up or down: whether the effect gives away
+    /// The hero zaps `object` up or down: whether the effect gives away
     /// what it is.
     /// C: zap.c:zap_updown()
     fn zap_up_down(&mut self, object: ObjectId) -> bool {
@@ -1166,7 +1166,7 @@ impl Game {
         self.update_location(x, y);
     }
 
-    /// Wand or spell `obj` takes effect, in the direction chosen.
+    /// Wand or spell `object` takes effect, in the direction chosen.
     /// C: zap.c:weffects()
     pub fn wand_effects(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
@@ -1218,7 +1218,7 @@ impl Game {
         }
     }
 
-    /// Wand or spell `obj` acts on what is along its way, for `range`
+    /// Wand or spell `object` acts on what is along its way, for `range`
     /// spots. Its effect on monsters is Phase 8.
     /// C: zap.c:bhit()
     fn beam_hit_wand(&mut self, dx: i32, dy: i32, range: i32, object: ObjectId) {
@@ -1269,7 +1269,7 @@ impl Game {
         }
     }
 
-    /// Wand or spell `obj` acts on the map at (`x`, `y`).
+    /// Wand or spell `object` acts on the map at (`x`, `y`).
     /// C: zap.c:zap_map()
     /// C: zap.c:maybe_explode_trap()
     fn zap_map(&mut self, x: i16, y: i16, object: ObjectId) {
@@ -1466,7 +1466,7 @@ impl Game {
         hit
     }
 
-    /// Wand or spell `wand` acts on `obj`: 1 if it has an effect.
+    /// Wand or spell `wand` acts on `object`: 1 if it has an effect.
     /// C: zap.c:bhito()
     fn beam_hit_object(&mut self, object: ObjectId, wand: ObjectId) -> i32 {
         if object == wand {
@@ -1592,7 +1592,7 @@ impl Game {
         res
     }
 
-    /// Probing shows what is in `obj`.
+    /// Probing shows what is in `object`.
     /// C: zap.c:bhito()
     /// C: invent.c:display_cinventory()
     fn probe_container(&mut self, object: ObjectId) {
@@ -1648,7 +1648,7 @@ impl Game {
         }
     }
 
-    /// Boulder or statue `obj` falls to rocks.
+    /// Boulder or statue `object` falls to rocks.
     /// C: zap.c:fracture_rock()
     pub fn fracture_rock(&mut self, object: ObjectId) {
         if self.objects.get(object).kind == BOULDER
@@ -1687,7 +1687,7 @@ impl Game {
         }
     }
 
-    /// Statue `obj` breaks, spilling what is in it.
+    /// Statue `object` breaks, spilling what is in it.
     /// C: zap.c:break_statue()
     fn break_statue(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1705,7 +1705,7 @@ impl Game {
         self.fracture_rock(object);
     }
 
-    /// Drains a point of enchantment or charge from `obj`.
+    /// Drains a point of enchantment or charge from `object`.
     /// C: zap.c:drain_item()
     fn drain_item(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -1722,7 +1722,7 @@ impl Game {
         true
     }
 
-    /// Floor object `obj` goes to a random place.
+    /// Floor object `object` goes to a random place.
     /// C: teleport.c:rloco()
     pub fn relocate_object(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1750,7 +1750,7 @@ impl Game {
         }
     }
 
-    /// `obj` cannot be polymorphed.
+    /// `object` cannot be polymorphed.
     /// C: zap.c:obj_unpolyable()
     pub fn object_unpolymorphable(&mut self, object: ObjectId) -> bool {
         // C macro: unpolyable()
@@ -1761,7 +1761,7 @@ impl Game {
             || self.object_resists(object, 5, 95)
     }
 
-    /// Whether polymorphing `obj` destroys it.
+    /// Whether polymorphing `object` destroys it.
     /// C: zap.c:obj_shudders()
     fn object_shudders(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -1781,7 +1781,7 @@ impl Game {
         self.rng.rn2(odds) == 0
     }
 
-    /// Polymorphing destroys `obj`, or some of it.
+    /// Polymorphing destroys `object`, or some of it.
     /// C: zap.c:do_osshock()
     fn object_shock(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1869,7 +1869,7 @@ impl Game {
         }
     }
 
-    /// Polymorphs `obj` into something like it, or into an `id`: what it
+    /// Polymorphs `object` into something like it, or into an `id`: what it
     /// becomes, unless that is gone.
     /// C: zap.c:poly_obj()
     pub fn polymorph_object(&mut self, object: ObjectId, id: i16) -> Option<ObjectId> {
@@ -2079,7 +2079,7 @@ impl Game {
         result
     }
 
-    /// Worn `obj` has turned into `new`, which the hero now wears if it
+    /// Worn `object` has turned into `new`, which the hero now wears if it
     /// goes in the same place: what it is, unless it is gone.
     /// C: zap.c:poly_obj()
     fn wear_polymorphed(
@@ -2122,7 +2122,7 @@ impl Game {
         Some(new)
     }
 
-    /// Where `obj` can be worn; C `W_*`.
+    /// Where `object` can be worn; C `W_*`.
     /// C: worn.c:wearslot()
     fn wear_slot(&self, object: ObjectId) -> i64 {
         let o = self.objects.get(object);
@@ -2148,7 +2148,7 @@ impl Game {
         }
     }
 
-    /// `new` takes `obj`'s place.
+    /// `new` takes `object`'s place.
     /// C: mkobj.c:replace_object()
     fn replace_object(&mut self, object: ObjectId, new: ObjectId) {
         let o = self.objects.get(object);
@@ -2178,7 +2178,7 @@ impl Game {
         }
     }
 
-    /// Stone `obj` turns to flesh: 1 if it does.
+    /// Stone `object` turns to flesh: 1 if it does.
     /// C: zap.c:stone_to_flesh_obj()
     fn stone_to_flesh_object(&mut self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
@@ -2460,7 +2460,7 @@ impl Game {
         self.temporary_glyph_at(DISP_END, 0);
     }
 
-    /// Whether a ray hits something with armor class `ac`.
+    /// Whether a ray hits something with armor class `armor_class`.
     /// C: zap.c:zap_hit()
     fn zap_hit(&mut self, ac: i32) -> bool {
         let chance = self.rng.rn2(20);
@@ -2748,7 +2748,7 @@ impl Game {
         }
     }
 
-    /// Lamp, candle or oil `obj` catches fire: whether it does.
+    /// Lamp, candle or oil `object` catches fire: whether it does.
     /// C: apply.c:catch_lit()
     pub fn catch_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -2906,7 +2906,7 @@ impl Game {
         }
     }
 
-    /// Damage of kind `dmgtyp` may destroy some of `obj`.
+    /// Damage of kind `dmgtyp` may destroy some of `object`.
     /// C: zap.c:maybe_destroy_item()
     fn maybe_destroy_item(&mut self, object: ObjectId, dmgtyp: i32) {
         if self.inventory_resistance_check(dmgtyp) {

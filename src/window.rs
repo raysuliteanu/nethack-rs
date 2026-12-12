@@ -127,12 +127,12 @@ pub enum WindowEvent {
     Getlin {
         prompt: Option<(String, String)>,
     },
-    /// `get_ext_cmd()`, recorded by name only.
+    /// `get_extended_command()`, recorded by name only.
     GetExtCmd,
     /// `delay_output()` and `update_inventory()`, recorded by name only.
     DelayOutput,
     UpdateInventory,
-    /// A key read by `nh_poskey()`.
+    /// A key read by `poll_key()`.
     NhPoskey {
         value: u8,
     },
@@ -209,7 +209,7 @@ pub trait WindowPort {
     /// Equivalent to `win_curs`.
     fn set_cursor(&mut self, id: WindowId, x: i16, y: i16);
 
-    /// Equivalent to `win_print_glyph`: draws `glyph`, shown as `ttychar`
+    /// Equivalent to `win_print_glyph`: draws `glyph`, shown as `tty_char`
     /// on a terminal, at (`x`, `y`) of map window `id`.
     fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, ttychar: u8);
 

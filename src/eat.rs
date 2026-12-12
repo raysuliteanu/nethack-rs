@@ -290,7 +290,7 @@ pub const SICK_VOMITABLE: u32 = 1;
 pub const SICK_NONVOMITABLE: u32 = 2;
 pub const SICK_ALL: u32 = 3;
 
-/// How suitable `obj` is to eat.
+/// How suitable `object` is to eat.
 /// C: eat.c:eat_ok()
 fn eat_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
@@ -302,7 +302,7 @@ fn eat_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// Whether `obj` is a corpse that can be tinned.
+/// Whether `object` is a corpse that can be tinned.
 /// C: apply.c:tinnable()
 fn tinnable(game: &Game, object: ObjectId) -> bool {
     let o = game.objects.get(object);
@@ -354,7 +354,7 @@ impl Game {
         v.do_reset = false;
     }
 
-    /// Forgets a meal of `obj`, which is going away.
+    /// Forgets a meal of `object`, which is going away.
     /// C: eat.c:food_disappears()
     pub fn food_disappears(&mut self, object: ObjectId) {
         if self.action_context.meal.piece == Some(object) {
@@ -365,7 +365,7 @@ impl Game {
         }
     }
 
-    /// The nutrition of `obj`.
+    /// The nutrition of `object`.
     /// C: eat.c:obj_nutrition()
     pub fn object_nutrition(&self, object: ObjectId) -> u32 {
         let o = self.objects.get(object);
@@ -378,7 +378,7 @@ impl Game {
         }
     }
 
-    /// The part of `base` that is left of partly eaten `obj`.
+    /// The part of `base` that is left of partly eaten `object`.
     /// C: eat.c:eaten_stat()
     pub fn eaten_portion(&self, base: i32, object: ObjectId) -> i32 {
         let full = i64::from(self.object_nutrition(object));
@@ -462,7 +462,7 @@ impl Game {
         nut.max(1)
     }
 
-    /// Takes one of food `obj` to eat, marking it partly eaten: `None`
+    /// Takes one of food `object` to eat, marking it partly eaten: `None`
     /// if it is gone.
     /// C: eat.c:touchfood()
     fn touch_food(&mut self, object: ObjectId) -> Option<ObjectId> {
@@ -511,7 +511,7 @@ impl Game {
         self.update_hunger_state(false);
     }
 
-    /// Whether `obj` is on the floor with the hero.
+    /// Whether `object` is on the floor with the hero.
     /// C: invent.c:obj_here()
     pub fn object_here(&self, object: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -1125,7 +1125,7 @@ impl Game {
         0
     }
 
-    /// Starts opening tin `obj`.
+    /// Starts opening tin `object`.
     /// C: eat.c:start_tin()
     fn start_tin(&mut self, object: ObjectId) {
         if self.monster_types[self.hero.current_species as usize].cant_wield() {
@@ -1216,7 +1216,7 @@ impl Game {
         }
     }
 
-    /// The first bite of rotten food `obj`: whether the hero passes out.
+    /// The first bite of rotten food `object`: whether the hero passes out.
     /// C: eat.c:rottenfood()
     fn rotten_food(&mut self, object: ObjectId) -> bool {
         let how = if self.is_rottable(object) {
@@ -1301,7 +1301,7 @@ impl Game {
         FOODWORDS[material as usize]
     }
 
-    /// The age of corpse `obj`, which ice slows.
+    /// The age of corpse `object`, which ice slows.
     /// C: mkobj.c:peek_at_iced_corpse_age()
     pub fn peek_at_iced_corpse_age(&self, object: ObjectId) -> i64 {
         const ROT_ICE_ADJUSTMENT: i64 = 2;
@@ -1313,7 +1313,7 @@ impl Game {
         age
     }
 
-    /// Starts on corpse `obj`: 0 to go on eating it, 1 not to, 2 if it
+    /// Starts on corpse `object`: 0 to go on eating it, 1 not to, 2 if it
     /// is used up.
     /// C: eat.c:eatcorpse()
     fn eat_corpse(&mut self, object: ObjectId) -> i32 {
@@ -1437,7 +1437,7 @@ impl Game {
         retcode
     }
 
-    /// How corpse `obj` tastes.
+    /// How corpse `object` tastes.
     /// C: eat.c:eatcorpse()
     fn taste_corpse(&mut self, object: ObjectId, rotted: i64) {
         // Tastes, or is.
@@ -1510,7 +1510,7 @@ impl Game {
         }
     }
 
-    /// Uses up one of food `obj`, carried or on the floor.
+    /// Uses up one of food `object`, carried or on the floor.
     fn use_up_food(&mut self, object: ObjectId) {
         if self.carried(object) {
             self.use_up(object);
@@ -1519,7 +1519,7 @@ impl Game {
         }
     }
 
-    /// Starts eating `obj`.
+    /// Starts eating `object`.
     /// C: eat.c:start_eating()
     fn start_eating(&mut self, object: ObjectId, already_partly_eaten: bool) {
         let v = &mut self.action_context.meal;
@@ -1560,7 +1560,7 @@ impl Game {
         self.set_occupation(OccupationAction::Eat, &format!("eating {name}"), 0);
     }
 
-    /// What food `obj`, not a corpse or a tin, does at the first bite:
+    /// What food `object`, not a corpse or a tin, does at the first bite:
     /// false to stop.
     /// C: eat.c:fprefx()
     fn food_pre_effects(&mut self, object: ObjectId) -> bool {
@@ -1648,7 +1648,7 @@ impl Game {
         true
     }
 
-    /// How food `obj` tastes.
+    /// How food `object` tastes.
     fn food_feedback(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let hallu = self.hallucination();
@@ -1665,7 +1665,7 @@ impl Game {
         self.print_message(&format!("This {name} is {how}"));
     }
 
-    /// What food `obj`, not a corpse, does when it is all eaten.
+    /// What food `object`, not a corpse, does when it is all eaten.
     /// C: eat.c:fpostfx()
     fn food_post_effects(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1820,7 +1820,7 @@ impl Game {
     }
 
     /// The hero gains `incr` strength (a random amount if 0), or loses it
-    /// to cursed `obj`.
+    /// to cursed `object`.
     /// C: attrib.c:gainstr()
     pub fn gain_strength(&mut self, object: Option<ObjectId>, incr: i32, givemsg: bool) {
         let str = i32::from(self.hero.attributes.values[A_STR]);
@@ -1905,7 +1905,7 @@ impl Game {
         }
     }
 
-    /// Asks before eating `obj`, which the hero's blessed food detection
+    /// Asks before eating `object`, which the hero's blessed food detection
     /// finds wanting: `Some` if it does, whether to eat it anyway.
     /// C: eat.c:edibility_prompts()
     fn edibility_prompts(&mut self, object: ObjectId) -> Option<bool> {
@@ -2083,7 +2083,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Starts on food `obj`, not a corpse: false to stop.
+    /// Starts on food `object`, not a corpse: false to stop.
     /// C: eat.c:doeat()
     fn start_on_food(
         &mut self,
@@ -2134,7 +2134,7 @@ impl Game {
         true
     }
 
-    /// Opens a tin with tin opener `obj`.
+    /// Opens a tin with tin opener `object`.
     /// C: eat.c:use_tin_opener()
     pub fn use_tin_opener(&mut self, object: ObjectId) -> i32 {
         if self.carrying(TIN).is_none() {
@@ -2353,7 +2353,7 @@ impl Game {
         }
     }
 
-    /// Reduces how much of `obj` is left, by `-amt` or by dividing by
+    /// Reduces how much of `object` is left, by `-amt` or by dividing by
     /// 2 to the `amt`.
     /// C: eat.c:consume_oeaten()
     pub fn consume_eaten_nutrition(&mut self, object: ObjectId, amt: i32) {

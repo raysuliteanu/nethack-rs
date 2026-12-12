@@ -741,7 +741,7 @@ impl Game {
         // C's vision_reset(): the port has no vision state yet.
     }
 
-    /// Whether a level region of type `rtype` may not go at (`x`, `y`).
+    /// Whether a level region of type `kind` may not go at (`x`, `y`).
     /// C: mkmaze.c:is_exclusion_zone()
     fn is_exclusion_zone(&self, rtype: i16, x: i16, y: i16) -> bool {
         self.level.exclusion_zones.iter().any(|ez| {
@@ -765,7 +765,7 @@ impl Game {
                 || t == Terrain::Air)
     }
 
-    /// Puts what a level region of type `rtype` holds somewhere in `area`
+    /// Puts what a level region of type `kind` holds somewhere in `area`
     /// but not in `del`; an `area` starting at x 0 means the whole level.
     /// C: mkmaze.c:place_lregion()
     pub(crate) fn place_level_region(

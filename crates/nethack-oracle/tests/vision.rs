@@ -2,7 +2,7 @@
 //! `vision_reset()` and then `vision_recalc(0)` with the hero on every
 //! walkable spot give the same could-see and in-sight table, row bounds,
 //! seen angles, remembered glyphs, remembered light, last-seen terrain and
-//! glyph buffer (through `newsym()`), and `clear_path()` agrees between
+//! glyph buffer (through `update_location()`), and `clear_path()` agrees between
 //! many pairs of points.
 
 use std::path::Path;

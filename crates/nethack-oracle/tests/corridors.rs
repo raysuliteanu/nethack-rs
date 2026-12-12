@@ -22,7 +22,7 @@ fn level_one_game() -> Game {
     game
 }
 
-/// Rooms as `create_room()` leaves them: walls, topology and `smeq`.
+/// Rooms as `create_room()` leaves them: walls, topology and `connected_room`.
 fn rooms(bounds: &[(i16, i16, i16, i16)]) -> Level {
     let mut level = Level::default();
     for (index, &(lx, ly, hx, hy)) in bounds.iter().enumerate() {

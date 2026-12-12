@@ -1,4 +1,4 @@
-//! Artifacts as one game sees them: C `artilist[]` after `hack_artifacts()`,
+//! Artifacts as one game sees them: C `artilist[]` after `customize_artifacts()`,
 //! which artifacts exist, have been found and have been discovered, artifact
 //! names, and creating an artifact from an ordinary object.
 
@@ -34,7 +34,7 @@ pub struct ArtifactState {
     pub random: bool,
 }
 
-/// The artifact state of a game: C `artilist[]` (which `hack_artifacts()`
+/// The artifact state of a game: C `artilist[]` (which `customize_artifacts()`
 /// changes for the hero's role), `artiexist[]` and `artidisco[]`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Artifacts {
@@ -116,7 +116,7 @@ impl Game {
             .is_some_and(|(m, _)| self.artifacts.states[m].exists)
     }
 
-    /// Records that object `obj` named `name` became (`made`) or stopped
+    /// Records that object `object` named `name` became (`made`) or stopped
     /// being an artifact, with the origin in `flgs` (C `ONAME_*`).
     /// C: artifact.c:artifact_exists()
     pub fn artifact_exists(&mut self, object: ObjectId, name: &str, made: bool, flgs: u32) {
@@ -162,7 +162,7 @@ impl Game {
         }
     }
 
-    /// Marks the artifact that object `obj` is as existing, with the
+    /// Marks the artifact that object `object` is as existing, with the
     /// origin in `aflags` (C `ONAME_*`).
     ///
     /// C reports an origin other than exactly one with impossible().
@@ -186,7 +186,7 @@ impl Game {
         };
     }
 
-    /// Makes object `obj` a random artifact of its type that does not exist
+    /// Makes object `object` a random artifact of its type that does not exist
     /// yet, if there is one, raising its enchantment with `adjust_spe`; a
     /// unique type never becomes one this way.
     ///
@@ -248,7 +248,7 @@ impl Game {
         object
     }
 
-    /// Gives object `obj` the name `name` (cut to `PL_PSIZ - 1` bytes), and
+    /// Gives object `object` the name `name` (cut to `PL_PSIZ - 1` bytes), and
     /// makes it the artifact of that name if there is one that does not
     /// exist yet. An artifact keeps its name.
     ///
@@ -341,7 +341,7 @@ impl Game {
         }
     }
 
-    /// Marks artifact `obj` as found if it was not yet. C also writes a
+    /// Marks artifact `object` as found if it was not yet. C also writes a
     /// livelog entry, which the oracle build does not keep (no livelog
     /// file is configured).
     /// C: artifact.c:find_artifact()
@@ -352,9 +352,9 @@ impl Game {
         }
     }
 
-    /// Whether `name` is an artifact's name that object `obj` may not be
+    /// Whether `name` is an artifact's name that object `object` may not be
     /// given: a restricted or never-generated artifact of a type the hero
-    /// cannot tell from `obj`'s, or any artifact for a stack.
+    /// cannot tell from `object`'s, or any artifact for a stack.
     /// C: artifact.c:restrict_name()
     pub fn restrict_name(&self, object: ObjectId, name: &[u8]) -> bool {
         if name.is_empty() {
@@ -397,7 +397,7 @@ impl Game {
         false
     }
 
-    /// Whether artifact `obj` has special ability `abil` (`SPFX_*`).
+    /// Whether artifact `object` has special ability `abil` (`SPFX_*`).
     /// C: artifact.c:spec_ability()
     pub fn spec_ability(&self, object: ObjectId, abil: u64) -> bool {
         let artidx = self.objects.get(object).artifact as i16;
@@ -405,7 +405,7 @@ impl Game {
         is_artifact && self.get_artifact(object).special_effects & abil != 0
     }
 
-    /// Whether carrying `obj` changes luck.
+    /// Whether carrying `object` changes luck.
     /// C: artifact.c:confers_luck()
     pub fn confers_luck(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -453,8 +453,8 @@ impl Game {
         &self.artifacts.list[idx]
     }
 
-    /// Whether object `obj`, wielded or worn, protects from damage type
-    /// `adtyp`: an artifact's defense, or dragon armor's.
+    /// Whether object `object`, wielded or worn, protects from damage type
+    /// `damage_type`: an artifact's defense, or dragon armor's.
     /// C: artifact.c:defends()
     pub(crate) fn defends(&self, adtyp: u8, object: ObjectId) -> bool {
         use crate::tables::ids::*;
@@ -488,8 +488,8 @@ impl Game {
         }
     }
 
-    /// Whether artifact `obj` protects its carrier from damage type
-    /// `adtyp`.
+    /// Whether artifact `object` protects its carrier from damage type
+    /// `damage_type`.
     /// C: artifact.c:defends_when_carried()
     pub(crate) fn defends_when_carried(&self, adtyp: u8, object: ObjectId) -> bool {
         let artidx = self.objects.get(object).artifact as i16;

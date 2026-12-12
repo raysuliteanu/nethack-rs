@@ -126,9 +126,9 @@ classDiagram
   sometimes inaccessible behind iron bars.
 - **Corridor** — A passage connecting rooms or map areas, represented by
   corridor terrain rather than a `Room`.
-- **Maze (`Level::is_maze_lev`)** — A level organized around maze passages;
-  the `corrmaze` variant uses corridors without conventional walls.
-- **Cavern (`Level::is_cavernous_lev`)** — An irregular, generated cave map,
+- **Maze (`Level::is_maze`)** — A level organized around maze passages;
+  the `corridor_maze` variant uses corridors without conventional walls.
+- **Cavern (`Level::is_cavernous`)** — An irregular, generated cave map,
   typically smoothed and optionally walled and joined.
 - **Rogue Level** — The special Rogue-style level generated using its
   distinctive 3×3 section layout.
@@ -161,7 +161,7 @@ classDiagram
 - **Object Type (`ObjectType`, `otyp`)** — The definition of a kind of
   object, such as a particular potion or weapon; `ObjectTypes` holds the
   per-game table.
-- **Object Class (`oclass`)** — A broad item category such as armor, potion,
+- **Object Class (`Object::class`)** — A broad item category such as armor, potion,
   scroll, or wand.
 - **Object Identity (`ObjectId`)** — The stable identifier used to reference
   an object without storing a pointer to it.
@@ -169,17 +169,17 @@ classDiagram
   instances; gameplay lists link objects by ID.
 - **Object Extension (`ObjectExtensions`)** — Optional object data such as an individual
   name, associated corpse or statue monster, or mail command.
-- **Inventory (`Game::invent`, `Monster::minvent`)** — The ordered chain of
+- **Inventory (`Game::inventory`, `Monster::inventory`)** — The ordered chain of
   objects carried by the hero or a monster.
-- **Object Stack (`nexthere`, `Level::obj_at`)** — The ordered chain of
+- **Object Stack (`Object::next_here`, `Level::objects_at`)** — The ordered chain of
   objects occupying the same floor coordinate.
-- **Container (`Object::cobj`, `ocontainer`)** — An object that owns a chain of
+- **Container (`Object::contents`, `Object::container`)** — An object that owns a chain of
   contained objects, or the relationship identifying an object's container.
-- **Buried Object (`Level::buriedobjlist`)** — An object hidden beneath the
+- **Buried Object (`Level::buried_objects`)** — An object hidden beneath the
   map and kept on the active level's separate buried-object chain.
-- **Migrating Object (`Game::migrating_objs`)** — An object in transit between
+- **Migrating Object (`Game::migrating_objects`)** — An object in transit between
   levels, held outside the active level's floor lists.
-- **Shop Bill (`BillEntry`, `Game::billobjs`)** — Records of unpaid or consumed
+- **Shop Bill (`BillEntry`, `Game::bill_objects`)** — Records of unpaid or consumed
   merchandise and the objects associated with shop accounting.
 - **Object Discovery (`ObjectTypes::disco`)** — The per-game record of object
   types whose identities the hero has discovered.
@@ -199,7 +199,7 @@ classDiagram
   born and killed, extinction or genocide flags, and observation state.
 - **Monster Extension (`MonsterExtensions`)** — Optional role-specific data, including a
   given name or minion, priest, or shopkeeper state.
-- **Migrating Monster (`Game::migrating_mons`)** — A monster moving toward
+- **Migrating Monster (`Game::migrating_monsters`)** — A monster moving toward
   another level, held outside the active level's monster list.
 - **Long Worm (`Worms`)** — A monster with a head and a separately tracked
   chain of tail segments occupying multiple map coordinates.

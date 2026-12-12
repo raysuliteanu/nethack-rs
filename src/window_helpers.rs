@@ -25,7 +25,7 @@ const MENU_ITEMFLAGS_SKIPMENUCOLORS: u32 = 4;
 const HEXDD: &[u8] = b"00112233445566778899aAbBcCdDeEfF";
 
 impl Game {
-    /// Text that stands for `glyph` in a message, for [`Game::putmixed`].
+    /// Text that stands for `glyph` in a message, for [`Game::put_mixed`].
     /// C: windows.c:encglyph()
     pub fn encode_glyph(&self, glyph: i32) -> String {
         format!(
@@ -312,7 +312,7 @@ impl Game {
         0
     }
 
-    /// The `putmsghistory` fallback: shows a message that is not being
+    /// The `put_message_history` fallback: shows a message that is not being
     /// restored.
     /// C: windows.c:genl_putmsghistory()
     pub fn generic_put_message_history(&mut self, msg: &str, is_restoring: bool) {
@@ -368,7 +368,7 @@ impl Game {
 /// C: windows.c:genl_preference_update()
 pub fn generic_preference_update(_pref: &str) {}
 
-/// The `getmsghistory` fallback: no history to save.
+/// The `get_message_history` fallback: no history to save.
 /// C: windows.c:genl_getmsghistory()
 pub fn generic_get_message_history(_init: bool) -> Option<String> {
     None

@@ -8,7 +8,7 @@ use crate::game::{Game, MonsterId};
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
-/// C `I_SPECIAL` (`prop.h`): in `misc_worn_check`, the monster should
+/// C `I_SPECIAL` (`prop.h`): in `worn_mask`, the monster should
 /// recheck its gear on its next turn.
 const I_SPECIAL: i64 = 0x2000_0000;
 
@@ -132,7 +132,7 @@ impl Game {
         res
     }
 
-    /// Whether monster `mon` carries an item of the endgame quest.
+    /// Whether monster `monster` carries an item of the endgame quest.
     /// C: wizard.c:mon_has_special()
     pub fn monster_has_special_item(&self, monster: MonsterId) -> bool {
         self.objects
@@ -229,7 +229,7 @@ impl Game {
         true
     }
 
-    /// The form shapechanger `mon` takes next, or `NON_PM`.
+    /// The form shapechanger `monster` takes next, or `NON_PM`.
     ///
     /// C lets a wizard-mode player choose the form; that is not ported.
     /// C: mon.c:select_newcham_form()
@@ -314,7 +314,7 @@ impl Game {
         species
     }
 
-    /// Monster type `mndx` if shapechanger `mon` may take that form.
+    /// Monster type `mndx` if shapechanger `monster` may take that form.
     /// C: mon.c:accept_newcham_form()
     fn accept_new_form(&self, monster: MonsterId, species: i16) -> Option<i16> {
         if species == NON_PM || self.genocided(species) {
@@ -334,7 +334,7 @@ impl Game {
         mdat.can_polymorph_into().then_some(species)
     }
 
-    /// Changes monster `mon`'s gender to suit form `mdat`, or sometimes at
+    /// Changes monster `monster`'s gender to suit form `mdat`, or sometimes at
     /// random.
     /// C: mon.c:mgender_from_permonst()
     fn gender_from_species(&mut self, monster: MonsterId, mdat: i16) {
@@ -354,7 +354,7 @@ impl Game {
         }
     }
 
-    /// Gives shapechanger `mon` form `mdat`, or a new random form for
+    /// Gives shapechanger `monster` form `mdat`, or a new random form for
     /// `None`; true if it changed.
     ///
     /// C also handles monsters that are not shapechangers, with messages

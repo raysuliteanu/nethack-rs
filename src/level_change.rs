@@ -1,4 +1,4 @@
-//! Changing levels without play: making each level as `goto_level()` does,
+//! Changing levels without play: making each level as `go_to_level()` does,
 //! so that a whole dungeon can be built in one game. The hero's arrival
 //! is in `stairs_and_dropping.rs`.
 
@@ -40,7 +40,7 @@ impl Game {
     }
 
     /// Leaves the current level for a new one at `newlevel` and makes it,
-    /// as `goto_level()` does before the hero arrives. The level left is
+    /// as `go_to_level()` does before the hero arrives. The level left is
     /// freed rather than saved, and C's checks on the way (the Amulet for
     /// the endgame, the quest leader's leave, the tutorial's start) and the
     /// pets that follow belong to play.

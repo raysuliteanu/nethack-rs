@@ -12,7 +12,7 @@ const CAN_NO_LONGER_TWOWEAP: &str = "can no longer wield two weapons at once";
 /// C `invlet_basic`.
 const INVLET_BASIC: usize = 52;
 
-/// How suitable `obj` is to wield.
+/// How suitable `object` is to wield.
 /// C: wield.c:wield_ok()
 fn wield_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -26,7 +26,7 @@ fn wield_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// How suitable `obj` is to ready for throwing or shooting.
+/// How suitable `object` is to ready for throwing or shooting.
 /// C: wield.c:ready_ok()
 fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let suggest = |yes| {
@@ -52,7 +52,7 @@ fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// C `TWOWEAPOK()`: `obj` can be one of two weapons.
+    /// C `TWOWEAPOK()`: `object` can be one of two weapons.
     fn two_weapon_ok(&self, object: ObjectId) -> bool {
         if self.objects.get(object).class == WEAPON_CLASS {
             !(self.is_launcher(object) || self.is_ammo(object) || self.is_missile(object))
@@ -159,7 +159,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Gives `obj`, just split off a stack, its own inventory letter.
+    /// Gives `object`, just split off a stack, its own inventory letter.
     /// C: wield.c:finish_splitting()
     /// C: invent.c:addinv_nomerge()
     pub(crate) fn finish_splitting(&mut self, object: ObjectId) {
@@ -176,7 +176,7 @@ impl Game {
         self.action_context.object_split.child_id = 0;
     }
 
-    /// Whether `obj` was just split off a stack.
+    /// Whether `object` was just split off a stack.
     fn just_split(&self, object: ObjectId) -> bool {
         let id = self.objects.get(object).id;
         id != 0 && id == self.action_context.object_split.child_id
@@ -187,7 +187,7 @@ impl Game {
         slot.is_some_and(|s| self.objects.get(s).id == self.action_context.object_split.parent_id)
     }
 
-    /// Whether a stack of `obj` can be split, with a letter free.
+    /// Whether a stack of `object` can be split, with a letter free.
     fn can_split_off(&mut self, object: ObjectId) -> bool {
         self.objects.get(object).quantity > 1
             && self.inventory_count(false) < INVLET_BASIC
@@ -199,7 +199,7 @@ impl Game {
         self.yn_function(query, "ynq", b'q', true)
     }
 
-    /// Whether `obj` is a pair of something.
+    /// Whether `object` is a pair of something.
     /// C macro: objclass.h:pair_of()
     pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -284,7 +284,7 @@ impl Game {
         self.wield_it(wep)
     }
 
-    /// "that" and "it", or "those" and "them", for `obj`.
+    /// "that" and "it", or "those" and "them", for `object`.
     fn that_it(&self, object: ObjectId) -> (&'static str, &'static str) {
         if self.is_plural(object) || self.pair_of(object) {
             ("those", "them")
@@ -301,7 +301,7 @@ impl Game {
         self.print_message(&format!("{your}{name} {remain} {how}."));
     }
 
-    /// The end of [`Game::dowield`] for what is wielded already.
+    /// The end of [`Game::wield_command`] for what is wielded already.
     fn already_wielding(&mut self, wep: ObjectId) -> i32 {
         self.you("are already wielding that!");
         let o = self.objects.get(wep);
@@ -311,7 +311,7 @@ impl Game {
         ECMD_FAIL
     }
 
-    /// The end of [`Game::dowield`]: wields `wep`.
+    /// The end of [`Game::wield_command`]: wields `wep`.
     fn wield_it(&mut self, wep: Option<ObjectId>) -> i32 {
         let oldwep = self.worn.weapon;
         let result = self.ready_weapon(wep);
@@ -485,7 +485,7 @@ impl Game {
         }
     }
 
-    /// Wields `obj` to use it: whether the hero now does. `verb` is
+    /// Wields `object` to use it: whether the hero now does. `verb` is
     /// "wield", "rub" and so on.
     /// C: wield.c:wield_tool()
     pub fn wield_tool(&mut self, object: ObjectId, verb: &str) -> bool {

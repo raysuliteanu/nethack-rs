@@ -1,6 +1,6 @@
 //! Where a monster may be placed: the terrain tests from `dbridge.c`,
-//! `monmove.c` and `hack.c`, and `goodpos()`, `collect_coords()` and
-//! `enexto()` from `teleport.c`.
+//! `monmove.c` and `hack.c`, and `good_position()`, `collect_coordinates()` and
+//! `nearby_position()` from `teleport.c`.
 
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
@@ -183,7 +183,7 @@ impl Game {
             .any(|o| self.objects.get(o).kind == object_type)
     }
 
-    /// `onscary()` for a monster not made yet, from its species alone.
+    /// `on_scary_square()` for a monster not made yet, from its species alone.
     /// C: teleport.c:goodpos_onscary()
     fn good_position_on_scary(&self, x: i16, y: i16, mptr: i16) -> bool {
         use crate::tables::ids::PM_MINOTAUR;
@@ -217,7 +217,7 @@ impl Game {
         })
     }
 
-    /// Whether monster `mon` is scared away from (`x`, `y`): by a scroll of
+    /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
     fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
@@ -287,10 +287,10 @@ impl Game {
                 || self.topology.in_endgame(uz))
     }
 
-    /// Whether (`x`, `y`) is a good place for monster `mon` (or, with
+    /// Whether (`x`, `y`) is a good place for monster `monster` (or, with
     /// `None`, for an object), with `GP_*` and `MM_*` flags.
     ///
-    /// C checks a real monster's fears with `onscary()`, and level regions
+    /// C checks a real monster's fears with `on_scary_square()`, and level regions
     /// that forbid monster creation; the callers ported so far pass only
     /// monsters not made yet, and levels have no such regions yet.
     /// C: teleport.c:goodpos()
@@ -638,7 +638,7 @@ impl Game {
         self.tele_jump_ok(xx, yy, x, y)
     }
 
-    /// Moves monster `mon` to a random good spot on the level; false if
+    /// Moves monster `monster` to a random good spot on the level; false if
     /// there is none. While a level is made there is no message, steed,
     /// Wizard of Yendor or wizard-mode control to handle.
     /// C: teleport.c:rloc()
@@ -689,7 +689,7 @@ impl Game {
         true
     }
 
-    /// Puts monster `mon` at (`x`, `y`), from wherever it was.
+    /// Puts monster `monster` at (`x`, `y`), from wherever it was.
     /// C: teleport.c:rloc_to_core()
     /// C: region.c:update_monster_region()
     /// C: mon.c:maybe_unhide_at()
@@ -765,7 +765,7 @@ impl Game {
 impl Game {
     /// Sets where monster `mtmp` believes the hero is: exactly, unless the
     /// hero is invisible to it or displaced, when C guesses near the hero
-    /// with draws that need vision (`couldsee()`, Phase 5.5.4); those cases
+    /// with draws that need vision (`could_see()`, Phase 5.5.4); those cases
     /// panic until then. The hero is never underwater yet.
     /// C: monmove.c:set_apparxy()
     pub fn set_believed_hero_position(&mut self, monster: MonsterId) {

@@ -1,9 +1,9 @@
-//! What the hero sees drawn on the map (`display.c`, and `glyph_to_cmap()`
+//! What the hero sees drawn on the map (`display.c`, and `glyph_map_symbol()`
 //! from `glyphs.c`): the hero's memory of each position, the glyph buffer,
-//! `newsym()` for what the hero sees, senses or remembers (hallucination
-//! draws on the display RNG), temporary glyphs (`tmp_at()`), the engulfed
+//! `update_location()` for what the hero sees, senses or remembers (hallucination
+//! draws on the display RNG), temporary glyphs (`temporary_glyph_at()`), the engulfed
 //! and underwater views, the glyph map (how each glyph is drawn with the
-//! symbols in use), and the redraw (`docrt()`) and flush
+//! symbols in use), and the redraw (`redraw_screen()`) and flush
 //! (`flush_screen()`) that send glyphs to the window port.
 //!
 //! The rest of `glyphs.c` customizes glyphs from options and symbol set
@@ -436,8 +436,8 @@ impl Game {
         monster_glyph(species, self.flags.female)
     }
 
-    /// Whether floor object `obj` is on top of a pile (C
-    /// `obj_is_piletop()`).
+    /// Whether floor object `object` is on top of a pile (C
+    /// `object_is_pile_top()`).
     fn object_is_pile_top(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.location != OBJ_FLOOR {
@@ -823,7 +823,7 @@ impl Game {
         w.object & flags2 != 0 || w.polymorphed & flags2 != 0 || w.species == Some(data as usize)
     }
 
-    /// Whether the hero sees monster `mon` (not just senses it).
+    /// Whether the hero sees monster `monster` (not just senses it).
     /// C: display.c:canseemon()
     pub fn can_see_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
@@ -835,7 +835,7 @@ impl Game {
         seen && self.monster_visible(monster)
     }
 
-    /// Whether the hero senses monster `mon` other than by sight. C also
+    /// Whether the hero senses monster `monster` other than by sight. C also
     /// limits this while the hero is swallowed (Phase 8).
     /// C: display.c:sensemon()
     pub fn senses_monster(&self, monster: MonsterId) -> bool {
@@ -846,12 +846,12 @@ impl Game {
                 || self.match_warn_of_monster(monster))
     }
 
-    /// C `canspotmon()`: the hero sees or senses monster `mon`.
+    /// C `canspotmon()`: the hero sees or senses monster `monster`.
     pub fn can_spot_monster(&self, monster: MonsterId) -> bool {
         self.can_see_monster(monster) || self.senses_monster(monster)
     }
 
-    /// Whether the hero knows that monster `mon` is invisible.
+    /// Whether the hero knows that monster `monster` is invisible.
     /// C: display.c:knowninvisible()
     pub fn known_invisible(&self, monster: MonsterId) -> bool {
         const BOLT_LIM: i32 = 8;
@@ -867,7 +867,7 @@ impl Game {
                     && self.distance_to_hero(m.x, m.y) <= BOLT_LIM * BOLT_LIM))
     }
 
-    /// Whether moving into peaceful monster `mon` should not attack it.
+    /// Whether moving into peaceful monster `monster` should not attack it.
     /// C: display.c:is_safemon()
     pub fn is_safe_monster(&self, monster: MonsterId) -> bool {
         let prop = |i: u8| {
@@ -1205,7 +1205,7 @@ fn corner(mode: u8, seenv: u8, which: u32, outer: u8, inner: u8) -> u32 {
     }
 }
 
-/// C `DISP_*` (`display.h`): `tmp_at()` styles and controls.
+/// C `DISP_*` (`display.h`): `temporary_glyph_at()` styles and controls.
 pub const DISP_BEAM: i16 = -1;
 pub const DISP_ALL: i16 = -2;
 pub const DISP_TETHER: i16 = -3;
@@ -1220,7 +1220,7 @@ pub const BACKTRACK: i16 = -1;
 /// C `TMP_AT_MAX_GLYPHS`.
 const TMP_AT_MAX_GLYPHS: usize = COLNO * 2;
 
-/// One `tmp_at()` effect in progress; the original C type is
+/// One `temporary_glyph_at()` effect in progress; the original C type is
 /// `struct tmp_glyph` (C chains nested ones through `prev`).
 #[derive(Clone, Debug)]
 pub struct TemporaryGlyph {
@@ -1231,8 +1231,8 @@ pub struct TemporaryGlyph {
 
 /// `display.c`'s function statics: `swallowed()`'s and `under_water()`'s
 /// last position, the delayed full updates of `under_water()` and
-/// `under_ground()`, `cls()`'s and `flush_screen()`'s guards, and
-/// `tmp_at()`'s effects, innermost last.
+/// `under_ground()`, `clear_screen()`'s and `flush_screen()`'s guards, and
+/// `temporary_glyph_at()`'s effects, innermost last.
 #[derive(Clone, Debug, Default)]
 pub struct DisplayStatics {
     swallow_last: Coord,
@@ -1342,7 +1342,7 @@ pub fn zap_direction_glyph(dx: i32, dy: i32, beam_type: i32) -> i32 {
 }
 
 /// The color the Rogue level's IBM graphics give map symbol `cmap`
-/// (`nocolor` is that symbol set's setting).
+/// (`no_color` is that symbol set's setting).
 /// C: display.c:cmap_to_roguecolor()
 pub fn map_symbol_rogue_color(cmap: u32, nocolor: bool) -> u8 {
     if nocolor {
@@ -1407,7 +1407,7 @@ impl Game {
         i32::from(self.what_monster(species)) + if female { female_off } else { male_off }
     }
 
-    /// The glyph object `obj` shows as; hallucination shows a random
+    /// The glyph object `object` shows as; hallucination shows a random
     /// object, or for a statue a random monster.
     /// C: display.h:obj_to_glyph()
     pub(crate) fn object_to_glyph(&mut self, object: ObjectId) -> i32 {
@@ -1580,7 +1580,7 @@ impl Game {
         }
     }
 
-    /// Remembers and maybe shows object `obj`, which the hero looks at
+    /// Remembers and maybe shows object `object`, which the hero looks at
     /// closely if it is near and still unidentified by appearance. A
     /// hallucinating hero remembers a statue as a random object.
     /// C: display.c:map_object()
@@ -1727,7 +1727,7 @@ impl Game {
         self.show_glyph(x, y, monglyph);
     }
 
-    /// Shows monster `mon` at (`x`, `y`) (a long worm's tail when
+    /// Shows monster `monster` at (`x`, `y`) (a long worm's tail when
     /// `worm_tail`), seen (`PHYSICALLY_SEEN`) or detected (`DETECTED`), or
     /// what a mimic poses as.
     /// C: display.c:display_monster()
@@ -1798,7 +1798,7 @@ impl Game {
         }
     }
 
-    /// Shows the warning symbol for monster `mon` (not for a worm's tail).
+    /// Shows the warning symbol for monster `monster` (not for a worm's tail).
     /// C: display.c:display_warning()
     fn display_warning(&mut self, monster: MonsterId) {
         let (x, y) = {
@@ -1822,7 +1822,7 @@ impl Game {
         self.show_monster_or_warning(x, y, glyph);
     }
 
-    /// How strongly the hero is warned of monster `mon`.
+    /// How strongly the hero is warned of monster `monster`.
     /// C: display.c:warning_of()
     pub fn warning_of(&self, monster: MonsterId) -> i32 {
         if self.monster_warning(monster) {
@@ -1833,7 +1833,7 @@ impl Game {
         }
     }
 
-    /// Whether monster `mon` (or a remembered unseen one) shows through a
+    /// Whether monster `monster` (or a remembered unseen one) shows through a
     /// gas cloud at (`mx`, `my`).
     /// C: display.c:mon_overrides_region()
     fn monster_overrides_region(&self, monster: Option<MonsterId>, mx: i16, my: i16) -> bool {
@@ -2010,7 +2010,7 @@ impl Game {
         }
     }
 
-    /// C `is_worm_tail()` (`display.c`): monster `mon` shows at (`x`,
+    /// C `is_worm_tail()` (`display.c`): monster `monster` shows at (`x`,
     /// `y`) by a tail segment, not its head.
     fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
@@ -2644,7 +2644,7 @@ impl Game {
         self.redraw_screen_with_flags(DOCRT_RECALC);
     }
 
-    /// [`Game::docrt`] with C's `docrt*` flags.
+    /// [`Game::redraw_screen`] with C's `docrt*` flags.
     /// C: display.c:docrt_flags()
     pub fn redraw_screen_with_flags(&mut self, refresh_flags: u32) {
         let maponly = refresh_flags & DOCRT_MAP_ONLY != 0;
@@ -2752,7 +2752,7 @@ impl Game {
         };
     }
 
-    /// [`Game::newsym`], then marks the spot changed even if its glyph is
+    /// [`Game::update_location`], then marks the spot changed even if its glyph is
     /// the same.
     /// C: display.c:newsym_force()
     pub fn update_location_forced(&mut self, x: i16, y: i16) {

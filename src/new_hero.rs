@@ -720,7 +720,7 @@ impl Game {
         }
     }
 
-    /// Records that the hero knows object type `obj`, unless a pauper
+    /// Records that the hero knows object type `object`, unless a pauper
     /// (without `override_pauper`).
     /// C: u_init.c:knows_object()
     fn knows_object(&mut self, object: i16, override_pauper: bool) {
@@ -1168,7 +1168,7 @@ impl Game {
     }
 
     /// C `resists_drli(&youmonst)` with the wielded weapon ignored, as
-    /// `set_uasmon()` asks it.
+    /// `set_hero_as_monster()` asks it.
     fn hero_resists_level_drain_by_form(&self, mdat: &crate::tables::MonsterType) -> bool {
         let species = self.hero.current_species;
         let vampshifter = {
@@ -1300,7 +1300,7 @@ impl Game {
         self.object_types.types[booktype as usize].subtype
     }
 
-    /// A random object of class `oclass` that is neither too powerful nor
+    /// A random object of class `class` that is neither too powerful nor
     /// useless for a new hero.
     /// C: u_init.c:ini_inv_mkobj_filter()
     fn initial_inventory_make_object_filter(
@@ -1579,7 +1579,7 @@ impl Game {
 
     // invent.c
 
-    /// Adds free object `obj` to the inventory, merging it into a stack if
+    /// Adds free object `object` to the inventory, merging it into a stack if
     /// it can; returns what it became.
     /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
@@ -1589,8 +1589,8 @@ impl Game {
         object
     }
 
-    /// [`Game::addinv`] without showing the inventory, as C's
-    /// `update_perm_invent` asks. C can also put `obj` back before
+    /// [`Game::add_to_inventory`] without showing the inventory, as C's
+    /// `update_perm_invent` asks. C can also put `object` back before
     /// another object, for a thrown weapon that returns (Phase 8).
     /// C: invent.c:addinv_core0()
     pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
@@ -1656,7 +1656,7 @@ impl Game {
         item
     }
 
-    /// Clears the no-charge marks of what container `obj` holds.
+    /// Clears the no-charge marks of what container `object` holds.
     /// C: shk.c:picked_container()
     fn picked_container(&mut self, item: ObjectId) {
         let mut object = self.objects.get(item).contents;
@@ -1671,7 +1671,7 @@ impl Game {
         }
     }
 
-    /// The side effects of carrying `obj`: special items and achievements.
+    /// The side effects of carrying `object`: special items and achievements.
     /// C: invent.c:addinv_core1()
     pub(crate) fn add_to_inventory_core1(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1690,7 +1690,7 @@ impl Game {
         }
     }
 
-    /// The side effects of carrying `obj` once it is in the inventory.
+    /// The side effects of carrying `object` once it is in the inventory.
     /// C: invent.c:addinv_core2()
     pub(crate) fn add_to_inventory_core2(&mut self, object: ObjectId) {
         if self.confers_luck(object) {
@@ -1853,7 +1853,7 @@ impl Game {
         value
     }
 
-    /// The gold in container `obj` and the containers inside it.
+    /// The gold in container `object` and the containers inside it.
     /// C: shk.c:contained_gold()
     fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
         let mut value = 0;
@@ -1947,7 +1947,7 @@ impl Game {
 
     // worn.c and wield.c
 
-    /// Puts `obj` (or nothing) in the hero's equipment slots `mask`.
+    /// Puts `object` (or nothing) in the hero's equipment slots `mask`.
     /// C: worn.c:setworn()
     pub fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
         assert!(
@@ -2014,7 +2014,7 @@ impl Game {
         self.recalculate_telepathy_range();
     }
 
-    /// Takes `obj` out of whatever equipment slots it is in.
+    /// Takes `object` out of whatever equipment slots it is in.
     /// C: worn.c:setnotworn()
     pub fn set_not_worn(&mut self, object: Option<ObjectId>) {
         let Some(o) = object else { return };
@@ -2052,7 +2052,7 @@ impl Game {
         self.recalculate_telepathy_range();
     }
 
-    /// Whether `obj` is welded to the hero's hand, which the hero learns
+    /// Whether `object` is welded to the hero's hand, which the hero learns
     /// is a curse.
     /// C: wield.c:welded()
     pub fn welded(&mut self, object: ObjectId) -> bool {
@@ -2066,7 +2066,7 @@ impl Game {
         welded
     }
 
-    /// Whether `obj` welds itself to a hand that wields it.
+    /// Whether `object` welds itself to a hand that wields it.
     /// C macro: wield.c:will_weld()
     pub fn will_weld(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -2076,7 +2076,7 @@ impl Game {
                 || matches!(o.kind, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
     }
 
-    /// Says that welded `obj` cannot be let go.
+    /// Says that welded `object` cannot be let go.
     /// C: wield.c:weldmsg()
     pub fn weld_message(&mut self, object: ObjectId) {
         let hand = if self.bimanual(object) {
@@ -2206,7 +2206,7 @@ impl Game {
 
     // weapon.c
 
-    /// The skill object `obj` is used with.
+    /// The skill object `object` is used with.
     /// C: weapon.c:weapon_type()
     pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> i8 {
         let Some(object) = object else {

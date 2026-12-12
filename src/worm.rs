@@ -1,5 +1,5 @@
 //! Long worm tails (`worm.c`): each long worm on a level has a number
-//! (`wormno`) and a chain of segments behind its head.
+//! (`worm_number`) and a chain of segments behind its head.
 
 use crate::game::{Game, MonsterId};
 use crate::level::{COLNO, Coord, ROWNO};
@@ -121,7 +121,7 @@ impl Game {
             .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
 
-    /// The number of segments behind the head of long worm `mon`.
+    /// The number of segments behind the head of long worm `monster`.
     /// C: worm.c:count_wsegs()
     pub fn count_worm_segments(&self, monster: MonsterId) -> i32 {
         let wnum = self.monsters.get(monster).worm_number as usize;
@@ -133,7 +133,7 @@ impl Game {
             .map_or(0, |s| s.len() as i32 - 1)
     }
 
-    /// A random good position next to (`x`, `y`) for monster `mon`.
+    /// A random good position next to (`x`, `y`) for monster `monster`.
     /// C: trap.c:rnd_nextto_goodpos()
     pub fn random_good_position_next_to(
         &mut self,

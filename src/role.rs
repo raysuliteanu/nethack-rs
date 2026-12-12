@@ -288,7 +288,7 @@ pub fn alignment_from_name(input: &str) -> i32 {
     }
 }
 
-/// The shared shape of `randgend()` and `randalign()`: one draw among the
+/// The shared shape of `random_gender()` and `random_alignment()`: one draw among the
 /// `0..count` that are allowed, or `None` (and no draw) if none is.
 fn pick_nth_allowed(count: i32, allowed: impl Fn(i32) -> bool, rng: &mut GameRng) -> Option<i32> {
     let n = (0..count).filter(|&i| allowed(i)).count() as i32;

@@ -44,7 +44,7 @@ impl Game {
         assert!(self.level.monsters.is_none(), "m_calcdistress() is Phase 8");
     }
 
-    /// Monster `mon`'s movement for a turn: its speed, adjusted for being
+    /// Monster `monster`'s movement for a turn: its speed, adjusted for being
     /// slowed or hasted, and with `m_moving` randomly rounded to a
     /// multiple of `NORMAL_SPEED`.
     /// C: mon.c:mcalcmove()

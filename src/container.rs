@@ -23,7 +23,7 @@ enum TipCheck {
     No,
 }
 
-/// Whether `obj` can be stashed into the current container.
+/// Whether `object` can be stashed into the current container.
 /// C: pickup.c:stash_ok()
 fn stash_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
@@ -39,7 +39,7 @@ fn stash_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// Whether `obj` can be tipped.
+/// Whether `object` can be tipped.
 /// C: pickup.c:tip_ok()
 fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -60,7 +60,7 @@ fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// "the" and the name of `obj`.
+    /// "the" and the name of `object`.
     fn the_object_name(&mut self, object: ObjectId) -> String {
         let name = self.object_name(object);
         self.the(&name)
@@ -273,7 +273,7 @@ impl Game {
         if timepassed != 0 { ECMD_TIME } else { ECMD_OK }
     }
 
-    /// Opens floor container `cobj` to loot it.
+    /// Opens floor container `contents` to loot it.
     /// C: pickup.c:do_loot_cont()
     fn loot_container(&mut self, cobj: ObjectId, more_containers: bool) -> i32 {
         let o = self.objects.get(cobj);
@@ -322,7 +322,7 @@ impl Game {
                 .any(|object_type| self.carrying(object_type).is_some())
     }
 
-    /// Whether putting `obj` into a magic bag makes it explode.
+    /// Whether putting `object` into a magic bag makes it explode.
     /// C: pickup.c:mbag_explodes()
     fn magic_bag_explodes(&mut self, object: ObjectId, depthin: i32) -> bool {
         let o = self.objects.get(object);
@@ -376,7 +376,7 @@ impl Game {
         self.delete_object(item, None);
     }
 
-    /// Puts carried `obj` into the current container: 1 if it went in, 0
+    /// Puts carried `object` into the current container: 1 if it went in, 0
     /// if not, -1 to stop.
     /// C: pickup.c:in_container()
     fn in_container(&mut self, object: ObjectId) -> i32 {
@@ -470,7 +470,7 @@ impl Game {
         1
     }
 
-    /// Takes `obj` out of the current container: 1 if it came out, 0 if
+    /// Takes `object` out of the current container: 1 if it came out, 0 if
     /// not, -1 to stop.
     /// C: pickup.c:out_container()
     fn out_container(&mut self, item: ObjectId) -> i32 {
@@ -510,7 +510,7 @@ impl Game {
         1
     }
 
-    /// Lets `obj`, out of an ice box, age again.
+    /// Lets `object`, out of an ice box, age again.
     /// C: pickup.c:removed_from_icebox()
     fn removed_from_icebox(&mut self, object: ObjectId) {
         let moves = self.moves;
@@ -591,7 +591,7 @@ impl Game {
             .is_some_and(|o| o != container || self.objects.get(o).next.is_some())
     }
 
-    /// Uses container `obj`, `held` or on the floor. C's other menu
+    /// Uses container `object`, `held` or on the floor. C's other menu
     /// styles are Phase 11.2.
     /// C: pickup.c:use_container()
     pub fn use_container(&mut self, item: ObjectId, held: bool, more_containers: bool) -> i32 {
@@ -731,7 +731,7 @@ impl Game {
         used
     }
 
-    /// Takes things out of container `obj`, or says it is empty.
+    /// Takes things out of container `object`, or says it is empty.
     fn loot_out(&mut self, object: ObjectId, emptymsg: &str) -> i32 {
         if self.objects.get(object).contents.is_none() {
             self.print_message(emptymsg);
@@ -746,7 +746,7 @@ impl Game {
         used
     }
 
-    /// The name of `obj` from `func`, or else `altfunc`, that fits in a
+    /// The name of `object` from `func`, or else `altfunc`, that fits in a
     /// prompt with `rest` other characters.
     /// C: objnam.c:safe_qbuf()
     pub(crate) fn fit_name(
@@ -761,7 +761,7 @@ impl Game {
         (name.len() <= limit).then_some(name)
     }
 
-    /// The name of `obj` from `func`, shortened if it is over `limit`
+    /// The name of `object` from `func`, shortened if it is over `limit`
     /// long, in the last resort to the name from `altfunc`.
     /// C: objnam.c:short_oname()
     pub(crate) fn short_object_name(
@@ -962,7 +962,7 @@ impl Game {
         if n_looted != 0 { ECMD_TIME } else { ECMD_OK }
     }
 
-    /// Puts `obj` into the current container or takes it out.
+    /// Puts `object` into the current container or takes it out.
     fn move_item(&mut self, object: ObjectId, put_in: bool) -> i32 {
         if put_in {
             self.in_container(object)
@@ -971,7 +971,7 @@ impl Game {
         }
     }
 
-    /// Asks what to do with container `obj`, as a key in C's
+    /// Asks what to do with container `object`, as a key in C's
     /// ":oibrsnq".
     /// C: pickup.c:in_or_out_menu()
     fn in_or_out_menu(
@@ -1450,7 +1450,7 @@ impl Game {
         }
     }
 
-    /// Puts out lit `obj`.
+    /// Puts out lit `object`.
     /// C: apply.c:snuff_lit()
     /// C: apply.c:snuff_candle()
     pub fn snuff_lit(&mut self, object: ObjectId) -> bool {

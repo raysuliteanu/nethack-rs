@@ -3,7 +3,7 @@
 //! ([ADR 0004](../docs/adr/0004-game-state-model.md)).
 //!
 //! Objects refer to each other and to monsters by id. The intrusive links
-//! (`nobj`, `nexthere`, `cobj`) are kept exactly as C keeps its pointers, so
+//! (`next`, `next_here`, `contents`) are kept exactly as C keeps its pointers, so
 //! every list is walked and changed in C's order.
 
 use std::collections::HashMap;
@@ -172,7 +172,7 @@ impl Object {
         self.extensions.as_ref().and_then(|e| e.name.as_deref())
     }
 
-    /// C `obj->opoisoned`, which shares `otrapped`.
+    /// C `obj->opoisoned`, which shares `trapped`.
     pub fn poisoned(&self) -> bool {
         self.trapped
     }
@@ -197,7 +197,7 @@ pub struct ObjectStore {
 }
 
 impl ObjectStore {
-    /// Adds `obj`, which must have an id not in use.
+    /// Adds `object`, which must have an id not in use.
     pub fn insert(&mut self, object: Object) -> ObjectId {
         let id = object.id();
         let previous = self.objects.insert(id, object);
@@ -244,12 +244,12 @@ impl ObjectStore {
         self.objects.is_empty()
     }
 
-    /// The ids of a `nobj` chain from `head`, in list order.
+    /// The ids of a `next` chain from `head`, in list order.
     pub fn object_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 
-    /// Copies of the objects of the `nobj` chain from `head`, each followed
+    /// Copies of the objects of the `next` chain from `head`, each followed
     /// by its contents (as [`ObjectStore::tree`]), for comparisons.
     pub fn object_trees(&self, head: Option<ObjectId>) -> Vec<Object> {
         self.object_chain(head)
@@ -259,7 +259,7 @@ impl ObjectStore {
     }
 
     /// A copy of object `id` followed by everything inside it, depth first
-    /// in `cobj` order.
+    /// in `contents` order.
     pub fn tree(&self, id: ObjectId) -> Vec<Object> {
         let object = self.get(id);
         let mut objects = vec![object.clone()];
@@ -267,7 +267,7 @@ impl ObjectStore {
         objects
     }
 
-    /// The ids of a `nexthere` chain from `head`, in list order.
+    /// The ids of a `next_here` chain from `head`, in list order.
     pub fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next_here).collect()
     }

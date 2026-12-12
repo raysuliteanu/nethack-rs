@@ -44,7 +44,7 @@ impl Game {
             .push_back(QueuedCommand::Key(key));
     }
 
-    /// The menu's words for naming `obj` and its type.
+    /// The menu's words for naming `object` and its type.
     /// C: iactions.c:item_naming_classification()
     fn item_naming_classification(&mut self, object: ObjectId) -> (Option<String>, Option<String>) {
         let unique = self.the_unique_object(object);
@@ -87,7 +87,7 @@ impl Game {
         (onamebuf, ocallbuf)
     }
 
-    /// The menu's words for reading `obj`.
+    /// The menu's words for reading `object`.
     /// C: iactions.c:item_reading_classification()
     fn item_reading_classification(&mut self, object: ObjectId) -> Option<String> {
         let o = self.objects.get(object);
@@ -132,7 +132,7 @@ impl Game {
         })
     }
 
-    /// The menu's words for applying `obj`, with the command that does.
+    /// The menu's words for applying `object`, with the command that does.
     fn item_apply_text(&mut self, object: ObjectId) -> Option<(&'static str, String)> {
         let o = self.objects.get(object);
         let (object_type, class, lit, quan) = (o.kind, o.class, o.lit, o.quantity);
@@ -214,7 +214,7 @@ impl Game {
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 
-    /// Whether the hero could eat `obj`.
+    /// Whether the hero could eat `object`.
     /// C: eat.c:is_edible()
     pub fn is_edible(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -222,7 +222,7 @@ impl Game {
         !self.object_types.types[o.kind as usize].unique && o.class == FOOD_CLASS
     }
 
-    /// Shows what the hero can do with carried `obj`, and queues what
+    /// Shows what the hero can do with carried `object`, and queues what
     /// the player picks.
     /// C: iactions.c:itemactions()
     /// C: iactions.c:itemactions_pushkeys()

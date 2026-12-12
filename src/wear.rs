@@ -54,7 +54,7 @@ impl ArmorSlot {
         }
     }
 
-    /// The slot for armor category `armcat` (C `oc_armcat`).
+    /// The slot for armor category `armor_category` (C `oc_armcat`).
     /// C: worn.c:armcat_to_wornmask()
     fn of_armor_category(armcat: i8) -> Self {
         match armcat {
@@ -153,8 +153,8 @@ impl Game {
         }
     }
 
-    /// Notes the hero becoming stealthy (`on`) or not by `obj`, unless
-    /// something else already makes the hero so (`oldprop`).
+    /// Notes the hero becoming stealthy (`on`) or not by `object`, unless
+    /// something else already makes the hero so (`old_property`).
     /// C: do_wear.c:toggle_stealth()
     fn toggle_stealth(&mut self, object: ObjectId, oldprop: i64, on: bool) {
         let p = self.hero.properties[STEALTH];
@@ -183,7 +183,7 @@ impl Game {
         }
     }
 
-    /// Notes the hero becoming displaced (`on`) or not, by `obj` or a
+    /// Notes the hero becoming displaced (`on`) or not, by `object` or a
     /// timeout.
     /// C: do_wear.c:toggle_displacement()
     pub fn toggle_displacement(&mut self, object: Option<ObjectId>, oldprop: i64, on: bool) {
@@ -219,7 +219,7 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
-    /// The worn item `obj`'s property from other sources than `mask`.
+    /// The worn item `object`'s property from other sources than `mask`.
     fn old_property(&self, object_type: i16, mask: i64) -> i64 {
         let p = self.object_types.types[object_type as usize].property;
         self.hero.properties[p].extrinsic & !mask
@@ -574,7 +574,7 @@ impl Game {
         }
     }
 
-    /// Fumbling from worn armor stops, unless `oldprop` or a curse keeps
+    /// Fumbling from worn armor stops, unless `old_property` or a curse keeps
     /// it.
     fn stop_fumbling(&mut self, oldprop: i64) {
         let p = &mut self.hero.properties[FUMBLING];
@@ -584,7 +584,7 @@ impl Game {
         }
     }
 
-    /// The second property of dragon armor `obj`, going on or off.
+    /// The second property of dragon armor `object`, going on or off.
     /// C: do_wear.c:dragon_armor_handling()
     fn dragon_armor_handling(&mut self, object: ObjectId, puton: bool) {
         let object_type = self.objects.get(object).kind;
@@ -624,7 +624,7 @@ impl Game {
         }
     }
 
-    /// Puts on amulet `obj`.
+    /// Puts on amulet `object`.
     /// C: do_wear.c:Amulet_on()
     fn amulet_on(&mut self, object: ObjectId) {
         self.remove_worn_item(object);
@@ -783,7 +783,7 @@ impl Game {
         }
     }
 
-    /// Learns about ring `obj`, its effect having been `observed`.
+    /// Learns about ring `object`, its effect having been `observed`.
     /// C: do_wear.c:learnring()
     fn learn_ring(&mut self, object: ObjectId, observed: bool) {
         let object_type = self.objects.get(object).kind;
@@ -803,7 +803,7 @@ impl Game {
         }
     }
 
-    /// Adds `val` to the hero's attribute `which`, from ring `obj`.
+    /// Adds `val` to the hero's attribute `which`, from ring `object`.
     /// C: do_wear.c:adjust_attrib()
     fn adjust_attribute_from_ring(&mut self, object: ObjectId, which: usize, val: i8) {
         let old = self.current_attribute(which);
@@ -837,7 +837,7 @@ impl Game {
         cur == lo || cur == hi
     }
 
-    /// What ring `obj` does, now that it is on.
+    /// What ring `object` does, now that it is on.
     /// C: do_wear.c:Ring_on()
     pub(crate) fn ring_on(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1015,7 +1015,7 @@ impl Game {
         }
     }
 
-    /// The kind of thing `obj` is, as it slips away.
+    /// The kind of thing `object` is, as it slips away.
     /// C: do_wear.c:glibr()
     fn slipping_name(&self, object: ObjectId) -> String {
         if self.is_sword(object) {
@@ -1025,7 +1025,7 @@ impl Game {
         }
     }
 
-    /// The kind of weapon `obj` is, or else the kind of thing.
+    /// The kind of weapon `object` is, or else the kind of thing.
     /// C: weapon.c:weapon_descr()
     pub fn weapon_description(&self, object: ObjectId) -> String {
         // C `skill_names_indices[]`, as far as weapons go, and
@@ -1100,7 +1100,7 @@ impl Game {
         String::from_utf8_lossy(&crate::object_names::make_singular(descr.as_bytes())).into_owned()
     }
 
-    /// Takes off ring `obj`.
+    /// Takes off ring `object`.
     /// C: do_wear.c:Ring_off()
     /// C: do_wear.c:Ring_gone()
     /// C: do_wear.c:Ring_off_or_gone()
@@ -1169,7 +1169,7 @@ impl Game {
         }
     }
 
-    /// Puts on eyewear `obj`.
+    /// Puts on eyewear `object`.
     /// C: do_wear.c:Blindf_on()
     pub(crate) fn blindfold_on(&mut self, object: ObjectId) {
         let already_blind = self.blind();
@@ -1194,7 +1194,7 @@ impl Game {
         }
     }
 
-    /// Takes off eyewear `obj`.
+    /// Takes off eyewear `object`.
     /// C: do_wear.c:Blindf_off()
     pub fn blindfold_off(&mut self, object: ObjectId) {
         let was_blind = self.blind();
@@ -1235,7 +1235,7 @@ impl Game {
         self.donning_initial_gear = false;
     }
 
-    /// Runs the put-on effects of worn `obj`.
+    /// Runs the put-on effects of worn `object`.
     /// C: do_wear.c:set_wear()
     pub fn set_wear(&mut self, object: ObjectId) {
         let w = self.worn;
@@ -1253,7 +1253,7 @@ impl Game {
         }
     }
 
-    /// Whether armor `obj` is being put on or taken off.
+    /// Whether armor `object` is being put on or taken off.
     /// C: do_wear.c:donning()
     pub fn donning(&self, object: ObjectId) -> bool {
         self.doffing(object)
@@ -1263,7 +1263,7 @@ impl Game {
             })
     }
 
-    /// Whether worn `obj` is being taken off.
+    /// Whether worn `object` is being taken off.
     /// C: do_wear.c:doffing()
     pub fn doffing(&self, object: ObjectId) -> bool {
         let what = self.action_context.takeoff.what;
@@ -1289,7 +1289,7 @@ impl Game {
         .is_some_and(|(_, mask)| what == mask)
     }
 
-    /// Stops putting on or taking off `obj`, which is leaving its slot,
+    /// Stops putting on or taking off `object`, which is leaving its slot,
     /// unless the `A` command is taking it off.
     /// C: do_wear.c:cancel_doff()
     pub fn cancel_doff(&mut self, object: ObjectId, slotmask: i64) {
@@ -1311,7 +1311,7 @@ impl Game {
         self.action_context.takeoff.what = 0;
     }
 
-    /// Takes off or unwields `obj`. C can also unchain a ball (Phase
+    /// Takes off or unwields `object`. C can also unchain a ball (Phase
     /// 9.1).
     /// C: steal.c:remove_worn_item()
     pub fn remove_worn_item(&mut self, object: ObjectId) {
@@ -1476,7 +1476,7 @@ impl Game {
         self.armor_or_accessory_off(object)
     }
 
-    /// Whether worn `obj` is stuck by a curse, saying so.
+    /// Whether worn `object` is stuck by a curse, saying so.
     /// C: do_wear.c:cursed()
     pub(crate) fn cursed(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -1509,7 +1509,7 @@ impl Game {
         true
     }
 
-    /// Takes off armor `obj`, which can take several turns.
+    /// Takes off armor `object`, which can take several turns.
     /// C: do_wear.c:armoroff()
     fn take_off_armor(&mut self, object: ObjectId) {
         if self.cursed(object) {
@@ -1531,7 +1531,7 @@ impl Game {
         self.action_context.takeoff.what = 0;
     }
 
-    /// Where the hero could wear armor `obj` (C's `W_*` mask), if at
+    /// Where the hero could wear armor `object` (C's `W_*` mask), if at
     /// all. With `noisy`, says why not.
     /// C: do_wear.c:canwearobj()
     /// C: do_wear.c:already_wearing()
@@ -1565,7 +1565,7 @@ impl Game {
         }
     }
 
-    /// [`Game::canwearobj_noisy`] without the messages.
+    /// [`Game::can_wear_object_noisy`] without the messages.
     fn can_wear_object(&self, object: ObjectId) -> Result<i64, WearProblem> {
         assert!(!self.hero_polymorphed(), "a form's clothes are Phase 9.3");
         let o = self.objects.get(object);
@@ -1867,7 +1867,7 @@ impl Game {
         }
     }
 
-    /// Marks worn `obj` to be taken off, or says why it can't be.
+    /// Marks worn `object` to be taken off, or says why it can't be.
     /// C: do_wear.c:select_off()
     fn select_off(&mut self, object: ObjectId) {
         let w = self.worn;
@@ -2243,7 +2243,7 @@ impl Game {
         }
     }
 
-    /// Whether worn `obj` is covered by something else worn (known to be
+    /// Whether worn `object` is covered by something else worn (known to be
     /// cursed, if `only_if_known_cursed`).
     /// C: do_wear.c:inaccessible_equipment()
     pub fn inaccessible_equipment(&self, object: ObjectId, only_if_known_cursed: bool) -> bool {
@@ -2260,7 +2260,7 @@ impl Game {
             || ((is(w.left_ring) || is(w.right_ring)) && blocks(w.gloves))
     }
 
-    /// How suitable `obj` is to wear or (`removing`) take off.
+    /// How suitable `object` is to wear or (`removing`) take off.
     /// C: do_wear.c:equip_ok()
     fn equip_ok(
         &self,

@@ -12,7 +12,7 @@ use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
-/// Whether `obj` can be named.
+/// Whether `object` can be named.
 /// C: do_name.c:name_ok()
 pub fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -28,7 +28,7 @@ pub fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// Whether `obj`'s type can be named.
+/// Whether `object`'s type can be named.
 /// C: do_name.c:call_ok()
 pub fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -137,7 +137,7 @@ impl Game {
         }
     }
 
-    /// Names carried `obj`.
+    /// Names carried `object`.
     /// C: do_name.c:do_oname()
     fn call_object(&mut self, object: ObjectId) {
         if self.objects.get(object).kind == SPE_NOVEL {
@@ -291,7 +291,7 @@ impl Game {
             .unwrap_or(b'q')
     }
 
-    /// `obj`'s type, for a prompt to name it.
+    /// `object`'s type, for a prompt to name it.
     /// C: do_name.c:docall_xname()
     fn call_type_name(&mut self, object: ObjectId) -> String {
         let mut o = self.objects.get(object).clone();
@@ -302,7 +302,7 @@ impl Game {
         o.blessed = false;
         o.cursed = false;
         if o.class == WEAPON_CLASS {
-            // C `opoisoned`, which shares `otrapped`.
+            // C `opoisoned`, which shares `trapped`.
             o.trapped = false;
         } else if o.class == POTION_CLASS {
             // C `odiluted`.
@@ -324,7 +324,7 @@ impl Game {
         an(&name)
     }
 
-    /// Asks for a name for `obj`'s type.
+    /// Asks for a name for `object`'s type.
     /// C: do_name.c:docall()
     pub fn call_object_type(&mut self, object: ObjectId) {
         if !self.objects.get(object).description_known {
@@ -374,7 +374,7 @@ impl Game {
         self.objects.remove(tmp);
     }
 
-    /// Asks for a name for `obj`'s type if it has none.
+    /// Asks for a name for `object`'s type if it has none.
     /// C: do.c:trycall()
     pub fn try_call(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind as usize;

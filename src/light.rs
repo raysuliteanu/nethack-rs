@@ -32,7 +32,7 @@ pub struct LightSource {
 }
 
 impl Game {
-    /// Removes the light source of type `type_` for `id`.
+    /// Removes the light source of type `kind` for `id`.
     ///
     /// C reports a missing light with impossible().
     /// C: light.c:del_light_source()

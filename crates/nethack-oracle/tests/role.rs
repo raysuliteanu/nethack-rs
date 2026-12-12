@@ -75,8 +75,8 @@ fn all_choices(roles: &[i32], races: &[i32], gends: &[i32], aligns: &[i32]) -> V
     all
 }
 
-/// Starts a C game from the compiled tables with `choices`, `rfilter` and
-/// player name `plname`.
+/// Starts a C game from the compiled tables with `choices`, `role_filter` and
+/// player name `player_name`.
 fn load_c(choices: Choices, rfilter: &RoleFilter, plname: &str) {
     // SAFETY: the oracle owns the C globals.
     unsafe {

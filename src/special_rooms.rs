@@ -2,7 +2,7 @@
 //! priests (`priest.c`) in them.
 //!
 //! Choosing a special room only sets its type; it is stocked at the end of
-//! `makelevel()` by `fill_special_room()`.
+//! `generate_level()` by `fill_special_room()`.
 //!
 //! C: mkroom.c
 //! C: shknam.c
@@ -1019,7 +1019,7 @@ impl Game {
         Some(sh)
     }
 
-    /// Names shopkeeper `shk` from shop type `shp_indx`'s list: a name that
+    /// Names shopkeeper `usual_position` from shop type `shp_indx`'s list: a name that
     /// varies with the game and level, or failing that a random unused one.
     /// C: shknam.c:nameshk()
     fn name_shopkeeper(&mut self, shk: MonsterId, shp_indx: usize) {

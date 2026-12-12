@@ -179,7 +179,7 @@ fn display_positions(
     }
 }
 
-/// How suitable `obj` is to apply.
+/// How suitable `object` is to apply.
 /// C: apply.c:apply_ok()
 fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -401,7 +401,7 @@ impl Game {
         }
     }
 
-    /// Lights lamp or candles `obj`, or puts them out.
+    /// Lights lamp or candles `object`, or puts them out.
     /// C: apply.c:use_lamp()
     fn use_lamp(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -477,7 +477,7 @@ impl Game {
         self.begin_burn(object, false);
     }
 
-    /// Uses a charge of `obj`. C also charges for a shop's (Phase 8.6).
+    /// Uses a charge of `object`. C also charges for a shop's (Phase 8.6).
     /// C: invent.c:consume_obj_charge()
     pub fn consume_object_charge(&mut self, object: ObjectId) {
         assert!(
@@ -499,7 +499,7 @@ impl Game {
         );
     }
 
-    /// Breaks wand `obj` in two.
+    /// Breaks wand `object` in two.
     /// C: apply.c:do_break_wand()
     /// C: apply.c:discard_broken_wand()
     fn do_break_wand(&mut self, object: ObjectId) -> i32 {
@@ -862,7 +862,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Wields `obj` so that the hero can `verb` with it, and applies it
+    /// Wields `object` so that the hero can `verb` with it, and applies it
     /// again.
     fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
         if !self.wield_tool(object, verb) {
@@ -1919,7 +1919,7 @@ impl Game {
         self.begin_burn(object, false);
     }
 
-    /// Lights candles `obj`, or attaches them to a candelabrum.
+    /// Lights candles `object`, or attaches them to a candelabrum.
     /// C: apply.c:use_candle()
     fn use_candle(&mut self, object: ObjectId) {
         let holder = self
@@ -1981,7 +1981,7 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Lights potion of oil `obj`, or puts it out.
+    /// Lights potion of oil `object`, or puts it out.
     /// C: apply.c:light_cocktail()
     fn light_cocktail(&mut self, object: ObjectId) {
         if self.objects.get(object).lit {
@@ -2261,7 +2261,7 @@ impl Game {
         walk_path(at, Coord { x, y }, passes).map(|_| "There is an obstacle preventing that jump.")
     }
 
-    /// Cures some of the hero's timed troubles with horn `obj`, or causes
+    /// Cures some of the hero's timed troubles with horn `object`, or causes
     /// one if it is cursed.
     /// C: apply.c:use_unicorn_horn()
     pub fn use_unicorn_horn(&mut self, object: Option<ObjectId>) {
@@ -2397,7 +2397,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Why figurine `obj` cannot go at (`x`, `y`).
+    /// Why figurine `object` cannot go at (`x`, `y`).
     /// C: apply.c:figurine_location_checks()
     pub fn figurine_obstacle(&self, object: ObjectId, x: i16, y: i16) -> Option<&'static str> {
         let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
@@ -2421,7 +2421,7 @@ impl Game {
         None
     }
 
-    /// Figurine `obj` comes to life at (`x`, `y`), or would if monsters
+    /// Figurine `object` comes to life at (`x`, `y`), or would if monsters
     /// could be made.
     /// C: dog.c:make_familiar()
     /// C: dog.c:pick_familiar_pm()
@@ -2442,7 +2442,7 @@ impl Game {
         }
     }
 
-    /// Starts setting trap `obj`.
+    /// Starts setting trap `object`.
     /// C: apply.c:use_trap()
     fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);

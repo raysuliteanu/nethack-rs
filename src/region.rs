@@ -279,7 +279,7 @@ impl Game {
         self.make_gas_cloud(cloud, damage, inside_cloud);
     }
 
-    /// A gas cloud doing `damage` over the points of `sel`; returns its
+    /// A gas cloud doing `damage` over the points of `selection_at`; returns its
     /// index in the level's regions.
     /// C: region.c:create_gas_cloud_selection()
     pub fn create_gas_cloud_selection(

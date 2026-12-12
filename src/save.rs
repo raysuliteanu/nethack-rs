@@ -47,7 +47,7 @@ impl Game {
         self.level = crate::level::Level::default();
     }
 
-    /// Frees object `obj` and its contents.
+    /// Frees object `object` and its contents.
     fn free_saved_object_tree(&mut self, object: ObjectId) {
         for content in self.objects.object_chain(self.objects.get(object).contents) {
             self.free_saved_object_tree(content);
@@ -67,7 +67,7 @@ impl Game {
         }
     }
 
-    /// Whether object `obj` is on the current level: on the floor, buried,
+    /// Whether object `object` is on the current level: on the floor, buried,
     /// or held there.
     /// C: timeout.c:obj_is_local()
     pub(crate) fn object_is_local(&self, object: ObjectId) -> bool {
@@ -81,7 +81,7 @@ impl Game {
         }
     }
 
-    /// Whether monster `mon` is on the current level rather than migrating
+    /// Whether monster `monster` is on the current level rather than migrating
     /// or following the hero.
     /// C: timeout.c:mon_is_local()
     pub(crate) fn monster_is_local(&self, monster: MonsterId) -> bool {
@@ -179,7 +179,7 @@ pub struct SavedLevel {
 
 impl Game {
     /// Keeps the current level as C `savelev()` writes it and then frees
-    /// it (`WRITING | FREEING`), so that `getlev()` can bring it back.
+    /// it (`WRITING | FREEING`), so that `load_saved_level()` can bring it back.
     /// The objects and monsters stay in their stores.
     /// C: save.c:savelev()
     /// C: save.c:savelev_core()

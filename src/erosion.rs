@@ -7,7 +7,7 @@ use crate::level::Coord;
 use crate::object_names::verb_tense;
 use crate::tables::ids::*;
 
-/// C `EF_*`: how `erode_obj()` behaves. C's `EF_PAY` charges for a
+/// C `EF_*`: how `erode_object()` behaves. C's `EF_PAY` charges for a
 /// shop's goods (Phase 8.6).
 pub const EF_NONE: u32 = 0;
 pub const EF_GREASE: u32 = 0x1;
@@ -37,7 +37,7 @@ pub enum ErosionOutcome {
 }
 
 impl Game {
-    /// Erodes `obj`, called `ostr` in messages. One that nothing carries
+    /// Erodes `object`, called `ostr` in messages. One that nothing carries
     /// is at C's `gb.bhitpos`, here `spot`.
     /// C: trap.c:erode_obj()
     pub fn erode_object(
@@ -184,7 +184,7 @@ impl Game {
         ErosionOutcome::Nothing
     }
 
-    /// The grease on the hero's `obj`, called `ostr`, protects it, and
+    /// The grease on the hero's `object`, called `ostr`, protects it, and
     /// may come off: whether it did.
     /// C: trap.c:grease_protect()
     pub fn grease_protect(&mut self, object: ObjectId, ostr: Option<&str>) -> bool {
@@ -236,7 +236,7 @@ impl Game {
         self.rng.rn2(100) < prob
     }
 
-    /// `obj` gets wet; `force` if luck does not help.
+    /// `object` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
     pub fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
         let in_invent = self.carried(object);
@@ -395,7 +395,7 @@ impl Game {
         self.loop_state.erode_spot = save_spot;
     }
 
-    /// Wet potion of acid `obj` explodes; `described` if just named.
+    /// Wet potion of acid `object` explodes; `described` if just named.
     /// C: trap.c:pot_acid_damage()
     fn pot_acid_damage(&mut self, object: ObjectId, in_invent: bool, described: bool) {
         if self.blind() && !in_invent {
@@ -436,7 +436,7 @@ impl Game {
         }
     }
 
-    /// Water splashes `obj`: whether it was lit and went out.
+    /// Water splashes `object`: whether it was lit and went out.
     /// C: apply.c:splash_lit()
     fn splash_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -460,7 +460,7 @@ impl Game {
         self.snuff_lit(object)
     }
 
-    /// Wets towel `obj`: to wetness `amt`, or by `-amt`.
+    /// Wets towel `object`: to wetness `amt`, or by `-amt`.
     /// C: weapon.c:wet_a_towel()
     pub fn wet_a_towel(&mut self, object: ObjectId, amt: i8, verbose: bool) {
         let spe = self.objects.get(object).special;
@@ -480,7 +480,7 @@ impl Game {
         }
     }
 
-    /// Novel `obj` has become a blank spellbook.
+    /// Novel `object` has become a blank spellbook.
     /// C: zap.c:blank_novel()
     pub fn blank_novel(&mut self, object: ObjectId) {
         let o = self.objects.get_mut(object);

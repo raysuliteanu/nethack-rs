@@ -1,4 +1,4 @@
-//! `Game::next_ident` matches C `next_ident()`: the ids, the counter and the
+//! `Game::next_id` matches C `next_ident()`: the ids, the counter and the
 //! draws, including when the counter wraps.
 
 use nethack_oracle::{Oracle, assert_same_draws};

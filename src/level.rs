@@ -10,7 +10,7 @@ pub const ROWNO: usize = 21;
 /// C `ROOMOFFSET`: `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
 pub(crate) const ROOM_OFFSET: u8 = 3;
 /// C `LA_UP` and `LA_DOWN`: a stairway's direction, which C stores in the
-/// location's flags (`rm.ladder`, the same bits as `rm.doormask`).
+/// location's flags (`rm.ladder`, the same bits as `rm.door_flags`).
 pub(crate) const LA_UP: u8 = 1;
 pub(crate) const LA_DOWN: u8 = 2;
 /// C `MAXNROFROOMS`.
@@ -423,7 +423,7 @@ pub struct Damage {
     /// The terrain to restore.
     /// C: typ
     pub terrain: i8,
-    /// Its C `flags` (the port's `doormask`).
+    /// Its C `flags` (the port's `door_flags`).
     pub flags: u8,
 }
 
@@ -485,7 +485,7 @@ pub struct Level {
     pub(crate) rects: crate::room_generation::RectList,
     pub rooms: Vec<Room>,
     /// C `gv.vault_x`, `gv.vault_y`: the room-sized hole reserved by
-    /// `makerooms()` for a vault, before `makelevel()` fills it.
+    /// `makerooms()` for a vault, before `generate_level()` fills it.
     pub vault_position: Option<Coord>,
     /// C `gs.subrooms`: every subroom on the level, in creation order.
     pub subrooms: Vec<Room>,
@@ -497,18 +497,18 @@ pub struct Level {
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
     /// The first object at each location,
-    /// linked by `nexthere`, indexed like `cells`.
+    /// linked by `next_here`, indexed like `cells`.
     /// C: svl.level.objects[x][y]
     pub objects_at: Vec<Option<ObjectId>>,
     /// The monster at each location.
     /// C: svl.level.monsters[x][y]
     pub monster_at: Vec<Option<MonsterId>>,
-    /// C `fobj` (`svl.level.objlist`): the floor objects, linked by `nobj`.
+    /// C `fobj` (`svl.level.objlist`): the floor objects, linked by `next`.
     /// C: objlist
     pub floor_objects: Option<ObjectId>,
     /// C: svl.level.buriedobjlist
     pub buried_objects: Option<ObjectId>,
-    /// C `fmon` (`svl.level.monlist`): the monsters, linked by `nmon`. Dead
+    /// C `fmon` (`svl.level.monlist`): the monsters, linked by `next`. Dead
     /// monsters stay on it until C `dmonsfree()` removes them.
     /// C: monlist
     pub monsters: Option<MonsterId>,
@@ -1589,7 +1589,7 @@ pub(crate) fn cell_index(x: i16, y: i16) -> usize {
     x as usize * ROWNO + y as usize
 }
 
-/// C `SET_LIT_RANDOM` and `SET_LIT_NOCHANGE` for `set_levltyp_lit()`.
+/// C `SET_LIT_RANDOM` and `SET_LIT_NOCHANGE` for `set_terrain_and_lit_if_allowed()`.
 pub(crate) const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
 
@@ -2067,7 +2067,7 @@ mod tests {
     }
 
     /// A 10x10 room that is all wall except (5, 5), with one subroom
-    /// elsewhere so `somexy` takes its subroom-avoiding path.
+    /// elsewhere so `random_room_spot` takes its subroom-avoiding path.
     fn walled_room_with_subroom() -> Level {
         let mut level = Level::default();
         level.add_room(Room::ordinary(1, 10, 1, 10));

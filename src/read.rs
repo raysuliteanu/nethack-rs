@@ -251,7 +251,7 @@ impl Game {
         true
     }
 
-    /// Learns what scroll `obj` is.
+    /// Learns what scroll `object` is.
     /// C: read.c:learnscroll()
     pub fn learn_scroll(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -261,14 +261,14 @@ impl Game {
         }
     }
 
-    /// Keeps `obj`'s enchantment within its limits.
+    /// Keeps `object`'s enchantment within its limits.
     /// C: read.c:cap_spe()
     fn cap_enchantment(&mut self, object: ObjectId) {
         let o = self.objects.get_mut(object);
         o.special = i32::from(o.special).clamp(-SPE_LIM, SPE_LIM) as i8;
     }
 
-    /// `text` on garment `obj`, with what wear has rubbed out.
+    /// `text` on garment `object`, with what wear has rubbed out.
     /// C: read.c:erode_obj_text()
     fn erode_object_text(&mut self, object: ObjectId, text: &str) -> String {
         let o = self.objects.get(object);
@@ -282,28 +282,28 @@ impl Game {
         String::from_utf8_lossy(&buf).into_owned()
     }
 
-    /// What T-shirt `obj` says.
+    /// What T-shirt `object` says.
     /// C: read.c:tshirt_text()
     pub fn t_shirt_text(&mut self, object: ObjectId) -> String {
         let id = self.objects.get(object).id as usize;
         self.erode_object_text(object, SHIRT_MSGS[id % SHIRT_MSGS.len()])
     }
 
-    /// What apron `obj` says.
+    /// What apron `object` says.
     /// C: read.c:apron_text()
     pub fn apron_text(&mut self, object: ObjectId) -> String {
         let id = self.objects.get(object).id as usize;
         self.erode_object_text(object, APRON_MSGS[id % APRON_MSGS.len()])
     }
 
-    /// What Hawaiian shirt `obj` is patterned with.
+    /// What Hawaiian shirt `object` is patterned with.
     /// C: read.c:hawaiian_motif()
     pub fn hawaiian_motif(&self, object: ObjectId) -> &'static str {
         let motif = self.objects.get(object).id ^ self.birthday as u32;
         HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
     }
 
-    /// The design of Hawaiian shirt `obj`.
+    /// The design of Hawaiian shirt `object`.
     /// C: read.c:hawaiian_design()
     fn hawaiian_design(&self, object: ObjectId) -> String {
         let bg = self.objects.get(object).id ^ !(self.birthday as u32);
@@ -311,7 +311,7 @@ impl Game {
         format!("{} on {bg} background", plural(self.hawaiian_motif(object)))
     }
 
-    /// What is on candy bar `obj`'s wrapper.
+    /// What is on candy bar `object`'s wrapper.
     /// C: read.c:candy_wrapper_text()
     pub fn candy_wrapper_text(&self, object: ObjectId) -> &'static str {
         CANDY_WRAPPERS[self.objects.get(object).special as usize % CANDY_WRAPPERS.len()]
@@ -413,7 +413,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Reads `obj`, which is neither a scroll nor a book.
+    /// Reads `object`, which is neither a scroll nor a book.
     /// C: read.c:doread()
     fn read_thing(&mut self, object: ObjectId) -> i32 {
         const FIND_ANY_BRAILLE: &str = "feel any Braille writing.";
@@ -565,7 +565,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// `obj` loses its charges.
+    /// `object` loses its charges.
     /// C: read.c:stripspe()
     fn strip_charges(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -582,7 +582,7 @@ impl Game {
         }
     }
 
-    /// `obj` glows briefly.
+    /// `object` glows briefly.
     /// C: read.c:p_glow1()
     fn glow_message(&mut self, object: ObjectId) {
         let glow = if self.blind() { "vibrate" } else { "glow" };
@@ -590,7 +590,7 @@ impl Game {
         self.print_message(&format!("{name} briefly."));
     }
 
-    /// `obj` glows `color` for a moment, `how`.
+    /// `object` glows `color` for a moment, `how`.
     /// C: read.c:p_glow2()
     /// C: read.c:p_glow3()
     fn glow_color_message(&mut self, object: ObjectId, how: &str, color: &'static str) {
@@ -605,7 +605,7 @@ impl Game {
         self.print_message(&format!("{name}{how}{color} for a moment."));
     }
 
-    /// Recharges `obj`: -1 cursed, 1 blessed.
+    /// Recharges `object`: -1 cursed, 1 blessed.
     /// C: read.c:recharge()
     pub fn recharge(&mut self, object: ObjectId, curse_bless: i32) {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
@@ -709,7 +709,7 @@ impl Game {
         self.cap_enchantment(object);
     }
 
-    /// Recharges tool `obj`, recharged `rechrg` times before: false if it
+    /// Recharges tool `object`, recharged `recharged` times before: false if it
     /// cannot be.
     /// C: read.c:recharge()
     fn recharge_tool(
@@ -861,7 +861,7 @@ impl Game {
         true
     }
 
-    /// Wand `obj` explodes as it is charged by `chg`, or as it is used
+    /// Wand `object` explodes as it is charged by `chg`, or as it is used
     /// (0).
     /// C: read.c:wand_explode()
     pub fn wand_explode(&mut self, object: ObjectId, chg: i32) {
@@ -1073,7 +1073,7 @@ impl Game {
         ret
     }
 
-    /// What scroll (or spell) `obj` does: whether that used it up.
+    /// What scroll (or spell) `object` does: whether that used it up.
     /// C: read.c:seffects()
     pub fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -1212,7 +1212,7 @@ impl Game {
         false
     }
 
-    /// The glow or layer that confused enchanting puts on `obj`, which
+    /// The glow or layer that confused enchanting puts on `object`, which
     /// becomes `proof` against erosion.
     fn confused_enchanting(
         &mut self,
@@ -1799,7 +1799,7 @@ impl Game {
     }
 
     /// Lights (or with `on` false, darkens) the area around the hero, as
-    /// `obj` (a scroll, spell or wand) does.
+    /// `object` (a scroll, spell or wand) does.
     /// C: read.c:litroom()
     /// C: read.c:set_lit()
     pub fn light_room(&mut self, on: bool, object: Option<ObjectId>) {
@@ -2002,7 +2002,7 @@ impl Game {
         object
     }
 
-    /// Falling `obj` lands at (`x`, `y`).
+    /// Falling `object` lands at (`x`, `y`).
     fn land_falling_rock(&mut self, object: ObjectId, x: i16, y: i16) {
         if !self.floor_effects(object, x, y) {
             self.place_object(object, x, y);

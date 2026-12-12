@@ -901,7 +901,7 @@ impl Game {
         self.drink_potion(object)
     }
 
-    /// The hero drinks potion `obj`.
+    /// The hero drinks potion `object`.
     /// C: potion.c:dopotion()
     pub fn drink_potion(&mut self, object: ObjectId) -> i32 {
         self.objects.get_mut(object).in_use = true;
@@ -932,12 +932,12 @@ impl Game {
         ECMD_TIME
     }
 
-    /// What spell `obj`, which works as a potion does, does to the hero.
+    /// What spell `object`, which works as a potion does, does to the hero.
     pub fn spell_potion(&mut self, object: ObjectId) {
         self.potion_effects(object, &mut PotionFeedback::default());
     }
 
-    /// What potion (or spell) `obj` does to the hero.
+    /// What potion (or spell) `object` does to the hero.
     /// C: potion.c:peffects()
     /// C: potion.c:peffect_enlightenment()
     /// C: potion.c:peffect_sleeping()
@@ -1723,7 +1723,7 @@ impl Game {
         self.display_state.update_status = true;
     }
 
-    /// The hero uses up `obj` to no effect, saying `txt`.
+    /// The hero uses up `object` to no effect, saying `txt`.
     /// C: potion.c:strange_feeling()
     pub fn strange_feeling(&mut self, object: Option<ObjectId>, txt: Option<&str>) {
         match txt.filter(|_| !self.flags.beginner) {
@@ -1746,7 +1746,7 @@ impl Game {
         self.use_up(object);
     }
 
-    /// The hero breathes the vapors of potion `obj`.
+    /// The hero breathes the vapors of potion `object`.
     /// C: potion.c:potionbreathe()
     pub fn potion_vapors(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -1984,7 +1984,7 @@ impl Game {
         self.potion_dip(chosen, potion)
     }
 
-    /// Whether worn `obj` is covered by something else worn, saying that
+    /// Whether worn `object` is covered by something else worn, saying that
     /// keeps the hero from doing `verb` to it.
     /// C: do_wear.c:inaccessible_equipment()
     pub fn refuse_inaccessible(&mut self, object: ObjectId, verb: &str) -> bool {
@@ -2173,7 +2173,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Dips `obj` in potion `potion`, one of which is of polymorph.
+    /// Dips `object` in potion `potion`, one of which is of polymorph.
     /// C: potion.c:potion_dip()
     fn dip_polymorph(&mut self, object: ObjectId, potion: ObjectId) -> i32 {
         let object_type = self.objects.get(object).kind;
@@ -2203,7 +2203,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Fills lamp `obj` from potion of oil `potion`.
+    /// Fills lamp `object` from potion of oil `potion`.
     /// C: potion.c:potion_dip()
     fn fill_lamp(&mut self, object: ObjectId, potion: ObjectId) {
         let p = self.objects.get(potion);
@@ -2235,7 +2235,7 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Neutralizes a potion of `potion` into a `mixture` with `obj`, a
+    /// Neutralizes a potion of `potion` into a `mixture` with `object`, a
     /// unicorn horn or an amethyst.
     /// C: potion.c:potion_dip()
     fn neutralize_potion(&mut self, object: ObjectId, potion: ObjectId, mixture: i16) {
@@ -2286,7 +2286,7 @@ impl Game {
         self.hold_potion(single, &format!("You juggle and drop {name}!"));
     }
 
-    /// Dips potions `obj` into potion `potion`.
+    /// Dips potions `object` into potion `potion`.
     /// C: potion.c:potion_dip()
     fn mix_potions(&mut self, object: ObjectId, potion: ObjectId) {
         let mut object = object;
@@ -2388,7 +2388,7 @@ impl Game {
         self.hold_potion(object, &format!("You drop {name}!"));
     }
 
-    /// Whether mixing potions `obj` makes them explode.
+    /// Whether mixing potions `object` makes them explode.
     /// C: potion.c:dip_potion_explosion()
     fn dip_potion_explosion(&mut self, object: ObjectId, dmg: i32) -> bool {
         let o = self.objects.get(object);
@@ -2415,7 +2415,7 @@ impl Game {
         true
     }
 
-    /// Puts potion `obj` in the inventory, saying `drop_msg` if it will
+    /// Puts potion `object` in the inventory, saying `drop_msg` if it will
     /// not go.
     /// C: potion.c:hold_potion()
     fn hold_potion(&mut self, object: ObjectId, drop_msg: &str) {
@@ -2430,7 +2430,7 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Dips `obj` into potion of water `potion`: whether it did anything.
+    /// Dips `object` into potion of water `potion`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
     fn water_potion_dip(&mut self, potion: ObjectId, object: ObjectId, objphrase: &str) -> bool {
         let p = self.objects.get(potion);

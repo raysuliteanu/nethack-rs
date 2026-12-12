@@ -502,7 +502,7 @@ const BLIND_WRITING: [&str; 9] = [
     "Dfsibe\"V}civkf",
 ];
 
-/// How suitable `obj` is to write with.
+/// How suitable `object` is to write with.
 /// C: engrave.c:stylus_ok()
 fn stylus_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
@@ -607,7 +607,7 @@ impl Game {
         self.print_message(&format!("{who} can't reach the {what}."));
     }
 
-    /// What engraving with wand `obj` does.
+    /// What engraving with wand `object` does.
     /// C: engrave.c:doengrave_sfx_item_WAN()
     fn engrave_with_wand(&mut self, de: &mut EngravingAttempt, object: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -725,7 +725,7 @@ impl Game {
         }
     }
 
-    /// What engraving with `obj` does: whether to go on.
+    /// What engraving with `object` does: whether to go on.
     /// C: engrave.c:doengrave_sfx_item()
     fn engrave_special_effects_item(
         &mut self,
@@ -841,7 +841,7 @@ impl Game {
         true
     }
 
-    /// Whether `obj` is a blade.
+    /// Whether `object` is a blade.
     /// C macro: obj.h:is_blade()
     pub fn is_blade(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
@@ -849,7 +849,7 @@ impl Game {
             && (P_DAGGER..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
-    /// Dries towel `obj`: to wetness `amt`, or by `-amt`.
+    /// Dries towel `object`: to wetness `amt`, or by `-amt`.
     /// C: weapon.c:dry_a_towel()
     pub fn dry_a_towel(&mut self, object: ObjectId, amt: i8, verbose: bool) {
         let spe = self.objects.get(object).special;
@@ -865,7 +865,7 @@ impl Game {
         self.finish_towel_change(object, newspe);
     }
 
-    /// Makes towel `obj`'s wetness `newspe`.
+    /// Makes towel `object`'s wetness `newspe`.
     /// C: weapon.c:finish_towel_change()
     pub fn finish_towel_change(&mut self, object: ObjectId, newspe: i8) {
         self.objects.get_mut(object).special = newspe.min(7);
@@ -908,7 +908,7 @@ impl Game {
         de.result
     }
 
-    /// The rest of [`Game::doengrave`], with the stylus chosen.
+    /// The rest of [`Game::engrave_command`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
     fn engrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);

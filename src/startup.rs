@@ -1,4 +1,4 @@
-//! The process startup before `newgame()`, as far as the oracle drivers
+//! The process startup before `new_game()`, as far as the oracle drivers
 //! need it: the RNG seed and the player name and role options that the C
 //! oracle (`oracle/shim_oracle.c`) passes on its command line and in
 //! `NETHACKOPTIONS`. Option parsing proper is ported in Phase 11.
@@ -29,7 +29,7 @@ pub struct StartupOptions {
     /// comma-separated. Only the options the replays use are taken.
     pub options: String,
     /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
-    /// before `newgame()`, so that no monster is made.
+    /// before `new_game()`, so that no monster is made.
     pub no_monsters: bool,
     /// The oracle's `NETHACK_ORACLE_PROMPTS`: the script answers prompts
     /// and menus.
@@ -107,7 +107,7 @@ impl StartupOptions {
         Ok(())
     }
 
-    /// The game state when C calls `newgame()`: both RNG streams seeded
+    /// The game state when C calls `new_game()`: both RNG streams seeded
     /// from the seed (C `init_random()`) and the options applied as C's
     /// command line and option parsing set them.
     pub fn game(&self) -> Game {

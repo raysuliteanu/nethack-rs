@@ -96,7 +96,7 @@ fn main() -> std::io::Result<()> {
 }
 
 /// Writes `src/tables/glyphs.rs`: each glyph's character with the default
-/// symbols, as C's `map_glyphinfo()` gives it after `reset_glyphmap()` for
+/// symbols, as C's `map_glyphinfo()` gives it after `reset_glyph_map()` for
 /// a new game on an ordinary level. Runs after `write_option_defaults()`,
 /// whose startup sets up the symbols.
 fn write_glyph_chars(out: &Path) -> std::io::Result<()> {

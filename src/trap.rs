@@ -54,7 +54,7 @@ impl Trap {
     }
 }
 
-/// C `MKTRAP_*` flags for `mktrap()`.
+/// C `MKTRAP_*` flags for `make_random_trap()`.
 pub const MKTRAP_NOFLAGS: u32 = 0x0;
 pub const MKTRAP_SEEN: u32 = 0x1;
 pub const MKTRAP_MAZEFLAG: u32 = 0x2;
@@ -314,7 +314,7 @@ impl Game {
         }
     }
 
-    /// Whether `obj` resists destruction: never for the invocation items
+    /// Whether `object` resists destruction: never for the invocation items
     /// and Rider corpses, otherwise with `ochance` percent (`achance` for
     /// an artifact).
     /// C: zap.c:obj_resists()
@@ -659,7 +659,7 @@ impl Game {
         let trap_object = match kind {
             t if t == ARROW_TRAP as u8 => {
                 let arrow = self.make_object(ARROW, true, false);
-                // C `opoisoned`, which shares `otrapped`.
+                // C `opoisoned`, which shares `trapped`.
                 self.objects.get_mut(arrow).trapped = false;
                 Some(arrow)
             }

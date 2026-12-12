@@ -9,9 +9,9 @@ use crate::tables::ids::*;
 pub const MSLOW: u8 = 1;
 pub const MFAST: u8 = 2;
 
-/// The hero's worn and wielded objects: the C globals `uarm`, `uarmc`,
-/// `uarmh`, `uarms`, `uarmg`, `uarmf`, `uarmu`, `uamul`, `uleft`, `uright`,
-/// `ublindf`, `uwep`, `uswapwep`, `uquiver`, `uball` and `uchain`.
+/// The hero's worn and wielded objects: the C globals `body_armor`, `cloak`,
+/// `helmet`, `shield`, `gloves`, `boots`, `shirt`, `amulet`, `left_ring`, `right_ring`,
+/// `blindfold`, `weapon`, `swap_weapon`, `quiver`, `ball` and `chain`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroWorn {
     /// C: uarm
@@ -63,7 +63,7 @@ impl Game {
         (o.class == ARMOR_CLASS).then(|| self.object_types.types[o.kind as usize].subtype)
     }
 
-    /// C `w_blocks()` (`worn.c`): the property `obj` blocks when worn in
+    /// C `w_blocks()` (`worn.c`): the property `object` blocks when worn in
     /// `mask`.
     pub(crate) fn worn_blocks(&self, object: ObjectId, mask: i64) -> u8 {
         let o = self.objects.get(object);
@@ -78,7 +78,7 @@ impl Game {
         }
     }
 
-    /// Sets monster `mon`'s speed after a change of `adjust` (-4 to 2),
+    /// Sets monster `monster`'s speed after a change of `adjust` (-4 to 2),
     /// counting worn speed boots.
     ///
     /// C also reports a speed change the hero sees; vision is not ported
@@ -103,7 +103,7 @@ impl Game {
         m.speed = if boots { MFAST } else { m.permanent_speed };
     }
 
-    /// Whether monster `mon` resists element `propindx` (C `FIRE_RES` to
+    /// Whether monster `monster` resists element `propindx` (C `FIRE_RES` to
     /// `STONE_RES`): by nature, intrinsically, or by what it wields,
     /// wears or carries.
     /// C: mondata.c:Resists_Elem()
@@ -145,7 +145,7 @@ impl Game {
         false
     }
 
-    /// Takes object `obj` out of monster `mon`'s inventory, unwearing and
+    /// Takes object `object` out of monster `monster`'s inventory, unwearing and
     /// unwielding it.
     /// C: worn.c:extract_from_minvent()
     /// C: weapon.c:mwepgone()
@@ -196,7 +196,7 @@ impl Game {
         }
     }
 
-    /// Frees everything monster `mon` carries, uncreating its artifacts if
+    /// Frees everything monster `monster` carries, uncreating its artifacts if
     /// `uncreate_artifacts`.
     /// C: mkobj.c:discard_minvent()
     pub fn discard_monster_inventory(&mut self, monster: MonsterId, uncreate_artifacts: bool) {
@@ -216,7 +216,7 @@ impl Game {
         }
     }
 
-    /// Drops what monster `mon` carries that must not be lost: the Amulet,
+    /// Drops what monster `monster` carries that must not be lost: the Amulet,
     /// the invocation items, Rider corpses and the hero's quest artifact.
     /// C: steal.c:mdrop_special_objs()
     pub fn monster_drop_special_objects(&mut self, monster: MonsterId) {
@@ -232,7 +232,7 @@ impl Game {
         }
     }
 
-    /// Updates monster `mon`'s properties for armor `obj` put on (`on`) or
+    /// Updates monster `monster`'s properties for armor `object` put on (`on`) or
     /// taken off.
     ///
     /// C also redraws a monster whose visibility changed; display is not
@@ -318,7 +318,7 @@ impl Game {
         }
     }
 
-    /// 1 if monster `mon`'s race may wear `obj` against the usual rules
+    /// 1 if monster `monster`'s race may wear `object` against the usual rules
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
     pub fn racial_exception(&self, monster: MonsterId, object: ObjectId) -> i32 {
@@ -330,7 +330,7 @@ impl Game {
         i32::from(self.monsters.get(monster).species == PM_HOBBIT && elven)
     }
 
-    /// Whether `obj` gives light without burning: worn gold dragon scales
+    /// Whether `object` gives light without burning: worn gold dragon scales
     /// or Sunsword.
     /// C: artifact.c:artifact_light()
     pub fn artifact_light(&self, object: ObjectId) -> bool {
@@ -340,7 +340,7 @@ impl Game {
             || i16::from(o.artifact) == ART_SUNSWORD
     }
 
-    /// Has monster `mon` put on the best armor it carries, slot by slot.
+    /// Has monster `monster` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
     pub fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
         let monster_type = self.monster_types[self.monsters.get(monster).species as usize];
@@ -383,7 +383,7 @@ impl Game {
         self.monster_wear_type(monster, W_ARM, creation, !can_wear_armor);
     }
 
-    /// Has monster `mon` put on its best item for slot `flag`.
+    /// Has monster `monster` put on its best item for slot `flag`.
     ///
     /// C also has a monster take time and announces it outside level
     /// creation, and lights Sunsword; those come with the code that needs

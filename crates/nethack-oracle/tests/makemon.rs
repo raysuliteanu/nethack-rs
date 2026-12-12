@@ -1,4 +1,4 @@
-//! `Game::makemon` matches C `makemon()` for every monster type: the
+//! `Game::make_monster` matches C `makemon()` for every monster type: the
 //! monster list (with groups), each monster's inventory and worn armor,
 //! the RNG draws, the timers, light sources, artifacts and counters.
 
@@ -184,7 +184,7 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
     saddled
 }
 
-/// The monster types `makemon()` can make with what is ported so far.
+/// The monster types `make_monster()` can make with what is ported so far.
 fn ported_types() -> Vec<i16> {
     (0..NUMMONS)
         .filter(|&m| {

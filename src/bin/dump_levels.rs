@@ -6,9 +6,9 @@ use nethack_rs::startup::StartupOptions;
 
 /// Builds every level of the dungeon in one game, as the C oracle's
 /// all-levels driver does: level 1 as C `newgame()` makes it, then each
-/// other level in dungeon order as `goto_level()` makes a new one, without
+/// other level in dungeon order as `go_to_level()` makes a new one, without
 /// arriving. Writes the levels in the C oracle's dump format and the RNG
-/// trace with a `mklev` window per level, for `just level-sweep`.
+/// trace with a `make_level` window per level, for `just level-sweep`.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: dump_levels [--seed N] [--role R] [--race R] [--gender G] \
                          [--align A] OUTPUT RNG_TRACE";

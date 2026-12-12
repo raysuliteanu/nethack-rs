@@ -1,4 +1,4 @@
-//! Level generation for ordinary levels (`mklev.c`): `makelevel()` and the
+//! Level generation for ordinary levels (`mklev.c`): `generate_level()` and the
 //! steps it runs, plus the coder state it shares with `sp_lev.c`.
 //!
 //! C: mklev.c
@@ -30,7 +30,7 @@ impl Game {
 
     /// Generates the rooms of an ordinary level, including the Lua-driven
     /// themed-room selection used by the Dungeons of Doom. The caller performs
-    /// `makelevel()`'s subsequent sort, stairs and corridor steps.
+    /// `generate_level()`'s subsequent sort, stairs and corridor steps.
     ///
     /// Only top-level `des.room` calls without contents callbacks are supported
     /// so far; other themes fail explicitly rather than silently diverging.
@@ -201,7 +201,7 @@ impl Game {
         Ok(())
     }
 
-    /// The level-kind-specific part of `makelevel()`, up to filling the
+    /// The level-kind-specific part of `generate_level()`, up to filling the
     /// special rooms.
     /// C: mklev.c:makelevel()
     fn generate_level_by_kind(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
@@ -329,7 +329,7 @@ impl Game {
     }
 
     /// Makes up to one special room, of a type that depends on depth. Only
-    /// the room's type is set; it is stocked at the end of `makelevel()`.
+    /// the room's type is set; it is stocked at the end of `generate_level()`.
     /// C: mklev.c:makelevel()
     pub fn make_special_room(&mut self, room_threshold: i32) {
         use crate::level::RoomKind;
@@ -436,7 +436,7 @@ pub(crate) const FILL_NONE: i8 = 0;
 pub(crate) const FILL_NORMAL: i8 = 1;
 
 impl Game {
-    /// The vault step of `makelevel()`: turns the spot `makerooms()`
+    /// The vault step of `generate_level()`: turns the spot `makerooms()`
     /// reserved, or a new one, into a gold-filled vault, perhaps with the
     /// portal to Fort Ludios and a teleporter niche leading into it.
     /// C: mklev.c:makelevel()
@@ -947,7 +947,7 @@ impl Game {
         }
     }
 
-    /// The level's bonus items at `pos`: food on the level with the Mines
+    /// The level's bonus items at `position`: food on the level with the Mines
     /// branch, or above the Oracle a supply chest; true for a chest.
     /// C: mklev.c:fill_ordinary_room()
     fn make_bonus_items(&mut self, pos: Coord) -> bool {
@@ -1117,7 +1117,7 @@ impl Game {
 
     /// Makes a level from level file `s` (or, for an empty `s`, from the
     /// dungeon's proto file), picking one of a special level's variants,
-    /// then fills its special rooms as `makelevel()` does for every level.
+    /// then fills its special rooms as `generate_level()` does for every level.
     /// C's SPLEVTYPE override applies only in wizard mode. C makes a random
     /// maze when a level file fails to load; the port reports the error.
     /// C: mkmaze.c:makemaz()

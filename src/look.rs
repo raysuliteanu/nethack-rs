@@ -661,7 +661,7 @@ impl Game {
         self.water_body_name_as(self.surface_at(x, y))
     }
 
-    /// [`Game::waterbody_name`] for terrain `ltyp`.
+    /// [`Game::water_body_name`] for terrain `ltyp`.
     fn water_body_name_as(&mut self, ltyp: Terrain) -> String {
         let hallu = self.hallucination() && !self.program_state.gameover;
         let uz = self.hero.level;
@@ -695,7 +695,7 @@ impl Game {
     }
 
     /// Ice described by how soon it melts, when the hero is near enough
-    /// to tell; else as [`Game::waterbody_name`] names it.
+    /// to tell; else as [`Game::water_body_name`] names it.
     /// C: pager.c:ice_descr()
     pub fn ice_description(&mut self, x: i16, y: i16) -> String {
         let r = if self.hero.xray_range > 2 {
