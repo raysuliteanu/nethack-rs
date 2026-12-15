@@ -324,6 +324,48 @@ impl Game {
         self.run_timers();
     }
 
+    /// The hero's illness kills them.
+    /// C: timeout.c:nh_timeout()
+    /// C: timeout.c:done_timeout()
+    fn hero_dies_of_illness(&mut self) {
+        use crate::end_of_game::{Death, Killer};
+        use crate::tables::ids::{G_UNIQ, LOW_PM, SICK};
+        self.urgent_message("You die from your illness.");
+        let mut cause = self
+            .loop_state
+            .delayed_killers
+            .iter()
+            .find(|k| k.0 == SICK)
+            .map(|k| k.1.clone())
+            .unwrap_or_default();
+        self.free_killer(SICK);
+        let species = crate::monster_type::name_to_monster(&cause, None);
+        let mut proper = false;
+        if species >= LOW_PM {
+            let t = self.monster_types[species as usize];
+            if t.type_is_proper_name() {
+                proper = true;
+            } else if t.generation_flags & G_UNIQ != 0 {
+                cause = self.the(&cause);
+                proper = true;
+            }
+        }
+        // Affects final disclosure.
+        self.hero.properties[SICK].intrinsic |= crate::tables::ids::I_SPECIAL;
+        self.hero_dies(
+            Death::Poisoned,
+            if proper {
+                Killer::By(&cause)
+            } else {
+                Killer::An(&cause)
+            },
+        );
+        // Life-saved.
+        self.hero.properties[SICK].intrinsic &= !crate::tables::ids::I_SPECIAL;
+        self.display_state.update_status = true;
+        self.hero.sickness_type = 0;
+    }
+
     /// Timed property `prop` runs out.
     /// C: timeout.c:nh_timeout()
     fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
@@ -334,11 +376,11 @@ impl Game {
             VOMITING => self.make_vomiting(0, true),
             SICK => {
                 // Only food poisoning can be survived.
-                assert!(
-                    self.hero.sickness_type & SICK_NONVOMITABLE == 0
-                        && self.rng.below(100) < i32::from(self.current_attribute(A_CON)),
-                    "dying of an illness is Phase 10.6"
-                );
+                if self.hero.sickness_type & SICK_NONVOMITABLE != 0
+                    || self.rng.below(100) >= i32::from(self.current_attribute(A_CON))
+                {
+                    return self.hero_dies_of_illness();
+                }
                 self.you("have recovered from your illness.");
                 self.make_sick(0, None, false, SICK_ALL);
                 self.exercise(A_CON, false);
@@ -1049,7 +1091,7 @@ impl Game {
     /// C: timeout.c:see_lamp_flicker()
     /// C: timeout.c:lantern_message()
     fn burn_object(&mut self, object: ObjectId, timeout: i64) {
-        use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
+        use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
         use crate::object_names::an;
         use crate::tables::ids::*;
         let o = self.objects.get(object);
@@ -1079,10 +1121,6 @@ impl Game {
             }
             return;
         }
-        assert!(
-            matches!(where_, OBJ_INVENT | OBJ_FLOOR | OBJ_MIGRATING),
-            "a monster's light going out is Phase 8"
-        );
         let location = self.object_location(object);
         let canseeit =
             location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
@@ -1091,9 +1129,13 @@ impl Game {
         let bytouch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;
         let mut need_newsym = false;
         let mut need_invupdate = false;
-        // "Your ", for what the hero carries.
-        let whose = "Your ";
+        // "Your " or "The goblin's ".
         let age = o.age;
+        let whose = if location.is_some() {
+            crate::object_names::upstart_string(self.shopkeeper_your(object))
+        } else {
+            String::new()
+        };
         match object_type {
             POT_OIL => {
                 if canseeit && held {
@@ -1112,8 +1154,15 @@ impl Game {
                     150 | 100 | 50 | 25 if canseeit => {
                         if lantern {
                             if held {
-                                self.your("lantern is getting dim.");
-                                if self.hallucination() {
+                                let whose = match self.objects.get(object).carrier {
+                                    Some(m) if where_ == OBJ_MINVENT => {
+                                        let name = self.monster_name_upper(m);
+                                        crate::monster_death::possessive(&name)
+                                    }
+                                    _ => "Your".to_owned(),
+                                };
+                                self.print_message(&format!("{whose} lantern is getting dim."));
+                                if where_ == OBJ_INVENT && self.hallucination() {
                                     self.print_message("Batteries have not been invented yet.");
                                 }
                             } else {

@@ -1450,7 +1450,7 @@ impl Game {
 
     /// Whether monsters of type `species` can be leashed.
     /// C: dogmove.c:mnum_leashable()
-    fn is_leashable_species(&self, species: i16) -> bool {
+    pub(crate) fn is_leashable_species(&self, species: i16) -> bool {
         (LOW_PM..NUMMONS).contains(&species)
             && species != PM_LONG_WORM
             && !self.monster_types[species as usize].unsolid()

@@ -390,7 +390,8 @@ fix-up working.
   `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
   `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
   `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
-  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call), `shk.c`
+  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
+  `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
   `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
   deaf or hallucinating hero makes of them), and, not yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated

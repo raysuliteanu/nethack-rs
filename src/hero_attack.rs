@@ -10,7 +10,7 @@ use crate::monster_creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_fight::ATTACK_HIT;
+use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::monster_missiles::exclamation;
 use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster_traits::Creature;
@@ -958,9 +958,10 @@ impl Game {
             }
         }
         let mut may_knock_back = false;
+        let mut already_killed = false;
         if unarmed && blow.damage > 1 && melee && object.is_none() {
             // VERY small chance of stunning opponent if unarmed.
-            self.maybe_stagger(monster, &blow);
+            already_killed = self.maybe_stagger(monster, &mut blow);
         } else if !unarmed
             && blow.damage > 1
             && melee
@@ -971,7 +972,9 @@ impl Game {
         }
         // C logs the first hit with a wielded weapon here (livelog, Phase 10.6).
         let m = self.monsters.get_mut(monster);
-        m.hit_points -= blow.damage;
+        if !already_killed {
+            m.hit_points -= blow.damage;
+        }
         // Adjustments might have made tmp become less than what a level
         // draining artifact has already done to max HP.
         m.hit_points = m.hit_points.min(m.max_hit_points);
@@ -1012,8 +1015,12 @@ impl Game {
         }
         if deadly {
             self.print_message_the("poison was deadly...");
-            self.hero_kills_monster(monster, XKILL_NOMSG);
+            if !already_killed {
+                self.hero_kills_monster(monster, XKILL_NOMSG);
+            }
             destroyed = true;
+        } else if destroyed && already_killed {
+            // Being sent staggering killed it.
         } else if destroyed {
             // Corpse of a troll killed by Trollsbane will not revive.
             self.corpses_never_revive = blow.target.symbol == S_TROLL
@@ -1038,19 +1045,20 @@ impl Game {
             let are = verb_tense(Some(&name), "are");
             self.your(&format!("{name} {are} no longer poisoned."));
         }
-        if !destroyed {
+        // Staggering can take it to another level.
+        if !destroyed && !self.monsters.get(monster).is_off_map() {
             self.wake_up(monster, true);
             if may_knock_back {
                 let attack = self.creature_type(Creature::Hero).attacks[0];
                 let mut flags = ATTACK_HIT;
-                // Being knocked back may kill it; that still panics.
-                self.attack_knocks_back(
+                let knocked_back = self.attack_knocks_back(
                     Creature::Hero,
                     Creature::Monster(monster),
                     &attack,
                     &mut flags,
                     true,
                 );
+                destroyed = knocked_back && flags & ATTACK_DEFENDER_DIED != 0;
             }
         }
         !destroyed
@@ -1094,7 +1102,7 @@ impl Game {
         if matches!(class, WEAPON_CLASS | GEM_CLASS) || self.is_weapon_or_tool(object) {
             self.strike_with_weapon(monster, object, hand_to_hand, blow);
         } else if class == POTION_CLASS {
-            panic!("hitting a monster with a potion (potionhit()) is Phase 9.2");
+            self.strike_with_potion(monster, object, blow);
         } else if blow.target.index == i32::from(PM_SHADE)
             && !matches!(
                 self.objects.get(object).kind,
@@ -1557,16 +1565,55 @@ impl Game {
         }
     }
 
+    /// The hero hits monster `monster` with potion `potion`, which breaks.
+    /// C: uhitm.c:hmon_hitmon_potion()
+    fn strike_with_potion(&mut self, monster: MonsterId, potion: ObjectId, blow: &mut Blow) {
+        let potion = if self.objects.get(potion).quantity > 1 {
+            self.split_object(potion, 1)
+        } else {
+            self.set_weapon(None);
+            potion
+        };
+        self.remove_from_inventory(potion);
+        self.potion_hits(
+            Creature::Monster(monster),
+            potion,
+            crate::thrown_potion::PotionSource::Hero,
+        );
+        if self.monsters.get(monster).is_dead() {
+            blow.outcome = Some(false);
+            return;
+        }
+        blow.reported = true;
+        // In case potion effect causes transformation.
+        blow.target = self.monster_type_of(monster);
+        blow.damage = i32::from(blow.target.index != i32::from(PM_SHADE));
+    }
+
+    /// An unarmed blow may send the monster staggering: whether that kills it.
     /// C: uhitm.c:hmon_hitmon_stagger()
-    fn maybe_stagger(&mut self, monster: MonsterId, blow: &Blow) {
-        let _ = monster;
-        // C checks that the target isn't too big or thick skinned.
+    /// C: uhitm.c:mhurtle_to_doom()
+    fn maybe_stagger(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
         if self.rng.roll(100) < i32::from(self.p_skill(P_BARE_HANDED_COMBAT))
             && !blow.target.is_big()
             && !blow.target.thick_skinned()
         {
-            panic!("staggering a monster (mhurtle()) is Phase 8.3");
+            if self.can_spot_monster(monster) {
+                let name = self.monster_name_upper(monster);
+                let staggers = plural(self.monster_type_of(monster).stagger("stagger"));
+                self.print_message(&format!("{name} {staggers} from your powerful strike!"));
+            }
+            blow.reported = true;
+            // Only hurtle if pending physical damage isn't going to kill it.
+            if blow.damage < self.monsters.get(monster).hit_points {
+                let (dx, dy) = (self.hero.dx, self.hero.dy);
+                self.monster_hurtles(monster, dx, dy, 1);
+                // It might have been pushed into a polymorph trap.
+                blow.target = self.monster_type_of(monster);
+                return self.monsters.get(monster).is_dead();
+            }
         }
+        false
     }
 
     /// Iron may divide a pudding.

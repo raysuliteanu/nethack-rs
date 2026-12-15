@@ -7,7 +7,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, RoomKind, Terrain};
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
-use crate::object_names::an;
+use crate::object_names::{HAND, an};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
 use crate::trap::{is_hole, is_pit};
@@ -1839,6 +1839,143 @@ impl Game {
         None
     }
 
+    /// The form monster `monster` takes when it polymorphs itself: the dragon
+    /// whose scales it wears, or any.
+    /// C: muse.c:muse_newcham_mon()
+    fn form_for_self_polymorph(&mut self, monster: MonsterId) -> Option<i16> {
+        let dragon = self
+            .which_armor(monster, W_ARM)
+            .and_then(|armor| crate::shapechange::dragon_of_armor(self.objects.get(armor).kind));
+        dragon.or_else(|| self.random_species())
+    }
+
+    /// Monster `monster` goes to the polymorph trap at `at` on purpose.
+    /// C: muse.c:use_misc()
+    fn monster_enters_polymorph_trap(&mut self, monster: MonsterId, at: Coord) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let trap = self.t_at(at).expect("the trap it found");
+        let trap_visible = self.vision.can_see_location(at.x, at.y);
+        let seen = self.can_see_monster(monster);
+        if self.vision.can_see_location(x, y) || trap_visible {
+            self.see_trap(trap);
+        }
+        if seen || trap_visible {
+            let name = self.monster_name_or_someone_upper(monster);
+            let jumps = self.monster_type_of(monster).locomotion("jump");
+            let jumps = crate::object_names::verb_tense(None, jumps);
+            let what = if self.level.traps[trap].seen {
+                let kind = self.level.traps[trap].kind;
+                self.trap_name(kind, false)
+            } else {
+                "hidden trap".to_owned()
+            };
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} deliberately {jumps} onto a {what}!"),
+            );
+        }
+        self.take_monster_off_map(x, y);
+        self.update_location(x, y);
+        self.place_monster(monster, at.x, at.y);
+        self.maybe_unhide_at(at.x, at.y);
+        if self.monsters.get(monster).worm_number != 0 {
+            self.worm_moves(monster);
+        }
+        self.update_location(at.x, at.y);
+        self.change_shape(monster, None, true, false);
+    }
+
+    /// Monster `monster` tries to disarm the hero with its bullwhip.
+    /// C: muse.c:use_misc()
+    fn monster_disarms_hero(&mut self, monster: MonsterId, seen: bool) {
+        let whip = if seen { "The bullwhip" } else { "A whip" };
+        let mut where_to = self.rng.below(4);
+        let mut target = self.worn.weapon;
+        let held_fast = target.is_none_or(|w| !self.can_let_go(w, ""));
+        if held_fast
+            || (self.hero.two_weapon
+                && self
+                    .worn
+                    .swap_weapon
+                    .is_some_and(|w| self.can_let_go(w, ""))
+                && self.rng.below(2) != 0)
+        {
+            target = self.worn.swap_weapon;
+        }
+        let Some(target) = target else { return }; // Shouldn't happen.
+        let name = self.object_name(target);
+        let weapon = self.the(&name);
+        let mut hand = self.body_part(HAND).to_owned();
+        if self.bimanual(target) {
+            hand = String::from_utf8_lossy(&crate::object_names::make_plural(hand.as_bytes()))
+                .into_owned();
+        }
+        if seen {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} flicks a bullwhip towards your {hand}!"),
+            );
+        }
+        if self.objects.get(target).kind == HEAVY_IRON_BALL {
+            self.print_message(&format!("{whip} fails to wrap around {weapon}."));
+            return;
+        }
+        self.urgent_message(&format!("{whip} wraps around {weapon} you're wielding!"));
+        if self.welded(target) {
+            let o = self.objects.get(target);
+            let they = if self.is_plural(target) {
+                "They are"
+            } else {
+                "It is"
+            };
+            let end = if o.buc_known { '.' } else { '!' };
+            self.print_message(&format!("{they} welded to your {hand}{end}"));
+            where_to = 0;
+        }
+        if where_to == 0 {
+            self.print_message_the("whip slips free.");
+            return;
+        }
+        if where_to == 3
+            && self.monsters.get(monster).monster_hates_silver()
+            && self.material(target) == SILVER
+        {
+            // This monster won't want to catch a silver weapon; drop it at
+            // hero's feet instead.
+            where_to = 2;
+        }
+        self.remove_worn_item(target);
+        self.remove_from_inventory(target);
+        let name = self.monster_name_upper(monster);
+        match where_to {
+            1 => {
+                // Onto floor beneath the monster.
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} yanks {weapon} from your {hand}!"),
+                );
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.place_object(target, x, y);
+            }
+            2 => {
+                let hero = self.hero.position;
+                let surface = self.surface(hero.x, hero.y);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} yanks {weapon} to the {surface}!"),
+                );
+                self.drop_free(target, false);
+            }
+            _ => {
+                self.print_monster_message(Some(monster), &format!("{name} snatches {weapon}!"));
+                self.monster_pick_up(monster, target);
+            }
+        }
+    }
+
     /// Monster `monster` uses what [`Game::find_misc_item`] found; false if it
     /// still has its turn.
     /// C: muse.c:use_misc()
@@ -1891,11 +2028,30 @@ impl Game {
                 self.monster_changes_speed(monster, 1, Some(item()), false);
                 self.monster_uses_up(monster, item());
             }
-            MiscUse::PolymorphWand | MiscUse::PolymorphPotion | MiscUse::PolymorphTrap(_) => {
-                panic!("a monster polymorphing itself is Phase 8.4")
+            MiscUse::PolymorphWand => {
+                self.monster_zaps_wand(monster, item(), true);
+                let form = self.form_for_self_polymorph(monster);
+                self.change_shape(monster, form, true, true);
+                if object_seen {
+                    self.make_known(WAN_POLYMORPH);
+                }
             }
+            MiscUse::PolymorphPotion => {
+                self.report_quaffing(monster, item());
+                self.monster_uses_up(monster, item());
+                if seen {
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(Some(monster), &format!("{name} suddenly mutates!"));
+                }
+                let form = self.form_for_self_polymorph(monster);
+                self.change_shape(monster, form, true, false);
+                if object_seen {
+                    self.make_known(POT_POLYMORPH);
+                }
+            }
+            MiscUse::PolymorphTrap(at) => self.monster_enters_polymorph_trap(monster, at),
             MiscUse::Bag => return self.monster_loots_container(monster, item(), seen),
-            MiscUse::Bullwhip => panic!("a monster's bullwhip is Phase 8.4"),
+            MiscUse::Bullwhip => self.monster_disarms_hero(monster, seen),
         }
         true
     }

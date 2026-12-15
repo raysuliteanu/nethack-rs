@@ -2487,7 +2487,7 @@ fn create_monster(
         let vampshifted = target_monster.is_vampire_shapeshifter()
             && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appearance_type != APPEARANCE_MONSTER {
-            game.new_shape(monster, Some(cham));
+            game.change_shape(monster, Some(cham), false, false);
         }
     }
     let target_monster = game.monsters.get_mut(monster);

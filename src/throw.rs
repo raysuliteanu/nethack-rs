@@ -2,7 +2,7 @@
 //!
 //! C: dothrow.c
 
-use crate::game::Game;
+use crate::game::{Game, MonsterId};
 use crate::level::{Coord, Terrain};
 use crate::object_names::an;
 use crate::tables::ids::*;
@@ -118,10 +118,10 @@ impl Game {
                 return false;
             }
         }
-        assert!(
-            self.monster_at_position(x, y).is_none(),
-            "bumping into monsters is Phase 8"
-        );
+        if let Some(monster) = self.monster_at_position(x, y) {
+            self.hero_bumps_into(monster, x, y);
+            return false;
+        }
         if squeezing && self.topology.in_sokoban(self.hero.level) {
             self.you("come to an abrupt halt!");
             return false;
@@ -173,15 +173,204 @@ impl Game {
         true
     }
 
+    /// The hero, flying through the air, runs into `monster` at (`x`, `y`).
+    /// C: dothrow.c:hurtle_step()
+    fn hero_bumps_into(&mut self, monster: MonsterId, x: i16, y: i16) {
+        use crate::monster_names::{AUGMENT_IT, Article, SUPPRESS_SADDLE};
+        let shown = self.glyph_at(x, y);
+        let shown =
+            crate::display::glyph_is_monster(shown) || shown == crate::display::GLYPH_INVISIBLE;
+        self.monsters.get_mut(monster).undetected = false;
+        let saddle = if self.monster_given_name(monster).is_some() {
+            SUPPRESS_SADDLE
+        } else {
+            0
+        };
+        // Yields "someone" or "something" instead of "it" for unseen monster.
+        let name = self.monster_name_with(monster, Article::A, None, saddle | AUGMENT_IT, false);
+        if shown {
+            self.you(&format!("bump into {name}."));
+        } else {
+            let him = self.monster_him_never_it(monster);
+            self.you(&format!("find {name} by bumping into {him}."));
+        }
+        self.wake_up(monster, false);
+        if !self.can_spot_monster(monster) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.map_invisible(x, y);
+        }
+        self.make_monster_angry(monster, false);
+        let w = self.worn;
+        let bare = w.shirt.is_none() && w.body_armor.is_none() && w.cloak.is_none();
+        assert!(
+            !(self.monster_type_of(monster).touch_petrifies() && bare),
+            "bumping into a cockatrice (instapetrify()) is Phase 10.6"
+        );
+        self.wake_monsters_near(x, y, 10);
+    }
+
+    /// Whether monster `monster` can be pushed to (`x`, `y`).
+    /// C: dothrow.c:will_hurtle()
+    pub fn monster_can_hurtle(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+        if !crate::teleport::is_on_map(x, y) {
+            return false;
+        }
+        let m = self.monsters.get(monster).clone();
+        if self.monster_type_of(monster).size >= MZ_HUGE
+            || self.hero.stuck_to == Some(monster)
+            || m.trapped
+        {
+            return false;
+        }
+        self.good_position(x, y, Some(&m), MM_IGNOREWATER | MM_IGNORELAVA)
+    }
+
+    /// Monster `monster` is sent `range` squares in direction (`dx`, `dy`).
+    /// C: dothrow.c:mhurtle()
+    pub fn monster_hurtles(&mut self, monster: MonsterId, dx: i32, dy: i32, range: i32) {
+        self.wake_up(monster, !self.action_context.monster_moving);
+        // At the very least, debilitate the monster.
+        let m = self.monsters.get_mut(monster);
+        m.movement = 0;
+        m.stunned = true;
+        // Is the monster stuck or too heavy to push?
+        let m = self.monsters.get(monster).clone();
+        if self.monster_type_of(monster).size >= MZ_HUGE
+            || self.hero.stuck_to == Some(monster)
+            || m.trapped
+        {
+            if self.can_see_monster(monster) {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} doesn't budge!"));
+            }
+            return;
+        }
+        // Make sure dx and dy are [-1,0,1].
+        let (dx, dy) = (dx.signum(), dy.signum());
+        if range == 0 || (dx == 0 && dy == 0) {
+            return;
+        }
+        // Don't let grid bugs be hurtled diagonally.
+        if dx != 0 && dy != 0 && m.species == PM_GRID_BUG {
+            return;
+        }
+        // Undetected monster can be moved by your strike.
+        if m.undetected {
+            self.monsters.get_mut(monster).undetected = false;
+            self.update_location(m.x, m.y);
+        }
+        if self.monsters.get(monster).appearance_type != 0 {
+            self.reveal_mimic(monster);
+        }
+        // Send the monster along the path.
+        let m = self.monsters.get(monster);
+        let src = Coord { x: m.x, y: m.y };
+        let dest = Coord {
+            x: src.x + (dx * range) as i16,
+            y: src.y + (dy * range) as i16,
+        };
+        walk_path(src, dest, |x, y| self.monster_hurtle_step(monster, x, y));
+        let m = self.monsters.get(monster);
+        if !m.is_dead() {
+            let at = Coord { x: m.x, y: m.y };
+            if self.t_at(at).is_some() {
+                self.trigger_monster_trap(monster, crate::monster_trap::FORCEBUNGLE);
+            } else {
+                self.monster_in_liquid(monster);
+            }
+        }
+    }
+
+    /// Monster `monster`, flying through the air, comes to (`x`, `y`): whether
+    /// it goes on.
+    /// C: dothrow.c:mhurtle_step()
+    fn monster_hurtle_step(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+        use crate::monster_movement::TrapResult;
+        if !crate::teleport::is_on_map(x, y) {
+            return false;
+        }
+        if self.monster_can_hurtle(monster, x, y) && self.monster_crosses_regions(monster, x, y) {
+            assert!(
+                self.hero.steed != Some(monster),
+                "a steed knocked back is Phase 9.4"
+            );
+            let m = self.monsters.get(monster);
+            let (from_x, from_y) = (m.x, m.y);
+            self.take_monster_off_map(from_x, from_y);
+            self.update_location(from_x, from_y);
+            self.place_monster(monster, x, y);
+            self.update_location(x, y);
+            self.flush_screen(true);
+            self.window.delay_output();
+            self.set_believed_hero_position(monster);
+            if self.is_water_wall(x, y) {
+                return false;
+            }
+            return self.trigger_monster_trap(monster, crate::monster_trap::HURTLING)
+                == TrapResult::Finished;
+        }
+        const BODY_ARMOR: [i64; 3] = [W_ARMU, W_ARM, W_ARMC];
+        let bare = |g: &Game, m: MonsterId| {
+            BODY_ARMOR
+                .iter()
+                .all(|&mask| g.which_armor(m, mask).is_none())
+        };
+        let by_hero = !self.action_context.monster_moving;
+        if let Some(other) = self.monster_at_position(x, y).filter(|&m| m != monster) {
+            if self.can_see_monster(monster) || self.can_see_monster(other) {
+                let name = self.monster_name_upper(monster);
+                let whom = self.a_monster_name(other);
+                self.print_message(&format!("{name} bumps into {whom}."));
+            }
+            self.wake_up(other, by_hero);
+            // Check whether either is turned to stone by touching the other.
+            for (toucher, touched) in [(monster, other), (other, monster)] {
+                if self.monster_type_of(touched).touch_petrifies() && bare(self, toucher) {
+                    self.petrify_monster(toucher, by_hero);
+                    let m = self.monsters.get(toucher);
+                    let (x, y) = (m.x, m.y);
+                    self.update_location(x, y);
+                }
+            }
+        } else if self.hero_at(x, y) {
+            // A monster has caused it to hurtle against hero.
+            let name = self.monster_name_or_someone_upper(monster);
+            self.print_message(&format!("{name} bumps into you."));
+            self.stop_occupation();
+            let w = self.worn;
+            assert!(
+                !self.monster_type_of(monster).touch_petrifies()
+                    || w.shirt.is_some()
+                    || w.body_armor.is_some()
+                    || w.cloak.is_some(),
+                "a cockatrice hurtling into the hero (instapetrify()) is Phase 10.6"
+            );
+        }
+        false
+    }
+
     /// The hero flies through the air `range` spots in direction (`dx`,
     /// `dy`).
     /// C: dothrow.c:hurtle()
     pub fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
-        assert!(
-            self.worn.ball.is_none() && self.hero.trap_turns == 0 && self.hero.stuck_to.is_none(),
-            "a hero held back is Phase 9.1"
-        );
-        if range == 0 || (dx == 0 && dy == 0) {
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        if self.hero.trap_turns != 0 {
+            let hero = self.hero.position;
+            let what = match self.hero.trap_type {
+                crate::trap::TT_WEB => "web",
+                crate::trap::TT_LAVA => self.hallucination_liquid("lava"),
+                crate::trap::TT_INFLOOR => self.surface(hero.x, hero.y),
+                crate::trap::TT_BURIEDBALL => "buried ball",
+                _ => "trap",
+            };
+            self.you(&format!("are anchored by the {what}."));
+            self.set_multi_turn(0);
+            return;
+        }
+        // Make sure dx and dy are [-1,0,1].
+        let (dx, dy) = (dx.signum(), dy.signum());
+        if range == 0 || (dx == 0 && dy == 0) || self.hero.stuck_to.is_some() {
             return;
         }
         self.set_multi_turn(-range);

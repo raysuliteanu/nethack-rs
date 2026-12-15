@@ -387,12 +387,27 @@ impl Game {
                 region.time_to_live -= 1;
             }
             if region.inside_callback != NO_CALLBACK {
-                assert!(
-                    region.monsters.is_empty(),
-                    "monsters in gas clouds are Phase 8"
-                );
                 if region.player_flags & REG_HERO_INSIDE != 0 {
                     self.hero_inside_gas_cloud(i);
+                }
+                // Check if any monster is inside region.
+                let mut slot = 0;
+                while let Some(&id) = self.level.regions[i].monsters.get(slot) {
+                    let monster = self
+                        .monsters
+                        .monster_chain(self.level.monsters)
+                        .into_iter()
+                        .find(|&m| {
+                            let m = self.monsters.get(m);
+                            m.id == id && !m.is_dead()
+                        });
+                    if monster.is_none_or(|m| self.monster_inside_gas_cloud(i, m)) {
+                        // The monster died, remove it from list; the last one
+                        // takes its place.
+                        self.level.regions[i].monsters.swap_remove(slot);
+                    } else {
+                        slot += 1;
+                    }
                 }
             }
         }
@@ -464,6 +479,58 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// What being inside gas cloud `reg` does to monster `monster` each turn:
+    /// true if it dies.
+    /// C: region.c:inside_gas_cloud(), for a monster
+    fn monster_inside_gas_cloud(&mut self, reg: usize, monster: crate::game::MonsterId) -> bool {
+        use crate::monster_positions::PoisonGasEffect;
+        use crate::monster_traits::Creature;
+        use crate::tables::ids::{AD_DRST, PM_FOG_CLOUD};
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let (x, y, species) = (m.x, m.y, m.species);
+        let region = &mut self.level.regions[reg];
+        // Fog clouds maintain gas clouds, even poisonous ones.
+        if region.time_to_live < 20 && species == PM_FOG_CLOUD {
+            region.time_to_live += 5;
+        }
+        let damage = region.argument;
+        let heros_fault = region.player_flags & REG_NOT_HEROS == 0;
+        let creature = Creature::Monster(monster);
+        // If no damage then there's nothing to do here...
+        if damage < 1 || self.poison_gas_effect(creature) == PoisonGasEffect::None {
+            return false;
+        }
+        if !t.is_silent() {
+            if self.vision.can_see_location(x, y) || self.distance_to_hero(x, y) < 8 {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} coughs!"));
+            }
+            self.wake_monsters_near(x, y, 2);
+        }
+        if heros_fault {
+            self.make_monster_angry(monster, true);
+        }
+        let m = self.monsters.get_mut(monster);
+        if t.has_eyes() && m.can_see {
+            m.blinded_timeout = 1;
+            m.can_see = false;
+        }
+        if self.resists_poison(creature) {
+            return false;
+        }
+        let damage = self.rng.roll(damage) + 5;
+        self.monsters.get_mut(monster).hit_points -= damage;
+        if self.monsters.get(monster).is_dead() {
+            if heros_fault {
+                self.hero_killed(monster);
+            } else {
+                self.monster_killed(monster, Some("gas cloud"), AD_DRST);
+            }
+        }
+        self.monsters.get(monster).is_dead() // Not lifesaved.
     }
 
     /// What being inside gas cloud `reg` does to the hero each turn.

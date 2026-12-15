@@ -16,6 +16,7 @@ use crate::object_names::{
 };
 use crate::tables::Attack;
 use crate::tables::ids::*;
+use crate::thrown_potion::PotionSource;
 use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
 /// From this distance ranged attacks will be made.
@@ -492,7 +493,14 @@ impl Game {
             return false;
         }
         if class == POTION_CLASS {
-            panic!("a thrown potion hitting a monster (potionhit()) is Phase 9.2");
+            if self.monsters.get(monster).appearance_type != 0 {
+                self.reveal_mimic(monster);
+            }
+            self.monsters.get_mut(monster).sleeping = false;
+            // Probably thrown by a monster rather than 'other', but the
+            // distinction only matters when hitting the hero.
+            self.potion_hits(creature, object, PotionSource::Other);
+            return true;
         }
         let t = self.monster_type_of(monster);
         let harmless = self.is_stone_missile(object) && t.passes_rocks();
@@ -954,6 +962,10 @@ impl Game {
                 if !tethered && self.hero_catches(missile) {
                     break;
                 }
+                if self.objects.get(missile).class == POTION_CLASS {
+                    self.potion_hits(Creature::Hero, missile, PotionSource::Monster);
+                    break;
+                }
                 let hit = self.missile_reaches_hero(monster, missile, &mut blinded);
                 self.stop_occupation();
                 if hit {
@@ -1061,10 +1073,7 @@ impl Game {
         blinded: &mut i32,
     ) -> bool {
         let o = self.objects.get(missile);
-        let (kind, class, special) = (o.kind, o.class, i32::from(o.special));
-        if class == POTION_CLASS {
-            panic!("a thrown potion hitting the hero (potionhit()) is Phase 9.2");
-        }
+        let (kind, special) = (o.kind, i32::from(o.special));
         let hit = match kind {
             EGG | CREAM_PIE | BLINDING_VENOM => self.missile_hits_hero(8, 0, Some(missile), None),
             _ => {

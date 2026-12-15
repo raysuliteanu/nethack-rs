@@ -2551,9 +2551,10 @@ const TRAVP_VALID: i32 = 2;
 const DIRS_ORD: [usize; 8] = [0, 2, 4, 6, 1, 3, 5, 7];
 
 impl Game {
-    /// Whether the hero could stand at (`x`, `y`).
-    /// C: teleport.c:goodpos(), for the hero with no flags.
-    fn hero_good_position(&mut self, x: i16, y: i16) -> bool {
+    /// Whether the hero could stand at (`x`, `y`), or fly over it if
+    /// `over_liquid`.
+    /// C: teleport.c:goodpos(), for the hero.
+    pub(crate) fn hero_good_position(&mut self, x: i16, y: i16, over_liquid: bool) -> bool {
         if !crate::teleport::is_on_map(x, y) {
             return false;
         }
@@ -2562,15 +2563,15 @@ impl Game {
         }
         let you = self.monster_types[self.hero.current_species as usize];
         let uz = self.hero.level;
-        if self.is_pool(x, y) {
+        if self.is_pool(x, y) && !over_liquid {
             return self.swimming()
                 || self.hero_amphibious()
                 || (!self.topology.is_named(uz, "water")
                     && !self.is_water_wall(x, y)
                     && (self.levitation() || self.flying() || self.water_walking()));
-        } else if you.symbol == crate::tables::ids::S_EEL {
+        } else if you.symbol == crate::tables::ids::S_EEL && !over_liquid {
             panic!("an eel hero's goodpos() is Phase 9.3");
-        } else if self.is_lava(x, y) {
+        } else if self.is_lava(x, y) && !over_liquid {
             let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
             return self.levitation()
                 || self.flying()
@@ -2588,7 +2589,8 @@ impl Game {
         if you.amorphous() && self.closed_door(x, y) {
             return true;
         }
-        if !self.accessible(x, y) {
+        let liquid = self.is_pool(x, y) || self.is_lava(x, y);
+        if !self.accessible(x, y) && !(over_liquid && liquid) {
             return false;
         }
         // Boulders block most creatures.
@@ -2599,7 +2601,7 @@ impl Game {
     /// next to it, for travel.
     /// C: hack.c:crawl_destination()
     fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
-        if !self.hero_good_position(x, y) {
+        if !self.hero_good_position(x, y, false) {
             return false;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);

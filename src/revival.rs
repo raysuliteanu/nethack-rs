@@ -286,7 +286,7 @@ impl Game {
                 // Skip ghost handling.
                 self.forget_corpse_identity(corpse);
                 if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
-                    self.new_shape(monster, Some(species)); // To match the corpse.
+                    self.change_shape(monster, Some(species), false, false); // To match the corpse.
                 } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
                     let m = self.monsters.get_mut(monster);
                     m.hit_points = 100;

@@ -4,13 +4,13 @@
 //!
 //! C: mon.c
 
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster_death::possessive;
+use crate::monster_names::{Article, SUPPRESS_SADDLE};
+use crate::monster_traits::Creature;
+use crate::object_names::upstart_string;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
-
-/// C `I_SPECIAL` (`prop.h`): in `worn_mask`, the monster should
-/// recheck its gear on its next turn.
-const I_SPECIAL: i64 = 0x2000_0000;
 
 /// C `nasties[]` (`wizard.c`).
 const NASTIES: [i16; 44] = [
@@ -69,6 +69,19 @@ pub fn shapeshifter_of(species: i16) -> i16 {
         species
     } else {
         NON_PM
+    }
+}
+
+/// The dragon whose scales or mail armor of type `kind` is, if any.
+/// C macro: obj.h:Dragon_scales_to_pm()
+/// C macro: obj.h:Dragon_mail_to_pm()
+pub(crate) fn dragon_of_armor(kind: i16) -> Option<i16> {
+    if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&kind) {
+        Some(PM_GRAY_DRAGON + kind - GRAY_DRAGON_SCALES)
+    } else if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&kind) {
+        Some(PM_GRAY_DRAGON + kind - GRAY_DRAGON_SCALE_MAIL)
+    } else {
+        None
     }
 }
 
@@ -354,125 +367,633 @@ impl Game {
         }
     }
 
-    /// Gives shapechanger `monster` form `mdat`, or a new random form for
-    /// `None`; true if it changed.
-    ///
-    /// C also handles monsters that are not shapechangers, with messages
-    /// and the effects on gear and on the hero; this is the part a new
-    /// monster, without gear, needs.
+    /// Gives monster `monster` the form `species`, or a random one it may take;
+    /// true if it changed. Says so if `message`. `by_polymorph` is for a wand
+    /// or spell, which must not then affect what the monster drops.
     /// C: mon.c:newcham()
-    pub fn new_shape(&mut self, monster: MonsterId, mdat: Option<i16>) -> bool {
-        let m = self.monsters.get(monster);
-        assert!(
-            m.inventory.is_none() && m.worm_number == 0 && m.appearance_type == 0 && !m.leashed,
-            "changing the form of a monster with gear, a tail or a disguise is not ported yet"
-        );
-        assert!(
-            m.shapeshifter_species != NON_PM,
-            "polymorphing non-shapechangers is not ported yet"
-        );
-        let olddata = m.species;
-        let mdat = match mdat {
-            None => {
-                let mut mdat = None;
-                let rogue = self.rogue_level();
-                for tryct in (1..=20).rev() {
-                    let species = self.select_new_form(monster);
-                    mdat = self.accept_new_form(monster, species);
-                    if tryct > 15
-                        && rogue
-                        && mdat
-                            .is_some_and(|d| !monster_symbol_upper(&self.monster_types[d as usize]))
-                    {
-                        mdat = None;
-                    }
-                    if mdat.is_some() {
-                        break;
-                    }
-                }
-                let Some(mdat) = mdat else { return false };
-                mdat
+    pub fn change_shape(
+        &mut self,
+        monster: MonsterId,
+        species: Option<i16>,
+        message: bool,
+        by_polymorph: bool,
+    ) -> bool {
+        let mut message = message;
+        let could_spot = self.can_spot_monster(monster);
+        let old = self.monster_type_of(monster);
+        let old_species = self.monsters.get(monster).species;
+        let protected = self.protected_from_shape_changers();
+        // Riders are immune to polymorph and green slime (but apparent Rider
+        // might actually be a doppelganger).
+        if self.monsters.get(monster).shapeshifter_species == NON_PM {
+            // Nazgul and erinyes are immune too.
+            if old.is_rider()
+                || crate::monster_creation::birth_limit(old_species)
+                    < crate::monster_creation::MAXMONNO
+            {
+                return false;
             }
-            Some(mdat) => {
-                if u16::from(self.monster_vitals[mdat as usize].flags) & crate::tables::ids::G_GENOD
-                    != 0
-                {
-                    return false;
+            // Cancelled shapechangers become uncancelled prior to being given
+            // a new shape.
+            let m = self.monsters.get_mut(monster);
+            if m.cancelled && !protected {
+                m.shapeshifter_species = shapeshifter_of(old_species);
+                if m.shapeshifter_species != NON_PM {
+                    m.cancelled = false;
                 }
-                mdat
             }
-        };
-        if mdat == olddata {
-            return false;
         }
-        self.gender_from_species(monster, mdat);
+        let old_name = if message {
+            // Like YMonnam() but never mention saddle.
+            let article = if self.monsters.get(monster).tameness != 0 {
+                Article::Your
+            } else {
+                Article::The
+            };
+            let name = self.monster_name_with(monster, article, None, SUPPRESS_SADDLE, false);
+            upstart_string(name)
+        } else {
+            String::new()
+        };
+        let saddle = if self.monster_given_name(monster).is_some() {
+            SUPPRESS_SADDLE
+        } else {
+            0
+        };
+        let engulfer_name = self.monster_name_with(monster, Article::The, None, saddle, false);
+
+        let Some(new_species) = self.choose_new_form(monster, species) else {
+            return false;
+        };
+        if new_species == old_species {
+            return false; // Still the same monster.
+        }
+        self.gender_from_species(monster, new_species);
+        assert!(
+            !(self.topology.in_endgame(self.hero.level) && old.is_player_monster()),
+            "changing the shape of an endgame player monster is Phase 8.6"
+        );
+        if self.monsters.get(monster).worm_number != 0 {
+            // Throw tail away.
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.worm_gone(monster); // Takes head off the map, too.
+            // Put the head back; it will morph into the new form.
+            self.place_monster(monster, x, y);
+        }
+        let new = self.monster_types[new_species as usize];
+        if self.monsters.get(monster).appearance_type != 0 && new.symbol != S_MIMIC {
+            self.reveal_mimic(monster); // Revert to normal monster.
+        }
+        // Same fraction of maximum hit points as before.
         let m = self.monsters.get(monster);
         let (hpn, hpd) = (m.hit_points, m.max_hit_points);
-        self.new_monster_hit_points(monster, mdat);
+        self.new_monster_hit_points(monster, new_species);
         let m = self.monsters.get_mut(monster);
         m.hit_points = (i64::from(hpn) * i64::from(m.hit_points) / i64::from(hpd)) as i32;
         if m.hit_points < 0 || m.hit_points > m.max_hit_points {
             m.hit_points = m.max_hit_points;
         }
+        // A creature with 1HP that changes into a 0HD creature will require
+        // this.
         if m.hit_points == 0 {
             m.hit_points = 1;
         }
-        m.set_monster_species(&self.monster_types, mdat);
-        let old_light = self.monster_types[olddata as usize].emits_light();
-        let new_light = self.monster_types[mdat as usize].emits_light();
-        if old_light != new_light {
-            // It used to give light and now doesn't, or the other way
-            // round, or its range changed.
-            use crate::light::{LS_MONSTER, LightId};
-            if old_light != 0 {
-                self.del_light_source(LS_MONSTER, LightId::Monster(monster));
-            }
-            if new_light != 0 {
-                let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
-                self.new_light_source(
-                    x,
-                    y,
-                    new_light as i16,
-                    LS_MONSTER,
-                    LightId::Monster(monster),
-                );
+        // Take on the new form...
+        m.set_monster_species(&self.monster_types, new_species);
+        if self.monsters.get(monster).leashed {
+            if self.is_leashable_species(new_species) {
+                self.update_inventory();
+            } else {
+                self.unleash_monster(monster, true);
             }
         }
-        let new_invisible = self.monster_types[mdat as usize].species_invisible();
-        let old_invisible = self.monster_types[olddata as usize].species_invisible();
+        self.change_monster_light(monster, &old, &new);
         let m = self.monsters.get_mut(monster);
-        if !m.permanently_invisible || old_invisible {
-            m.permanently_invisible = new_invisible;
+        if !m.permanently_invisible || old.species_invisible() {
+            m.permanently_invisible = new.species_invisible();
         }
-        m.invisible = if m.invisibility_blocked {
-            false
-        } else {
-            m.permanently_invisible
-        };
+        m.invisible = !m.invisibility_blocked && m.permanently_invisible;
         if m.undetected {
             self.hide_under(monster);
         }
-        if mdat == PM_LONG_WORM {
-            let wormno = self.get_worm_number();
-            self.monsters.get_mut(monster).worm_number = wormno;
-            if wormno != 0 {
-                let segs = self.rng.below(5);
-                self.init_worm(monster, segs);
+        if self.hero.stuck_to == Some(monster)
+            && self.holder_changes_shape(monster, &old, &new, &engulfer_name)
+        {
+            message = false; // Message has been given.
+        }
+        if new_species == PM_LONG_WORM {
+            let worm_number = self.get_worm_number();
+            self.monsters.get_mut(monster).worm_number = worm_number;
+            if worm_number != 0 {
+                let segments = self.rng.below(5);
+                self.init_worm(monster, segments);
                 let m = self.monsters.get(monster);
-                let (monster_x, monster_y) = (m.x, m.y);
-                self.place_worm_tail_randomly(monster, monster_x, monster_y);
+                let (x, y) = (m.x, m.y);
+                self.place_worm_tail_randomly(monster, x, y);
             }
         }
+        // Never seen in present shape; newsym() may change it right back.
         let m = self.monsters.get_mut(monster);
         m.ever_seen = false;
-        if m.shapeshifter_species == NON_PM && self.monster_types[mdat as usize].symbol == S_VAMPIRE
-        {
-            m.shapeshifter_species = shapeshifter_of(mdat);
+        let (x, y) = (m.x, m.y);
+        self.update_location(x, y);
+        if message {
+            self.report_new_shape(monster, could_spot, &old_name);
         }
-        // possibly_unwield(), mon_break_armor() and mselftouch() have
-        // nothing to act on for a monster without gear.
-        self.monsters.get_mut(monster).worn_mask |= I_SPECIAL;
+        // When polymorph produces a vampire, turn it into a full-fledged
+        // vampshifter unless shape-changing is blocked.
+        let m = self.monsters.get_mut(monster);
+        if m.shapeshifter_species == NON_PM && new.symbol == S_VAMPIRE && !protected {
+            m.shapeshifter_species = shapeshifter_of(new_species);
+        }
+        self.monster_may_unwield(monster, by_polymorph);
+        self.monster_breaks_armor(monster, by_polymorph);
+        if self.monsters.get(monster).worn_mask & W_ARMG == 0 {
+            let by_hero = !self.action_context.monster_moving;
+            self.monster_self_touch(monster, Some("No longer petrify-resistant, "), by_hero);
+        }
+        self.check_gear_next_turn(monster);
+        if !new.throws_rocks() {
+            self.monster_drops_boulders(monster, by_polymorph);
+        }
+        assert!(
+            self.hero.steed != Some(monster),
+            "a steed changing shape is Phase 9.4"
+        );
+        // Give it a new chance to pinpoint hero's location.
+        let m = self.monsters.get(monster);
+        if self.action_context.monster_moving && !self.hero_at(m.believed_hero_x, m.believed_hero_y)
+        {
+            self.set_believed_hero_position(monster);
+        }
+        // Old form might not have been affected by Elbereth but perhaps the
+        // new form is.
+        self.flee_if_scared_after_change(monster);
         true
+    }
+
+    /// The form monster `monster` takes: `species` unless that is genocided,
+    /// or a random one.
+    /// C: mon.c:newcham()
+    fn choose_new_form(&mut self, monster: MonsterId, species: Option<i16>) -> Option<i16> {
+        if let Some(species) = species {
+            return Some(species).filter(|&s| !self.genocided(s));
+        }
+        // select_new_form() loops when resorting to random but it doesn't
+        // always pick that so we still retry here too.
+        let rogue = self.rogue_level();
+        for tries_left in (1..=20).rev() {
+            let candidate = self.select_new_form(monster);
+            let form = self.accept_new_form(monster, candidate);
+            // For the first several tries we require upper-case on the rogue
+            // level.
+            let form = form.filter(|&f| {
+                !(tries_left > 15
+                    && rogue
+                    && !monster_symbol_upper(&self.monster_types[f as usize]))
+            });
+            if form.is_some() {
+                return form;
+            }
+        }
+        None
+    }
+
+    /// Monster `monster`, once `old` and now `new`, may start or stop giving
+    /// light, or give more or less.
+    /// C: mon.c:newcham()
+    fn change_monster_light(&mut self, monster: MonsterId, old: &MonsterType, new: &MonsterType) {
+        use crate::light::{LS_MONSTER, LightId};
+        let (old_light, new_light) = (old.emits_light(), new.emits_light());
+        if old_light == new_light {
+            return;
+        }
+        if old_light != 0 {
+            self.del_light_source(LS_MONSTER, LightId::Monster(monster));
+        }
+        if new_light != 0 {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.new_light_source(
+                x,
+                y,
+                new_light as i16,
+                LS_MONSTER,
+                LightId::Monster(monster),
+            );
+        }
+    }
+
+    /// Monster `monster`, which holds or has engulfed the hero, changes from
+    /// `old` to `new`; true if it said so.
+    /// C: mon.c:newcham()
+    fn holder_changes_shape(
+        &mut self,
+        monster: MonsterId,
+        old: &MonsterType,
+        new: &MonsterType,
+        old_name: &str,
+    ) -> bool {
+        if !self.hero.swallowed {
+            let sticky = self.creature_type(Creature::Hero).sticks();
+            // Sticky hero can't continue to hold it if it has turned into a
+            // non-solid creature.
+            if (!new.sticks() && !sticky) || new.unsolid() {
+                self.unstick_monster(monster);
+            }
+            return false;
+        }
+        if new.has_attack_type(AT_ENGL) {
+            // Update swallow glyphs for new monster.
+            self.swallowed(false);
+            return false;
+        }
+        let solid =
+            !new.noncorporeal() && !new.is_whirly() && !(new.amorphous() || new.symbol == S_LIGHT);
+        if solid {
+            let trail = if self.monsters.get(monster).is_vampire_shapeshifter() {
+                let name = self.monster_name_without_given(monster, Article::None);
+                format!(" which was a shapeshifted {name}")
+            } else if new.digests() {
+                "'s stomach".to_owned()
+            } else {
+                String::new()
+            };
+            let how = if old.amorphous() || old.is_whirly() {
+                "emerge from"
+            } else {
+                "break out of"
+            };
+            // Do this even if there is to be no message.
+            self.you(&format!("{how} {old_name}{trail}!"));
+            self.monsters.get_mut(monster).hit_points = 1; // Almost dead.
+        }
+        self.expel_hero(monster, false);
+        solid
+    }
+
+    /// Says that monster `monster`, once called `old_name` and spotted if
+    /// `could_spot`, looks different now.
+    /// C: mon.c:newcham()
+    fn report_new_shape(&mut self, monster: MonsterId, could_spot: bool, old_name: &str) {
+        let text = if !self.can_spot_monster(monster) {
+            // Can't see or sense it now.
+            if could_spot {
+                self.print_monster_message(Some(monster), &format!("{old_name} disappears!"));
+            }
+            self.hero_smells_monster(monster);
+            return;
+        } else if could_spot {
+            // "A <monster type>" even if it has a name assigned.
+            let name = self.monster_name_without_given(monster, Article::A);
+            format!("{old_name} turns into {name}!")
+        } else {
+            let article = if self.monsters.get(monster).tameness != 0 {
+                Article::Your
+            } else {
+                Article::A
+            };
+            let name = self.monster_name_with(monster, article, None, 0, false);
+            format!("{} appears!", upstart_string(name))
+        };
+        self.print_monster_message(Some(monster), &text);
+    }
+
+    /// The hero smells the new form of unseen monster `monster`.
+    /// C: mon.c:usmellmon()
+    fn hero_smells_monster(&mut self, monster: MonsterId) {
+        let hero = self.creature_type(Creature::Hero);
+        if !hero.olfaction() {
+            return;
+        }
+        let t = self.monster_type_of(monster);
+        let species = t.index as i16;
+        match species {
+            PM_ROTHE | PM_MINOTAUR => self.you("notice a bovine smell."),
+            PM_CAVE_DWELLER | PM_BARBARIAN | PM_NEANDERTHAL => self.you("smell body odor."),
+            PM_HORNED_DEVIL | PM_BALROG | PM_ASMODEUS | PM_DISPATER | PM_YEENOGHU | PM_ORCUS => {}
+            PM_HUMAN_WEREJACKAL | PM_HUMAN_WERERAT | PM_HUMAN_WEREWOLF | PM_WEREJACKAL
+            | PM_WERERAT | PM_WEREWOLF | PM_OWLBEAR => {
+                self.you("detect an odor reminiscent of an animal's den.");
+            }
+            PM_STEAM_VORTEX => self.you("smell steam."),
+            PM_GREEN_SLIME => self.print_message("Something stinks."),
+            PM_VIOLET_FUNGUS | PM_SHRIEKER => self.you("smell mushrooms."),
+            PM_WHITE_UNICORN | PM_GRAY_UNICORN | PM_BLACK_UNICORN | PM_JELLYFISH => {}
+            _ => match t.symbol {
+                S_DOG => self.you("notice a dog smell."),
+                S_DRAGON => self.you("smell a dragon!"),
+                S_FUNGUS => self.print_message("Something smells moldy."),
+                S_UNICORN => {
+                    let how = if species == PM_PONY { "n" } else { " strong" };
+                    self.you(&format!("detect a{how} odor reminiscent of a stable."));
+                }
+                S_ZOMBIE => self.you("smell rotting flesh."),
+                S_EEL => self.you("smell fish."),
+                S_ORC => {
+                    let orc = if self.hero_polymorphed() {
+                        hero.is_orc()
+                    } else {
+                        self.race.species == PM_ORC
+                    };
+                    if orc {
+                        self.you("notice an attractive smell.");
+                    } else {
+                        self.print_message("A foul stench makes you feel a little nauseated.");
+                    }
+                }
+                _ => {}
+            },
+        }
+    }
+
+    /// Former giants can't continue carrying boulders.
+    /// C: mon.c:newcham()
+    fn monster_drops_boulders(&mut self, monster: MonsterId, by_polymorph: bool) {
+        let inventory = self.monsters.get(monster).inventory;
+        for object in self.objects.object_chain(inventory) {
+            // It is possible for a boulder's fall to kill the monster.
+            if self.monsters.get(monster).is_dead() {
+                break;
+            }
+            if self.objects.get(object).kind != BOULDER {
+                continue;
+            }
+            // This keeps it from being polymorphed in the same zap as the
+            // monster that held it.
+            if by_polymorph {
+                self.bypass_object(object);
+            }
+            self.extract_object(object);
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if !self.floor_effects_with(object, x, y, "") {
+                self.place_object(object, x, y);
+            }
+        }
+    }
+
+    /// Monster `monster`, in a new form, may flee a square that scares it now.
+    /// C: mon.c:newcham()
+    /// C: were.c:new_were()
+    pub fn flee_if_scared_after_change(&mut self, monster: MonsterId) {
+        if !self.action_context.monster_moving {
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.believed_hero_x, m.believed_hero_y);
+        if !m.peaceful && self.is_scary_square(x, y, monster) && self.is_near_monster(monster, x, y)
+        {
+            let turns = self.rng.range(9, 2); // 2..10 turns
+            self.monster_flees(monster, turns, true, true);
+        }
+    }
+
+    /// Shapechanger `monster` may take another form.
+    /// C: mon.c:decide_to_shapeshift()
+    pub fn maybe_shift_shape(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster).clone();
+        let was_female = m.female;
+        let vampire = m.is_vampire_shapeshifter();
+        let mut form = None;
+        let mut change = false;
+        let hidden = |g: &Self| {
+            !g.can_see_monster(monster) || g.distance_to_hero(m.x, m.y) > BOLT_LIM * BOLT_LIM
+        };
+        if !vampire {
+            // Regular shapeshifter.
+            if m.special_attack_timeout == 0 && self.rng.below(6) == 0 {
+                change = true;
+                self.monsters.get_mut(monster).special_attack_timeout = 3 + self.rng.below(10);
+            }
+        } else if m.strategy & STRAT_WAITFORU == 0 {
+            // The vampire has to be in good health to maintain its shifted
+            // form. If we're shifted and getting low on hp, maybe shift back,
+            // or if we're a fog cloud at full hp, maybe pick a different
+            // shape. If we're not already shifted and in good health, maybe
+            // shift.
+            if self.monster_type_of(monster).symbol != S_VAMPIRE {
+                if m.hit_points <= (m.max_hit_points + 5) / 6
+                    && self.rng.below(4) != 0
+                    && (LOW_PM..NUMMONS).contains(&m.shapeshifter_species)
+                {
+                    form = Some(m.shapeshifter_species);
+                    change = true;
+                } else if m.species == PM_FOG_CLOUD
+                    && m.hit_points == m.max_hit_points
+                    && self.rng.below(4) == 0
+                    && hidden(self)
+                {
+                    // If a fog cloud, maybe change to wolf or vampire bat.
+                    let shape = self.pick_vampire_shape(monster);
+                    if (LOW_PM..NUMMONS).contains(&shape) {
+                        form = Some(shape);
+                        change = shape != m.species;
+                    }
+                }
+                if change
+                    && self.monster_type_of(monster).amorphous()
+                    && self.closed_door(m.x, m.y)
+                    && let Some(at) =
+                        self.nearby_position(m.x, m.y, form.expect("a form was chosen"))
+                {
+                    self.relocate_monster_to(monster, at.x, at.y);
+                }
+            } else if m.hit_points >= 9 * m.max_hit_points / 10
+                && self.rng.below(6) == 0
+                && hidden(self)
+            {
+                change = true; // A random form.
+            }
+        }
+        if change && self.change_shape(monster, form, true, false) {
+            // For vampshift, override the 10% chance for sex change.
+            let t = self.monster_type_of(monster);
+            let m = self.monsters.get_mut(monster);
+            if m.is_vampire_shapeshifter() && !t.is_male() && !t.is_female() && !t.is_neuter() {
+                m.female = was_female;
+            }
+        }
+    }
+
+    /// Monster `monster` drops `armor`, which it wore.
+    /// C: worn.c:m_lose_armor()
+    fn monster_loses_armor(&mut self, monster: MonsterId, armor: ObjectId, by_polymorph: bool) {
+        self.extract_from_monster_inventory(monster, armor, true);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.place_object(armor, x, y);
+        if by_polymorph {
+            self.bypass_object(armor);
+        }
+        self.update_location(x, y);
+    }
+
+    /// The cloak of monster `monster`, unless it is a mummy wrapping, which
+    /// adapts to small and very big sizes.
+    fn ill_fitting_cloak(&self, monster: MonsterId) -> Option<ObjectId> {
+        let t = self.monster_type_of(monster);
+        // C macro: obj.h:WrappingAllowed()
+        let wrapping_allowed = t.humanoid()
+            && (MZ_SMALL..=MZ_HUGE).contains(&t.size)
+            && !t.noncorporeal()
+            && t.symbol != S_CENTAUR
+            && !matches!(t.index as i16, PM_WINGED_GARGOYLE | PM_MARILITH);
+        self.which_armor(monster, W_ARMC)
+            .filter(|&o| self.objects.get(o).kind != MUMMY_WRAPPING || !wrapping_allowed)
+    }
+
+    /// Monster `monster`, in a new form, loses the armor that no longer fits.
+    /// C: worn.c:mon_break_armor()
+    pub fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let seen = self.vision.can_see_location(x, y);
+        let no_hands = t.has_no_hands() || t.is_very_small();
+        let him = self.monster_him(monster);
+        let his = self.monster_his(monster);
+        let say = |g: &mut Self, possessive_name: bool, text: &str| {
+            let mut name = g.monster_name_upper(monster);
+            if possessive_name {
+                name = possessive(&name);
+            }
+            g.print_monster_message(Some(monster), &format!("{name} {text}"));
+        };
+        if t.breaks_armor() {
+            if let Some(armor) = self.which_armor(monster, W_ARM) {
+                let kind = self.objects.get(armor).kind;
+                if dragon_of_armor(kind) == Some(t.index as i16) {
+                    // No message here.
+                } else if seen {
+                    say(self, false, &format!("breaks out of {his} armor!"));
+                } else {
+                    self.you_hear("a cracking sound.");
+                }
+                self.monster_uses_up(monster, armor);
+            }
+            if let Some(cloak) = self.ill_fitting_cloak(monster) {
+                let artifact = self.objects.get(cloak).artifact != 0;
+                let what = self.armor_simple_name(cloak);
+                if artifact {
+                    if seen {
+                        say(self, true, &format!("{what} falls off!"));
+                    }
+                    self.monster_loses_armor(monster, cloak, by_polymorph);
+                } else {
+                    if seen {
+                        say(self, true, &format!("{what} tears apart!"));
+                    } else {
+                        self.you_hear("a ripping sound.");
+                    }
+                    self.monster_uses_up(monster, cloak);
+                }
+            }
+            if let Some(shirt) = self.which_armor(monster, W_ARMU) {
+                if seen {
+                    say(self, true, "shirt rips to shreds!");
+                } else {
+                    self.you_hear("a ripping sound.");
+                }
+                self.monster_uses_up(monster, shirt);
+            }
+        } else if t.slips_out_of_armor() {
+            // Whirly, noncorporeal, and small or under.
+            if let Some(armor) = self.which_armor(monster, W_ARM) {
+                if seen {
+                    say(self, true, &format!("armor falls around {him}!"));
+                } else {
+                    self.you_hear("a thud.");
+                }
+                self.monster_loses_armor(monster, armor, by_polymorph);
+            }
+            if let Some(cloak) = self.ill_fitting_cloak(monster) {
+                if seen {
+                    let what = self.armor_simple_name(cloak);
+                    if t.is_whirly() {
+                        say(self, true, &format!("{what} falls, unsupported!"));
+                    } else {
+                        say(self, false, &format!("shrinks out of {his} {what}!"));
+                    }
+                }
+                self.monster_loses_armor(monster, cloak, by_polymorph);
+            }
+            if let Some(shirt) = self.which_armor(monster, W_ARMU) {
+                if seen {
+                    let how = if t.size > MZ_SMALL {
+                        "seeps right through"
+                    } else {
+                        "becomes much too small for"
+                    };
+                    say(self, false, &format!("{how} {his} shirt!"));
+                }
+                self.monster_loses_armor(monster, shirt, by_polymorph);
+            }
+        }
+        if no_hands {
+            // Caller needs to handle weapon checks.
+            if let Some(gloves) = self.which_armor(monster, W_ARMG) {
+                if seen {
+                    let weapon = if self.monsters.get(monster).weapon.is_some() {
+                        " and weapon"
+                    } else {
+                        ""
+                    };
+                    say(self, false, &format!("drops {his} gloves{weapon}!"));
+                }
+                self.monster_loses_armor(monster, gloves, by_polymorph);
+            }
+            if let Some(shield) = self.which_armor(monster, W_ARMS) {
+                if seen {
+                    say(self, false, &format!("can no longer hold {his} shield!"));
+                } else {
+                    self.you_hear("a clank.");
+                }
+                self.monster_loses_armor(monster, shield, by_polymorph);
+            }
+        }
+        if (no_hands || t.has_horns())
+            && let Some(helmet) = self.which_armor(monster, W_ARMH)
+            // Flimsy test for horns matches polyself handling.
+            && (no_hands || !self.is_flimsy(helmet))
+        {
+            if seen {
+                let surface = self.surface(x, y);
+                say(self, true, &format!("helmet falls to the {surface}!"));
+            } else {
+                self.you_hear("a clank.");
+            }
+            self.monster_loses_armor(monster, helmet, by_polymorph);
+        }
+        if (no_hands || t.slithy() || t.symbol == S_CENTAUR)
+            && let Some(boots) = self.which_armor(monster, W_ARMF)
+        {
+            if seen {
+                if t.is_whirly() {
+                    say(self, true, "boots fall away!");
+                } else {
+                    let how = if t.is_very_small() {
+                        "slide"
+                    } else {
+                        "are pushed"
+                    };
+                    say(self, true, &format!("boots {how} off {his} feet!"));
+                }
+            }
+            self.monster_loses_armor(monster, boots, by_polymorph);
+        }
+        if !self.can_saddle(monster)
+            && let Some(saddle) = self.which_armor(monster, W_SADDLE)
+        {
+            self.monster_loses_armor(monster, saddle, by_polymorph);
+            if seen {
+                say(self, true, "saddle falls off.");
+            }
+        }
+        assert!(
+            self.hero.steed != Some(monster),
+            "a steed the hero can no longer ride is Phase 9.4"
+        );
     }
 }

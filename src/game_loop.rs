@@ -814,6 +814,9 @@ pub struct LoopState {
     pub occupation_time: i32,
     /// C `gm.multi_reason`: why the hero cannot move.
     pub multi_reason: Option<String>,
+    /// The id of the monster that caused that, and what it was then.
+    /// C: gm.multireasonbuf
+    pub helpless_cause: Option<(u32, String)>,
     /// The message when the hero can move again; `None`
     /// is C's null pointer, which gives the default message.
     /// C: gn.nomovemsg

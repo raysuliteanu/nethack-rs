@@ -239,6 +239,22 @@ pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
         || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
 }
 
+/// The monster type that `glyph` shows, if any.
+/// C: display.h:glyph_to_mon()
+fn glyph_species(glyph: i32) -> Option<i16> {
+    let offset = if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph) {
+        glyph - GLYPH_MON_OFF
+    } else if (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph) {
+        glyph - GLYPH_DETECT_OFF
+    } else if (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph) {
+        glyph - GLYPH_RIDDEN_OFF
+    } else {
+        return None;
+    };
+    // Males, then females, of each kind of glyph.
+    Some((offset % i32::from(NUMMONS)) as i16)
+}
+
 /// C `glyph_is_generic_object()`: an object class's generic glyph, on its
 /// own or on top of a pile.
 fn glyph_is_generic_object(glyph: i32) -> bool {
@@ -1731,6 +1747,11 @@ impl Game {
             let glyph = self.level.regions[r].glyph;
             self.show_glyph(x, y, glyph);
         }
+    }
+
+    /// The monster type that the map shows at (`x`, `y`), if any.
+    pub(crate) fn species_shown_at(&self, x: i16, y: i16) -> Option<i16> {
+        glyph_species(self.glyph_at(x, y))
     }
 
     /// Shows monster `monster` where it is, seen or not.

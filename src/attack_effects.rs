@@ -6,7 +6,7 @@
 
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Terrain;
+use crate::level::{Coord, Terrain};
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_death::possessive;
 use crate::monster_fight::{
@@ -1102,11 +1102,13 @@ impl Game {
             | SUPPRESS_NAME;
         let who = self.monster_name_with(monster, Article::A, None, flags, false);
         let id = self.monsters.get(monster).id;
-        self.loop_state.multi_reason = Some(if by_gaze {
-            format!("{id}:{verb} by {} gaze", possessive(&who))
+        let reason = if by_gaze {
+            format!("{verb} by {} gaze", possessive(&who))
         } else {
-            format!("{id}:{verb} by {who}")
-        });
+            format!("{verb} by {who}")
+        };
+        self.loop_state.helpless_cause = Some((id, reason.clone()));
+        self.loop_state.multi_reason = Some(reason);
     }
 
     /// C: uhitm.c:mhitm_ad_slee()
@@ -2198,6 +2200,79 @@ impl Game {
                 && self.carrying(LOADSTONE).is_some())
     }
 
+    /// Monster `aggressor` touches monster `defender`, which changes shape.
+    /// Returns the damage that is still to be done.
+    /// C: mhitm.c:mon_poly()
+    fn monster_polymorphs_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        damage: i32,
+    ) -> i32 {
+        use crate::monster_names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
+        let mut damage = damage;
+        let old = self.monsters.get(defender).species;
+        let before = self.monster_name_upper(defender);
+        let seen = self.fight_state.visible;
+        if self.resists_magic(Creature::Monster(defender)) {
+            if seen {
+                self.shield_monster(defender);
+            }
+        } else if self.monster_resists(defender, WAND_CLASS, 0, true) {
+            // General resistance to magic...
+        } else if self.rng.below(25) == 0 && {
+            let m = self.monsters.get(defender);
+            m.shapeshifter_species == NON_PM
+                && (m.cancelled || crate::shapechange::shapeshifter_of(m.species) != NON_PM)
+        } {
+            // System shock; this variation takes away half of its HP rather
+            // than kill outright.
+            if seen {
+                self.print_message(&format!("{before} shudders!"));
+            }
+            let m = self.monsters.get_mut(defender);
+            m.hit_points -= damage + (m.max_hit_points + 1) / 2;
+            damage = 0;
+            if self.monsters.get(defender).is_dead() {
+                self.monster_killed(defender, Some(""), AD_RBRE);
+            }
+        } else if self.change_shape(defender, None, false, false) {
+            if seen {
+                // Either seen or adjacent.
+                let was_seen = !before.eq_ignore_ascii_case("It");
+                let verbosely = self.flags.verbose || !was_seen;
+                let freaky = " undergoes a freakish metamorphosis";
+                if self.can_spot_monster(defender) {
+                    let flags = SUPPRESS_NAME | SUPPRESS_IT | SUPPRESS_INVISIBLE;
+                    let name = self.monster_name_with(defender, Article::A, None, flags, false);
+                    let how = if verbosely {
+                        format!("{freaky} and")
+                    } else {
+                        String::new()
+                    };
+                    self.print_message(&format!("{before}{how} turns into {name}."));
+                } else if was_seen {
+                    self.print_message(&format!("{before}{freaky} and disappears."));
+                }
+            }
+            damage = 0;
+            if self.monster_type_of(aggressor).can_teleport()
+                && !self.teleport_restricted(aggressor)
+            {
+                self.relocate_monster_with(aggressor, RLOC_MSG);
+            }
+        } else if seen && self.flags.verbose {
+            self.print_message("Nothing happens.");
+        }
+        // When a transformation has happened, can't attack again for poly
+        // effect during next turn or two.
+        if self.monsters.get(defender).species != old {
+            let turns = self.rng.roll(2);
+            self.monsters.get_mut(aggressor).special_attack_timeout += turns;
+        }
+        damage
+    }
+
     /// Whether a blow of `aggressor`'s knocks `defender` back, or out of the
     /// saddle.
     /// C: uhitm.c:mhitm_knockback()
@@ -2210,7 +2285,7 @@ impl Game {
         weapon_used: bool,
     ) -> bool {
         // 67%: 1 step, 33%: 2 steps; default chance of it happening is 1/6.
-        let _distance = if self.rng.below(3) != 0 { 1 } else { 2 };
+        let distance = if self.rng.below(3) != 0 { 1 } else { 2 };
         let weapon = match aggressor {
             Creature::Hero => self.worn.weapon,
             Creature::Monster(m) => self.monsters.get(m).weapon,
@@ -2270,6 +2345,8 @@ impl Game {
         if dead(aggressor) || dead(defender) {
             return false;
         }
+        let dead_now =
+            |g: &Game, c: Creature| c.monster().is_some_and(|m| g.monsters.get(m).is_dead());
         // Attacker must be much larger than defender.
         if a.size <= d.size + 1 {
             return false;
@@ -2299,7 +2376,83 @@ impl Game {
             }
             return false;
         }
-        panic!("knocking a creature back (hurtle(), mhurtle()) is Phase 8.3");
+        // Subtly vary the message text if monster won't actually move.
+        let moves = match defender {
+            Creature::Hero => {
+                let at = Coord {
+                    x: x + dx,
+                    y: y + dy,
+                };
+                is_on_map(at.x, at.y)
+                    && d.size < MZ_HUGE
+                    && self.hero_good_position(at.x, at.y, true)
+            }
+            Creature::Monster(m) => self.monster_can_hurtle(m, x + dx, y + dy),
+        };
+        let how = if moves { "backward" } else { "back" };
+        let seen = defender.monster().is_none_or(|m| self.can_see_monster(m));
+        if seen {
+            let who = match aggressor {
+                Creature::Hero => "You".to_owned(),
+                Creature::Monster(m) => self.monster_name_upper(m),
+            };
+            let whom = match defender {
+                Creature::Hero => "you".to_owned(),
+                Creature::Monster(m) => self.monster_name_your(m),
+            };
+            let knock = crate::object_names::verb_tense(Some(&who), "knock");
+            // Both draws are arguments of one C call, so their order is the
+            // compiler's (UB-022).
+            let (first, second) = (self.rng.below(2) != 0, self.rng.below(2) != 0);
+            let (forceful, blow) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                (second, first)
+            } else {
+                (first, second)
+            };
+            let strength = if forceful { "forceful" } else { "powerful" };
+            let blow = if blow { "blow" } else { "strike" };
+            self.print_message(&format!(
+                "{who} {knock} {whom} {how} with a {strength} {blow}!"
+            ));
+        } else if let (Creature::Hero, Creature::Monster(m)) = (aggressor, defender) {
+            // Hero knocks unseen foe back; noticed by touch.
+            let whom = self.monster_name_or_someone(m);
+            self.you_feel(&format!("{whom} be knocked {how}!"));
+        }
+        if let Some(stuck) = self.hero.stuck_to
+            && (aggressor.is_hero() || defender.is_hero())
+        {
+            self.unstick_monster(stuck);
+        }
+        // Do the actual knockback effect.
+        match defender {
+            Creature::Hero => {
+                self.hurtle(i32::from(dx), i32::from(dy), distance, false);
+                *flags |= ATTACK_HIT;
+                if let Creature::Monster(m) = aggressor {
+                    // Update its idea of where you are.
+                    self.set_believed_hero_position(m);
+                }
+                if !self.stunned() && self.rng.below(4) == 0 {
+                    self.make_stunned(i64::from(distance + 1), true); // 2 or 3
+                }
+            }
+            Creature::Monster(m) => {
+                self.monster_hurtles(m, i32::from(dx), i32::from(dy), distance);
+                if !aggressor.is_hero() {
+                    *flags |= ATTACK_HIT;
+                }
+                if self.monsters.get(m).is_dead() {
+                    *flags |= ATTACK_DEFENDER_DIED;
+                } else if self.rng.below(4) == 0 {
+                    self.monsters.get_mut(m).stunned = true;
+                }
+            }
+        }
+        if dead_now(self, aggressor) {
+            *flags |= ATTACK_AGGRESSOR_DIED;
+        }
+        true
     }
 
     /// C macro: obj.h:is_flimsy()

@@ -699,10 +699,85 @@ impl Game {
                 "smell charred flesh."
             }),
             18 => self.you_feel("tired."),
+            11 => self.magic_trap_toggles_invisibility(),
             12 => self.fire_trap_burns_hero(None), // A flash of fire.
-            10 => {}                               // Sometimes nothing happens.
+            15 => {
+                let home = if self.hallucination() {
+                    "Cleveland"
+                } else if self.topology.in_quest(self.hero.level) || self.at_quest_entrance() {
+                    "your nearby homeland"
+                } else {
+                    "your distant homeland"
+                };
+                if self.topology.is_named(self.hero.level, "x-strt") {
+                    let oddly = if self.flags.female { "oddly " } else { "" };
+                    self.you_feel(&format!("{oddly}like the prodigal son."));
+                } else {
+                    self.you(&format!("suddenly yearn for {home}."));
+                }
+            }
+            19 => {
+                // Tame nearby monsters.
+                self.adjust_attribute(A_CHA, 1, 0);
+                let hero = self.hero.position;
+                for x in hero.x - 1..=hero.x + 1 {
+                    for y in hero.y - 1..=hero.y + 1 {
+                        if crate::teleport::is_on_map(x, y)
+                            && let Some(monster) = self.monster_at_position(x, y)
+                        {
+                            self.tame_monster(monster, None, true);
+                        }
+                    }
+                }
+            }
+            20 => {
+                // Uncurse stuff; a fake spellbook, so that the hero doesn't
+                // discover the scroll.
+                let book = self.objects.insert(crate::object::Object {
+                    kind: SPE_REMOVE_CURSE,
+                    class: SPBOOK_CLASS,
+                    ..Default::default()
+                });
+                let confusion = std::mem::take(&mut self.hero.properties[CONFUSION].intrinsic);
+                self.scroll_effects(book);
+                self.hero.properties[CONFUSION].intrinsic = confusion;
+                self.objects.remove(book);
+            }
+            10 => {} // Sometimes nothing happens.
             _ => panic!("magic trap effect {fate} is Phase 9.1"),
         }
+    }
+
+    /// A magic trap toggles the hero's intrinsic invisibility.
+    /// C: trap.c:domagictrap()
+    fn magic_trap_toggles_invisibility(&mut self) {
+        self.you_hear("a low hum.");
+        let p = self.hero.properties[INVIS];
+        let form = self.creature_type(Creature::Hero).species_invisible();
+        if !self.invisible() {
+            if !self.blind() {
+                self.self_invisibility_message();
+            }
+        } else if p.extrinsic == 0 && !form {
+            if !self.blind() {
+                if self.has_property(SEE_INVIS) {
+                    self.you_cant("see through yourself anymore.");
+                } else {
+                    self.you("can see yourself again!");
+                }
+            }
+        } else {
+            // If we're invisible from another source.
+            let how = if p.intrinsic != 0 {
+                "obvious"
+            } else {
+                "hidden"
+            };
+            self.you_feel(&format!("a little more {how} now."));
+        }
+        self.hero.properties[INVIS].intrinsic = if p.intrinsic != 0 { 0 } else { FROMOUTSIDE };
+        let hero = self.hero.position;
+        self.update_location(hero.x, hero.y);
     }
 
     /// Most of the time, a magic trap creates some monsters.
@@ -757,7 +832,43 @@ impl Game {
         }
         self.see_trap(trap);
         if self.has_property(ANTIMAGIC) {
-            panic!("an anti-magic field hurting a magic-resistant hero is Phase 9.1");
+            // Having more than one protection doesn't add up.
+            let mut damage = self.rng.roll(4);
+            if self.has_property(HALF_PHDAM) || self.has_property(HALF_SPDAM) {
+                damage += self.rng.roll(4);
+            }
+            // Give Magicbane wielder dose of own medicine.
+            if self.wields_artifact(ART_MAGICBANE) {
+                damage += self.rng.roll(4);
+            }
+            // Having an artifact--other than own quest one--which confers
+            // magic resistance simply by being carried also increases the
+            // effect.
+            let carries = self
+                .objects
+                .object_chain(self.inventory)
+                .into_iter()
+                .any(|o| {
+                    self.objects.get(o).artifact != 0
+                        && !self.is_quest_artifact(o)
+                        && self.defends_when_carried(AD_MAGM as u8, o)
+                });
+            if carries {
+                damage += self.rng.roll(4);
+            }
+            if self.has_property(PASSES_WALLS) {
+                damage = (damage + 3) / 4;
+            }
+            let left = self.hero.hit_points;
+            self.you_feel(if damage >= left {
+                "unbearably torpid!"
+            } else if damage >= left / 4 {
+                "very lethargic."
+            } else {
+                "sluggish."
+            });
+            // Opposite of magical explosion.
+            self.lose_hit_points(damage, "anti-magic implosion");
         }
         // If the drain amount is more than hero's maximum energy then up to
         // half of the amount comes directly out of maximum, the rest comes out

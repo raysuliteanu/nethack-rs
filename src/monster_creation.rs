@@ -413,7 +413,7 @@ impl Game {
 }
 
 /// C `MAXMONNO`: how many of a monster type can be born, by default.
-const MAXMONNO: i32 = 120;
+pub const MAXMONNO: i32 = 120;
 /// C `A_LAWFUL`.
 const A_LAWFUL: i32 = 1;
 /// C `M_AP_*`: what a mimic looks like.
@@ -2767,7 +2767,9 @@ impl Game {
         let mcham = crate::shapechange::shapeshifter_of(species_index);
         if mcham != NON_PM {
             self.monster_mut(monster).shapeshifter_species = mcham;
-            if species_index != PM_VLAD_THE_IMPALER && self.new_shape(monster, None) {
+            if species_index != PM_VLAD_THE_IMPALER
+                && self.change_shape(monster, None, false, false)
+            {
                 allow_minvent = false;
             }
         } else if species_index == PM_WIZARD_OF_YENDOR {

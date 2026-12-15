@@ -828,6 +828,46 @@ pub fn big_little_match(montyp1: i32, montyp2: i32) -> bool {
     grows_into(montyp1, montyp2) || grows_into(montyp2, montyp1)
 }
 
+/// The role or race that monster type `species` belongs to: quest guardians
+/// count as their role, or as human without `as_role`.
+/// C: cnus()
+pub fn genus(species: i16, as_role: bool) -> i16 {
+    let role = match species {
+        PM_STUDENT => PM_ARCHEOLOGIST,
+        PM_CHIEFTAIN => PM_BARBARIAN,
+        PM_NEANDERTHAL => PM_CAVE_DWELLER,
+        PM_ATTENDANT => PM_HEALER,
+        PM_PAGE => PM_KNIGHT,
+        PM_ABBOT => PM_MONK,
+        PM_ACOLYTE => PM_CLERIC,
+        PM_HUNTER => PM_RANGER,
+        PM_THUG => PM_ROGUE,
+        PM_ROSHI => PM_SAMURAI,
+        PM_GUIDE => PM_TOURIST,
+        PM_APPRENTICE => PM_WIZARD,
+        PM_WARRIOR => PM_VALKYRIE,
+        _ => {
+            let Some(t) = crate::tables::MONSTERS.get(species as usize) else {
+                return species;
+            };
+            return if t.is_human() {
+                PM_HUMAN
+            } else if t.is_elf() {
+                PM_ELF
+            } else if t.is_dwarf() {
+                PM_DWARF
+            } else if t.is_gnome() {
+                PM_GNOME
+            } else if t.is_orc() {
+                PM_ORC
+            } else {
+                species
+            };
+        }
+    };
+    if as_role { role } else { PM_HUMAN }
+}
+
 /// Whether two monster types are of the same species.
 /// C: mondata.c:same_race()
 pub fn same_race(pm1: &MonsterType, pm2: &MonsterType) -> bool {

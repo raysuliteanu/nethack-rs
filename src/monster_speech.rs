@@ -1,0 +1,473 @@
+//! What monsters say and what noises they make when spoken to or hungry.
+//!
+//! C: sounds.c
+
+use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::game::{Game, MonsterId};
+use crate::monster_traits::Creature;
+use crate::object_names::BLOOD;
+use crate::tables::ids::*;
+
+/// C: FULL_MOON
+const FULL_MOON: u32 = 4;
+
+/// What comes of speaking.
+enum Speech {
+    Nothing,
+    /// The monster does this.
+    /// C: pline_msg
+    Does(&'static str),
+    /// The monster says this.
+    /// C: verbl_msg
+    Says(String),
+}
+
+impl Game {
+    /// Pet `monster` begs for food.
+    /// C: sounds.c:beg()
+    pub fn pet_begs(&mut self, monster: MonsterId) {
+        let t = self.monster_type_of(monster);
+        if self.monsters.get(monster).is_helpless() || !(t.carnivorous() || t.herbivorous()) {
+            return;
+        }
+        // Presumably nearness and soundok checks have already been made.
+        if !t.is_silent() && t.sound <= MS_ANIMAL {
+            self.monster_makes_noise(monster);
+        } else if t.sound >= MS_HUMANOID {
+            if !self.can_spot_monster(monster) {
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.map_invisible(x, y);
+            }
+            self.verbalize("I'm hungry.");
+        } else if self.can_spot_monster(monster) {
+            // This is pretty lame but is better than leaving out the block of
+            // speech types between animal and humanoid.
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} seems famished."));
+        }
+    }
+
+    /// Whether it is night.
+    fn is_night(&self) -> bool {
+        crate::calendar::night(&crate::calendar::LocalTime::from_epoch(self.now))
+    }
+
+    /// Whether monster `monster` is a gecko, or looks like one.
+    /// C: sounds.c:mon_is_gecko()
+    fn seems_a_gecko(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        if m.species == PM_GECKO {
+            return true;
+        }
+        if m.species == PM_LONG_WORM {
+            return false;
+        }
+        // Result depends upon whether map spot shows a gecko, which will be
+        // due to hallucination or to mimickery since it isn't one.
+        self.species_shown_at(m.x, m.y) == Some(PM_GECKO)
+    }
+
+    /// Monster `monster` makes its noise, or speaks.
+    /// C: sounds.c:domonnoise()
+    pub fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
+        // Presumably nearness and sleep checks have already been made.
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster).clone();
+        if self.deaf() || (t.is_silent() && !m.is_shopkeeper) {
+            return ECMD_OK;
+        }
+        let hero = self.creature_type(Creature::Hero);
+        let race = self.monster_types[self.race.species as usize];
+        let mut sound = t.sound;
+        if m.id == self.quest_status.leader_id && sound > MS_ANIMAL {
+            // Leader might be poly'd; if he can still speak, give leader speech.
+            sound = MS_LEADER;
+        } else if sound == MS_GUARDIAN && m.species != self.role.guard_species {
+            // Make sure it's your role's quest guardian; adjust if not.
+            let kind = crate::monster_type::genus(m.species, true);
+            sound = self.monster_types[kind as usize].sound;
+        } else if m.is_shopkeeper {
+            // Even polymorphed, shopkeepers retain their minds and capitalist
+            // bent.
+            sound = MS_SELL;
+        } else if sound == MS_ORC
+            && (crate::monster_type::same_race(&t, &hero)
+                || crate::monster_type::same_race(&t, &race)
+                || self.hallucination())
+        {
+            // Some normally non-speaking types can/will speak if hero is
+            // similar.
+            sound = MS_HUMANOID;
+        } else if sound == MS_MOO && m.tameness == 0 {
+            sound = MS_BELLOW;
+        } else if self.hallucination() && self.seems_a_gecko(monster) {
+            // Silliness; formerly had a slight chance to interfere with
+            // shopping.
+            sound = MS_SELL;
+        }
+        // Be sure to do this before talking; the monster might teleport away.
+        if !self.can_spot_monster(monster) {
+            self.map_invisible(m.x, m.y);
+        }
+        let speech = match sound {
+            MS_HISS if m.peaceful => return ECMD_OK, // No sound.
+            MS_SELL if self.hallucination() && !t.is_silent() && !m.is_shopkeeper => {
+                let zorkmids = self.currency(15);
+                Speech::Says(format!("15 minutes could save you 15 {zorkmids}."))
+            }
+            ..=MS_ANIMAL => self.animal_noise(monster, sound),
+            _ => self.monster_talk(monster, sound),
+        };
+        match speech {
+            Speech::Nothing => {}
+            Speech::Does(what) => {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} {what}"));
+            }
+            Speech::Says(_) if sound == MS_NURSE && self.monsters.get(monster).cancelled => {
+                self.verbalize("I hate this job!");
+            }
+            Speech::Says(what) if m.species == PM_DEATH => {
+                // Death talks in CAPITAL LETTERS and without quotation marks.
+                self.print_message(&what.to_ascii_uppercase());
+            }
+            Speech::Says(what) => self.verbalize(&what),
+        }
+        ECMD_TIME
+    }
+
+    /// The noise of `sound` that monster `monster` makes, as animals do.
+    /// C: sounds.c:domonnoise()
+    fn animal_noise(&mut self, monster: MonsterId, sound: u8) -> Speech {
+        let m = self.monsters.get(monster).clone();
+        let hungry_time = self.tame_pet_memory(monster).map_or(0, |p| p.hungry_time);
+        let hungry = self.moves > hungry_time;
+        let full = hungry_time > self.moves + 1000;
+        let upset = m.confused || m.fleeing || m.trapped;
+        Speech::Does(match sound {
+            MS_BARK if self.flags.moon_phase == FULL_MOON && self.is_night() => "howls.",
+            MS_BARK if !m.peaceful => "growls.",
+            MS_BARK if m.tameness != 0 && (upset || hungry || m.tameness < 5) => "whines.",
+            MS_BARK if m.tameness != 0 && full => "yips.",
+            // Dingos do not actually bark.
+            MS_BARK if m.species == PM_DINGO => return Speech::Nothing,
+            MS_BARK => "barks.",
+            MS_MEW if m.tameness != 0 => {
+                if upset || m.tameness < 5 {
+                    "yowls."
+                } else if hungry {
+                    "meows."
+                } else if full {
+                    "purrs."
+                } else {
+                    "mews."
+                }
+            }
+            MS_MEW | MS_GROWL | MS_ROAR if m.peaceful => "snarls.",
+            MS_MEW | MS_GROWL => "growls!",
+            MS_ROAR => "roars!",
+            MS_SQEEK => "squeaks.",
+            MS_SQAWK if m.species == PM_RAVEN && !m.peaceful => {
+                return Speech::Says("Nevermore!".to_owned());
+            }
+            MS_SQAWK => "squawks.",
+            MS_HISS => "hisses!",
+            MS_BUZZ if m.peaceful => "drones.",
+            MS_BUZZ => "buzzes angrily.",
+            MS_GRUNT => "grunts.",
+            MS_NEIGH if m.tameness < 5 => "neighs.",
+            MS_NEIGH if hungry => "whinnies.",
+            MS_NEIGH => "whickers.",
+            MS_MOO => "moos.",
+            MS_BELLOW => "bellows!",
+            MS_CHIRP => "chirps.",
+            MS_WAIL => "wails mournfully.",
+            MS_GROAN if self.rng.below(3) != 0 => return Speech::Nothing,
+            MS_GROAN => "groans.",
+            MS_GURGLE => "gurgles.",
+            MS_BURBLE => "burbles.",
+            MS_TRUMPET => {
+                self.wake_monsters_near(m.x, m.y, 11 * 11);
+                "trumpets!"
+            }
+            MS_SHRIEK => {
+                self.aggravate();
+                "shrieks."
+            }
+            _ => unreachable!("not an animal's voice: {sound}"),
+        })
+    }
+
+    /// What monster `monster`, whose voice is `sound`, has to say.
+    /// C: sounds.c:domonnoise()
+    fn monster_talk(&mut self, monster: MonsterId, sound: u8) -> Speech {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_type_of(monster);
+        let says = |what: &str| Speech::Says(what.to_owned());
+        match sound {
+            MS_SHRIEK | MS_GROAN => self.animal_noise(monster, sound),
+            MS_VAMPIRE => self.vampire_talk(monster),
+            MS_WERE => {
+                let full_moon = self.flags.moon_phase == FULL_MOON;
+                if full_moon && (self.is_night() ^ (self.rng.below(13) == 0)) {
+                    let name = self.monster_name_upper(monster);
+                    let his = self.monster_his(monster);
+                    let what = if m.species == PM_HUMAN_WERERAT {
+                        "shriek"
+                    } else {
+                        "howl"
+                    };
+                    self.print_message(&format!(
+                        "{name} throws back {his} head and lets out a blood curdling {what}!"
+                    ));
+                    self.wake_monsters_near(m.x, m.y, 11 * 11);
+                    Speech::Nothing
+                } else {
+                    Speech::Does("whispers inaudibly.  All you can make out is \"moon\".")
+                }
+            }
+            MS_IMITATE => Speech::Does("imitates you."),
+            MS_BONES => {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} rattles noisily."));
+                self.you("freeze for a moment.");
+                self.set_multi_turn(-2);
+                self.loop_state.multi_reason = Some("scared by rattling".to_owned());
+                self.loop_state.can_move_message = None;
+                Speech::Nothing
+            }
+            MS_LAUGH => {
+                const LAUGHS: [&str; 4] = ["giggles.", "chuckles.", "snickers.", "laughs."];
+                Speech::Does(LAUGHS[self.rng.below(4) as usize])
+            }
+            MS_MUMBLE => Speech::Does("mumbles incomprehensibly."),
+            MS_ORC => Speech::Does("grunts."),
+            MS_DJINNI => {
+                if m.tameness != 0 {
+                    says("Sorry, I'm all out of wishes.")
+                } else if m.peaceful {
+                    if m.species == PM_WATER_DEMON {
+                        Speech::Does("gurgles.")
+                    } else {
+                        says("I'm free!")
+                    }
+                } else if m.species == PM_PRISONER {
+                    // Vague because prisoner might already be out of cell.
+                    says("Get me out of here.")
+                } else {
+                    says("This will teach you not to disturb me!")
+                }
+            }
+            MS_BOAST if !m.peaceful => match self.rng.below(4) {
+                0 => {
+                    let name = self.monster_name_upper(monster);
+                    let his = self.monster_his(monster);
+                    self.print_message(&format!("{name} boasts about {his} gem collection."));
+                    Speech::Nothing
+                }
+                1 => Speech::Does("complains about a diet of mutton."),
+                _ => {
+                    self.wake_monsters_near(m.x, m.y, 7 * 7);
+                    Speech::Does("shouts \"Fee Fie Foe Foo!\" and guffaws.")
+                }
+            },
+            MS_BOAST | MS_HUMANOID => self.humanoid_talk(monster),
+            MS_SEDUCE => {
+                if t.symbol != S_NYMPH && self.could_seduce(monster, Creature::Hero, None) == 1 {
+                    panic!("doseduce() is Phase 8.3");
+                }
+                let mood = if self.hero_form_gender() != i32::from(m.female) {
+                    self.rng.below(3)
+                } else {
+                    0
+                };
+                match mood {
+                    2 => says("Hello, sailor."),
+                    1 => Speech::Does("comes on to you."),
+                    _ => Speech::Does("cajoles you."),
+                }
+            }
+            MS_ARREST if m.peaceful => {
+                let whom = if self.flags.female { "Ma'am" } else { "Sir" };
+                Speech::Says(format!("Just the facts, {whom}."))
+            }
+            MS_ARREST => {
+                const ARRESTS: [&str; 3] = [
+                    "Anything you say can be used against you.",
+                    "You're under arrest!",
+                    "Stop in the name of the Law!",
+                ];
+                says(ARRESTS[self.rng.below(3) as usize])
+            }
+            MS_SPELL => Speech::Does("seems to mutter a cantrip."),
+            MS_NURSE => {
+                let worn = self.worn;
+                let armed = worn.weapon.is_some_and(|w| {
+                    self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_tool(w)
+                });
+                let dressed = [
+                    worn.cloak,
+                    worn.body_armor,
+                    worn.helmet,
+                    worn.shield,
+                    worn.gloves,
+                    worn.boots,
+                ]
+                .iter()
+                .any(Option::is_some);
+                says(if armed {
+                    "Put that weapon away before you hurt someone!"
+                } else if dressed && self.role.species == PM_HEALER {
+                    "Doc, I can't help you unless you cooperate."
+                } else if dressed {
+                    "Please undress so I can examine you."
+                } else if worn.shirt.is_some() {
+                    "Take off your shirt, please."
+                } else {
+                    "Relax, this won't hurt a bit."
+                })
+            }
+            MS_GUARD if self.money_count() != 0 => says("Please drop that gold and follow me."),
+            MS_GUARD => says("Please follow me."),
+            MS_SOLDIER => {
+                const FOE: [&str; 3] = ["Resistance is useless!", "You're dog meat!", "Surrender!"];
+                const PEACEFUL: [&str; 3] = [
+                    "What lousy pay we're getting here!",
+                    "The food's not fit for Orcs!",
+                    "My feet hurt, I've been on them all day!",
+                ];
+                let lines = if m.peaceful { PEACEFUL } else { FOE };
+                says(lines[self.rng.below(3) as usize])
+            }
+            MS_CUSS if m.peaceful => {
+                if self.is_lawful_minion(monster) {
+                    says("It's not too late.")
+                } else {
+                    says("We're all doomed.")
+                }
+            }
+            MS_CUSS => {
+                self.monster_cusses(monster);
+                Speech::Nothing
+            }
+            _ => panic!("speaking to a monster of voice {sound} is not ported yet"),
+        }
+    }
+
+    /// Vampires' talk depends on tameness, peacefulness, and time of night.
+    /// C: sounds.c:domonnoise()
+    fn vampire_talk(&mut self, monster: MonsterId) -> Speech {
+        assert!(
+            !self.hero_polymorphed(),
+            "what vampires tell other forms is Phase 9.3"
+        );
+        let now = crate::calendar::LocalTime::from_epoch(self.now);
+        let m = self.monsters.get(monster);
+        let says = |what: &str| Speech::Says(what.to_owned());
+        if m.tameness != 0 {
+            says(if crate::calendar::midnight(&now) {
+                "I can stand this craving no longer!"
+            } else if crate::calendar::night(&now) {
+                "I beg you, help me satisfy this growing craving!"
+            } else {
+                "I find myself growing a little weary."
+            })
+        } else if m.peaceful {
+            says("I only drink... potions.")
+        } else if self.rng.below(2) == 0 {
+            let blood = self.body_part(BLOOD);
+            Speech::Says(format!("I vant to suck your {blood}!"))
+        } else {
+            let name = &self.race.individual;
+            let race = name
+                .female
+                .filter(|_| self.flags.female)
+                .or(name.male)
+                .or(self.race.noun)
+                .unwrap_or_default();
+            let race = crate::object_names::an(race);
+            Speech::Says(format!("I vill come after {race} without regret!"))
+        }
+    }
+
+    /// Generic humanoid behavior.
+    /// C: sounds.c:domonnoise()
+    fn humanoid_talk(&mut self, monster: MonsterId) -> Speech {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_type_of(monster);
+        let says = |what: &str| Speech::Says(what.to_owned());
+        if !m.peaceful {
+            assert!(
+                !(self.topology.in_endgame(self.hero.level) && t.is_player_monster()),
+                "mplayer_talk() is Phase 8.6"
+            );
+            return Speech::Does("threatens you.");
+        }
+        let hungry = !m.is_minion
+            && self
+                .tame_pet_memory(monster)
+                .is_some_and(|p| self.moves > p.hungry_time);
+        if m.fleeing {
+            Speech::Does("wants nothing to do with you.")
+        } else if m.hit_points < m.max_hit_points / 4 {
+            Speech::Does("moans.")
+        } else if m.confused || m.stunned {
+            says(if self.rng.below(3) == 0 {
+                "Huh?"
+            } else if self.rng.below(2) != 0 {
+                "What?"
+            } else {
+                "Eh?"
+            })
+        } else if !m.can_see {
+            says("I can't see!")
+        } else if m.trapped {
+            if let Some(trap) = self.t_at(crate::level::Coord { x: m.x, y: m.y }) {
+                self.level.traps[trap].seen = true;
+            }
+            says("I'm trapped!")
+        } else if m.hit_points < m.max_hit_points / 2 {
+            Speech::Does("asks for a potion of healing.")
+        } else if hungry {
+            says("I'm hungry.")
+        } else if t.is_elf() {
+            // Specific monsters' interests.
+            Speech::Does("curses orcs.")
+        } else if t.is_dwarf() {
+            Speech::Does("talks about mining.")
+        } else if t.likes_magic() {
+            Speech::Does("talks about spellcraft.")
+        } else if t.symbol == S_CENTAUR {
+            Speech::Does("discusses hunting.")
+        } else if t.is_gnome() {
+            let plan = if self.hallucination() {
+                self.rng.below(4)
+            } else {
+                0
+            };
+            says(match plan {
+                1 => "Phase one, collect underpants.",
+                3 => "Phase three, profit!",
+                _ => "Many enter the dungeon, and few return to the sunlit lands.",
+            })
+        } else {
+            match m.species {
+                PM_HOBBIT => {
+                    let hurt = m.hit_points < m.max_hit_points
+                        && (m.max_hit_points <= 10 || m.hit_points <= m.max_hit_points - 10);
+                    Speech::Does(if hurt {
+                        "complains about unpleasant dungeon conditions."
+                    } else {
+                        "asks you about the One Ring."
+                    })
+                }
+                PM_ARCHEOLOGIST => {
+                    Speech::Does("describes a recent article in \"Spelunker Today\" magazine.")
+                }
+                PM_TOURIST => says("Aloha."),
+                _ => Speech::Does("discusses dungeon exploration."),
+            }
+        }
+    }
+}

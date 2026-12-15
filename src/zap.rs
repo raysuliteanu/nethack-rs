@@ -2945,11 +2945,12 @@ impl Game {
                             || matches!(o.class, POTION_CLASS | SCROLL_CLASS | SPBOOK_CLASS))
                 }
                 AD_COLD => o.class == POTION_CLASS && o.kind != POT_OIL,
-                _ => {
+                AD_ELEC => {
                     matches!(o.class, RING_CLASS | WAND_CLASS)
                         && o.kind != RIN_SHOCK_RESISTANCE
                         && o.kind != WAN_LIGHTNING
                 }
+                _ => false,
             };
             if !destroyable {
                 continue;

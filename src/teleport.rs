@@ -223,13 +223,15 @@ impl Game {
         })
     }
 
-    /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of
-    /// scare monster, an altar (vampires) or an engraved Elbereth.
-    /// C: monmove.c:onscary()
-    pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
-        use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
-        let monster_type = &self.monster_types[monster.species as usize];
-        // C: minion.h:is_lminion(), with mon_aligntyp()
+    /// Whether monster `monster` is a minion of a lawful god.
+    /// C macro: mondata.h:is_lminion()
+    pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
+        self.minion_is_lawful(self.monsters.get(monster))
+    }
+
+    /// C macro: mondata.h:is_lminion()
+    /// C: priest.c:mon_aligntyp()
+    fn minion_is_lawful(&self, monster: &Monster) -> bool {
         let aligntyp = if monster.is_priest {
             monster
                 .extensions
@@ -243,12 +245,22 @@ impl Game {
                 .and_then(|x| x.minion.as_ref())
                 .map_or(0, |e| e.alignment)
         } else {
-            monster_type.alignment
+            self.monster_types[monster.species as usize].alignment
         };
-        let lawful = aligntyp != crate::artifact::A_NONE && aligntyp > 0;
+        self.monster_types[monster.species as usize].is_minion()
+            && aligntyp != crate::artifact::A_NONE
+            && aligntyp > 0
+    }
+
+    /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of
+    /// scare monster, an altar (vampires) or an engraved Elbereth.
+    /// C: monmove.c:onscary()
+    pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
+        use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
+        let monster_type = &self.monster_types[monster.species as usize];
         // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
         if monster.is_wizard
-            || (monster_type.is_minion() && lawful)
+            || self.minion_is_lawful(monster)
             || monster.species == PM_ANGEL
             || monster_type.is_rider()
         {

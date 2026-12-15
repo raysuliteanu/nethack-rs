@@ -4356,6 +4356,7 @@ pub const FOOT: usize = 5;
 pub const HAND: usize = 6;
 pub const NECK: usize = 11;
 pub const SPINE: usize = 12;
+pub const BLOOD: usize = 15;
 pub const LUNG: usize = 16;
 pub const NOSE: usize = 17;
 

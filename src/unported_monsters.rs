@@ -18,20 +18,6 @@ impl Game {
         panic!("make_statue_of() is Phase 8.1 (mon.c)");
     }
 
-    pub fn change_shape(
-        &mut self,
-        monster: MonsterId,
-        species: Option<i16>,
-        message: bool,
-        by_magic: bool,
-    ) -> bool {
-        panic!("change_shape() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn maybe_shift_shape(&mut self, monster: MonsterId) {
-        panic!("maybe_shift_shape() is Phase 8.1 (mon.c)");
-    }
-
     pub fn dry_up_fountain(&mut self, x: i16, y: i16, by_hero: bool) {
         panic!("dry_up_fountain() is Phase 8.1 (mon.c)");
     }
@@ -45,14 +31,6 @@ impl Game {
         y: i16,
     ) -> i32 {
         panic!("fire_damage_chain() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
-        panic!("monster_breaks_armor() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn flee_if_scared_after_change(&mut self, monster: MonsterId) {
-        panic!("flee_if_scared_after_change() is Phase 8.1 (mon.c)");
     }
 
     pub fn worm_moves(&mut self, worm: MonsterId) {
@@ -85,14 +63,6 @@ impl Game {
 
     pub fn monster_lightning(&mut self, dice: i32, x: i16, y: i16, dx: i16, dy: i16) {
         panic!("monster_lightning() is Phase 8.3 (combat)");
-    }
-
-    pub fn pet_begs(&mut self, monster: MonsterId) {
-        panic!("pet_begs() is Phase 8.5 (pets)");
-    }
-
-    pub fn monster_makes_noise(&mut self, monster: MonsterId) {
-        panic!("monster_makes_noise() is Phase 8.5 (pets)");
     }
 
     pub fn move_guard(&mut self, guard: MonsterId) -> crate::priest::SpecialMove {
@@ -152,15 +122,6 @@ impl Game {
         found_hero: bool,
     ) -> i32 {
         panic!("monster_explodes_at_hero() is Phase 8.3 (combat)");
-    }
-
-    pub fn monster_polymorphs_monster(
-        &mut self,
-        aggressor: MonsterId,
-        defender: MonsterId,
-        damage: i32,
-    ) -> i32 {
-        panic!("monster_polymorphs_monster() is Phase 8.3 (combat)");
     }
 
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {

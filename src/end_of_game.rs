@@ -7,7 +7,7 @@
 
 use crate::calendar::LocalTime;
 use crate::game::{Game, MonsterId};
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster_creation::APPEARANCE_MONSTER;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::object_names::an;
@@ -150,31 +150,36 @@ fn plural_ending(n: i64) -> &'static str {
 }
 
 impl Game {
-    /// Monster `monster` has killed the hero.
+    /// What the story of the hero's death calls monster `monster`, and whether
+    /// that goes without an article.
     /// C: end.c:done_in_by()
-    pub fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
-        self.you("die...");
-        self.window.mark_synch(); // Flush buffered screen output.
+    fn killer_name(&mut self, monster: MonsterId) -> (String, bool) {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
-        assert!(
-            m.shapeshifter_species == NON_PM
-                && m.appearance_kind() != APPEARANCE_MONSTER
-                && !m.is_shopkeeper
-                && !m.is_priest
-                && !m.is_minion
-                && m.species != PM_GHOST,
-            "being killed by a special monster is Phase 10.6"
-        );
-        debug_assert!(m.appearance_kind() == APPEARANCE_NOTHING);
+        let real = if (LOW_PM..NUMMONS).contains(&m.shapeshifter_species) {
+            self.monster_types[m.shapeshifter_species as usize]
+        } else {
+            t
+        };
+        let mimics = m.appearance_kind() == APPEARANCE_MONSTER;
+        let imitates = real.index != t.index || mimics;
         let mut name = String::new();
         let mut unique = false;
         // "Killed by the high priest of Crom" is okay, "killed by the high
         // priest" alone isn't.
-        if t.generation_flags & G_UNIQ != 0 && m.species != PM_HIGH_CLERIC {
+        if t.generation_flags & G_UNIQ != 0
+            && (!imitates || mimics)
+            && !(m.species == PM_HIGH_CLERIC && !m.is_priest)
+        {
             if !t.type_is_proper_name() {
                 name.push_str("the ");
             }
+            unique = true;
+        }
+        let given = self.monster_given_name(monster).map(str::to_owned);
+        // _the_ <invisible> <distorted> ghost of Dudley
+        if m.species == PM_GHOST && given.is_some() {
+            name.push_str("the ");
             unique = true;
         }
         if m.invisible {
@@ -183,9 +188,80 @@ impl Game {
         if self.hallucination() && self.can_spot_monster(monster) {
             name.push_str("hallucinogen-distorted ");
         }
-        name.push_str(species_name(&t, m.female));
-        if let Some(given) = self.monster_given_name(monster) {
-            name = format!("{name} called {given}");
+        if imitates {
+            let real_name = species_name(&real, m.female);
+            let vampire = m.is_vampire_shapeshifter();
+            let shape_type = if mimics {
+                self.monster_types[m.appearance as usize]
+            } else {
+                t
+            };
+            let mut shape = species_name(&shape_type, m.female);
+            if !mimics && vampire && real_name.contains("vampire") && shape == "vampire bat" {
+                // Use "vampire in bat form" in preference to redundant looking
+                // "vampire in vampire bat form".
+                shape = "bat";
+            }
+            let shape = if vampire || shape_type.type_is_proper_name() {
+                shape.to_owned()
+            } else if crate::object_names::the_unique_monster(&shape_type) {
+                format!("the {shape}")
+            } else {
+                an(shape)
+            };
+            // Omit "called" to avoid excessive verbosity.
+            name.push_str(&if vampire {
+                format!("{real_name} in {shape} form")
+            } else if mimics {
+                format!("{real_name} disguised as {shape}")
+            } else {
+                format!("{real_name} imitating {shape}")
+            });
+        } else if m.species == PM_GHOST {
+            name.push_str("ghost");
+            if let Some(given) = given {
+                name.push_str(&format!(" of {given}"));
+            }
+        } else if m.is_shopkeeper {
+            let shopkeeper = self.shopkeeper_name(monster);
+            // C: shknam.c:shkname_is_pname()
+            let proper = self.shop_of(monster).name.starts_with(['-', '+', '=']);
+            let title = match (proper, m.female) {
+                (true, _) => "",
+                (_, true) => "Ms. ",
+                _ => "Mr. ",
+            };
+            name.push_str(&format!("{title}{shopkeeper}, the shopkeeper"));
+            unique = true;
+        } else if m.is_priest || m.is_minion {
+            // This suppresses "the" prefix plus "invisible", and it overrides
+            // the effect of hallucination on priestname().
+            name.push_str(&self.monster_exact_name(monster));
+        } else {
+            name.push_str(species_name(&t, m.female));
+            if let Some(given) = given {
+                name.push_str(&format!(" called {given}"));
+            }
+        }
+        (name, unique)
+    }
+
+    /// Monster `monster` has killed the hero.
+    /// C: end.c:done_in_by()
+    pub fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
+        self.you("die...");
+        self.window.mark_synch(); // Flush buffered screen output.
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_type_of(monster);
+        let (name, unique) = self.killer_name(monster);
+        // Might need to fix up multi_reason if the monster caused the reason:
+        // "killed by a ghoul, while paralyzed".
+        if let Some((id, reason)) = &self.loop_state.helpless_cause
+            && *id == m.id
+            && self.loop_state.multi_reason.as_ref() == Some(reason)
+        {
+            let what = reason.split(' ').next().unwrap_or_default().to_owned();
+            self.loop_state.multi_reason = Some(what);
         }
         // What the hero may rise as.
         self.hero.rises_as = if t.symbol == S_WRAITH {
@@ -310,7 +386,7 @@ impl Game {
         self.hero.score_experience = self.hero.score_experience.saturating_add(gain);
 
         let rises_as = self.hero.rises_as;
-        if (LOW_PM..NUMMONS).contains(&rises_as) {
+        if (LOW_PM..NUMMONS).contains(&rises_as) && !stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.monster_types[rises_as as usize];
             let what = an(species_name(&t, self.flags.female));
