@@ -162,7 +162,13 @@ impl Game {
                 self.print_message("It burns!");
                 self.monsters_forget_resistance(M_SEEN_ACID);
             }
-            self.lose_hit_points(damage, &killer);
+            // C: kprefix
+            let killer = if name.is_none() {
+                crate::end_of_game::Killer::By(&killer)
+            } else {
+                crate::end_of_game::Killer::An(&killer)
+            };
+            self.lose_hit_points(damage, killer);
             self.exercise(A_STR, false);
         }
         true
@@ -1087,7 +1093,13 @@ impl Game {
         if self.objects.get(missile).poisoned() && self.is_poisonable(missile) {
             let name = self.object_name(missile);
             let killer = self.killer_object_name(missile);
-            self.hero_is_poisoned(&name, A_STR, &killer, 10, true);
+            self.hero_is_poisoned(
+                &name,
+                A_STR,
+                crate::end_of_game::Killer::By(&killer),
+                10,
+                true,
+            );
         }
         let how = if kind == BLINDING_VENOM {
             AT_SPIT

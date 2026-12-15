@@ -1885,7 +1885,7 @@ impl Game {
         let dmg = self.rng.roll(5 + if lvl < 5 { lvl } else { 2 + lvl / 2 });
         let the = self.the_upper(item);
         self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
-        // C: wake_nearby() (Phase 8)
+        self.wake_nearby_monsters(false);
         let dmg = self.maybe_half_physical_damage(dmg);
         self.lose_hit_points(dmg, "explosion");
         self.exercise(A_STR, false);

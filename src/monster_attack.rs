@@ -835,8 +835,7 @@ impl Game {
         self.hero.hit_points -= damage;
         self.hero.hit_points = self.hero.hit_points.min(self.hero.max_hit_points);
         if self.hero.hit_points < 1 {
-            let name = self.monster_name(monster);
-            panic!("being killed by {name} (done_in_by()) is Phase 10.6");
+            self.hero_killed_by_monster(monster, crate::end_of_game::Death::Died);
         }
     }
 
@@ -1033,7 +1032,12 @@ impl Game {
     ) {
         let t = self.monster_type_of(monster);
         let killer = species_name(&t, self.monsters.get(monster).female).to_owned();
-        self.hero_is_poisoned(weapon, attribute, &killer, fatal, false);
+        let killer = if t.generation_flags & G_UNIQ == 0 {
+            crate::end_of_game::Killer::An(&killer)
+        } else {
+            crate::end_of_game::Killer::By(&killer)
+        };
+        self.hero_is_poisoned(weapon, attribute, killer, fatal, false);
     }
 
     /// The hero is poisoned by `reason`, which may kill as `killer` with odds
@@ -1043,7 +1047,7 @@ impl Game {
         &mut self,
         reason: &str,
         attribute: usize,
-        killer: &str,
+        killer: crate::end_of_game::Killer,
         fatal: i32,
         thrown: bool,
     ) {
@@ -1079,7 +1083,12 @@ impl Game {
                 self.hero.hit_points = -1;
                 self.display_state.update_status = true;
                 self.print_message_the("poison was deadly...");
-                panic!("dying of {killer} poison (done()) is Phase 10.6");
+                let death = if killer.name().contains("poison") {
+                    crate::end_of_game::Death::Died // "Poisoned by poison" is redundant.
+                } else {
+                    crate::end_of_game::Death::Poisoned
+                };
+                self.hero_dies(death, killer);
             }
             // Survived, but with severe reaction.
             let before = self.hero.hit_points;

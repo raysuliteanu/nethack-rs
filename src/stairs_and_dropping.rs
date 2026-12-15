@@ -523,11 +523,11 @@ impl Game {
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(
                     dmg,
-                    if at_ladder {
+                    crate::end_of_game::Killer::By(if at_ladder {
                         "falling off a ladder"
                     } else {
                         "tumbling down a flight of stairs"
-                    },
+                    }),
                 );
                 self.self_touch();
             } else if self.flags.verbose {

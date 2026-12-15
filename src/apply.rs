@@ -847,7 +847,13 @@ impl Game {
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
             let dam = self.maybe_half_physical_damage(dam.max(1));
-            self.lose_hit_points(dam, "hitting themselves with a bullwhip");
+            let (him, his) = if self.flags.female {
+                ("her", "her")
+            } else {
+                ("him", "his")
+            };
+            let story = format!("killed {him}self with {his} bullwhip");
+            self.lose_hit_points(dam, crate::end_of_game::Killer::Plain(&story));
         } else if (self.fumbling() || self.glib()) && self.rng.below(5) == 0 {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
@@ -969,7 +975,7 @@ impl Game {
                 self.you("hook yourself!");
                 let dmg = self.rng.range(10, 10);
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, "a grappling hook");
+                self.lose_hit_points(dmg, crate::end_of_game::Killer::By("a grappling hook"));
                 return ECMD_TIME;
             }
             _ => {}

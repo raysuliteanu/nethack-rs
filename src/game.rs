@@ -441,6 +441,9 @@ pub struct ProgramState {
 /// A callback run before each key is read (`Game::input_hook`).
 pub type InputHook = Box<dyn FnMut(&mut Game)>;
 
+/// A callback run when the game is over (`Game::end_hook`).
+pub type EndHook = Box<dyn FnOnce(&mut Game)>;
+
 /// Why a new game could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum NewGameError {
@@ -571,6 +574,9 @@ pub struct Game {
     /// driver uses it to record the state and to end the run when its
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
+    /// Called when the game is over, after the last of its output; the driver
+    /// ends the run there, as C exits the process (ADR 0011).
+    pub end_hook: Option<EndHook>,
     /// The message state (`pline.c`).
     pub message_state: crate::message::MessageState,
     /// The status lines' state (`botl.c`).
@@ -820,6 +826,7 @@ impl Game {
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
+            end_hook: None,
             message_state: Default::default(),
             status_lines: Box::default(),
             glyph_buffer: Box::default(),

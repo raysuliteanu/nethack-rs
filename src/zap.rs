@@ -447,7 +447,9 @@ impl Game {
                 if object_type == SPE_FORCE_BOLT {
                     damage = self.maybe_half_physical_damage(damage);
                 }
-                self.lose_hit_points(damage, "zapping themselves with a spell");
+                let him = if self.flags.female { "her" } else { "him" };
+                let story = format!("zapped {him}self with a spell");
+                self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
             }
         } else {
             self.wand_effects(pseudo);
@@ -487,7 +489,10 @@ impl Game {
             let damage = self.zap_yourself(object, true);
             if damage != 0 {
                 let damage = self.maybe_half_physical_damage(damage);
-                self.lose_hit_points(damage, "zapping themselves");
+                let him = if self.flags.female { "her" } else { "him" };
+                let what = self.killer_object_name(object);
+                let story = format!("zapped {him}self with {what}");
+                self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
             }
         } else {
             self.loop_state.current_wand = Some(object);
@@ -3040,7 +3045,14 @@ impl Game {
             if xresist {
                 self.you("aren't hurt!");
             } else {
-                self.lose_hit_points(dmg, DESTROY_STRINGS[dindx][2]);
+                let what = DESTROY_STRINGS[dindx][2];
+                if count == 1 {
+                    self.lose_hit_points(dmg, what);
+                } else {
+                    let what = crate::object_names::make_plural(what.as_bytes());
+                    let what = String::from_utf8_lossy(&what).into_owned();
+                    self.lose_hit_points(dmg, crate::end_of_game::Killer::By(&what));
+                }
                 self.exercise(A_STR, false);
             }
         }

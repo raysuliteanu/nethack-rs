@@ -113,7 +113,7 @@ impl Game {
             if let Some(why) = why {
                 let dmg = self.rng.roll(2 + *range);
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, why);
+                self.lose_hit_points(dmg, crate::end_of_game::Killer::By(why));
                 self.wake_near_to(x, y);
                 return false;
             }

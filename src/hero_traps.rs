@@ -2,6 +2,7 @@
 //!
 //! C: trap.c
 
+use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
@@ -203,7 +204,7 @@ impl Game {
         }
         if dart && self.objects.get(missile).poisoned() {
             // If damage triggered life-saving, poison is limited to attrib loss.
-            self.hero_is_poisoned("dart", A_CON, "little dart", 10, true);
+            self.hero_is_poisoned("dart", A_CON, Killer::An("little dart"), 10, true);
         }
         self.free_object(missile);
     }
@@ -492,13 +493,13 @@ impl Game {
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
-                if plunged {
+                Killer::Plain(if plunged {
                     "deliberately plunged into a pit of iron spikes"
                 } else if deliberate {
                     "stepped into a pit of iron spikes"
                 } else {
                     "fell into a pit of iron spikes"
-                },
+                }),
             );
             if self.rng.below(6) == 0 {
                 let killer = if deliberate {
@@ -508,7 +509,7 @@ impl Game {
                 };
                 // If damage triggered life-saving, poison is limited to
                 // attrib loss.
-                self.hero_is_poisoned("spikes", A_STR, killer, 8, false);
+                self.hero_is_poisoned("spikes", A_STR, Killer::An(killer), 8, false);
             }
         } else if !deliberate && !(plunged && (self.flying() || clings)) {
             // Plunging flyers take spike damage but not pit damage.
@@ -516,11 +517,11 @@ impl Game {
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
-                if plunged {
+                Killer::Plain(if plunged {
                     "deliberately plunged into a pit"
                 } else {
                     "fell into a pit"
-                },
+                }),
             );
         }
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");

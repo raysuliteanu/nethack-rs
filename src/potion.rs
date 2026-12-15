@@ -724,7 +724,11 @@ impl Game {
 
     /// The hero loses `n` hit points to `killer`.
     /// C: hack.c:losehp()
-    pub fn lose_hit_points(&mut self, n: i32, killer: &str) {
+    pub fn lose_hit_points<'a>(
+        &mut self,
+        n: i32,
+        killer: impl Into<crate::end_of_game::Killer<'a>>,
+    ) {
         self.display_state.update_status = true;
         self.end_running(true);
         assert!(
@@ -737,11 +741,10 @@ impl Game {
             "the showdamage option is Phase 11.2"
         );
         self.hero.max_hit_points = self.hero.max_hit_points.max(self.hero.hit_points);
-        assert!(
-            self.hero.hit_points >= 1,
-            "being killed by {killer} is Phase 10.6"
-        );
-        if n > 0 && self.hero.hit_points * 10 < self.hero.max_hit_points {
+        if self.hero.hit_points < 1 {
+            self.urgent_message("You die...");
+            self.hero_dies(crate::end_of_game::Death::Died, killer.into());
+        } else if n > 0 && self.hero.hit_points * 10 < self.hero.max_hit_points {
             self.maybe_wail();
         }
     }
@@ -1107,7 +1110,10 @@ impl Game {
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
                     let dmg = self.rng.dice(if vulnerable { 4 } else { 2 }, 4);
-                    self.lose_hit_points(dmg, "quaffing a burning potion of oil");
+                    self.lose_hit_points(
+                        dmg,
+                        crate::end_of_game::Killer::By("quaffing a burning potion of oil"),
+                    );
                 } else if cursed {
                     self.print_message("This tastes like castor oil.");
                 } else {
@@ -1505,7 +1511,12 @@ impl Game {
                 } else {
                     self.rng.roll(10) + 5 * i32::from(cursed)
                 };
-                self.lose_hit_points(dmg, &contaminant);
+                let killer = if fromsink {
+                    crate::end_of_game::Killer::By(&contaminant)
+                } else {
+                    crate::end_of_game::Killer::An(&contaminant)
+                };
+                self.lose_hit_points(dmg, killer);
                 self.exercise(A_CON, false);
             }
         }
@@ -1684,7 +1695,10 @@ impl Game {
                 let ceiling = self.ceiling(x, y);
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, "colliding with the ceiling");
+                self.lose_hit_points(
+                    dmg,
+                    crate::end_of_game::Killer::By("colliding with the ceiling"),
+                );
                 fb.nothing = 0;
             }
         } else if blessed {

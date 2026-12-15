@@ -17,6 +17,7 @@ pub mod display;
 pub mod dungeon;
 pub mod dungeon_init;
 pub mod eat;
+pub mod end_of_game;
 pub mod engrave;
 pub mod erosion;
 pub mod flags;

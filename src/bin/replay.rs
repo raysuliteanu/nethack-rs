@@ -1,5 +1,7 @@
+use std::cell::RefCell;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
@@ -34,27 +36,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Like the shim's next_input(): a state line each time a key is asked
     // for, and when the script is used up, the traces and the end of the
     // run (ADR 0011).
-    let mut states = String::new();
+    let states = Rc::new(RefCell::new(String::new()));
+    // The hero may die first; then, like C, the run ends with the game.
+    let ended = (events.clone(), output.clone(), states.clone());
+    game.end_hook = Some(Box::new(move |game: &mut Game| {
+        let (events, output, states) = ended;
+        let trace = window_trace(&events.borrow());
+        finish(game, &output, &trace, &states.borrow());
+    }));
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         // The key asked for is the next one not yet used.
-        states.push_str(&state_line(game, consumed.get()));
+        states
+            .borrow_mut()
+            .push_str(&state_line(game, consumed.get()));
         if consumed.get() < script.len() {
             return;
         }
-        let result = (|| -> std::io::Result<()> {
-            let log = events.borrow();
-            let mut trace = window_trace(&log);
-            writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
-                .expect("writing to a String");
-            std::fs::write(output.join("trace.jsonl"), trace)?;
-            std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
-            std::fs::write(output.join("state.jsonl"), &states)
-        })();
-        if let Err(error) = result {
-            eprintln!("replay: writing the traces: {error}");
-            std::process::exit(1);
-        }
-        std::process::exit(0);
+        let log = events.borrow();
+        let mut trace = window_trace(&log);
+        writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
+            .expect("writing to a String");
+        finish(game, &output, &trace, &states.borrow());
     }));
 
     // C's Unix startup before newgame(), as far as it is ported.
@@ -85,6 +87,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::panic::resume_unwind(panic)
         }
     }
+}
+
+/// Writes the traces in directory `output` and ends the process.
+fn finish(game: &mut Game, output: &Path, trace: &str, states: &str) -> ! {
+    let result = std::fs::write(output.join("trace.jsonl"), trace)
+        .and_then(|()| std::fs::write(output.join("rng.txt"), game.rng.take_trace_text()))
+        .and_then(|()| std::fs::write(output.join("state.jsonl"), states));
+    if let Err(error) = result {
+        eprintln!("replay: writing the traces: {error}");
+        std::process::exit(1);
+    }
+    std::process::exit(0);
 }
 
 /// The window events in the shim oracle's format, one per line.
@@ -200,6 +214,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         WindowEvent::DelayOutput => "\"shim_delay_output\"".to_owned(),
         WindowEvent::UpdateInventory => "\"shim_update_inventory\"".to_owned(),
         WindowEvent::InitNhWindows => "\"shim_init_nhwindows\"".to_owned(),
+        WindowEvent::ExitNhWindows => "\"shim_exit_nhwindows\"".to_owned(),
         WindowEvent::PlayerSelection => "\"shim_player_selection\"".to_owned(),
         WindowEvent::GetNhEvent => "\"shim_get_nh_event\"".to_owned(),
         WindowEvent::RawPrint { text } => {

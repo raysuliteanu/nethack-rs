@@ -164,6 +164,7 @@ pub enum WindowEvent {
         init: bool,
     },
     InitNhWindows,
+    ExitNhWindows,
     PlayerSelection,
     GetNhEvent,
     RawPrint {
@@ -279,6 +280,9 @@ pub trait WindowPort {
 
     /// Equivalent to `win_init_nhwindows`.
     fn init_window_port(&mut self);
+
+    /// Equivalent to `win_exit_nhwindows`: the windows are no longer needed.
+    fn exit_windows(&mut self);
 
     /// Equivalent to `win_get_nh_event`: lets the port handle pending
     /// events.
@@ -635,6 +639,10 @@ impl WindowPort for HeadlessWindowPort {
 
     fn init_window_port(&mut self) {
         self.record(WindowEvent::InitNhWindows);
+    }
+
+    fn exit_windows(&mut self) {
+        self.record(WindowEvent::ExitNhWindows);
     }
 
     fn player_selection(&mut self) {

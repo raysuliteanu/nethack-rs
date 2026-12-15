@@ -1,0 +1,554 @@
+//! The end of the game: what killed the hero, the questions asked then, the
+//! score and the tombstone.
+//!
+//! C: end.c
+//! C: rip.c
+//! C: topten.c
+
+use crate::calendar::LocalTime;
+use crate::game::{Game, MonsterId};
+use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster_names::species_name;
+use crate::monster_traits::Creature;
+use crate::object_names::an;
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowId, WindowKind};
+
+/// What killed the hero, and how the story tells it.
+/// C: struct kinfo
+#[derive(Clone, Copy, Debug)]
+pub enum Killer<'a> {
+    /// "killed by a" something.
+    /// C: KILLED_BY_AN
+    An(&'a str),
+    /// "killed by" something.
+    /// C: KILLED_BY
+    By(&'a str),
+    /// The whole story.
+    /// C: NO_KILLER_PREFIX
+    Plain(&'a str),
+}
+
+impl<'a> Killer<'a> {
+    /// What it is, without how it is told.
+    pub fn name(self) -> &'a str {
+        match self {
+            Killer::An(name) | Killer::By(name) | Killer::Plain(name) => name,
+        }
+    }
+}
+
+impl<'a> From<&'a str> for Killer<'a> {
+    fn from(name: &'a str) -> Self {
+        Killer::An(name)
+    }
+}
+
+impl<'a> From<&'a String> for Killer<'a> {
+    fn from(name: &'a String) -> Self {
+        Killer::An(name)
+    }
+}
+
+/// How the hero died; C has more ways (`enum game_end_types`), which come with
+/// the code that causes them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Death {
+    /// C: DIED
+    Died,
+    /// C: POISONING
+    Poisoned,
+}
+
+impl Death {
+    /// C: killed_by_prefix[]
+    fn prefix(self) -> &'static str {
+        match self {
+            Death::Died => "killed by ",
+            Death::Poisoned => "poisoned by ",
+        }
+    }
+
+    /// "when you ..."
+    /// C: ends[]
+    fn verb(self) -> &'static str {
+        match self {
+            Death::Died => "died",
+            Death::Poisoned => "were poisoned",
+        }
+    }
+}
+
+/// C: rip_txt[]
+const TOMBSTONE: [&str; 15] = [
+    "                       ----------",
+    "                      /          \\",
+    "                     /    REST    \\",
+    "                    /      IN      \\",
+    "                   /     PEACE      \\",
+    "                  /                  \\",
+    "                  |                  |",
+    "                  |                  |",
+    "                  |                  |",
+    "                  |                  |",
+    "                  |                  |",
+    "                  |                  |",
+    "                  |       1001       |",
+    "                 *|     *  *  *      | *",
+    "        _________)/\\\\_//(\\/(/\\)/\\//\\/|_)_______",
+];
+/// The middle of the stone's face.
+/// C: STONE_LINE_CENT
+const STONE_CENTER: usize = 28;
+/// How much fits on a line of it.
+/// C: STONE_LINE_LEN
+const STONE_WIDTH: usize = 16;
+const NAME_LINE: usize = 6;
+const GOLD_LINE: usize = 7;
+const DEATH_LINE: usize = 8;
+const YEAR_LINE: usize = 12;
+
+/// Splits `story` into lines that fit on the tombstone.
+/// C: rip.c:genl_outrip()
+fn story_lines(story: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut rest: Vec<char> = story.chars().collect();
+    for _ in DEATH_LINE..YEAR_LINE {
+        let mut end = rest.len();
+        if end > STONE_WIDTH {
+            // The last space that leaves a line that fits.
+            end = (1..=STONE_WIDTH)
+                .rev()
+                .find(|&i| rest[i] == ' ')
+                .unwrap_or(STONE_WIDTH);
+        }
+        lines.push(rest[..end].iter().collect());
+        let skip = usize::from(rest.get(end) == Some(&' '));
+        rest.drain(..(end + skip).min(rest.len()));
+    }
+    lines
+}
+
+/// Writes `text` in the middle of line `line` of the stone.
+/// C: rip.c:center()
+fn engrave_stone(stone: &mut [Vec<char>], line: usize, text: &str) {
+    let text: Vec<char> = text.chars().collect();
+    let start = STONE_CENTER - text.len().div_ceil(2);
+    stone[line][start..start + text.len()].copy_from_slice(&text);
+}
+
+fn plural_ending(n: i64) -> &'static str {
+    if n == 1 { "" } else { "s" }
+}
+
+impl Game {
+    /// Monster `monster` has killed the hero.
+    /// C: end.c:done_in_by()
+    pub fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
+        self.you("die...");
+        self.window.mark_synch(); // Flush buffered screen output.
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_type_of(monster);
+        assert!(
+            m.shapeshifter_species == NON_PM
+                && m.appearance_kind() != APPEARANCE_MONSTER
+                && !m.is_shopkeeper
+                && !m.is_priest
+                && !m.is_minion
+                && m.species != PM_GHOST,
+            "being killed by a special monster is Phase 10.6"
+        );
+        debug_assert!(m.appearance_kind() == APPEARANCE_NOTHING);
+        let mut name = String::new();
+        let mut unique = false;
+        // "Killed by the high priest of Crom" is okay, "killed by the high
+        // priest" alone isn't.
+        if t.generation_flags & G_UNIQ != 0 && m.species != PM_HIGH_CLERIC {
+            if !t.type_is_proper_name() {
+                name.push_str("the ");
+            }
+            unique = true;
+        }
+        if m.invisible {
+            name.push_str("invisible ");
+        }
+        if self.hallucination() && self.can_spot_monster(monster) {
+            name.push_str("hallucinogen-distorted ");
+        }
+        name.push_str(species_name(&t, m.female));
+        if let Some(given) = self.monster_given_name(monster) {
+            name = format!("{name} called {given}");
+        }
+        // What the hero may rise as.
+        self.hero.rises_as = if t.symbol == S_WRAITH {
+            PM_WRAITH
+        } else if t.symbol == S_MUMMY && self.race.mummy_species != NON_PM {
+            self.race.mummy_species
+        } else if self.makes_zombies(Creature::Monster(monster))
+            && self.race.zombie_species != NON_PM
+        {
+            self.race.zombie_species
+        } else if t.symbol == S_VAMPIRE && self.race.species == PM_HUMAN {
+            PM_VAMPIRE
+        } else if m.species == PM_GHOUL {
+            PM_GHOUL
+        } else {
+            self.hero.rises_as
+        };
+        // This could happen if a high-end vampire kills the hero when ordinary
+        // vampires are genocided; ditto for wraiths.
+        let rises_as = self.hero.rises_as;
+        if rises_as >= LOW_PM
+            && u16::from(self.monster_vitals[rises_as as usize].flags) & G_GENOD != 0
+        {
+            self.hero.rises_as = NON_PM;
+        }
+        self.hero_dies(
+            how,
+            if unique {
+                Killer::By(&name)
+            } else {
+                Killer::An(&name)
+            },
+        );
+    }
+
+    /// The hero dies of `killer`. Returns only if their life is saved, which is
+    /// not ported yet.
+    /// C: end.c:done()
+    pub fn hero_dies(&mut self, how: Death, killer: Killer) {
+        self.display_state.redraw_status = true; // Force full status update.
+        self.bot();
+        self.hero.deaths += 1;
+        self.hero.hit_points = 0;
+        assert!(
+            !self.has_property(LIFESAVED),
+            "an amulet of life saving is Phase 10.6"
+        );
+        self.end_game(how, killer);
+    }
+
+    /// The game is over.
+    /// C: end.c:really_done()
+    fn end_game(&mut self, how: Death, killer: Killer) -> ! {
+        self.program_state.gameover = true;
+        self.place_objects_in_limbo();
+        let now = LocalTime::from_epoch(self.now);
+        // Sometimes you die on the first move. Life's not fair.
+        if self.moves <= 1 {
+            let zorkmids = self.currency(200);
+            self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
+        }
+        self.window.wait_synch(); // Flush screen output.
+        assert!(
+            !self.can_leave_bones(),
+            "leaving bones (savebones()) is Phase 10.5"
+        );
+        // C: paybill() and paygd()
+        assert!(
+            !self.level.has_shop && self.hero.vault_turns == 0,
+            "dying in debt is Phase 8.6"
+        );
+        let messages = self.windows.message;
+        self.window.display_window(messages, false);
+        self.disclose_ending();
+
+        // Calculate score.
+        let deepest = i64::from(self.topology.deepest_level_reached(false));
+        let gold = self.money_count() + self.hidden_gold(true);
+        let mut gain = (gold - self.hero.starting_gold).max(0);
+        gain -= gain / 10;
+        gain += 50 * (deepest - 1);
+        if deepest > 20 {
+            gain += 1000 * if deepest > 30 { 10 } else { deepest - 20 };
+        }
+        // C: nowrap_add()
+        self.hero.score_experience = self.hero.score_experience.saturating_add(gain);
+
+        let rises_as = self.hero.rises_as;
+        if (LOW_PM..NUMMONS).contains(&rises_as) {
+            // Give this feedback even if bones aren't going to be created.
+            let t = self.monster_types[rises_as as usize];
+            let what = an(species_name(&t, self.flags.female));
+            self.your(&format!("body rises from the dead as {what}..."));
+            self.window.display_window(messages, false);
+        }
+
+        // Clean up unneeded windows.
+        self.window.wait_synch();
+        let windows = self.windows;
+        // C: invent.c:free_pickinv_cache()
+        for cached in [self.cached_pick_inventory_window, windows.inventory] {
+            if cached != WindowId::ERROR {
+                self.window.destroy_window(cached);
+            }
+        }
+        self.window.display_window(messages, true);
+        self.window.destroy_window(windows.map);
+        if windows.status != WindowId::ERROR {
+            self.window.destroy_window(windows.status);
+        }
+        self.window.destroy_window(windows.message);
+        let end = self.window.create_window(WindowKind::Text);
+        self.show_tombstone(end, &killer_story(how, killer), gold, &now);
+        self.show_epitaph(end, how, gold);
+        self.window.display_window(end, true);
+        self.window.destroy_window(end);
+        self.window.exit_windows();
+        // C's topten() tells of each score file it cannot open; the port has
+        // none yet (Phase 10.6), like a playground without them.
+        for file in ["logfile", "xlogfile", "record"] {
+            self.window.raw_print(&format!(
+                "Cannot open file {file}.  Is NetHack installed correctly?"
+            ));
+        }
+        // C exits the process; here the driver ends the run (ADR 0011).
+        if let Some(hook) = self.end_hook.take() {
+            hook(self);
+        }
+        panic!("the game is over");
+    }
+
+    /// Things in flight or being used up when the hero dies are settled.
+    /// C: end.c:done_object_cleanup()
+    fn place_objects_in_limbo(&mut self) {
+        for object in self.objects.object_chain(self.inventory) {
+            if self.objects.get(object).in_use {
+                self.use_up(object); // C: inven_inuse()
+            }
+        }
+        if let Some(object) = self.loop_state.thrown_object.take()
+            && self.objects.contains(object)
+            && self.objects.get(object).location == crate::object::OBJ_FREE
+        {
+            let hero = self.hero.position;
+            let (mut x, mut y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
+            if !crate::teleport::is_on_map(x, y) || !self.accessible(x, y) {
+                (x, y) = (hero.x, hero.y);
+            }
+            self.place_object(object, x, y);
+            self.stack_object(object);
+        }
+    }
+
+    /// C: bones.c:no_bones_level()
+    fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
+        let t = &self.topology;
+        let dungeon = t.dungeon(level);
+        t.is_special(level)
+            .is_some_and(|special| special.definition.bone_id.is_none())
+            || dungeon.definition.bone_id.is_none()
+            // No bones on the last or multiway branch levels in any dungeon
+            // (level 1 isn't multiway).
+            || t.is_bottom_level(level)
+            || (t.is_branch_level(level).is_some() && level.level > 1)
+            // No bones in the invocation level.
+            || (t.in_hell(level) && level.level == dungeon.level_count - 1)
+    }
+
+    /// Whether the hero's level may be kept as bones.
+    /// C: bones.c:can_make_bones()
+    fn can_leave_bones(&mut self) -> bool {
+        let here = self.hero.level;
+        if !self.flags.bones || self.no_bones_on_level(here) || self.hero.swallowed {
+            return false;
+        }
+        // No bones on non-branches with portals.
+        if self.topology.is_branch_level(here).is_none()
+            && self
+                .level
+                .traps
+                .iter()
+                .any(|t| i32::from(t.kind) == MAGIC_PORTAL)
+        {
+            return false;
+        }
+        // Fewer ghosts on low levels.
+        let depth = self.topology.depth(here);
+        depth > 0 && self.rng.below(1 + (depth >> 2)) != 0
+    }
+
+    /// What the player wants to see of the game that ended.
+    /// C: end.c:disclose()
+    fn disclose_ending(&mut self) {
+        let ask = |g: &mut Game, query: &str, choices: &str| -> bool {
+            match g.yn_function(query, choices, b'n', true) {
+                b'n' => false,
+                b'q' => true,
+                _ => panic!("\"{query}\" answered yes (disclose()) is Phase 10.6"),
+            }
+        };
+        if self.inventory.is_some() && ask(self, "Do you want your possessions identified?", "ynq")
+        {
+            return;
+        }
+        if ask(self, "Do you want to see your attributes?", "ynq") {
+            return;
+        }
+        // C: insight.c:list_vanquished()
+        let kinds = self.monster_vitals.iter().filter(|v| v.died != 0).count();
+        if kinds != 0 {
+            let choices = if kinds > 1 { "ynaq" } else { "ynq\x1ba" };
+            let query = "Do you want an account of creatures vanquished?";
+            if ask(self, query, choices) {
+                return;
+            }
+        }
+        // C: insight.c:list_genocided()
+        assert!(
+            !self
+                .monster_vitals
+                .iter()
+                .any(|v| u16::from(v.flags) & (G_GENOD | G_EXTINCT) != 0),
+            "listing genocided species is Phase 10.6"
+        );
+        let achieved = self.hero.achievements.iter().any(|&a| a != 0);
+        let query = if achieved {
+            "Do you want to see your conduct and achievements?"
+        } else {
+            "Do you want to see your conduct?"
+        };
+        if ask(self, query, "ynq") {
+            return;
+        }
+        ask(self, "Do you want to see the dungeon overview?", "ynq");
+    }
+
+    /// Draws the tombstone in window `window`.
+    /// C: rip.c:genl_outrip()
+    fn show_tombstone(&mut self, window: WindowId, story: &str, gold: i64, now: &LocalTime) {
+        let mut stone: Vec<Vec<char>> = TOMBSTONE
+            .iter()
+            .map(|line| line.chars().collect())
+            .collect();
+        let name: String = self.player_name.chars().take(STONE_WIDTH).collect();
+        engrave_stone(&mut stone, NAME_LINE, &name);
+        let gold = gold.clamp(0, 999_999_999);
+        engrave_stone(&mut stone, GOLD_LINE, &format!("{gold} Au"));
+        for (i, line) in story_lines(story).iter().enumerate() {
+            engrave_stone(&mut stone, DEATH_LINE + i, line);
+        }
+        let year = crate::calendar::yyyymmdd(now) / 10_000 % 10_000;
+        engrave_stone(&mut stone, YEAR_LINE, &format!("{year:4}"));
+        self.window.put_string(window, TextAttribute::NONE, "");
+        for line in stone {
+            let line: String = line.into_iter().collect();
+            self.window.put_string(window, TextAttribute::NONE, &line);
+        }
+        self.window.put_string(window, TextAttribute::NONE, "");
+        self.window.put_string(window, TextAttribute::NONE, "");
+    }
+
+    /// Writes how the game went in window `window`.
+    /// C: end.c:really_done()
+    fn show_epitaph(&mut self, window: WindowId, how: Death, gold: i64) {
+        // C: role.c:Goodbye()
+        let goodbye = match self.role.species {
+            PM_KNIGHT => "Fare thee well",
+            PM_SAMURAI => "Sayonara",
+            PM_TOURIST => "Aloha",
+            PM_VALKYRIE => "Farvel",
+            _ => "Goodbye",
+        };
+        let name = &self.role.name;
+        let role = name
+            .female
+            .filter(|_| self.flags.female)
+            .or(name.male)
+            .unwrap_or_default();
+        let here = self.hero.level;
+        assert!(
+            !self.topology.in_endgame(here),
+            "dying in the endgame is Phase 10.6"
+        );
+        let place = self.topology.dungeon(here).definition.name.clone();
+        let depth = if self.topology.is_named(here, "knox") {
+            String::new()
+        } else if self.topology.in_quest(here) {
+            format!(" on dungeon level {}", here.level)
+        } else {
+            format!(" on dungeon level {}", self.topology.depth(here))
+        };
+        let score = self.hero.score_experience;
+        let (moves, level, most) = (
+            self.moves,
+            self.hero.experience_level,
+            self.hero.max_hit_points,
+        );
+        let verb = how.verb();
+        let player = &self.player_name;
+        let lines = [
+            format!("{goodbye} {player} the {role}..."),
+            String::new(),
+            format!(
+                "You {verb} in {place}{depth} with {score} point{},",
+                plural_ending(score)
+            ),
+            format!(
+                "and {gold} piece{} of gold, after {moves} move{}.",
+                plural_ending(gold),
+                plural_ending(moves)
+            ),
+            format!(
+                "You were level {level} with a maximum of {most} hit point{} when you {verb}.",
+                plural_ending(i64::from(most))
+            ),
+            String::new(),
+        ];
+        for line in lines {
+            self.window.put_string(window, TextAttribute::NONE, &line);
+        }
+    }
+}
+
+/// The story of how the hero died of `killer`.
+/// C: topten.c:formatkiller(), without the helplessness
+fn killer_story(how: Death, killer: Killer) -> String {
+    let story = match killer {
+        Killer::An(name) => format!("{}{}", how.prefix(), an(name)),
+        Killer::By(name) => format!("{}{name}", how.prefix()),
+        Killer::Plain(name) => name.to_owned(),
+    };
+    // So that names can't confuse the fields of the score files.
+    story
+        .chars()
+        .map(|c| match c {
+            ',' => ';',
+            '=' => '_',
+            '\t' => ' ',
+            c => c,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_story_is_split_at_spaces_to_fit_the_stone() {
+        // From a C trace of a game ended by a sewer rat.
+        let story = killer_story(Death::Died, Killer::An("sewer rat"));
+        assert_eq!(story, "killed by a sewer rat");
+        assert_eq!(story_lines(&story), ["killed by a", "sewer rat", "", ""]);
+    }
+
+    #[test]
+    fn a_word_longer_than_the_stone_is_cut() {
+        let lines = story_lines("abcdefghijklmnopqrstuvwxyz");
+        assert_eq!(lines, ["abcdefghijklmnop", "qrstuvwxyz", "", ""]);
+    }
+
+    #[test]
+    fn the_name_is_centered_as_in_c() {
+        let mut stone: Vec<Vec<char>> = TOMBSTONE
+            .iter()
+            .map(|line| line.chars().collect())
+            .collect();
+        engrave_stone(&mut stone, NAME_LINE, "Oracle");
+        engrave_stone(&mut stone, GOLD_LINE, "0 Au");
+        let line = |i: usize| stone[i].iter().collect::<String>();
+        assert_eq!(line(NAME_LINE), "                  |      Oracle      |");
+        assert_eq!(line(GOLD_LINE), "                  |       0 Au       |");
+    }
+}
