@@ -548,7 +548,7 @@ impl Game {
     /// Whether a trap can teleport monster `monster`, which comes off its
     /// leash.
     /// C: teleport.c:teleport_pet()
-    fn teleport_frees_pet(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn teleport_frees_pet(&mut self, monster: MonsterId) -> bool {
         if self.hero.steed == Some(monster) {
             return false;
         }

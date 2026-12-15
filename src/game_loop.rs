@@ -681,6 +681,7 @@ impl Game {
             OccupationAction::TakeOff => self.take_off(),
             OccupationAction::SetTrap => self.set_trap(),
             OccupationAction::WipeOff => self.wipe_off(),
+            OccupationAction::Dig => i32::from(self.dig()),
         };
         if !occupation.timed {
             return res;
@@ -760,6 +761,8 @@ pub enum OccupationAction {
     SetTrap,
     /// C `wipeoff()`.
     WipeOff,
+    /// C `dig()`.
+    Dig,
 }
 
 /// What the hero does when a helpless spell ends; C keeps a function
@@ -830,6 +833,9 @@ pub struct LoopState {
     /// searching and waiting were refused next to a monster.
     /// C: already_found_flag
     pub already_found_count: i32,
+    /// The hero has been told that they hit what they dig.
+    /// C: gd.did_dig_msg
+    pub did_dig_message: bool,
     /// C: gd.did_nothing_flag
     pub did_nothing_count: i32,
     /// C: gm.mkot_trap_warn_count

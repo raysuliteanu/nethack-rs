@@ -274,8 +274,16 @@ impl Game {
             if ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE {
                 return None;
             }
-            // C also releases the hero from a trap of another kind here; the
-            // hero is not on a level being made.
+            let held = match self.hero.trap_type {
+                crate::hero_traps::TT_BEARTRAP => terrain != BEAR_TRAP,
+                crate::hero_traps::TT_WEB => terrain != WEB,
+                TT_PIT => !is_pit(terrain),
+                TT_LAVA => !self.is_lava(x, y),
+                _ => false,
+            };
+            if self.hero.trap_turns != 0 && self.hero_at(x, y) && held {
+                self.free_hero_from_trap(false);
+            }
         } else if matches!(level.terrain, Terrain::Stairs | Terrain::Ladder)
             || self.is_pool(x, y)
             || self.is_lava(x, y)
@@ -337,6 +345,8 @@ impl Game {
                 } else if level.terrain.is_wall() || level.terrain == Terrain::SecretDoor {
                     let terrain = if self.level.is_maze {
                         Terrain::Room
+                    } else if self.level.is_cavernous {
+                        Terrain::Corridor
                     } else {
                         Terrain::Door
                     };
@@ -347,7 +357,7 @@ impl Game {
                     .expect("on the map")
                     .door_flags = 0;
                 self.unearth_objects(x, y);
-                // C also recalculates vision here; vision is not ported.
+                self.recalculate_block_point(x, y);
             }
             TELEP_TRAP if crate::teleport::is_on_map(self.launch_place.x, self.launch_place.y) => {
                 // C `teledest` is `launch`.

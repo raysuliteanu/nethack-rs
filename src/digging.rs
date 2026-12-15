@@ -1,0 +1,1289 @@
+//! Digging by hand: through walls, rock, doors and trees, and down into the
+//! floor.
+//!
+//! C: dig.c
+
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_delta};
+use crate::end_of_game::Killer;
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::game_loop::OccupationAction;
+use crate::hero_traps::TT_WEB;
+use crate::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
+use crate::monster_attack::RIGHT_SIDE;
+use crate::monster_items::MIGR_RANDOM;
+use crate::monster_positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
+use crate::monster_traits::Creature;
+use crate::monster_trap::{FORCEBUNGLE, FORCETRAP};
+use crate::object_names::{FOOT, an};
+use crate::tables::ids::*;
+use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
+
+/// What a digging tool can work on.
+/// C: enum dig_type
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DigTarget {
+    /// C: DIGTYP_ROCK
+    Rock,
+    /// C: DIGTYP_STATUE
+    Statue,
+    /// C: DIGTYP_BOULDER
+    Boulder,
+    /// C: DIGTYP_DOOR
+    Door,
+    /// C: DIGTYP_TREE
+    Tree,
+}
+
+impl DigTarget {
+    /// C: use_pick_axe2(), `d_action[]`
+    fn action(self) -> &'static str {
+        match self {
+            DigTarget::Rock => "digging",
+            DigTarget::Statue => "chipping the statue",
+            DigTarget::Boulder => "hitting the boulder",
+            DigTarget::Door => "chopping at the door",
+            DigTarget::Tree => "cutting the tree",
+        }
+    }
+
+    /// C: dig(), `d_target[]`
+    fn name(self) -> &'static str {
+        match self {
+            DigTarget::Rock => "rock",
+            DigTarget::Statue => "statue",
+            DigTarget::Boulder => "boulder",
+            DigTarget::Door => "door",
+            DigTarget::Tree => "tree",
+        }
+    }
+}
+
+/// Whether one can dig down somewhere.
+/// C: enum digcheck_result
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DigCheck {
+    Passed,
+    /// Only once the trap there is destroyed.
+    DestroysTrap,
+    PitOnly,
+    OnStairs,
+    OnLadder,
+    Throne,
+    Altar,
+    AirLevel,
+    WaterLevel,
+    TooHard,
+    UndestroyableTrap,
+    CannotDig,
+    Boulder,
+}
+
+impl DigCheck {
+    /// C: DIGCHECK_FAILED
+    fn failed(self) -> bool {
+        !matches!(
+            self,
+            DigCheck::Passed | DigCheck::DestroysTrap | DigCheck::PitOnly
+        )
+    }
+}
+
+impl Game {
+    /// Whether the hero is busy digging.
+    /// C: dig.c:is_digging()
+    pub fn is_digging(&self) -> bool {
+        self.loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == OccupationAction::Dig)
+    }
+
+    /// Whether two pits have no wall between them. `trap_into` is where one
+    /// goes from `trap_from`.
+    /// C: trap.c:conjoined_pits(), without `u_entering_trap2`
+    fn pits_are_joined(&self, trap_into: Option<usize>, trap_from: Option<usize>) -> bool {
+        let (Some(into), Some(from)) = (trap_into, trap_from) else {
+            return false;
+        };
+        let (into, from) = (&self.level.traps[into], &self.level.traps[from]);
+        if !is_pit(i32::from(into.kind)) || !is_pit(i32::from(from.kind)) {
+            return false;
+        }
+        let dx = (into.position.x - from.position.x).signum();
+        let dy = (into.position.y - from.position.y).signum();
+        // C `conjoined` is the first byte of the launch union.
+        direction_from_delta(i32::from(dx), i32::from(dy)).is_some_and(|d| {
+            from.launch_info[0] & (1 << d) != 0 && into.launch_info[0] & (1 << ((d + 4) % 8)) != 0
+        })
+    }
+
+    /// Whether the hero is in a pit.
+    fn hero_is_in_pit(&self) -> bool {
+        self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT
+    }
+
+    /// Whether the hero is at the edge of trap `trap`, a pit they know of.
+    /// C: trap.c:uteetering_at_seen_pit()
+    pub fn hero_teeters_at_pit(&self, trap: usize) -> bool {
+        let t = &self.level.traps[trap];
+        is_pit(i32::from(t.kind))
+            && t.seen
+            && self.hero_at(t.position.x, t.position.y)
+            && !self.hero_is_in_pit()
+    }
+
+    /// Whether the hero is at the edge of trap `trap`, a hole they know of.
+    /// C: trap.c:uescaped_shaft()
+    pub fn hero_escaped_shaft(&self, trap: usize) -> bool {
+        let t = &self.level.traps[trap];
+        is_hole(i32::from(t.kind)) && t.seen && self.hero_at(t.position.x, t.position.y)
+    }
+
+    /// C: dig.c:pick_can_reach()
+    fn pick_can_reach(&self, pick: ObjectId, x: i16, y: i16) -> bool {
+        let trap = self.t_at(Coord { x, y });
+        // A pit only affects item positioning when it is known.
+        let target_in_pit = trap.is_some_and(|t| {
+            let t = &self.level.traps[t];
+            is_pit(i32::from(t.kind)) && t.seen
+        });
+        if self.hero_is_in_pit() {
+            if target_in_pit {
+                return self.pits_are_joined(trap, self.t_at(self.hero.position));
+            }
+            return self.bimanual(pick);
+        }
+        self.bimanual(pick) || self.flying() || !target_in_pit
+    }
+
+    /// What `tool` can dig at (`x`, `y`), if anything.
+    /// C: dig.c:dig_typ()
+    fn dig_target(&self, tool: ObjectId, x: i16, y: i16) -> Option<DigTarget> {
+        let axe = self.is_axe(tool);
+        if !crate::teleport::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
+            return None;
+        }
+        let terrain = self.terrain_at(x, y);
+        if axe {
+            return if self.closed_door(x, y) {
+                Some(DigTarget::Door)
+            } else if terrain == Terrain::Tree {
+                Some(DigTarget::Tree)
+            } else {
+                None
+            };
+        }
+        if self.object_kind_at(STATUE, x, y) && self.pick_can_reach(tool, x, y) {
+            Some(DigTarget::Statue)
+        } else if self.object_kind_at(BOULDER, x, y) && self.pick_can_reach(tool, x, y) {
+            Some(DigTarget::Boulder)
+        } else if self.closed_door(x, y) {
+            Some(DigTarget::Door)
+        } else if terrain == Terrain::Tree {
+            None // Pick vs tree.
+        } else if terrain.is_obstructed() && (!self.level.arboreal || terrain.is_wall()) {
+            Some(DigTarget::Rock)
+        } else {
+            None
+        }
+    }
+
+    /// Whether `tool` can dig anything at (`x`, `y`).
+    pub fn can_dig_at(&self, tool: ObjectId, x: i16, y: i16) -> bool {
+        self.dig_target(tool, x, y).is_some()
+    }
+
+    /// The hero applies pick or axe `tool`.
+    /// C: dig.c:use_pick_axe()
+    pub fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
+        if self.worn.weapon != Some(tool) {
+            return self.wield_to_apply(tool, "swing");
+        }
+        let verb = if self.is_pick(tool) { "dig" } else { "chop" };
+        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_WEB {
+            self.print_message(&format!(
+                "Unfortunately, you can't {verb} while entangled in a web."
+            ));
+            return ECMD_OK;
+        }
+        // The directions to show the player as likely choices.
+        let down_ok = self.can_reach_floor(false);
+        let mut directions = String::new();
+        for &key in self.key_bindings.direction_keys.to_vec().iter() {
+            if self.hero.swallowed {
+                // All directions are viable when swallowed.
+            } else if self.movement_command(key, MV_WALK) {
+                if !self.direction_allows_move() {
+                    continue;
+                }
+                let x = self.hero.position.x + self.hero.dx as i16;
+                let y = self.hero.position.y + self.hero.dy as i16;
+                if self.dig_target(tool, x, y).is_none() {
+                    continue;
+                }
+            } else {
+                // Up is a silly candidate, for one who can't reach the floor.
+                if (self.hero.dz > 0) != down_ok {
+                    continue;
+                }
+            }
+            directions.push(char::from(key));
+        }
+        let query = format!("In what direction do you want to {verb}? [{directions}]");
+        if !self.get_direction(Some(&query)) {
+            return ECMD_CANCEL;
+        }
+        self.use_digging_tool(tool)
+    }
+
+    /// The hero uses pick or axe `tool` in the direction already chosen.
+    /// C: dig.c:use_pick_axe2()
+    pub fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
+        let hero = self.hero.position;
+        let pick = self.is_pick(tool);
+        let verbing = if pick { "digging" } else { "chopping" };
+        if self.hero.swallowed
+            && let Some(holder) = self.hero.stuck_to
+            && self.hero_attacks(holder)
+        {
+            // Attacked the engulfer.
+        } else if self.underwater() {
+            self.print_message(&format!("Turbulence torpedoes your {verbing} attempts."));
+        } else if self.hero.dz < 0 {
+            if self.levitation() {
+                self.you("don't have enough leverage.");
+            } else {
+                let ceiling = self.ceiling(hero.x, hero.y);
+                self.you_cant(&format!("reach the {ceiling}."));
+            }
+        } else if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
+            let damage = self.rng.roll(2)
+                + self.strength_damage_bonus()
+                + i32::from(self.objects.get(tool).special);
+            let what = self.your_object_name(tool);
+            self.you(&format!("hit yourself with {what}."));
+            let his = if self.flags.female { "her" } else { "his" };
+            let kind = self.objects.get(tool).kind;
+            let name = self.object_types.types[kind as usize].name.unwrap_or("");
+            let damage = self.maybe_half_physical_damage(damage.max(1));
+            self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
+            self.display_state.update_status = true;
+        } else if self.hero.dz == 0 {
+            self.dig_sideways(tool, verbing);
+        } else {
+            self.dig_downward(tool, verbing);
+        }
+        ECMD_TIME
+    }
+
+    /// C: dig.c:use_pick_axe2(), within the plane of the level
+    fn dig_sideways(&mut self, tool: ObjectId, verbing: &str) {
+        self.confused_direction(false);
+        let x = self.hero.position.x + self.hero.dx as i16;
+        let y = self.hero.position.y + self.hero.dy as i16;
+        if !crate::teleport::is_on_map(x, y) {
+            self.print_message("Clash!");
+            return;
+        }
+        if let Some(monster) = self.monster_at_position(x, y)
+            && self.hero_attacks(monster)
+        {
+            return;
+        }
+        let Some(target) = self.dig_target(tool, x, y) else {
+            self.dig_in_vain(tool, x, y);
+            return;
+        };
+        let here = self.hero.level;
+        self.loop_state.did_dig_message = false;
+        let dig = &self.action_context.digging;
+        let resumed = dig.position == Coord { x, y } && dig.level == here && !dig.down;
+        self.action_context.digging.quiet = false;
+        if resumed {
+            let how = if self.action_context.digging.chew {
+                "begin"
+            } else {
+                "continue"
+            };
+            self.you(&format!("{how} {}.", target.action()));
+            self.action_context.digging.chew = false;
+        } else {
+            let dig = &self.action_context.digging;
+            if self.flags.autodig
+                && target == DigTarget::Rock
+                && !dig.down
+                && dig.position == self.hero.position
+                && (dig.last_dig_time..=dig.last_dig_time + 2).contains(&self.moves)
+            {
+                // Avoid messages if repeated autodigging.
+                self.loop_state.did_dig_message = true;
+                self.action_context.digging.quiet = true;
+            }
+            let dig = &mut self.action_context.digging;
+            dig.down = false;
+            dig.chew = false;
+            dig.warned = false;
+            dig.position = Coord { x, y };
+            dig.level = here;
+            dig.effort = 0;
+            if !dig.quiet {
+                self.you(&format!("start {}.", target.action()));
+            }
+        }
+        self.set_occupation(OccupationAction::Dig, verbing, 0);
+    }
+
+    /// There is nothing at (`x`, `y`) that `tool` can dig.
+    /// C: dig.c:use_pick_axe2(), for DIGTYP_UNDIGGABLE
+    fn dig_in_vain(&mut self, tool: ObjectId, x: i16, y: i16) {
+        let trap = self.t_at(Coord { x, y });
+        let terrain = self.terrain_at(x, y);
+        let boulder = self.object_kind_at(BOULDER, x, y);
+        let under_hero = self.t_at(self.hero.position);
+        if let Some(web) = trap.filter(|&t| i32::from(self.level.traps[t].kind) == WEB) {
+            if !self.level.traps[web].seen {
+                self.see_trap(web);
+                self.print_message("There is a spider web there!");
+            }
+            let what = self.your_object_with_verb_capitalized(tool, Some("become"));
+            self.print_message(&format!("{what} entangled in the web."));
+            // You ought to be able to let go; tough luck.
+            let turns = self.rng.dice(2, 2);
+            self.set_multi_turn(-turns);
+            self.loop_state.multi_reason = Some("stuck in a spider web".to_owned());
+            self.loop_state.can_move_message = Some("You pull free.".to_owned());
+        } else if terrain == Terrain::IronBars {
+            self.print_message("Clang!");
+            self.wake_nearby_monsters(false);
+        } else if self.is_water_wall(x, y) {
+            self.print_message("Splash!");
+        } else if terrain == Terrain::LavaWall {
+            panic!("a tool in a wall of lava (fire_damage()) is Phase 9.1");
+        } else if terrain == Terrain::Tree {
+            self.you("need an axe to cut down a tree.");
+        } else if terrain.is_obstructed() {
+            self.you("need a pick to dig rock.");
+        } else if boulder || self.object_kind_at(STATUE, x, y) {
+            let what = if boulder { "boulder" } else { "statue" };
+            if self.is_pick(tool) {
+                self.you_cant(&format!("reach the {what}."));
+                return;
+            }
+            let vibrates = self.rng.below(3) == 0;
+            let more = if vibrates {
+                "  The axe-handle vibrates violently!"
+            } else {
+                ""
+            };
+            self.print_message(&format!("Sparks fly as you whack the {what}.{more}"));
+            if vibrates {
+                let damage = self.maybe_half_physical_damage(2);
+                self.lose_hit_points(damage, Killer::By("axing a hard object"));
+            }
+            self.wake_nearby_monsters(false);
+        } else if self.hero_is_in_pit()
+            && let (Some(trap), Some(with_hero)) = (trap, under_hero)
+            && is_pit(i32::from(self.level.traps[trap].kind))
+            && !self.pits_are_joined(Some(trap), Some(with_hero))
+        {
+            if let Some(d) = direction_from_delta(self.hero.dx, self.hero.dy) {
+                self.level.traps[with_hero].launch_info[0] |= 1 << d;
+                self.level.traps[trap].launch_info[0] |= 1 << ((d + 4) % 8);
+                self.you("clear some debris from between the pits.");
+            }
+        } else {
+            let what = self.your_object_with_verb(tool, None);
+            self.you(&if self.hero_is_in_pit() && under_hero.is_some() {
+                format!("swing {what}, but the rubble has no place to go.")
+            } else {
+                format!("swing {what} through thin air.")
+            });
+        }
+    }
+
+    /// C: dig.c:use_pick_axe2(), down
+    fn dig_downward(&mut self, tool: ObjectId, verbing: &str) {
+        let hero = self.hero.position;
+        let here = self.hero.level;
+        let trap = self.t_at(hero);
+        let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
+        if self.topology.is_named(here, "air") || self.topology.is_named(here, "water") {
+            let what = self.your_object_with_verb(tool, None);
+            self.you(&format!("swing {what} through thin air."));
+        } else if !self.can_reach_floor(false) {
+            self.cant_reach_floor(hero.x, hero.y, false, false);
+        } else if self.is_pool(hero.x, hero.y) || self.is_lava(hero.x, hero.y) {
+            // Monsters which swim also happen not to be able to dig.
+            let what = if self.is_pool(hero.x, hero.y) {
+                "water"
+            } else {
+                " the lava"
+            };
+            self.you(&format!("cannot stay under{what} long enough."));
+        } else if let Some(trap) =
+            trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
+        {
+            self.trigger_trap(trap, FORCEBUNGLE);
+            // Might escape trap and still be teetering at brink.
+            if self.hero.trap_turns == 0 {
+                self.cant_reach_floor(hero.x, hero.y, true, false);
+            }
+        } else if !self.is_pick(tool) && !matches!(kind, Some(LANDMINE | BEAR_TRAP)) {
+            // An axe can only dig down when that triggers or disarms a trap.
+            let what = self.your_object_with_verb_capitalized(tool, None);
+            let surface = self.surface(hero.x, hero.y);
+            self.print_message(&format!("{what} merely scratches the {surface}."));
+            self.hero_wipe_engraving(3);
+        } else {
+            let dig = &self.action_context.digging;
+            if dig.position == hero && dig.level == here && dig.down {
+                self.you(&format!("continue {verbing} downward."));
+            } else {
+                let dig = &mut self.action_context.digging;
+                dig.chew = false;
+                dig.down = true;
+                dig.warned = false;
+                dig.position = hero;
+                dig.level = here;
+                dig.effort = 0;
+                self.you(&format!("start {verbing} downward."));
+                assert!(
+                    !self.hero_is_in_shop(),
+                    "digging in a shop (shopdig()) is Phase 8.6"
+                );
+            }
+            self.loop_state.did_dig_message = false;
+            self.set_occupation(OccupationAction::Dig, verbing, 0);
+        }
+    }
+
+    fn hero_is_in_shop(&self) -> bool {
+        let hero = self.hero.position;
+        !self
+            .level
+            .in_rooms(hero.x, hero.y, Some(RoomKind::Shop))
+            .is_empty()
+    }
+
+    /// Whether someone (never a breaking object) may dig down at (`x`, `y`).
+    /// C: dig.c:dig_check()
+    fn dig_check(&self, x: i16, y: i16) -> DigCheck {
+        let here = self.hero.level;
+        let cell = *self.level.cell(Coord { x, y }).expect("on the map");
+        let trap = self
+            .t_at(Coord { x, y })
+            .map(|t| i32::from(self.level.traps[t].kind));
+        if let Some(stairs) = self.stairway_at(x, y) {
+            if self.level.stairs[stairs].is_ladder {
+                DigCheck::OnLadder
+            } else {
+                DigCheck::OnStairs
+            }
+        } else if cell.terrain == Terrain::Throne {
+            DigCheck::Throne
+        } else if cell.terrain == Terrain::Altar {
+            DigCheck::Altar
+        } else if self.topology.is_named(here, "air") {
+            DigCheck::AirLevel
+        } else if self.topology.is_named(here, "water") {
+            DigCheck::WaterLevel
+        } else if cell.terrain.is_obstructed()
+            && cell.terrain != Terrain::SecretDoor
+            && cell.door_flags & W_NONDIGGABLE != 0
+        {
+            DigCheck::TooHard
+        } else if matches!(trap, Some(MAGIC_PORTAL | VIBRATING_SQUARE)) {
+            DigCheck::UndestroyableTrap
+        } else if !self.can_dig_down(here) && !cell.can_dig {
+            match trap {
+                Some(kind) if !is_hole(kind) && !is_pit(kind) => DigCheck::DestroysTrap,
+                Some(_) => DigCheck::CannotDig,
+                None => DigCheck::PitOnly,
+            }
+        } else if self.object_kind_at(BOULDER, x, y) {
+            DigCheck::Boulder
+        } else {
+            DigCheck::Passed
+        }
+    }
+
+    /// Tells why the hero can't dig at (`x`, `y`).
+    /// C: dig.c:digcheck_fail_message()
+    fn report_dig_check(&mut self, result: DigCheck, x: i16, y: i16) {
+        let axe = self.worn.weapon.is_some_and(|w| self.is_axe(w));
+        let verb = if axe { "chop" } else { "dig in" };
+        match result {
+            DigCheck::AirLevel => self.you(&format!("cannot {verb} thin air.")),
+            DigCheck::Altar => self.print_message_the("altar is too hard to break apart."),
+            DigCheck::Boulder => {
+                self.print_message(&format!("There isn't enough room to {verb} here."));
+            }
+            DigCheck::OnLadder => self.print_message_the("ladder resists your effort."),
+            DigCheck::OnStairs => {
+                self.print_message_the(&format!("stairs are too hard to {verb}."));
+            }
+            DigCheck::Throne => self.print_message_the("throne is too hard to break apart."),
+            DigCheck::CannotDig | DigCheck::TooHard | DigCheck::UndestroyableTrap => {
+                let surface = self.surface(x, y);
+                self.print_message_the(&format!("{surface} here is too hard to {verb}."));
+            }
+            DigCheck::WaterLevel => {
+                let water = self.hallucination_liquid("water");
+                self.print_message_the(&format!("{water} splashes and subsides."));
+            }
+            DigCheck::Passed | DigCheck::DestroysTrap | DigCheck::PitOnly => {}
+        }
+    }
+
+    /// Forgets where the hero was digging.
+    fn reset_digging(&mut self) {
+        let dig = &mut self.action_context.digging;
+        dig.effort = 0;
+        dig.level.dungeon = 0;
+        dig.level.level = 0;
+        dig.position = Coord { x: 0, y: 0 };
+        dig.last_dig_time = 0;
+        dig.down = false;
+        dig.chew = false;
+        dig.warned = false;
+        dig.quiet = false;
+    }
+
+    /// Digging here won't be resumed.
+    fn finish_digging(&mut self) {
+        let dig = &mut self.action_context.digging;
+        dig.level.dungeon = 0;
+        dig.level.level = -1;
+    }
+
+    /// The hero digs on: whether they go on doing so.
+    /// C: dig.c:dig()
+    pub fn dig(&mut self) -> bool {
+        let Coord { x, y } = self.action_context.digging.position;
+        let down = self.action_context.digging.down;
+        let hero = self.hero.position;
+        // Perhaps a nymph stole your pick-axe while you were busy digging, or
+        // perhaps you teleported away.
+        let Some(tool) = self
+            .worn
+            .weapon
+            .filter(|&w| self.is_pick(w) || self.is_axe(w))
+        else {
+            return false;
+        };
+        let near = if down {
+            hero == Coord { x, y }
+        } else {
+            (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1
+        };
+        if self.hero.swallowed || self.action_context.digging.level != self.hero.level || !near {
+            return false;
+        }
+        let pick = self.is_pick(tool);
+        let verb = if pick { "dig into" } else { "chop through" };
+        let mut check = DigCheck::Passed;
+        if down {
+            check = self.dig_check(hero.x, hero.y);
+            if check.failed() {
+                self.report_dig_check(check, hero.x, hero.y);
+                return false;
+            }
+        } else if !self.may_dig(x, y) {
+            let terrain = self.terrain_at(x, y);
+            let target = self.dig_target(tool, x, y);
+            if terrain == Terrain::Tree && target == Some(DigTarget::Tree) {
+                self.print_message("This tree seems to be petrified.");
+                return false;
+            }
+            if terrain.is_obstructed() && target == Some(DigTarget::Rock) {
+                let what = if self.is_drawbridge_wall(x, y) {
+                    "drawbridge"
+                } else {
+                    "wall"
+                };
+                self.print_message(&format!("This {what} is too hard to {verb}."));
+                return false;
+            }
+        }
+        if self.fumbling() && self.rng.below(3) == 0 {
+            self.fumble_digging_tool(tool);
+            return false;
+        }
+        let mut effort = 10
+            + self.rng.below(5)
+            + self.attribute_to_hit_bonus()
+            + i32::from(self.objects.get(tool).special)
+            - self.greatest_erosion(tool)
+            + i32::from(self.hero.damage_bonus);
+        // C doubles all the effort so far, not only this turn's.
+        effort += self.action_context.digging.effort;
+        if self.race.species == PM_DWARF {
+            effort *= 2;
+        }
+        self.action_context.digging.effort = effort;
+        if down {
+            return self.dig_into_floor(tool, check);
+        }
+        if effort > 100 {
+            self.dig_through(tool, x, y);
+            return false;
+        }
+        // Not enough effort has been spent yet.
+        let target = self.dig_target(tool, x, y);
+        let terrain = self.terrain_at(x, y);
+        if terrain.is_wall() || target == Some(DigTarget::Door) {
+            if !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty() {
+                let what = if terrain == Terrain::Door {
+                    "door"
+                } else {
+                    "wall"
+                };
+                self.print_message(&format!("This {what} seems too hard to {verb}."));
+                return false;
+            }
+        } else if target.is_none() || (target == Some(DigTarget::Rock) && !terrain.is_obstructed())
+        {
+            return false; // Statue or boulder got taken.
+        }
+        if !self.loop_state.did_dig_message {
+            let what = target.map_or("", DigTarget::name);
+            self.you(&format!("hit the {what} with all your might."));
+            self.wake_nearby_monsters(false);
+            self.loop_state.did_dig_message = true;
+        }
+        true
+    }
+
+    /// C: dig.c:dig(), for Fumbling
+    fn fumble_digging_tool(&mut self, tool: ObjectId) {
+        match self.rng.below(3) {
+            0 => {
+                if self.welded(tool) {
+                    assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+                    let bounces = self.your_object_with_verb_capitalized(tool, Some("bounce"));
+                    let hits = self.object_tense(tool, "hit");
+                    self.print_message(&format!("Ouch!  {bounces} and {hits} you!"));
+                    let turns = 5 + self.rng.roll(5);
+                    self.set_wounded_legs(RIGHT_SIDE, turns);
+                } else {
+                    let what = self.your_object_name(tool);
+                    self.you(&format!("fumble and drop {what}."));
+                    self.drop_carried(tool);
+                }
+            }
+            1 => {
+                let what = self.object_name(tool);
+                let what = self.the(&what);
+                self.print_message(&format!("Bang!  You hit with the broad side of {what}!"));
+                self.wake_nearby_monsters(false);
+            }
+            _ => self.your("swing misses its mark."),
+        }
+    }
+
+    /// C: dig.c:dig(), down
+    fn dig_into_floor(&mut self, tool: ObjectId, check: DigCheck) -> bool {
+        let hero = self.hero.position;
+        let trap = self.t_at(hero);
+        let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
+        let effort = self.action_context.digging.effort;
+        if effort > 250 || kind == Some(HOLE) {
+            self.dig_hole(false, hero);
+            self.reset_digging();
+            return false; // Done with digging.
+        }
+        if effort <= 50 || kind.is_some_and(|k| k == TRAPDOOR || is_pit(k)) {
+            return true;
+        }
+        if let Some(trap) = trap {
+            if kind == Some(LANDMINE) || (kind == Some(BEAR_TRAP) && self.hero.trap_turns == 0) {
+                // Digging onto a set object trap triggers it.
+                self.trigger_trap(trap, FORCETRAP);
+                // Restart completely from scratch if we resume digging.
+                self.reset_digging();
+                return false;
+            } else if kind == Some(BEAR_TRAP) {
+                let luck = self.luck();
+                let hard = if self.fumbling() { 1 } else { 4 };
+                if self.rng.luck_adjusted(7, luck) > hard {
+                    let mut damage =
+                        self.weapon_damage(tool, Creature::Hero) + self.strength_damage_bonus();
+                    if damage < 1 {
+                        damage = 1;
+                    } else if self.worn.boots.is_some() {
+                        damage = (damage + 1) / 2;
+                    }
+                    let foot = self.body_part(FOOT);
+                    self.you(&format!("hit yourself in the {foot}."));
+                    let his = if self.flags.female { "her" } else { "his" };
+                    let story = format!("chopping off {his} own {foot}");
+                    let damage = self.maybe_half_physical_damage(damage);
+                    self.lose_hit_points(damage, Killer::By(&story));
+                } else {
+                    let what = self.your_object_with_verb(tool, None);
+                    self.you(&format!("destroy the bear trap with {what}."));
+                    self.delete_trap(trap);
+                    self.free_hero_from_trap(true); // Maybe Lev or Fly.
+                }
+                // We haven't made any progress toward a pit yet.
+                self.action_context.digging.effort = 0;
+                return false;
+            } else if check == DigCheck::DestroysTrap {
+                let t = &self.level.traps[trap];
+                let (kind, seen) = (t.kind, t.seen);
+                let name = self.trap_name(kind, false);
+                if self.is_pick(tool) {
+                    let name = if seen { self.the(&name) } else { an(&name) };
+                    let what = self.your_object_with_verb(tool, None);
+                    self.you(&format!("destroy {name} with {what}."));
+                }
+                self.delete_trap(trap);
+                self.action_context.digging.effort = 0;
+                return false;
+            }
+        }
+        // C also angers an altar's god here, but dig_check() stops that.
+        if self.dig_hole(true, hero) {
+            self.finish_digging();
+        }
+        false
+    }
+
+    /// The hero is through what was at (`x`, `y`).
+    /// C: dig.c:dig()
+    fn dig_through(&mut self, tool: ObjectId, x: i16, y: i16) {
+        let at = Coord { x, y };
+        let terrain = self.terrain_at(x, y);
+        let target = self.dig_target(tool, x, y);
+        assert!(
+            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
+            "damaging a shop is Phase 8.6"
+        );
+        assert!(
+            !self.topology.is_named(self.hero.level, "earth"),
+            "digging on the Plane of Earth is Phase 10"
+        );
+        let dug = |g: &mut Game, terrain: Terrain, flags: u8| {
+            let cell = g.level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+        };
+        let flags = self.level.cell(at).expect("on the map").door_flags;
+        // A trapped door keeps its flags until it explodes.
+        let broken = |flags: u8| {
+            if flags & D_TRAPPED != 0 {
+                flags
+            } else {
+                D_BROKEN
+            }
+        };
+        let text = if target == Some(DigTarget::Statue)
+            && let Some(statue) = self.object_kind_id_at(STATUE, x, y)
+        {
+            self.break_statue(statue);
+            "The statue shatters.".to_owned()
+        } else if target == Some(DigTarget::Boulder)
+            && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y)
+        {
+            self.fracture_rock(boulder);
+            if let Some(other) = self.object_kind_id_at(BOULDER, x, y) {
+                // Another boulder here, restack it to the top.
+                self.extract_object(other);
+                self.place_object(other, x, y);
+            }
+            "The boulder falls apart.".to_owned()
+        } else if matches!(
+            terrain,
+            Terrain::Stone | Terrain::SecretCorridor | Terrain::Tree
+        ) {
+            if target == Some(DigTarget::Tree) {
+                dug(self, Terrain::Room, 0);
+                if self.rng.below(5) == 0 {
+                    self.make_tree_fruit(x, y);
+                }
+                if self.race.species == PM_ELF || self.role.species == PM_RANGER {
+                    self.adjust_alignment(-1);
+                }
+                "You cut down the tree.".to_owned()
+            } else {
+                dug(self, Terrain::Corridor, 0);
+                "You succeed in cutting away some rock.".to_owned()
+            }
+        } else if terrain.is_wall() {
+            if self.level.is_maze {
+                dug(self, Terrain::Room, 0);
+            } else if self.level.is_cavernous && !self.level.in_town(at) {
+                dug(self, Terrain::Corridor, 0);
+            } else {
+                dug(self, Terrain::Door, D_NODOOR);
+            }
+            "You make an opening in the wall.".to_owned()
+        } else if terrain == Terrain::SecretDoor {
+            self.secret_door_to_door(at);
+            let cell = self.level.cell_mut(at).expect("on the map");
+            cell.door_flags = broken(cell.door_flags);
+            "You break through a secret door!".to_owned()
+        } else if self.closed_door(x, y) {
+            dug(self, Terrain::Door, broken(flags));
+            let what = self.simple_object_names(tool);
+            format!("You break through the door with your {what}.")
+        } else {
+            return; // Statue or boulder got taken.
+        };
+        if self.does_block(x, y) == 0 {
+            self.unblock_point(x, y); // Vision: can see through.
+        }
+        self.feel_or_update_location(x, y);
+        if !self.action_context.digging.quiet {
+            self.print_message(&text); // After newsym.
+        }
+        let cell = self.level.cell_mut(at).expect("on the map");
+        if cell.terrain == Terrain::Door && cell.door_flags & D_TRAPPED != 0 {
+            cell.door_flags = D_NODOOR;
+            self.b_trapped("door", false);
+            self.recalculate_block_point(x, y);
+            self.update_location(x, y);
+        }
+        self.action_context.digging.last_dig_time = self.moves;
+        self.action_context.digging.quiet = false;
+        self.finish_digging();
+    }
+
+    /// A random fruit falls from a tree to (`x`, `y`).
+    /// C: mkobj.c:rnd_treefruit_at()
+    fn make_tree_fruit(&mut self, x: i16, y: i16) {
+        const FRUITS: [i16; 5] = [APPLE, ORANGE, PEAR, BANANA, EUCALYPTUS_LEAF];
+        let fruit = FRUITS[self.rng.below(FRUITS.len() as i32) as usize];
+        self.make_object_at(fruit, x, y, true, false);
+    }
+
+    /// What fills a hole dug at (`x`, `y`): nearby liquid, or nothing
+    /// (`Terrain::Room`).
+    /// C: dig.c:fillholetyp(), without `fill_if_any`
+    fn hole_filling(&mut self, x: i16, y: i16) -> Terrain {
+        let (mut pools, mut moats, mut lavas) = (0, 0, 0);
+        for near_x in (x - 1).max(1)..=(x + 1).min(crate::level::COLNO as i16 - 1) {
+            for near_y in (y - 1).max(0)..=(y + 1).min(crate::level::ROWNO as i16 - 1) {
+                if self.is_moat(near_x, near_y) {
+                    moats += 1;
+                } else if self.is_pool(near_x, near_y) {
+                    pools += 1;
+                } else if self.is_lava(near_x, near_y) {
+                    lavas += 1;
+                }
+            }
+        }
+        pools /= 3; // Not as much liquid as the others.
+        if lavas > moats + pools && self.rng.below(lavas + 1) != 0 {
+            Terrain::LavaPool
+        } else if moats > 0 && self.rng.below(moats + 1) != 0 {
+            Terrain::Moat
+        } else if pools > 0 && self.rng.below(pools + 1) != 0 {
+            Terrain::Pool
+        } else {
+            Terrain::Room
+        }
+    }
+
+    /// The hero digs a pit (only, if `pit_only`) or hole at `at`: whether
+    /// they did.
+    /// C: dig.c:dighole()
+    pub fn dig_hole(&mut self, pit_only: bool, at: Coord) -> bool {
+        let Coord { x, y } = at;
+        let trap = self.t_at(at);
+        let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
+        let check = self.dig_check(x, y);
+        let no_hole = matches!(check, DigCheck::CannotDig | DigCheck::TooHard);
+        let terrain = self.terrain_at(x, y);
+        let there = if self.hero_at(x, y) { "" } else { "t" };
+        if matches!(kind, Some(MAGIC_PORTAL | VIBRATING_SQUARE))
+            || (trap.is_some() && no_hole)
+            || (terrain.is_obstructed()
+                && terrain != Terrain::SecretDoor
+                && self.level.cell(at).expect("on the map").door_flags & W_NONDIGGABLE != 0)
+        {
+            let surface = self.surface(x, y);
+            self.print_message_the(&format!("{surface} {there}here is too hard to dig in."));
+            return false;
+        }
+        if matches!(
+            kind,
+            Some(TELEP_TRAP | LEVEL_TELEP | MAGIC_TRAP | ANTI_MAGIC | POLY_TRAP)
+        ) {
+            panic!("digging up a magical trap (explode()) is Phase 9.1");
+        }
+        if self.is_pool(x, y) || self.is_lava(x, y) {
+            let liquid = if self.is_lava(x, y) { "lava" } else { "water" };
+            let liquid = self.hallucination_liquid(liquid);
+            self.print_message_the(&format!(
+                "{liquid} sloshes furiously for a moment, then subsides."
+            ));
+            self.wake_nearby_monsters(false);
+            return false;
+        }
+        if matches!(terrain, Terrain::DrawbridgeDown | Terrain::DrawbridgeUp)
+            || self.is_drawbridge_wall(x, y)
+        {
+            panic!("digging at a drawbridge is Phase 9.1");
+        }
+        if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+            if let Some(trap) = trap.filter(|_| kind.is_some_and(is_pit))
+                && self.rng.below(2) != 0
+            {
+                let adjacent = if self.hero_at(x, y) { "" } else { "adjacent " };
+                self.print_message_the(&format!("boulder settles into the {adjacent}pit."));
+                self.level.traps[trap].kind = PIT as u8; // Crush spikes.
+            } else {
+                // Digging makes a hole, but the boulder immediately fills it.
+                self.print_message("KADOOM!  The boulder falls in!");
+                self.wake_nearby_monsters(false);
+                if let Some(trap) = trap {
+                    self.remove_floor_trap(trap);
+                }
+            }
+            self.destroy_object(boulder);
+            return false;
+        }
+        match terrain {
+            Terrain::Grave => panic!("digging up a grave is Phase 9.1"),
+            Terrain::Throne => {
+                self.print_message_the("throne is too hard to break apart.");
+                return false;
+            }
+            Terrain::Altar => {
+                self.print_message_the("altar is too hard to break apart.");
+                return false;
+            }
+            _ => {}
+        }
+        let filling = self.hole_filling(x, y);
+        self.level.cell_mut(at).expect("on the map").door_flags = 0;
+        assert!(
+            filling == Terrain::Room,
+            "a hole filling with liquid (liquid_flow()) is Phase 9.1"
+        );
+        // Finally we get to make a hole.
+        let kind =
+            if no_hole || pit_only || matches!(check, DigCheck::DestroysTrap | DigCheck::PitOnly) {
+                PIT
+            } else {
+                HOLE
+            };
+        self.make_dug_hole(at, kind);
+        assert!(terrain != Terrain::Ice, "holes in ice are Phase 9.1");
+        true
+    }
+
+    /// The hero's digging makes a trap of `kind` (`PIT` or `HOLE`) at `at`.
+    /// C: dig.c:digactualhole(), for BY_YOU
+    fn make_dug_hole(&mut self, at: Coord, kind: i32) {
+        let Coord { x, y } = at;
+        let at_hero = self.hero_at(x, y);
+        if at_hero && self.hero.trap_turns != 0 {
+            assert!(
+                self.hero.trap_type != TT_BURIEDBALL,
+                "a buried ball is Phase 9.2"
+            );
+            if self.hero.trap_type == TT_INFLOOR {
+                self.free_hero_from_trap(false);
+            }
+        }
+        let terrain = self.terrain_at(x, y);
+        assert!(!terrain.is_furniture(), "digging up furniture is Phase 9.1");
+        assert!(
+            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
+            "holes in shops are Phase 8.6"
+        );
+        // Creating the trap might change the terrain, but the messages come
+        // after that, so prepare in advance.
+        let surface = self.surface(x, y);
+        let pile = |g: &Game| g.level.objects_at[cell_index(x, y)];
+        let old_objects = pile(self);
+        let Some(trap) = self.make_trap(at, kind) else {
+            return;
+        };
+        let new_objects = pile(self);
+        self.level.traps[trap].made_by_hero = true;
+        self.level.traps[trap].seen = false;
+        if self.vision.can_see_location(x, y) {
+            self.see_trap(trap);
+        } else {
+            self.feel_trap(trap);
+        }
+        let name = self.trap_name(kind as u8, true);
+        if at_hero {
+            let how = if kind == HOLE { "through" } else { "in" };
+            self.you(&format!("dig {} {how} the {surface}.", an(&name)));
+        } else {
+            self.you(&format!("dig an adjacent {name}."));
+        }
+        // In case we're digging down while encased in solid rock which is
+        // blocking levitation or flight.
+        if kind == PIT {
+            self.add_damage(x, y, 100); // C: SHOP_PIT_COST
+            self.wake_nearby_monsters(false);
+            self.switch_terrain();
+            if at_hero {
+                if self.levitation() || self.flying() {
+                    self.free_hero_from_trap(true);
+                } else {
+                    let turns = self.rng.range(4, 2) as u32;
+                    self.set_hero_trapped(turns, TT_PIT);
+                    self.vision.full_recalc = true; // Vision limits change.
+                }
+                if old_objects != new_objects {
+                    self.pickup(1); // Something unearthed; detects pit.
+                }
+            } else if let Some(monster) = self.monster_at_position(x, y) {
+                let t = self.monster_type_of(monster);
+                if t.is_flyer() || t.is_floater() {
+                    if self.can_see_monster(monster) {
+                        let who = self.monster_name_upper(monster);
+                        let how = if t.is_flyer() { "flies" } else { "floats" };
+                        self.print_message(&format!("{who} {how} over the pit."));
+                    }
+                } else {
+                    self.trigger_monster_trap(monster, 0);
+                }
+            }
+        } else if at_hero {
+            self.switch_terrain();
+            let stays = self.levitation() || self.flying() || self.hero.stuck_to.is_some();
+            if stays {
+                // Floor objects get a chance of falling down.
+                if new_objects.is_some() {
+                    self.impact_drop(None, x, y, None);
+                }
+                if old_objects != new_objects {
+                    self.pickup(1);
+                }
+            } else {
+                self.you("fall through...");
+                let mut below = self.hero.level;
+                below.level += 1;
+                self.go_to_level(below, false, true, false);
+                // Messages for arriving in special rooms.
+                self.spot_effects(false);
+            }
+        } else {
+            if new_objects.is_some() {
+                self.impact_drop(None, x, y, None);
+            }
+            if let Some(monster) = self.monster_at_position(x, y) {
+                self.monster_falls_into_dug_hole(monster);
+            }
+        }
+    }
+
+    /// C: dig.c:digactualhole(), for a monster at the hole
+    fn monster_falls_into_dug_hole(&mut self, monster: MonsterId) {
+        let t = self.monster_type_of(monster);
+        if !t.grounded(self.has_ceiling(self.hero.level))
+            || (self.monsters.get(monster).worm_number != 0
+                && self.count_worm_segments(monster) > 5)
+            || t.size >= MZ_HUGE
+            || self.hero.stuck_to == Some(monster)
+            || !self.teleport_frees_pet(monster)
+        {
+            return;
+        }
+        let here = self.hero.level;
+        assert!(
+            !self.topology.is_named(here, "castle"),
+            "falling into the Valley is Phase 9.4"
+        );
+        if self.topology.is_bottom_level(here) {
+            if self.can_see_monster(monster) {
+                let who = self.monster_name_upper(monster);
+                self.print_message(&format!("{who} avoids the trap."));
+            }
+            return;
+        }
+        assert!(
+            !self.monsters.get(monster).is_shopkeeper,
+            "shopkeepers are Phase 8.6"
+        );
+        let below = self.level_below();
+        self.migrate_to_level(monster, below, MIGR_RANDOM);
+    }
+
+    /// Takes floor trap `trap` away, and whoever is in it out.
+    /// C: trap.c:delfloortrap()
+    pub fn remove_floor_trap(&mut self, trap: usize) -> bool {
+        let t = &self.level.traps[trap];
+        let (kind, at) = (i32::from(t.kind), t.position);
+        if !matches!(
+            kind,
+            SQKY_BOARD
+                | BEAR_TRAP
+                | LANDMINE
+                | FIRE_TRAP
+                | PIT
+                | SPIKED_PIT
+                | HOLE
+                | TRAPDOOR
+                | TELEP_TRAP
+                | LEVEL_TELEP
+                | WEB
+                | MAGIC_TRAP
+                | ANTI_MAGIC
+        ) {
+            return false;
+        }
+        if self.hero_at(at.x, at.y) {
+            if self.hero.trap_type != TT_BURIEDBALL {
+                self.free_hero_from_trap(true);
+            }
+        } else if let Some(monster) = self.monster_at_position(at.x, at.y) {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        self.delete_trap(trap);
+        true
+    }
+
+    /// Buries what lies at (`x`, `y`).
+    /// C: dig.c:bury_objs()
+    pub fn bury_objects(&mut self, x: i16, y: i16) {
+        assert!(
+            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
+            "burying a shop's goods is Phase 8.6"
+        );
+        let head = self.level.objects_at[cell_index(x, y)];
+        for object in self.objects.next_here_chain(head) {
+            assert!(
+                self.worn.ball != Some(object) && self.worn.chain != Some(object),
+                "burying the ball and chain is Phase 9.2"
+            );
+            self.bury_an_object(object);
+        }
+        // Don't expect any engravings here, but just in case.
+        self.delete_engraving_at(x, y);
+        self.update_location(x, y);
+        self.maybe_unhide_at(x, y);
+    }
+
+    /// Monster `monster` digs through where it is: whether it died.
+    /// C: dig.c:mdig_tunnel()
+    pub fn monster_digs_tunnel(&mut self, monster: MonsterId) -> bool {
+        let pile = self.rng.roll(12);
+        let m = self.monsters.get(monster);
+        let at = Coord { x: m.x, y: m.y };
+        let Coord { x, y } = at;
+        if self.terrain_at(x, y) == Terrain::SecretDoor {
+            self.secret_door_to_door(at);
+        }
+        let shop = !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty();
+        let dug = |g: &mut Game, terrain: Terrain, flags: u8| {
+            let cell = g.level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+        };
+        // Eats away door if present and closed or locked.
+        if self.closed_door(x, y) {
+            if shop {
+                self.add_damage(x, y, 0);
+            }
+            // A closed door location is more visible than an open one.
+            let saw = self.can_see_monster(monster);
+            let trapped = self.level.cell(at).expect("on the map").door_flags & D_TRAPPED != 0;
+            dug(
+                self,
+                Terrain::Door,
+                if trapped { D_NODOOR } else { D_BROKEN },
+            );
+            self.recalculate_block_point(x, y);
+            self.update_location(x, y);
+            if trapped {
+                let sees = self.can_see_monster(monster);
+                if self.door_explodes_on(monster, saw || sees) {
+                    self.update_location(x, y);
+                    return true;
+                }
+            } else if self.flags.verbose && !self.unaware() && self.rng.below(3) == 0 {
+                self.feel_draft(true);
+            }
+            return false;
+        }
+        let terrain = self.terrain_at(x, y);
+        if terrain == Terrain::SecretCorridor {
+            dug(self, Terrain::Corridor, 0);
+            self.unblock_point(x, y);
+            self.update_location(x, y);
+            self.feel_draft(false);
+            return false;
+        } else if !terrain.is_obstructed() && terrain != Terrain::Tree {
+            return false; // No dig.
+        }
+        // Only rock, trees, and walls fall through to this point.
+        if self.level.cell(at).expect("on the map").door_flags & W_NONDIGGABLE != 0 {
+            let what = if terrain.is_wall() {
+                "wall"
+            } else if terrain == Terrain::Tree {
+                "tree"
+            } else {
+                "stone"
+            };
+            self.impossible(&format!("mdig_tunnel:  {what} at ({x},{y}) is undiggable"));
+            return false;
+        }
+        if terrain.is_wall() {
+            if self.flags.verbose && self.rng.below(5) == 0 {
+                self.you_hear("crashing rock.");
+            }
+            if shop {
+                self.add_damage(x, y, 0);
+            }
+            if self.level.is_maze {
+                dug(self, Terrain::Room, 0);
+            } else if self.level.is_cavernous && !self.level.in_town(at) {
+                dug(self, Terrain::Corridor, 0);
+            } else {
+                dug(self, Terrain::Door, D_NODOOR);
+            }
+        } else if terrain == Terrain::Tree {
+            dug(self, Terrain::Room, 0);
+            if pile < 5 {
+                self.make_tree_fruit(x, y);
+            }
+        } else {
+            dug(self, Terrain::Corridor, 0);
+            if pile < 5 {
+                let what = if pile == 1 { BOULDER } else { ROCK };
+                self.make_object_at(what, x, y, true, false);
+            }
+        }
+        self.update_location(x, y);
+        if !self.object_kind_at(BOULDER, x, y) {
+            self.unblock_point(x, y);
+        }
+        false
+    }
+
+    /// The hero feels air moving where something was opened.
+    /// C: dig.c:draft_message()
+    fn feel_draft(&mut self, unexpected: bool) {
+        if !self.hallucination() {
+            self.you_feel(if unexpected {
+                "an unexpected draft."
+            } else {
+                "a draft."
+            });
+        } else if unexpected {
+            let unfit = [A_STR, A_DEX, A_CON, A_CHA, A_INT, A_WIS]
+                .into_iter()
+                .any(|a| self.current_attribute(a) < 6);
+            let class = if unfit { "4-F" } else { "1-A" };
+            self.you_feel(&format!("like you are {class}."));
+        } else {
+            const REACTIONS: [&str; 4] = ["enlisting", "marching", "protesting", "fleeing"];
+            const STRIDENT: i32 = 4;
+            // Lawful: 0..1, Neutral: 1..2, Chaotic: 2..3
+            let alignment = i32::from(self.hero.alignment.kind).signum();
+            let mut which = self.rng.range(2, 1 - alignment);
+            if self.hero.alignment.record < STRIDENT {
+                which += self.rng.range(3, alignment - 1);
+            }
+            self.you_feel(&format!("like {}.", REACTIONS[which as usize]));
+        }
+    }
+}

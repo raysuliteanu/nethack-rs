@@ -570,7 +570,7 @@ impl Game {
     }
 
     /// C: cmd.c:dxdy_moveok()
-    fn direction_allows_move(&mut self) -> bool {
+    pub(crate) fn direction_allows_move(&mut self) -> bool {
         if self.hero.dx != 0
             && self.hero.dy != 0
             && self.hero.current_species == crate::tables::ids::PM_GRID_BUG

@@ -840,9 +840,14 @@ impl Game {
         }
         match rtype {
             LR_TELE | LR_UPTELE | LR_DOWNTELE => {
-                return Err(LevelGenerationError::Unsupported(
-                    "placing the hero (u_on_newpos()) is not ported yet",
-                ));
+                if let Some(monster) = self.monster_at_position(x, y) {
+                    // Move the monster if no choice, or just try again.
+                    if !oneshot {
+                        return Ok(false);
+                    }
+                    self.relocate_monster(monster);
+                }
+                self.hero_on_new_position(x, y);
             }
             LR_PORTAL => self.make_portal(x, y, level.expect("a portal has a destination")),
             LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, rtype == LR_UPSTAIR, false),

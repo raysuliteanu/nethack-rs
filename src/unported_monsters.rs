@@ -59,14 +59,6 @@ impl Game {
         panic!("flee_if_scared_after_change() is Phase 8.1 (mon.c)");
     }
 
-    pub fn monster_uses_up(&mut self, monster: MonsterId, object: ObjectId) {
-        panic!("monster_uses_up() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn monster_digs_tunnel(&mut self, monster: MonsterId) -> bool {
-        panic!("monster_digs_tunnel() is Phase 8.1 (mon.c)");
-    }
-
     pub fn worm_moves(&mut self, worm: MonsterId) {
         panic!("worm_moves() is Phase 8.1 (mon.c)");
     }
@@ -236,15 +228,6 @@ impl Game {
         damage: i32,
     ) -> i32 {
         panic!("monster_polymorphs_monster() is Phase 8.3 (combat)");
-    }
-
-    pub fn destroy_monster_items(
-        &mut self,
-        monster: MonsterId,
-        damage_type: i32,
-        damage: i32,
-    ) -> i32 {
-        panic!("destroy_monster_items() is Phase 8.3 (combat)");
     }
 
     pub fn acid_damages(&mut self, object: ObjectId) {

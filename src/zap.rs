@@ -4,10 +4,11 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
+use crate::monster_traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use crate::object_names::{ARM, FACE, FOOT, HEAD};
 use crate::object_types::{IMMEDIATE, NODIR};
@@ -1695,9 +1696,14 @@ impl Game {
 
     /// Statue `object` breaks, spilling what is in it.
     /// C: zap.c:break_statue()
-    fn break_statue(&mut self, object: ObjectId) {
+    pub(crate) fn break_statue(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (x, y, spe) = (o.x, o.y, o.special);
+        assert!(
+            self.t_at(Coord { x, y })
+                .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
+            "activate_statue_trap() is Phase 9.1"
+        );
         while let Some(item) = self.objects.get(object).contents {
             self.extract_object(item);
             self.place_object(item, x, y);
@@ -1763,7 +1769,7 @@ impl Game {
 
     /// Floor object `object` goes to a random place.
     /// C: teleport.c:rloco()
-    pub fn relocate_object(&mut self, object: ObjectId) {
+    pub fn relocate_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         assert!(
             o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].is_rider(),
@@ -1771,22 +1777,42 @@ impl Game {
         );
         let (object_x, object_y) = (o.x, o.y);
         self.extract_object(object);
+        // What falls from above lands where the hero would.
+        let area = self.down_destination;
+        let restricted = object_x == 0 && area.low_x != 0;
+        let allowed = |_: &Game, x: i16, y: i16| {
+            let inside = |low_x, low_y, high_x, high_y| {
+                (low_x..=high_x).contains(&x) && (low_y..=high_y).contains(&y)
+            };
+            !restricted
+                || (inside(area.low_x, area.low_y, area.high_x, area.high_y)
+                    && !(area.excluded_low_x != 0
+                        && inside(
+                            area.excluded_low_x,
+                            area.excluded_low_y,
+                            area.excluded_high_x,
+                            area.excluded_high_y,
+                        )))
+        };
         let mut try_limit = 4000;
         let (x, y) = loop {
             let x = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
             let y = self.rng.below(crate::level::ROWNO as i32) as i16;
             try_limit -= 1;
             // C keeps things in or out of the Wizard's Tower (Phase 10.5).
-            if try_limit == 0 || self.good_position(x, y, None, 0) {
+            if try_limit == 0 || (self.good_position(x, y, None, 0) && allowed(self, x, y)) {
                 break (x, y);
             }
         };
         let gone = self.floor_effects(object, x, y);
-        self.update_location(object_x, object_y);
+        if (object_x, object_y) != (0, 0) {
+            self.update_location(object_x, object_y);
+        }
         if !gone {
             self.place_object(object, x, y);
             self.update_location(x, y);
         }
+        !gone
     }
 
     /// `object` cannot be polymorphed.
@@ -2889,9 +2915,24 @@ impl Game {
 
     /// Damage `dmg_in` of kind `dmgtyp` destroys some of what the hero
     /// carries.
+    pub fn destroy_items(&mut self, dmgtyp: i32, dmg_in: i32) {
+        self.destroy_carried_items(Creature::Hero, dmgtyp, dmg_in);
+    }
+
+    /// Damage `damage` of kind `damage_type` destroys some of what `monster`
+    /// carries; what more that hurts them.
+    pub fn destroy_monster_items(
+        &mut self,
+        monster: MonsterId,
+        damage_type: i32,
+        damage: i32,
+    ) -> i32 {
+        self.destroy_carried_items(Creature::Monster(monster), damage_type, damage)
+    }
+
     /// C: zap.c:destroy_items()
     /// C: zap.c:destroyable()
-    pub fn destroy_items(&mut self, dmgtyp: i32, dmg_in: i32) {
+    fn destroy_carried_items(&mut self, carrier: Creature, dmgtyp: i32, dmg_in: i32) -> i32 {
         const DMG_DESTROY_SCALE: i32 = 5;
         const MAX_ITEMS_DESTROYED: i32 = 20;
         let mut limit = dmg_in / DMG_DESTROY_SCALE;
@@ -2900,11 +2941,19 @@ impl Game {
         }
         let limit = limit.min(MAX_ITEMS_DESTROYED) as usize;
         if limit < 1 {
-            return;
+            return 0;
         }
+        let carried = |g: &Game| {
+            let head = match carrier {
+                Creature::Hero => g.inventory,
+                Creature::Monster(m) => g.monsters.get(m).inventory,
+            };
+            g.objects.object_chain(head)
+        };
+        let is_hero = carrier == Creature::Hero;
         let mut doomed: Vec<ObjectId> = Vec::new();
         let mut eligible = 0;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in carried(self) {
             let o = self.objects.get(object);
             if o.artifact != 0 || (o.in_use && o.quantity == 1) {
                 continue;
@@ -2942,21 +2991,30 @@ impl Game {
         let deferred = |g: &Game, object: ObjectId| {
             let o = g.objects.get(object);
             let prop = g.object_types.types[o.kind as usize].property;
-            o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING)
+            is_hero && o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING)
         };
         let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));
+        let mut hurt = 0;
         for object in first.into_iter().chain(last) {
-            if self.objects.object_chain(self.inventory).contains(&object) {
-                self.maybe_destroy_item(object, dmgtyp);
+            if carried(self).contains(&object) {
+                hurt += self.maybe_destroy_item(carrier, object, dmgtyp);
             }
         }
+        hurt
     }
 
-    /// Damage of kind `dmgtyp` may destroy some of `object`.
+    /// Damage of kind `dmgtyp` may destroy some of `object`, which `carrier`
+    /// has; how much that hurts them.
     /// C: zap.c:maybe_destroy_item()
-    fn maybe_destroy_item(&mut self, object: ObjectId, dmgtyp: i32) {
-        if self.inventory_resistance_check(dmgtyp) {
-            return;
+    fn maybe_destroy_item(&mut self, carrier: Creature, object: ObjectId, dmgtyp: i32) -> i32 {
+        let is_hero = carrier == Creature::Hero;
+        let seen = match carrier {
+            Creature::Hero => false,
+            Creature::Monster(m) => self.can_see_monster(m),
+        };
+        // Does an external worn item protect the inventory?
+        if is_hero && self.inventory_resistance_check(dmgtyp) {
+            return 0;
         }
         let o = self.objects.get(object);
         let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
@@ -2967,7 +3025,7 @@ impl Game {
             (AD_FIRE, _) => {
                 xresist = class != POTION_CLASS
                     && object_type != GLOB_OF_GREEN_SLIME
-                    && self.has_property(FIRE_RES);
+                    && self.resists_fire(carrier);
                 match class {
                     _ if object_type == SPE_BOOK_OF_THE_DEAD => {
                         panic!("the Book of the Dead is Phase 10.5")
@@ -2985,17 +3043,19 @@ impl Game {
                         let material = self.object_types.types[object_type as usize].material;
                         !(IRON..=MITHRIL).contains(&material)
                     });
-                if shielded {
-                    return;
+                if shielded || object_type == RIN_SHOCK_RESISTANCE {
+                    return 0;
                 }
                 if self.object_types.types[object_type as usize].charged && self.rng.below(3) != 0 {
-                    self.recharge(object, 0);
-                    return;
+                    if is_hero {
+                        self.recharge(object, 0); // C only handles the hero's.
+                    }
+                    return 0;
                 }
                 (5, 0)
             }
             _ => {
-                xresist = self.has_property(SHOCK_RES);
+                xresist = self.resists_shock(carrier);
                 (6, self.rng.roll(10))
             }
         };
@@ -3009,22 +3069,47 @@ impl Game {
             }
         }
         if count == 0 {
-            return;
+            return 0;
         }
-        let mult = match (count, quan) {
-            (1, 1) => "",
-            (1, _) => "One of ",
-            _ if count < quan => "Some of ",
-            (_, 2) => "Both of ",
-            _ => "All of ",
+        if is_hero || seen {
+            let mult = match (count, quan) {
+                (1, 1) => "",
+                (1, _) => "One of ",
+                _ if count < quan => "Some of ",
+                (_, 2) => "Both of ",
+                _ => "All of ",
+            };
+            let name = if mult.is_empty() {
+                self.your_object_name_capitalized(object)
+            } else {
+                self.your_object_name(object)
+            };
+            let how = DESTROY_STRINGS[dindx][usize::from(count > 1)];
+            self.print_message(&format!("{mult}{name} {how}!"));
+        }
+        let Creature::Monster(monster) = carrier else {
+            return self.hero_item_destroyed(object, dmgtyp, dindx, dmg, count, xresist);
         };
-        let name = if mult.is_empty() {
-            self.your_object_name_capitalized(object)
-        } else {
-            self.your_object_name(object)
-        };
-        let how = DESTROY_STRINGS[dindx][usize::from(count > 1)];
-        self.print_message(&format!("{mult}{name} {how}!"));
+        for _ in 0..count {
+            self.monster_uses_up(monster, object);
+        }
+        if dmg != 0 && xresist { 0 } else { dmg }
+    }
+
+    /// The rest of what happens to the hero as `count` of `object` are
+    /// destroyed, as `DESTROY_STRINGS[kind]` tells.
+    /// C: zap.c:maybe_destroy_item()
+    fn hero_item_destroyed(
+        &mut self,
+        object: ObjectId,
+        dmgtyp: i32,
+        dindx: usize,
+        dmg: i32,
+        count: i64,
+        xresist: bool,
+    ) -> i32 {
+        let o = self.objects.get(object);
+        let (class, worn) = (o.class, o.worn_mask);
         if class == POTION_CLASS && dmgtyp != AD_COLD {
             self.potion_vapors(object);
         }
@@ -3055,6 +3140,21 @@ impl Game {
                 }
                 self.exercise(A_STR, false);
             }
+        }
+        dmg
+    }
+
+    /// Monster `monster` uses up one of `object`, which they carry.
+    /// C: mthrowu.c:m_useup()
+    /// C: mthrowu.c:m_useupall()
+    pub fn monster_uses_up(&mut self, monster: MonsterId, object: ObjectId) {
+        if self.objects.get(object).quantity > 1 {
+            self.objects.get_mut(object).quantity -= 1;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
+        } else {
+            self.extract_from_monster_inventory(monster, object, true);
+            self.delete_object(object, None);
         }
     }
 }

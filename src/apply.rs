@@ -300,7 +300,7 @@ impl Game {
             }
             CAN_OF_GREASE => self.use_grease(object),
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => panic!("picking locks is Phase 9.1"),
-            PICK_AXE | DWARVISH_MATTOCK => panic!("digging is Phase 9.1"),
+            PICK_AXE | DWARVISH_MATTOCK => self.apply_digging_tool(object),
             TINNING_KIT => {
                 self.use_tinning_kit(object);
                 ECMD_TIME
@@ -391,7 +391,7 @@ impl Game {
                 match skill {
                     // C: is_pole()
                     P_POLEARMS | P_LANCE => self.use_pole(object),
-                    P_PICK_AXE | P_AXE => panic!("digging is Phase 9.1"),
+                    P_PICK_AXE | P_AXE => self.apply_digging_tool(object),
                     _ => {
                         self.print_message("Sorry, I don't know how to use that.");
                         ECMD_FAIL
@@ -872,7 +872,7 @@ impl Game {
 
     /// Wields `object` so that the hero can `verb` with it, and applies it
     /// again.
-    fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
+    pub(crate) fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
         if !self.wield_tool(object, verb) {
             return ECMD_OK;
         }

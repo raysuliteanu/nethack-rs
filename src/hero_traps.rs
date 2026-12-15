@@ -577,10 +577,7 @@ impl Game {
             self.you(why);
             // Hero didn't fall through, but any objects here might.
             let hero = self.hero.position;
-            assert!(
-                self.level.objects_at[crate::level::cell_index(hero.x, hero.y)].is_none(),
-                "things falling down holes (impact_drop()) are Phase 9.1"
-            );
+            self.impact_drop(None, hero.x, hero.y, None);
             return;
         }
         let flies = self.flying() && plunged;

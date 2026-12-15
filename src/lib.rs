@@ -13,6 +13,7 @@ pub mod command;
 pub mod container;
 pub mod corridor;
 pub mod detect;
+pub mod digging;
 pub mod display;
 pub mod dungeon;
 pub mod dungeon_init;

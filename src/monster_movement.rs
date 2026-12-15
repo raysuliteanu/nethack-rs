@@ -203,12 +203,6 @@ impl Game {
         None // Picking locks is Phase 9.4; nothing sets the occupation yet.
     }
 
-    /// Whether the hero is busy digging.
-    /// C: dig.c:is_digging()
-    fn is_digging(&self) -> bool {
-        false // Digging is Phase 9.1; nothing sets the occupation yet.
-    }
-
     /// Takes the monster at (`x`, `y`) off the map, but not off the level.
     /// C macro: rm.h:remove_monster()
     pub fn take_monster_off_map(&mut self, x: i16, y: i16) {

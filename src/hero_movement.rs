@@ -2262,36 +2262,26 @@ impl Game {
                     return self.cannot_push(object, sx, sy);
                 }
                 self.revive_nasty(rx, ry);
-                assert!(monster.is_none(), "a monster behind a boulder is Phase 8");
+                if let Some(monster) = monster
+                    && self.monster_blocks_boulder(monster, ttmp)
+                {
+                    self.report_monster_behind_boulder(monster, object, sx, sy, rx, ry);
+                    return self.cannot_push(object, sx, sy);
+                }
                 if self.closed_door(rx, ry) {
                     self.cannot_push_message(object, sx, sy);
                     return self.cannot_push(object, sx, sy);
                 }
                 // The boulder can move. Rumbling disturbs buried zombies.
                 self.disturb_buried_zombies(sx, sy);
-                if let Some(t) = ttmp {
-                    let ttyp = i32::from(self.level.traps[t].kind);
-                    use crate::tables::ids::*;
-                    assert!(
-                        !matches!(
-                            ttyp,
-                            LANDMINE
-                                | SPIKED_PIT
-                                | PIT
-                                | HOLE
-                                | TRAPDOOR
-                                | LEVEL_TELEP
-                                | TELEP_TRAP
-                                | ROLLING_BOULDER_TRAP
-                        ),
-                        "boulders in traps are Phase 9.1"
-                    );
+                if let Some(trap) = ttmp
+                    && let Some(result) = self.boulder_enters_trap(object, trap, (sx, sy))
+                {
+                    return result;
                 }
-                // C: boulder_hits_pool()
-                assert!(
-                    !(self.is_pool(rx, ry) || self.is_lava(rx, ry)),
-                    "boulders in water are Phase 9.1"
-                );
+                if self.boulder_hits_pool(object, rx, ry, true) {
+                    continue;
+                }
                 // Relink at the top of the floor list so that the pile
                 // order is kept when the level is restored.
                 if Some(object) != self.level.floor_objects {
@@ -2307,6 +2297,115 @@ impl Game {
             }
         }
         0
+    }
+
+    /// Whether `monster` is in the way of a boulder pushed onto trap `trap`.
+    /// C: hack.c:moverock_core()
+    fn monster_blocks_boulder(&self, monster: crate::game::MonsterId, trap: Option<usize>) -> bool {
+        let in_pit = self.monsters.get(monster).trapped
+            && trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+        !self.monster_type_of(monster).noncorporeal() && !in_pit
+    }
+
+    /// C: hack.c:moverock_core()
+    fn report_monster_behind_boulder(
+        &mut self,
+        monster: crate::game::MonsterId,
+        boulder: crate::game::ObjectId,
+        sx: i16,
+        sy: i16,
+        rx: i16,
+        ry: i16,
+    ) {
+        if self.blind() {
+            self.feel_location(sx, sy);
+        }
+        let what = self.object_name(boulder);
+        let what = self.the(&what);
+        let mut told = true;
+        if self.can_spot_monster(monster) {
+            let who = self.a_monster_name(monster);
+            self.print_message(&format!("There's {who} on the other side."));
+        } else {
+            self.you_hear(&format!("a monster behind {what}."));
+            told = !self.deaf();
+            self.map_invisible(rx, ry);
+        }
+        if self.flags.verbose {
+            assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
+            self.print_message(&if told {
+                "Perhaps that's why you cannot move it.".to_owned()
+            } else {
+                format!("You cannot move {what}.")
+            });
+        }
+    }
+
+    /// Boulder `boulder`, pushed from `from`, enters trap `trap`. If that
+    /// stops it, whether another boulder is in the hero's way (-1) or not (0).
+    /// C: hack.c:moverock_core()
+    fn boulder_enters_trap(
+        &mut self,
+        boulder: crate::game::ObjectId,
+        trap: usize,
+        from: (i16, i16),
+    ) -> Option<i32> {
+        use crate::tables::ids::*;
+        let crate::level::Coord { x, y } = self.level.traps[trap].position;
+        match i32::from(self.level.traps[trap].kind) {
+            LANDMINE => panic!("a boulder setting off a land mine is Phase 9.1"),
+            SPIKED_PIT | PIT => {
+                self.extract_object(boulder);
+                // To get the messages right, the pit is seen for now.
+                if !self.blind() {
+                    let seen = self.vision.vision_array(x, y) | crate::vision::IN_SIGHT;
+                    self.vision.set_vision_array(x, y, seen);
+                }
+                if !self.floor_effects_with(boulder, x, y, "fall") {
+                    self.place_object(boulder, x, y);
+                }
+                if self.monster_at_position(x, y).is_some() && !self.blind() {
+                    self.update_location(x, y);
+                }
+            }
+            kind @ (HOLE | TRAPDOOR) => {
+                if self.blind() {
+                    let what = self.object_name(boulder);
+                    let what = self.the(&what);
+                    self.print_message(&format!("Kerplunk!  You no longer feel {what}."));
+                } else {
+                    let (verb, into, hole) = if kind == TRAPDOOR {
+                        ("trigger", "", "trap door")
+                    } else {
+                        ("fall", " into", "hole")
+                    };
+                    let what = self.the_object_with_verb(boulder, Some(verb));
+                    let plugs = self.object_tense(boulder, "plug");
+                    let surface = self.surface(x, y);
+                    self.print_message(&format!(
+                        "{what}{into} and {plugs} a {hole} in the {surface}!"
+                    ));
+                }
+                self.delete_trap(trap);
+                self.use_up_count(boulder, 1);
+                self.bury_objects(x, y);
+                let cell = self
+                    .level
+                    .cell_mut(crate::level::Coord { x, y })
+                    .expect("on the map");
+                cell.door_flags &= !crate::level::W_NONDIGGABLE;
+                cell.can_dig = true;
+                if self.vision.can_see_location(x, y) {
+                    self.update_location(x, y);
+                }
+            }
+            LEVEL_TELEP | TELEP_TRAP | ROLLING_BOULDER_TRAP => {
+                panic!("boulders in teleporters and rolling boulder traps are Phase 9.1")
+            }
+            _ => return None, // The boulder is not affected by this trap.
+        }
+        let more = self.object_kind_at(BOULDER, from.0, from.1);
+        Some(if more { -1 } else { 0 })
     }
 
     /// Moves the boulder `object` from (`sx`, `sy`) to (`rx`, `ry`).
@@ -2807,18 +2906,17 @@ impl Game {
             if crate::look::glyph_is_statue(glyph) {
                 boulder = at(self, STATUE);
             }
-            assert!(
-                !(self.action_context.force_fight
-                    && self.worn.weapon.is_some_and(|w| {
-                        let object_type = self.objects.get(w).kind;
-                        object_type == crate::tables::ids::PICK_AXE
-                            || object_type == crate::tables::ids::DWARVISH_MATTOCK
-                            || object_type == crate::tables::ids::AXE
-                            || object_type == crate::tables::ids::BATTLE_AXE
-                    })
-                    && (solid || boulder.is_some())),
-                "digging with F (use_pick_axe2()) is Phase 9.1"
-            );
+            // Force fight at a boulder, statue, wall or door while wielding a
+            // pick: start digging.
+            if self.action_context.force_fight
+                && let Some(tool) = self.worn.weapon
+                && self.can_dig_at(tool, x, y)
+                && !crate::display::glyph_is_invisible(glyph)
+                && !crate::display::glyph_is_monster(glyph)
+            {
+                self.use_digging_tool(tool);
+                return true;
+            }
             // The spot is about to be known empty: forget an 'I' there.
             self.unmap_object(x, y);
             if let Some(b) = boulder {

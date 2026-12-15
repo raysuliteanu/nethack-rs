@@ -6,7 +6,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
@@ -154,18 +154,26 @@ impl Game {
                 x: hero_x,
                 y: hero_y,
             });
-            assert!(trap.is_none(), "going down a hole or pit is Phase 9.1");
-            assert!(
-                !(self.flags.autodig
-                    && !self.action_context.no_pickup
-                    && self.worn.weapon.is_some_and(|w| {
-                        let o = self.objects.get(w).kind;
-                        o == crate::tables::ids::PICK_AXE
-                            || o == crate::tables::ids::DWARVISH_MATTOCK
-                    })),
-                "digging down (use_pick_axe2()) is Phase 9.1"
-            );
-            self.you_cant("go down here.");
+            if let Some(trap) =
+                trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
+            {
+                self.trigger_trap(trap, crate::monster_trap::TOOKPLUNGE);
+                return ECMD_TIME;
+            }
+            // C goes on for a known hole that can be fallen through, but the
+            // hero has escaped that one above.
+            if self.flags.autodig
+                && !self.action_context.no_pickup
+                && let Some(tool) = self.worn.weapon.filter(|&w| self.is_pick(w))
+            {
+                return self.use_digging_tool(tool);
+            }
+            let yet = trap.is_some_and(|t| i32::from(self.level.traps[t].kind) == VIBRATING_SQUARE);
+            self.you_cant(if yet {
+                "go down here yet."
+            } else {
+                "go down here."
+            });
             return ECMD_OK;
         }
         assert!(
@@ -190,10 +198,11 @@ impl Game {
             self.monster_types[self.hero.current_species as usize].speed != 0,
             "a rooted hero is Phase 9.3"
         );
-        assert!(
-            !(self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT),
-            "climb_pit() is Phase 9.1"
-        );
+        // "Up" to get out of a pit...
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+            self.climb_out_of_pit();
+            return ECMD_TIME;
+        }
         if stway.is_none_or(|s| !self.level.stairs[s].up) {
             self.you_cant("go up here.");
             return ECMD_OK;
@@ -398,17 +407,17 @@ impl Game {
         // Context that applies to the level being left.
         self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
-        assert!(!falling, "impact_drop() is Phase 9.1");
+        if falling {
+            // Only a trap door or hole.
+            let hero = self.hero.position;
+            self.impact_drop(None, hero.x, hero.y, Some(newlevel.level));
+        }
         self.check_special_room(true);
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
-        // C: reset_utrap(FALSE), fill_pit(), set_ustuck(NULL),
-        // set_uinwater(0)
-        self.hero.trap_turns = 0;
-        self.hero.trap_type = 0;
-        assert!(
-            self.t_at(self.hero.position).is_none(),
-            "fill_pit() is Phase 9.1"
-        );
+        self.free_hero_from_trap(false);
+        let hero = self.hero.position;
+        self.fill_pit(hero.x, hero.y);
+        // C: set_ustuck(NULL) and set_uinwater(0)
         self.hero.stuck_to = None;
         self.hero.swallowed = false;
         self.hero.underwater = false;
@@ -472,6 +481,7 @@ impl Game {
         self.flush_screen_postpone();
 
         let at_ladder = self.loop_state.at_ladder;
+        let mut falls = false;
         if portal {
             panic!("arriving through a portal is Phase 9.2");
         } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
@@ -538,7 +548,11 @@ impl Game {
                 });
             }
         } else {
-            panic!("u_on_rndspot() is Phase 9.2");
+            self.hero_on_random_spot(up);
+            if falling {
+                self.self_touch(); // "Falling, you"
+                falls = true;
+            }
         }
 
         self.deliver_objects(false);
@@ -622,7 +636,42 @@ impl Game {
             // C: shk.c:fix_shop_damage(); repairs need a shopkeeper.
             assert!(self.level.damage.is_empty(), "shop repairs are Phase 8.6");
         }
+        if falls {
+            let levels = self.topology.depth(newlevel) - self.topology.depth(uz);
+            let damage = self.rng.dice(levels.max(1), 6);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(
+                damage,
+                crate::end_of_game::Killer::By("falling down a mine shaft"),
+            );
+        }
         self.pickup(1);
+    }
+
+    /// Puts the hero at a random place on the level they come to, from below
+    /// if `up`.
+    /// C: dungeon.c:u_on_rndspot()
+    fn hero_on_random_spot(&mut self, up: bool) {
+        let (area, kind) = if up {
+            (self.up_destination, crate::special_level::LR_UPTELE)
+        } else {
+            (self.down_destination, crate::special_level::LR_DOWNTELE)
+        };
+        // C keeps a hero from the Wizard's Tower in it (Phase 10.5).
+        self.place_level_region(
+            [area.low_x, area.low_y, area.high_x, area.high_y],
+            [
+                area.excluded_low_x,
+                area.excluded_low_y,
+                area.excluded_high_x,
+                area.excluded_high_y,
+            ],
+            kind,
+            None,
+        )
+        .expect("placing the hero makes nothing");
+        // Might have just left solid rock and unblocked levitation.
+        self.switch_terrain();
     }
 
     /// Whether this level has the quest's entrance.
@@ -1069,17 +1118,17 @@ impl Game {
     /// What happens to free `object` as it lands at (`x`, `y`), which messages
     /// call `verb`: whether it is gone.
     /// C: do.c:flooreffects()
-    pub fn floor_effects_with(&mut self, object: ObjectId, x: i16, y: i16, _verb: &str) -> bool {
+    pub fn floor_effects_with(&mut self, object: ObjectId, x: i16, y: i16, verb: &str) -> bool {
         // Erosion needs the spot; restored before returning.
         let saved = self.projectile_position;
         self.projectile_position = Coord { x, y };
-        let gone = self.lands_on_floor(object, x, y);
+        let gone = self.lands_on_floor(object, x, y, verb);
         self.projectile_position = saved;
         gone
     }
 
     /// C: do.c:flooreffects()
-    fn lands_on_floor(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+    fn lands_on_floor(&mut self, object: ObjectId, x: i16, y: i16, verb: &str) -> bool {
         let trap = self
             .t_at(Coord { x, y })
             .map(|t| i32::from(self.level.traps[t].kind));
@@ -1089,18 +1138,37 @@ impl Game {
         let (kind, class, globby, blessed) = (o.kind, o.class, o.globby, o.blessed);
         let was_hero_s = o.inventory_letter != 0;
         if kind == BOULDER {
-            assert!(
-                !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
-                "boulders filling pits, holes, water or lava are Phase 9.1"
-            );
+            if self.boulder_hits_pool(object, x, y, false) {
+                return true;
+            }
+            if pit_or_hole {
+                self.boulder_fills_trap(object, x, y, verb);
+                return true;
+            }
         }
         if self.is_lava(x, y) {
             panic!("things landing in lava (lava_damage()) are Phase 9.1");
         } else if self.is_pool(x, y) {
             assert!(!here, "the hero dropping things into water is Phase 9.1");
             return self.water_damage(object, false) == crate::erosion::ErosionOutcome::Destroyed;
-        } else if here && pit_or_hole {
-            panic!("things tumbling past the hero into a pit or hole are Phase 9.1");
+        } else if here
+            && let Some(trap) = self
+                .t_at(Coord { x, y })
+                .filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
+        {
+            let t = &self.level.traps[trap];
+            if !crate::trap::is_pit(i32::from(t.kind)) {
+                return self.ship_object(object, x, y);
+            }
+            let whose = if t.made_by_hero { "your" } else { "the" };
+            if self.blind() && !self.deaf() {
+                let what = self.object_name(object);
+                let what = self.the(&what);
+                self.you_hear(&format!("{what} tumble downwards."));
+            } else {
+                let tumbles = self.the_object_with_verb(object, Some("tumble"));
+                self.print_message(&format!("{tumbles} into {whose} pit."));
+            }
         } else if globby {
             // Globby things like puddings might stick together.
             let mut glob = object;
@@ -1127,6 +1195,192 @@ impl Game {
             return self.potion_lands_on_hot_ground(object, x, y, kind, blessed, was_hero_s);
         }
         false
+    }
+
+    /// Boulder `boulder` fills the pit or hole at (`x`, `y`).
+    /// C: do.c:flooreffects()
+    fn boulder_fills_trap(&mut self, boulder: ObjectId, x: i16, y: i16, verb: &str) {
+        let trap = self.t_at(Coord { x, y }).expect("a pit or hole is there");
+        let t = &self.level.traps[trap];
+        let (kind, seen) = (i32::from(t.kind), t.seen);
+        let here = self.hero_at(x, y);
+        let monster = self.monster_at_position(x, y);
+        let trapped = monster.filter(|&m| self.monsters.get(m).trapped);
+        let hero_trapped = self.hero.trap_turns != 0 && here;
+        let falls = crate::object_names::verb_tense(None, verb);
+        let mut squished = false;
+        if trapped.is_some() || hero_trapped {
+            if self.vision.can_see_location(x, y) || here {
+                let which = if self.blind() { "A" } else { "The" };
+                let with = if monster.is_some() { "" } else { " with you" };
+                self.print_message(&format!("{which} boulder {falls} into the pit{with}."));
+            }
+            if let Some(monster) = trapped {
+                self.boulder_falls_on_monster(boulder, monster);
+                if self.monsters.contains(monster) {
+                    self.monsters.get_mut(monster).trapped = false;
+                }
+            } else if !self.has_property(PASSES_WALLS)
+                && !self
+                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .throws_rocks()
+            {
+                let damage = self.rng.roll(15);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(
+                    damage,
+                    crate::end_of_game::Killer::Plain("squished under a boulder"),
+                );
+                squished = true;
+            } else {
+                self.free_hero_from_trap(true);
+            }
+        }
+        if !squished {
+            if self.blind() && here {
+                self.you_hear("a CRASH! beneath you.");
+            } else if !self.blind() && self.vision.can_see_location(x, y) {
+                self.print_message_the(match kind {
+                    TRAPDOOR if !seen => "boulder triggers and plugs a trap door.",
+                    TRAPDOOR => "boulder plugs a trap door.",
+                    HOLE => "boulder plugs a hole.",
+                    _ => "boulder fills a pit.",
+                });
+            } else {
+                self.you_hear(&format!("a boulder {verb}."));
+            }
+        }
+        // The trap might have gone away with a monster's death.
+        if let Some(trap) = self.t_at(Coord { x, y }) {
+            self.remove_floor_trap(trap);
+            if self.hero.trap_turns != 0 && here {
+                self.free_hero_from_trap(false);
+            }
+        }
+        self.use_up_count(boulder, 1);
+        self.bury_objects(x, y);
+        self.update_location(x, y);
+    }
+
+    /// C: do.c:flooreffects(), for a monster trapped under boulder `boulder`
+    fn boulder_falls_on_monster(&mut self, boulder: ObjectId, monster: MonsterId) {
+        let t = self.monster_type_of(monster);
+        if t.passes_walls() || t.throws_rocks() {
+            return;
+        }
+        if !self.action_context.monster_moving {
+            // The trapped target is a sitting duck.
+            self.hero_hits_monster(
+                monster,
+                Some(boulder),
+                crate::hero_attack::BlowKind::Thrown,
+                1,
+            );
+            return;
+        }
+        let damage = self.weapon_damage(boulder, crate::monster_traits::Creature::Monster(monster));
+        let m = self.monsters.get_mut(monster);
+        m.hit_points -= damage;
+        if m.hit_points <= 0 {
+            if self.can_spot_monster(monster) {
+                let who = self.monster_name_upper(monster);
+                let how = if t.nonliving() || self.monsters.get(monster).is_vampire_shapeshifter() {
+                    "destroyed"
+                } else {
+                    "killed"
+                };
+                self.print_message(&format!("{who} is {how}!"));
+            }
+            self.monster_dies(monster);
+        }
+    }
+
+    /// Boulder `boulder` goes into the water or lava at (`x`, `y`), if any,
+    /// `pushed` by the hero or not: whether it did, and is gone.
+    /// C: do.c:boulder_hits_pool()
+    pub fn boulder_hits_pool(&mut self, boulder: ObjectId, x: i16, y: i16, pushed: bool) -> bool {
+        let lava = self.is_lava(x, y);
+        if !lava && !self.is_pool(x, y) {
+            return false;
+        }
+        let place = self.water_body_name(x, y);
+        let terrain = self.terrain_at(x, y);
+        let chance = self.rng.below(10);
+        let fills = if self.topology.is_named(self.hero.level, "water") {
+            false
+        } else if self.is_water_wall(x, y) {
+            chance < 5
+        } else if lava {
+            chance == 0
+        } else {
+            chance != 0
+        };
+        let what = self.object_name(boulder);
+        let what = self.the(&what);
+        if fills {
+            assert!(
+                terrain != Terrain::DrawbridgeUp,
+                "filling the moat under a drawbridge is Phase 9.1"
+            );
+            let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+            cell.terrain = Terrain::Room;
+            cell.door_flags = 0;
+            self.recalculate_block_point(x, y);
+            if let Some(monster) = self.monster_at_position(x, y)
+                && self.monsters.get(monster).hit_points > 0
+                && !self.monster_in_air(self.monsters.get(monster))
+            {
+                self.monster_dies(monster);
+            }
+            if let Some(trap) = self.t_at(Coord { x, y }) {
+                self.remove_floor_trap(trap);
+            }
+            self.bury_objects(x, y);
+            self.update_location(x, y);
+            if pushed {
+                self.you(&format!("push {what} into the {place}."));
+                if self.flags.verbose && !self.blind() {
+                    self.print_message("Now you can cross it!");
+                }
+            }
+        }
+        if !fills || !pushed {
+            let seen = if pushed {
+                !self.blind()
+            } else {
+                self.vision.can_see_location(x, y)
+            };
+            if !self.hero.underwater {
+                if seen {
+                    let how = if fills { "fills" } else { "falls into" };
+                    self.print_message(&format!(
+                        "There is a large splash as {what} {how} the {place}."
+                    ));
+                } else {
+                    let how = if lava { " sizzling" } else { "" };
+                    self.you_hear(&format!("a{how} splash."));
+                }
+                self.wake_monsters_near(x, y, 40);
+            }
+            let hero = self.hero.position;
+            assert!(
+                !(fills && self.hero.underwater && hero == Coord { x, y }),
+                "a hero under water is Phase 9.1"
+            );
+            if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
+                panic!("being hit by molten lava is Phase 9.1");
+            } else if !fills && self.flags.verbose && seen {
+                self.print_message("It sinks without a trace!");
+            }
+        }
+        // The boulder is now gone.
+        if pushed {
+            let quantity = self.objects.get(boulder).quantity;
+            self.use_up_count(boulder, quantity);
+        } else {
+            self.delete_object(boulder, None);
+        }
+        true
     }
 
     /// Potions are sometimes destroyed when landing on very hot ground.
@@ -1582,11 +1836,19 @@ impl Game {
                 }
             });
         }
-        let hole = self.t_at(Coord { x, y }).is_some_and(|t| {
-            let t = &self.level.traps[t];
-            t.seen && crate::trap::is_hole(i32::from(t.kind))
-        });
-        assert!(!hole, "things falling down holes are Phase 9.1");
+        // A hole will always be flagged as seen; a trap door might or might not.
+        let trap = &self.level.traps[self.t_at(Coord { x, y })?];
+        if trap.seen && crate::trap::is_hole(i32::from(trap.kind)) {
+            return Some(Fall {
+                how: MIGR_RANDOM,
+                to: trap.destination,
+                gate: if i32::from(trap.kind) == TRAPDOOR {
+                    "through the trap door"
+                } else {
+                    "through the hole"
+                },
+            });
+        }
         None
     }
 
@@ -1615,7 +1877,7 @@ impl Game {
         }
         if nodrop {
             if impact {
-                self.impact_drop(Some(object), x, y);
+                self.impact_drop(Some(object), x, y, None);
                 // C: maybe_unhide_at(), for monsters (Phase 8).
             }
             return false;
@@ -1650,7 +1912,7 @@ impl Game {
         }
         self.migrate_object(object, &fall);
         if impact {
-            self.impact_drop(Some(object), x, y);
+            self.impact_drop(Some(object), x, y, None);
             self.update_location(x, y);
         }
         true
@@ -1713,13 +1975,24 @@ impl Game {
     }
 
     /// Knocks some of the objects at (`x`, `y`) down the stairs there,
-    /// as `missile` hits them. C's `dlev` is for trap doors (Phase 9.1).
+    /// as `missile` hits them, or through the hole there. They land next to
+    /// the hero, on level `with_hero_to` of the dungeon, if that is given.
     /// C: dokick.c:impact_drop()
-    fn impact_drop(&mut self, missile: Option<ObjectId>, x: i16, y: i16) {
+    pub(crate) fn impact_drop(
+        &mut self,
+        missile: Option<ObjectId>,
+        x: i16,
+        y: i16,
+        with_hero_to: Option<i16>,
+    ) {
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
-        let Some(fall) = head.and_then(|_| self.down_gate(x, y)) else {
+        let Some(mut fall) = head.and_then(|_| self.down_gate(x, y)) else {
             return;
         };
+        if let Some(level) = with_hero_to {
+            fall.how = MIGR_WITH_HERO;
+            fall.to.level = level;
+        }
         // C: shop goods are charged for (Phase 8.6).
         let isrock = missile.is_some_and(|m| self.objects.get(m).kind == ROCK);
         let (mut oct, mut dct) = (0, 0);
@@ -1804,16 +2077,29 @@ impl Game {
                 _ => None,
             };
             let Some(Coord { x, y }) = spot else {
-                assert!(how != MIGR_RANDOM, "falling through holes is Phase 9.1");
-                panic!("objects arriving at a random place are Phase 9.1");
+                // A random place; there is no current one to update.
+                let o = self.objects.get_mut(object);
+                (o.x, o.y) = (0, 0);
+                if self.relocate_object(object) && !nobreak && self.break_test(object) {
+                    self.destroy_object(object); // It broke before the hero came.
+                }
+                continue;
             };
             self.place_object(object, x, y);
             let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
             let soft = matches!(terrain, Terrain::Air | Terrain::Cloud)
                 || (Terrain::Pool..=Terrain::Water).contains(&terrain);
             if !nobreak && !soft {
-                assert!(how != MIGR_WITH_HERO, "breaks() is Phase 8");
-                if self.break_test(object) {
+                if how == MIGR_WITH_HERO {
+                    // C: dothrow.c:breaks()
+                    if self.break_test(object) {
+                        let seen = !self.blind() && self.vision.can_see_location(x, y);
+                        self.break_message(object, seen);
+                        if self.break_object(object, x, y, false) {
+                            continue;
+                        }
+                    }
+                } else if self.break_test(object) {
                     // It broke before the hero came.
                     self.destroy_object(object);
                     continue;

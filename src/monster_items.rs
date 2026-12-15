@@ -922,7 +922,7 @@ impl Game {
     }
 
     /// The level below the hero's.
-    fn level_below(&self) -> crate::dungeon::LevelAddress {
+    pub(crate) fn level_below(&self) -> crate::dungeon::LevelAddress {
         crate::dungeon::LevelAddress {
             dungeon: self.hero.level.dungeon,
             level: self.hero.level.level + 1,
