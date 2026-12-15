@@ -390,8 +390,8 @@ fix-up working.
   `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
   `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
   `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
-  and, not yet ported, `mkmaze.c` `fumaroles()` and `trap.c`'s
-  `set_wounded_legs()` call.
+  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call), and, not
+  yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same

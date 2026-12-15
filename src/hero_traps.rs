@@ -1,0 +1,979 @@
+//! Traps going off under the hero, and getting out of them.
+//!
+//! C: trap.c
+
+use crate::game::{Game, ObjectId};
+use crate::level::Coord;
+use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::monster_traits::Creature;
+use crate::monster_trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, TOOKPLUNGE, VIASITTING};
+use crate::monster_trap_effects::{GUSH_OF_WATER, squeak};
+use crate::object_names::{ARM, FOOT, HEAD, LEG, SPINE, an};
+use crate::tables::ids::*;
+use crate::trap::{TT_PIT, is_floor_triggered, is_hole, is_pit};
+
+/// Whether one steps into a trap of `kind`, not onto it.
+/// C: trap.c:into_vs_onto()
+fn enters_into(kind: i32) -> bool {
+    matches!(
+        kind,
+        BEAR_TRAP | PIT | SPIKED_PIT | HOLE | TELEP_TRAP | LEVEL_TELEP | MAGIC_PORTAL | WEB
+    )
+}
+
+/// What holds the hero, in `Hero::trap_type`.
+/// C: TT_BEARTRAP
+pub const TT_BEARTRAP: u32 = 1;
+/// C: TT_WEB
+pub const TT_WEB: u32 = 3;
+
+impl Game {
+    /// The hero is held for `turns` by `kind` (`TT_*`), or free if 0.
+    /// C: trap.c:set_utrap()
+    pub fn set_hero_trapped(&mut self, turns: u32, kind: u32) {
+        if (self.hero.trap_turns == 0) != (turns == 0) {
+            self.display_state.update_status = true;
+        }
+        self.hero.trap_turns = turns;
+        self.hero.trap_type = if turns != 0 { kind } else { 0 };
+        self.float_vs_flight(); // Maybe block Lev and/or Fly.
+    }
+
+    /// The hero is out of a trap, and may float or fly again, which `message`
+    /// tells.
+    /// C: trap.c:reset_utrap()
+    pub fn free_hero_from_trap(&mut self, message: bool) {
+        let (levitated, flew) = (self.levitation(), self.flying());
+        self.set_hero_trapped(0, 0);
+        if message {
+            if !levitated && self.levitation() {
+                self.float_up();
+            }
+            if !flew && self.flying() {
+                self.you("can fly.");
+            }
+        }
+    }
+
+    /// Trap `trap` goes off under the hero, unless they avoid it.
+    /// C: trap.c:dotrap()
+    pub fn trigger_trap(&mut self, trap: usize, flags: u32) {
+        let t = &self.level.traps[trap];
+        let (kind, seen, own) = (i32::from(t.kind), t.seen, t.made_by_hero);
+        let mut flags = flags;
+        self.set_multi_turn(0);
+        if self.is_fixed_teleport_trap(trap) {
+            flags |= FORCETRAP;
+        }
+        let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
+        let article = if own {
+            "your"
+        } else if kind == ARROW_TRAP {
+            "an"
+        } else {
+            "a"
+        };
+        if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
+            // KMH -- You can't escape the Sokoban level traps.
+            let whose = if own { "your" } else { "a" };
+            let what = self.trap_name(kind as u8, true);
+            self.print_message(&format!("Air currents pull you down into {whose} {what}!"));
+        } else if !forced {
+            let plunged = flags & (TOOKPLUNGE | VIASITTING) != 0;
+            let in_air = flags & HURTLING != 0 || self.levitation() || (self.flying() && !plunged);
+            if is_floor_triggered(kind) && in_air {
+                if seen {
+                    let step = self.hero_locomotion("step");
+                    let what = self.trap_name(kind as u8, false);
+                    self.you(&format!("{step} over {article} {what}."));
+                }
+                return;
+            }
+            let clings = self.creature_type(Creature::Hero).is_clinger();
+            if seen
+                && !self.has_property(FUMBLING)
+                && !matches!(kind, MAGIC_PORTAL | VIBRATING_SQUARE | ANTI_MAGIC)
+                && flags & (FORCEBUNGLE | TOOKPLUNGE) == 0
+                && (self.rng.below(5) == 0 || (is_pit(kind) && clings))
+            {
+                let what = self.trap_name(kind as u8, false);
+                self.you(&format!("escape {article} {what}."));
+                return;
+            }
+        }
+        assert!(
+            self.hero.steed.is_none(),
+            "traps under a rider are Phase 9.4"
+        );
+        self.monsters_see_trap(trap);
+        self.trap_affects_hero(trap, flags);
+    }
+
+    /// C: trap.c:trapeffect_selector()
+    fn trap_affects_hero(&mut self, trap: usize, flags: u32) {
+        let kind = i32::from(self.level.traps[trap].kind);
+        match kind {
+            ARROW_TRAP | DART_TRAP => self.missile_trap_hits_hero(trap, kind),
+            ROCKTRAP => self.rock_falls_on_hero(trap),
+            SQKY_BOARD => self.board_squeaks_under_hero(trap, flags),
+            BEAR_TRAP => self.bear_trap_catches_hero(trap, flags),
+            SLP_GAS_TRAP => {
+                self.see_trap(trap);
+                if self.resists_sleep(Creature::Hero)
+                    || self.creature_type(Creature::Hero).breathless()
+                {
+                    self.you("are enveloped in a cloud of gas!");
+                    self.monsters_notice_resistance(M_SEEN_SLEEP);
+                } else {
+                    self.print_message("A cloud of gas puts you to sleep!");
+                    let turns = self.rng.roll(25);
+                    self.fall_asleep(-turns, true);
+                    self.monsters_forget_resistance(M_SEEN_SLEEP);
+                }
+            }
+            RUST_TRAP => self.rust_trap_hits_hero(trap),
+            PIT | SPIKED_PIT => self.hero_falls_into_pit(trap, flags),
+            HOLE | TRAPDOOR => self.hero_falls_through(trap, flags),
+            WEB => self.web_catches_hero(trap, flags),
+            MAGIC_TRAP => self.magic_trap_affects_hero(trap),
+            ANTI_MAGIC => self.anti_magic_field_affects_hero(trap),
+            VIBRATING_SQUARE => self.feel_trap(trap),
+            _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
+        }
+    }
+
+    /// An old trap is used up; true if so.
+    /// C: trap.c:trapeffect_arrow_trap()
+    fn trap_is_empty(&mut self, trap: usize) -> bool {
+        let t = &self.level.traps[trap];
+        t.once && t.seen && self.rng.below(15) == 0
+    }
+
+    fn remove_trap_under_hero(&mut self, trap: usize) {
+        self.delete_trap(trap);
+        let hero = self.hero.position;
+        self.update_location(hero.x, hero.y);
+    }
+
+    /// Missile `object` lies at the hero's feet.
+    fn missile_lands_at_hero(&mut self, object: ObjectId) {
+        let hero = self.hero.position;
+        self.place_object(object, hero.x, hero.y);
+        if !self.blind() {
+            self.observe_object(object);
+        }
+        self.stack_object(object);
+        self.update_location(hero.x, hero.y);
+    }
+
+    /// C: trap.c:trapeffect_arrow_trap()
+    /// C: trap.c:trapeffect_dart_trap()
+    fn missile_trap_hits_hero(&mut self, trap: usize, kind: i32) {
+        let dart = kind == DART_TRAP;
+        if self.trap_is_empty(trap) {
+            self.you_hear(if dart {
+                "a soft click."
+            } else {
+                "a loud click!"
+            });
+            self.remove_trap_under_hero(trap);
+            return;
+        }
+        self.level.traps[trap].once = true;
+        self.see_trap(trap);
+        self.print_message(if dart {
+            "A little dart shoots out at you!"
+        } else {
+            "An arrow shoots out at you!"
+        });
+        let missile = self.trap_missile(if dart { DART } else { ARROW }, trap);
+        if dart && self.rng.below(6) == 0 {
+            self.objects.get_mut(missile).set_poisoned(true);
+        }
+        let damage = self.weapon_damage(missile, Creature::Hero);
+        let damage = self.maybe_half_physical_damage(damage);
+        let (level, name) = if dart {
+            (7, "little dart")
+        } else {
+            (8, "arrow")
+        };
+        if !self.missile_hits_hero(level, damage, Some(missile), Some(name)) {
+            self.missile_lands_at_hero(missile);
+            return;
+        }
+        if dart && self.objects.get(missile).poisoned() {
+            // If damage triggered life-saving, poison is limited to attrib loss.
+            self.hero_is_poisoned("dart", A_CON, "little dart", 10, true);
+        }
+        self.free_object(missile);
+    }
+
+    /// C: trap.c:trapeffect_rocktrap()
+    fn rock_falls_on_hero(&mut self, trap: usize) {
+        let hero = self.hero.position;
+        let ceiling = self.ceiling(hero.x, hero.y);
+        let ceiling = self.the(ceiling);
+        if self.trap_is_empty(trap) {
+            self.print_message(&format!(
+                "A trap door in {ceiling} opens, but nothing falls out!"
+            ));
+            self.remove_trap_under_hero(trap);
+            return;
+        }
+        let mut damage = self.rng.dice(2, 6); // Should be std ROCK dmg?
+        self.level.traps[trap].once = true;
+        self.feel_trap(trap);
+        let rock = self.trap_missile(ROCK, trap);
+        self.place_object(rock, hero.x, hero.y);
+        let what = an(&self.object_name(rock));
+        let head = self.body_part(HEAD);
+        self.print_message(&format!(
+            "A trap door in {ceiling} opens and {what} falls on your {head}!"
+        ));
+        let mut harmless = false;
+        let passes = self.creature_type(Creature::Hero).passes_rocks();
+        if let Some(helmet) = self.worn.helmet {
+            if passes {
+                let what = an(&self.armor_simple_name(helmet));
+                self.print_message(&format!("Unfortunately, you are wearing {what}."));
+                damage = 2;
+            } else if self.hard_helmet(Some(helmet)) {
+                self.print_message("Fortunately, you are wearing a hard helmet.");
+                damage = 2;
+            } else if self.flags.verbose {
+                let what = self.your_object_name_capitalized(helmet);
+                self.print_message(&format!("{what} does not protect you."));
+            }
+        } else if passes {
+            self.print_message("It passes harmlessly through you.");
+            harmless = true;
+        }
+        if !self.blind() {
+            self.observe_object(rock);
+        }
+        self.stack_object(rock);
+        self.update_location(hero.x, hero.y); // Map the rock.
+        if !harmless {
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(damage, "falling rock");
+            self.exercise(A_STR, false);
+        }
+    }
+
+    /// C: trap.c:trapeffect_sqky_board()
+    fn board_squeaks_under_hero(&mut self, trap: usize, flags: u32) {
+        let forced =
+            flags & (FORCETRAP | FAILEDUNTRAP) != 0 || (self.flying() && flags & VIASITTING != 0);
+        if (self.levitation() || self.flying()) && !forced {
+            if !self.blind() {
+                self.see_trap(trap);
+                self.you(if self.hallucination() {
+                    "notice a crease in the linoleum."
+                } else {
+                    "notice a loose board below you."
+                });
+            }
+            return;
+        }
+        self.see_trap(trap);
+        if self.deaf() {
+            self.print_message("A board beneath you vibrates.");
+        } else {
+            let note = squeak(&self.level.traps[trap]);
+            self.print_message(&format!("A board beneath you squeaks {note} loudly."));
+        }
+        self.wake_nearby_monsters(false);
+    }
+
+    /// C: trap.c:trapeffect_bear_trap()
+    fn bear_trap_catches_hero(&mut self, trap: usize, flags: u32) {
+        let damage = self.rng.dice(2, 4);
+        let forced = flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0;
+        if (self.levitation() || self.flying()) && !forced {
+            return;
+        }
+        self.feel_trap(trap);
+        let whose = if self.level.traps[trap].made_by_hero {
+            "Your"
+        } else {
+            "A"
+        };
+        let t = self.creature_type(Creature::Hero);
+        if t.amorphous() || t.is_whirly() || t.unsolid() {
+            self.print_message(&format!("{whose} bear trap closes harmlessly through you."));
+            return;
+        }
+        if t.size <= MZ_SMALL {
+            self.print_message(&format!("{whose} bear trap closes harmlessly over you."));
+            return;
+        }
+        let turns = self.rng.range(4, 4) as u32;
+        self.set_hero_trapped(turns, TT_BEARTRAP);
+        let foot = self.body_part(FOOT);
+        self.print_message(&format!("{whose} bear trap closes on your {foot}!"));
+        if let Some(boots) = self
+            .worn
+            .boots
+            .filter(|&boots| self.material(boots) == IRON)
+        {
+            let what = self.your_object_name_capitalized(boots);
+            self.print_message(&format!("{what} protects your leg."));
+        } else {
+            // Both the side and the time draw in one call's arguments, so the
+            // order is the C compiler's (UB-022): bug-compatible per lane.
+            let (right, turns) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let turns = self.rng.range(10, 10);
+                (self.rng.below(2) != 0, turns)
+            } else {
+                let right = self.rng.below(2) != 0;
+                (right, self.rng.range(10, 10))
+            };
+            self.set_wounded_legs(if right { RIGHT_SIDE } else { LEFT_SIDE }, turns);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(damage, "bear trap");
+        }
+        self.exercise(A_DEX, false);
+    }
+
+    /// C: trap.c:trapeffect_rust_trap()
+    fn rust_trap_hits_hero(&mut self, trap: usize) {
+        self.see_trap(trap);
+        // Unlike monsters, traps cannot aim their rust attacks at you, so
+        // instead of looping through and taking either the first rustable one
+        // or the body, we take whatever we get, even if it is not rustable.
+        let place = self.rng.below(5);
+        match place {
+            0 => {
+                let head = self.body_part(HEAD);
+                self.print_message(&format!("{GUSH_OF_WATER} you on the {head}!"));
+                self.water_hits(self.worn.helmet);
+            }
+            1 | 2 => {
+                let side = if place == 1 { "left" } else { "right" };
+                let arm = self.body_part(ARM);
+                self.print_message(&format!("{GUSH_OF_WATER} your {side} {arm}!"));
+                if place == 1 {
+                    if self.water_hits(self.worn.shield) {
+                        self.update_inventory();
+                        return self.hero_may_rust_away();
+                    }
+                    let weapon = self.worn.weapon;
+                    if self.hero.two_weapon {
+                        self.water_hits_weapon(self.worn.swap_weapon);
+                    } else if weapon.is_some_and(|w| self.bimanual(w)) {
+                        self.water_hits_weapon(weapon);
+                    }
+                } else {
+                    self.water_hits_weapon(self.worn.weapon);
+                }
+                // C: uglovecheck
+                self.water_hits(self.worn.gloves);
+            }
+            _ => {
+                self.print_message(&format!("{GUSH_OF_WATER} you!"));
+                // Note: exclude primary and secondary weapons from splashing
+                // because cases 1 and 2 target them.
+                for object in self.objects.object_chain(self.inventory) {
+                    let held = self.worn.weapon == Some(object)
+                        || (self.hero.two_weapon && self.worn.swap_weapon == Some(object));
+                    if self.objects.get(object).lit && !held {
+                        self.splash_lit(object);
+                    }
+                }
+                let w = &self.worn;
+                let outer = w.cloak.or(w.body_armor).or(w.shirt);
+                self.water_hits(outer);
+            }
+        }
+        self.update_inventory();
+        self.hero_may_rust_away();
+    }
+
+    fn hero_may_rust_away(&mut self) {
+        assert!(
+            !self.hero_polymorphed(),
+            "an iron golem or gremlin hero in a rust trap is Phase 9.3"
+        );
+    }
+
+    /// Water hits `armor`, if any; true if that had an effect.
+    fn water_hits(&mut self, armor: Option<ObjectId>) -> bool {
+        armor.is_some_and(|armor| {
+            let name = self.armor_simple_name(armor);
+            self.water_damage_called(armor, Some(&name), true)
+                != crate::erosion::ErosionOutcome::Nothing
+        })
+    }
+
+    fn water_hits_weapon(&mut self, weapon: Option<ObjectId>) {
+        if let Some(weapon) = weapon {
+            self.water_damage(weapon, true);
+        }
+    }
+
+    /// C: trap.c:trapeffect_pit()
+    fn hero_falls_into_pit(&mut self, trap: usize, flags: u32) {
+        let t = &self.level.traps[trap];
+        let (spiked, own) = (i32::from(t.kind) == SPIKED_PIT, t.made_by_hero);
+        let (known, at) = (t.seen, t.position);
+        let plunged = flags & TOOKPLUNGE != 0;
+        let sitting = flags & VIASITTING != 0;
+        let sokoban = self.sokoban_rules();
+        // KMH -- You can't escape the Sokoban level traps.
+        if !sokoban && (self.levitation() || (self.flying() && !plunged && !sitting)) {
+            return;
+        }
+        self.feel_trap(trap);
+        let whose = if own { "your" } else { "a" };
+        let clings = self.creature_type(Creature::Hero).is_clinger();
+        if !sokoban && clings && !plunged {
+            if known {
+                let spikes = if spiked { "spiked " } else { "" };
+                self.you_see(&format!("{whose} {spikes}pit below you."));
+            } else {
+                let whose = if own { "Your" } else { "A" };
+                let spikes = if spiked { "full of spikes " } else { "" };
+                self.print_message(&format!("{whose} pit {spikes}opens up under you!"));
+                self.you("don't fall in!");
+            }
+            return;
+        }
+        let mut deliberate = false;
+        if !sokoban {
+            if self.instance_flags.menu_requested && known {
+                let how = self.hero_locomotion("lower yourself");
+                self.you(&format!("carefully {how} into the pit."));
+                deliberate = true;
+            } else {
+                // The hero can't still be in another pit: trapmove() doesn't
+                // let them move out of one into the next.
+                let how = if !plunged {
+                    "fall"
+                } else if self.flying() {
+                    "dive"
+                } else {
+                    "plunge"
+                };
+                self.you(&format!("{how} into {whose} pit!"));
+            }
+        }
+        // Wumpus reference.
+        let t = &self.level.traps[trap];
+        if self.role.species == PM_RANGER
+            && !own
+            && !t.once
+            && self.topology.in_quest(self.hero.level)
+            && self.topology.is_named(self.hero.level, "qlocate")
+        {
+            self.print_message("Fortunately it has a bottom after all...");
+            self.level.traps[trap].once = true;
+        } else if matches!(self.hero.current_species, PM_PIT_VIPER | PM_PIT_FIEND) {
+            self.print_message("How pitiful.  Isn't that the pits?");
+        }
+        let mut spikes = spiked;
+        if spiked {
+            if let Some(boots) = self
+                .worn
+                .boots
+                .filter(|&boots| self.material(boots) == IRON)
+            {
+                let what = self.your_object_name_capitalized(boots);
+                self.print_message(&format!("{what} protects you from the sharp iron spikes."));
+                spikes = false;
+            } else {
+                self.you("land on a set of sharp iron spikes!");
+            }
+        }
+        // Wumpus-hole time spent doesn't depend on the way in.
+        let turns = self.rng.range(6, 2) as u32;
+        self.set_hero_trapped(turns, TT_PIT);
+        if spikes {
+            let damage = self.rng.roll(10);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(
+                damage,
+                if plunged {
+                    "deliberately plunged into a pit of iron spikes"
+                } else if deliberate {
+                    "stepped into a pit of iron spikes"
+                } else {
+                    "fell into a pit of iron spikes"
+                },
+            );
+            if self.rng.below(6) == 0 {
+                let killer = if deliberate {
+                    "stepping on poison spikes"
+                } else {
+                    "fall onto poison spikes"
+                };
+                // If damage triggered life-saving, poison is limited to
+                // attrib loss.
+                self.hero_is_poisoned("spikes", A_STR, killer, 8, false);
+            }
+        } else if !deliberate && !(plunged && (self.flying() || clings)) {
+            // Plunging flyers take spike damage but not pit damage.
+            let damage = self.rng.roll(6);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(
+                damage,
+                if plunged {
+                    "deliberately plunged into a pit"
+                } else {
+                    "fell into a pit"
+                },
+            );
+        }
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        self.self_touch(); // "Falling, you"
+        let _ = at;
+        self.vision.full_recalc = true; // Vision limits change.
+        self.exercise(A_STR, false);
+        self.exercise(A_DEX, false);
+    }
+
+    /// C: trap.c:trapeffect_hole()
+    /// C: trap.c:fall_through(), for a trap
+    fn hero_falls_through(&mut self, trap: usize, flags: u32) {
+        let here = self.hero.level;
+        if !self.can_fall_through(here) {
+            self.see_trap(trap); // Normally done in fall_through().
+            let what = self.trap_name(self.level.traps[trap].kind, true);
+            self.impossible(&format!("dotrap: {what}s cannot exist on this level."));
+            return; // Don't activate it after all.
+        }
+        let sokoban = self.sokoban_rules();
+        // We'll fall even while levitating in Sokoban; otherwise, if we won't
+        // fall and won't be told that we aren't falling, give up now.
+        if self.blind() && self.levitation() && !sokoban {
+            return;
+        }
+        let plunged = flags & TOOKPLUNGE != 0;
+        let trapdoor = i32::from(self.level.traps[trap].kind) == TRAPDOOR;
+        self.feel_trap(trap);
+        if !sokoban && !plunged {
+            self.print_message(if trapdoor {
+                "A trap door opens up under you!"
+            } else {
+                "There's a gaping hole under you!"
+            });
+        }
+        let t = self.creature_type(Creature::Hero);
+        let stays = if sokoban {
+            None // KMH -- You can't escape the Sokoban level traps.
+        } else if self.levitation()
+            || self.hero.stuck_to.is_some()
+            || ((self.flying() || t.is_clinger()) && !plunged)
+        {
+            Some("don't fall in.")
+        } else if t.size >= MZ_HUGE {
+            Some("don't fit through.")
+        } else if self.leashed_pet_is_away() {
+            Some("are jerked back by your pet!")
+        } else {
+            None
+        };
+        if let Some(why) = stays {
+            self.you(why);
+            // Hero didn't fall through, but any objects here might.
+            let hero = self.hero.position;
+            assert!(
+                self.level.objects_at[crate::level::cell_index(hero.x, hero.y)].is_none(),
+                "things falling down holes (impact_drop()) are Phase 9.1"
+            );
+            return;
+        }
+        let flies = self.flying() && plunged;
+        if plunged && (flies || t.is_clinger()) {
+            let how = if flies { "swoop" } else { "deliberately drop" };
+            let place = if trapdoor {
+                "through the trap door"
+            } else {
+                "into the gaping hole"
+            };
+            self.you(&format!("{how} down {place}!"));
+        }
+        assert!(
+            !self.topology.is_named(here, "castle"),
+            "falling into the Valley is Phase 9.4"
+        );
+        // Don't fall beyond the bottom, in case this came from a bones file
+        // with different dungeon size.
+        let to = self.level.traps[trap].destination;
+        let levels = self.topology.depth(to) - self.topology.depth(here);
+        if levels > 1 {
+            let how = if flies { "fly" } else { "fall" };
+            let very = if levels > 3 { "very " } else { "" };
+            let deep = if levels > 2 { "deep " } else { "" };
+            self.you(&format!("{how} down a {very}{deep}shaft!"));
+        }
+        let how = if self.flying() {
+            0
+        } else {
+            crate::stairs_and_dropping::UTOTYPE_FALLING
+        };
+        self.schedule_level_change(to, how, None, None);
+    }
+
+    /// Whether a pet on a leash keeps the hero from going.
+    /// C: apply.c:next_to_u(), negated
+    fn leashed_pet_is_away(&mut self) -> bool {
+        let pets = self.monsters.monster_chain(self.level.monsters);
+        assert!(
+            !pets.into_iter().any(|m| self.monsters.get(m).leashed),
+            "leaving with leashed pets (next_to_u()) is Phase 8.5"
+        );
+        false
+    }
+
+    /// C: trap.c:trapeffect_web()
+    fn web_catches_hero(&mut self, trap: usize, flags: u32) {
+        self.feel_trap(trap);
+        let own = self.level.traps[trap].made_by_hero;
+        let whose = if own { "your" } else { "a" };
+        assert!(
+            !self.hero_polymorphed(),
+            "webs and other forms are Phase 9.3"
+        );
+        let how = if flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0 {
+            "are caught by".to_owned()
+        } else {
+            format!("{} into", self.hero_locomotion("stumble"))
+        };
+        self.you(&format!("{how} {whose} spider web!"));
+        // Time will be adjusted below.
+        self.set_hero_trapped(1, TT_WEB);
+        // Time stuck in the web depends on your/steed strength.
+        let turns = match i32::from(self.current_attribute(A_STR)) {
+            ..=3 => self.rng.range(6, 6),
+            4..6 => self.rng.range(6, 4),
+            6..9 => self.rng.range(4, 4),
+            9..12 => self.rng.range(4, 2),
+            12..15 => self.rng.range(2, 2),
+            15..18 => self.rng.roll(2),
+            18..69 => 1,
+            _ => {
+                self.you(&format!("tear through {whose} web!"));
+                self.remove_trap_under_hero(trap); // Get rid of trap symbol.
+                0
+            }
+        };
+        self.set_hero_trapped(turns as u32, TT_WEB);
+    }
+
+    /// C: trap.c:trapeffect_magic_trap()
+    /// C: trap.c:domagictrap()
+    fn magic_trap_affects_hero(&mut self, trap: usize) {
+        self.see_trap(trap);
+        if self.rng.below(30) == 0 {
+            self.remove_trap_under_hero(trap); // Trap disappears.
+            self.you("are caught in a magical explosion!");
+            let damage = self.rng.roll(10);
+            self.lose_hit_points(damage, "magical explosion");
+            self.your("body absorbs some of the magical energy!");
+            let hero = &mut self.hero;
+            hero.max_energy += 2;
+            hero.energy = hero.max_energy;
+            hero.peak_energy = hero.peak_energy.max(hero.max_energy);
+            return;
+        }
+        let fate = self.rng.roll(20);
+        match fate {
+            ..10 => self.magic_trap_makes_monsters(),
+            13 => {
+                let spine = self.body_part(SPINE);
+                self.print_message(&format!("A shiver runs up and down your {spine}!"));
+            }
+            14 => self.you_hear(if self.hallucination() {
+                "the moon howling at you."
+            } else {
+                "distant howling."
+            }),
+            16 => self.your("pack shakes violently!"),
+            17 => self.you(if self.hallucination() {
+                "smell hamburgers."
+            } else {
+                "smell charred flesh."
+            }),
+            18 => self.you_feel("tired."),
+            10 => {} // Sometimes nothing happens.
+            _ => panic!("magic trap effect {fate} is Phase 9.1"),
+        }
+    }
+
+    /// Most of the time, a magic trap creates some monsters.
+    /// C: trap.c:domagictrap()
+    fn magic_trap_makes_monsters(&mut self) {
+        let count = self.rng.roll(4);
+        // Blindness effects.
+        if !self.resists_blinding(Creature::Hero) {
+            self.you("are momentarily blinded by a flash of light!");
+            let turns = self.rng.range(5, 10);
+            self.make_blinded(i64::from(turns), false);
+            if !self.blind() {
+                self.your("vision quickly clears.");
+            }
+        } else if !self.blind() {
+            self.you_see("a flash of light!");
+        }
+        // Deafness effects.
+        let turns = if self.deaf() {
+            // Magic vibrations still hit you.
+            self.you_feel("rankled.");
+            self.rng.range(5, 15)
+        } else {
+            self.you_hear("a deafening roar!");
+            self.rng.range(20, 30)
+        };
+        self.increment_intrinsic_timeout(DEAF, i64::from(turns));
+        self.display_state.update_status = true;
+        let hero = self.hero.position;
+        for _ in 0..count {
+            self.make_monster(None, hero.x, hero.y, NO_MM_FLAGS);
+        }
+        // Roar: wake monsters in vicinity, after placing trap-created ones.
+        self.wake_monsters_near(hero.x, hero.y, 7 * 7);
+    }
+
+    /// C: trap.c:trapeffect_anti_magic()
+    fn anti_magic_field_affects_hero(&mut self, trap: usize) {
+        // Iron shoes protect against antimagic traps only if positively
+        // enchanted; the trap drains the enchantment rather than the wearer.
+        if let Some(boots) = self
+            .worn
+            .boots
+            .filter(|&boots| self.material(boots) == IRON && self.objects.get(boots).special > 0)
+        {
+            self.see_trap(trap);
+            let what = self.your_object_name(boots);
+            self.print_message(&format!("A lethargic aura surrounds {what}."));
+            self.objects.get_mut(boots).special -= 1;
+            self.update_inventory();
+            return;
+        }
+        self.see_trap(trap);
+        if self.has_property(ANTIMAGIC) {
+            panic!("an anti-magic field hurting a magic-resistant hero is Phase 9.1");
+        }
+        // If the drain amount is more than hero's maximum energy then up to
+        // half of the amount comes directly out of maximum, the rest comes out
+        // of current energy.
+        let mut drain = self.rng.dice(2, 6); // 2..12
+        let half = self.rng.roll(drain / 2);
+        let lowers = self.hero.max_energy > drain;
+        if lowers {
+            self.hero.max_energy -= half;
+            drain -= half;
+        }
+        self.drain_hero_energy(drain, lowers);
+    }
+
+    /// The hero, held by a trap, tries to move to (`x`, `y`); true if they may
+    /// go on.
+    /// C: hack.c:trapmove()
+    pub fn hero_struggles(&mut self, x: i16, y: i16) -> bool {
+        let _ = (x, y); // For lava and buried balls.
+        match self.hero.trap_type {
+            0 if self.hero.trap_turns == 0 => return true, // Sanity check.
+            TT_BEARTRAP => {
+                if self.flags.verbose {
+                    self.message_no_repeat("You are caught in a bear trap.");
+                }
+                // [Why does diagonal movement give quickest escape?]
+                if (self.hero.dx != 0 && self.hero.dy != 0) || self.rng.below(5) == 0 {
+                    self.hero.trap_turns -= 1;
+                }
+                if self.hero.trap_turns == 0 {
+                    self.you("finally wriggle free.");
+                }
+            }
+            TT_PIT => {
+                // Try to escape; position stays same regardless of success.
+                self.climb_out_of_pit();
+            }
+            TT_WEB => {
+                if self
+                    .worn
+                    .weapon
+                    .is_some_and(|w| self.objects.get(w).artifact as i16 == ART_STING)
+                {
+                    // Escape trap but don't move and don't destroy it.
+                    self.hero.trap_turns = 0; // Caller will call reset_utrap().
+                    self.print_message("Sting cuts through the web!");
+                    return false;
+                }
+                self.hero.trap_turns -= 1;
+                if self.hero.trap_turns == 0 {
+                    self.you("disentangle yourself.");
+                } else if self.flags.verbose {
+                    self.message_no_repeat("You are stuck to the web.");
+                }
+            }
+            kind => panic!("being held by {kind} (trapmove()) is Phase 9.1"),
+        }
+        false
+    }
+
+    /// The hero tries to climb out of a pit.
+    /// C: trap.c:climb_pit()
+    pub fn climb_out_of_pit(&mut self) {
+        if self.hero.trap_turns == 0 || self.hero.trap_type != TT_PIT {
+            return;
+        }
+        let pit = self.trap_name(PIT as u8, false);
+        let hero = self.hero.position;
+        let sokoban = self.sokoban_rules();
+        let t = self.creature_type(Creature::Hero);
+        if self.has_property(PASSES_WALLS) {
+            // Marked as trapped so they can pick things up.
+            self.you(&format!("ascend from the {pit}."));
+        } else if self.rng.below(2) == 0 && self.object_kind_at(BOULDER, hero.x, hero.y) {
+            let leg = self.body_part(LEG);
+            self.your(&format!("{leg} gets stuck in a crevice."));
+            let messages = self.windows.message;
+            self.window.display_window(messages, false);
+            self.window.clear_window(messages);
+            self.you(&format!("free your {leg}."));
+            return;
+        } else if (self.flying() || t.is_clinger()) && !sokoban {
+            // Eg fell in pit, then poly'd to a flying monster; or used '>' to
+            // deliberately enter it.
+            let climb = self.hero_locomotion("climb");
+            self.you(&format!("{climb} from the {pit}."));
+        } else {
+            self.hero.trap_turns -= 1;
+            if self.hero.trap_turns != 0 && t.size < MZ_HUGE {
+                if self.hero.dz != 0 || self.flags.verbose {
+                    let line = if self.hallucination() && self.rng.below(5) == 0 {
+                        "You've fallen, and you can't get up."
+                    } else {
+                        "You are still in a pit."
+                    };
+                    self.message_no_repeat(line);
+                }
+                return;
+            }
+            self.free_hero_from_trap(false);
+            let how = if sokoban && self.levitation() {
+                "struggle against the air currents and float"
+            } else {
+                "crawl"
+            };
+            self.you(&format!("{how} to the edge of the {pit}."));
+        }
+        self.free_hero_from_trap(false);
+        self.fill_pit(hero.x, hero.y);
+        self.vision.full_recalc = true; // Vision limits change.
+    }
+
+    /// Whether a trap of `kind` clearly cannot hurt the hero.
+    /// C: trap.c:immune_to_trap(), for the hero
+    pub fn hero_is_clearly_immune_to_trap(&self, kind: i32) -> bool {
+        let t = self.creature_type(Creature::Hero);
+        let insubstantial = t.amorphous() || t.is_whirly() || t.unsolid();
+        match kind {
+            BEAR_TRAP if t.size <= MZ_SMALL || insubstantial => true,
+            BEAR_TRAP | SQKY_BOARD | LANDMINE | ROLLING_BOULDER_TRAP | HOLE | TRAPDOOR | PIT
+            | SPIKED_PIT => {
+                // Ground-based traps, which can be evaded by levitation,
+                // flying, or hanging to the ceiling.
+                if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
+                    return false;
+                }
+                if self.topology.in_sokoban(self.hero.level) && kind == ROLLING_BOULDER_TRAP {
+                    return true; // Not dangerous in Sokoban.
+                }
+                t.is_floater()
+                    || t.is_flyer()
+                    || (t.is_clinger() && self.has_ceiling(self.hero.level))
+                    || self.levitation()
+                    || self.flying()
+            }
+            SLP_GAS_TRAP => t.breathless(),
+            LEVEL_TELEP | TELEP_TRAP => {
+                self.topology.in_endgame(self.hero.level) || self.hero.special_items.amulet
+            }
+            WEB => {
+                t.webmaker()
+                    || insubstantial
+                    || t.flaming()
+                    || t.index == i32::from(PM_GELATINOUS_CUBE)
+            }
+            RUST_TRAP => {
+                // Harmful if wearing anything rustable.
+                t.index != i32::from(PM_IRON_GOLEM)
+                    && !self
+                        .objects
+                        .object_chain(self.inventory)
+                        .into_iter()
+                        .any(|o| {
+                            let w = &self.worn;
+                            let idle = w.quiver == Some(o)
+                                || (w.swap_weapon == Some(o) && !self.hero.two_weapon);
+                            self.is_rust_prone(o) && self.objects.get(o).worn_mask != 0 && !idle
+                        })
+            }
+            VIBRATING_SQUARE => true, // No adverse effects.
+            _ => false,
+        }
+    }
+
+    /// Asks before the hero steps on known trap `trap`; true if they don't.
+    /// C: hack.c:avoid_trap_andor_region()
+    pub fn declines_to_enter_trap(&mut self, trap: usize) -> bool {
+        let kind = i32::from(self.level.traps[trap].kind);
+        let hallucinating = self.hallucination();
+        if self.hero_is_clearly_immune_to_trap(kind) && !hallucinating {
+            return false;
+        }
+        let kind = if hallucinating {
+            self.rng.roll(TRAPNUM - 1)
+        } else {
+            kind
+        };
+        let how = if enters_into(kind) { "into" } else { "onto" };
+        let step = self.hero_locomotion("step");
+        let what = self.trap_name(kind as u8, true);
+        if self.paranoid_query(&format!("Really {step} {how} that {what}?")) {
+            return false;
+        }
+        self.set_multi_turn(0);
+        self.action_context.hero_moved = false;
+        true
+    }
+
+    /// A hidden monster is where the hero has moved to.
+    /// C: hack.c:spoteffects()
+    pub fn monster_surprises_hero(&mut self, at: Coord) {
+        let Some(monster) = self.monster_at_position(at.x, at.y) else {
+            return;
+        };
+        if self.hero.swallowed {
+            return;
+        }
+        let m = self.monsters.get_mut(monster);
+        m.undetected = false;
+        m.sleeping = false;
+        let (tame, peaceful) = (m.tameness != 0, m.peaceful);
+        assert!(
+            self.monster_type_of(monster).symbol != S_PIERCER,
+            "a piercer dropping on the hero is Phase 8.3"
+        );
+        if tame {
+            let name = self.a_monster_name_upper(monster);
+            let ceiling = self.ceiling(at.x, at.y);
+            self.print_message(&format!("{name} jumps near you from the {ceiling}."));
+        } else if peaceful {
+            let name = if self.blind() && !self.senses_monster(monster) {
+                "something".to_owned()
+            } else {
+                self.a_monster_name(monster)
+            };
+            self.you(&format!("surprise {name}!"));
+            self.monsters.get_mut(monster).peaceful = false;
+        } else {
+            let name = self.a_monster_name_upper(monster);
+            self.print_message(&format!("{name} attacks you by surprise!"));
+        }
+        self.move_monster_next_to(monster); // Have to move the monster.
+    }
+}

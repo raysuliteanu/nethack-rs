@@ -24,6 +24,7 @@ pub mod game;
 pub mod game_loop;
 pub mod hero_attack;
 pub mod hero_movement;
+pub mod hero_traps;
 pub mod inventory;
 pub mod item_actions;
 pub mod level;

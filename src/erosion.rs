@@ -239,11 +239,24 @@ impl Game {
     /// `object` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
     pub fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
+        self.water_damage_called(object, None, force)
+    }
+
+    /// Like [`Game::water_damage`], with messages that call `object` `name`.
+    pub fn water_damage_called(
+        &mut self,
+        object: ObjectId,
+        name: Option<&str>,
+        force: bool,
+    ) -> ErosionOutcome {
         let in_invent = self.carried(object);
         if self.splash_lit(object) {
             return ErosionOutcome::Damaged;
         }
-        let ostr = self.object_name_with_corpse(object);
+        let ostr = match name {
+            Some(name) => name.to_owned(),
+            None => self.object_name_with_corpse(object),
+        };
         let o = self.objects.get(object);
         let (object_type, class, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
         let waterproof = matches!(object_type, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);

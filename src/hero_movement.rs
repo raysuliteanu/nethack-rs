@@ -1186,10 +1186,17 @@ impl Game {
         if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_or_region(x, y) {
             return;
         }
-        assert!(
-            self.hero.trap_turns == 0,
-            "escaping traps (trapmove()) is Phase 9.1"
-        );
+        if self.hero.trap_turns != 0 {
+            let moved = self.hero_struggles(x, y);
+            if self.hero.trap_turns == 0 {
+                self.display_state.update_status = true;
+                self.free_hero_from_trap(true); // Might resume levitation or flight.
+            }
+            // Might not have escaped, or did escape but remain in same spot.
+            if !moved {
+                return;
+            }
+        }
         let (dx, dy) = (x - hero_x, y - hero_y);
         if !self.test_move(hero_x, hero_y, dx, dy, DO_MOVE) {
             if !self.action_context.door_opened {
@@ -1572,14 +1579,14 @@ impl Game {
         if !self.stunned()
             && !self.confusion()
             && reckless
-            && self
+            && let Some(trap) = self
                 .t_at(crate::level::Coord { x, y })
-                .is_some_and(|t| self.level.traps[t].seen)
+                .filter(|&t| self.level.traps[t].seen)
         {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
             if self.test_move(hero_x, hero_y, dx, dy, TEST_MOVE) {
-                panic!("confirming a step onto a trap is Phase 9.1");
+                return self.declines_to_enter_trap(trap);
             }
         }
         false
@@ -1887,8 +1894,13 @@ impl Game {
         if pick && !pit {
             self.pickup(1);
         }
-        if trap.is_some() {
-            panic!("triggering a trap (dotrap()) is Phase 9.1");
+        if let Some(trap) = trap {
+            let flags = if self.instance_flags.failing_untrap != 0 {
+                crate::monster_trap::FAILEDUNTRAP
+            } else {
+                0
+            };
+            self.trigger_trap(trap, flags);
         }
         if pick && pit {
             self.pickup(1);
@@ -1896,10 +1908,8 @@ impl Game {
         if self.warning() && self.is_ice(hero_x, hero_y) {
             panic!("ice warnings are Phase 9.1");
         }
-        assert!(
-            self.monster_at_position(hero_x, hero_y).is_none() || self.hero.swallowed,
-            "a monster surprising the hero is Phase 8"
-        );
+        let at = self.hero.position;
+        self.monster_surprises_hero(at);
     }
 
     /// Levitation and flight stop or resume as the terrain allows.

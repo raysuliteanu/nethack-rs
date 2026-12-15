@@ -12,11 +12,20 @@ use crate::object_names::{ARM, FOOT, HEAD, an};
 use crate::tables::ids::*;
 
 /// The notes of squeaky boards.
-/// C: trap.c:trapnote()
+/// C: tnnames[]
 const NOTES: [&str; 12] = [
     "C note", "D flat", "D note", "E flat", "E note", "F note", "F sharp", "G note", "G sharp",
     "A note", "B flat", "B note",
 ];
+
+/// C: A_gush_of_water_hits
+pub(crate) const GUSH_OF_WATER: &str = "A gush of water hits";
+
+/// The note that squeaky board `trap` plays, with its article.
+/// C: trap.c:trapnote()
+pub(crate) fn squeak(trap: &crate::trap::Trap) -> String {
+    an(NOTES[trap.launch_info[0] as usize])
+}
 
 impl Game {
     /// Trap `trap` goes off under monster `monster`.
@@ -140,7 +149,7 @@ impl Game {
 
     /// One missile of `kind` from trap `trap`.
     /// C: trap.c:t_missile()
-    fn trap_missile(&mut self, kind: i16, trap: usize) -> ObjectId {
+    pub(crate) fn trap_missile(&mut self, kind: i16, trap: usize) -> ObjectId {
         let missile = self.make_object(kind, true, false);
         let (x, y) = (
             self.level.traps[trap].position.x,
@@ -237,7 +246,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let note = an(NOTES[self.level.traps[trap].launch_info[0] as usize]);
+        let note = squeak(&self.level.traps[trap]);
         if self.sees_monster_in_trap(monster) {
             if !self.deaf() {
                 let name = self.monster_name(monster);
@@ -336,7 +345,6 @@ impl Game {
 
     /// C: trap.c:trapeffect_rust_trap()
     fn rust_trap_hits_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
-        const GUSH: &str = "A gush of water hits"; // C: A_gush_of_water_hits
         let in_sight = self.sees_monster_in_trap(monster);
         let t = self.monster_type_of(monster);
         if in_sight {
@@ -348,14 +356,14 @@ impl Game {
             let line = match place {
                 0 => {
                     let head = self.monster_body_part(monster, HEAD);
-                    format!("{GUSH} {name} on the {head}!")
+                    format!("{GUSH_OF_WATER} {name} on the {head}!")
                 }
                 1 | 2 => {
                     let side = if place == 1 { "left" } else { "right" };
                     let arm = self.monster_body_part(monster, ARM);
-                    format!("{GUSH} {name}'s {side} {arm}!")
+                    format!("{GUSH_OF_WATER} {name}'s {side} {arm}!")
                 }
-                _ => format!("{GUSH} {name}!"),
+                _ => format!("{GUSH_OF_WATER} {name}!"),
             };
             // C gives the last of them without the monster's place.
             if place <= 2 {
@@ -422,7 +430,9 @@ impl Game {
     /// effect.
     fn water_damages_armor(&mut self, monster: MonsterId, slot: i64) -> bool {
         self.which_armor(monster, slot).is_some_and(|armor| {
-            self.water_damage(armor, true) != crate::erosion::ErosionOutcome::Nothing
+            let name = self.armor_simple_name(armor);
+            self.water_damage_called(armor, Some(&name), true)
+                != crate::erosion::ErosionOutcome::Nothing
         })
     }
 
