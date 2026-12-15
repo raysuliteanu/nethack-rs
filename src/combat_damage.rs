@@ -100,7 +100,7 @@ impl Game {
 
     /// The bonus to hit `creature` of artifact `object`.
     /// C: artifact.c:spec_abon()
-    fn artifact_to_hit_bonus(&mut self, object: ObjectId, creature: Creature) -> i32 {
+    pub fn artifact_to_hit_bonus(&mut self, object: ObjectId, creature: Creature) -> i32 {
         match self.artifact_of(object) {
             // NO_ATTK has no dice.
             Some(a) if a.attack.dice_count != 0 && self.artifact_attack_applies(&a, creature) => {

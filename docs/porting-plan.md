@@ -560,6 +560,11 @@ Exit: long replays (thousands of turns, with fixed keystroke scripts and a
 random-input bot that produces the same keys for both engines) match on RNG,
 window trace and state for 200 seeds × every role.
 
+Games this long reach code planned for later phases, such as hero traps (9.1)
+and dying (10.6). The exit test is not loosened for that: whatever those
+replays reach is ported as part of Phase 8, and a replay that stops at
+unported code does not count as a match.
+
 ## Phase 9: Everything else in the game
 
 Goal: every C file in `src/` that is part of gameplay is ported.

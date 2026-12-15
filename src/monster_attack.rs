@@ -1024,7 +1024,6 @@ impl Game {
 
     /// Monster `monster`'s `weapon` (or bite, or sting) poisons the hero;
     /// `fatal` is C's odds of the worst.
-    /// C: attrib.c:poisoned(), for a monster's attack
     pub fn monster_poisons_hero(
         &mut self,
         monster: MonsterId,
@@ -1032,37 +1031,103 @@ impl Game {
         attribute: usize,
         fatal: i32,
     ) {
-        // Inform player about being poisoned.
-        let verb = if weapon.ends_with('s') { "were" } else { "was" };
-        let the = if weapon.starts_with(char::is_uppercase) {
-            ""
-        } else {
-            "The "
-        };
-        self.print_message(&format!("{the}{weapon} {verb} poisoned!"));
+        let t = self.monster_type_of(monster);
+        let killer = species_name(&t, self.monsters.get(monster).female).to_owned();
+        self.hero_is_poisoned(weapon, attribute, &killer, fatal, false);
+    }
+
+    /// The hero is poisoned by `reason`, which may kill as `killer` with odds
+    /// of one in `fatal`, or never if 0. Thrown weapons are less deadly.
+    /// C: attrib.c:poisoned()
+    pub fn hero_is_poisoned(
+        &mut self,
+        reason: &str,
+        attribute: usize,
+        killer: &str,
+        fatal: i32,
+        thrown: bool,
+    ) {
+        let blast = reason == "blast";
+        // Inform player about being poisoned unless that's already been done.
+        if !blast && !reason.contains("poison") {
+            let verb = if reason.ends_with('s') { "were" } else { "was" };
+            // Avoid "The" Orcus's sting was poisoned...
+            let the = if reason.starts_with(|c: char| c.is_ascii_uppercase()) {
+                ""
+            } else {
+                "The "
+            };
+            self.print_message(&format!("{the}{reason} {verb} poisoned!"));
+        }
         if self.resists_poison(Creature::Hero) {
+            if blast {
+                let hero = self.hero.position;
+                self.shield_effect(hero.x, hero.y);
+            }
             self.print_message_the("poison doesn't seem to affect you.");
             return;
         }
-        let m = self.monsters.get(monster);
-        let t = self.monster_type_of(monster);
-        let killer = species_name(&t, m.female).to_owned();
-        let roll = self.rng.below(fatal);
+        let roll = if fatal == 0 {
+            1
+        } else {
+            self.rng.below(fatal + if thrown { 20 } else { 0 })
+        };
         if roll == 0 && attribute != A_CHA {
-            panic!("a nearly deadly poisoning is Phase 8.3");
+            // Sometimes survivable instant kill.
+            let loss = 6 + self.rng.dice(4, 6);
+            if self.hero.hit_points <= loss {
+                self.hero.hit_points = -1;
+                self.display_state.update_status = true;
+                self.print_message_the("poison was deadly...");
+                panic!("dying of {killer} poison (done()) is Phase 10.6");
+            }
+            // Survived, but with severe reaction.
+            let before = self.hero.hit_points;
+            let minimum = self.hero.experience_level.max(3); // C: minuhpmax(3)
+            self.set_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
+            // C: adjuhploss()
+            let loss = (loss - (before - self.hero.hit_points).max(0)).max(1);
+            self.lose_hit_points(loss, killer);
+            let constitution_loss = if attribute == A_CON { -3 } else { -1 };
+            if self.adjust_attribute(A_CON, constitution_loss, 1) {
+                self.poison_message(A_CON, true);
+            }
+            if attribute != A_CON && self.adjust_attribute(attribute, -3, 1) {
+                self.poison_message(attribute, true);
+            }
         } else if roll > 5 {
-            let loss = self.rng.range(10, 6);
-            self.lose_hit_points(loss, &killer); // Poison damage.
+            // HP damage; more likely--but less severe--with missiles.
+            let mut loss = if thrown {
+                self.rng.roll(6)
+            } else {
+                self.rng.range(10, 6)
+            };
+            if (blast || reason == "gas cloud") && self.wears_wet_towel() {
+                loss = (loss + 1) / 2; // Worn towel.
+            }
+            self.lose_hit_points(loss, killer);
         } else {
             // Attribute loss; if typ is A_STR, reduction in current and maximum
             // HP will occur once strength has dropped down to 3.
-            let loss = self.rng.dice(2, 2);
+            let loss = if thrown || fatal == 0 {
+                1
+            } else {
+                self.rng.dice(2, 2)
+            };
             // Check that a stat change was made.
             if self.adjust_attribute(attribute, -loss, 1) {
                 self.poison_message(attribute, true);
             }
         }
         self.encumbrance_message();
+    }
+
+    /// C macro: youprop.h:Half_gas_damage()
+    fn wears_wet_towel(&self) -> bool {
+        self.worn.blindfold.is_some_and(|b| {
+            let b = self.objects.get(b);
+            b.kind == TOWEL && b.special > 0
+        })
     }
 
     /// Kills monster `monster` after it has lost `damage` hit points to the

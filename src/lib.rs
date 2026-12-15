@@ -43,6 +43,7 @@ pub mod monster_eating;
 pub mod monster_fight;
 pub mod monster_growth;
 pub mod monster_items;
+pub mod monster_missiles;
 pub mod monster_mood;
 pub mod monster_movement;
 pub mod monster_names;

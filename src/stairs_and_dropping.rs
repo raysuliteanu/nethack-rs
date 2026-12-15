@@ -684,7 +684,7 @@ const MIGR_TO_SPECIES: i64 = 4096;
 
 /// Where a thing dropped on a spot falls to; C's `down_gate()` and
 /// `drop_to()` results.
-struct Fall {
+pub(crate) struct Fall {
     /// C `MIGR_*`.
     how: i64,
     to: LevelAddress,
@@ -1550,7 +1550,7 @@ impl Game {
     /// Where what is dropped at (`x`, `y`) falls to.
     /// C: dokick.c:down_gate()
     /// C: dokick.c:drop_to()
-    fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
+    pub(crate) fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
         let uz = self.hero.level;
         assert!(
             !self.topology.is_named(uz, "x-strt"),

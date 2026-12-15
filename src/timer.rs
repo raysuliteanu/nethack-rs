@@ -891,7 +891,16 @@ impl Game {
                     self.stop_occupation();
                 }
             }
-            OBJ_MINVENT => assert!(o.worn_mask == 0, "setmnotwielded() is Phase 8"),
+            OBJ_MINVENT if o.worn_mask != 0 => {
+                let holder = self
+                    .monsters
+                    .monster_chain(self.level.monsters)
+                    .into_iter()
+                    .find(|&m| self.monsters.get(m).weapon == Some(object));
+                if let Some(holder) = holder {
+                    self.set_not_wielded(holder, Some(object));
+                }
+            }
             OBJ_MIGRATING => self.objects.get_mut(object).worn_mask = 0,
             _ => {}
         }
@@ -902,10 +911,12 @@ impl Game {
         }
         if on_floor {
             // A hiding monster may be exposed.
-            assert!(
-                self.monster_at_position(x, y).is_none(),
-                "hiding monsters are Phase 8"
-            );
+            if let Some(monster) = self.monster_at_position(x, y)
+                && self.level.objects_at[crate::level::cell_index(x, y)].is_none()
+                && self.monster_type_of(monster).hides_under()
+            {
+                self.monsters.get_mut(monster).undetected = false;
+            }
             assert!(
                 !(self.hero_at(x, y) && self.hero.undetected),
                 "a hiding hero is Phase 9.3"

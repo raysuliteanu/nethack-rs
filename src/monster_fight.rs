@@ -28,6 +28,10 @@ pub const ATTACK_AGGRESSOR_DIED: i32 = 0x4;
 /// The aggressor is done with its turn.
 pub const ATTACK_AGGRESSOR_DONE: i32 = 0x8;
 
+/// The last message told of a monster hiding.
+/// C: PLNMSG_HIDE_UNDER
+pub const PLNMSG_HIDE_UNDER: i32 = 10;
+
 /// What C keeps in globals while monsters fight.
 #[derive(Clone, Debug, Default)]
 pub struct FightState {
@@ -52,6 +56,19 @@ pub struct FightState {
     pub die_roll: i32,
     /// Which of its type's attacks the monster is making on the hero.
     pub attack_index: Option<usize>,
+    /// The missiles in flight.
+    /// C: gm.m_shot
+    pub volley: crate::monster_missiles::Volley,
+    /// The monster shooting at another, and the one it aims at.
+    /// C: gm.marcher, gm.mtarget
+    pub archer: Option<MonsterId>,
+    pub missile_target: Option<MonsterId>,
+    /// The hero was told that a missile missed.
+    /// C: gm.mesg_given
+    pub missile_reported: bool,
+    /// When the hero was last told of a weapon returning to a monster.
+    /// C: do_not_annoy
+    pub return_reported: i64,
     /// What a monster attacks the hero with.
     /// C: mon_currwep
     pub weapon: Option<ObjectId>,
@@ -596,8 +613,6 @@ impl Game {
     /// The hero sees monster `monster` come out of hiding in a fight.
     /// C: mhitm.c:mattackm()
     fn notice_hidden_monster(&mut self, monster: MonsterId) {
-        /// C `PLNMSG_HIDE_UNDER`.
-        const PLNMSG_HIDE_UNDER: i32 = 10;
         if self.unaware() {
             let t = self.monster_type_of(monster);
             let unique = t.generation_flags & G_UNIQ != 0;

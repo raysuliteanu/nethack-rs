@@ -1856,13 +1856,13 @@ impl Game {
             }
             MiscUse::SpeedWand => {
                 self.monster_zaps_wand(monster, item(), true);
-                self.monster_adjust_speed(monster, 1);
+                self.monster_changes_speed(monster, 1, Some(item()), false);
             }
             MiscUse::SpeedPotion => {
                 self.report_quaffing(monster, item());
                 // Note the difference in effect from what happens when
                 // speed potion is quaffed by the hero.
-                self.monster_adjust_speed(monster, 1);
+                self.monster_changes_speed(monster, 1, Some(item()), false);
                 self.monster_uses_up(monster, item());
             }
             MiscUse::PolymorphWand | MiscUse::PolymorphPotion | MiscUse::PolymorphTrap(_) => {

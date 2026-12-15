@@ -791,20 +791,13 @@ impl Game {
     /// C: dothrow.c:breaktest()
     pub(crate) fn break_test(&mut self, object: crate::game::ObjectId) -> bool {
         let o = self.objects.get(object);
-        let special = o.kind == AMULET_OF_YENDOR
-            || o.kind == SPE_BOOK_OF_THE_DEAD
-            || o.kind == CANDELABRUM_OF_INVOCATION
-            || o.kind == BELL_OF_OPENING
-            || (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider());
-        if special {
-            return false;
-        }
         let glass_armor =
             o.class == ARMOR_CLASS && self.object_types.types[o.kind as usize].material == 19;
         let resistance_chance = if glass_armor { 90 } else { 1 };
-        if self.rng.below(100) < resistance_chance {
+        if self.object_resists(object, resistance_chance, 99) {
             return false;
         }
+        let o = self.objects.get(object);
         if self.object_types.types[o.kind as usize].material == 19
             && o.artifact == 0
             && o.class != GEM_CLASS

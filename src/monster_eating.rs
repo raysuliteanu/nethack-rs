@@ -733,7 +733,7 @@ impl Game {
         // Do this last, after placing obj on floor; removing steed's saddle
         // throws rider, possibly inflicting fatal damage and producing bones.
         if !self.monsters.get(monster).is_dead() && worn != 0 && self.objects.contains(object) {
-            self.update_monster_extrinsics(monster, object, false);
+            self.update_monster_extrinsics(monster, object, false, true);
         }
     }
 

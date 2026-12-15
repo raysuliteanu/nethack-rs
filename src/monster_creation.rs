@@ -2274,15 +2274,15 @@ impl Game {
 
     /// Hides monster `monster` under an object or in water where it is, if it
     /// can; true if hidden.
-    ///
-    /// C also lets the hero hide this way and reports a monster seen
-    /// hiding; neither happens during level creation.
-    /// C: mon.c:hideunder()
+    /// C: mon.c:hideunder(), for a monster
     pub fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
         let monster_type = self.monster_types[m.species as usize];
         let (x, y) = (m.x, m.y);
+        let seen = !self.making_level && self.can_see_monster(monster);
         let mut undetected = false;
+        let mut place = None;
+        let mut verb = None;
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
             !matches!(
@@ -2290,26 +2290,32 @@ impl Game {
                 crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
             )
         });
-        if m.trapped || on_trap {
+        if self.hero.stuck_to == Some(monster) || m.trapped || on_trap {
+            // Can't hide if holding you or held by you either.
         } else if monster_type.symbol == S_EEL {
-            undetected = self.is_pool(x, y) && !self.topology.is_named(self.hero.level, "water");
+            // Aquatic creatures only hide under water, not when hero is also
+            // under water unless some obstacle blocks line-of-sight.
+            undetected = self.is_pool(x, y)
+                && !self.topology.is_named(self.hero.level, "water")
+                && (!self.underwater() || !self.vision.could_see(x, y));
+            if seen {
+                place = Some("the water".to_owned());
+                verb = Some("dive");
+            }
         } else if monster_type.hides_under() {
-            let index = x as usize * crate::level::ROWNO + y as usize;
+            let index = crate::level::cell_index(x, y);
             if let Some(top) = self.level.objects_at[index]
                 && self.can_hide_under_object(top)
                 && (m.tameness == 0 || !self.cursed_object_at(x, y))
                 && !(self.is_pool(x, y) || self.is_lava(x, y))
             {
-                assert!(
-                    m.inventory.is_none(),
-                    "resists_ston() with items is not ported yet"
-                );
-                // C mon_resistancebits(), with no worn items yet.
-                let resists_ston = (u16::from(monster_type.resists) | m.extrinsics | m.intrinsics)
-                    & u16::from(MR_STONE)
-                    != 0;
+                if seen {
+                    place = Some(self.a_simple_object_name(top));
+                }
+                // Most monsters won't hide under a cockatrice corpse but they
+                // can hide under a pile containing more than just such corpses.
                 let mut object = Some(top);
-                if !resists_ston {
+                if !self.resists_stoning(crate::monster_traits::Creature::Monster(monster)) {
                     while let Some(o) = object
                         && self.objects.get(o).kind == CORPSE
                         && self.monster_types[self.objects.get(o).corpse_species as usize]
@@ -2321,7 +2327,18 @@ impl Game {
                 undetected = object.is_some();
             }
         }
+        let name = seen.then(|| self.monster_name_your(monster));
         self.monster_mut(monster).undetected = undetected;
+        if undetected && let (Some(name), Some(place)) = (name, place) {
+            let verb = verb.unwrap_or_else(|| monster_type.locomotion("hide"));
+            self.set_message_location(x, y);
+            self.you_see(&format!("{name} {verb} under {place}."));
+            self.instance_flags.last_msg = crate::monster_fight::PLNMSG_HIDE_UNDER;
+            self.loop_state.last_hider_id = m.id;
+        }
+        if undetected != m.undetected {
+            self.update_location(x, y);
+        }
         undetected
     }
 
@@ -3031,7 +3048,7 @@ impl Game {
         let o = self.objects.get_mut(saddle);
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
-        self.update_monster_extrinsics(monster, saddle, true);
+        self.update_monster_extrinsics(monster, saddle, true, false);
     }
 
     /// The hero learns everything about object `object`.

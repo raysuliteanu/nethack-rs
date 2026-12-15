@@ -80,12 +80,22 @@ impl Game {
 
     /// Sets monster `monster`'s speed after a change of `adjust` (-4 to 2),
     /// counting worn speed boots.
-    ///
-    /// C also reports a speed change the hero sees; vision is not ported
-    /// yet, so the hero sees none.
-    /// C: worn.c:mon_adjust_speed()
     pub fn monster_adjust_speed(&mut self, monster: MonsterId, adjust: i32) {
+        self.monster_changes_speed(monster, adjust, None, false);
+    }
+
+    /// Changes monster `monster`'s speed by `adjust` (-4 to 2), which the hero
+    /// learns about `object` from if it shows, unless `silently`.
+    /// C: worn.c:mon_adjust_speed()
+    pub fn monster_changes_speed(
+        &mut self,
+        monster: MonsterId,
+        adjust: i32,
+        object: Option<ObjectId>,
+        silently: bool,
+    ) {
         let m = self.monsters.get_mut(monster);
+        let old_speed = m.speed;
         match adjust {
             2 => m.permanent_speed = MFAST,
             1 => m.permanent_speed = if m.permanent_speed == MSLOW { 0 } else { MFAST },
@@ -101,6 +111,42 @@ impl Game {
         });
         let m = self.monsters.get_mut(monster);
         m.speed = if boots { MFAST } else { m.permanent_speed };
+        let speed = m.speed;
+        // No message if monster is immobile (temp or perm) or unseen.
+        let immobile = m.frozen_timeout != 0 || m.sleeping;
+        let petrifying = adjust == -3;
+        if silently
+            || self.making_level
+            || matches!(adjust, 2 | -2 | -4)
+            || (speed == old_speed && !petrifying)
+            || self.monster_type_of(monster).speed == 0
+            || immobile
+            || !self.can_see_monster(monster)
+        {
+            return;
+        }
+        // Fast to slow (skipping intermediate state) or vice versa.
+        let much = if speed + old_speed == MFAST + MSLOW {
+            "much "
+        } else {
+            ""
+        };
+        let how = if petrifying {
+            // Mimic the player's petrification countdown.
+            self.flags.verbose.then(|| "is slowing down.".to_owned())
+        } else if adjust > 0 || speed == MFAST {
+            Some(format!("is suddenly moving {much}faster."))
+        } else {
+            Some(format!("seems to be moving {much}slower."))
+        };
+        if let Some(how) = how {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} {how}"));
+        }
+        // Might discover an object if we see the speed change happen.
+        if let Some(object) = object {
+            self.learn_wand(object);
+        }
     }
 
     /// Whether monster `monster` resists element `propindx` (C `FIRE_RES` to
@@ -170,7 +216,7 @@ impl Game {
         self.objects.get_mut(object).worn_mask = 0;
         if unwornmask != 0 {
             if self.monsters.get(monster).hit_points >= 1 && do_extrinsics {
-                self.update_monster_extrinsics(monster, object, false);
+                self.update_monster_extrinsics(monster, object, false, false);
             }
             let m = self.monsters.get_mut(monster);
             m.worn_mask &= !unwornmask;
@@ -249,7 +295,14 @@ impl Game {
     /// C also redraws a monster whose visibility changed; display is not
     /// ported yet.
     /// C: worn.c:update_mon_extrinsics()
-    pub fn update_monster_extrinsics(&mut self, monster: MonsterId, object: ObjectId, on: bool) {
+    pub fn update_monster_extrinsics(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        on: bool,
+        silently: bool,
+    ) {
+        let seen = self.can_see_monster(monster);
         let object_type = self.objects.get(object).kind;
         let oprop = self.object_types.types[object_type as usize].property;
         let altprop = if object_type == ALCHEMY_SMOCK {
@@ -266,7 +319,7 @@ impl Game {
                             let m = self.monsters.get_mut(monster);
                             m.invisible = !m.invisibility_blocked;
                         }
-                        FAST => self.monster_adjust_speed(monster, 0),
+                        FAST => self.monster_changes_speed(monster, 0, Some(object), silently),
                         ANTIMAGIC | REFLECTING | PROTECTION | CLAIRVOYANT | STEALTH | TELEPAT
                         | LEVITATION | FLYING | WWALKING | DISPLACED | FUMBLING | JUMPING => {}
                         _ => {
@@ -280,7 +333,7 @@ impl Game {
                             let m = self.monsters.get_mut(monster);
                             m.invisible = m.permanently_invisible;
                         }
-                        FAST => self.monster_adjust_speed(monster, 0),
+                        FAST => self.monster_changes_speed(monster, 0, Some(object), silently),
                         FIRE_RES..=STONE_RES => {
                             let minvent = self.monsters.get(monster).inventory;
                             let still = self.objects.object_chain(minvent).into_iter().any(|o| {
@@ -314,6 +367,16 @@ impl Game {
             let m = self.monsters.get_mut(monster);
             m.invisibility_blocked = on;
             m.invisible = if on { false } else { m.permanently_invisible };
+        }
+        assert!(
+            on || self.hero.steed != Some(monster) || self.objects.get(object).kind != SADDLE,
+            "losing the steed's saddle (dismount_steed()) is Phase 9.4"
+        );
+        // If couldn't see it but now can, or vice versa, update display.
+        if !silently && seen != self.can_see_monster(monster) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.update_location(x, y);
         }
     }
 
@@ -395,10 +458,6 @@ impl Game {
     }
 
     /// Has monster `monster` put on its best item for slot `flag`.
-    ///
-    /// C also has a monster take time and announces it outside level
-    /// creation, and lights Sunsword; those come with the code that needs
-    /// them.
     /// C: worn.c:m_dowear_type()
     fn monster_wear_type(
         &mut self,
@@ -407,14 +466,21 @@ impl Game {
         creation: bool,
         racialexception: bool,
     ) {
-        assert!(
-            creation,
-            "putting on armor after creation is not ported yet"
-        );
         let m = self.monsters.get(monster).clone();
         if m.frozen_timeout != 0 {
-            return;
+            return; // Probably putting previous item on.
         }
+        let saw_monster = self.can_see_monster(monster);
+        let saw_place = self.vision.can_see_location(m.x, m.y);
+        let sees_invisible = self.has_property(SEE_INVIS);
+        // Get a copy of monster's name before altering its visibility.
+        let name = if creation {
+            String::new() // Only used after creation.
+        } else if sees_invisible {
+            self.monster_name_upper(monster)
+        } else {
+            self.monster_name(monster)
+        };
         let monster_type = self.monster_types[m.species as usize];
         let old = self.which_armor(monster, flag);
         if let Some(old) = old {
@@ -457,7 +523,11 @@ impl Game {
                     if monster_type.size > MZ_HUMAN && o.kind != MUMMY_WRAPPING {
                         continue;
                     }
-                    if m.invisible && self.worn_blocks(object, W_ARMC) == INVIS && !creation {
+                    if m.invisible
+                        && self.worn_blocks(object, W_ARMC) == INVIS
+                        && !sees_invisible
+                        && !creation
+                    {
                         continue;
                     }
                 }
@@ -516,24 +586,120 @@ impl Game {
         }
         let b = self.objects.get(best);
         let autocurse = (b.kind == HELM_OF_OPPOSITE_ALIGNMENT || b.kind == DUNCE_CAP) && !b.cursed;
+        let delay_of = |g: &Self, o: ObjectId| {
+            i32::from(g.object_types.types[g.objects.get(o).kind as usize].delay)
+        };
+        // If wearing a cloak, account for the time spent removing and
+        // re-wearing it when putting on a suit or shirt.
+        let mut delay = 0;
+        if matches!(flag, W_ARM | W_ARMU) && m.worn_mask & W_ARMC != 0 {
+            delay += 2;
+        }
+        let mut old_mask = 0;
         if let Some(old) = old {
+            delay += delay_of(self, old);
+            old_mask = self.objects.get(old).worn_mask; // Needed later by artifact_light().
+            self.objects.get_mut(old).worn_mask = 0; // Avoid doname() showing "(being worn)".
+        }
+        if !creation {
+            if saw_monster {
+                self.report_dressing(monster, old, best, autocurse);
+            }
+            delay += delay_of(self, best);
+            let m = self.monsters.get_mut(monster);
+            m.frozen_timeout = delay as _;
+            if delay != 0 {
+                m.can_move = false;
+            }
+        }
+        if let Some(old) = old {
+            self.update_monster_extrinsics(monster, old, false, creation);
+            // Its mask was cleared above but artifact_light() expects it.
+            self.objects.get_mut(old).worn_mask = old_mask;
+            if self.objects.get(old).lit && self.artifact_light(old) {
+                self.end_burn(old, false);
+            }
             self.objects.get_mut(old).worn_mask = 0;
-            self.update_monster_extrinsics(monster, old, false);
-            assert!(
-                !self.objects.get(old).lit,
-                "light sources on armor are not ported yet"
-            );
         }
         self.monsters.get_mut(monster).worn_mask |= flag;
         self.objects.get_mut(best).worn_mask |= flag;
         if autocurse {
             self.curse(best);
         }
-        assert!(
-            !(self.artifact_light(best) && !self.objects.get(best).lit),
-            "begin_burn() is not ported yet"
+        if self.artifact_light(best) && !self.objects.get(best).lit {
+            self.begin_burn(best, false);
+            self.recalculate_vision(1);
+            if !creation && self.objects.get(best).lit && self.vision.can_see_location(m.x, m.y) {
+                let how = self.artifact_light_description(best);
+                let line = if saw_monster {
+                    // Could already see monster.
+                    let what = self.your_object_name_capitalized(best);
+                    let begin = self.object_tense(best, "begin");
+                    format!("{what} {begin} to shine {how}.")
+                } else if self.can_see_monster(monster) {
+                    // Didn't see it until new light.
+                    let what = self.your_object_name_capitalized(best);
+                    let are = self.object_tense(best, "are");
+                    format!("{what} {are} shining {how}.")
+                } else if saw_place {
+                    // Saw location but not invisible monster.
+                    format!("Something begins to shine {how}.")
+                } else {
+                    format!("Something is shining {how}.")
+                };
+                self.print_message(&line);
+            }
+        }
+        self.update_monster_extrinsics(monster, best, true, creation);
+        // If couldn't see it but now can, or vice versa.
+        if !creation
+            && saw_monster != self.can_see_monster(monster)
+            && self.monsters.get(monster).invisible
+            && !sees_invisible
+        {
+            self.print_message(&format!("Suddenly you cannot see {name}."));
+            let kind = self.objects.get(best).kind;
+            self.make_known(kind);
+        }
+    }
+
+    /// Monster `monster` puts on `new`, instead of `old`.
+    /// C: worn.c:m_dowear_type()
+    fn report_dressing(
+        &mut self,
+        monster: MonsterId,
+        old: Option<ObjectId>,
+        new: ObjectId,
+        autocurse: bool,
+    ) {
+        let old_name = old.map(|old| self.distant_name(old, Game::full_object_name));
+        let mut new_name = self.distant_name(new, Game::full_object_name);
+        // A monster will swap an item of the same type as the one it is
+        // replacing when the enchantment is better; substitute "another".
+        if old_name
+            .as_ref()
+            .is_some_and(|old| old.eq_ignore_ascii_case(&new_name))
+        {
+            let start = new_name.get(..3).unwrap_or_default().to_ascii_lowercase();
+            if start.starts_with("a ") {
+                new_name = new_name.replacen("a ", "another ", 1);
+            } else if start == "an " {
+                new_name = new_name.replacen("an ", "another ", 1);
+            }
+        }
+        let removes = old_name.map_or(String::new(), |old| format!(" removes {old} and"));
+        let name = self.monster_name_upper(monster);
+        self.print_monster_message(
+            Some(monster),
+            &format!("{name}{removes} puts on {new_name}."),
         );
-        self.update_monster_extrinsics(monster, best, true);
+        if autocurse {
+            let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
+            let what = self.simple_object_names(new);
+            let glow = self.object_tense(new, "glow");
+            let black = self.hallucination_color(Some("black"));
+            self.print_message(&format!("{whose} {what} {glow} {black} for a moment."));
+        }
     }
 
     /// C `ARM_BONUS()`.

@@ -2170,7 +2170,7 @@ impl Game {
 
     // obj.h predicates
 
-    fn object_skill(&self, object: ObjectId) -> i8 {
+    pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
         self.object_types.types[self.objects.get(object).kind as usize].subtype
     }
 

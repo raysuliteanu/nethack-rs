@@ -121,6 +121,35 @@ impl Game {
             .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
 
+    /// Whether a diagonal step passes between two consecutive segments of a
+    /// long worm.
+    /// C: worm.c:worm_cross()
+    pub fn worm_crosses(&self, from_x: i16, from_y: i16, to_x: i16, to_y: i16) -> bool {
+        // Attempting to pass between worm segs is only relevant for diagonal.
+        if from_x == to_x || from_y == to_y {
+            return false;
+        }
+        // Is the same monster at <x1,y2> and at <x2,y1>?
+        let Some(worm) = self.monster_at_position(from_x, to_y) else {
+            return false;
+        };
+        if self.monster_at_position(to_x, from_y) != Some(worm) {
+            return false;
+        }
+        // It must be a worm; are the two spots of consecutive segments?
+        let one = Coord { x: from_x, y: to_y };
+        let other = Coord { x: to_x, y: from_y };
+        let number = self.monsters.get(worm).worm_number as usize;
+        let Some(segments) = &self.level.worms.segments[number] else {
+            return false;
+        };
+        // Whichever comes first, they are consecutive iff the next is the other.
+        segments
+            .windows(2)
+            .find(|pair| pair[0] == one || pair[0] == other)
+            .is_some_and(|pair| pair[1] == if pair[0] == one { other } else { one })
+    }
+
     /// The number of segments behind the head of long worm `monster`.
     /// C: worm.c:count_wsegs()
     pub fn count_worm_segments(&self, monster: MonsterId) -> i32 {

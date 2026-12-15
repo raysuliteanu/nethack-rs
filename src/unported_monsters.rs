@@ -95,10 +95,6 @@ impl Game {
         panic!("worm_cannot_move() is Phase 8.1 (mon.c)");
     }
 
-    pub fn worm_crosses(&self, from_x: i16, from_y: i16, to_x: i16, to_y: i16) -> bool {
-        panic!("worm_crosses() is Phase 8.1 (mon.c)");
-    }
-
     pub fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
         panic!("monster_explodes() is Phase 8.3 (combat)");
     }
@@ -227,10 +223,6 @@ impl Game {
         panic!("watchman_sees_digging() is Phase 8.6 (special monsters)");
     }
 
-    pub fn monster_throws_at_monster(&mut self, thrower: MonsterId, target: MonsterId) -> bool {
-        panic!("monster_throws_at_monster() is Phase 8.3 (combat)");
-    }
-
     pub fn monster_breathes_at_monster(
         &mut self,
         monster: MonsterId,
@@ -240,25 +232,8 @@ impl Game {
         panic!("monster_breathes_at_monster() is Phase 8.3 (combat)");
     }
 
-    pub fn monster_spits_at_monster(
-        &mut self,
-        monster: MonsterId,
-        attack: &Attack,
-        target: MonsterId,
-    ) -> bool {
-        panic!("monster_spits_at_monster() is Phase 8.3 (combat)");
-    }
-
-    pub fn monster_throws_at_hero(&mut self, monster: MonsterId) {
-        panic!("monster_throws_at_hero() is Phase 8.3 (combat)");
-    }
-
     pub fn monster_breathes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         panic!("monster_breathes_at_hero() is Phase 8.3 (combat)");
-    }
-
-    pub fn monster_spits_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        panic!("monster_spits_at_hero() is Phase 8.3 (combat)");
     }
 
     pub fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
