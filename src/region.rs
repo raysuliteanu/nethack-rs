@@ -487,14 +487,15 @@ impl Game {
         }
         if self.has_property(POISON_RES) {
             self.you("cough!");
-            // C: wake_nearto()
-            self.wake_nearby();
+            let hero = self.hero.position;
+            self.wake_monsters_near(hero.x, hero.y, 2);
             return;
         }
         let lungs = crate::item_actions::plural(self.body_part(crate::object_names::LUNG));
         self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
-        self.wake_nearby();
+        let hero = self.hero.position;
+        self.wake_monsters_near(hero.x, hero.y, 2);
         let dam = self.rng.roll(dam) + 5;
         let mut dam = self.maybe_half_physical_damage(dam);
         let towel = self.worn.blindfold.is_some_and(|b| {

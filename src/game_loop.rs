@@ -695,6 +695,8 @@ impl Game {
             OccupationAction::SetTrap => self.set_trap(),
             OccupationAction::WipeOff => self.wipe_off(),
             OccupationAction::Dig => i32::from(self.dig()),
+            OccupationAction::PickLock => self.pick_at_lock(),
+            OccupationAction::ForceLock => self.force_at_lock(),
         };
         if !occupation.timed {
             return res;
@@ -776,6 +778,10 @@ pub enum OccupationAction {
     WipeOff,
     /// C `dig()`.
     Dig,
+    /// C `picklock()`.
+    PickLock,
+    /// C `forcelock()`.
+    ForceLock,
 }
 
 /// What the hero does when a helpless spell ends; C keeps a function
@@ -867,6 +873,9 @@ pub struct LoopState {
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
     pub repossessor: Option<(crate::game::MonsterId, crate::level::Coord)>,
+    /// The lock that the hero works on.
+    /// C: gx.xlock
+    pub lock_work: crate::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
     pub rolling_boulder: Option<(crate::game::ObjectId, crate::level::Coord)>,

@@ -479,7 +479,7 @@ impl Game {
                         if !self.deaf() {
                             self.you("make a lot of noise!");
                         }
-                        self.wake_nearby();
+                        self.wake_nearby_monsters(false);
                     }
                 }
                 // Slippery ice's share of it.
@@ -508,22 +508,6 @@ impl Game {
         let species = crate::monster_type::little_to_big(species);
         self.monster_vitals[species as usize].flags |= crate::object_names::MV_KNOWS_EGG;
         self.update_inventory();
-    }
-
-    /// The hero wakes the monsters near. C's is only done for nothing
-    /// to wake: the rest is Phase 8.
-    /// C: mon.c:wake_nearby()
-    pub fn wake_nearby(&mut self) {
-        assert!(self.level.monsters.is_none(), "waking monsters is Phase 8");
-    }
-
-    /// The hero's noise wakes the monsters near (`x`, `y`), which is
-    /// Phase 8.
-    /// C: mon.c:wake_nearto()
-    /// C: mon.c:wake_nearto_core()
-    pub fn wake_near_to(&mut self, x: i16, y: i16) {
-        self.wake_nearby();
-        self.disturb_buried_zombies(x, y);
     }
 
     /// A fumbling hero trips.

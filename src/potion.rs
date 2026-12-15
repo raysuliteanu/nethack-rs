@@ -2466,8 +2466,8 @@ impl Game {
         self.objects.get_mut(object).in_use = true;
         let boom = if self.deaf() { "" } else { "BOOM!  " };
         self.print_message(&format!("{boom}They explode!"));
-        // C: wake_nearto()
-        self.wake_nearby();
+        let hero = self.hero.position;
+        self.wake_monsters_near(hero.x, hero.y, (BOLT_LIM + 1) * (BOLT_LIM + 1));
         self.exercise(A_STR, false);
         self.potion_vapors(object);
         self.use_up_all(object);

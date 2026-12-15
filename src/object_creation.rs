@@ -2142,6 +2142,7 @@ impl Game {
             );
             self.object_mut(object).lit = false;
         }
+        self.abandon_lock_of(Some(object));
         let o = self.object_mut(object);
         if o.kind == BOULDER {
             o.corpse_species = 0; // C `next_boulder`

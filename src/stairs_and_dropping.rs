@@ -405,7 +405,10 @@ impl Game {
         );
         // C: currentlevel_rewrite() flushes output before writing.
         self.window.mark_synch();
-        // Context that applies to the level being left.
+        // Context that applies to the level being left; a carried container's
+        // lock stays.
+        self.abandon_lock_of(None);
+        self.loop_state.trap_setting.object = None; // C: reset_trapset()
         self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {

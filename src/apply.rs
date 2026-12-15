@@ -299,7 +299,13 @@ impl Game {
                 ECMD_TIME
             }
             CAN_OF_GREASE => self.use_grease(object),
-            LOCK_PICK | CREDIT_CARD | SKELETON_KEY => panic!("picking locks is Phase 9.1"),
+            LOCK_PICK | CREDIT_CARD | SKELETON_KEY => {
+                if self.pick_lock(object, None, None) {
+                    ECMD_TIME
+                } else {
+                    ECMD_OK
+                }
+            }
             PICK_AXE | DWARVISH_MATTOCK => self.apply_digging_tool(object),
             TINNING_KIT => {
                 self.use_tinning_kit(object);
@@ -1058,13 +1064,13 @@ impl Game {
                 "activate_statue_trap() is Phase 9.1"
             );
             self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
-            self.wake_near_to(x, y);
+            self.wake_monsters_near(x, y, 25);
         } else {
             self.unmap_invisible(x, y);
             let terrain = self.terrain_at(x, y);
             if glyph_object(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
-                self.wake_near_to(x, y);
+                self.wake_monsters_near(x, y, 25);
             } else if !self.accessible(x, y) || terrain.is_furniture() {
                 let what = if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     "stone".to_owned()
@@ -1482,7 +1488,7 @@ impl Game {
                 let how = if cursed { "shrill" } else { "high" };
                 self.you(&format!("produce a {how} whistling sound."));
             }
-            self.wake_nearby();
+            self.wake_nearby_monsters(true);
             let rooms = self.hero.rooms;
             assert!(
                 !cursed || self.vault_occupied(&rooms) == 0,
@@ -1505,7 +1511,7 @@ impl Game {
                 "pitched humming noise"
             };
             self.you(&format!("produce a {very}high-{what}."));
-            self.wake_nearby();
+            self.wake_nearby_monsters(true);
             // C: tele_to_rnd_pet(), with no pets.
             self.rng.below(2);
         } else {
@@ -1866,7 +1872,7 @@ impl Game {
             let monster = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
             assert!(monster.is_none(), "summoning nymphs is Phase 8");
         }
-        self.wake_nearby();
+        self.wake_nearby_monsters(true);
     }
 
     /// C: apply.c:use_candelabrum()

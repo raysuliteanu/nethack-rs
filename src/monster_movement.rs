@@ -200,7 +200,15 @@ impl Game {
     /// Whose lock the hero is picking.
     /// C: lock.c:picking_lock()
     fn door_being_picked(&self) -> Option<Coord> {
-        None // Picking locks is Phase 9.4; nothing sets the occupation yet.
+        let picking = self
+            .loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == crate::game_loop::OccupationAction::PickLock);
+        picking.then(|| Coord {
+            x: self.hero.position.x + self.hero.dx as i16,
+            y: self.hero.position.y + self.hero.dy as i16,
+        })
     }
 
     /// Takes the monster at (`x`, `y`) off the map, but not off the level.

@@ -1767,8 +1767,7 @@ impl Game {
         self.action_context.takeoff.disrobing[0] = 0;
         // C: apply.c:reset_trapset()
         self.loop_state.trap_setting.object = None;
-        // C: lock.c:reset_pick() clears what picking locks (Phase 9.1)
-        // sets.
+        self.reset_lock_work();
     }
 
     /// Stepping near buried zombie corpses hurries them.

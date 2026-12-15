@@ -114,7 +114,7 @@ impl Game {
                 let dmg = self.rng.roll(2 + *range);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, crate::end_of_game::Killer::By(why));
-                self.wake_near_to(x, y);
+                self.wake_monsters_near(x, y, 10);
                 return false;
             }
         }

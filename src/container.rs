@@ -83,7 +83,7 @@ impl Game {
 
     /// The containers at (`x`, `y`), top first.
     /// C: pickup.c:container_at()
-    fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
+    pub(crate) fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
         self.objects
             .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             .into_iter()
@@ -286,10 +286,19 @@ impl Game {
                 self.print_message(&format!("Hmmm, {name} turns out to be locked."));
             }
             self.objects.get_mut(cobj).lock_known = true;
-            assert!(
-                !self.would_auto_unlock(),
-                "opening a container with a key is Phase 9.1"
-            );
+            if self.auto_unlocks() {
+                // Might be non-zero from previous command since #loot isn't a
+                // move command; pick_lock() cares.
+                self.hero.dz = 0;
+                if let Some(tool) = self.lock_tool(true) {
+                    let hero = self.hero.position;
+                    // Attempting to unlock might trigger a trap which destroys
+                    // the container.
+                    if self.pick_lock(tool, Some(hero), Some(cobj)) {
+                        return ECMD_TIME;
+                    }
+                }
+            }
             return ECMD_OK;
         }
         self.objects.get_mut(cobj).lock_known = true;
@@ -305,21 +314,6 @@ impl Game {
             return ECMD_TIME;
         }
         self.use_container(cobj, false, more_containers)
-    }
-
-    /// Whether something locked in the hero's way is unlocked without
-    /// asking: with the `apply-key` kind of `autounlock`, the default,
-    /// and a key (C `autokey()`). Its other kinds are Phase 11.2.
-    pub fn would_auto_unlock(&self) -> bool {
-        const AUTOUNLOCK_APPLY_KEY: u32 = 2;
-        assert!(
-            self.flags.autounlock & !AUTOUNLOCK_APPLY_KEY == 0,
-            "the autounlock option is Phase 11.2"
-        );
-        self.flags.autounlock != 0
-            && [SKELETON_KEY, LOCK_PICK, CREDIT_CARD]
-                .into_iter()
-                .any(|object_type| self.carrying(object_type).is_some())
     }
 
     /// Whether putting `object` into a magic bag makes it explode.
@@ -668,7 +662,15 @@ impl Game {
             }
             return ECMD_OK;
         }
-        assert!(!o.trapped, "trapped containers are Phase 9.1");
+        if o.trapped {
+            if held {
+                let name = self.the_object_name(item);
+                self.you(&format!("open {name}..."));
+            }
+            self.opening_springs_trap(item, "opening a container");
+            self.loop_state.abort_looting = true;
+            return ECMD_TIME;
+        }
         self.loop_state.current_container = Some(item);
         let quantum_cat = self.is_schroedingers_box(item);
         if quantum_cat {
@@ -1505,11 +1507,14 @@ impl Game {
             }
         }
         let o = self.objects.get(box_);
-        assert!(!o.trapped || o.locked, "trapped containers are Phase 9.1");
-        let object_type = o.kind;
+        let (object_type, trapped) = (o.kind, o.trapped);
         if o.locked {
             let name = upstart_string(self.the_simple_object_name(box_));
             self.print_message(&format!("{name} is locked."));
+            TipCheck::No
+        } else if trapped {
+            // We're not reaching inside but we're still handling it...
+            self.opening_springs_trap(box_, "tipping a container");
             TipCheck::No
         } else if matches!(object_type, BAG_OF_TRICKS | HORN_OF_PLENTY) {
             if let Some(t) = target

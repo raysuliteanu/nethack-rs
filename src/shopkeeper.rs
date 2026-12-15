@@ -1371,6 +1371,7 @@ impl Game {
             // No terrain fix necessary (trap removal or manually repaired).
             return true;
         }
+        let picked = self.closed_door(x, y) && self.is_picking_lock_at(x, y);
         // Door or wall repair; trap, if any, is now gone; restore original
         // terrain type and move any items away.
         let cell = self.level.cell_mut(damage.place).expect("on the map");
@@ -1402,6 +1403,9 @@ impl Game {
             } else if !self.deaf() && self.rng.below(10) == 0 {
                 self.message_no_repeat("The dungeon acoustics noticeably change.");
             }
+        }
+        if picked {
+            self.stop_occupation();
         }
         for (x, y) in updated {
             self.update_location(x, y);

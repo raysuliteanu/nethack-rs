@@ -1,9 +1,17 @@
-//! Doors and locks (`lock.c`): opening a door the hero walks into. The
-//! `o`pen and `c`lose commands, locking and forcing are Phase 9.1.
+//! Doors, boxes and their locks: opening and closing, picking and forcing,
+//! and the traps on them.
+//!
+//! C: lock.c
+//! C: trap.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::game::Game;
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
+use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::object::OBJ_FLOOR;
+use crate::object_names::{FINGER, an, upstart_string};
+use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 
 /// C door states (`D_*`, `rm.h`).
@@ -11,36 +19,686 @@ const D_NODOOR: u8 = 0;
 const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
 const D_CLOSED: u8 = 4;
+const D_LOCKED: u8 = 8;
 const D_TRAPPED: u8 = 16;
 
+/// The kind of `autounlock` that uses a key, the default.
+/// C: AUTOUNLOCK_APPLY_KEY
+const AUTOUNLOCK_APPLY_KEY: u32 = 2;
+
+/// The lock that the hero is picking or forcing.
+/// C: struct xlock_s
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LockWork {
+    pub door: Option<Coord>,
+    /// C: box
+    pub container: Option<ObjectId>,
+    /// The type of tool; when forcing, 1 for a blade and 0 for something
+    /// blunt.
+    /// C: picktyp
+    pub tool: i16,
+    pub chance: i32,
+    /// C: usedtime
+    pub used_time: i32,
+    /// The tool finds traps.
+    /// C: magic_key
+    pub finds_traps: bool,
+}
+
 impl Game {
-    /// Tries to open the door at (`x`, `y`), as walking into it with the
-    /// `autoopen` option does.
-    /// C: lock.c:doopen_indir()
-    pub fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
-        let mut res = ECMD_OK;
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
-            self.you_cant("open anything -- you have no hands!");
-            return ECMD_OK;
+    /// Asks `query`; `q` if the player answers with Escape.
+    /// C macro: hack.h:ynq()
+    fn ask_yes_no_quit(&mut self, query: &str) -> u8 {
+        self.yn_function(query, "ynq", b'q', true)
+    }
+
+    /// Whether the hero is picking the lock of the door at (`x`, `y`).
+    /// C: lock.c:picking_at()
+    pub fn is_picking_lock_at(&self, x: i16, y: i16) -> bool {
+        self.loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == OccupationAction::PickLock)
+            && self.loop_state.lock_work.door == Some(Coord { x, y })
+    }
+
+    /// What the hero is doing to the lock.
+    /// C: lock.c:lock_action()
+    fn lock_action(&self) -> &'static str {
+        let work = self.loop_state.lock_work;
+        if let Some(door) = work.door {
+            // Target is currently unlocked: trying to lock it.
+            if self.level.cell(door).expect("on the map").door_flags & D_LOCKED == 0 {
+                return "locking the door";
+            }
+        } else if let Some(container) = work.container {
+            let o = self.objects.get(container);
+            if !o.locked {
+                return if o.kind == CHEST {
+                    "locking the chest"
+                } else {
+                    "locking the box"
+                };
+            }
         }
-        assert!(x > 0 && y >= 0, "get_adjacent_loc() is Phase 9.1");
-        let cc = Coord { x, y };
-        // Opening at the hero's own spot loots instead.
-        assert!(!self.hero_at(x, y), "doloot() is Phase 9.1");
+        // Otherwise we're trying to unlock it.
+        match (work.tool, work.door, work.container) {
+            (LOCK_PICK | CREDIT_CARD, ..) => "picking the lock",
+            (_, Some(_), _) => "unlocking the door",
+            (_, _, Some(container)) if self.objects.get(container).kind == CHEST => {
+                "unlocking the chest"
+            }
+            (_, _, Some(_)) => "unlocking the box",
+            _ => "picking the lock",
+        }
+    }
+
+    /// The hero goes on with a lock, as an occupation: 1 if it is not done.
+    /// C: lock.c:picklock()
+    pub fn pick_at_lock(&mut self) -> i32 {
+        let work = self.loop_state.lock_work;
+        let hero = self.hero.position;
+        let ahead = Coord {
+            x: hero.x + self.hero.dx as i16,
+            y: hero.y + self.hero.dy as i16,
+        };
+        if let Some(container) = work.container {
+            let here = self.objects.contains(container) && {
+                let o = self.objects.get(container);
+                o.location == OBJ_FLOOR && (o.x, o.y) == (hero.x, hero.y)
+            };
+            if !here {
+                self.loop_state.lock_work.used_time = 0; // You or it moved.
+                return 0;
+            }
+        } else {
+            let flags = work
+                .door
+                .filter(|&door| door == ahead)
+                .map(|door| self.level.cell(door).expect("on the map").door_flags);
+            let problem = match flags {
+                None => Some(None), // You moved.
+                Some(D_NODOOR) => Some(Some("This doorway has no door.")),
+                Some(D_ISOPEN) => Some(Some("You cannot lock an open door.")),
+                Some(D_BROKEN) => Some(Some("This door is broken.")),
+                Some(_) => None,
+            };
+            if let Some(text) = problem {
+                if let Some(text) = text {
+                    self.print_message(text);
+                }
+                self.loop_state.lock_work.used_time = 0;
+                return 0;
+            }
+        }
+        self.loop_state.lock_work.used_time += 1;
+        if work.used_time >= 50 || self.hero_has_no_hands() {
+            let action = self.lock_action();
+            self.you(&format!("give up your attempt at {action}."));
+            self.exercise(A_DEX, true); // Even if you don't succeed.
+            self.loop_state.lock_work.used_time = 0;
+            return 0;
+        }
+        if self.rng.below(100) >= work.chance {
+            return 1; // Still busy.
+        }
+        self.lock_yields();
+        self.loop_state.lock_work.used_time = 0;
+        0
+    }
+
+    /// The lock that the hero works on turns.
+    /// C: lock.c:picklock()
+    fn lock_yields(&mut self) {
+        let work = self.loop_state.lock_work;
+        let door_flags = |g: &Game| {
+            work.door
+                .map_or(0, |door| g.level.cell(door).expect("on the map").door_flags)
+        };
+        let trapped = match work.container {
+            Some(container) => self.objects.get(container).trapped,
+            None => door_flags(self) & D_TRAPPED != 0,
+        };
+        // Using the Master Key of Thievery finds traps if its bless/curse
+        // state is adequate.
+        if trapped && work.finds_traps {
+            self.loop_state.lock_work.chance += 20; // Less effort needed next time.
+            if let Some(container) = work.container {
+                if !self.objects.get(container).trap_known {
+                    self.you("find a trap!");
+                }
+                self.objects.get_mut(container).trap_known = true;
+            }
+            if self.y_n("Do you want to try to disarm it?") == b'y' {
+                let (what, locked) = if let Some(container) = work.container {
+                    let o = self.objects.get_mut(container);
+                    o.trapped = false;
+                    o.trap_known = false;
+                    (if o.kind == CHEST { "chest" } else { "box" }, o.locked)
+                } else {
+                    let door = work.door.expect("a door");
+                    let cell = self.level.cell_mut(door).expect("on the map");
+                    cell.door_flags &= !D_TRAPPED;
+                    ("door", cell.door_flags & D_LOCKED != 0)
+                };
+                let un = if locked { "" } else { "un" };
+                self.you(&format!(
+                    "succeed in disarming the trap.  The {what} is still {un}locked."
+                ));
+                self.exercise(A_WIS, true);
+            } else {
+                let action = self.lock_action();
+                self.you(&format!("stop {action}."));
+                self.exercise(A_WIS, false);
+            }
+            return;
+        }
+        let action = self.lock_action();
+        self.you(&format!("succeed in {action}."));
+        if let Some(door) = work.door {
+            let flags = door_flags(self);
+            if flags & D_TRAPPED != 0 {
+                self.b_trapped("door", true);
+                self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
+                self.unblock_point(door.x, door.y);
+                if self.shop_room_at(door.x, door.y) != 0 {
+                    self.add_damage(door.x, door.y, crate::digging::SHOP_DOOR_COST);
+                }
+                self.update_location(door.x, door.y);
+            } else {
+                self.level.cell_mut(door).expect("on the map").door_flags = if flags & D_LOCKED != 0
+                {
+                    D_CLOSED
+                } else {
+                    D_LOCKED
+                };
+            }
+        } else if let Some(container) = work.container {
+            let o = self.objects.get_mut(container);
+            o.locked = !o.locked;
+            o.lock_known = true;
+            if o.trapped {
+                self.chest_trap(container, FINGER, false);
+            }
+        }
+        self.exercise(A_DEX, true);
+    }
+
+    /// The hero has broken the lock of `container`, and perhaps all of it.
+    /// C: lock.c:breakchestlock()
+    pub fn break_container_lock(&mut self, container: ObjectId, destroy: bool) {
+        if !destroy {
+            // Bill for the box but not for its contents.
+            let contents = self.objects.get_mut(container).contents.take();
+            self.pay_for_alteration(container, Alteration::BreakLock);
+            let o = self.objects.get_mut(container);
+            o.contents = contents;
+            o.locked = false;
+            o.lock_broken = true;
+            o.lock_known = true;
+            return;
+        }
+        // Container has been destroyed.
+        let Coord { x, y } = self.hero.position;
+        let shopkeeper = if self.hero.shops[0] != 0 && self.is_costly_spot(x, y) {
+            self.shopkeeper_of(self.hero.shops[0])
+        } else {
+            None
+        };
+        let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
+        let mut loss = 0;
+        let name = self.object_name(container);
+        let the = self.the(&name);
+        self.print_message(&format!("In fact, you've totally destroyed {the}."));
+        // Put the contents on ground at the hero's feet.
+        while let Some(object) = self.objects.get(container).contents {
+            self.extract_object(object);
+            if self.rng.below(3) == 0 || self.objects.get(object).class == POTION_CLASS {
+                self.report_shattering(object);
+                if shopkeeper.is_some() {
+                    loss += self.steal_from_shop(object, x, y, peaceful, true);
+                }
+                if self.objects.get(object).quantity == 1 {
+                    self.delete_object(object, None);
+                    continue;
+                }
+                // This works because we're sure to have at least 1 left;
+                // otherwise it would fail since object is not in inventory.
+                self.use_up(object);
+            }
+            if self.objects.get(container).kind == ICE_BOX
+                && self.objects.get(object).kind == CORPSE
+            {
+                let o = self.objects.get_mut(object);
+                o.age = self.moves - o.age; // Actual age.
+                self.start_corpse_timeout(object);
+            }
+            self.place_object(object, x, y);
+            self.stack_object(object);
+        }
+        if shopkeeper.is_some() {
+            loss += self.steal_from_shop(container, x, y, peaceful, true);
+        }
+        if loss != 0 {
+            let zorkmids = self.currency(loss);
+            self.you(&format!("owe {loss} {zorkmids} for objects destroyed."));
+        }
+        self.destroy_object(container);
+    }
+
+    /// The hero goes on forcing a lock, as an occupation: 1 if it is not done.
+    /// C: lock.c:forcelock()
+    pub fn force_at_lock(&mut self) -> i32 {
+        let work = self.loop_state.lock_work;
+        let hero = self.hero.position;
+        let Some(container) = work.container.filter(|&c| {
+            self.objects.contains(c) && {
+                let o = self.objects.get(c);
+                (o.x, o.y) == (hero.x, hero.y)
+            }
+        }) else {
+            self.loop_state.lock_work.used_time = 0; // You or it moved.
+            return 0;
+        };
+        let pries = work.tool != 0;
+        let skill = if pries { A_DEX } else { A_STR };
+        self.loop_state.lock_work.used_time += 1;
+        let weapon = self.worn.weapon;
+        let Some(weapon) = weapon.filter(|_| work.used_time < 50 && !self.hero_has_no_hands())
+        else {
+            self.you("give up your attempt to force the lock.");
+            if work.used_time + 1 >= 50 {
+                // You made the effort.
+                self.exercise(skill, true);
+            }
+            self.loop_state.lock_work.used_time = 0;
+            return 0;
+        };
+        if pries {
+            // Blade.
+            let o = self.objects.get(weapon);
+            let (special, cursed, several) = (i32::from(o.special), o.cursed, o.quantity > 1);
+            let erosion = i32::from(o.erosion.max(o.corrosion));
+            // For a +0 weapon, probability that it survives an unsuccessful
+            // attempt to force the lock is (.992)^50 = .67.
+            if self.rng.below(1000 - special) > 992 - erosion * 10
+                && !cursed
+                && !self.object_resists(weapon, 0, 99)
+            {
+                let name = self.object_name(weapon);
+                let your = if several { "One of your" } else { "Your" };
+                self.print_message(&format!("{your} {name} broke!"));
+                self.use_up(weapon);
+                self.you("give up your attempt to force the lock.");
+                self.exercise(A_DEX, true);
+                self.loop_state.lock_work.used_time = 0;
+                return 0;
+            }
+        } else {
+            self.wake_nearby_monsters(false); // Due to hammering on the container.
+        }
+        if self.rng.below(100) >= work.chance {
+            return 1; // Still busy.
+        }
+        self.you("succeed in forcing the lock.");
+        self.exercise(skill, true);
+        // Breakchestlock() might destroy the container; if so, the pick's
+        // context will be cleared, but keep it simple.
+        let destroy = !pries && self.rng.below(3) == 0;
+        self.break_container_lock(container, destroy);
+        self.reset_lock_work();
+        0
+    }
+
+    /// The hero gives up on any lock.
+    /// C: lock.c:reset_pick()
+    pub fn reset_lock_work(&mut self) {
+        self.loop_state.lock_work = LockWork::default();
+    }
+
+    /// The hero gives up on a lock because `container` goes away, or for
+    /// `None` because they leave the level, without the container.
+    /// C: lock.c:maybe_reset_pick()
+    pub fn abandon_lock_of(&mut self, container: Option<ObjectId>) {
+        let work = self.loop_state.lock_work.container;
+        let gone = match (container, work) {
+            (Some(_), _) => container == work,
+            (None, Some(work)) => !self.carried(work),
+            (None, None) => true,
+        };
+        if gone {
+            self.reset_lock_work();
+        }
+    }
+
+    /// What the hero would use on a lock: a key, a lock pick or, if `opening`,
+    /// a credit card.
+    /// C: lock.c:autokey()
+    pub fn lock_tool(&self, opening: bool) -> Option<ObjectId> {
+        // Mundane item or own role's quest artifact, and others' artifacts.
+        let mut own: [Option<ObjectId>; 3] = [None; 3];
+        let mut others: [Option<ObjectId>; 3] = [None; 3];
+        for object in self.objects.object_chain(self.inventory) {
+            let o = self.objects.get(object);
+            let kind = match o.kind {
+                SKELETON_KEY => 0,
+                LOCK_PICK => 1,
+                CREDIT_CARD => 2,
+                _ => continue,
+            };
+            let others_artifact =
+                i16::from(o.artifact) >= ART_ORB_OF_DETECTION && !self.is_quest_artifact(object);
+            let slot = if others_artifact {
+                &mut others[kind]
+            } else {
+                &mut own[kind]
+            };
+            // Magic key is preferred over skeleton key.
+            if slot.is_none() || (!others_artifact && kind == 0 && self.is_magic_key(object)) {
+                *slot = Some(object);
+            }
+        }
+        let [mut key, mut pick, mut card] = own;
+        let [other_key, other_pick, mut other_card] = others;
+        if !opening {
+            card = None;
+            other_card = None;
+        }
+        // Only resort to other role's quest artifact if no other choice.
+        if key.is_none() && pick.is_none() && card.is_none() {
+            key = other_key;
+        }
+        if pick.is_none() && card.is_none() {
+            pick = other_pick;
+        }
+        if card.is_none() {
+            card = other_card;
+        }
+        key.or(pick).or(card)
+    }
+
+    /// Whether `object` is the Master Key of Thievery, fit to work for the
+    /// hero.
+    /// C: artifact.c:is_magic_key()
+    fn is_magic_key(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        i16::from(o.artifact) == ART_MASTER_KEY_OF_THIEVERY
+            && if self.role.species == PM_ROGUE {
+                !o.cursed // A rogue; non-cursed suffices for magic.
+            } else {
+                o.blessed // Not a rogue; key must be blessed to behave as such.
+            }
+    }
+
+    /// Whether the hero's form has no hands.
+    fn hero_has_no_hands(&self) -> bool {
+        self.monster_types[self.hero.current_species as usize].has_no_hands()
+    }
+
+    /// The hero uses `tool` on a lock: of `container` at their feet, of the
+    /// door at `at`, or asks which. True if that took time or told them
+    /// something.
+    /// C: lock.c:pick_lock()
+    pub fn pick_lock(
+        &mut self,
+        tool: ObjectId,
+        at: Option<Coord>,
+        container: Option<ObjectId>,
+    ) -> bool {
+        let kind = self.objects.get(tool).kind;
+        // Check whether we're resuming an interrupted previous attempt.
+        let work = self.loop_state.lock_work;
+        if work.used_time != 0 && kind == work.tool {
+            let reach = work.container.is_some() && !self.can_reach_floor(true);
+            if self.hero_has_no_hands() || self.hero.swallowed || reach {
+                let what = if self.hero_has_no_hands() {
+                    match kind {
+                        CREDIT_CARD => "hold the card",
+                        LOCK_PICK => "hold the pick",
+                        _ => "hold the key",
+                    }
+                } else {
+                    "reach the lock"
+                };
+                self.print_message(&format!("Unfortunately, you can no longer {what}."));
+                self.reset_lock_work();
+                return true;
+            }
+            let action = self.lock_action();
+            self.you(&format!("resume your attempt at {action}."));
+            self.loop_state.lock_work.finds_traps = self.is_magic_key(tool);
+            self.set_occupation(OccupationAction::PickLock, action, 0);
+            return true;
+        }
+        if self.hero_has_no_hands() {
+            let name = self.full_object_name(tool);
+            self.you_cant(&format!("hold {name} -- you have no hands!"));
+            return false;
+        }
+        if self.hero.swallowed {
+            let or = if kind == CREDIT_CARD { "" } else { "lock or " };
+            let name = self.monster_name(self.hero.stuck_to.expect("an engulfer"));
+            self.you_cant(&format!("{or}unlock {name}."));
+            return false;
+        }
+        let spot = match at {
+            Some(at) => at,
+            None => match self.ask_adjacent_location(None, Some("Invalid location!")) {
+                Some(at) => at,
+                None => return false,
+            },
+        };
+        let automatic = at.is_some() || container.is_some();
+        let chance = if self.hero_at(spot.x, spot.y) {
+            match self.pick_container_lock(tool, automatic, container) {
+                Ok(chance) => chance,
+                Err(learned) => return learned,
+            }
+        } else {
+            match self.pick_door_lock(tool, spot, automatic) {
+                Ok(chance) => chance,
+                Err(learned) => return learned,
+            }
+        };
+        self.action_context.hero_moved = false;
+        let finds_traps = self.is_magic_key(tool);
+        let work = &mut self.loop_state.lock_work;
+        work.chance = chance;
+        work.tool = kind;
+        work.finds_traps = finds_traps;
+        work.used_time = 0;
+        let action = self.lock_action();
+        self.set_occupation(OccupationAction::PickLock, action, 0);
+        true
+    }
+
+    /// Chooses a box at the hero's feet to use `tool` on: the chance that each
+    /// try works, or if there is none, whether the hero learned something.
+    /// C: lock.c:pick_lock()
+    fn pick_container_lock(
+        &mut self,
+        tool: ObjectId,
+        automatic: bool,
+        wanted: Option<ObjectId>,
+    ) -> Result<i32, bool> {
+        let Coord { x, y } = self.hero.position;
+        let kind = self.objects.get(tool).kind;
+        // Pick lock on a container.
+        if self.hero.dz < 0 && !automatic {
+            // Beware stale u.dz value.
+            let there = if self.levitation() { "here" } else { "there" };
+            self.there(&format!("isn't any sort of lock up {there}."));
+            return Err(true);
+        } else if self.is_lava(x, y) {
+            let name = self.your_object_name(tool);
+            self.print_message(&format!("Doing that would probably melt {name}."));
+            return Err(true);
+        } else if self.is_pool(x, y) && !self.underwater() {
+            let water = self.hallucination_liquid("water");
+            self.print_message_the(&format!("{water} has no lock."));
+            return Err(true);
+        }
+        let mut any = false;
+        let index = crate::level::cell_index(x, y);
+        for object in self.objects.next_here_chain(self.level.objects_at[index]) {
+            // In case of automatic unlocking, act on the container directly.
+            let o = self.objects.get(object);
+            if (automatic && Some(object) != wanted) || !matches!(o.kind, LARGE_BOX | CHEST) {
+                continue;
+            }
+            any = true;
+            let (broken, locked) = (o.lock_broken, o.locked);
+            if !self.can_reach_floor(true) {
+                let name = self.object_name(object);
+                let the = self.the(&name);
+                self.you_cant(&format!("reach {the} from up here."));
+                return Err(true);
+            }
+            if automatic {
+                let name = self.your_object_name(tool);
+                if self.ask_yes_no_quit(&format!("Unlock it with {name}?")) != b'y' {
+                    return Err(false);
+                }
+            } else {
+                let verb = if broken {
+                    "fix its lock"
+                } else if !locked {
+                    "lock it"
+                } else if kind != LOCK_PICK {
+                    "unlock it"
+                } else {
+                    "pick its lock"
+                };
+                let suffix = format!(" here; {verb}?");
+                let query = self.query_about(object, "There is ", &suffix, "a box");
+                self.objects.get_mut(object).lock_known = true;
+                match self.ask_yes_no_quit(&query) {
+                    b'q' => return Err(false),
+                    b'n' => continue, // Try next box.
+                    _ => {}
+                }
+            }
+            if broken {
+                let name = self.a_simple_object_name(tool);
+                self.you_cant(&format!("fix its broken lock with {name}."));
+                return Err(true);
+            }
+            if kind == CREDIT_CARD && !locked {
+                // Credit cards are only good for unlocking.
+                let name = an(&self.simple_type_name(kind));
+                self.you_cant(&format!("do that with {name}."));
+                return Err(true);
+            }
+            self.assert_touchable(tool);
+            let dexterity = i32::from(self.current_attribute(A_DEX));
+            let rogue = i32::from(self.role.species == PM_ROGUE);
+            let mut chance = match kind {
+                CREDIT_CARD => dexterity + 20 * rogue,
+                LOCK_PICK => 4 * dexterity + 25 * rogue,
+                _ => 75 + dexterity,
+            };
+            if self.objects.get(object).cursed {
+                chance /= 2;
+            }
+            self.loop_state.lock_work.container = Some(object);
+            self.loop_state.lock_work.door = None;
+            return Ok(chance);
+        }
+        if !any {
+            self.there("doesn't seem to be any sort of lock here.");
+        }
+        Err(true) // Decided against all boxes.
+    }
+
+    /// The hero may use `tool` on the door at `at`: the chance that each try
+    /// works, or if not, whether the hero learned something.
+    /// C: lock.c:pick_lock()
+    fn pick_door_lock(&mut self, tool: ObjectId, at: Coord, automatic: bool) -> Result<i32, bool> {
+        let Coord { x, y } = at;
+        let kind = self.objects.get(tool).kind;
+        // Not the hero's location; pick the lock in an adjacent door.
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
-            return ECMD_OK;
+            return Err(false);
         }
-        // C: stumble_on_door_mimic()
+        if let Some(monster) = self.monster_at_position(x, y) {
+            let disguise = self.monsters.get(monster).appearance_kind();
+            if self.can_see_monster(monster)
+                && !matches!(disguise, APPEARANCE_FURNITURE | APPEARANCE_OBJECT)
+            {
+                let m = self.monsters.get(monster);
+                if kind == CREDIT_CARD && (m.is_shopkeeper || m.species == PM_ORACLE) {
+                    self.verbalize("No checks, no credit, no problem.");
+                } else {
+                    let name = self.monster_name(monster);
+                    self.print_message(&format!("I don't think {name} would appreciate that."));
+                }
+                return Err(true);
+            }
+            if self.is_posing_as_door(monster) {
+                // "The door actually was a <mimic>!"
+                self.stumble_onto_mimic(monster);
+                // Mimic might keep the key (50% chance, 10% for PYEC or MKoT).
+                self.monster_may_absorb(monster, tool, 50, 10);
+                return Err(true);
+            }
+        }
+        if self.terrain_at(x, y) != Terrain::Door {
+            let learned = self.learns_by_feeling(x, y);
+            let see = if self.blind() { "feel" } else { "see" };
+            self.assert_no_drawbridge(x, y);
+            self.you(&format!("{see} no door there."));
+            return Err(learned);
+        }
+        let flags = self.level.cell(at).expect("on the map").door_flags;
+        let problem = match flags {
+            D_NODOOR => Some("This doorway has no door."),
+            D_ISOPEN => Some("You cannot lock an open door."),
+            D_BROKEN => Some("This door is broken."),
+            _ => None,
+        };
+        if let Some(text) = problem {
+            self.print_message(text);
+            return Err(true);
+        }
+        // Credit cards are only good for unlocking.
+        let locked = flags & D_LOCKED != 0;
+        if kind == CREDIT_CARD && !locked {
+            self.you_cant("lock a door with a credit card.");
+            return Err(true);
+        }
+        let how = if locked { "Unlock" } else { "Lock" };
+        let with = if automatic {
+            format!(" with {}", self.your_object_name(tool))
+        } else {
+            String::new()
+        };
+        if self.ask_yes_no_quit(&format!("{how} it{with}?")) != b'y' {
+            return Err(false);
+        }
+        self.assert_touchable(tool);
+        let dexterity = i32::from(self.current_attribute(A_DEX));
+        let rogue = i32::from(self.role.species == PM_ROGUE);
+        self.loop_state.lock_work.door = Some(at);
+        self.loop_state.lock_work.container = None;
+        Ok(match kind {
+            CREDIT_CARD => 2 * dexterity + 20 * rogue,
+            LOCK_PICK => 3 * dexterity + 30 * rogue,
+            _ => 70 + dexterity,
+        })
+    }
+
+    /// `object` is no artifact, which might blast the hero.
+    fn assert_touchable(&self, object: ObjectId) {
         assert!(
-            self.monster_at_position(x, y).is_none(),
-            "door mimics are Phase 8"
+            self.objects.get(object).artifact == 0,
+            "touch_artifact() is Phase 9.3"
         );
-        // Impaired direction choosing uses a turn either way.
-        if self.confusion() || self.stunned() {
-            res = ECMD_TIME;
-        }
-        // C: is_drawbridge_wall()
+    }
+
+    /// No drawbridge is at or next to (`x`, `y`).
+    /// C: dbridge.c:is_drawbridge_wall()
+    fn assert_no_drawbridge(&self, x: i16, y: i16) {
         assert!(
             !matches!(
                 self.terrain_at(x, y),
@@ -48,66 +706,740 @@ impl Game {
             ),
             "drawbridges are Phase 9.1"
         );
+    }
+
+    /// Asks about `object`, between `prefix` and `suffix`, shortened to fit;
+    /// `last_resort` is what it is then called.
+    /// C: objnam.c:safe_qbuf()
+    fn query_about(
+        &mut self,
+        object: ObjectId,
+        prefix: &str,
+        suffix: &str,
+        last_resort: &str,
+    ) -> String {
+        let name = self
+            .fit_name(
+                object,
+                prefix.len() + suffix.len(),
+                Game::full_object_name,
+                Game::a_simple_object_name,
+            )
+            .unwrap_or_else(|| last_resort.to_owned());
+        format!("{prefix}{name}{suffix}")
+    }
+
+    /// Asks which place next to the hero, saying `complaint` if it is off the
+    /// map.
+    /// C: cmd.c:get_adjacent_loc()
+    fn ask_adjacent_location(
+        &mut self,
+        prompt: Option<&str>,
+        complaint: Option<&str>,
+    ) -> Option<Coord> {
+        if !self.get_direction(prompt) {
+            self.print_message("Never mind.");
+            return None;
+        }
+        let x = self.hero.position.x + self.hero.dx as i16;
+        let y = self.hero.position.y + self.hero.dy as i16;
+        if crate::teleport::is_on_map(x, y) {
+            return Some(Coord { x, y });
+        }
+        if let Some(complaint) = complaint {
+            self.print_message(complaint);
+        }
+        None
+    }
+
+    /// Whether the hero can pry or bash a lock with what they wield.
+    /// C: lock.c:u_have_forceable_weapon()
+    fn has_forcing_weapon(&self) -> bool {
+        let Some(weapon) = self.worn.weapon else {
+            return false;
+        };
+        let o = self.objects.get(weapon);
+        if o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon) {
+            return o.class == ROCK_CLASS;
+        }
+        let skill = self.object_types.types[o.kind as usize].subtype;
+        (P_DAGGER..=P_LANCE).contains(&skill) && skill != P_FLAIL
+    }
+
+    /// Tries to force a chest with the wielded weapon.
+    /// C: lock.c:doforce()
+    pub fn force_command(&mut self) -> i32 {
+        if self.hero.swallowed {
+            self.you_cant("force anything from inside here.");
+            return ECMD_OK;
+        }
+        if !self.has_forcing_weapon() {
+            let text = match self.worn.weapon {
+                None => "when not wielding a weapon",
+                Some(weapon) => {
+                    let o = self.objects.get(weapon);
+                    let several = o.quantity > 1;
+                    match (
+                        o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon),
+                        several,
+                    ) {
+                        (true, true) => "without proper weapons",
+                        (true, false) => "without a proper weapon",
+                        (false, true) => "with those weapons",
+                        (false, false) => "with that weapon",
+                    }
+                }
+            };
+            self.you_cant(&format!("force anything {text}."));
+            return ECMD_OK;
+        }
+        let Coord { x, y } = self.hero.position;
+        if !self.can_reach_floor(true) {
+            self.cant_reach_floor(x, y, true, false);
+            return ECMD_OK;
+        }
+        let weapon = self.worn.weapon.expect("a forcing weapon");
+        let pries = self.is_blade(weapon) && !self.is_pick(weapon);
+        let work = self.loop_state.lock_work;
+        if work.used_time != 0 && work.container.is_some() && i16::from(pries) == work.tool {
+            self.you("resume your attempt to force the lock.");
+            self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
+            return ECMD_TIME;
+        }
+        // A lock is made only for the honest man, the thief will break it.
+        self.loop_state.lock_work.container = None;
+        let index = crate::level::cell_index(x, y);
+        for object in self.objects.next_here_chain(self.level.objects_at[index]) {
+            let o = self.objects.get(object);
+            if !matches!(o.kind, LARGE_BOX | CHEST) {
+                continue;
+            }
+            if o.lock_broken || !o.locked {
+                let how = if o.lock_broken { "broken" } else { "unlocked" };
+                // Force doname() to omit known "broken" or "unlocked" prefix so
+                // that the message isn't worded redundantly.
+                self.objects.get_mut(object).lock_known = false;
+                let name = self.full_object_name(object);
+                self.there(&format!("is {name} here, but its lock is already {how}."));
+                self.objects.get_mut(object).lock_known = true;
+                continue;
+            }
+            let query = self.query_about(object, "There is ", " here; force its lock?", "a box");
+            self.objects.get_mut(object).lock_known = true;
+            match self.ask_yes_no_quit(&query) {
+                b'q' => return ECMD_OK,
+                b'n' => continue,
+                _ => {}
+            }
+            let name = self.your_object_name(weapon);
+            if pries {
+                self.you(&format!("force {name} into a crack and pry."));
+            } else {
+                self.you(&format!("start bashing it with {name}."));
+            }
+            let kind = self.objects.get(weapon).kind as usize;
+            let chance = i32::from(self.object_types.types[kind].large_damage) * 2;
+            self.loop_state.lock_work = LockWork {
+                container: Some(object),
+                chance,
+                tool: i16::from(pries),
+                finds_traps: false,
+                used_time: 0,
+                ..self.loop_state.lock_work
+            };
+            break;
+        }
+        if self.loop_state.lock_work.container.is_some() {
+            self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
+        } else {
+            self.you("decide not to force the issue.");
+        }
+        ECMD_TIME
+    }
+
+    /// Whether monster `monster` poses as a door.
+    /// C macro: monst.h:is_door_mappear()
+    pub(crate) fn is_posing_as_door(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        m.appearance_kind() == APPEARANCE_FURNITURE && [S_hcdoor, S_vcdoor].contains(&m.appearance)
+    }
+
+    /// Whether the hero bumps into a mimic that poses as a door.
+    /// C: lock.c:stumble_on_door_mimic()
+    fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
+        if let Some(monster) = self.monster_at_position(x, y)
+            && self.is_posing_as_door(monster)
+            && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
         {
-            let idx = crate::level::cell_index(x, y);
-            let oldglyph = self.level.memory[idx].glyph;
-            // C: dungeon.c:update_mapseen_for()
-            self.note_level_features();
-            let oldlastseentyp = self.level.memory[idx].last_seen_terrain;
+            self.stumble_onto_mimic(monster);
+            return true;
+        }
+        false
+    }
+
+    /// Whether the hero learns something about (`x`, `y`) by feeling there.
+    fn learns_by_feeling(&mut self, x: i16, y: i16) -> bool {
+        let index = crate::level::cell_index(x, y);
+        let glyph = self.level.memory[index].glyph;
+        self.note_level_features(); // C: dungeon.c:update_mapseen_for()
+        let seen = self.level.memory[index].last_seen_terrain;
+        self.feel_location(x, y);
+        let now = &self.level.memory[index];
+        now.glyph != glyph || now.last_seen_terrain != seen
+    }
+
+    /// C: lock.c:doopen()
+    pub fn open_command(&mut self) -> i32 {
+        self.open_at(None)
+    }
+
+    /// Tries to open the door at (`x`, `y`), as walking into it with the
+    /// `autoopen` option does.
+    pub fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
+        self.open_at(Some(Coord { x, y }))
+    }
+
+    /// Tries to open the door at `at`, or asks which.
+    /// C: lock.c:doopen_indir()
+    fn open_at(&mut self, at: Option<Coord>) -> i32 {
+        let mut res = ECMD_OK;
+        if self.hero_has_no_hands() {
+            self.you_cant("open anything -- you have no hands!");
+            return ECMD_OK;
+        }
+        let hero = self.hero.position;
+        let in_pit = self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT;
+        let spot = match at {
+            Some(at) => at,
+            None => {
+                let prompt = (in_pit && !self.containers_at(hero.x, hero.y).is_empty())
+                    .then_some("Open where? [.>]");
+                match self.ask_adjacent_location(prompt, None) {
+                    Some(at) => at,
+                    None => return ECMD_OK,
+                }
+            }
+        };
+        let Coord { x, y } = spot;
+        // Open at yourself/up/down: switch to loot unless there is a closed
+        // door here (possible with Passes_walls) and direction isn't 'down'.
+        if self.hero_at(x, y) && (self.hero.dz > 0 || !self.closed_door(x, y)) {
+            return self.loot_command();
+        }
+        // This used to be done prior to get_adjacent_loc() but doing so was
+        // incorrect once open at hero's spot became an alternate way to loot.
+        if in_pit {
+            self.you_cant("reach over the edge of the pit.");
+            return ECMD_OK;
+        }
+        if self.stumbles_on_door_mimic(x, y) {
+            return ECMD_TIME;
+        }
+        // When choosing a direction is impaired, use a turn regardless of
+        // whether a door is successfully targeted.
+        if self.confusion() || self.stunned() {
+            res = ECMD_TIME;
+        }
+        self.assert_no_drawbridge(x, y);
+        {
+            let index = crate::level::cell_index(x, y);
+            let glyph = self.level.memory[index].glyph;
+            self.note_level_features(); // C: dungeon.c:update_mapseen_for()
+            let seen = self.level.memory[index].last_seen_terrain;
             self.update_location(x, y);
-            if self.level.memory[idx].glyph != oldglyph
-                || self.level.memory[idx].last_seen_terrain != oldlastseentyp
-            {
-                // Learned something.
-                res = ECMD_TIME;
+            let now = &self.level.memory[index];
+            if now.glyph != glyph || now.last_seen_terrain != seen {
+                res = ECMD_TIME; // Learned something.
             }
         }
-        let door = *self.level.cell(cc).expect("on the map");
+        let door = *self.level.cell(spot).expect("on the map");
         if door.terrain != Terrain::Door {
-            panic!("opening where there is no door is Phase 9.1");
+            if self.containers_at(x, y).is_empty() {
+                let see = if self.blind() { "feel" } else { "see" };
+                self.you(&format!("{see} no door there."));
+            } else {
+                let seems = if self.blind() { "Feels" } else { "Seems" };
+                self.print_message(&format!("{seems} like something lootable over there."));
+            }
+            return res;
         }
         if door.door_flags & D_CLOSED == 0 {
-            let (mesg, locked) = match door.door_flags {
+            let (text, locked) = match door.door_flags {
                 D_BROKEN => (" is broken", false),
                 D_NODOOR => ("way has no door", false),
                 D_ISOPEN => (" is already open", false),
                 _ => (" is locked", true),
             };
             self.set_message_location(x, y);
-            self.print_message(&format!("This door{mesg}."));
-            assert!(
-                !(locked && self.would_auto_unlock()),
-                "opening a door with a key is Phase 9.1"
-            );
+            self.print_message(&format!("This door{text}."));
+            if locked && self.auto_unlocks() {
+                self.hero.dz = 0; // Should already be 0 since hero moved toward door.
+                if let Some(tool) = self.lock_tool(true) {
+                    return if self.pick_lock(tool, Some(spot), None) {
+                        ECMD_TIME
+                    } else {
+                        ECMD_OK
+                    };
+                }
+            }
             return res;
         }
         if self.monster_types[self.hero.current_species as usize].is_very_small() {
             self.print_message("You're too small to pull the door open.");
             return res;
         }
-        // The door is known to be closed.
+        // Door is known to be CLOSED.
         let luck = self.luck();
-        let stat = (i32::from(self.condensed_strength())
-            + i32::from(self.current_attribute(A_DEX))
-            + i32::from(self.current_attribute(A_CON)))
-            / 3;
-        if self.rng.luck_adjusted(20, luck) < stat {
+        if self.rng.luck_adjusted(20, luck) < self.door_handling() {
             self.set_message_location(x, y);
             self.print_message_the("door opens.");
-            assert!(
-                door.door_flags & D_TRAPPED == 0,
-                "trapped doors are Phase 9.1"
-            );
-            self.level.cell_mut(cc).expect("on the map").door_flags = D_ISOPEN;
-            // The hero knows the door is open.
-            self.feel_or_update_location(x, y);
-            // Vision: a new view through there.
-            self.recalculate_block_point(x, y);
+            if door.door_flags & D_TRAPPED != 0 {
+                self.b_trapped("door", true);
+                self.level.cell_mut(spot).expect("on the map").door_flags = D_NODOOR;
+                if self.shop_room_at(x, y) != 0 {
+                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                }
+            } else {
+                self.level.cell_mut(spot).expect("on the map").door_flags = D_ISOPEN;
+            }
+            self.feel_or_update_location(x, y); // The hero knows the door is open.
+            self.recalculate_block_point(x, y); // Vision: new see through there.
         } else {
             self.exercise(A_STR, true);
             self.set_message_location(x, y);
             self.print_message_the("door resists!");
         }
         ECMD_TIME
+    }
+
+    /// How well the hero does with doors.
+    /// C: lock.c:doopen_indir()
+    fn door_handling(&self) -> i32 {
+        (i32::from(self.condensed_strength())
+            + i32::from(self.current_attribute(A_DEX))
+            + i32::from(self.current_attribute(A_CON)))
+            / 3
+    }
+
+    /// Whether locks in the hero's way are tried with a key without being
+    /// told to. The other kinds of `autounlock` are Phase 11.2.
+    pub fn auto_unlocks(&self) -> bool {
+        assert!(
+            self.flags.autounlock & !AUTOUNLOCK_APPLY_KEY == 0,
+            "the autounlock option is Phase 11.2"
+        );
+        self.flags.autounlock != 0
+    }
+
+    /// Whether something stands or lies in the doorway at (`x`, `y`), which is
+    /// said unless `quietly`.
+    /// C: lock.c:obstructed()
+    pub(crate) fn doorway_is_obstructed(&mut self, x: i16, y: i16, quietly: bool) -> bool {
+        let monster = self.monster_at_position(x, y);
+        let disguise = monster.map(|m| self.monsters.get(m).appearance_kind());
+        if let Some(monster) = monster
+            && !matches!(disguise, Some(APPEARANCE_FURNITURE | APPEARANCE_OBJECT))
+        {
+            if !quietly {
+                let mut name = self.monster_name_or_someone_upper(monster);
+                let m = self.monsters.get(monster);
+                if (m.x, m.y) != (x, y) && self.can_spot_monster(monster) {
+                    // Monster's tail.
+                    name = format!("{} tail", crate::monster_death::possessive(&name));
+                }
+                self.print_message(&format!("{name} blocks the way!"));
+            }
+            if !self.can_spot_monster(monster) {
+                self.map_invisible(x, y);
+            }
+            return true;
+        }
+        if disguise == Some(APPEARANCE_OBJECT)
+            || self.level.objects_at[crate::level::cell_index(x, y)].is_some()
+        {
+            if !quietly {
+                self.print_message("Something's in the way.");
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Tries to close a door.
+    /// C: lock.c:doclose()
+    pub fn close_command(&mut self) -> i32 {
+        let mut res = ECMD_OK;
+        if self.hero_has_no_hands() {
+            self.you_cant("close anything -- you have no hands!");
+            return ECMD_OK;
+        }
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+            self.you_cant("reach over the edge of the pit.");
+            return ECMD_OK;
+        }
+        if !self.get_direction(None) {
+            return ECMD_CANCEL;
+        }
+        let x = self.hero.position.x + self.hero.dx as i16;
+        let y = self.hero.position.y + self.hero.dy as i16;
+        if self.hero_at(x, y) && !self.has_property(PASSES_WALLS) {
+            self.you("are in the way!");
+            return ECMD_TIME;
+        }
+        let see = if self.blind() { "feel" } else { "see" };
+        if !crate::teleport::is_on_map(x, y) {
+            self.you(&format!("{see} no door there."));
+            return res;
+        }
+        if self.stumbles_on_door_mimic(x, y) {
+            return ECMD_TIME;
+        }
+        // When choosing a direction is impaired, use a turn regardless of
+        // whether a door is successfully targeted.
+        if self.confusion() || self.stunned() {
+            res = ECMD_TIME;
+        }
+        self.assert_no_drawbridge(x, y);
+        if self.blind() && self.learns_by_feeling(x, y) {
+            res = ECMD_TIME; // Learned something.
+        }
+        let at = Coord { x, y };
+        let door = *self.level.cell(at).expect("on the map");
+        if door.terrain != Terrain::Door {
+            self.you(&format!("{see} no door there."));
+            return res;
+        }
+        if door.door_flags == D_NODOOR {
+            self.print_message("This doorway has no door.");
+            return res;
+        }
+        if self.doorway_is_obstructed(x, y, false) {
+            return res;
+        }
+        if door.door_flags == D_BROKEN {
+            self.print_message("This door is broken.");
+            return res;
+        }
+        if door.door_flags & (D_CLOSED | D_LOCKED) != 0 {
+            self.print_message("This door is already closed.");
+            return res;
+        }
+        if door.door_flags == D_ISOPEN {
+            let small = self.monster_types[self.hero.current_species as usize].is_very_small();
+            let riding = self.hero.steed.is_some();
+            if small && !riding {
+                self.print_message("You're too small to push the door closed.");
+                return res;
+            }
+            if riding || self.rng.below(25) < self.door_handling() {
+                self.print_message_the("door closes.");
+                self.level.cell_mut(at).expect("on the map").door_flags = D_CLOSED;
+                self.feel_or_update_location(x, y); // The hero knows she closed it.
+                self.block_point(x, y); // Vision: no longer see there.
+            } else {
+                self.exercise(A_STR, true);
+                self.print_message_the("door resists!");
+            }
+        }
+        ECMD_TIME
+    }
+
+    /// A word for a potion's bottle.
+    /// C: potion.c:bottlename()
+    pub fn bottle_name(&mut self) -> &'static str {
+        const BOTTLES: [&str; 7] = [
+            "bottle", "phial", "flagon", "carafe", "flask", "jar", "vial",
+        ];
+        const HALLUCINATED: [&str; 24] = [
+            "jug",
+            "pitcher",
+            "barrel",
+            "tin",
+            "bag",
+            "box",
+            "glass",
+            "beaker",
+            "tumbler",
+            "vase",
+            "flowerpot",
+            "pan",
+            "thingy",
+            "mug",
+            "teacup",
+            "teapot",
+            "keg",
+            "bucket",
+            "thermos",
+            "amphora",
+            "wineskin",
+            "parcel",
+            "bowl",
+            "ampoule",
+        ];
+        let names: &[&'static str] = if self.hallucination() {
+            &HALLUCINATED
+        } else {
+            &BOTTLES
+        };
+        names[self.rng.below(names.len() as i32) as usize]
+    }
+
+    /// `object` breaks with the chest it was in.
+    /// C: lock.c:chest_shatter_msg()
+    fn report_shattering(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        if o.class == POTION_CLASS {
+            let bottle = an(self.bottle_name());
+            let how = if self.blind() { "hear" } else { "see" };
+            self.you(&format!("{how} {bottle} shatter!"));
+            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            if !t.breathless() || t.has_eyes() {
+                self.potion_vapors(object);
+            }
+            return;
+        }
+        // We have functions for distant and singular names, but not one which
+        // does _both_: look as if blind.
+        let sight = self.hero.properties[BLINDED];
+        self.hero.properties[BLINDED].intrinsic = 1;
+        self.hero.properties[BLINDED].blocked = 0;
+        let thing = self.singular(object, Game::object_name);
+        self.hero.properties[BLINDED] = sight;
+        let kind = self.objects.get(object).kind as usize;
+        let how = match self.object_types.types[kind].material {
+            PAPER => "is torn to shreds",
+            WAX => "is crushed",
+            VEGGY => "is pulped",
+            FLESH => "is mashed",
+            GLASS => "shatters",
+            WOOD => "splinters to fragments",
+            _ => "is destroyed",
+        };
+        let what = upstart_string(an(&thing));
+        self.print_message(&format!("{what} {how}!"));
+    }
+
+    /// The trap on `container` goes off, touched with the hero's `body_part`,
+    /// by accident or when `disarming` it: whether the container is gone.
+    /// C: trap.c:chest_trap()
+    pub fn chest_trap(&mut self, container: ObjectId, body_part: usize, disarming: bool) -> bool {
+        if let Some((x, y)) = self.object_location(container) {
+            let o = self.objects.get_mut(container);
+            (o.x, o.y) = (x, y);
+        }
+        let o = self.objects.get_mut(container);
+        o.trap_known = false; // For xname(); will be set below.
+        o.trapped = false; // Trap is one-shot.
+        let (x, y) = (o.x, o.y);
+        self.you(if disarming {
+            "set it off!"
+        } else {
+            "trigger a trap!"
+        });
+        let messages = self.windows.message;
+        self.window.display_window(messages, false);
+        let luck = self.luck();
+        if luck > -13 && self.rng.below(13 + luck) > 7 {
+            // Saved by luck: trap went off, but good luck prevents damage.
+            let what = match self.rng.below(13) {
+                11.. => "explosive charge is a dud",
+                9 | 10 => "electric charge is grounded",
+                7 | 8 => "flame fizzles out",
+                4..=6 => "poisoned needle misses",
+                _ => "gas cloud blows away",
+            };
+            self.print_message(&format!("But luckily the {what}!"));
+            self.objects.get_mut(container).trap_known = true;
+            return false;
+        }
+        let which = if self.rng.below(20) == 0 {
+            self.rng.below(26)
+        } else if luck >= 13 {
+            0
+        } else {
+            self.rng.below(13 - luck)
+        };
+        match which {
+            21.. => {
+                if self.chest_explodes(container, x, y) {
+                    return true;
+                }
+            }
+            17..=20 => {
+                let name = self.object_name(container);
+                let the = self.the(&name);
+                self.print_message(&format!("A cloud of noxious gas billows from {the}."));
+                if self.rng.below(3) != 0 {
+                    self.hero_is_poisoned(
+                        "gas cloud",
+                        A_STR,
+                        crate::end_of_game::Killer::An("cloud of poison gas"),
+                        15,
+                        false,
+                    );
+                } else {
+                    self.create_gas_cloud(x, y, 1, 8);
+                }
+                self.exercise(A_CON, false);
+            }
+            13..=16 => {
+                let part = self.body_part(body_part);
+                self.you_feel(&format!("a needle prick your {part}."));
+                self.hero_is_poisoned(
+                    "needle",
+                    A_CON,
+                    crate::end_of_game::Killer::An("poisoned needle"),
+                    10,
+                    false,
+                );
+                self.exercise(A_CON, false);
+            }
+            9..=12 => self.fire_trap_burns_hero(Some(container)),
+            6..=8 => {
+                let original = self.rng.dice(4, 4);
+                let mut damage = original;
+                self.you("are jolted by a surge of electricity!");
+                if self.has_property(SHOCK_RES) {
+                    let hero = self.hero.position;
+                    self.shield_effect(hero.x, hero.y);
+                    self.you("don't seem to be affected.");
+                    self.monsters_notice_resistance(M_SEEN_ELEC);
+                    damage = 0;
+                } else {
+                    self.monsters_forget_resistance(M_SEEN_ELEC);
+                }
+                self.destroy_items(AD_ELEC, original);
+                if damage != 0 {
+                    self.lose_hit_points(damage, "electric shock");
+                }
+            }
+            3..=5 => {
+                if self.has_property(FREE_ACTION) {
+                    self.you("momentarily stiffen.");
+                } else {
+                    self.print_message("Suddenly you are frozen in place!");
+                    let turns = self.rng.dice(5, 6);
+                    self.set_multi_turn(-turns);
+                    self.loop_state.multi_reason = Some("frozen by a trap".to_owned());
+                    self.exercise(A_DEX, false);
+                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                }
+            }
+            _ => self.chest_gas_stuns(container),
+        }
+        self.bot(); // To get immediate botl re-display.
+        self.objects.get_mut(container).trap_known = true;
+        false
+    }
+
+    /// C: trap.c:chest_trap()
+    fn chest_gas_stuns(&mut self, container: ObjectId) {
+        /// C: blindgas[]
+        const SMELLS: [&str; 6] = [
+            "humid", "odorless", "pungent", "chilling", "acrid", "biting",
+        ];
+        let kind = if self.blind() {
+            SMELLS[self.rng.below(6) as usize]
+        } else {
+            self.random_color()
+        };
+        let name = self.object_name(container);
+        let the = self.the(&name);
+        self.print_message(&format!("A cloud of {kind} gas billows from {the}."));
+        if !self.stunned() {
+            if self.hallucination() {
+                self.print_message("What a groovy feeling!");
+            } else {
+                let stagger = self
+                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .stagger("stagger");
+                let end = if self.has_property(HALLUC_RES) {
+                    ""
+                } else if self.blind() {
+                    " and get dizzy"
+                } else {
+                    " and your vision blurs"
+                };
+                self.you(&format!("{stagger}{end}..."));
+            }
+        }
+        let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(7, 16));
+        self.make_stunned(turns, false);
+        let turns = self.intrinsic_timeout_of(HALLUC) + i64::from(self.rng.range(5, 16));
+        self.make_hallucinated(turns, false, 0);
+    }
+
+    /// `container` explodes at (`x`, `y`), with all that lies there: whether
+    /// it is gone.
+    /// C: trap.c:chest_trap()
+    fn chest_explodes(&mut self, container: ObjectId, x: i16, y: i16) -> bool {
+        // The object's location need not be that of player.
+        let shopkeeper = if self.is_costly_spot(x, y) {
+            let room = self.shop_room_at(x, y);
+            self.shopkeeper_of(room)
+        } else {
+            None
+        };
+        let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
+        let hero = self.hero.position;
+        let shop = self.hero.shops[0];
+        let insider =
+            shop != 0 && self.inside_shop(hero.x, hero.y) && self.shop_room_at(x, y) == shop;
+        let text = self.the_object_with_verb(container, Some("explode"));
+        self.print_message(&format!("{text}!"));
+        let killer = format!("exploding {}", self.object_name(container));
+        let mut loss = 0;
+        if shopkeeper.is_some() {
+            loss += self.steal_from_shop(container, x, y, peaceful, true);
+        }
+        self.delete_contents(container);
+        assert!(
+            self.worn.ball.is_none(),
+            "a chest exploding next to a ball and chain is Phase 9.1"
+        );
+        // Destroy everything at the spot (the Amulet, the invocation tools,
+        // and Rider corpses will remain intact); usually the chest will be
+        // destroyed too, but not if it is being carried.
+        let mut gone = false;
+        let index = crate::level::cell_index(x, y);
+        for object in self.objects.next_here_chain(self.level.objects_at[index]) {
+            if shopkeeper.is_some() {
+                loss += self.steal_from_shop(object, x, y, peaceful, true);
+            }
+            gone |= object == container;
+            self.destroy_object(object);
+        }
+        self.wake_nearby_monsters(false);
+        let damage = self.rng.dice(6, 6);
+        let damage = self.maybe_half_physical_damage(damage);
+        self.lose_hit_points(damage, crate::end_of_game::Killer::An(&killer));
+        self.exercise(A_STR, false);
+        if let Some(shopkeeper) = shopkeeper
+            && loss != 0
+        {
+            let zorkmids = self.currency(loss);
+            if insider {
+                self.you(&format!("owe {loss} {zorkmids} for objects destroyed."));
+            } else {
+                self.you(&format!("caused {loss} {zorkmids} worth of damage!"));
+                self.anger_shopkeeper(shopkeeper);
+            }
+        }
+        gone
+    }
+
+    /// Opening trapped `container` sets off its trap, which takes the turn.
+    /// C: pickup.c:use_container()
+    /// C: pickup.c:tipcontainer_checks()
+    pub(crate) fn opening_springs_trap(&mut self, container: ObjectId, why: &str) -> bool {
+        let gone = self.chest_trap(container, crate::object_names::HAND, false);
+        // Even if the trap fails, you've used up this turn.
+        if self.multi_turn >= 0 {
+            // In case we didn't become paralyzed.
+            self.set_multi_turn(-1);
+            self.loop_state.multi_reason = Some(why.to_owned());
+            self.loop_state.can_move_message = Some(String::new());
+        }
+        gone
     }
 }

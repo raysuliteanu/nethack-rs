@@ -610,20 +610,13 @@ impl Game {
         let mask = self.level.cell(at).expect("on the map").door_flags;
         let mut msg = None;
         let mut res = true;
+        let mut loudness = 0;
         if locking {
             assert!(
                 !self.topology.is_named(self.hero.level, "rogue"),
                 "locking the Rogue level's doorways is Phase 10.5"
             );
-            // C: obstructed()
-            assert!(
-                self.monster_at_position(x, y).is_none(),
-                "monsters in doorways are Phase 8"
-            );
-            if self.level.objects_at[crate::level::cell_index(x, y)].is_some() {
-                if !quietly {
-                    self.print_message("Something's in the way.");
-                }
+            if self.doorway_is_obstructed(x, y, quietly) {
                 return false;
             }
             if self.t_at(at).is_some() {
@@ -654,47 +647,52 @@ impl Game {
                 res = false;
             }
         } else if mask & (D_LOCKED | D_CLOSED) != 0 {
-            let sawit = self.vision.can_see_location(x, y);
             let trapped = mask & D_TRAPPED != 0;
+            // It breaks, or blows up under a monster.
+            let monster = self.monster_at_position(x, y).filter(|_| trapped);
+            let sees = |g: &Game| match monster {
+                Some(monster) => g.can_see_monster(monster),
+                None => g.vision.can_see_location(x, y),
+            };
+            let saw = sees(self);
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_BROKEN };
             if trapped {
-                assert!(
-                    self.monster_at_position(x, y).is_none(),
-                    "mb_trapped() is Phase 8"
-                );
                 self.unblock_point(x, y);
                 self.update_location(x, y);
             } else {
                 self.recalculate_block_point(x, y);
             }
-            let seeit = self.vision.can_see_location(x, y);
+            let saw = saw | sees(self);
             if !trapped {
                 self.update_location(x, y);
             }
-            if self.flags.verbose {
-                if (sawit || seeit) && !self.unaware() {
-                    self.print_message(if trapped {
-                        "KABOOM!!  You see a door explode."
-                    } else {
-                        "The door crashes open!"
-                    });
-                } else if !self.deaf() {
-                    let how = if !trapped {
-                        "crashing sound"
-                    } else if self.distance_to_hero(x, y) > 7 * 7 {
-                        "distant explosion"
-                    } else {
-                        "nearby explosion"
-                    };
-                    self.you_hear(&format!("a {how}."));
+            if let Some(monster) = monster {
+                self.door_explodes_on(monster, saw);
+            } else {
+                if self.flags.verbose {
+                    if saw && !self.unaware() {
+                        self.print_message(if trapped {
+                            "KABOOM!!  You see a door explode."
+                        } else {
+                            "The door crashes open!"
+                        });
+                    } else if !self.deaf() {
+                        let how = if !trapped {
+                            "crashing sound"
+                        } else if self.distance_to_hero(x, y) > 7 * 7 {
+                            "distant explosion"
+                        } else {
+                            "nearby explosion"
+                        };
+                        self.you_hear(&format!("a {how}."));
+                    }
                 }
+                if !trapped && self.vision.full_recalc {
+                    self.recalculate_vision(0);
+                }
+                loudness = if trapped { 40 } else { 20 };
             }
-            if !trapped && self.vision.full_recalc {
-                self.recalculate_vision(0);
-            }
-            // C: wake_nearto()
-            self.wake_nearby();
         } else {
             res = false;
         }
@@ -703,7 +701,18 @@ impl Game {
         {
             self.print_message(msg);
         }
-        // C stops the hero picking the lock (Phase 9.1).
+        if loudness > 0 {
+            // Door was destroyed.
+            self.wake_monsters_near(x, y, loudness);
+            if self.shop_room_at(x, y) != 0 {
+                self.add_damage(x, y, 0);
+            }
+        }
+        if res && self.is_picking_lock_at(x, y) {
+            // Maybe unseen monster zaps unlocking while hero is picking.
+            self.stop_occupation();
+            self.reset_lock_work();
+        }
         res
     }
 
@@ -2657,7 +2666,10 @@ impl Game {
                     } else {
                         self.you_hear(heard);
                     }
-                    // C stops the hero picking the lock (Phase 9.1).
+                    if self.is_picking_lock_at(x, y) {
+                        self.stop_occupation();
+                        self.reset_lock_work();
+                    }
                 }
                 None if !see_it => self.you_feel("vibrations."),
                 None if wand.is_some() => self.print_message_the("door remains intact."),
