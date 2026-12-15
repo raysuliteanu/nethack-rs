@@ -194,10 +194,14 @@ impl Game {
             self.monsters.get_mut(monster).stunned = true;
             return;
         }
-        let Some(Some(property)) = property else {
+        let Some(property) = property else {
             return; // No intrinsic from this corpse.
         };
-        if self.should_give_intrinsic(property, species) {
+        // C draws for a giant's strength too, though it gives a monster none.
+        let strength = 0;
+        if self.should_give_intrinsic(property.unwrap_or(strength), species)
+            && let Some(property) = property
+        {
             self.give_monster_property(monster, property);
         }
     }

@@ -244,7 +244,7 @@ impl Game {
         if turn.many_weapons {
             self.fight_state.hand += 1;
         }
-        let alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, roll);
+        let alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
         // The weapon might have been destroyed during the hit. Without one, the
         // gloves might receive passive erosion.
         turn.weapon = if bare { self.worn.gloves } else { slot(self) };
@@ -304,7 +304,7 @@ impl Game {
             result: ATTACK_MISSED,
         };
         if needed <= roll && !self.hero.swallowed {
-            self.form_misses(monster, attack, needed + penalty > roll);
+            self.hero_misses(monster, attack, needed + penalty > roll);
             return missed;
         }
         let made = |result| Strike::Made { result };
@@ -440,22 +440,6 @@ impl Game {
         self.your(&format!("{which}{rings} {sear} {name}!"));
     }
 
-    /// C: uhitm.c:missum()
-    fn form_misses(&mut self, monster: MonsterId, attack: &Attack, would_have_hit: bool) {
-        if self.could_seduce(Creature::Hero, Creature::Monster(monster), Some(attack)) == 0 {
-            self.hero_misses(monster, would_have_hit);
-            return;
-        }
-        if would_have_hit {
-            self.your("armor is rather cumbersome...");
-        }
-        let name = self.monster_name(monster);
-        self.you(&format!("pretend to be friendly to {name}."));
-        if !self.monsters.get(monster).is_helpless() {
-            self.wake_up(monster, true);
-        }
-    }
-
     /// C: uhitm.c:hmonas()
     fn form_hugs(
         &mut self,
@@ -567,7 +551,7 @@ impl Game {
         turn.first = false;
         self.maybe_unparalyze_monster(monster);
         if needed <= self.rng.roll(20 + index as i32) {
-            self.form_misses(monster, attack, false);
+            self.hero_misses(monster, attack, false);
             return Strike::Made {
                 result: ATTACK_MISSED,
             };
@@ -1376,8 +1360,8 @@ impl Game {
         if suit.is_some() {
             // We will be taking everything.
             let name = self.monster_name(monster);
-            let he = self.monster_he(monster);
-            let his = self.monster_his(monster);
+            let (he, his) =
+                self.in_call_order(|g| g.monster_he(monster), |g| g.monster_his(monster));
             let gender = self.monsters.get(monster).gender(&self.monster_types);
             let nymph = self.creature_type(Creature::Hero).symbol == S_NYMPH;
             if nymph && gender == i32::from(self.hero.own_female) {

@@ -789,7 +789,10 @@ impl Game {
             } else {
                 Terrain::Ice
             };
+            let resistance = self.hero.properties[HALLUC_RES].extrinsic;
+            self.hero.properties[HALLUC_RES].extrinsic = 1;
             let mut mbuf = self.water_body_name_as(terrain);
+            self.hero.properties[HALLUC_RES].extrinsic = resistance;
             if mbuf == "pool of water" {
                 mbuf.truncate(4);
             } else if mbuf == "molten lava" {

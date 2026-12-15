@@ -209,8 +209,9 @@ impl Game {
                 }
                 let credit = self.shop_of(shopkeeper).credit;
                 if credit != 0 {
-                    let zorkmids = self.currency(credit);
-                    let whose = possessive(&self.shopkeeper_name(shopkeeper));
+                    let (zorkmids, name) = self
+                        .in_call_order(|g| g.currency(credit), |g| g.shopkeeper_name(shopkeeper));
+                    let whose = possessive(&name);
                     let kind = self.shop_kind_name(shopkeeper);
                     self.you(&format!(
                         "have {credit} {zorkmids} credit at {whose} {kind}."
@@ -220,8 +221,8 @@ impl Game {
                 }
                 let owed = debt(self, shopkeeper);
                 if owed != 0 {
-                    let name = self.shopkeeper_name(shopkeeper);
-                    let zorkmids = self.currency(owed);
+                    let (name, zorkmids) =
+                        self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
                     self.you(&format!("owe {name} {owed} {zorkmids}."));
                 } else if is_here {
                     self.you("don't owe any gold here.");
@@ -686,8 +687,8 @@ impl Game {
         let shop = self.shop_of(shopkeeper);
         let (debt, loan, credit) = (shop.debit, shop.loan, shop.credit);
         let money = self.money_count();
-        let name = self.shopkeeper_name(shopkeeper);
-        let zorkmids = self.currency(debt);
+        let (name, zorkmids) =
+            self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(debt));
         let what = if loan == 0 {
             "for the use of merchandise."
         } else if loan == debt {
@@ -1243,25 +1244,27 @@ impl Game {
                 takes.push_str("comes and ");
             }
             takes.push_str("takes");
-            let name = self.shopkeeper_name_upper(shopkeeper);
             if loss > money || loss == 0 || in_shop {
                 let shop = self.shop_of_mut(shopkeeper);
                 shop.robbed = (shop.robbed - money).max(0);
                 if money > 0 {
                     self.pay_monster(shopkeeper, money);
                 }
+                let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} {takes} all your possessions."));
                 // Where to put player's invent (after disclosure).
                 taken = true;
             } else {
                 self.pay_monster(shopkeeper, loss);
-                let zorkmids = self.currency(loss);
+                let (name, (zorkmids, him)) = self.in_call_order(
+                    |g| g.shopkeeper_name_upper(shopkeeper),
+                    |g| g.in_call_order(|g| g.currency(loss), |g| g.shopkeeper_him(shopkeeper)),
+                );
                 let you = if self.shop_of(shopkeeper).customer == self.player_name {
                     "you "
                 } else {
                     ""
                 };
-                let him = self.shopkeeper_him(shopkeeper);
                 self.print_message(&format!(
                     "{name} {takes} the {loss} {zorkmids} {you}owed {him}."
                 ));
@@ -1326,13 +1329,14 @@ impl Game {
             shop.loan = 0;
             self.your("debt is paid off.");
         }
-        let zorkmids = self.currency(delta);
         if credit == delta {
             let re = if selling { "" } else { "re-" };
+            let zorkmids = self.currency(delta);
             self.you(&format!("have {re}established {delta} {zorkmids} credit."));
         } else {
             let back = if selling { "" } else { " back" };
-            let total = self.currency(credit);
+            let (zorkmids, total) =
+                self.in_call_order(|g| g.currency(delta), |g| g.currency(credit));
             self.print_message(&format!(
                 "{delta} {zorkmids} added{back} to your credit; total is now {credit} {total}."
             ));
@@ -1811,7 +1815,7 @@ impl Game {
     }
 
     /// Whether `object` is in something whose contents the hero does not know.
-    /// C: invent.c:unknwn_contnr_contents()
+    /// C: mkobj.c:unknwn_contnr_contents()
     fn is_in_unknown_container(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let container = o.container.filter(|_| o.location == OBJ_CONTAINED);
@@ -2032,17 +2036,21 @@ impl Game {
                 };
                 let name = self.full_object_name(first);
                 let name = crate::object_names::upstart_string(format!("{of}{name}"));
-                let zorkmids = self.currency(cost);
                 let each = if self.objects.get(first).quantity > 1 {
                     " each"
                 } else {
                     ""
                 };
-                let end = if contents_only {
-                    "."
-                } else {
-                    self.sales_talk(first, cost)
-                };
+                let (zorkmids, end) = self.in_call_order(
+                    |g| g.currency(cost),
+                    |g| {
+                        if contents_only {
+                            "."
+                        } else {
+                            g.sales_talk(first, cost)
+                        }
+                    },
+                );
                 self.verbalize(&format!("{name}, price {cost} {zorkmids}{each}{end}"));
             }
         }
@@ -2140,23 +2148,28 @@ impl Game {
             }
         } else if bill_count != 0 {
             let total = self.bill_total(shopkeeper) + debit;
-            let name = self.shopkeeper_name_upper(shopkeeper);
             let how = says("says", "indicates");
-            let zorkmids = self.currency(total);
+            let (name, zorkmids) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.currency(total),
+            );
             self.print_message(&format!(
                 "{name} {how} that your bill comes to {total} {zorkmids}."
             ));
         } else if debit != 0 {
-            let name = self.shopkeeper_name_upper(shopkeeper);
             let how = says("reminds you", "indicates");
-            let him = self.shopkeeper_him(shopkeeper);
-            let zorkmids = self.currency(debit);
+            let (name, (him, zorkmids)) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.in_call_order(|g| g.shopkeeper_him(shopkeeper), |g| g.currency(debit)),
+            );
             self.print_message(&format!(
                 "{name} {how} that you owe {him} {debit} {zorkmids}."
             ));
         } else if credit != 0 {
-            let name = self.shopkeeper_name_upper(shopkeeper);
-            let zorkmids = self.currency(credit);
+            let (name, zorkmids) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.currency(credit),
+            );
             self.print_message(&format!(
                 "{name} encourages you to use your {credit} {zorkmids} of credit."
             ));

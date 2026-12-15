@@ -786,6 +786,9 @@ pub struct Game {
     /// Monsters an artifact like Sting warns of.
     /// C: gw.warn_obj_cnt
     pub warned_monster_count: i32,
+    /// C: mongen_order[]
+    pub monster_generation_order:
+        Option<std::sync::Arc<crate::monster_creation::MonsterGenerationOrder>>,
     /// C `CapMons` (`rumors.c`): capitalized monster names that take
     /// "the", read when first needed.
     /// C: CapMons
@@ -803,6 +806,22 @@ pub struct Game {
 }
 
 impl Game {
+    /// What two arguments of one C call give, drawing in the order in which C
+    /// evaluates them on this lane: UB-022 (docs/upstream-bugs.md).
+    pub(crate) fn in_call_order<A, B>(
+        &mut self,
+        left: impl FnOnce(&mut Self) -> A,
+        right: impl FnOnce(&mut Self) -> B,
+    ) -> (A, B) {
+        if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let b = right(self);
+            (left(self), b)
+        } else {
+            let a = left(self);
+            (a, right(self))
+        }
+    }
+
     /// Creates the state before `new_game()`: seeded RNG streams, the
     /// built-in option defaults and otherwise empty globals.
     pub fn new(core_seed: u64, display_seed: u64) -> Self {
@@ -926,6 +945,7 @@ impl Game {
             glyph_map_level_flags: 0,
             display_statics: Default::default(),
             warned_monster_count: 0,
+            monster_generation_order: None,
             capitalized_monsters: None,
             position_picker: Default::default(),
             loop_state: Default::default(),

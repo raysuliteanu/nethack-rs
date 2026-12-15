@@ -314,8 +314,7 @@ impl Game {
     fn go_near_or_stay(&mut self, monster: MonsterId, to: Coord) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        if self.no_teleport_level(monster) || !self.move_monster_near(monster, to.x, to.y, RLOC_MSG)
-        {
+        if self.no_teleport_level(monster) || !self.move_monster_to(monster, to.x, to.y, RLOC_MSG) {
             self.relocate_monster_to(monster, x, y); // No room? Stay put.
         }
     }

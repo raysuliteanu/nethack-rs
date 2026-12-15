@@ -2053,7 +2053,7 @@ impl Game {
             }
             assert!(
                 count.is_none() || word != "throw",
-                "throwing a count is Phase 8"
+                "throwing a count is Phase 9.2"
             );
             // The amount of money may have changed.
             self.display_state.update_status = true;

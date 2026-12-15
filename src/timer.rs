@@ -432,7 +432,8 @@ impl Game {
         if self.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
             return;
         }
-        let killer = killer.as_ref().map_or(
+        let named = killer.as_ref().filter(|killer| !killer.name.is_empty());
+        let killer = named.map_or(
             Killer::Plain("turned into green slime"),
             DelayedKiller::as_killer,
         );
@@ -962,8 +963,7 @@ impl Game {
             };
             if i == 1 && self.hallucination() {
                 // C mhe(): a random pronoun.
-                let who = ["He is", "She is", "It is", "They are"]
-                    [self.rng.below_on_display_rng(4) as usize];
+                let who = ["He is", "She is", "It is", "They are"][self.rng.below(4) as usize];
                 msg.push_str(&format!("  {who} inviting you in."));
             }
             self.urgent_message(&msg);

@@ -1457,8 +1457,8 @@ impl Game {
         self.update_location(x, y);
         self.maybe_unhide_at(x, y);
         if let Some(shopkeeper) = owner.filter(|_| loss != 0) {
-            let name = self.shopkeeper_name(shopkeeper);
-            let zorkmids = self.currency(loss);
+            let (name, zorkmids) =
+                self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(loss));
             self.you(&format!(
                 "owe {name} {loss} {zorkmids} for burying merchandise."
             ));

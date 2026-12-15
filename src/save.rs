@@ -259,6 +259,10 @@ impl Game {
         // C reverses the chain, then places each object from the old
         // tail end, which puts them back in order.
         for &o in objs.iter().rev() {
+            // C's shops have no shopkeeper yet, so the hero's goods there are
+            // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
+            // with C.
+            self.objects.get_mut(o).no_charge = false;
             let (x, y) = (self.objects.get(o).x, self.objects.get(o).y);
             self.place_object(o, x, y);
         }

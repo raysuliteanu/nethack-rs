@@ -435,7 +435,7 @@ impl Game {
         self.gender_from_species(monster, new_species);
         assert!(
             !(self.topology.in_endgame(self.hero.level) && old.is_player_monster()),
-            "changing the shape of an endgame player monster is Phase 8.6"
+            "changing the shape of an endgame player monster is Phase 10.5"
         );
         if self.monsters.get(monster).worm_number != 0 {
             // Throw tail away.

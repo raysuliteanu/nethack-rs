@@ -1,5 +1,5 @@
 //! The starting pet (`dog.c`), with the parts of `mon.c` and `invent.c`
-//! that placing it reaches. Pets' behaviour is Phase 8.5.
+//! that placing it reaches.
 //!
 //! C: dog.c
 

@@ -1404,9 +1404,10 @@ impl Game {
         if free_hit { ECMD_OK } else { ECMD_TIME }
     }
 
-    /// Makes monsters appear from bag `bag`, perhaps by `tipping` it: how many.
+    /// Makes monsters appear from bag `bag`, perhaps by `tipping` it: how many,
+    /// and how many of them the hero sees.
     /// C: makemon.c:bagotricks()
-    pub fn use_bag_of_tricks(&mut self, bag: ObjectId, tipping: bool) -> i32 {
+    pub fn use_bag_of_tricks(&mut self, bag: ObjectId, tipping: bool) -> (i32, i32) {
         let o = self.objects.get(bag);
         if o.special < 1 {
             let empty = tipping && o.contents_known;
@@ -1420,7 +1421,7 @@ impl Game {
                 self.objects.get_mut(bag).contents_known = true;
                 self.update_inventory();
             }
-            return 0;
+            return (0, 0);
         }
         if tipping {
             // Without a usage fee.
@@ -1463,7 +1464,7 @@ impl Game {
                 "Nothing seems to happen."
             });
         }
-        made
+        (made, seen)
     }
 
     /// Pours something out of horn `horn`, into `target` if `tipping`
@@ -3001,7 +3002,7 @@ impl Game {
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             let name = self.trap_name(ttyp as u8, false);
             self.you(&format!("begin setting {your}{name}."));
-            // C: shk.c:use_unpaid_trapobj()
+            // C: use_unpaid_trapobj()
             if self.objects.get(item).unpaid {
                 if let Some(shopkeeper) = self.owner_of(item, hero_x, hero_y)
                     && self.hears_shopkeeper(shopkeeper)
@@ -3163,8 +3164,10 @@ impl Game {
     /// The hero's face is clean, and they can see.
     fn glop_off(&mut self) {
         self.print_message("You've got the glop off.");
-        self.set_intrinsic_timeout(BLINDED, 1);
-        self.make_blinded(0, true);
+        if !self.engulfer_blinds_hero_again() {
+            self.set_intrinsic_timeout(BLINDED, 1);
+            self.make_blinded(0, true);
+        }
     }
 
     /// The `#wipe` command.

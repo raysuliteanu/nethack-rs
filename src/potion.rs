@@ -126,9 +126,14 @@ impl Game {
             let p = g.hero.properties[p];
             p.intrinsic != 0 || p.extrinsic != 0
         };
-        // C: a Sting that warns (EWarn_of_mon) is Phase 9.3.
-        if self.blind_telepathy() || has(self, INFRAVISION) {
+        let warning_blade =
+            self.worn.weapon.is_some() && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0;
+        if self.blind_telepathy() || has(self, INFRAVISION) || warning_blade {
             self.see_monsters();
+        }
+        // So that the message when it stops matches the last one.
+        if warning_blade {
+            self.warning_blade_glows(-1);
         }
         if !self.blind() {
             self.learn_unseen_invent();

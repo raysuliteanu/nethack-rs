@@ -2,7 +2,9 @@
 """Replays every scenario in a directory and reports what each one reached.
 
 A scenario is a keystroke script named FEATURE-SEED.keys, made for the map
-that SEED gives, or FEATURE.ROLE-SEED.keys to play ROLE. Every hero gets the same map for a seed, so it takes seeds,
+that SEED gives, or FEATURE.ROLE-SEED.keys to play ROLE. If there is a
+FEATURE...-SEED.supplies file, the game starts with the things and monsters it
+lists (compare-replay.sh --supplies). Every hero gets the same map for a seed, so it takes seeds,
 not heroes, to cover different maps. Each runs through compare-replay.sh
 with the options given before DIR. A replay that matches C shows nothing
 about a feature it never reaches, so this also counts, for each feature,
@@ -172,6 +174,35 @@ MESSAGES = {
     "direction-help": r"Valid direction keys are",
     "engraving-vanished": r"The engraving on the .* vanishes",
     "engraved-with-wand": r"You engrave in|Lightning arcs|Flames fly",
+    "telepathy": r"strange mental acuity",
+    "poison-resistant": r"You feel (especially )?healthy",
+    "fire-resistant": r"momentary chill",
+    "cold-resistant": r"full of hot air",
+    "sleep-resistant": r"You feel wide awake",
+    "disintegration-resistant": r"You feel very firm",
+    "shock-resistant": r"health currently feels amplified",
+    "acid-resistant": r"less concerned about being harmed by acid",
+    "stoning-resistant": r"less concerned about becoming petrified",
+    "teleporting": r"You feel very jumpy",
+    "teleport-control": r"in control of yourself",
+    "strength-eaten": r"You feel strong",
+    "wraith-eaten": r"Welcome to experience level",
+    "newt-buzz": r"mild buzz",
+    "invisible-eaten": r"All of a sudden",
+    "stunned-by-bat": r"finish eating the giant bat corpse",
+    "hallucinating-eaten": r"Oh wow!",
+    "speed-uncertain": r"velocity suddenly",
+    "shape-changed": r"change coming over you",
+    "mimicked": r"temptation to mimic",
+    "lycanthropy": r"finish eating the werewolf corpse",
+    "displaced-eaten": r"difficulty pinpointing",
+    "brain-food": r"real brain food|tasted bland",
+    "nurse-eaten": r"finish eating the nurse corpse",
+    "pet-eaten": r"was a bad idea",
+    "cannibal": r"You cannibal",
+    "slimed": r"don't feel very well",
+    "petrified": r"You turn to stone",
+    "sickness-cured": r"finish eating the lizard corpse",
     "jumped": r"Where do you want to jump",
     "jump-refused": r"Illegal move|Too far|obstacle preventing that jump|see where to land|can't jump very far",
     "photographed": r"take a picture of|blinded by the flash",
@@ -245,6 +276,9 @@ def run(path, options):
     feature, seed = path.stem.rsplit("-", 1)
     if "." in feature:
         options = ["--role", feature.rsplit(".", 1)[1], *options]
+    supplies = path.with_suffix(".supplies")
+    if supplies.exists():
+        options = ["--supplies", supplies.read_text().strip(), *options]
     result = subprocess.run(
         [ROOT / "scripts/compare-replay.sh", *options, path, seed],
         capture_output=True, text=True, stdin=subprocess.DEVNULL,

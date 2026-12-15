@@ -2621,8 +2621,8 @@ impl Game {
             }
         }
         if new_warn_obj_cnt != self.warned_monster_count {
-            // C: artifact.c:Sting_effects()
-            panic!("Sting's glow is not ported yet");
+            self.warning_blade_glows(new_warn_obj_cnt);
+            self.warned_monster_count = new_warn_obj_cnt;
         }
         if self.hero.steed.is_none() {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);

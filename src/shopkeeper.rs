@@ -327,7 +327,7 @@ impl Game {
     /// C: shk.c:home_shk()
     pub fn send_shopkeeper_home(&mut self, shopkeeper: MonsterId, dismiss_kops: bool) {
         let at = self.shop_of(shopkeeper).usual_position;
-        self.move_monster_near(shopkeeper, at.x, at.y, RLOC_NOMSG);
+        self.move_monster_to(shopkeeper, at.x, at.y, RLOC_NOMSG);
         self.level.has_shop = true;
         if dismiss_kops {
             self.dismiss_kops(true);
@@ -903,13 +903,7 @@ impl Game {
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
         // C's live log names the money and the shopkeeper again, which draws
         // for a hallucinating hero.
-        if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-            self.shopkeeper_name(shopkeeper);
-            self.currency(total);
-        } else {
-            self.currency(total);
-            self.shopkeeper_name(shopkeeper);
-        }
+        self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
         if self.role.species != PM_ROGUE {
             // Stealing is in character for Rogue.
             let kind = i32::from(self.hero.alignment.kind);
@@ -1686,7 +1680,7 @@ impl Game {
                     // C also sleeps for a second.
                 }
             }
-            self.move_monster_near(shopkeeper, at.x, at.y, RLOC_MSG);
+            self.move_monster_to(shopkeeper, at.x, at.y, RLOC_MSG);
         }
         let funds = self.money_count() + self.shop_of(shopkeeper).credit;
         if (!self.is_within_hero_distance(at.x, at.y, 1) && !in_shop)

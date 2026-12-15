@@ -2765,7 +2765,7 @@ impl Game {
         // If hero is stuck to a cursed saddle, knock the steed back.
         assert!(
             !(defender.is_hero() && self.hero.steed.is_some()),
-            "knocking a rider back is Phase 8.3"
+            "knocking a rider back is Phase 9.2"
         );
         if dead(aggressor) || dead(defender) {
             return false;

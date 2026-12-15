@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep play-sweep port-coverage
 
 # Fetch and verify the pinned C reference source and Lua submodule.
 reference:
@@ -125,10 +125,20 @@ move-sweep:
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 6 7
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys 1 2 3
 
-# Let the bot play games of `commands` commands for every role, seeds 1
-# through `count`, and compare them with C (Phase 8's exit).
-play-sweep commands="1500" count="5":
-    ./scripts/play-sweep.sh {{commands}} $(seq 1 {{count}})
+# Let the bot play games of `commands` commands for every role, seeds `first`
+# through `last`, and compare them with C. Phase 8's exit is
+# `just play-sweep 5000 1 200`, which CI runs in parts beside `verify`.
+play-sweep commands="1500" first="1" last="5":
+    ./scripts/play-sweep.sh {{commands}} $(seq {{first}} {{last}})
+
+# Replay what monsters do to a hero and their things, and what eating one does
+# (Phase 8): a fixed script for each effect of a corpse, then games of the bot
+# that start with the monsters and things in oracle/scripts/supplies.txt.
+monster-sweep count="20":
+    ./scripts/replay-scenarios.py --prompts \
+        --require telepathy,poison-resistant,fire-resistant,cold-resistant,sleep-resistant,disintegration-resistant,shock-resistant,acid-resistant,stoning-resistant,teleporting,teleport-control,strength-eaten,wraith-eaten,newt-buzz,invisible-eaten,stunned-by-bat,hallucinating-eaten,speed-uncertain,shape-changed,mimicked,lycanthropy,displaced-eaten,brain-food,nurse-eaten,pet-eaten,cannibal,slimed,petrified,sickness-cured \
+        oracle/scripts/corpses
+    ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 800 $(seq 1 {{count}})
 
 # Replay the monster-free scripts that use items (Phases 7.2 to 7.5), on
 # seeds whose map or hero has what they use.

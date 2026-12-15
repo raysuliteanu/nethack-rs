@@ -1,5 +1,4 @@
-//! Wands, rays and spells that work like them (`zap.c`). What they do to
-//! monsters is Phase 8.
+//! Wands, rays and spells that work like them (`zap.c`).
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};

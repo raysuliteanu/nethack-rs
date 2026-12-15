@@ -10,7 +10,8 @@ set -euo pipefail
 #
 # With --supplies FILE, each game starts with the things and monsters of one
 # line of FILE (see compare-replay.sh), chosen by the seed, and the bot uses
-# them.
+# them. Such games reach code of later phases soon, so there one that stops is
+# counted but is not a failure; only a difference is.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly games="$root/reference/oracle/play"
@@ -75,4 +76,9 @@ grep -v '^ok$' <<<"$results" | sort || true
 printf -- '--- games stopped at unported code, by place\n'
 sed -n 's/^stopped [^:]*: //p' <<<"$results" | sort | uniq -c | sort -rn
 printf 'Identical replays for %d of %d games\n' "$identical" "$total"
-[[ $identical -eq $total ]]
+if [[ -n ${PLAY_SUPPLIES:-} ]]; then
+    failed="$(grep -c '^differs' <<<"$results" || true)"
+else
+    failed=$((total - identical))
+fi
+[[ $failed -eq 0 ]]

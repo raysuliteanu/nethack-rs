@@ -28,3 +28,12 @@ cursed scroll of teleportation;ring of teleportation;ring of teleport control;@d
 @couatl;@Angel;@ki-rin;@Archon;@incubus
 @mind flayer;@master mind flayer;@lich;@orange dragon;@winged gargoyle
 @Elvenking;@Kop Kaptain;@Oracle;@aligned cleric;@shopkeeper;@guard
+floating eye corpse;newt corpse;wraith corpse;lizard corpse;killer bee corpse;hill giant corpse
+bat corpse;giant bat corpse;stalker corpse;quantum mechanic corpse;tengu corpse;violet fungus corpse
+small mimic corpse;large mimic corpse;giant mimic corpse;lichen corpse;yellow mold corpse;acid blob corpse
+chameleon corpse;doppelganger corpse;werewolf corpse;jackalwere corpse;displacer beast corpse;@kobold
+mind flayer corpse;nurse corpse;human corpse;elf corpse;dwarf corpse;orc corpse;gnome corpse
+little dog corpse;kitten corpse;pony corpse;cockatrice corpse;lizard corpse;green slime corpse
+red dragon corpse;white dragon corpse;blue dragon corpse;black dragon corpse;green dragon corpse;gray dragon corpse
+tin of wraith meat;tin of floating eye meat;tin of spinach;tin of giant bat meat;tin opener;cursed tin of newt meat
+storm giant corpse;fire giant corpse;frost giant corpse;guardian naga corpse;gelatinous cube corpse;purple worm corpse

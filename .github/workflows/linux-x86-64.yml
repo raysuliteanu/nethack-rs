@@ -26,3 +26,18 @@ jobs:
         run: ./scripts/linux-lane.sh amd64 verify
       - name: reference-build
         run: ./scripts/linux-lane.sh amd64 reference-build
+
+  # Phase 8's exit: long games of the bot for 200 seeds and every role.
+  play-sweep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seeds: ["1 50", "51 100", "101 150", "151 200"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: play-sweep
+        run: ./scripts/linux-lane.sh amd64 play-sweep 5000 ${{ matrix.seeds }}

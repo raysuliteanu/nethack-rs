@@ -3422,9 +3422,9 @@ impl Game {
             }
             ARMOR_CLASS | WEAPON_CLASS => {
                 if class == ARMOR_CLASS && o.worn_mask & W_ARMOR != 0 {
-                    // C also says "(embedded in your skin)" for a hero's
-                    // dragon scales, which only polymorph makes.
-                    bp.push_str(if self.doffing(object) {
+                    bp.push_str(if self.worn.skin == Some(object) {
+                        " (embedded in your skin)"
+                    } else if self.doffing(object) {
                         " (being doffed)"
                     } else if self.donning(object) {
                         " (being donned)"
@@ -3432,13 +3432,14 @@ impl Game {
                         " (being worn)"
                     });
                     if Some(object) == self.worn.gloves && self.glib() {
-                        bp.pop();
+                        // Bug-compatible with C (UB-048): the first ")" stays.
                         bp.push_str("; slippery)");
                     }
-                    assert!(
-                        !(o.lit && self.artifact_light(object)),
-                        "lit artifact armor is not ported yet"
-                    );
+                    if !self.blind() && o.lit && self.artifact_light(object) {
+                        let how = self.artifact_light_description(object);
+                        bp.pop();
+                        bp.push_str(&format!(", {how} lit)"));
+                    }
                 }
                 if ispoisoned {
                     prefix.push_str("poisoned ");

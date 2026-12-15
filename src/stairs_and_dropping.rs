@@ -614,13 +614,7 @@ impl Game {
 
         // Messages after the screen reset.
         // C: do.c:maybe_lvltport_feedback()
-        if let Some(message) = self
-            .loop_state
-            .deferred_post_message
-            .take_if(|m| m.starts_with("You materialize"))
-        {
-            self.print_message(&message);
-        }
+        self.report_materializing();
         // C: questpgr.c:deliver_splev_message()
         if let Some(msg) = self.level_message.take() {
             self.deliver_by_message(&msg);
@@ -1004,7 +998,7 @@ impl Game {
         }
         self.place_object(object, x, y);
         if with_impact {
-            self.container_impact_damage(object);
+            self.container_impact_damage(object, x, y);
         }
         self.impact_disturbs_zombies(object, with_impact);
         assert!(
@@ -1206,16 +1200,27 @@ impl Game {
         true
     }
 
-    /// Breaks what is fragile in container `object`, which lands hard. C
-    /// charges for a shop's goods (Phase 8.6).
+    /// Breaks what is fragile in container `object`, which was at (`x`, `y`)
+    /// before it landed hard.
     /// C: dokick.c:container_impact_dmg()
-    pub fn container_impact_damage(&mut self, object: ObjectId) {
+    pub fn container_impact_damage(&mut self, object: ObjectId, x: i16, y: i16) {
         let o = self.objects.get(object);
         if !Self::is_container(o.kind) || Self::is_magic_bag(o.kind) {
             return;
         }
+        let contents = self.objects.object_chain(o.contents);
+        let room = self.shop_room_at(x, y);
+        let shopkeeper = self
+            .shopkeeper_of(room)
+            .filter(|_| self.is_costly_spot(x, y));
+        let hero = self.hero.position;
+        let insider = self.hero.shops[0] != 0
+            && self.shop_room_inside(hero.x, hero.y) != 0
+            && room == self.hero.shops[0];
+        // C lets a container that was kicked keep its ownership (Phase 9.2).
+        let mut loss = 0;
         let mut changed = false;
-        for content in self.objects.object_chain(o.contents) {
+        for content in contents {
             let c = self.objects.get(content);
             let (object_type, class) = (c.kind, c.class);
             let (spe, corpsenm, quan) = (c.special, c.corpse_species, c.quantity);
@@ -1234,6 +1239,14 @@ impl Game {
                 self.change_luck(-1);
             }
             self.you_hear(&format!("a muffled {result}."));
+            if let Some(shopkeeper) = shopkeeper {
+                let c = self.objects.get_mut(content);
+                if !c.unpaid {
+                    c.no_charge = true;
+                }
+                let peaceful = self.monsters.get(shopkeeper).peaceful;
+                loss += self.steal_from_shop(content, x, y, peaceful, true);
+            }
             if quan > 1 {
                 self.use_up(content);
             } else {
@@ -1246,6 +1259,19 @@ impl Game {
         if changed {
             let wt = self.weight(object) as u32;
             self.objects.get_mut(object).weight = wt;
+        }
+        if let Some(shopkeeper) = shopkeeper.filter(|_| loss != 0) {
+            if insider {
+                let (name, zorkmids) =
+                    self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(loss));
+                self.you(&format!(
+                    "owe {name} {loss} {zorkmids} for objects destroyed."
+                ));
+            } else {
+                let zorkmids = self.currency(loss);
+                self.you(&format!("caused {loss} {zorkmids} worth of damage!"));
+                self.anger_shopkeeper(shopkeeper);
+            }
         }
     }
 
@@ -2026,7 +2052,7 @@ impl Game {
         if nodrop {
             if impact {
                 self.impact_drop(Some(object), x, y, None);
-                // C: maybe_unhide_at(), for monsters (Phase 8).
+                self.maybe_unhide_at(x, y);
             }
             return false;
         }
@@ -2150,7 +2176,16 @@ impl Game {
             fall.how = MIGR_WITH_HERO;
             fall.to.level = level;
         }
-        // C: shop goods are charged for (Phase 8.6).
+        // What the shopkeeper is owed before the goods are taken.
+        let costly = self.is_costly_spot(x, y);
+        let shopkeeper = self
+            .shopkeeper_of(self.shop_room_at(x, y))
+            .filter(|_| costly);
+        let before = shopkeeper.map(|s| {
+            let shop = self.shop_of(s);
+            (shop.debit, shop.robbed, !self.monsters.get(s).peaceful)
+        });
+        let mut price = 0;
         let isrock = missile.is_some_and(|m| self.objects.get(m).kind == ROCK);
         let (mut oct, mut dct) = (0, 0);
         for object in self.objects.next_here_chain(head) {
@@ -2167,6 +2202,19 @@ impl Game {
                 continue;
             }
             self.extract_object(object);
+            if costly {
+                let hero = self.hero.position;
+                let in_shop = self.is_costly_spot(hero.x, hero.y)
+                    && self.hero.rooms.contains(&self.shop_room_at(x, y));
+                price += self.steal_from_shop(object, x, y, in_shop, true);
+                if self.objects.get(object).contents.is_some() {
+                    self.picked_container(object);
+                }
+                let o = self.objects.get_mut(object);
+                if o.class != COIN_CLASS {
+                    o.no_charge = false;
+                }
+            }
             self.migrate_object(object, &fall);
             dct += quan;
         }
@@ -2193,6 +2241,51 @@ impl Game {
                 (None, _) => format!("Some of the adjacent {what} {gate}."),
             };
             self.print_message(&line);
+        }
+        if let (Some(shopkeeper), Some(before)) = (shopkeeper, before)
+            && price != 0
+        {
+            self.charge_for_fallen_goods(shopkeeper, price, before);
+        }
+    }
+
+    /// Goods worth `price` have fallen out of the shop of `shopkeeper`, whose
+    /// debit, robbery and anger were `before`.
+    /// C: dokick.c:impact_drop()
+    fn charge_for_fallen_goods(
+        &mut self,
+        shopkeeper: MonsterId,
+        price: i64,
+        before: (i64, i64, bool),
+    ) {
+        let (debit, robbed, angry) = before;
+        if self.shop_of(shopkeeper).robbed > robbed {
+            let zorkmids = self.currency(price);
+            self.you(&format!("removed {price} {zorkmids} worth of goods!"));
+            let m = self.monsters.get(shopkeeper);
+            if self.vision.can_see_location(m.x, m.y) {
+                let player = self.player_name.clone();
+                if self.shop_of(shopkeeper).customer.is_empty() {
+                    self.shop_of_mut(shopkeeper).customer.clone_from(&player);
+                }
+                if angry {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    self.print_message(&format!("{name} is infuriated!"));
+                } else {
+                    self.print_message(&format!("\"{player}, you are a thief!\""));
+                }
+            } else {
+                self.you_hear("a scream, \"Thief!\"");
+            }
+            self.shopkeeper_pursues(shopkeeper);
+            self.anger_guards(false);
+            return;
+        }
+        let owed = self.shop_of(shopkeeper).debit - debit;
+        if owed > 0 {
+            let (name, zorkmids) =
+                self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
+            self.you(&format!("owe {name} {owed} {zorkmids} for goods lost."));
         }
     }
 
@@ -2330,5 +2423,19 @@ impl Game {
             self.anger_shopkeeper(shopkeeper);
         }
         self.shop_of_mut(shopkeeper).break_turn = now;
+    }
+}
+
+impl Game {
+    /// Tells of arriving on another level, if that has been put off.
+    /// C: do.c:maybe_lvltport_feedback()
+    pub(crate) fn report_materializing(&mut self) {
+        if let Some(message) = self
+            .loop_state
+            .deferred_post_message
+            .take_if(|m| m.starts_with("You materialize"))
+        {
+            self.print_message(&message);
+        }
     }
 }

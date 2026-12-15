@@ -669,3 +669,64 @@ impl Game {
         !(bad_alignment || (bad_class && self_willed))
     }
 }
+
+/// How a blade that warns of `count` creatures glows, or what one feels of it
+/// for 0.
+/// C: artifact.c:glow_verb()
+fn glow_verb(count: i32) -> &'static str {
+    ["quiver", "flicker", "glimmer", "gleam"][glow_strength(count)]
+}
+
+/// C: artifact.c:glow_strength()
+fn glow_strength(count: i32) -> usize {
+    match count {
+        ..=0 => 0,
+        1..=4 => 1,
+        5..=12 => 2,
+        _ => 3,
+    }
+}
+
+impl Game {
+    /// Sting, Orcrist or Grimtooth warns of `count` creatures now, or -1 when
+    /// the hero has just become blind or can see again.
+    /// C: artifact.c:Sting_effects()
+    /// C: artifact.c:glow_color()
+    pub(crate) fn warning_blade_glows(&mut self, count: i32) {
+        use crate::tables::ids::{ART_GRIMTOOTH, ART_ORCRIST, ART_STING};
+        let Some(blade) = self.worn.weapon else {
+            return;
+        };
+        let artifact = self.objects.get(blade).artifact as i16;
+        if !matches!(artifact, ART_STING | ART_ORCRIST | ART_GRIMTOOTH) {
+            return;
+        }
+        let name = self.bare_artifact_name(blade);
+        let warned = self.warned_monster_count;
+        let (old, new) = (glow_strength(warned), glow_strength(count));
+        let blind = self.blind();
+        let was = glow_verb(if blind { 0 } else { warned });
+        if count == -1 && warned > 0 {
+            self.print_message(&format!("{name} is {was}ing."));
+        } else if new > 0 && new != old {
+            // Say first that the hero has arrived, if that is pending.
+            self.report_materializing();
+            if !blind {
+                let glows = self.object_tense(blade, glow_verb(count));
+                let color = if artifact == ART_GRIMTOOTH {
+                    "red"
+                } else {
+                    "light blue"
+                };
+                let color = self.hallucination_color(Some(color));
+                let end = if new > old { '!' } else { '.' };
+                self.print_message(&format!("{name} {glows} {color}{end}"));
+            } else if old == 0 {
+                let quivers = self.object_tense(blade, glow_verb(0));
+                self.print_message(&format!("{name} {quivers} slightly."));
+            }
+        } else if count == 0 && warned > 0 {
+            self.print_message(&format!("{name} stops {was}ing."));
+        }
+    }
+}

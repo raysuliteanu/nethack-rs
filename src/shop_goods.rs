@@ -1257,8 +1257,8 @@ impl Game {
             }
             still = "still ";
         }
-        let name = self.shopkeeper_name(shopkeeper);
-        let zorkmids = self.currency(value);
+        let (name, zorkmids) =
+            self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(value));
         let what = if unpaid != 0 {
             format!(
                 " for {}{}its contents",
@@ -1321,11 +1321,12 @@ impl Game {
             if credit != 0 {
                 self.your("credit is erased.");
             }
-            let zorkmids = self.currency(owed);
             if debit != 0 {
+                let zorkmids = self.currency(owed);
                 self.your(&format!("debt increases by {owed} {zorkmids}."));
             } else {
-                let name = self.shopkeeper_name(shopkeeper);
+                let (name, zorkmids) =
+                    self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
                 self.you(&format!("owe {name} {owed} {zorkmids}."));
             }
         }
@@ -1709,11 +1710,12 @@ impl Game {
             shop.loan = 0;
             self.your("debt is paid off.");
         }
-        let zorkmids = self.currency(delta);
         if credit == delta {
+            let zorkmids = self.currency(delta);
             self.print_message_the(&format!("{name} established {delta} {zorkmids} credit."));
         } else {
-            let total = self.currency(credit);
+            let (zorkmids, total) =
+                self.in_call_order(|g| g.currency(delta), |g| g.currency(credit));
             self.print_message_the(&format!(
                 "{name} added {delta} {zorkmids} to your credit; total is now {credit} {total}."
             ));

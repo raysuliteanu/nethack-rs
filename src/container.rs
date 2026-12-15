@@ -1824,10 +1824,18 @@ impl Game {
                 return TipCheck::No;
             }
             let bag = object_type == BAG_OF_TRICKS;
-            let old_spe = self.objects.get(box_).special;
+            let o = self.objects.get(box_);
+            let (old_spe, x, y) = (o.special, o.x, o.y);
+            let on_bill = !carried && !o.no_charge && self.is_costly_spot(x, y);
+            if on_bill {
+                self.add_to_bill(box_, false, false, true);
+            }
+            let mut total_seen = 0;
             loop {
                 let made = if bag {
-                    self.use_bag_of_tricks(box_, true)
+                    let (made, seen) = self.use_bag_of_tricks(box_, true);
+                    total_seen += seen;
+                    made
                 } else {
                     self.use_horn_of_plenty(box_, true, target)
                 };
@@ -1836,7 +1844,7 @@ impl Game {
                 }
             }
             if self.objects.get(box_).special < old_spe {
-                if bag {
+                if bag && total_seen == 0 {
                     self.print_message("Nothing seems to happen.");
                 }
                 // The fee wants to see a non-zero charge count.
@@ -1846,14 +1854,24 @@ impl Game {
                 o.special = 0;
                 o.contents_known = true;
             }
+            if on_bill && let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) {
+                self.take_off_bill(box_, shopkeeper);
+            }
             TipCheck::No
         } else if self.is_schroedingers_box(box_) {
             self.observe_quantum_cat(box_);
-            let o = self.objects.get_mut(box_);
-            o.contents_known = true;
-            // A live cat leaves the box empty, but only where one can be
-            // made (Phase 8.5).
-            TipCheck::Ok
+            let has_corpse = self.objects.get(box_).contents.is_some();
+            if !has_corpse {
+                // Evidently a live cat came out.
+                let your = upstart_string(self.shopkeeper_your(box_));
+                self.print_message(&format!("{your}box is now empty."));
+            }
+            self.objects.get_mut(box_).contents_known = true;
+            if has_corpse || allowempty {
+                TipCheck::Ok
+            } else {
+                TipCheck::No
+            }
         } else if !allowempty && o.contents.is_none() {
             self.objects.get_mut(box_).contents_known = true;
             let name = upstart_string(self.the_simple_object_name(box_));

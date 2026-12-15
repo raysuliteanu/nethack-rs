@@ -793,7 +793,8 @@ impl Game {
             self.exercise(A_DEX, true);
         }
         // Bhitpos is set up by caller.
-        let mut alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, roll);
+        let mut alive =
+            self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
         let destroyed = weapon.is_some() && self.worn.weapon.is_none();
         self.monster_responds_to_hero(monster, self.worn.weapon, hit, alive, AT_WEAP, destroyed);
         // Second attack for two-weapon combat; won't occur if Stormbringer
@@ -812,7 +813,7 @@ impl Game {
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll || self.hero.swallowed;
-            alive = self.hero_lands_blow(monster, second, &mut hit, needed + penalty, roll);
+            alive = self.hero_lands_blow(monster, second, &mut hit, needed + penalty, attack, roll);
             // Second passive counter-attack only occurs if second attack hits.
             if hit {
                 let destroyed = second.is_some() && self.worn.swap_weapon.is_none();
@@ -864,7 +865,7 @@ impl Game {
             self.projectile_position = crate::level::Coord { x, y };
             let m = self.monsters.get(monster);
             self.not_on_head = (m.x, m.y) != (x, y);
-            self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, roll);
+            self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
             let alive = !self.monsters.get(monster).is_dead();
             let weapon = self.worn.weapon;
             self.monster_responds_to_hero(monster, weapon, hit, alive, AT_WEAP, weapon.is_none());
@@ -900,6 +901,7 @@ impl Game {
         weapon: Option<ObjectId>,
         hit: &mut bool,
         needed: i32,
+        attack: &Attack,
         roll: i32,
     ) -> bool {
         if self.fight_state.bloodthirsty && self.flags.verbose {
@@ -908,7 +910,7 @@ impl Game {
             self.your("bloodthirsty blade attacks!");
         }
         if !*hit {
-            self.hero_misses(monster, needed > roll);
+            self.hero_misses(monster, attack, needed > roll);
             return true;
         }
         let cuts = weapon.is_some_and(|w| self.is_blade(w) || self.is_axe(w));
@@ -963,12 +965,20 @@ impl Game {
 
     /// The hero misses `monster`, for the armor if `would_have_hit`.
     /// C: uhitm.c:missum()
-    pub(crate) fn hero_misses(&mut self, monster: MonsterId, would_have_hit: bool) {
+    pub(crate) fn hero_misses(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+        would_have_hit: bool,
+    ) {
         if would_have_hit {
             // Monk is missing due to penalty for wearing suit.
             self.your("armor is rather cumbersome...");
         }
-        if self.can_spot_monster(monster) && self.flags.verbose {
+        if self.could_seduce(Creature::Hero, Creature::Monster(monster), Some(attack)) != 0 {
+            let name = self.monster_name(monster);
+            self.you(&format!("pretend to be friendly to {name}."));
+        } else if self.can_spot_monster(monster) && self.flags.verbose {
             let name = self.monster_name(monster);
             self.you(&format!("miss {name}."));
         } else {

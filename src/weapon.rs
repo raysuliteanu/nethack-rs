@@ -1,4 +1,4 @@
-//! The hero's skills (`weapon.c`). Fighting with them is Phase 8.3.
+//! The hero's skills (`weapon.c`).
 
 use crate::command::ECMD_OK;
 use crate::game::Game;

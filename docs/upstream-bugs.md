@@ -393,7 +393,12 @@ fix-up working.
   `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
   `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
   `rob_shop()` (its live log), `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
-  deaf or hallucinating hero makes of them), `eat.c` `doeat_nonfood()` (its
+  deaf or hallucinating hero makes of them), `shk.c`
+  `shopper_financial_report()`, `inherits()`, `stolen_value()`,
+  `costly_gold()`, `donate_gold()`, `price_quote()`, `shk_chat()` and
+  `globby_bill_fixup()`, `dig.c` `bury_objs()`, and `dokick.c`
+  `container_impact_dmg()` and `impact_drop()` (a shopkeeper's name and the
+  currency, to a hallucinating hero), `uhitm.c` `steal_it()` (two pronouns), `eat.c` `doeat_nonfood()` (its
   `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
   `invault()` (a deaf, hallucinating hero's message), and, not yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
@@ -756,6 +761,34 @@ fix-up working.
 - **Fix:** have `postmov()` return when `mtmp->mx` is 0.
 - **Port:** bug-compatible: `Game::after_monster_move()`, and
   `Game::update_location()` reports the misuse like C.
+
+### UB-047: the hero's goods in a shop become the shop's when the hero returns
+
+- **Where:** `src/restore.c`, `getlev()` and `find_lev_obj()`;
+  `src/mkobj.c`, `place_object()`.
+- **Bug:** `place_object()` clears `no_charge` for an object that is not in a
+  shop. `getlev()` places the floor objects while no shop has a resident yet
+  (`rest_rooms()` clears them, and `set_residency()` comes later), so
+  `costly_spot()` is false everywhere and every object loses the mark.
+- **Reproduction:** drop something in a shop and decline to sell it, leave the
+  level, and come back.
+- **Symptom:** the thing, "no charge" before, is for sale.
+- **Fix:** set the shopkeepers' residency before `find_lev_obj()`.
+- **Port:** bug-compatible: `Game::load_saved_level()`.
+
+### UB-048: slippery gloves are named "(being worn); slippery)"
+
+- **Where:** `src/objnam.c`, the `Concat()` macro, and `doname_base()`.
+- **Bug:** `Concat(bp, 1, text)` is meant to put `text` over the last
+  character. It calls `Strncat(bp_eos - 1, ...)`, which appends to the end of
+  the string that starts there, so nothing is replaced. `ConcatF1()` and
+  `ConcatF2()` use `Snprintf()` and do replace it.
+- **Reproduction:** eat a tin of something french fried while wearing gloves,
+  then look at the inventory.
+- **Symptom:** "a pair of leather gloves (being worn); slippery)", where
+  "(being worn; slippery)" is meant.
+- **Fix:** have `Concat()` copy instead of append.
+- **Port:** bug-compatible: `Game::full_object_name()`.
 
 ## Reported
 

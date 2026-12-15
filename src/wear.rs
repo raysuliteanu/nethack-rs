@@ -667,8 +667,9 @@ impl Game {
                 self.use_up(object);
             }
             AMULET_OF_STRANGULATION => {
-                // C: can_be_strangled(), of a hero in their own form.
-                if self.hero.properties[STRANGLED].intrinsic == 0 {
+                if self.can_be_strangled(crate::monster_traits::Creature::Hero)
+                    && self.hero.properties[STRANGLED].intrinsic == 0
+                {
                     self.make_known(object_type);
                     self.hero.properties[STRANGLED].intrinsic = 6;
                     self.display_state.update_status = true;
@@ -1218,6 +1219,9 @@ impl Game {
         } else if blind {
             self.you_cant("see anything now!");
         } else if was_blind {
+            if self.engulfer_blinds_hero_again() {
+                return;
+            }
             self.you("can see again.");
         }
         if blind != was_blind {

@@ -373,6 +373,26 @@ impl Game {
         true
     }
 
+    /// A hero who could see again is blinded by what engulfs them; true if so.
+    /// C: mhitu.c:gulp_blnd_check()
+    pub(crate) fn engulfer_blinds_hero_again(&mut self) -> bool {
+        if self.hero.properties[BLINDED].intrinsic != 0 || !self.hero.swallowed {
+            return false;
+        }
+        let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+        let t = self.monster_type_of(engulfer);
+        let Some(attack) = t.attack_for_damage_type(AT_ENGL, AD_BLND).copied() else {
+            return false;
+        };
+        let creature = Some(Creature::Monster(engulfer));
+        if !self.can_blind(creature, Creature::Hero, attack.kind.into(), None) {
+            return false;
+        }
+        self.hero.swallow_turns += 1; // Make up for the engulfer's turn.
+        self.monster_engulfs_hero(engulfer, &attack);
+        true
+    }
+
     /// C: mhitu.c:gulpmu()
     fn engulfer_blinds_hero(&mut self, monster: MonsterId, attack: &Attack, turns: i32) {
         let creature = Some(Creature::Monster(monster));

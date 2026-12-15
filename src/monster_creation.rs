@@ -3,11 +3,11 @@
 //!
 //! C: makemon.c
 
-use std::sync::OnceLock;
+use std::sync::Arc;
 
 use crate::game::{Game, MonsterId};
+use crate::tables::MonsterType;
 use crate::tables::ids::*;
-use crate::tables::{MONSTERS, MonsterType};
 
 /// C `ALIGNWEIGHT`: how strongly a dungeon's alignment favors monsters.
 const ALIGNWEIGHT: i32 = 4;
@@ -37,9 +37,10 @@ fn sign(n: i32) -> i32 {
 
 /// C `init_mongen_order()`'s statics: the monsters before `SPECIAL_PM`
 /// sorted by class and then difficulty, and each class's highest
-/// frequency. They depend only on the compiled table, so they are computed
-/// once per process, as C does.
-struct MonsterGenerationOrder {
+/// frequency. C computes them when they are first needed and keeps them, though
+/// an erinys gets harder with the hero's abuse.
+#[derive(Debug)]
+pub struct MonsterGenerationOrder {
     order: Vec<i32>,
     /// C: mclass_maxf
     class_max_frequency: [i8; MAXMCLASSES],
@@ -48,14 +49,13 @@ struct MonsterGenerationOrder {
 /// C `sizeof(int)`: the element size of C's `mongen_order[]`.
 const C_INT_SIZE: usize = 4;
 
-/// C: makemon.c:init_mongen_order()
-/// C: makemon.c:cmp_init_mongen_order()
-fn monster_generation_order() -> &'static MonsterGenerationOrder {
-    static ORDER: OnceLock<MonsterGenerationOrder> = OnceLock::new();
-    ORDER.get_or_init(|| {
+impl MonsterGenerationOrder {
+    /// C: makemon.c:init_mongen_order()
+    /// C: makemon.c:cmp_init_mongen_order()
+    fn new(monsters: &[MonsterType]) -> Self {
         let mut order: Vec<i32> = (0..i32::from(NUMMONS)).collect();
         let mut mclass_maxf = [0i8; MAXMCLASSES];
-        for m in &MONSTERS[..NUMMONS as usize] {
+        for m in &monsters[..NUMMONS as usize] {
             let freq = (m.generation_flags & G_FREQ) as i8;
             let class = m.symbol as usize;
             if freq > mclass_maxf[class] {
@@ -63,7 +63,7 @@ fn monster_generation_order() -> &'static MonsterGenerationOrder {
             }
         }
         let key = |i: &i32| {
-            let m = &MONSTERS[*i as usize];
+            let m = &monsters[*i as usize];
             i32::from(m.difficulty) | (i32::from(m.symbol) << 8)
         };
         crate::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
@@ -73,7 +73,7 @@ fn monster_generation_order() -> &'static MonsterGenerationOrder {
             order,
             class_max_frequency: mclass_maxf,
         }
-    })
+    }
 }
 
 impl MonsterType {
@@ -285,7 +285,10 @@ impl Game {
         if class < 1 || class as usize >= MAXMCLASSES {
             return None;
         }
-        let mongen = monster_generation_order();
+        let mongen = Arc::clone(
+            self.monster_generation_order
+                .get_or_insert_with(|| Arc::new(MonsterGenerationOrder::new(&self.monster_types))),
+        );
         let monsi = |i: usize| mongen.order[i] as usize;
         let zero_freq_for_entire_class = mongen.class_max_frequency[class as usize] == 0;
         let special = SPECIAL_PM as usize;

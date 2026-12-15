@@ -2111,11 +2111,12 @@ impl Game {
         }
         if how != 2 {
             let both = W_RINGL | W_RINGR;
-            self.your(if legs.extrinsic & both == both {
-                "legs feel better."
-            } else {
-                "leg feels better."
-            });
+            let mut name = self.body_part(crate::object_names::LEG).to_owned();
+            if legs.extrinsic & both == both {
+                name = plural(&name);
+            }
+            let feel = crate::object_names::verb_tense(Some(&name), "feel");
+            self.your(&format!("{name} {feel} better."));
         }
         self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
         self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
