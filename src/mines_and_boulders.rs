@@ -333,6 +333,9 @@ impl Game {
         self.temporary_glyph_at(crate::display::DISP_FLASH, glyph as i16);
         self.temporary_glyph_at(at.x, at.y);
 
+        // Where it goes if it kills the hero: its start, so that it will still
+        // launch there.
+        self.loop_state.rolling_boulder = Some((boulder, from));
         // Set the object in motion.
         let mut rolling = Some(boulder);
         while distance > 0 {
@@ -431,6 +434,7 @@ impl Game {
             }
         }
         self.temporary_glyph_at(crate::display::DISP_END, 0);
+        self.loop_state.rolling_boulder = None;
         if let Some(boulder) = rolling {
             self.objects.get_mut(boulder).trapped = false;
             self.place_object(boulder, to.x, to.y);

@@ -251,10 +251,13 @@ impl Game {
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
         self.window.wait_synch(); // Flush screen output.
-        assert!(
-            !self.can_leave_bones(),
-            "leaving bones (savebones()) is Phase 10.5"
-        );
+        let leaves_bones = self.can_leave_bones();
+        if leaves_bones {
+            self.place_rolling_boulder();
+        }
+        if how == Death::Burned {
+            self.hero.rises_as = crate::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
+        }
         // C: fixup_death()
         if how == Death::Starved
             && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
@@ -267,6 +270,7 @@ impl Game {
             self.hero.vault_turns == 0,
             "dying before a vault guard (paygd()) is Phase 8.6"
         );
+        self.dismiss_foreign_priests();
         let messages = self.windows.message;
         self.window.display_window(messages, false);
         // This is needed for both inventory disclosure and the dump log, so it
@@ -281,6 +285,17 @@ impl Game {
             );
         }
         let stopped = self.disclose_ending(how, killer, taken);
+        if leaves_bones && taken {
+            self.finish_settling_debts();
+        }
+        // Grave creation should be after disclosure so it doesn't have this
+        // grave in the current level's features for #overview.
+        let corpse = if leaves_bones {
+            let story = self.helpless_story(killer_story(how, killer));
+            self.bury_hero(&story)
+        } else {
+            None
+        };
 
         // Calculate score.
         let deepest = i64::from(self.topology.deepest_level_reached(false));
@@ -303,6 +318,9 @@ impl Game {
             self.window.display_window(messages, false);
         }
 
+        if leaves_bones {
+            self.leave_bones(corpse);
+        }
         // Clean up unneeded windows.
         self.window.wait_synch();
         let windows = self.windows;

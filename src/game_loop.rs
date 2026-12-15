@@ -867,6 +867,9 @@ pub struct LoopState {
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
     pub repossessor: Option<(crate::game::MonsterId, crate::level::Coord)>,
+    /// The boulder that is rolling, and where it started.
+    /// C: gl.launchplace
+    pub rolling_boulder: Option<(crate::game::ObjectId, crate::level::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
     pub did_dig_message: bool,

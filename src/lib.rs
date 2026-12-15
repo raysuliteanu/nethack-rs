@@ -5,6 +5,7 @@ pub mod apply;
 pub mod artifact;
 pub mod attack_effects;
 pub mod attributes;
+pub mod bones;
 pub mod c_qsort;
 pub mod calendar;
 pub mod cave_generation;
