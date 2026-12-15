@@ -774,6 +774,14 @@ impl DungeonTopology {
             .is_some_and(|named| named.level != 0 && *named == level)
     }
 
+    /// Where the special level `name` is.
+    pub fn named_level(&self, name: &str) -> Option<LevelAddress> {
+        self.named_levels
+            .get(name)
+            .copied()
+            .filter(|level| level.level != 0)
+    }
+
     /// C: dungeon.c:In_quest()
     pub fn in_quest(&self, level: LevelAddress) -> bool {
         level.dungeon == self.special_dungeons.quest

@@ -110,11 +110,118 @@ impl Game {
             self.print_message(&line);
             return;
         }
-        assert!(
-            self.monster_at_position(cc.x, cc.y).is_none() && !self.hero.swallowed,
-            "naming monsters is Phase 8"
-        );
-        self.print_message("I see no monster there.");
+        let Some(monster) = self.nameable_monster_at(cc.x, cc.y) else {
+            self.print_message("I see no monster there.");
+            return;
+        };
+        let name = self.distant_monster_name(monster, crate::monster_names::Article::The);
+        let Some(given) = self.name_from_player(&format!("What do you want to call {name}?"))
+        else {
+            return;
+        };
+        // Unique monsters have their own specific names or titles.
+        // Shopkeepers, temple priests and other minions use alternate name
+        // formatting routines which ignore any user-supplied name.
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let title = crate::object_names::upstart_string(name.clone());
+        if t.generation_flags & G_UNIQ != 0 && !m.is_priest {
+            if !self.is_already_named(monster, &name, &given) {
+                self.print_message(&format!("{title} doesn't like being called names!"));
+            }
+        } else if m.is_shopkeeper && !self.deaf() && !m.is_helpless() && t.sound > MS_ANIMAL {
+            if !self.is_already_named(monster, &name, &given) {
+                let own = self.shopkeeper_name(monster);
+                self.verbalize(&format!("I'm {own}, not {given}."));
+            }
+        } else if m.is_priest || m.is_minion || m.is_shopkeeper || m.species == PM_GHOST {
+            if !self.is_already_named(monster, &name, &given) {
+                self.print_message(&format!("{title} will not accept the name {given}."));
+            }
+        } else {
+            self.name_monster(monster, &given);
+        }
+    }
+
+    /// The monster that the player can name at (`x`, `y`): one the hero knows
+    /// is there, or the engulfer.
+    /// C: do_name.c:do_mgivenname()
+    fn nameable_monster_at(&mut self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
+        let Some(monster) = self.monster_at_position(x, y) else {
+            return self.hero.stuck_to.filter(|_| {
+                self.hero.swallowed && crate::display::glyph_is_swallow(self.glyph_at(x, y))
+            });
+        };
+        let m = self.monsters.get(monster);
+        let hidden = m.undetected
+            || matches!(
+                m.appearance_kind(),
+                crate::monster_creation::APPEARANCE_FURNITURE
+                    | crate::monster_creation::APPEARANCE_OBJECT
+            )
+            || (m.invisible && !self.see_invisible());
+        let seen = self.vision.can_see_location(x, y) || self.see_with_infrared(monster);
+        (self.senses_monster(monster) || (seen && !hidden)).then_some(monster)
+    }
+
+    /// Whether what the player calls `monster`, whose name is `name`, is that
+    /// anyway, or nothing; says so.
+    /// C: do_name.c:alreadynamed()
+    fn is_already_named(
+        &mut self,
+        monster: crate::game::MonsterId,
+        name: &str,
+        given: &str,
+    ) -> bool {
+        let title = crate::object_names::upstart_string(name.to_owned());
+        let t = self.monster_type_of(monster);
+        if given.is_empty() {
+            // Attempt to erase existing name.
+            let what = if self.monster_given_name(monster).is_some()
+                || t.type_is_proper_name()
+                || self.monsters.get(monster).is_shopkeeper
+            {
+                "name"
+            } else {
+                "title"
+            };
+            let his = if t.is_rider() {
+                "its"
+            } else {
+                self.monster_his(monster)
+            };
+            self.print_message(&format!("{title} would rather keep {his} existing {what}."));
+            return true;
+        }
+        let same =
+            |name: &str| crate::util::fuzzy_match(given.as_bytes(), name.as_bytes(), b" -_", true);
+        let lower = name.to_ascii_lowercase();
+        let after = |word: &str| lower.find(word).map(|at| &name[at + word.len()..]);
+        if same(name)
+            // "The Oracle" as "Oracle".
+            || (lower.starts_with("the ") && same(&name[4..]))
+            // "Invisible Orcus" as "Orcus".
+            || after("invisible ").is_some_and(same)
+            // "The priest of Crom" as "Crom".
+            || after(" of ").is_some_and(same)
+        {
+            if t.is_rider() {
+                // Avoid gendered pronoun for riders.
+                self.print_message(&format!("{title} is already called that."));
+            } else {
+                let he = crate::object_names::upstart_string(self.monster_he(monster).to_owned());
+                self.print_message(&format!("{he} is already called {name}."));
+            }
+            return true;
+        }
+        if t.index == i32::from(PM_JUIBLEX)
+            && lower.contains("juiblex")
+            && given.eq_ignore_ascii_case("Jubilex")
+        {
+            self.print_message(&format!("{title} doesn't like being called {given}."));
+            return true;
+        }
+        false
     }
 
     /// How the hero looks.

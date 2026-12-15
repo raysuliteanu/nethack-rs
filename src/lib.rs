@@ -94,6 +94,7 @@ pub mod player_monster;
 pub mod polymorph;
 pub mod potion;
 pub mod priest;
+pub mod quest;
 pub mod quest_text;
 pub mod rays;
 pub mod read;

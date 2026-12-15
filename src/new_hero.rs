@@ -1643,10 +1643,16 @@ impl Game {
                 }
             }
             self.objects.get_mut(item).location = OBJ_INVENT;
-            assert!(
-                !(obj_was_thrown && self.flags.pickup_thrown),
-                "refilling the quiver is Phase 8 (throwing)"
-            );
+            // Fill empty quiver if it was thrown; Mjollnir that failed to
+            // return is not to go there.
+            if obj_was_thrown
+                && self.flags.pickup_thrown
+                && self.worn.quiver.is_none()
+                && i16::from(self.objects.get(item).artifact) != ART_MJOLLNIR
+                && (self.is_throwing_weapon(item) || self.is_ammo(item))
+            {
+                self.set_quiver(Some(item));
+            }
             item
         };
         item = added;
@@ -1704,10 +1710,10 @@ impl Game {
                 self.record_achievement(ACH_BOOK);
             }
             _ if is_artifact => {
-                assert!(
-                    !self.is_quest_artifact(object),
-                    "getting the quest artifact (artitouch()) is Phase 9.4"
-                );
+                if self.is_quest_artifact(object) {
+                    self.hero.special_items.quest_artifact = true;
+                    self.quest_artifact_is_touched(object);
+                }
                 self.set_artifact_powers(object, true, W_ART);
             }
             _ => {}

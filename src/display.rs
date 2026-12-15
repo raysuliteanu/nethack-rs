@@ -472,7 +472,7 @@ impl Game {
 
     /// C `svl.level.flags.hero_memory`: always on but for the endgame's
     /// Plane of Water and some special levels.
-    fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
+    pub(crate) fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
         if self.level.hero_memory {
             self.level.memory[crate::level::cell_index(x, y)].glyph = glyph;
         }
@@ -811,7 +811,7 @@ impl Game {
         (!m.invisible || self.see_invisible()) && !m.undetected && !m.buried
     }
 
-    /// C `see_with_infrared()`.
+    /// C macro: display.h:see_with_infrared()
     pub(crate) fn see_with_infrared(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[INFRAVISION];
         let m = self.monsters.get(monster);
@@ -1448,6 +1448,12 @@ impl Game {
             m.female,
         );
         i32::from(self.what_monster(species)) + if female { female_off } else { male_off }
+    }
+
+    /// The glyph for monster `monster`, as if plainly seen.
+    /// C macro: display.h:mon_to_glyph()
+    pub(crate) fn true_monster_glyph(&mut self, monster: MonsterId) -> i32 {
+        self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
     }
 
     /// The glyph for monster `monster`'s type, whatever its gender.
@@ -3089,4 +3095,9 @@ pub fn map_symbol_terrain(symbol: u32) -> Terrain {
         S_water => Terrain::Water,
         _ => Terrain::Stone,
     }
+}
+
+/// C macro: display.h:glyph_is_swallow()
+pub fn glyph_is_swallow(glyph: i32) -> bool {
+    (GLYPH_SWALLOW_OFF..GLYPH_EXPLODE_OFF).contains(&glyph)
 }

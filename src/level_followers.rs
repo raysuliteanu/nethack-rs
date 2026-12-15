@@ -68,9 +68,7 @@ impl Game {
                 m.worm_number = segments;
                 m.last_move = moves;
                 self.following_pets = Some(monster);
-            } else if self.monsters.get(monster).is_wizard {
-                // C: keep_mon_accessible(); shopkeepers, priests and guards
-                // away from home are Phase 8.6.
+            } else if self.stays_accessible(monster) {
                 let here = self.hero.level;
                 self.migrate_to_level(monster, here, MIGR_EXACT_XY);
             } else if leashed {
@@ -610,5 +608,28 @@ impl Game {
             }
             _ => self.deal_with_overcrowding(monster),
         }
+    }
+
+    /// Whether `monster` is kept at hand when the hero leaves it behind: the
+    /// Wizard, so that his harassment can fetch him, and those with special
+    /// attachment to a particular level when on some other level.
+    /// C: dog.c:keep_mon_accessible()
+    fn stays_accessible(&self, monster: MonsterId) -> bool {
+        let here = self.hero.level;
+        let m = self.monsters.get(monster);
+        let extensions = m.extensions.as_ref();
+        m.is_wizard
+            || (m.is_shopkeeper
+                && extensions
+                    .and_then(|x| x.shopkeeper.as_ref())
+                    .is_some_and(|s| s.shop_level != here))
+            || (m.is_priest
+                && extensions
+                    .and_then(|x| x.priest.as_ref())
+                    .is_some_and(|p| p.shrine_level != here))
+            || (m.is_guard
+                && extensions
+                    .and_then(|x| x.guard.as_ref())
+                    .is_some_and(|g| g.level != here))
     }
 }

@@ -138,7 +138,7 @@ impl Game {
                     self.monsters.get_mut(monster).special_attack_timeout = wait;
                 }
                 let ray = if by_hero { 21 } else { -21 };
-                damage = self.fire_burns_monster(monster, ray, 1);
+                damage = self.ray_burns_monster(monster, ray, 1);
             }
             Cure::Object(object) => {
                 kind = self.objects.get(object).kind;
@@ -186,7 +186,7 @@ impl Game {
                         } else {
                             self.monster_zaps_wand(monster, object, true);
                         }
-                        damage = self.fire_burns_monster(monster, if by_hero { 1 } else { -1 }, 2);
+                        damage = self.ray_burns_monster(monster, if by_hero { 1 } else { -1 }, 2);
                     }
                 }
             }

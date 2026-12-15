@@ -194,7 +194,7 @@ impl Game {
 
     /// Where `object` is, perhaps buried or in a container.
     /// C: zap.c:get_obj_location()
-    fn contained_location(&self, object: ObjectId) -> Option<(i16, i16)> {
+    pub(crate) fn contained_location(&self, object: ObjectId) -> Option<(i16, i16)> {
         let mut top = object;
         while let Some(container) = self
             .objects

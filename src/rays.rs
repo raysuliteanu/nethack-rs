@@ -1064,10 +1064,10 @@ impl Game {
         ATTACK_HIT
     }
 
-    /// Fire of kind `ray` and `dice` strength burns `monster`: how many hit
+    /// A ray of kind `ray` and `dice` strength hits `monster`: how many hit
     /// points that took, leaving it to the caller to kill it.
     /// C: zap.c:zhitm()
-    pub(crate) fn fire_burns_monster(&mut self, monster: MonsterId, ray: i32, dice: i32) -> i32 {
+    pub(crate) fn ray_burns_monster(&mut self, monster: MonsterId, ray: i32, dice: i32) -> i32 {
         let ray = Ray {
             kind: ray,
             dice,

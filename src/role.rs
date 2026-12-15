@@ -65,6 +65,32 @@ pub struct QuestStatus {
     pub killed_leader: bool,
     /// C `killed_nemesis`: the quest nemesis is dead.
     pub killed_nemesis: bool,
+    /// C: first_start
+    pub first_start: bool,
+    /// C: met_leader
+    pub met_leader: bool,
+    /// The leader sent the hero away for this many visits.
+    /// C: not_ready
+    pub not_ready: i32,
+    /// The leader will have nothing more to do with the hero.
+    /// C: pissed_off
+    pub leader_angry: bool,
+    /// C: got_quest
+    pub got_quest: bool,
+    /// C: first_locate
+    pub first_locate: bool,
+    /// How often the hero came to the goal, up to 7.
+    /// C: made_goal
+    pub goal_visits: i32,
+    /// C: met_nemesis
+    pub met_nemesis: bool,
+    /// The hero had the quest artifact without meeting the nemesis.
+    /// C: cheater
+    pub cheater: bool,
+    /// C: touched_artifact
+    pub touched_artifact: bool,
+    /// C: got_thanks
+    pub got_thanks: bool,
     /// C: leader_is_dead
     pub leader_is_dead: bool,
     /// The quest nemesis is next to the hero, and able to fight.

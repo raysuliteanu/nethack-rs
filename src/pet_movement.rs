@@ -291,10 +291,9 @@ impl Game {
         if o.quantity > 1 && o.class == FOOD_CLASS {
             object = self.split_object(object, 1);
         }
-        assert!(
-            !self.objects.get(object).unpaid,
-            "a pet eating what the hero owes for is Phase 8.5"
-        );
+        // If unpaid, then thrown or kicked by hero.
+        let unpaid = self.objects.get(object).unpaid;
+        self.instance_flags.suppress_price += i32::from(unpaid);
         if !(self.is_pool(mx, my) && !self.underwater()) {
             let sees_object = self.vision.can_see_location(mx, my);
             let saw_pet = self.vision.can_see_location(x, y) && self.monster_visible(monster);
@@ -317,8 +316,17 @@ impl Game {
                 self.print_message(&format!("It {verb} {what}."));
             }
         }
+        let name = if unpaid {
+            self.instance_flags.suppress_price -= 1;
+            self.object_name(object)
+        } else {
+            String::new()
+        };
         if species == PM_RUST_MONSTER && self.objects.get(object).erodeproof {
             // The object's rustproofing is gone now.
+            if unpaid {
+                self.pay_for_alteration(object, crate::shop_goods::Alteration::Degrade);
+            }
             self.objects.get_mut(object).erodeproof = false;
             self.monsters.get_mut(monster).stunned = true;
             if self.can_see_monster(monster) {
@@ -342,6 +350,13 @@ impl Game {
                     let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
                     memory.training = 1;
                 }
+            }
+            if unpaid {
+                // Edible item owned by shop has been thrown or kicked by hero
+                // and caught by tame or food-tameable monster.
+                let price = self.unpaid_price(object, crate::shop_goods::UnpaidPrice::WithContents);
+                let zorkmids = self.currency(price);
+                self.print_message(&format!("That {name} will cost you {price} {zorkmids}."));
             }
             // M_consume_obj() can be fatal.
             self.monster_consumes(monster, object);

@@ -353,18 +353,18 @@ impl Game {
     fn find_hidden(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         const FOUND_FLASH_COUNT: i32 = 6;
-        assert!(!self.hero.swallowed, "searching an engulfer is Phase 8.3");
-        // Secret doors, corridors and traps.
-        let mut found = [0; 3];
+        if self.hero.swallowed {
+            return 0;
+        }
+        // Secret doors, corridors, traps and hidden monsters.
+        let mut found = [0; 4];
+        let mut unseen = 0;
+        let mut kept_unseen = 0;
         let mut cleared = 0;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.do_clear_area(hero_x, hero_y, BOLT_LIM, false, |g, x, y| {
             let at = Coord { x, y };
             let cell = *g.level.cell(at).expect("on the map");
-            assert!(
-                g.monster_at_position(x, y).is_none(),
-                "finding monsters is Phase 8"
-            );
             if cell.terrain == Terrain::SecretDoor {
                 let symbol = if cell.horizontal { S_hcdoor } else { S_vcdoor };
                 let glyph = g.map_symbol_glyph(symbol);
@@ -400,17 +400,48 @@ impl Game {
                 found[2] += 1;
             }
             let cell = g.level.cell(at).expect("on the map");
-            assert!(
-                !(g.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0),
-                "finding trapped doors is Phase 9.1"
-            );
-            for o in g.all_boxes() {
-                assert!(
-                    !g.objects.get(o).trapped || g.object_location(o) != Some((x, y)),
-                    "finding trapped boxes is Phase 9.1"
-                );
+            if g.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0 {
+                g.find_trapped(at, TRAPPED_DOOR, FOUND_FLASH_COUNT);
+                found[2] += 1;
             }
-            if g.unmap_invisible(x, y) {
+            let monster = g.monster_at_position(x, y);
+            let mut lists = vec![g.level.buried_objects, g.level.floor_objects];
+            lists.extend(monster.map(|m| g.monsters.get(m).inventory));
+            if g.hero_at(x, y) {
+                lists.push(g.inventory);
+            }
+            for list in lists {
+                found[2] += g.find_trapped_boxes(list, at, FOUND_FLASH_COUNT);
+            }
+            let hidden = monster.filter(|&m| {
+                let it = g.monsters.get(m);
+                !g.can_spot_monster(m) || it.undetected || it.appearance_type != 0
+            });
+            if let Some(monster) = hidden {
+                let t = g.monster_type_of(monster);
+                let m = g.monsters.get(monster);
+                let (mimics, undetected) = (m.appearance_type != 0, m.undetected);
+                let hides = t.is_hider() || t.hides_under() || t.symbol == S_EEL;
+                if mimics || (undetected && hides) {
+                    let glyph = g.true_monster_glyph(monster);
+                    g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
+                    if mimics {
+                        g.reveal_mimic(monster);
+                    } else {
+                        g.monsters.get_mut(monster).undetected = false;
+                        g.update_location(x, y);
+                    }
+                    found[3] += 1;
+                }
+                let marker = g.level.memory[crate::level::cell_index(x, y)].glyph;
+                if crate::display::glyph_is_invisible(marker) {
+                    kept_unseen += 1;
+                } else if !g.can_spot_monster(monster) {
+                    g.flash_glyph_at(x, y, crate::display::GLYPH_INVISIBLE, FOUND_FLASH_COUNT);
+                    g.map_invisible(x, y);
+                    unseen += 1;
+                }
+            } else if g.unmap_invisible(x, y) {
                 g.flash_glyph_at(x, y, crate::display::GLYPH_INVISIBLE, FOUND_FLASH_COUNT);
                 cleared += 1;
             }
@@ -420,6 +451,7 @@ impl Game {
             (found[0], "a secret door", "secret doors"),
             (found[1], "a secret corridor", "secret corridors"),
             (found[2], "a trap", "traps"),
+            (found[3], "a hidden monster", "hidden monsters"),
         ] {
             match n {
                 0 => {}
@@ -427,16 +459,28 @@ impl Game {
                 n => what.push(format!("{n} {many}")),
             }
         }
-        let num = found.iter().sum::<i32>();
+        let mut num = found.iter().sum::<i32>();
         if !what.is_empty() {
             let what = match &what[..] {
                 [a, b, c] => format!("{a}, {b}, and {c}"),
+                [a, b, c, d] => format!("{a}, {b}, {c}, and {d}"),
                 list => list.join(" and "),
             };
             self.you(&format!("reveal {what}!"));
         }
+        if unseen != 0 {
+            let what = match (unseen, kept_unseen != 0) {
+                (1, true) => "another unseen monster".to_owned(),
+                (1, false) => "an unseen monster".to_owned(),
+                (n, true) => format!("{n} other unseen monsters"),
+                (n, false) => format!("{n} unseen monsters"),
+            };
+            self.you(&format!("detect {what}!"));
+            num += unseen;
+        }
         if cleared != 0 && num == 0 {
-            self.you_feel("less paranoid.");
+            let somewhat = if kept_unseen != 0 { "somewhat " } else { "" };
+            self.you_feel(&format!("{somewhat}less paranoid."));
         }
         if num + cleared == 0 {
             self.you("don't find anything.");
@@ -444,12 +488,43 @@ impl Game {
         num + cleared
     }
 
-    /// The boxes on the floor and carried.
-    fn all_boxes(&self) -> Vec<ObjectId> {
-        let mut list = self.objects.object_chain(self.level.floor_objects);
-        list.extend(self.objects.object_chain(self.inventory));
-        list.retain(|&o| matches!(self.objects.get(o).kind, LARGE_BOX | CHEST));
-        list
+    /// Shows a trapped door or chest, as `kind` says, at `at`.
+    /// C: detect.c:sense_trap()
+    fn find_trapped(&mut self, at: Coord, kind: i32, flashes: i32) {
+        let glyph = self.map_symbol_glyph(S_arrow_trap + kind as u32 - 1);
+        self.flash_glyph_at(at.x, at.y, glyph, flashes);
+        assert!(!self.hallucination(), "hallucinated traps are Phase 9.4");
+        self.remember_glyph(at.x, at.y, glyph);
+        self.show_glyph(at.x, at.y, glyph);
+        self.found_one(at.x, at.y, glyph);
+    }
+
+    /// Finds the trapped boxes at `at` among the objects from `first` on and
+    /// what they hold: how many.
+    /// C: detect.c:detect_obj_traps()
+    fn find_trapped_boxes(&mut self, first: Option<ObjectId>, at: Coord, flashes: i32) -> i32 {
+        let mut count = 0;
+        for object in self.objects.object_chain(first) {
+            let o = self.objects.get(object);
+            let trapped = matches!(o.kind, LARGE_BOX | CHEST) && o.trapped;
+            let contents = o.contents;
+            if !trapped && contents.is_none() {
+                continue;
+            }
+            if self.contained_location(object) != Some((at.x, at.y)) {
+                continue;
+            }
+            if trapped {
+                self.objects.get_mut(object).trap_known = true;
+                self.observe_object(object);
+                self.find_trapped(at, TRAPPED_CHEST, flashes);
+                count += 1;
+            }
+            if contents.is_some() {
+                count += self.find_trapped_boxes(contents, at, flashes);
+            }
+        }
+        count
     }
 
     /// Shows what was found at (`x`, `y`).
@@ -2047,8 +2122,9 @@ impl Game {
         };
         let o = self.objects.get(pile[0]);
         let (x, y) = (o.x, o.y);
-        let monster = self.make_monster(Some(species), x, y, MM_NOMSG);
-        assert!(monster.is_none(), "golems arising from piles are Phase 8");
+        // A genocided golem leaves room for anything.
+        let born = (!self.genocided(species)).then_some(species);
+        let golem = self.make_monster(born, x, y, MM_NOMSG);
         let mut minwt = self.monster_types[species as usize].corpse_weight as i32;
         for object in pile {
             if minwt <= 0 {
@@ -2066,6 +2142,28 @@ impl Game {
             if same == (self.rng.below(minwt + 1) != 0) {
                 minwt -= quan as i32;
                 self.destroy_object(object);
+            }
+        }
+        if let Some(golem) = golem {
+            let m = self.monsters.get(golem);
+            if self.vision.can_see_location(m.x, m.y) {
+                let what = match species {
+                    PM_IRON_GOLEM => "metal ",
+                    PM_STONE_GOLEM | PM_CLAY_GOLEM => "lithic ",
+                    PM_FLESH_GOLEM => "organic ",
+                    PM_WOOD_GOLEM => "wood ",
+                    PM_LEATHER_GOLEM => "leather ",
+                    PM_ROPE_GOLEM => "cloth ",
+                    PM_SKELETON => "bony ",
+                    PM_GOLD_GOLEM => "gold ",
+                    PM_GLASS_GOLEM => "glassy ",
+                    PM_PAPER_GOLEM => "paper ",
+                    _ => "",
+                };
+                let name = self.a_monster_name(golem);
+                self.print_message(&format!(
+                    "Some {what}objects meld, and {name} arises from the pile!"
+                ));
             }
         }
     }
@@ -2106,10 +2204,6 @@ impl Game {
             new
         };
         let carried = o.location == OBJ_INVENT;
-        assert!(
-            carried || o.location == OBJ_FLOOR,
-            "polymorphing what monsters carry is Phase 8"
-        );
         assert!(
             !(o.kind == EGG && o.special != 0),
             "polymorphing the hero's eggs is Phase 9.3"
@@ -2270,7 +2364,7 @@ impl Game {
             if old_wornmask != 0 {
                 result = self.wear_polymorphed(object, new, old_wornmask);
             }
-        } else {
+        } else if o.location == OBJ_FLOOR {
             let (x, y) = (o.x, o.y);
             let ntyp = self.objects.get(new).kind;
             if o.kind == BOULDER && ntyp != BOULDER {
@@ -2281,8 +2375,51 @@ impl Game {
                 self.block_point(x, y);
             }
         }
+        self.shopkeeper_resents_change(object, result);
         self.destroy_object(object);
         result
+    }
+
+    /// A shopkeeper sees that `object`, perhaps theirs, has turned into `new`,
+    /// if that is still there.
+    /// C: zap.c:poly_obj()
+    fn shopkeeper_resents_change(&mut self, object: ObjectId, new: Option<ObjectId>) {
+        let o = self.objects.get(object);
+        let (unpaid, no_charge, contents) = (o.unpaid, o.no_charge, o.contents);
+        if !new.is_some_and(|new| !self.carried(new)) && !unpaid {
+            return;
+        }
+        let Some((x, y)) = new.and_then(|new| self.contained_location(new)) else {
+            return;
+        };
+        if !self.is_costly_spot(x, y) {
+            return;
+        }
+        let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
+            return;
+        };
+        let owned = !no_charge
+            || (contents.is_some() && self.contents_price(object, shopkeeper, false, false) != 0);
+        if !owned || !self.in_his_shop(shopkeeper) {
+            return;
+        }
+        let name = self.shopkeeper_name_upper(shopkeeper);
+        let m = self.monsters.get(shopkeeper);
+        if !m.peaceful {
+            self.message_no_repeat(&format!("{name} is furious!"));
+            return;
+        }
+        let hero = self.hero.position;
+        let rooms = |g: &Self, x: i16, y: i16| g.level.in_rooms(x, y, None).first().copied();
+        if self.hero.shops[0] != 0
+            && rooms(self, hero.x, hero.y) == rooms(self, m.x, m.y)
+            && !self.is_costly_spot(hero.x, hero.y)
+        {
+            self.anger_shopkeeper(shopkeeper);
+        } else {
+            self.print_message(&format!("{name} gets angry!"));
+            self.shopkeeper_pursues(shopkeeper);
+        }
     }
 
     /// Worn `object` has turned into `new`, which the hero now wears if it
@@ -2368,6 +2505,13 @@ impl Game {
             let mut head = self.inventory;
             self.extract_from_chain(object, &mut head);
             self.inventory = head;
+        } else if let Some(carrier) = self.objects.get(object).carrier
+            && where_ == crate::object::OBJ_MINVENT
+        {
+            self.objects.get_mut(new).carrier = Some(carrier);
+            let mut head = self.monsters.get(carrier).inventory;
+            self.extract_from_chain(object, &mut head);
+            self.monsters.get_mut(carrier).inventory = head;
         } else {
             let n = self.objects.get_mut(new);
             n.next_here = nexthere;
@@ -2382,6 +2526,80 @@ impl Game {
             self.extract_next_here(object, &mut head);
             self.level.objects_at[index] = head;
         }
+    }
+
+    /// Statue or figurine `object` comes to life by magic, or a statue turns
+    /// into a corpse: 1 if it does anything.
+    /// C: zap.c:stone_to_flesh_obj()
+    fn stone_comes_to_life(&mut self, object: ObjectId) -> i32 {
+        let Some((x, y)) = self.object_location(object) else {
+            return 0;
+        };
+        let o = self.objects.get(object);
+        let species = o.corpse_species as i16;
+        let golem = self.monster_types[species as usize].is_golem();
+        let turns_to_flesh = golem && species != PM_FLESH_GOLEM;
+        let born = if o.kind == STATUE {
+            // This forces all golems to become flesh golems.
+            self.animate_statue(
+                object,
+                Coord { x, y },
+                crate::statue_traps::AnimationCause::Spell,
+            )
+            .ok()
+        } else {
+            let form = if turns_to_flesh {
+                PM_FLESH_GOLEM
+            } else {
+                species
+            };
+            let born = self.make_monster(Some(form), x, y, NO_MINVENT | MM_NOMSG);
+            if let Some(born) = born {
+                let o = self.objects.get(object);
+                let (timed, carried) = (o.timer_count != 0, self.carried(object));
+                let owned = if carried { o.unpaid } else { !o.no_charge };
+                if owned && self.is_costly_spot(x, y) {
+                    let shopkeeper = self.shopkeeper_of(self.shop_room_at(x, y));
+                    let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
+                    self.steal_from_shop(object, x, y, peaceful, false);
+                }
+                if timed {
+                    self.object_stop_timers(object);
+                }
+                if carried {
+                    self.use_up(object);
+                } else {
+                    self.destroy_object(object);
+                }
+                let m = self.monsters.get(born);
+                if self.vision.can_see_location(m.x, m.y) {
+                    let how = if turns_to_flesh {
+                        "turns to flesh and "
+                    } else {
+                        ""
+                    };
+                    self.print_message_the(&format!("figurine {how}animates!"));
+                }
+            }
+            born
+        };
+        if born.is_some() {
+            return 1;
+        }
+        let flags = self.monster_types[species as usize].generation_flags;
+        if flags & (G_NOCORPSE | G_UNIQ) != 0 {
+            return 0; // Didn't revive but can't leave corpse either.
+        }
+        // Unlikely to get here; drop statue's contents.
+        for item in self.objects.object_chain(self.objects.get(object).contents) {
+            // Make stone-to-flesh miss it.
+            self.objects.get_mut(item).bypass = true;
+            self.action_context.bypasses = true;
+            self.extract_object(item);
+            self.place_object(item, x, y);
+        }
+        self.polymorph_object(object, CORPSE);
+        1
     }
 
     /// Stone `object` turns to flesh: 1 if it does.
@@ -2400,10 +2618,10 @@ impl Game {
                 STATUE | FIGURINE => {
                     let species = self.objects.get(object).corpse_species;
                     let pd = &self.monster_types[species as usize];
-                    assert!(
-                        !pd.is_golem() && pd.vegetarian(),
-                        "animating statues is Phase 8"
-                    );
+                    // Don't animate monsters that aren't flesh.
+                    if pd.is_golem() || !pd.vegetarian() {
+                        return self.stone_comes_to_life(object);
+                    }
                     MEATBALL
                 }
                 _ => return 0,
@@ -2726,10 +2944,13 @@ impl Game {
                 !self.is_pool(x, y) && !self.is_lava(x, y) && !self.is_ice(x, y),
                 "freezing water and lava is Phase 9.1"
             ),
-            ZT_POISON_GAS => assert!(
-                !zap_position(terrain),
-                "a trail of poison gas (create_gas_cloud()) is Phase 8.3"
-            ),
+            ZT_POISON_GAS => {
+                // Poison gas breath leaves a series of 1x1 clouds along its
+                // path; wall locations might be included.
+                if zap_position(terrain) {
+                    self.create_gas_cloud(x, y, 1, 8);
+                }
+            }
             ZT_LIGHTNING | ZT_ACID => assert!(
                 terrain != Terrain::IronBars,
                 "melting iron bars is Phase 9.1"

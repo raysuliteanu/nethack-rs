@@ -1212,13 +1212,18 @@ impl Game {
         self.hero.previous_x = hero_x;
         self.hero.previous_y = hero_y;
         self.projectile_position = crate::level::Coord { x, y };
+        let glyph = self.glyph_at(x, y);
+        let mut displaces = false;
         if let Some(monster) = monster {
             // Don't stop travel when displacing pets.
             if !self.is_safe_monster(monster) || self.action_context.force_fight {
                 self.set_multi_turn(0);
             }
-            let glyph = self.glyph_at(x, y);
-            if self.bumps_into_monster(monster, glyph) || self.attacks_monster_ahead(monster) {
+            if self.bumps_into_monster(monster, glyph) {
+                return;
+            }
+            displaces = self.monster_displaces_hero(monster, x, y);
+            if !displaces && self.attacks_monster_ahead(monster) {
                 return;
             }
         }
@@ -1227,52 +1232,7 @@ impl Game {
             .cell(crate::level::Coord { x, y })
             .expect("on the map")
             .terrain;
-        if self.action_context.force_fight {
-            // C: domove_fight_ironbars() and domove_fight_web()
-            assert!(
-                !(tmpr == Terrain::IronBars && self.worn.weapon.is_some()),
-                "fighting iron bars is Phase 9.2"
-            );
-            let web = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
-                let trap = &self.level.traps[t];
-                trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
-            });
-            assert!(!web, "cutting webs is Phase 9.1");
-        }
-        if self.move_fight_empty(x, y) {
-            return;
-        }
-        self.unmap_invisible(x, y);
-        // C: stucksteed()
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-        if self.hero_is_rooted() {
-            return;
-        }
-        if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_or_region(x, y) {
-            return;
-        }
-        if self.hero.trap_turns != 0 {
-            let moved = self.hero_struggles(x, y);
-            if self.hero.trap_turns == 0 {
-                self.display_state.update_status = true;
-                self.free_hero_from_trap(true); // Might resume levitation or flight.
-            }
-            // Might not have escaped, or did escape but remain in same spot.
-            if !moved {
-                return;
-            }
-        }
-        let (dx, dy) = (x - hero_x, y - hero_y);
-        if !self.test_move(hero_x, hero_y, dx, dy, DO_MOVE) {
-            if !self.action_context.door_opened {
-                self.action_context.hero_moved = false;
-                self.set_multi_turn(0);
-            }
-            return;
-        }
-        if self.swim_move_danger(x, y) {
-            self.action_context.hero_moved = false;
-            self.set_multi_turn(0);
+        if !displaces && !self.may_step_to(x, y, tmpr) {
             return;
         }
         // C: Punished
@@ -1287,7 +1247,9 @@ impl Game {
         // If safepet at destination then move the pet to the hero's previous
         // location. Ceiling-hiding pets are skipped, to be caught by the normal
         // falling-monster code.
-        if let Some(monster) = self.monster_at_position(x, y)
+        if displaces && let Some(monster) = self.monster_at_position(x, y) {
+            self.monster_swaps_with_hero(monster, glyph);
+        } else if let Some(monster) = self.monster_at_position(x, y)
             && self.is_safe_monster(monster)
             && !(self.monster_type_of(monster).is_hider() && self.monsters.get(monster).undetected)
             && !self.swaps_with_pet(monster, x, y)
@@ -1433,28 +1395,276 @@ impl Game {
         true
     }
 
-    /// The hero attacks `monster`, which is in the way; false if they go on
-    /// into its place.
+    /// Whether the hero, who has no monster in the way, goes on to (`x`, `y`),
+    /// of `terrain`.
+    /// C: hack.c:domove_core()
+    fn may_step_to(&mut self, x: i16, y: i16, terrain: Terrain) -> bool {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        if self.action_context.force_fight {
+            if let Some(weapon) = self.worn.weapon.filter(|_| terrain == Terrain::IronBars) {
+                self.hero_hits_bars(weapon, x, y);
+                return false;
+            }
+            let web = self.t_at(crate::level::Coord { x, y }).filter(|&t| {
+                let trap = &self.level.traps[t];
+                trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
+            });
+            if let Some(web) = web {
+                self.hero_cuts_web(web);
+                return false;
+            }
+        }
+        if self.move_fight_empty(x, y) {
+            return false;
+        }
+        self.unmap_invisible(x, y);
+        // C: stucksteed()
+        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        if self.hero_is_rooted() {
+            return false;
+        }
+        if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_or_region(x, y) {
+            return false;
+        }
+        if self.hero.trap_turns != 0 {
+            let moved = self.hero_struggles(x, y);
+            if self.hero.trap_turns == 0 {
+                self.display_state.update_status = true;
+                self.free_hero_from_trap(true); // Might resume levitation or flight.
+            }
+            // Might not have escaped, or did escape but remain in same spot.
+            if !moved {
+                return false;
+            }
+        }
+        let (dx, dy) = (x - hero_x, y - hero_y);
+        if !self.test_move(hero_x, hero_y, dx, dy, DO_MOVE) {
+            if !self.action_context.door_opened {
+                self.action_context.hero_moved = false;
+                self.set_multi_turn(0);
+            }
+            return false;
+        }
+        if self.swim_move_danger(x, y) {
+            self.action_context.hero_moved = false;
+            self.set_multi_turn(0);
+            return false;
+        }
+        true
+    }
+
+    /// The hero strikes iron bars at (`x`, `y`) with `weapon`.
+    /// C: hack.c:domove_fight_ironbars()
+    /// C: mthrowu.c:hit_bars(), for the hero's weapon
+    fn hero_hits_bars(&mut self, weapon: crate::game::ObjectId, x: i16, y: i16) {
+        let hero = self.hero.position;
+        let mut object = weapon;
+        if self.break_test(object) {
+            if self.objects.get(object).quantity > 1 {
+                object = self.split_object(object, 1);
+            } else {
+                self.set_weapon(None);
+            }
+            self.remove_from_inventory(object);
+            // C: hero_breaks()
+            let acid = self.objects.get(object).kind == crate::tables::ids::POT_ACID;
+            let in_view = !self.blind();
+            self.break_message(object, in_view);
+            self.break_object(object, hero.x, hero.y, true);
+            if acid {
+                self.acid_hits_bars(x, y);
+            }
+            return;
+        }
+        let loud = self.bars_clang(object);
+        let mut noise = if loud { 4 * 4 } else { 0 };
+        let o = self.objects.get(object);
+        if matches!(
+            o.kind,
+            crate::tables::ids::WAR_HAMMER | crate::tables::ids::HEAVY_IRON_BALL
+        ) {
+            // An iron ball's weight is normally 480 but can be increased by
+            // increments of 160.
+            let bonus = if o.kind == crate::tables::ids::HEAVY_IRON_BALL {
+                o.weight as i32 / 160
+            } else {
+                i32::from(o.special)
+            };
+            let chance = 40 - i32::from(self.condensed_strength()) - bonus;
+            if self.rng.below(chance.max(2)) == 0 {
+                self.you("break the bars apart!");
+                self.dissolve_bars(x, y);
+                noise *= 2;
+            }
+        }
+        if noise != 0 {
+            self.wake_monsters_near(x, y, noise);
+        }
+    }
+
+    /// The hero cuts through `web`, or tries to.
+    /// C: hack.c:domove_fight_web()
+    fn hero_cuts_web(&mut self, web: usize) {
+        use crate::tables::ids::{AD_FIRE, ART_STING, P_UNSKILLED};
+        let at = self.level.traps[web].position;
+        let weapon = self.worn.weapon;
+        let skill = self.wielded_weapon_skill_type();
+        // Restricted or unskilled: -1, basic: 0, skilled: 1, expert: 2, and so
+        // on.
+        let skill_bonus = i32::from(self.p_skill(skill)).max(i32::from(P_UNSKILLED)) - 2;
+        // Higher value is worse for player.
+        let roll = self.rng.below(if weapon.is_some() {
+            20
+        } else {
+            45 - 5 * skill_bonus
+        });
+        let sting = self.wields_artifact(ART_STING);
+        let burns = weapon.is_some_and(|w| {
+            self.artifact_of(w)
+                .is_some_and(|a| i32::from(a.attack.damage_type) == AD_FIRE)
+        });
+        if let Some(weapon) = weapon.filter(|_| sting || burns) {
+            // Guaranteed success.
+            let name = self.bare_artifact_name(weapon);
+            let how = if sting { "cuts" } else { "burns" };
+            self.print_message(&format!("{name} {how} through the web!"));
+        } else if let Some(weapon) = weapon.filter(|&w| {
+            !self.is_blade(w)
+                && (!self.hero.two_weapon
+                    || !self.worn.swap_weapon.is_some_and(|s| self.is_blade(s)))
+        }) {
+            let what = self.useless_web_cutters(weapon);
+            self.you_cant(&format!("cut a web with {what}!"));
+            return;
+        } else {
+            let bonus = weapon.map_or(0, |w| i32::from(self.objects.get(w).special) + skill_bonus);
+            if roll > i32::from(self.condensed_strength()) - 2 + bonus {
+                let how = if weapon.is_some() { "hack" } else { "thrash" };
+                self.you(&format!("{how} ineffectually at some of the strands."));
+                return;
+            }
+            let how = if weapon.is_some() { "cut" } else { "punch" };
+            self.you(&format!("{how} through the web."));
+            // Doesn't break "never hit with a wielded weapon" conduct.
+            self.use_skill(skill, 1);
+        }
+        self.delete_trap(web);
+        self.update_location(at.x, at.y);
+    }
+
+    /// What the hero wields that doesn't cut webs: `weapon` and perhaps a
+    /// second one.
+    /// C: hack.c:domove_fight_web()
+    fn useless_web_cutters(&mut self, weapon: crate::game::ObjectId) -> String {
+        let plural = |word: &str| {
+            String::from_utf8_lossy(&crate::object_names::make_plural(word.as_bytes())).into_owned()
+        };
+        let first = self.weapon_description(weapon);
+        let second = self
+            .worn
+            .swap_weapon
+            .filter(|_| self.hero.two_weapon)
+            .map(|w| (self.weapon_description(w), self.objects.get(w).quantity));
+        // Second weapon will only be mentioned if it has a different
+        // description from primary.
+        let other = second.as_ref().filter(|(name, _)| *name != first);
+        let one = self.objects.get(weapon).quantity == 1;
+        let what = if ["armor", "food", "venom"].contains(&first.to_ascii_lowercase().as_str()) {
+            first.clone()
+        } else if one && !(second.is_some() && other.is_none()) {
+            crate::object_names::an(&first)
+        } else {
+            plural(&first)
+        };
+        match other {
+            None => what,
+            Some((name, 1)) => format!("{what} or {}", crate::object_names::an(name)),
+            Some((name, _)) => format!("{what} or {}", plural(name)),
+        }
+    }
+
+    /// Displacer beast `monster`, which the hero walks into, decides to swap
+    /// places.
     /// C: hack.c:domove_attackmon_at()
-    fn attacks_monster_ahead(&mut self, monster: crate::game::MonsterId) -> bool {
+    fn monster_displaces_hero(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) -> bool {
+        if !self.sees_target_ahead(monster) {
+            return false;
+        }
+        let m = self.monsters.get(monster).clone();
+        let (old_x, old_y) = (self.hero.position.x, self.hero.position.y);
+        let (dx, dy) = (self.hero.dx, self.hero.dy);
+        let squeezes =
+            |g: &Self, species: i16| g.bad_rock(species, x, old_y) && g.bad_rock(species, old_x, y);
+        m.species == crate::tables::ids::PM_DISPLACER_BEAST
+            && self.rng.below(2) == 0
+            && (m.believed_hero_x, m.believed_hero_y) == (old_x, old_y)
+            && !m.is_helpless()
+            && m.eating_timeout == 0
+            && !m.trapped
+            && self.hero.trap_turns == 0
+            && self.hero.stuck_to.is_none()
+            && self.hero.steed.is_none()
+            && !(dx != 0
+                && dy != 0
+                && (self.hero.current_species == crate::tables::ids::PM_GRID_BUG
+                    || squeezes(self, m.species)
+                    || squeezes(self, self.hero.current_species)))
+            && self.good_position(old_x, old_y, Some(&m), crate::tables::ids::GP_ALLOW_U)
+    }
+
+    /// `monster` takes the place that the hero has just left for its own.
+    /// C: hack.c:domove_core()
+    fn monster_swaps_with_hero(&mut self, monster: crate::game::MonsterId, glyph: i32) {
+        let noticed = self.can_spot_monster(monster)
+            || crate::display::glyph_is_invisible(glyph)
+            || crate::pick_position::glyph_is_warning(glyph);
+        let hero = self.hero.position;
+        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        self.take_monster_off_map(hero.x, hero.y);
+        self.place_monster(monster, old_x, old_y);
+        self.update_location(hero.x, hero.y);
+        self.update_location(old_x, old_y);
+        // It still knows where hero is.
+        let m = self.monsters.get_mut(monster);
+        m.believed_hero_x = hero.x;
+        m.believed_hero_y = hero.y;
+        let name = if noticed {
+            self.monster_name_your_upper(monster)
+        } else {
+            "Something".to_owned()
+        };
+        self.print_message(&format!("{name} swaps places with you..."));
+        if !self.can_spot_monster(monster) {
+            self.map_invisible(old_x, old_y);
+        }
+        // Monster chose to swap places; hero doesn't get any credit or blame
+        // if something bad happens to it.
+        self.action_context.monster_moving = true;
+        if !self.monster_in_liquid(monster) {
+            self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+        }
+        self.action_context.monster_moving = false;
+    }
+
+    /// Whether the hero would attack `monster`, which is in the way.
+    /// C: hack.c:domove_attackmon_at()
+    fn sees_target_ahead(&self, monster: crate::game::MonsterId) -> bool {
         // Only attack if we know it's there or if we used the 'F' command to
         // fight blindly or if it hides_under, in which case we call
         // do_attack() to print the Wait! message.
         let t = self.monster_type_of(monster);
-        if !(self.action_context.force_fight
+        self.action_context.force_fight
             || !self.monsters.get(monster).undetected
             || self.senses_monster(monster)
             || ((t.hides_under() || t.symbol == crate::tables::ids::S_EEL)
-                && !self.is_safe_monster(monster)))
-        {
-            return false;
-        }
-        // Target monster might decide to switch places with you...
-        assert!(
-            t.index != i32::from(crate::tables::ids::PM_DISPLACER_BEAST),
-            "a displacer beast swapping places is Phase 8.3"
-        );
-        self.hero_attacks(monster)
+                && !self.is_safe_monster(monster))
+    }
+
+    /// The hero attacks `monster`, which is in the way; false if they go on
+    /// into its place.
+    /// C: hack.c:domove_attackmon_at()
+    fn attacks_monster_ahead(&mut self, monster: crate::game::MonsterId) -> bool {
+        self.sees_target_ahead(monster) && self.hero_attacks(monster)
     }
 
     /// The hero, who has tentatively moved to (`x`, `y`), swaps places with the
@@ -2763,11 +2973,7 @@ impl Game {
     pub fn move_object(&mut self, object: crate::game::ObjectId, ox: i16, oy: i16) {
         self.remove_object(object);
         let (x, y) = (self.objects.get(object).x, self.objects.get(object).y);
-        // C: maybe_unhide_at(); no monster hides yet.
-        assert!(
-            self.monster_at_position(x, y).is_none(),
-            "maybe_unhide_at() is Phase 8"
-        );
+        self.maybe_unhide_at(x, y);
         self.update_location(x, y);
         self.place_object(object, ox, oy);
         self.update_location(ox, oy);

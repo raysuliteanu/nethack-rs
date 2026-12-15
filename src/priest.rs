@@ -535,6 +535,190 @@ impl Game {
         self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
     }
 
+    /// The hero talks to priest `priest`.
+    /// C: priest.c:priest_talk()
+    pub fn priest_talks(&mut self, priest: MonsterId) {
+        const CRANKY: [&str; 3] = [
+            "Thou wouldst have words, eh?  I'll give thee a word or two!",
+            "Talk?  Here is what I have to say!",
+            "Pilgrim, I would speak no longer with thee.",
+        ];
+        let coaligned = self.is_coaligned(priest);
+        let strayed = self.hero.alignment.record < 0;
+        self.hero.conduct.gnostic += 1;
+        let m = self.monsters.get(priest);
+        if m.fleeing || (!m.is_priest && coaligned && strayed) {
+            let name = self.monster_name_upper(priest);
+            self.print_message(&format!("{name} doesn't want anything to do with you!"));
+            self.monsters.get_mut(priest).peaceful = false;
+            return;
+        }
+        // Priests don't chat unless peaceful and in their own temple.
+        let (peaceful, helpless) = (m.peaceful, m.is_helpless());
+        if !self.in_his_temple(priest) || !peaceful || helpless {
+            if helpless {
+                let name = self.monster_name_upper(priest);
+                let his = self.monster_his(priest);
+                self.print_message(&format!("{name} breaks out of {his} reverie!"));
+                let m = self.monsters.get_mut(priest);
+                m.frozen_timeout = 0;
+                m.sleeping = false;
+                m.can_move = true;
+            }
+            self.monsters.get_mut(priest).peaceful = false;
+            let line = CRANKY[self.rng.below(3) as usize];
+            self.verbalize(line);
+            return;
+        }
+        // You desecrated the temple and now you want to chat?
+        if !self.priest_has_shrine(priest) {
+            self.verbalize("Begone!  Thou desecratest this holy place with thy presence.");
+            self.monsters.get_mut(priest).peaceful = false;
+            return;
+        }
+        if self.money_count() != 0 {
+            self.priest_asks_for_money(priest, coaligned, strayed);
+            return;
+        }
+        let name = self.monster_name_upper(priest);
+        if !coaligned || strayed {
+            self.print_message(&format!("{name} is not interested."));
+            return;
+        }
+        let money = self
+            .objects
+            .object_chain(self.monsters.get(priest).inventory)
+            .into_iter()
+            .map(|o| self.objects.get(o))
+            .find(|o| o.class == COIN_CLASS)
+            .map_or(0, |o| o.quantity);
+        if money > 0 {
+            let bits = if self.hallucination() {
+                self.currency(money)
+            } else if money == 1 {
+                "bit".to_owned()
+            } else {
+                "bits".to_owned()
+            };
+            let count = if money == 1 { "one" } else { "two" };
+            self.print_message(&format!("{name} gives you {count} {bits} for an ale."));
+            self.paid_by_monster(priest, money.min(2));
+        } else {
+            self.print_message(&format!("{name} preaches the virtues of poverty."));
+        }
+        self.exercise(A_WIS, true);
+    }
+
+    /// Priest `priest` was paid too little.
+    fn priest_meets_cheapskate(&mut self, priest: MonsterId) {
+        if let Some(memory) = self
+            .monsters
+            .get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+        {
+            memory.cheapskate_count += 1;
+        }
+    }
+
+    /// C: priest.c:priest_talk()
+    fn priest_asks_for_money(&mut self, priest: MonsterId, coaligned: bool, strayed: bool) {
+        // There's some randomization in how much you need to donate, but you
+        // are given suggested donation values that will guarantee clairvoyance
+        // and protection respectively; with more gold visible you need to
+        // donate more but get a greater effect; and if you cheapskate out to
+        // rerandomize the donation amounts they will be higher next time.
+        let cheapskate = self
+            .monsters
+            .get(priest)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.priest.as_ref())
+            .map_or(0, |p| p.cheapskate_count as i32);
+        let level = self.hero.peak_experience_level.max(1);
+        let suggested = i64::from(level * self.rng.range(101, 150 + cheapskate * 40));
+        let count = (self.money_count() / (suggested * 3)).max(1);
+        let question = format!(
+            "How much will you offer (suggested: {} or {})?",
+            suggested * count,
+            suggested * count * 2
+        );
+        let name = self.monster_name_upper(priest);
+        self.print_message(&format!(
+            "{name} asks you for a contribution for the temple."
+        ));
+        let offer = self.bribe_monster(priest, &question);
+        if offer == 0 {
+            self.verbalize("Thou shalt regret thine action!");
+            if coaligned {
+                self.adjust_alignment(-1);
+            }
+            self.priest_meets_cheapskate(priest);
+        } else if offer < suggested * count {
+            if self.money_count() > offer * 2 {
+                self.verbalize("Cheapskate.");
+                self.priest_meets_cheapskate(priest);
+            } else {
+                self.verbalize("I thank thee for thy contribution.");
+                // Give player some token.
+                self.exercise(A_WIS, true);
+            }
+        } else if offer < suggested * count * 2 {
+            self.verbalize("Thou art indeed a pious individual.");
+            // C: ALGN_SINNED
+            if self.money_count() < offer * 2 && coaligned && self.hero.alignment.record <= -4 {
+                self.adjust_alignment(1);
+            }
+            self.verbalize("I bestow upon thee a blessing.");
+            let turns = (500 * offer / suggested) as i32;
+            let turns = self.rng.range(turns, turns);
+            self.increment_intrinsic_timeout(CLAIRVOYANT, i64::from(turns));
+        } else if offer < suggested * count * 3 {
+            self.priest_grants_protection(offer, suggested);
+        } else {
+            self.verbalize("Thy selfless generosity is deeply appreciated.");
+            if self.money_count() < offer * 2 && coaligned {
+                if strayed && self.moves - self.hero.cleansed_at > 5000 {
+                    self.hero.alignment.record = 0; // Cleanse thee.
+                    self.hero.cleansed_at = self.moves;
+                } else {
+                    self.adjust_alignment(2);
+                }
+            }
+        }
+    }
+
+    /// C: priest.c:priest_talk()
+    fn priest_grants_protection(&mut self, offer: i64, suggested: i64) {
+        /// C: INTRINSIC
+        const INTRINSIC: i64 = 0x0700_0000;
+        /// C: FROMOUTSIDE
+        const FROM_OUTSIDE: i64 = 0x0400_0000;
+        let mut before = self.hero.divine_protection;
+        // Divine protection is only active when the property is enabled via
+        // something other than worn gear (theft by gremlin clears the
+        // intrinsic but not its former magnitude, making it recoverable).
+        let protection = &mut self.hero.properties[PROTECTION].intrinsic;
+        if *protection & INTRINSIC == 0 {
+            *protection |= FROM_OUTSIDE;
+            before = -1; // Force "rewarded" message.
+        }
+        for _ in 0..offer / (2 * suggested) {
+            let now = self.hero.divine_protection;
+            if now == 0 {
+                self.hero.divine_protection = self.rng.range(3, 2);
+            } else if now < 20 && (now < 9 || self.rng.below(now) == 0) {
+                self.hero.divine_protection += 1;
+            }
+        }
+        self.verbalize(if self.hero.divine_protection > before {
+            "Thou hast been rewarded for thy devotion."
+        } else {
+            "Thy selfless generosity is deeply appreciated."
+        });
+    }
+
     /// Priest `priest` forgets when the hero was last in the temple.
     /// C: priest.c:forget_temple_entry()
     pub(crate) fn forget_temple_entry(&mut self, priest: MonsterId) {

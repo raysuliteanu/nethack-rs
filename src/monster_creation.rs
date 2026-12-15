@@ -2945,18 +2945,31 @@ impl Game {
         let poses_as_monster = appearance == APPEARANCE_MONSTER;
         let undisguised = appearance == APPEARANCE_NOTHING || poses_as_monster;
         if !(seen && undisguised) && !self.senses_monster(monster) {
+            if !seen {
+                return;
+            }
             // A mimic masquerading as furniture or an object.
-            assert!(
-                !seen,
-                "describing a new mimic (mhidden_description()) is Phase 8.1"
-            );
+            let how = crate::wand_effects::HiddenDescription {
+                prefix: false,
+                article: true,
+                other_monsters: true,
+                region: false,
+            };
+            let what = self.describe_hidden_monster(monster, how);
+            let what = crate::object_names::upstart_string(what);
+            self.say_monster_appears(x, y, &what, exclaim);
             return;
         }
-        let exclaim = exclaim || poses_as_monster;
         let what = self.a_monster_name_upper(monster);
+        self.say_monster_appears(x, y, &what, exclaim || poses_as_monster);
+    }
+
+    /// `what` appears at (`x`, `y`).
+    /// C: makemon.c:makemon()
+    fn say_monster_appears(&mut self, x: i16, y: i16, what: &str, exclaim: bool) {
         self.set_message_location(x, y);
         let suddenly = if exclaim { " suddenly" } else { "" };
-        let verb = crate::object_names::verb_tense(Some(&what), "appear");
+        let verb = crate::object_names::verb_tense(Some(what), "appear");
         let hero = self.hero.position;
         let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
             " next to you"

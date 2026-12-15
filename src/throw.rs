@@ -482,4 +482,17 @@ impl Game {
             self.wake_up(monster, true);
         }
     }
+
+    /// Whether `object` is a weapon meant to be thrown.
+    /// C: dothrow.c:throwing_weapon()
+    pub(crate) fn is_throwing_weapon(&self, object: ObjectId) -> bool {
+        const PIERCE: u8 = 1;
+        let o = self.objects.get(object);
+        let t = &self.object_types.types[o.kind as usize];
+        self.is_missile(object)
+            || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR)
+            // Daggers and knife (excludes scalpel).
+            || (self.is_blade(object) && !self.is_sword(object) && t.direction & PIERCE != 0)
+            || matches!(o.kind, WAR_HAMMER | AKLYS)
+    }
 }

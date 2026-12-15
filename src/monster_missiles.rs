@@ -858,12 +858,76 @@ impl Game {
         }
     }
 
+    /// Monster's missile `object` hits iron bars at (`x`, `y`); false if it
+    /// broke.
     /// C: mthrowu.c:hit_bars(), for a monster's missile
-    fn missile_strikes_bars(&mut self, object: ObjectId, x: i16, y: i16) {
-        assert!(
-            !self.break_test(object),
-            "a monster's missile breaking on iron bars is Phase 8.3"
-        );
+    fn missile_strikes_bars(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+        if self.break_test(object) {
+            let acid = self.objects.get(object).kind == POT_ACID;
+            // C: dothrow.c:breaks()
+            let Coord {
+                x: from_x,
+                y: from_y,
+            } = self.projectile_position;
+            let in_view = !self.blind() && self.vision.can_see_location(from_x, from_y);
+            self.break_message(object, in_view);
+            self.break_object(object, from_x, from_y, false);
+            if acid {
+                self.acid_hits_bars(x, y);
+            }
+            return false;
+        }
+        if self.bars_clang(object) {
+            self.wake_monsters_near(x, y, 4 * 4);
+        }
+        true
+    }
+
+    /// A broken potion of acid dissolves the iron bars at (`x`, `y`) if it
+    /// can.
+    /// C: mthrowu.c:hit_bars()
+    pub(crate) fn acid_hits_bars(&mut self, x: i16, y: i16) {
+        const W_NONDIGGABLE: u8 = 8;
+        let cell = self.level.cell(Coord { x, y }).expect("on the map");
+        let dissolves = cell.door_flags & W_NONDIGGABLE == 0;
+        if self.vision.can_see_location(x, y) && dissolves {
+            self.print_message_the("iron bars are dissolved!");
+        } else {
+            self.you_hear(if self.hallucination() {
+                "angry snakes!"
+            } else {
+                "a hissing noise."
+            });
+        }
+        if dissolves {
+            self.dissolve_bars(x, y);
+        }
+    }
+
+    /// The iron bars at (`x`, `y`) are gone.
+    /// C: monmove.c:dissolve_bars()
+    pub(crate) fn dissolve_bars(&mut self, x: i16, y: i16) {
+        let at = Coord { x, y };
+        let special = self.topology.is_special(self.hero.level).is_some();
+        let in_room = !self.level.in_rooms(x, y, None).is_empty();
+        let cell = self.level.cell_mut(at).expect("on the map");
+        cell.terrain = if cell.edge {
+            Terrain::Door
+        } else if special || in_room {
+            Terrain::Room
+        } else {
+            Terrain::Corridor
+        };
+        cell.door_flags = 0;
+        self.update_location(x, y);
+        if self.hero_at(x, y) {
+            self.switch_terrain();
+        }
+    }
+
+    /// The sound of `object` on iron bars; true if it is loud.
+    /// C: mthrowu.c:hit_bars()
+    pub(crate) fn bars_clang(&mut self, object: ObjectId) -> bool {
         let kind = self.objects.get(object).kind;
         let material = self.material(object);
         let harmless = self.is_harmless_missile(object);
@@ -882,9 +946,7 @@ impl Game {
             };
             self.print_message(&format!("{sound}!"));
         }
-        if !harmless && !flimsy {
-            self.wake_monsters_near(x, y, 4 * 4);
-        }
+        !harmless && !flimsy
     }
 
     /// Monster `monster` sends one of `object` from (`x`, `y`) in direction

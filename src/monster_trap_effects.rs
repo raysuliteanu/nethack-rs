@@ -617,7 +617,21 @@ impl Game {
         let t = &self.level.traps[trap];
         let (once, fixed) = (t.once, t.launch); // C: teledest
         if once {
-            panic!("a vault's teleport trap under a monster (mvault_tele()) is Phase 8.6");
+            // C: teleport.c:mvault_tele()
+            let vault = self.search_special(Some(crate::level::RoomKind::Vault));
+            let spot = vault.and_then(|room| {
+                self.level
+                    .random_room_free_spot_by_index(room, &mut self.rng)
+            });
+            let good = spot.filter(|at| {
+                let m = self.monsters.get(monster).clone();
+                self.good_position(at.x, at.y, Some(&m), 0)
+            });
+            if let Some(at) = good {
+                self.relocate_monster_to(monster, at.x, at.y);
+            } else {
+                self.relocate_monster(monster);
+            }
         } else if crate::teleport::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
             if self.monster_at_position(fixed.x, fixed.y).is_none()
@@ -656,11 +670,11 @@ impl Game {
         let mut arrival = crate::monster_items::MIGR_RANDOM;
         let destination = match kind {
             HOLE | TRAPDOOR => {
-                assert!(
-                    !self.topology.is_named(here, "castle"),
-                    "falling into the Valley is Phase 8.1"
-                );
-                if self.topology.is_bottom_level(here) {
+                if self.topology.is_named(here, "castle") {
+                    self.topology
+                        .named_level("valley")
+                        .expect("the Valley exists")
+                } else if self.topology.is_bottom_level(here) {
                     if in_sight && self.level.traps[trap].seen {
                         let name = self.monster_name_upper(monster);
                         let what = if kind == HOLE { "hole" } else { "trap" };
@@ -670,8 +684,9 @@ impl Game {
                         );
                     }
                     return TrapResult::Finished;
+                } else {
+                    self.level.traps[trap].destination
                 }
-                self.level.traps[trap].destination
             }
             MAGIC_PORTAL => {
                 assert!(

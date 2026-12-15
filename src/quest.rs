@@ -1,0 +1,374 @@
+//! The quest: its leader, guardians and nemesis speak, and let the hero in or
+//! not.
+//!
+//! C: quest.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::tables::ids::*;
+
+/// The least alignment that starts the quest.
+/// C: MIN_QUEST_ALIGN
+const LEAST_ALIGNMENT: i32 = 20;
+/// The least experience level that starts the quest.
+/// C: MIN_QUEST_LEVEL
+const LEAST_LEVEL: i32 = 14;
+
+impl Game {
+    fn is_quest_start(&self) -> bool {
+        self.topology.is_named(self.hero.level, "x-strt")
+    }
+
+    /// The quest's leader, nemesis or prisoner speaks; others say nothing.
+    /// C: quest.c:quest_talk()
+    pub(crate) fn quest_monster_talks(&mut self, monster: MonsterId) {
+        if self.monsters.get(monster).id == self.quest_status.leader_id {
+            return self.quest_leader_speaks(monster);
+        }
+        match self.monster_type_of(monster).sound {
+            MS_NEMESIS => self.nemesis_speaks(),
+            MS_DJINNI => self.prisoner_speaks(monster),
+            _ => {}
+        }
+    }
+
+    /// The hero talks to quest figure `monster`.
+    /// C: quest.c:quest_chat()
+    /// C: quest.c:chat_with_nemesis()
+    /// C: quest.c:chat_with_guardian()
+    pub(crate) fn chat_with_quest_monster(&mut self, monster: MonsterId) {
+        if self.monsters.get(monster).id == self.quest_status.leader_id {
+            self.chat_with_leader(monster);
+            // Leader might have become angry during the chat.
+            if self.quest_status.leader_angry {
+                self.make_monster_angry(monster, false);
+            }
+            return;
+        }
+        match self.monster_type_of(monster).sound {
+            MS_NEMESIS => {
+                // The nemesis will do most of the talking, but...
+                self.show_role_text("discourage");
+                self.quest_status.met_nemesis = true;
+            }
+            MS_GUARDIAN => {
+                // These really don't have much to say...
+                let done =
+                    self.hero.special_items.quest_artifact && self.quest_status.killed_nemesis;
+                self.show_role_text(if done {
+                    "guardtalk_after"
+                } else {
+                    "guardtalk_before"
+                });
+            }
+            _ => {
+                let name = self.monster_name(monster);
+                self.impossible(&format!("quest_chat: Unknown quest character {name}."));
+            }
+        }
+    }
+
+    /// C: quest.c:leader_speaks()
+    fn quest_leader_speaks(&mut self, leader: MonsterId) {
+        // Maybe you attacked leader?
+        if !self.monsters.get(leader).peaceful {
+            if !self.quest_status.leader_angry {
+                // Only show this once.
+                self.show_role_text("leader_last");
+            }
+            self.quest_status.leader_angry = true;
+            self.monsters.get_mut(leader).strategy &= !STRAT_WAITMASK; // End the inaction.
+        }
+        // The quest leader might have passed through the portal into the
+        // regular dungeon; if so, mustn't perform "backwards expulsion".
+        if self.is_quest_start() && !self.quest_status.leader_angry {
+            self.chat_with_leader(leader);
+        }
+    }
+
+    /// C: quest.c:chat_with_leader()
+    fn chat_with_leader(&mut self, leader: MonsterId) {
+        if !self.monsters.get(leader).peaceful || self.quest_status.leader_angry {
+            return;
+        }
+        let items = &self.hero.special_items;
+        let (amulet, artifact) = (items.amulet, items.quest_artifact);
+        if artifact && !self.quest_status.met_nemesis {
+            self.quest_status.cheater = true;
+        }
+        // It is possible for you to get the amulet without completing the
+        // quest. If so, try to induce the player to quest.
+        if self.quest_status.got_thanks {
+            // You've gone back with the amulet, or before going for it.
+            if amulet {
+                self.finish_quest(None);
+            } else {
+                self.show_role_text("posthanks");
+            }
+        } else if artifact {
+            // You've got the artifact and are back to return it.
+            let object = self
+                .objects
+                .object_chain(self.inventory)
+                .into_iter()
+                .find(|&o| self.is_quest_artifact(o));
+            self.finish_quest(object);
+        } else if self.quest_status.got_quest {
+            self.show_role_text("encourage");
+        } else {
+            self.leader_judges_hero();
+        }
+    }
+
+    /// The hero isn't yet acceptable for the quest, or are they?
+    /// C: quest.c:chat_with_leader()
+    /// C: quest.c:not_capable()
+    fn leader_judges_hero(&mut self) {
+        if self.quest_status.met_leader {
+            self.show_role_text("leader_next");
+        } else {
+            self.show_role_text("leader_first");
+            self.quest_status.met_leader = true;
+            self.quest_status.not_ready = 0;
+        }
+        // None of the remaining make sense in the regular dungeon.
+        if !self.is_quest_start() {
+            return;
+        }
+        if self.hero.experience_level < LEAST_LEVEL {
+            self.show_role_text("badlevel");
+            self.exercise(A_WIS, true);
+            self.expel_from_quest();
+            return;
+        }
+        match self.quest_purity() {
+            ..0 => {
+                if !self.quest_status.leader_angry {
+                    self.show_common_text("banished");
+                    self.quest_status.leader_angry = true;
+                    self.expel_from_quest();
+                }
+            }
+            0 => {
+                self.show_role_text("badalign");
+                self.quest_status.not_ready = 1;
+                self.exercise(A_WIS, true);
+                self.expel_from_quest();
+            }
+            _ => {
+                // You are worthy!
+                self.show_role_text("assignquest");
+                self.exercise(A_WIS, true);
+                self.quest_status.got_quest = true;
+            }
+        }
+    }
+
+    /// 1 if the hero has the right alignment for the quest, 0 if not enough
+    /// of it, and -1 if they converted.
+    /// C: quest.c:is_pure()
+    fn quest_purity(&self) -> i32 {
+        const CURRENT: usize = 0;
+        const ORIGINAL: usize = 1;
+        let hero = &self.hero;
+        let original = hero.base_alignments[ORIGINAL];
+        let converted = hero.base_alignments[CURRENT] != original;
+        if converted {
+            -1
+        } else {
+            i32::from(hero.alignment.record >= LEAST_ALIGNMENT && hero.alignment.kind == original)
+        }
+    }
+
+    /// Whether the hero may go past the first quest level.
+    /// C: quest.c:ok_to_quest()
+    pub(crate) fn may_go_on_quest(&self) -> bool {
+        let status = &self.quest_status;
+        ((status.got_quest || status.got_thanks) && self.quest_purity() > 0) || status.killed_leader
+    }
+
+    /// The leader sends the hero back through the portal. C can also seal it,
+    /// when the hero kills the leader.
+    /// C: quest.c:expulsion()
+    fn expel_from_quest(&mut self) {
+        let branch = &self.topology.connections[self.topology.dungeon_branch("The Quest")];
+        let destination = if branch.end1.dungeon == self.hero.level.dungeon {
+            branch.end2
+        } else {
+            branch.end1
+        };
+        let how = if self.hero.events.quest_expelled {
+            UTOTYPE_NONE
+        } else {
+            UTOTYPE_PORTAL
+        };
+        self.set_multi_turn(0); // Stop running.
+        self.schedule_level_change(destination, how, None, None);
+    }
+
+    /// The leader gets quest artifact `object`, or sees the hero's Amulet.
+    /// C: quest.c:finish_quest()
+    fn finish_quest(&mut self, object: Option<ObjectId>) {
+        if self.hero.special_items.amulet {
+            // Most likely the player has already completed the quest and
+            // stopped in on the way back up.
+            self.show_role_text("hasamulet");
+            // Leader identifies the real amulet but ignores any fakes.
+            if let Some(amulet) = self.carrying(AMULET_OF_YENDOR) {
+                self.fully_identify_object(amulet);
+                self.update_inventory();
+            }
+        } else {
+            // Normal quest completion.
+            self.show_role_text(if self.quest_status.got_thanks {
+                "offeredit2"
+            } else {
+                "offeredit"
+            });
+            // Should have obtained bell during quest; if not, suggest
+            // returning for it now.
+            if self.carrying(BELL_OF_OPENING).is_none() {
+                self.show_common_text("quest_complete_no_bell");
+            }
+        }
+        self.quest_status.got_thanks = true;
+        if let Some(object) = object {
+            self.hero.events.quest_completed = true; // You did it!
+            // Behave as if leader imparts sufficient info about the quest
+            // artifact.
+            self.fully_identify_object(object);
+            self.update_inventory();
+        }
+    }
+
+    /// C: quest.c:nemesis_speaks()
+    fn nemesis_speaks(&mut self) {
+        let status = self.quest_status;
+        if status.in_battle {
+            // It will spit out random maledictions.
+            if self.rng.below(5) == 0 {
+                self.show_role_text("discourage");
+            }
+            return;
+        }
+        if self.hero.special_items.quest_artifact {
+            self.show_role_text("nemesis_wantsit");
+        } else if status.goal_visits == 1 || !status.met_nemesis {
+            self.show_role_text("nemesis_first");
+        } else if status.goal_visits < 4 {
+            self.show_role_text("nemesis_next");
+        } else if status.goal_visits < 7 {
+            self.show_role_text("nemesis_other");
+        } else if self.rng.below(5) == 0 {
+            self.show_role_text("discourage");
+        }
+        if self.quest_status.goal_visits < 7 {
+            self.quest_status.goal_visits += 1;
+        }
+        self.quest_status.met_nemesis = true;
+    }
+
+    /// C: quest.c:prisoner_speaks()
+    fn prisoner_speaks(&mut self, prisoner: MonsterId) {
+        let m = self.monsters.get(prisoner);
+        if m.species != PM_PRISONER || m.strategy & STRAT_WAITMASK == 0 {
+            return;
+        }
+        // Awaken the prisoner.
+        if self.can_see_monster(prisoner) {
+            let name = self.monster_name_upper(prisoner);
+            self.print_message(&format!("{name} speaks:"));
+        }
+        self.verbalize("I'm finally free!");
+        let m = self.monsters.get_mut(prisoner);
+        m.strategy &= !STRAT_WAITMASK;
+        m.peaceful = true;
+        // Your god is happy...
+        self.adjust_alignment(3);
+        // ...but the guards are not.
+        self.anger_guards(false);
+    }
+
+    /// The hero has got quest artifact `object`.
+    /// C: quest.c:artitouch()
+    pub(crate) fn quest_artifact_is_touched(&mut self, object: ObjectId) {
+        if !self.quest_status.touched_artifact {
+            // In case we haven't seen the item yet, this quest message
+            // describes it by name so mark it as seen.
+            self.observe_object(object);
+            self.quest_status.touched_artifact = true;
+            self.show_role_text("gotit");
+            self.exercise(A_WIS, true);
+        }
+    }
+
+    /// The hero arrives on a quest level.
+    /// C: quest.c:onquest()
+    /// C: quest.c:on_start()
+    /// C: quest.c:on_locate()
+    /// C: quest.c:on_goal()
+    pub(crate) fn hero_arrives_on_quest(&mut self) {
+        let (before, here) = (self.hero.previous_level, self.hero.level);
+        if self.hero.events.quest_completed || before == here {
+            return;
+        }
+        let from_above = before.level < here.level;
+        if self.is_quest_start() {
+            if !self.quest_status.first_start {
+                self.show_role_text("firsttime");
+                self.quest_status.first_start = true;
+            } else if before.dungeon != here.dungeon || from_above {
+                self.show_role_text(if self.quest_status.not_ready <= 2 {
+                    "nexttime"
+                } else {
+                    "othertime"
+                });
+            }
+        } else if self.quest_status.killed_nemesis {
+            // Nothing is left to tell.
+        } else if self.topology.is_named(here, "x-loca") {
+            // These messages only make sense when arriving from above.
+            let first = !std::mem::replace(&mut self.quest_status.first_locate, true);
+            if from_above {
+                self.show_role_text(if first { "locate_first" } else { "locate_next" });
+            }
+        } else if self.topology.is_named(here, "x-goal") {
+            if self.quest_status.goal_visits == 0 {
+                self.show_role_text("goal_first");
+                self.quest_status.goal_visits = 1;
+                return;
+            }
+            // Some texts mention the quest artifact.
+            let text = if self.quest_artifact_is_here() {
+                "goal_next"
+            } else {
+                "goal_alt"
+            };
+            self.show_role_text(text);
+            if self.quest_status.goal_visits < 7 {
+                self.quest_status.goal_visits += 1;
+            }
+        }
+    }
+
+    /// Whether the quest artifact is on this level, but not with the hero.
+    /// C: questpgr.c:find_quest_artifact()
+    fn quest_artifact_is_here(&self) -> bool {
+        fn among(g: &Game, first: Option<ObjectId>) -> bool {
+            g.objects
+                .object_chain(first)
+                .into_iter()
+                .any(|o| g.is_quest_artifact(o) || among(g, g.objects.get(o).contents))
+        }
+        among(self, self.level.floor_objects)
+            || among(self, self.level.buried_objects)
+            || self
+                .monsters
+                .monster_chain(self.level.monsters)
+                .into_iter()
+                .any(|m| {
+                    let m = self.monsters.get(m);
+                    !m.is_dead() && among(self, m.inventory)
+                })
+    }
+}

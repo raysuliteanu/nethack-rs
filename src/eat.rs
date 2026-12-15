@@ -2032,13 +2032,11 @@ impl Game {
                 }
             }
             APPLE if cursed && !self.has_property(SLEEP_RES) => {
-                if self.deaf() || !self.flags.acoustics {
+                if self.race.species == PM_DWARF && self.hallucination() {
+                    self.verbalize("Heigh-ho, ho-hum, I think I'll skip work today.");
+                } else if self.deaf() || !self.flags.acoustics {
                     self.you("fall asleep.");
                 } else {
-                    assert!(
-                        !(self.race.species == PM_DWARF && self.hallucination()),
-                        "verbalize() is Phase 8"
-                    );
                     self.you_hear("sinister laughter as you fall asleep...");
                 }
                 let n = self.rng.range(11, 20);

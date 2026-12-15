@@ -599,13 +599,25 @@ impl Game {
             if uspellprot != 0 {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
             } else {
-                assert!(
-                    !self.hero.swallowed && !self.hero.underwater,
-                    "casting while engulfed or in water is Phase 8.3"
-                );
                 use crate::level::Terrain;
                 let terrain = self.terrain_at(self.hero.position.x, self.hero.position.y);
-                let atmosphere = if terrain == Terrain::Cloud {
+                let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
+                let atmosphere = if let Some(engulfer) = engulfer {
+                    let t = self.monster_type_of(engulfer);
+                    if t.index == i32::from(PM_FOG_CLOUD) {
+                        "mist"
+                    } else if t.is_whirly() {
+                        "maelstrom"
+                    } else if t.enfolds() {
+                        "folds"
+                    } else if t.is_animal() {
+                        "maw"
+                    } else {
+                        "ooze"
+                    }
+                } else if self.hero.underwater {
+                    self.hallucination_liquid("water")
+                } else if terrain == Terrain::Cloud {
                     "cloud"
                 } else if terrain == Terrain::Tree {
                     "vegetation"
@@ -852,7 +864,9 @@ impl Game {
             y: i16,
             strength: u8,
         }
-        assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
+        if self.hero.swallowed {
+            return;
+        }
         const ZT_LIGHTNING: i32 = 5;
         let beam = if self.hallucination() {
             self.rng.below_on_display_rng(6)
@@ -880,11 +894,23 @@ impl Game {
                 if !open {
                     return;
                 }
-                assert!(
-                    g.monster_at_position(zap.x, zap.y).is_none(),
-                    "lightning hitting monsters is Phase 8"
-                );
-                if zap.strength == 0 || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y)) {
+                let monster = g.monster_at_position(zap.x, zap.y);
+                if let Some(monster) = monster {
+                    // Chain lightning avoids peaceful and tame monsters.
+                    if g.monsters.get(monster).peaceful {
+                        return;
+                    }
+                    // When hitting a monster that isn't resistant, it regains
+                    // all its power, allowing it to chain to other monsters;
+                    // upon hitting a shock-resistant monster it can't continue
+                    // any further, but still hits it to show the shield effect.
+                    let victim = crate::monster_traits::Creature::Monster(monster);
+                    let resists = g.resists_shock(victim) || g.is_defended(victim, AD_ELEC);
+                    zap.strength = if resists { 0 } else { 3 };
+                }
+                if (monster.is_none() && zap.strength == 0)
+                    || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y))
+                {
                     return;
                 }
                 q.push(zap);
@@ -916,10 +942,21 @@ impl Game {
             while head < tail {
                 let mut zap = q[head];
                 head += 1;
+                if let Some(monster) = self.monster_at_position(zap.x, zap.y) {
+                    self.lightning_hits_monster(monster, zap.x, zap.y);
+                }
+                if zap.strength == 0 {
+                    continue; // Happens upon hitting a shock-resistant monster.
+                }
                 zap.strength -= 1;
                 propagate(self, &mut q, zap);
-                // To the sides, it would only go on from a monster.
-                zap.strength = 0;
+                // To the sides, it only goes on from a monster, with as much
+                // strength as forwards.
+                if zap.strength < 2 {
+                    zap.strength = 0;
+                } else if self.hero.energy > 0 {
+                    self.hero.energy -= 1;
+                }
                 for turn in [7, 1] {
                     let dir = (zap.direction + turn) % 8;
                     propagate(
@@ -937,6 +974,39 @@ impl Game {
         self.window.delay_output();
         self.window.delay_output();
         self.temporary_glyph_at(crate::display::DISP_END, 0);
+    }
+
+    /// The hero's chain lightning hits `monster` at (`x`, `y`).
+    /// C: spell.c:cast_chain_lightning()
+    fn lightning_hits_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+        let at = self.projectile_position;
+        let m = self.monsters.get(monster);
+        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        let damage = self.ray_burns_monster(monster, 15, 2);
+        if damage != 0 {
+            // Assume the hero can sense their spell hitting monsters, because
+            // they can steer it away from peacefuls.
+            if self.monsters.get(monster).is_dead() {
+                self.hero_kills_monster(monster, crate::monster_death::XKILL_GIVEMSG);
+            } else {
+                let name = self.monster_name(monster);
+                let end = crate::monster_missiles::exclamation(damage);
+                self.print_message(&format!("You shock {name}{end}"));
+                if !self.can_see_monster(monster) && !self.not_on_head {
+                    self.map_invisible(x, y);
+                }
+            }
+        } else if self.can_see_monster(monster) {
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} resists."));
+        }
+        if !self.monsters.get(monster).is_dead() {
+            // Other monsters don't see this as an attack on a peaceful one;
+            // a hider comes out.
+            let forced = std::mem::replace(&mut self.action_context.force_fight, true);
+            self.wake_up(monster, false);
+            self.action_context.force_fight = forced;
+        }
     }
 
     /// The hero's use of skill `skill` trains it by `degree`.

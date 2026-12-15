@@ -942,10 +942,15 @@ impl Game {
                 self.hero.weapon_skills[skill].advance = advance as u16;
             }
         }
-        assert!(
-            !drained.contains(&true),
-            "naming skills (#enhance) is Phase 8.3"
-        );
+        for skill in (0..drained.len()).filter(|&s| drained[s]) {
+            let some = if i32::from(self.hero.weapon_skills[skill].skill) >= i32::from(P_BASIC) {
+                "some of "
+            } else {
+                ""
+            };
+            let name = self.skill_name(skill as i8);
+            self.you(&format!("forget {some}your training in {name}."));
+        }
     }
 
     /// One of the hero's pieces of armor, at random but for what covers

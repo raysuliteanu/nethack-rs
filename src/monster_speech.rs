@@ -497,6 +497,14 @@ impl Game {
                     "Relax, this won't hurt a bit."
                 })
             }
+            MS_PRIEST => {
+                self.priest_talks(monster);
+                Speech::Nothing
+            }
+            MS_LEADER | MS_NEMESIS | MS_GUARDIAN => {
+                self.chat_with_quest_monster(monster);
+                Speech::Nothing
+            }
             MS_GUARD if self.money_count() != 0 => says("Please drop that gold and follow me."),
             MS_GUARD => says("Please follow me."),
             MS_SOLDIER => {
@@ -603,10 +611,27 @@ impl Game {
         let t = self.monster_type_of(monster);
         let says = |what: &str| Speech::Says(what.to_owned());
         if !m.peaceful {
-            assert!(
-                !(self.topology.in_endgame(self.hero.level) && t.is_player_monster()),
-                "mplayer_talk() is Phase 8.6"
-            );
+            // C: mplayer.c:mplayer_talk()
+            if self.topology.in_endgame(self.hero.level) && t.is_player_monster() {
+                const SAME_ROLE: [&str; 3] = [
+                    "I can't win, and neither will you!",
+                    "You don't deserve to win!",
+                    "Mine should be the honor, not yours!",
+                ];
+                const OTHER_ROLE: [&str; 3] = [
+                    "The low-life wants to talk, eh?",
+                    "Fight, scum!",
+                    "Here is what I have to say!",
+                ];
+                let lines = if m.species == self.role.species {
+                    SAME_ROLE
+                } else {
+                    OTHER_ROLE
+                };
+                let line = lines[self.rng.below(3) as usize];
+                self.verbalize(&format!("Talk? -- {line}"));
+                return Speech::Nothing;
+            }
             return Speech::Does("threatens you.");
         }
         let hungry = !m.is_minion

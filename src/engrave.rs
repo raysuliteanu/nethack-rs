@@ -569,8 +569,18 @@ impl Game {
     fn hero_can_engrave(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let levtyp = self.surface_at(x, y);
-        assert!(!self.hero.swallowed, "engulfers are Phase 8.3");
-        if self.is_lava(x, y) || self.is_pool(x, y) || levtyp == Terrain::Fountain {
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            let t = self.monster_type_of(engulfer);
+            if t.is_animal() {
+                self.print_message("What would you write?  \"Jonah was here\"?");
+                return false;
+            } else if t.is_whirly() {
+                self.cant_reach_floor(x, y, false, false);
+                return false;
+            }
+            // For amorphous engulfers, writing attempt is allowed here but
+            // yields the 'jello' result later.
+        } else if self.is_lava(x, y) || self.is_pool(x, y) || levtyp == Terrain::Fountain {
             let what = self.surface(x, y);
             self.you_cant(&format!("write on the {what}!"));
             return false;
@@ -971,7 +981,16 @@ impl Game {
                 self.you(&format!("would only make a small smudge on the {what}."));
                 return;
             };
-            panic!("disturbing a grave is Phase 8");
+            // In a grave, C's `disturbed` is the same bit as `horizontal`.
+            let at = self.hero.position;
+            let cell = self.level.cell_mut(at).expect("a grave");
+            if !std::mem::replace(&mut cell.horizontal, true) {
+                // C: engrave.c:disturb_grave()
+                self.you("disturb the undead!");
+                self.make_monster(Some(PM_GHOUL), at.x, at.y, NO_MM_FLAGS);
+                self.exercise(A_WIS, false);
+                return;
+            }
         }
         if let Some(o) = object
             && !self.engrave_special_effects_item(de, o)

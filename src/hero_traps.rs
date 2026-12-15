@@ -1137,10 +1137,36 @@ impl Game {
         m.undetected = false;
         m.sleeping = false;
         let (tame, peaceful) = (m.tameness != 0, m.peaceful);
-        assert!(
-            self.monster_type_of(monster).symbol != S_PIERCER,
-            "a piercer dropping on the hero is Phase 8.3"
-        );
+        if self.monster_type_of(monster).symbol == S_PIERCER {
+            let name = self.a_monster_name_upper(monster);
+            let ceiling = self.ceiling(at.x, at.y);
+            self.print_message(&format!("{name} suddenly drops from the {ceiling}!"));
+            if tame {
+                return; // Jumps to greet you, not attack.
+            }
+            if let Some(helmet) = self.worn.helmet.filter(|&h| self.hard_helmet(Some(h))) {
+                let what = self.armor_simple_name(helmet);
+                self.print_message(&format!("Its blow glances off your {what}."));
+                return;
+            }
+            let misses = i32::from(self.hero.armor_class) + 3 <= self.rng.roll(20);
+            let name = self.monster_name_with(
+                monster,
+                crate::monster_names::Article::A,
+                Some("falling"),
+                0,
+                true,
+            );
+            if misses {
+                self.you(&format!("are almost hit by {name}!"));
+            } else {
+                self.you(&format!("are hit by {name}!"));
+                let damage = self.rng.dice(4, 6);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.monster_damages_hero(monster, damage);
+            }
+            return;
+        }
         if tame {
             let name = self.a_monster_name_upper(monster);
             let ceiling = self.ceiling(at.x, at.y);

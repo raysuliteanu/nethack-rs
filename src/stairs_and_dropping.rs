@@ -411,10 +411,12 @@ impl Game {
             !self.hero.special_items.amulet,
             "the mysterious force is Phase 9"
         );
-        assert!(
-            !self.topology.is_named(uz, "x-strt") || newdungeon,
-            "ok_to_quest() is Phase 9.4"
-        );
+        // Prevent the player from going past the first quest level unless they
+        // have been given the go-ahead by the leader.
+        if self.topology.is_named(uz, "x-strt") && !newdungeon && !self.may_go_on_quest() {
+            self.print_message("A mysterious force prevents you from descending.");
+            return;
+        }
         if newlevel == uz {
             return;
         }
@@ -616,8 +618,10 @@ impl Game {
             self.topology.in_hell(self.hero.previous_level) || !self.topology.in_hell(uz),
             "entering Gehennom is Phase 9"
         );
-        if self.topology.in_endgame(uz) || self.topology.in_quest(uz) {
-            panic!("arriving in the endgame or the quest is Phase 9");
+        if self.topology.in_endgame(uz) {
+            panic!("arriving in the endgame is Phase 10.5");
+        } else if self.topology.in_quest(uz) {
+            self.hero_arrives_on_quest();
         } else if self.topology.is_named(uz, "knox") {
             panic!("Fort Ludios is Phase 9");
         } else if self.topology.in_mines(uz) {
@@ -1925,10 +1929,10 @@ impl Game {
     /// C: dokick.c:drop_to()
     pub(crate) fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
         let uz = self.hero.level;
-        assert!(
-            !self.topology.is_named(uz, "x-strt"),
-            "ok_to_quest() is Phase 9.4"
-        );
+        // This matches the player restriction in go_to_level().
+        if self.topology.is_named(uz, "x-strt") && !self.may_go_on_quest() {
+            return None;
+        }
         if let Some(i) = self.stairway_at(x, y) {
             let stway = &self.level.stairs[i];
             if stway.up {
