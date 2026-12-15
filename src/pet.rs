@@ -201,20 +201,9 @@ impl Game {
         }
     }
 
-    /// Moves monster `monster` next to the hero.
-    ///
-    /// C first keeps a steed with the hero and lets wizard mode choose the
-    /// spot; the hero has no steed and the oracle no wizard mode yet.
-    /// C: mon.c:mnexto()
+    /// Moves monster `monster` next to the hero, without a message.
     pub fn move_monster_next_to(&mut self, monster: MonsterId) {
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let data = self.monsters.get(monster).species;
-        match self.nearby_position(hero_x, hero_y, data) {
-            Some(mm) if crate::teleport::is_on_map(mm.x, mm.y) => {
-                self.relocate_monster_to(monster, mm.x, mm.y)
-            }
-            _ => panic!("deal_with_overcrowding() is not ported yet"),
-        }
+        self.move_monster_next_to_with(monster, crate::teleport::RLOC_NOMSG);
     }
 
     /// The first object of type `object_type` in the hero's inventory.

@@ -653,6 +653,16 @@ impl Game {
     /// Wizard of Yendor or wizard-mode control to handle.
     /// C: teleport.c:rloc()
     pub(crate) fn relocate_monster(&mut self, monster: MonsterId) -> bool {
+        self.relocate_monster_with(monster, RLOC_NONE)
+    }
+
+    /// Moves monster `monster` to a random good spot, saying so as `flags`
+    /// (`RLOC_*`) ask; false if there is none.
+    pub(crate) fn relocate_monster_with(&mut self, monster: MonsterId, flags: u32) -> bool {
+        assert!(
+            self.hero.steed != Some(monster),
+            "teleporting with a steed (tele()) is Phase 9.2"
+        );
         use crate::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };
@@ -664,7 +674,7 @@ impl Game {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
             let y = self.rng.below(ROWNO as i32) as i16;
             if self.relocate_position_ok(x, y, monster) {
-                self.relocate_monster_to(monster, x, y);
+                self.relocate_monster_to_with(monster, x, y, flags);
                 return true;
             }
         }
@@ -683,7 +693,7 @@ impl Game {
             }
             let Coord { x, y } = candy[i];
             if self.relocate_position_ok(x, y, monster) {
-                self.relocate_monster_to(monster, x, y);
+                self.relocate_monster_to_with(monster, x, y, flags);
                 return true;
             }
             let fake = self.monsters.get(monster).clone();
@@ -691,60 +701,90 @@ impl Game {
                 backup = Some(Coord { x, y });
             }
         }
-        // C reports a full level with impossible() when asked to.
         let Some(Coord { x, y }) = backup else {
+            if flags & RLOC_ERR != 0 {
+                self.impossible("rloc(): couldn't relocate monster");
+            }
             return false;
         };
-        self.relocate_monster_to(monster, x, y);
+        self.relocate_monster_to_with(monster, x, y, flags);
         true
     }
 
-    /// Puts monster `monster` at (`x`, `y`), from wherever it was.
-    /// C: teleport.c:rloc_to_core()
-    /// C: mon.c:maybe_unhide_at()
+    /// Puts monster `monster` at (`x`, `y`), without a message.
+    /// C: teleport.c:rloc_to()
     pub(crate) fn relocate_monster_to(&mut self, monster: MonsterId, x: i16, y: i16) {
+        self.relocate_monster_to_with(monster, x, y, RLOC_NOMSG);
+    }
+
+    /// Puts monster `monster` at (`x`, `y`), from wherever it was, saying so as
+    /// `flags` (`RLOC_*`) ask.
+    /// C: teleport.c:rloc_to_core()
+    /// C: teleport.c:rloc_to_flag()
+    pub(crate) fn relocate_monster_to_with(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+        flags: u32,
+    ) {
+        use crate::tables::ids::STRAT_APPEARMSG;
         let m = self.monsters.get(monster);
-        let (oldx, oldy) = (m.x, m.y);
-        if (x, y) == (oldx, oldy) && self.monster_at_position(x, y) == Some(monster) {
-            return;
+        let (old_x, old_y) = (m.x, m.y);
+        if (x, y) == (old_x, old_y) && self.monster_at_position(x, y) == Some(monster) {
+            return; // That was easy.
         }
-        let resident_shk = m.is_shopkeeper && self.in_his_shop(monster);
-        if oldx != 0 {
+        let in_shop = m.is_shopkeeper && self.in_his_shop(monster);
+        let mut appears = m.strategy & STRAT_APPEARMSG != 0;
+        let tells =
+            !self.making_level && (flags & RLOC_MSG != 0 || appears) && flags & RLOC_NOMSG == 0;
+        let mut reappears = false;
+        if old_x != 0 {
+            // "Pick up" monster.
+            if tells && self.can_spot_monster(monster) {
+                if self.vision.could_see(x, y) || self.senses_monster(monster) {
+                    reappears = true;
+                } else {
+                    let name = self.monster_name_upper(monster);
+                    self.print_message(&format!("{name} vanishes!"));
+                }
+                // Avoid "It suddenly appears!" for a monster that has just
+                // teleported away if we won't see it after this vanishing.
+                appears = false;
+            }
             if self.monsters.get(monster).worm_number != 0 {
                 self.remove_worm(monster);
             } else {
-                self.level.monster_at[oldx as usize * ROWNO + oldy as usize] = None;
-                self.update_location(oldx, oldy);
+                self.level.monster_at[crate::level::cell_index(old_x, old_y)] = None;
+                self.update_location(old_x, old_y); // Update old location.
             }
         }
         // C: monmove.c:mon_track_clear()
         self.monsters.get_mut(monster).track = Default::default();
-        self.place_monster(monster, x, y);
+        self.place_monster(monster, x, y); // Put monster down.
         self.update_monster_regions(monster);
         if self.monsters.get(monster).worm_number != 0 {
-            self.place_worm_tail_randomly(monster, x, y);
+            self.place_worm_tail_randomly(monster, x, y); // Now put down tail.
         }
-        // A hiding monster here may have to come out.
-        if let Some(here) = self.monster_at_position(x, y)
-            && self.monsters.get(here).undetected
-        {
-            let data = self.monster_type_of(here);
-            let obj_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
-            let trapped = self.monsters.get(here).trapped;
+        if self.hero.stuck_to == Some(monster) {
             assert!(
-                !(data.hides_under() && obj_here && !trapped),
-                "can_hide_under_obj() is not ported yet"
+                !self.hero.swallowed,
+                "teleporting inside a monster is Phase 8.3"
             );
-            if (data.hides_under() && (!obj_here || trapped))
-                || (data.symbol == crate::tables::ids::S_EEL && !self.is_pool(x, y))
-            {
-                self.hide_under(here);
+            if !self.monster_next_to_hero(monster) {
+                self.unstick_monster(monster);
             }
         }
-        self.update_location(x, y);
-        self.set_believed_hero_position(monster);
+        self.maybe_unhide_at(x, y);
+        self.update_location(x, y); // Update new location.
+        self.set_believed_hero_position(monster); // Orient monster.
+        if tells
+            && (self.can_spot_monster(monster) || appears || self.hero.stuck_to == Some(monster))
+        {
+            self.report_relocation(monster, (old_x, old_y), appears, reappears);
+        }
         assert!(
-            !(resident_shk && !self.in_his_shop(monster)),
+            !(in_shop && !self.in_his_shop(monster)),
             "make_angry_shk() is not ported yet"
         );
         assert!(
@@ -754,10 +794,75 @@ impl Game {
                 .all(|o| !self.objects.get(o).no_charge),
             "costly_spot() for a monster's goods is not ported yet"
         );
-        assert!(
-            !self.monsters.get(monster).trapped,
-            "mintrap() is not ported yet"
-        );
+        // If hero is busy, maybe stop occupation.
+        if self.loop_state.occupation.is_some() {
+            self.monster_acts_watched(monster, false);
+        }
+        // Trapped monster teleported away.
+        let m = self.monsters.get(monster);
+        if m.trapped && m.worm_number == 0 {
+            self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+        }
+    }
+
+    /// Says that `monster` has come from `old`: out of nowhere if `appears`, or
+    /// before the hero's eyes if `reappears`.
+    /// C: teleport.c:rloc_to_core()
+    fn report_relocation(
+        &mut self,
+        monster: MonsterId,
+        old: (i16, i16),
+        appears: bool,
+        reappears: bool,
+    ) {
+        const CLOSE: i32 = 8 * 8; // C: BOLT_LIM * BOLT_LIM
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let hero = self.hero.position;
+        let distance = crate::util::distance_squared(x, y, hero.x, hero.y);
+        let near = if distance <= 2 {
+            Some(" next to you")
+        } else if distance <= CLOSE {
+            Some(" close by")
+        } else {
+            None
+        };
+        self.set_message_location(x, y);
+        // One chance only.
+        self.monsters.get_mut(monster).strategy &= !crate::tables::ids::STRAT_APPEARMSG;
+        let line = if self.hero.stuck_to == Some(monster)
+            && (hero.x, hero.y) != (self.hero.previous_x, self.hero.previous_y)
+        {
+            let name = self.monster_name(monster);
+            format!("You and {name} teleport together.")
+        } else if reappears && (self.vision.could_see(x, y) || self.senses_monster(monster)) {
+            let before = crate::util::distance_squared(old.0, old.1, hero.x, hero.y);
+            let place = near.unwrap_or(match distance.cmp(&before) {
+                std::cmp::Ordering::Equal => "",
+                std::cmp::Ordering::Less => " closer to you",
+                std::cmp::Ordering::Greater => " farther away",
+            });
+            let name = self.monster_name_upper(monster);
+            format!("{name} vanishes and reappears{place}.")
+        } else {
+            let (name, suddenly) = if appears {
+                (self.a_monster_name_upper(monster), "suddenly ")
+            } else {
+                (self.monster_name_upper(monster), "")
+            };
+            let verb = if self.blind() { "arrives" } else { "appears" };
+            let place = near.unwrap_or("");
+            format!("{name} {suddenly}{verb}{place}!")
+        };
+        self.print_message(&line);
+        // Wand discovery only happens if a message is delivered.
+        if self
+            .loop_state
+            .current_wand
+            .is_some_and(|w| self.objects.get(w).kind == crate::tables::ids::WAN_TELEPORTATION)
+        {
+            self.make_known(crate::tables::ids::WAN_TELEPORTATION);
+        }
     }
 }
 

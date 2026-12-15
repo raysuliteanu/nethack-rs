@@ -56,6 +56,12 @@ pub struct FightState {
     pub die_roll: i32,
     /// Which of its type's attacks the monster is making on the hero.
     pub attack_index: Option<usize>,
+    /// Stormbringer attacks a peaceful monster without asking.
+    /// C: go.override_confirmation
+    pub bloodthirsty: bool,
+    /// Which of two blows the hero makes: 0 for a single one.
+    /// C: gt.twohits
+    pub hand: u8,
     /// The missiles in flight.
     /// C: gm.m_shot
     pub volley: crate::monster_missiles::Volley,

@@ -1,0 +1,1954 @@
+//! The hero fighting monsters hand to hand (`uhitm.c`), with the bonuses of
+//! strength and skill (`weapon.c`).
+//!
+//! C: uhitm.c
+
+use crate::erosion::ErosionType;
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::Coord;
+use crate::monster_creation::{
+    APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
+};
+use crate::monster_death::{XKILL_NOMSG, possessive};
+use crate::monster_fight::ATTACK_HIT;
+use crate::monster_missiles::exclamation;
+use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
+use crate::monster_traits::Creature;
+use crate::object_names::{HAND, an, make_plural, upstart_string, verb_tense};
+use crate::tables::ids::*;
+use crate::tables::{Attack, MonsterType};
+use crate::util::sign_of;
+
+/// C: A_LAWFUL
+const LAWFUL: i8 = 1;
+
+/// How the hero hits with something.
+/// C: enum hmon_atkmode_types
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlowKind {
+    /// C: HMON_MELEE
+    Melee,
+    /// C: HMON_THROWN
+    Thrown,
+    /// C: HMON_KICKED
+    Kicked,
+    /// C: HMON_APPLIED
+    Applied,
+    /// C: HMON_DRAGGED
+    Dragged,
+}
+
+/// What C works out about a blow as it goes.
+/// C: struct _hitmon_data
+struct Blow {
+    kind: BlowKind,
+    damage: i32,
+    die_roll: i32,
+    /// 0 for one hit, else the first or second of two.
+    /// C: twohits
+    hand: u8,
+    target: MonsterType,
+    uses_skill: bool,
+    trains_skill: bool,
+    silver_rings: i32,
+    silver: bool,
+    silver_object: bool,
+    light: bool,
+    /// The hit was already told of.
+    /// C: hittxt
+    reported: bool,
+    /// C: get_dmg_bonus
+    has_bonus: bool,
+    poisoned: bool,
+    /// A wet towel dries.
+    /// C: dryit
+    dries: bool,
+    name: String,
+    /// The attack is over, and the monster is alive or not.
+    /// C: doreturn, retval
+    outcome: Option<bool>,
+}
+
+fn plural(word: &str) -> String {
+    String::from_utf8_lossy(&make_plural(word.as_bytes())).into_owned()
+}
+
+impl Game {
+    /// The hero attacks `monster`, or stops for it; false if they may move
+    /// into its place after all.
+    /// C: uhitm.c:do_attack()
+    pub fn hero_attacks(&mut self, monster: MonsterId) -> bool {
+        // This section of code provides protection against accidentally hitting
+        // peaceful (like '@') and tame (like 'd') monsters.
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if self.is_safe_monster(monster)
+            && !self.action_context.force_fight
+            && !self.wields_artifact(ART_STORMBRINGER)
+        {
+            // There are some additional considerations: this won't work if in a
+            // shop or Punished or you miss a random roll or if you can walk
+            // thru walls and your pet cannot (KAA) or if your pet is a long
+            // worm with a tail.
+            let hero = self.hero.position;
+            let refuses = self.worn.ball.is_some()
+                || self.rng.below(7) == 0
+                || (t.index == i32::from(PM_LONG_WORM)
+                    && self.monsters.get(monster).worm_number != 0)
+                || (self.terrain_at(hero.x, hero.y).is_obstructed() && !t.passes_walls());
+            assert!(
+                refuses
+                    || self
+                        .level
+                        .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                        .is_empty(),
+                "a pet in the way in a shop (tended_shop()) is Phase 8.6"
+            );
+            let m = self.monsters.get(monster);
+            if refuses {
+                assert!(
+                    !m.is_shopkeeper
+                        || self.action_context.travel
+                        || self.action_context.run_mode != 0,
+                    "paying a shopkeeper in the way (dopay()) is Phase 8.6"
+                );
+                if m.tameness != 0 {
+                    let turns = self.rng.roll(6);
+                    self.monster_flees(monster, turns, false, false);
+                }
+                let name = upstart_string(self.monster_name_your(monster));
+                self.you(&format!("stop.  {name} is in the way!"));
+                self.end_running(true);
+                return true;
+            }
+            if m.frozen_timeout != 0 || m.is_helpless() || (t.speed == 0 && self.rng.below(6) != 0)
+            {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} doesn't seem to move!"));
+                self.end_running(true);
+                return true;
+            }
+            return false;
+        }
+
+        // Possibly set in attack_checks; examined in known_hitum, called via
+        // hitum or hmonas below.
+        self.fight_state.bloodthirsty = false;
+        let hero = self.hero.position;
+        let (tx, ty) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
+        // Attack_checks() used to use <u.ux+u.dx,u.uy+u.dy> directly, now it
+        // uses bhitpos instead.
+        self.projectile_position = Coord { x: tx, y: ty };
+        self.not_on_head = (tx, ty) != (x, y);
+        if self.attack_is_stopped(monster, self.worn.weapon) {
+            return true;
+        }
+        assert!(
+            !self.hero_polymorphed(),
+            "attacking in another form (hmonas()) is Phase 9.3"
+        );
+        if !self.check_capacity(Some("You cannot fight while so heavily loaded."))
+            // Consume extra nutrition during combat; maybe pass out.
+            && !self.overexertion()
+        {
+            if self.hero.two_weapon && !self.can_two_weapon() {
+                self.stop_two_weapon();
+            }
+            if self.wielding_non_weapon {
+                self.wielding_non_weapon = false;
+                if self.flags.verbose {
+                    self.report_bashing();
+                }
+            }
+            self.exercise(A_STR, true); // You're exercising muscles.
+            // Andrew@orca: prevent unlimited pick-axe attacks.
+            self.hero_wipe_engraving(3);
+            let m = self.monsters.get(monster);
+            // Is the 'it moved' a leprechaun dodging?
+            if t.symbol == S_LEPRECHAUN
+                && m.frozen_timeout == 0
+                && !m.is_helpless()
+                && !m.confused
+                && m.can_see
+                && self.rng.below(7) == 0
+                && (self.move_monster(monster, false) == MonsterMove::Died
+                    || (self.monsters.get(monster).x, self.monsters.get(monster).y) != (tx, ty))
+            {
+                self.you("miss wildly and stumble forwards.");
+                return false;
+            }
+            let attack = self.creature_type(Creature::Hero).attacks[0];
+            self.hero_strikes(monster, &attack);
+            self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
+        }
+        // See comment in attack_checks(). We only need to check for this if we
+        // did an attack_checks() and it returned 0 (it's okay to attack), and
+        // the monster didn't evade.
+        if self.action_context.force_fight
+            && !self.monsters.get(monster).is_dead()
+            && !self.can_spot_monster(monster)
+            && !crate::display::glyph_is_invisible(
+                self.level.memory[crate::level::cell_index(tx, ty)].glyph,
+            )
+            && !self.is_engulfing_hero(monster)
+        {
+            self.map_invisible(tx, ty);
+        }
+        true
+    }
+
+    /// C macro: obj.h:u_wield_art()
+    fn wields_artifact(&self, artifact: i16) -> bool {
+        self.worn
+            .weapon
+            .is_some_and(|w| self.objects.get(w).artifact as i16 == artifact)
+    }
+
+    /// C macro: skills.h:martial_bonus()
+    fn knows_martial_arts(&self) -> bool {
+        matches!(self.role.species, PM_SAMURAI | PM_MONK)
+    }
+
+    /// C: uhitm.c:do_attack()
+    fn report_bashing(&mut self) {
+        if let Some(weapon) = self.worn.weapon {
+            let what = self.your_object_name(weapon);
+            self.you(&format!("begin bashing monsters with {what}."));
+        } else if !self.creature_type(Creature::Hero).cant_wield() {
+            let verb = if self.role.species == PM_MONK {
+                "striking"
+            } else {
+                "bashing"
+            };
+            let how = if self.worn.gloves.is_some() {
+                "gloved"
+            } else {
+                "bare"
+            };
+            let hands = plural(self.body_part(HAND));
+            self.you(&format!("begin {verb} monsters with your {how} {hands}."));
+        }
+    }
+
+    /// Fighting makes the hero hungry, and may exhaust them; true if they
+    /// faint.
+    /// C: hack.c:overexertion()
+    fn overexertion(&mut self) -> bool {
+        const HEAVILY_ENCUMBERED: i32 = 3; // C: HVY_ENCUMBER
+        self.get_hungry();
+        if self.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
+            self.overexert_hit_points();
+        }
+        self.multi_turn < 0
+    }
+
+    /// Whether something keeps the hero from attacking `monster`.
+    /// C: uhitm.c:attack_checks()
+    fn attack_is_stopped(&mut self, monster: MonsterId, weapon: Option<ObjectId>) -> bool {
+        // If you're close enough to attack, alert any waiting monster.
+        self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
+        if self.is_engulfing_hero(monster) {
+            return false;
+        }
+        if self.action_context.force_fight {
+            // Do this in the caller, after we checked that the monster didn't
+            // die from the blow.
+            return false;
+        }
+        // Cache the shown glyph; cases which might change it (by placing or
+        // removing 'remembered, unseen monster' glyph or revealing a mimic)
+        // always return without further reference to this.
+        let at = self.projectile_position;
+        let glyph = self.glyph_at(at.x, at.y);
+        let warned = crate::pick_position::glyph_is_warning(glyph);
+        let marked = crate::display::glyph_is_invisible(glyph);
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let (undetected, fleeing) = (m.undetected, m.fleeing);
+        let mimicking = m.appearance_kind() != APPEARANCE_NOTHING;
+        let sticky = t.has_damage_type(AD_STCK);
+        let protected = self.protected_from_shape_changers();
+        // Put up an invisible monster marker, and waste a turn.
+        if !self.can_spot_monster(monster)
+            && !warned
+            && !marked
+            && !(!self.blind() && undetected && t.hides_under())
+        {
+            self.print_message("Wait!  There's something there you can't see!");
+            self.map_invisible(at.x, at.y);
+            // If it was an invisible mimic, treat it as if we stumbled onto a
+            // visible mimic.
+            if mimicking && !protected {
+                // Applied pole-arm attack is too far to get stuck.
+                if self.hero.stuck_to.is_none()
+                    && !fleeing
+                    && sticky
+                    && self.monster_next_to_hero(monster)
+                {
+                    self.set_hero_stuck_to(Some(monster));
+                }
+            }
+            self.wake_up(monster, true); // Always necessary; also un-mimics mimics.
+            return true;
+        }
+        if mimicking && !protected && !self.senses_monster(monster) && !warned {
+            // If a hidden mimic was in a square where a player remembers some
+            // (probably different) unseen monster, the player is in luck--he
+            // attacks it even though it's hidden.
+            if marked {
+                self.reveal_mimic(monster);
+                return false;
+            }
+            self.stumble_onto_mimic(monster);
+            return true;
+        }
+        if undetected
+            && !self.can_see_monster(monster)
+            && !warned
+            && (t.hides_under() || t.symbol == S_EEL)
+        {
+            let m = self.monsters.get_mut(monster);
+            m.undetected = false;
+            m.sleeping = false;
+            self.update_location(x, y);
+            if marked {
+                self.reveal_mimic(monster);
+                return false;
+            }
+            if !self.telepathy_senses_monster(monster) && !self.detect_monsters() {
+                self.report_hidden_monster(monster);
+                return true;
+            }
+        }
+        // Make sure to wake up a monster from the above cases if the hero can
+        // sense that the monster is there.
+        let m = self.monsters.get(monster);
+        if (m.undetected || m.appearance_kind() != APPEARANCE_NOTHING)
+            && self.senses_monster(monster)
+        {
+            self.monsters.get_mut(monster).undetected = false;
+            self.wake_up(monster, true);
+        }
+        if self.flags.confirm
+            && self.monsters.get(monster).peaceful
+            && !self.confusion()
+            && !self.hallucination()
+            && !self.stunned()
+        {
+            // Intelligent chaotic weapon-wielding centaurs etc.
+            if weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_STORMBRINGER) {
+                self.fight_state.bloodthirsty = true;
+                return false;
+            }
+            if self.can_spot_monster(monster) {
+                let name = self.monster_name(monster);
+                const PARANOID_HIT: u32 = 0x0010;
+                assert!(
+                    self.flags.paranoia_bits & PARANOID_HIT == 0,
+                    "paranoid_confirm:attack is Phase 11.2"
+                );
+                if !self.paranoid_query(&format!("Really attack {name}?")) {
+                    self.action_context.hero_moved = false;
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The hero finds hidden `monster` by bumping into it.
+    /// C: uhitm.c:attack_checks()
+    fn report_hidden_monster(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y, tame) = (m.x, m.y, m.tameness != 0);
+        let name = self.monster_name_called(monster);
+        let unseen = name == "it";
+        let top = self.level.objects_at[crate::level::cell_index(x, y)];
+        if !self.blind() && self.hallucination() {
+            let kind = if tame { "tame" } else { "wild" };
+            let (what, how) = if unseen {
+                ("creature", "is present")
+            } else {
+                (name.as_str(), "appears")
+            };
+            self.print_message(&format!("A {kind} {what} {how}!"));
+        } else if self.blind() || (self.is_pool(x, y) && !self.underwater()) {
+            self.print_message("Wait!  There's a hidden monster there!");
+        } else if let Some(object) = top {
+            let what = if unseen {
+                "something".to_owned()
+            } else {
+                an(&name)
+            };
+            let place = self.full_object_name(object);
+            self.print_message(&format!("Wait!  There's {what} hiding under {place}!"));
+        }
+    }
+
+    /// The hero bumps into what turns out to be a mimic.
+    /// C: uhitm.c:stumble_onto_mimic()
+    pub fn stumble_onto_mimic(&mut self, monster: MonsterId) {
+        self.report_mimic(monster);
+        self.reveal_mimic(monster);
+        let m = self.monsters.get(monster);
+        let (x, y, fleeing) = (m.x, m.y, m.fleeing);
+        if self.hero.stuck_to.is_none()
+            && !fleeing
+            && self.monster_type_of(monster).has_damage_type(AD_STCK)
+            // Must be adjacent; attack via polearm could be from farther away.
+            && self.monster_next_to_hero(monster)
+        {
+            self.set_hero_stuck_to(Some(monster));
+        }
+        self.wake_up(monster, false); // Clears mimicking.
+        // If hero is blind, wakeup() won't display the monster even though
+        // it's no longer concealed.
+        if !self.can_spot_monster(monster)
+            && !crate::display::glyph_is_invisible(
+                self.level.memory[crate::level::cell_index(x, y)].glyph,
+            )
+        {
+            self.map_invisible(x, y);
+        }
+    }
+
+    /// Says what hidden mimic `monster` is.
+    /// C: uhitm.c:that_is_a_mimic()
+    fn report_mimic(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster).clone();
+        let shape = m.appearance_kind();
+        if self.blind() {
+            let what = if !self.has_property(TELEPAT) {
+                "a monster".to_owned() // With default format.
+            } else if shape == APPEARANCE_MONSTER {
+                self.a_monster_name(monster) // Differs from what was sensed.
+            } else {
+                return;
+            };
+            self.print_message(&format!("Wait!  That's {what}!"));
+            return;
+        }
+        let glyph = self.glyph_at(m.x, m.y);
+        let start = if crate::display::glyph_is_map_symbol(glyph) {
+            if shape == APPEARANCE_FURNITURE {
+                let symbol = crate::display::glyph_map_symbol(glyph);
+                let what = crate::tables::DEFSYMS[symbol as usize]
+                    .explanation
+                    .unwrap_or_default();
+                format!("That {what} actually is")
+            } else {
+                "Wait!  That's".to_owned()
+            }
+        } else if crate::pick_position::glyph_is_object(glyph) {
+            panic!("a mimic that looks like an object (that_is_a_mimic()) is Phase 8.3");
+        } else if crate::display::glyph_is_monster(glyph) {
+            panic!("a disguised monster (that_is_a_mimic()) is Phase 8.3");
+        } else {
+            "Wait!  That's".to_owned()
+        };
+        let what = if m.invisible && !self.has_property(SEE_INVIS) {
+            "a monster".to_owned()
+        } else if self.monster_type_of(monster).symbol == S_MIMIC
+            && matches!(shape, APPEARANCE_OBJECT | APPEARANCE_FURNITURE)
+            && (m.sleeping || m.frozen_timeout != 0)
+        {
+            self.monster_name_with(
+                monster,
+                crate::monster_names::Article::A,
+                Some("sleeping"),
+                0,
+                false,
+            )
+        } else {
+            self.a_monster_name(monster)
+        };
+        self.print_message(&format!("{start} {what}!"));
+    }
+
+    /// It is unchivalrous for knights to attack the defenseless or from
+    /// behind, and for samurai to attack the peaceful.
+    /// C: uhitm.c:check_caitiff()
+    pub fn check_dishonor(&mut self, monster: MonsterId) {
+        if self.hero.alignment.record <= -10 {
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let (helpless, peaceful) = (m.is_helpless(), m.peaceful);
+        let flees = m.fleeing && !m.deserves_retaliation;
+        if self.role.species == PM_KNIGHT
+            && self.hero.alignment.kind == LAWFUL
+            && !self.monster_type_of(monster).is_undead()
+            && (helpless || flees)
+        {
+            self.you("caitiff!");
+            self.adjust_alignment(-1);
+        } else if self.role.species == PM_SAMURAI && peaceful {
+            // Attacking peaceful creatures is bad for the samurai's giri.
+            self.you("dishonorably attack the innocent!");
+            self.adjust_alignment(-1);
+        }
+    }
+
+    /// The hero's bonus to hit for strength, dexterity and inexperience.
+    /// C: weapon.c:abon()
+    pub fn attribute_to_hit_bonus(&self) -> i32 {
+        assert!(!self.hero_polymorphed(), "a form's strength is Phase 9.3");
+        // C: STR18(x)
+        const fn strength18(x: i32) -> i32 {
+            18 + x
+        }
+        let strength = i32::from(self.current_attribute(A_STR));
+        let dexterity = i32::from(self.current_attribute(A_DEX));
+        let mut bonus = if strength < 6 {
+            -2
+        } else if strength < 8 {
+            -1
+        } else if strength < 17 {
+            0
+        } else if strength < strength18(50) {
+            1 // Up to 18/49.
+        } else if strength < strength18(100) {
+            2
+        } else {
+            3
+        };
+        // Game tuning kludge: make it a bit easier for a low level character to
+        // hit.
+        if self.hero.experience_level < 3 {
+            bonus += 1;
+        }
+        bonus
+            + match dexterity {
+                ..4 => -3,
+                4..6 => -2,
+                6..8 => -1,
+                8..14 => 0,
+                _ => dexterity - 14,
+            }
+    }
+
+    /// The skill that counts for hitting with `weapon`, and the level of it.
+    fn fighting_skill(&self, weapon: Option<ObjectId>) -> (i8, i8) {
+        let own = self.weapon_type(weapon);
+        // Use two weapon skill only if attacking with one of the wielded
+        // weapons.
+        let both =
+            self.hero.two_weapon && (weapon == self.worn.weapon || weapon == self.worn.swap_weapon);
+        if both {
+            let level = self.p_skill(P_TWO_WEAPON_COMBAT).min(self.p_skill(own));
+            (P_TWO_WEAPON_COMBAT, level)
+        } else if own == P_NONE {
+            (P_NONE, P_UNSKILLED)
+        } else {
+            (own, self.p_skill(own))
+        }
+    }
+
+    /// The hero's bonus to hit with `weapon`, for skill.
+    /// C: weapon.c:weapon_hit_bonus()
+    pub fn skill_to_hit_bonus(&self, weapon: Option<ObjectId>) -> i32 {
+        let (skill, level) = self.fighting_skill(weapon);
+        let mut bonus = if skill == P_NONE {
+            0
+        } else if skill == P_TWO_WEAPON_COMBAT {
+            match level {
+                P_BASIC => -7,
+                P_SKILLED => -5,
+                P_EXPERT => -3,
+                _ => -9,
+            }
+        } else if skill == P_BARE_HANDED_COMBAT {
+            //        b.h. m.a.
+            // unskl:  +1  n/a
+            // basic:  +1   +3
+            // skild:  +2   +4
+            // exprt:  +2   +5
+            // mastr:  +3   +6
+            // grand:  +3   +7
+            let level = i32::from(level.max(P_UNSKILLED)) - 1; // Unskilled => 0.
+            (level + 2) * if self.knows_martial_arts() { 2 } else { 1 } / 2
+        } else {
+            match level {
+                P_BASIC => 0,
+                P_SKILLED => 2,
+                P_EXPERT => 3,
+                _ => -4,
+            }
+        };
+        // KMH -- It's harder to hit while you are riding.
+        if self.hero.steed.is_some() {
+            bonus -= match self.p_skill(P_RIDING) {
+                P_BASIC => 1,
+                P_SKILLED | P_EXPERT => 0,
+                _ => 2,
+            };
+            if self.hero.two_weapon {
+                bonus -= 2;
+            }
+        }
+        bonus
+    }
+
+    /// The hero's bonus to damage with `weapon`, for skill.
+    /// C: weapon.c:weapon_dam_bonus()
+    pub fn skill_damage_bonus(&self, weapon: Option<ObjectId>) -> i32 {
+        let (skill, level) = self.fighting_skill(weapon);
+        let mut bonus = if skill == P_NONE {
+            0
+        } else if skill == P_TWO_WEAPON_COMBAT {
+            match level {
+                P_BASIC => -1,
+                P_SKILLED => 0,
+                P_EXPERT => 1,
+                _ => -3,
+            }
+        } else if skill == P_BARE_HANDED_COMBAT {
+            //        b.h. m.a.
+            // unskl:   0  n/a
+            // basic:  +1   +3
+            // skild:  +1   +4
+            // exprt:  +2   +6
+            // mastr:  +2   +7
+            // grand:  +3   +9
+            let level = i32::from(level.max(P_UNSKILLED)) - 1; // Unskilled => 0.
+            (level + 1) * if self.knows_martial_arts() { 3 } else { 1 } / 2
+        } else {
+            match level {
+                P_BASIC => 0,
+                P_SKILLED => 1,
+                P_EXPERT => 2,
+                _ => -2,
+            }
+        };
+        // KMH -- Riding gives some thrusting damage.
+        if self.hero.steed.is_some() && skill != P_TWO_WEAPON_COMBAT {
+            bonus += match self.p_skill(P_RIDING) {
+                P_SKILLED => 1,
+                P_EXPERT => 2,
+                _ => 0,
+            };
+        }
+        bonus
+    }
+
+    /// What the hero must roll less than on a d20 to hit `monster`, and the
+    /// part of it that a monk loses for wearing a suit. `first` is for the
+    /// first attack of the turn.
+    /// C: uhitm.c:find_roll_to_hit()
+    pub fn roll_to_hit(
+        &mut self,
+        monster: MonsterId,
+        attack_kind: i32,
+        weapon: Option<ObjectId>,
+        first: bool,
+    ) -> (i32, i32) {
+        let luck = self.luck();
+        let mut bonus = 1
+            + self.attribute_to_hit_bonus()
+            + self.monster_armor_class(monster)
+            + i32::from(self.hero.to_hit_bonus)
+            + sign_of(luck) * ((luck.abs() + 2) / 3)
+            + self.hero.experience_level;
+        // Some actions should occur only once during multiple attacks.
+        if first {
+            self.check_dishonor(monster);
+        }
+        // Adjust vs. (and possibly modify) monster state.
+        let m = self.monsters.get(monster);
+        bonus += 2 * (i32::from(m.stunned) + i32::from(m.fleeing) + i32::from(m.sleeping));
+        if !m.can_move {
+            bonus += 4;
+        }
+        // Role/race adjustments.
+        let mut penalty = 0;
+        if self.role.species == PM_MONK {
+            if self.worn.body_armor.is_some() {
+                penalty = self.role.spell_armor;
+                bonus -= penalty;
+            } else if self.worn.weapon.is_none() && self.worn.shield.is_none() {
+                bonus += self.hero.experience_level / 3 + 2;
+            }
+        }
+        if self.monster_type_of(monster).is_orc() && self.race.species == PM_ELF {
+            bonus += 1;
+        }
+        // Encumbrance: If a lot of luggage, your to hit is adjusted.
+        let load = self.near_capacity();
+        if load != 0 {
+            bonus -= load * 2 - 1;
+        }
+        if self.hero.trap_turns != 0 {
+            bonus -= 3;
+        }
+        // Weapon applicable for AT_WEAP and AT_CLAW; martial arts for kicks.
+        if matches!(attack_kind, AT_WEAP | AT_CLAW) {
+            if let Some(weapon) = weapon {
+                bonus += self.weapon_to_hit(weapon, Creature::Monster(monster));
+            }
+            bonus += self.skill_to_hit_bonus(weapon);
+        } else if attack_kind == AT_KICK && self.knows_martial_arts() {
+            bonus += self.skill_to_hit_bonus(None);
+        }
+        (bonus, penalty)
+    }
+
+    /// Adjust vs. monster state: an attack may free `monster` from paralysis.
+    /// C: uhitm.c:mon_maybe_unparalyze()
+    pub fn maybe_unparalyze_monster(&mut self, monster: MonsterId) {
+        if !self.monsters.get(monster).can_move && self.rng.below(10) == 0 {
+            let m = self.monsters.get_mut(monster);
+            m.can_move = true;
+            m.frozen_timeout = 0;
+        }
+    }
+
+    /// The hero hits `monster` with one weapon or two; true if it lives.
+    /// C: uhitm.c:hitum()
+    fn hero_strikes(&mut self, monster: MonsterId, attack: &Attack) -> bool {
+        assert!(
+            !self.wields_artifact(ART_CLEAVER)
+                || self.hero.two_weapon
+                || self.hero.swallowed
+                || self.hero.stuck_to.is_some(),
+            "Cleaver's wide swings (hitum_cleave()) are Phase 8.3"
+        );
+        let weapon = self.worn.weapon;
+        let second = if self.hero.two_weapon {
+            self.worn.swap_weapon
+        } else {
+            None
+        };
+        let at = self.projectile_position;
+        // 0: single hit, 1: first of two hits; affects strength bonus and
+        // silver rings; known_hitum() -> hmon() -> hmon_hitmon() will copy
+        // gt.twohits into struct _hitmon_data hmd.twohits.
+        let twice = if weapon.is_some() {
+            self.hero.two_weapon
+        } else {
+            self.punches_twice()
+        };
+        self.fight_state.hand = u8::from(twice);
+        let kind = i32::from(attack.kind);
+        let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
+        self.maybe_unparalyze_monster(monster);
+        let roll = self.rng.roll(20);
+        let mut hit = needed > roll || self.hero.swallowed;
+        if needed > roll {
+            self.exercise(A_DEX, true);
+        }
+        // Bhitpos is set up by caller.
+        let mut alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, roll);
+        let destroyed = weapon.is_some() && self.worn.weapon.is_none();
+        self.monster_responds_to_hero(monster, self.worn.weapon, hit, alive, AT_WEAP, destroyed);
+        // Second attack for two-weapon combat; won't occur if Stormbringer
+        // overrode confirmation (assumes Stormbringer is primary weapon) or if
+        // hero became paralyzed by passive counter-attack or if monster was
+        // killed or knocked to different location.
+        if twice
+            && !(self.fight_state.bloodthirsty
+                || self.multi_turn < 0
+                || !alive
+                || self.monster_at_position(at.x, at.y) != Some(monster))
+        {
+            self.fight_state.hand = 2; // Second of 2 hits.
+            let other = self.worn.swap_weapon;
+            let (needed, penalty) = self.roll_to_hit(monster, kind, other, false);
+            self.maybe_unparalyze_monster(monster);
+            let roll = self.rng.roll(20);
+            let mut hit = needed > roll || self.hero.swallowed;
+            alive = self.hero_lands_blow(monster, second, &mut hit, needed + penalty, roll);
+            // Second passive counter-attack only occurs if second attack hits.
+            if hit {
+                let destroyed = second.is_some() && self.worn.swap_weapon.is_none();
+                self.monster_responds_to_hero(monster, second, hit, alive, AT_WEAP, destroyed);
+            }
+        }
+        self.fight_state.hand = 0;
+        alive
+    }
+
+    /// Hit target with both fists if skilled enough.
+    /// C: uhitm.c:double_punch()
+    fn punches_twice(&mut self) -> bool {
+        // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
+        let skill = self.p_skill(P_BARE_HANDED_COMBAT);
+        self.worn.weapon.is_none()
+            && self.worn.shield.is_none()
+            && skill > P_BASIC
+            && i32::from(skill - P_BASIC) > self.rng.below(5)
+    }
+
+    /// The hero's blow at `monster` with `weapon` lands if `hit`; true if the
+    /// monster lives. `needed` is what would have hit without a penalty.
+    /// C: uhitm.c:known_hitum()
+    fn hero_lands_blow(
+        &mut self,
+        monster: MonsterId,
+        weapon: Option<ObjectId>,
+        hit: &mut bool,
+        needed: i32,
+        roll: i32,
+    ) -> bool {
+        if self.fight_state.bloodthirsty && self.flags.verbose {
+            // This may need to be generalized if weapons become able to drive
+            // user into attacking.
+            self.your("bloodthirsty blade attacks!");
+        }
+        if !*hit {
+            self.hero_misses(monster, needed > roll);
+            return true;
+        }
+        let cuts = weapon.is_some_and(|w| self.is_blade(w) || self.is_axe(w));
+        let before = self.monsters.get(monster).hit_points;
+        let weapon_hits = self.hero.conduct.weapon_hits;
+        // KMH, conduct.
+        if weapon
+            .is_some_and(|w| self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_or_tool(w))
+        {
+            self.hero.conduct.weapon_hits += 1;
+        }
+        // We hit the monster; be careful: it might die or be knocked into a
+        // different location.
+        let at = self.projectile_position;
+        let m = self.monsters.get(monster);
+        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        let alive = self.hero_hits_monster(monster, weapon, BlowKind::Melee, roll);
+        if alive {
+            // Monster still alive.
+            let m = self.monsters.get(monster);
+            if self.rng.below(25) == 0
+                && m.hit_points < m.max_hit_points / 2
+                && !self.is_engulfing_hero(monster)
+            {
+                // Maybe should regurgitate if swallowed?
+                let turns = if self.rng.below(3) == 0 {
+                    self.rng.roll(100)
+                } else {
+                    0
+                };
+                self.monster_flees(monster, turns, false, true);
+                if self.hero.stuck_to == Some(monster) && !self.hero.swallowed {
+                    self.set_hero_stuck_to(None);
+                }
+            }
+            // Vorpal Blade hit converted to miss; could be headless monster or
+            // worm tail.
+            if self.monsters.get(monster).hit_points == before {
+                *hit = false;
+                // A miss does not break conduct.
+                self.hero.conduct.weapon_hits = weapon_hits;
+            }
+            if self.monsters.get(monster).worm_number != 0 && *hit {
+                self.cut_worm(monster, at.x, at.y, cuts);
+            }
+        }
+        alive
+    }
+
+    /// The hero misses `monster`, for the armor if `would_have_hit`.
+    /// C: uhitm.c:missum()
+    fn hero_misses(&mut self, monster: MonsterId, would_have_hit: bool) {
+        if would_have_hit {
+            // Monk is missing due to penalty for wearing suit.
+            self.your("armor is rather cumbersome...");
+        }
+        if self.can_spot_monster(monster) && self.flags.verbose {
+            let name = self.monster_name(monster);
+            self.you(&format!("miss {name}."));
+        } else {
+            self.you("miss it.");
+        }
+        if !self.monsters.get(monster).is_helpless() {
+            self.wake_up(monster, true);
+        }
+    }
+
+    /// The hero hits `monster` with `object`, or bare hands; true if it lives.
+    /// C: uhitm.c:hmon()
+    pub fn hero_hits_monster(
+        &mut self,
+        monster: MonsterId,
+        object: Option<ObjectId>,
+        kind: BlowKind,
+        die_roll: i32,
+    ) -> bool {
+        let m = self.monsters.get(monster);
+        let is_priest = m.is_priest;
+        let anger_guards = m.peaceful
+            && (is_priest || m.is_shopkeeper || self.monster_type_of(monster).is_watch());
+        let alive = self.resolve_blow(monster, object, kind, die_roll);
+        if is_priest && self.rng.below(2) == 0 {
+            self.god_strikes_for_priest(monster);
+        }
+        if anger_guards {
+            let silent = self.deaf();
+            self.anger_guards(silent);
+        }
+        alive
+    }
+
+    /// C: uhitm.c:hmon_hitmon()
+    fn resolve_blow(
+        &mut self,
+        monster: MonsterId,
+        object: Option<ObjectId>,
+        kind: BlowKind,
+        die_roll: i32,
+    ) -> bool {
+        let melee = kind == BlowKind::Melee;
+        let w = &self.worn;
+        // Not strictly 'unarmed', since armor counts too.
+        let unarmed = w.weapon.is_none() && w.body_armor.is_none() && w.shield.is_none();
+        let hand_to_hand =
+            melee || (kind == BlowKind::Applied && w.weapon.is_some_and(|w| self.is_polearm(w)));
+        let mut blow = Blow {
+            kind,
+            damage: 0,
+            die_roll,
+            hand: if melee { self.fight_state.hand } else { 0 },
+            target: self.monster_type_of(monster),
+            uses_skill: false,
+            trains_skill: false,
+            silver_rings: 0,
+            silver: false,
+            silver_object: false,
+            light: false,
+            reported: false,
+            has_bonus: true,
+            poisoned: false,
+            dries: false,
+            name: String::new(),
+            outcome: None,
+        };
+        self.work_out_blow(monster, object, hand_to_hand, &mut blow);
+        if let Some(alive) = blow.outcome {
+            return alive;
+        }
+        // Put weapon vs. monster type damage bonuses in above; put weapon
+        // vs. attacker bonuses here.
+        if blow.damage > 0 {
+            self.add_damage_bonuses(object, &mut blow);
+        }
+        let (mut wears_off, mut resisted, mut deadly) = (false, false, false);
+        if blow.poisoned {
+            let object = object.expect("only objects are poisoned");
+            (wears_off, resisted, deadly) = self.poison_blow(monster, object, &mut blow);
+        }
+        if blow.damage < 1 {
+            let shade = self.monsters.get(monster).species == PM_SHADE;
+            // Make sure that negative damage adjustment can't result in
+            // inadvertently boosting the victim's hit points.
+            blow.damage = i32::from(blow.has_bonus && !shade);
+            if shade && !blow.reported && !matches!(kind, BlowKind::Thrown | BlowKind::Kicked) {
+                // This gives "harmlessly passes through" feedback even when hero
+                // doesn't see it happen; presumably sensed by touch?
+                blow.reported = self.misses_shade(
+                    Creature::Hero,
+                    Creature::Monster(monster),
+                    object,
+                    false,
+                    true,
+                );
+            }
+        }
+        let mut may_knock_back = false;
+        if unarmed && blow.damage > 1 && melee && object.is_none() {
+            // VERY small chance of stunning opponent if unarmed.
+            self.maybe_stagger(monster, &blow);
+        } else if !unarmed
+            && blow.damage > 1
+            && melee
+            && !self.hero.two_weapon
+            && self.worn.weapon.is_some()
+        {
+            may_knock_back = true;
+        }
+        // C logs the first hit with a wielded weapon here (livelog, Phase 10.6).
+        let m = self.monsters.get_mut(monster);
+        m.hit_points -= blow.damage;
+        // Adjustments might have made tmp become less than what a level
+        // draining artifact has already done to max HP.
+        m.hit_points = m.hit_points.min(m.max_hit_points);
+        let mut destroyed = m.is_dead();
+        if self.monsters.get(monster).tameness != 0 && blow.damage > 0 {
+            // Do this even if the pet is being killed (affects revival).
+            self.abuse_pet(monster); // Reduces tameness.
+            // Flee if still alive and still tame; if already suffering from
+            // untimed fleeing, no effect, otherwise increases timed fleeing.
+            if self.monsters.get(monster).tameness != 0 && !destroyed {
+                let turns = 10 * self.rng.roll(blow.damage);
+                self.monster_flees(monster, turns, false, false);
+            }
+        }
+        if hand_to_hand {
+            self.maybe_split_pudding(monster, object, &mut blow);
+        }
+        self.report_blow(monster, object, destroyed, &blow);
+        if blow.dries {
+            // Damaging non-shade with a wet towel.
+            self.dry_a_towel(object.expect("a wet towel"), -1, true);
+        }
+        if blow.silver {
+            self.report_silver(monster, &blow);
+        }
+        if blow.light {
+            self.report_light(monster, &blow);
+        }
+        // If a "no longer poisoned" message is coming, it will be last;
+        // obj->opoisoned was cleared above and any message referring to
+        // "poisoned <obj>" has now been given.
+        if wears_off {
+            blow.name = self.object_name_with_corpse(object.expect("a poisoned object"));
+        }
+        if resisted {
+            let name = self.monster_name(monster);
+            self.print_message_the(&format!("poison doesn't seem to affect {name}."));
+        }
+        if deadly {
+            self.print_message_the("poison was deadly...");
+            self.hero_kills_monster(monster, XKILL_NOMSG);
+            destroyed = true;
+        } else if destroyed {
+            // Corpse of a troll killed by Trollsbane will not revive.
+            self.corpses_never_revive = blow.target.symbol == S_TROLL
+                && object.is_some_and(|o| self.objects.get(o).artifact as i16 == ART_TROLLSBANE);
+            self.hero_killed(monster); // Takes care of most messages.
+            self.corpses_never_revive = false;
+        } else if self.hero.confusing_touch != 0 && hand_to_hand {
+            self.confusing_touch_fades(monster);
+            if !self.monsters.get(monster).confused
+                && !self.monster_resists(monster, SPBOOK_CLASS, 0, false)
+            {
+                self.monsters.get_mut(monster).confused = true;
+                let m = self.monsters.get(monster);
+                if !m.stunned && !m.is_helpless() && self.can_see_monster(monster) {
+                    let name = self.monster_name_upper(monster);
+                    self.print_message(&format!("{name} appears confused."));
+                }
+            }
+        }
+        if wears_off {
+            let name = blow.name.clone();
+            let are = verb_tense(Some(&name), "are");
+            self.your(&format!("{name} {are} no longer poisoned."));
+        }
+        if !destroyed {
+            self.wake_up(monster, true);
+            if may_knock_back {
+                let attack = self.creature_type(Creature::Hero).attacks[0];
+                let mut flags = ATTACK_HIT;
+                // Being knocked back may kill it; that still panics.
+                self.attack_knocks_back(
+                    Creature::Hero,
+                    Creature::Monster(monster),
+                    &attack,
+                    &mut flags,
+                    true,
+                );
+            }
+        }
+        !destroyed
+    }
+
+    /// The damage of the blow itself.
+    /// C: uhitm.c:hmon_hitmon_do_hit()
+    fn work_out_blow(
+        &mut self,
+        monster: MonsterId,
+        object: Option<ObjectId>,
+        hand_to_hand: bool,
+        blow: &mut Blow,
+    ) {
+        let Some(object) = object else {
+            self.strike_bare_handed(monster, blow);
+            return;
+        };
+        let o = self.objects.get(object);
+        let (class, lit) = (o.class, o.lit);
+        // Stone missile does not hurt xorn or earth elemental, but doesn't
+        // pass all the way through and continue on to some further target.
+        if matches!(blow.kind, BlowKind::Thrown | BlowKind::Kicked)
+            && matches!(self.material(object), GEMSTONE | MINERAL)
+            && class != RING_CLASS
+            && blow.target.passes_rocks()
+        {
+            let name = self.missile_name(object);
+            self.report_missile(&name, monster, "hit", " but does no harm.");
+            self.wake_up(monster, true);
+            blow.outcome = Some(true);
+            return;
+        }
+        // Remember obj's name since it might end up being destroyed and we'll
+        // want to use it after that.
+        blow.name = if self.artifact_light(object) && lit {
+            self.bare_artifact_name(object)
+        } else {
+            self.object_name_with_corpse(object)
+        };
+        if matches!(class, WEAPON_CLASS | GEM_CLASS) || self.is_weapon_or_tool(object) {
+            self.strike_with_weapon(monster, object, hand_to_hand, blow);
+        } else if class == POTION_CLASS {
+            panic!("hitting a monster with a potion (potionhit()) is Phase 9.2");
+        } else if blow.target.index == i32::from(PM_SHADE)
+            && !matches!(
+                self.objects.get(object).kind,
+                BOULDER | HEAVY_IRON_BALL | IRON_CHAIN | MIRROR | CLOVE_OF_GARLIC
+            )
+            && self.material(object) != SILVER
+        {
+            blow.damage = 0;
+        } else {
+            self.strike_with_other_object(monster, object, blow);
+        }
+    }
+
+    /// C: uhitm.c:hmon_hitmon_barehands()
+    fn strike_bare_handed(&mut self, monster: MonsterId, blow: &mut Blow) {
+        if blow.target.index == i32::from(PM_SHADE) {
+            blow.damage = 0;
+        } else {
+            // Note: 1..2 or 1..4 can be substantially increased by strength
+            // bonus or skill bonus, usually both.
+            let sides = if self.knows_martial_arts() { 4 } else { 2 };
+            blow.damage = self.rng.roll(sides);
+            blow.uses_skill = true;
+            blow.trains_skill = blow.damage > 1;
+        }
+        // Blessed gloves give bonuses when fighting 'bare-handed'. So do silver
+        // rings. Note: rings are worn under gloves, so you don't get both
+        // bonuses, and two silver rings don't give double bonus. When making
+        // only one hit, both rings are checked (backwards compatibility =>
+        // playability), but when making two hits, only the ring on the hand
+        // making the attack is checked.
+        let right = matches!(blow.hand, 0 | 1);
+        let left = matches!(blow.hand, 0 | 2);
+        let (bonus, seared_left, seared_right) = self.glove_or_ring_damage(monster, left, right);
+        blow.damage += bonus;
+        // Copy silverhit info back into struct _hitmon_data *hmd. (C counts one
+        // ring even when both hit.)
+        blow.silver_rings = i32::from(match blow.hand {
+            0 => seared_left || seared_right,
+            1 => seared_right,
+            _ => seared_left,
+        });
+        blow.silver = blow.silver_rings > 0;
+    }
+
+    /// The bonus of gloves, or else of silver rings on the given hands, and
+    /// which of those hurt `monster`.
+    /// C: weapon.c:special_dmgval(), for the hero's hands
+    fn glove_or_ring_damage(
+        &mut self,
+        monster: MonsterId,
+        left: bool,
+        right: bool,
+    ) -> (i32, bool, bool) {
+        let mut bonus = 0;
+        let hates_silver = self.creature_hates_silver(Creature::Monster(monster));
+        if let Some(gloves) = self.worn.gloves {
+            if self.objects.get(gloves).blessed
+                && self.monsters.get(monster).monster_hates_blessings()
+            {
+                bonus += self.rng.roll(4);
+            }
+            if self.material(gloves) == SILVER && hates_silver {
+                bonus += self.rng.roll(20);
+            }
+            return (bonus, false, false);
+        }
+        let silver = |g: &Self, ring: Option<ObjectId>| {
+            hates_silver && ring.is_some_and(|r| g.material(r) == SILVER)
+        };
+        let seared_left = left && silver(self, self.worn.left_ring);
+        let seared_right = right && silver(self, self.worn.right_ring);
+        if seared_left || seared_right {
+            // Two silver rings don't give double silver damage.
+            bonus += self.rng.roll(20);
+        }
+        (bonus, seared_left, seared_right)
+    }
+
+    /// C: uhitm.c:hmon_hitmon_weapon()
+    fn strike_with_weapon(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        hand_to_hand: bool,
+        blow: &mut Blow,
+    ) {
+        let thrown = !matches!(blow.kind, BlowKind::Melee);
+        let is_ammo = self.is_ammo(object);
+        let snickersnee = self.objects.get(object).artifact as i16 == ART_SNICKERSNEE;
+        // Is it not a melee weapon?
+        let improper = self.is_launcher(object) // If you strike with a bow...
+            // Or strike with a missile in your hand...
+            || (!thrown && (self.is_missile(object) || is_ammo))
+            // Or use a pole at short range and not mounted...
+            || (!thrown
+                && self.hero.steed.is_none()
+                && self.is_polearm(object)
+                && !snickersnee)
+            // Or throw a missile without the proper bow...
+            || (is_ammo
+                && (blow.kind != BlowKind::Thrown
+                    || !self.ammo_and_launcher(object, self.worn.weapon)));
+        if improper {
+            self.strike_improperly(monster, object, blow);
+        } else {
+            self.strike_properly(monster, object, hand_to_hand, blow);
+        }
+    }
+
+    /// Then do only 1-2 points of damage and don't use or train weapon's skill.
+    /// C: uhitm.c:hmon_hitmon_weapon_ranged()
+    fn strike_improperly(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
+        let shade = blow.target.index == i32::from(PM_SHADE);
+        blow.damage = if shade && !self.hurts_shades(object) {
+            0
+        } else {
+            self.rng.roll(2)
+        };
+        if self.material(object) == SILVER && self.creature_hates_silver(Creature::Monster(monster))
+        {
+            blow.silver = true;
+            blow.silver_object = true;
+            // If it will already inflict dmg, make it worse.
+            let sides = if blow.damage != 0 { 20 } else { 10 };
+            blow.damage += self.rng.roll(sides);
+        }
+        let o = self.objects.get(object);
+        let (kind, quantity) = (o.kind, o.quantity);
+        if blow.kind == BlowKind::Melee
+            && self.worn.weapon == Some(object)
+            && kind == BOOMERANG
+            && {
+                let luck = self.luck();
+                self.rng.luck_adjusted(4, luck) == 4 - 1
+            }
+        {
+            let name = self.monster_name(monster);
+            let one_of = if quantity > 1 { "one of " } else { "" };
+            let what = self.your_object_name(object);
+            self.print_message(&format!(
+                "As you hit {name}, {one_of}{what} breaks into splinters."
+            ));
+            if quantity <= 1 {
+                self.weapon_slot_gone(W_WEP); // Set gu.unweapon.
+            }
+            self.use_up(object);
+            blow.reported = true;
+            if !shade {
+                blow.damage += 1;
+            }
+        }
+    }
+
+    /// Whether the hero can strike `monster` from behind.
+    /// C: uhitm.c:backstabbable()
+    fn can_backstab(&self, monster: MonsterId) -> bool {
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        !t.amorphous()
+            && !t.is_whirly()
+            && !t.noncorporeal()
+            && !matches!(t.symbol, S_BLOB | S_EYE | S_FUNGUS)
+            && self.can_see_monster(monster)
+            && (m.fleeing || m.is_helpless())
+    }
+
+    /// C: uhitm.c:hmon_hitmon_weapon_melee()
+    fn strike_properly(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        hand_to_hand: bool,
+        blow: &mut Blow,
+    ) {
+        let creature = Creature::Monster(monster);
+        blow.uses_skill = true;
+        blow.damage = self.weapon_damage(object, creature);
+        // A minimal hit doesn't exercise proficiency.
+        blow.trains_skill = blow.damage > 1;
+        let o = self.objects.get(object);
+        let (kind, class, is_artifact, artifact) =
+            (o.kind, o.class, o.artifact != 0, o.artifact as i16);
+        let role = self.role.species;
+        // Special attack actions.
+        if role == PM_HEALER
+            && hand_to_hand
+            && class == WEAPON_CLASS
+            && self.object_skill(object) == P_KNIFE
+        {
+            // Healer who has killed enough of this type knows its anatomy.
+            let killed =
+                i32::from(self.monster_vitals[self.monsters.get(monster).species as usize].died);
+            blow.damage += (killed / 6).min(3);
+        }
+        if !blow.trains_skill
+            || self.hero.stuck_to == Some(monster)
+            || self.hero.two_weapon
+            // Cleaver can hit up to three targets at once so don't let it also
+            // hit from behind or shatter foes' weapons.
+            || (hand_to_hand && artifact == ART_CLEAVER)
+        {
+            // No special bonuses.
+        } else if role == PM_ROGUE
+            // Multi-shot throwing is too powerful here.
+            && hand_to_hand
+            && self.can_backstab(monster)
+        {
+            let name = self.monster_name(monster);
+            self.you(&format!("strike {name} from behind!"));
+            blow.damage += self.rng.roll(self.hero.experience_level);
+            blow.reported = true;
+        } else if blow.die_roll == 2
+            && self.worn.weapon == Some(object)
+            && class == WEAPON_CLASS
+            && (self.bimanual(object)
+                || (role == PM_SAMURAI && kind == KATANA && self.worn.shield.is_none()))
+        {
+            self.maybe_shatter_weapon(monster, object, blow);
+        }
+        assert!(
+            !is_artifact,
+            "the hero's artifact hitting (artifact_hit()) is Phase 8.3"
+        );
+        if self.material(object) == SILVER && self.creature_hates_silver(creature) {
+            blow.silver = true;
+            blow.silver_object = true;
+        }
+        if self.artifact_light(object)
+            && self.objects.get(object).lit
+            && self.monsters.get(monster).monster_hates_light()
+        {
+            blow.light = true;
+        }
+        assert!(self.hero.steed.is_none(), "jousting (joust()) is Phase 9.4");
+        if blow.kind == BlowKind::Thrown && (self.is_ammo(object) || self.is_missile(object)) {
+            let launcher = self.worn.weapon;
+            if self.ammo_and_launcher(object, launcher) {
+                // Elves and samurai do extra damage using their own bows with
+                // their own arrows; they're highly trained.
+                let with = launcher.map(|l| self.objects.get(l).kind);
+                if (role == PM_SAMURAI && kind == YA && with == Some(YUMI))
+                    || (self.race.species == PM_ELF
+                        && kind == ELVEN_ARROW
+                        && with == Some(ELVEN_BOW))
+                {
+                    blow.damage += 1;
+                }
+                blow.trains_skill = blow.damage > 0;
+            }
+            if self.objects.get(object).poisoned() && self.is_poisonable(object) {
+                blow.poisoned = true;
+            }
+        }
+        if self.permanently_poisoned(object) && blow.die_roll <= 5 {
+            blow.poisoned = true;
+        }
+    }
+
+    /// A skilled blow may shatter `monster`'s weapon.
+    /// C: uhitm.c:hmon_hitmon_weapon_melee()
+    fn maybe_shatter_weapon(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
+        let skill = self.wielded_weapon_skill_type();
+        if skill == P_NONE || self.p_skill(skill) < P_SKILLED {
+            return;
+        }
+        let Some(weapon) = self.monsters.get(monster).weapon else {
+            return;
+        };
+        if self.is_flimsy(weapon) {
+            return;
+        }
+        let erosion = self.greatest_erosion(object) - self.greatest_erosion(weapon);
+        if self.object_resists(weapon, 50 + 15 * erosion, 100) {
+            return;
+        }
+        // 2.5% chance of shattering defender's weapon when using a two-handed
+        // weapon; less if uwep is rusted.
+        self.set_not_wielded(monster, Some(weapon));
+        self.monsters.get_mut(monster).weapon_check = crate::monster_movement::NEED_WEAPON;
+        let what = if self.can_see_monster(monster) {
+            self.your_object_with_verb_capitalized(weapon, Some("shatter"))
+        } else {
+            let whose = possessive(&self.monster_name_upper(monster));
+            let s = if self.objects.get(weapon).quantity == 1 {
+                ""
+            } else {
+                "s"
+            };
+            let shatter = self.object_tense(weapon, "shatter");
+            format!("{whose} weapon{s} {shatter}")
+        };
+        self.print_message(&format!("{what} from the force of your blow!"));
+        self.extract_from_monster_inventory(monster, weapon, true);
+        self.free_object_tree(weapon);
+        // If someone just shattered MY weapon, I'd flee!
+        if self.rng.below(4) != 0 {
+            let turns = self.rng.dice(2, 3);
+            self.monster_flees(monster, turns, true, true);
+        }
+        blow.reported = true;
+    }
+
+    /// C: uhitm.c:hmon_hitmon_misc_obj()
+    fn strike_with_other_object(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
+        let creature = Creature::Monster(monster);
+        let o = self.objects.get(object);
+        let (kind, class, species, special) =
+            (o.kind, o.class, o.corpse_species, i32::from(o.special));
+        let (blessed, weight) = (o.blessed, o.weight as i32);
+        match kind {
+            BOULDER | HEAVY_IRON_BALL | IRON_CHAIN => {
+                blow.damage = self.weapon_damage(object, creature);
+            }
+            MIRROR => {
+                if self.break_test(object) {
+                    let what = self.your_simple_name(object);
+                    self.you(&format!("break {what}.  That's bad luck!"));
+                    self.change_luck(-2);
+                    self.use_up(object);
+                    blow.has_bonus = false;
+                    blow.reported = true;
+                }
+                blow.damage = 1;
+            }
+            EXPENSIVE_CAMERA => {
+                panic!("hitting a monster with a camera is Phase 8.3");
+            }
+            CORPSE => {
+                assert!(
+                    species < 0 || !self.monster_types[species as usize].touch_petrifies(),
+                    "hitting a monster with a cockatrice corpse is Phase 8.3"
+                );
+                blow.damage = 1 + if species >= 0 {
+                    i32::from(self.monster_types[species as usize].size)
+                } else {
+                    0
+                };
+            }
+            EGG | CREAM_PIE | BLINDING_VENOM | ACID_VENOM => {
+                panic!("hitting a monster with food or venom is Phase 8.3");
+            }
+            CLOVE_OF_GARLIC => {
+                // No effect against demons.
+                if blow.target.is_undead() || self.monsters.get(monster).is_vampire_shapeshifter() {
+                    let turns = self.rng.dice(2, 4);
+                    self.monster_flees(monster, turns, false, true);
+                }
+                blow.damage = 1;
+            }
+            _ => {
+                // Non-weapons can damage because of their weight (but not too
+                // much).
+                if matches!(self.material(object), VEGGY | PAPER) && class != SPBOOK_CLASS {
+                    blow.damage = 0;
+                    blow.has_bonus = false;
+                    return;
+                }
+                let damage = (weight + 99) / 100;
+                blow.damage = if damage <= 1 {
+                    1
+                } else {
+                    self.rng.roll(damage).min(6)
+                };
+                if kind == TOWEL && special > 0 {
+                    // Wet towel has modest damage bonus beyond its weight,
+                    // based on its wetness.
+                    let rusts = self.monsters.get(monster).species == PM_IRON_GOLEM;
+                    blow.damage += special * if rusts { 2 } else { 1 };
+                    blow.damage = self.rng.roll(blow.damage);
+                    blow.dries = self.rng.below(special + 1) > 0;
+                }
+                // Things like silver wands can arrive here so we need another
+                // silver check; blessed check too.
+                if self.material(object) == SILVER && self.creature_hates_silver(creature) {
+                    blow.damage += self.rng.roll(20);
+                    blow.silver = true;
+                    blow.silver_object = true;
+                }
+                if blessed && self.monsters.get(monster).monster_hates_blessings() {
+                    blow.damage += self.rng.roll(4);
+                }
+            }
+        }
+    }
+
+    /// C: uhitm.c:hmon_hitmon_dmg_recalc()
+    fn add_damage_bonuses(&mut self, object: Option<ObjectId>, blow: &mut Blow) {
+        let weapon = self.worn.weapon;
+        let fired = object.is_some_and(|o| self.ammo_and_launcher(o, weapon));
+        let mut bonus = 0;
+        // Potential bonus (or penalty) from worn ring of increase damage
+        // (or intrinsic bonus from eating same) or from strength.
+        if blow.has_bonus {
+            bonus = i32::from(self.hero.damage_bonus);
+            // Throwing using a propellor gets an increase-damage bonus but not
+            // a strength one; other attacks get both.
+            if blow.kind != BlowKind::Thrown || !fired {
+                let mut strength = self.strength_damage_bonus();
+                let size = strength.abs();
+                if blow.hand != 0 {
+                    strength = (3 * size + 2) / 4 * sign_of(strength);
+                } else if blow.kind == BlowKind::Melee && weapon.is_some_and(|w| self.bimanual(w)) {
+                    strength = (3 * size + 1) / 2 * sign_of(strength);
+                }
+                bonus += strength;
+            }
+        }
+        // Apply skill bonus even if 'obj' isn't a weapon.
+        if blow.uses_skill {
+            let skilled_with = if fired { weapon } else { object };
+            bonus += self.skill_damage_bonus(skilled_with);
+            // Hit for more than minimal damage (before being adjusted for
+            // damage or skill bonus) trains the skill toward future
+            // enhancement.
+            if blow.trains_skill {
+                let skill = if blow.kind == BlowKind::Melee {
+                    self.wielded_weapon_skill_type()
+                } else {
+                    self.weapon_type(skilled_with)
+                };
+                self.use_skill(skill, 1);
+            }
+        }
+        // Apply combined damage+strength and skill bonuses.
+        blow.damage = (blow.damage + bonus).max(1);
+    }
+
+    /// The poison of `object` works: whether it wears off, is resisted, and is
+    /// deadly.
+    /// C: uhitm.c:hmon_hitmon_poison()
+    fn poison_blow(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        blow: &mut Blow,
+    ) -> (bool, bool, bool) {
+        let weight = self.objects.get(object).weight as i32;
+        let odds = (10 - weight / 10).max(2);
+        let alignment = self.hero.alignment.kind;
+        if self.role.species == PM_SAMURAI {
+            self.you("dishonorably use a poisoned weapon!");
+            self.adjust_alignment(-sign_of(i32::from(alignment)));
+        } else if alignment == LAWFUL && self.hero.alignment.record > -10 {
+            self.you_feel("like an evil coward for using a poisoned weapon.");
+            self.adjust_alignment(-1);
+        }
+        let wears_off = !self.permanently_poisoned(object) && self.rng.below(odds) == 0;
+        if wears_off {
+            // Defer "obj is no longer poisoned" until after hit message.
+            self.objects.get_mut(object).set_poisoned(false);
+        }
+        if self.resists_poison(Creature::Monster(monster)) {
+            (wears_off, true, false)
+        } else if self.rng.below(10) != 0 {
+            blow.damage += self.rng.roll(6);
+            (wears_off, false, false)
+        } else {
+            (wears_off, false, true)
+        }
+    }
+
+    /// C: uhitm.c:hmon_hitmon_stagger()
+    fn maybe_stagger(&mut self, monster: MonsterId, blow: &Blow) {
+        let _ = monster;
+        // C checks that the target isn't too big or thick skinned.
+        if self.rng.roll(100) < i32::from(self.p_skill(P_BARE_HANDED_COMBAT))
+            && !blow.target.is_big()
+            && !blow.target.thick_skinned()
+        {
+            panic!("staggering a monster (mhurtle()) is Phase 8.3");
+        }
+    }
+
+    /// Iron may divide a pudding.
+    /// C: uhitm.c:hmon_hitmon_splitmon()
+    fn maybe_split_pudding(
+        &mut self,
+        monster: MonsterId,
+        object: Option<ObjectId>,
+        blow: &mut Blow,
+    ) {
+        let m = self.monsters.get(monster);
+        let Some(object) = object else { return };
+        if !matches!(
+            blow.target.index as i16,
+            PM_BLACK_PUDDING | PM_BROWN_PUDDING
+        ) || m.hit_points <= 1
+            || m.cancelled
+            // Iron weapon using melee or polearm hit [3.6.1: metal weapon too;
+            // also allow either or both weapons to cause split when twoweap].
+            || !(self.worn.weapon == Some(object)
+                || (self.hero.two_weapon && self.worn.swap_weapon == Some(object)))
+            || !matches!(self.material(object), IRON | METAL)
+            // But not bashing with darts, arrows or ya.
+            || self.is_ammo(object)
+            || self.is_missile(object)
+        {
+            return;
+        }
+        if let Some(clone) = self.clone_monster(monster, 0, 0) {
+            let with = if self.hero.two_weapon && self.flags.verbose {
+                format!(" with {}", self.your_object_name(object))
+            } else {
+                String::new()
+            };
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} divides as you hit it{with}!"));
+            blow.reported = true;
+            self.trigger_monster_trap(clone, NO_TRAP_FLAGS);
+        }
+    }
+
+    /// C: uhitm.c:hmon_hitmon_msg_hit()
+    fn report_blow(
+        &mut self,
+        monster: MonsterId,
+        object: Option<ObjectId>,
+        destroyed: bool,
+        blow: &Blow,
+    ) {
+        let volley = self.fight_state.volley;
+        let thrown = blow.kind != BlowKind::Melee;
+        if blow.reported // Hitting with special weapon effects said so.
+            || (destroyed
+                && !(thrown
+                    && volley.count > 1
+                    && object.is_some_and(|o| {
+                        volley.kind == Some(self.objects.get(o).kind)
+                    })))
+        {
+            return;
+        }
+        let mark = exclamation(blow.damage);
+        if thrown {
+            let name = self.missile_name(object.expect("a missile"));
+            self.report_missile(&name, monster, "hit", mark);
+        } else if !self.flags.verbose {
+            self.you("hit it.");
+        } else {
+            let kind = object.map(|o| self.objects.get(o).kind);
+            let shield = object.is_some_and(|o| {
+                self.objects.get(o).class == ARMOR_CLASS && self.object_skill(o) == ARM_SHIELD
+            });
+            let lash = object.is_some_and(|o| {
+                let o2 = self.objects.get(o);
+                self.object_skill(o) == P_WHIP || (o2.kind == TOWEL && o2.special > 0)
+            });
+            let verb = if shield || kind == Some(HEAVY_IRON_BALL) {
+                "bash"
+            } else if lash {
+                "lash"
+            } else if self.role.species == PM_BARBARIAN {
+                "smite"
+            } else {
+                "hit"
+            };
+            let name = self.monster_name(monster);
+            let mark = if self.can_see_monster(monster) {
+                mark
+            } else {
+                "."
+            };
+            self.you(&format!("{verb} {name}{mark}"));
+        }
+    }
+
+    /// `whom` the silver or light sears, with a body to sear.
+    fn seared(&mut self, monster: MonsterId, blow: &Blow) -> (String, bool) {
+        let mut whom = self.monster_name(monster);
+        let spotted = self.can_spot_monster(monster);
+        if !spotted {
+            whom = upstart_string(whom); // "it" -> "It"
+        }
+        // Note: s_suffix returns a modifiable buffer.
+        if !blow.target.noncorporeal() && !blow.target.amorphous() {
+            whom = format!("{} flesh", possessive(&whom));
+        }
+        (whom, spotted)
+    }
+
+    /// C: uhitm.c:hmon_hitmon_msg_silver()
+    fn report_silver(&mut self, monster: MonsterId, blow: &Blow) {
+        let (whom, spotted) = self.seared(monster, blow);
+        let line = if !spotted {
+            format!("{whom} is seared!")
+        } else if blow.silver_rings == 1 {
+            format!("Your silver ring sears {whom}!")
+        } else if blow.silver_object && !blow.name.is_empty() {
+            // Guard constructed format string against '%' in saved_oname[]
+            // from xname(via cxname()).
+            let name = &blow.name;
+            let silver = if name.to_ascii_lowercase().contains("silver") {
+                ""
+            } else {
+                "silver "
+            };
+            let sear = verb_tense(Some(name), "sear");
+            format!("Your {silver}{name} {sear} {whom}!")
+        } else {
+            format!("The silver sears {whom}!")
+        };
+        self.print_message(&line);
+    }
+
+    /// C: uhitm.c:hmon_hitmon_msg_lightobj()
+    fn report_light(&mut self, monster: MonsterId, blow: &Blow) {
+        let (whom, spotted) = self.seared(monster, blow);
+        let line = if !spotted {
+            format!("{whom} is seared!")
+        } else if blow.name.is_empty() {
+            format!("The light sears {whom}!")
+        } else {
+            let whose = possessive(&blow.name);
+            format!("{whose} radiance penetrates deep into {whom}!")
+        };
+        self.print_message(&line);
+    }
+
+    /// The hero's confusing touch fades as it is used on `monster`.
+    /// C: uhitm.c:nohandglow()
+    fn confusing_touch_fades(&mut self, monster: MonsterId) {
+        if self.hero.confusing_touch == 0 || self.monsters.get(monster).confused {
+            return;
+        }
+        let hands = plural(self.body_part(HAND));
+        let unseen = self.blind() || (self.hero_invisible() && !self.has_property(SEE_INVIS));
+        let last = self.hero.confusing_touch == 1;
+        match (last, unseen) {
+            (true, true) => self.your(&format!("{hands} stop tingling.")),
+            (true, false) => {
+                let red = self.hallucination_color(Some("red"));
+                self.your(&format!("{hands} stop glowing {red}."));
+            }
+            (false, true) => {
+                self.print_message_the(&format!("tingling in your {hands} lessens."));
+            }
+            (false, false) => {
+                let red = self.hallucination_color(Some("red"));
+                self.your(&format!("{hands} no longer glow so brightly {red}."));
+            }
+        }
+        self.hero.confusing_touch -= 1;
+    }
+
+    /// `monster`'s passive attack answers the hero's blow of `kind` with
+    /// `weapon`, which `hit` or not and left it `alive` or not.
+    /// C: uhitm.c:passive()
+    pub fn monster_responds_to_hero(
+        &mut self,
+        monster: MonsterId,
+        weapon: Option<ObjectId>,
+        hit: bool,
+        alive: bool,
+        kind: i32,
+        weapon_destroyed: bool,
+    ) {
+        let t = self.monster_type_of(monster);
+        let Some(passive) = t.attacks.iter().find(|a| i32::from(a.kind) == AT_NONE) else {
+            return; // No passive attacks.
+        };
+        let passive = *passive;
+        assert!(kind != AT_KICK, "kicking monsters is Phase 9.2");
+        let m = self.monsters.get(monster);
+        let (level, cancelled) = (i32::from(m.level), m.cancelled);
+        let sides = i32::from(passive.dice_sides);
+        // Note: tmp not always used.
+        let damage = if passive.dice_count != 0 {
+            self.rng.dice(i32::from(passive.dice_count), sides)
+        } else if sides != 0 {
+            self.rng.dice(level + 1, sides)
+        } else {
+            0
+        };
+        let damage_type = i32::from(passive.damage_type);
+        let hand = matches!(kind, AT_WEAP | AT_CLAW | AT_MAGC | AT_TUCH);
+        let creature = Creature::Monster(monster);
+        // These affect you even if they just died.
+        match damage_type {
+            AD_FIRE | AD_RUST | AD_CORR => {
+                if let Some(weapon) = weapon.filter(|_| hit && !cancelled && hand) {
+                    self.defender_affects_object(creature, weapon, Some(&passive));
+                }
+            }
+            AD_ACID => {
+                if hit && self.rng.below(2) != 0 {
+                    if self.blind() || !self.flags.verbose {
+                        self.you("are splashed!");
+                    } else {
+                        let whose = possessive(&self.monster_name(monster));
+                        let acid = self.hallucination_liquid("acid");
+                        self.you(&format!("are splashed by {whose} {acid}!"));
+                    }
+                    if self.resists_acid(Creature::Hero) {
+                        self.monsters_notice_resistance(M_SEEN_ACID);
+                    } else {
+                        self.monster_damages_hero(monster, damage);
+                        self.monsters_forget_resistance(M_SEEN_ACID);
+                    }
+                    if self.rng.below(30) == 0 {
+                        self.erode_hero_armor(ErosionType::Corrode);
+                    }
+                }
+                if let Some(weapon) = weapon.filter(|_| hit && hand) {
+                    self.defender_affects_object(creature, weapon, Some(&passive));
+                }
+                self.exercise(A_STR, false);
+            }
+            AD_STON => {
+                // Hero using a weapon or gloves is safe.
+                let touches = Self::attack_protection(kind) == W_ARMG
+                    && self.worn.gloves.is_none()
+                    && self.worn.weapon.is_none()
+                    && !weapon_destroyed;
+                assert!(
+                    !hit || !touches || self.resists_stoning(Creature::Hero),
+                    "turning to stone from touching a monster is Phase 10.6"
+                );
+            }
+            AD_MAGM => {
+                // Wrath of gods for attacking Oracle.
+                if self.has_property(ANTIMAGIC) {
+                    let hero = self.hero.position;
+                    self.shield_effect(hero.x, hero.y);
+                    self.monsters_notice_resistance(M_SEEN_MAGR);
+                    self.print_message("A hail of magic missiles narrowly misses you!");
+                } else {
+                    self.you("are hit by magic missiles appearing from thin air!");
+                    self.monster_damages_hero(monster, damage);
+                    self.monsters_forget_resistance(M_SEEN_MAGR);
+                }
+            }
+            AD_ENCH => {
+                // KMH -- remove enchantment (disenchanter).
+                if let Some(weapon) = weapon.filter(|_| hit) {
+                    self.defender_affects_object(creature, weapon, Some(&passive));
+                }
+            }
+            _ => {}
+        }
+        // These only affect you if they still live.
+        if !alive || cancelled || self.rng.below(3) == 0 {
+            return;
+        }
+        let hero = self.hero.position;
+        let near = self.is_near_monster(monster, hero.x, hero.y);
+        match damage_type {
+            AD_PLYS => self.monster_paralyzes_attacker(monster, damage),
+            AD_COLD if near => {
+                // Brown mold or blue jelly.
+                if self.hero_shrugs_off(COLD_RES, M_SEEN_COLD, "a mild chill.") {
+                    return;
+                }
+                self.you("are suddenly very cold!");
+                self.monster_damages_hero(monster, damage);
+                // Monster gets stronger with your heat!
+                let heal = (damage + self.rng.below(2)) / 2;
+                self.heal_monster(monster, heal, (damage + 1) / 2);
+                // At a certain point, the monster will reproduce!
+                let m = self.monsters.get(monster);
+                if m.max_hit_points > (i32::from(m.level) + 1) * 8 {
+                    self.split_monster(creature, Some(Creature::Hero));
+                }
+            }
+            AD_STUN => {
+                // Specifically yellow mold.
+                if !self.stunned() {
+                    self.make_stunned(i64::from(damage), true);
+                }
+            }
+            AD_FIRE if near => {
+                if self.hero_shrugs_off(FIRE_RES, M_SEEN_FIRE, "mildly warm.") {
+                    return;
+                }
+                self.you("are suddenly very hot!");
+                self.monster_damages_hero(monster, damage); // Fire damage.
+            }
+            AD_ELEC => {
+                if self.hero_shrugs_off(SHOCK_RES, M_SEEN_ELEC, "a mild tingle.") {
+                    return;
+                }
+                self.you("are jolted with electricity!");
+                self.monster_damages_hero(monster, damage);
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether the hero's resistance `property` protects them, who feel `what`;
+    /// monsters notice either way.
+    fn hero_shrugs_off(&mut self, property: u8, seen: u64, what: &str) -> bool {
+        if !self.has_property(property) {
+            self.monsters_forget_resistance(seen);
+            return false;
+        }
+        let hero = self.hero.position;
+        self.shield_effect(hero.x, hero.y);
+        self.you_feel(what);
+        self.monsters_notice_resistance(seen);
+        true
+    }
+
+    /// A floating eye or gelatinous cube paralyzes the hero who hits it.
+    /// C: uhitm.c:passive()
+    fn monster_paralyzes_attacker(&mut self, monster: MonsterId, damage: i32) {
+        if self.monsters.get(monster).species != PM_FLOATING_EYE {
+            if self.has_property(FREE_ACTION) {
+                self.you("momentarily stiffen.");
+            } else {
+                // Gelatinous cube.
+                let name = self.monster_name(monster);
+                self.you(&format!("are frozen by {name}!"));
+                self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                self.set_multi_turn(-damage);
+                self.set_helpless_reason(monster, "frozen", false);
+                self.exercise(A_DEX, false);
+            }
+            return;
+        }
+        if !self.can_see_monster(monster) {
+            return;
+        }
+        if !self.monsters.get(monster).can_see {
+            let name = self.monster_name_with_adjective(monster, "blind");
+            self.print_message(&format!("{name} cannot defend itself."));
+            if self.rng.below(500) == 0 {
+                self.change_luck(-1);
+            }
+            return;
+        }
+        let whose = possessive(&self.monster_name_upper(monster));
+        if self.hero_reflects(&format!("{whose} gaze is reflected by your"), ".") {
+            // Reflected.
+        } else if self.hallucination() && self.rng.below(4) != 0 {
+            let name = self.monster_name_upper(monster);
+            // Both words are arguments of one call, so the order they draw in
+            // is the C compiler's (UB-022): bug-compatible per lane.
+            let (rather, numb) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let numb = self.rng.below(2) == 0;
+                (self.rng.below(2) != 0, numb)
+            } else {
+                let rather = self.rng.below(2) != 0;
+                (rather, self.rng.below(2) == 0)
+            };
+            let rather = if rather { "rather " } else { "" };
+            let how = if numb { "numb" } else { "stupefied" };
+            self.print_message(&format!("{name} looks {rather}{how}."));
+        } else {
+            let whose = possessive(&self.monster_name(monster));
+            if self.has_property(FREE_ACTION) {
+                self.you(&format!("momentarily stiffen under {whose} gaze!"));
+                return;
+            }
+            self.you(&format!("are frozen by {whose} gaze!"));
+            let wise = self.current_attribute(A_WIS) > 12 || self.rng.below(4) != 0;
+            self.set_multi_turn(if wise { -damage } else { -127 });
+            self.set_helpless_reason(monster, "frozen", true);
+            self.loop_state.can_move_message = None;
+        }
+    }
+}

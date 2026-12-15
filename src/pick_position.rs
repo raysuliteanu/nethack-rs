@@ -188,6 +188,12 @@ fn glyph_is_monster(glyph: i32) -> bool {
         || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
         || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
 }
+/// C macro: display.h:glyph_is_warning()
+pub(crate) fn glyph_is_warning(glyph: i32) -> bool {
+    use crate::tables::ids::{GLYPH_STATUE_OFF, GLYPH_WARNING_OFF};
+    (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph)
+}
+
 pub(crate) fn glyph_is_object(glyph: i32) -> bool {
     (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
         || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)

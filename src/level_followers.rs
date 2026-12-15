@@ -1,0 +1,543 @@
+//! Monsters that change levels: those that come along with the hero, those
+//! that arrive on their own, and what happens to the ones left behind
+//! (`dog.c`, parts of `mon.c`, `restore.c` and `do.c`).
+//!
+//! C: dog.c
+
+use crate::dungeon::LevelAddress;
+use crate::game::{Game, MonsterId};
+use crate::level::{COLNO, Coord, ROWNO};
+use crate::monster::{MON_LIMBO, MON_MIGRATING};
+use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster_items::*;
+use crate::monster_movement::NO_TRAP_FLAGS;
+use crate::tables::ids::*;
+use crate::teleport::{RLOC_NOMSG, is_on_map};
+
+/// C: MON_STILL_ARRIVING
+const MON_STILL_ARRIVING: i64 = 0x100;
+
+impl Game {
+    /// Monsters next to the hero, who is leaving the level, come along if they
+    /// follow; those with ties elsewhere stay within reach.
+    /// C: dog.c:keepdogs()
+    pub fn gather_followers(&mut self) {
+        let hero = self.hero.position;
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
+            if m.is_dead() {
+                continue;
+            }
+            let steed = self.hero.steed == Some(monster);
+            let (leashed, waiting) = (m.leashed, m.strategy & STRAT_WAITFORU != 0);
+            let able = !m.is_helpless();
+            let follows = ((self.is_near_monster(monster, hero.x, hero.y)
+                && self.is_level_follower(monster))
+                // The wiz will level t-port from anywhere to chase the amulet.
+                || (self.hero.special_items.amulet && self.monsters.get(monster).is_wizard))
+                && (able || steed)
+                // Monster won't follow if it hasn't noticed you yet.
+                && !waiting;
+            if follows {
+                assert!(!steed, "a steed changing levels is Phase 9.4");
+                if self.monsters.get(monster).trapped {
+                    self.trigger_monster_trap(monster, NO_TRAP_FLAGS); // Try to escape.
+                }
+                if self.stays_behind(monster) {
+                    if leashed {
+                        let whose = if !self.monster_type_of(monster).humanoid() {
+                            "Its"
+                        } else if self.monsters.get(monster).female {
+                            "Her"
+                        } else {
+                            "His"
+                        };
+                        self.print_message(&format!("{whose} leash suddenly comes loose."));
+                        self.unleash_monster(monster, false);
+                    }
+                    continue;
+                }
+                // Prepare to take it off the map.
+                let segments = self.monster_leave(monster);
+                self.release_monster(monster);
+                let moves = self.moves;
+                let next = self.following_pets;
+                let m = self.monsters.get_mut(monster);
+                m.next = next;
+                (m.x, m.y) = (0, 0); // mx == 0 implies migrating.
+                m.worm_number = segments;
+                m.last_move = moves;
+                self.following_pets = Some(monster);
+            } else if self.monsters.get(monster).is_wizard {
+                // C: keep_mon_accessible(); shopkeepers, priests and guards
+                // away from home are Phase 8.6.
+                let here = self.hero.level;
+                self.migrate_to_level(monster, here, MIGR_EXACT_XY);
+            } else if leashed {
+                // This can happen if your quest leader ejects you from the
+                // "home" level while a leashed pet isn't next to you.
+                let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
+                self.print_message(&format!("{whose} leash goes slack."));
+                self.unleash_monster(monster, false);
+            }
+        }
+    }
+
+    /// Whether `monster`, who would follow the hero, is kept from it.
+    /// C: dog.c:keepdogs()
+    fn stays_behind(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let (eating, trapped) = (m.eating_timeout != 0, m.trapped);
+        let seen = self.can_see_monster(monster);
+        if eating || trapped {
+            if seen {
+                let name = self.monster_name_upper(monster);
+                let how = if eating { "eating" } else { "trapped" };
+                self.print_monster_message(Some(monster), &format!("{name} is still {how}."));
+            }
+            true
+        } else if self.monster_has_amulet(monster) {
+            if seen {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} seems very disoriented for a moment."));
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Places the monsters arriving with the hero or migrating here.
+    /// C: dog.c:losedogs()
+    pub fn place_arriving_monsters(&mut self) {
+        let mut failed = Vec::new();
+        // Monsters kept accessible from other levels go back to their places
+        // first, so that those accompanying the hero can't steal them.
+        self.place_migrating_monsters(true, &mut failed);
+        // Pets and any others who accompany the hero.
+        while let Some(monster) = self.following_pets {
+            self.following_pets = self.monsters.get(monster).next;
+            self.monster_arrives(monster, true, &mut failed);
+        }
+        // Time for migrating monsters to arrive.
+        self.place_migrating_monsters(false, &mut failed);
+        // Put any monsters who couldn't arrive back among the migrating ones.
+        while let Some(monster) = failed.pop() {
+            let next = self.level.monsters;
+            self.monsters.get_mut(monster).next = next;
+            self.level.monsters = Some(monster);
+            self.monster_into_limbo(monster);
+        }
+    }
+
+    /// Those bound for this level arrive: the ones that keep their exact place
+    /// if `exact`, else the others.
+    fn place_migrating_monsters(&mut self, exact: bool, failed: &mut Vec<MonsterId>) {
+        let here = self.hero.level;
+        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+            let m = self.monsters.get(monster);
+            if (m.believed_hero_x, m.believed_hero_y) != (here.dungeon, here.level)
+                || (m.track[0].x == MIGR_EXACT_XY) != exact
+            {
+                continue;
+            }
+            assert!(
+                !m.is_shopkeeper,
+                "a shopkeeper returning (set_residency()) is Phase 8.6"
+            );
+            let next = m.next;
+            if self.migrating_monsters == Some(monster) {
+                self.migrating_monsters = next;
+            } else {
+                let previous = self
+                    .monsters
+                    .monster_chain(self.migrating_monsters)
+                    .into_iter()
+                    .find(|&p| self.monsters.get(p).next == Some(monster))
+                    .expect("it is in the list");
+                self.monsters.get_mut(previous).next = next;
+            }
+            self.monster_arrives(monster, false, failed);
+        }
+    }
+
+    /// `monster` arrives on the hero's level, with the hero or on its own; if
+    /// there is no room it goes into `failed`.
+    /// C: dog.c:mon_arrive()
+    fn monster_arrives(
+        &mut self,
+        monster: MonsterId,
+        with_hero: bool,
+        failed: &mut Vec<MonsterId>,
+    ) {
+        let next = self.level.monsters;
+        let m = self.monsters.get_mut(monster);
+        m.state |= MON_STILL_ARRIVING;
+        m.next = next;
+        self.level.monsters = Some(monster);
+        // Baby long worms have no tail.
+        let segments = i32::from(self.monsters.get(monster).worm_number);
+        let number = if self.monsters.get(monster).species == PM_LONG_WORM {
+            self.get_worm_number()
+        } else {
+            0
+        };
+        self.monsters.get_mut(monster).worm_number = number;
+        if number != 0 {
+            self.init_worm(monster, segments);
+        }
+        let hero = self.hero.position;
+        let m = self.monsters.get_mut(monster);
+        // Some monsters might need to do something special upon arrival _after_
+        // the current level has been fully set up; see dochug().
+        m.strategy |= STRAT_ARRIVE;
+        m.state &= !(MON_MIGRATING | MON_LIMBO);
+        // Make sure mnexto(rloc_to(set_apparxy())) doesn't use stale data.
+        (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+        let [how, place, from] = [m.track[0], m.track[1], m.track[2]];
+        m.track = Default::default();
+        let from = LevelAddress {
+            dungeon: from.x,
+            level: from.y,
+        };
+        self.restore_shapeshifter(monster);
+        if with_hero {
+            // When a monster accompanies you, sometimes it will arrive at your
+            // intended destination and you'll end up next to that spot.
+            let m = self.monsters.get(monster);
+            let odds = if m.tameness != 0 {
+                10
+            } else if m.peaceful {
+                5
+            } else {
+                2
+            };
+            if self.monster_at_position(hero.x, hero.y).is_none() && self.rng.below(odds) == 0 {
+                self.relocate_monster_to(monster, hero.x, hero.y);
+            } else {
+                self.move_monster_next_to_with(monster, RLOC_NOMSG);
+            }
+            self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
+            return;
+        }
+
+        // The monster arrived on this level independently of the player. Heal
+        // it for time spent in limbo.
+        let mut wander = 0;
+        let away = self.moves - 1 - self.monsters.get(monster).last_move;
+        if away > 0 {
+            self.monster_catches_up(monster, away);
+            // Let monster move a bit on new level.
+            wander = away.min(8) as i16;
+        }
+        let stairs = |g: &Self, ladder: Option<bool>| {
+            g.level
+                .stairs
+                .iter()
+                .find(|s| s.destination == from && ladder.is_none_or(|l| s.is_ladder == l))
+                .map_or(place, |s| s.position)
+        };
+        let mut at = match how.x {
+            MIGR_APPROX_XY => place,
+            MIGR_EXACT_XY => {
+                wander = 0;
+                place
+            }
+            MIGR_WITH_HERO => hero,
+            MIGR_STAIRS_UP | MIGR_STAIRS_DOWN => stairs(self, Some(false)),
+            MIGR_LADDER_UP | MIGR_LADDER_DOWN => stairs(self, Some(true)),
+            MIGR_SSTAIRS => stairs(self, None),
+            MIGR_PORTAL => {
+                assert!(
+                    !self.topology.in_endgame(self.hero.level),
+                    "monsters arriving in the endgame are Phase 9.4"
+                );
+                // Find the arrival portal.
+                self.level
+                    .traps
+                    .iter()
+                    .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
+                    .map_or(Coord { x: 0, y: 0 }, |t| t.position)
+            }
+            _ => Coord { x: 0, y: 0 },
+        };
+        assert!(
+            self.monsters.get(monster).migration_flags & i64::from(LEFTOVERS) == 0,
+            "a monster collecting what migrated for it is Phase 8.5"
+        );
+        if at.x != 0 && wander != 0 {
+            at = self.wander_from(at, wander);
+        }
+        let m = self.monsters.get_mut(monster);
+        (m.x, m.y) = (0, how.y);
+        let placed = if at.x != 0 {
+            self.move_monster_near(monster, at.x, at.y, RLOC_NOMSG)
+        } else {
+            self.relocate_monster_with(monster, RLOC_NOMSG)
+        };
+        if !placed {
+            self.release_monster(monster);
+            failed.push(monster);
+        }
+        self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
+    }
+
+    /// Where a monster that has moved about for `turns` since it came to `at`
+    /// may be; (0, 0) for anywhere.
+    /// C: dog.c:mon_arrive()
+    fn wander_from(&mut self, at: Coord, turns: i16) -> Coord {
+        if let Some(&room) = self.level.in_rooms(at.x, at.y, None).first() {
+            // Somexy() handles irregular rooms.
+            let room = usize::from(room) - crate::cave_generation::ROOMOFFSET;
+            return self
+                .level
+                .random_room_spot_by_index(room, &mut self.rng)
+                .unwrap_or(Coord { x: 0, y: 0 });
+        }
+        // Not in a room.
+        let low = (at.x - turns).max(1);
+        let high = (at.x + turns).min(COLNO as i16 - 1);
+        let x = self.rng.range(i32::from(high - low), i32::from(low)) as i16;
+        let low = (at.y - turns).max(0);
+        let high = (at.y + turns).min(ROWNO as i16 - 1);
+        let y = self.rng.range(i32::from(high - low), i32::from(low)) as i16;
+        Coord { x, y }
+    }
+
+    /// Moves `monster` to (`x`, `y`) or near it; false if there is no room.
+    /// C: mon.c:mnearto(), leaving any monster there alone
+    pub fn move_monster_near(&mut self, monster: MonsterId, x: i16, y: i16, flags: u32) -> bool {
+        let m = self.monsters.get(monster).clone();
+        if (m.x, m.y) == (x, y) && self.monster_at_position(x, y) == Some(monster) {
+            return true;
+        }
+        let mut to = Coord { x, y };
+        if !self.good_position(x, y, Some(&m), 0) {
+            match self.nearby_position(x, y, m.species) {
+                Some(c) if is_on_map(c.x, c.y) => to = c,
+                _ => return false,
+            }
+        }
+        self.relocate_monster_to_with(monster, to.x, to.y, flags);
+        true
+    }
+
+    /// There is no room for `monster`, which will come back to this level.
+    /// C: mon.c:m_into_limbo()
+    /// C: mon.c:migrate_mon()
+    pub fn monster_into_limbo(&mut self, monster: MonsterId) {
+        self.monsters.get_mut(monster).state |= MON_LIMBO;
+        if self.monsters.get(monster).x != 0 {
+            self.unstick_monster(monster);
+            self.monster_drop_special_objects(monster);
+        }
+        let here = self.hero.level;
+        self.migrate_to_level(monster, here, MIGR_APPROX_XY);
+    }
+
+    /// There is no room for `monster` on the level.
+    /// C: mon.c:deal_with_overcrowding()
+    pub fn deal_with_overcrowding(&mut self, monster: MonsterId) {
+        assert!(
+            !self.topology.in_endgame(self.hero.level),
+            "crowds in the endgame (elemental_clog()) are Phase 9.4"
+        );
+        self.monster_into_limbo(monster);
+    }
+
+    /// `monster` has spent `turns` away from the hero.
+    /// C: dog.c:mon_catchup_elapsed_time()
+    pub fn monster_catches_up(&mut self, monster: MonsterId, turns: i64) {
+        let turns = turns.min(i64::from(i16::MAX) - 1) as i32;
+        let pass = |left: i32| match left {
+            0 => 0,
+            left => (left - turns).max(1), // Final decrement in movemon().
+        };
+        let m = self.monsters.get_mut(monster);
+        // Might stop being afraid, blind or frozen.
+        m.blinded_timeout = pass(i32::from(m.blinded_timeout)) as _;
+        m.frozen_timeout = pass(i32::from(m.frozen_timeout)) as _;
+        m.flee_timeout = pass(i32::from(m.flee_timeout)) as _;
+        // Might recover from temporary trouble.
+        if m.trapped && self.rng.below(turns + 1) > 40 / 2 {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        if self.monsters.get(monster).confused && self.rng.below(turns + 1) > 50 / 2 {
+            self.monsters.get_mut(monster).confused = false;
+        }
+        if self.monsters.get(monster).stunned && self.rng.below(turns + 1) > 10 / 2 {
+            self.monsters.get_mut(monster).stunned = false;
+        }
+        // Might finish eating or be able to use special ability again.
+        let eating = self.monsters.get(monster).eating_timeout;
+        if eating != 0 {
+            if turns > eating {
+                self.finish_monster_meal(monster);
+            } else {
+                self.monsters.get_mut(monster).eating_timeout = (eating - turns) as _;
+            }
+        }
+        let m = self.monsters.get_mut(monster);
+        m.special_attack_timeout = (m.special_attack_timeout - turns).max(0);
+        // Reduce tameness for every 150 moves you are separated.
+        let tameness = i32::from(m.tameness);
+        if tameness != 0 {
+            let wilder = (turns + 75) / 150;
+            if tameness > wilder {
+                m.tameness = (tameness - wilder) as _; // Less tame.
+            } else if tameness > self.rng.below(wilder) {
+                self.monsters.get_mut(monster).tameness = 0; // Untame.
+            } else {
+                let m = self.monsters.get_mut(monster);
+                m.tameness = 0;
+                m.peaceful = false; // Hostile!
+            }
+        }
+        // Check to see if it would have died as a pet; if so, go wild instead of
+        // dying the next time we call dog_move().
+        let t = self.monster_type_of(monster);
+        if (t.carnivorous() || t.herbivorous())
+            && let Some(hungry) = self.tame_pet_memory(monster).map(|p| p.hungry_time)
+            && ((self.moves > hungry + 500 && self.monsters.get(monster).hit_points < 3)
+                || self.moves > hungry + 750)
+        {
+            let m = self.monsters.get_mut(monster);
+            m.tameness = 0;
+            m.peaceful = false;
+        }
+        let m = self.monsters.get(monster);
+        if m.tameness == 0 && m.leashed {
+            self.impossible("catching up for leashed monster?");
+            self.unleash_monster(monster, false);
+        }
+        // Recover lost hit points.
+        let healed = if t.regenerates() { turns } else { turns / 20 };
+        self.heal_monster(monster, healed, 0);
+        let moves = self.moves;
+        self.monsters.get_mut(monster).last_move = moves;
+    }
+
+    /// Protection from shape changers may be different now from when `monster`
+    /// was last on the level.
+    /// C: mon.c:restore_cham()
+    /// C: mon.c:normal_shape()
+    fn restore_shapeshifter(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        if !self.protected_from_shape_changers() && !m.cancelled {
+            if m.shapeshifter_species == NON_PM {
+                // Chameleon doesn't change shape here, just gets allowed to.
+                let kind = crate::shapechange::shapeshifter_of(m.species);
+                self.monsters.get_mut(monster).shapeshifter_species = kind;
+            }
+            return;
+        }
+        // Force chameleon or mimic to revert to its natural shape.
+        let natural = m.shapeshifter_species;
+        if natural != NON_PM {
+            let cancelled = m.cancelled;
+            self.change_shape(monster, Some(natural), true, false);
+            let m = self.monsters.get_mut(monster);
+            m.shapeshifter_species = NON_PM;
+            m.cancelled |= cancelled; // Newcham() may uncancel it.
+            let (x, y) = (m.x, m.y);
+            self.update_location(x, y);
+        }
+        let t = self.monster_type_of(monster);
+        if t.is_were() && t.symbol != S_HUMAN {
+            self.change_were(monster);
+        }
+        let m = self.monsters.get_mut(monster);
+        let shape = m.appearance_kind();
+        if shape != APPEARANCE_NOTHING {
+            if m.eating_timeout != 0 {
+                // Quickmimic: this terminates the meal early.
+                self.finish_monster_meal(monster);
+            } else {
+                // Make revealed mimic fall asleep in lieu of shape change.
+                if shape != APPEARANCE_MONSTER {
+                    m.sleeping = true;
+                }
+                self.reveal_mimic(monster);
+            }
+        }
+    }
+
+    /// The monsters of a level the hero returns to after `turns` take their
+    /// places again.
+    /// C: restore.c:getlev()
+    pub fn restore_level_monsters(&mut self, turns: i64) {
+        self.level.monster_at.iter_mut().for_each(|m| *m = None);
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
+            assert!(
+                !m.is_shopkeeper,
+                "returning to a shop (set_residency()) is Phase 8.6"
+            );
+            let (x, y, undetected) = (m.x, m.y, m.undetected);
+            self.place_monster(monster, x, y);
+            if self.monsters.get(monster).worm_number != 0 {
+                self.place_worm_segments(monster);
+            }
+            if undetected && self.monster_type_of(monster).hides_under() {
+                self.hide_under(monster);
+            }
+            // Regenerate monsters while on another level.
+            if turns > 0 {
+                self.monster_catches_up(monster, turns);
+            }
+            self.restore_shapeshifter(monster);
+            // Give hiders a chance to hide before their next move.
+            if turns > 0 && turns > i64::from(self.rng.roll(10)) {
+                self.hide_monster(monster);
+            }
+        }
+    }
+
+    /// The hero arrives where `monster` is; one of them moves.
+    /// C: do.c:u_collide_m()
+    pub fn hero_collides_with_monster(&mut self, monster: MonsterId) {
+        // Randomly move you to an adjacent spot or else the monster to any
+        // nearby location.
+        let hero = self.hero.position;
+        let species = self.hero.current_species;
+        let aside = if self.rng.below(2) == 0 {
+            self.nearby_position(hero.x, hero.y, species)
+                .filter(|c| (c.x - hero.x).abs() <= 1 && (c.y - hero.y).abs() <= 1)
+        } else {
+            None
+        };
+        if let Some(c) = aside {
+            self.hero_on_new_position(c.x, c.y);
+        } else {
+            self.move_monster_next_to_with(monster, RLOC_NOMSG);
+        }
+        let at = self.hero.position;
+        if let Some(monster) = self.monster_at_position(at.x, at.y)
+            && (!self.relocate_monster_with(monster, RLOC_NOMSG)
+                || self.monster_at_position(at.x, at.y).is_some())
+            && let Some(monster) = self.monster_at_position(at.x, at.y)
+        {
+            // No room to move it; send it away, to return later.
+            self.monster_into_limbo(monster);
+        }
+    }
+
+    /// Moves `monster` next to the hero.
+    /// C: mon.c:mnexto()
+    pub fn move_monster_next_to_with(&mut self, monster: MonsterId, flags: u32) {
+        let hero = self.hero.position;
+        if self.hero.steed == Some(monster) {
+            // Keep your steed in sync with you instead.
+            let m = self.monsters.get_mut(monster);
+            (m.x, m.y) = (hero.x, hero.y);
+            return;
+        }
+        let species = self.monsters.get(monster).species;
+        match self.nearby_position(hero.x, hero.y, species) {
+            Some(c) if is_on_map(c.x, c.y) => {
+                self.relocate_monster_to_with(monster, c.x, c.y, flags);
+            }
+            _ => self.deal_with_overcrowding(monster),
+        }
+    }
+}

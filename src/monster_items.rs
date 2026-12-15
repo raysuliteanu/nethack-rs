@@ -26,6 +26,11 @@ pub const MIGR_STAIRS_DOWN: i16 = 4;
 pub const MIGR_LADDER_UP: i16 = 5;
 pub const MIGR_LADDER_DOWN: i16 = 6;
 pub const MIGR_SSTAIRS: i16 = 7;
+/// C: MIGR_WITH_HERO
+pub const MIGR_WITH_HERO: i16 = 9;
+/// Grab what else migrated for its kind.
+/// C: MIGR_LEFTOVERS
+pub const LEFTOVERS: i16 = 8192;
 
 /// C `RAY`, in `ObjectType::direction`.
 const RAY: i32 = 3;
@@ -1079,6 +1084,16 @@ impl Game {
             self.maybe_unhide_at(spot.x, spot.y);
         }
         self.update_location(spot.x, spot.y);
+    }
+
+    /// The hero finds trap `trap`, even unseen.
+    /// C: trap.c:feeltrap()
+    pub fn feel_trap(&mut self, trap: usize) {
+        self.level.traps[trap].seen = true;
+        self.map_trap(trap, true);
+        // In case it's beneath something, redisplay the something.
+        let at = self.level.traps[trap].position;
+        self.update_location(at.x, at.y);
     }
 
     /// The hero sees trap `trap`.

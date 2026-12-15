@@ -389,6 +389,7 @@ fix-up working.
   `do_name.c` `rndorcname()` (its `Sprintf()`), `makemon.c`
   `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
   `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
+  `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
   and, not yet ported, `mkmaze.c` `fumaroles()` and `trap.c`'s
   `set_wounded_legs()` call.
 - **Bug:** C leaves the order in which a call's arguments are evaluated

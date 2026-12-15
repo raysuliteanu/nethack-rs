@@ -522,30 +522,40 @@ impl crate::game::Game {
     }
 
     /// Gets monster `id` ready to leave the level: its inventory is no
-    /// longer anyone's free goods. Returns its tail's length (C counts
-    /// a long worm's segments, which nothing migrates yet).
+    /// longer anyone's free goods. Returns its tail's length, for a long worm.
     /// C: dog.c:mon_leave()
-    fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
+    pub(crate) fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
         let m = self.monsters.get(id);
         assert!(
             !m.is_shopkeeper,
             "migrating shopkeepers (set_residency()) is not ported yet"
         );
-        assert!(m.worm_number == 0, "migrating long worms is not ported yet");
+        let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
         for object in self.objects.object_chain(m.inventory) {
-            assert!(
-                self.objects.get(object).contents.is_none(),
-                "picked_container() is not ported yet"
-            );
+            if self.objects.get(object).contents.is_some() {
+                self.picked_container(object);
+            }
             self.objects.get_mut(object).no_charge = false;
         }
-        0
+        if !worm {
+            return 0;
+        }
+        // The worm number holds the tail's length during migration, so a very
+        // long worm gets truncated.
+        let segments = self
+            .count_worm_segments(id)
+            .min(crate::worm::MAX_NUM_WORMS as i32 - 1);
+        self.worm_gone(id);
+        // Put the head back, if it was on the map.
+        if x != 0 {
+            self.place_monster(id, x, y);
+        }
+        segments as u8
     }
 
-    /// Takes monster `id` off the level and its monster list, onto the
-    /// migrating monsters.
+    /// Takes monster `id` off the level and its monster list.
     /// C: mon.c:relmon()
-    fn release_monster_to_migrating(&mut self, id: crate::game::MonsterId) {
+    pub(crate) fn release_monster(&mut self, id: crate::game::MonsterId) {
         self.monster_leaving_level(id);
         let next = self.monsters.get(id).next;
         if self.level.monsters == Some(id) {
@@ -559,6 +569,12 @@ impl crate::game::Game {
                 .expect("relmon: mon not in list");
             self.monsters.get_mut(prev).next = next;
         }
+        self.monsters.get_mut(id).next = None;
+    }
+
+    /// Takes monster `id` off the level, onto the migrating monsters.
+    fn release_monster_to_migrating(&mut self, id: crate::game::MonsterId) {
+        self.release_monster(id);
         self.monsters.get_mut(id).next = self.migrating_monsters;
         self.migrating_monsters = Some(id);
     }

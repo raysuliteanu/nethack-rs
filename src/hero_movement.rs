@@ -1119,18 +1119,43 @@ impl Game {
         if self.avoid_running_into_trap_or_liquid(x, y) {
             return;
         }
-        assert!(
-            self.hero.stuck_to.is_none(),
-            "escape_from_sticky_mon() is Phase 8.3"
-        );
-        assert!(
-            self.monster_at_position(x, y).is_none(),
-            "moving into a monster is Phase 8.3"
-        );
+        if self.fails_to_escape_holder(x, y) {
+            return;
+        }
+        let monster = self.monster_at_position(x, y);
+        if let Some(monster) = monster
+            && !self.is_safe_monster(monster)
+            && self.action_context.run_mode != 0
+        {
+            // Don't attack if you're running, and can see it. It's fine to
+            // displace pets, though.
+            let hidden = matches!(
+                self.monsters.get(monster).appearance_kind(),
+                crate::monster_creation::APPEARANCE_FURNITURE
+                    | crate::monster_creation::APPEARANCE_OBJECT
+            ) && !self.protected_from_shape_changers();
+            if (!self.blind() && self.monster_visible(monster) && !hidden)
+                || self.senses_monster(monster)
+            {
+                self.set_multi_turn(0);
+                self.action_context.hero_moved = false;
+                return;
+            }
+        }
 
         self.hero.previous_x = hero_x;
         self.hero.previous_y = hero_y;
         self.projectile_position = crate::level::Coord { x, y };
+        if let Some(monster) = monster {
+            // Don't stop travel when displacing pets.
+            if !self.is_safe_monster(monster) || self.action_context.force_fight {
+                self.set_multi_turn(0);
+            }
+            let glyph = self.glyph_at(x, y);
+            if self.bumps_into_monster(monster, glyph) || self.attacks_monster_ahead(monster) {
+                return;
+            }
+        }
         let tmpr = self
             .level
             .cell(crate::level::Coord { x, y })
@@ -1192,6 +1217,18 @@ impl Game {
             !self.hero_polymorphed(),
             "a polymorphed hero's trail is Phase 9.3"
         );
+        // If safepet at destination then move the pet to the hero's previous
+        // location. Ceiling-hiding pets are skipped, to be caught by the normal
+        // falling-monster code.
+        if let Some(monster) = self.monster_at_position(x, y)
+            && self.is_safe_monster(monster)
+            && !(self.monster_type_of(monster).is_hider() && self.monsters.get(monster).undetected)
+            && !self.swaps_with_pet(monster, x, y)
+        {
+            // Didn't move after all.
+            self.hero.position.x = self.hero.previous_x;
+            self.hero.position.y = self.hero.previous_y;
+        }
         let (nx, ny) = (self.hero.position.x, self.hero.position.y);
         self.hero_on_new_position(nx, ny);
 
@@ -1243,6 +1280,262 @@ impl Game {
             self.spot_effects(true);
         }
         self.run_mode_delay_output();
+    }
+
+    /// Whether mimic `monster` poses as a closed door.
+    /// C macro: monst.h:is_door_mappear()
+    fn looks_like_door(&self, monster: crate::game::MonsterId) -> bool {
+        use crate::tables::ids::{S_hcdoor, S_vcdoor};
+        let m = self.monsters.get(monster);
+        m.appearance_kind() == crate::monster_creation::APPEARANCE_FURNITURE
+            && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
+    }
+
+    /// A monster that holds the hero may keep them from moving to (`x`, `y`).
+    /// C: hack.c:escape_from_sticky_mon()
+    fn fails_to_escape_holder(&mut self, x: i16, y: i16) -> bool {
+        let Some(holder) = self.hero.stuck_to else {
+            return false;
+        };
+        let m = self.monsters.get(holder);
+        if (m.x, m.y) == (x, y) {
+            return false;
+        }
+        if !self.monster_next_to_hero(holder) {
+            // Perhaps it fled (or was teleported or ... ).
+            self.set_hero_stuck_to(None);
+            return false;
+        }
+        assert!(
+            !self.hero_polymorphed(),
+            "a sticky hero releasing a monster is Phase 9.3"
+        );
+        // If holder is asleep or paralyzed: 37.5% chance of getting away, 12.5%
+        // chance of waking/releasing it; otherwise: 7.5% chance of getting
+        // away. If holder is tame and there is no conflict, guaranteed escape.
+        let can_move = m.can_move;
+        let roll = self.rng.below(if can_move { 40 } else { 8 });
+        if roll == 3 && !can_move {
+            // It's free to move on next turn.
+            let m = self.monsters.get_mut(holder);
+            m.frozen_timeout = 1;
+            m.sleeping = false;
+        }
+        let m = self.monsters.get(holder);
+        let holds = self.conflict() || m.confused || m.tameness == 0;
+        let name = self.monster_name_your(holder);
+        if roll >= 3 && holds {
+            self.you(&format!("cannot escape from {name}!"));
+            self.set_multi_turn(0);
+            return true;
+        }
+        self.set_hero_stuck_to(None);
+        self.you(&format!("pull free from {name}."));
+        false
+    }
+
+    /// With the `m` prefix, the hero only bumps into `monster`.
+    /// C: hack.c:domove_bump_mon()
+    fn bumps_into_monster(&mut self, monster: crate::game::MonsterId, glyph: i32) -> bool {
+        if !self.action_context.no_pickup
+            || self.action_context.travel
+            || !(self.can_spot_monster(monster)
+                || crate::display::glyph_is_invisible(glyph)
+                || crate::pick_position::glyph_is_warning(glyph))
+        {
+            return false;
+        }
+        let m = self.monsters.get(monster);
+        let disguised = m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING;
+        let peaceful = m.peaceful;
+        if disguised && !self.protected_from_shape_changers() && !self.senses_monster(monster) {
+            self.stumble_onto_mimic(monster);
+        } else if peaceful && !self.hallucination() {
+            // "dog" or "Fido", no "invisible dog" or "it".
+            let name = self.monster_exact_name(monster);
+            self.print_message(&format!("Pardon me, {name}."));
+        } else {
+            let name = self.monster_name(monster);
+            self.you(&format!("move right into {name}."));
+        }
+        true
+    }
+
+    /// The hero attacks `monster`, which is in the way; false if they go on
+    /// into its place.
+    /// C: hack.c:domove_attackmon_at()
+    fn attacks_monster_ahead(&mut self, monster: crate::game::MonsterId) -> bool {
+        // Only attack if we know it's there or if we used the 'F' command to
+        // fight blindly or if it hides_under, in which case we call
+        // do_attack() to print the Wait! message.
+        let t = self.monster_type_of(monster);
+        if !(self.action_context.force_fight
+            || !self.monsters.get(monster).undetected
+            || self.senses_monster(monster)
+            || ((t.hides_under() || t.symbol == crate::tables::ids::S_EEL)
+                && !self.is_safe_monster(monster)))
+        {
+            return false;
+        }
+        // Target monster might decide to switch places with you...
+        assert!(
+            t.index != i32::from(crate::tables::ids::PM_DISPLACER_BEAST),
+            "a displacer beast swapping places is Phase 8.3"
+        );
+        self.hero_attacks(monster)
+    }
+
+    /// The hero, who has tentatively moved to (`x`, `y`), swaps places with the
+    /// pet or peaceful `monster` there; false if they cannot.
+    /// C: hack.c:domove_swap_with_pet()
+    fn swaps_with_pet(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) -> bool {
+        use crate::monster_movement::{NO_TRAP_FLAGS, TrapResult};
+        use crate::monster_names::{Article, SUPPRESS_SADDLE};
+        use crate::tables::ids::BOULDER;
+        const TOO_HEAVY: i32 = 600;
+        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let with_boulder = self.object_kind_at(BOULDER, old_x, old_y);
+        // Seemimic/newsym should be done before moving hero, otherwise the
+        // display code will draw the hero here before we possibly cancel the
+        // swap below.
+        self.hero.position = crate::level::Coord { x: old_x, y: old_y };
+        self.monsters.get_mut(monster).undetected = false;
+        if self.monsters.get(monster).appearance_kind()
+            != crate::monster_creation::APPEARANCE_NOTHING
+        {
+            self.reveal_mimic(monster);
+        }
+        self.hero.position = crate::level::Coord { x, y }; // Resume swapping positions.
+        let t = self.monster_type_of(monster);
+        let trap = self
+            .t_at(crate::level::Coord { x, y })
+            .filter(|_| self.monsters.get(monster).trapped);
+        if trap.is_none() {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        let trapped = trap.is_some();
+        let in_pit =
+            trap.is_some_and(|trap| crate::trap::is_pit(i32::from(self.level.traps[trap].kind)));
+        if in_pit && self.object_kind_at(BOULDER, x, y) {
+            // Can't swap places with pet pinned in a pit by a boulder.
+            return false;
+        }
+        let diagonal = old_x != x && old_y != y;
+        let load = self.monster_load(monster);
+        let species = t.index as i16;
+        let peaceful = self.monsters.get(monster).peaceful;
+        let why = if diagonal && species == crate::tables::ids::PM_GRID_BUG {
+            Some("can't move diagonally.".to_owned())
+        } else if with_boulder
+            && !(t.is_very_small()
+                && (self.monsters.get(monster).inventory.is_none() || load <= TOO_HEAVY))
+        {
+            Some("won't fit into the same spot that you're at.".to_owned())
+        } else if diagonal
+            && self.bad_rock(species, x, old_y)
+            && self.bad_rock(species, old_x, y)
+            && (t.is_big() || load > TOO_HEAVY)
+        {
+            Some("won't fit through.".to_owned())
+        } else if peaceful && let Some(trap) = trap {
+            // All mtame are also mpeaceful, so this affects pets too.
+            let kind = self.level.traps[trap].kind;
+            let what = self.trap_name(kind, false);
+            let what = if self.level.traps[trap].seen {
+                format!("that {what}")
+            } else {
+                self.feel_trap(trap); // Show on map once mtmp is out of the way.
+                crate::object_names::an(&what)
+            };
+            Some(format!("can't move out of {what}."))
+        } else if peaceful && {
+            let m = self.monsters.get(monster);
+            let fixed = m.is_priest
+                || m.is_shopkeeper
+                || m.is_guard
+                || species == crate::tables::ids::PM_ORACLE
+                || m.id == self.quest_status.leader_id; // C: mundisplaceable()
+            let m = m.clone();
+            !self.good_position(old_x, old_y, Some(&m), 0)
+                || self
+                    .t_at(crate::level::Coord { x: old_x, y: old_y })
+                    .is_some()
+                || fixed
+        } {
+            // Displacing peaceful into unsafe or trapped space, or trying to
+            // displace quest leader, Oracle, shk, priest, or vault guard.
+            Some("doesn't want to swap places.".to_owned())
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            let name = self.monster_name_your_upper(monster);
+            self.you(&format!("stop.  {name} {why}"));
+            if trapped && peaceful && why.starts_with("can't move out") {
+                const TIP_UNTRAP_MONSTER: u32 = 2;
+                self.handle_tip(TIP_UNTRAP_MONSTER);
+            }
+            return false;
+        }
+        self.monsters.get_mut(monster).trapped = false;
+        self.take_monster_off_map(x, y);
+        self.place_monster(monster, old_x, old_y);
+        self.update_location(x, y);
+        self.update_location(old_x, old_y);
+        let m = self.monsters.get(monster);
+        let tame = m.tameness != 0;
+        let named = self.monster_given_name(monster).is_some();
+        let article = if tame {
+            Article::Your
+        } else if !named && !t.type_is_proper_name() {
+            Article::The
+        } else {
+            Article::None
+        };
+        let name = self.monster_name_with(
+            monster,
+            article,
+            (peaceful && !tame).then_some("peaceful"),
+            if named { SUPPRESS_SADDLE } else { 0 },
+            false,
+        );
+        let how = if peaceful {
+            "swap places with"
+        } else {
+            "frighten"
+        };
+        self.you(&format!("{how} {name}."));
+        // Check for displacing it into pools and traps.
+        let result = if self.monster_in_liquid(monster) {
+            TrapResult::Killed
+        } else {
+            self.trigger_monster_trap(monster, NO_TRAP_FLAGS)
+        };
+        match result {
+            TrapResult::Finished => {}
+            TrapResult::Caught | TrapResult::Moved => {
+                // There's already been a trap message, reinforce it.
+                self.abuse_pet(monster);
+                self.adjust_alignment(-3);
+            }
+            TrapResult::Killed => {
+                // You killed your pet by direct action, so get experience and
+                // possibly penalties.
+                self.hero.conduct.kills += 1;
+                let dead = self.monsters.get(monster).clone();
+                let killed = i32::from(self.monster_vitals[dead.species as usize].died);
+                let experience = self.experience_for_kill(&dead, killed);
+                self.more_experienced(experience, 0);
+                self.check_new_experience_level(); // Will decide if you go up.
+                // That's no way to treat a pet! Your god gets angry.
+                if self.rng.below(4) != 0 {
+                    self.you_feel("guilty about losing your pet like this.");
+                    self.hero.god_anger += 1;
+                    self.adjust_alignment(-15);
+                }
+            }
+        }
+        true
     }
 
     /// With `paranoid_confirm:trap`, whether the step into a visible gas
@@ -1677,7 +1970,26 @@ impl Game {
                     continue;
                 }
                 let monster = self.monster_at_position(x, y);
-                assert!(monster.is_none(), "running past monsters is Phase 8");
+                // Can we see a monster there?
+                if let Some(monster) = monster
+                    && !matches!(
+                        self.monsters.get(monster).appearance_kind(),
+                        crate::monster_creation::APPEARANCE_FURNITURE
+                            | crate::monster_creation::APPEARANCE_OBJECT
+                    )
+                    && self.monster_visible(monster)
+                    // Running movement and not a hostile monster, or it blocks
+                    // our move direction and we're not traveling.
+                    && ((run != 1 && !self.is_safe_monster(monster))
+                        || (infront && !self.action_context.travel))
+                {
+                    if self.flags.mention_walls {
+                        let name = self.a_monster_name_upper(monster);
+                        self.print_message_at(x, y, &format!("{name} blocks your path."));
+                    }
+                    stop = true;
+                    break 'outer;
+                }
                 let terrain = self.terrain_at(x, y);
                 // Stone is never interesting.
                 if terrain == Terrain::Stone {
@@ -1704,7 +2016,9 @@ impl Game {
                         || terrain == Terrain::Ice
                     {
                         continue;
-                    } else if self.closed_door(x, y) {
+                    } else if self.closed_door(x, y)
+                        || monster.is_some_and(|m| self.looks_like_door(m))
+                    {
                         // Ignore it if diagonal.
                         if x != hero_x && y != hero_y {
                             continue;
@@ -1732,6 +2046,7 @@ impl Game {
                         if run == 1 {
                             bcorr = true;
                         } else if run == 8
+                            || monster.is_some()
                             || (x == hero_x - dx && y != hero_y + dy)
                             || (y == hero_y - dy && x != hero_x + dx)
                         {

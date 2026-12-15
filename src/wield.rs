@@ -566,7 +566,7 @@ impl Game {
 
     /// Whether the hero can fight with two weapons, saying why not.
     /// C: wield.c:can_twoweapon()
-    fn can_two_weapon(&mut self) -> bool {
+    pub(crate) fn can_two_weapon(&mut self) -> bool {
         if !self.monster_types[self.hero.current_species as usize].could_two_weapon() {
             assert!(!self.hero_polymorphed(), "a form's weapons are Phase 9.3");
             let role = if self.flags.female {

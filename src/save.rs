@@ -187,10 +187,9 @@ impl Game {
     pub fn save_level_and_keep(&mut self) {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
-        assert!(
-            self.instance_flags.monsters_to_purge == 0,
-            "dmonsfree() is Phase 8.1"
-        );
+        if self.instance_flags.monsters_to_purge != 0 {
+            self.free_dead_monsters();
+        }
         // C: save_adjust_levelflags()
         self.level.stasis_until -= self.moves;
         // Timers and light sources local to the level, in list order.
@@ -248,10 +247,6 @@ impl Game {
         for light in saved.lights {
             self.lights.insert(0, light);
         }
-        assert!(
-            self.level.monsters.is_none(),
-            "restoring monsters is Phase 8"
-        );
         self.level.traps.reverse();
         // C: find_lev_obj() places the floor objects again in list order.
         let objs = self.objects.object_chain(self.level.floor_objects);
@@ -276,6 +271,7 @@ impl Game {
             ep.skip_spaces();
             ep.time = moves;
         }
+        self.restore_level_monsters(elapsed);
         // C: rest_adjust_levelflags()
         self.level.stasis_until += self.moves;
         self.level.damage.reverse();

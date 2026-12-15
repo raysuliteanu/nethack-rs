@@ -11,6 +11,43 @@ use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 
 impl Game {
+    /// Gremlin or mold `creature` multiplies, perhaps from the heat of
+    /// `attacker`; its hit points are cut in half.
+    /// C: potion.c:split_mon()
+    pub fn split_monster(
+        &mut self,
+        creature: crate::monster_traits::Creature,
+        attacker: Option<crate::monster_traits::Creature>,
+    ) -> Option<MonsterId> {
+        use crate::monster_death::possessive;
+        use crate::monster_traits::Creature;
+        let reason = match attacker {
+            None => String::new(),
+            Some(Creature::Hero) => " from your heat".to_owned(),
+            Some(Creature::Monster(m)) => {
+                format!(" from {} heat", possessive(&self.monster_name(m)))
+            }
+        };
+        let Creature::Monster(monster) = creature else {
+            panic!("a hero multiplying (cloneu()) is Phase 9.3");
+        };
+        let m = self.monsters.get_mut(monster);
+        m.hit_points = m.hit_points.min(m.max_hit_points); // Sanity precaution.
+        if m.hit_points <= 1 {
+            return None;
+        }
+        let clone = self.clone_monster(monster, 0, 0)?;
+        // Dividing max by 2 can't result in it being less than current.
+        let half = self.monsters.get(monster).max_hit_points / 2;
+        self.monsters.get_mut(clone).max_hit_points = half;
+        self.monsters.get_mut(monster).max_hit_points -= half;
+        if self.can_spot_monster(monster) {
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} multiplies{reason}!"));
+        }
+        Some(clone)
+    }
+
     /// Monster `monster` gains from killing `victim`, or from a potion or
     /// wraith corpse without one, and may grow into a bigger form; false if
     /// it died of it.

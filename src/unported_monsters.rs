@@ -32,32 +32,12 @@ impl Game {
         panic!("maybe_shift_shape() is Phase 8.1 (mon.c)");
     }
 
-    pub fn split_monster(
-        &mut self,
-        creature: crate::monster_traits::Creature,
-        attacker: Option<crate::monster_traits::Creature>,
-    ) -> Option<MonsterId> {
-        panic!("split_monster() is Phase 8.1 (mon.c)");
-    }
-
     pub fn dry_up_fountain(&mut self, x: i16, y: i16, by_hero: bool) {
         panic!("dry_up_fountain() is Phase 8.1 (mon.c)");
     }
 
-    pub fn deal_with_overcrowding(&mut self, monster: MonsterId) {
-        panic!("deal_with_overcrowding() is Phase 8.1 (mon.c)");
-    }
-
     pub fn revive_corpse(&mut self, corpse: ObjectId) -> bool {
         panic!("revive_corpse() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn relocate_monster_with(&mut self, monster: MonsterId, flags: u32) -> bool {
-        panic!("relocate_monster_with() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn move_monster_next_to_with(&mut self, monster: MonsterId, flags: u32) {
-        panic!("move_monster_next_to_with() is Phase 8.1 (mon.c)");
     }
 
     pub fn fire_damage_chain(

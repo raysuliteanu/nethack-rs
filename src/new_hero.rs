@@ -1660,7 +1660,7 @@ impl Game {
 
     /// Clears the no-charge marks of what container `object` holds.
     /// C: shk.c:picked_container()
-    fn picked_container(&mut self, item: ObjectId) {
+    pub(crate) fn picked_container(&mut self, item: ObjectId) {
         let mut object = self.objects.get(item).contents;
         while let Some(o) = object {
             if self.objects.get(o).class != COIN_CLASS {

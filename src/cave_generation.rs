@@ -10,7 +10,7 @@ const HEIGHT: i16 = ROWNO as i16 - 1;
 const WIDTH: i16 = COLNO as i16 - 2;
 /// C `NO_ROOM` and `ROOMOFFSET`.
 const NO_ROOM: u8 = 0;
-const ROOMOFFSET: usize = 3;
+pub(crate) const ROOMOFFSET: usize = 3;
 /// C `ICED_POOL` and `ICED_MOAT`, kept in an ice location's flags.
 const ICED_POOL: u8 = 8;
 const ICED_MOAT: u8 = 16;

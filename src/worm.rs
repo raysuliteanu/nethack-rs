@@ -121,6 +121,135 @@ impl Game {
             .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
 
+    /// Long worm `worm` is hit at (`x`, `y`), where it may be cut, more easily
+    /// if `cuts`: by a blade or axe.
+    /// C: worm.c:cutworm()
+    /// C: worm.c:shrink_worm()
+    /// C: worm.c:toss_wsegs()
+    pub fn cut_worm(&mut self, worm: MonsterId, x: i16, y: i16, cuts: bool) {
+        let w = self.monsters.get(worm);
+        let number = w.worm_number as usize;
+        if number == 0 || (w.x, w.y) == (x, y) {
+            return; // Hit on head.
+        }
+        let level = i32::from(w.level);
+        // Normally 1-16 does not cut, 17-20 does; with a blade 1-6 does not
+        // cut, 7-20 does.
+        let chance = self.rng.roll(20) + if cuts { 10 } else { 0 };
+        if chance < 17 {
+            return; // Not good enough.
+        }
+        // Find the segment that was attacked.
+        let segments = self.level.worms.segments[number]
+            .as_mut()
+            .expect("a long worm has segments");
+        let Some(at) = segments.iter().position(|s| (s.x, s.y) == (x, y)) else {
+            self.impossible(&format!("cutworm: no segment at ({x},{y})"));
+            return;
+        };
+        if at == 0 {
+            // If this is the tail segment, then the worm just loses it.
+            segments.remove(0);
+            self.clear_worm_segment(x, y);
+            return;
+        }
+        // Split the worm. The tail for the new worm is the old worm's tail, and
+        // the segment hit becomes the dummy segment under the new head.
+        let tail: Vec<Coord> = segments.drain(..=at).collect();
+        let new_number = if level >= 3 && self.rng.below(3) == 0 {
+            self.get_worm_number()
+        } else {
+            0
+        };
+        let mut clone = None;
+        if new_number != 0 {
+            // Clone_mon() puts the new head here.
+            self.level.monster_at[crate::level::cell_index(x, y)] = None;
+            clone = self.clone_monster(worm, x, y);
+        }
+        let by_monster = self.action_context.monster_moving;
+        let Some(clone) = clone else {
+            // Sometimes the tail end dies.
+            self.level.monster_at[crate::level::cell_index(x, y)] = Some(worm);
+            let name = self.monster_name(worm);
+            if !by_monster {
+                self.you(&format!("cut part of the tail off of {name}."));
+            } else if self.can_spot_monster(worm) {
+                let whose = crate::monster_death::possessive(&name);
+                self.print_message(&format!("Part of {whose} tail has been cut off."));
+            }
+            for segment in tail {
+                if segment.x != 0 {
+                    self.clear_worm_segment(segment.x, segment.y);
+                }
+            }
+            let w = self.monsters.get_mut(worm);
+            if w.hit_points > 1 {
+                w.hit_points /= 2;
+            }
+            return;
+        };
+        // Devalue the monster level of both halves of the worm.
+        let level = (level - 2).max(3);
+        self.monsters.get_mut(worm).level = level as _;
+        let n = self.monsters.get_mut(clone);
+        n.worm_number = new_number;
+        n.cloned = false; // Treat second worm as a normal monster.
+        n.level = level as _;
+        // Calculate the lower-level hit points.
+        let hit_points = self.rng.dice(level, 8);
+        let n = self.monsters.get_mut(clone);
+        n.hit_points = hit_points;
+        n.max_hit_points = hit_points;
+        let maximum = self.rng.dice(level, 8);
+        let w = self.monsters.get_mut(worm);
+        w.max_hit_points = maximum;
+        w.hit_points = w.hit_points.min(maximum);
+        // Place the new monster at all the segment locations.
+        // C: place_wsegs()
+        let mut tail = tail;
+        let head = tail.pop().expect("the segment that was hit");
+        for segment in &tail {
+            self.level.monster_at[crate::level::cell_index(segment.x, segment.y)] = Some(clone);
+        }
+        let n = self.monsters.get(clone);
+        tail.push(Coord { x: n.x, y: n.y });
+        debug_assert_eq!((head.x, head.y), (x, y));
+        self.level.worms.segments[new_number as usize] = Some(tail);
+        self.level.worms.grow_time[new_number as usize] = 0;
+        if by_monster {
+            let name = self.monster_name_upper(worm);
+            self.print_message(&format!("{name} is cut in half."));
+        } else {
+            let name = self.monster_name(worm);
+            self.you(&format!("cut {name} in half."));
+        }
+    }
+
+    /// Puts the tail of long worm `worm` on the map.
+    /// C: worm.c:place_wsegs()
+    pub fn place_worm_segments(&mut self, worm: MonsterId) {
+        let w = self.monsters.get(worm);
+        let (number, head) = (w.worm_number as usize, Coord { x: w.x, y: w.y });
+        let Some(segments) = self.level.worms.segments[number].as_mut() else {
+            return;
+        };
+        let Some((last, tail)) = segments.split_last_mut() else {
+            return;
+        };
+        // Head segment is co-located with worm itself.
+        *last = head;
+        for segment in tail {
+            self.level.monster_at[crate::level::cell_index(segment.x, segment.y)] = Some(worm);
+        }
+    }
+
+    /// A worm segment at (`x`, `y`) is gone.
+    fn clear_worm_segment(&mut self, x: i16, y: i16) {
+        self.level.monster_at[crate::level::cell_index(x, y)] = None;
+        self.update_location(x, y);
+    }
+
     /// Whether a diagonal step passes between two consecutive segments of a
     /// long worm.
     /// C: worm.c:worm_cross()

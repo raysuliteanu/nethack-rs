@@ -61,9 +61,23 @@ impl Game {
 
     /// Whether the hero is held or engulfed and so can't take the stairs.
     /// C: do.c:u_stuck_cannot_go()
-    fn hero_stuck_cannot_go(&mut self, _updn: &str) -> bool {
-        assert!(self.hero.stuck_to.is_none(), "being held is Phase 8.3");
-        false
+    fn hero_stuck_cannot_go(&mut self, where_to: &str) -> bool {
+        let Some(holder) = self.hero.stuck_to else {
+            return false;
+        };
+        assert!(
+            !self.hero_polymorphed(),
+            "a sticky hero releasing a monster is Phase 9.3"
+        );
+        let how = if !self.hero.swallowed {
+            "being held"
+        } else if self.monster_type_of(holder).digests() {
+            "swallowed"
+        } else {
+            "engulfed"
+        };
+        self.you(&format!("are {how}, and cannot go {where_to}."));
+        true
     }
 
     /// The `>` command.
@@ -399,8 +413,7 @@ impl Game {
         self.hero.swallowed = false;
         self.hero.underwater = false;
         self.hero.undetected = false;
-        // C: keepdogs(FALSE); no monster can follow yet.
-        assert!(self.level.monsters.is_none(), "keepdogs() is Phase 8.5");
+        self.gather_followers();
         // C: recalc_mapseen(), whose overview the port does not keep,
         // updates the hero's spot.
         if !self.levitation() {
@@ -529,15 +542,14 @@ impl Game {
         }
 
         self.deliver_objects(false);
-        self.arrive_following_pets();
+        self.place_arriving_monsters();
         // C: kill_genocided_monsters(); no monsters yet.
         // Timers that went off while the hero was away.
         self.run_timers();
-        assert!(
-            self.monster_at_position(self.hero.position.x, self.hero.position.y)
-                .is_none(),
-            "u_collide_m() is Phase 8"
-        );
+        let at = self.hero.position;
+        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+            self.hero_collides_with_monster(monster);
+        }
         let uz = self.hero.level;
         assert!(
             !(self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air")),
@@ -639,20 +651,6 @@ impl Game {
             } else if prev_temperature < 0 {
                 self.you("are out of the cold.");
             }
-        }
-    }
-
-    /// Places the monsters arriving with the hero or migrating here.
-    /// C: dog.c:losedogs()
-    fn arrive_following_pets(&mut self) {
-        assert!(self.following_pets.is_none(), "arriving pets are Phase 8.5");
-        let uz = self.hero.level;
-        for m in self.monsters.monster_chain(self.migrating_monsters) {
-            let monster = self.monsters.get(m);
-            assert!(
-                !(monster.believed_hero_x == uz.dungeon && monster.believed_hero_y == uz.level),
-                "arriving migrating monsters are Phase 8"
-            );
         }
     }
 

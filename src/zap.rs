@@ -2443,7 +2443,7 @@ impl Game {
                             if self.blind() {
                                 self.print_message("For some reason you are not affected.");
                             } else {
-                                self.hero_reflects("But it reflects from your");
+                                self.hero_reflects("But it reflects from your", "!");
                             }
                             dx = -dx;
                             dy = -dy;
@@ -2541,21 +2541,28 @@ impl Game {
         }
     }
 
-    /// Something of the hero's reflects an attack; says so after `msg`.
+    /// Whether something of the hero's reflects an attack; says so between
+    /// `before` and `after`.
     /// C: muse.c:ureflects()
-    fn hero_reflects(&mut self, msg: &str) {
+    pub fn hero_reflects(&mut self, before: &str, after: &str) -> bool {
+        // Check from outermost to innermost objects.
         let from = self.hero.properties[REFLECTING].extrinsic;
-        if from & W_ARMS != 0 {
-            self.print_message(&format!("{msg} shield!"));
-            self.make_known(SHIELD_OF_REFLECTION);
+        let (what, kind) = if from & W_ARMS != 0 {
+            ("shield", Some(SHIELD_OF_REFLECTION))
         } else if from & W_WEP != 0 {
-            self.print_message(&format!("{msg} weapon!"));
+            ("weapon", None) // Due to wielded artifact weapon.
         } else if from & W_AMUL != 0 {
-            self.print_message(&format!("{msg} medallion!"));
-            self.make_known(AMULET_OF_REFLECTION);
+            ("medallion", Some(AMULET_OF_REFLECTION))
         } else if from & W_ARM != 0 {
-            self.print_message(&format!("{msg} armor!"));
+            ("armor", None)
+        } else {
+            return false;
+        };
+        self.print_message(&format!("{before} {what}{after}"));
+        if let Some(kind) = kind {
+            self.make_known(kind);
         }
+        true
     }
 
     /// A ray of type `beam_type`, of `nd` dice, hits the hero.
