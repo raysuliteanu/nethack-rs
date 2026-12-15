@@ -445,10 +445,13 @@ impl Game {
         } else {
             self.race.species
         };
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero's gender is not ported yet"
-        );
+        monster_glyph(species, self.flags.female)
+    }
+
+    /// The glyph of the hero's form; something random while hallucinating.
+    /// C: display.h:mon_to_glyph(), for the hero
+    pub(crate) fn hero_as_monster_glyph(&mut self) -> i32 {
+        let species = self.what_monster(self.hero.current_species);
         monster_glyph(species, self.flags.female)
     }
 
@@ -776,11 +779,17 @@ impl Game {
         }
     }
 
-    /// C `display_self()`: the hero as themselves (C also handles a hero
-    /// mimicking something and riding, which a new hero cannot).
+    /// C `display_self()`: the hero as themselves, or what they mimic (C also
+    /// handles riding).
     pub(crate) fn display_self(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let glyph = self.hero_glyph();
+        let appearance = self.hero.appearance;
+        let glyph = match self.hero.appearance_type {
+            APPEARANCE_NOTHING => self.hero_glyph(),
+            APPEARANCE_FURNITURE => self.map_symbol_glyph(appearance),
+            APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
+            _ => monster_glyph(appearance as i16, self.flags.female),
+        };
         self.show_glyph(x, y, glyph);
     }
 

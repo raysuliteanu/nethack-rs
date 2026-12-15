@@ -45,7 +45,7 @@ impl Game {
         let index = self.fight_state.attack_index;
         // Note: if opposite gender, "seductively"; if same gender,
         // "engagingly" for nymph, normal msg for others.
-        let seduction = self.could_seduce(monster, Creature::Hero, Some(attack));
+        let seduction = self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack));
         let m = self.monsters.get(monster);
         let id = m.id;
         let name = self.monster_name_upper(monster);
@@ -107,7 +107,8 @@ impl Game {
         self.fight_state.last_hit = None;
         self.mark_unseen_attacker(monster);
         let name = self.monster_name_upper(monster);
-        let seduces = self.could_seduce(monster, Creature::Hero, Some(attack)) != 0
+        let seduces = self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack))
+            != 0
             && !self.monsters.get(monster).cancelled;
         let line = if seduces {
             format!("{name} pretends to be friendly.")
@@ -172,7 +173,7 @@ impl Game {
         }
         // Maybe it's attacking an image around the corner?
         let seduction = if matches!(i32::from(attack.damage_type), AD_SEDU | AD_SSEX) {
-            self.could_seduce(monster, Creature::Hero, Some(attack))
+            self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack))
         } else {
             0
         };
@@ -239,6 +240,173 @@ impl Game {
         }
     }
 
+    /// Monster `monster` bumps into the hero, who was hiding or posing as
+    /// something: whether the hero was. `seen` if the attacker is.
+    /// C: mhitu.c:mattacku()
+    fn hidden_hero_is_found(&mut self, monster: MonsterId, seen: bool) -> bool {
+        let you = self.creature_type(Creature::Hero);
+        let hero = self.hero.position;
+        if self.hero.undetected {
+            self.mark_unseen_attacker(monster);
+            self.hero.undetected = false;
+            if you.is_hider() && self.hero.current_species != PM_TRAPPER {
+                self.hero_falls_on_attacker(monster);
+                return true;
+            }
+            // Surface hider.
+            if !seen {
+                self.print_message("It tries to move where you are hiding.");
+            } else {
+                let object = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+                // The message is directed at the monster, which makes "laid by
+                // you" wrong.
+                let laid = object.filter(|&o| self.objects.get(o).kind == EGG);
+                let special = laid.map(|o| std::mem::take(&mut self.objects.get_mut(o).special));
+                // This overrides hallucination, for the monster's perspective.
+                let who = self.monster_exact_name(monster);
+                let form = self.hero_form_name();
+                let name = self.player_name.clone();
+                if you.symbol == S_EEL || self.hero.current_species == PM_TRAPPER {
+                    self.print_message(&format!(
+                        "Wait, {who}!  There's a hidden {form} named {name} there!"
+                    ));
+                } else if let Some(object) = object {
+                    let what = self.full_object_name(object);
+                    self.print_message(&format!(
+                        "Wait, {who}!  There's a {form} named {name} hiding under {what}!"
+                    ));
+                }
+                if let (Some(egg), Some(special)) = (laid, special) {
+                    self.objects.get_mut(egg).special = special;
+                }
+            }
+            self.update_location(hero.x, hero.y);
+            return true;
+        }
+        let pose = self.hero.appearance_type;
+        // Hero might be a mimic.
+        if you.symbol == S_MIMIC && pose != crate::monster_creation::APPEARANCE_NOTHING {
+            self.mark_unseen_attacker(monster);
+            let sticky = you.sticks();
+            if sticky && !seen {
+                self.print_message("It gets stuck on you.");
+            } else {
+                let who = self.monster_exact_name(monster);
+                let form = self.hero_form_name();
+                let name = self.player_name.clone();
+                self.print_message(&format!("Wait, {who}!  That's a {form} named {name}!"));
+            }
+            if sticky {
+                self.set_hero_stuck_to(Some(monster));
+            }
+            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+            self.hero.appearance = 0;
+            self.update_location(hero.x, hero.y);
+            return true;
+        }
+        // Non-mimic hero might be mimicking an object after eating mimic
+        // corpse.
+        if pose != crate::monster_creation::APPEARANCE_OBJECT {
+            return false;
+        }
+        self.mark_unseen_attacker(monster);
+        let form = an(self.hero_form_name());
+        if seen {
+            let who = self.monster_exact_name(monster);
+            let what = self.posing_object_name(pose, self.hero.appearance);
+            let name = self.player_name.clone();
+            self.print_message(&format!(
+                "Wait, {who}!  That {what} is really {form} named {name}!"
+            ));
+        } else {
+            let gold = self.monster_type_of(monster).likes_gold()
+                && self.hero.appearance == GOLD_PIECE as u32;
+            let what = if gold {
+                "tries to pick you up"
+            } else {
+                "disturbs you"
+            };
+            self.print_message(&format!("Something {what}!"));
+        }
+        if self.multi_turn < 0 {
+            let what = if self.hero_polymorphed() {
+                form
+            } else {
+                "yourself".to_owned()
+            };
+            // Immediately stop mimicking.
+            self.end_multi_turn(Some(&format!("You appear to be {what} again.")));
+        }
+        true
+    }
+
+    /// The hero, who hid at the ceiling, falls where monster `monster` is, and
+    /// a piercer onto it.
+    /// C: mhitu.c:mattacku()
+    fn hero_falls_on_attacker(&mut self, monster: MonsterId) {
+        let hero = self.hero.position;
+        let ceiling = self.ceiling(hero.x, hero.y);
+        self.you(&format!("fall from the {ceiling}!"));
+        // Take monster off map now so that its location is eligible for placing
+        // hero.
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.take_monster_off_map(x, y);
+        let form = self.hero.current_species;
+        let spot = self.nearby_position(hero.x, hero.y, form).filter(|_| {
+            // A fish won't voluntarily swap positions when it's in water and
+            // hero is over land.
+            !(self.monster_type_of(monster).symbol == S_EEL
+                && self.is_pool(x, y)
+                && !self.is_pool(hero.x, hero.y))
+        });
+        let Some(mut spot) = spot else {
+            self.place_monster(monster, x, y); // Put back.
+            self.update_location(hero.x, hero.y); // The hero is no longer hiding.
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} draws back as you drop!"));
+            return;
+        };
+        // Put monster at hero's spot and move hero.
+        self.update_location(x, y); // Finish removal.
+        self.place_monster(monster, hero.x, hero.y);
+        if self.monsters.get(monster).worm_number != 0 {
+            self.worm_moves(monster);
+            // Tail hasn't grown, so if it is now there then one of its original
+            // spots must be free.
+            if self.monster_at_position(spot.x, spot.y).is_some()
+                && let Some(other) = self.nearby_position(hero.x, hero.y, form)
+            {
+                spot = other;
+            }
+        }
+        self.teleport_hero_to(spot.x, spot.y, false);
+        self.set_believed_hero_position(monster);
+        let hero = self.hero.position;
+        self.update_location(hero.x, hero.y);
+        if self.creature_type(Creature::Hero).symbol != S_PIERCER {
+            return; // Lurkers don't attack.
+        }
+        let helmet = self.which_armor(monster, W_ARMH);
+        if self.hard_helmet(helmet) {
+            let whose = possessive(&self.monster_name(monster));
+            let name = self.armor_simple_name(helmet.expect("a hard helmet"));
+            self.your(&format!("blow glances off {whose} {name}."));
+            return;
+        }
+        let name = self.monster_name_upper(monster);
+        if 3 + self.monster_armor_class(monster) <= self.rng.roll(20) {
+            self.print_message(&format!("{name} is hit by a falling piercer (you)!"));
+            let damage = self.rng.dice(3, 6);
+            self.monsters.get_mut(monster).hit_points -= damage;
+            if self.monsters.get(monster).hit_points < 1 {
+                self.hero_killed(monster);
+            }
+        } else {
+            self.print_message(&format!("{name} is almost hit by a falling piercer (you)!"));
+        }
+    }
+
     /// Monster `monster` makes its attacks on the hero; true if it died.
     /// C: mhitu.c:mattacku()
     pub fn monster_attacks_hero(&mut self, monster: MonsterId) -> bool {
@@ -279,10 +447,13 @@ impl Game {
                 return self.monster_attacks_steed(monster, steed);
             }
         }
-        assert!(
-            !self.hero.undetected && !self.hero_polymorphed(),
-            "attacks on a hiding or polymorphed hero are Phase 9.3"
-        );
+        if !situation.out_of_reach
+            && situation.found_hero
+            && !self.hero.swallowed
+            && self.hidden_hero_is_found(monster, situation.seen)
+        {
+            return false;
+        }
 
         // Work out the armor class differential.
         let armor_class = i32::from(self.hero.armor_class);
@@ -718,6 +889,7 @@ impl Game {
     /// C: mhitu.c:hitmu()
     fn monster_hits_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         let t = self.monster_type_of(monster);
+        let old_form = self.creature_type(Creature::Hero);
         // If the monster is undetected & hits you, you should know where the
         // attack came from.
         self.mark_unseen_attacker(monster);
@@ -749,6 +921,11 @@ impl Game {
         if result.done {
             return result.flags;
         }
+        if self.current_hit_points() < 1 {
+            // Already dead? Change back, or die, as appropriate.
+            self.monster_damages_hero(monster, 1);
+            result.damage = 0;
+        }
         // Negative armor class reduces chance to be hit, but also reduces
         // damage done when hit.
         let armor_class = i32::from(self.hero.armor_class);
@@ -764,7 +941,7 @@ impl Game {
             self.monster_damages_hero(monster, result.damage);
         }
         let outcome = if result.damage != 0 {
-            self.hero_passive_response()
+            self.hero_form_responds(old_form, monster, attack)
         } else {
             ATTACK_HIT
         };
@@ -806,20 +983,25 @@ impl Game {
     fn drain_life_force(&mut self, damage: i32) {
         let mut loss = self.rng.below(damage / 2 + 1);
         let level = self.hero.experience_level;
+        let polymorphed = self.hero_polymorphed();
         let maximum = self.hero.max_hit_points;
-        if maximum > 25 * level {
+        if polymorphed || maximum > 25 * level {
             loss = damage;
         } else if maximum > 10 * level {
             loss += damage / 2;
         } else if maximum > 5 * level {
             loss += damage / 4;
         }
-        // C: minuhpmax(1)
-        let minimum = level.max(1);
-        if maximum - loss > minimum {
-            self.hero.max_hit_points -= loss;
-        } else if maximum > minimum {
-            self.hero.max_hit_points = minimum;
+        let (minimum, most) = if polymorphed {
+            let form = i32::from(self.creature_type(Creature::Hero).level);
+            (form.min(level), &mut self.hero.polymorph_max_hit_points)
+        } else {
+            (level.max(1), &mut self.hero.max_hit_points)
+        };
+        if *most - loss > minimum {
+            *most -= loss;
+        } else if *most > minimum {
+            *most = minimum;
         }
         self.display_state.update_status = true;
     }
@@ -827,36 +1009,21 @@ impl Game {
     /// The hero loses `damage` hit points to monster `monster`.
     /// C: mhitu.c:mdamageu()
     pub fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's hit points are Phase 9.3"
-        );
         self.display_state.update_status = true;
+        if self.hero_polymorphed() {
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points =
+                (hero.polymorph_hit_points - damage).min(hero.polymorph_max_hit_points);
+            if hero.polymorph_hit_points < 1 {
+                self.return_to_own_form();
+            }
+            return;
+        }
         self.hero.hit_points -= damage;
         self.hero.hit_points = self.hero.hit_points.min(self.hero.max_hit_points);
         if self.hero.hit_points < 1 {
             self.hero_killed_by_monster(monster, crate::end_of_game::Death::Died);
         }
-    }
-
-    /// What the hero's form does to an attacker: nothing, for a human or
-    /// other ordinary hero.
-    /// C: mhitu.c:passiveum()
-    fn hero_passive_response(&mut self) -> i32 {
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's passive attacks are Phase 9.3"
-        );
-        // C draws the damage of a passive attack before anything else, but no
-        // player monster has one.
-        debug_assert!(
-            !self
-                .creature_type(Creature::Hero)
-                .attacks
-                .iter()
-                .any(|a| i32::from(a.kind) == AT_NONE && a.dice_sides != 0)
-        );
-        ATTACK_HIT
     }
 
     /// Disease of monster `monster`; false if the hero resists it.
@@ -1092,10 +1259,9 @@ impl Game {
             }
             // Survived, but with severe reaction.
             let before = self.hero.hit_points;
-            let minimum = self.hero.experience_level.max(3); // C: minuhpmax(3)
-            self.set_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
-            // C: adjuhploss()
-            let loss = (loss - (before - self.hero.hit_points).max(0)).max(1);
+            let minimum = self.least_max_hit_points(3);
+            self.set_own_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
+            let loss = self.loss_after_lower_maximum(loss, before);
             self.lose_hit_points(loss, killer);
             let constitution_loss = if attribute == A_CON { -3 } else { -1 };
             if self.adjust_attribute(A_CON, constitution_loss, 1) {

@@ -4202,14 +4202,19 @@ impl Game {
     /// What a mimic posing as an object is called.
     /// C: objnam.c:mimic_obj_name()
     pub fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
-        const APPEARANCE_OBJECT: u8 = 2;
         let m = self.monsters.get(monster);
-        if m.appearance_type == APPEARANCE_OBJECT {
-            if m.appearance == GOLD_PIECE as u32 {
+        self.posing_object_name(m.appearance_type, m.appearance)
+    }
+
+    /// What someone posing as object type `appearance` is called.
+    /// C: objnam.c:mimic_obj_name()
+    pub(crate) fn posing_object_name(&self, appearance_type: u8, appearance: u32) -> String {
+        if appearance_type == crate::monster_creation::APPEARANCE_OBJECT {
+            if appearance == GOLD_PIECE as u32 {
                 return "gold".to_owned();
             }
-            if m.appearance != STRANGE_OBJECT as u32 {
-                return self.simple_type_name(m.appearance as i16);
+            if appearance != STRANGE_OBJECT as u32 {
+                return self.simple_type_name(appearance as i16);
             }
         }
         "whatcha-may-callit".to_owned()
@@ -4350,6 +4355,7 @@ pub const FACE: usize = 2;
 pub const HANDED: usize = 7;
 pub const HAIR: usize = 14;
 pub const FINGER: usize = 3;
+pub const FINGERTIP: usize = 4;
 pub const HEAD: usize = 8;
 pub const LEG: usize = 9;
 pub const FOOT: usize = 5;

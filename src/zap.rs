@@ -274,6 +274,33 @@ impl Game {
         self.update_inventory();
     }
 
+    /// Light hurts a gremlin hero for up to `amount`: how much
+    /// it does, or would to others. `ordinary` if it was not a wand that broke.
+    /// C: zap.c:lightdamage()
+    pub(crate) fn light_hurts_gremlin_hero(&mut self, ordinary: bool, amount: i32) -> i32 {
+        if amount == 0 || self.hero.current_species != PM_GREMLIN {
+            return amount;
+        }
+        // Reduce high values (from destruction of wand with many charges).
+        let mut damage = self.rng.roll(amount);
+        if damage > 10 {
+            damage = (10 + self.rng.roll(damage - 10)).min(20);
+        }
+        let end = if damage > 2 || self.hero.polymorph_hit_points <= 5 {
+            '!'
+        } else {
+            '.'
+        };
+        self.print_message(&format!("Ow, that light hurts{end}"));
+        // If fatal, the cause will always be "killed while stuck in creature
+        // form".
+        let damage_taken = self.maybe_half_physical_damage(damage);
+        let verb = if ordinary { "zapped" } else { "blasted" };
+        let cause = format!("{verb} by light");
+        self.lose_hit_points(damage_taken, crate::end_of_game::Killer::Plain(&cause));
+        damage
+    }
+
     /// Zaps wand (or spell) `object`, which needs no direction.
     /// C: zap.c:zapnodir()
     pub fn zap_no_direction(&mut self, object: ObjectId) {
@@ -284,7 +311,7 @@ impl Game {
             WAN_LIGHT | SPE_LIGHT => {
                 known = dknown && !self.blind();
                 self.light_room(true, Some(object));
-                // C: lightdamage(), of gremlins (Phase 9.3)
+                self.light_hurts_gremlin_hero(true, 5);
             }
             WAN_SECRET_DOOR_DETECTION | SPE_DETECT_UNSEEN => {
                 known = dknown;
@@ -813,17 +840,21 @@ impl Game {
                 }
             }
             WAN_POLYMORPH | SPE_POLYMORPH => {
-                assert!(self.unchanging(), "polymorphing is Phase 9.3");
+                if !self.unchanging() {
+                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                }
                 learn_it = false;
             }
             WAN_CANCELLATION | SPE_CANCELLATION => {
                 // C: cancel_monst()
-                assert!(!self.hero_polymorphed(), "cancelling a form is Phase 9.3");
                 for o in self.objects.object_chain(self.inventory) {
                     self.cancel_item(o);
                 }
                 self.display_state.update_status = true;
                 self.find_armor_class();
+                if self.hero_polymorphed() {
+                    self.cancel_hero_form();
+                }
                 learn_it = false;
             }
             SPE_DRAIN_LIFE => {
@@ -938,6 +969,7 @@ impl Game {
                 if n == 0 {
                     n = 5;
                 }
+                n = self.light_hurts_gremlin_hero(true, n);
                 n += self.rng.roll(25);
                 learn_it = self.flash_burn(i64::from(n));
             }

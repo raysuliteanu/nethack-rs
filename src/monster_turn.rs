@@ -494,7 +494,9 @@ impl Game {
                 Some(id) => {
                     self.hide_under(id);
                 }
-                None => self.hero_hide_under(),
+                None => {
+                    self.hero_hide_under();
+                }
             }
         }
     }

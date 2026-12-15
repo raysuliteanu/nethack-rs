@@ -162,17 +162,15 @@ impl Game {
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
     pub fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
-        let p = &self.hero.properties;
-        assert!(
-            !self.hero.roleplay.blind && p[BLINDED].intrinsic == 0 && p[HALLUC].intrinsic == 0,
-            "a blind or hallucinating hero is not ported yet"
-        );
+        // Hallucinatory monsters are not recorded.
+        if self.hallucination() || (self.blind() && !self.has_property(TELEPAT)) {
+            return;
+        }
         let m = self.monsters.get(monster);
         let mut species = self.monster_type_of(monster).species_index_of();
-        assert!(
-            m.appearance_type != APPEARANCE_MONSTER,
-            "sensemon() for a monster posing as another is not ported yet"
-        );
+        if m.appearance_type == APPEARANCE_MONSTER && !self.senses_monster(monster) {
+            species = m.appearance as i16;
+        }
         if species == PM_LONG_WORM && self.not_on_head {
             species = PM_LONG_WORM_TAIL;
         }
@@ -182,6 +180,9 @@ impl Game {
             self.action_context.lifelist.total_seen_upclose += 1;
         }
         let m = self.monsters.get(monster);
+        if m.appearance_type == APPEARANCE_MONSTER && photo {
+            species = m.appearance as i16; // Cloned Wizard of Yendor.
+        }
         if photo
             && !m.invisible
             && !m.undetected
@@ -192,12 +193,16 @@ impl Game {
             self.action_context.lifelist.total_photographed += 1;
             let is_starting_pet = m.id == self.action_context.starting_pet_id
                 && i32::from(species) == self.action_context.starting_pet_species;
-            assert!(
-                self.role.species != PM_TOURIST
-                    || is_starting_pet
-                    || species != self.monster_type_of(monster).species_index_of(),
-                "a Tourist's experience for photographs is not ported yet"
-            );
+            // Tourists earn points for the first instance of each type.
+            if self.role.species == PM_TOURIST
+                && !is_starting_pet
+                && species == self.monster_type_of(monster).species_index_of()
+            {
+                let photographed = self.monsters.get(monster).clone();
+                let points = self.experience_for_kill(&photographed, 0);
+                self.more_experienced(points, 0);
+                self.check_new_experience_level();
+            }
         }
     }
 

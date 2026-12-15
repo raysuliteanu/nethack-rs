@@ -255,10 +255,9 @@ impl Game {
         if p[STONED].intrinsic != 0 {
             self.petrification_advances();
         }
-        assert!(
-            self.hero.properties[SLIMED].intrinsic == 0,
-            "turning to slime is Phase 10.6"
-        );
+        if self.hero.properties[SLIMED].intrinsic != 0 {
+            self.slime_dialogue();
+        }
         if self.hero.properties[VOMITING].intrinsic != 0 {
             self.vomiting_dialogue();
         }
@@ -279,10 +278,20 @@ impl Game {
             // C: sleep_dialogue()
             self.you("yawn.");
         }
-        assert!(
-            self.hero.polymorph_turns_left == 0,
-            "polymorph timeouts are Phase 9.3"
-        );
+        if self.hero.polymorph_turns_left != 0 {
+            self.hero.polymorph_turns_left -= 1;
+            if self.hero.polymorph_turns_left == 0 {
+                let t = &self.monster_types[self.hero.current_species as usize];
+                let (level, were) = (i32::from(t.level), t.is_were());
+                if self.unchanging() {
+                    self.hero.polymorph_turns_left = self.rng.roll(100 * level + 1);
+                } else if were {
+                    self.hero_turns_back(false);
+                } else {
+                    self.return_to_own_form();
+                }
+            }
+        }
         if self.hero.creamed != 0 {
             self.hero.creamed -= 1;
         }
@@ -325,6 +334,115 @@ impl Game {
             }
         }
         self.run_timers();
+    }
+
+    /// What turning to slime is like.
+    /// C: timeout.c:slime_dialogue()
+    fn slime_dialogue(&mut self) {
+        use crate::tables::ids::*;
+        let turns = self.hero.properties[SLIMED].intrinsic & TIMEOUT;
+        let half = turns / 2;
+        if turns == 1 {
+            // Display as green slime during "You have become green slime."
+            self.hero.appearance_type = crate::monster_creation::APPEARANCE_MONSTER;
+            self.hero.appearance = PM_GREEN_SLIME as u32;
+            // No message given when turns is odd, so no automatic update of
+            // self; force one.
+            let hero = self.hero.position;
+            self.update_location(hero.x, hero.y);
+        }
+        if turns % 2 != 0 && half < 5 {
+            let no_limbs = self.monster_types[self.hero.current_species as usize].has_no_limbs();
+            let text = match half {
+                4 if self.blind() => None,
+                4 => {
+                    let green = self.hallucination_color(Some("green"));
+                    Some(format!("You are turning a little {green}."))
+                }
+                3 if no_limbs => Some("Your extremities are getting oozy.".to_owned()),
+                3 => Some("Your limbs are getting oozy.".to_owned()),
+                2 => Some("Your skin begins to peel away.".to_owned()),
+                _ => {
+                    let what = if self.hallucination() {
+                        crate::object_names::an(&self.random_monster_name())
+                    } else {
+                        "a green slime".to_owned()
+                    };
+                    let how = if half == 1 {
+                        "are turning into"
+                    } else {
+                        "have become"
+                    };
+                    Some(format!("You {how} {what}."))
+                }
+            };
+            if let Some(text) = text {
+                self.urgent_message(&text);
+            }
+        }
+        match half {
+            3 => {
+                // Limbs becoming oozy: lose intrinsic speed.
+                self.hero.properties[FAST].intrinsic = 0;
+                if !self.popeye_hopes(SLIMED) {
+                    self.stop_occupation();
+                }
+                if self.multi_turn > 0 {
+                    self.set_multi_turn(0);
+                }
+            }
+            2 => {
+                // Skin begins to peel.
+                let deaf = self.hero.properties[DEAF].intrinsic & TIMEOUT;
+                if deaf > 0 && deaf < 5 {
+                    self.set_intrinsic_timeout(DEAF, 5);
+                }
+            }
+            1 if self.hero.properties[STONED].intrinsic != 0 => {
+                // If also turning to stone, stop doing that (no message).
+                self.make_stoned(0, None, None);
+            }
+            _ => {}
+        }
+        self.exercise(A_DEX, false);
+    }
+
+    /// The hero has turned into slime.
+    /// C: timeout.c:slimed_to_death()
+    fn slimed_to_death(&mut self) {
+        use crate::end_of_game::{Death, DelayedKiller, Killer};
+        use crate::tables::ids::*;
+        let killer = self.delayed_killer_of(SLIMED);
+        self.free_killer(SLIMED);
+        // Redundant: becoming a green slime cures sliming.
+        if self.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
+            return;
+        }
+        let killer = killer.as_ref().map_or(
+            Killer::Plain("turned into green slime"),
+            DelayedKiller::as_killer,
+        );
+        // Polymorph into a green slime, which might destroy some worn armor
+        // (potentially affecting bones). Temporarily ungenocide if necessary.
+        let you = self.monster_types[self.hero.current_species as usize];
+        if you.emits_light() != 0 {
+            self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Hero);
+        }
+        let slime = PM_GREEN_SLIME as usize;
+        let flags = self.monster_vitals[slime].flags;
+        self.monster_vitals[slime].flags = (u16::from(flags) & !G_GENOD) as _;
+        self.become_monster(PM_GREEN_SLIME);
+        self.monster_vitals[slime].flags = flags;
+        // Affects final disclosure.
+        self.hero.properties[SLIMED].intrinsic |= I_SPECIAL;
+        self.hero_dies(Death::Slimed, killer);
+        // Life-saved; even so, hero still has turned into green slime.
+        self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
+        self.display_state.update_status = true;
+        if u16::from(flags) & G_GENOD != 0 {
+            self.urgent_message("Unfortunately, green slime has been genocided...");
+            self.hero_dies(Death::Genocided, Killer::By("slimicide"));
+        }
     }
 
     /// The hero's illness kills them.
@@ -373,7 +491,7 @@ impl Game {
         use crate::end_of_game::{Death, DelayedKiller, Killer};
         use crate::tables::ids::*;
         match prop {
-            SLIMED => panic!("turning to slime is Phase 10.6"),
+            SLIMED => self.slimed_to_death(),
             STONED => {
                 let killer = self.delayed_killer_of(STONED);
                 self.free_killer(STONED);
@@ -700,7 +818,7 @@ impl Game {
                     let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.dice(2, 4));
                     self.make_stunned(n, false);
                     // C Popeye(): the tin being opened might help.
-                    if !self.popeye_hopes() {
+                    if !self.popeye_hopes(VOMITING) {
                         self.stop_occupation();
                     }
                 }
@@ -745,18 +863,39 @@ impl Game {
         self.exercise(A_CON, false);
     }
 
-    /// Whether the hero is opening a tin that might cure vomiting: one
-    /// they do not know the contents of.
+    /// Whether the hero is opening a tin that might cure `threat`: one they do
+    /// not know the contents of, or know to help.
     /// C: eat.c:Popeye()
-    pub(crate) fn popeye_hopes(&self) -> bool {
+    pub(crate) fn popeye_hopes(&self, threat: u8) -> bool {
         use crate::game_loop::OccupationAction;
+        use crate::tables::ids::{SLIMED, STONED};
         if !matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
         {
             return false;
         }
         let tin = self.action_context.tin.tin.expect("a tin");
-        (self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true)))
-            && !self.objects.get(tin).known
+        // Make sure hero still has access to tin.
+        if !(self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
+            return false;
+        }
+        let o = self.objects.get(tin);
+        let species = o.corpse_species;
+        if !o.known {
+            return true; // Unknown tin is assumed to be helpful.
+        }
+        if species < i32::from(crate::tables::ids::LOW_PM) {
+            return false;
+        }
+        match threat {
+            // Flesh from lizards and acidic critters stops petrification.
+            STONED => {
+                species == i32::from(crate::tables::ids::PM_LIZARD)
+                    || self.monster_types[species as usize].acidic()
+            }
+            // Polymorph into a fiery monster.
+            SLIMED => self.is_polymorphing_food(tin),
+            _ => false,
+        }
     }
 
     /// The hero is being strangled.
@@ -1134,10 +1273,10 @@ impl Game {
             {
                 self.monsters.get_mut(monster).undetected = false;
             }
-            assert!(
-                !(self.hero_at(x, y) && self.hero.undetected),
-                "a hiding hero is Phase 9.3"
-            );
+            let you = &self.monster_types[self.hero.current_species as usize];
+            if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+                self.hero_hide_under();
+            }
             self.update_location(x, y);
         }
     }

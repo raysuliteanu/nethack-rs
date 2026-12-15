@@ -773,8 +773,18 @@ impl Game {
             w.shirt,
         ]);
         if lets.is_empty() {
-            // C: a dragon's hide is Phase 9.3.
-            self.you("are not wearing any armor.");
+            let Some(skin) = self.worn.skin else {
+                self.you("are not wearing any armor.");
+                return ECMD_OK;
+            };
+            // "Set of <color> dragon scales" is "<color> scales", and "<color>
+            // dragon scale mail" is "<color> scale mail".
+            let name = self.simple_object_names(skin);
+            let name = name.strip_prefix("set of ").unwrap_or(&name);
+            let name = name.replacen(" dragon ", " ", 1);
+            self.you(&format!(
+                "are not wearing armor but have {name} embedded in your skin."
+            ));
             return ECMD_OK;
         }
         self.display_inventory_with_action(&lets, true, None)
@@ -2085,19 +2095,17 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands = || crate::object_names::make_plural(b"hand");
-        assert!(!self.hero_polymorphed(), "a form's hands are Phase 9.3");
-        let hands = String::from_utf8_lossy(&hands()).into_owned();
+        let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
         match action {
             "grease" => format!(
                 "your {}",
                 if self.worn.gloves.is_some() {
-                    "gloves"
+                    "gloves".to_owned()
                 } else {
-                    "fingers"
+                    crate::item_actions::plural(self.body_part(crate::object_names::FINGER))
                 }
             ),
-            "write with" => "your fingertip".to_owned(),
+            "write with" => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
             "wield" => format!(
                 "your {} {hands}{}",
                 if self.worn.gloves.is_some() {

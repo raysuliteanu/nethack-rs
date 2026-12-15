@@ -7,7 +7,6 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_traits::Creature;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
@@ -183,8 +182,7 @@ impl Game {
         }
         let touch = self.hero_touches_artifact(object);
         if touch != ArtifactTouch::Evaded {
-            let silver =
-                self.material(object) == SILVER && self.creature_hates_silver(Creature::Hero);
+            let silver = self.material(object) == SILVER && self.hero_hates_silver();
             let bane = self.is_artifact(object) && {
                 let artifact = *self.get_artifact(object);
                 self.bane_applies_to_hero(&artifact)

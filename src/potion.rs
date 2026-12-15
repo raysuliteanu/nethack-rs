@@ -166,7 +166,7 @@ impl Game {
             }
         }
         if changed {
-            // C: eatmupdate(), for a mimicking hero (Phase 9.3).
+            self.update_mimicked_food();
             if self.hero.swallowed {
                 self.swallowed(false); // Redraw swallow display.
             } else {
@@ -282,9 +282,15 @@ impl Game {
             }
         }
         if self.hero.properties[SLIMED].intrinsic == 0 {
-            // The countdown that makes the hero look like a slime is not
-            // ported, so there is no appearance to undo.
             self.free_killer(SLIMED);
+            // Fake appearance is set late in turn-to-slime countdown.
+            let hero = &mut self.hero;
+            if hero.appearance_type == crate::monster_creation::APPEARANCE_MONSTER
+                && hero.appearance == PM_GREEN_SLIME as u32
+            {
+                hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+                hero.appearance = 0;
+            }
         }
     }
 
@@ -632,8 +638,11 @@ impl Game {
         let new = align.record.wrapping_add(n);
         if n < 0 {
             align.record = align.record.min(new);
-            align.abuse = align.abuse.max(align.abuse.wrapping_sub(n as u32));
-            // C: adj_erinys(), how fierce erinyes are (Phase 8).
+            let abuse = align.abuse.wrapping_sub(n as u32);
+            if abuse > align.abuse {
+                align.abuse = abuse;
+                self.enrage_erinyes(abuse);
+            }
         } else if new > align.record {
             // C ALIGNLIM
             let limit = (10 + self.moves / 200) as i32;
@@ -641,19 +650,96 @@ impl Game {
         }
     }
 
+    /// The more the hero has abused their alignment, the fiercer erinyes are.
+    /// C: mon.c:adj_erinys()
+    fn enrage_erinyes(&mut self, abuse: u32) {
+        let t = &mut self.monster_types[PM_ERINYS as usize];
+        for (limit, flag) in [
+            (5, M1_SEE_INVIS),
+            (10, M1_AMPHIBIOUS),
+            (15, M1_FLY),
+            (25, M1_REGEN),
+            (30, M1_TPORT_CNTRL),
+            (40, M1_TPORT),
+        ] {
+            if abuse > limit {
+                t.flags1 |= flag;
+            }
+        }
+        if abuse > 20 {
+            t.attacks[0].dice_count = 3; // More powerful attack.
+        }
+        let mut attack = |index: usize, kind: i32, damage_type: i32| {
+            t.attacks[index] = crate::tables::Attack {
+                kind: kind as _,
+                damage_type: damage_type as _,
+                dice_count: 3,
+                dice_sides: 4,
+            };
+        };
+        if abuse > 35 {
+            attack(1, AT_WEAP, AD_DRST);
+        }
+        if abuse > 50 {
+            attack(2, AT_MAGC, AD_SPEL);
+        }
+        // Also adjust level and difficulty.
+        t.level = (7 + abuse).min(50) as i8;
+        t.difficulty = (10 + abuse / 3).min(25) as _;
+    }
+
     /// Changes the hero's sex.
     /// C: polyself.c:change_sex()
     pub fn change_sex(&mut self) {
-        assert!(!self.hero_polymorphed(), "a form's sex is Phase 9.3");
-        self.flags.female = !self.flags.female;
+        // Some monsters are always of one sex and their sex can't be changed.
+        let t = &self.monster_types[self.hero.current_species as usize];
+        let polymorphed = self.hero_polymorphed();
+        if !polymorphed || (!t.is_male() && !t.is_female() && !t.is_neuter()) {
+            self.flags.female = !self.flags.female;
+        }
+        if polymorphed {
+            self.hero.own_female = !self.hero.own_female; // Also change saved sex.
+        }
         let name = &self.role.name;
-        let name = if self.flags.female {
+        let own_female = if polymorphed {
+            self.hero.own_female
+        } else {
+            self.flags.female
+        };
+        let name = if own_female {
             name.female.or(name.male)
         } else {
             name.male
         };
         self.role_name = name.expect("a role name").to_owned();
-        self.hero.current_species = self.hero.original_species;
+        if !polymorphed {
+            self.hero.current_species = self.hero.original_species;
+        } else if self.hero.current_species == PM_AMOROUS_DEMON {
+            self.flags.female = !self.flags.female;
+            self.set_hero_as_monster();
+        }
+    }
+
+    /// A hero who mimics gold does so as an orange while hallucinating.
+    /// C: eat.c:eatmupdate()
+    fn update_mimicked_food(&mut self) {
+        if self.loop_state.after_move != Some(crate::game_loop::AfterMove::StopMimicking)
+            || self.hero.appearance_type != crate::monster_creation::APPEARANCE_OBJECT
+        {
+            return;
+        }
+        let hallucinating = self.hallucination();
+        let (message, appearance) = match self.hero.appearance as i16 {
+            // Revert from hallucinatory to "normal" mimicking.
+            ORANGE if !hallucinating => ("You now prefer mimicking yourself.", GOLD_PIECE),
+            GOLD_PIECE if hallucinating => ("Your rind escaped intact.", ORANGE),
+            _ => return,
+        };
+        // Replace end-of-mimicking message, and update current image.
+        self.loop_state.can_move_message = Some(message.to_owned());
+        self.hero.appearance = appearance as u32;
+        let hero = self.hero.position;
+        self.update_location(hero.x, hero.y);
     }
 
     /// The hero starts to levitate.
@@ -756,10 +842,21 @@ impl Game {
     ) {
         self.display_state.update_status = true;
         self.end_running(true);
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's hit points are Phase 9.3"
-        );
+        if self.hero_polymorphed() {
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points -= n;
+            hero.polymorph_max_hit_points =
+                hero.polymorph_max_hit_points.max(hero.polymorph_hit_points);
+            if hero.polymorph_hit_points < 1 {
+                self.return_to_own_form();
+            } else if n > 0
+                && self.hero.polymorph_hit_points * 10 < self.hero.polymorph_max_hit_points
+                && self.unchanging()
+            {
+                self.maybe_wail();
+            }
+            return;
+        }
         self.hero.hit_points -= n;
         assert!(
             !self.instance_flags.showdamage,
@@ -892,7 +989,7 @@ fn dip_hands_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     dip_ok(game, object)
 }
 
-// Drinking. A polymorphed hero's share of it is Phase 9.3.
+// Drinking.
 impl Game {
     /// The timeout of property `p` with `incr` more turns.
     fn intrinsic_timeout_plus(&self, p: u8, incr: i32) -> i64 {
@@ -1035,12 +1132,14 @@ impl Game {
             POT_SEE_INVISIBLE | POT_FRUIT_JUICE => self.potion_effect_see_invisible(object, fb),
             POT_PARALYSIS => self.potion_effect_paralysis(bc),
             POT_SLEEPING => {
-                // C: peffect_sleeping(), monstseesu() (Phase 8)
+                // C: peffect_sleeping()
                 if self.has_property(SLEEP_RES) || self.hero.properties[FREE_ACTION].extrinsic != 0
                 {
+                    self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
                     self.you("yawn.");
                 } else {
                     self.you("suddenly fall asleep!");
+                    self.monsters_forget_resistance(crate::tables::ids::M_SEEN_SLEEP);
                     let n = self.rng.range(10, 25 - 12 * bc);
                     self.fall_asleep(-n, true);
                 }
@@ -1125,12 +1224,12 @@ impl Game {
             POT_GAIN_ENERGY => self.potion_effect_gain_energy(cursed, blessed),
             POT_OIL => {
                 // C: peffect_oil()
-                if self.objects.get(object).lit {
-                    // C: likes_fire() forms, and burn_away_slime()
-                    assert!(
-                        !self.hero_polymorphed() && self.hero.properties[SLIMED].intrinsic == 0,
-                        "polymorphed or slimed heroes are Phase 9.3"
-                    );
+                let refreshing = self.objects.get(object).lit
+                    && self.monster_types[self.hero.current_species as usize].likes_fire();
+                if refreshing {
+                    self.print_message("Ahh, a refreshing drink.");
+                    self.burn_away_slime();
+                } else if self.objects.get(object).lit {
                     let face = self.body_part(crate::object_names::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
@@ -1139,12 +1238,13 @@ impl Game {
                         dmg,
                         crate::end_of_game::Killer::By("quaffing a burning potion of oil"),
                     );
+                    self.burn_away_slime();
                 } else if cursed {
                     self.print_message("This tastes like castor oil.");
                 } else {
                     self.print_message("That was smooth!");
                 }
-                self.exercise(A_WIS, false);
+                self.exercise(A_WIS, refreshing);
             }
             POT_ACID => {
                 // C: peffect_acid()
@@ -1183,7 +1283,24 @@ impl Game {
                     "strange"
                 };
                 self.you_feel(&format!("a little {how}."));
-                assert!(self.unchanging(), "polymorphing is Phase 9.3");
+                if !self.unchanging() {
+                    let changed = |g: &Self| g.hero.current_species != g.hero.original_species;
+                    let options = crate::polymorph::PolymorphOptions::default();
+                    if !blessed || changed(self) {
+                        self.polymorph_hero(options);
+                    } else {
+                        self.polymorph_hero(crate::polymorph::PolymorphOptions {
+                            controlled: true,
+                            low_control: true,
+                            ..options
+                        });
+                        if self.hero.polymorph_turns_left != 0 && changed(self) {
+                            let limit = self.rng.below(15) + 10;
+                            let left = &mut self.hero.polymorph_turns_left;
+                            *left = (*left).min(limit);
+                        }
+                    }
+                }
             }
             object_type => panic!("What a funny potion! ({object_type})"),
         }
@@ -1289,14 +1406,26 @@ impl Game {
             return;
         }
         fb.unidentified += 1;
-        assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3");
+        let lycanthropy = self.hero.lycanthropy;
+        let is_lycanthrope = lycanthropy >= LOW_PM;
         let align = self.hero.alignment.kind;
-        // C also asks whether the hero is undead or a demon.
-        if align < 0 {
+        let you = self.monster_types[self.hero.current_species as usize];
+        if align < 0 || you.hates_blessings() || self.hero_is_shifted_vampire() {
             if blessed {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 self.exercise(A_CON, false);
+                if is_lycanthrope {
+                    let kind = self.monster_types[lycanthropy as usize].names
+                        [crate::monster_type::NEUTRAL as usize]
+                        .expect("a werecreature's name");
+                    let kind = crate::item_actions::plural(kind);
+                    self.your(&format!("affinity to {kind} disappears!"));
+                    if self.hero.current_species == lycanthropy {
+                        self.hero_turns_back(false);
+                    }
+                    self.set_hero_lycanthropy(NON_PM); // Cure lycanthropy.
+                }
                 let dmg = self.rng.dice(2, 6);
                 let dmg = self.maybe_half_physical_damage(dmg);
                 self.lose_hit_points(dmg, "potion of holy water");
@@ -1304,6 +1433,9 @@ impl Game {
                 self.you_feel("quite proud of yourself.");
                 let n = self.rng.dice(2, 6);
                 self.heal_up(n, 0, false, false);
+                if is_lycanthrope && !self.hero_polymorphed() {
+                    self.hero_turns_beast();
+                }
                 self.exercise(A_CON, true);
             }
         } else if blessed {
@@ -1311,6 +1443,9 @@ impl Game {
             self.make_sick(0, None, true, SICK_ALL);
             self.exercise(A_WIS, true);
             self.exercise(A_CON, true);
+            if is_lycanthrope {
+                self.hero_turns_back(true); // "Purified".
+            }
         } else {
             if align > 0 {
                 let acid = self.hallucination_liquid("acid");
@@ -1320,6 +1455,9 @@ impl Game {
                 self.lose_hit_points(dmg, "potion of unholy water");
             } else {
                 self.you_feel("full of dread.");
+            }
+            if is_lycanthrope && !self.hero_polymorphed() {
+                self.hero_turns_beast();
             }
             self.exercise(A_CON, false);
         }
@@ -1784,13 +1922,18 @@ impl Game {
     /// C: potion.c:healup()
     pub fn heal_up(&mut self, nhp: i32, nxtra: i32, curesick: bool, cureblind: bool) {
         if nhp != 0 {
-            assert!(
-                !self.hero_polymorphed(),
-                "a form's hit points are Phase 9.3"
-            );
+            let polymorphed = self.hero_polymorphed();
             let h = &mut self.hero;
-            h.hit_points += nhp;
-            if h.hit_points > h.max_hit_points {
+            if polymorphed {
+                h.polymorph_hit_points += nhp;
+                if h.polymorph_hit_points > h.polymorph_max_hit_points {
+                    h.polymorph_max_hit_points += nxtra;
+                    h.polymorph_hit_points = h.polymorph_max_hit_points;
+                }
+            } else {
+                h.hit_points += nhp;
+            }
+            if !polymorphed && h.hit_points > h.max_hit_points {
                 h.max_hit_points += nxtra;
                 h.hit_points = h.max_hit_points;
                 h.peak_hit_points = h.peak_hit_points.max(h.max_hit_points);
@@ -1870,9 +2013,19 @@ impl Game {
                     POT_EXTRA_HEALING => 2,
                     _ => 1,
                 };
-                if self.hero.hit_points < self.hero.max_hit_points {
-                    self.hero.hit_points = (self.hero.hit_points + n).min(self.hero.max_hit_points);
-                    self.display_state.update_status = true;
+                let hero = &mut self.hero;
+                for _ in 0..n {
+                    if self.monster_types[hero.current_species as usize].index
+                        != i32::from(hero.original_species)
+                        && hero.polymorph_hit_points < hero.polymorph_max_hit_points
+                    {
+                        hero.polymorph_hit_points += 1;
+                        self.display_state.update_status = true;
+                    }
+                    if hero.hit_points < hero.max_hit_points {
+                        hero.hit_points += 1;
+                        self.display_state.update_status = true;
+                    }
                 }
                 if blessed
                     || object_type == POT_FULL_HEALING
@@ -1886,7 +2039,12 @@ impl Game {
             }
             POT_SICKNESS => {
                 if self.role.species != PM_HEALER {
-                    self.hero.hit_points = (self.hero.hit_points - 5).max(1);
+                    let hit_points = if self.hero_polymorphed() {
+                        &mut self.hero.polymorph_hit_points
+                    } else {
+                        &mut self.hero.hit_points
+                    };
+                    *hit_points = (*hit_points - 5).max(1);
                     self.display_state.update_status = true;
                     self.exercise(A_CON, false);
                 }
@@ -1938,6 +2096,9 @@ impl Game {
                     } else {
                         "stiffen momentarily."
                     });
+                    if sleep {
+                        self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
+                    }
                 }
             }
             POT_SPEED => {
@@ -1960,7 +2121,20 @@ impl Game {
                     self.your("vision quickly clears.");
                 }
             }
-            POT_WATER => assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3"),
+            POT_WATER => {
+                let lycanthropy = self.hero.lycanthropy;
+                if self.hero.current_species == PM_GREMLIN {
+                    self.split_monster(crate::monster_traits::Creature::Hero, None);
+                } else if lycanthropy >= LOW_PM {
+                    // Vapor from [un]holy water will trigger transformation but
+                    // won't cure lycanthropy.
+                    if blessed && self.hero.current_species == lycanthropy {
+                        self.hero_turns_back(false);
+                    } else if cursed && !self.hero_polymorphed() {
+                        self.hero_turns_beast();
+                    }
+                }
+            }
             POT_ACID | POT_POLYMORPH => self.exercise(A_CON, false),
             _ => {}
         }

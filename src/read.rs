@@ -365,9 +365,7 @@ impl Game {
         let confused = self.confusion();
         self.objects.get_mut(scroll).in_use = true;
         if object_type != SCR_BLANK_PAPER {
-            // C: can_chant(), which is about forms (Phase 9.3), or being
-            // strangled.
-            let silently = self.hero.properties[STRANGLED].intrinsic != 0;
+            let silently = !self.can_chant(crate::monster_traits::Creature::Hero);
             let nodisappear = object_type == SCR_FIRE
                 || (object_type == SCR_REMOVE_CURSE && self.objects.get(scroll).cursed);
             if self.blind() {
@@ -900,7 +898,17 @@ impl Game {
         }
         let n = self.rng.roll(if all_spells { 5 } else { 3 });
         self.drain_weapon_skill(n);
-        // C: monsters seem never seen (Phase 8).
+        // Forget having seen monsters (affects recognizing unseen ones by
+        // sound).
+        let stuck = self.hero.stuck_to;
+        let local = self.monsters.monster_chain(self.level.monsters);
+        let migrating = self.monsters.monster_chain(self.migrating_monsters);
+        for monster in local.into_iter().filter(|&m| Some(m) != stuck) {
+            self.monsters.get_mut(monster).ever_seen = false;
+        }
+        for monster in migrating {
+            self.monsters.get_mut(monster).ever_seen = false;
+        }
     }
 
     /// The hero forgets training in `n` skills they have advanced.
@@ -1784,9 +1792,10 @@ impl Game {
             }
             self.light_room(!scursed, Some(sobj));
             if !scursed {
-                // C: lightdamage(), which hurts only gremlins but is
-                // never 0, so the scroll is known.
-                self.loop_state.effect_known = true;
+                // This is never 0, so the scroll is known.
+                if self.light_hurts_gremlin_hero(true, 5) != 0 {
+                    self.loop_state.effect_known = true;
+                }
             }
             return;
         }
@@ -1927,13 +1936,14 @@ impl Game {
         let hands = plural(self.body_part(HAND));
         if self.has_property(FIRE_RES) {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
-            // C: monstseesu() (Phase 8)
+            self.monsters_notice_resistance(crate::tables::ids::M_SEEN_FIRE);
             if self.blind() {
                 self.you_feel(&format!("a pleasant warmth in your {hands}."));
             } else {
                 self.print_message(&format!("Oh, look, what a pretty fire in your {hands}."));
             }
         } else {
+            self.monsters_forget_resistance(crate::tables::ids::M_SEEN_FIRE);
             self.print_message_the(&format!("scroll catches fire and you burn your {hands}."));
             self.lose_hit_points(1, "scroll of fire");
         }
@@ -2093,17 +2103,21 @@ impl Game {
     /// C: read.c:drop_boulder_on_player()
     pub(crate) fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
         let object = self.falling_rock(confused);
-        assert!(
-            !self.hero_polymorphed() && !self.has_property(PASSES_WALLS),
-            "what forms falling rocks hit is Phase 9.3"
-        );
-        let name = self.full_object_name(object);
-        self.you(&format!("are hit by {name}!"));
-        // C: dmgval(), of a rock or boulder on a person.
-        let quan = self.objects.get(object).quantity as i32;
-        let die = if confused { 3 } else { 20 };
-        let mut dmg = self.rng.roll(die) * quan;
-        if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects) {
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let hits = !you.amorphous()
+            && !self.has_property(PASSES_WALLS)
+            && !you.noncorporeal()
+            && !you.unsolid();
+        let mut dmg = 0;
+        if hits {
+            let name = self.full_object_name(object);
+            self.you(&format!("are hit by {name}!"));
+            // C: dmgval(), of a rock or boulder.
+            let quan = self.objects.get(object).quantity as i32;
+            let die = if confused { 3 } else { 20 };
+            dmg = self.rng.roll(die) * quan;
+        }
+        if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects && hits) {
             if self.hard_helmet(Some(helm)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
                 dmg = dmg.min(2);

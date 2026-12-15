@@ -398,13 +398,17 @@ impl Game {
     /// 1 if monster `monster`'s race may wear `object` against the usual rules
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
-    pub fn racial_exception(&self, monster: MonsterId, object: ObjectId) -> i32 {
+    pub fn racial_exception(
+        &self,
+        creature: crate::monster_traits::Creature,
+        object: ObjectId,
+    ) -> i32 {
         let object_type = self.objects.get(object).kind;
         let elven = matches!(
             object_type,
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
         );
-        i32::from(self.monsters.get(monster).species == PM_HOBBIT && elven)
+        i32::from(self.creature_type(creature).index == i32::from(PM_HOBBIT) && elven)
     }
 
     /// Whether `object` gives light without burning: worn gold dragon scales
@@ -566,7 +570,12 @@ impl Game {
                     if armcat != Some(ARM_SUIT) {
                         continue;
                     }
-                    if racialexception && self.racial_exception(monster, object) < 1 {
+                    if racialexception
+                        && self.racial_exception(
+                            crate::monster_traits::Creature::Monster(monster),
+                            object,
+                        ) < 1
+                    {
                         continue;
                     }
                 }

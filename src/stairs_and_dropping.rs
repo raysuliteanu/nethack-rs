@@ -66,10 +66,13 @@ impl Game {
         let Some(holder) = self.hero.stuck_to else {
             return false;
         };
-        assert!(
-            !self.hero_polymorphed(),
-            "a sticky hero releasing a monster is Phase 9.3"
-        );
+        let you = &self.monster_types[self.hero.current_species as usize];
+        if !self.hero.swallowed && you.sticks() {
+            self.set_hero_stuck_to(None);
+            let name = self.monster_name(holder);
+            self.you(&format!("release {name}."));
+            return false;
+        }
         let how = if !self.hero.swallowed {
             "being held"
         } else if self.monster_type_of(holder).digests() {
@@ -85,11 +88,9 @@ impl Game {
     /// C: do.c:dodown()
     pub fn down_command(&mut self) -> i32 {
         self.set_move_command(crate::command::DIR_DOWN, 0);
-        // C: u_rooted()
-        assert!(
-            self.monster_types[self.hero.current_species as usize].speed != 0,
-            "a rooted hero is Phase 9.3"
-        );
+        if self.hero_is_rooted() {
+            return ECMD_TIME;
+        }
         assert!(self.hero.steed.is_none(), "stucksteed() is Phase 9.2");
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
@@ -143,10 +144,28 @@ impl Game {
             }
             return ECMD_OK;
         }
-        assert!(
-            !(self.hero_polymorphed() && self.hero.undetected),
-            "a hiding hero is Phase 9.3"
-        );
+        let you = &self.monster_types[self.hero.current_species as usize];
+        if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+            self.hero.undetected = false;
+            if self.flying() {
+                self.you("fly out of hiding."); // Lurker above.
+            } else {
+                let surface = self.surface(hero_x, hero_y); // Piercer.
+                self.you(&format!("drop to the {surface}."));
+                if self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y) {
+                    self.pool_effects(false);
+                } else {
+                    self.pickup(1);
+                    if let Some(trap) = self.t_at(crate::level::Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    }) {
+                        self.trigger_trap(trap, crate::monster_trap::TOOKPLUNGE);
+                    }
+                }
+            }
+            return ECMD_TIME; // Came out of hiding; need '>' again to go down.
+        }
         if self.hero_stuck_cannot_go("down") {
             return ECMD_TIME;
         }
@@ -195,10 +214,9 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let stway = self.stairway_at(hero_x, hero_y);
         self.set_move_command(crate::command::DIR_UP, 0);
-        assert!(
-            self.monster_types[self.hero.current_species as usize].speed != 0,
-            "a rooted hero is Phase 9.3"
-        );
+        if self.hero_is_rooted() {
+            return ECMD_TIME;
+        }
         // "Up" to get out of a pit...
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
             self.climb_out_of_pit();
@@ -372,6 +390,7 @@ impl Game {
         let mut newlevel = newlevel;
         let uz = self.hero.level;
         let up = self.topology.depth(newlevel) < self.topology.depth(uz);
+        let fall_depth = self.topology.depth(newlevel) - self.topology.depth(uz);
         let newdungeon = uz.dungeon != newlevel.dungeon;
         let prev_temperature = self.level.temperature;
         let nlevels = self.topology.dungeons[newlevel.dungeon as usize].level_count;
@@ -638,7 +657,7 @@ impl Game {
             self.catch_up_shop_repairs();
         }
         if falls {
-            let levels = self.topology.depth(newlevel) - self.topology.depth(uz);
+            let levels = fall_depth;
             let damage = self.rng.dice(levels.max(1), 6);
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(
@@ -1051,6 +1070,34 @@ impl Game {
         }
     }
 
+    /// The demon in a broken camera may come out at (`x`, `y`), angry if it was
+    /// `cursed`.
+    /// C: dothrow.c:release_camera_demon()
+    fn release_camera_demon(&mut self, cursed: bool, x: i16, y: i16) {
+        if self.rng.below(3) != 0 {
+            return;
+        }
+        let species = if self.rng.below(3) != 0 {
+            PM_HOMUNCULUS
+        } else {
+            PM_IMP
+        };
+        let Some(demon) = self.make_monster(Some(species), x, y, MM_NOMSG) else {
+            return;
+        };
+        if self.can_spot_monster(demon) {
+            let who = if self.hallucination() {
+                let name = crate::object_names::an(&self.random_monster_name());
+                crate::object_names::upstart_string(name)
+            } else {
+                "The picture-painting demon".to_owned()
+            };
+            self.print_message(&format!("{who} is released!"));
+        }
+        self.monsters.get_mut(demon).peaceful = !cursed;
+        self.set_malign(demon);
+    }
+
     /// `object` breaks at (`x`, `y`): false if it does not after all.
     /// C: dothrow.c:breakobj()
     pub fn break_object(&mut self, object: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
@@ -1068,7 +1115,10 @@ impl Game {
         let o = self.objects.get(object);
         match o.kind {
             MIRROR if hero_caused => self.change_luck(-2),
-            EXPENSIVE_CAMERA => panic!("release_camera_demon() is Phase 8"),
+            EXPENSIVE_CAMERA => {
+                let cursed = o.cursed;
+                self.release_camera_demon(cursed, x, y);
+            }
             EGG => {
                 explodes = o.corpse_species == i32::from(PM_PYROLISK);
                 if hero_caused && o.special != 0 && o.corpse_species >= 0 {

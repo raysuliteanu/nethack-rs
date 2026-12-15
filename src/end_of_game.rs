@@ -90,6 +90,10 @@ pub enum Death {
     Burned,
     /// C: STONING
     Petrified,
+    /// C: TURNED_SLIME
+    Slimed,
+    /// C: GENOCIDED
+    Genocided,
 }
 
 impl Death {
@@ -103,6 +107,8 @@ impl Death {
             Death::Choked => "choked on ",
             Death::Drowned => "drowned in ",
             Death::Petrified => "petrified by ",
+            Death::Slimed => "turned to slime by ",
+            Death::Genocided => "killed by ",
         }
     }
 
@@ -117,6 +123,8 @@ impl Death {
             Death::Choked => "choked",
             Death::Drowned => "drowned",
             Death::Petrified => "turned to stone",
+            Death::Slimed => "turned into slime",
+            Death::Genocided => "were genocided",
         }
     }
 }
@@ -335,22 +343,103 @@ impl Game {
         );
     }
 
-    /// The hero dies of `killer`. Returns only if their life is saved, which is
-    /// not ported yet.
+    /// The hero dies of `killer`. Returns only if their life is saved.
     /// C: end.c:done()
     pub fn hero_dies(&mut self, how: Death, killer: Killer) {
         self.display_state.redraw_status = true; // Force full status update.
         self.bot();
         self.hero.deaths += 1;
-        if self.hero.hit_points != 0 {
+        if self.hero.hit_points != 0
+            || (self.hero_polymorphed() && self.hero.polymorph_hit_points != 0)
+        {
             self.hero.hit_points = 0;
+            self.hero.polymorph_hit_points = 0;
             self.display_state.update_status = true;
         }
-        assert!(
-            !self.has_property(LIFESAVED),
-            "an amulet of life saving is Phase 10.6"
-        );
+        if self.has_property(LIFESAVED) {
+            self.print_message("But wait...");
+            self.make_known(AMULET_OF_LIFE_SAVING);
+            let glows = if self.blind() {
+                "feels warm"
+            } else {
+                "begins to glow"
+            };
+            self.your(&format!("medallion {glows}!"));
+            if how == Death::Choked {
+                self.you("vomit ...");
+            }
+            self.you_feel("much better!");
+            self.print_message_the("medallion crumbles to dust!");
+            if let Some(amulet) = self.worn.amulet {
+                self.use_up(amulet);
+            }
+            self.adjust_attribute(A_CON, -1, 1);
+            self.save_life(how);
+            if how != Death::Genocided {
+                return;
+            }
+            self.print_message("Unfortunately you are still genocided...");
+        }
         self.end_game(how, killer);
+    }
+
+    /// The hero lives on after dying.
+    /// C: end.c:savelife()
+    fn save_life(&mut self, how: Death) {
+        let healed = 50 + 10 * (i32::from(self.current_attribute(A_CON)) / 2);
+        let least = self.least_max_hit_points(10);
+        if self.hero.max_hit_points < least {
+            self.set_own_max_hit_points(least);
+        }
+        self.hero.hit_points = self.hero.max_hit_points.min(healed);
+        if self.hero_polymorphed() {
+            // Unchanging, or death which bypasses losing hit points.
+            self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points.min(healed);
+        }
+        if self.hero.nutrition < 500 || how == Death::Choked {
+            self.init_hero_hunger();
+        }
+        // Cure impending doom of sickness hero won't have time to fix.
+        if self.hero.properties[SICK].intrinsic & crate::attributes::TIMEOUT == 1 {
+            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+        }
+        self.loop_state.can_move_message =
+            Some("You survived that attempt on your life.".to_owned());
+        self.action_context.hero_moved = false;
+        self.multi_turn = -1; // Can't move again during the current turn.
+        let doing = if self.role.species == PM_TOURIST {
+            "being toyed with by Fate"
+        } else {
+            "attempting to cheat Death"
+        };
+        self.loop_state.multi_reason = Some(doing.to_owned());
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+            self.free_hero_from_trap(false);
+        }
+        self.display_state.update_status = true;
+        self.hero.rises_as = NON_PM;
+        self.hero.properties[UNCHANGING].intrinsic = 0;
+        self.cursor_on_hero();
+        if !self.action_context.monster_moving {
+            // C: dothrow.c:endmultishot(): the current shot is the last.
+            let volley = &mut self.fight_state.volley;
+            volley.count = volley.count.min(volley.index);
+        }
+        if let Some(monster) = self.hero.stuck_to {
+            if self.hero.swallowed {
+                // Might drop hero onto a trap that kills them all over again.
+                self.expel_hero(monster, true);
+            } else {
+                if self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks() {
+                    let name = self.monster_name(monster);
+                    self.you(&format!("release {name}."));
+                } else {
+                    let name = self.monster_name_upper(monster);
+                    self.print_message(&format!("{name} releases you."));
+                }
+                self.unstick_monster(monster);
+            }
+        }
     }
 
     /// The game is over.
@@ -365,7 +454,7 @@ impl Game {
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
         self.window.wait_synch(); // Flush screen output.
-        let leaves_bones = self.can_leave_bones();
+        let leaves_bones = how != Death::Genocided && self.can_leave_bones();
         if leaves_bones {
             self.place_rolling_boulder();
         }
@@ -373,6 +462,10 @@ impl Game {
             self.hero.rises_as = crate::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
         } else if how == Death::Petrified {
             self.hero.rises_as = crate::bones::LEAVES_STATUE;
+        } else if how == Death::Slimed
+            && u16::from(self.monster_vitals[PM_GREEN_SLIME as usize].flags) & G_GENOD == 0
+        {
+            self.hero.rises_as = PM_GREEN_SLIME;
         }
         // C: fixup_death()
         if how == Death::Starved

@@ -474,10 +474,15 @@ impl Game {
             {
                 self.loop_state.change = 2;
             }
-            assert!(
-                self.loop_state.change == 0 || self.unchanging(),
-                "polyself() and you_were() are Phase 9.3"
-            );
+            if self.loop_state.change != 0 && !self.unchanging() && self.multi_turn >= 0 {
+                self.stop_occupation();
+                if self.loop_state.change == 1 {
+                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                } else {
+                    self.hero_turns_beast();
+                }
+                self.loop_state.change = 0;
+            }
         }
 
         if self.searching() && !self.level.no_auto_search && self.multi_turn >= 0 {
@@ -489,7 +494,6 @@ impl Game {
         if self.loop_state.lycanthropy_changes != 0 {
             // Update innate intrinsics (mainly Drain_resistance).
             self.set_hero_as_monster();
-            self.loop_state.lycanthropy_changes = 0;
         }
         self.master_key_trap_warning();
         self.ambient_sounds();
@@ -590,11 +594,41 @@ impl Game {
     fn regenerate_hit_points(&mut self, wtcap: i32) {
         let encumbrance_ok = wtcap < crate::hero_movement::MOD_ENCUMBER || !self.hero.moved;
         let mut reached_full = false;
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero's healing is Phase 9.3"
-        );
-        if self.hero.hit_points < self.hero.max_hit_points
+        if self.hero_polymorphed() {
+            let (x, y) = (self.hero.position.x, self.hero.position.y);
+            let hit_points = self.hero.polymorph_hit_points;
+            let most = self.hero.polymorph_max_hit_points;
+            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            let heal = if hit_points < 1 {
+                self.return_to_own_form(); // Shouldn't happen...
+                0
+            } else if t.symbol == crate::tables::ids::S_EEL
+                && !self.is_pool(x, y)
+                && !self.topology.is_named(self.hero.level, "water")
+                && !self.hero_breathless()
+            {
+                // Eel out of water loses hp, similar to monster eels; as hp
+                // gets lower, rate of further loss slows down.
+                let regenerates = self.has_property(crate::tables::ids::REGENERATION);
+                let halved = self.has_property(crate::tables::ids::HALF_PHDAM);
+                let loses = hit_points > 1
+                    && !regenerates
+                    && self.rng.below(hit_points) > self.rng.below(8)
+                    && (!halved || self.moves % 2 == 0);
+                -i32::from(loses)
+            } else if hit_points < most
+                && (self.hero_can_regenerate() || (encumbrance_ok && self.moves % 20 == 0))
+            {
+                1
+            } else {
+                0
+            };
+            if heal != 0 {
+                self.display_state.update_status = true;
+                self.hero.polymorph_hit_points += heal;
+                reached_full = self.hero.polymorph_hit_points == self.hero.polymorph_max_hit_points;
+            }
+        } else if self.hero.hit_points < self.hero.max_hit_points
             && (encumbrance_ok || self.hero_can_regenerate())
         {
             let lc = self.hero.experience_level
@@ -803,6 +837,10 @@ pub enum AfterMove {
     ArmorStolen,
     /// C `unstolenarm()`.
     ArmorKept,
+    /// C `Finish_digestion()`, of a monster of this type.
+    FinishDigestion(i16),
+    /// C `eatmdone()`.
+    StopMimicking,
 }
 
 /// The move loop's state that C keeps in globals and statics outside

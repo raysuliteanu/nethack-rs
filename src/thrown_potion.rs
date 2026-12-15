@@ -167,7 +167,7 @@ impl Game {
                 };
                 self.you_feel(&format!("a little {how}."));
                 if !self.has_property(UNCHANGING) && !self.has_property(ANTIMAGIC) {
-                    panic!("polymorphing the hero (polyself()) is Phase 9.3");
+                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
                 }
             }
             POT_ACID if !self.has_property(ACID_RES) => {

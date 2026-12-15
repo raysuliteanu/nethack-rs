@@ -557,10 +557,7 @@ impl Game {
         let hero = self.hero.position;
         let sees = !self.blind();
         let first = self.rng.dice(2, 4);
-        assert!(
-            !self.underwater() && !self.hero_polymorphed(),
-            "fire underwater or burning another form is Phase 9.1"
-        );
+        assert!(!self.underwater(), "fire underwater is Phase 9.1");
         let source = match box_ {
             Some(box_) => self.object_name(box_),
             None => self.surface(hero.x, hero.y).to_owned(),
@@ -573,9 +570,28 @@ impl Game {
             self.shield_effect(hero.x, hero.y);
             self.monsters_notice_resistance(M_SEEN_FIRE);
             damage = self.rng.below(2);
+        } else if self.hero_polymorphed() {
+            let most = self.hero.polymorph_max_hit_points;
+            let golem = match self.hero.current_species {
+                PM_PAPER_GOLEM => most,
+                PM_STRAW_GOLEM => most / 2,
+                PM_WOOD_GOLEM => most / 4,
+                PM_LEATHER_GOLEM => most / 8,
+                _ => 0,
+            };
+            damage = first.max(golem);
+            let level = self.creature_type(Creature::Hero).level;
+            if most > i32::from(level) {
+                let loss = self.rng.below(most.min(damage + 1));
+                self.hero.polymorph_max_hit_points -= loss;
+                self.display_state.update_status = true;
+            }
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points =
+                hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
+            self.monsters_forget_resistance(M_SEEN_FIRE);
         } else {
-            // C: attrib.c:minuhpmax()
-            let least = self.hero.experience_level.max(1);
+            let least = self.least_max_hit_points(1);
             let old_most = self.hero.max_hit_points;
             damage = self.rng.dice(2, 4);
             if old_most > least {

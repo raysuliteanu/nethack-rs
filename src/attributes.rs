@@ -1,9 +1,6 @@
 //! The hero's attributes and intrinsics (`attrib.c`), and the experience
 //! level arithmetic of `exper.c`, as far as a new game needs them.
 //!
-//! The hero cannot polymorph until `polyself.c` is ported (Phase 9.3);
-//! `ATTRMAX()` panics for a polymorphed hero's strength until then.
-//!
 //! C: attrib.c
 //! C: exper.c
 
@@ -180,10 +177,9 @@ fn role_abilities(r: i16) -> &'static [InnateIntrinsic] {
 impl Game {
     /// C `ATTRMAX(x)`.
     pub(crate) fn attribute_maximum(&self, ndx: usize) -> i32 {
-        assert!(
-            ndx != A_STR || self.hero.current_species == self.hero.original_species,
-            "uasmon_maxStr() for a polymorphed hero is not ported yet"
-        );
+        if ndx == A_STR && self.hero_polymorphed() {
+            return self.form_maximum_strength();
+        }
         i32::from(self.race.attribute_max[ndx])
     }
 
@@ -972,16 +968,21 @@ impl Game {
     /// The hero gains a level; `incr` if by experience.
     /// C: exper.c:pluslvl()
     pub fn gain_experience_level(&mut self, incr: bool) {
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's hit points are Phase 9.3"
-        );
         if !incr {
             self.you_feel("more experienced.");
         }
+        // Increase hit points (when polymorphed, do monster form first in
+        // order to retain normal human/whatever increase for later).
+        if self.hero_polymorphed() {
+            let more = self.monster_level_hit_points(crate::monster_traits::Creature::Hero);
+            self.hero.polymorph_hit_points += more;
+            // UB-041, bug-compatible with C: this ends up leaving the most
+            // hit points as they were, and so takes back the increase.
+            self.set_max_hit_points(self.hero.polymorph_max_hit_points);
+        }
         let hpinc = self.new_hit_points();
         self.hero.hit_points += hpinc;
-        self.set_max_hit_points(self.hero.max_hit_points + hpinc);
+        self.set_own_max_hit_points(self.hero.max_hit_points + hpinc);
         let eninc = self.new_energy();
         self.hero.max_energy += eninc;
         self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
@@ -1020,13 +1021,7 @@ impl Game {
     /// just no experience.
     /// C: exper.c:losexp()
     pub fn lose_experience_level(&mut self, drainer: Option<&str>) {
-        // C: resists_drli(), which a hero's form gives (Phase 9.3), as
-        // artifacts do.
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's hit points are Phase 9.3"
-        );
-        if self.hero.properties[DRAIN_RES].extrinsic != 0 || self.hero.lycanthropy >= 0 {
+        if self.resists_level_drain(crate::monster_traits::Creature::Hero) {
             return;
         }
         if self.hero.experience_level > 1 || drainer.is_some() {
@@ -1053,15 +1048,14 @@ impl Game {
         }
         let ulevel = self.hero.experience_level;
         let olduhpmax = self.hero.max_hit_points;
-        // C: minuhpmax(10)
-        let uhpmin = ulevel.max(10);
+        let uhpmin = self.least_max_hit_points(10);
         let num = i32::from(self.hero.hit_point_increases[ulevel as usize]);
         self.hero.max_hit_points -= num;
         if self.hero.max_hit_points < uhpmin {
-            self.set_max_hit_points(uhpmin);
+            self.set_own_max_hit_points(uhpmin);
         }
         if self.hero.max_hit_points > olduhpmax {
-            self.set_max_hit_points(olduhpmax);
+            self.set_own_max_hit_points(olduhpmax);
         }
         let h = &mut self.hero;
         h.hit_points = (h.hit_points - num).max(1).min(h.max_hit_points);
@@ -1070,6 +1064,14 @@ impl Game {
         h.energy = (h.energy - num).max(0).min(h.max_energy);
         if h.experience > 0 {
             h.experience = experience_for_level(ulevel) - 1;
+        }
+        if self.hero_polymorphed() {
+            let num = self.monster_level_hit_points(crate::monster_traits::Creature::Hero);
+            self.hero.polymorph_max_hit_points -= num;
+            self.hero.polymorph_hit_points -= num;
+            if self.hero.polymorph_hit_points <= 0 {
+                self.return_to_own_form();
+            }
         }
         self.display_state.update_status = true;
     }

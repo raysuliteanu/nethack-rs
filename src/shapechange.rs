@@ -94,7 +94,7 @@ impl Game {
         self.topology.is_named(self.hero.level, "rogue")
     }
 
-    fn genocided(&self, species: i16) -> bool {
+    pub(crate) fn genocided(&self, species: i16) -> bool {
         u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0
     }
 
@@ -692,12 +692,7 @@ impl Game {
                 S_ZOMBIE => self.you("smell rotting flesh."),
                 S_EEL => self.you("smell fish."),
                 S_ORC => {
-                    let orc = if self.hero_polymorphed() {
-                        hero.is_orc()
-                    } else {
-                        self.race.species == PM_ORC
-                    };
-                    if orc {
+                    if self.hero_counts_as(PM_ORC, crate::tables::MonsterType::is_orc) {
                         self.you("notice an attractive smell.");
                     } else {
                         self.print_message("A foul stench makes you feel a little nauseated.");
@@ -833,13 +828,7 @@ impl Game {
     /// The cloak of monster `monster`, unless it is a mummy wrapping, which
     /// adapts to small and very big sizes.
     fn ill_fitting_cloak(&self, monster: MonsterId) -> Option<ObjectId> {
-        let t = self.monster_type_of(monster);
-        // C macro: obj.h:WrappingAllowed()
-        let wrapping_allowed = t.humanoid()
-            && (MZ_SMALL..=MZ_HUGE).contains(&t.size)
-            && !t.noncorporeal()
-            && t.symbol != S_CENTAUR
-            && !matches!(t.index as i16, PM_WINGED_GARGOYLE | PM_MARILITH);
+        let wrapping_allowed = self.monster_type_of(monster).wrapping_allowed();
         self.which_armor(monster, W_ARMC)
             .filter(|&o| self.objects.get(o).kind != MUMMY_WRAPPING || !wrapping_allowed)
     }

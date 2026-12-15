@@ -1477,6 +1477,10 @@ impl Game {
                     }
                 }
                 crate::light::LightId::Flash => ls.flags |= LSF_SHOW,
+                crate::light::LightId::Hero => {
+                    (ls.x, ls.y) = (hero.x, hero.y);
+                    ls.flags |= LSF_SHOW;
+                }
                 crate::light::LightId::Monster(monster) => {
                     let m = self.monsters.get(monster);
                     if m.x > 0 && !m.buried {

@@ -506,8 +506,7 @@ impl Game {
         if self.stunned() {
             self.you("are too impaired to cast a spell.");
             true
-        } else if self.hero.properties[STRANGLED].intrinsic != 0 {
-            // C: can_chant(), which is also about forms (Phase 9.3).
+        } else if !self.can_chant(crate::monster_traits::Creature::Hero) {
             self.you("are unable to chant the incantation.");
             true
         } else if !self.freehand()

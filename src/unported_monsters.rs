@@ -88,16 +88,6 @@ impl Game {
         panic!("quest_nemesis_dies() is Phase 8.6 (special monsters)");
     }
 
-    pub fn watchman_sees_digging(
-        &mut self,
-        watchman: MonsterId,
-        x: i16,
-        y: i16,
-        at_fountain: bool,
-    ) {
-        panic!("watchman_sees_digging() is Phase 8.6 (special monsters)");
-    }
-
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {
         panic!("monster_cures_slime() is Phase 8.4 (items, spells and theft)");
     }

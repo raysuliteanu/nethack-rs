@@ -51,7 +51,12 @@ impl Game {
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = x0;
         self.hero.previous_y = y0;
-        self.hero_hide_under();
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let is_mimic = you.symbol == crate::tables::ids::S_MIMIC;
+        if !self.hero_hide_under() && is_mimic {
+            // Mimics stop being unnoticed.
+            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+        }
         if was_swallowed {
             self.redraw_screen();
         }
@@ -981,7 +986,8 @@ impl Game {
                         || t.passes_walls()
                         || self.accessible(gx, gy)
                         || (self.closed_door(gx, gy)
-                            && (self.can_ooze(monster) || self.can_turn_to_fog(monster))))
+                            && (self.can_ooze(crate::monster_traits::Creature::Monster(monster))
+                                || self.can_turn_to_fog(monster))))
                     && self.vision.could_see(gx, gy);
                 if fits {
                     guess = Coord { x: gx, y: gy };

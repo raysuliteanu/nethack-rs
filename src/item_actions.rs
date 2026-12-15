@@ -218,8 +218,30 @@ impl Game {
     /// C: eat.c:is_edible()
     pub fn is_edible(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        assert!(!self.hero_polymorphed(), "a form's diet is Phase 9.3");
-        !self.object_types.types[o.kind as usize].unique && o.class == FOOD_CLASS
+        let class = &self.object_types.types[o.kind as usize];
+        if class.unique {
+            return false;
+        }
+        let species = self.hero.current_species;
+        let t = &self.monster_types[species as usize];
+        if species == PM_FIRE_ELEMENTAL && self.is_flammable(object) {
+            return true;
+        }
+        if t.metallivorous()
+            && self.is_metallic(object)
+            && (species != PM_RUST_MONSTER || class.material == IRON)
+        {
+            return true;
+        }
+        // Ghouls only eat non-veggy corpses or eggs.
+        if species == PM_GHOUL {
+            return (o.kind == CORPSE && !self.monster_types[o.corpse_species as usize].vegan())
+                || o.kind == EGG;
+        }
+        if species == PM_GELATINOUS_CUBE && self.is_organic(object) && o.contents.is_none() {
+            return true;
+        }
+        o.class == FOOD_CLASS
     }
 
     /// Shows what the hero can do with carried `object`, and queues what

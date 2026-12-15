@@ -251,8 +251,10 @@ impl Game {
     /// C: region.c:region_danger()
     pub fn region_danger(&self) -> bool {
         use crate::tables::ids::MAGICAL_BREATHING;
-        // C: nonliving() forms (Phase 9.3).
+        let you = &self.monster_types[self.hero.current_species as usize];
         self.is_hero_inside_gas_cloud()
+            && !you.nonliving()
+            && !self.hero_breathless()
             && !self.has_property(MAGICAL_BREATHING)
             && !self.has_property(POISON_RES)
     }
@@ -289,8 +291,9 @@ impl Game {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
         if !self.action_context.monster_moving && self.hero_at(x, y) && cloudsize == 1 {
-            assert!(damage == 0, "hero's own gas is Phase 9.3");
-            inside_cloud = true;
+            let unharmed = self.poison_gas_effect(crate::monster_traits::Creature::Hero)
+                == crate::monster_positions::PoisonGasEffect::None;
+            inside_cloud |= damage == 0 || unharmed;
         }
         let cloudsize = cloudsize.min(MAX_CLOUD_SIZE) as usize;
         let mut spots = vec![(x, y)];

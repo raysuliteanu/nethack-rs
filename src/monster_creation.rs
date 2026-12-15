@@ -359,7 +359,7 @@ impl Game {
 
     /// Whether `random_species_of_class()` may pick monster type `species`.
     /// C: makemon.c:mk_gen_ok()
-    fn can_generate(&self, species: usize, mvflagsmask: u16, genomask: u16) -> bool {
+    pub(crate) fn can_generate(&self, species: usize, mvflagsmask: u16, genomask: u16) -> bool {
         let monster_type = &self.monster_types[species];
         u16::from(self.monster_vitals[species].flags) & mvflagsmask == 0
             && monster_type.generation_flags & genomask == 0
@@ -2927,7 +2927,7 @@ impl Game {
         }
         if allow_minvent && self.migrating_objects.is_some() {
             // In case of waiting items.
-            self.deliver_object_to_monster(monster);
+            self.deliver_object_to_monster(monster, false);
         }
         if !self.making_level {
             let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
@@ -2979,11 +2979,10 @@ impl Game {
         self.message_no_repeat(&format!("{what}{suddenly} {verb}{place}{mark}"));
     }
 
-    /// Gives new monster `monster` the first migrating object waiting for
-    /// its kind, as an orc gang's loot waits for the gang's orcs. C's
-    /// other callers deliver several (`DF_RANDOM`, `DF_ALL`).
-    /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE.
-    fn deliver_object_to_monster(&mut self, monster: MonsterId) {
+    /// Gives monster `monster` the first migrating object waiting for its
+    /// kind, or `all` of them, as an orc gang's loot waits for the gang's orcs.
+    /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE or DF_ALL.
+    pub(crate) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
         const MIGR_TO_SPECIES: i64 = 4096;
         const DELIVER_PM: u64 = M2_UNDEAD
             | M2_WERE
@@ -3035,7 +3034,9 @@ impl Game {
             o.migrating_from_dungeon = 0;
             o.migrating_from_level = 0;
             self.add_to_monster_inventory(monster, object);
-            break;
+            if !all {
+                break;
+            }
         }
     }
 }

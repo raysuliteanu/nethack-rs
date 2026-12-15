@@ -279,7 +279,7 @@ impl Game {
             }
         } else if self.is_digging() {
             let at = self.action_context.digging.position;
-            self.watchman_sees_digging(monster, at.x, at.y, false);
+            self.watchman_sees_digging(Some(monster), at.x, at.y, false);
         }
     }
 
@@ -2230,6 +2230,22 @@ impl Game {
         !self.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(mx, my))
     }
 
+    /// Whether `creature` can flow under a door.
+    /// C: monmove.c:can_ooze()
+    pub(crate) fn can_ooze(&self, creature: Creature) -> bool {
+        self.creature_type(creature).amorphous() && !self.belongings_prevent_passage(creature)
+    }
+
+    /// Whether the hero, a vampire in another shape, can change form into a
+    /// fog.
+    /// C: monmove.c:can_fog()
+    pub(crate) fn hero_can_turn_to_fog(&self) -> bool {
+        u16::from(self.monster_vitals[PM_FOG_CLOUD as usize].flags) & G_GENOD == 0
+            && self.hero_is_shifted_vampire()
+            && !self.protected_from_shape_changers()
+            && !self.belongings_prevent_passage(Creature::Hero)
+    }
+
     /// Whether creature `creature` carries something that keeps it from
     /// flowing under a door.
     /// C: monmove.c:stuff_prevents_passage()
@@ -2285,13 +2301,6 @@ impl Game {
                     );
                 !small || (Game::is_container(kind) && o.contents.is_some())
             })
-    }
-
-    /// Whether monster `monster` can flow under a door as it is.
-    /// C: monmove.c:can_ooze()
-    pub fn can_ooze(&self, monster: MonsterId) -> bool {
-        self.monster_type_of(monster).amorphous()
-            && !self.belongings_prevent_passage(Creature::Monster(monster))
     }
 
     /// Whether monster `monster` is a vampire that can turn to fog to flow

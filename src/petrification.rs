@@ -35,21 +35,11 @@ impl Game {
         if self.resists_stoning(Creature::Hero) {
             return;
         }
-        self.assert_not_made_golem_by_stone();
+        if self.stone_makes_golem() {
+            return;
+        }
         self.urgent_message("You turn to stone...");
         self.hero_dies(Death::Petrified, Killer::By(cause));
-    }
-
-    /// A golem's form turns into a stone golem instead.
-    fn assert_not_made_golem_by_stone(&self) {
-        let genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-        assert!(
-            !self
-                .creature_type(Creature::Hero)
-                .poly_when_stoned(genocided),
-            "becoming a stone golem is Phase 9.3"
-        );
     }
 
     /// Monster `monster` starts turning the hero to stone: whether it does.
@@ -58,7 +48,9 @@ impl Game {
         if self.hero.properties[STONED].intrinsic != 0 || self.resists_stoning(Creature::Hero) {
             return false;
         }
-        self.assert_not_made_golem_by_stone();
+        if self.stone_makes_golem() {
+            return false;
+        }
         let t = self.monster_type_of(monster);
         let female = self.monsters.get(monster).female;
         let name = species_name(&t, female);
@@ -100,7 +92,7 @@ impl Game {
             4 => {
                 // Just one move left to save oneself so quit fiddling around;
                 // don't stop attempt to eat tin--might be lizard or acidic.
-                if !self.popeye_hopes() {
+                if !self.popeye_hopes(STONED) {
                     self.stop_occupation();
                 }
                 if self.multi_turn > 0 {
@@ -163,7 +155,11 @@ impl Game {
         if !self.hand_is_petrified_by(object) {
             return;
         }
-        self.assert_not_made_golem_by_stone();
+        if self.stone_makes_golem() {
+            let messages = self.windows.message;
+            self.window.display_window(messages, false); // --More--
+            return;
+        }
         let what = self.corpse_name(object, None, CXN_SINGULAR | CXN_ARTICLE);
         self.print_message(&format!("Touching {what} is a fatal mistake."));
         let cause = self.killer_object_name(object);
@@ -241,9 +237,13 @@ impl Game {
         if !self.will_feel_cockatrice(object) {
             return;
         }
-        self.assert_not_made_golem_by_stone();
         let what = self.corpse_name(object, None, CXN_PFX_THE);
-        self.print_message(&format!("Touching {what} is a fatal mistake..."));
+        if self.becomes_golem_when_stoned(Creature::Hero) {
+            let hands = crate::item_actions::plural(self.body_part(HAND));
+            self.you(&format!("touched {what} with your bare {hands}."));
+        } else {
+            self.print_message(&format!("Touching {what} is a fatal mistake..."));
+        }
         // Normalize body shape here; hand, not body_part(HAND).
         let cause = self.killer_object_name(object);
         self.petrify_hero(&format!("touching {cause} bare-handed"));

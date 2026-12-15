@@ -1639,10 +1639,17 @@ impl Game {
     /// C: mthrowu.c:m_lined_up()
     pub fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
         // Hero concealment usually trumps monst awareness of being lined up.
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero in hiding is Phase 9.3"
-        );
+        if self.hero_polymorphed()
+            && self.rng.below(25) != 0
+            && (self.hero.undetected
+                || !matches!(
+                    self.hero.appearance_type,
+                    crate::monster_creation::APPEARANCE_NOTHING
+                        | crate::monster_creation::APPEARANCE_MONSTER
+                ))
+        {
+            return None;
+        }
         let m = self.monsters.get(monster);
         let (tx, ty, x, y) = (m.believed_hero_x, m.believed_hero_y, m.x, m.y);
         let ignore_boulders = self.monster_type_of(monster).throws_rocks()

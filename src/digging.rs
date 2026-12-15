@@ -862,6 +862,246 @@ impl Game {
         self.finish_digging();
     }
 
+    /// The watchman `watchman`, or else any who can see the hero, objects to
+    /// damage to the town's walls, doors, trees or fountains at (`x`, `y`); by
+    /// magic (`zap`) it is a crime at once.
+    /// C: dig.c:watch_dig()
+    /// C: dig.c:watchman_canseeu()
+    pub(crate) fn watchman_sees_digging(
+        &mut self,
+        watchman: Option<MonsterId>,
+        x: i16,
+        y: i16,
+        zap: bool,
+    ) {
+        let terrain = self.terrain_at(x, y);
+        if !self.level.in_town(Coord { x, y })
+            || !(self.closed_door(x, y)
+                || terrain == Terrain::SecretDoor
+                || terrain.is_wall()
+                || terrain == Terrain::Fountain
+                || terrain == Terrain::Tree)
+        {
+            return;
+        }
+        let watchman = watchman.or_else(|| {
+            self.monsters
+                .monster_chain(self.level.monsters)
+                .into_iter()
+                .find(|&id| {
+                    let m = self.monsters.get(id);
+                    !m.is_dead()
+                        && self.monster_type_of(id).is_watch()
+                        && m.can_see
+                        && self.monster_can_see_hero(id)
+                        && m.peaceful
+                })
+        });
+        if watchman.is_none() {
+            return;
+        }
+        if zap || self.action_context.digging.warned {
+            self.verbalize("Halt, vandal!  You're under arrest!");
+            let deaf = self.deaf();
+            self.anger_guards(deaf);
+        } else {
+            let what = if terrain == Terrain::Door {
+                "door"
+            } else if terrain == Terrain::Tree {
+                "tree"
+            } else if terrain.is_obstructed() {
+                "wall"
+            } else {
+                "fountain"
+            };
+            self.verbalize(&format!("Hey, stop damaging that {what}!"));
+            self.action_context.digging.warned = true;
+        }
+        if self.is_digging() {
+            self.stop_occupation();
+        }
+    }
+
+    /// A hero whose form tunnels without a pick chews on what is at (`x`,
+    /// `y`): true while that is not through.
+    /// C: hack.c:still_chewing()
+    pub(crate) fn still_chewing(&mut self, x: i16, y: i16) -> bool {
+        let at = Coord { x, y };
+        let boulder = self.boulder_at(x, y);
+        let you = self.creature_type(Creature::Hero);
+        if self.action_context.digging.down {
+            // Not continuing previous dig (with pick-axe).
+            self.forget_digging();
+        }
+        let cell = *self.level.cell(at).expect("on the map");
+        let terrain = cell.terrain;
+        let bars = terrain == Terrain::IronBars;
+        let tree = terrain == Terrain::Tree;
+        let rock = terrain.is_obstructed();
+        let effort = i32::from(self.hero.damage_bonus);
+        let digging = &self.action_context.digging;
+        if boulder.is_none()
+            && ((rock && !self.may_dig(x, y)) || (bars && cell.door_flags & W_NONDIGGABLE != 0))
+        {
+            let what = if bars {
+                "bars"
+            } else if tree {
+                "tree"
+            } else {
+                "hard stone"
+            };
+            self.you(&format!("hurt your teeth on the {what}."));
+            self.set_multi_turn(0);
+            return true;
+        }
+        if bars && you.metallivorous() && self.hero.nutrition > 1500 {
+            self.you("are too full to eat the bars.");
+            self.set_multi_turn(0);
+            return true;
+        }
+        if !digging.chew || digging.position != at || digging.level != self.hero.level {
+            let uz = self.hero.level;
+            let digging = &mut self.action_context.digging;
+            digging.down = false;
+            digging.chew = true;
+            digging.warned = false;
+            digging.position = at;
+            digging.level = uz;
+            // Solid rock takes more work & time to dig through.
+            digging.effort = if rock && !tree { 30 } else { 60 } + effort;
+            let on = if boulder.is_some() || tree || bars {
+                "on a"
+            } else {
+                "a hole in the"
+            };
+            let what = if boulder.is_some() {
+                "boulder"
+            } else if tree {
+                "tree"
+            } else if rock {
+                "rock"
+            } else if bars {
+                "bar"
+            } else {
+                "door"
+            };
+            self.you(&format!("start chewing {on} {what}."));
+            self.watchman_sees_digging(None, x, y, false);
+            return true;
+        }
+        self.action_context.digging.effort += 30 + effort;
+        if self.action_context.digging.effort <= 100 {
+            if self.flags.verbose {
+                let what = if boulder.is_some() {
+                    "boulder"
+                } else if tree {
+                    "tree"
+                } else if rock {
+                    "rock"
+                } else if bars {
+                    "bars"
+                } else {
+                    "door"
+                };
+                self.you(&format!("continue chewing on the {what}."));
+            }
+            self.watchman_sees_digging(None, x, y, false);
+            return true;
+        }
+        // Okay, you've chewed through something.
+        self.hero.conduct.food += 1;
+        self.hero.nutrition += self.rng.roll(20);
+        let mut text = "";
+        let mut damage = None;
+        let shop = !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty();
+        let became = |g: &mut Self, terrain: Terrain, flags: u8| {
+            let cell = g.level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+        };
+        if let Some(boulder) = boulder {
+            self.destroy_object(boulder); // Boulder goes bye-bye.
+            self.you("eat the boulder."); // Yum.
+            // The location could still block because of more than one boulder,
+            // or a boulder stuck in a wall, stone or door.
+            if rock || self.closed_door(x, y) || self.boulder_at(x, y).is_some() {
+                self.block_point(x, y); // That will have unblocked the point.
+                self.forget_digging();
+                return true;
+            }
+        } else if terrain.is_wall() {
+            if shop {
+                // C: SHOP_WALL_DMG
+                let cost = 10 * i64::from(self.condensed_strength());
+                self.add_damage(x, y, cost);
+                damage = Some("damage");
+            }
+            text = "chew a hole in the wall.";
+            if self.level.is_maze {
+                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+            } else if self.level.is_cavernous && !self.level.in_town(at) {
+                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+            } else {
+                became(self, Terrain::Door, D_NODOOR);
+            }
+        } else if tree {
+            text = "chew through the tree.";
+            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+        } else if bars {
+            if you.metallivorous() {
+                // Arbitrary amount; unlike proper eating, nutrition is
+                // bestowed in a lump sum at the end.
+                let nutrition = self.object_types.types[HEAVY_IRON_BALL as usize].weight;
+                self.more_hungry(-(nutrition as i32));
+            }
+            text = if self.hero_at(x, y) {
+                "devour the iron bars."
+            } else {
+                "eat through the bars."
+            };
+            self.dissolve_iron_bars(x, y);
+        } else if terrain == Terrain::SecretDoor {
+            if cell.door_flags & D_TRAPPED != 0 {
+                self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
+                self.b_trapped("secret door", false);
+            } else {
+                text = "chew through the secret door.";
+                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+            }
+            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;
+        } else if terrain == Terrain::Door {
+            if shop {
+                self.add_damage(x, y, SHOP_DOOR_COST);
+                damage = Some("break");
+            }
+            if cell.door_flags & D_TRAPPED != 0 {
+                self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
+                self.b_trapped("door", false);
+            } else {
+                text = "chew through the door.";
+                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+            }
+        } else {
+            text = "chew a passage through the rock.";
+            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+        }
+        self.recalculate_block_point(x, y);
+        self.update_location(x, y);
+        if !text.is_empty() {
+            self.you(text); // After newsym.
+        }
+        if let Some(damage) = damage {
+            self.pay_for_damage(damage, false);
+        }
+        self.forget_digging();
+        false
+    }
+
+    /// Forgets what the hero was digging at.
+    fn forget_digging(&mut self) {
+        self.action_context.digging = crate::option_defaults::context().digging;
+    }
+
     /// A random fruit falls from a tree to (`x`, `y`).
     /// C: mkobj.c:rnd_treefruit_at()
     fn make_tree_fruit(&mut self, x: i16, y: i16) {

@@ -403,12 +403,13 @@ impl Game {
             }
             n_picked += res;
         }
-        // C: a hero who hides under things may hide again.
-        assert!(!self.hero_polymorphed(), "a hiding hero is Phase 9.3");
         if !on_floor {
             self.loop_state.pickup_encumbrance = 0;
             self.loop_state.menu_classes.add(0);
             return i32::from(!picks.is_empty());
+        }
+        if self.monster_types[self.hero.current_species as usize].hides_under() {
+            self.hero_hide_under();
         }
         // The spot may need redrawing, for an invisible hero.
         if n_picked != 0 {
@@ -460,7 +461,7 @@ impl Game {
 
     /// Whether autopickup takes floor object `object`.
     /// C: pickup.c:autopick_testobj()
-    fn autopickup_test_object(&self, object: ObjectId) -> bool {
+    pub(crate) fn autopickup_test_object(&self, object: ObjectId) -> bool {
         // C also checks autopickup exceptions, which options set (11.2).
         let o = self.objects.get(object);
         // First check: reject if an unpaid item in a shop.

@@ -23,7 +23,7 @@ impl Game {
         self.lights = lights
             .into_iter()
             .filter(|l| match l.id {
-                crate::light::LightId::Flash => true,
+                crate::light::LightId::Flash | crate::light::LightId::Hero => true,
                 crate::light::LightId::Object(o) => !self.object_is_local(o),
                 crate::light::LightId::Monster(m) => !self.monster_is_local(m),
             })
@@ -200,7 +200,7 @@ impl Game {
         let lights = std::mem::take(&mut self.lights);
         let (local_lights, global_lights): (Vec<_>, Vec<_>) =
             lights.into_iter().partition(|l| match l.id {
-                crate::light::LightId::Flash => false,
+                crate::light::LightId::Flash | crate::light::LightId::Hero => false,
                 crate::light::LightId::Object(o) => self.object_is_local(o),
                 crate::light::LightId::Monster(m) => self.monster_is_local(m),
             });

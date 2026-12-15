@@ -1735,11 +1735,21 @@ impl Game {
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
-        assert!(!self.hero_polymorphed(), "a form's reflection is Phase 9.3");
         if (dx, dy, dz) == (0, 0, 0) {
             if !useeit {
                 let face = self.body_part(FACE);
                 self.you_cant(&format!("see your {visage} {face}."));
+            } else if self.hero.current_species == PM_FLOATING_EYE {
+                self.gaze_at_own_reflection(&mirror);
+            } else if self.monster_types[self.hero.current_species as usize].is_vampire()
+                || self.hero_is_shifted_vampire()
+            {
+                self.you("don't have a reflection.");
+            } else if self.hero.current_species == PM_UMBER_HULK {
+                self.print_message("Huh?  That doesn't look like you!");
+                let turns = self.hero.properties[CONFUSION].intrinsic;
+                let turns = turns + i64::from(self.rng.dice(3, 4));
+                self.make_confused(turns, false);
             } else if self.hallucination() {
                 let color = self.hallucination_color(None);
                 self.you(&format!("look {color}."));
@@ -1747,6 +1757,9 @@ impl Game {
                 self.you("look peaked.");
             } else if self.hero.hunger_state >= WEAK {
                 self.you("look undernourished.");
+            } else if self.hero_polymorphed() {
+                let form = an(self.hero_form_name());
+                self.you(&format!("look like {form}."));
             } else {
                 self.you(&format!("look as {visage} as ever."));
             }
@@ -1780,6 +1793,27 @@ impl Game {
             }
         }
         ECMD_TIME
+    }
+
+    /// A floating eye hero gazes at itself.
+    /// C: apply.c:use_mirror()
+    fn gaze_at_own_reflection(&mut self, mirror: &str) {
+        if self.hero.properties[FREE_ACTION].extrinsic != 0 {
+            self.you("stiffen momentarily under your gaze.");
+            return;
+        }
+        let hallucinating = self.hallucination();
+        self.print_message(&if hallucinating {
+            format!("Yow!  The {mirror} stares back!")
+        } else {
+            "Yikes!  You've frozen yourself!".to_owned()
+        });
+        if !hallucinating || self.rng.below(4) == 0 {
+            let turns = self.rng.roll(30 + 6 - self.hero.experience_level);
+            self.set_multi_turn(-turns);
+            self.loop_state.multi_reason = Some("gazing into a mirror".to_owned());
+        }
+        self.loop_state.can_move_message = None; // "You can move again."
     }
 
     /// C: apply.c:use_camera()

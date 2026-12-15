@@ -29,7 +29,16 @@ impl Game {
             }
         };
         let Creature::Monster(monster) = creature else {
-            panic!("a hero multiplying (cloneu()) is Phase 9.3");
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points =
+                hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
+            let clone = self.clone_hero()?;
+            let half = self.hero.polymorph_max_hit_points / 2;
+            self.monsters.get_mut(clone).max_hit_points = half;
+            self.hero.polymorph_max_hit_points -= half;
+            self.display_state.update_status = true;
+            self.you(&format!("multiply{reason}!"));
+            return Some(clone);
         };
         let m = self.monsters.get_mut(monster);
         m.hit_points = m.hit_points.min(m.max_hit_points); // Sanity precaution.

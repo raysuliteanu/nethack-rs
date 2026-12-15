@@ -257,10 +257,10 @@ impl Game {
             }
             _ => Coord { x: 0, y: 0 },
         };
-        assert!(
-            self.monsters.get(monster).migration_flags & i64::from(LEFTOVERS) == 0,
-            "a monster collecting what migrated for it is Phase 8.5"
-        );
+        if self.monsters.get(monster).migration_flags & i64::from(LEFTOVERS) != 0 {
+            // Pick up the rest of what waits for its kind.
+            self.deliver_object_to_monster(monster, true);
+        }
         if at.x != 0 && wander != 0 {
             at = self.wander_from(at, wander);
         }
@@ -416,7 +416,6 @@ impl Game {
     /// Protection from shape changers may be different now from when `monster`
     /// was last on the level.
     /// C: mon.c:restore_cham()
-    /// C: mon.c:normal_shape()
     pub(crate) fn restore_shapeshifter(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         if !self.protected_from_shape_changers() && !m.cancelled {
@@ -428,6 +427,45 @@ impl Game {
             return;
         }
         // Force chameleon or mimic to revert to its natural shape.
+        self.revert_to_natural_shape(monster);
+    }
+
+    /// Shapechangers are stuck in their natural shape, now that the hero is
+    /// protected from them.
+    /// C: mon.c:rescham()
+    pub(crate) fn freeze_shape_changers(&mut self) {
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            if !self.monsters.get(monster).is_dead() {
+                self.revert_to_natural_shape(monster);
+            }
+        }
+    }
+
+    /// Shapechangers may change again, now that the hero has lost protection.
+    /// C: mon.c:restartcham()
+    /// C: mon.c:m_restartcham()
+    pub(crate) fn release_shape_changers(&mut self) {
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get_mut(monster);
+            if m.is_dead() {
+                continue;
+            }
+            if !m.cancelled {
+                m.shapeshifter_species = crate::shapechange::shapeshifter_of(m.species);
+            }
+            let (x, y, sleeping) = (m.x, m.y, m.sleeping);
+            if sleeping && self.monster_type_of(monster).symbol == S_MIMIC {
+                self.set_mimic_appearance(monster);
+                self.update_location(x, y);
+            }
+        }
+    }
+
+    /// Monster `monster` goes back to its natural shape, or stops posing as
+    /// something.
+    /// C: mon.c:normal_shape()
+    fn revert_to_natural_shape(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
         let natural = m.shapeshifter_species;
         if natural != NON_PM {
             let cancelled = m.cancelled;

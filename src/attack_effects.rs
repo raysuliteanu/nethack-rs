@@ -1,6 +1,6 @@
 //! What each type of damage does when a monster's attack hits (`uhitm.c`'s
 //! `mhitm_ad_*()`), to the hero or to another monster. The hero's own attacks
-//! in another form use them too, which is Phase 9.3.
+//! in another form use those of `hero_form_attacks.rs`.
 //!
 //! C: uhitm.c
 
@@ -404,6 +404,13 @@ impl Game {
         let how = self.creature_type(defender).on_fire(attack);
         let Creature::Monster(d) = defender else {
             self.print_message(&format!("You're {how}!"));
+            if self.creature_type(defender).completely_burns() {
+                // Paper or straw golem.
+                self.you("go up in flames!");
+                // This is okay with unchanging.
+                self.return_to_own_form();
+                return;
+            }
             if self.resists_fire(defender) {
                 self.print_message_the("fire doesn't feel hot!");
                 self.monsters_notice_resistance(M_SEEN_FIRE);
@@ -431,7 +438,9 @@ impl Game {
                 let name = self.monster_name(d);
                 self.print_message_the(&format!("fire doesn't seem to burn {name}!"));
             }
-            self.shield_monster(d);
+            let m = self.monsters.get(d);
+            let (x, y) = (m.x, m.y);
+            self.shield_effect(x, y);
             self.golem_absorbs(d, AD_FIRE, result.damage);
             result.damage = 0;
         }
@@ -456,12 +465,17 @@ impl Game {
         }
     }
 
-    /// Shows that monster `monster`'s resistance protects it.
+    /// Shows and says that monster `monster`'s resistance protects it.
     /// C: mon.c:shieldeff_mon()
     pub fn shield_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         self.shield_effect(x, y);
+        // Does not depend on seeing the monster; the shield effect is visible.
+        if self.vision.can_see_location(x, y) {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} resists!"));
+        }
     }
 
     /// C: uhitm.c:mhitm_ad_cold()
@@ -500,7 +514,9 @@ impl Game {
                 let name = self.monster_name(d);
                 self.print_message_the(&format!("frost doesn't seem to chill {name}!"));
             }
-            self.shield_monster(d);
+            let m = self.monsters.get(d);
+            let (x, y) = (m.x, m.y);
+            self.shield_effect(x, y);
             self.golem_absorbs(d, AD_COLD, result.damage);
             result.damage = 0;
         }
@@ -543,7 +559,9 @@ impl Game {
                 let name = self.monster_name(d);
                 self.print_message_the(&format!("zap doesn't shock {name}!"));
             }
-            self.shield_monster(d);
+            let m = self.monsters.get(d);
+            let (x, y) = (m.x, m.y);
+            self.shield_effect(x, y);
             self.golem_absorbs(d, AD_ELEC, result.damage);
             result.damage = 0;
         }
@@ -1028,11 +1046,18 @@ impl Game {
         }
         self.your("brain is eaten!");
         if i32::from(self.hero.attributes.values[A_INT]) <= self.attribute_minimum(A_INT) {
-            assert!(
-                !self.has_property(LIFESAVED),
-                "life saving (savelife()) is Phase 9.3"
-            );
-            self.your("last thought fades away.");
+            if self.has_property(LIFESAVED) {
+                self.hero_dies(
+                    crate::end_of_game::Death::Died,
+                    crate::end_of_game::Killer::By("brainlessness"),
+                );
+                // Amulet of life saving has now been used up.
+                self.print_message("Unfortunately your brain is still gone.");
+                self.hero.properties[LIFESAVED].extrinsic = 0;
+                self.hero.properties[LIFESAVED].intrinsic = 0;
+            } else {
+                self.your("last thought fades away.");
+            }
             self.hero_dies(
                 crate::end_of_game::Death::Died,
                 crate::end_of_game::Killer::By("brainlessness"),
@@ -1507,9 +1532,9 @@ impl Game {
             Creature::Hero => {
                 self.report_hit(aggressor, attack);
                 let damage = self.maybe_half_physical_damage(result.damage);
-                if damage < self.hero.hit_points {
+                if damage < self.current_hit_points() {
                     if !negated {
-                        panic!("a monster polymorphing the hero is Phase 9.3");
+                        self.monster_polymorphs_hero(aggressor, result);
                     } else if self.monsters.get(aggressor).cancelled {
                         self.you("aren't transformed.");
                     }
@@ -1517,7 +1542,11 @@ impl Game {
             }
             Creature::Monster(d) => {
                 if result.damage < self.monsters.get(d).hit_points && !negated {
-                    result.damage = self.monster_polymorphs_monster(aggressor, d, result.damage);
+                    result.damage = self.monster_polymorphs_monster(
+                        Creature::Monster(aggressor),
+                        d,
+                        result.damage,
+                    );
                     if self.monsters.get(d).is_dead() {
                         result.flags |= ATTACK_DEFENDER_DIED;
                     }
@@ -1771,21 +1800,37 @@ impl Game {
         );
         self.report_hit(aggressor, attack);
         result.flags |= ATTACK_HIT;
-        if self.material(weapon) == SILVER && self.creature_hates_silver(Creature::Hero) {
+        if self.material(weapon) == SILVER && self.hero_hates_silver() {
             self.print_message_the("silver sears your flesh!");
             self.exercise(A_CON, false);
         }
         // This redundancy necessary because you have to take the damage
-        // _before_ being cloned or hurt again. C draws for the armor here and
-        // again in hitmu().
+        // _before_ being cloned; need to have at least 2 hp left to split.
+        let mut taken = result.damage;
         if self.hero.armor_class < 0 {
             let protection = -i32::from(self.hero.armor_class);
-            self.rng.roll(protection);
+            taken -= self.rng.roll(protection);
         }
-        assert!(
-            !self.hero_polymorphed(),
-            "iron dividing a pudding hero is Phase 9.3"
-        );
+        let taken = self.maybe_half_physical_damage(taken.max(1));
+        if self.hero.polymorph_hit_points - taken > 1
+            && matches!(self.material(weapon), IRON | METAL)
+            && matches!(
+                self.hero.current_species,
+                PM_BLACK_PUDDING | PM_BROWN_PUDDING
+            )
+        {
+            if taken > 1 {
+                self.exercise(A_STR, false);
+            }
+            // Inflict damage now; we know it can't be fatal.
+            self.hero.polymorph_hit_points -= taken;
+            self.display_state.update_status = true;
+            result.damage = 0; // Don't inflict more damage below.
+            if self.clone_hero().is_some() {
+                let name = self.monster_name(aggressor);
+                self.you(&format!("divide as {name} hits you!"));
+            }
+        }
         self.defender_damages_weapon(Creature::Hero, weapon);
         // The initial damage roll was for hitting; poison works on a low one.
         if poisoned && self.fight_state.die_roll <= 5 {
@@ -1936,6 +1981,7 @@ impl Game {
             self.exercise(A_CON, false);
             let species = self.monsters.get(aggressor).species;
             self.set_hero_lycanthropy(species);
+            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Weapons);
         }
     }
 
@@ -2190,7 +2236,7 @@ impl Game {
             return self.attack_steals(aggressor, defender, attack, result);
         }
         // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
-        if self.could_seduce(aggressor, defender, Some(attack)) == 1
+        if self.could_seduce(Creature::Monster(aggressor), defender, Some(attack)) == 1
             && !self.monsters.get(aggressor).cancelled
         {
             panic!("doseduce() is Phase 8.3");
@@ -2403,26 +2449,59 @@ impl Game {
         } else {
             result.damage
         };
-        let left = self.hero.hit_points;
+        let left = self.current_hit_points();
         if damage >= left {
             result.damage = (left - 1) * if halved { 2 } else { 1 };
             if result.damage < 1 {
                 result.damage = 1;
                 // This might increase current HP beyond maximum HP but it will
                 // be immediately reduced by caller.
-                if left == 1 {
+                if left == 1 && self.hero_polymorphed() {
+                    self.hero.polymorph_hit_points += 1;
+                } else if left == 1 {
                     self.hero.hit_points += 1;
                 }
             }
         }
     }
 
+    /// Monster `aggressor` touches the hero, who changes shape.
+    /// C: mhitm.c:mon_poly()
+    fn monster_polymorphs_hero(&mut self, aggressor: MonsterId, result: &mut AttackResult) {
+        let old = self.hero.current_species;
+        if self.has_property(ANTIMAGIC) {
+            let hero = self.hero.position;
+            self.shield_effect(hero.x, hero.y);
+        } else if !self.unchanging() {
+            // System shock might take place in polymorph_hero().
+            let lycanthropy = self.hero.lycanthropy;
+            if lycanthropy == NON_PM {
+                self.you("are subjected to a freakish metamorphosis.");
+                self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+            } else if old != lycanthropy {
+                self.you_feel("an unnatural urge coming on.");
+                self.hero_turns_beast();
+            } else {
+                self.you_feel("a natural urge coming on.");
+                self.hero_turns_back(false);
+            }
+            result.damage = 0;
+        }
+        // When a transformation has happened, can't attack again for poly
+        // effect during next turn or two.
+        if self.hero.current_species != old {
+            let turns = self.rng.roll(2);
+            self.monsters.get_mut(aggressor).special_attack_timeout += turns;
+        }
+        result.finish(result.flags | ATTACK_HIT);
+    }
+
     /// Monster `aggressor` touches monster `defender`, which changes shape.
     /// Returns the damage that is still to be done.
     /// C: mhitm.c:mon_poly()
-    fn monster_polymorphs_monster(
+    pub(crate) fn monster_polymorphs_monster(
         &mut self,
-        aggressor: MonsterId,
+        aggressor: Creature,
         defender: MonsterId,
         damage: i32,
     ) -> i32 {
@@ -2451,7 +2530,14 @@ impl Game {
             m.hit_points -= damage + (m.max_hit_points + 1) / 2;
             damage = 0;
             if self.monsters.get(defender).is_dead() {
-                self.monster_killed(defender, Some(""), AD_RBRE);
+                if aggressor.is_hero() {
+                    self.hero_kills_monster(
+                        defender,
+                        crate::monster_death::XKILL_GIVEMSG | crate::monster_death::XKILL_NOCORPSE,
+                    );
+                } else {
+                    self.monster_killed(defender, Some(""), AD_RBRE);
+                }
             }
         } else if self.change_shape(defender, None, false, false) {
             if seen {
@@ -2470,22 +2556,31 @@ impl Game {
                     self.print_message(&format!("{before}{how} turns into {name}."));
                 } else if was_seen {
                     self.print_message(&format!("{before}{freaky} and disappears."));
+                } else if aggressor.is_hero() {
+                    self.print_message(&format!("{before}{freaky}."));
                 }
             }
             damage = 0;
-            if self.monster_type_of(aggressor).can_teleport()
-                && !self.teleport_restricted(aggressor)
-            {
-                self.relocate_monster_with(aggressor, RLOC_MSG);
+            if self.creature_type(aggressor).can_teleport() {
+                match aggressor {
+                    Creature::Hero => self.teleport_hero(None),
+                    Creature::Monster(a) => {
+                        if !self.teleport_restricted(a) {
+                            self.relocate_monster_with(a, RLOC_MSG);
+                        }
+                    }
+                }
             }
         } else if seen && self.flags.verbose {
             self.print_message("Nothing happens.");
         }
         // When a transformation has happened, can't attack again for poly
-        // effect during next turn or two.
-        if self.monsters.get(defender).species != old {
+        // effect during next turn or two; not enforced for the hero.
+        if let Creature::Monster(a) = aggressor
+            && self.monsters.get(defender).species != old
+        {
             let turns = self.rng.roll(2);
-            self.monsters.get_mut(aggressor).special_attack_timeout += turns;
+            self.monsters.get_mut(a).special_attack_timeout += turns;
         }
         damage
     }

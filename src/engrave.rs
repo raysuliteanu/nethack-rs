@@ -905,13 +905,11 @@ impl Game {
             return ECMD_FAIL;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            !self.hero_polymorphed(),
-            "a form that writes in blood is Phase 9.3"
-        );
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let writes_in_blood = you.is_demon() || you.is_vampire();
         let mut de = EngravingAttempt {
             can_write: true,
-            kind: DUST,
+            kind: if writes_in_blood { ENGR_BLOOD } else { DUST },
             frosted: self.is_ice(x, y),
             result: ECMD_OK,
             ..EngravingAttempt::default()

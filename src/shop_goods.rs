@@ -1001,11 +1001,7 @@ impl Game {
         let female = self.flags.female;
         let title = if t.is_vampire() {
             if female { "dark lady" } else { "dark lord" }
-        } else if if self.hero_polymorphed() {
-            t.is_elf()
-        } else {
-            self.race.species == PM_ELF
-        } {
+        } else if self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf) {
             if female { "hiril" } else { "hir" }
         } else if !t.is_human() {
             "creature"

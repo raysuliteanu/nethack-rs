@@ -29,6 +29,17 @@ impl Game {
         self.material(object) <= WOOD
     }
 
+    /// Whether eating `object` would change the eater's shape.
+    /// C macro: obj.h:polyfood()
+    pub fn is_polymorphing_food(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        let species = o.corpse_species;
+        matches!(o.kind, CORPSE | EGG | TIN)
+            && species >= i32::from(LOW_PM)
+            && (crate::shapechange::shapeshifter_of(species as i16) != NON_PM
+                || self.monster_types[species as usize].has_damage_type(AD_POLY))
+    }
+
     /// C macro: objclass.h:is_metallic()
     pub fn is_metallic(&self, object: ObjectId) -> bool {
         (IRON..=MITHRIL).contains(&self.material(object))

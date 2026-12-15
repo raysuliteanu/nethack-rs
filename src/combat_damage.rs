@@ -26,7 +26,9 @@ impl Game {
 
     fn hates_blessings(&self, creature: Creature) -> bool {
         match creature {
-            Creature::Hero => self.creature_type(creature).hates_blessings(),
+            Creature::Hero => {
+                self.creature_type(creature).hates_blessings() || self.hero_is_shifted_vampire()
+            }
             Creature::Monster(m) => self.monsters.get(m).monster_hates_blessings(),
         }
     }
@@ -35,9 +37,17 @@ impl Game {
     /// C: mondata.c:mon_hates_silver()
     pub fn creature_hates_silver(&self, creature: Creature) -> bool {
         match creature {
-            Creature::Hero => self.creature_type(creature).hates_silver(),
+            Creature::Hero => {
+                self.creature_type(creature).hates_silver() || self.hero_is_shifted_vampire()
+            }
             Creature::Monster(m) => self.monsters.get(m).monster_hates_silver(),
         }
+    }
+
+    /// Whether silver sears the hero, who may be a lycanthrope.
+    /// C macro: youprop.h:Hate_silver
+    pub(crate) fn hero_hates_silver(&self) -> bool {
+        self.hero.lycanthropy >= LOW_PM || self.creature_type(Creature::Hero).hates_silver()
     }
 
     /// The artifact that `object` is, if it is one.
@@ -389,9 +399,7 @@ impl Game {
         let mut damage = damage;
         if resisted {
             if tell {
-                let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
-                self.shield_effect(x, y);
+                self.shield_monster(monster);
             }
             damage = (damage + 1) / 2;
         }

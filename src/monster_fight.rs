@@ -161,7 +161,11 @@ impl Game {
             return;
         }
         let seduces = !self.monsters.get(aggressor).cancelled
-            && self.could_seduce(aggressor, Creature::Monster(defender), Some(attack)) != 0;
+            && self.could_seduce(
+                Creature::Monster(aggressor),
+                Creature::Monster(defender),
+                Some(attack),
+            ) != 0;
         let how = if seduces {
             "pretends to be friendly to"
         } else {
@@ -924,7 +928,11 @@ impl Game {
         let seduction = if self.monsters.get(aggressor).cancelled {
             0
         } else {
-            self.could_seduce(aggressor, Creature::Monster(defender), Some(attack))
+            self.could_seduce(
+                Creature::Monster(aggressor),
+                Creature::Monster(defender),
+                Some(attack),
+            )
         };
         let visible = self.fight_state.visible;
         if seduction == 0
@@ -1808,16 +1816,21 @@ impl Game {
     /// C: mhitu.c:could_seduce()
     pub fn could_seduce(
         &self,
-        aggressor: MonsterId,
+        aggressor: Creature,
         defender: Creature,
         attack: Option<&Attack>,
     ) -> i32 {
-        let t = self.monster_type_of(aggressor);
+        let t = self.creature_type(aggressor);
         if t.is_animal() {
             return 0;
         }
-        let a = self.monsters.get(aggressor);
-        let gender = a.gender(&self.monster_types);
+        let (gender, invisible) = match aggressor {
+            Creature::Hero => (self.hero_form_gender(), self.hero_invisible()),
+            Creature::Monster(a) => {
+                let a = self.monsters.get(a);
+                (a.gender(&self.monster_types), a.invisible)
+            }
+        };
         let (perceives, other_gender) = match defender {
             Creature::Hero => (self.has_property(SEE_INVIS), self.hero_form_gender()),
             Creature::Monster(d) => (
@@ -1832,7 +1845,7 @@ impl Game {
             None if t.has_damage_type(AD_SEDU) => AD_SEDU,
             None => AD_PHYS,
         };
-        if a.invisible && !perceives && damage_type == AD_SEDU {
+        if invisible && !perceives && damage_type == AD_SEDU {
             return 0;
         }
         if (t.symbol != S_NYMPH && t.index != i32::from(PM_AMOROUS_DEMON))

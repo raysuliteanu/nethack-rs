@@ -9,10 +9,13 @@ use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::{APPEARANCE_OBJECT, APPEARANCE_SEEN_CLOSE};
+use crate::monster_creation::{
+    APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
+    APPEARANCE_SEEN_CLOSE,
+};
 use crate::monster_type::{FEMALE, NEUTRAL};
 use crate::object_names::an;
-use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE};
+use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::util::find_substring_ignore_case;
@@ -102,28 +105,60 @@ pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
 impl Game {
     /// What the hero looks like to themself.
     /// C: pager.c:self_lookat()
-    pub(crate) fn look_at_self(&self) -> String {
-        assert!(
-            !self.hero_polymorphed(),
-            "looking at a polymorphed self is Phase 9.3"
-        );
-        let race = format!("{} ", self.race.adjective.expect("a race adjective"));
+    pub(crate) fn look_at_self(&mut self) -> String {
+        // Include race with role unless polymorphed.
+        let race = if self.hero_polymorphed() {
+            String::new()
+        } else {
+            format!("{} ", self.race.adjective.expect("a race adjective"))
+        };
         let p = self.hero.properties[INVIS];
         let senseself = self.has_property(TELEPAT) || self.has_property(DETECT_MONSTERS);
         let invis = self.has_property(INVIS) && p.blocked == 0 && (senseself || !self.blind());
         let invis = if invis { "invisible " } else { "" };
         let ugender = if self.flags.female { FEMALE } else { 0 };
-        let monster_type = &self.monster_types[self.hero.current_species as usize];
+        let monster_type = self.monster_types[self.hero.current_species as usize];
         let name = monster_type.names[ugender as usize]
             .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
-        // C then adds the steed, hiding, a gas cloud, the ball and chain
-        // and a trap the hero is in; a new hero has none of them.
-        assert!(
-            self.hero.trap_turns == 0 && !self.hero.undetected,
-            "a hidden or trapped hero is not ported yet"
-        );
+        // C also tells of the steed and the ball and chain.
         // C: mhidden_description()
+        let hero = self.hero.position;
+        let glyph = self.glyph_at(hero.x, hero.y);
+        let pose = if self.hero_polymorphed() {
+            self.hero.appearance_type
+        } else {
+            APPEARANCE_NOTHING
+        };
+        let hidden = if pose == APPEARANCE_FURNITURE {
+            let what = crate::tables::DEFSYMS[self.hero.appearance as usize]
+                .explanation
+                .unwrap_or_default();
+            format!(", mimicking {}", an(what))
+        } else if pose == APPEARANCE_OBJECT {
+            format!(
+                ", mimicking {}",
+                self.shown_object_name(hero.x, hero.y, glyph)
+            )
+        } else if pose == APPEARANCE_MONSTER || !self.hero.undetected {
+            String::new()
+        } else if monster_type.hides_under() {
+            format!(
+                ", hiding under {}",
+                self.shown_object_name(hero.x, hero.y, glyph)
+            )
+        } else if monster_type.is_hider() {
+            let place = if monster_type.ceiling_hider() {
+                "ceiling"
+            } else {
+                self.surface(hero.x, hero.y) // Trapper.
+            };
+            format!(", hiding on the {place}")
+        } else if monster_type.symbol == S_EEL && self.is_pool(hero.x, hero.y) {
+            ", hiding in murky water".to_owned()
+        } else {
+            ", hiding".to_owned()
+        };
         let cloud = match self.visible_region_at(self.hero.position.x, self.hero.position.y) {
             Some(r) if self.level.regions[r].glyph == crate::region::GLYPH_POISONCLOUD => {
                 ", in a cloud of poison gas"
@@ -131,7 +166,30 @@ impl Game {
             Some(_) => ", in a cloud of vapor",
             None => "",
         };
-        format!("{invis}{race}{name} called {}{cloud}", self.player_name)
+        let trap = if self.hero.trap_turns != 0 {
+            format!(", {}", self.trap_predicament())
+        } else {
+            String::new()
+        };
+        format!(
+            "{invis}{race}{name} called {}{hidden}{cloud}{trap}",
+            self.player_name
+        )
+    }
+
+    /// The object that `glyph` shows at (`x`, `y`), with an article.
+    /// C: pager.c:mhidden_description()
+    fn shown_object_name(&mut self, x: i16, y: i16, glyph: i32) -> String {
+        if !glyph_is_object(glyph) {
+            return "something".to_owned();
+        }
+        let (object, fake) = self.object_from_map(x, y, glyph);
+        let name = self.simple_object_names(object);
+        let one = self.objects.get(object).quantity == 1;
+        if fake {
+            self.delete_object(object, None);
+        }
+        if one { an(&name) } else { name }
     }
 
     /// Describes the object the map shows at (`x`, `y`).

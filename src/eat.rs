@@ -8,6 +8,7 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::monster_traits::Creature;
 use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
+use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
 impl Game {
@@ -347,7 +348,7 @@ fn non_rotting_corpse(g: &Game, species: i32) -> bool {
         || species == i32::from(PM_ACID_BLOB)
 }
 
-// Eating. A polymorphed hero's diet is Phase 9.3.
+// Eating. A polymorphed hero's diet is in `eat_non_food.rs`.
 impl Game {
     /// No meal is under way (C `zero_victual`).
     pub(crate) fn clear_victual(&mut self) {
@@ -402,7 +403,7 @@ impl Game {
 
     /// The name of `food`, with "the" if `the_pfx`.
     /// C: eat.c:food_xname()
-    fn food_name(&mut self, food: ObjectId, the_pfx: bool) -> String {
+    pub(crate) fn food_name(&mut self, food: ObjectId, the_pfx: bool) -> String {
         let o = self.objects.get(food);
         let mut the_pfx = the_pfx;
         let name = if o.kind == CORPSE {
@@ -416,9 +417,24 @@ impl Game {
         if the_pfx { self.the(&name) } else { name }
     }
 
+    /// Royal jelly does `amount` of good or bad to a polymorphed hero.
+    /// C: eat.c:fpostfx()
+    fn royal_jelly_heals_form(&mut self, amount: i32) {
+        self.hero.polymorph_hit_points += amount;
+        self.display_state.update_status = true;
+        if self.hero.polymorph_hit_points > self.hero.polymorph_max_hit_points {
+            if self.rng.below(17) == 0 {
+                self.set_max_hit_points(self.hero.polymorph_max_hit_points + 1);
+            }
+            self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
+        } else if self.hero.polymorph_hit_points <= 0 {
+            self.return_to_own_form();
+        }
+    }
+
     /// The hero, satiated, chokes on `food`.
     /// C: eat.c:choke()
-    fn choke(&mut self, food: Option<ObjectId>) {
+    pub(crate) fn choke(&mut self, food: Option<ObjectId>) {
         let strangler = food.is_some_and(|f| self.objects.get(f).kind == AMULET_OF_STRANGULATION);
         if self.hero.hunger_state != SATIATED {
             if !strangler {
@@ -483,10 +499,16 @@ impl Game {
     fn adjust_meal_nutrition(&self) -> i32 {
         let piece = self.action_context.meal.piece.expect("a meal");
         let mut nut = -self.action_context.meal.nutrition_modifier;
-        match (self.objects.get(piece).kind, self.race.species) {
-            (LEMBAS_WAFER, PM_ELF) => nut += (nut + 2) / 4,
-            (LEMBAS_WAFER, PM_ORC) => nut -= (nut + 2) / 4,
-            (CRAM_RATION, PM_DWARF) => nut += (nut + 3) / 6,
+        match self.objects.get(piece).kind {
+            LEMBAS_WAFER if self.hero_counts_as(PM_ELF, MonsterType::is_elf) => {
+                nut += (nut + 2) / 4;
+            }
+            LEMBAS_WAFER if self.hero_counts_as(PM_ORC, MonsterType::is_orc) => {
+                nut -= (nut + 2) / 4;
+            }
+            CRAM_RATION if self.hero_counts_as(PM_DWARF, MonsterType::is_dwarf) => {
+                nut += (nut + 3) / 6;
+            }
             _ => {}
         }
         nut.max(1)
@@ -589,7 +611,12 @@ impl Game {
             }
         } else if message {
             let name = self.food_name(piece, true);
-            self.you(&format!("finish eating {name}."));
+            let eating = if self.hero.current_species == PM_FIRE_ELEMENTAL {
+                "consuming"
+            } else {
+                "eating"
+            };
+            self.you(&format!("finish {eating} {name}."));
         }
         let o = self.objects.get(piece);
         if o.kind == CORPSE || o.globby {
@@ -608,7 +635,7 @@ impl Game {
 
     /// The conducts eating a `species` breaks.
     /// C: eat.c:eating_conducts()
-    fn eating_conducts(&mut self, species: i16) {
+    pub(crate) fn eating_conducts(&mut self, species: i16) {
         self.hero.conduct.food += 1;
         let pd = &self.monster_types[species as usize];
         let (vegan, vegetarian) = (pd.vegan(), pd.vegetarian());
@@ -621,7 +648,7 @@ impl Game {
     }
 
     /// C: eat.c:violated_vegetarian()
-    fn violated_vegetarian(&mut self) {
+    pub(crate) fn violated_vegetarian(&mut self) {
         self.hero.conduct.unvegetarian += 1;
         if self.role.species == PM_MONK {
             self.you_feel("guilty.");
@@ -637,16 +664,29 @@ impl Game {
     /// Whether eating a `species` was eating the hero's own kind, which has
     /// its price.
     /// C: eat.c:maybe_cannibal()
-    fn maybe_cannibal(&mut self, species: i16, allowmsg: bool) -> bool {
+    pub(crate) fn maybe_cannibal(&mut self, species: i16, allowmsg: bool) -> bool {
         if self.moves == self.loop_state.ate_brains {
             return false;
         }
         self.loop_state.ate_brains = self.moves;
-        let own = self.monster_types[species as usize].your_race(self.race.self_mask);
-        if self.cannibal_allowed() || !own {
+        // Non-cannibalistic heroes shouldn't eat own species ever and also
+        // shouldn't eat current species when polymorphed.
+        let eaten = self.monster_types[species as usize];
+        let own = eaten.your_race(self.race.self_mask);
+        let polymorphed = self.hero_polymorphed();
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let lycanthropy = self.hero.lycanthropy;
+        let kin = own
+            || (polymorphed && crate::monster_type::same_race(you, &eaten))
+            || (lycanthropy >= LOW_PM
+                && crate::lycanthropy::were_form_like(species) == lycanthropy);
+        if self.cannibal_allowed() || !kin {
             return false;
         }
         if allowmsg {
+            if polymorphed && own {
+                self.you("have a bad feeling deep inside.");
+            }
             self.you("cannibal!  You will regret this!");
         }
         self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
@@ -661,7 +701,7 @@ impl Game {
         self.maybe_cannibal(species, true);
         let pd = &self.monster_types[species as usize];
         let (acidic, stone) = (pd.acidic(), pd.flesh_petrifies());
-        if stone && !self.resists_stoning(Creature::Hero) {
+        if stone && !self.resists_stoning(Creature::Hero) && !self.stone_makes_golem() {
             // If food was a tin, use it up early to keep it out of bones.
             if let Some(tin) = self.action_context.tin.tin {
                 self.use_up_tin(tin);
@@ -670,7 +710,10 @@ impl Game {
             self.you("turn to stone.");
             let cause = format!("tasting {name} meat");
             self.hero_dies(Death::Petrified, Killer::By(&cause));
-            return;
+            if self.action_context.meal.piece.is_some() {
+                self.action_context.meal.eating = false;
+            }
+            return; // Life-saved.
         }
         match species {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
@@ -685,9 +728,32 @@ impl Game {
                     self.fix_petrification();
                 }
             }
-            PM_DEATH | PM_PESTILENCE | PM_FAMINE => panic!("eating a Rider is Phase 10.6"),
-            PM_GREEN_SLIME => panic!("turning to slime is Phase 10.6"),
+            PM_DEATH | PM_PESTILENCE | PM_FAMINE => {
+                self.print_message("Eating that is instantly fatal.");
+                let name = self.monster_types[species as usize].names[2].expect("a name");
+                let cause = format!("unwisely ate the body of {name}");
+                self.hero_dies(Death::Died, Killer::Plain(&cause));
+                // Life-saving needed to reach here.
+                self.exercise(A_WIS, false);
+                // Revive an actual corpse; can't do that if it was a tin.
+                if let Some(piece) = self.action_context.meal.piece
+                    && self.objects.get(piece).kind == CORPSE
+                    && self.revive_corpse(piece)
+                {
+                    self.clear_victual();
+                }
+            }
             _ => {
+                let you = &self.monster_types[self.hero.current_species as usize];
+                if species == PM_GREEN_SLIME
+                    && self.hero.properties[SLIMED].intrinsic == 0
+                    && !self.unchanging()
+                    && !you.slimeproof()
+                {
+                    self.you("don't feel very well.");
+                    self.make_slimed(10, None);
+                    self.delayed_killer(SLIMED, Killer::An(""));
+                }
                 if acidic && self.hero.properties[STONED].intrinsic != 0 {
                     self.fix_petrification();
                 }
@@ -839,17 +905,66 @@ impl Game {
         }
     }
 
+    /// The hero no longer poses as a pile of gold.
+    /// C: eat.c:eatmdone()
+    pub(crate) fn stop_mimicking(&mut self) {
+        if self.hero.appearance_type != crate::monster_creation::APPEARANCE_NOTHING {
+            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+            let hero = self.hero.position;
+            self.update_location(hero.x, hero.y);
+        }
+    }
+
+    /// The hero mimics a pile of gold for `turns` turns.
+    /// C: eat.c:cpostfx()
+    fn mimic_gold(&mut self, turns: i32) {
+        let hallucinating = self.hallucination();
+        let shape = if hallucinating {
+            "an orange"
+        } else {
+            "a pile of gold"
+        };
+        self.hero.conduct.polymorphed_self += 1; // You're changing form.
+        self.you_cant(&format!("resist the temptation to mimic {shape}."));
+        self.set_multi_turn(-turns);
+        self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
+        let own = crate::object_names::an(if self.hero_polymorphed() {
+            self.hero_form_name()
+        } else {
+            self.race.noun.expect("a race noun")
+        });
+        self.loop_state.can_move_message = Some(if hallucinating {
+            format!("You suddenly dread being peeled and mimic {own} again!")
+        } else {
+            format!("You now prefer mimicking {own} again.")
+        });
+        self.loop_state.after_move = Some(crate::game_loop::AfterMove::StopMimicking);
+        self.hero.appearance_type = crate::monster_creation::APPEARANCE_OBJECT;
+        self.hero.appearance = if hallucinating { ORANGE } else { GOLD_PIECE } as u32;
+        let hero = self.hero.position;
+        self.update_location(hero.x, hero.y);
+        self.cursor_on_hero();
+        // Make gold symbol show up now.
+        let map = self.windows.map;
+        self.window.display_window(map, true);
+    }
+
     /// What eating all of a `species` does.
     /// C: eat.c:cpostfx()
-    fn corpse_post_effects(&mut self, species: i16) {
+    pub(crate) fn corpse_post_effects(&mut self, species: i16) {
         let mut check_intrinsics = false;
+        let mut catches_lycanthropy = NON_PM;
         match species {
             PM_WRAITH => self.gain_experience_level(false),
             PM_HUMAN_WERERAT | PM_HUMAN_WEREJACKAL | PM_HUMAN_WEREWOLF => {
-                panic!("lycanthropy is Phase 9.3")
+                catches_lycanthropy = crate::lycanthropy::other_were_form(species);
             }
             PM_NURSE => {
-                self.hero.hit_points = self.hero.max_hit_points;
+                if self.hero_polymorphed() {
+                    self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
+                } else {
+                    self.hero.hit_points = self.hero.max_hit_points;
+                }
                 let talk = self.hero.creamed == 0;
                 self.make_blinded(0, talk);
                 self.display_state.update_status = true;
@@ -879,8 +994,14 @@ impl Game {
                 }
             }
             PM_GIANT_MIMIC | PM_LARGE_MIMIC | PM_SMALL_MIMIC => {
-                if !self.unchanging() {
-                    panic!("mimicking gold is Phase 9.3");
+                if self.monster_types[self.hero.current_species as usize].symbol != S_MIMIC
+                    && !self.unchanging()
+                {
+                    self.mimic_gold(match species {
+                        PM_GIANT_MIMIC => 50,
+                        PM_LARGE_MIMIC => 40,
+                        _ => 20,
+                    });
                 }
             }
             PM_QUANTUM_MECHANIC => {
@@ -907,7 +1028,21 @@ impl Game {
                 if self.unchanging() {
                     self.you_feel("momentarily different.");
                 } else {
-                    panic!("polymorphing is Phase 9.3");
+                    // Polymorphing is potentially fatal; if food is a tin, use
+                    // it up early to keep it out of bones.
+                    if let Some(tin) = self.action_context.tin.tin {
+                        self.use_up_tin(tin);
+                        // Most tin effects end up being skipped.
+                        let eats_metal =
+                            self.monster_types[self.hero.current_species as usize].metallivorous();
+                        self.less_hungry(200 + if eats_metal { 5 } else { 0 });
+                    }
+                    self.you(if species == PM_GENETIC_ENGINEER {
+                        "undergo a freakish metamorphosis."
+                    } else {
+                        "feel a change coming over you."
+                    });
+                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
                 }
             }
             PM_DISPLACER_BEAST => {
@@ -936,9 +1071,18 @@ impl Game {
                 }
             }
         }
-        if !check_intrinsics {
-            return;
+        if check_intrinsics {
+            self.corpse_conveys_intrinsics(species);
         }
+        if catches_lycanthropy >= LOW_PM {
+            self.set_hero_lycanthropy(catches_lycanthropy);
+            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Weapons);
+        }
+    }
+
+    /// What eating a `species` may give for good, and to its magic.
+    /// C: eat.c:cpostfx()
+    fn corpse_conveys_intrinsics(&mut self, species: i16) {
         let pd = &self.monster_types[species as usize];
         let trippy = pd.has_damage_type(AD_STUN)
             || pd.has_damage_type(AD_HALU)
@@ -1018,6 +1162,8 @@ impl Game {
     /// what is in it.
     /// C: eat.c:consume_tin()
     fn consume_tin(&mut self, mesg: &str) {
+        // A metal eater who has eaten the tin itself can't refuse its contents.
+        let eats_metal = self.monster_types[self.hero.current_species as usize].metallivorous();
         let tin = self.action_context.tin.tin.expect("a tin");
         let r = self.tin_variety(tin, false);
         let o = self.objects.get(tin);
@@ -1042,7 +1188,7 @@ impl Game {
                 self.observe_object(tin);
                 self.objects.get_mut(tin).known = true;
             }
-            if self.y_n("Eat it?") == b'n' {
+            if !eats_metal && self.y_n("Eat it?") == b'n' {
                 if self.flags.verbose {
                     self.you("discard the open tin.");
                 }
@@ -1071,7 +1217,7 @@ impl Game {
                 400 + self.rng.roll(200)
             } else {
                 200 + self.rng.roll(400)
-            };
+            } + if eats_metal { 5 } else { 0 };
             self.use_up_tin(tin);
             self.less_hungry(nut);
             return;
@@ -1091,6 +1237,9 @@ impl Game {
             self.objects.get_mut(tin).known = true;
             let tin = self.pay_for_open_tin();
             self.use_up_tin(tin);
+            if eats_metal {
+                self.less_hungry(5);
+            }
             return;
         }
         let species = species as i16;
@@ -1108,8 +1257,10 @@ impl Game {
         } else {
             plural(name)
         };
-        self.print_message(&format!("It smells like {what}."));
-        if self.y_n("Eat it?") == b'n' {
+        if !eats_metal {
+            self.print_message(&format!("It smells like {what}."));
+        }
+        if !eats_metal && self.y_n("Eat it?") == b'n' {
             if self.flags.verbose {
                 self.you("discard the open tin.");
             }
@@ -1146,6 +1297,9 @@ impl Game {
                 nut = nut.min(i32::from(
                     self.monster_types[species as usize].corpse_nutrition,
                 ));
+            }
+            if eats_metal {
+                nut += 5;
             }
             self.use_up_tin(tin);
             gone = true;
@@ -1194,6 +1348,12 @@ impl Game {
     /// Starts opening tin `object`.
     /// C: eat.c:start_tin()
     fn start_tin(&mut self, object: ObjectId) {
+        if self.monster_types[self.hero.current_species as usize].metallivorous() {
+            self.action_context.tin.tin = Some(object);
+            self.action_context.tin.tin_id = self.objects.get(object).id;
+            self.consume_tin("You bite right into the metal tin...");
+            return;
+        }
         if self.monster_types[self.hero.current_species as usize].cant_wield() {
             self.you("cannot handle the tin properly to open it.");
             return;
@@ -1284,7 +1444,7 @@ impl Game {
 
     /// The first bite of rotten food `object`: whether the hero passes out.
     /// C: eat.c:rottenfood()
-    fn rotten_food(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn rotten_food(&mut self, object: ObjectId) -> bool {
         let how = if self.is_rottable(object) {
             "Rotten"
         } else {
@@ -1330,7 +1490,7 @@ impl Game {
     }
 
     /// C: eat.c:foodword()
-    fn food_word(&mut self, object: ObjectId) -> &'static str {
+    pub(crate) fn food_word(&mut self, object: ObjectId) -> &'static str {
         const FOODWORDS: [&str; 22] = [
             "meal",
             "liquid",
@@ -1390,8 +1550,14 @@ impl Game {
         let (acidic, poisonous) = (pd.acidic(), pd.poisonous());
         let (fungus, weight) = (pd.symbol == S_FUNGUS, pd.corpse_weight);
         let nutrition = pd.corpse_nutrition;
-        let stoneable = pd.flesh_petrifies() && !self.has_property(STONE_RES);
-        let slimeable = species == i32::from(PM_GREEN_SLIME);
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let stoneable = pd.flesh_petrifies()
+            && !self.has_property(STONE_RES)
+            && !self.becomes_golem_when_stoned(Creature::Hero);
+        let slimeable = species == i32::from(PM_GREEN_SLIME)
+            && self.hero.properties[SLIMED].intrinsic == 0
+            && !self.unchanging()
+            && !you.slimeproof();
         let nonrotting = non_rotting_corpse(self, species);
         if !vegan {
             self.hero.conduct.unvegan += 1;
@@ -1498,6 +1664,8 @@ impl Game {
             && (self.has_property(STONE_RES) || self.hallucination())
         {
             self.print_message("This tastes just like chicken!");
+        } else if species == i32::from(PM_FLOATING_EYE) && self.hero.current_species == PM_RAVEN {
+            self.you("peck the eyeball with delight.");
         } else if !told {
             self.taste_corpse(object, rotted);
         }
@@ -1549,6 +1717,7 @@ impl Game {
             "This "
         };
         let how = match (hallu, yummy, palatable) {
+            (true, true, _) if self.hero.current_species == PM_TIGER => "gr-r-reat",
             (true, true, _) => "gnarly",
             (true, _, true) => "copacetic",
             (true, ..) => "grody",
@@ -1652,7 +1821,9 @@ impl Game {
         let (object_type, cursed, spe) = (o.kind, o.cursed, o.special);
         let (age, species) = (o.age, o.corpse_species);
         let hallu = self.hallucination();
-        let race = self.race.species;
+        let orc = self.hero_counts_as(PM_ORC, MonsterType::is_orc);
+        let elf = self.hero_counts_as(PM_ELF, MonsterType::is_elf);
+        let you = self.monster_types[self.hero.current_species as usize];
         match object_type {
             EGG if species == i32::from(PM_PYROLISK) => {
                 if self.carried(object) {
@@ -1691,11 +1862,14 @@ impl Game {
                         "This food really hits the spot!"
                     });
                 } else if self.hero.nutrition < 700 {
-                    self.print_message("This satiates your stomach!");
+                    let stomach = self.body_part(crate::object_names::STOMACH);
+                    self.print_message(&format!("This satiates your {stomach}!"));
                 }
             }
             TRIPE_RATION => {
-                if race == PM_ORC {
+                if you.carnivorous() && !you.humanoid() {
+                    self.print_message("This tripe ration is surprisingly good!");
+                } else if orc {
                     self.print_message(if hallu {
                         "Tastes great!  Less filling!"
                     } else {
@@ -1711,10 +1885,14 @@ impl Game {
                     }
                 }
             }
-            LEMBAS_WAFER if race == PM_ORC => self.print_message("!#?&* elf kibble!"),
-            LEMBAS_WAFER if race == PM_ELF => self.print_message("A little goes a long way."),
+            LEMBAS_WAFER if orc => self.print_message("!#?&* elf kibble!"),
+            LEMBAS_WAFER if elf => self.print_message("A little goes a long way."),
             LEMBAS_WAFER | MEATBALL | MEAT_STICK | ENORMOUS_MEATBALL | MEAT_RING => {
                 self.food_feedback(object);
+            }
+            CLOVE_OF_GARLIC if you.is_undead() => {
+                let n = self.rng.range(self.action_context.meal.required_time, 5);
+                self.make_vomiting(i64::from(n), false);
             }
             CLOVE_OF_GARLIC => {
                 self.breathe_garlic();
@@ -1774,7 +1952,10 @@ impl Game {
         let (object_type, cursed, species) = (o.kind, o.cursed, o.corpse_species);
         match object_type {
             SPRIG_OF_WOLFSBANE => {
-                assert!(self.hero.lycanthropy < 0, "lycanthropy is Phase 9.3");
+                let you = &self.monster_types[self.hero.current_species as usize];
+                if self.hero.lycanthropy >= LOW_PM || you.is_were() {
+                    self.hero_turns_back(true);
+                }
             }
             CARROT => {
                 let n = i64::from(self.hero.creamed);
@@ -1788,8 +1969,21 @@ impl Game {
                 }
             }
             LUMP_OF_ROYAL_JELLY => {
+                if self.hero.current_species == PM_KILLER_BEE
+                    && !self.unchanging()
+                    && self.become_monster(PM_QUEEN_BEE)
+                {
+                    return;
+                }
                 self.gain_strength(Some(object), 1, true);
                 let n = self.rng.roll(20);
+                if self.hero_polymorphed() {
+                    self.royal_jelly_heals_form(if cursed { -n } else { n });
+                    if !cursed {
+                        self.heal_legs(0);
+                    }
+                    return;
+                }
                 self.hero.hit_points += if cursed { -n } else { n };
                 self.display_state.update_status = true;
                 if self.hero.hit_points > self.hero.max_hit_points {
@@ -1809,6 +2003,8 @@ impl Game {
             EGG => {
                 if species >= 0
                     && self.monster_types[species as usize].flesh_petrifies()
+                    && !self.resists_stoning(Creature::Hero)
+                    && !self.stone_makes_golem()
                     && !self.resists_stoning(Creature::Hero)
                     && self.hero.properties[STONED].intrinsic == 0
                 {
@@ -1907,10 +2103,44 @@ impl Game {
     /// Sets the hero's most hit points.
     /// C: attrib.c:setuhpmax()
     pub fn set_max_hit_points(&mut self, newmax: i32) {
-        assert!(
-            !self.hero_polymorphed(),
-            "a form's hit points are Phase 9.3"
-        );
+        if !self.hero_polymorphed() {
+            self.set_own_max_hit_points(newmax);
+            return;
+        }
+        let hero = &mut self.hero;
+        if newmax != hero.polymorph_max_hit_points || hero.polymorph_hit_points > newmax {
+            hero.polymorph_max_hit_points = newmax;
+            hero.polymorph_hit_points = hero.polymorph_hit_points.min(newmax);
+            self.display_state.update_status = true;
+        }
+    }
+
+    /// The fewest that the hero's own maximum of hit points may be cut to;
+    /// `least` at a low level.
+    /// C: attrib.c:minuhpmax()
+    pub(crate) fn least_max_hit_points(&self, least: i32) -> i32 {
+        self.hero.experience_level.max(least).max(1)
+    }
+
+    /// The hit points of the hero's present form.
+    pub(crate) fn current_hit_points(&self) -> i32 {
+        if self.hero_polymorphed() {
+            self.hero.polymorph_hit_points
+        } else {
+            self.hero.hit_points
+        }
+    }
+
+    /// What is left of `loss` when cutting the maximum has already taken some
+    /// of the `before` hit points there were.
+    /// C: attrib.c:adjuhploss()
+    pub(crate) fn loss_after_lower_maximum(&self, loss: i32, before: i32) -> i32 {
+        (loss - (before - self.current_hit_points()).max(0)).max(1)
+    }
+
+    /// Sets the most hit points of the hero's own form, even when polymorphed.
+    /// C: attrib.c:setuhpmax()
+    pub fn set_own_max_hit_points(&mut self, newmax: i32) {
         if newmax != self.hero.max_hit_points {
             self.hero.max_hit_points = newmax;
             self.hero.peak_hit_points = self.hero.peak_hit_points.max(newmax);
@@ -1954,7 +2184,8 @@ impl Game {
     pub fn lose_strength(&mut self, num: i32, killer: &str) {
         let mut num = num;
         let min = self.attribute_minimum(A_STR);
-        let uhpmin = self.hero.experience_level.max(1);
+        let uhpmin = self.least_max_hit_points(1);
+        let was_polymorphed = self.hero_polymorphed();
         let mut str = i32::from(self.hero.attributes.values[A_STR]) - num;
         let mut dmg = 0;
         while str < min {
@@ -1964,12 +2195,18 @@ impl Game {
         }
         if dmg != 0 {
             self.lose_hit_points(dmg, killer);
-            if self.hero.max_hit_points > uhpmin {
+            if self.hero_polymorphed() {
+                // When still polymorphed, reduce the form's maximum; never
+                // below 1.
+                self.set_max_hit_points((self.hero.polymorph_max_hit_points - dmg).max(1));
+            } else if !was_polymorphed && self.hero.max_hit_points > uhpmin {
+                // Not polymorphed now and didn't change back when taking
+                // damage.
                 self.set_max_hit_points((self.hero.max_hit_points - dmg).max(uhpmin));
             }
             self.display_state.update_status = true;
         }
-        if num > 0 {
+        if num > 0 && (self.hero_polymorphed() || !was_polymorphed) {
             self.adjust_attribute(A_STR, -num, 1);
         }
     }
@@ -2025,9 +2262,12 @@ impl Game {
         let mut rotted = 0;
         if cadaver || object_type == EGG || object_type == TIN || object_type == GLOB_OF_GREEN_SLIME
         {
-            dangerous = is(|p| p.flesh_petrifies()) && !self.has_property(STONE_RES);
+            dangerous = is(|p| p.flesh_petrifies())
+                && !self.has_property(STONE_RES)
+                && !self.becomes_golem_when_stoned(Creature::Hero);
             if species == i32::from(PM_GREEN_SLIME) || object_type == GLOB_OF_GREEN_SLIME {
-                dangerous = !self.unchanging();
+                let you = &self.monster_types[self.hero.current_species as usize];
+                dangerous = !self.unchanging() && !you.slimeproof();
             }
             if cadaver && !non_rotting_corpse(self, species) {
                 rotted = (self.moves - self.peek_at_iced_corpse_age(object)) / 10;
@@ -2061,6 +2301,11 @@ impl Game {
             "unhealthy.".to_owned()
         } else if cadaver && is(|p| p.acidic()) && !self.has_property(ACID_RES) {
             "rather acidic.".to_owned()
+        } else if self.hero.current_species == PM_RUST_MONSTER
+            && self.is_metallic(object)
+            && self.objects.get(object).erodeproof
+        {
+            "disgusting to you right now.".to_owned()
         } else if conduct.unvegan == 0
             && (animal || material == WAX || (cadaver && !is(|p| p.vegan())))
         {
@@ -2105,8 +2350,19 @@ impl Game {
             self.you_cant("eat something you're wearing.");
             return ECMD_OK;
         }
-        // Only food, for a hero in their own form: C's doeat_nonfood()
-        // and eatspecial() are for polymorphed ones (Phase 9.3).
+        if !self.may_eat_artifact(object) {
+            return ECMD_TIME; // Got blasted so use a turn.
+        }
+        if self.is_metallic(object)
+            && self.hero.current_species == PM_RUST_MONSTER
+            && self.objects.get(object).erodeproof
+        {
+            self.spit_out_rustproof_object(object);
+            return ECMD_TIME;
+        }
+        if self.objects.get(object).class != FOOD_CLASS {
+            return self.eat_non_food(object);
+        }
         if self.action_context.meal.piece == Some(object) {
             let one_bite_left =
                 self.action_context.meal.used_time + 1 >= self.action_context.meal.required_time;

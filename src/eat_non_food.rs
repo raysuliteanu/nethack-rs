@@ -1,0 +1,436 @@
+//! Eating what is not food: the diets of heroes in other forms, who may live
+//! on metal, or burn or dissolve things.
+//!
+//! C: eat.c
+
+use crate::command::ECMD_TIME;
+use crate::game::{Game, ObjectId};
+use crate::game_loop::OccupationAction;
+use crate::tables::ids::*;
+
+impl Game {
+    /// Whether the hero may take `object` in their mouth, without being
+    /// blasted.
+    /// C: eat.c:doeat()
+    pub(crate) fn may_eat_artifact(&mut self, object: ObjectId) -> bool {
+        if self.carried(object) {
+            self.retouch_object(object, false)
+        } else {
+            self.hero_touches_artifact(object) != crate::artifact::ArtifactTouch::Evaded
+        }
+    }
+
+    /// A rust monster can't stomach rustproof `object`.
+    /// C: eat.c:doeat()
+    pub(crate) fn spit_out_rustproof_object(&mut self, object: ObjectId) {
+        self.objects.get_mut(object).erodeproof_known = true;
+        let mut object = object;
+        let quantity = self.objects.get(object).quantity;
+        if quantity > 1 {
+            if self.carried(object) {
+                object = self.split_object(object, 1);
+            } else {
+                self.split_object(object, quantity - 1);
+            }
+        }
+        let name = self.object_name(object);
+        self.print_message(&format!("Ulch - that {name} was rustproofed!"));
+        // The regurgitated object's rustproofing is gone now.
+        self.objects.get_mut(object).erodeproof = false;
+        let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.below(10));
+        self.make_stunned(turns, true);
+        let name = self.object_name(object);
+        let the = self.the(&name);
+        let o = self.objects.get(object);
+        let (cursed, worn) = (o.cursed, o.worn_mask);
+        if (self.worn.weapon == Some(object) && self.welded(object))
+            || (cursed && worn & W_RING != 0)
+        {
+            self.set_buc_known(object, true);
+            self.you(&format!("spit out {the}."));
+            return;
+        }
+        let hero = self.hero.position;
+        let surface = self.surface(hero.x, hero.y);
+        self.you(&format!("spit {the} out onto the {surface}."));
+        if self.carried(object) {
+            if worn != 0 {
+                self.remove_worn_item(object);
+            }
+            self.remove_from_inventory(object);
+            self.drop_free(object, false);
+        }
+        self.stack_object(object);
+    }
+
+    /// The hero eats `object`, which takes one move: coping with partly eaten
+    /// plate mail would be ridiculous.
+    /// C: eat.c:doeat_nonfood()
+    pub(crate) fn eat_non_food(&mut self, object: ObjectId) -> i32 {
+        let o = self.objects.get(object);
+        let (class, kind, quantity) = (o.class, o.kind, o.quantity);
+        let (id, cursed, poisoned) = (o.id, o.cursed, o.poisoned());
+        let nutrition = match class {
+            // Gold weighs 1 for each 100 pieces, so gold and non-gold is
+            // consistent.
+            COIN_CLASS => (quantity / 100).min(2000) as i32,
+            BALL_CLASS | CHAIN_CLASS => self.weight(object),
+            _ if kind == SCR_MAIL => 0,
+            // This is usually weight anyway.
+            _ => i32::from(self.object_types.types[kind as usize].nutrition),
+        };
+        let satiated = self.hero.hunger_state == SATIATED;
+        let meal = &mut self.action_context.meal;
+        meal.required_time = 1;
+        meal.piece = Some(object);
+        meal.piece_id = id;
+        meal.used_time = 0;
+        meal.can_choke = satiated;
+        meal.nutrition_modifier = nutrition;
+        meal.eating = true; // Needed for less_hungry().
+        self.hero.conduct.food += 1;
+        let material = self.object_types.types[kind as usize].material;
+        if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {
+            self.hero.conduct.unvegan += 1;
+            if material != WAX {
+                self.violated_vegetarian();
+            }
+        }
+        let mut delicious = kind != SCR_MAIL;
+        if cursed {
+            self.rotten_food(object);
+            delicious = false;
+        } else if material == PAPER {
+            delicious = false;
+        }
+        if class == WEAPON_CLASS && poisoned {
+            self.print_message("Ecch - that must have been poisonous!");
+            if self.has_property(POISON_RES) {
+                self.you("seem unaffected by the poison.");
+            } else {
+                // Both are arguments of one C call (UB-022).
+                let (strength, damage) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let damage = self.rng.roll(15);
+                    (self.rng.roll(4), damage)
+                } else {
+                    let strength = self.rng.roll(4);
+                    (strength, self.rng.roll(15))
+                };
+                let name = self.object_name(object);
+                self.poison_strength_damage(strength, damage, &name);
+            }
+        } else if delicious {
+            let o = self.objects.get(object);
+            let unique =
+                i16::from(o.artifact) < ART_ORB_OF_DETECTION && self.object_is_proper_name(object);
+            let this = if unique { "" } else { "This " };
+            let name = if class == COIN_CLASS {
+                self.food_word(object).to_owned()
+            } else {
+                self.singular(object, Game::object_name)
+            };
+            self.print_message(&format!("{this}{name} is delicious!"));
+        }
+        self.digest_non_food(object);
+        ECMD_TIME
+    }
+
+    /// What eating `object` gives, and does.
+    /// C: eat.c:eatspecial()
+    fn digest_non_food(&mut self, object: ObjectId) {
+        // less_hungry() wants an occupation to handle choke messages
+        // correctly.
+        self.set_occupation(OccupationAction::Eat, "eating non-food", 0);
+        self.less_hungry(self.action_context.meal.nutrition_modifier);
+        self.loop_state.occupation = None;
+        self.clear_victual();
+        let o = self.objects.get(object);
+        let (class, kind, quantity) = (o.class, o.kind, o.quantity);
+        let (blessed, cursed) = (o.blessed, o.cursed);
+        if class == COIN_CLASS {
+            if self.carried(object) {
+                self.use_up_all(object);
+            } else {
+                self.use_up_count(object, quantity);
+            }
+            assert!(
+                self.hero.vault_turns == 0,
+                "a guard seeing gold eaten (vault_gd_watching()) is Phase 8.6"
+            );
+            return;
+        }
+        if self.object_types.types[kind as usize].material == PAPER {
+            let mark = if blessed { '!' } else { '.' };
+            let yum = class == SCROLL_CLASS
+                && self.object_types.description(kind as usize) == Some("YUM YUM");
+            if kind == SCR_MAIL {
+                self.print_message("This junk mail is less than satisfying.");
+            } else if kind == SCR_SCARE_MONSTER {
+                // To eat a scroll, hero is currently polymorphed.
+                self.print_message(&format!("Yuck{mark}"));
+            } else if yum {
+                self.print_message(&format!("Yum{mark}"));
+            } else {
+                self.print_message("Needs salt...");
+            }
+        }
+        match class {
+            POTION_CLASS => {
+                // drink_potion() uses up one.
+                self.objects.get_mut(object).quantity += 1;
+                self.drink_potion(object);
+            }
+            RING_CLASS | AMULET_CLASS => self.eat_accessory(object),
+            _ => assert!(
+                kind != LEASH || self.objects.get(object).corpse_species == 0,
+                "eating a leash in use (o_unleash()) is Phase 8.5"
+            ),
+        }
+        if kind == TRIDENT && !cursed {
+            // Sugarless chewing gum which used to be heavily advertised on TV.
+            self.print_message(if self.hallucination() {
+                "Four out of five dentists agree."
+            } else {
+                "That was pure chewing satisfaction!"
+            });
+            self.exercise(A_WIS, true);
+        }
+        if kind == FLINT && !cursed {
+            // Chewable vitamin for kids based on "The Flintstones" TV cartoon.
+            self.print_message("Yabba-dabba delicious!");
+            self.exercise(A_CON, true);
+        }
+        let w = &self.worn;
+        let mask = if quantity != 1 {
+            0
+        } else if w.weapon == Some(object) {
+            W_WEP
+        } else if w.quiver == Some(object) {
+            W_QUIVER
+        } else if w.swap_weapon == Some(object) {
+            W_SWAPWEP
+        } else {
+            0
+        };
+        if mask != 0 {
+            self.weapon_slot_gone(mask);
+        }
+        assert!(
+            self.worn.ball != Some(object) && self.worn.chain != Some(object),
+            "eating the ball and chain (unpunish()) is Phase 9.2"
+        );
+        if self.carried(object) {
+            self.use_up(object);
+        } else {
+            self.use_up_count(object, 1);
+        }
+    }
+
+    /// C: eat.c:accessory_has_effect()
+    fn accessory_has_effect(&mut self, object: ObjectId) {
+        let what = if self.objects.get(object).class == RING_CLASS {
+            "ring"
+        } else {
+            "amulet"
+        };
+        self.print_message(&format!(
+            "Magic spreads through your body as you digest the {what}."
+        ));
+    }
+
+    /// The hero eats ring or amulet `object`, whose power they may keep.
+    /// C: eat.c:eataccessory()
+    fn eat_accessory(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        let (kind, class, special) = (o.kind, o.class, i32::from(o.special));
+        let property = self.object_types.types[kind as usize].property;
+        let before = self.hero.properties[property].intrinsic;
+        if self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object) {
+            self.ring_off(object, true);
+            if self.hero.hit_points <= 0 {
+                return; // Died from sink fall.
+            }
+        }
+        self.observe_object(object);
+        self.objects.get_mut(object).known = true; // By taste.
+        if self.rng.below(if class == RING_CLASS { 3 } else { 5 }) != 0 {
+            return;
+        }
+        match kind {
+            RIN_ADORNMENT | RIN_GAIN_STRENGTH | RIN_GAIN_CONSTITUTION => {
+                let attribute = match kind {
+                    RIN_ADORNMENT => A_CHA,
+                    RIN_GAIN_STRENGTH => A_STR,
+                    _ => A_CON,
+                };
+                self.accessory_has_effect(object);
+                if self.adjust_attribute(attribute, special, -1) {
+                    self.make_known(kind);
+                }
+            }
+            RIN_INCREASE_ACCURACY => {
+                self.accessory_has_effect(object);
+                let bonus = i32::from(self.hero.to_hit_bonus);
+                self.hero.to_hit_bonus = self.bounded_increase(bonus, special, kind) as i8;
+            }
+            RIN_INCREASE_DAMAGE => {
+                self.accessory_has_effect(object);
+                let bonus = i32::from(self.hero.damage_bonus);
+                self.hero.damage_bonus = self.bounded_increase(bonus, special, kind) as i8;
+            }
+            RIN_PROTECTION | AMULET_OF_GUARDING => {
+                self.accessory_has_effect(object);
+                self.hero.properties[PROTECTION].intrinsic |= FROMOUTSIDE;
+                // Fixed amount for amulet.
+                let more = if kind == RIN_PROTECTION { special } else { 2 };
+                let blessed = self.hero.divine_protection;
+                self.hero.divine_protection = self.bounded_increase(blessed, more, kind);
+                self.display_state.update_status = true;
+            }
+            RIN_FREE_ACTION => {
+                // Give sleep resistance instead.
+                if self.hero.properties[SLEEP_RES].intrinsic & FROMOUTSIDE == 0 {
+                    self.accessory_has_effect(object);
+                }
+                if !self.has_property(SLEEP_RES) {
+                    self.you_feel("wide awake.");
+                }
+                self.hero.properties[SLEEP_RES].intrinsic |= FROMOUTSIDE;
+            }
+            AMULET_OF_CHANGE => {
+                self.accessory_has_effect(object);
+                self.make_known(kind);
+                self.change_sex();
+                let how = if self.flags.female {
+                    "feminine"
+                } else {
+                    "masculine"
+                };
+                self.you(&format!("are suddenly very {how}!"));
+                self.display_state.update_status = true;
+            }
+            AMULET_OF_UNCHANGING => {
+                // Un-change: it's a pun.
+                if !self.unchanging() && self.hero_polymorphed() {
+                    self.accessory_has_effect(object);
+                    self.make_known(kind);
+                    self.return_to_own_form();
+                }
+            }
+            // Bad idea! No message--this gives no permanent effect.
+            AMULET_OF_STRANGULATION => self.choke(Some(object)),
+            AMULET_OF_RESTFUL_SLEEP => {
+                // Another bad idea!
+                let nap = i64::from(self.rng.roll(100));
+                let timeout = crate::attributes::TIMEOUT;
+                let old = self.hero.properties[SLEEPY].intrinsic & timeout;
+                if self.hero.properties[SLEEPY].intrinsic & FROMOUTSIDE == 0 {
+                    self.accessory_has_effect(object);
+                }
+                let sleepy = &mut self.hero.properties[SLEEPY].intrinsic;
+                *sleepy |= FROMOUTSIDE;
+                // Might also be wearing one; use shorter of two timeouts.
+                if nap < old || old == 0 {
+                    *sleepy = (*sleepy & !timeout) | nap;
+                }
+            }
+            RIN_SUSTAIN_ABILITY
+            | AMULET_OF_LIFE_SAVING
+            | AMULET_OF_FLYING
+            | AMULET_OF_REFLECTION => {}
+            _ if property == 0 => {}
+            _ => self.keep_accessory_property(object, kind, property, before),
+        }
+    }
+
+    /// The hero keeps `property`, of eaten ring or amulet `object`.
+    /// C: eat.c:eataccessory()
+    fn keep_accessory_property(&mut self, object: ObjectId, kind: i16, property: u8, before: i64) {
+        if self.hero.properties[property].intrinsic & FROMOUTSIDE == 0 {
+            self.accessory_has_effect(object);
+        }
+        self.hero.properties[property].intrinsic |= FROMOUTSIDE;
+        let hero = self.hero.position;
+        match kind {
+            RIN_SEE_INVISIBLE => {
+                self.set_mimic_blocking();
+                self.see_monsters();
+                let you = &self.monster_types[self.hero.current_species as usize];
+                if self.hero_invisible()
+                    && before == 0
+                    && self.hero.properties[SEE_INVIS].extrinsic == 0
+                    && !you.perceives()
+                    && !self.blind()
+                {
+                    self.update_location(hero.x, hero.y);
+                    self.print_message("Suddenly you can see yourself.");
+                    self.make_known(kind);
+                }
+            }
+            RIN_INVISIBILITY => {
+                let invisible = self.hero.properties[INVIS];
+                if before == 0
+                    && invisible.extrinsic == 0
+                    && invisible.blocked == 0
+                    && !self.see_invisible()
+                    && !self.blind()
+                {
+                    self.update_location(hero.x, hero.y);
+                    let how = if self.hallucination() {
+                        "normal"
+                    } else {
+                        "strange"
+                    };
+                    self.your(&format!("body takes on a {how} transparency..."));
+                    self.make_known(kind);
+                }
+            }
+            RIN_PROTECTION_FROM_SHAPE_CHAN => self.freeze_shape_changers(),
+            RIN_LEVITATION => {
+                // Not for good.
+                self.hero.properties[LEVITATION].intrinsic = before;
+                if !self.levitation() {
+                    self.float_up();
+                    let turns = self.rng.dice(10, 20);
+                    self.increment_intrinsic_timeout(LEVITATION, i64::from(turns));
+                    self.make_known(kind);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Bonus `old` after eating a ring of type `kind` that is good for
+    /// `increase`: the higher it is, the less it grows.
+    /// C: eat.c:bounded_increase()
+    fn bounded_increase(&mut self, old: i32, increase: i32, kind: i16) -> i32 {
+        // Don't include any amount coming from worn rings (except for
+        // protection, which is kept elsewhere).
+        let worn: i32 = [self.worn.right_ring, self.worn.left_ring]
+            .into_iter()
+            .flatten()
+            .map(|r| self.objects.get(r))
+            .filter(|r| r.kind == kind && kind != RIN_PROTECTION)
+            .map(|r| i32::from(r.special))
+            .sum();
+        let own = old - worn;
+        let (size, more) = (own.abs(), increase.abs());
+        let sign = increase.signum();
+        let increase = if more == 0 || own.signum() != sign || size + more < 10 {
+            increase
+        } else if size + more < 20 {
+            let more = self.rng.roll(more);
+            sign * if size + more < 10 { 10 - size } else { more }
+        } else if size + more < 40 {
+            let more = i32::from(self.rng.below(more) != 0);
+            sign * if size + more < 20 {
+                self.rng.roll(20 - size)
+            } else {
+                more
+            }
+        } else {
+            0 // No further increase allowed via this method.
+        };
+        old + increase
+    }
+}

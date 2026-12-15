@@ -382,10 +382,15 @@ impl Game {
             && !msg.is_empty()
         {
             self.print_message(&msg);
-            assert!(
-                !(self.hero_polymorphed() && msg.starts_with("You survived that ")),
-                "a polymorphed hero's life-saving message is Phase 9.3"
-            );
+            // A reminder of the hero's form.
+            if self.hero_polymorphed() && msg.starts_with("You survived that ") {
+                let t = &self.monster_types[self.hero.current_species as usize];
+                let form = crate::object_names::an(crate::monster_names::species_name(
+                    t,
+                    self.flags.female,
+                ));
+                self.you(&format!("are {form}."));
+            }
         }
         self.loop_state.can_move_message = None;
         self.hero.fell_asleep_at = 0;
@@ -398,6 +403,9 @@ impl Game {
             Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
             Some(AfterMove::ArmorStolen) => self.finish_giving_armor(),
             Some(AfterMove::ArmorKept) => self.finish_keeping_armor(),
+            // C: eat.c:Finish_digestion()
+            Some(AfterMove::FinishDigestion(species)) => self.corpse_post_effects(species),
+            Some(AfterMove::StopMimicking) => self.stop_mimicking(),
         }
     }
 
@@ -586,8 +594,8 @@ impl Game {
                 || monster_type.is_whirly()
                 || monster_type.noncorporeal()
                 || monster_type.slithy())
+            && !self.hero_can_turn_to_fog()
         {
-            assert!(!self.hero_polymorphed(), "can_fog() is Phase 9.3");
             return 1;
         }
         let amt = self.inventory_weight() + self.weight_cap();
@@ -629,14 +637,14 @@ impl Game {
                 }
                 return false;
             } else if tmpr.terrain == Terrain::IronBars {
-                assert!(
-                    !(mode == DO_MOVE
-                        && (self.monster_types[you].has_damage_type(crate::tables::ids::AD_RUST)
-                            || self.monster_types[you]
-                                .has_damage_type(crate::tables::ids::AD_CORR)
-                            || self.monster_types[you].metallivorous())),
-                    "chewing iron bars (still_chewing()) is Phase 9.3"
-                );
+                if mode == DO_MOVE
+                    && (self.monster_types[you].has_damage_type(crate::tables::ids::AD_RUST)
+                        || self.monster_types[you].has_damage_type(crate::tables::ids::AD_CORR)
+                        || self.monster_types[you].metallivorous())
+                    && self.still_chewing(x, y)
+                {
+                    return false;
+                }
                 if !(self.hero_passes_walls() || self.monster_types[you].passes_bars()) {
                     if mode == DO_MOVE && self.flags.mention_walls {
                         self.you("cannot pass through the bars.");
@@ -644,10 +652,9 @@ impl Game {
                     return false;
                 }
             } else if self.monster_types[you].tunnels() && !self.monster_types[you].needs_pick() {
-                assert!(
-                    mode != DO_MOVE,
-                    "chewing rock (still_chewing()) is Phase 9.3"
-                );
+                if mode == DO_MOVE && self.still_chewing(x, y) {
+                    return false;
+                }
             } else if self.flags.autodig
                 && self.action_context.run_mode == 0
                 && !self.action_context.no_pickup
@@ -704,8 +711,10 @@ impl Game {
                 let you = self.hero.current_species as usize;
                 if self.hero_passes_walls() {
                     // Do nothing.
-                } else if self.monster_types[you].amorphous() && self.hero_polymorphed() {
-                    panic!("oozing under a door (can_ooze()) is Phase 9.3");
+                } else if self.can_ooze(crate::monster_traits::Creature::Hero) {
+                    if mode == DO_MOVE {
+                        self.you("ooze under the door.");
+                    }
                 } else if self.underwater() {
                     if mode == DO_MOVE {
                         self.print_message("There is an obstacle there.");
@@ -713,10 +722,9 @@ impl Game {
                     return false;
                 } else if self.monster_types[you].tunnels() && !self.monster_types[you].needs_pick()
                 {
-                    assert!(
-                        mode != DO_MOVE,
-                        "chewing a door (still_chewing()) is Phase 9.3"
-                    );
+                    if mode == DO_MOVE && self.still_chewing(x, y) {
+                        return false;
+                    }
                 } else {
                     if mode == DO_MOVE {
                         if self.monster_types[you].amorphous() {
@@ -873,13 +881,14 @@ impl Game {
             }
             if mode == DO_MOVE {
                 // Tunneling monsters would chew before pushing.
-                assert!(
-                    !(self.monster_types[you as usize].tunnels()
-                        && !self.monster_types[you as usize].needs_pick()
-                        && !sokoban),
-                    "chewing a boulder (still_chewing()) is Phase 9.3"
-                );
-                if self.move_boulder() < 0 {
+                let chews = self.monster_types[you as usize].tunnels()
+                    && !self.monster_types[you as usize].needs_pick()
+                    && !sokoban;
+                if chews {
+                    if self.still_chewing(x, y) {
+                        return false;
+                    }
+                } else if self.move_boulder() < 0 {
                     return false;
                 }
             } else if mode == TEST_TRAV {
@@ -1042,21 +1051,58 @@ impl Game {
         false
     }
 
+    /// Whether the hero's form cannot move, with a message.
+    /// C: hack.c:u_rooted()
+    pub(crate) fn hero_is_rooted(&mut self) -> bool {
+        if self.monster_types[self.hero.current_species as usize].speed != 0 {
+            return false;
+        }
+        let uz = self.hero.level;
+        let floats = self.levitation()
+            || self.topology.is_named(uz, "air")
+            || self.topology.is_named(uz, "water");
+        self.you(if floats {
+            "are rooted in place."
+        } else {
+            "are rooted to the ground."
+        });
+        self.set_multi_turn(0);
+        true
+    }
+
+    /// Some forms leave a cloud at (`x`, `y`), where the hero was.
+    /// C: monmove.c:m_postmove_effect()
+    fn hero_leaves_cloud(&mut self, x: i16, y: i16) {
+        match self.hero.current_species {
+            crate::tables::ids::PM_HEZROU => self.create_gas_cloud(x, y, 1, 8), // Stench.
+            // Harmless vapor.
+            crate::tables::ids::PM_STEAM_VORTEX => self.create_gas_cloud(x, y, 1, 0),
+            _ => {}
+        }
+    }
+
     /// Whether the hero, stunned or confused, moves just anywhere.
     /// C: hack.c:u_maybe_impaired()
     pub fn hero_maybe_impaired(&mut self) -> bool {
         self.stunned() || (self.confusion() && self.rng.below(5) == 0)
     }
 
+    /// Whether the hero cannot move diagonally.
+    /// C macro: hack.h:NODIAG()
+    pub(crate) fn hero_moves_like_grid_bug(&self) -> bool {
+        self.hero.current_species == crate::tables::ids::PM_GRID_BUG
+    }
+
     /// Picks a random direction, for an impaired hero.
     /// C: cmd.c:confdir()
     pub fn confused_direction(&mut self, force_impairment: bool) {
         if force_impairment || self.hero_maybe_impaired() {
-            assert!(
-                !self.hero_polymorphed(),
-                "moving as a grid bug is Phase 9.3"
-            );
-            let k = DIRS_ORD[self.rng.below(8) as usize];
+            let directions = if self.hero_moves_like_grid_bug() {
+                4
+            } else {
+                8
+            };
+            let k = DIRS_ORD[self.rng.below(directions) as usize];
             self.hero.dx = i32::from(crate::command::XDIR[k]);
             self.hero.dy = i32::from(crate::command::YDIR[k]);
         }
@@ -1189,9 +1235,8 @@ impl Game {
         self.unmap_invisible(x, y);
         // C: stucksteed()
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-        // C: u_rooted()
-        if self.monster_types[self.hero.current_species as usize].speed == 0 {
-            panic!("a rooted hero is Phase 9.3");
+        if self.hero_is_rooted() {
+            return;
         }
         if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_or_region(x, y) {
             return;
@@ -1228,12 +1273,7 @@ impl Game {
         // Tentatively move the hero; CLIPPING comes later.
         self.hero.position.x += self.hero.dx as i16;
         self.hero.position.y += self.hero.dy as i16;
-        // C: m_postmove_effect() makes clouds only for a hezrou or a steam
-        // vortex.
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero's trail is Phase 9.3"
-        );
+        self.hero_leaves_cloud(hero_x, hero_y);
         // If safepet at destination then move the pet to the hero's previous
         // location. Ceiling-hiding pets are skipped, to be caught by the normal
         // falling-monster code.
@@ -1273,8 +1313,18 @@ impl Game {
         {
             self.hero_hide_under();
         }
-        // C: the hero mimicking an object stops; check_leash() for leashed
-        // pets.
+        // Mimics become noticeable if they move and are imitating something
+        // that doesn't move.
+        if (self.hero.dx != 0 || self.hero.dy != 0)
+            && matches!(
+                self.hero.appearance_type,
+                crate::monster_creation::APPEARANCE_OBJECT
+                    | crate::monster_creation::APPEARANCE_FURNITURE
+            )
+        {
+            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+        }
+        // C: check_leash() for leashed pets.
         assert!(
             self.carrying(crate::tables::ids::LEASH).is_none_or(|l| self
                 .objects
@@ -1323,10 +1373,13 @@ impl Game {
             self.set_hero_stuck_to(None);
             return false;
         }
-        assert!(
-            !self.hero_polymorphed(),
-            "a sticky hero releasing a monster is Phase 9.3"
-        );
+        if self.monster_types[self.hero.current_species as usize].sticks() {
+            // The monster is stuck to the hero, not the hero to it.
+            self.set_hero_stuck_to(None);
+            let name = self.monster_name_your(holder);
+            self.you(&format!("release {name}."));
+            return false;
+        }
         // If holder is asleep or paralyzed: 37.5% chance of getting away, 12.5%
         // chance of waking/releasing it; otherwise: 7.5% chance of getting
         // away. If holder is tame and there is no conflict, guaranteed escape.
@@ -1858,21 +1911,36 @@ impl Game {
 
     /// The hero hides under an object, if the hero's form can.
     /// C: mon.c:hideunder()
-    pub(crate) fn hero_hide_under(&mut self) {
+    pub(crate) fn hero_hide_under(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monster_types[self.hero.current_species as usize];
         let at = crate::level::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.
-        let undetected = if self.hero.stuck_to.is_some()
-            || self.hero.trap_turns != 0
+        // C: holding or being held does not matter to the hero.
+        let undetected = if self.hero.trap_turns != 0
             || self
                 .t_at(at)
                 .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             false
-        } else if you.symbol == crate::tables::ids::S_EEL || you.hides_under() {
-            panic!("a hiding hero is Phase 9.3");
+        } else if you.symbol == crate::tables::ids::S_EEL {
+            // Aquatic creatures only hide under water, not under objects.
+            self.is_pool(x, y)
+                && !self.topology.is_named(self.hero.level, "water")
+                && (!self.underwater() || !self.vision.could_see(x, y))
+        } else if you.hides_under()
+            && let Some(top) = self.level.objects_at[crate::level::cell_index(x, y)]
+            && self.can_hide_under_object(top)
+            && !(self.is_pool(x, y) || self.is_lava(x, y))
+        {
+            // Can't hide under cockatrice corpses alone.
+            self.resists_stoning(crate::monster_traits::Creature::Hero)
+                || self
+                    .objects
+                    .next_here_chain(Some(top))
+                    .into_iter()
+                    .any(|o| !self.is_petrifying_corpse(o))
         } else {
             false
         };
@@ -1881,6 +1949,7 @@ impl Game {
         if undetected != oldundetected {
             self.update_location(x, y);
         }
+        undetected
     }
 
     /// A clue when the hero is on the vibrating square.
@@ -1998,10 +2067,11 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         // Grid bugs stop trying to move diagonally.
-        assert!(
-            !(self.hero.current_species == crate::tables::ids::PM_GRID_BUG && dx != 0 && dy != 0),
-            "a grid bug hero is Phase 9.3"
-        );
+        if self.hero_moves_like_grid_bug() && dx != 0 && dy != 0 {
+            self.you("cannot move diagonally.");
+            self.set_multi_turn(0);
+            return;
+        }
         if self.blind() || self.action_context.run_mode == 0 {
             return;
         }
@@ -2204,7 +2274,7 @@ impl Game {
     }
 
     /// The first boulder at (`sx`, `sy`).
-    fn boulder_at(&self, sx: i16, sy: i16) -> Option<crate::game::ObjectId> {
+    pub(crate) fn boulder_at(&self, sx: i16, sy: i16) -> Option<crate::game::ObjectId> {
         let head = self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize];
         self.objects
             .next_here_chain(head)
@@ -2238,10 +2308,12 @@ impl Game {
             if self.action_context.no_pickup {
                 let oldglyph = self.glyph_at(sx, sy);
                 self.feel_location(sx, sy);
-                assert!(
-                    !self.monster_types[self.hero.current_species as usize].throws_rocks(),
-                    "a giant hero and boulders are Phase 9.3"
-                );
+                if self.monster_types[self.hero.current_species as usize].throws_rocks() {
+                    let how = self.hero_locomotion("step");
+                    self.you(&format!("{how} over a boulder here."));
+                    self.sokoban_guilt();
+                    return 0;
+                }
                 if self.could_move_onto_boulder(sx, sy) {
                     let how = if self.flying() { "over" } else { "against" };
                     self.you(&format!("squeeze yourself {how} the boulder."));
@@ -2268,7 +2340,12 @@ impl Game {
             if self.monster_types[self.hero.current_species as usize].is_very_small()
                 && self.hero.steed.is_none()
             {
-                panic!("a tiny hero pushing a boulder is Phase 9.3");
+                if self.blind() {
+                    self.feel_location(sx, sy);
+                }
+                let what = self.object_name(object);
+                self.print_message(&format!("You're too small to push that {what}."));
+                return self.cannot_push(object, sx, sy);
             }
             let (dx, dy) = (self.hero.dx, self.hero.dy);
             if crate::teleport::is_on_map(rx, ry)
@@ -2529,9 +2606,29 @@ impl Game {
 
     /// The boulder won't move: maybe the hero can get past it anyway.
     /// C: hack.c:cannot_push()
-    fn cannot_push(&mut self, _otmp: crate::game::ObjectId, sx: i16, sy: i16) -> i32 {
+    fn cannot_push(&mut self, object: crate::game::ObjectId, sx: i16, sy: i16) -> i32 {
         if self.monster_types[self.hero.current_species as usize].throws_rocks() {
-            panic!("a giant hero and boulders are Phase 9.3");
+            // Similar exception as when lifting one.
+            let can_pick_up = !self.topology.in_sokoban(self.hero.level)
+                && (self.inventory_count(false) < 52
+                    || self.carrying(crate::tables::ids::BOULDER).is_none());
+            let will_pick_up = can_pick_up
+                && self.flags.autopickup
+                && !self.action_context.no_pickup
+                && self.autopickup_test_object(object);
+            let how = if will_pick_up {
+                "easily pick it up"
+            } else {
+                "maneuver over it"
+            };
+            let could = if can_pick_up && !will_pick_up {
+                " and could pick it up"
+            } else {
+                ""
+            };
+            self.print_message(&format!("However, you {how}{could}."));
+            self.sokoban_guilt();
+            return 0;
         }
         if self.could_move_onto_boulder(sx, sy) {
             self.print_message("However, you can squeeze yourself into a small opening.");
@@ -2614,8 +2711,9 @@ impl Game {
                 || (!self.topology.is_named(uz, "water")
                     && !self.is_water_wall(x, y)
                     && (self.levitation() || self.flying() || self.water_walking()));
-        } else if you.symbol == crate::tables::ids::S_EEL && !over_liquid {
-            panic!("an eel hero's goodpos() is Phase 9.3");
+        } else if you.symbol == crate::tables::ids::S_EEL && self.rng.below(13) != 0 && !over_liquid
+        {
+            return false;
         } else if self.is_lava(x, y) && !over_liquid {
             let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
             return self.levitation()
@@ -2925,10 +3023,12 @@ impl Game {
         if !self.action_context.force_fight && !(remembered && !self.action_context.no_pickup) {
             return false;
         }
-        assert!(
-            !self.hero_polymorphed(),
-            "exploding hero forms are Phase 9.3"
-        );
+        let form = self.monster_types[self.hero.current_species as usize];
+        let explosion = form
+            .attacks
+            .iter()
+            .find(|a| i32::from(a.kind) == crate::tables::ids::AT_EXPL)
+            .filter(|_| self.hero_polymorphed());
         let mut boulder = None;
         let solid;
         let target;
@@ -2986,13 +3086,26 @@ impl Game {
                 "thin air".to_owned()
             };
         }
-        let how = if boulder.is_some() || solid {
-            "harmlessly "
-        } else {
-            ""
+        let how = match (boulder.is_some() || solid, explosion) {
+            (false, _) => "",
+            (true, None) => "harmlessly ",
+            (true, Some(_)) => "futilely ",
         };
-        self.you(&format!("{how}attack {target}."));
+        let attack = if explosion.is_some() {
+            "explode at"
+        } else {
+            "attack"
+        };
+        self.you(&format!("{how}{attack} {target}."));
         self.set_multi_turn(0);
+        if let Some(explosion) = explosion {
+            // No monster has been attacked.
+            let hero = self.hero.position;
+            self.wake_monsters_near(hero.x, hero.y, 7 * 7);
+            self.hero_form_explodes(None, explosion);
+            self.hero.polymorph_hit_points = -1; // Dead in the current form.
+            self.return_to_own_form();
+        }
         true
     }
 }

@@ -358,10 +358,8 @@ impl Game {
     /// C: botl.c:bot_via_windowport()
     fn update_status_via_window_port(&mut self) {
         assert!(self.status_lines.initialized, "bot before init.");
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero's status is not ported yet"
-        );
+        let polymorphed = self.hero_polymorphed();
+        let form = self.monster_types[self.hero.current_species as usize];
         let idx = 1 - self.status_lines.current_index;
         self.status_lines.current_index = idx;
 
@@ -370,7 +368,20 @@ impl Game {
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
-        let titl = self.rank_of(self.hero.experience_level, self.flags.female);
+        let titl = if polymorphed {
+            // Capitalize the monster's name.
+            let mut start = true;
+            crate::monster_names::species_name(&form, self.flags.female)
+                .chars()
+                .map(|c| {
+                    let first = std::mem::replace(&mut start, c == ' ');
+                    if first { c.to_ascii_uppercase() } else { c }
+                })
+                .collect()
+        } else {
+            self.rank_of(self.hero.experience_level, self.flags.female)
+                .to_string()
+        };
         let mut nb = name;
         let len = nb.len() + " the ".len() + titl.len();
         if len > 30 {
@@ -395,11 +406,16 @@ impl Game {
             _ => "Lawful",
         }
         .to_owned();
-        let hp = self.hero.hit_points.max(0);
+        let hp = self.current_hit_points().max(0);
+        let most = if polymorphed {
+            self.hero.polymorph_max_hit_points
+        } else {
+            self.hero.max_hit_points
+        };
         stats[BL_HP].raw_value = i64::from(hp);
         stats[BL_HP].value = i64::from(hp.min(9999));
-        stats[BL_HPMAX].raw_value = i64::from(self.hero.max_hit_points);
-        stats[BL_HPMAX].value = i64::from(self.hero.max_hit_points.min(9999));
+        stats[BL_HPMAX].raw_value = i64::from(most);
+        stats[BL_HPMAX].value = i64::from(most.min(9999));
         stats[BL_LEVELDESC].text = self.describe_level();
         let money = self.money_count().max(0);
         stats[BL_GOLD].raw_value = money;
@@ -416,6 +432,11 @@ impl Game {
         stats[BL_ENEMAX].raw_value = i64::from(self.hero.max_energy);
         stats[BL_ENEMAX].value = i64::from(self.hero.max_energy.min(9999));
         stats[BL_AC].value = i64::from(self.hero.armor_class);
+        stats[BL_HD].value = if polymorphed {
+            i64::from(form.level)
+        } else {
+            0
+        };
         stats[BL_XP].value = i64::from(self.hero.experience_level);
         stats[BL_EXP].value = self.hero.experience;
         stats[BL_TIME].value = self.moves;
@@ -596,12 +617,14 @@ impl Game {
     /// C: botl.c:evaluate_and_notify_windowport()
     fn evaluate_and_notify_status(&mut self, idx: usize) {
         let mut updated = 0;
+        let polymorphed = self.hero_polymorphed();
         for (fld, anytype) in INITBLSTATS {
             let f = &self.flags;
             let skip = (fld == BL_SCORE && !f.showscore)
                 || (fld == BL_EXP && !f.showexp)
                 || (fld == BL_TIME && !f.time)
-                || fld == BL_HD
+                || (fld == BL_HD && !polymorphed)
+                || (matches!(fld, BL_XP | BL_EXP) && polymorphed)
                 || (fld == BL_VERS && !f.showvers)
                 || (fld == BL_TERRAIN && !f.terrainstatus)
                 || (fld == BL_WEAPON && !f.weaponstatus)

@@ -288,6 +288,18 @@ pub struct Hero {
     /// Turns left in a polymorphed form.
     /// C: u.mtimedone
     pub polymorph_turns_left: i32,
+    /// The attributes and sex to go back to when the form ends.
+    /// C: u.macurr
+    pub own_attributes: crate::attributes::Attributes,
+    /// C: u.mamax
+    pub own_attribute_max: crate::attributes::Attributes,
+    /// C: u.mfemale
+    pub own_female: bool,
+    /// What the hero poses as (`APPEARANCE_*` and, for that, an index).
+    /// C: gy.youmonst.m_ap_type
+    pub appearance_type: u8,
+    /// C: gy.youmonst.mappearance
+    pub appearance: u32,
     /// C `u.mh`, `u.mhmax`: hit points in a polymorphed form.
     /// C: u.mh
     pub polymorph_hit_points: i32,

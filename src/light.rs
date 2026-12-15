@@ -15,6 +15,8 @@ pub const LS_MONSTER: i16 = 2;
 pub enum LightId {
     Object(ObjectId),
     Monster(MonsterId),
+    /// The hero, as a monster that emits light.
+    Hero,
     /// A camera's flash (C's null object).
     Flash,
 }

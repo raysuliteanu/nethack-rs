@@ -153,9 +153,7 @@ impl Game {
                 "It doesn't harm you."
             });
         } else {
-            if object.is_some_and(|o| self.material(o) == SILVER)
-                && self.creature_hates_silver(Creature::Hero)
-            {
+            if object.is_some_and(|o| self.material(o) == SILVER) && self.hero_hates_silver() {
                 self.print_message_the("silver sears your flesh!");
                 self.exercise(A_CON, false);
             }
@@ -363,6 +361,34 @@ impl Game {
     }
 
     /// How many more missiles someone of `species` sends.
+    /// A unicorn hero catches thrown `gem`, if it is one.
+    /// C: mthrowu.c:ucatchgem()
+    fn unicorn_hero_catches_gem(&mut self, thrower: MonsterId, gem: ObjectId) -> bool {
+        let o = self.objects.get(gem);
+        let kind = o.kind;
+        if o.class != GEM_CLASS
+            || kind > LAST_GLASS_GEM
+            || !self.creature_type(Creature::Hero).is_unicorn()
+        {
+            return false;
+        }
+        let name = self.object_name(gem);
+        let whose = possessive(&self.monster_name(thrower));
+        if kind >= FIRST_GLASS_GEM {
+            self.you(&format!("catch the {name}."));
+            self.you(&format!("are not interested in {whose} junk."));
+            self.make_known(kind);
+            self.drop_free(gem, false);
+        } else {
+            self.you(&format!(
+                "accept {whose} gift in the spirit in which it was intended."
+            ));
+            let dropped = format!("You catch, but drop, {name}.");
+            self.hold_another_object(gem, Some(&dropped), Some("You catch:"));
+        }
+        true
+    }
+
     /// C: dothrow.c:multishot_class_bonus()
     pub fn volley_bonus(&self, species: i16, object: ObjectId, launcher: Option<i16>) -> i32 {
         let skill = self.object_skill(object);
@@ -955,10 +981,9 @@ impl Game {
                 if self.multi_turn != 0 {
                     self.set_multi_turn(0);
                 }
-                assert!(
-                    !self.hero_polymorphed(),
-                    "a unicorn hero catching gems is Phase 9.3"
-                );
+                if self.unicorn_hero_catches_gem(monster, missile) {
+                    break;
+                }
                 if !tethered && self.hero_catches(missile) {
                     break;
                 }

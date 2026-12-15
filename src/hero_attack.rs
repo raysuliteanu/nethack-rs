@@ -148,11 +148,13 @@ impl Game {
         if self.attack_is_stopped(monster, self.worn.weapon) {
             return true;
         }
-        assert!(
-            !self.hero_polymorphed(),
-            "attacking in another form (hmonas()) is Phase 9.3"
-        );
-        if !self.check_capacity(Some("You cannot fight while so heavily loaded."))
+        let you = self.creature_type(Creature::Hero);
+        if self.hero_polymorphed() && you.attacks.iter().all(|a| a.kind == 0) {
+            // Certain "pacifist" monsters don't attack.
+            let name = self.monster_name(monster);
+            self.you(&format!("have no way to attack {name} physically."));
+            self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
+        } else if !self.check_capacity(Some("You cannot fight while so heavily loaded."))
             // Consume extra nutrition during combat; maybe pass out.
             && !self.overexertion()
         {
@@ -182,8 +184,11 @@ impl Game {
                 self.you("miss wildly and stumble forwards.");
                 return false;
             }
-            let attack = self.creature_type(Creature::Hero).attacks[0];
-            self.hero_strikes(monster, &attack);
+            if self.hero_polymorphed() {
+                self.hero_attacks_in_form(monster);
+            } else {
+                self.hero_strikes(monster, &you.attacks[0]);
+            }
             self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         }
         // See comment in attack_checks(). We only need to check for this if we
@@ -524,7 +529,9 @@ impl Game {
     /// The hero's bonus to hit for strength, dexterity and inexperience.
     /// C: weapon.c:abon()
     pub fn attribute_to_hit_bonus(&self) -> i32 {
-        assert!(!self.hero_polymorphed(), "a form's strength is Phase 9.3");
+        if self.hero_polymorphed() {
+            return self.adjusted_level(&self.creature_type(Creature::Hero)) - 3;
+        }
         // C: STR18(x)
         const fn strength18(x: i32) -> i32 {
             18 + x
@@ -693,7 +700,7 @@ impl Game {
         }
         // Role/race adjustments.
         let mut penalty = 0;
-        if self.role.species == PM_MONK {
+        if self.role.species == PM_MONK && !self.hero_polymorphed() {
             if self.worn.body_armor.is_some() {
                 penalty = self.role.spell_armor;
                 bonus -= penalty;
@@ -701,7 +708,8 @@ impl Game {
                 bonus += self.hero.experience_level / 3 + 2;
             }
         }
-        if self.monster_type_of(monster).is_orc() && self.race.species == PM_ELF {
+        let elven = self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf);
+        if self.monster_type_of(monster).is_orc() && elven {
             bonus += 1;
         }
         // Encumbrance: If a lot of luggage, your to hit is adjusted.
@@ -813,7 +821,7 @@ impl Game {
     /// The hero's blow at `monster` with `weapon` lands if `hit`; true if the
     /// monster lives. `needed` is what would have hit without a penalty.
     /// C: uhitm.c:known_hitum()
-    fn hero_lands_blow(
+    pub(crate) fn hero_lands_blow(
         &mut self,
         monster: MonsterId,
         weapon: Option<ObjectId>,
@@ -859,7 +867,10 @@ impl Game {
                     0
                 };
                 self.monster_flees(monster, turns, false, true);
-                if self.hero.stuck_to == Some(monster) && !self.hero.swallowed {
+                if self.hero.stuck_to == Some(monster)
+                    && !self.hero.swallowed
+                    && !self.creature_type(Creature::Hero).sticks()
+                {
                     self.set_hero_stuck_to(None);
                 }
             }
@@ -879,7 +890,7 @@ impl Game {
 
     /// The hero misses `monster`, for the armor if `would_have_hit`.
     /// C: uhitm.c:missum()
-    fn hero_misses(&mut self, monster: MonsterId, would_have_hit: bool) {
+    pub(crate) fn hero_misses(&mut self, monster: MonsterId, would_have_hit: bool) {
         if would_have_hit {
             // Monk is missing due to penalty for wearing suit.
             self.your("armor is rather cumbersome...");
@@ -985,12 +996,13 @@ impl Game {
         }
         let mut may_knock_back = false;
         let mut already_killed = false;
-        if unarmed && blow.damage > 1 && melee && object.is_none() {
+        if unarmed && blow.damage > 1 && melee && object.is_none() && !self.hero_polymorphed() {
             // VERY small chance of stunning opponent if unarmed.
             already_killed = self.maybe_stagger(monster, &mut blow);
         } else if !unarmed
             && blow.damage > 1
             && melee
+            && !self.hero_polymorphed()
             && !self.hero.two_weapon
             && self.worn.weapon.is_some()
         {
@@ -1177,7 +1189,7 @@ impl Game {
     /// The bonus of gloves, or else of silver rings on the given hands, and
     /// which of those hurt `monster`.
     /// C: weapon.c:special_dmgval(), for the hero's hands
-    fn glove_or_ring_damage(
+    pub(crate) fn glove_or_ring_damage(
         &mut self,
         monster: MonsterId,
         left: bool,
@@ -1336,6 +1348,7 @@ impl Game {
             // Multi-shot throwing is too powerful here.
             && hand_to_hand
             && self.can_backstab(monster)
+            && !self.hero_polymorphed()
         {
             let name = self.monster_name(monster);
             self.you(&format!("strike {name} from behind!"));
@@ -1830,7 +1843,6 @@ impl Game {
             return; // No passive attacks.
         };
         let passive = *passive;
-        assert!(kind != AT_KICK, "kicking monsters is Phase 9.2");
         let m = self.monsters.get(monster);
         let (level, cancelled) = (i32::from(m.level), m.cancelled);
         let sides = i32::from(passive.dice_sides);
@@ -1848,8 +1860,12 @@ impl Game {
         // These affect you even if they just died.
         match damage_type {
             AD_FIRE | AD_RUST | AD_CORR => {
-                if let Some(weapon) = weapon.filter(|_| hit && !cancelled && hand) {
-                    self.defender_affects_object(creature, weapon, Some(&passive));
+                if let Some(weapon) = weapon.filter(|_| hit && !cancelled) {
+                    if hand {
+                        self.defender_affects_object(creature, weapon, Some(&passive));
+                    } else if kind == AT_KICK {
+                        self.passive_hits_boots(damage_type);
+                    }
                 }
             }
             AD_ACID => {
@@ -1871,18 +1887,39 @@ impl Game {
                         self.erode_hero_armor(ErosionType::Corrode);
                     }
                 }
-                if let Some(weapon) = weapon.filter(|_| hit && hand) {
-                    self.defender_affects_object(creature, weapon, Some(&passive));
+                if let Some(weapon) = weapon.filter(|_| hit) {
+                    if hand {
+                        self.defender_affects_object(creature, weapon, Some(&passive));
+                    } else if kind == AT_KICK {
+                        self.passive_hits_boots(damage_type);
+                    }
                 }
                 self.exercise(A_STR, false);
             }
             AD_STON => {
+                // Hero using monsters' magic attack is hitting hand to hand
+                // rather than casting a spell.
+                let protection = if kind == AT_MAGC {
+                    W_ARMG
+                } else {
+                    Self::attack_protection(kind)
+                };
+                let w = &self.worn;
+                const CLOAK_AND_GLOVES: i64 = W_ARMC | W_ARMG;
                 // Hero using a weapon or gloves is safe.
-                let touches = Self::attack_protection(kind) == W_ARMG
-                    && self.worn.gloves.is_none()
-                    && self.worn.weapon.is_none()
-                    && !weapon_destroyed;
-                if hit && touches && !self.resists_stoning(Creature::Hero) {
+                let touches = match protection {
+                    0 => true,
+                    W_ARMG => w.gloves.is_none() && w.weapon.is_none() && !weapon_destroyed,
+                    W_ARMF => w.boots.is_none(),
+                    W_ARMH => w.helmet.is_none(),
+                    CLOAK_AND_GLOVES => w.cloak.is_none() || w.gloves.is_none(),
+                    _ => false,
+                };
+                if hit
+                    && touches
+                    && !self.resists_stoning(Creature::Hero)
+                    && !self.stone_makes_golem()
+                {
                     self.hero_killed_by_monster(monster, crate::end_of_game::Death::Petrified);
                 }
             }
@@ -1953,6 +1990,24 @@ impl Game {
             }
             _ => {}
         }
+    }
+
+    /// A passive attack of `damage_type` may harm the boots that the hero
+    /// kicked with.
+    /// C: uhitm.c:passive()
+    fn passive_hits_boots(&mut self, damage_type: i32) {
+        use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
+        let Some(boots) = self.worn.boots else { return };
+        let kind = match damage_type {
+            AD_FIRE => ErosionType::Burn,
+            AD_RUST => ErosionType::Rust,
+            _ => ErosionType::Corrode,
+        };
+        if matches!(damage_type, AD_FIRE | AD_ACID) && self.rng.below(6) != 0 {
+            return;
+        }
+        let name = self.object_name(boots);
+        self.erode_object(boots, Some(&name), kind, EF_GREASE | EF_VERBOSE);
     }
 
     /// Whether the hero's resistance `property` protects them, who feel `what`;

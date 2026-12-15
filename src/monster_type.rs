@@ -444,6 +444,16 @@ impl MonsterType {
     pub fn likes_magic(&self) -> bool {
         self.has_flag2(M2_MAGIC)
     }
+    /// Whether a mummy wrapping fits: it adapts to small and very big sizes.
+    /// C macro: obj.h:WrappingAllowed()
+    pub fn wrapping_allowed(&self) -> bool {
+        self.humanoid()
+            && (MZ_SMALL..=MZ_HUGE).contains(&self.size)
+            && !self.noncorporeal()
+            && self.symbol != S_CENTAUR
+            && !matches!(self.index as i16, PM_WINGED_GARGOYLE | PM_MARILITH)
+    }
+
     /// C macro: mondata.h:webmaker()
     pub fn webmaker(&self) -> bool {
         self.is(PM_CAVE_SPIDER) || self.is(PM_GIANT_SPIDER)

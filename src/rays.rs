@@ -1168,7 +1168,7 @@ impl Game {
                     let before = self.intrinsic_timeout_of(BLINDED);
                     self.make_blinded(before + turns, false);
                 }
-                // C: lightdamage(), which only hurts gremlins (Phase 9.3).
+                self.light_hurts_gremlin_hero(true, 5);
                 self.objects.get_mut(object).special -= 1;
                 1
             }

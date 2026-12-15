@@ -161,6 +161,7 @@ impl Game {
                 let at = self.level.traps[trap].position;
                 self.statue_trap_goes_off(trap, at, false);
             }
+            POLY_TRAP => self.polymorph_trap_affects_hero(trap, flags),
             _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
         }
     }
@@ -413,10 +414,50 @@ impl Game {
     }
 
     fn hero_may_rust_away(&mut self) {
-        assert!(
-            !self.hero_polymorphed(),
-            "an iron golem or gremlin hero in a rust trap is Phase 9.3"
-        );
+        if self.hero.current_species == PM_IRON_GOLEM {
+            self.you("are covered with rust!");
+            let damage = self.maybe_half_physical_damage(self.hero.polymorph_max_hit_points);
+            self.lose_hit_points(damage, Killer::By("rusting away"));
+        } else if self.hero.current_species == PM_GREMLIN && self.rng.below(3) != 0 {
+            self.split_monster(Creature::Hero, None);
+        }
+    }
+
+    /// C: trap.c:trapeffect_poly_trap()
+    fn polymorph_trap_affects_hero(&mut self, trap: usize, flags: u32) {
+        self.see_trap(trap);
+        let verb = if flags & VIASITTING != 0 {
+            "trigger".to_owned() // Follows "You sit down."
+        } else {
+            format!("{} onto", self.hero_locomotion("step"))
+        };
+        self.you(&format!("{verb} a polymorph trap!"));
+        let iron_shoes = self.worn.boots.filter(|&b| self.material(b) == IRON);
+        if let Some(boots) = iron_shoes {
+            self.delete_trap(trap);
+            let name = self.your_object_name_capitalized(boots);
+            self.print_message(&format!("{name} warps strangely."));
+            let kind = if self.objects.get(boots).kind == IRON_SHOES {
+                KICKING_BOOTS
+            } else {
+                IRON_SHOES
+            };
+            self.polymorph_object(boots, kind);
+            self.update_inventory();
+            if let Some(boots) = self.worn.boots {
+                self.print_inventory_item("", boots, 0);
+            }
+        } else if self.has_property(ANTIMAGIC) || self.unchanging() {
+            let hero = self.hero.position;
+            self.shield_effect(hero.x, hero.y);
+            self.you_feel("momentarily different.");
+            // Trap did nothing; don't remove it.
+        } else {
+            // Delete trap before polymorph, and get rid of trap symbol.
+            self.remove_trap_under_hero(trap);
+            self.you_feel("a change coming over you.");
+            self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+        }
     }
 
     /// Water hits `armor`, if any; true if that had an effect.
@@ -650,10 +691,31 @@ impl Game {
         self.feel_trap(trap);
         let own = self.level.traps[trap].made_by_hero;
         let whose = if own { "your" } else { "a" };
-        assert!(
-            !self.hero_polymorphed(),
-            "webs and other forms are Phase 9.3"
-        );
+        let t = self.creature_type(Creature::Hero);
+        if t.amorphous()
+            || t.is_whirly()
+            || t.flaming()
+            || t.unsolid()
+            || t.index == i32::from(PM_GELATINOUS_CUBE)
+        {
+            // C: trap.c:mu_maybe_destroy_web()
+            if t.flaming() || t.acidic() {
+                let how = if t.flaming() { "burn" } else { "dissolve" };
+                self.you(&format!("{how} {whose} spider web!"));
+                self.remove_trap_under_hero(trap);
+            } else {
+                self.you(&format!("flow through {whose} spider web."));
+            }
+            return;
+        }
+        if t.webmaker() {
+            self.print_message(if own {
+                "You take a walk on your web."
+            } else {
+                "There is a spider web here."
+            });
+            return;
+        }
         let how = if flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0 {
             "are caught by".to_owned()
         } else {
@@ -875,7 +937,7 @@ impl Game {
             if self.has_property(PASSES_WALLS) {
                 damage = (damage + 3) / 4;
             }
-            let left = self.hero.hit_points;
+            let left = self.current_hit_points();
             self.you_feel(if damage >= left {
                 "unbearably torpid!"
             } else if damage >= left / 4 {

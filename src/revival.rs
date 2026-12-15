@@ -87,8 +87,13 @@ impl Game {
 
     /// One level's worth of hit points for monster `monster`.
     /// C: makemon.c:monhp_per_lvl()
-    fn monster_level_hit_points(&mut self, monster: MonsterId) -> i32 {
-        let t = self.monster_type_of(monster);
+    pub(crate) fn monster_level_hit_points(
+        &mut self,
+        creature: crate::monster_traits::Creature,
+    ) -> i32 {
+        let t = self.creature_type(creature);
+        // C never sets the level of the hero as a monster.
+        let level = creature.monster().map_or(0, |m| self.monsters.get(m).level);
         let hit_points = self.rng.roll(8);
         if t.is_golem() {
             // Draining usually won't be applicable for these critters.
@@ -97,7 +102,7 @@ impl Game {
             4 + self.rng.roll(4)
         } else if t.symbol == S_DRAGON && t.index >= i32::from(PM_GRAY_DRAGON) {
             4 + self.rng.below(5) // Adult dragons.
-        } else if self.monsters.get(monster).level == 0 {
+        } else if level == 0 {
             self.rng.roll(4)
         } else {
             hit_points
@@ -143,7 +148,8 @@ impl Game {
             if level > i32::from(self.monsters.get(id).level) {
                 while i32::from(self.monsters.get(id).level) < level {
                     self.monsters.get_mut(id).level += 1;
-                    let more = self.monster_level_hit_points(id);
+                    let more =
+                        self.monster_level_hit_points(crate::monster_traits::Creature::Monster(id));
                     self.monsters.get_mut(id).max_hit_points += more;
                 }
                 old.level = self.monsters.get(id).level;

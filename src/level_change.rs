@@ -158,6 +158,9 @@ impl Game {
                 let ob = self.objects.get(o);
                 ob.x == pos.x && ob.y == pos.y
             });
-        assert!(!buried_here, "earth sense's message is not ported yet");
+        if buried_here {
+            let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+            self.you(&format!("sense something below your {feet}."));
+        }
     }
 }

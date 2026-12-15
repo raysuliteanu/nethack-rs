@@ -439,26 +439,25 @@ impl Game {
     /// have.
     /// C: mcastu.c:touch_of_death()
     pub fn hero_touched_by_death(&mut self, monster: MonsterId) {
-        assert!(
-            !self.hero_polymorphed(),
-            "the touch of death on other forms is Phase 9.3"
-        );
         let mut damage = 50 + self.rng.dice(8, 6);
         let drain = damage / 2;
         self.you_feel("drained...");
         let story = self.death_by_monster("the touch of death", "inflicted", monster);
+        if self.hero_polymorphed() {
+            self.hero.polymorph_hit_points = 0;
+            self.return_to_own_form(); // Fatal if unchanging.
+            return;
+        }
         let most = self.hero.max_hit_points;
         if drain >= most {
             self.hero_dies(Death::Died, Killer::By(&story));
             return;
         }
         let before = self.hero.hit_points;
-        // C: minuhpmax()
-        let least = self.hero.experience_level.max(3);
+        let least = self.least_max_hit_points(3);
         self.set_max_hit_points((most - drain).max(least));
         // Reduce pending damage if reduction in max HP has lowered hit points.
-        // C: adjuhploss()
-        damage = (damage - (before - self.hero.hit_points).max(0)).max(1);
+        damage = self.loss_after_lower_maximum(damage, before);
         self.lose_hit_points(damage, Killer::By(&story));
     }
 

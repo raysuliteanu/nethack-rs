@@ -1063,14 +1063,14 @@ impl Game {
 
     /// The hero starts out not hungry.
     /// C: eat.c:init_uhunger()
-    fn init_hero_hunger(&mut self) {
+    pub(crate) fn init_hero_hunger(&mut self) {
         self.display_state.update_status =
             self.hero.hunger_state != NOT_HUNGRY || self.hero.attribute_temporary.values[A_STR] < 0;
         self.hero.nutrition = 900;
         self.hero.hunger_state = NOT_HUNGRY;
         if self.hero.attribute_temporary.values[A_STR] < 0 {
             self.hero.attribute_temporary.values[A_STR] = 0;
-            panic!("encumber_msg() is not ported yet");
+            self.encumbrance_message();
         }
     }
 
@@ -1162,6 +1162,8 @@ impl Game {
         } else {
             self.display_state.redraw_status = true;
         }
+        // This has just done what that is meant to trigger.
+        self.loop_state.lycanthropy_changes = 0;
     }
 
     /// C `Upolyd`.
@@ -1934,6 +1936,7 @@ impl Game {
         const WT_WEIGHTCAP_STRCON: i64 = 25;
         const WT_WEIGHTCAP_SPARE: i64 = 50;
         const MAX_CARR_CAP: i64 = 1000;
+        const WT_HUMAN: i64 = 1450;
         const WT_WOUNDEDLEG_REDUCT: i64 = 100;
         // Boots of levitation do not help until they are fully on.
         let save_elev = self.hero.properties[LEVITATION].extrinsic;
@@ -1947,10 +1950,18 @@ impl Game {
         let mut carrcap = WT_WEIGHTCAP_STRCON
             * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
             + WT_WEIGHTCAP_SPARE;
-        assert!(
-            !self.hero_polymorphed(),
-            "a polymorphed hero's capacity is not ported yet"
-        );
+        if self.hero_polymorphed() {
+            // Consistent with what monsters can carry.
+            let t = &self.monster_types[self.hero.current_species as usize];
+            let weight = i64::from(t.corpse_weight);
+            if t.symbol == S_NYMPH {
+                carrcap = MAX_CARR_CAP;
+            } else if weight == 0 {
+                carrcap = carrcap * i64::from(t.size) / i64::from(MZ_HUMAN);
+            } else if !t.is_strong() || weight > WT_HUMAN {
+                carrcap = carrcap * weight / WT_HUMAN;
+            }
+        }
         let level = self.hero.properties[LEVITATION];
         let levitation = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
         let on_air = self

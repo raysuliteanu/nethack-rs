@@ -896,7 +896,7 @@ impl Game {
             RIN_ADORNMENT => self.adjust_attribute_from_ring(object, A_CHA, spe),
             RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus += spe,
             RIN_INCREASE_DAMAGE => self.hero.damage_bonus += spe,
-            // C: rescham(), for monsters (Phase 8).
+            RIN_PROTECTION_FROM_SHAPE_CHAN => self.freeze_shape_changers(),
             RIN_PROTECTION => {
                 self.learn_ring(object, spe != 0);
                 if spe != 0 {
@@ -1163,7 +1163,10 @@ impl Game {
                     self.find_armor_class();
                 }
             }
-            // C: restartcham(), for monsters (Phase 8).
+            // Let the chameleons change again.
+            RIN_PROTECTION_FROM_SHAPE_CHAN if !self.protected_from_shape_changers() => {
+                self.release_shape_changers();
+            }
             _ => {}
         }
     }
@@ -1200,9 +1203,15 @@ impl Game {
         self.action_context.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
         self.off_message(object);
+        let lenses = self.objects.get(object).kind == LENSES;
+        self.report_sight_after_blindfold(was_blind, lenses);
+    }
+
+    /// C: do_wear.c:Blindf_off()
+    fn report_sight_after_blindfold(&mut self, was_blind: bool, lenses: bool) {
         let blind = self.blind();
         if blind && was_blind {
-            if self.objects.get(object).kind != LENSES {
+            if !lenses {
                 self.you("still cannot see.");
             }
         } else if blind {
@@ -1213,6 +1222,20 @@ impl Game {
         if blind != was_blind {
             self.toggle_blindness();
         }
+    }
+
+    /// The hero's blindfold, lenses or towel slip off, with no word but of
+    /// what that does to their sight.
+    /// C: do_wear.c:Blindf_off()
+    pub(crate) fn blindfold_off_quietly(&mut self) {
+        let was_blind = self.blind();
+        let lenses = self
+            .worn
+            .blindfold
+            .is_some_and(|b| self.objects.get(b).kind == LENSES);
+        self.action_context.takeoff.mask &= !W_TOOL;
+        self.set_worn(None, W_TOOL);
+        self.report_sight_after_blindfold(was_blind, lenses);
     }
 
     /// Runs the put-on effects of every worn item, as for the starting
@@ -1545,6 +1568,24 @@ impl Game {
                 self.you(&msg);
                 None
             }
+            Err(WearProblem::Horns) => {
+                let name = self.armor_simple_name(object);
+                let form = &self.monster_types[self.hero.current_species as usize];
+                let s = if form.horn_count() == 1 { "" } else { "s" };
+                self.print_message_the(&format!("{name} won't fit over your horn{s}."));
+                None
+            }
+            Err(WearProblem::StuckFeet) => {
+                let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                let hero = self.hero.position;
+                let surface = self.surface(hero.x, hero.y);
+                self.your(&format!("{feet} are stuck in the {surface}!"));
+                None
+            }
+            Err(WearProblem::Message(msg)) => {
+                self.print_message(&msg);
+                None
+            }
             Err(WearProblem::Wearing(piece, article)) => {
                 let name = self.armor_simple_name(piece);
                 let name = if article { an(&name) } else { name };
@@ -1558,7 +1599,8 @@ impl Game {
             }
             Err(WearProblem::Slippery) => {
                 let gloves = self.armor_simple_name(object);
-                self.your(&format!("fingers are too slippery to pull on {gloves}."));
+                let fingers = self.fingers_or_gloves(false);
+                self.your(&format!("{fingers} are too slippery to pull on {gloves}."));
                 None
             }
         }
@@ -1566,15 +1608,40 @@ impl Game {
 
     /// [`Game::can_wear_object_noisy`] without the messages.
     fn can_wear_object(&self, object: ObjectId) -> Result<i64, WearProblem> {
-        assert!(!self.hero_polymorphed(), "a form's clothes are Phase 9.3");
+        let polymorphed = self.hero_polymorphed();
+        let form = self.monster_types[self.hero.current_species as usize];
         let o = self.objects.get(object);
         let ocl = &self.object_types.types[o.kind as usize];
         let w = &self.worn;
         let you = |s: &str| Err(WearProblem::You(s.to_owned()));
+        if form.is_very_small() || form.has_no_hands() {
+            return you("can't wear any armor in your current form.");
+        }
+        let slot = ArmorSlot::of_armor_category(ocl.subtype);
+        let which = match slot {
+            ArmorSlot::Cloak => "cloak",
+            ArmorSlot::Shirt => "shirt",
+            ArmorSlot::Suit => "suit",
+            _ => "",
+        };
+        // Cloaks fit small forms, and mummy wrappings more.
+        let fits = match slot {
+            ArmorSlot::Cloak if o.kind == MUMMY_WRAPPING => form.wrapping_allowed(),
+            ArmorSlot::Cloak => form.size == MZ_SMALL,
+            _ => false,
+        };
+        if !which.is_empty()
+            && form.cant_wear_armor()
+            && !fits
+            && self.racial_exception(crate::monster_traits::Creature::Hero, object) < 1
+        {
+            return Err(WearProblem::Message(format!(
+                "The {which} will not fit on your body."
+            )));
+        }
         if o.worn_mask & W_ARMOR != 0 {
             return you("are already wearing that!");
         }
-        let slot = ArmorSlot::of_armor_category(ocl.subtype);
         let welded = w.weapon.filter(|&u| self.will_weld(u));
         let sword = |u: ObjectId| if self.is_sword(u) { "sword" } else { "weapon" };
         if let Some(u) = welded
@@ -1587,6 +1654,10 @@ impl Game {
             ArmorSlot::Helmet => {
                 if let Some(h) = w.helmet {
                     return Err(WearProblem::Wearing(h, true));
+                }
+                // Flimsy exception matches polymorph handling.
+                if polymorphed && form.has_horns() && !self.is_flimsy(object) {
+                    return Err(WearProblem::Horns);
                 }
             }
             ArmorSlot::Shield => {
@@ -1607,7 +1678,30 @@ impl Game {
                 if w.boots.is_some() {
                     return you("are already wearing boots.");
                 }
-                assert!(self.hero.trap_turns == 0, "traps are Phase 9.1");
+                if polymorphed && form.slithy() {
+                    return you("have no feet...");
+                }
+                if polymorphed && form.symbol == S_CENTAUR {
+                    // "Rear hooves" would sound odd here.
+                    return you("have too many hooves to wear boots.");
+                }
+                if self.hero.trap_turns != 0 {
+                    let foot = self.body_part(crate::object_names::FOOT);
+                    let message = match self.hero.trap_type {
+                        crate::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
+                        crate::trap::TT_INFLOOR | crate::trap::TT_LAVA => {
+                            return Err(WearProblem::StuckFeet);
+                        }
+                        crate::trap::TT_BURIEDBALL => {
+                            let leg = self.body_part(crate::object_names::LEG);
+                            format!("Your {leg} is attached to the buried ball!")
+                        }
+                        _ => String::new(),
+                    };
+                    if !message.is_empty() {
+                        return Err(WearProblem::Message(message));
+                    }
+                }
             }
             ArmorSlot::Gloves => {
                 if w.gloves.is_some() {
@@ -1684,9 +1778,18 @@ impl Game {
                 return ECMD_OK;
             }
         } else if eyewear {
+            let form = &self.monster_types[self.hero.current_species as usize];
+            if !form.has_head() {
+                let what = self.a_simple_object_name(object);
+                self.you(&format!("have no head to wear {what} on."));
+                return ECMD_OK;
+            }
             if let Some(b) = self.worn.blindfold {
                 match (self.objects.get(b).kind, object_type) {
-                    (TOWEL, _) => self.your("face is already covered by a towel."),
+                    (TOWEL, _) => {
+                        let face = self.body_part(crate::object_names::FACE);
+                        self.your(&format!("{face} is already covered by a towel."));
+                    }
                     (BLINDFOLD, LENSES) => self
                         .you_cant("wear lenses because you're wearing a blindfold there already."),
                     (BLINDFOLD, _) => self.you("are already wearing a blindfold."),
@@ -1744,16 +1847,24 @@ impl Game {
     /// if it cannot go on.
     fn ring_finger(&mut self) -> Result<i64, i32> {
         let w = self.worn;
+        let form = self.monster_types[self.hero.current_species as usize];
+        if form.has_no_limbs() {
+            self.you("cannot make the ring stick to your body.");
+            return Err(ECMD_OK);
+        }
+        let ring = if form.humanoid() { "ring-" } else { "" };
         let mask = match (w.left_ring, w.right_ring) {
             (Some(_), Some(_)) => {
-                self.there("are no more ring-fingers to fill.");
+                let fingers = self.fingers_or_gloves(false);
+                self.there(&format!("are no more {ring}{fingers} to fill."));
                 return Err(ECMD_OK);
             }
             (Some(_), None) => W_RINGR,
             (None, Some(_)) => W_RINGL,
             (None, None) => loop {
-                let query = "Which ring-finger, Right or Left?";
-                match self.yn_function(query, "rl", 0, true) {
+                let finger = self.body_part(crate::object_names::FINGER);
+                let query = format!("Which {ring}{finger}, Right or Left?");
+                match self.yn_function(&query, "rl", 0, true) {
                     0 | 0x1b => return Err(ECMD_OK),
                     b'l' | b'L' => break W_RINGL,
                     b'r' | b'R' => break W_RINGR,
@@ -1852,8 +1963,11 @@ impl Game {
                 .blindfold
                 .is_some_and(|b| self.objects.get(b).kind == LENSES);
             let eyewear = if lenses { "some lenses" } else { "a blindfold" };
+            let form = &self.monster_types[self.hero.current_species as usize];
+            let ring = if form.humanoid() { "ring-" } else { "" };
+            let fingers = self.fingers_or_gloves(false);
             self.your(&format!(
-                "ring-fingers are full, and you're already wearing an amulet and {eyewear}."
+                "{ring}{fingers} are full, and you're already wearing an amulet and {eyewear}."
             ));
             return ECMD_OK;
         }
@@ -2306,10 +2420,16 @@ impl Game {
 enum WearProblem {
     /// "You ...".
     You(String),
+    /// The whole message.
+    Message(String),
     /// Something is already worn there, named with an article or not.
     Wearing(ObjectId, bool),
     /// "You ... <armor>...".
     Over(ObjectId, &'static str, &'static str),
     /// The hero's fingers are slippery.
     Slippery,
+    /// The hero's feet are stuck in the floor or lava.
+    StuckFeet,
+    /// The hero's horns are in the way.
+    Horns,
 }

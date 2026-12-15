@@ -340,10 +340,17 @@ impl Game {
                 .any(|m| self.monsters.get(m).leashed),
             "leashes snapping loose (unleash_all()) is Phase 8.5"
         );
-        assert!(
-            !self.creature_type(Creature::Hero).touch_petrifies(),
-            "swallowing a cockatrice hero is Phase 9.3"
-        );
+        if self.creature_type(Creature::Hero).touch_petrifies() && !self.resists_stoning(creature) {
+            // Put the attacker back where it started; the resulting statue
+            // will end up there.
+            self.take_monster_off_map(hero.x, hero.y); // u.ux,u.uy
+            self.place_monster(monster, from_x, from_y);
+            self.petrify_monster(monster, true);
+            // Normally unstuck() would do this, but we're not fully swallowed
+            // yet so that won't work here.
+            self.set_hero_stuck_to(None);
+            return true;
+        }
         let messages = self.windows.message;
         self.window.display_window(messages, false);
         self.recalculate_vision(2); // Hero can't see anything.

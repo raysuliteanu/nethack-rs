@@ -121,13 +121,13 @@ impl Game {
     /// C: apply.c:beautiful()
     pub(crate) fn beautiful(&self) -> &'static str {
         const A_CHA: usize = 5;
-        assert!(!self.hero_polymorphed(), "poly_gender() is Phase 9.3");
+        let female = self.hero_form_gender() == 1;
         match self.current_attribute(A_CHA) {
             25.. => "sublime",
             19.. => "splendorous",
-            16.. if self.flags.female => "beautiful",
+            16.. if female => "beautiful",
             16.. => "handsome",
-            14.. if self.flags.female => "winsome",
+            14.. if female => "winsome",
             14.. => "amiable",
             11.. => "cute",
             9.. => "plain",
@@ -389,9 +389,14 @@ impl Game {
     /// C: do_name.c:namefloorobj()
     fn name_floor_object(&mut self) {
         let mut cc = self.hero.position;
-        // C says "over" to a hiding hero (Phase 9.3).
-        let goal = "object on map (or '.' for one under you)";
-        if self.get_position(&mut cc, false, Some(goal)) < 0 || cc.x <= 0 {
+        let you = &self.monster_types[self.hero.current_species as usize];
+        let under = if self.hero.undetected && you.hides_under() {
+            "over"
+        } else {
+            "under"
+        };
+        let goal = format!("object on map (or '.' for one {under} you)");
+        if self.get_position(&mut cc, false, Some(&goal)) < 0 || cc.x <= 0 {
             return;
         }
         let here = self.hero_at(cc.x, cc.y);

@@ -274,7 +274,9 @@ impl Game {
             },
             MS_BOAST | MS_HUMANOID => self.humanoid_talk(monster),
             MS_SEDUCE => {
-                if t.symbol != S_NYMPH && self.could_seduce(monster, Creature::Hero, None) == 1 {
+                if t.symbol != S_NYMPH
+                    && self.could_seduce(Creature::Monster(monster), Creature::Hero, None) == 1
+                {
                     panic!("doseduce() is Phase 8.3");
                 }
                 let mood = if self.hero_form_gender() != i32::from(m.female) {
@@ -358,23 +360,55 @@ impl Game {
     /// Vampires' talk depends on tameness, peacefulness, and time of night.
     /// C: sounds.c:domonnoise()
     fn vampire_talk(&mut self, monster: MonsterId) -> Speech {
-        assert!(
-            !self.hero_polymorphed(),
-            "what vampires tell other forms is Phase 9.3"
-        );
         let now = crate::calendar::LocalTime::from_epoch(self.now);
+        let night = crate::calendar::night(&now);
+        let form = self.hero.current_species;
+        let polymorphed = self.hero_polymorphed();
+        let kindred = polymorphed && matches!(form, PM_VAMPIRE | PM_VAMPIRE_LEADER);
+        let night_child =
+            polymorphed && matches!(form, PM_WOLF | PM_WINTER_WOLF | PM_WINTER_WOLF_CUB);
         let m = self.monsters.get(monster);
         let says = |what: &str| Speech::Says(what.to_owned());
         if m.tameness != 0 {
-            says(if crate::calendar::midnight(&now) {
+            if kindred {
+                return says(if night {
+                    "Good evening to you Master!"
+                } else {
+                    "Good day to you Master.  Why do we not rest?"
+                });
+            }
+            let child = if night_child {
+                "Child of the night, "
+            } else {
+                ""
+            };
+            let plea = if crate::calendar::midnight(&now) {
                 "I can stand this craving no longer!"
-            } else if crate::calendar::night(&now) {
+            } else if night {
                 "I beg you, help me satisfy this growing craving!"
             } else {
                 "I find myself growing a little weary."
-            })
+            };
+            Speech::Says(format!("{child}{plea}"))
         } else if m.peaceful {
-            says("I only drink... potions.")
+            if kindred && night {
+                let sibling = if self.flags.female {
+                    "sister"
+                } else {
+                    "brother"
+                };
+                Speech::Says(format!("Good feeding {sibling}!"))
+            } else if night_child && night {
+                says("How nice to hear you, child of the night!")
+            } else {
+                says("I only drink... potions.")
+            }
+        } else if kindred {
+            says("This is my hunting ground that you dare to prowl!")
+        } else if form == PM_SILVER_DRAGON {
+            says("Fool!  Your silver sheen does not frighten me!")
+        } else if form == PM_BABY_SILVER_DRAGON {
+            says("Young Fool!  Your silver sheen does not frighten me!")
         } else if self.rng.below(2) == 0 {
             let blood = self.body_part(BLOOD);
             Speech::Says(format!("I vant to suck your {blood}!"))
@@ -386,7 +420,11 @@ impl Game {
                 .or(name.male)
                 .or(self.race.noun)
                 .unwrap_or_default();
-            let race = crate::object_names::an(race);
+            let race = crate::object_names::an(if polymorphed {
+                self.hero_form_name()
+            } else {
+                race
+            });
             Speech::Says(format!("I vill come after {race} without regret!"))
         }
     }

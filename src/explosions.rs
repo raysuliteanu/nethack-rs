@@ -29,6 +29,8 @@ pub enum BlastSource<'a> {
     Scroll,
     /// C: TRAP_EXPLODE
     Trap,
+    /// The hero, in a form that explodes.
+    Hero,
     /// A monster, whose explosion has this name.
     /// C: MON_EXPLODE
     Monster(&'a str),
@@ -42,7 +44,7 @@ impl BlastSource<'_> {
             BlastSource::Wand(_) => WAND_CLASS,
             BlastSource::Scroll => SCROLL_CLASS,
             BlastSource::BurningOil => MAXOCLASSES + 1,
-            BlastSource::Monster(_) => MAXOCLASSES + 2,
+            BlastSource::Hero | BlastSource::Monster(_) => MAXOCLASSES + 2,
             BlastSource::Trap => MAXOCLASSES + 3,
         }
     }
@@ -72,7 +74,7 @@ impl BlastLook {
 
     /// How an explosion that does `damage_type` looks.
     /// C: explode.c:adtyp_to_expltype()
-    fn of_damage(damage_type: i32) -> Self {
+    pub(crate) fn of_damage(damage_type: i32) -> Self {
         match damage_type {
             AD_ELEC | AD_SPEL | AD_DREN | AD_ENCH => BlastLook::Magical,
             AD_COLD => BlastLook::Frosty,
@@ -187,17 +189,22 @@ impl Game {
             BlastSource::BurningOil => exploding = Some(POT_OIL),
             BlastSource::Scroll => exploding = Some(SCR_FIRE),
             BlastSource::Trap => kind = 0, // Hardcoded to generic magic explosion.
-            BlastSource::Magic | BlastSource::Monster(_) => {}
+            BlastSource::Magic | BlastSource::Hero | BlastSource::Monster(_) => {}
         }
         let aimed_at = self.monster_at_position(x, y).filter(|_| hero_aimed);
         // If hero is engulfed and caused the explosion, only hero and engulfer
         // will be affected.
         let inside_engulfer = self.hero.swallowed && kind >= 0;
-        assert!(
-            !self.hero_polymorphed(),
-            "explosions and other forms are Phase 9.3"
-        );
-        let grabbed = self.hero.stuck_to.is_some() && !self.hero.swallowed;
+        // Held but not engulfed implies holder is reaching into second spot so
+        // might get hit by double damage.
+        let held = self.hero.stuck_to.filter(|_| !self.hero.swallowed);
+        let grabbing = self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks();
+        let grabbed = held.is_some() && !grabbing;
+        // Where what the hero holds is.
+        let grabbed_at = held.filter(|_| grabbing).map(|m| {
+            let m = self.monsters.get(m);
+            (m.x, m.y)
+        });
         let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hallucination();
         let (mut name, mut damage_type) = if kind == FORCE_BLAST {
             (String::new(), AD_PHYS)
@@ -292,8 +299,14 @@ impl Game {
             for square in &squares {
                 let at = square.at;
                 if self.hero_at(at.x, at.y) {
-                    // Hero-vs-hero explosions by a polymorphed hero are 9.3.
                     caught = Some(!square.hero_immune);
+                    // If the player is attacking via polyself into something
+                    // with an explosion attack, leave them (and their gear)
+                    // unharmed, to avoid punishing them from using such
+                    // polyforms creatively.
+                    if !self.action_context.monster_moving && source == BlastSource::Hero {
+                        caught = None;
+                    }
                 } else if inside_engulfer {
                     // For inside_engulfer, only the hero's square is affected.
                     continue;
@@ -351,8 +364,20 @@ impl Game {
                 self.ignite_items(head);
             }
             self.destroy_items(damage_type, damage);
+            self.golem_hero_absorbs(damage_type, hero_damage);
             if hurt {
-                self.hero.hit_points -= hero_damage;
+                // If polymorphed hero is grabbing another victim, hero takes
+                // double damage.
+                if grabbed_at
+                    .is_some_and(|(gx, gy)| crate::util::distance_squared(gx, gy, x, y) <= 2)
+                {
+                    hero_damage *= 2;
+                }
+                if self.hero_polymorphed() {
+                    self.hero.polymorph_hit_points -= hero_damage;
+                } else {
+                    self.hero.hit_points -= hero_damage;
+                }
                 self.display_state.update_status = true;
             }
             // They saw whether the hero resists it.
@@ -371,7 +396,11 @@ impl Game {
             } else {
                 self.monsters_notice_resistance(seen);
             }
-            if self.hero.hit_points <= 0 {
+            if self.hero_polymorphed() {
+                if self.hero.polymorph_hit_points <= 0 || self.hero.hit_points <= 0 {
+                    self.return_to_own_form();
+                }
+            } else if self.hero.hit_points <= 0 {
                 self.explosion_kills_hero(kind, damage_type, source, &name);
             }
             self.exercise(A_STR, false);
@@ -594,6 +623,7 @@ impl Game {
         let story;
         let killer = match source {
             BlastSource::Monster(explosion) => Killer::An(explosion),
+            BlastSource::Hero => Killer::An(name),
             BlastSource::Trap => {
                 story = format!("caught {him}self in a {name}");
                 Killer::Plain(&story)

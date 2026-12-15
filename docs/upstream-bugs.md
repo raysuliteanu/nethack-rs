@@ -393,7 +393,8 @@ fix-up working.
   `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
   `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
   `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
-  deaf or hallucinating hero makes of them), and, not yet ported, `mkmaze.c` `fumaroles()`.
+  deaf or hallucinating hero makes of them), `eat.c` `doeat_nonfood()` (its
+  `poison_strdmg()` call), and, not yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same
@@ -677,6 +678,31 @@ fix-up working.
 - **Symptom:** the inhabitants don't notice the hero's arrival.
 - **Fix:** compare with `roomno + ROOMOFFSET`.
 - **Port:** bug-compatible: `Game::check_special_room()`.
+
+### UB-041: gaining a level in another form gives its hit points nothing
+
+- **Where:** `src/exper.c`, `pluslvl()`.
+- **Bug:** for a polymorphed hero, `hpinc = monhp_per_lvl(&gy.youmonst)` is
+  added to `u.mh`, followed by `setuhpmax(u.mhmax, FALSE)`. That passes the
+  old maximum, where `u.mhmax + hpinc` was meant (the next lines do this for
+  the hero's own form), and caps `u.mh` at it again.
+- **Reproduction:** polymorph, stay at full hit points and gain a level.
+- **Symptom:** the form's hit points and their maximum stay as they were.
+- **Fix:** `setuhpmax(u.mhmax + hpinc, FALSE)`.
+- **Port:** bug-compatible: `Game::gain_experience_level()`.
+
+### UB-042: a hero can only wrap itself around a long worm's tail
+
+- **Where:** `src/uhitm.c`, `mhitm_ad_wrap()`, the part for the hero's attack.
+- **Bug:** `tailmiss` is set to `!gn.notonhead`, so it is true for a hit on
+  the head, or on any monster that has no tail. The following tests treat it
+  as "this hit a tail".
+- **Reproduction:** polymorph into a giant eel or a python and attack
+  something other than a long worm's tail.
+- **Symptom:** the attack never takes hold and does no damage; the message is
+  "You brush against the jackal's tail."
+- **Fix:** `tailmiss = gn.notonhead`.
+- **Port:** bug-compatible: `Game::form_wraps()`.
 
 ## Reported
 
