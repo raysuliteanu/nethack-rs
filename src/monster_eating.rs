@@ -157,7 +157,7 @@ impl Game {
 
     /// Monster `monster` gains what eating a corpse of type `species` gives.
     /// C: mon.c:mon_givit()
-    fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: i16) {
+    pub fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: i16) {
         let property = self.corpse_intrinsic(species);
         let seen = self.can_see_monster(monster);
         if self.monsters.get(monster).is_dead() {

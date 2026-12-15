@@ -252,6 +252,24 @@ impl Game {
         self.loop_state.delayed_killers.retain(|k| k.0 != prop);
     }
 
+    /// The hero is turning to slime in `turns` turns, or no longer if 0.
+    /// C: potion.c:make_slimed()
+    pub fn make_slimed(&mut self, turns: i64, message: Option<&str>) {
+        let was = self.hero.properties[SLIMED].intrinsic != 0;
+        self.set_intrinsic_timeout(SLIMED, turns);
+        if (turns != 0) != was {
+            self.display_state.update_status = true;
+            if let Some(message) = message {
+                self.print_message(message);
+            }
+        }
+        if self.hero.properties[SLIMED].intrinsic == 0 {
+            // The countdown that makes the hero look like a slime is not
+            // ported, so there is no appearance to undo.
+            self.loop_state.delayed_killers.retain(|k| k.0 != SLIMED);
+        }
+    }
+
     /// Makes the hero sick from `cause` for `xtime` turns, or 0 to cure
     /// sickness of kind `kind` (C `SICK_*`).
     /// C: potion.c:make_sick()

@@ -1,6 +1,23 @@
-//! Monsters fighting monsters (`mhitm.c`).
+//! Monsters fighting monsters (`mhitm.c`), and what any monster's attack is
+//! (`getmattk()`).
 //!
 //! C: mhitm.c
+
+use crate::attack_effects::AttackResult;
+use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::game_loop::NORMAL_SPEED;
+use crate::level::{Coord, Terrain};
+use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster_death::possessive;
+use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON, NO_TRAP_FLAGS, TrapResult};
+use crate::monster_names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
+use crate::monster_traits::Creature;
+use crate::monster_type::NATTK;
+use crate::tables::Attack;
+use crate::tables::ids::*;
+use crate::trap::is_pit;
+use crate::util::chebyshev_distance;
 
 /// What came of an attack, as bits.
 /// C: M_ATTK_MISS
@@ -10,3 +27,1830 @@ pub const ATTACK_DEFENDER_DIED: i32 = 0x2;
 pub const ATTACK_AGGRESSOR_DIED: i32 = 0x4;
 /// The aggressor is done with its turn.
 pub const ATTACK_AGGRESSOR_DONE: i32 = 0x8;
+
+/// What C keeps in globals while monsters fight.
+#[derive(Clone, Debug, Default)]
+pub struct FightState {
+    /// The hero sees the fight between two monsters.
+    /// C: gv.vis
+    pub visible: bool,
+    /// No more tentacle attacks this time: there is no brain to eat.
+    /// C: gs.skipdrin
+    pub skip_brain_eating: bool,
+    /// The last fight the hero heard was far away.
+    /// C: gf.far_noise
+    pub far_noise: bool,
+    /// When the hero last heard a fight.
+    /// C: gn.noisetime
+    pub noise_time: i64,
+    /// The last blow at the hero that was told of: the monster's id, and
+    /// which of its attacks if it was an unmodified one, with its type.
+    /// C: gh.hitmsg_mid, gh.hitmsg_prev
+    pub last_hit: Option<(u32, Option<usize>, u8)>,
+    /// The die roll of a weapon attack on the hero.
+    /// C: gm.mhitu_dieroll
+    pub die_roll: i32,
+    /// Which of its type's attacks the monster is making on the hero.
+    pub attack_index: Option<usize>,
+    /// What a monster attacks the hero with.
+    /// C: mon_currwep
+    pub weapon: Option<ObjectId>,
+    /// A monster is using an item, so that the hero is not to blame.
+    /// C: gm.m_using
+    pub monster_uses_item: bool,
+}
+
+/// An attack a monster makes, perhaps changed from its type's.
+#[derive(Clone, Copy, Debug)]
+pub struct ChosenAttack {
+    pub attack: Attack,
+    /// Its place in the type's attacks, if it was not changed. C compares
+    /// pointers.
+    pub table_index: Option<usize>,
+}
+
+impl Game {
+    /// A fight the hero does not see is heard.
+    /// C: mhitm.c:noises()
+    fn hear_fight(&mut self, aggressor: MonsterId, attack: &Attack) {
+        let far = self.monster_distance_to_hero(aggressor) > 15;
+        if !self.deaf()
+            && (far != self.fight_state.far_noise || self.moves - self.fight_state.noise_time > 10)
+        {
+            self.fight_state.far_noise = far;
+            self.fight_state.noise_time = self.moves;
+            let what = if i32::from(attack.kind) == AT_EXPL {
+                "an explosion"
+            } else {
+                "some noises"
+            };
+            let place = if far { " in the distance" } else { "" };
+            self.you_hear(&format!("{what}{place}."));
+        }
+    }
+
+    /// Two monsters about to fight come out of hiding, and the hero notices
+    /// them.
+    /// C: mhitm.c:pre_mm_attack()
+    fn reveal_fighters(&mut self, aggressor: MonsterId, defender: MonsterId) {
+        let visible = self.fight_state.visible;
+        let mut show = false;
+        // Unhiding or unmimicking happens even if hero can't see it because
+        // the formerly concealed monster is now in action.
+        for monster in [defender, aggressor] {
+            let m = self.monsters.get_mut(monster);
+            if m.appearance_kind() != APPEARANCE_NOTHING {
+                self.reveal_mimic(monster);
+                show |= visible;
+            } else if m.undetected {
+                m.undetected = false;
+                show |= visible;
+            }
+        }
+        if !visible {
+            return;
+        }
+        for monster in [aggressor, defender] {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if !self.can_spot_monster(monster) {
+                self.map_invisible(x, y);
+            } else if show {
+                self.update_location(x, y);
+            }
+        }
+    }
+
+    /// Monster `aggressor` misses `defender`.
+    /// C: mhitm.c:missmm()
+    fn monster_misses_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+    ) {
+        self.reveal_fighters(aggressor, defender);
+        if !self.fight_state.visible {
+            self.hear_fight(aggressor, attack);
+            return;
+        }
+        let seduces = !self.monsters.get(aggressor).cancelled
+            && self.could_seduce(aggressor, Creature::Monster(defender), Some(attack)) != 0;
+        let how = if seduces {
+            "pretends to be friendly to"
+        } else {
+            "misses"
+        };
+        let name = self.monster_name_upper(aggressor);
+        let other = self.monster_name_or_itself(defender, aggressor);
+        self.print_message(&format!("{name} {how} {other}."));
+    }
+
+    /// In a fit of conflict, monster `monster` attacks another next to it;
+    /// true if it did something.
+    /// C: mhitm.c:fightm()
+    pub fn fight_any_monster(&mut self, monster: MonsterId) -> bool {
+        // Perhaps the monster will resist Conflict.
+        if self.resists_conflict(monster) {
+            return false;
+        }
+        if self.hero.stuck_to == Some(monster) && self.is_stuck_to_hero(monster) {
+            return false;
+        }
+        let has_swallowed = self.is_engulfing_hero(monster);
+        let mut next = self.level.monsters;
+        while let Some(other) = next {
+            next = self.monsters.get(other).next;
+            // Be careful to ignore monsters that are already dead, since we
+            // might be calling this before we've cleaned them up.
+            if next == Some(monster) {
+                next = self.monsters.get(monster).next;
+            }
+            let o = self.monsters.get(other);
+            let (x, y) = (o.x, o.y);
+            if other == monster || o.is_dead() || !self.is_near_monster(monster, x, y) {
+                continue;
+            }
+            if !self.hero.swallowed && self.hero.stuck_to == Some(monster) {
+                if self.rng.below(4) != 0 {
+                    break;
+                }
+                self.set_hero_stuck_to(None);
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} releases you!"));
+            }
+            // Mtmp can be killed.
+            self.projectile_position = Coord { x, y };
+            self.not_on_head = false;
+            let result = self.monster_attacks_monster(monster, other);
+            if result & ATTACK_AGGRESSOR_DIED != 0 {
+                return true; // Mtmp died.
+            }
+            // If mtmp has the hero swallowed, lie and say there was no attack
+            // (this allows mtmp to digest the hero).
+            if has_swallowed {
+                return false;
+            }
+            // Allow attacked monsters a chance to hit back. Primarily to allow
+            // monsters that resist conflict to respond.
+            if result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
+                && self.rng.below(4) != 0
+                && i32::from(self.monsters.get(other).movement) > self.rng.below(NORMAL_SPEED)
+            {
+                let o = self.monsters.get_mut(other);
+                o.movement = if i32::from(o.movement) > NORMAL_SPEED {
+                    o.movement - NORMAL_SPEED as i16
+                } else {
+                    0
+                };
+                let m = self.monsters.get(monster);
+                self.projectile_position = Coord { x: m.x, y: m.y };
+                self.not_on_head = false;
+                self.monster_attacks_monster(other, monster); // Return attack.
+            }
+            return result & ATTACK_HIT != 0;
+        }
+        false
+    }
+
+    /// Monster `aggressor` moves `defender` out of its way and takes its
+    /// place; what came of it, as `ATTACK_*` bits.
+    /// C: mhitm.c:mdisplacem()
+    pub fn displace_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        quietly: bool,
+    ) -> i32 {
+        if aggressor == defender {
+            return ATTACK_MISSED;
+        }
+        let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
+        let (from_x, from_y, to_x, to_y) = (a.x, a.y, d.x, d.y);
+        let a_type = self.monster_type_of(aggressor);
+        if self.monster_at_position(from_x, from_y) != Some(aggressor)
+            || self.monster_at_position(to_x, to_y) != Some(defender)
+        {
+            return ATTACK_MISSED;
+        }
+        // The 1 in 7 failure below matches the chance in do_attack() for pet
+        // displacement.
+        if self.rng.below(7) == 0 {
+            return ATTACK_MISSED;
+        }
+        // Grid bugs cannot displace at an angle.
+        if a_type.index == i32::from(PM_GRID_BUG) && from_x != to_x && from_y != to_y {
+            return ATTACK_MISSED;
+        }
+        // Undetected monster becomes un-hidden if it is displaced.
+        let d = self.monsters.get_mut(defender);
+        d.undetected = false;
+        if !matches!(d.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER) {
+            self.reveal_mimic(defender);
+        }
+        // Wake up the displaced defender.
+        let d = self.monsters.get_mut(defender);
+        d.sleeping = false;
+        d.strategy &= !STRAT_WAITMASK;
+        self.finish_monster_meal(defender);
+
+        // Set up the visibility of action.
+        self.fight_state.visible =
+            self.can_spot_monster(aggressor) && self.can_spot_monster(defender);
+        let visible = self.fight_state.visible;
+        let way = |g: &mut Game| {
+            if a_type.is_rider() {
+                "the".to_owned()
+            } else {
+                g.monster_his(aggressor).to_owned()
+            }
+        };
+        // Didn't have to check for this in attack code, since touching is how
+        // displacement works.
+        if self.monster_type_of(defender).touch_petrifies()
+            && !self.resists_stoning(Creature::Monster(aggressor))
+            && self.which_armor(aggressor, W_ARMG).is_none()
+        {
+            if self.golem_when_stoned(aggressor) {
+                self.golem_turns_to_stone(aggressor);
+                return ATTACK_HIT; // No damage during the polymorph.
+            }
+            if !quietly && self.can_spot_monster(aggressor) {
+                let name = self.monster_name_upper(aggressor);
+                if visible {
+                    let other = self.monster_name(defender);
+                    let the = way(self);
+                    self.print_message(&format!("{name} tries to move {other} out of {the} way."));
+                }
+                let name = self.monster_name_upper(aggressor);
+                self.print_monster_message(Some(aggressor), &format!("{name} turns to stone!"));
+            }
+            return self.aggressor_petrified(aggressor, visible);
+        }
+        self.take_monster_off_map(from_x, from_y); // Pick up from orig position.
+        if self.monsters.get(defender).worm_number != 0 {
+            self.remove_worm(defender);
+        } else {
+            self.take_monster_off_map(to_x, to_y);
+        }
+        self.place_monster(aggressor, to_x, to_y); // Put down at target spot.
+        self.place_monster(defender, from_x, from_y);
+        if self.monsters.get(defender).worm_number != 0 {
+            self.place_worm_tail_randomly(defender, from_x, from_y);
+        }
+        self.update_monster_regions(aggressor);
+        self.update_monster_regions(defender);
+        if visible && !quietly {
+            let name = self.monster_name_upper(aggressor);
+            let other = self.monster_name(defender);
+            let the = way(self);
+            self.print_message(&format!("{name} moves {other} out of {the} way!"));
+        }
+        self.update_location(from_x, from_y); // See it.
+        self.update_location(to_x, to_y); // All happen.
+        self.flush_screen(false); // Make sure it shows up.
+        ATTACK_HIT
+    }
+
+    /// Monster `aggressor` has touched what petrifies.
+    /// C: mhitm.c:mdamagem()
+    fn aggressor_petrified(&mut self, aggressor: MonsterId, visible: bool) -> i32 {
+        self.monster_turns_to_stone(aggressor);
+        let m = self.monsters.get(aggressor);
+        if !m.is_dead() {
+            return ATTACK_HIT; // Lifesaved.
+        }
+        if m.tameness != 0 && !visible {
+            self.have_feeling("peculiarly sad");
+        }
+        ATTACK_AGGRESSOR_DIED
+    }
+
+    /// The hero feels what became of a pet out of sight.
+    /// C: brief_feeling[]
+    pub fn have_feeling(&mut self, feeling: &str) {
+        self.you(&format!(
+            "have a {feeling} feeling for a moment, then it passes."
+        ));
+    }
+
+    /// Whether monster `monster` turns into a stone golem instead of a statue.
+    /// C macro: mondata.h:poly_when_stoned()
+    pub fn golem_when_stoned(&self, monster: MonsterId) -> bool {
+        let genocided =
+            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        self.monster_type_of(monster).poly_when_stoned(genocided)
+    }
+
+    /// Attack number `index` of `aggressor` on `defender`, as it is in this
+    /// case; `previous` is what came of the one before.
+    /// C: mhitu.c:getmattk()
+    pub fn choose_attack(
+        &self,
+        aggressor: Creature,
+        defender: Creature,
+        index: usize,
+        previous: i32,
+    ) -> ChosenAttack {
+        let t = self.creature_type(aggressor);
+        let original = t.attacks[index];
+        let mut a = original;
+        let kind = i32::from(a.kind);
+        let damage_type = i32::from(a.damage_type);
+        let defends_hero = defender.is_hero();
+        let a_monster = aggressor.monster().map(|m| self.monsters.get(m));
+        let special_used = a_monster.is_some_and(|m| m.special_attack_timeout != 0);
+        let mut changed = true;
+        let cold_resistant = self.resists_cold(defender);
+        // Prevent a monster with two consecutive disease or hunger attacks
+        // from hitting with both of them on the same turn; if the first has
+        // already hit, switch to a stun attack for the second.
+        if index > 0
+            && previous > ATTACK_MISSED
+            && matches!(damage_type, AD_DISE | AD_PEST | AD_FAMN)
+            && a.damage_type == t.attacks[index - 1].damage_type
+        {
+            a.damage_type = AD_STUN as u8;
+        } else if damage_type == AD_DREN && defends_hero {
+            // Make drain-energy damage be somewhat in proportion to energy.
+            let level = self.hero.experience_level.max(6);
+            let (energy, maximum) = (self.hero.energy, self.hero.max_energy);
+            if energy <= 5 * level && a.dice_count > 1 {
+                a.dice_count -= 1; // Low energy: 2d6 -> 1d6.
+                if maximum <= 2 * level && a.dice_sides > 3 {
+                    a.dice_sides -= 3; // Very low energy: 1d6 -> 1d3.
+                }
+            } else if energy > 12 * level {
+                a.dice_count += 1; // High energy: 2d6 -> 3d6.
+                if maximum > 20 * level {
+                    a.dice_sides += 3; // Very high energy: 3d6 -> 3d9.
+                }
+            }
+        } else if special_used
+            && (matches!(kind, AT_ENGL | AT_HUGS) || matches!(damage_type, AD_STCK | AD_POLY))
+        {
+            // Holders/engulfers who release the hero have mspec_used set to
+            // rnd(2) and can't re-hold/re-engulf until it has been decremented
+            // to 0. Likewise, polymorphers can't re-poly.
+            let wimpy = a.dice_sides == 0; // Lichen, violet fungus.
+            if matches!(damage_type, AD_ACID | AD_ELEC | AD_COLD | AD_FIRE) {
+                a.kind = AT_TUCH as u8;
+            } else {
+                // Neither touch nor claw attacks.
+                a.kind = AT_CLAW as u8;
+                a.damage_type = AD_PHYS as u8;
+            }
+            a.dice_count = 1; // Relatively weak: 1d6.
+            a.dice_sides = 6;
+            if wimpy && i32::from(a.kind) == AT_CLAW {
+                a.kind = AT_TUCH as u8;
+                a.dice_count = 0;
+                a.dice_sides = 0;
+            }
+        } else if index == 0
+            && let Some(m) = a_monster
+            && kind == AT_WEAP
+            && damage_type != AD_PHYS
+            && !(i32::from(t.attacks[1].kind) == AT_WEAP
+                && i32::from(t.attacks[1].damage_type) == AD_PHYS)
+            && (m.cancelled || m.weapon.is_some_and(|w| self.overrides_weapon_attack(w)))
+        {
+            // Cancelled monsters, and those that wield something with an
+            // effect of its own, use the weapon's.
+            a.damage_type = AD_PHYS as u8;
+        } else if index == 0
+            && kind == AT_TUCH
+            && damage_type == AD_COLD
+            && cold_resistant
+            && self.creature_type(defender).index != i32::from(PM_SHADE)
+        {
+            // Barrow wight, Nazgul, erinys: cold touch does half physical.
+            a.damage_type = AD_PHYS as u8;
+            a.dice_count = a.dice_count.div_ceil(2);
+            if a.dice_sides == 10 {
+                a.dice_sides = 6;
+            }
+        } else {
+            changed = false;
+        }
+        // Elementals on their home plane do double damage.
+        if !changed && self.is_home_elemental(&t) {
+            a.dice_count = a.dice_count.wrapping_mul(2);
+            changed = true;
+        }
+        ChosenAttack {
+            attack: a,
+            table_index: (!changed).then_some(index),
+        }
+    }
+
+    /// Whether a monster that wields `weapon` uses its effect, not its own.
+    fn overrides_weapon_attack(&self, weapon: ObjectId) -> bool {
+        let o = self.objects.get(weapon);
+        (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies())
+            || matches!(o.artifact as i16, ART_STORMBRINGER | ART_VORPAL_BLADE)
+    }
+
+    /// Whether `creature` is in a pit, and cannot kick.
+    /// C: mhitu.c:mtrapped_in_pit()
+    pub fn is_trapped_in_pit(&self, creature: Creature) -> bool {
+        let trapped = match creature {
+            Creature::Hero => {
+                self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT
+            }
+            Creature::Monster(m) => self.monsters.get(m).trapped,
+        };
+        let (x, y) = self.creature_position(creature);
+        trapped
+            && self
+                .t_at(Coord { x, y })
+                .is_some_and(|t| is_pit(i32::from(self.level.traps[t].kind)))
+    }
+
+    /// Monster `aggressor` makes all its attacks on `defender`; what came of
+    /// them, as `ATTACK_*` bits.
+    /// C: mhitm.c:mattackm()
+    pub fn monster_attacks_monster(&mut self, aggressor: MonsterId, defender: MonsterId) -> i32 {
+        let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
+        if a.is_helpless() {
+            return ATTACK_MISSED; // Mike@genat.
+        }
+        let a_type = self.monster_type_of(aggressor);
+        let d_type = self.monster_type_of(defender);
+        // Grid bugs cannot attack at an angle.
+        if a_type.index == i32::from(PM_GRID_BUG) && a.x != d.x && a.y != d.y {
+            return ATTACK_MISSED;
+        }
+        // Calculate the armor class differential.
+        let mut to_hit = self.monster_armor_class(defender) + i32::from(a.level);
+        let d = self.monsters.get_mut(defender);
+        if d.confused || d.is_helpless() {
+            to_hit += 4;
+            d.sleeping = false;
+        }
+        // Undetect monsters become un-hidden if they are attacked.
+        if d.undetected {
+            d.undetected = false;
+            let (x, y) = (d.x, d.y);
+            self.update_location(x, y);
+            if self.can_see_monster(defender) && !self.senses_monster(defender) {
+                self.notice_hidden_monster(defender);
+            }
+        }
+        // Elves hate orcs.
+        if a_type.is_elf() && d_type.is_orc() {
+            to_hit += 1;
+        }
+        // Set up the visibility of action.
+        self.fight_state.visible = [aggressor, defender].into_iter().any(|m| {
+            let monster = self.monsters.get(m);
+            self.vision.can_see_location(monster.x, monster.y) && self.can_spot_monster(m)
+        });
+        // Set flag indicating monster has moved this turn. Necessary since a
+        // monster might get an attack out of sequence (i.e. before its move)
+        // in some cases, in which case this still counts as its move for the
+        // round and it shouldn't move again.
+        let moves = self.moves;
+        self.monsters.get_mut(aggressor).last_move = moves;
+        self.fight_state.skip_brain_eating = false;
+
+        // Now perform all attacks for the monster.
+        let mut results = [ATTACK_MISSED; NATTK];
+        let mut struck = false;
+        for index in 0..NATTK {
+            // Target might no longer be there.
+            let at = self.projectile_position;
+            if index > 0
+                && (self.monster_at_position(at.x, at.y) != Some(defender)
+                    || self.monsters.get(aggressor).is_dead()
+                    || self.monsters.get(defender).is_dead())
+            {
+                continue;
+            }
+            let previous = if index > 0 { results[index - 1] } else { 0 };
+            let attack = self
+                .choose_attack(
+                    Creature::Monster(aggressor),
+                    Creature::Monster(defender),
+                    index,
+                    previous,
+                )
+                .attack;
+            if self.fight_state.skip_brain_eating
+                && i32::from(attack.kind) == AT_TENT
+                && i32::from(attack.damage_type) == AD_DRIN
+            {
+                continue;
+            }
+            let Some(outcome) = self.one_attack_on_monster(
+                aggressor,
+                defender,
+                index,
+                &attack,
+                &mut to_hit,
+                &results,
+            ) else {
+                continue; // C's `continue`: no passive response either.
+            };
+            let (mut result, strike, attacked, weapon) = match outcome {
+                MonsterAttack::TookTurn => return ATTACK_MISSED,
+                MonsterAttack::Made {
+                    result,
+                    strike,
+                    attacked,
+                    weapon,
+                } => (result, strike, attacked, weapon),
+            };
+            if attacked
+                && result & ATTACK_AGGRESSOR_DIED == 0
+                && self.monsters_adjacent(aggressor, defender)
+            {
+                result = self.monster_passive_response(
+                    aggressor,
+                    defender,
+                    strike,
+                    result & ATTACK_DEFENDER_DIED,
+                    weapon,
+                );
+            }
+            results[index] = result;
+            if result & (ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED | ATTACK_AGGRESSOR_DONE)
+                != 0
+                // Return if aggressor can no longer attack.
+                || self.monsters.get(aggressor).is_helpless()
+                // Or if the defender was knocked off the level.
+                || self.monsters.get(defender).is_off_map()
+            {
+                return result;
+            }
+            struck |= result & ATTACK_HIT != 0; // At least one hit.
+        }
+        if struck { ATTACK_HIT } else { ATTACK_MISSED }
+    }
+
+    fn monsters_adjacent(&self, one: MonsterId, other: MonsterId) -> bool {
+        let (a, d) = (self.monsters.get(one), self.monsters.get(other));
+        chebyshev_distance(a.x, a.y, d.x, d.y) <= 1
+    }
+
+    /// The hero sees monster `monster` come out of hiding in a fight.
+    /// C: mhitm.c:mattackm()
+    fn notice_hidden_monster(&mut self, monster: MonsterId) {
+        /// C `PLNMSG_HIDE_UNDER`.
+        const PLNMSG_HIDE_UNDER: i32 = 10;
+        if self.unaware() {
+            let t = self.monster_type_of(monster);
+            let unique = t.generation_flags & G_UNIQ != 0;
+            let article = if unique { Article::The } else { Article::None };
+            let name = self.monster_name_with(monster, article, None, SUPPRESS_NAME, false);
+            let what = if unique {
+                name
+            } else {
+                String::from_utf8_lossy(&crate::object_names::make_plural(name.as_bytes()))
+                    .into_owned()
+            };
+            self.you(&format!("dream of {what}."));
+            return;
+        }
+        let was_hider = self.monsters.get(monster).id == self.loop_state.last_hider_id;
+        if was_hider && self.instance_flags.last_msg == PLNMSG_HIDE_UNDER {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} emerges from hiding."));
+        } else if was_hider {
+            let name = self.monster_name(monster);
+            self.you(&format!("notice {name}."));
+        } else {
+            let name = self.a_monster_name(monster);
+            self.print_message(&format!("Suddenly, you notice {name}."));
+        }
+    }
+
+    /// Monster `aggressor` makes attack number `index`, if it can.
+    /// C: mhitm.c:mattackm()
+    fn one_attack_on_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        index: usize,
+        attack: &Attack,
+        to_hit: &mut i32,
+        results: &[i32; NATTK],
+    ) -> Option<MonsterAttack> {
+        let adjacent = self.monsters_adjacent(aggressor, defender);
+        let target = Creature::Monster(defender);
+        let made = |result, strike, attacked, weapon| {
+            Some(MonsterAttack::Made {
+                result,
+                strike,
+                attacked,
+                weapon,
+            })
+        };
+        let kind = i32::from(attack.kind);
+        match kind {
+            AT_WEAP | AT_CLAW | AT_KICK | AT_BITE | AT_STNG | AT_TUCH | AT_BUTT | AT_TENT => {
+                let mut weapon = None;
+                let mut weapon_bonus = 0;
+                if kind == AT_WEAP {
+                    // "Ranged" attacks.
+                    if !adjacent {
+                        let hit = self.monster_throws_at_monster(aggressor, defender);
+                        return made(
+                            self.ranged_result(aggressor, defender, hit),
+                            hit,
+                            true,
+                            None,
+                        );
+                    }
+                    let a = self.monsters.get(aggressor);
+                    if a.weapon_check == NEED_WEAPON || a.weapon.is_none() {
+                        self.monsters.get_mut(aggressor).weapon_check = NEED_HTH_WEAPON;
+                        if self.monster_wields_item(aggressor) {
+                            return Some(MonsterAttack::TookTurn);
+                        }
+                    }
+                    self.monster_may_unwield(aggressor, false);
+                    weapon = self.monsters.get(aggressor).weapon;
+                    if let Some(w) = weapon {
+                        if self.fight_state.visible {
+                            self.report_monster_swing(aggressor, defender, w);
+                        }
+                        weapon_bonus = self.weapon_to_hit(w, target);
+                        *to_hit += weapon_bonus;
+                    }
+                }
+                if kind == AT_KICK && self.is_trapped_in_pit(Creature::Monster(aggressor)) {
+                    return None;
+                }
+                // Nymph that teleported away on first attack?
+                if !adjacent {
+                    // Might have more ranged attacks.
+                    return None;
+                }
+                // Monsters won't attack cockatrices physically if they have a
+                // weapon instead. This instinct doesn't work for players, or
+                // under conflict or confusion. C's `mwep` is null here for
+                // anything but a weapon attack, so it never holds back.
+                // To-hit roll is d(20+i).
+                let die_roll = self.rng.roll(20 + index as i32);
+                let hits = *to_hit > die_roll;
+                // KMH -- don't accumulate to-hit bonuses.
+                if let Some(w) = weapon {
+                    let _ = weapon_bonus;
+                    *to_hit -= self.weapon_to_hit(w, target);
+                }
+                if !hits {
+                    self.monster_misses_monster(aggressor, defender, attack);
+                    return made(ATTACK_MISSED, false, true, weapon);
+                }
+                if self.monster_type_of(defender).unsolid()
+                    && self.grab_fails(Creature::Monster(aggressor), target, attack)
+                {
+                    return made(ATTACK_MISSED, false, true, weapon);
+                }
+                let mut result =
+                    self.monster_hits_monster(aggressor, defender, attack, weapon, die_roll);
+                if self.weapon_splits_pudding(aggressor, defender, weapon)
+                    && self.monsters.get(aggressor).is_dead()
+                {
+                    result |= ATTACK_AGGRESSOR_DIED;
+                }
+                made(result, true, true, weapon)
+            }
+            AT_HUGS => {
+                // Automatic if prev two attacks succeed.
+                let strike = index >= 2
+                    && results[index - 1] == ATTACK_HIT
+                    && results[index - 2] == ATTACK_HIT
+                    // Note: monsters with hug attacks don't wear cloaks.
+                    && !self.grab_fails(Creature::Monster(aggressor), target, attack);
+                let result = if strike {
+                    self.monster_hits_monster(aggressor, defender, attack, None, 0)
+                } else {
+                    ATTACK_MISSED
+                };
+                made(result, strike, true, None)
+            }
+            AT_GAZE => {
+                let result = self.monster_gazes_at_monster(aggressor, defender, attack);
+                made(result, false, true, None) // Will not wake up a sleeping target.
+            }
+            AT_EXPL => {
+                // D: Prevent explosions when attacking non-adjacent target.
+                if !adjacent {
+                    return None;
+                }
+                let result = self.monster_explodes_at_monster(aggressor, defender, attack);
+                let exploded = result != ATTACK_MISSED; // Cancelled: no attack.
+                made(result, exploded, exploded, None)
+            }
+            AT_ENGL => {
+                if self.monster_type_of(defender).index == i32::from(PM_SHADE) {
+                    // No silver teeth...
+                    if self.fight_state.visible {
+                        let name = possessive(&self.monster_name_upper(aggressor));
+                        let other = self.monster_name(defender);
+                        self.print_message(&format!("{name} attempt to engulf {other} is futile."));
+                    }
+                    return made(ATTACK_MISSED, false, true, None);
+                }
+                // Can't swallow a ridden steed.
+                if self.hero.steed == Some(defender) {
+                    return made(ATTACK_MISSED, false, true, None);
+                }
+                // D: Prevent engulf from a distance.
+                if !adjacent {
+                    return None;
+                }
+                // Engulfing attacks are directed at the hero if possible.
+                if self.is_engulfing_hero(aggressor) {
+                    return made(ATTACK_MISSED, false, true, None);
+                }
+                if *to_hit <= self.rng.roll(20 + index as i32) {
+                    self.monster_misses_monster(aggressor, defender, attack);
+                    return made(ATTACK_MISSED, false, true, None);
+                }
+                if self.grab_fails(Creature::Monster(aggressor), target, attack) {
+                    return made(ATTACK_MISSED, false, true, None);
+                }
+                let result = self.monster_engulfs_monster(aggressor, defender, attack);
+                made(result, true, true, None)
+            }
+            AT_BREA | AT_SPIT => {
+                let d = self.monsters.get(defender);
+                if self.is_near_monster(aggressor, d.x, d.y) {
+                    return made(ATTACK_MISSED, false, false, None);
+                }
+                // 'range' is true, so this is a ranged attack.
+                let hit = if kind == AT_BREA {
+                    self.monster_breathes_at_monster(aggressor, attack, defender)
+                } else {
+                    self.monster_spits_at_monster(aggressor, attack, defender)
+                };
+                made(
+                    self.ranged_result(aggressor, defender, hit),
+                    hit,
+                    true,
+                    None,
+                )
+            }
+            _ => made(ATTACK_MISSED, false, false, None), // No attack.
+        }
+    }
+
+    /// What came of a ranged attack that was made if `hit`.
+    /// C: mhitm.c:mattackm()
+    fn ranged_result(&self, aggressor: MonsterId, defender: MonsterId, hit: bool) -> i32 {
+        // We don't really know if we hit or not; pretend we did.
+        let mut result = if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        if self.monsters.get(defender).is_dead() {
+            result = ATTACK_DEFENDER_DIED;
+        }
+        if self.monsters.get(aggressor).is_dead() {
+            result |= ATTACK_AGGRESSOR_DIED;
+        }
+        result
+    }
+
+    /// Iron divides a pudding; true if it did.
+    /// C: mhitm.c:mattackm()
+    fn weapon_splits_pudding(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        weapon: Option<ObjectId>,
+    ) -> bool {
+        let d = self.monsters.get(defender);
+        if !matches!(d.species, PM_BLACK_PUDDING | PM_BROWN_PUDDING)
+            || !weapon.is_some_and(|w| matches!(self.material(w), IRON | METAL))
+            || d.hit_points <= 1
+            || d.cancelled
+        {
+            return false;
+        }
+        let Some(clone) = self.clone_monster(defender, 0, 0) else {
+            return false;
+        };
+        if self.fight_state.visible && self.can_spot_monster(defender) {
+            let name = self.monster_name_upper(defender);
+            let other = self.monster_name(aggressor);
+            self.print_message(&format!("{name} divides as {other} hits it!"));
+        }
+        self.trigger_monster_trap(clone, NO_TRAP_FLAGS);
+        true
+    }
+
+    /// Whether `aggressor` cannot hold `defender`, for being insubstantial or
+    /// a worm's tail.
+    /// C: mhitm.c:failed_grab()
+    pub fn grab_fails(&mut self, aggressor: Creature, defender: Creature, attack: &Attack) -> bool {
+        let tail = self.not_on_head;
+        let damage_type = i32::from(attack.damage_type);
+        if !(self.creature_type(defender).unsolid() || tail)
+            || !(i32::from(attack.kind) == AT_HUGS
+                || matches!(damage_type, AD_WRAP | AD_STCK | AD_DGST))
+        {
+            return false;
+        }
+        let seen = self.fight_state.visible
+            && defender.monster().is_some_and(|d| self.can_spot_monster(d));
+        if seen || aggressor.is_hero() || defender.is_hero() {
+            let verb = match damage_type {
+                AD_DGST => "gulp",
+                AD_STCK => "adhere",
+                _ => "grab",
+            };
+            let who = match aggressor {
+                Creature::Hero => "Your".to_owned(),
+                Creature::Monster(m) => possessive(&self.monster_name_upper(m)),
+            };
+            // Attacking a long worm's tail.
+            let whom = match defender {
+                Creature::Monster(m) if tail => {
+                    format!("{} tail", possessive(&self.monster_name_or_someone(m)))
+                }
+                Creature::Monster(m) => self.monster_name(m),
+                Creature::Hero => "you".to_owned(),
+            };
+            let how = if tail {
+                "fails to hold"
+            } else {
+                "passes right through"
+            };
+            self.print_message(&format!("{who} {verb} attempt {how} {whom}!"));
+        }
+        true
+    }
+
+    /// Monster `aggressor` hits `defender`.
+    /// C: mhitm.c:hitmm()
+    fn monster_hits_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+        weapon: Option<ObjectId>,
+        die_roll: i32,
+    ) -> i32 {
+        let kind = i32::from(attack.kind);
+        // C also counts claw attacks with a weapon, but passes none for them.
+        let with_weapon = kind == AT_WEAP || (kind == AT_CLAW && weapon.is_some());
+        let silver = weapon.filter(|&w| with_weapon && self.material(w) == SILVER);
+        self.reveal_fighters(aggressor, defender);
+        let seduction = if self.monsters.get(aggressor).cancelled {
+            0
+        } else {
+            self.could_seduce(aggressor, Creature::Monster(defender), Some(attack))
+        };
+        let visible = self.fight_state.visible;
+        if seduction == 0
+            && self.misses_shade(
+                Creature::Monster(aggressor),
+                Creature::Monster(defender),
+                weapon,
+                false,
+                visible,
+            )
+        {
+            return ATTACK_MISSED; // Bypass mdamagem().
+        }
+        if !visible {
+            self.hear_fight(aggressor, attack);
+        } else if seduction != 0 {
+            let name = self.monster_name_upper(aggressor);
+            let how = if self.monsters.get(defender).can_see {
+                "smiles at"
+            } else {
+                "talks to"
+            };
+            let other = self.monster_name(defender);
+            let manner = if seduction == 2 {
+                "engagingly"
+            } else {
+                "seductively"
+            };
+            self.print_message(&format!("{name} {how} {other} {manner}."));
+        } else {
+            let name = self.monster_name_upper(aggressor);
+            let stuck = self.hero.stuck_to == Some(aggressor);
+            let artifact = weapon.is_some_and(|w| self.objects.get(w).artifact != 0);
+            let action = match kind {
+                AT_BITE => Some(format!("{name} bites")),
+                AT_STNG => Some(format!("{name} stings")),
+                AT_BUTT => Some(format!("{name} butts")),
+                AT_TUCH => Some(format!("{name} touches")),
+                AT_TENT => Some(format!("{} tentacles suck", possessive(&name))),
+                AT_HUGS if !stuck => Some(format!("{name} squeezes")),
+                // Artifact hit function will print message.
+                _ if with_weapon && artifact => None,
+                _ => Some(format!("{name} hits")),
+            };
+            if let Some(action) = action {
+                let other = self.monster_name_or_itself(defender, aggressor);
+                self.print_message(&format!("{action} {other}."));
+            }
+            if let Some(weapon) = silver
+                && self.monsters.get(defender).monster_hates_silver()
+            {
+                self.report_searing(aggressor, defender, weapon, &name);
+            }
+        }
+        self.monster_damages_monster(aggressor, defender, attack, weapon, die_roll)
+    }
+
+    /// The silver of `weapon` sears monster `defender`.
+    /// C: mhitm.c:hitmm()
+    fn report_searing(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        weapon: ObjectId,
+        name: &str,
+    ) {
+        let mut other = self.monster_name_or_itself(defender, aggressor);
+        let t = self.monster_type_of(defender);
+        if !t.noncorporeal() && !t.amorphous() {
+            // Note: mon_nam_too returns a modifiable buffer; so does s_suffix.
+            other = if defender != aggressor {
+                possessive(&other)
+            } else {
+                other
+                    .replacen("himself", "his own", 1)
+                    .replacen("herself", "her own", 1)
+                    .replacen("itself", "its own", 1)
+            };
+            other.push_str(" flesh");
+        }
+        let whose = possessive(name);
+        let what = self.simple_object_names(weapon);
+        self.print_message(&format!("{whose} {what} sears {other}!"));
+    }
+
+    /// Monster `aggressor` gazes at `defender`.
+    /// C: mhitm.c:gazemm()
+    fn monster_gazes_at_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+    ) -> i32 {
+        let a = self.monsters.get(aggressor).clone();
+        // An Archon's gaze affects target even if Archon itself is blinded.
+        let archon = a.species == PM_ARCHON && i32::from(attack.damage_type) == AD_BLND;
+        let blind_archon = archon && !a.can_see;
+        // Bring target out of hiding even if hero doesn't see it happen.
+        let d = self.monsters.get(defender);
+        if self.monster_type_of(defender).symbol == S_MIMIC
+            && d.appearance_kind() != APPEARANCE_NOTHING
+        {
+            self.reveal_mimic(defender);
+        }
+        self.monsters.get_mut(defender).undetected = false;
+        let visible = self.fight_state.visible;
+        if visible {
+            let (name, how) = if blind_archon {
+                (
+                    self.monster_name_with_adjective(aggressor, "blinded"),
+                    "toward",
+                )
+            } else {
+                (self.monster_name_upper(aggressor), "at")
+            };
+            let other = if self.can_spot_monster(defender) {
+                self.monster_name(defender)
+            } else {
+                "something".to_owned()
+            };
+            self.print_message(&format!("{name} gazes {how} {other}..."));
+        }
+        let d = self.monsters.get(defender);
+        let (d_sees, d_sleeping, d_invisible) = (d.can_see, d.sleeping, d.invisible);
+        let blinded = if archon {
+            self.resists_blinding(Creature::Monster(defender))
+        } else {
+            !a.can_see
+        };
+        if a.cancelled
+            || !d_sees
+            || blinded
+            || (a.invisible && !self.monster_type_of(defender).perceives())
+            || d_sleeping
+        {
+            if visible && self.can_spot_monster(defender) {
+                self.print_message("but nothing happens.");
+            }
+            return ATTACK_MISSED;
+        }
+        // Call mon_reflects 2x, first test, then, if visible, print message.
+        if a.species == PM_MEDUSA && self.monster_reflects(defender) {
+            if self.can_see_monster(defender) {
+                self.report_reflection(defender, "The gaze is reflected away by ", ".");
+            }
+            if self.monster_reflects(aggressor) {
+                if self.can_see_monster(aggressor) {
+                    self.report_reflection(aggressor, "The gaze is reflected away by ", ".");
+                }
+                return ATTACK_MISSED;
+            }
+            if d_invisible && !self.monster_type_of(aggressor).perceives() {
+                if self.can_see_monster(aggressor) {
+                    let name = self.monster_name_upper(aggressor);
+                    let his = self.monster_his(aggressor);
+                    self.print_message(&format!(
+                        "{name} doesn't seem to notice that {his} gaze was reflected."
+                    ));
+                }
+                return ATTACK_MISSED;
+            }
+            if self.can_see_monster(aggressor) {
+                let name = self.monster_name_upper(aggressor);
+                self.print_monster_message(Some(aggressor), &format!("{name} is turned to stone!"));
+            }
+            self.monster_turns_to_stone(aggressor);
+            return if self.monsters.get(aggressor).is_dead() {
+                ATTACK_AGGRESSOR_DIED
+            } else {
+                ATTACK_MISSED
+            };
+        } else if archon {
+            self.monster_blinds_monster(aggressor, defender, attack);
+            // An Archon's blinding radiance also stuns; this is different from
+            // the way the hero gets stunned because a stunned monster recovers
+            // randomly instead of via decrementing counter.
+            if self.rng.below(2) != 0 {
+                self.monsters.get_mut(defender).stunned = true;
+            }
+        }
+        self.monster_damages_monster(aggressor, defender, attack, None, 0)
+    }
+
+    /// Says what monster `monster` reflects something with, between `before`
+    /// and `after`.
+    /// C: muse.c:mon_reflects()
+    pub fn report_reflection(&mut self, monster: MonsterId, before: &str, after: &str) {
+        let Some((what, known)) = self.monster_reflection(monster) else {
+            return;
+        };
+        let whose = possessive(&self.monster_name(monster));
+        self.print_message(&format!("{before}{whose} {what}{after}"));
+        if let Some(kind) = known {
+            self.make_known(kind);
+        }
+    }
+
+    /// Whether `aggressor` can engulf `defender`, for size and surroundings.
+    /// C: mhitm.c:engulf_target()
+    pub fn can_engulf(&self, aggressor: Creature, defender: Creature) -> bool {
+        let (a_type, d_type) = (self.creature_type(aggressor), self.creature_type(defender));
+        // Can't swallow something that's too big.
+        if d_type.size >= MZ_HUGE || (a_type.size < d_type.size && !a_type.is_whirly()) {
+            return false;
+        }
+        // Can't (move to) swallow if trapped. C's youmonst is never trapped.
+        let trapped = |c: Creature| c.monster().is_some_and(|m| self.monsters.get(m).trapped);
+        if trapped(aggressor) || trapped(defender) {
+            return false;
+        }
+        let blocked = |creature: Creature, other_whirly: bool| {
+            let passes = match creature {
+                Creature::Hero => self.has_property(PASSES_WALLS),
+                Creature::Monster(_) => self.creature_type(creature).passes_walls(),
+            };
+            let (x, y) = self.creature_position(creature);
+            let terrain = self.terrain_at(x, y);
+            !passes
+                && (terrain.is_obstructed()
+                    || self.closed_door(x, y)
+                    || terrain == Terrain::Tree
+                    // Not if the swallower is whirly; C tests it for the
+                    // defender's spot and the defender for the other.
+                    || (terrain == Terrain::IronBars && !other_whirly))
+        };
+        // (hypothetical) engulfer who can pass through walls isn't limited by
+        // rock|trees|bars.
+        !blocked(defender, a_type.is_whirly()) && !blocked(aggressor, d_type.is_whirly())
+    }
+
+    /// Monster `aggressor` engulfs `defender`.
+    /// C: mhitm.c:gulpmm()
+    fn monster_engulfs_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+    ) -> i32 {
+        if !self.can_engulf(Creature::Monster(aggressor), Creature::Monster(defender)) {
+            return ATTACK_MISSED;
+        }
+        let a_type = self.monster_type_of(aggressor);
+        let visible = self.fight_state.visible;
+        if visible {
+            let name = self.monster_name_upper(aggressor);
+            let verb = if a_type.digests() {
+                "swallows"
+            } else if a_type.enfolds() {
+                "encloses"
+            } else {
+                "engulfs"
+            };
+            let other = self.monster_name(defender);
+            self.print_message(&format!("{name} {verb} {other}."));
+        }
+        if !a_type.flaming() {
+            let inventory = self.monsters.get(defender).inventory;
+            for object in self.objects.object_chain(inventory) {
+                self.snuff_lit(object);
+            }
+        }
+        let d = self.monsters.get(defender);
+        let vampire_form = d.shapeshifter_species;
+        if d.is_vampire_shapeshifter()
+            && self.change_shape(defender, Some(vampire_form), false, false)
+        {
+            if visible {
+                // 'it' -- previous form is no longer available and using that
+                // would be excessively verbose.
+                let name = self.monster_name_upper(aggressor);
+                let spotted = self.can_spot_monster(defender);
+                let what = if spotted { "it" } else { "something" };
+                self.print_message(&format!("{name} expels {what}."));
+                if spotted {
+                    let what = self.monster_name_with(
+                        defender,
+                        Article::A,
+                        None,
+                        SUPPRESS_NAME | SUPPRESS_IT | SUPPRESS_INVISIBLE,
+                        false,
+                    );
+                    self.print_message(&format!("It turns into {what}."));
+                }
+            }
+            return ATTACK_HIT; // Bypass mdamagem().
+        }
+        // All of the following has been adjusted to move the engulfer and the
+        // engulfed to the defender's spot.
+        let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
+        let (a_x, a_y, mut x, mut y) = (a.x, a.y, d.x, d.y);
+        // Leave defender in its monster chain at current location but take it
+        // off the map.
+        self.take_monster_off_map(x, y);
+        self.take_monster_off_map(a_x, a_y); // Pick up from orig position.
+        self.place_monster(aggressor, x, y); // Put down at target spot.
+        self.update_location(a_x, a_y); // Erase old position.
+        self.update_location(x, y); // Update new position.
+        // Passed to xkilled and the like, for explosions inside.
+        self.death_state.swallower = Some(Creature::Monster(aggressor));
+        let mut status = self.monster_damages_monster(aggressor, defender, attack, None, 0);
+        self.death_state.swallower = None;
+        const BOTH: i32 = ATTACK_AGGRESSOR_DIED | ATTACK_DEFENDER_DIED;
+        if status & BOTH == BOTH {
+            // Both died -- do nothing.
+        } else if status & ATTACK_DEFENDER_DIED != 0 {
+            // Defender died. Note: 'remove_monster()' was done in relmon.
+            // Unlike normal monster movement, it might be in an unsuitable
+            // place: the defender might have been in water.
+            let engulfer = self.monsters.get(aggressor).clone();
+            if !self.good_position(x, y, Some(&engulfer), MM_IGNOREWATER) {
+                if self.monster_at_position(x, y) == Some(aggressor) {
+                    self.take_monster_off_map(x, y);
+                    self.update_location(x, y);
+                }
+                (x, y) = (a_x, a_y); // Put back at old position.
+            }
+            if self.monster_at_position(x, y) != Some(aggressor) {
+                self.place_monster(aggressor, x, y);
+                self.update_location(x, y);
+            }
+            // Aggressor moves to <dx,dy> and might encounter trouble there.
+            if self.monster_in_liquid(aggressor)
+                || (self.t_at(Coord { x, y }).is_some()
+                    && self.trigger_monster_trap(aggressor, NO_TRAP_FLAGS) == TrapResult::Killed)
+            {
+                status |= ATTACK_AGGRESSOR_DIED;
+            }
+        } else if status & ATTACK_AGGRESSOR_DIED != 0 {
+            // Aggressor died.
+            self.place_monster(defender, x, y);
+            self.update_location(x, y);
+        } else {
+            // Both alive, put them back.
+            if self.vision.can_see_location(x, y) {
+                let name = self.monster_name_upper(defender);
+                let how = if a_type.digests() {
+                    "regurgitated"
+                } else if a_type.enfolds() {
+                    "released"
+                } else {
+                    "expelled"
+                };
+                self.print_message(&format!("{name} is {how}!"));
+            }
+            self.take_monster_off_map(x, y);
+            self.place_monster(aggressor, a_x, a_y);
+            self.place_monster(defender, x, y);
+            self.update_location(a_x, a_y);
+            self.update_location(x, y);
+        }
+        status
+    }
+
+    /// Monster `aggressor` explodes next to `defender`.
+    /// C: mhitm.c:explmm()
+    fn monster_explodes_at_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+    ) -> i32 {
+        let a = self.monsters.get(aggressor);
+        if a.cancelled {
+            return ATTACK_MISSED;
+        }
+        if self.vision.can_see_location(a.x, a.y) {
+            let name = self.monster_name_upper(aggressor);
+            self.print_monster_message(Some(aggressor), &format!("{name} explodes!"));
+        } else {
+            self.hear_fight(aggressor, attack);
+        }
+        let mut result = if matches!(i32::from(attack.damage_type), AD_FIRE | AD_COLD | AD_ELEC) {
+            self.monster_explodes(aggressor, attack);
+            // Unconditionally set AGR_DIED here; lifesaving is accounted for
+            // below.
+            let died = self.monsters.get(defender).is_dead();
+            ATTACK_AGGRESSOR_DIED | if died { ATTACK_DEFENDER_DIED } else { 0 }
+        } else {
+            self.monster_damages_monster(aggressor, defender, attack, None, 0)
+        };
+        // Kill off aggressor if it didn't die.
+        if result & ATTACK_AGGRESSOR_DIED == 0 {
+            let was_leashed = self.monsters.get(aggressor).leashed;
+            self.kill_monster(aggressor);
+            if !self.monsters.get(aggressor).is_dead() {
+                return result; // Life saved.
+            }
+            result |= ATTACK_AGGRESSOR_DIED;
+            // Mondead() -> m_detach() -> m_unleash() always suppresses the
+            // m_unleash() slack message, so deliver it here instead.
+            if was_leashed {
+                self.your("leash falls slack.");
+            }
+        }
+        if self.monsters.get(aggressor).tameness != 0 {
+            // Give this one even if it was visible.
+            self.have_feeling("melancholy");
+        }
+        result
+    }
+
+    /// The worn items that protect an attacker's body part that it attacks
+    /// with: none (0) or all (-1).
+    /// C: mhitm.c:attk_protection()
+    pub fn attack_protection(kind: i32) -> i64 {
+        match kind {
+            // No defense needed.
+            AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => !0,
+            AT_CLAW | AT_TUCH | AT_WEAP => W_ARMG,
+            AT_KICK => W_ARMF,
+            AT_BUTT => W_ARMH,
+            AT_HUGS => W_ARMC | W_ARMG, // Attacker needs both to be protected.
+            _ => 0,                     // No defense available.
+        }
+    }
+
+    /// Monster `aggressor`'s attack hurts `defender`.
+    /// C: mhitm.c:mdamagem()
+    pub fn monster_damages_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+        weapon: Option<ObjectId>,
+        die_roll: i32,
+    ) -> i32 {
+        let a_type = self.monster_type_of(aggressor);
+        let d_type = self.monster_type_of(defender);
+        let kind = i32::from(attack.kind);
+        let damage_type = i32::from(attack.damage_type);
+        let damage = self
+            .rng
+            .dice(i32::from(attack.dice_count), i32::from(attack.dice_sides));
+        let mut result = AttackResult {
+            damage,
+            die_roll,
+            ..AttackResult::default()
+        };
+        if (d_type.touch_petrifies()
+            || (damage_type == AD_DGST && d_type.index == i32::from(PM_MEDUSA)))
+            && !self.resists_stoning(Creature::Monster(aggressor))
+        {
+            let protector = Self::attack_protection(kind);
+            let mut worn = self.monsters.get(aggressor).worn_mask;
+            // Wielded weapon gives same protection as gloves here.
+            if weapon.is_some() {
+                worn |= W_ARMG;
+            }
+            if protector == 0 || (protector != !0 && worn & protector != protector) {
+                if self.golem_when_stoned(aggressor) {
+                    self.golem_turns_to_stone(aggressor);
+                    return ATTACK_HIT; // No damage during the polymorph.
+                }
+                let visible = self.fight_state.visible;
+                if visible && self.can_spot_monster(aggressor) {
+                    let name = self.monster_name_upper(aggressor);
+                    self.print_monster_message(Some(aggressor), &format!("{name} turns to stone!"));
+                }
+                return self.aggressor_petrified(aggressor, visible);
+            }
+        }
+        self.attack_has_effect(aggressor, Creature::Monster(defender), attack, &mut result);
+        let armed = self.monsters.get(aggressor).weapon.is_some();
+        if self.attack_knocks_back(
+            Creature::Monster(aggressor),
+            Creature::Monster(defender),
+            attack,
+            &mut result.flags,
+            armed,
+        ) && (result.flags & (ATTACK_DEFENDER_DIED | ATTACK_HIT) != 0
+            || self.monsters.get(defender).is_off_map())
+        {
+            return result.flags;
+        }
+        if result.done || result.damage == 0 {
+            return result.flags;
+        }
+        let d = self.monsters.get_mut(defender);
+        d.hit_points -= result.damage;
+        if !d.is_dead() {
+            return if result.flags == ATTACK_AGGRESSOR_DIED {
+                ATTACK_AGGRESSOR_DIED
+            } else {
+                ATTACK_HIT
+            };
+        }
+        let (d_x, d_y) = (d.x, d.y);
+        if self.monster_at_position(d_x, d_y) == Some(aggressor) {
+            // See gulpmm().
+            self.take_monster_off_map(d_x, d_y);
+            self.monsters.get_mut(defender).hit_points = 1; // Otherwise place_monster will complain.
+            self.place_monster(defender, d_x, d_y);
+            self.monsters.get_mut(defender).hit_points = 0;
+        }
+        if matches!(kind, AT_WEAP | AT_CLAW) {
+            // Corpse of a troll killed by Trollsbane will not revive.
+            self.corpses_never_revive = d_type.symbol == S_TROLL
+                && weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_TROLLSBANE);
+        }
+        self.zombify = weapon.is_none()
+            && self.makes_zombies(Creature::Monster(aggressor))
+            && matches!(kind, AT_TUCH | AT_CLAW | AT_BITE)
+            && crate::object_creation::zombie_form(&d_type) != i32::from(NON_PM);
+        self.monster_killed(defender, Some(""), damage_type);
+        self.zombify = false; // Reset.
+        self.corpses_never_revive = false; // Reset.
+        if !self.monsters.get(defender).is_dead() {
+            return result.flags; // Mdef lifesaved.
+        } else if result.flags == ATTACK_AGGRESSOR_DIED {
+            return ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED;
+        }
+        let alive = |g: &Game| {
+            if g.monsters.get(aggressor).is_dead() {
+                ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED
+            } else {
+                ATTACK_DEFENDER_DIED
+            }
+        };
+        if damage_type == AD_DGST {
+            // Various checks similar to dog_eat and meatobj, after monkilled()
+            // to provide better message ordering.
+            let species = d_type.index as i16;
+            if self.monsters.get(defender).shapeshifter_species >= LOW_PM {
+                self.change_shape(aggressor, None, true, false);
+            } else if species == PM_GREEN_SLIME && !a_type.slimeproof() {
+                self.change_shape(aggressor, Some(PM_GREEN_SLIME), true, false);
+            } else if species == PM_WRAITH {
+                self.grow_up_monster(aggressor, None);
+                // Don't grow up twice.
+                return alive(self);
+            } else if species == PM_NURSE {
+                let maximum = self.monsters.get(aggressor).max_hit_points;
+                self.heal_monster(aggressor, maximum, 0);
+            }
+            self.monster_gains_from_corpse(aggressor, species);
+        }
+        // Caveat: above digestion handling doesn't keep `pa' up to date.
+        if self.grow_up_monster(aggressor, Some(defender)) {
+            ATTACK_DEFENDER_DIED
+        } else {
+            ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED
+        }
+    }
+
+    /// Monster `monster` is put to sleep for `amount` turns, or for long if 0;
+    /// `class` is that of the magic it can resist, if any. True if it works.
+    /// C: mhitm.c:sleep_monst()
+    pub fn put_monster_to_sleep(
+        &mut self,
+        monster: MonsterId,
+        amount: i32,
+        class: Option<i8>,
+    ) -> bool {
+        let creature = Creature::Monster(monster);
+        let m = self.monsters.get(monster);
+        if class.is_some()
+            && !m.sleeping
+            && m.frozen_timeout == 0
+            && self.monster_type_of(monster).symbol == S_MIMIC
+            && !matches!(m.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER)
+        {
+            // Mimics show themselves.
+            self.reveal_mimic(monster);
+        }
+        if self.resists_sleep(creature)
+            || self.is_defended(creature, AD_SLEE)
+            || class.is_some_and(|c| self.monster_resists(monster, c, 0, false))
+        {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.shield_effect(x, y);
+        } else if self.monsters.get(monster).can_move {
+            self.finish_monster_meal(monster); // Terminate any meal-in-progress.
+            let m = self.monsters.get_mut(monster);
+            let amount = amount + i32::from(m.frozen_timeout);
+            if amount > 0 {
+                // Sleep for N turns.
+                m.can_move = false;
+                m.frozen_timeout = amount.min(127) as _;
+            } else {
+                m.sleeping = true; // Sleep until awakened.
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Sleeping grabber `monster` releases its grip; doesn't affect engulfers.
+    /// C: mhitm.c:slept_monst()
+    pub fn sleeper_lets_go(&mut self, monster: MonsterId) {
+        if self.monsters.get(monster).is_helpless()
+            && self.hero.stuck_to == Some(monster)
+            && !self.creature_type(Creature::Hero).sticks()
+            && !self.hero.swallowed
+        {
+            let name = possessive(&self.monster_name_upper(monster));
+            self.print_monster_message(Some(monster), &format!("{name} grip relaxes."));
+            self.unstick_monster(monster);
+        }
+    }
+
+    /// `object` has hit `defender`, which may rust, corrode or burn it.
+    /// C: mhitm.c:rustm()
+    pub fn defender_damages_weapon(&mut self, defender: Creature, object: ObjectId) {
+        let t = self.creature_type(defender);
+        // AD_ACID and AD_ENCH are handled in passivemm() and passiveum().
+        let (kind, chance) = if t.has_damage_type(AD_CORR) {
+            (ErosionType::Corrode, 1)
+        } else if t.has_damage_type(AD_RUST) {
+            (ErosionType::Rust, 1)
+        } else if t.has_damage_type(AD_FIRE) && t.index != i32::from(PM_STEAM_VORTEX) {
+            (ErosionType::Burn, 6)
+        } else {
+            return;
+        };
+        if self.rng.below(chance) == 0 {
+            self.erode_object(object, None, kind, EF_GREASE | EF_VERBOSE);
+        }
+    }
+
+    /// Monster `aggressor` swings `weapon` at `defender`.
+    /// C: mhitm.c:mswingsm()
+    fn report_monster_swing(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        weapon: ObjectId,
+    ) {
+        if !self.flags.verbose || self.blind() || !self.monster_visible(aggressor) {
+            return;
+        }
+        let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
+        let bash = self.is_polearm(weapon)
+            && self.objects.get(weapon).artifact as i16 != ART_SNICKERSNEE
+            && crate::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
+        // Only the verb draws, so C's order for these arguments is no matter.
+        let name = self.monster_name_upper(aggressor);
+        let verb = self.swing_verb(weapon, bash);
+        let one_of = if self.objects.get(weapon).quantity > 1 {
+            "one of "
+        } else {
+            ""
+        };
+        let his = self.monster_his(aggressor);
+        let what = self.object_name(weapon);
+        let other = self.monster_name(defender);
+        self.print_message(&format!("{name} {verb} {one_of}{his} {what} at {other}."));
+    }
+
+    /// How a monster swings `weapon`.
+    /// C: mhitu.c:mswings_verb()
+    pub fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
+        const PIERCE: u8 = 1;
+        let o = self.objects.get(weapon);
+        let t = &self.object_types.types[o.kind as usize];
+        let lash = t.subtype == P_WHIP || (o.kind == TOWEL && o.special > 0);
+        // Some weapons can have more than one strike type; for those, give a
+        // mix of thrust and swing.
+        let direction = t.direction;
+        let thrust =
+            direction & PIERCE != 0 && (direction & !PIERCE == 0 || self.rng.below(2) == 0);
+        if bash {
+            "bashes with" // Sword|polearm used as club.
+        } else if lash {
+            "lashes"
+        } else if thrust {
+            "thrusts"
+        } else {
+            "swings"
+        }
+    }
+
+    /// Passive responses by monster `defender` to `aggressor`'s attack, which
+    /// hit if `hit`; `died` is `ATTACK_DEFENDER_DIED` if it killed the
+    /// defender.
+    /// C: mhitm.c:passivemm()
+    fn monster_passive_response(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        hit: bool,
+        died: i32,
+        weapon: Option<ObjectId>,
+    ) -> i32 {
+        let creature = Creature::Monster(aggressor);
+        let d_type = self.monster_type_of(defender);
+        let a_type = self.monster_type_of(aggressor);
+        let result = died | if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        let Some(passive) = d_type.attacks.iter().find(|a| i32::from(a.kind) == AT_NONE) else {
+            return result; // No passive attacks.
+        };
+        let passive = *passive;
+        let sides = i32::from(passive.dice_sides);
+        let mut damage = if passive.dice_count != 0 {
+            self.rng.dice(i32::from(passive.dice_count), sides)
+        } else if sides != 0 {
+            self.rng.dice(i32::from(d_type.level) + 1, sides)
+        } else {
+            0
+        };
+        let damage_type = i32::from(passive.damage_type);
+        // These affect the enemy even if defender killed.
+        if damage_type == AD_ACID {
+            if hit && self.rng.below(2) == 0 {
+                let name = self.monster_name_upper(aggressor);
+                if self.can_see_monster(aggressor) {
+                    let other = possessive(&self.monster_name(defender));
+                    let acid = self.hallucination_liquid("acid");
+                    self.print_message(&format!("{name} is splashed by {other} {acid}!"));
+                }
+                if self.resists_acid(creature) {
+                    if self.can_see_monster(aggressor) {
+                        let name = self.monster_name_upper(aggressor);
+                        self.print_message(&format!("{name} is not affected."));
+                    }
+                    damage = 0;
+                }
+            } else {
+                damage = 0;
+            }
+            if self.rng.below(30) == 0 {
+                self.erode_monster_armor(aggressor, ErosionType::Corrode);
+            }
+            if self.rng.below(6) == 0
+                && let Some(w) = self.monsters.get(aggressor).weapon
+            {
+                self.acid_damages(w);
+            }
+            return self.passive_damage(aggressor, damage, damage_type, result);
+        }
+        if damage_type == AD_ENCH
+            && hit
+            && !self.monsters.get(defender).cancelled
+            && let Some(w) = weapon
+        {
+            // No message.
+            self.drain_item(w);
+        }
+        if died != 0 || self.monsters.get(defender).cancelled {
+            return result;
+        }
+        // These affect the enemy only if defender is still alive.
+        if self.rng.below(3) == 0 {
+            return self.passive_damage(aggressor, 0, damage_type, result);
+        }
+        let seen = self.can_see_monster(aggressor);
+        match damage_type {
+            // Floating eye, gelatinous cube.
+            AD_PLYS => return self.passive_paralysis(aggressor, defender, damage, result),
+            AD_COLD => {
+                if self.resists_cold(creature) {
+                    if seen {
+                        self.report_aggressor(aggressor, "is mildly chilly.");
+                        self.golem_absorbs(aggressor, AD_COLD, damage);
+                    }
+                    damage = 0;
+                } else {
+                    if seen {
+                        self.report_aggressor(aggressor, "is suddenly very cold!");
+                    }
+                    self.heal_monster(defender, damage / 2, damage / 2);
+                    let d = self.monsters.get(defender);
+                    if d.max_hit_points > (i32::from(d.level) + 1) * 8 {
+                        self.split_monster(Creature::Monster(defender), Some(creature));
+                    }
+                }
+            }
+            AD_STUN => {
+                let m = self.monsters.get_mut(aggressor);
+                if !m.stunned {
+                    m.stunned = true;
+                    if seen {
+                        let verb = plural(a_type.stagger("stagger"));
+                        self.report_aggressor(aggressor, &format!("{verb}..."));
+                    }
+                }
+                damage = 0;
+            }
+            AD_FIRE => {
+                if self.resists_fire(creature) {
+                    if seen {
+                        self.report_aggressor(aggressor, "is mildly warmed.");
+                        self.golem_absorbs(aggressor, AD_FIRE, damage);
+                    }
+                    damage = 0;
+                } else if seen {
+                    self.report_aggressor(aggressor, "is suddenly very hot!");
+                }
+            }
+            AD_ELEC => {
+                if self.resists_shock(creature) {
+                    if seen {
+                        self.report_aggressor(aggressor, "is mildly tingled.");
+                        self.golem_absorbs(aggressor, AD_ELEC, damage);
+                    }
+                    damage = 0;
+                } else if seen {
+                    self.report_aggressor(aggressor, "is jolted with electricity!");
+                }
+            }
+            _ => damage = 0,
+        }
+        self.passive_damage(aggressor, damage, damage_type, result)
+    }
+
+    fn report_aggressor(&mut self, aggressor: MonsterId, what: &str) {
+        let name = self.monster_name_upper(aggressor);
+        self.print_monster_message(Some(aggressor), &format!("{name} {what}"));
+    }
+
+    /// C: mhitm.c:passivemm()
+    fn passive_damage(
+        &mut self,
+        aggressor: MonsterId,
+        damage: i32,
+        damage_type: i32,
+        result: i32,
+    ) -> i32 {
+        let m = self.monsters.get_mut(aggressor);
+        m.hit_points -= damage;
+        if m.hit_points <= 0 {
+            self.monster_killed(aggressor, Some(""), damage_type);
+            return result | ATTACK_AGGRESSOR_DIED;
+        }
+        result
+    }
+
+    /// C: mhitm.c:passivemm()
+    fn passive_paralysis(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        damage: i32,
+        result: i32,
+    ) -> i32 {
+        let mut turns = damage.min(127);
+        let a_type = self.monster_type_of(aggressor);
+        if self.monsters.get(defender).species == PM_FLOATING_EYE {
+            if self.rng.below(4) == 0 {
+                turns = 127;
+            }
+            let d = self.monsters.get(defender);
+            if !(self.monsters.get(aggressor).can_see
+                && a_type.has_eyes()
+                && d.can_see
+                && (a_type.perceives() || !d.invisible))
+            {
+                // C returns 1 here whatever `mdead` is.
+                return ATTACK_HIT;
+            }
+            let whose = possessive(&self.monster_name_upper(defender));
+            if self.monster_reflects(aggressor) {
+                if self.can_see_monster(aggressor) {
+                    self.report_reflection(
+                        aggressor,
+                        &format!("{whose} gaze is reflected by "),
+                        ".",
+                    );
+                }
+                return result;
+            }
+            let name = self.monster_name_upper(aggressor);
+            if self.can_see_monster(aggressor) {
+                let whose = possessive(&self.monster_name(defender));
+                self.print_message(&format!("{name} is frozen by {whose} gaze!"));
+            }
+        } else {
+            // Gelatinous cube.
+            let name = self.monster_name_upper(aggressor);
+            if self.can_see_monster(aggressor) {
+                let other = self.monster_name(defender);
+                self.print_message(&format!("{name} is frozen by {other}."));
+            }
+        }
+        self.paralyze_monster(aggressor, turns);
+        result
+    }
+
+    /// Whether `aggressor`'s charms work on `defender`: 1 if so, 2 for a
+    /// nymph's on her own sex.
+    /// C: mhitu.c:could_seduce()
+    pub fn could_seduce(
+        &self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: Option<&Attack>,
+    ) -> i32 {
+        let t = self.monster_type_of(aggressor);
+        if t.is_animal() {
+            return 0;
+        }
+        let a = self.monsters.get(aggressor);
+        let gender = a.gender(&self.monster_types);
+        let (perceives, other_gender) = match defender {
+            Creature::Hero => (self.has_property(SEE_INVIS), self.hero_form_gender()),
+            Creature::Monster(d) => (
+                self.monster_type_of(d).perceives(),
+                self.monsters.get(d).gender(&self.monster_types),
+            ),
+        };
+        // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
+        let damage_type = match attack {
+            Some(attack) => i32::from(attack.damage_type),
+            None if t.has_damage_type(AD_SSEX) => AD_SSEX,
+            None if t.has_damage_type(AD_SEDU) => AD_SEDU,
+            None => AD_PHYS,
+        };
+        if a.invisible && !perceives && damage_type == AD_SEDU {
+            return 0;
+        }
+        if (t.symbol != S_NYMPH && t.index != i32::from(PM_AMOROUS_DEMON))
+            || !matches!(damage_type, AD_SEDU | AD_SSEX | AD_SITM)
+        {
+            return 0;
+        }
+        if gender == 1 - other_gender {
+            1
+        } else if t.symbol == S_NYMPH {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// The hero's gender in the current form: 0 male, 1 female, 2 none.
+    /// C: polyself.c:poly_gender()
+    pub fn hero_form_gender(&self) -> i32 {
+        let t = self.creature_type(Creature::Hero);
+        if t.is_neuter() || !t.humanoid() {
+            2
+        } else {
+            i32::from(self.flags.female)
+        }
+    }
+}
+
+/// What came of one of a monster's attacks on another.
+enum MonsterAttack {
+    /// It wielded a weapon instead, which ends its turn.
+    TookTurn,
+    Made {
+        result: i32,
+        /// The defender may respond to a hit.
+        strike: bool,
+        /// There was an attack to respond to.
+        attacked: bool,
+        weapon: Option<ObjectId>,
+    },
+}
+
+fn plural(word: &str) -> String {
+    String::from_utf8_lossy(&crate::object_names::make_plural(word.as_bytes())).into_owned()
+}

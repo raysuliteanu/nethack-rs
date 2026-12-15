@@ -73,7 +73,12 @@ impl Game {
             // C: vault.c:gd_sound(); no guard exists until Phase 8.6.
             let urooms = self.hero.rooms;
             if self.vault_occupied(&urooms) == 0 {
-                assert!(self.level.monsters.is_none(), "findgd() is Phase 8.6");
+                // C: findgd()
+                let guards = [self.level.monsters, self.migrating_monsters]
+                    .into_iter()
+                    .flat_map(|head| self.monsters.monster_chain(head))
+                    .any(|m| self.monsters.get(m).is_guard);
+                assert!(!guards, "finding the vault's guard (findgd()) is Phase 8.6");
                 match self.rng.below(2) as usize + hallu {
                     1 => {
                         let room = self

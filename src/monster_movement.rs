@@ -2356,3 +2356,19 @@ pub enum TrapResult {
 
 /// C `NO_TRAP_FLAGS`.
 pub const NO_TRAP_FLAGS: u32 = 0;
+
+impl Game {
+    /// The quest's leader, nemesis or prisoner speaks; others say nothing.
+    /// C: quest.c:quest_talk()
+    fn quest_monster_talks(&mut self, monster: MonsterId) {
+        assert!(
+            self.monsters.get(monster).id != self.quest_status.leader_id,
+            "the quest leader speaking (leader_speaks()) is Phase 8.6"
+        );
+        match self.monster_type_of(monster).sound {
+            MS_NEMESIS => panic!("the nemesis speaking (nemesis_speaks()) is Phase 8.6"),
+            MS_DJINNI => panic!("a prisoner speaking (prisoner_speaks()) is Phase 8.6"),
+            _ => {}
+        }
+    }
+}

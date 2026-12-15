@@ -1708,18 +1708,51 @@ impl Game {
 
     /// Drains a point of enchantment or charge from `object`.
     /// C: zap.c:drain_item()
-    fn drain_item(&mut self, object: ObjectId) -> bool {
+    pub fn drain_item(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let ocl = self.object_types.types[o.kind as usize];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
-        if (!ocl.charged && !weapon) || o.special <= 0 || self.object_resists(object, 10, 90) {
+        if (!ocl.charged && !weapon) || o.special <= 0 {
             return false;
         }
-        assert!(
-            self.objects.get(object).location != OBJ_INVENT,
-            "draining what the hero carries is Phase 8"
-        );
+        if self.defends(AD_DRLI as u8, object)
+            || self.defends_when_carried(AD_DRLI as u8, object)
+            || self.object_resists(object, 10, 90)
+        {
+            return false;
+        }
+        // Drain the object and any implied effects.
         self.objects.get_mut(object).special -= 1;
+        let o = self.objects.get(object);
+        let (kind, mask) = (o.kind, o.worn_mask);
+        let worn = &self.worn;
+        let ring = worn.left_ring == Some(object) || worn.right_ring == Some(object);
+        let helmet = worn.helmet == Some(object);
+        let gloves = worn.gloves == Some(object);
+        let mut drained = |attribute: usize| {
+            self.hero.attribute_bonus.values[attribute] -= 1;
+            self.display_state.update_status = true;
+        };
+        match kind {
+            RIN_GAIN_STRENGTH if ring => drained(A_STR),
+            RIN_GAIN_CONSTITUTION if ring => drained(A_CON),
+            RIN_ADORNMENT if ring => drained(A_CHA),
+            RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= 1,
+            RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= 1,
+            RIN_PROTECTION if ring => self.display_state.update_status = true,
+            HELM_OF_BRILLIANCE if helmet && mask & W_ARMH != 0 => {
+                drained(A_INT);
+                drained(A_WIS);
+            }
+            GAUNTLETS_OF_DEXTERITY if gloves && mask & W_ARMG != 0 => drained(A_DEX),
+            _ => {}
+        }
+        if self.display_state.update_status {
+            self.bot();
+        }
+        if self.objects.get(object).location == OBJ_INVENT {
+            self.update_inventory();
+        }
         true
     }
 

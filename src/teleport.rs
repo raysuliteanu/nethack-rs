@@ -701,7 +701,6 @@ impl Game {
 
     /// Puts monster `monster` at (`x`, `y`), from wherever it was.
     /// C: teleport.c:rloc_to_core()
-    /// C: region.c:update_monster_region()
     /// C: mon.c:maybe_unhide_at()
     pub(crate) fn relocate_monster_to(&mut self, monster: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(monster);
@@ -721,17 +720,7 @@ impl Game {
         // C: monmove.c:mon_track_clear()
         self.monsters.get_mut(monster).track = Default::default();
         self.place_monster(monster, x, y);
-        let id = self.monsters.get(monster).id;
-        for reg in &mut self.level.regions {
-            if reg.contains(x, y) {
-                if !reg.monsters.contains(&id) {
-                    reg.monsters.push(id);
-                }
-            } else if let Some(i) = reg.monsters.iter().position(|&m| m == id) {
-                // C: region.c:remove_mon_from_reg()
-                reg.monsters.swap_remove(i);
-            }
-        }
+        self.update_monster_regions(monster);
         if self.monsters.get(monster).worm_number != 0 {
             self.place_worm_tail_randomly(monster, x, y);
         }

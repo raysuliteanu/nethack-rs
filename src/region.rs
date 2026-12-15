@@ -173,6 +173,23 @@ impl Game {
         true
     }
 
+    /// Notes which regions `monster` is in now, wherever it came from.
+    /// C: region.c:update_monster_region()
+    pub fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
+        let m = self.monsters.get(monster);
+        let (id, x, y) = (m.id, m.x, m.y);
+        for region in &mut self.level.regions {
+            if region.contains(x, y) {
+                if !region.monsters.contains(&id) {
+                    region.monsters.push(id);
+                }
+            } else if let Some(i) = region.monsters.iter().position(|&m| m == id) {
+                // C: region.c:remove_mon_from_reg()
+                region.monsters.swap_remove(i);
+            }
+        }
+    }
+
     /// Adds `region` to the level, with the monsters inside it.
     ///
     /// A visible one blocks sight.

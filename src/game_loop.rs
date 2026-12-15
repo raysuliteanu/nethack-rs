@@ -915,4 +915,7 @@ pub struct LoopState {
     /// The monster that is stealing what the hero takes off.
     /// C: gs.stealmid
     pub thief_id: u32,
+    /// The monster that the hero last saw hide.
+    /// C: gl.last_hider
+    pub last_hider_id: u32,
 }

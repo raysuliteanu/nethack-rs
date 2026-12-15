@@ -1064,29 +1064,273 @@ impl Game {
 
     /// What happens to free `object` as it lands at (`x`, `y`): whether it
     /// is gone.
-    /// C: do.c:flooreffects()
     pub fn floor_effects(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
-        let trap = self.t_at(Coord { x, y }).map(|t| self.level.traps[t].kind);
-        let pit_or_hole = trap.is_some_and(|t| {
-            let t = i32::from(t);
-            crate::trap::is_pit(t) || crate::trap::is_hole(t)
-        });
+        self.floor_effects_with(object, x, y, "fall")
+    }
+
+    /// What happens to free `object` as it lands at (`x`, `y`), which messages
+    /// call `verb`: whether it is gone.
+    /// C: do.c:flooreffects()
+    pub fn floor_effects_with(&mut self, object: ObjectId, x: i16, y: i16, _verb: &str) -> bool {
+        // Erosion needs the spot; restored before returning.
+        let saved = self.projectile_position;
+        self.projectile_position = Coord { x, y };
+        let gone = self.lands_on_floor(object, x, y);
+        self.projectile_position = saved;
+        gone
+    }
+
+    /// C: do.c:flooreffects()
+    fn lands_on_floor(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+        let trap = self
+            .t_at(Coord { x, y })
+            .map(|t| i32::from(self.level.traps[t].kind));
+        let pit_or_hole = trap.is_some_and(|t| crate::trap::is_pit(t) || crate::trap::is_hole(t));
+        let here = self.hero_at(x, y);
         let o = self.objects.get(object);
-        assert!(
-            !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
-            "things landing in pits, holes, water or lava are Phase 9.1"
-        );
-        assert!(!o.globby, "globs sticking together are Phase 9.1");
-        assert!(
-            !(o.class == POTION_CLASS && self.level.temperature > 0),
-            "potions landing on hot ground are Phase 9.1"
-        );
-        // C: doaltarobj(), for what a monster drops (Phase 8).
-        assert!(
-            !self.action_context.monster_moving,
-            "monsters drop things in Phase 8"
-        );
+        let (kind, class, globby, blessed) = (o.kind, o.class, o.globby, o.blessed);
+        let was_hero_s = o.inventory_letter != 0;
+        if kind == BOULDER {
+            assert!(
+                !pit_or_hole && !self.is_lava(x, y) && !self.is_pool(x, y),
+                "boulders filling pits, holes, water or lava are Phase 9.1"
+            );
+        }
+        if self.is_lava(x, y) {
+            panic!("things landing in lava (lava_damage()) are Phase 9.1");
+        } else if self.is_pool(x, y) {
+            assert!(!here, "the hero dropping things into water is Phase 9.1");
+            return self.water_damage(object, false) == crate::erosion::ErosionOutcome::Destroyed;
+        } else if here && pit_or_hole {
+            panic!("things tumbling past the hero into a pit or hole are Phase 9.1");
+        } else if globby {
+            // Globby things like puddings might stick together.
+            let mut glob = object;
+            while let Some(other) = self.mergeable_object_near(glob, x, y, true) {
+                self.report_globs_merging(glob, other);
+                let merged = self.meld_globs(glob, other);
+                if merged != glob {
+                    return true;
+                }
+                glob = merged;
+            }
+        } else if self.action_context.monster_moving
+            && self.terrain_at(x, y) == crate::level::Terrain::Altar
+            && self.vision.can_see_location(x, y)
+        {
+            self.altar_object(object);
+        } else if class == POTION_CLASS
+            && self.level.temperature > 0
+            && matches!(
+                self.terrain_at(x, y),
+                crate::level::Terrain::Room | crate::level::Terrain::Corridor
+            )
+        {
+            return self.potion_lands_on_hot_ground(object, x, y, kind, blessed, was_hero_s);
+        }
         false
+    }
+
+    /// Potions are sometimes destroyed when landing on very hot ground.
+    /// C: do.c:flooreffects()
+    fn potion_lands_on_hot_ground(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+        kind: i16,
+        blessed: bool,
+        was_hero_s: bool,
+    ) -> bool {
+        let seen = self.vision.can_see_location(x, y);
+        let plural = self.is_plural(object);
+        if seen {
+            let heats = self.the_object_with_verb(object, Some("heat"));
+            let hits = if plural { "they hit" } else { "it hits" };
+            self.print_message(&format!("{heats} up as {hits} the hot ground."));
+        }
+        // The odds are adjusted by Luck if the hero has handled it.
+        let mut survival = if blessed { 70 } else { 50 };
+        if was_hero_s {
+            survival += self.luck() * 2;
+        }
+        if kind == POT_OIL {
+            survival = 100; // Its boiling point is higher than that of water.
+        }
+        if self.object_resists(object, survival, 100) {
+            return false;
+        }
+        if seen {
+            self.print_message(if plural {
+                "They shatter from the heat!"
+            } else {
+                "It shatters from the heat!"
+            });
+        } else {
+            self.you_hear("a shattering noise.");
+        }
+        self.break_object(object, x, y, false);
+        true
+    }
+
+    /// Merges `glob` with those like it next to it; what it became.
+    /// C: mon.c:make_corpse()
+    pub fn merge_globs_nearby(&mut self, glob: ObjectId) -> ObjectId {
+        let mut glob = glob;
+        loop {
+            // C: mkobj.c:obj_nexto()
+            let o = self.objects.get(glob);
+            let (x, y) = (o.x, o.y);
+            let Some(other) = self.mergeable_object_near(glob, x, y, true) else {
+                return glob;
+            };
+            self.report_globs_merging(glob, other);
+            glob = self.meld_globs(glob, other);
+        }
+    }
+
+    /// Something on the floor at (`x`, `y`), or around it if `around`, that
+    /// `object` can merge with.
+    /// C: mkobj.c:obj_nexto_xy()
+    fn mergeable_object_near(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+        around: bool,
+    ) -> Option<ObjectId> {
+        // Check under our "feet" first.
+        let kind = self.objects.get(object).kind;
+        let here = self.level.objects_at[crate::level::cell_index(x, y)];
+        let found = self.objects.next_here_chain(here).into_iter().find(|&o| {
+            o != object && self.objects.get(o).kind == kind && self.mergeable(o, object)
+        });
+        if found.is_some() || !around {
+            return found;
+        }
+        // Search in a random order.
+        let dx: i16 = if self.rng.below(2) != 0 { -1 } else { 1 };
+        let dy: i16 = if self.rng.below(2) != 0 { -1 } else { 1 };
+        for i in 0..3 {
+            for j in 0..3 {
+                let (fx, fy) = (x - dx + i * dx, y - dy + j * dy);
+                if crate::teleport::is_on_map(fx, fy)
+                    && (fx, fy) != (x, y)
+                    && let Some(found) = self.mergeable_object_near(object, fx, fy, false)
+                {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    /// Globs `one` and `other` are about to merge.
+    /// C: mkobj.c:pudding_merge_message()
+    fn report_globs_merging(&mut self, one: ObjectId, other: ObjectId) {
+        let hero = self.hero.position;
+        let (a, b) = (self.objects.get(one), self.objects.get(other));
+        let kind = a.kind;
+        let visible =
+            self.vision.can_see_location(a.x, a.y) || self.vision.can_see_location(b.x, b.y);
+        let on_floor =
+            a.location == crate::object::OBJ_FLOOR || b.location == crate::object::OBJ_FLOOR;
+        let in_pack =
+            a.location == crate::object::OBJ_INVENT || b.location == crate::object::OBJ_INVENT;
+        let adjacent = (a.x, a.y) != (hero.x, hero.y) && (b.x, b.y) != (hero.x, hero.y);
+        // The player will know something happened inside his own inventory.
+        if !((!self.blind() && visible) || in_pack) {
+            self.you_hear("a faint sloshing sound.");
+        } else if self.hallucination() {
+            if on_floor {
+                self.you_see("parts of the floor melting!");
+            } else if in_pack {
+                self.your("pack reaches out and grabs something!");
+            }
+        } else if on_floor || in_pack {
+            let near = if on_floor && adjacent {
+                "adjacent "
+            } else {
+                ""
+            };
+            let what = self.object_type_name(kind);
+            let what = crate::object_names::make_plural(what.as_bytes());
+            let what = String::from_utf8_lossy(&what).into_owned();
+            let place = if in_pack { " inside your pack" } else { "" };
+            self.print_message(&format!("The {near}{what} coalesce{place}."));
+        }
+    }
+
+    /// The lighter of globs `one` and `other` melds into the heavier; which
+    /// that is.
+    /// C: mkobj.c:obj_meld()
+    fn meld_globs(&mut self, one: ObjectId, other: ObjectId) -> ObjectId {
+        let (a, b) = (self.objects.get(one), self.objects.get(other));
+        let dropped =
+            b.location == crate::object::OBJ_FLOOR && a.location == crate::object::OBJ_FREE;
+        let (a_weight, b_weight) = (a.weight, b.weight);
+        let first_stays =
+            !dropped && (a_weight > b_weight || (a_weight == b_weight && self.rng.below(2) != 0));
+        let (stays, goes) = if first_stays {
+            (one, other)
+        } else {
+            (other, one)
+        };
+        let g = self.objects.get(goes);
+        let place = (g.location == crate::object::OBJ_FLOOR && g.x != 0).then_some((g.x, g.y));
+        self.absorb_glob(stays, goes);
+        if let Some((x, y)) = place {
+            if self.vision.can_see_location(x, y) {
+                self.update_location(x, y);
+            }
+            // A monster might be hiding under the glob that went away.
+            self.maybe_unhide_at(x, y);
+        }
+        stays
+    }
+
+    /// `stays` absorbs `goes`, which is gone.
+    /// C: mkobj.c:obj_absorb()
+    fn absorb_glob(&mut self, stays: ObjectId, goes: ObjectId) {
+        let moves = self.moves;
+        let g = self.objects.get(goes).clone();
+        let s = self.objects.get_mut(stays);
+        if s.buc_known != g.buc_known {
+            s.buc_known = false;
+        }
+        if s.erodeproof_known != g.erodeproof_known {
+            s.erodeproof_known = false;
+        }
+        if s.greased != g.greased {
+            s.greased = false;
+        }
+        if s.erosion != 0 || g.erosion != 0 {
+            s.erosion = 1; // C: orotten
+        }
+        let eaten_or = |eaten: u32, weight: u32| i64::from(if eaten != 0 { eaten } else { weight });
+        let one = eaten_or(s.nutrition_left, s.weight);
+        let two = eaten_or(g.nutrition_left, g.weight);
+        // Averaging the relative ages is less likely to overflow.
+        let age = ((moves - s.age) * one + (moves - g.age) * two) / (one + two);
+        s.age = moves - age;
+        s.weight += two as u32;
+        if s.nutrition_left != 0 || g.nutrition_left != 0 {
+            s.nutrition_left = (one + two) as _;
+        }
+        s.quantity = 1;
+        if s.globby && g.globby {
+            // Average the two globs' shrink timers.
+            let mut left = |object| match self
+                .stop_timer(crate::timer::SHRINK_GLOB, TimerArg::Object(object))
+            {
+                0 => 25,
+                turns => turns,
+            };
+            let turns = (left(stays) + left(goes) + 1) / 2;
+            self.start_glob_timeout(stays, turns);
+        }
+        self.extract_object(goes);
+        self.free_object(goes);
     }
 
     /// Disturbs the zombies buried near where heavy `object` landed.

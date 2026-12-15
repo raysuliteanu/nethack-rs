@@ -1,0 +1,1090 @@
+//! Monsters attacking the hero (`mhitu.c`).
+//!
+//! C: mhitu.c
+
+use crate::attack_effects::AttackResult;
+use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::Coord;
+use crate::monster_death::{XKILL_NOMSG, possessive};
+use crate::monster_fight::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
+    ChosenAttack,
+};
+use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON};
+use crate::monster_names::species_name;
+use crate::monster_traits::Creature;
+use crate::monster_type::NATTK;
+use crate::object_names::{an, upstart_string};
+use crate::tables::Attack;
+use crate::tables::ids::*;
+
+/// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
+/// C: LEFT_SIDE
+pub const LEFT_SIDE: i64 = 0x1000_0000;
+/// C: RIGHT_SIDE
+pub const RIGHT_SIDE: i64 = 0x2000_0000;
+
+/// How a monster stands to the hero while it attacks.
+/// C: mhitu.c:calc_mattacku_vars()
+struct AttackSituation {
+    /// It is too far away from where it thinks the hero is.
+    /// C: range2
+    out_of_reach: bool,
+    /// It knows where the hero is.
+    /// C: foundyou
+    found_hero: bool,
+    /// C: youseeit
+    seen: bool,
+}
+
+impl Game {
+    /// Says that monster `monster` hits the hero with `attack`.
+    /// C: mhitu.c:hitmsg()
+    pub fn report_hit(&mut self, monster: MonsterId, attack: &Attack) {
+        let index = self.fight_state.attack_index;
+        // Note: if opposite gender, "seductively"; if same gender,
+        // "engagingly" for nymph, normal msg for others.
+        let seduction = self.could_seduce(monster, Creature::Hero, Some(attack));
+        let m = self.monsters.get(monster);
+        let id = m.id;
+        let name = self.monster_name_upper(monster);
+        let m = self.monsters.get(monster);
+        if seduction != 0 && !m.cancelled && m.special_attack_timeout == 0 {
+            let how = if !self.blind() {
+                "smiles at"
+            } else if !self.deaf() {
+                "talks to"
+            } else {
+                "touches"
+            };
+            let manner = if seduction == 2 {
+                "engagingly"
+            } else {
+                "seductively"
+            };
+            self.print_monster_message(Some(monster), &format!("{name} {how} you {manner}."));
+        } else {
+            let kind = i32::from(attack.kind);
+            let mut mark = "!";
+            let mut name = name;
+            let verb = match kind {
+                AT_BITE => "bites",
+                AT_KICK => {
+                    if self.creature_type(Creature::Hero).thick_skinned() {
+                        mark = ".";
+                    }
+                    "kicks"
+                }
+                AT_STNG => "stings",
+                AT_BUTT => "butts",
+                AT_TUCH => "touches you",
+                AT_TENT => {
+                    name = possessive(&name);
+                    "tentacles suck your brain"
+                }
+                AT_EXPL | AT_BOOM => "explodes",
+                _ => "hits",
+            };
+            // If hit by same monster with consecutive attacks of the same
+            // kind, "again".
+            let again = match (self.fight_state.last_hit, index) {
+                (Some((last_id, Some(last), last_kind)), Some(index))
+                    if last_id == id && index == last + 1 && last_kind == attack.kind =>
+                {
+                    " again"
+                }
+                _ => "",
+            };
+            self.print_monster_message(Some(monster), &format!("{name} {verb}{again}{mark}"));
+        }
+        self.fight_state.last_hit = Some((id, index, attack.kind));
+    }
+
+    /// Monster `monster` misses the hero.
+    /// C: mhitu.c:missmu()
+    fn report_miss(&mut self, monster: MonsterId, near_miss: bool, attack: &Attack) {
+        self.fight_state.last_hit = None;
+        self.mark_unseen_attacker(monster);
+        let name = self.monster_name_upper(monster);
+        let seduces = self.could_seduce(monster, Creature::Hero, Some(attack)) != 0
+            && !self.monsters.get(monster).cancelled;
+        let line = if seduces {
+            format!("{name} pretends to be friendly.")
+        } else if near_miss && self.flags.verbose {
+            format!("{name} just misses!")
+        } else {
+            format!("{name} misses!")
+        };
+        self.print_monster_message(Some(monster), &line);
+        self.stop_occupation();
+    }
+
+    /// Remembers an attacker that the hero cannot see.
+    fn mark_unseen_attacker(&mut self, monster: MonsterId) {
+        if !self.can_spot_monster(monster) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.map_invisible(x, y);
+        }
+    }
+
+    /// Monster `monster` swings `weapon` at the hero.
+    /// C: mhitu.c:mswings()
+    fn report_swing_at_hero(&mut self, monster: MonsterId, weapon: ObjectId, bash: bool) {
+        if self.flags.verbose && !self.blind() && self.monster_visible(monster) {
+            let name = self.monster_name_upper(monster);
+            let verb = self.swing_verb(weapon, bash);
+            let one_of = if self.objects.get(weapon).quantity > 1 {
+                "one of "
+            } else {
+                ""
+            };
+            let his = self.monster_his(monster);
+            let what = self.object_name(weapon);
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} {verb} {one_of}{his} {what}."),
+            );
+        }
+    }
+
+    /// Monster `monster` attacks where the hero is not.
+    /// C: mhitu.c:wildmiss()
+    fn report_wild_miss(&mut self, monster: MonsterId, attack: &Attack) {
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster).clone();
+        let invisible = self.hero_invisible();
+        let unseen = !m.can_see || (invisible && !t.perceives());
+        let displaced = self.hero_displaced();
+        let submerged = self.underwater();
+        // Need to have some basis for attacking the wrong spot.
+        if !unseen && !displaced && !submerged {
+            let name = self.monster_name_or_someone_upper(monster);
+            self.impossible(&format!(
+                "{name} attacks you without knowing your location?"
+            ));
+            return;
+        }
+        // No map_invisible() -- no way to tell where _this_ is coming from.
+        if !self.flags.verbose || !self.vision.can_see_location(m.x, m.y) {
+            return;
+        }
+        // Maybe it's attacking an image around the corner?
+        let seduction = if matches!(i32::from(attack.damage_type), AD_SEDU | AD_SSEX) {
+            self.could_seduce(monster, Creature::Hero, Some(attack))
+        } else {
+            0
+        };
+        let name = self.monster_name_upper(monster);
+        self.set_message_location(m.x, m.y);
+        let image = if invisible { "invisible " } else { "" };
+        let line = if unseen {
+            let swings = match i32::from(attack.kind) {
+                AT_BITE => "snaps",
+                AT_KICK => "kicks",
+                AT_STNG | AT_BUTT => "lunges",
+                _ if t.has_no_limbs() => "lunges",
+                _ => "swings",
+            };
+            if seduction != 0 {
+                format!("{name} tries to touch you and misses!")
+            } else {
+                match self.rng.below(3) {
+                    0 => format!("{name} {swings} wildly and misses!"),
+                    1 => format!("{name} attacks a spot beside you."),
+                    _ => {
+                        let what = if self.is_water_wall(m.believed_hero_x, m.believed_hero_y) {
+                            "empty water"
+                        } else {
+                            "thin air"
+                        };
+                        format!("{name} strikes at {what}!")
+                    }
+                }
+            }
+        } else if displaced {
+            // Give 'displaced' message even if hero is Blind.
+            if seduction != 0 {
+                let manner = if seduction == 2 {
+                    "engagingly"
+                } else {
+                    "seductively"
+                };
+                format!("{name} smiles {manner} at your {image}displaced image...")
+            } else {
+                format!("{name} strikes at your {image}displaced image and misses you!")
+            }
+        } else if seduction != 0 {
+            // Monsters may miss especially on water level where bubbles shake
+            // the player here and there.
+            format!("{name} reaches towards your distorted image.")
+        } else {
+            format!("{name} is fooled by water reflections and misses!")
+        };
+        self.print_message(&line);
+    }
+
+    /// C: mhitu.c:calc_mattacku_vars()
+    fn attack_situation(&mut self, monster: MonsterId) -> AttackSituation {
+        let m = self.monsters.get(monster);
+        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
+        // Initialize/reset Mthrown location.
+        self.projectile_position = self.hero.position;
+        self.not_on_head = false;
+        AttackSituation {
+            out_of_reach: !self.is_near_monster(monster, bx, by),
+            found_hero: self.hero_at(bx, by),
+            seen: self.can_see_monster(monster),
+        }
+    }
+
+    /// Monster `monster` makes its attacks on the hero; true if it died.
+    /// C: mhitu.c:mattacku()
+    pub fn monster_attacks_hero(&mut self, monster: MonsterId) -> bool {
+        // Is it near you?  Affects your actions.
+        let ranged = self.monster_distance_to_hero(monster) > 3;
+        let mut situation = self.attack_situation(monster);
+        if !ranged {
+            self.set_multi_turn(0);
+        }
+        if self.monsters.get(monster).is_dead() {
+            return true;
+        }
+        let t = self.monster_type_of(monster);
+        // If swallowed, can only be affected by u.ustuck.
+        if self.underwater() && !t.is_swimmer() {
+            return false;
+        }
+        if self.hero.swallowed {
+            if self.hero.stuck_to != Some(monster) {
+                return false;
+            }
+            let hero = self.hero.position;
+            let m = self.monsters.get_mut(monster);
+            (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+            if self.hero.invulnerable {
+                return false; // Stomachs can't hurt you!
+            }
+            situation.out_of_reach = false;
+            situation.found_hero = true;
+        } else if let Some(steed) = self.hero.steed {
+            if steed == monster {
+                // Your steed won't attack you.
+                return false;
+            }
+            // Orcs like to steal and eat horses and the like.
+            let odds = if t.is_orc() { 2 } else { 4 };
+            if self.rng.below(odds) == 0 && self.monster_next_to_hero(monster) {
+                return self.monster_attacks_steed(monster, steed);
+            }
+        }
+        assert!(
+            !self.hero.undetected && !self.hero_polymorphed(),
+            "attacks on a hiding or polymorphed hero are Phase 9.3"
+        );
+
+        // Work out the armor class differential.
+        let armor_class = i32::from(self.hero.armor_class);
+        let mut to_hit = 10
+            + if armor_class >= 0 {
+                armor_class
+            } else {
+                -self.rng.roll(-armor_class)
+            };
+        let m = self.monsters.get(monster).clone();
+        to_hit += i32::from(m.level);
+        if self.multi_turn < 0 {
+            to_hit += 4;
+        }
+        if (self.hero_invisible() && !t.perceives()) || !m.can_see {
+            to_hit -= 2;
+        }
+        if m.trapped {
+            to_hit -= 2;
+        }
+        to_hit = to_hit.max(1);
+
+        // Make eels visible the moment they try to attack.
+        if t.symbol == S_EEL && m.invisible && self.vision.can_see_location(m.x, m.y) {
+            self.monsters.get_mut(monster).invisible = false;
+            self.update_location(m.x, m.y);
+        }
+
+        // Special demon handling code, and special lycanthrope handling code.
+        if m.shapeshifter_species == NON_PM
+            && !m.cancelled
+            && !situation.out_of_reach
+            && (t.is_demon() || t.is_were())
+        {
+            self.monster_summons(monster, situation.seen);
+            // Were_summon()/msummon() might have resulted in monster fleeing.
+            if self.monsters.get(monster).fleeing && !m.fleeing {
+                return false;
+            }
+        }
+        if self.hero.invulnerable {
+            // Monsters won't attack you.
+            self.report_invulnerable(monster, &situation);
+            return false;
+        }
+        // Unlike defensive stuff, don't let them use item _and_ attack.
+        if let Some(item) = self.find_offensive_item(monster) {
+            match self.use_offensive_item(monster, item) {
+                0 => {}
+                offended => return offended == 1,
+            }
+        }
+
+        self.fight_state.skip_brain_eating = false;
+        let first_found = situation.found_hero;
+        let mut results = [ATTACK_MISSED; NATTK];
+        let mut only_magic = false;
+        for index in 0..NATTK {
+            // Recalc in case attack moved hero, or killed the monster.
+            if self.monsters.get(monster).is_dead() {
+                return true;
+            }
+            if index > 0 {
+                situation = self.attack_situation(monster);
+                // If hero was found but isn't anymore, avoid wildmiss now.
+                if first_found && !situation.found_hero {
+                    continue;
+                }
+                // (Hero might have been displaced.)
+                let at = self.projectile_position;
+                if !self.hero_at(at.x, at.y) {
+                    continue;
+                }
+            }
+            self.fight_state.weapon = None;
+            let previous = if index > 0 { results[index - 1] } else { 0 };
+            let chosen =
+                self.choose_attack(Creature::Monster(monster), Creature::Hero, index, previous);
+            let kind = i32::from(chosen.attack.kind);
+            if (self.hero.swallowed && kind != AT_ENGL)
+                || (only_magic && kind != AT_MAGC)
+                || (self.fight_state.skip_brain_eating
+                    && kind == AT_TENT
+                    && i32::from(chosen.attack.damage_type) == AD_DRIN)
+            {
+                continue;
+            }
+            let Some(result) = self.one_attack_on_hero(
+                monster,
+                index,
+                &chosen,
+                &situation,
+                &mut to_hit,
+                &results,
+                &mut only_magic,
+            ) else {
+                continue; // C's `continue` skips what follows too.
+            };
+            results[index] = result;
+            if self.display_state.update_status {
+                self.bot();
+            }
+            // Give player a chance of waking up before dying -kaa.
+            if result == ATTACK_HIT
+                && self.hero.fell_asleep_at != 0
+                && self.hero.fell_asleep_at < self.moves
+                && self.rng.below(10) == 0
+            {
+                self.multi_turn = -1;
+                self.loop_state.can_move_message =
+                    Some("The combat suddenly awakens you.".to_owned());
+            }
+            if result & ATTACK_AGGRESSOR_DIED != 0 {
+                return true; // Attacker dead.
+            }
+            if result & ATTACK_AGGRESSOR_DONE != 0 {
+                break; // Attacker teleported, no more attacks.
+            }
+            // Sum[i] == 0: unsuccessful attack.
+        }
+        false
+    }
+
+    /// Monster `monster` attacks the hero's `steed` instead, which strikes
+    /// back; true if `monster` died.
+    /// C: mhitu.c:mattacku()
+    fn monster_attacks_steed(&mut self, monster: MonsterId, steed: MonsterId) -> bool {
+        // Attack your steed instead.
+        let result = self.monster_attacks_monster(monster, steed);
+        if result & ATTACK_AGGRESSOR_DIED != 0 {
+            return true;
+        }
+        // Make sure steed is still alive and within range.
+        if result & ATTACK_DEFENDER_DIED != 0
+            || self.hero.steed.is_none()
+            || !self.monster_next_to_hero(monster)
+        {
+            return false;
+        }
+        // Let your steed retaliate.
+        let m = self.monsters.get(monster);
+        self.projectile_position = Coord { x: m.x, y: m.y };
+        self.not_on_head = false;
+        self.monster_attacks_monster(steed, monster) & ATTACK_DEFENDER_DIED != 0
+    }
+
+    /// C: mhitu.c:mattacku()
+    fn report_invulnerable(&mut self, monster: MonsterId, situation: &AttackSituation) {
+        if self.hero.stuck_to == Some(monster) {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} loosens its grip slightly."),
+            );
+        } else if !situation.out_of_reach {
+            if situation.seen || self.senses_monster(monster) {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} starts to attack you, but pulls back."));
+            } else {
+                self.you_feel("something move nearby.");
+            }
+        }
+    }
+
+    /// Monster `monster` makes attack number `index`, `chosen`, on the hero;
+    /// `None` if it cannot.
+    /// C: mhitu.c:mattacku()
+    #[allow(clippy::too_many_arguments)] // the state of C's loop over attacks
+    fn one_attack_on_hero(
+        &mut self,
+        monster: MonsterId,
+        index: usize,
+        chosen: &ChosenAttack,
+        situation: &AttackSituation,
+        to_hit: &mut i32,
+        results: &[i32; NATTK],
+        only_magic: &mut bool,
+    ) -> Option<i32> {
+        let attack = &chosen.attack;
+        let kind = i32::from(attack.kind);
+        let near = !situation.out_of_reach;
+        let creature = Creature::Monster(monster);
+        self.fight_state.attack_index = chosen.table_index;
+        match kind {
+            // "Hands on" attacks.
+            AT_CLAW | AT_KICK | AT_BITE | AT_STNG | AT_TUCH | AT_BUTT | AT_TENT => {
+                if kind == AT_KICK && self.is_trapped_in_pit(creature) {
+                    return None;
+                }
+                let m = self.monsters.get(monster);
+                let hero = self.creature_type(Creature::Hero);
+                if !near
+                    || !(m.weapon.is_none()
+                        || m.confused
+                        || self.conflict()
+                        || !hero.touch_petrifies())
+                {
+                    return Some(ATTACK_MISSED);
+                }
+                if !situation.found_hero {
+                    self.report_wild_miss(monster, attack);
+                    // Skip any remaining non-spell attacks.
+                    *only_magic = true;
+                    return Some(ATTACK_MISSED);
+                }
+                let roll = self.rng.roll(20 + index as i32);
+                if *to_hit <= roll {
+                    self.report_miss(monster, *to_hit == roll, attack);
+                    return Some(ATTACK_MISSED);
+                }
+                if hero.unsolid() && self.grab_fails(creature, Creature::Hero, attack) {
+                    return None;
+                }
+                if kind == AT_KICK && hero.thick_skinned() {
+                    return Some(ATTACK_MISSED);
+                }
+                Some(self.monster_hits_hero(monster, attack))
+            }
+            AT_HUGS => {
+                // Automatic if prev two attacks succeed. Note: if displaced,
+                // prev attacks never succeeded.
+                let held = self.hero.stuck_to == Some(monster);
+                let squeezes =
+                    near && index >= 2 && results[index - 1] != 0 && results[index - 2] != 0;
+                if (squeezes || held) && !self.grab_fails(creature, Creature::Hero, attack) {
+                    return Some(self.monster_hits_hero(monster, attack));
+                }
+                Some(ATTACK_MISSED)
+            }
+            AT_GAZE => {
+                // Can affect you either ranged or not. Medusa gaze already
+                // operated through m_respond in dochug(); don't gaze more than
+                // once per round.
+                if self.monsters.get(monster).species == PM_MEDUSA {
+                    return Some(ATTACK_MISSED);
+                }
+                Some(self.monster_gazes_at_hero(monster, attack))
+            }
+            AT_EXPL if near => {
+                // Automatic hit if next to, and aimed at you.
+                Some(self.monster_explodes_at_hero(monster, attack, situation.found_hero))
+            }
+            AT_ENGL if near => {
+                if !situation.found_hero {
+                    self.report_engulf_miss(monster, situation.seen);
+                    return Some(ATTACK_MISSED);
+                }
+                let waiting = self.monsters.get(monster).special_attack_timeout != 0;
+                let mut roll = 0;
+                let hits = self.hero.swallowed
+                    || (!waiting && {
+                        roll = self.rng.roll(20 + index as i32);
+                        *to_hit > roll
+                    });
+                if hits {
+                    self.flush_screen(true); // Force swallowing monster to be displayed.
+                    return Some(self.monster_engulfs_hero(monster, attack));
+                }
+                self.report_miss(monster, *to_hit == roll, attack);
+                Some(ATTACK_MISSED)
+            }
+            AT_BREA if !near => Some(self.monster_breathes_at_hero(monster, attack)),
+            AT_SPIT if !near => Some(self.monster_spits_at_hero(monster, attack)),
+            AT_WEAP => {
+                if !near {
+                    if !self.topology.is_named(self.hero.level, "rogue") {
+                        self.monster_throws_at_hero(monster);
+                    }
+                    return Some(ATTACK_MISSED);
+                }
+                Some(
+                    self.weapon_attack_on_hero(
+                        monster, index, attack, situation, to_hit, only_magic,
+                    ),
+                )
+            }
+            AT_MAGC => Some(if near {
+                self.monster_casts_spell(monster, attack, true, situation.found_hero)
+            } else {
+                self.monster_casts_ray(monster, attack)
+            }),
+            _ => Some(ATTACK_MISSED), // No attack.
+        }
+    }
+
+    /// Monster `monster` attacks the hero with its weapon.
+    /// C: mhitu.c:mattacku()
+    fn weapon_attack_on_hero(
+        &mut self,
+        monster: MonsterId,
+        index: usize,
+        attack: &Attack,
+        situation: &AttackSituation,
+        to_hit: &mut i32,
+        only_magic: &mut bool,
+    ) -> i32 {
+        // Rare but happens: the monster may have stolen or lost its weapon.
+        let m = self.monsters.get(monster);
+        if m.weapon_check == NEED_WEAPON || m.weapon.is_none() {
+            self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
+            // Mon_wield_item resets weapon_check as appropriate.
+            if self.monster_wields_item(monster) {
+                return ATTACK_MISSED;
+            }
+        }
+        if !situation.found_hero {
+            self.report_wild_miss(monster, attack);
+            *only_magic = true;
+            return ATTACK_MISSED;
+        }
+        let weapon = self.monsters.get(monster).weapon;
+        self.fight_state.weapon = weapon;
+        let mut bonus = 0;
+        if let Some(w) = weapon {
+            let bash = self.is_polearm(w)
+                && self.objects.get(w).artifact as i16 != ART_SNICKERSNEE
+                && self.monster_next_to_hero(monster);
+            bonus = self.weapon_to_hit(w, Creature::Hero);
+            *to_hit += bonus;
+            self.report_swing_at_hero(monster, w, bash);
+        }
+        let roll = self.rng.roll(20 + index as i32);
+        self.fight_state.die_roll = roll;
+        let result = if *to_hit > roll {
+            self.monster_hits_hero(monster, attack)
+        } else {
+            self.report_miss(monster, *to_hit == roll, attack);
+            ATTACK_MISSED
+        };
+        // KMH -- Don't accumulate to-hit bonuses.
+        *to_hit -= bonus;
+        result
+    }
+
+    /// C: mhitu.c:mattacku()
+    fn report_engulf_miss(&mut self, monster: MonsterId, seen: bool) {
+        let t = self.monster_type_of(monster);
+        if t.digests() || seen {
+            let name = self.monster_name_upper(monster);
+            let how = if t.digests() {
+                "gulps some air!"
+            } else {
+                "lunges forward and recoils!"
+            };
+            self.print_monster_message(Some(monster), &format!("{name} {how}"));
+        } else {
+            let what = if t.is_whirly() {
+                "rushing noise"
+            } else {
+                "splat"
+            };
+            self.you_hear(&format!("a {what} nearby."));
+        }
+    }
+
+    /// Demon or lycanthrope `monster` may call for help, or change form.
+    /// C: mhitu.c:summonmu()
+    fn monster_summons(&mut self, monster: MonsterId, seen: bool) {
+        // Demons, except Balrogs and incubi, can summon others.
+        let t = self.monster_type_of(monster);
+        if t.is_demon() {
+            if !matches!(t.index as i16, PM_BALROG | PM_AMOROUS_DEMON) {
+                let odds = if self.topology.in_hell(self.hero.level) {
+                    10
+                } else {
+                    16
+                };
+                if self.rng.below(odds) == 0 {
+                    panic!("msummon() is Phase 8.6");
+                }
+            }
+            return; // No such thing as a demon were creature, so we're done.
+        }
+        if !t.is_were() {
+            return;
+        }
+        let protected = self.protected_from_shape_changers();
+        if t.is_human() {
+            // Maybe switch to animal form.
+            let night = i32::from(self.night());
+            if !protected && self.rng.below(5 - night * 2) == 0 {
+                self.change_were(monster);
+            }
+        } else if protected || self.rng.below(30) == 0 {
+            // Maybe switch back to human form.
+            self.change_were(monster);
+        }
+        // The above might have changed its type.
+        if self.rng.below(10) != 0 {
+            return;
+        }
+        if seen {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} summons help!"));
+        }
+        // Technically, human form shouldn't summon.
+        let species = self.monsters.get(monster).species;
+        let (helpers, visible, kind) = self.summon_for_were(species, false);
+        if seen {
+            if helpers > 0 {
+                if visible == 0 {
+                    self.you_feel("hemmed in.");
+                }
+            } else {
+                self.print_message("But none comes.");
+            }
+            return;
+        }
+        let from_nowhere = if self.deaf() {
+            " from nowhere"
+        } else {
+            let verb = self.growl_verb(monster);
+            let growls = plural(verb);
+            self.print_message(&format!("Something {growls}!"));
+            ""
+        };
+        if helpers > 0 {
+            if visible < 1 {
+                self.you_feel("hemmed in.");
+            } else {
+                let what = if visible == 1 {
+                    format!("{} appears", an(kind))
+                } else {
+                    format!("{} appear", plural(kind))
+                };
+                let what = upstart_string(what);
+                self.print_message(&format!("{what}{from_nowhere}!"));
+            }
+        } // Else no help came; but you didn't know it tried.
+    }
+
+    /// Monster `monster`'s attack hits the hero; what came of it.
+    /// C: mhitu.c:hitmu()
+    fn monster_hits_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+        let t = self.monster_type_of(monster);
+        // If the monster is undetected & hits you, you should know where the
+        // attack came from.
+        self.mark_unseen_attacker(monster);
+        if self.monsters.get(monster).undetected && (t.hides_under() || t.symbol == S_EEL) {
+            self.attacker_leaves_hiding(monster);
+        }
+        // First determine the base damage done.
+        let (count, sides) = (i32::from(attack.dice_count), i32::from(attack.dice_sides));
+        let mut damage = self.rng.dice(count, sides);
+        let m = self.monsters.get(monster);
+        if (t.is_undead() || m.is_vampire_shapeshifter())
+            && crate::calendar::midnight(&crate::calendar::LocalTime::from_epoch(self.now))
+        {
+            damage += self.rng.dice(count, sides); // Extra damage.
+        }
+        let mut result = AttackResult {
+            damage,
+            ..AttackResult::default()
+        };
+        self.attack_has_effect(monster, Creature::Hero, attack, &mut result);
+        let armed = self.monsters.get(monster).weapon.is_some();
+        self.attack_knocks_back(
+            Creature::Monster(monster),
+            Creature::Hero,
+            attack,
+            &mut result.flags,
+            armed,
+        );
+        if result.done {
+            return result.flags;
+        }
+        // Negative armor class reduces chance to be hit, but also reduces
+        // damage done when hit.
+        let armor_class = i32::from(self.hero.armor_class);
+        if result.damage != 0 && armor_class < 0 {
+            result.damage = (result.damage - self.rng.roll(-armor_class)).max(1);
+        }
+        if result.damage > 0 {
+            result.damage = self.maybe_half_physical_damage(result.damage);
+            if result.permanent {
+                // Death's life force drain.
+                self.drain_life_force(result.damage);
+            }
+            self.monster_damages_hero(monster, result.damage);
+        }
+        let outcome = if result.damage != 0 {
+            self.hero_passive_response()
+        } else {
+            ATTACK_HIT
+        };
+        self.stop_occupation();
+        outcome
+    }
+
+    /// Hiding monster `monster` shows itself by attacking.
+    /// C: mhitu.c:hitmu()
+    fn attacker_leaves_hiding(&mut self, monster: MonsterId) {
+        self.monsters.get_mut(monster).undetected = false;
+        if self.telepathy_senses_monster(monster) || self.detect_monsters() {
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if let Some(object) = self.level.objects_at[crate::level::cell_index(x, y)] {
+            let what = if self.blind() && !self.objects.get(object).description_known {
+                "something".to_owned()
+            } else if self.is_pool(x, y) && !self.underwater() {
+                "the water".to_owned()
+            } else {
+                self.full_object_name(object)
+            };
+            let name = self.a_monster_name_upper(monster);
+            // Mtmp might be invisible with hero unable to see same.
+            let name = if name == "It" {
+                "Something".to_owned()
+            } else {
+                name
+            };
+            self.print_message(&format!("{name} was hidden under {what}!"));
+        }
+        self.update_location(x, y);
+    }
+
+    /// Part of `damage` comes off the hero's maximum hit points.
+    /// C: mhitu.c:hitmu()
+    fn drain_life_force(&mut self, damage: i32) {
+        let mut loss = self.rng.below(damage / 2 + 1);
+        let level = self.hero.experience_level;
+        let maximum = self.hero.max_hit_points;
+        if maximum > 25 * level {
+            loss = damage;
+        } else if maximum > 10 * level {
+            loss += damage / 2;
+        } else if maximum > 5 * level {
+            loss += damage / 4;
+        }
+        // C: minuhpmax(1)
+        let minimum = level.max(1);
+        if maximum - loss > minimum {
+            self.hero.max_hit_points -= loss;
+        } else if maximum > minimum {
+            self.hero.max_hit_points = minimum;
+        }
+        self.display_state.update_status = true;
+    }
+
+    /// The hero loses `damage` hit points to monster `monster`.
+    /// C: mhitu.c:mdamageu()
+    pub fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
+        assert!(
+            !self.hero_polymorphed(),
+            "a form's hit points are Phase 9.3"
+        );
+        self.display_state.update_status = true;
+        self.hero.hit_points -= damage;
+        self.hero.hit_points = self.hero.hit_points.min(self.hero.max_hit_points);
+        if self.hero.hit_points < 1 {
+            let name = self.monster_name(monster);
+            panic!("being killed by {name} (done_in_by()) is Phase 10.6");
+        }
+    }
+
+    /// What the hero's form does to an attacker: nothing, for a human or
+    /// other ordinary hero.
+    /// C: mhitu.c:passiveum()
+    fn hero_passive_response(&mut self) -> i32 {
+        assert!(
+            !self.hero_polymorphed(),
+            "a form's passive attacks are Phase 9.3"
+        );
+        // C draws the damage of a passive attack before anything else, but no
+        // player monster has one.
+        debug_assert!(
+            !self
+                .creature_type(Creature::Hero)
+                .attacks
+                .iter()
+                .any(|a| i32::from(a.kind) == AT_NONE && a.dice_sides != 0)
+        );
+        ATTACK_HIT
+    }
+
+    /// Disease of monster `monster`; false if the hero resists it.
+    /// C: mhitu.c:diseasemu()
+    pub fn monster_infects_hero(&mut self, monster: MonsterId) -> bool {
+        const SICK_NONVOMITABLE: u32 = 2;
+        if self.has_property(SICK_RES) {
+            self.you_feel("a slight illness.");
+            return false;
+        }
+        let already = self.hero.properties[SICK].intrinsic;
+        let turns = if already != 0 {
+            already / 3 + 1
+        } else {
+            let constitution = i32::from(self.current_attribute(A_CON));
+            i64::from(self.rng.range(constitution, 20))
+        };
+        let t = self.monster_type_of(monster);
+        let cause = species_name(&t, false);
+        self.make_sick(turns, Some(cause), true, SICK_NONVOMITABLE);
+        true
+    }
+
+    /// Whether slippery clothing keeps monster `monster` from holding the
+    /// hero.
+    /// C: mhitu.c:u_slip_free()
+    pub fn hero_slips_free(&mut self, monster: MonsterId, attack: &Attack) -> bool {
+        // Greased armor does not protect against AT_ENGL+AD_WRAP.
+        if i32::from(attack.kind) == AT_ENGL {
+            return false;
+        }
+        let damage_type = i32::from(attack.damage_type);
+        let w = &self.worn;
+        let object = if damage_type == AD_DRIN {
+            w.helmet
+        } else {
+            w.cloak.or(w.body_armor).or(w.shirt)
+        };
+        // If your cloak/armor is greased, monster slips off; this protection
+        // might fail (33% chance) when the armor is cursed.
+        let Some(object) = object else {
+            return false;
+        };
+        let o = self.objects.get(object);
+        let (greased, kind) = (o.greased, o.kind);
+        if !(greased || kind == OILSKIN_CLOAK) || (o.cursed && self.rng.below(3) == 0) {
+            return false;
+        }
+        let name = self.monster_name_upper(monster);
+        let how = if damage_type == AD_WRAP {
+            "slips off of"
+        } else {
+            "grabs you, but cannot hold onto"
+        };
+        let why = if greased { "greased" } else { "slippery" };
+        // Avoid "slippery slippery cloak" for undiscovered oilskin cloak.
+        let what = if greased || self.object_types.types[kind as usize].name_known {
+            self.object_name(object)
+        } else {
+            "cloak".to_owned()
+        };
+        self.print_monster_message(Some(monster), &format!("{name} {how} your {why} {what}!"));
+        if greased && self.rng.below(2) == 0 {
+            self.print_message_the("grease wears off.");
+            self.objects.get_mut(object).greased = false;
+            self.update_inventory();
+        }
+        true
+    }
+
+    /// The hero loses intrinsic speed.
+    /// C: mhitu.c:u_slow_down()
+    pub fn hero_slows_down(&mut self) {
+        self.hero.properties[FAST].intrinsic = 0;
+        if !self.has_property(FAST) {
+            self.you("slow down.");
+        } else {
+            // Speed boots.
+            self.your("quickness feels less natural.");
+        }
+        self.exercise(A_DEX, false);
+    }
+
+    /// Erodes a random piece of the hero's armor.
+    /// C: uhitm.c:erode_armor(), for the hero
+    pub fn erode_hero_armor(&mut self, kind: ErosionType) {
+        loop {
+            let place = self.rng.below(5);
+            let w = &self.worn;
+            if place == 1 {
+                if let Some(target) = w.cloak.or(w.body_armor).or(w.shirt) {
+                    let name = self.object_name(target);
+                    self.erode_object(target, Some(&name), kind, EF_GREASE | EF_VERBOSE);
+                }
+                return;
+            }
+            let target = match place {
+                0 => w.helmet,
+                2 => w.shield,
+                3 => w.gloves,
+                _ => w.boots,
+            };
+            if let Some(target) = target {
+                let name = self.object_name(target);
+                if self.erode_object(target, Some(&name), kind, EF_GREASE)
+                    != ErosionOutcome::Nothing
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// The hero loses `amount` magical energy.
+    /// C: trap.c:drain_en()
+    pub fn drain_hero_energy(&mut self, amount: i32, maximum_already_drained: bool) {
+        let mut mark = if maximum_already_drained { '!' } else { '.' };
+        let what = if self.hero.max_energy < 1 {
+            // Energy is completely gone.
+            if self.hero.energy != 0 || self.hero.max_energy != 0 {
+                self.hero.energy = 0;
+                self.hero.max_energy = 0;
+                self.display_state.update_status = true;
+            }
+            "momentarily lethargic"
+        } else {
+            // Throttle further loss a bit when there's not much left to lose.
+            let mut amount = amount;
+            if amount > (self.hero.energy + self.hero.max_energy) / 3 {
+                amount = self.rng.roll(amount);
+            }
+            if amount > self.hero.energy {
+                mark = '!';
+            }
+            self.hero.energy -= amount;
+            if self.hero.energy < 0 {
+                let loss = self.rng.roll(-self.hero.energy);
+                self.hero.max_energy = (self.hero.max_energy - loss).max(0);
+                self.hero.energy = 0;
+            } else if self.hero.energy > self.hero.max_energy {
+                self.hero.energy = self.hero.max_energy;
+            }
+            self.display_state.update_status = true;
+            "your magical energy drain away"
+        };
+        self.you_feel(&format!("{what}{mark}"));
+    }
+
+    /// The hero's `side` leg is hurt for `turns` turns.
+    /// C: do.c:set_wounded_legs()
+    pub fn set_wounded_legs(&mut self, side: i64, turns: i32) {
+        self.display_state.update_status = true;
+        let legs = self.hero.properties[WOUNDED_LEGS];
+        let wounded = legs.intrinsic != 0 || legs.extrinsic != 0;
+        if !wounded {
+            self.hero.attribute_temporary.values[A_DEX] -= 1;
+        }
+        if !wounded || legs.intrinsic & crate::attributes::TIMEOUT < i64::from(turns) {
+            self.set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
+        }
+        self.hero.properties[WOUNDED_LEGS].extrinsic |= side;
+        self.encumbrance_message();
+    }
+
+    /// Monster `monster`'s `weapon` (or bite, or sting) poisons the hero;
+    /// `fatal` is C's odds of the worst.
+    /// C: attrib.c:poisoned(), for a monster's attack
+    pub fn monster_poisons_hero(
+        &mut self,
+        monster: MonsterId,
+        weapon: &str,
+        attribute: usize,
+        fatal: i32,
+    ) {
+        // Inform player about being poisoned.
+        let verb = if weapon.ends_with('s') { "were" } else { "was" };
+        let the = if weapon.starts_with(char::is_uppercase) {
+            ""
+        } else {
+            "The "
+        };
+        self.print_message(&format!("{the}{weapon} {verb} poisoned!"));
+        if self.resists_poison(Creature::Hero) {
+            self.print_message_the("poison doesn't seem to affect you.");
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let t = self.monster_type_of(monster);
+        let killer = species_name(&t, m.female).to_owned();
+        let roll = self.rng.below(fatal);
+        if roll == 0 && attribute != A_CHA {
+            panic!("a nearly deadly poisoning is Phase 8.3");
+        } else if roll > 5 {
+            let loss = self.rng.range(10, 6);
+            self.lose_hit_points(loss, &killer); // Poison damage.
+        } else {
+            // Attribute loss; if typ is A_STR, reduction in current and maximum
+            // HP will occur once strength has dropped down to 3.
+            let loss = self.rng.dice(2, 2);
+            // Check that a stat change was made.
+            if self.adjust_attribute(attribute, -loss, 1) {
+                self.poison_message(attribute, true);
+            }
+        }
+        self.encumbrance_message();
+    }
+
+    /// Kills monster `monster` after it has lost `damage` hit points to the
+    /// hero's passive attack.
+    /// C: mhitu.c:assess_dmg()
+    pub fn attacker_takes_damage(&mut self, monster: MonsterId, damage: i32) -> i32 {
+        let m = self.monsters.get_mut(monster);
+        m.hit_points -= damage;
+        if m.hit_points > 0 {
+            return ATTACK_HIT;
+        }
+        let name = self.monster_name_upper(monster);
+        self.print_monster_message(Some(monster), &format!("{name} dies!"));
+        self.hero_kills_monster(monster, XKILL_NOMSG);
+        if self.monsters.get(monster).is_dead() {
+            ATTACK_AGGRESSOR_DIED
+        } else {
+            ATTACK_HIT
+        }
+    }
+}
+
+fn plural(word: &str) -> String {
+    String::from_utf8_lossy(&crate::object_names::make_plural(word.as_bytes())).into_owned()
+}

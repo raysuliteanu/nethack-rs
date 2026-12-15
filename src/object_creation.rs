@@ -2412,6 +2412,60 @@ impl Game {
         object
     }
 
+    /// `object`, a corpse or statue, remembers the monster it was.
+    /// C: mkobj.c:save_mtraits()
+    fn save_monster_traits(&mut self, object: ObjectId, monster: crate::game::MonsterId) {
+        assert!(
+            !self.monsters.get(monster).is_priest,
+            "a priest's corpse (forget_temple_entry()) is Phase 8.6"
+        );
+        let mut traits = self.monsters.get(monster).clone();
+        // The id is needed to know if this is a revived quest leader.
+        traits.next = None;
+        traits.inventory = None;
+        traits.weapon = None;
+        // If it is a long worm, its saved traits will be without any segments.
+        traits.worm_number = 0;
+        // It might have been killed by repeated life draining; make sure it can
+        // survive if revived.
+        let base = i32::from(self.monster_types[traits.species as usize].level);
+        if traits.max_hit_points <= base {
+            traits.max_hit_points = base + 1;
+        }
+        traits.hit_points = traits.hit_points.clamp(0, traits.max_hit_points);
+        traits.state &= !crate::monster::MON_DETACH;
+        self.object_mut(object)
+            .extensions
+            .get_or_insert_default()
+            .monster = Some(Box::new(traits));
+    }
+
+    /// Makes a corpse of `species` at (`x`, `y`) for dead `monster`, which it
+    /// remembers if `keeps_traits`.
+    /// C: mkobj.c:mkcorpstat(), for a corpse
+    pub fn make_corpse_of(
+        &mut self,
+        monster: crate::game::MonsterId,
+        keeps_traits: bool,
+        species: i16,
+        x: i16,
+        y: i16,
+        flags: i8,
+    ) -> ObjectId {
+        let corpse = self.make_corpse_or_statue(CORPSE, Some(species), x, y, flags);
+        if keeps_traits {
+            self.save_monster_traits(corpse, monster);
+            // Don't give a revive timer to a cancelled troll's corpse. C marks
+            // it before starting the timer, which looks at the mark.
+            assert!(
+                !self.monsters.get(monster).cancelled
+                    || self.monster_types[species as usize].symbol != S_TROLL,
+                "the corpse of a cancelled troll is Phase 8.1"
+            );
+        }
+        corpse
+    }
+
     /// Gold at (`x`, `y`): `amount` pieces, or a random amount for the
     /// level, added to any gold already there.
     /// C: mkobj.c:mkgold()

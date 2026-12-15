@@ -643,6 +643,8 @@ pub struct Game {
     pub zombify: bool,
     /// What dying monsters keep for the length of a call.
     pub death_state: crate::monster_death::DeathState,
+    /// What C keeps in globals while monsters fight.
+    pub fight_state: crate::monster_fight::FightState,
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
     pub corpses_never_revive: bool,
@@ -845,6 +847,7 @@ impl Game {
             current_room: None,
             zombify: false,
             death_state: Default::default(),
+            fight_state: Default::default(),
             corpses_never_revive: false,
             lights: Vec::new(),
             lua_object_slots: Vec::new(),

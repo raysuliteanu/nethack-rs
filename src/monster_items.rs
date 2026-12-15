@@ -2172,6 +2172,17 @@ impl Game {
         }
     }
 
+    /// What monster `monster` carries that would keep it from turning to
+    /// stone.
+    /// C: muse.c:munstone()
+    pub fn find_stoning_cure(&self, monster: MonsterId) -> Option<ObjectId> {
+        let can_open_tins = self.could_open_tin(monster);
+        self.objects
+            .object_chain(self.monsters.get(monster).inventory)
+            .into_iter()
+            .find(|&o| self.cures_stoning(monster, o, can_open_tins))
+    }
+
     /// Whether monster `monster` has something to open tins with.
     /// C: muse.c:mcould_eat_tin()
     fn could_open_tin(&self, monster: MonsterId) -> bool {

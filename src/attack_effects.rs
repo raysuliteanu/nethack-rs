@@ -1,0 +1,2309 @@
+//! What each type of damage does when a monster's attack hits (`uhitm.c`'s
+//! `mhitm_ad_*()`), to the hero or to another monster. The hero's own attacks
+//! in another form use them too, which is Phase 9.3.
+//!
+//! C: uhitm.c
+
+use crate::erosion::ErosionType;
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::Terrain;
+use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::monster_death::possessive;
+use crate::monster_fight::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
+};
+use crate::monster_traits::Creature;
+use crate::object_names::LEG;
+use crate::tables::Attack;
+use crate::tables::ids::*;
+use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
+use crate::util::sign_of;
+use crate::worn::MSLOW;
+
+/// What an attack that hit does.
+/// C: struct mhitm_data
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AttackResult {
+    pub damage: i32,
+    /// `ATTACK_*` bits.
+    /// C: hitflags
+    pub flags: i32,
+    /// Part of the damage lowers the hero's maximum hit points.
+    /// C: permdmg
+    pub permanent: bool,
+    /// C: dieroll
+    pub die_roll: i32,
+    /// There is no more to do.
+    pub done: bool,
+}
+
+impl AttackResult {
+    /// The attack ends here, with `flags`.
+    fn finish(&mut self, flags: i32) {
+        self.flags = flags;
+        self.done = true;
+    }
+}
+
+impl Game {
+    /// Whether `defender`'s armor keeps `aggressor`'s attack from having its
+    /// magical effect.
+    /// C: uhitm.c:mhitm_mgc_atk_negated()
+    fn magic_attack_negated(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        verbosely: bool,
+    ) -> bool {
+        if self.monsters.get(aggressor).cancelled {
+            return true; // No message if attacker has been cancelled.
+        }
+        // Armor's magic cancellation factor: 1, 2 or 3 negate 30%, 60%, 90%.
+        let protection = self.magic_negation(defender);
+        if self.rng.below(10) >= 3 * protection {
+            return false;
+        }
+        // Attacker has been negated.
+        if verbosely {
+            match defender {
+                Creature::Hero => self.you("avoid harm."),
+                Creature::Monster(d) if self.fight_state.visible && self.can_see_monster(d) => {
+                    self.report_monster(d, "avoids harm.");
+                }
+                Creature::Monster(_) => {}
+            }
+        }
+        true
+    }
+
+    fn report_monster(&mut self, monster: MonsterId, what: &str) {
+        let name = self.monster_name_upper(monster);
+        self.print_monster_message(Some(monster), &format!("{name} {what}"));
+    }
+
+    /// Whether the hero sees the fight and `monster` in it.
+    fn sees_fighter(&self, monster: MonsterId) -> bool {
+        self.fight_state.visible && self.can_see_monster(monster)
+    }
+
+    fn stop_waiting(&mut self, monster: MonsterId) {
+        self.monsters.get_mut(monster).strategy &= !STRAT_WAITFORU;
+    }
+
+    /// Monster `defender` has died of `aggressor`'s attack, which may grow.
+    fn aggressor_killed(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        result: &mut AttackResult,
+    ) {
+        let alive = self.grow_up_monster(aggressor, Some(defender));
+        result.finish(ATTACK_DEFENDER_DIED | if alive { 0 } else { ATTACK_AGGRESSOR_DIED });
+    }
+
+    /// The attack `attack` of monster `aggressor` that hit `defender` has its
+    /// effect.
+    /// C: uhitm.c:mhitm_adtyping()
+    pub fn attack_has_effect(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        match i32::from(attack.damage_type) {
+            AD_STUN => self.attack_stuns(aggressor, defender, attack, result),
+            AD_LEGS => self.attack_hurts_legs(aggressor, defender, attack, result),
+            AD_WERE => self.attack_spreads_lycanthropy(aggressor, defender, attack, result),
+            AD_HEAL => self.attack_heals(aggressor, defender, attack, result),
+            AD_PHYS => self.attack_hurts(aggressor, defender, attack, result),
+            AD_FIRE => self.attack_burns(aggressor, defender, attack, result),
+            AD_COLD => self.attack_freezes(aggressor, defender, attack, result),
+            AD_ELEC => self.attack_shocks(aggressor, defender, attack, result),
+            AD_ACID => self.attack_splashes_acid(aggressor, defender, attack, result),
+            AD_STON => self.attack_petrifies(aggressor, defender, attack, result),
+            AD_SSEX => self.attack_seduces(aggressor, defender, attack, result),
+            AD_SITM | AD_SEDU => self.attack_steals(aggressor, defender, attack, result),
+            AD_SGLD => self.attack_steals_gold(aggressor, defender, attack, result),
+            AD_TLPT => self.attack_teleports(aggressor, defender, attack, result),
+            AD_BLND => self.attack_blinds(aggressor, defender, attack, result),
+            AD_CURS => self.attack_curses(aggressor, defender, attack, result),
+            AD_DRLI => self.attack_drains_life(aggressor, defender, attack, result),
+            AD_RUST => self.attack_rusts(aggressor, defender, attack, result),
+            AD_CORR => self.attack_corrodes(aggressor, defender, attack, result),
+            AD_DCAY => self.attack_rots(aggressor, defender, attack, result),
+            AD_DREN => self.attack_drains_energy(aggressor, defender, attack, result),
+            AD_DRST | AD_DRDX | AD_DRCO => {
+                self.attack_poisons(aggressor, defender, attack, result);
+            }
+            AD_DRIN => self.attack_eats_brain(aggressor, defender, attack, result),
+            AD_STCK => self.attack_sticks(aggressor, defender, attack, result),
+            AD_WRAP => self.attack_wraps(aggressor, defender, attack, result),
+            AD_PLYS => self.attack_paralyzes(aggressor, defender, attack, result),
+            AD_SLEE => self.attack_puts_to_sleep(aggressor, defender, attack),
+            AD_SLIM => self.attack_slimes(aggressor, defender, attack, result),
+            AD_ENCH => self.attack_disenchants(aggressor, defender, attack),
+            AD_SLOW => self.attack_slows(aggressor, defender, attack),
+            AD_CONF => self.attack_confuses(aggressor, defender, attack, result),
+            AD_POLY => self.attack_polymorphs(aggressor, defender, attack, result),
+            AD_DISE => self.attack_infects(aggressor, defender, attack, result),
+            AD_SAMU => {
+                if defender.is_hero() {
+                    self.report_hit(aggressor, attack);
+                    // When the Wiz hits, 1/20 steals the amulet.
+                    if self.rng.below(20) == 0 {
+                        panic!("stealamulet() is Phase 8.4");
+                    }
+                } else {
+                    result.damage = 0;
+                }
+            }
+            AD_DETH => self.attack_is_deadly(aggressor, defender, attack, result),
+            AD_PEST => {
+                if defender.is_hero() {
+                    self.report_monster(aggressor, "reaches out, and you feel fever and chills.");
+                    self.monster_infects_hero(aggressor); // Plus the normal damage.
+                } else {
+                    self.attack_infects(aggressor, defender, attack, result);
+                }
+            }
+            AD_FAMN => self.attack_starves(aggressor, defender, result),
+            AD_DGST => self.attack_digests(aggressor, defender, result),
+            AD_HALU => self.attack_dazzles(aggressor, defender, result),
+            _ => result.damage = 0,
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_rust()
+    fn attack_rusts(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        self.attack_spoils_armor(
+            aggressor,
+            defender,
+            attack,
+            result,
+            ErosionType::Rust,
+            AD_RUST,
+        );
+    }
+
+    /// C: uhitm.c:mhitm_ad_corr()
+    fn attack_corrodes(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let kind = ErosionType::Corrode;
+        self.attack_spoils_armor(aggressor, defender, attack, result, kind, AD_CORR);
+    }
+
+    /// C: uhitm.c:mhitm_ad_dcay()
+    fn attack_rots(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        self.attack_spoils_armor(
+            aggressor,
+            defender,
+            attack,
+            result,
+            ErosionType::Rot,
+            AD_DCAY,
+        );
+    }
+
+    /// Rust, corrosion and decay, which destroy some golems.
+    fn attack_spoils_armor(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+        kind: ErosionType,
+        damage_type: i32,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if !cancelled {
+                self.erode_hero_armor(kind);
+            }
+            return;
+        };
+        if cancelled {
+            return;
+        }
+        let t = self.monster_type_of(d);
+        let falls_apart = match damage_type {
+            AD_RUST => t.completely_rusts(),
+            AD_DCAY => t.completely_rots(),
+            _ => false,
+        };
+        if falls_apart {
+            // PM_IRON_GOLEM, or PM_WOOD_GOLEM and PM_LEATHER_GOLEM.
+            if self.sees_fighter(d) {
+                let how = if self.monster_life_saver(d).is_none() {
+                    "falls"
+                } else {
+                    "starts to fall"
+                };
+                self.report_monster(d, &format!("{how} to pieces!"));
+            }
+            self.monster_killed(d, None, damage_type);
+            if !self.monsters.get(d).is_dead() {
+                result.finish(ATTACK_MISSED);
+                return;
+            }
+            self.aggressor_killed(aggressor, d, result);
+            return;
+        }
+        self.erode_monster_armor(d, kind);
+        self.stop_waiting(d);
+        result.damage = 0;
+    }
+
+    /// C: uhitm.c:mhitm_ad_dren()
+    fn attack_drains_energy(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+        }
+        if !negated && self.rng.below(4) == 0 {
+            match defender {
+                Creature::Hero => self.drain_hero_energy(result.damage, false),
+                Creature::Monster(d) => {
+                    let message = self.fight_state.visible
+                        && self.can_spot_monster(d)
+                        && i32::from(attack.kind) != AT_ENGL;
+                    self.drain_monster_energy(d, message);
+                }
+            }
+        }
+        result.damage = 0;
+    }
+
+    /// Drains a monster's energy, so that it cannot use its magic for a while.
+    /// C: mhitm.c:xdrainenergym()
+    pub fn drain_monster_energy(&mut self, monster: MonsterId, message: bool) {
+        let t = self.monster_type_of(monster);
+        // Limit draining.
+        if self.monsters.get(monster).special_attack_timeout < 20
+            && (t.has_attack_type(AT_MAGC) || t.has_attack_type(AT_BREA))
+        {
+            let turns = self.rng.dice(2, 2);
+            self.monsters.get_mut(monster).special_attack_timeout += turns;
+            if message {
+                self.report_monster(monster, "seems lethargic.");
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_drli()
+    fn attack_drains_life(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if self.rng.below(3) == 0
+                && !self.resists_level_drain(defender)
+                && !self.magic_attack_negated(aggressor, defender, true)
+            {
+                self.lose_experience_level(Some("life drainage"));
+            }
+            return;
+        };
+        // Mhitm_ad_deth gets redirected here for Death's touch.
+        let deadly = i32::from(attack.damage_type) == AD_DETH;
+        if !(deadly
+            || (self.rng.below(3) == 0
+                && !(self.resists_level_drain(defender) || self.is_defended(defender, AD_DRLI))
+                && !self.magic_attack_negated(aggressor, defender, true)))
+        {
+            return;
+        }
+        if !deadly {
+            result.damage = self.rng.dice(2, 6); // Stormbringer uses monhp_per_lvl.
+        }
+        if self.fight_state.visible && self.can_spot_monster(d) {
+            self.report_monster(d, "becomes weaker!");
+        }
+        let m = self.monsters.get_mut(d);
+        let level = i32::from(m.level);
+        if m.max_hit_points - result.damage > level {
+            m.max_hit_points -= result.damage;
+        } else if m.max_hit_points > level {
+            // Limit floor of mhpmax reduction to current m_lev + 1; avoid
+            // increasing it if somehow already less than that.
+            m.max_hit_points = level + 1;
+        }
+        if level == 0 {
+            // Automatic kill if drained past level 0.
+            result.damage = m.hit_points;
+        } else {
+            m.level -= 1;
+        }
+    }
+
+    /// Elemental damage shared by fire, cold and electricity; false if it ends
+    /// here.
+    fn attack_fire_burns_away(&mut self, aggressor: MonsterId, d: MonsterId) -> Option<bool> {
+        let t = self.monster_type_of(d);
+        if !t.completely_burns() {
+            return None;
+        }
+        // Paper golem or straw golem.
+        if self.sees_fighter(d) {
+            let how = if self.monster_life_saver(d).is_none() {
+                "burns completely!"
+            } else {
+                "is totally engulfed in flames!"
+            };
+            self.report_monster(d, how);
+        }
+        self.monster_killed(d, None, AD_FIRE);
+        let _ = aggressor;
+        Some(self.monsters.get(d).is_dead())
+    }
+
+    /// C: uhitm.c:mhitm_ad_fire()
+    fn attack_burns(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let original = result.damage;
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+        }
+        if self.magic_attack_negated(aggressor, defender, true) {
+            result.damage = 0;
+            return;
+        }
+        let how = self.creature_type(defender).on_fire(attack);
+        let Creature::Monster(d) = defender else {
+            self.print_message(&format!("You're {how}!"));
+            if self.resists_fire(defender) {
+                self.print_message_the("fire doesn't feel hot!");
+                self.monsters_notice_resistance(M_SEEN_FIRE);
+                result.damage = 0;
+            } else {
+                self.monsters_forget_resistance(M_SEEN_FIRE);
+            }
+            self.destroy_hero_items_sometimes(aggressor, AD_FIRE, original);
+            if self.hero.properties[SLIMED].intrinsic != 0 {
+                // C: timeout.c:burn_away_slime()
+                self.make_slimed(0, Some("The slime that covers you is burned away!"));
+            }
+            return;
+        };
+        if self.sees_fighter(d) {
+            self.report_monster(d, &format!("is {how}!"));
+        }
+        match self.attack_fire_burns_away(aggressor, d) {
+            Some(true) => return self.aggressor_killed(aggressor, d, result),
+            Some(false) => return result.finish(ATTACK_MISSED),
+            None => {}
+        }
+        if self.resists_fire(defender) || self.is_defended(defender, AD_FIRE) {
+            if self.sees_fighter(d) {
+                let name = self.monster_name(d);
+                self.print_message_the(&format!("fire doesn't seem to burn {name}!"));
+            }
+            self.shield_monster(d);
+            self.golem_absorbs(d, AD_FIRE, result.damage);
+            result.damage = 0;
+        }
+        result.damage += self.destroy_monster_items(d, AD_FIRE, original);
+        let inventory = self.monsters.get(d).inventory;
+        self.ignite_items(inventory);
+    }
+
+    /// A hit of fire, cold or electricity on the hero may destroy things.
+    fn destroy_hero_items_sometimes(
+        &mut self,
+        aggressor: MonsterId,
+        damage_type: i32,
+        damage: i32,
+    ) {
+        if i32::from(self.monsters.get(aggressor).level) > self.rng.below(20) {
+            self.destroy_items(damage_type, damage);
+            if damage_type == AD_FIRE {
+                let inventory = self.inventory;
+                self.ignite_items(inventory);
+            }
+        }
+    }
+
+    /// Shows that monster `monster`'s resistance protects it.
+    /// C: mon.c:shieldeff_mon()
+    pub fn shield_monster(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.shield_effect(x, y);
+    }
+
+    /// C: uhitm.c:mhitm_ad_cold()
+    fn attack_freezes(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let original = result.damage;
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+        }
+        if self.magic_attack_negated(aggressor, defender, true) {
+            result.damage = 0;
+            return;
+        }
+        let Creature::Monster(d) = defender else {
+            self.print_message("You're covered in frost!");
+            if self.resists_cold(defender) {
+                self.print_message_the("frost doesn't seem cold!");
+                self.monsters_notice_resistance(M_SEEN_COLD);
+                result.damage = 0;
+            } else {
+                self.monsters_forget_resistance(M_SEEN_COLD);
+            }
+            self.destroy_hero_items_sometimes(aggressor, AD_COLD, original);
+            return;
+        };
+        if self.sees_fighter(d) {
+            self.report_monster(d, "is covered in frost!");
+        }
+        if self.resists_cold(defender) || self.is_defended(defender, AD_COLD) {
+            if self.sees_fighter(d) {
+                let name = self.monster_name(d);
+                self.print_message_the(&format!("frost doesn't seem to chill {name}!"));
+            }
+            self.shield_monster(d);
+            self.golem_absorbs(d, AD_COLD, result.damage);
+            result.damage = 0;
+        }
+        result.damage += self.destroy_monster_items(d, AD_COLD, original);
+    }
+
+    /// C: uhitm.c:mhitm_ad_elec()
+    fn attack_shocks(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let original = result.damage;
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+        }
+        if self.magic_attack_negated(aggressor, defender, true) {
+            result.damage = 0;
+            return;
+        }
+        let Creature::Monster(d) = defender else {
+            self.you("get zapped!");
+            if self.resists_shock(defender) {
+                self.print_message_the("zap doesn't shock you!");
+                self.monsters_notice_resistance(M_SEEN_ELEC);
+                result.damage = 0;
+            } else {
+                self.monsters_forget_resistance(M_SEEN_ELEC);
+            }
+            self.destroy_hero_items_sometimes(aggressor, AD_ELEC, original);
+            return;
+        };
+        if self.sees_fighter(d) {
+            self.report_monster(d, "gets zapped!");
+        }
+        if self.resists_shock(defender) || self.is_defended(defender, AD_ELEC) {
+            if self.sees_fighter(d) {
+                let name = self.monster_name(d);
+                self.print_message_the(&format!("zap doesn't shock {name}!"));
+            }
+            self.shield_monster(d);
+            self.golem_absorbs(d, AD_ELEC, result.damage);
+            result.damage = 0;
+        }
+        result.damage += self.destroy_monster_items(d, AD_ELEC, original);
+    }
+
+    /// C: uhitm.c:mhitm_ad_acid()
+    fn attack_splashes_acid(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if cancelled || self.rng.below(3) != 0 {
+                result.damage = 0;
+                return;
+            }
+            let acid = self.hallucination_liquid("acid");
+            if self.resists_acid(defender) {
+                self.print_message(&format!("You're covered in {acid}, but it seems harmless."));
+                self.monsters_notice_resistance(M_SEEN_ACID);
+                result.damage = 0;
+            } else {
+                self.print_message(&format!("You're covered in {acid}!  It burns!"));
+                self.exercise(A_STR, false);
+                self.monsters_forget_resistance(M_SEEN_ACID);
+            }
+            return;
+        };
+        if cancelled {
+            result.damage = 0;
+            return;
+        }
+        let seen = self.sees_fighter(d);
+        if self.resists_acid(defender) || self.is_defended(defender, AD_ACID) {
+            if seen {
+                let name = self.monster_name_upper(d);
+                let acid = self.hallucination_liquid("acid");
+                self.print_message(&format!(
+                    "{name} is covered in {acid}, but it seems harmless."
+                ));
+            }
+            result.damage = 0;
+        } else if seen {
+            let acid = self.hallucination_liquid("acid");
+            self.report_monster(d, &format!("is covered in {acid}!"));
+            let name = self.monster_name(d);
+            self.print_message(&format!("It burns {name}!"));
+        }
+        if self.rng.below(30) == 0 {
+            self.erode_monster_armor(d, ErosionType::Corrode);
+        }
+        if self.rng.below(6) == 0
+            && let Some(weapon) = self.monsters.get(d).weapon
+        {
+            self.acid_damages(weapon);
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_sgld()
+    fn attack_steals_gold(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            // Leprechauns don't steal from their own kind.
+            let same =
+                self.creature_type(defender).symbol == self.monster_type_of(aggressor).symbol;
+            if !same && !cancelled {
+                self.monster_steals_gold(aggressor);
+            }
+            return;
+        };
+        result.damage = 0;
+        if cancelled {
+            return;
+        }
+        // Technically incorrect; no check for stealing gold from between
+        // mdef's feet...
+        let Some(gold) = self.gold_in(self.monsters.get(d).inventory) else {
+            return;
+        };
+        self.extract_object(gold);
+        self.add_to_monster_inventory(aggressor, gold);
+        self.stop_waiting(d);
+        let name = self.monster_name_upper(aggressor);
+        if self.sees_fighter(d) {
+            let other = self.monster_name(d);
+            self.print_message(&format!("{name} steals some gold from {other}."));
+        }
+        if !self.teleport_restricted(aggressor) {
+            self.thief_teleports(aggressor, &name, result);
+        }
+    }
+
+    /// Thief `aggressor`, called `name`, teleports away after its theft.
+    fn thief_teleports(&mut self, aggressor: MonsterId, name: &str, result: &mut AttackResult) {
+        let spotted = self.can_spot_monster(aggressor);
+        result.flags = ATTACK_AGGRESSOR_DONE;
+        self.relocate_monster_with(aggressor, RLOC_NOMSG);
+        if self.fight_state.visible && spotted && !self.can_spot_monster(aggressor) {
+            self.print_message(&format!("{name} suddenly disappears!"));
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_tlpt()
+    fn attack_teleports(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if self.magic_attack_negated(aggressor, defender, false) {
+                self.you("are not affected.");
+                return;
+            }
+            panic!("a monster teleporting the hero (tele()) is Phase 9.2");
+        };
+        let m = self.monsters.get(d);
+        if self.monsters.get(aggressor).cancelled
+            || result.damage >= m.hit_points
+            || self.teleport_restricted(d)
+        {
+            return; // Works only if hit points left.
+        }
+        if self.magic_attack_negated(aggressor, defender, true) {
+            if self.fight_state.visible {
+                self.report_monster(d, "is not affected.");
+            }
+            return;
+        }
+        let seen = self.can_spot_monster(d);
+        // Save the name before monster teleports, otherwise we'll get "it" in
+        // the suddenly disappears message.
+        let name = (self.fight_state.visible && seen).then(|| self.monster_name_upper(d));
+        self.stop_waiting(d);
+        self.relocate_monster_with(d, RLOC_NOMSG);
+        if let Some(name) = name
+            && !self.can_spot_monster(d)
+            && self.hero.steed != Some(d)
+        {
+            self.print_message(&format!("{name} suddenly disappears!"));
+        }
+        let m = self.monsters.get_mut(d);
+        if result.damage >= m.hit_points {
+            // See hitmu(mhitu.c).
+            if m.hit_points == 1 {
+                m.hit_points += 1;
+            }
+            result.damage = m.hit_points - 1;
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_blnd()
+    fn attack_blinds(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        match defender {
+            Creature::Hero => {
+                let kind = i32::from(attack.kind);
+                if self.can_blind(Some(Creature::Monster(aggressor)), defender, kind, None) {
+                    if !self.blind() {
+                        let name = self.monster_name_upper(aggressor);
+                        self.print_message(&format!("{name} blinds you!"));
+                    }
+                    let already =
+                        self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+                    self.make_blinded(already + i64::from(result.damage), false);
+                    if !self.blind() {
+                        self.your("vision quickly clears.");
+                    }
+                }
+            }
+            Creature::Monster(d) => self.monster_blinds_monster(aggressor, d, attack),
+        }
+        result.damage = 0;
+    }
+
+    /// Monster `aggressor` blinds `defender`, if it can.
+    /// C: uhitm.c:mhitm_ad_blnd()
+    pub fn monster_blinds_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+    ) {
+        let kind = i32::from(attack.kind);
+        let (a, d) = (Creature::Monster(aggressor), Creature::Monster(defender));
+        if !self.can_blind(Some(a), d, kind, None) {
+            return;
+        }
+        let m = self.monsters.get(defender);
+        if self.fight_state.visible && m.can_see && self.can_spot_monster(defender) {
+            // Feedback for becoming blinded is given if observed telepathically
+            // (canspotmon suffices) but additional info about archon's glow is
+            // only given if seen. C asks whether the *defender* is an Archon.
+            let name = self.monster_name_upper(defender);
+            let by = if self.monsters.get(defender).species == PM_ARCHON
+                && self.can_see_monster(defender)
+            {
+                let whose = possessive(&self.monster_name(aggressor));
+                format!(" by {whose} radiance")
+            } else {
+                String::new()
+            };
+            self.print_message(&format!("{name} is blinded{by}."));
+        }
+        let turns = self
+            .rng
+            .dice(i32::from(attack.dice_count), i32::from(attack.dice_sides));
+        let m = self.monsters.get_mut(defender);
+        m.blinded_timeout = (turns + i32::from(m.blinded_timeout)).min(127) as _;
+        m.can_see = false;
+        self.stop_waiting(defender);
+    }
+
+    /// C: uhitm.c:mhitm_ad_curs()
+    fn attack_curses(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+        }
+        let a = self.monsters.get(aggressor);
+        let (gremlin, cancelled) = (a.species == PM_GREMLIN, a.cancelled);
+        if !self.night() && gremlin {
+            return;
+        }
+        if cancelled || self.rng.below(10) != 0 {
+            return;
+        }
+        let Creature::Monster(d) = defender else {
+            panic!("a gremlin stealing an intrinsic (attrcurse()) is Phase 8.4");
+        };
+        self.monsters.get_mut(d).cancelled = true; // Cancelled regardless of lifesave.
+        self.stop_waiting(d);
+        let t = self.monster_type_of(d);
+        if t.is_were() && t.symbol != S_HUMAN {
+            self.change_were(d);
+        }
+        if t.index == i32::from(PM_CLAY_GOLEM) {
+            if self.sees_fighter(d) {
+                let whose = possessive(&self.monster_name(d));
+                self.print_message(&format!("Some writing vanishes from {whose} head!"));
+                self.report_monster(d, "is destroyed!");
+            }
+            self.monster_dies(d);
+            let m = self.monsters.get(d);
+            if !m.is_dead() {
+                result.finish(ATTACK_MISSED);
+                return;
+            } else if m.tameness != 0 && !self.fight_state.visible {
+                self.have_feeling("strangely sad");
+            }
+            self.aggressor_killed(aggressor, d, result);
+            return;
+        }
+        if !self.deaf() {
+            if !self.fight_state.visible {
+                self.you_hear("laughter.");
+            } else if self.can_see_monster(aggressor) {
+                self.report_monster(aggressor, "chuckles.");
+            }
+        }
+    }
+
+    /// What poisons: a weapon, a bite and so on.
+    /// C: mhitu.c:mpoisons_subj()
+    fn poisonous_part(&self, aggressor: MonsterId, attack: &Attack) -> &'static str {
+        match i32::from(attack.kind) {
+            AT_WEAP => {
+                let weapon = self.monsters.get(aggressor).weapon;
+                // "Foo's attack was poisoned." is pretty lame, but at least it's
+                // better than "sting" when not a stinging attack...
+                if weapon.is_some_and(|w| self.objects.get(w).poisoned()) {
+                    "weapon"
+                } else {
+                    "attack"
+                }
+            }
+            AT_TUCH => "contact",
+            AT_GAZE => "gaze",
+            AT_BITE => "bite",
+            _ => "sting",
+        }
+    }
+
+    /// Monster `aggressor`'s attack poisons monster `defender`.
+    /// C: uhitm.c:mhitm_really_poison()
+    fn attack_really_poisons(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let visible = self.fight_state.visible;
+        let aggressor_seen = visible && self.can_spot_monster(aggressor);
+        if aggressor_seen {
+            let whose = possessive(&self.monster_name_upper(aggressor));
+            let what = self.poisonous_part(aggressor, attack);
+            self.print_message(&format!("{whose} {what} was poisoned!"));
+        }
+        if self.resists_poison(Creature::Monster(defender)) {
+            if aggressor_seen && self.can_spot_monster(defender) {
+                let name = self.monster_name(defender);
+                self.print_message_the(&format!("poison doesn't seem to affect {name}."));
+            }
+        } else {
+            result.damage += self.rng.range(10, 6);
+            if result.damage >= self.monsters.get(defender).hit_points
+                && visible
+                && self.can_spot_monster(defender)
+            {
+                self.print_message_the("poison was deadly...");
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_drst()
+    fn attack_poisons(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        match defender {
+            Creature::Hero => {
+                let attribute = match i32::from(attack.damage_type) {
+                    AD_DRDX => A_DEX,
+                    AD_DRCO => A_CON,
+                    _ => A_STR,
+                };
+                self.report_hit(aggressor, attack);
+                if !negated && self.rng.below(8) == 0 {
+                    let whose = possessive(&self.monster_name_upper(aggressor));
+                    let what = self.poisonous_part(aggressor, attack);
+                    self.monster_poisons_hero(aggressor, &format!("{whose} {what}"), attribute, 30);
+                }
+            }
+            Creature::Monster(d) => {
+                if !negated && self.rng.below(8) == 0 {
+                    self.attack_really_poisons(aggressor, d, attack, result);
+                }
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_drin()
+    fn attack_eats_brain(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            panic!("a monster eating the hero's brain is Phase 8.3");
+        };
+        if self.not_on_head || !self.monster_type_of(d).has_head() {
+            if self.fight_state.visible && self.can_spot_monster(d) {
+                self.report_monster(d, "doesn't seem harmed.");
+            }
+            // Not clear what to do for green slimes.
+            result.damage = 0;
+            // Don't bother with additional DRIN attacks since they wouldn't be
+            // able to hit target on head either.
+            self.fight_state.skip_brain_eating = true;
+            return;
+        }
+        if self.monsters.get(d).worn_mask & W_ARMH != 0 && self.rng.below(8) != 0 {
+            if self.fight_state.visible
+                && self.can_spot_monster(aggressor)
+                && self.can_see_monster(d)
+            {
+                let whose = possessive(&self.monster_name_upper(d));
+                let other = possessive(&self.monster_name(aggressor));
+                let his = self.monster_his(d);
+                self.print_message(&format!(
+                    "{whose} helmet blocks {other} attack to {his} head."
+                ));
+            }
+            return;
+        }
+        panic!("a monster eating another's brain (eat_brains()) is Phase 8.3");
+    }
+
+    /// C: uhitm.c:mhitm_ad_stck()
+    fn attack_sticks(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        if !defender.is_hero() {
+            if negated {
+                result.damage = 0;
+            }
+            return;
+        }
+        self.report_hit(aggressor, attack);
+        if !negated && self.hero.stuck_to.is_none() && !self.creature_type(defender).sticks() {
+            self.set_hero_stuck_to(Some(aggressor));
+            if self.monsters.get(aggressor).species == PM_BARBED_DEVIL {
+                self.print_message("The barbs stick to you!");
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_wrap()
+    fn attack_wraps(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let t = self.monster_type_of(aggressor);
+        let a = self.monsters.get(aggressor);
+        let (cancelled, x, y) = (a.cancelled, a.x, a.y);
+        if let Creature::Monster(d) = defender {
+            if cancelled {
+                result.damage = 0;
+            }
+            if result.damage == 0 && (self.can_see_monster(aggressor) || self.can_see_monster(d)) {
+                let name = self.monster_name_or_someone_upper(aggressor);
+                let other = self.monster_name_or_someone(d);
+                self.print_message(&format!("{name} brushes against {other}."));
+            }
+            return;
+        }
+        let holds = self.hero.stuck_to == Some(aggressor);
+        if (cancelled && !holds) || self.creature_type(defender).sticks() {
+            result.damage = 0;
+            return;
+        }
+        let coils = t.slithy() && matches!(t.symbol, S_SNAKE | S_NAGA);
+        if self.hero.stuck_to.is_none() && self.rng.below(10) == 0 {
+            if self.hero_slips_free(aggressor, attack) {
+                result.damage = 0;
+            } else {
+                self.set_hero_stuck_to(Some(aggressor)); // Before message, for botl update.
+                let name = self.monster_name_or_someone_upper(aggressor);
+                let verb = if coils { "coils" } else { "swings" };
+                self.urgent_message(&format!("{name} {verb} itself around you!"));
+            }
+        } else if holds {
+            let breathes =
+                self.has_property(SWIMMING) || self.hero_amphibious() || self.hero_breathless();
+            if self.is_pool(x, y) && !breathes {
+                let name = self.monster_name_upper(aggressor);
+                self.urgent_message(&format!("{name} drowns you..."));
+                panic!("drowning in an eel's grip (done()) is Phase 10.6");
+            } else if i32::from(attack.kind) == AT_HUGS {
+                self.you("are being crushed.");
+            }
+        } else {
+            result.damage = 0;
+            if self.flags.verbose {
+                if coils {
+                    self.report_monster(aggressor, "brushes against you.");
+                } else {
+                    let leg = self.body_part(LEG);
+                    self.report_monster(aggressor, &format!("brushes against your {leg}."));
+                }
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_plys()
+    fn attack_paralyzes(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let _ = result;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if self.multi_turn >= 0
+                && self.rng.below(3) == 0
+                && !self.magic_attack_negated(aggressor, defender, true)
+            {
+                if self.has_property(FREE_ACTION) {
+                    self.you("momentarily stiffen.");
+                } else {
+                    if self.blind() {
+                        self.you("are frozen!");
+                    } else {
+                        let name = self.monster_name(aggressor);
+                        self.you(&format!("are frozen by {name}!"));
+                    }
+                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                    let turns = self.rng.roll(10);
+                    self.set_multi_turn(-turns);
+                    self.set_helpless_reason(aggressor, "paralyzed", false);
+                    self.exercise(A_DEX, false);
+                }
+            }
+            return;
+        };
+        if self.monsters.get(d).can_move
+            && self.rng.below(3) == 0
+            && !self.magic_attack_negated(aggressor, defender, true)
+        {
+            if self.fight_state.visible && self.can_spot_monster(d) {
+                let name = self.monster_name_upper(d);
+                let other = self.monster_name(aggressor);
+                self.print_message(&format!("{name} is frozen by {other}."));
+            }
+            let turns = self.rng.roll(10);
+            self.paralyze_monster(d, turns);
+        }
+    }
+
+    /// Why the hero cannot move, for the disclosure of a death.
+    /// C: uhitm.c:dynamic_multi_reason()
+    pub fn set_helpless_reason(&mut self, monster: MonsterId, verb: &str, by_gaze: bool) {
+        use crate::monster_names::{
+            Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
+            SUPPRESS_SADDLE,
+        };
+        // Combination of noname_monnam() and m_monnam(), more or less;
+        // accurate regardless of visibility or hallucination (only seen if
+        // game ends) and without personal name.
+        let flags = SUPPRESS_IT
+            | SUPPRESS_INVISIBLE
+            | SUPPRESS_HALLUCINATION
+            | SUPPRESS_SADDLE
+            | SUPPRESS_NAME;
+        let who = self.monster_name_with(monster, Article::A, None, flags, false);
+        let id = self.monsters.get(monster).id;
+        self.loop_state.multi_reason = Some(if by_gaze {
+            format!("{id}:{verb} by {} gaze", possessive(&who))
+        } else {
+            format!("{id}:{verb} by {who}")
+        });
+    }
+
+    /// C: uhitm.c:mhitm_ad_slee()
+    fn attack_puts_to_sleep(&mut self, aggressor: MonsterId, defender: Creature, attack: &Attack) {
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if self.multi_turn >= 0
+                && self.rng.below(5) == 0
+                && !self.magic_attack_negated(aggressor, defender, true)
+            {
+                if self.resists_sleep(defender) {
+                    self.monsters_notice_resistance(M_SEEN_SLEEP);
+                    return;
+                }
+                self.monsters_forget_resistance(M_SEEN_SLEEP);
+                let turns = self.rng.roll(10);
+                self.fall_asleep(-turns, true);
+                if self.blind() {
+                    self.you("are put to sleep!");
+                } else {
+                    let name = self.monster_name(aggressor);
+                    self.you(&format!("are put to sleep by {name}!"));
+                }
+            }
+            return;
+        };
+        if self.monsters.get(d).sleeping {
+            return;
+        }
+        // C puts it to sleep twice; the second time fails, for it can no
+        // longer move, unless the first had no effect.
+        for _ in 0..2 {
+            let turns = self.rng.roll(10);
+            if !self.put_monster_to_sleep(d, turns, None) {
+                return;
+            }
+        }
+        if self.fight_state.visible && self.can_spot_monster(d) {
+            let name = self.monster_name_upper(d);
+            let other = self.monster_name(aggressor);
+            self.print_message(&format!("{name} is put to sleep by {other}."));
+        }
+        self.stop_waiting(d);
+        self.sleeper_lets_go(d);
+    }
+
+    /// C: uhitm.c:mhitm_ad_slim()
+    fn attack_slimes(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if negated {
+                if !self.monsters.get(aggressor).cancelled {
+                    self.you("escape harm.");
+                }
+                return;
+            }
+            let t = self.creature_type(defender);
+            if t.flaming() {
+                self.print_message_the("slime burns away!");
+                result.damage = 0;
+            } else if self.has_property(UNCHANGING)
+                || t.noncorporeal()
+                || t.index == i32::from(PM_GREEN_SLIME)
+            {
+                self.you("are unaffected.");
+                result.damage = 0;
+            } else if self.hero.properties[SLIMED].intrinsic == 0 {
+                self.you("don't feel very well.");
+                self.make_slimed(10, None);
+                let species = self.monster_type_of(aggressor);
+                let female = self.monsters.get(aggressor).female;
+                let killer = crate::monster_names::species_name(&species, female);
+                self.delayed_killer(SLIMED, killer);
+            } else {
+                self.print_message("Yuck!");
+            }
+            return;
+        };
+        if negated {
+            return; // Physical damage only.
+        }
+        if self.rng.below(4) == 0 && !self.monster_type_of(d).slimeproof() {
+            if !self.monster_cures_slime(d, false) && !self.monsters.get(d).is_dead() {
+                let seen = self.sees_fighter(d);
+                self.change_shape(d, Some(PM_GREEN_SLIME), seen, false);
+                self.stop_waiting(d);
+                result.flags = ATTACK_HIT;
+            }
+            // Munslime attempt could have been fatal, potentially to multiple
+            // monsters (SCR_FIRE).
+            if self.monsters.get(aggressor).is_dead() {
+                result.flags |= ATTACK_AGGRESSOR_DIED;
+            }
+            if self.monsters.get(d).is_dead() {
+                result.flags |= ATTACK_DEFENDER_DIED;
+            }
+            result.damage = 0;
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_ench()
+    fn attack_disenchants(&mut self, aggressor: MonsterId, defender: Creature, attack: &Attack) {
+        if !defender.is_hero() {
+            return; // There's no msomearmor() function, so just do damage.
+        }
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        self.report_hit(aggressor, attack);
+        // Uncancelled is sufficient enough; please don't make this attack less
+        // frequent.
+        if negated {
+            return;
+        }
+        let target = match self.some_armor() {
+            Some(armor) => Some(armor),
+            // Some rings are susceptible; amulets and blindfolds aren't (at
+            // present).
+            None => match self.rng.below(5) {
+                1 => self.worn.right_ring,
+                2 => self.worn.left_ring,
+                3 => self.worn.amulet,
+                4 => self.worn.blindfold,
+                _ => None,
+            },
+        };
+        if let Some(object) = target
+            && self.drain_item(object)
+        {
+            let what = self.your_object_with_verb_capitalized(object, Some("seem"));
+            self.print_message(&format!("{what} less effective."));
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_slow()
+    fn attack_slows(&mut self, aggressor: MonsterId, defender: Creature, attack: &Attack) {
+        let negated = self.magic_attack_negated(aggressor, defender, false);
+        if self.is_defended(defender, AD_SLOW) {
+            return;
+        }
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if !negated && self.hero.properties[FAST].intrinsic != 0 && self.rng.below(4) == 0 {
+                self.hero_slows_down();
+            }
+            return;
+        };
+        let old_speed = self.monsters.get(d).speed;
+        if !negated && old_speed != MSLOW {
+            self.monster_adjust_speed(d, -1);
+            self.stop_waiting(d);
+            if self.monsters.get(d).speed != old_speed
+                && self.fight_state.visible
+                && self.can_spot_monster(d)
+            {
+                self.report_monster(d, "slows down.");
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_conf()
+    fn attack_confuses(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            let a = self.monsters.get(aggressor);
+            let (cancelled, waiting) = (a.cancelled, a.special_attack_timeout != 0);
+            if !cancelled && self.rng.below(4) == 0 && !waiting {
+                let more = self.rng.below(6);
+                self.monsters.get_mut(aggressor).special_attack_timeout += result.damage + more;
+                self.you(if self.confusion() {
+                    "are getting even more confused."
+                } else {
+                    "are getting confused."
+                });
+                let already = self.hero.properties[CONFUSION].intrinsic;
+                self.make_confused(already + i64::from(result.damage), false);
+            }
+            result.damage = 0;
+            return;
+        };
+        // Since confusing another monster doesn't have a real time limit,
+        // setting spec_used would not really be right (though we still should
+        // check for it).
+        let a = self.monsters.get(aggressor);
+        if !a.cancelled && !self.monsters.get(d).confused && a.special_attack_timeout == 0 {
+            if self.sees_fighter(d) {
+                self.report_monster(d, "looks confused.");
+            }
+            self.monsters.get_mut(d).confused = true;
+            self.stop_waiting(d);
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_poly()
+    fn attack_polymorphs(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        // Mspec_used is negated if it's nonzero.
+        let negated = self.magic_attack_negated(aggressor, defender, false)
+            || self.monsters.get(aggressor).special_attack_timeout != 0;
+        match defender {
+            Creature::Hero => {
+                self.report_hit(aggressor, attack);
+                let damage = self.maybe_half_physical_damage(result.damage);
+                if damage < self.hero.hit_points {
+                    if !negated {
+                        panic!("a monster polymorphing the hero is Phase 9.3");
+                    } else if self.monsters.get(aggressor).cancelled {
+                        self.you("aren't transformed.");
+                    }
+                }
+            }
+            Creature::Monster(d) => {
+                if result.damage < self.monsters.get(d).hit_points && !negated {
+                    result.damage = self.monster_polymorphs_monster(aggressor, d, result.damage);
+                    if self.monsters.get(d).is_dead() {
+                        result.flags |= ATTACK_DEFENDER_DIED;
+                    }
+                    result.finish(result.flags | ATTACK_HIT);
+                }
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_famn()
+    fn attack_starves(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        result: &mut AttackResult,
+    ) {
+        /// C `FAINTED`.
+        const FAINTED: u32 = 5;
+        if defender.is_hero() {
+            self.report_monster(aggressor, "reaches out, and your body shrivels.");
+            self.exercise(A_CON, false);
+            if self.hero.hunger_state != FAINTED {
+                let hunger = self.rng.range(40, 40);
+                self.more_hungry(hunger);
+            }
+            // Plus the normal damage.
+            return;
+        }
+        let t = self.creature_type(defender);
+        if !(t.carnivorous() || t.herbivorous() || t.metallivorous()) {
+            result.damage = 0; // Not an eater.
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_deth()
+    fn attack_is_deadly(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let undead = self.creature_type(defender).is_undead();
+        if !defender.is_hero() {
+            if undead && result.damage > 1 {
+                result.damage = self.rng.roll(result.damage / 2);
+            }
+            // Simulate Death's touch with drain life attack.
+            return self.attack_drains_life(aggressor, defender, attack, result);
+        }
+        self.report_monster(aggressor, "reaches out with its deadly touch.");
+        if undead {
+            // Still does some damage.
+            result.damage = (result.damage + 1) / 2;
+            self.print_message("Was that the touch of death?");
+            return;
+        }
+        let roll = self.rng.below(20);
+        let resists = self.has_property(ANTIMAGIC);
+        match roll {
+            17..=19 if !resists => panic!("the touch of death is Phase 8.4"),
+            0..=4 => {
+                if resists {
+                    let hero = self.hero.position;
+                    self.shield_effect(hero.x, hero.y);
+                }
+                self.print_message("Lucky for you, it didn't work!");
+                result.damage = 0;
+            }
+            _ => {
+                // Case 16: ... case 5:
+                self.you_feel("your life force draining away...");
+                result.permanent = true; // Actual damage done by caller.
+            }
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_halu()
+    fn attack_dazzles(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        result: &mut AttackResult,
+    ) {
+        if let Creature::Monster(d) = defender
+            && !self.monsters.get(aggressor).cancelled
+            && self.monster_type_of(d).has_eyes()
+            && self.monsters.get(d).can_see
+        {
+            if self.sees_fighter(d) {
+                let more = if self.monsters.get(d).confused {
+                    "more "
+                } else {
+                    ""
+                };
+                self.report_monster(d, &format!("looks {more}confused."));
+            }
+            self.monsters.get_mut(d).confused = true;
+            self.stop_waiting(d);
+        }
+        result.damage = 0;
+    }
+
+    /// Monster `defender` is being turned to stone.
+    /// C: uhitm.c:do_stone_mon()
+    fn attack_turns_to_stone(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        // May die from the acid if it eats a stone-curing corpse.
+        if !self.monster_cures_stoning(defender, false) {
+            if self.golem_when_stoned(defender) {
+                self.golem_turns_to_stone(defender);
+                result.damage = 0;
+                return;
+            }
+            if self.resists_stoning(Creature::Monster(defender)) {
+                result.damage = i32::from(i32::from(attack.damage_type) != AD_STON);
+                return;
+            }
+            if self.sees_fighter(defender) {
+                self.report_monster(defender, "turns to stone!");
+            }
+            self.monster_turns_to_stone(defender);
+        }
+        let m = self.monsters.get(defender);
+        if !m.is_dead() {
+            result.finish(ATTACK_MISSED);
+            return;
+        } else if m.tameness != 0 && !self.fight_state.visible {
+            self.have_feeling("peculiarly sad");
+        }
+        self.aggressor_killed(aggressor, defender, result);
+    }
+
+    /// Monster `monster` eats or drinks something that cures stoning, if it
+    /// has it.
+    /// C: muse.c:munstone()
+    pub fn monster_cures_stoning(&mut self, monster: MonsterId, by_hero: bool) -> bool {
+        if self.resists_stoning(Creature::Monster(monster)) {
+            return false;
+        }
+        let m = self.monsters.get(monster);
+        if m.eating_timeout != 0 || m.is_helpless() {
+            return false;
+        }
+        self.stop_waiting(monster);
+        let Some(cure) = self.find_stoning_cure(monster) else {
+            return false;
+        };
+        self.monster_eats_cure(monster, cure, by_hero, true);
+        true
+    }
+
+    /// Plain damage, with a weapon or without.
+    /// C: uhitm.c:mhitm_ad_phys()
+    fn attack_hurts(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        match defender {
+            Creature::Hero => self.attack_hurts_hero(aggressor, attack, result),
+            Creature::Monster(d) => self.attack_hurts_monster(aggressor, d, attack, result),
+        }
+    }
+
+    /// The bonus of gauntlets of power to a monster's damage.
+    fn gauntlets_bonus(&mut self, aggressor: MonsterId) -> i32 {
+        let powerful = self
+            .which_armor(aggressor, W_ARMG)
+            .is_some_and(|g| self.objects.get(g).kind == GAUNTLETS_OF_POWER);
+        if powerful {
+            self.rng.range(4, 3) // 3..6
+        } else {
+            0
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_phys()
+    fn attack_hurts_hero(
+        &mut self,
+        aggressor: MonsterId,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let kind = i32::from(attack.kind);
+        let holds = self.hero.stuck_to == Some(aggressor);
+        if kind == AT_HUGS && !self.creature_type(Creature::Hero).sticks() {
+            if self.hero.stuck_to.is_none() && self.rng.below(2) != 0 {
+                if self.hero_slips_free(aggressor, attack) {
+                    result.damage = 0;
+                } else {
+                    self.set_hero_stuck_to(Some(aggressor)); // Before message, for botl.
+                    self.report_monster(aggressor, "grabs you!");
+                    result.flags |= ATTACK_HIT;
+                }
+            } else if holds {
+                self.exercise(A_STR, false);
+                let how = if self.monsters.get(aggressor).species == PM_ROPE_GOLEM {
+                    "choked"
+                } else {
+                    "crushed"
+                };
+                self.you(&format!("are being {how}."));
+            }
+            return;
+        }
+        // Hand to hand weapon.
+        let Some(weapon) = self
+            .monsters
+            .get(aggressor)
+            .weapon
+            .filter(|_| kind == AT_WEAP)
+        else {
+            if kind != AT_TUCH || result.damage != 0 || !holds {
+                self.report_hit(aggressor, attack);
+                result.flags |= ATTACK_HIT;
+            }
+            return;
+        };
+        let o = self.objects.get(weapon);
+        // Weapon might wear off poison or be destroyed.
+        let poisoned = o.poisoned() || self.is_permanently_poisoned(weapon);
+        let is_artifact = o.artifact != 0;
+        assert!(
+            o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].touch_petrifies(),
+            "being hit with a cockatrice corpse (make_stoned()) is Phase 8.3"
+        );
+        result.damage += self.weapon_damage(weapon, Creature::Hero);
+        result.damage += self.gauntlets_bonus(aggressor);
+        result.damage = result.damage.max(1);
+        assert!(
+            !is_artifact,
+            "a monster's artifact hitting the hero (artifact_hit()) is Phase 8.3"
+        );
+        self.report_hit(aggressor, attack);
+        result.flags |= ATTACK_HIT;
+        if self.material(weapon) == SILVER && self.creature_hates_silver(Creature::Hero) {
+            self.print_message_the("silver sears your flesh!");
+            self.exercise(A_CON, false);
+        }
+        // This redundancy necessary because you have to take the damage
+        // _before_ being cloned or hurt again. C draws for the armor here and
+        // again in hitmu().
+        if self.hero.armor_class < 0 {
+            let protection = -i32::from(self.hero.armor_class);
+            self.rng.roll(protection);
+        }
+        assert!(
+            !self.hero_polymorphed(),
+            "iron dividing a pudding hero is Phase 9.3"
+        );
+        self.defender_damages_weapon(Creature::Hero, weapon);
+        // The initial damage roll was for hitting; poison works on a low one.
+        if poisoned && self.fight_state.die_roll <= 5 {
+            let whose = possessive(&self.monster_name_upper(aggressor));
+            let what = self.poisonous_part(aggressor, attack);
+            self.monster_poisons_hero(aggressor, &format!("{whose} {what}"), A_STR, 10);
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_phys()
+    fn attack_hurts_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let kind = i32::from(attack.kind);
+        let seen = self.can_see_monster(aggressor) && self.can_see_monster(defender);
+        let weapon = self
+            .monsters
+            .get(aggressor)
+            .weapon
+            .filter(|_| matches!(kind, AT_WEAP | AT_CLAW));
+        let (a, d) = (Creature::Monster(aggressor), Creature::Monster(defender));
+        if self.misses_shade(a, d, weapon, false, seen) {
+            result.damage = 0;
+            return;
+        }
+        if kind == AT_KICK && self.monster_type_of(defender).thick_skinned() {
+            // [no 'kicking boots' check needed; monsters with kick attacks
+            // can't wear boots and monsters that wear boots don't kick].
+            result.damage = 0;
+            return;
+        }
+        let Some(weapon) = weapon else {
+            // Hack to enhance mm_aggression(); we don't want purple worm's
+            // bite attack to kill a shrieker because then it won't swallow the
+            // corpse; but if the target survives, the subsequent engulf attack
+            // should accomplish that.
+            let hit_points = self.monsters.get(defender).hit_points;
+            if self.monsters.get(aggressor).species == PM_PURPLE_WORM
+                && self.monsters.get(defender).species == PM_SHRIEKER
+                && result.damage >= hit_points
+                && hit_points > 1
+            {
+                result.damage = hit_points - 1;
+            }
+            return;
+        };
+        let o = self.objects.get(weapon);
+        if o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies() {
+            self.attack_turns_to_stone(aggressor, defender, attack, result);
+            if result.done {
+                return;
+            }
+        }
+        result.damage += self.weapon_damage(weapon, d);
+        result.damage += self.gauntlets_bonus(aggressor);
+        // Is this still needed?  Dmgval() handles negative enchantment.
+        result.damage = result.damage.max(1);
+        assert!(
+            self.objects.get(weapon).artifact == 0,
+            "a monster's artifact hitting another (artifact_hit()) is Phase 8.3"
+        );
+        if result.damage != 0 {
+            self.defender_damages_weapon(d, weapon);
+        }
+        let poisoned = self.objects.get(weapon).poisoned() || self.is_permanently_poisoned(weapon);
+        // 1/4 chance of weapon poison applying is the same as in uhitm.c.
+        if poisoned && self.rng.below(4) == 0 {
+            self.attack_really_poisons(aggressor, defender, attack, result);
+        }
+    }
+
+    /// Whether `object` never loses its poison.
+    /// C: artifact.c:permapoisoned()
+    fn is_permanently_poisoned(&self, object: ObjectId) -> bool {
+        self.objects.get(object).artifact as i16 == ART_GRIMTOOTH
+    }
+
+    /// C: uhitm.c:mhitm_ad_ston()
+    fn attack_petrifies(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if self.rng.below(3) != 0 {
+                return;
+            }
+            if cancelled {
+                if !self.deaf() {
+                    let name = self.monster_name(aggressor);
+                    self.you_hear(&format!("a cough from {name}!"));
+                }
+                return;
+            }
+            if self.hallucination() && !self.blind() {
+                self.you_hear("hissing."); // You_hear() deals with Deaf/!Deaf.
+                let name = self.monster_name_upper(aggressor);
+                self.print_message(&format!("{name} appears to be blowing you a kiss..."));
+            } else if !self.deaf() {
+                let whose = possessive(&self.monster_name(aggressor));
+                self.you_hear(&format!("{whose} hissing!"));
+            } else if !self.blind() {
+                let name = self.monster_name_upper(aggressor);
+                self.print_message(&format!("{name} seems to grimace."));
+            }
+            // 7/30 chance; at new moon, 1/3 chance.
+            const NEW_MOON: u32 = 0;
+            if self.rng.below(10) == 0 || self.flags.moon_phase == NEW_MOON {
+                assert!(
+                    self.resists_stoning(defender),
+                    "delayed stoning by a cockatrice (make_stoned()) is Phase 8.3"
+                );
+            }
+            return;
+        };
+        if !cancelled {
+            self.attack_turns_to_stone(aggressor, d, attack, result);
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_were()
+    fn attack_spreads_lycanthropy(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        if !defender.is_hero() {
+            return self.attack_hurts(aggressor, defender, attack, result);
+        }
+        self.report_hit(aggressor, attack);
+        if self.rng.below(4) == 0
+            && self.hero.lycanthropy == NON_PM
+            && !self.protected_from_shape_changers()
+            && !self
+                .worn
+                .weapon
+                .is_some_and(|w| self.defends(AD_WERE as u8, w))
+            && !self.magic_attack_negated(aggressor, defender, true)
+        {
+            self.urgent_message("You feel feverish.");
+            self.exercise(A_CON, false);
+            panic!("catching lycanthropy (set_ulycn()) is Phase 9.3");
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_heal()
+    fn attack_heals(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        if !defender.is_hero() {
+            return self.attack_hurts(aggressor, defender, attack, result);
+        }
+        // A cancelled nurse is just an ordinary monster, nurses don't heal
+        // those that cause petrification.
+        if self.monsters.get(aggressor).cancelled {
+            self.report_hit(aggressor, attack);
+            return;
+        }
+        // Weapon in hand, or armor, prevents healing.
+        let w = &self.worn;
+        let armed = w.weapon.is_some_and(|w| self.is_weapon_or_tool(w));
+        let dressed = [
+            w.shirt,
+            w.body_armor,
+            w.cloak,
+            w.shield,
+            w.gloves,
+            w.boots,
+            w.helmet,
+        ]
+        .iter()
+        .any(Option::is_some);
+        if armed || dressed {
+            if self.role.species == PM_HEALER {
+                if !self.deaf() && self.moves % 5 == 0 {
+                    self.verbalize("Doc, I can't help you unless you cooperate.");
+                }
+                result.damage = 0;
+            } else {
+                self.report_hit(aggressor, attack);
+            }
+            return;
+        }
+        panic!("a nurse healing the hero is Phase 8.3");
+    }
+
+    /// C: uhitm.c:mhitm_ad_stun()
+    fn attack_stuns(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            self.report_hit(aggressor, attack);
+            if !cancelled && self.rng.below(4) == 0 {
+                let already = self.hero.properties[STUNNED].intrinsic & crate::attributes::TIMEOUT;
+                self.make_stunned(already + i64::from(result.damage), true);
+                result.damage /= 2;
+            }
+            return;
+        };
+        if cancelled {
+            return;
+        }
+        if self.can_see_monster(d) {
+            let verb = self.monster_type_of(d).stagger("stagger");
+            let verb = crate::object_names::verb_tense(None, verb);
+            self.report_monster(d, &format!("{verb} for a moment."));
+        }
+        self.monsters.get_mut(d).stunned = true;
+        self.attack_hurts(aggressor, defender, attack, result);
+    }
+
+    /// C: uhitm.c:mhitm_ad_legs()
+    fn attack_hurts_legs(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        if !defender.is_hero() {
+            if cancelled {
+                result.damage = 0;
+            } else {
+                self.attack_hurts(aggressor, defender, attack, result);
+            }
+            return;
+        }
+        let (side, side_name) = if self.rng.below(2) != 0 {
+            (RIGHT_SIDE, "right")
+        } else {
+            (LEFT_SIDE, "left")
+        };
+        let name = self.monster_name_upper(aggressor);
+        let leg = self.body_part(LEG);
+        // This case is too obvious to ignore, but Nethack is not in general
+        // very good at considering height--most short monsters still _can_
+        // attack you when you're flying or mounted.
+        let above = self.hero.steed.is_some() || self.levitation() || self.flying();
+        if above && !self.monster_type_of(aggressor).is_flyer() {
+            self.print_message(&format!("{name} tries to reach your {side_name} {leg}!"));
+            result.damage = 0;
+            return;
+        }
+        if cancelled {
+            self.report_monster(
+                aggressor,
+                &format!("nuzzles against your {side_name} {leg}!"),
+            );
+            result.damage = 0;
+            return;
+        }
+        if let Some(boots) = self.worn.boots {
+            let low = matches!(self.objects.get(boots).kind, LOW_BOOTS | IRON_SHOES);
+            if self.rng.below(2) != 0 && low {
+                self.print_message(&format!(
+                    "{name} pricks the exposed part of your {side_name} {leg}!"
+                ));
+            } else if self.rng.below(5) == 0 {
+                self.print_message(&format!("{name} pricks through your {side_name} boot!"));
+            } else {
+                self.print_message(&format!("{name} scratches your {side_name} boot!"));
+                result.damage = 0;
+                return;
+            }
+        } else {
+            self.print_message(&format!("{name} pricks your {side_name} {leg}!"));
+        }
+        let dexterity = i32::from(self.current_attribute(A_DEX));
+        let turns = self.rng.roll(60 - dexterity);
+        self.set_wounded_legs(side, turns);
+        self.exercise(A_STR, false);
+        self.exercise(A_DEX, false);
+    }
+
+    /// C: uhitm.c:mhitm_ad_dgst()
+    fn attack_digests(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        result: &mut AttackResult,
+    ) {
+        let Creature::Monster(d) = defender else {
+            result.damage = 0;
+            return;
+        };
+        let t = self.monster_type_of(d);
+        // Eating a Rider or its corpse is fatal.
+        if t.is_rider() {
+            if self.sees_fighter(aggressor) {
+                let how = match t.index as i16 {
+                    PM_FAMINE => "belches feebly, shrivels up and dies!",
+                    PM_PESTILENCE => "coughs spasmodically and collapses!",
+                    _ => "vomits violently and drops dead!",
+                };
+                self.report_monster(aggressor, how);
+            }
+            self.monster_dies(aggressor);
+            let a = self.monsters.get(aggressor);
+            if !a.is_dead() {
+                result.finish(ATTACK_MISSED); // Lifesaved.
+                return;
+            } else if a.tameness != 0 && !self.fight_state.visible {
+                self.have_feeling("queasy");
+            }
+            result.finish(ATTACK_AGGRESSOR_DIED);
+            return;
+        }
+        if self.flags.verbose && !self.deaf() {
+            self.verbalize("Burrrrp!");
+        }
+        let a = self.monsters.get(aggressor);
+        let (x, y) = (a.x, a.y);
+        self.wake_monsters_near(x, y, 2 * 2);
+        result.damage = self.monsters.get(d).hit_points;
+        // Use up amulet of life saving.
+        if let Some(amulet) = self.monster_life_saver(d) {
+            self.monster_uses_up(d, amulet);
+        }
+        // Is a corpse for nutrition possible?  It may kill magr.
+        if !self.leaves_corpse(d, Some(Creature::Monster(aggressor)), true)
+            || self.monsters.get(aggressor).is_dead()
+        {
+            return;
+        }
+        // Pets get nutrition from swallowing monster whole. No nutrition from
+        // G_NOCORPSE monster, eg, undead. DGST monsters don't die from undead
+        // corpses.
+        let species = t.index as i16;
+        if self.tame_pet_memory(aggressor).is_some()
+            && u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE == 0
+        {
+            let corpse = self.make_object(CORPSE, false, false);
+            self.set_corpse_species(corpse, i32::from(species));
+            let mut nutrition = self.pet_nutrition(aggressor, corpse);
+            self.free_object_tree(corpse);
+            // Only 50% nutrition, 25% of normal eating time.
+            let a = self.monsters.get_mut(aggressor);
+            if a.eating_timeout > 1 {
+                a.eating_timeout = (a.eating_timeout + 3) / 4;
+            }
+            if nutrition > 1 {
+                nutrition /= 2;
+            }
+            self.tame_pet_memory_mut(aggressor)
+                .expect("checked above")
+                .hungry_time += i64::from(nutrition);
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_dise()
+    fn attack_infects(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        if defender.is_hero() {
+            self.report_hit(aggressor, attack);
+            if !self.monster_infects_hero(aggressor) {
+                result.damage = 0;
+            }
+            return;
+        }
+        let t = self.creature_type(defender);
+        if t.symbol == S_FUNGUS
+            || t.index == i32::from(PM_GHOUL)
+            || self.is_defended(defender, AD_DISE)
+        {
+            result.damage = 0;
+        }
+        // Else does ordinary damage.
+    }
+
+    /// C: uhitm.c:mhitm_ad_ssex()
+    fn attack_seduces(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        if !defender.is_hero() {
+            return self.attack_steals(aggressor, defender, attack, result);
+        }
+        // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
+        if self.could_seduce(aggressor, defender, Some(attack)) == 1
+            && !self.monsters.get(aggressor).cancelled
+        {
+            panic!("doseduce() is Phase 8.3");
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_sedu()
+    fn attack_steals(
+        &mut self,
+        aggressor: MonsterId,
+        defender: Creature,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        let t = self.monster_type_of(aggressor);
+        let cancelled = self.monsters.get(aggressor).cancelled;
+        let Creature::Monster(d) = defender else {
+            if t.is_animal() {
+                self.report_hit(aggressor, attack);
+                if cancelled {
+                    return;
+                }
+                // Continue below.
+            } else if cancelled {
+                if !self.blind() {
+                    let name = self.monster_name_with_adjective(aggressor, "plain");
+                    let (verb, how) = if self.flags.female {
+                        ("charm", "unaffected")
+                    } else {
+                        ("seduce", "uninterested")
+                    };
+                    self.print_message(&format!("{name} tries to {verb} you, but you seem {how}."));
+                }
+                if self.rng.below(3) != 0 {
+                    if !self.teleport_restricted(aggressor) {
+                        self.relocate_monster_with(aggressor, RLOC_MSG);
+                    }
+                    result.finish(ATTACK_AGGRESSOR_DONE);
+                }
+                return;
+            }
+            panic!("steal() is Phase 8.4");
+        };
+        if cancelled {
+            return;
+        }
+        // Find an object to steal, non-cursed if magr is tame.
+        let tame = self.monsters.get(aggressor).tameness != 0;
+        let inventory = self.monsters.get(d).inventory;
+        let loot = self
+            .objects
+            .object_chain(inventory)
+            .into_iter()
+            .find(|&o| !tame || !self.objects.get(o).cursed);
+        if let Some(object) = loot {
+            // Make a special x_monnam() call that never omits the saddle, and
+            // save it for later messages.
+            let other =
+                self.monster_name_with(d, crate::monster_names::Article::The, None, 0, false);
+            if self.hero.steed == Some(d) && self.which_armor(d, W_SADDLE) == Some(object) {
+                // "You can no longer ride <steed>."
+                self.dismount(crate::monster_death::DismountReason::Polymorph);
+            }
+            self.extract_from_monster_inventory(d, object, true);
+            let visible = self.fight_state.visible;
+            let what = if visible {
+                self.full_object_name(object)
+            } else {
+                String::new()
+            };
+            self.add_to_monster_inventory(aggressor, object);
+            // In case hero is able to see `magr' steal something, name it
+            // before it teleports.
+            let name = self.monster_name_upper(aggressor);
+            if self.sees_fighter(d) {
+                self.print_message(&format!("{name} steals {what} from {other}!"));
+            }
+            self.monster_may_unwield(d, false);
+            self.stop_waiting(d);
+            self.monster_self_touch(d, None, false);
+            if self.monsters.get(d).is_dead() {
+                self.aggressor_killed(aggressor, d, result);
+                return;
+            }
+            if t.symbol == S_NYMPH && !self.teleport_restricted(aggressor) {
+                self.thief_teleports(aggressor, &name, result);
+            }
+        }
+        result.damage = 0;
+    }
+
+    /// Whether an attack goes through a shade, with a message if `verbose`.
+    /// C: uhitm.c:shade_miss()
+    /// C: uhitm.c:shade_aware()
+    pub fn misses_shade(
+        &mut self,
+        aggressor: Creature,
+        defender: Creature,
+        object: Option<ObjectId>,
+        thrown: bool,
+        verbose: bool,
+    ) -> bool {
+        // We're using dmgval() for zero/not-zero, not for actual damage amount.
+        if self.creature_type(defender).index != i32::from(PM_SHADE)
+            || object.is_some_and(|o| self.weapon_damage(o, defender) != 0)
+        {
+            return false;
+        }
+        let visible = match defender {
+            Creature::Hero => true,
+            Creature::Monster(d) => {
+                let m = self.monsters.get(d);
+                self.vision.can_see_location(m.x, m.y)
+                    || self.senses_monster(d)
+                    || (aggressor.is_hero() && self.monster_next_to_hero(d))
+            }
+        };
+        if verbose && visible {
+            let aware = object.is_none_or(|o| {
+                matches!(
+                    self.objects.get(o).kind,
+                    BOULDER | HEAVY_IRON_BALL | IRON_CHAIN | MIRROR | CLOVE_OF_GARLIC
+                ) || self.material(o) == SILVER
+            });
+            let what = match object {
+                Some(o) if !aware => self.object_name_with_corpse(o),
+                _ => "attack".to_owned(),
+            };
+            let target = match defender {
+                Creature::Hero => "you".to_owned(),
+                Creature::Monster(d) => self.monster_name(d),
+            };
+            let pass = crate::object_names::verb_tense(Some(&what), "pass");
+            let whose = if thrown {
+                self.the_upper(&what)
+            } else {
+                let whose = match aggressor {
+                    Creature::Hero => "Your".to_owned(),
+                    Creature::Monster(a) => possessive(&self.monster_name_upper(a)),
+                };
+                format!("{whose} {what}")
+            };
+            self.print_message(&format!("{whose} {pass} harmlessly through {target}."));
+            if let Creature::Monster(d) = defender
+                && !self.can_spot_monster(d)
+            {
+                let m = self.monsters.get(d);
+                let (x, y) = (m.x, m.y);
+                self.map_invisible(x, y);
+            }
+        }
+        if let Creature::Monster(d) = defender {
+            self.monsters.get_mut(d).sleeping = false;
+        }
+        true
+    }
+
+    /// Whether `creature` cannot be knocked back.
+    /// C: uhitm.c:m_is_steadfast()
+    fn is_steadfast(&self, creature: Creature) -> bool {
+        let (weapon, airborne) = match creature {
+            Creature::Hero => (self.worn.weapon, self.flying() || self.levitation()),
+            Creature::Monster(m) => {
+                let t = self.monster_type_of(m);
+                (self.monsters.get(m).weapon, t.is_flyer() || t.is_floater())
+            }
+        };
+        let hero = self.hero.position;
+        // Must be on the ground (or in water).
+        if airborne
+            || self.topology.is_named(self.hero.level, "air")
+            || (self.topology.is_named(self.hero.level, "water") && !self.is_pool(hero.x, hero.y))
+        {
+            return false;
+        }
+        weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_GIANTSLAYER)
+            // Steadfast if carrying any loadstone (and not floating or
+            // flying); 'is_you' gets an explicit check for riding.
+            || self
+                .objects
+                .object_chain(self.creature_inventory(creature))
+                .into_iter()
+                .any(|o| self.objects.get(o).kind == LOADSTONE)
+            || (creature.monster().is_some()
+                && creature.monster() == self.hero.steed
+                && self.carrying(LOADSTONE).is_some())
+    }
+
+    /// Whether a blow of `aggressor`'s knocks `defender` back, or out of the
+    /// saddle.
+    /// C: uhitm.c:mhitm_knockback()
+    pub fn attack_knocks_back(
+        &mut self,
+        aggressor: Creature,
+        defender: Creature,
+        attack: &Attack,
+        flags: &mut i32,
+        weapon_used: bool,
+    ) -> bool {
+        // 67%: 1 step, 33%: 2 steps; default chance of it happening is 1/6.
+        let _distance = if self.rng.below(3) != 0 { 1 } else { 2 };
+        let weapon = match aggressor {
+            Creature::Hero => self.worn.weapon,
+            Creature::Monster(m) => self.monsters.get(m).weapon,
+        }
+        .filter(|_| weapon_used);
+        let ogresmasher =
+            weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_OGRESMASHER);
+        if self.rng.below(if ogresmasher { 2 } else { 6 }) != 0 {
+            return false;
+        }
+        // Only certain attacks qualify for knockback.
+        if i32::from(attack.damage_type) != AD_PHYS
+            || !matches!(
+                i32::from(attack.kind),
+                AT_CLAW | AT_KICK | AT_BUTT | AT_WEAP
+            )
+        {
+            return false;
+        }
+        let (a, d) = (self.creature_type(aggressor), self.creature_type(defender));
+        // Don't knockback if attacker also wants to grab or engulf.
+        if a.has_attack_type(AT_ENGL) || a.has_attack_type(AT_HUGS) || a.sticks() {
+            return false;
+        }
+        // Decide where the first step will place the target; not accurate for
+        // being knocked out of saddle but doesn't need to be; used for
+        // test_move() and for message before actual hurtle.
+        let (x, y) = self.creature_position(defender);
+        let (ax, ay) = self.creature_position(aggressor);
+        let dx = sign_of(i32::from(x - ax)) as i16;
+        let dy = sign_of(i32::from(y - ay)) as i16;
+        // Can't move most targets into or out of a doorway diagonally.
+        match defender {
+            Creature::Hero => {
+                if !self.test_move(x, y, dx, dy, crate::hero_movement::TEST_MOVE) {
+                    return false;
+                }
+            }
+            Creature::Monster(_) => {
+                // Subset of test_move().
+                if !is_on_map(x + dx, y + dy) {
+                    return false;
+                }
+                let doorway = self.terrain_at(x, y) == Terrain::Door
+                    && self.door_flags_at(x, y) & !(crate::monster_positions::D_BROKEN) != 0;
+                if doorway && x != ax && y != ay {
+                    return false;
+                }
+            }
+        }
+        let dead = |c: Creature| c.monster().is_some_and(|m| self.monsters.get(m).is_dead());
+        // If hero is stuck to a cursed saddle, knock the steed back.
+        assert!(
+            !(defender.is_hero() && self.hero.steed.is_some()),
+            "knocking a rider back is Phase 8.3"
+        );
+        if dead(aggressor) || dead(defender) {
+            return false;
+        }
+        // Attacker must be much larger than defender.
+        if a.size <= d.size + 1 {
+            return false;
+        }
+        // No knockback with a flimsy or non-blunt weapon.
+        if weapon.is_some_and(|w| self.is_flimsy(w) || !self.is_blunt_weapon(w)) {
+            return false;
+        }
+        // Needs a solid physical hit.
+        if a.unsolid() {
+            return false;
+        }
+        // The attack must have hit; mon-vs-mon code path doesn't set up
+        // hitflags.
+        if (aggressor.is_hero() || defender.is_hero()) && *flags & ATTACK_HIT == 0 {
+            return false;
+        }
+        // Steadfast defender cannot be pushed around.
+        if self.is_steadfast(defender) {
+            match defender {
+                Creature::Hero => self.you("don't budge."),
+                Creature::Monster(m) if self.can_see_monster(m) => {
+                    let name = self.monster_name_upper(m);
+                    self.print_message(&format!("{name} doesn't budge."));
+                }
+                Creature::Monster(_) => {}
+            }
+            return false;
+        }
+        panic!("knocking a creature back (hurtle(), mhurtle()) is Phase 8.3");
+    }
+
+    /// C macro: obj.h:is_flimsy()
+    pub fn is_flimsy(&self, object: ObjectId) -> bool {
+        self.material(object) <= LEATHER || self.objects.get(object).kind == RUBBER_HOSE
+    }
+
+    /// C macro: obj.h:is_blunt_weapon()
+    fn is_blunt_weapon(&self, object: ObjectId) -> bool {
+        const WHACK: u8 = 4;
+        let o = self.objects.get(object);
+        self.is_weapon_or_tool(object)
+            && self.object_types.types[o.kind as usize].direction & WHACK != 0
+    }
+}
