@@ -139,6 +139,12 @@ impl Game {
             MAGIC_TRAP => self.magic_trap_affects_hero(trap),
             ANTI_MAGIC => self.anti_magic_field_affects_hero(trap),
             VIBRATING_SQUARE => self.feel_trap(trap),
+            LANDMINE => self.mine_explodes_under_hero(trap, flags),
+            ROLLING_BOULDER_TRAP => self.boulder_rolls_at_hero(trap),
+            FIRE_TRAP => {
+                self.see_trap(trap);
+                self.fire_trap_burns_hero(None);
+            }
             _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
         }
     }
@@ -693,7 +699,8 @@ impl Game {
                 "smell charred flesh."
             }),
             18 => self.you_feel("tired."),
-            10 => {} // Sometimes nothing happens.
+            12 => self.fire_trap_burns_hero(None), // A flash of fire.
+            10 => {}                               // Sometimes nothing happens.
             _ => panic!("magic trap effect {fate} is Phase 9.1"),
         }
     }

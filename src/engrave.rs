@@ -857,10 +857,25 @@ impl Game {
         if newspe == spe {
             return;
         }
-        if newspe < spe && verbose && self.carried(object) {
-            let name = self.your_object_with_verb_capitalized(object, None);
-            let out = if newspe == 0 { " out" } else { "" };
-            self.print_message(&format!("{name} dries{out}."));
+        if newspe < spe && verbose {
+            let o = self.objects.get(object);
+            let carrier = o
+                .carrier
+                .filter(|_| o.location == crate::object::OBJ_MINVENT)
+                .filter(|&m| self.can_see_monster(m));
+            let name = if self.carried(object) {
+                Some(self.your_object_with_verb_capitalized(object, None))
+            } else {
+                carrier.map(|monster| {
+                    let whose = self.monster_name_upper(monster);
+                    let whose = crate::monster_death::possessive(&whose);
+                    format!("{whose} {}", self.object_name(object))
+                })
+            };
+            if let Some(name) = name {
+                let out = if newspe == 0 { " out" } else { "" };
+                self.print_message(&format!("{name} dries{out}."));
+            }
         }
         self.finish_towel_change(object, newspe);
     }

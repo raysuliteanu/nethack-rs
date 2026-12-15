@@ -48,12 +48,11 @@ impl Game {
             PIT | SPIKED_PIT => self.monster_falls_into_pit(monster, trap, flags),
             WEB => self.web_catches_monster(monster, trap, flags),
             STATUE_TRAP => TrapResult::Finished,
-            MAGIC_TRAP => {
-                if self.rng.below(21) == 0 {
-                    panic!("a magic trap's fire (trapeffect_fire_trap()) is Phase 8.1");
-                }
-                TrapResult::Finished
-            }
+            // Monsters are usually immune.
+            MAGIC_TRAP if self.rng.below(21) != 0 => TrapResult::Finished,
+            MAGIC_TRAP | FIRE_TRAP => self.fire_trap_burns_monster(monster, trap),
+            LANDMINE => self.mine_explodes_under_monster(monster, trap, flags),
+            ROLLING_BOULDER_TRAP => self.boulder_rolls_at_monster(monster, trap),
             ANTI_MAGIC => self.anti_magic_field_affects_monster(monster, trap),
             VIBRATING_SQUARE => {
                 self.square_vibrates_under_monster(monster, trap);
@@ -86,7 +85,7 @@ impl Game {
         }
     }
 
-    fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
+    pub(crate) fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
         if killed {
             TrapResult::Killed
         } else if self.monsters.get(monster).trapped {

@@ -1595,11 +1595,26 @@ impl Game {
         let hallu = self.hallucination();
         let race = self.race.species;
         match object_type {
-            EGG => {
-                assert!(
-                    species != i32::from(PM_PYROLISK),
-                    "an exploding egg is Phase 8.3"
+            EGG if species == i32::from(PM_PYROLISK) => {
+                if self.carried(object) {
+                    self.use_up(object);
+                } else {
+                    self.use_up_count(object, 1);
+                }
+                let damage = self.rng.dice(3, 6);
+                let hero = self.hero.position;
+                self.explode(
+                    hero.x,
+                    hero.y,
+                    crate::explosions::MONSTER_FIREBALL,
+                    damage,
+                    crate::explosions::BlastSource::Magic,
+                    crate::explosions::BlastLook::Fiery,
+                    false,
                 );
+                return false;
+            }
+            EGG => {
                 // C stale_egg()
                 if self.moves - age > 2 * 200 {
                     self.print_message("Ugh.  Rotten egg.");

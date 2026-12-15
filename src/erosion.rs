@@ -4,14 +4,18 @@
 
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
+use crate::monster_death::possessive;
 use crate::object_names::verb_tense;
+use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 
-/// C `EF_*`: how `erode_object()` behaves.
+/// C `EF_*`: how `erode_object()` behaves. With `EF_PAY`, the hero pays for
+/// damage to a shop's goods.
 pub const EF_NONE: u32 = 0;
 pub const EF_GREASE: u32 = 0x1;
 pub const EF_DESTROY: u32 = 0x2;
 pub const EF_VERBOSE: u32 = 0x4;
+pub const EF_PAY: u32 = 0x8;
 
 /// C `MAX_ERODE`.
 const MAX_ERODE: u8 = 3;
@@ -48,12 +52,13 @@ impl Game {
     ) -> ErosionOutcome {
         let spot = self.loop_state.erode_spot;
         let o = self.objects.get(object);
-        assert!(
-            o.location != crate::object::OBJ_MINVENT,
-            "eroding what monsters carry is Phase 8"
-        );
+        let carrier = o
+            .carrier
+            .filter(|_| o.location == crate::object::OBJ_MINVENT);
         let uvictim = self.carried(object);
+        let vismon = carrier.is_some_and(|m| self.can_see_monster(m));
         let visobj = !uvictim
+            && carrier.is_none()
             && spot
                 .is_some_and(|c| self.vision.can_see_location(c.x, c.y) && !self.is_pool(c.x, c.y));
         let print = flags & EF_VERBOSE != 0;
@@ -97,7 +102,33 @@ impl Game {
         if visobj && crate::util::compare_ignore_case_n(ostr.as_bytes(), b"the ", 4) == 0 {
             ostr = &ostr[4..];
         }
-        let whose = if uvictim { "Your" } else { "The" };
+        // "Your", "The", or whose it is, starting a sentence or within one.
+        let whose = |g: &mut Game, starts: bool| match carrier {
+            Some(monster) if vismon => {
+                let name = if starts {
+                    g.monster_name_upper(monster)
+                } else {
+                    g.monster_name(monster)
+                };
+                possessive(&name)
+            }
+            _ => match (uvictim, starts) {
+                (true, true) => "Your",
+                (true, false) => "your",
+                (false, true) => "The",
+                (false, false) => "the",
+            }
+            .to_owned(),
+        };
+        let seen = uvictim || vismon || visobj;
+        let pays = flags & EF_PAY != 0;
+        let cost = match kind {
+            ErosionType::Burn => Alteration::Burn,
+            ErosionType::Rust => Alteration::Rust,
+            ErosionType::Rot => Alteration::Rot,
+            ErosionType::Corrode => Alteration::Corrode,
+            ErosionType::Crack => Alteration::Crack,
+        };
         let o = self.objects.get(object);
         if check_grease && o.greased {
             self.grease_protect(object, Some(ostr));
@@ -108,17 +139,18 @@ impl Game {
         }
         let o = self.objects.get(object);
         if !vulnerable || (o.erodeproof && o.erodeproof_known) {
-            if self.flags.verbose && print && uvictim {
+            if self.flags.verbose && print && (uvictim || vismon) {
                 let are = verb_tense(Some(ostr), "are");
-                self.print_message(&format!("Your {ostr} {are} not affected by {bythe}."));
+                let whose = whose(self, true);
+                self.print_message(&format!("{whose} {ostr} {are} not affected by {bythe}."));
             }
             return ErosionOutcome::Nothing;
         }
         let proof = o.erodeproof;
         let luck = self.luck();
         if proof || (o.blessed && self.rng.luck_adjusted(4, luck) == 0) {
-            if self.flags.verbose && (print || proof) && (uvictim || visobj) {
-                let whose = if uvictim { "your" } else { "the" };
+            if self.flags.verbose && (print || proof) && seen {
+                let whose = whose(self, false);
                 let are = verb_tense(Some(ostr), "are");
                 self.print_message(&format!(
                     "Somehow, {whose} {ostr} {are} not affected by the {bythe}."
@@ -140,9 +172,13 @@ impl Game {
             } else {
                 ""
             };
-            if uvictim || visobj {
+            if seen {
                 let action = verb_tense(Some(ostr), action);
+                let whose = whose(self, true);
                 self.print_message(&format!("{whose} {ostr} {action}{adverb}!"));
+            }
+            if pays {
+                self.pay_for_alteration(object, cost);
             }
             let o = self.objects.get_mut(object);
             if primary {
@@ -157,42 +193,61 @@ impl Game {
         }
         if flags & EF_DESTROY != 0 {
             self.objects.get_mut(object).in_use = true;
-            if uvictim || visobj {
+            if seen {
                 let act = if kind == ErosionType::Crack {
                     "shatters".to_owned()
                 } else {
                     format!("{} away", verb_tense(Some(ostr), action))
                 };
+                let whose = whose(self, true);
                 self.print_message(&format!("{whose} {ostr} {act}!"));
             }
+            if pays {
+                self.pay_for_alteration(object, cost);
+            }
             if self.objects.get(object).worn_mask != 0 {
-                self.remove_worn_item(object);
+                if let Some(monster) = carrier {
+                    self.extract_from_monster_inventory(monster, object, true);
+                } else {
+                    self.remove_worn_item(object);
+                }
             }
             self.destroy_object(object);
             return ErosionOutcome::Destroyed;
         }
-        if self.flags.verbose && print && (uvictim || visobj) {
+        if self.flags.verbose && print && seen {
             let verb = if uvictim && self.blind() {
                 "feel"
             } else {
                 "look"
             };
+            let whose = whose(self, true);
             let look = verb_tense(Some(ostr), verb);
             self.print_message(&format!("{whose} {ostr} {look} completely {msg}."));
         }
         ErosionOutcome::Nothing
     }
 
-    /// The grease on the hero's `object`, called `ostr`, protects it, and
+    /// The grease on someone's `object`, called `ostr`, protects it, and
     /// may come off: whether it did.
     /// C: trap.c:grease_protect()
     pub fn grease_protect(&mut self, object: ObjectId, ostr: Option<&str>) -> bool {
-        if self.carried(object) {
-            let what = match ostr {
-                Some(s) => format!("Your {s} {}", verb_tense(Some(s), "are")),
-                None => self.your_object_with_verb_capitalized(object, Some("are")),
+        const PROTECTED: &str = "protected by the layer of grease!";
+        let o = self.objects.get(object);
+        let carrier = o
+            .carrier
+            .filter(|_| o.location == crate::object::OBJ_MINVENT)
+            .filter(|&m| self.can_see_monster(m));
+        if self.carried(object) || carrier.is_some() {
+            let what = match (ostr, carrier) {
+                (Some(s), Some(monster)) => {
+                    let name = self.monster_name_upper(monster);
+                    format!("{name}'s {s} {}", verb_tense(Some(s), "are"))
+                }
+                (Some(s), None) => format!("Your {s} {}", verb_tense(Some(s), "are")),
+                (None, _) => self.your_object_with_verb_capitalized(object, Some("are")),
             };
-            self.print_message(&format!("{what} protected by the layer of grease!"));
+            self.print_message(&format!("{what} {PROTECTED}"));
         }
         if self.rng.below(2) != 0 {
             return false;

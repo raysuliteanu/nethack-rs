@@ -150,6 +150,30 @@ impl Game {
         }
     }
 
+    /// The hero's credit, usage fees and debt for gold with `shopkeeper`.
+    /// C: credit_snap[][]
+    pub fn credit_snapshot(&self, shopkeeper: MonsterId) -> [i64; 3] {
+        let shop = self.shop_of(shopkeeper);
+        [shop.credit, shop.debit, shop.loan]
+    }
+
+    /// Says how the hero's account with `shopkeeper` changed since `before`.
+    /// C: shk.c:credit_report()
+    pub fn report_credit_change(&mut self, shopkeeper: MonsterId, before: [i64; 3]) {
+        let now = self.credit_snapshot(shopkeeper);
+        let (what, amount) = if now[0] < before[0] {
+            ("credit has been reduced", before[0] - now[0])
+        } else if now[1] > before[1] {
+            ("debt has increased", now[1] - before[1])
+        } else if now[2] > before[2] {
+            ("debt has increased", now[2] - before[2])
+        } else {
+            return;
+        };
+        let zorkmids = self.currency(amount);
+        self.your(&format!("{what} by {amount} {zorkmids}."));
+    }
+
     /// Says what the hero owes shopkeepers, or they owe the hero.
     /// C: shk.c:shopper_financial_report()
     pub fn report_shop_finances(&mut self) {

@@ -590,6 +590,21 @@ fix-up working.
 - **Port:** `Game::alter_price()` goes on to the next shopkeeper. A hang gives
   no output or RNG calls to match.
 
+### UB-035: a monster burning up changes the rest of the explosion
+
+- **Where:** `src/explode.c`, `explode()`, the loop that does the damage.
+- **Bug:** when fire kills a monster that burns completely (a paper or straw
+  golem) while monsters move, the code sets `adtyp = AD_RBRE` so that
+  `monkilled()` leaves no corpse. `adtyp` is the damage type of the whole
+  explosion and is not set back.
+- **Reproduction:** have a monster's fireball reach a paper golem and, in a
+  later square of the 3x3 blast, someone with scrolls.
+- **Symptom:** those hit after the golem keep their scrolls and armor
+  unburnt, lose no hit points more for cold resistance, and a hero who dies
+  of it "died" instead of "burned".
+- **Fix:** pass the type to `monkilled()` without changing `adtyp`.
+- **Port:** bug-compatible: `Game::explode()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

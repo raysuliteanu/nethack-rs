@@ -60,6 +60,8 @@ pub enum Death {
     Poisoned,
     /// C: STARVING
     Starved,
+    /// C: BURNING
+    Burned,
 }
 
 impl Death {
@@ -69,6 +71,7 @@ impl Death {
             Death::Died => "killed by ",
             Death::Poisoned => "poisoned by ",
             Death::Starved => "died of ",
+            Death::Burned => "burned by ",
         }
     }
 
@@ -79,6 +82,7 @@ impl Death {
             Death::Died => "died",
             Death::Poisoned => "were poisoned",
             Death::Starved => "starved",
+            Death::Burned => "burned",
         }
     }
 }

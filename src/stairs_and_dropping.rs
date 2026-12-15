@@ -1029,26 +1029,25 @@ impl Game {
                 EF_DESTROY | EF_VERBOSE,
             ) == ErosionOutcome::Destroyed;
         }
+        let mut explodes = false;
         let o = self.objects.get(object);
         match o.kind {
             MIRROR if hero_caused => self.change_luck(-2),
             EXPENSIVE_CAMERA => panic!("release_camera_demon() is Phase 8"),
             EGG => {
-                assert!(
-                    o.corpse_species != i32::from(PM_PYROLISK),
-                    "an exploding egg is Phase 8.3"
-                );
+                explodes = o.corpse_species == i32::from(PM_PYROLISK);
                 if hero_caused && o.special != 0 && o.corpse_species >= 0 {
                     let n = o.quantity.min(5) as i8;
                     self.change_luck(-n);
                 }
             }
             object_type if o.class == POTION_CLASS => {
-                assert!(!o.lit, "explode_oil() is Phase 8.3");
                 self.objects.get_mut(object).in_use = true;
                 let near =
                     (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
-                if near {
+                if object_type == POT_OIL && self.objects.get(object).lit {
+                    self.explode_oil(object, x, y);
+                } else if near {
                     let towel = self.worn.blindfold.is_some_and(|b| {
                         let b = self.objects.get(b);
                         b.kind == TOWEL && b.special > 0
@@ -1065,6 +1064,18 @@ impl Game {
             self.pay_for_breakage(object, x, y);
         }
         self.destroy_object(object);
+        if explodes {
+            let damage = self.rng.dice(3, 6);
+            self.explode(
+                x,
+                y,
+                crate::explosions::MONSTER_FIREBALL,
+                damage,
+                crate::explosions::BlastSource::Magic,
+                crate::explosions::BlastLook::Fiery,
+                false,
+            );
+        }
         true
     }
 

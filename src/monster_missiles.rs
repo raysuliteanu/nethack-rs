@@ -440,7 +440,7 @@ impl Game {
     /// Missile `object` reaches monster `monster`, `range` squares before its
     /// end; true if it stops there.
     /// C: mthrowu.c:ohitmon()
-    fn missile_reaches_monster(
+    pub(crate) fn missile_reaches_monster(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -761,7 +761,13 @@ impl Game {
     /// Whether `object` hits the iron bars at (`x`, `y`) instead of going
     /// through, for certain if `always`.
     /// C: mthrowu.c:hits_bars(), for a monster's missile
-    fn missile_hits_bars(&mut self, object: ObjectId, x: i16, y: i16, always: bool) -> bool {
+    pub(crate) fn missile_hits_bars(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+        always: bool,
+    ) -> bool {
         let o = self.objects.get(object);
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         let bigger_than_tiny =

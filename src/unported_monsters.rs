@@ -67,10 +67,6 @@ impl Game {
         panic!("worm_cannot_move() is Phase 8.1 (mon.c)");
     }
 
-    pub fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
-        panic!("monster_explodes() is Phase 8.3 (combat)");
-    }
-
     pub fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         panic!("monster_gazes_at_hero() is Phase 8.3 (combat)");
     }

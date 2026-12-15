@@ -32,6 +32,8 @@ const D_TRAPPED: u8 = 16;
 /// are wands' and 10 to 19 spells'; monsters' and breath are Phase 8.
 const ZT_MAGIC_MISSILE: i32 = 0;
 const ZT_FIRE: i32 = 1;
+const ZT_POISON_GAS: i32 = 6;
+const ZT_ACID: i32 = 7;
 const ZT_COLD: i32 = 2;
 const ZT_SLEEP: i32 = 3;
 const ZT_DEATH: i32 = 4;
@@ -220,7 +222,7 @@ fn zap_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 /// C `ZAP_POS()`: rays pass through.
-fn zap_position(terrain: Terrain) -> bool {
+pub(crate) fn zap_position(terrain: Terrain) -> bool {
     !terrain.is_obstructed()
 }
 
@@ -741,7 +743,7 @@ impl Game {
                     self.print_message("You've set yourself afire!");
                     damage = orig;
                 }
-                self.burn_armor();
+                self.burn_armor(Creature::Hero);
                 self.destroy_items(AD_FIRE, orig);
                 self.ignite_items(self.inventory);
             }
@@ -2433,6 +2435,7 @@ impl Game {
         if dx == 0 && dy == 0 {
             range = 1;
         }
+        let mut shop_damage = false;
         let spot = |g: &Game, x: i16, y: i16| {
             if crate::teleport::is_on_map(x, y) {
                 g.terrain_at(x, y)
@@ -2462,7 +2465,7 @@ impl Game {
                     }
                     self.window.delay_output();
                 }
-                range += self.zap_over_floor(sx, sy, beam_type);
+                range += self.zap_over_floor(sx, sy, beam_type, &mut shop_damage, false, None);
                 if self.hero_at(sx, sy) && range >= 0 {
                     self.set_multi_turn(0);
                     if self.zap_hit(i32::from(self.hero.armor_class)) {
@@ -2523,6 +2526,15 @@ impl Game {
             }
         }
         self.temporary_glyph_at(DISP_END, 0);
+        if shop_damage {
+            let how = match damgtype {
+                ZT_FIRE => "burn away",
+                ZT_COLD => "shatter",
+                ZT_DEATH => "disintegrate",
+                _ => "destroy",
+            };
+            self.pay_for_damage(how, false);
+        }
     }
 
     /// Whether a ray hits something with armor class `armor_class`.
@@ -2619,7 +2631,7 @@ impl Game {
                 } else {
                     dam = orig;
                 }
-                if self.burn_armor() {
+                if self.burn_armor(Creature::Hero) {
                     if self.rng.below(3) == 0 {
                         self.destroy_items(AD_FIRE, orig);
                     }
@@ -2677,83 +2689,162 @@ impl Game {
         self.lose_hit_points(dam, FLASH_TYPES[beam_type as usize]);
     }
 
-    /// A ray of type `beam_type` passes over (`x`, `y`): the change to its
-    /// range.
+    /// A ray or explosion of `kind` (C's beam type, negative if not the
+    /// hero's) passes over (`x`, `y`): the change to its range. `exploding` is
+    /// what exploded, if anything. Sets `shop_damage` if the hero is to pay
+    /// for it.
     /// C: zap.c:zap_over_floor()
-    fn zap_over_floor(&mut self, x: i16, y: i16, beam_type: i32) -> i32 {
+    pub fn zap_over_floor(
+        &mut self,
+        x: i16,
+        y: i16,
+        kind: i32,
+        shop_damage: &mut bool,
+        ignore_monster: bool,
+        exploding: Option<i16>,
+    ) -> i32 {
+        if kind == crate::explosions::FORCE_BLAST {
+            // This won't have any effect on the floor.
+            return -1000;
+        }
         let at = Coord { x, y };
+        // C: zaptype()
+        let beam_type = if (-39..=-30).contains(&kind) {
+            kind + 30
+        } else {
+            kind
+        }
+        .abs();
         let damgtype = beam_type % 10;
+        let hero_s = kind >= 0;
         let see_it = self.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
+        let mut rangemod = 0;
         match damgtype {
-            ZT_FIRE => assert!(
-                self.t_at(at)
-                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != WEB)
-                    && !self.is_ice(x, y)
-                    && !self.is_pool(x, y)
-                    && terrain != Terrain::Fountain,
-                "fire on webs, ice and water is Phase 9.1"
-            ),
+            ZT_FIRE => {
+                if let Some(web) = self
+                    .t_at(at)
+                    .filter(|&t| i32::from(self.level.traps[t].kind) == WEB)
+                {
+                    // A burning web is too flimsy to notice if you can't see it.
+                    if see_it {
+                        self.message_no_repeat("A web bursts into flames!");
+                    }
+                    self.remove_floor_trap(web);
+                    if see_it {
+                        self.update_location(x, y);
+                    }
+                }
+                assert!(
+                    !self.is_ice(x, y) && !self.is_pool(x, y) && terrain != Terrain::Fountain,
+                    "fire on ice and water is Phase 9.1"
+                );
+            }
             ZT_COLD => assert!(
                 !self.is_pool(x, y) && !self.is_lava(x, y) && !self.is_ice(x, y),
                 "freezing water and lava is Phase 9.1"
             ),
-            ZT_LIGHTNING => assert!(
+            ZT_POISON_GAS => assert!(
+                !zap_position(terrain),
+                "a trail of poison gas (create_gas_cloud()) is Phase 8.3"
+            ),
+            ZT_LIGHTNING | ZT_ACID => assert!(
                 terrain != Terrain::IronBars,
                 "melting iron bars is Phase 9.1"
             ),
             _ => {}
         }
-        let zapverb = if beam_type < 10 { "bolt" } else { "spell" };
+        // For exploding wand, "the blast" rather than "your blast" even if
+        // hero caused it.
+        let blast = exploding.is_some();
+        let zapverb = match beam_type {
+            _ if blast => "blast",
+            ..10 => "bolt",
+            10..20 => "spell",
+            _ => "blast",
+        };
+        let hero_zap = hero_s && !blast;
+        // Not actually an exploding wand.
+        let wand = exploding.filter(|&w| !matches!(w, POT_OIL | SCR_FIRE));
+        // Secret door gets revealed, converted into regular door.
         if terrain == Terrain::SecretDoor {
             self.secret_door_to_door(at);
             self.recalculate_block_point(x, y);
             self.update_location(x, y);
             if see_it {
-                self.print_message(&format!("Your {zapverb} reveals a secret door."));
+                let whose = if hero_zap { "Your" } else { "The" };
+                self.print_message(&format!("{whose} {zapverb} reveals a secret door."));
+            } else {
+                assert!(
+                    !self.topology.is_named(self.hero.level, "rogue"),
+                    "feeling a draft (draft_message()) is Phase 9.1"
+                );
             }
         }
-        let mut rangemod = 0;
+        // Regular door absorbs remaining zap range, possibly gets destroyed.
         if self.closed_door(x, y) {
             rangemod = -1000;
+            // The new state, what the hero sees, and else senses or hears.
             let broken = match damgtype {
                 ZT_FIRE => Some((
                     D_NODOOR,
                     "The door is consumed in flames!",
-                    "You smell smoke.",
+                    "smell smoke.",
+                    "",
                 )),
                 ZT_COLD => Some((
                     D_NODOOR,
                     "The door freezes and shatters!",
+                    "",
                     "a deep cracking sound.",
                 )),
-                ZT_LIGHTNING => Some((D_BROKEN, "The door splinters!", "crackling.")),
+                // Death spells/wands don't disintegrate.
+                ZT_DEATH if kind.abs() == 20 + ZT_DEATH => {
+                    Some((D_NODOOR, "The door disintegrates!", "", "crashing wood."))
+                }
+                ZT_LIGHTNING => Some((D_BROKEN, "The door splinters!", "", "crackling.")),
+                _ if wand == Some(WAN_STRIKING) => Some((
+                    D_BROKEN,
+                    "The door crashes open!",
+                    "feel a burst of cool air.",
+                    "",
+                )),
                 _ => None,
             };
             match broken {
-                Some((mask, seen, sensed)) => {
+                Some((mask, seen, sensed, heard)) => {
+                    if self.shop_room_at(x, y) != 0 {
+                        if hero_s {
+                            self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                            *shop_damage = true;
+                        } else {
+                            self.add_damage(x, y, 0); // Caused by monster.
+                        }
+                    }
                     self.level.cell_mut(at).expect("on the map").door_flags = mask;
                     self.recalculate_block_point(x, y);
                     if see_it {
                         self.print_message(seen);
                         self.update_location(x, y);
-                    } else if damgtype == ZT_FIRE {
-                        self.print_message(sensed);
+                    } else if !sensed.is_empty() {
+                        self.you(sensed);
                     } else {
-                        self.you_hear(sensed);
+                        self.you_hear(heard);
                     }
                     // C stops the hero picking the lock (Phase 9.1).
                 }
-                None if see_it => {
-                    self.print_message_the(&format!("door absorbs your {zapverb}!"));
+                None if !see_it => self.you_feel("vibrations."),
+                None if wand.is_some() => self.print_message_the("door remains intact."),
+                None => {
+                    let whose = if hero_zap { "your" } else { "the" };
+                    self.print_message_the(&format!("door absorbs {whose} {zapverb}!"));
                 }
-                None => self.you_feel("vibrations."),
             }
         }
         let objects = self.level.objects_at[crate::level::cell_index(x, y)].is_some();
         if objects
             && damgtype == ZT_FIRE
-            && self.burn_floor_objects(x, y)
+            && self.burn_floor_objects(x, y, false, kind > 0)
             && self.vision.could_see(x, y)
         {
             self.update_location(x, y);
@@ -2764,13 +2855,24 @@ impl Game {
             };
             self.you(&format!("{how} of smoke."));
         }
+        if !ignore_monster && let Some(monster) = self.monster_at_position(x, y) {
+            self.wake_up(monster, hero_s);
+        }
         rangemod
     }
 
-    /// Fire burns paper on the floor at (`x`, `y`): whether any burned.
+    /// Fire burns paper on the floor at (`x`, `y`), which the hero is told
+    /// `with_message` and pays for if `by_hero`: whether any burned.
     /// C: zap.c:burn_floor_objects()
-    fn burn_floor_objects(&mut self, x: i16, y: i16) -> bool {
+    pub fn burn_floor_objects(
+        &mut self,
+        x: i16,
+        y: i16,
+        with_message: bool,
+        by_hero: bool,
+    ) -> bool {
         let index = crate::level::cell_index(x, y);
+        let here = self.hero_at(x, y);
         let mut burned = false;
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             let o = self.objects.get(object);
@@ -2789,11 +2891,45 @@ impl Game {
                     delquan += 1;
                 }
             }
-            if delquan != 0 {
+            if delquan == 0 {
+                continue;
+            }
+            burned = true;
+            // Save name before potential deletion.
+            let mut names = [String::new(), String::new()];
+            if with_message {
+                for (name, quantity) in names.iter_mut().zip([1, 2]) {
+                    self.objects.get_mut(object).quantity = quantity;
+                    *name = if here {
+                        self.object_name(object)
+                    } else {
+                        self.distant_name(object, Game::object_name)
+                    };
+                }
+                self.objects.get_mut(object).quantity = quan;
+            }
+            // It charges, only if hero caused damage.
+            if by_hero {
                 self.use_up_count(object, delquan);
-                burned = true;
+            } else if delquan < quan {
+                self.objects.get_mut(object).quantity -= delquan;
+                let weight = self.weight(object) as u32;
+                self.objects.get_mut(object).weight = weight;
+            } else {
+                self.destroy_object(object);
+            }
+            if with_message {
+                if delquan > 1 {
+                    let name = &names[1];
+                    self.print_message(&format!("{delquan} {name} burn."));
+                } else {
+                    let name = crate::object_names::an_upper(&names[0]);
+                    self.print_message(&format!("{name} burns."));
+                }
             }
         }
+        // This also ignites floor items, but does not count them because they
+        // weren't consumed.
         self.ignite_floor(index);
         burned
     }
@@ -2860,11 +2996,15 @@ impl Game {
         true
     }
 
-    /// Fire burns the hero's armor: whether it gets at what they carry.
+    /// Fire burns `victim`'s armor: whether it gets at what they carry.
     /// C: trap.c:burnarmor()
-    pub fn burn_armor(&mut self) -> bool {
+    pub fn burn_armor(&mut self, victim: Creature) -> bool {
+        let carried = match victim {
+            Creature::Hero => self.inventory,
+            Creature::Monster(monster) => self.monsters.get(monster).inventory,
+        };
         // It may dry a wet towel.
-        for towel in self.objects.object_chain(self.inventory) {
+        for towel in self.objects.object_chain(carried) {
             let o = self.objects.get(towel);
             if o.kind == TOWEL && o.special > 0 {
                 let old = o.special;
@@ -2876,32 +3016,33 @@ impl Game {
             }
         }
         loop {
-            let w = self.worn;
+            let worn = |g: &Game, mask| g.creature_armor(victim, mask);
             let (item, name) = match self.rng.below(5) {
                 0 => {
-                    let name = w.helmet.map_or_else(String::new, |h| {
+                    let helmet = worn(self, W_ARMH);
+                    let name = helmet.map_or_else(String::new, |h| {
                         let object_type = self.objects.get(h).kind;
                         let material = self.object_types.types[object_type as usize].material;
                         let helm = self.armor_simple_name(h);
                         format!("{} {helm}", MATERIALNM[material as usize])
                     });
-                    (w.helmet, name)
+                    (helmet, name)
                 }
                 1 => {
-                    if let Some(cloak) = w.cloak {
+                    if let Some(cloak) = worn(self, W_ARMC) {
                         let name = self.armor_simple_name(cloak);
                         self.erode_object(cloak, Some(&name), ErosionType::Burn, EF_GREASE);
-                    } else if let Some(suit) = w.body_armor {
+                    } else if let Some(suit) = worn(self, W_ARM) {
                         let name = self.object_name(suit);
                         self.erode_object(suit, Some(&name), ErosionType::Burn, EF_GREASE);
-                    } else if let Some(shirt) = w.shirt {
+                    } else if let Some(shirt) = worn(self, W_ARMU) {
                         self.erode_object(shirt, Some("shirt"), ErosionType::Burn, EF_GREASE);
                     }
                     return true;
                 }
-                2 => (w.shield, "wooden shield".to_owned()),
-                3 => (w.gloves, "gloves".to_owned()),
-                _ => (w.boots, "boots".to_owned()),
+                2 => (worn(self, W_ARMS), "wooden shield".to_owned()),
+                3 => (worn(self, W_ARMG), "gloves".to_owned()),
+                _ => (worn(self, W_ARMF), "boots".to_owned()),
             };
             let hit = item.is_some_and(|o| {
                 self.erode_object(o, Some(&name), ErosionType::Burn, EF_GREASE)

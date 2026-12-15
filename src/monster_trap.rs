@@ -13,6 +13,8 @@ use crate::trap::{is_floor_triggered, is_hole, is_pit};
 pub const FORCETRAP: u32 = 0x01;
 /// C: FORCEBUNGLE
 pub const FORCEBUNGLE: u32 = 0x04;
+/// C: RECURSIVETRAP
+pub const RECURSIVETRAP: u32 = 0x08;
 /// C: TOOKPLUNGE
 pub const TOOKPLUNGE: u32 = 0x10;
 /// C: VIASITTING

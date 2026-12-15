@@ -1,0 +1,875 @@
+//! Explosions, and things flying apart from one.
+//!
+//! C: explode.c
+
+use crate::end_of_game::{Death, Killer};
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{Coord, Terrain};
+use crate::monster_creation::APPEARANCE_NOTHING;
+use crate::monster_death::{
+    XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive,
+};
+use crate::monster_names::species_name;
+use crate::monster_traits::Creature;
+use crate::tables::Attack;
+use crate::tables::ids::*;
+use crate::teleport::is_on_map;
+
+/// What explodes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlastSource<'a> {
+    /// A spell, breath or anything else C gives no class.
+    Magic,
+    /// A wand of this type that breaks.
+    /// C: WAND_CLASS
+    Wand(i16),
+    /// C: BURNING_OIL
+    BurningOil,
+    /// C: SCROLL_CLASS
+    Scroll,
+    /// C: TRAP_EXPLODE
+    Trap,
+    /// A monster, whose explosion has this name.
+    /// C: MON_EXPLODE
+    Monster(&'a str),
+}
+
+impl BlastSource<'_> {
+    /// The object class that C's `resist()` takes for it.
+    fn resisted_class(self) -> i8 {
+        match self {
+            BlastSource::Magic => 0,
+            BlastSource::Wand(_) => WAND_CLASS,
+            BlastSource::Scroll => SCROLL_CLASS,
+            BlastSource::BurningOil => MAXOCLASSES + 1,
+            BlastSource::Monster(_) => MAXOCLASSES + 2,
+            BlastSource::Trap => MAXOCLASSES + 3,
+        }
+    }
+}
+
+/// What an explosion looks like.
+/// C: enum explosion_types
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlastLook {
+    Noxious,
+    Magical,
+    Fiery,
+    Frosty,
+}
+
+impl BlastLook {
+    /// C macro: display.h:explosion_to_glyph()
+    fn glyph(self, symbol: u32) -> i32 {
+        let first = match self {
+            BlastLook::Noxious => GLYPH_EXPLODE_NOXIOUS_OFF,
+            BlastLook::Magical => GLYPH_EXPLODE_MAGICAL_OFF,
+            BlastLook::Fiery => GLYPH_EXPLODE_FIERY_OFF,
+            BlastLook::Frosty => GLYPH_EXPLODE_FROSTY_OFF,
+        };
+        first + (symbol - S_expl_tl) as i32
+    }
+
+    /// How an explosion that does `damage_type` looks.
+    /// C: explode.c:adtyp_to_expltype()
+    fn of_damage(damage_type: i32) -> Self {
+        match damage_type {
+            AD_ELEC | AD_SPEL | AD_DREN | AD_ENCH => BlastLook::Magical,
+            AD_COLD => BlastLook::Frosty,
+            AD_DRST | AD_DRDX | AD_DRCO | AD_DISE | AD_PEST | AD_PHYS => BlastLook::Noxious,
+            _ => BlastLook::Fiery,
+        }
+    }
+}
+
+/// The kind of an explosion that is only force.
+/// C: PHYS_EXPL_TYPE
+pub const FORCE_BLAST: i32 = -1;
+/// What C passes for a monster's or nobody's fireball.
+pub const MONSTER_FIREBALL: i32 = -11;
+
+/// The direction type of wands that send a ray.
+/// C: RAY
+const RAY: u8 = 3;
+/// C: PLNMSG_TOWER_OF_FLAME
+const PLNMSG_TOWER_OF_FLAME: i32 = 2;
+/// C: PLNMSG_CAUGHT_IN_EXPLOSION
+const PLNMSG_CAUGHT_IN_EXPLOSION: i32 = 3;
+
+/// One square of an explosion: its column and row in the picture, and who
+/// there is immune.
+#[derive(Clone, Copy, Debug)]
+struct BlastSquare {
+    at: Coord,
+    symbol: u32,
+    monster_immune: bool,
+    hero_immune: bool,
+}
+
+/// C: explosion[][]
+const PICTURE: [[u32; 3]; 3] = [
+    [S_expl_tl, S_expl_ml, S_expl_bl],
+    [S_expl_tc, S_expl_mc, S_expl_bc],
+    [S_expl_tr, S_expl_mr, S_expl_br],
+];
+
+/// A thing that [`Game::scatter_objects`] sends flying.
+/// C: struct scatter_chain
+struct Fragment {
+    object: Option<ObjectId>,
+    at: Coord,
+    dx: i16,
+    dy: i16,
+    range: i32,
+    stopped: bool,
+}
+
+impl Game {
+    /// Whether `creature` is immune to the damage of an explosion.
+    /// C: explode.c:explosionmask()
+    fn immune_to_blast(&self, creature: Creature, damage_type: i32, source: BlastSource) -> bool {
+        match damage_type {
+            AD_MAGM => self.resists_magic(creature),
+            AD_FIRE => self.resists_fire(creature),
+            AD_COLD => self.resists_cold(creature),
+            AD_DISN if matches!(source, BlastSource::Wand(_)) => {
+                let t = self.creature_type(creature);
+                t.nonliving()
+                    || t.is_demon()
+                    || matches!(creature, Creature::Monster(m)
+                        if self.monsters.get(m).is_vampire_shapeshifter())
+            }
+            AD_DISN => self.resists_disintegration(creature),
+            AD_ELEC => self.resists_shock(creature),
+            AD_DRST => self.resists_poison(creature),
+            AD_ACID => self.resists_acid(creature),
+            _ => false,
+        }
+    }
+
+    /// An explosion at (`x`, `y`), of `damage`. `kind` is C's beam type:
+    /// negative if not the hero's doing, or [`FORCE_BLAST`]. Whoever is at
+    /// the middle dies by the hero's hand if `hero_aimed`.
+    /// C: explode.c:explode()
+    #[allow(clippy::too_many_arguments)] // C's parameters
+    pub fn explode(
+        &mut self,
+        x: i16,
+        y: i16,
+        kind: i32,
+        damage: i32,
+        source: BlastSource,
+        look: BlastLook,
+        hero_aimed: bool,
+    ) {
+        let mut kind = kind;
+        let mut hero_damage = damage;
+        let mut exploding: Option<i16> = None;
+        match source {
+            BlastSource::Wand(wand) => {
+                if kind < 0 {
+                    exploding = Some(wand);
+                    let ray = self.object_types.types[wand as usize].direction == RAY;
+                    // Most attack wands produce specific explosions; other
+                    // types produce a generic magical explosion.
+                    kind = if ray && wand != WAN_DIGGING && wand != WAN_SLEEP {
+                        i32::from(wand - WAN_MAGIC_MISSILE)
+                    } else {
+                        0
+                    };
+                }
+                match self.role.species {
+                    PM_CLERIC | PM_MONK | PM_WIZARD => hero_damage /= 5,
+                    PM_HEALER | PM_KNIGHT => hero_damage /= 2,
+                    _ => {}
+                }
+            }
+            BlastSource::BurningOil => exploding = Some(POT_OIL),
+            BlastSource::Scroll => exploding = Some(SCR_FIRE),
+            BlastSource::Trap => kind = 0, // Hardcoded to generic magic explosion.
+            BlastSource::Magic | BlastSource::Monster(_) => {}
+        }
+        let aimed_at = self.monster_at_position(x, y).filter(|_| hero_aimed);
+        // If hero is engulfed and caused the explosion, only hero and engulfer
+        // will be affected.
+        let inside_engulfer = self.hero.swallowed && kind >= 0;
+        assert!(
+            !self.hero_polymorphed(),
+            "explosions and other forms are Phase 9.3"
+        );
+        let grabbed = self.hero.stuck_to.is_some() && !self.hero.swallowed;
+        let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hallucination();
+        let (mut name, mut damage_type) = if kind == FORCE_BLAST {
+            (String::new(), AD_PHYS)
+        } else {
+            let (name, damage_type) = match kind.abs() % 10 {
+                0 => ("magical blast", AD_MAGM),
+                1 => (
+                    match source {
+                        BlastSource::BurningOil => "burning oil",
+                        BlastSource::Scroll => "tower of flame",
+                        _ => "fireball",
+                    },
+                    AD_FIRE,
+                ),
+                2 => ("ball of cold", AD_COLD),
+                4 if matches!(source, BlastSource::Wand(_)) => ("death field", AD_DISN),
+                4 => ("disintegration field", AD_DISN),
+                5 => ("ball of lightning", AD_ELEC),
+                6 => ("poison gas cloud", AD_DRST),
+                7 => ("splash of acid", AD_ACID),
+                _ => {
+                    self.impossible(&format!("explosion base type {kind}?"));
+                    return;
+                }
+            };
+            (name.to_owned(), damage_type)
+        };
+        if let BlastSource::Monster(explosion) = source {
+            name = explosion.to_owned();
+        }
+
+        // Who is there, and what is seen.
+        let (mut any_shield, mut visible) = (false, false);
+        let mut squares = Vec::new();
+        for (i, column) in PICTURE.iter().enumerate() {
+            for (j, &symbol) in column.iter().enumerate() {
+                let at = Coord {
+                    x: x + i as i16 - 1,
+                    y: y + j as i16 - 1,
+                };
+                if !is_on_map(at.x, at.y) {
+                    continue;
+                }
+                let here = self.hero_at(at.x, at.y);
+                let hero_immune = here && self.immune_to_blast(Creature::Hero, damage_type, source);
+                let monster = self
+                    .monster_at_position(at.x, at.y)
+                    .filter(|&m| !self.monsters.get(m).is_dead());
+                let monster_immune = monster.is_some_and(|m| {
+                    self.immune_to_blast(Creature::Monster(m), damage_type, source)
+                });
+                let seen = self.vision.can_see_location(at.x, at.y);
+                match monster {
+                    Some(m) if seen && !self.can_spot_monster(m) => {
+                        self.map_invisible(at.x, at.y);
+                    }
+                    None => {
+                        self.unmap_invisible(at.x, at.y);
+                    }
+                    _ => {}
+                }
+                visible |= seen;
+                any_shield |= hero_immune || monster_immune;
+                squares.push(BlastSquare {
+                    at,
+                    symbol,
+                    monster_immune,
+                    hero_immune,
+                });
+            }
+        }
+        let mut told = false;
+        if visible {
+            self.show_explosion(&squares, look, any_shield);
+        } else {
+            if matches!(source, BlastSource::Monster(_) | BlastSource::Trap) {
+                name = "explosion".to_owned();
+            }
+            if !self.deaf() && source != BlastSource::Scroll {
+                self.you_hear("a blast.");
+                told = true;
+            }
+        }
+        if !self.deaf() && !told {
+            self.print_message("Boom!");
+        }
+
+        let mut shop_damage = false;
+        // Whether the hero is hurt, or only their things.
+        let mut caught: Option<bool> = None;
+        if damage != 0 {
+            for square in &squares {
+                let at = square.at;
+                if self.hero_at(at.x, at.y) {
+                    // Hero-vs-hero explosions by a polymorphed hero are 9.3.
+                    caught = Some(!square.hero_immune);
+                } else if inside_engulfer {
+                    // For inside_engulfer, only the hero's square is affected.
+                    continue;
+                }
+                // Affect the floor unless the player caused the explosion from
+                // inside their engulfer.
+                if !self.hero.swallowed || self.action_context.monster_moving {
+                    self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
+                }
+                let Some(monster) = self.monster_at_position(at.x, at.y) else {
+                    continue;
+                };
+                if hallucinated {
+                    name = self.hallucinated_explosion(20);
+                }
+                let burnt_up = self.blast_hits_monster(
+                    monster,
+                    square,
+                    (x, y),
+                    damage,
+                    damage_type,
+                    source,
+                    grabbed,
+                    aimed_at == Some(monster),
+                    &name,
+                );
+                if burnt_up {
+                    // Upstream bug UB-035 (docs/upstream-bugs.md):
+                    // bug-compatible with C, which means this for one
+                    // monster's death but changes the rest of the blast.
+                    damage_type = AD_RBRE;
+                }
+            }
+        }
+        if let Some(hurt) = caught {
+            if self.flags.verbose && (kind < 0 || source != BlastSource::Scroll) {
+                if hallucinated {
+                    name = self.hallucinated_explosion(i32::MAX);
+                }
+                self.you(&format!("are caught in the {name}!"));
+                self.instance_flags.last_msg = PLNMSG_CAUGHT_IN_EXPLOSION;
+            }
+            if damage_type == AD_FIRE {
+                self.burn_away_slime();
+            }
+            if self.hero.invulnerable {
+                hero_damage = 0;
+                self.you("are unharmed!");
+            } else if matches!(damage_type, AD_PHYS | AD_ACID) {
+                hero_damage = self.maybe_half_physical_damage(hero_damage);
+            }
+            if damage_type == AD_FIRE {
+                self.burn_armor(Creature::Hero);
+                let head = self.inventory;
+                self.ignite_items(head);
+            }
+            self.destroy_items(damage_type, damage);
+            if hurt {
+                self.hero.hit_points -= hero_damage;
+                self.display_state.update_status = true;
+            }
+            // They saw whether the hero resists it.
+            let seen = match damage_type {
+                AD_MAGM => M_SEEN_MAGR,
+                AD_FIRE => M_SEEN_FIRE,
+                AD_COLD => M_SEEN_COLD,
+                AD_DISN => M_SEEN_DISINT,
+                AD_ELEC => M_SEEN_ELEC,
+                AD_DRST => M_SEEN_POISON,
+                AD_ACID => M_SEEN_ACID,
+                _ => M_SEEN_NOTHING,
+            };
+            if hurt {
+                self.monsters_forget_resistance(seen);
+            } else {
+                self.monsters_notice_resistance(seen);
+            }
+            if self.hero.hit_points <= 0 {
+                self.explosion_kills_hero(kind, damage_type, source, &name);
+            }
+            self.exercise(A_STR, false);
+        }
+        if shop_damage {
+            let how = match damage_type {
+                AD_FIRE => "burn away",
+                AD_COLD => "shatter",
+                AD_DISN => "disintegrate",
+                _ => "destroy",
+            };
+            self.pay_for_damage(how, false);
+        }
+        // Explosions are noisy.
+        let mut noise = (damage * damage).max(50); // In case random damage is very small.
+        if inside_engulfer {
+            noise = (noise + 3) / 4;
+        }
+        self.wake_monsters_near(x, y, noise);
+    }
+
+    /// Draws an explosion of `squares`.
+    /// C: explode.c:explode()
+    fn show_explosion(&mut self, squares: &[BlastSquare], look: BlastLook, any_shield: bool) {
+        const SHIELD_STATIC: [u32; 7] = [S_ss1, S_ss2, S_ss3, S_ss2, S_ss1, S_ss2, S_ss4];
+        for (i, square) in squares.iter().enumerate() {
+            let control = if i == 0 {
+                crate::display::DISP_BEAM
+            } else {
+                crate::display::DISP_CHANGE
+            };
+            self.temporary_glyph_at(control, look.glyph(square.symbol) as i16);
+            self.temporary_glyph_at(square.at.x, square.at.y);
+        }
+        self.cursor_on_hero(); // Will flush screen and output.
+        if any_shield && self.flags.sparkle {
+            let shielded: Vec<BlastSquare> = squares
+                .iter()
+                .copied()
+                .filter(|s| s.monster_immune || s.hero_immune)
+                .collect();
+            // C's array holds the sequence three times.
+            for &symbol in SHIELD_STATIC.repeat(3).iter() {
+                let glyph = self.map_symbol_glyph(symbol);
+                for square in &shielded {
+                    // Bypass tmp_at() and send shield glyphs directly to the
+                    // buffered screen.
+                    self.show_glyph(square.at.x, square.at.y, glyph);
+                }
+                self.cursor_on_hero();
+                self.window.delay_output();
+            }
+            // Cover last shield glyph with blast symbol.
+            for square in &shielded {
+                self.show_glyph(square.at.x, square.at.y, look.glyph(square.symbol));
+            }
+        } else {
+            // Delay a little bit.
+            self.window.delay_output();
+            self.window.delay_output();
+        }
+        self.temporary_glyph_at(crate::display::DISP_END, 0); // Clear the explosion.
+    }
+
+    /// Whose explosion a hallucinating hero takes it for, preferably without
+    /// a capital letter.
+    fn hallucinated_explosion(&mut self, tries: i32) -> String {
+        let mut tried = 0;
+        loop {
+            let who = self.random_monster_name();
+            tried += 1;
+            if !who.starts_with(|c: char| c.is_ascii_uppercase()) || tried >= tries {
+                return format!("{} explosion", possessive(&who));
+            }
+        }
+    }
+
+    /// An explosion at `middle`, called `name`, reaches `monster` in
+    /// `square`; true if it burns up without a corpse or the hero's doing.
+    /// C: explode.c:explode()
+    #[allow(clippy::too_many_arguments)] // what the loop in C knows
+    fn blast_hits_monster(
+        &mut self,
+        monster: MonsterId,
+        square: &BlastSquare,
+        middle: (i16, i16),
+        damage: i32,
+        damage_type: i32,
+        source: BlastSource,
+        grabbed: bool,
+        aimed_at: bool,
+        name: &str,
+    ) -> bool {
+        let Coord { x, y } = square.at;
+        let creature = Creature::Monster(monster);
+        let seen = self.vision.can_see_location(x, y);
+        assert!(
+            !self.is_engulfing_hero(monster),
+            "an explosion inside a monster (engulfer_explosion_msg()) is Phase 8.3"
+        );
+        if seen {
+            if self.monsters.get(monster).appearance_type != APPEARANCE_NOTHING {
+                self.reveal_mimic(monster);
+            }
+            let who = self.monster_name_upper(monster);
+            self.print_message(&format!("{who} is caught in the {name}!"));
+        }
+        let item_damage = self.destroy_monster_items(monster, damage_type, damage);
+        if damage_type == AD_FIRE {
+            self.burn_armor(creature);
+            let goods = self.monsters.get(monster).inventory;
+            self.ignite_items(goods);
+        }
+        if square.monster_immune {
+            // Damage from items gets applied even if the monster resists.
+            self.golem_absorbs(monster, damage_type, damage);
+            self.monsters.get_mut(monster).hit_points -= item_damage;
+        } else {
+            // Call resist() and do damage.
+            let mut loss = damage;
+            if self.monster_resists(monster, source.resisted_class(), 0, false) {
+                if seen {
+                    let who = self.monster_name_upper(monster);
+                    self.print_message(&format!("{who} resists the {name}!"));
+                }
+                loss = (damage + 1) / 2;
+            }
+            // If grabber is reaching into hero's spot and hero's spot is
+            // within explosion radius, grabber gets hit by double damage.
+            let hero = self.hero.position;
+            let near = (hero.x - middle.0).abs() <= 1 && (hero.y - middle.1).abs() <= 1;
+            if grabbed && self.hero.stuck_to == Some(monster) && near {
+                loss *= 2;
+            }
+            // Being resistant to opposite type of damage makes target more
+            // vulnerable to current type of damage.
+            if (damage_type == AD_FIRE && self.resists_cold(creature))
+                || (damage_type == AD_COLD && self.resists_fire(creature))
+            {
+                loss *= 2;
+            }
+            self.monsters.get_mut(monster).hit_points -= loss + item_damage;
+        }
+        let hero_did_it = !self.action_context.monster_moving;
+        if !self.monsters.get(monster).is_dead() {
+            if hero_did_it {
+                self.make_monster_angry(monster, true);
+            }
+            return false;
+        }
+        let t = self.monster_type_of(monster);
+        let burnt_up = damage_type == AD_FIRE && t.completely_burns();
+        let no_corpse = if burnt_up { XKILL_NOCORPSE } else { 0 };
+        if hero_did_it {
+            self.hero_kills_monster(monster, XKILL_GIVEMSG | no_corpse);
+        } else if aimed_at {
+            // 'mdef' killed self trying to cure being turned into slime due to
+            // some action by the player.
+            if seen || self.can_spot_monster(monster) {
+                let who = self.monster_name_upper(monster);
+                let how = if burnt_up {
+                    "burned completely"
+                } else if t.nonliving() {
+                    "destroyed"
+                } else {
+                    "killed"
+                };
+                self.print_message(&format!("{who} is {how}!"));
+            }
+            self.hero_kills_monster(monster, XKILL_NOMSG | XKILL_NOCONDUCT | no_corpse);
+        } else {
+            let how = if burnt_up { AD_RBRE } else { damage_type };
+            self.monster_killed(monster, Some(""), how);
+            return burnt_up;
+        }
+        false
+    }
+
+    /// C: explode.c:explode()
+    fn explosion_kills_hero(
+        &mut self,
+        kind: i32,
+        damage_type: i32,
+        source: BlastSource,
+        name: &str,
+    ) {
+        let (him, his) = if self.flags.female {
+            ("her", "her")
+        } else {
+            ("him", "his")
+        };
+        let story;
+        let killer = match source {
+            BlastSource::Monster(explosion) => Killer::An(explosion),
+            BlastSource::Trap => {
+                story = format!("caught {him}self in a {name}");
+                Killer::Plain(&story)
+            }
+            _ if kind >= 0 && source != BlastSource::Scroll => {
+                story = format!("caught {him}self in {his} own {name}");
+                Killer::Plain(&story)
+            }
+            _ if matches!(name, "tower of flame" | "fireball") => Killer::An(name),
+            _ => Killer::By(name),
+        };
+        if matches!(
+            self.instance_flags.last_msg,
+            PLNMSG_CAUGHT_IN_EXPLOSION | PLNMSG_TOWER_OF_FLAME
+        ) {
+            self.print_message("It is fatal.");
+        } else {
+            self.print_message_the(&format!("{name} is fatal."));
+        }
+        let how = if damage_type == AD_FIRE {
+            Death::Burned
+        } else {
+            Death::Died
+        };
+        self.hero_dies(how, killer);
+    }
+
+    /// Fire burns off what is turning the hero into slime.
+    /// C: timeout.c:burn_away_slime()
+    pub fn burn_away_slime(&mut self) {
+        if self.hero.properties[SLIMED].intrinsic != 0 {
+            self.make_slimed(0, Some("The slime that covers you is burned away!"));
+        }
+    }
+
+    /// Monster `monster` explodes with `attack`.
+    /// C: explode.c:mon_explodes()
+    pub fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
+        let t = self.monster_type_of(monster);
+        let (dice, sides) = (i32::from(attack.dice_count), i32::from(attack.dice_sides));
+        let damage = if dice != 0 {
+            self.rng.dice(dice, sides)
+        } else if sides != 0 {
+            self.rng.dice(i32::from(t.level) + 1, sides)
+        } else {
+            0
+        };
+        let damage_type = i32::from(attack.damage_type);
+        let kind = match damage_type {
+            AD_PHYS => FORCE_BLAST,
+            // The closest analogue is a monster's breath.
+            AD_MAGM..=AD_SPC2 => -((damage_type - 1) + 20),
+            _ => {
+                self.impossible(&format!("unknown type for mon_explode {damage_type}"));
+                return;
+            }
+        };
+        // Kill it now so it won't appear to be caught in its own explosion.
+        if !self.monsters.get(monster).is_dead() {
+            self.kill_monster(monster);
+        }
+        // This might end up killing you, too; you never know...
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let name = possessive(species_name(&t, m.female));
+        let name = format!("{name} explosion");
+        self.explode(
+            x,
+            y,
+            kind,
+            damage,
+            BlastSource::Monster(&name),
+            BlastLook::of_damage(damage_type),
+            false,
+        );
+    }
+
+    /// Lit potion of oil `object` blows up at (`x`, `y`).
+    /// C: explode.c:explode_oil()
+    /// C: explode.c:splatter_burning_oil()
+    pub fn explode_oil(&mut self, object: ObjectId, x: i16, y: i16) {
+        const LOST_EXPLODING: u8 = 4;
+        const SPELL_OF_FIRE: i32 = 11;
+        let o = self.objects.get(object);
+        let (lit, diluted) = (o.lit, o.corrosion != 0);
+        if !lit {
+            self.impossible("exploding unlit oil");
+        }
+        self.end_burn(object, true);
+        self.objects.get_mut(object).how_lost = LOST_EXPLODING;
+        let damage = self.rng.dice(if diluted { 3 } else { 4 }, 4);
+        self.explode(
+            x,
+            y,
+            SPELL_OF_FIRE,
+            damage,
+            BlastSource::BurningOil,
+            BlastLook::Fiery,
+            false,
+        );
+    }
+
+    /// Everything at (`from_x`, `from_y`) flies apart with `force`: it may
+    /// break, and hit whoever is in its way.
+    /// C: explode.c:scatter(), of a whole pile, with all its flags
+    pub fn scatter_objects(&mut self, from_x: i16, from_y: i16, force: i32) {
+        const DIRECTIONS: [(i16, i16); 8] = [
+            (-1, 0),
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (1, 0),
+            (1, 1),
+            (0, 1),
+            (-1, 1),
+        ];
+        let index = crate::level::cell_index(from_x, from_y);
+        let shopkeeper = self
+            .shopkeeper_of(self.shop_room_at(from_x, from_y))
+            .filter(|_| self.is_costly_spot(from_x, from_y));
+        let before = shopkeeper.map(|s| self.credit_snapshot(s));
+        let mut fragments: Vec<Fragment> = Vec::new();
+        let mut farthest = 0;
+        while let Some(object) = self.level.objects_at[index] {
+            assert!(
+                Some(object) != self.worn.ball && Some(object) != self.worn.chain,
+                "an explosion freeing the hero from a ball (unpunish()) is Phase 9.1"
+            );
+            let quantity = self.objects.get(object).quantity;
+            let object = if quantity > 1 {
+                let some = (quantity - 1).min(i64::from(i32::MAX)) as i32;
+                let some = self.rng.roll(some);
+                self.split_object(object, i64::from(some))
+            } else {
+                object
+            };
+            self.extract_object(object);
+            if self.breaks_apart(object, from_x, from_y) {
+                continue;
+            }
+            let (dx, dy) = DIRECTIONS[self.rng.below(8) as usize];
+            let weight = self.objects.get(object).weight as i32;
+            let range = self.rng.roll((force - weight / 40).max(1));
+            farthest = farthest.max(range);
+            fragments.push(Fragment {
+                object: Some(object),
+                at: Coord {
+                    x: from_x,
+                    y: from_y,
+                },
+                dx,
+                dy,
+                range,
+                stopped: false,
+            });
+        }
+        for _ in 0..farthest {
+            for fragment in &mut fragments {
+                fragment.range -= 1;
+                if fragment.range >= 0 && !fragment.stopped {
+                    self.fragment_flies(fragment);
+                }
+            }
+        }
+        let mut lost_goods = false;
+        for fragment in fragments {
+            let Coord { x, y } = fragment.at;
+            if let Some(object) = fragment.object {
+                let left_shop = (x, y) != (from_x, from_y)
+                    && shopkeeper.is_some()
+                    && !self.is_costly_spot(x, y);
+                if !self.floor_effects_with(object, x, y, "land") {
+                    let hero = self.hero.position;
+                    let room = self.shop_room_at(hero.x, hero.y);
+                    if left_shop
+                        && room != 0
+                        && self.hero.rooms.contains(&room)
+                        && self.objects.get(object).kind == GOLD_PIECE
+                    {
+                        // At the moment this only takes gold into account.
+                        self.add_to_bill(object, false, false, true);
+                        lost_goods = true;
+                    }
+                    self.place_object(object, x, y);
+                    self.stack_object(object);
+                }
+            }
+            self.update_location(x, y);
+        }
+        self.update_location(from_x, from_y);
+        if self.hero_at(from_x, from_y) && self.hero.undetected {
+            self.hero_hide_under();
+        }
+        if let Some(monster) = self.monster_at_position(from_x, from_y) {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        self.maybe_unhide_at(from_x, from_y);
+        if let (Some(shopkeeper), Some(before), true) = (shopkeeper, before, lost_goods) {
+            self.report_credit_change(shopkeeper, before);
+        }
+    }
+
+    /// Whether `object`, at the middle of an explosion, breaks: rocks come from
+    /// boulders and statues, and go back on the pile.
+    /// C: explode.c:scatter()
+    fn breaks_apart(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+        let kind = self.objects.get(object).kind;
+        let seen = self.vision.can_see_location(x, y);
+        // 9 in 10 chance of fracturing boulders or statues.
+        if matches!(kind, BOULDER | STATUE) && self.rng.below(10) != 0 {
+            let boulder = kind == BOULDER;
+            if boulder {
+                if seen {
+                    let what = self.the_object_with_verb(object, Some("break"));
+                    self.print_message(&format!("{what} apart."));
+                } else {
+                    self.you_hear("stone breaking.");
+                }
+                self.fracture_rock(object);
+                self.place_object(object, x, y);
+                if let Some(other) = self.object_kind_id_at(BOULDER, x, y) {
+                    // Another boulder here, restack it to the top.
+                    self.extract_object(other);
+                    self.place_object(other, x, y);
+                }
+            } else {
+                if let Some(trap) = self.t_at(Coord { x, y })
+                    && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
+                {
+                    self.delete_trap(trap);
+                }
+                if seen {
+                    let what = self.the_object_with_verb(object, Some("crumble"));
+                    self.print_message(&format!("{what}."));
+                } else {
+                    self.you_hear("stone crumbling.");
+                }
+                self.break_statue(object);
+                self.place_object(object, x, y); // Put fragments on floor.
+            }
+            self.update_location(x, y); // In case it's beyond radius of 'farthest'.
+            return true;
+        }
+        // 1 in 10 chance of destruction of obj; glass, egg destruction.
+        let fragile = self.rng.below(10) == 0
+            || self.material(object) == GLASS
+            || self.objects.get(object).kind == EGG;
+        // C: dothrow.c:breaks()
+        if !fragile || !self.break_test(object) {
+            return false;
+        }
+        let in_view = !self.blind() && seen;
+        self.break_message(object, in_view);
+        self.break_object(object, x, y, false)
+    }
+
+    /// `fragment` goes on by a square.
+    /// C: explode.c:scatter()
+    fn fragment_flies(&mut self, fragment: &mut Fragment) {
+        let Some(object) = fragment.object else {
+            return;
+        };
+        self.loop_state.thrown_object = Some(object); // Mainly in case it kills hero.
+        let to = Coord {
+            x: fragment.at.x + fragment.dx,
+            y: fragment.at.y + fragment.dy,
+        };
+        self.projectile_position = to;
+        let blocked = !is_on_map(to.x, to.y)
+            || !crate::zap::zap_position(self.terrain_at(to.x, to.y))
+            || self.closed_door(to.x, to.y);
+        if blocked {
+            self.projectile_position = fragment.at;
+            fragment.stopped = true;
+        } else if let Some(monster) = self.monster_at_position(to.x, to.y) {
+            fragment.range -= 1;
+            if self.missile_reaches_monster(monster, object, 1, false) {
+                fragment.object = None;
+                fragment.stopped = true;
+            }
+        } else if self.hero_at(to.x, to.y) {
+            if self.multi_turn != 0 {
+                self.set_multi_turn(0);
+            }
+            let damage = self.weapon_damage(object, Creature::Hero);
+            let mut chance = 8 + i32::from(self.objects.get(object).special);
+            if self.creature_type(Creature::Hero).size >= MZ_LARGE {
+                chance += 1;
+            }
+            let damage = self.maybe_half_physical_damage(damage);
+            let hit = self.missile_hits_hero(chance, damage, Some(object), None);
+            if !self.objects.contains(object) {
+                fragment.object = None;
+                fragment.stopped = true;
+            }
+            if hit {
+                fragment.range -= 3;
+                self.stop_occupation();
+            }
+        }
+        fragment.at = self.projectile_position;
+        if self.terrain_at(fragment.at.x, fragment.at.y) == Terrain::Sink {
+            fragment.stopped = true;
+        }
+        self.loop_state.thrown_object = None;
+    }
+}

@@ -21,7 +21,7 @@ use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 /// C: SHOP_PIT_COST
 const SHOP_PIT_COST: i64 = 100;
 /// C: SHOP_DOOR_COST
-const SHOP_DOOR_COST: i64 = 400;
+pub(crate) const SHOP_DOOR_COST: i64 = 400;
 
 /// What a digging tool can work on.
 /// C: enum dig_type
@@ -868,7 +868,7 @@ impl Game {
     /// What fills a hole dug at (`x`, `y`): nearby liquid, or nothing
     /// (`Terrain::Room`).
     /// C: dig.c:fillholetyp(), without `fill_if_any`
-    fn hole_filling(&mut self, x: i16, y: i16) -> Terrain {
+    pub(crate) fn hole_filling(&mut self, x: i16, y: i16) -> Terrain {
         let (mut pools, mut moats, mut lavas) = (0, 0, 0);
         for near_x in (x - 1).max(1)..=(x + 1).min(crate::level::COLNO as i16 - 1) {
             for near_y in (y - 1).max(0)..=(y + 1).min(crate::level::ROWNO as i16 - 1) {
@@ -918,7 +918,21 @@ impl Game {
             kind,
             Some(TELEP_TRAP | LEVEL_TELEP | MAGIC_TRAP | ANTI_MAGIC | POLY_TRAP)
         ) {
-            panic!("digging up a magical trap (explode()) is Phase 9.1");
+            let damage = 20 + self.rng.dice(3, 6);
+            self.explode(
+                x,
+                y,
+                0,
+                damage,
+                crate::explosions::BlastSource::Trap,
+                crate::explosions::BlastLook::Magical,
+                false,
+            );
+            if let Some(trap) = self.t_at(at) {
+                self.delete_trap(trap);
+            }
+            self.update_location(x, y);
+            return false;
         }
         if self.is_pool(x, y) || self.is_lava(x, y) {
             let liquid = if self.is_lava(x, y) { "lava" } else { "water" };
