@@ -1053,7 +1053,10 @@ impl Game {
                 let n = self.rng.dice(6, 6);
                 self.increment_intrinsic_timeout(DISPLACED, i64::from(n));
             }
-            PM_DISENCHANTER => panic!("attrcurse() is Phase 9.4"),
+            PM_DISENCHANTER => {
+                // Picks an intrinsic at random and removes it.
+                self.lose_random_intrinsic();
+            }
             PM_DEATH | PM_PESTILENCE | PM_FAMINE => {}
             _ => {
                 check_intrinsics = true;
@@ -1430,6 +1433,14 @@ impl Game {
             self.action_context.tin.required_time = tmp;
             self.action_context.tin.used_time = 0;
             self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
+        }
+    }
+
+    /// If the hero has fainted, wakes them up.
+    /// C: eat.c:reset_faint()
+    pub(crate) fn revive_if_fainted(&mut self) {
+        if self.loop_state.after_move == Some(crate::game_loop::AfterMove::Unfaint) {
+            self.end_multi_turn(Some("You revive."));
         }
     }
 

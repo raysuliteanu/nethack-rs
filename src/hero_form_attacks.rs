@@ -16,7 +16,6 @@ use crate::monster_type::NATTK;
 use crate::object_names::{LEG, STOMACH, an, make_plural, upstart_string, verb_tense};
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::teleport::RLOC_MSG;
 use crate::worn::MSLOW;
 
 fn plural(word: &str) -> String {
@@ -702,17 +701,13 @@ impl Game {
     }
 
     /// C: uhitm.c:demonpet()
-    /// C: minion.c:ndemon()
     fn demon_hero_gets_help(&mut self) {
         self.print_message("Some hell-p has arrived!");
         let mut species = self.hero.current_species;
         if self.rng.below(6) == 0 {
             let alignment = self.hero.alignment.kind;
-            if let Some(other) = self.random_aligned_species_of_class(S_DEMON, 0, alignment) {
-                let t = &self.monster_types[other as usize];
-                if t.is_demon() && !t.is_lord() && !t.is_prince() {
-                    species = other;
-                }
+            if let Some(other) = self.random_ordinary_demon(alignment) {
+                species = other;
             }
         }
         let hero = self.hero.position;
@@ -1015,7 +1010,6 @@ impl Game {
     }
 
     /// C: uhitm.c:mhitm_ad_tlpt()
-    /// C: teleport.c:u_teleport_mon()
     fn form_teleports(&mut self, monster: MonsterId, hit: &mut FormAttack) {
         hit.damage = hit.damage.max(1);
         if self.form_attack_negated(monster, true) {
@@ -1026,7 +1020,7 @@ impl Game {
         let name = self.monster_name_upper(monster);
         let sees = |g: &Self| g.can_see_monster(monster) || g.is_engulfing_hero(monster);
         let saw = sees(self);
-        if self.hero_teleports_monster(monster) && saw && !sees(self) {
+        if self.hero_teleports_monster(monster, false) && saw && !sees(self) {
             self.print_message(&format!("{name} suddenly disappears!"));
         }
         let m = self.monsters.get_mut(monster);
@@ -1035,39 +1029,6 @@ impl Game {
             m.hit_points = m.hit_points.max(2);
             hit.damage = m.hit_points - 1;
         }
-    }
-
-    /// The hero sends `monster` elsewhere on the level; false if it stays.
-    /// C: teleport.c:u_teleport_mon()
-    fn hero_teleports_monster(&mut self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
-        if self.level.stasis_until >= self.moves
-            || (m.is_priest
-                && !self
-                    .level
-                    .in_rooms(x, y, Some(crate::level::RoomKind::Temple))
-                    .is_empty())
-        {
-            return false;
-        }
-        let t = self.monster_type_of(monster);
-        if self.is_engulfing_hero(monster) && self.no_teleport_level(monster) {
-            self.unstick_monster(monster);
-            assert!(
-                self.relocate_monster_with(monster, RLOC_MSG),
-                "a monster without a place (m_into_limbo()) is Phase 9.3"
-            );
-        } else if (t.is_rider() || t.control_teleport()) && self.rng.below(13) != 0 {
-            let hero = self.hero.position;
-            match self.nearby_position(hero.x, hero.y, t.index as i16) {
-                Some(at) => self.relocate_monster_to(monster, at.x, at.y),
-                None => return self.relocate_monster_with(monster, RLOC_MSG),
-            }
-        } else if !self.relocate_monster_with(monster, RLOC_MSG) {
-            return false;
-        }
-        true
     }
 
     /// C: uhitm.c:mhitm_ad_drli()

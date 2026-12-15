@@ -23,6 +23,13 @@ impl Game {
         self.show_quest_text_core(data_dir, "common", msgid)
     }
 
+    /// Shows the common text `msgid`, from the game's own data.
+    pub(crate) fn show_common_text(&mut self, msgid: &str) {
+        let data_dir = self.data_dir.clone();
+        self.show_quest_text(&data_dir, msgid)
+            .expect("the quest's texts load");
+    }
+
     /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
     /// the RNG), finds `questtext[section][msgid]` and shows it, keeping
     /// its synopsis in the message history. C reports an error and shows

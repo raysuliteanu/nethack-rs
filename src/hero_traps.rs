@@ -675,17 +675,6 @@ impl Game {
         self.schedule_level_change(to, how, None, None);
     }
 
-    /// Whether a pet on a leash keeps the hero from going.
-    /// C: apply.c:next_to_u(), negated
-    pub(crate) fn leashed_pet_is_away(&mut self) -> bool {
-        let pets = self.monsters.monster_chain(self.level.monsters);
-        assert!(
-            !pets.into_iter().any(|m| self.monsters.get(m).leashed),
-            "leaving with leashed pets (next_to_u()) is Phase 8.5"
-        );
-        false
-    }
-
     /// C: trap.c:trapeffect_web()
     fn web_catches_hero(&mut self, trap: usize, flags: u32) {
         self.feel_trap(trap);

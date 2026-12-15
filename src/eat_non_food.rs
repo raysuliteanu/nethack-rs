@@ -178,10 +178,10 @@ impl Game {
                 self.drink_potion(object);
             }
             RING_CLASS | AMULET_CLASS => self.eat_accessory(object),
-            _ => assert!(
-                kind != LEASH || self.objects.get(object).corpse_species == 0,
-                "eating a leash in use (o_unleash()) is Phase 8.5"
-            ),
+            _ if kind == LEASH && self.objects.get(object).corpse_species != 0 => {
+                self.release_leash(object);
+            }
+            _ => {}
         }
         if kind == TRIDENT && !cursed {
             // Sugarless chewing gum which used to be heavily advertised on TV.

@@ -460,14 +460,8 @@ impl Game {
             if self.topology.in_hell(uz) || self.topology.in_endgame(uz) {
                 return self.random_species_of_class(S_DEMON, 0);
             }
-            // C: minion.c:ndemon()
-            let monster_type =
-                self.random_aligned_species_of_class(S_DEMON, 0, crate::artifact::A_NONE);
-            if let Some(monster_type) = monster_type {
-                let data = &self.monster_types[monster_type as usize];
-                if data.is_demon() && !data.is_lord() && !data.is_prince() {
-                    return Some(monster_type);
-                }
+            if let Some(demon) = self.random_ordinary_demon(crate::artifact::A_NONE) {
+                return Some(demon);
             }
             // Otherwise fall through to ghost, wraith or zombie.
         }

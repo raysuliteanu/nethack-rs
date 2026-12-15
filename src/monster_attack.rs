@@ -822,7 +822,7 @@ impl Game {
                     16
                 };
                 if self.rng.below(odds) == 0 {
-                    panic!("msummon() is Phase 8.6");
+                    self.summon_kin(Some(monster));
                 }
             }
             return; // No such thing as a demon were creature, so we're done.

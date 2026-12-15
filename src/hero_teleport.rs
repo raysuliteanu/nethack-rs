@@ -15,6 +15,32 @@ use crate::trap::TT_BURIEDBALL;
 const SHUDDER: &str = "shudder for a moment.";
 
 impl Game {
+    /// The hero goes to a random pet of theirs, if any.
+    /// C: teleport.c:tele_to_rnd_pet()
+    pub(crate) fn teleport_to_random_pet(&mut self) {
+        let mut pet = None;
+        let mut count = 0;
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
+            if !m.is_dead() && m.tameness != 0 && !m.is_off_map() {
+                let at = (m.x, m.y);
+                count += 1;
+                if self.rng.below(count) == 0 {
+                    pet = Some(at);
+                }
+            }
+        }
+        if let Some((x, y)) = pet
+            && self.distance_to_hero(x, y) > 2
+        {
+            let x = x + self.rng.below(3) as i16 - 1;
+            let y = y + self.rng.below(3) as i16 - 1;
+            if crate::teleport::is_on_map(x, y) && self.teleport_ok(x, y, false) {
+                self.teleport_hero_to(x, y, true);
+            }
+        }
+    }
+
     /// Whether the hero may teleport to (`x`, `y`), onto a trap only if
     /// `trap_ok`.
     /// C: teleport.c:teleok()

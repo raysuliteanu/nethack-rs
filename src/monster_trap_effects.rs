@@ -587,10 +587,22 @@ impl Game {
         if self.hero.steed == Some(monster) {
             return false;
         }
-        assert!(
-            !self.monsters.get(monster).leashed,
-            "a trap teleporting a leashed pet is Phase 8.5"
-        );
+        if !self.monsters.get(monster).leashed {
+            return true;
+        }
+        let id = self.monsters.get(monster).id;
+        let cursed = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .map(|o| self.objects.get(o))
+            .any(|o| o.kind == LEASH && o.corpse_species == id as i32 && o.cursed);
+        if cursed {
+            self.pet_yelps(monster);
+            return false;
+        }
+        self.your("leash goes slack.");
+        self.unleash_monster(monster, false);
         true
     }
 

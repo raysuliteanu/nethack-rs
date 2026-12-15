@@ -1,0 +1,612 @@
+//! Demons and angels: whom they summon, demons that can be bribed, and the
+//! guardian angel of the Astral Plane.
+//!
+//! C: minion.c
+
+use crate::artifact::A_NONE;
+use crate::game::{Game, MonsterId};
+use crate::monster_traits::Creature;
+use crate::tables::MonsterType;
+use crate::tables::ids::*;
+use crate::teleport::RLOC_MSG;
+
+/// The four basic elementals.
+/// C: elementals
+const ELEMENTALS: [i16; 4] = [
+    PM_AIR_ELEMENTAL,
+    PM_FIRE_ELEMENTAL,
+    PM_EARTH_ELEMENTAL,
+    PM_WATER_ELEMENTAL,
+];
+
+/// What a creature like `t` is summoned in, as "cloud of smoke".
+/// C: mondata.c:msummon_environ()
+fn summoned_in(t: &MonsterType) -> &'static str {
+    if t.symbol == S_ANGEL || t.symbol == S_LIGHT {
+        return "flash of light";
+    }
+    match t.index as i16 {
+        PM_WATER_DEMON | PM_AIR_ELEMENTAL | PM_WATER_ELEMENTAL | PM_FOG_CLOUD | PM_ICE_VORTEX
+        | PM_FREEZING_SPHERE => "cloud of vapor",
+        PM_STEAM_VORTEX => "cloud of steam",
+        PM_ENERGY_VORTEX | PM_SHOCKING_SPHERE => "shower of sparks",
+        PM_EARTH_ELEMENTAL | PM_DUST_VORTEX => "cloud of dust",
+        PM_FIRE_ELEMENTAL | PM_FIRE_VORTEX | PM_FLAMING_SPHERE => "ball of flame",
+        _ => "cloud of smoke",
+    }
+}
+
+/// The sign of an alignment, with `A_NONE` kept.
+fn alignment_side(alignment: i8) -> i8 {
+    if alignment == A_NONE {
+        A_NONE
+    } else {
+        alignment.signum()
+    }
+}
+
+impl Game {
+    /// Whether no more monsters of type `species` can appear.
+    fn species_is_gone(&self, species: i16) -> bool {
+        u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0
+    }
+
+    /// `summoner`, or the Wizard of Yendor if `None`, summons a monster or two:
+    /// how many there are more.
+    /// C: minion.c:msummon()
+    pub fn summon_kin(&mut self, summoner: Option<MonsterId>) -> i32 {
+        let (t, alignment, lawful_minion) = match summoner {
+            Some(monster) => {
+                let t = self.monster_type_of(monster);
+                if self.hero_wields_artifact(ART_DEMONBANE as _) && t.is_demon() {
+                    if self.can_see_monster(monster) {
+                        let name = self.monster_name_upper(monster);
+                        self.print_message(&format!("{name} looks puzzled for a moment."));
+                    }
+                    return 0;
+                }
+                let m = self.monsters.get(monster);
+                let extensions = m.extensions.as_ref();
+                let alignment = if m.is_priest {
+                    extensions
+                        .and_then(|x| x.priest.as_ref())
+                        .map_or(0, |p| p.shrine_alignment)
+                } else if m.is_minion {
+                    extensions
+                        .and_then(|x| x.minion.as_ref())
+                        .map_or(0, |e| e.alignment)
+                } else {
+                    alignment_side(t.alignment)
+                };
+                (t, alignment, self.is_lawful_minion(monster))
+            }
+            None => {
+                let t = self.monster_types[PM_WIZARD_OF_YENDOR as usize];
+                (t, alignment_side(t.alignment), false)
+            }
+        };
+        let own = t.index as i16;
+        let mut count = 0;
+        // The number to summon: often two if `pairs`.
+        let species = if t.is_demon_prince() || own == PM_WIZARD_OF_YENDOR {
+            let species = if self.rng.below(20) == 0 {
+                self.random_demon_prince(alignment)
+            } else if self.rng.below(4) == 0 {
+                self.random_demon_lord(alignment)
+            } else {
+                self.random_ordinary_demon(alignment)
+            };
+            count = self.summoned_count(species, MonsterType::is_ordinary_demon);
+            species
+        } else if t.is_demon_lord() {
+            let species = if self.rng.below(50) == 0 {
+                self.random_demon_prince(alignment)
+            } else if self.rng.below(20) == 0 {
+                self.random_demon_lord(alignment)
+            } else {
+                self.random_ordinary_demon(alignment)
+            };
+            count = self.summoned_count(species, MonsterType::is_ordinary_demon);
+            species
+        } else if own == PM_BONE_DEVIL {
+            count = 1;
+            Some(PM_SKELETON)
+        } else if t.is_ordinary_demon() {
+            count = 1;
+            if self.rng.below(20) == 0 {
+                self.random_demon_lord(alignment)
+            } else if self.rng.below(6) == 0 {
+                self.random_ordinary_demon(alignment)
+            } else {
+                Some(own)
+            }
+        } else if lawful_minion {
+            let species = if t.is_lord() && self.rng.below(20) == 0 {
+                self.lawful_lord()
+            } else if t.is_lord() || self.rng.below(6) == 0 {
+                self.random_lawful_minion()
+            } else {
+                Some(own)
+            };
+            count = self.summoned_count(species, |t| !t.is_lord());
+            species
+        } else if own == PM_ANGEL {
+            // Non-lawful angels can also summon.
+            let species = if self.rng.below(6) != 0 {
+                Some(PM_ANGEL)
+            } else {
+                match alignment {
+                    0 => Some(self.random_elemental()),
+                    -1 | A_NONE => self.random_ordinary_demon(alignment),
+                    _ => None,
+                }
+            };
+            count = self.summoned_count(species, |t| !t.is_lord());
+            species
+        } else {
+            None
+        };
+        let Some(mut species) = species else {
+            return 0;
+        };
+        // Sanity checks.
+        if self.monster_types[species as usize].generation_flags & G_UNIQ != 0 {
+            count = count.min(1);
+        }
+        // If this demon is unique and being re-summoned, try another.
+        if self.species_is_gone(species) {
+            let Some(other) = self.random_ordinary_demon(alignment) else {
+                return 0;
+            };
+            species = other;
+        }
+        // Some candidates can generate a group of monsters.
+        let census = self.monster_census(false);
+        let mut flashed = false;
+        let mut came = false;
+        let hero = self.hero.position;
+        while count > 0 {
+            if let Some(made) = self.make_monster(Some(species), hero.x, hero.y, MM_EMIN | MM_NOMSG)
+            {
+                came = true;
+                // An angel's alignment should match the summoner.
+                if species == PM_ANGEL {
+                    // Renegade if same alignment but not peaceful or peaceful
+                    // but different alignment.
+                    let peaceful = self.monsters.get(made).peaceful;
+                    let renegade = (alignment != self.hero.alignment.kind) != !peaceful;
+                    self.make_minion(made, alignment, renegade);
+                }
+                let t = self.monster_type_of(made);
+                let m = self.monsters.get(made);
+                let (x, y) = (m.x, m.y);
+                if t.symbol == S_ANGEL && !self.blind() {
+                    self.show_transient_light(x, y);
+                    flashed = true;
+                }
+                if count == 1 && self.can_see_monster(made) {
+                    let name = self.a_monster_name_upper(made);
+                    let environment = summoned_in(&t);
+                    self.print_message(&format!("{name} appears in a {environment}!"));
+                }
+            }
+            count -= 1;
+        }
+        if flashed {
+            self.transient_light_cleanup();
+        }
+        // How many monsters exist now compared to before?
+        if came {
+            self.monster_census(false) - census
+        } else {
+            0
+        }
+    }
+
+    /// Two of `species` are summoned one time in four if `may_pair` allows it,
+    /// else one.
+    fn summoned_count(&mut self, species: Option<i16>, may_pair: fn(&MonsterType) -> bool) -> i32 {
+        let Some(species) = species else { return 1 };
+        let pairs = self.rng.below(4) == 0 && may_pair(&self.monster_types[species as usize]);
+        if pairs { 2 } else { 1 }
+    }
+
+    /// Makes `monster` a minion of the god of `alignment`.
+    fn make_minion(&mut self, monster: MonsterId, alignment: i8, renegade: bool) {
+        let m = self.monsters.get_mut(monster);
+        m.is_minion = true;
+        let info = m
+            .extensions
+            .as_mut()
+            .and_then(|x| x.minion.as_mut())
+            .expect("MM_EMIN made it");
+        info.alignment = alignment;
+        info.renegade = renegade;
+    }
+
+    fn random_elemental(&mut self) -> i16 {
+        ELEMENTALS[self.rng.below(ELEMENTALS.len() as i32) as usize]
+    }
+
+    /// The god of `alignment` sends a minion against the hero, with a speech
+    /// if `talks`.
+    /// C: minion.c:summon_minion()
+    pub fn god_summons_minion(&mut self, alignment: i8, talks: bool) {
+        let species = match alignment {
+            1 => self.random_lawful_minion(),
+            0 => Some(self.random_elemental()),
+            _ => self.random_ordinary_demon(alignment),
+        };
+        let Some(species) = species else { return };
+        let hero = self.hero.position;
+        let plain = matches!(
+            species,
+            PM_SHOPKEEPER | PM_GUARD | PM_ALIGNED_CLERIC | PM_HIGH_CLERIC
+        );
+        let flags = if plain { MM_NOMSG } else { MM_EMIN | MM_NOMSG };
+        let Some(minion) = self.make_monster(Some(species), hero.x, hero.y, flags) else {
+            return;
+        };
+        if !plain {
+            self.make_minion(minion, alignment, false);
+        }
+        if talks {
+            let god = self.alignment_god_name(alignment);
+            if self.deaf() {
+                let gods = crate::monster_death::possessive(god);
+                self.you_feel(&format!("{gods} booming voice:"));
+            } else {
+                self.print_message_the(&format!("voice of {god} booms:"));
+            }
+            self.verbalize("Thou shalt pay for thine indiscretion!");
+            if self.can_spot_monster(minion) {
+                let name = self.a_monster_name_upper(minion);
+                self.print_message(&format!("{name} appears before you."));
+            }
+            self.monsters.get_mut(minion).strategy &= !STRAT_APPEARMSG;
+        }
+        // The alignment it is worth stays: the player was naughty.
+        self.monsters.get_mut(minion).peaceful = false;
+    }
+
+    /// Peaceful `demon` speaks to the hero, and may want a bribe; true if it
+    /// won't attack.
+    /// C: minion.c:demon_talk()
+    pub fn demon_talks(&mut self, demon: MonsterId) -> bool {
+        if self.hero_wields_artifact(ART_EXCALIBUR as _)
+            || self.hero_wields_artifact(ART_DEMONBANE as _)
+        {
+            if self.can_spot_monster(demon) {
+                let name = self.a_monster_name_upper(demon);
+                self.print_message(&format!("{name} looks very angry."));
+            } else {
+                self.you_feel("tension building.");
+            }
+            let m = self.monsters.get_mut(demon);
+            m.peaceful = false;
+            m.tameness = 0;
+            let (x, y) = (m.x, m.y);
+            self.set_malign(demon);
+            self.update_location(x, y);
+            return false;
+        }
+        if self.hero.hunger_state == FAINTED {
+            self.revive_if_fainted();
+        } else {
+            self.stop_occupation();
+            if self.multi_turn > 0 {
+                self.set_multi_turn(0);
+                self.end_multi_turn(None);
+            }
+        }
+        let t = self.monster_type_of(demon);
+        // Slight advantage given.
+        if t.is_demon_prince() && self.monsters.get(demon).invisible {
+            let unseen = !self.can_spot_monster(demon);
+            let m = self.monsters.get_mut(demon);
+            m.invisible = false;
+            m.permanently_invisible = false;
+            let (x, y) = (m.x, m.y);
+            if unseen && self.can_spot_monster(demon) {
+                let name = self.a_monster_name_upper(demon);
+                self.print_message(&format!("{name} appears before you."));
+                self.monsters.get_mut(demon).strategy &= !STRAT_APPEARMSG;
+            }
+            self.update_location(x, y);
+        }
+        if self.creature_type(Creature::Hero).symbol == S_DEMON {
+            // Won't blackmail their own.
+            if !self.deaf() {
+                let name = self.a_monster_name_upper(demon);
+                let sibling = if self.flags.female {
+                    "Sister"
+                } else {
+                    "Brother"
+                };
+                self.print_message(&format!("{name} says, \"Good hunting, {sibling}.\""));
+            } else if self.can_see_monster(demon) {
+                let name = self.a_monster_name_upper(demon);
+                self.print_message(&format!("{name} says something."));
+            }
+            if !self.teleport_restricted(demon) {
+                self.relocate_monster_with(demon, RLOC_MSG);
+            }
+            return true;
+        }
+        let cash = self.money_count();
+        let at_home = self.topology.in_hell(self.hero.level)
+            && self.monsters.get(demon).shapeshifter_species == NON_PM;
+        let share = i64::from(self.rng.roll(80)) + if at_home { 20 } else { 0 };
+        let same_side = self.hero.alignment.kind.signum() == t.alignment.signum();
+        let mut demand = cash * share / (100 * (1 + i64::from(same_side)));
+        if demand == 0 || self.multi_turn < 0 {
+            // The hero has no gold or can't move.
+            self.monsters.get_mut(demon).peaceful = false;
+            self.set_malign(demon);
+            return false;
+        }
+        let deaf = self.deaf();
+        // The demand is unmeetable if the monster has the Amulet, or if the
+        // hero cannot hear it.
+        if self.monster_has_amulet(demon) || deaf {
+            demand = cash + i64::from(self.rng.range(1000, 125));
+        }
+        if !deaf {
+            let name = self.a_monster_name_upper(demon);
+            let currency = self.currency(demand);
+            self.print_message(&format!(
+                "{name} demands {demand} {currency} for safe passage."
+            ));
+        } else if self.can_see_monster(demon) {
+            let name = self.a_monster_name_upper(demon);
+            self.print_message(&format!("{name} seems to be demanding something."));
+        }
+        let offer = if deaf {
+            0
+        } else {
+            self.bribe_monster(demon, "How much will you offer?")
+        };
+        let how = if !deaf && offer >= demand {
+            "vanishes, laughing about cowardly mortals."
+        } else if offer > 0
+            && i64::from(self.rng.roll(5 * i32::from(self.current_attribute(A_CHA))))
+                > demand - offer
+        {
+            "scowls at you menacingly, then vanishes."
+        } else {
+            let name = self.a_monster_name_upper(demon);
+            self.print_message(&format!("{name} gets angry..."));
+            self.monsters.get_mut(demon).peaceful = false;
+            self.set_malign(demon);
+            return false;
+        };
+        let name = self.a_monster_name_upper(demon);
+        self.print_message(&format!("{name} {how}"));
+        self.remove_monster(demon);
+        true
+    }
+
+    /// The hero offers `monster` gold: how much they give.
+    /// C: minion.c:bribe()
+    pub fn bribe_monster(&mut self, monster: MonsterId, prompt: &str) -> i64 {
+        let money = self.money_count();
+        let answer = self.ask_line(prompt);
+        let mut offer = leading_number(&answer);
+        if offer < 0 {
+            let name = self.monster_name(monster);
+            self.you(&format!("try to shortchange {name}, but fumble."));
+            return 0;
+        } else if offer == 0 {
+            self.you("refuse.");
+            return 0;
+        } else if offer >= money {
+            let name = self.monster_name(monster);
+            self.you(&format!("give {name} all your gold."));
+            offer = money;
+        } else {
+            let name = self.monster_name(monster);
+            let currency = self.currency(offer);
+            self.you(&format!("give {name} {offer} {currency}."));
+        }
+        self.pay_monster(monster, offer);
+        self.display_state.update_status = true;
+        offer
+    }
+
+    /// One of the demons `first` to `last`, of `alignment` unless that is
+    /// `A_NONE`.
+    fn random_named_demon(&mut self, first: i16, last: i16, alignment: i8) -> Option<i16> {
+        if self.topology.in_endgame(self.hero.level) {
+            return None;
+        }
+        for _ in 0..20 {
+            let species =
+                self.rng
+                    .range(i32::from(last + 1 - first), i32::from(first)) as i16;
+            let side = self.monster_types[species as usize].alignment.signum();
+            if !self.species_is_gone(species) && (alignment == A_NONE || side == alignment.signum())
+            {
+                return Some(species);
+            }
+        }
+        None
+    }
+
+    /// C: minion.c:dprince()
+    pub fn random_demon_prince(&mut self, alignment: i8) -> Option<i16> {
+        self.random_named_demon(PM_ORCUS, PM_DEMOGORGON, alignment)
+            .or_else(|| self.random_demon_lord(alignment))
+    }
+
+    /// C: minion.c:dlord()
+    pub fn random_demon_lord(&mut self, alignment: i8) -> Option<i16> {
+        self.random_named_demon(PM_JUIBLEX, PM_YEENOGHU, alignment)
+            .or_else(|| self.random_ordinary_demon(alignment))
+    }
+
+    /// C: minion.c:llord()
+    fn lawful_lord(&mut self) -> Option<i16> {
+        if self.species_is_gone(PM_ARCHON) {
+            self.random_lawful_minion()
+        } else {
+            Some(PM_ARCHON)
+        }
+    }
+
+    /// C: minion.c:lminion()
+    fn random_lawful_minion(&mut self) -> Option<i16> {
+        for _ in 0..20 {
+            if let Some(species) = self.random_species_of_class(S_ANGEL, 0)
+                && !self.monster_types[species as usize].is_lord()
+            {
+                return Some(species);
+            }
+        }
+        None
+    }
+
+    /// A demon that is no lord or prince, of `alignment`; `A_NONE` is for any.
+    /// C: minion.c:ndemon()
+    pub fn random_ordinary_demon(&mut self, alignment: i8) -> Option<i16> {
+        self.random_aligned_species_of_class(S_DEMON, 0, alignment)
+            .filter(|&species| self.monster_types[species as usize].is_ordinary_demon())
+    }
+
+    /// The hero's guardian `angel` has been affected by conflict, so abandons
+    /// them; `None` if it hasn't been created yet.
+    /// C: minion.c:lose_guardian_angel()
+    pub fn lose_guardian_angel(&mut self, angel: Option<MonsterId>) {
+        if let Some(angel) = angel {
+            if self.can_spot_monster(angel) {
+                let name = self.monster_name_upper(angel);
+                if self.deaf() {
+                    self.print_message(&format!("{name} vanishes!"));
+                } else {
+                    self.print_message(&format!("{name} rebukes you, saying:"));
+                    self.verbalize("Since you desire conflict, have some more!");
+                }
+            }
+            self.remove_monster(angel);
+        }
+        // Create 2 to 4 hostile angels to replace the lost guardian.
+        let hero = self.hero.position;
+        for _ in 0..self.rng.range(3, 2) {
+            if let Some(at) = self.nearby_position(hero.x, hero.y, PM_ANGEL) {
+                let alignment = self.hero.alignment.kind;
+                self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, false);
+            }
+        }
+    }
+
+    /// The hero has just entered the Astral Plane, and gets a tame guardian
+    /// angel if worthy.
+    /// C: minion.c:gain_guardian_angel()
+    pub fn gain_guardian_angel(&mut self) {
+        self.hear_again(); // Attempt to cure any deafness now.
+        let deaf = self.deaf();
+        if self.conflict() {
+            if deaf {
+                self.you_feel("a booming voice:");
+            } else {
+                self.print_message("A voice booms:");
+            }
+            self.verbalize("Thy desire for conflict shall be fulfilled!");
+            // Send in some hostile angels instead.
+            self.lose_guardian_angel(None);
+            return;
+        }
+        if self.hero.alignment.record <= 8 {
+            return; // Not fervent.
+        }
+        if deaf {
+            self.you_feel("a soft voice:");
+        } else {
+            self.print_message("A voice whispers:");
+        }
+        self.verbalize("Thou hast been worthy of me!");
+        let hero = self.hero.position;
+        let alignment = self.hero.alignment.kind;
+        let Some(angel) = self
+            .nearby_position(hero.x, hero.y, PM_ANGEL)
+            .and_then(|at| self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, true))
+        else {
+            return;
+        };
+        let m = self.monsters.get_mut(angel);
+        m.strategy &= !STRAT_APPEARMSG;
+        let (x, y) = (m.x, m.y);
+        // The one case where a tame monster has no pet memory. It is not tamed
+        // for a hero who never had a pet, whose conduct it would break.
+        if self.hero.conduct.pets != 0 {
+            self.monsters.get_mut(angel).tameness = 10;
+            self.hero.conduct.pets += 1;
+        }
+        self.update_location(x, y);
+        if self.blind() {
+            self.you_feel("the presence of a friendly angel near you.");
+        } else {
+            self.print_message("An angel appears near you.");
+        }
+        // Make it strong enough against endgame foes.
+        let level = self.rng.range(8, 15);
+        let hit_points = self.rng.dice(level, 10) + 30 + self.rng.roll(30);
+        let m = self.monsters.get_mut(angel);
+        m.level = level as u8;
+        m.max_hit_points = hit_points;
+        m.hit_points = hit_points;
+        let weapon = self.select_melee_weapon(angel).unwrap_or_else(|| {
+            let saber = self.make_object(SILVER_SABER, false, false);
+            assert!(!self.monster_pick_up(angel, saber), "merged weapon?");
+            saber
+        });
+        self.bless(weapon);
+        if self.objects.get(weapon).special < 4 {
+            let extra = self.rng.roll(4);
+            self.objects.get_mut(weapon).special += extra as i8;
+        }
+        let reflects = self
+            .which_armor(angel, W_ARMS)
+            .is_some_and(|shield| self.objects.get(shield).kind == SHIELD_OF_REFLECTION);
+        if !reflects {
+            self.give_monster_object(angel, AMULET_OF_REFLECTION);
+            self.monster_wear(angel, true);
+        }
+    }
+}
+
+/// The number that `text` starts with, as C's `sscanf("%ld")` reads it; 0 if
+/// it has none.
+fn leading_number(text: &str) -> i64 {
+    let text = text.trim_start();
+    let digits = text.trim_start_matches(['+', '-']);
+    let signs = text.len() - digits.len();
+    let length = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
+    if signs > 1 || length == 0 {
+        return 0;
+    }
+    text[..signs + length].parse().unwrap_or_else(|_| {
+        // Too long for it, which C's library clamps.
+        if text.starts_with('-') {
+            i64::MIN
+        } else {
+            i64::MAX
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::leading_number;
+
+    #[test]
+    fn offers_are_read_as_scanf_reads_them() {
+        assert_eq!(leading_number(" 120 zm"), 120);
+        assert_eq!(leading_number("-5"), -5);
+        assert_eq!(leading_number("+7"), 7);
+        assert_eq!(leading_number("--7"), 0);
+        assert_eq!(leading_number("\u{1b}"), 0);
+        assert_eq!(leading_number("99999999999999999999"), i64::MAX);
+    }
+}

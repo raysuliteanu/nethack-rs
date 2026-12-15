@@ -650,9 +650,7 @@ impl Game {
                     "quest_portal_again"
                 };
                 self.hero.events.quest_called = true;
-                let data_dir = self.data_dir.clone();
-                self.show_quest_text(&data_dir, text)
-                    .expect("the quest's texts load");
+                self.show_common_text(text);
             }
         }
         self.temperature_change_message(prev_temperature);
@@ -1092,7 +1090,7 @@ impl Game {
     /// The demon in a broken camera may come out at (`x`, `y`), angry if it was
     /// `cursed`.
     /// C: dothrow.c:release_camera_demon()
-    fn release_camera_demon(&mut self, cursed: bool, x: i16, y: i16) {
+    pub(crate) fn release_camera_demon(&mut self, cursed: bool, x: i16, y: i16) {
         if self.rng.below(3) != 0 {
             return;
         }

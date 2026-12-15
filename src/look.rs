@@ -138,14 +138,14 @@ impl Game {
         } else if pose == APPEARANCE_OBJECT {
             format!(
                 ", mimicking {}",
-                self.shown_object_name(hero.x, hero.y, glyph)
+                self.shown_object_name(hero.x, hero.y, glyph, true)
             )
         } else if pose == APPEARANCE_MONSTER || !self.hero.undetected {
             String::new()
         } else if monster_type.hides_under() {
             format!(
                 ", hiding under {}",
-                self.shown_object_name(hero.x, hero.y, glyph)
+                self.shown_object_name(hero.x, hero.y, glyph, true)
             )
         } else if monster_type.is_hider() {
             let place = if monster_type.ceiling_hider() {
@@ -177,19 +177,29 @@ impl Game {
         )
     }
 
-    /// The object that `glyph` shows at (`x`, `y`), with an article.
+    /// The object that `glyph` shows at (`x`, `y`), perhaps with an `article`.
     /// C: pager.c:mhidden_description()
-    fn shown_object_name(&mut self, x: i16, y: i16, glyph: i32) -> String {
+    pub(crate) fn shown_object_name(
+        &mut self,
+        x: i16,
+        y: i16,
+        glyph: i32,
+        article: bool,
+    ) -> String {
         if !glyph_is_object(glyph) {
             return "something".to_owned();
         }
         let (object, fake) = self.object_from_map(x, y, glyph);
-        let name = self.simple_object_names(object);
+        let name = if self.objects.get(object).kind == STRANGE_OBJECT {
+            "strange object".to_owned()
+        } else {
+            self.simple_object_names(object)
+        };
         let one = self.objects.get(object).quantity == 1;
         if fake {
             self.delete_object(object, None);
         }
-        if one { an(&name) } else { name }
+        if one && article { an(&name) } else { name }
     }
 
     /// Describes the object the map shows at (`x`, `y`).

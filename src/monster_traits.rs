@@ -345,7 +345,6 @@ impl Game {
     /// Whether light cannot blind creature `creature`, perhaps because it
     /// cannot see already.
     /// C: mondata.c:resists_blnd()
-    /// C: mondata.c:resists_blnd_by_arti()
     pub fn resists_blinding(&self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         let blind_already = match creature {
@@ -363,9 +362,14 @@ impl Game {
             || monster_type
                 .damage_type_from_attack(AD_BLND, AT_GAZE)
                 .is_some()
-            || self.creature_weapon(creature).is_some_and(|w| {
-                self.objects.get(w).artifact != 0 && self.defends(AD_BLND as u8, w)
-            })
+            || self.resists_blinding_by_artifact(creature)
+    }
+
+    /// Whether an artifact keeps light from blinding creature `creature`.
+    /// C: mondata.c:resists_blnd_by_arti()
+    pub fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
+        self.creature_weapon(creature)
+            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_BLND as u8, w))
             || self
                 .objects
                 .object_chain(self.creature_inventory(creature))

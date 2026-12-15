@@ -1738,6 +1738,28 @@ impl Game {
         res
     }
 
+    /// Shows all that `monster` has, with the hero if inside it.
+    /// C: invent.c:display_minventory()
+    pub(crate) fn show_monster_inventory(&mut self, monster: crate::game::MonsterId) {
+        let name = self.monster_name_never_it_upper(monster);
+        let title = format!("{} possessions:", crate::monster_death::possessive(&name));
+        let m = self.monsters.get(monster);
+        let species = m.species;
+        let objects = self.objects.object_chain(m.inventory);
+        let flags = crate::pickup::ObjectListFlags {
+            invorder_sort: true,
+            include_hero: self.is_engulfing_hero(monster),
+            ..Default::default()
+        };
+        // So that a weapon is "in claw" and the like.
+        let own = std::mem::replace(&mut self.hero.current_species, species);
+        // In a shop, without prices.
+        self.instance_flags.suppress_price += 1;
+        self.query_object_list(&title, &objects, flags, PICK_NONE);
+        self.instance_flags.suppress_price -= 1;
+        self.hero.current_species = own;
+    }
+
     /// Looks around inside `engulfer`.
     /// C: invent.c:look_here()
     /// C: invent.c:display_minventory()

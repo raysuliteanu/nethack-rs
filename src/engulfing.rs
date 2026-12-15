@@ -332,14 +332,7 @@ impl Game {
             self.you(&format!("are released from the {what}!"));
             self.free_hero_from_trap(false);
         }
-        assert!(
-            !self
-                .monsters
-                .monster_chain(self.level.monsters)
-                .into_iter()
-                .any(|m| self.monsters.get(m).leashed),
-            "leashes snapping loose (unleash_all()) is Phase 8.5"
-        );
+        self.leashes_snap_loose();
         if self.creature_type(Creature::Hero).touch_petrifies() && !self.resists_stoning(creature) {
             // Put the attacker back where it started; the resulting statue
             // will end up there.

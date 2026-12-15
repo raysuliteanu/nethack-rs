@@ -394,7 +394,8 @@ fix-up working.
   `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
   `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
   deaf or hallucinating hero makes of them), `eat.c` `doeat_nonfood()` (its
-  `poison_strdmg()` call), and, not yet ported, `mkmaze.c` `fumaroles()`.
+  `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
+  `invault()` (a deaf, hallucinating hero's message), and, not yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same

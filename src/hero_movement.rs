@@ -821,13 +821,13 @@ impl Game {
                 }
                 _ => {}
             }
-        } else if dx != 0 && dy != 0 {
-            // C: worm.c:worm_cross(); only a long worm's tail is at both.
-            assert!(
-                self.monster_at_position(hero_x, y).is_none()
-                    || self.monster_at_position(hero_x, y) != self.monster_at_position(x, hero_y),
-                "worm_cross() is Phase 8.6"
-            );
+        } else if dx != 0 && dy != 0 && self.worm_crosses(hero_x, hero_y, x, y) {
+            if mode == DO_MOVE {
+                let worm = self.monster_at_position(hero_x, y).expect("the worm");
+                let name = self.monster_name_your_upper(worm);
+                self.print_message(&format!("{name} is in your way."));
+            }
+            return false;
         }
         // A travel path that crosses no known trap and no water or lava.
         if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
@@ -1334,15 +1334,7 @@ impl Game {
         {
             self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
         }
-        // C: check_leash() for leashed pets.
-        assert!(
-            self.carrying(crate::tables::ids::LEASH).is_none_or(|l| self
-                .objects
-                .get(l)
-                .corpse_species
-                == 0),
-            "check_leash() is Phase 8.5"
-        );
+        self.pull_on_leashes(self.hero.previous_x, self.hero.previous_y);
         if self.hero.previous_x != nx || self.hero.previous_y != ny {
             // Let the caller know, so that it can smudge engravings.
             self.loop_state.domove_succeeded |= self.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK);

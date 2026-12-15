@@ -1716,9 +1716,9 @@ impl Game {
     }
 
     /// `object`, freed while on a bill, stays to be paid for, or joins stack
-    /// `merge` there: whether it must be kept.
+    /// `merge` there.
     /// C: shk.c:obfree()
-    pub fn keep_for_bill(&mut self, object: ObjectId, merge: Option<ObjectId>) -> bool {
+    pub fn keep_for_bill(&mut self, object: ObjectId, merge: Option<ObjectId>) -> BillOutcome {
         let mut shopkeeper = None;
         if self.objects.get(object).unpaid {
             // Look for a shopkeeper who owns this object.
@@ -1729,10 +1729,10 @@ impl Game {
         }
         // Sanity check, in case obj is on bill but not marked 'unpaid'.
         let Some(shopkeeper) = shopkeeper.or_else(|| self.shopkeeper_of(self.hero.shops[0])) else {
-            return false;
+            return BillOutcome::NotOnBill;
         };
         let Some(index) = self.bill_index(object, shopkeeper) else {
-            return false;
+            return BillOutcome::NotOnBill;
         };
         let Some(merge) = merge else {
             self.shop_of_mut(shopkeeper).bill[index].used_up = true;
@@ -1748,18 +1748,28 @@ impl Game {
                 o.weight = weight;
             }
             self.add_to_used_up(object);
-            return true;
+            return BillOutcome::Kept;
         };
         let Some(into) = self.bill_index(merge, shopkeeper) else {
             self.impossible("obfree: not on bill");
-            return false;
+            return BillOutcome::NotOnBill;
         };
         // This was a merger.
         let quantity = self.shop_of(shopkeeper).bill[index].quantity;
         self.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.remove_bill_entry(shopkeeper, index);
-        false
+        BillOutcome::Merged
     }
+}
+
+/// What became of a freed object that might be on a shop's bill.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BillOutcome {
+    NotOnBill,
+    /// Its entry joined that of the stack it merged into.
+    Merged,
+    /// It is kept to be paid for.
+    Kept,
 }
 
 /// Which price of an unpaid object is asked for.

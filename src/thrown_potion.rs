@@ -3,7 +3,7 @@
 //! C: potion.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCORPSE, possessive};
+use crate::monster_death::possessive;
 use crate::monster_names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::monster_traits::Creature;
 use crate::object_names::HEAD;
@@ -318,7 +318,9 @@ impl Game {
                     }
                 }
             }
-            POT_POLYMORPH => self.potion_polymorphs_monster(monster),
+            POT_POLYMORPH => {
+                self.zap_hits_monster(monster, potion);
+            }
             _ => {}
         }
         // Target might have been killed.
@@ -399,40 +401,6 @@ impl Game {
             self.monsters.get_mut(monster).hit_points -= damage;
             if self.monsters.get(monster).is_dead() {
                 self.hero_killed(monster);
-            }
-        }
-    }
-
-    /// A potion of polymorph changes monster `monster`, if it doesn't resist.
-    /// C: zap.c:bhitm(), for POT_POLYMORPH
-    fn potion_polymorphs_monster(&mut self, monster: MonsterId) {
-        if self.resists_magic(Creature::Monster(monster)) {
-            self.shield_monster(monster);
-        } else if !self.monster_resists(monster, POTION_CLASS, 0, false) {
-            let swallower = self.hero.swallowed && self.hero.stuck_to == Some(monster);
-            let tell = !self.hallucination() && (self.can_see_monster(monster) || swallower);
-            // Natural shapechangers aren't affected by system shock.
-            if self.monsters.get(monster).shapeshifter_species == NON_PM && self.rng.below(25) == 0
-            {
-                if self.can_see_monster(monster) {
-                    let name = self.monster_name_upper(monster);
-                    self.print_message(&format!("{name} shudders!"));
-                }
-                // No corpse after system shock.
-                self.hero_kills_monster(monster, XKILL_GIVEMSG | XKILL_NOCORPSE);
-            } else if !self.change_shape(monster, None, tell, false) {
-                // Try reverting to original form.
-                let own = self.monsters.get(monster).shapeshifter_species;
-                if (LOW_PM..NUMMONS).contains(&own) {
-                    self.change_shape(monster, Some(own), tell, false);
-                }
-            }
-        }
-        if !self.monsters.get(monster).is_dead() {
-            self.wake_up(monster, true);
-            self.monster_responds(monster);
-            if self.monsters.get(monster).is_shopkeeper && self.hero.shops[0] == 0 {
-                self.shopkeeper_pursues(monster);
             }
         }
     }

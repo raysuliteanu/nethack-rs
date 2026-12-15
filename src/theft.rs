@@ -126,7 +126,7 @@ impl Game {
 
     /// Whether the hero is out, so that one can take what they wear.
     /// C: steal.c:unresponsive()
-    fn hero_is_unresponsive(&self) -> bool {
+    pub(crate) fn hero_is_unresponsive(&self) -> bool {
         if self.multi_turn >= 0 {
             return false;
         }
@@ -464,10 +464,10 @@ impl Game {
         if monkey && (self.loot_is_stuck(object) || self.monster_can_carry(monster, object) == 0) {
             return self.gives_up_stealing(&name, object);
         }
-        assert!(
-            self.objects.get(object).kind != LEASH || self.objects.get(object).corpse_species == 0,
-            "stealing a leash in use (o_unleash()) is Phase 8.5"
-        );
+        let o = self.objects.get(object);
+        if o.kind == LEASH && o.corpse_species != 0 {
+            self.release_leash(object);
+        }
         let was_doffing = self.doffing(object);
         // Stop donning/doffing now so that afternmv won't be clobbered below;
         // stop_occupation doesn't handle donning/doffing.

@@ -502,16 +502,22 @@ impl Game {
         self.age_spells();
         self.check_exercise();
         self.in_vault();
-        assert!(!self.hero.special_items.amulet, "amulet() is Phase 9");
+        if self.hero.special_items.amulet {
+            self.amulet_turn();
+        }
         let dex = i32::from(self.current_attribute(crate::tables::ids::A_DEX));
         if self.rng.below(40 + dex * 3) == 0 {
             let count = self.rng.roll(3);
             self.hero_wipe_engraving(count);
         }
-        assert!(
-            !(self.hero.events.demigod && !self.hero.invulnerable),
-            "intervene() is Phase 9"
-        );
+        if self.hero.events.demigod && !self.hero.invulnerable {
+            let hero = &mut self.hero;
+            hero.intervention_countdown = hero.intervention_countdown.saturating_sub(1);
+            if hero.intervention_countdown == 0 {
+                self.wizard_intervenes();
+                self.hero.intervention_countdown = self.rng.range(200, 50) as u32;
+            }
+        }
         // Vision is updated as bubbles move.
         let uz = self.hero.level;
         assert!(

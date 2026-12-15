@@ -76,6 +76,128 @@ impl Game {
         }
     }
 
+    /// Removes the last segment of worm number `number`'s tail, if it has one.
+    /// C: worm.c:shrink_worm()
+    fn shrink_worm(&mut self, number: usize) {
+        if let Some(segments) = self.level.worms.segments[number].as_mut()
+            && segments.len() > 1
+        {
+            let end = segments.remove(0);
+            if end.x != 0 {
+                self.clear_worm_segment(end.x, end.y);
+            }
+        }
+    }
+
+    /// Long worm `worm`'s tail follows its head, which has moved already; it
+    /// may grow.
+    /// C: worm.c:worm_move()
+    pub fn worm_moves(&mut self, worm: MonsterId) {
+        /// C: MHPMAX
+        const MOST_HIT_POINTS: i32 = 500;
+        let w = self.monsters.get(worm);
+        let number = w.worm_number as usize;
+        let level = i32::from(w.level);
+        let head = Coord { x: w.x, y: w.y };
+        let segments = self.level.worms.segments[number]
+            .as_mut()
+            .expect("a long worm has segments");
+        // Place a segment at the old head.
+        let old_head = *segments.last().expect("the head's own segment");
+        segments.push(head);
+        self.level.monster_at[crate::level::cell_index(old_head.x, old_head.y)] = Some(worm);
+        self.update_location(old_head.x, old_head.y);
+        let grows_at = self.level.worms.grow_time[number];
+        if grows_at > self.moves {
+            // The worm doesn't grow, so the last segment goes away.
+            self.shrink_worm(number);
+            return;
+        }
+        let mut length = self.count_worm_segments(worm);
+        // First set up for the next time to grow.
+        let wait = if grows_at == 0 {
+            // New worm; usually grow a tail segment on its next turn.
+            self.rng.roll(5)
+        } else {
+            let speed = i32::from(self.monster_movement(worm, false));
+            self.rng.range(10, 2) * crate::game_loop::NORMAL_SPEED / speed.max(1)
+        };
+        self.level.worms.grow_time[number] = self.moves + i64::from(wait);
+        // Increase hit points based on the number of segments; if it has
+        // shrunk, it won't gain new ones until regaining its previous length.
+        let mut limit = if level == 0 { 4 } else { 8 * level };
+        for (above, each) in [(33, 2), (22, 4), (11, 6)] {
+            if length > above {
+                limit += each * (length - above);
+                length = above;
+            }
+        }
+        limit = (limit + 8 * length).min(MOST_HIT_POINTS);
+        let gain = self.rng.dice(2, 2);
+        let w = self.monsters.get_mut(worm);
+        let previous = w.hit_points;
+        w.hit_points += gain;
+        if w.hit_points < limit.max(w.max_hit_points) {
+            // Can't exceed the limit from its segments, unless a level
+            // increase has already done so.
+            if w.hit_points > limit {
+                w.hit_points = previous.max(limit);
+            }
+            w.max_hit_points = w.max_hit_points.max(w.hit_points);
+        } else {
+            w.hit_points = w.hit_points.min(w.max_hit_points);
+        }
+    }
+
+    /// Long worm `worm` can't move, so it shrinks.
+    /// C: worm.c:worm_nomove()
+    pub fn worm_cannot_move(&mut self, worm: MonsterId) {
+        let number = self.monsters.get(worm).worm_number as usize;
+        self.shrink_worm(number);
+        if self.monsters.get(worm).hit_points > self.count_worm_segments(worm) {
+            let loss = self.rng.dice(2, 2);
+            let w = self.monsters.get_mut(worm);
+            w.hit_points = (w.hit_points - loss).max(1);
+        }
+    }
+
+    /// Long worm `worm` attacks the hero once more for each segment next to
+    /// them; true if it dies of that.
+    /// C: worm.c:wormhitu()
+    pub fn worm_segments_attack(&mut self, worm: MonsterId) -> bool {
+        let number = self.monsters.get(worm).worm_number as usize;
+        // The head has already had a chance to attack, so its own segment, the
+        // last, is skipped.
+        let mut i = 0;
+        while let Some(segments) = &self.level.worms.segments[number]
+            && i + 1 < segments.len()
+        {
+            let at = segments[i];
+            if self.distance_to_hero(at.x, at.y) < 3 && self.monster_attacks_hero(worm) {
+                return true; // The hero's passive ability killed the worm.
+            }
+            i += 1;
+        }
+        false
+    }
+
+    /// Which segment of long worm `worm` is at (`x`, `y`), counted from the
+    /// head; 0 if none is.
+    /// C: worm.c:wseg_at()
+    pub fn worm_segment_at(&self, worm: MonsterId, x: i16, y: i16) -> i32 {
+        let number = self.monsters.get(worm).worm_number as usize;
+        if number == 0 || self.monster_at_position(x, y) != Some(worm) {
+            return 0;
+        }
+        let segments = self.level.worms.segments[number]
+            .as_ref()
+            .expect("a long worm has segments");
+        segments
+            .iter()
+            .position(|s| *s == Coord { x, y })
+            .map_or(0, |i| (segments.len() - i) as i32)
+    }
+
     /// Ends long worm `worm`'s tail: it stays a long worm, but no longer
     /// grows or shrinks.
     /// C: worm.c:wormgone()
@@ -124,7 +246,6 @@ impl Game {
     /// Long worm `worm` is hit at (`x`, `y`), where it may be cut, more easily
     /// if `cuts`: by a blade or axe.
     /// C: worm.c:cutworm()
-    /// C: worm.c:shrink_worm()
     /// C: worm.c:toss_wsegs()
     pub fn cut_worm(&mut self, worm: MonsterId, x: i16, y: i16, cuts: bool) {
         let w = self.monsters.get(worm);
@@ -149,8 +270,7 @@ impl Game {
         };
         if at == 0 {
             // If this is the tail segment, then the worm just loses it.
-            segments.remove(0);
-            self.clear_worm_segment(x, y);
+            self.shrink_worm(number);
             return;
         }
         // Split the worm. The tail for the new worm is the old worm's tail, and

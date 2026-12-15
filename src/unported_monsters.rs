@@ -32,20 +32,8 @@ impl Game {
         panic!("fire_damage_chain() is Phase 8.1 (mon.c)");
     }
 
-    pub fn worm_moves(&mut self, worm: MonsterId) {
-        panic!("worm_moves() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn worm_cannot_move(&mut self, worm: MonsterId) {
-        panic!("worm_cannot_move() is Phase 8.1 (mon.c)");
-    }
-
     pub fn unstick_hero(&mut self) {
         panic!("unstick_hero() is Phase 8.3 (combat)");
-    }
-
-    pub fn worm_segments_attack(&mut self, worm: MonsterId) -> bool {
-        panic!("worm_segments_attack() is Phase 8.3 (combat)");
     }
 
     pub fn dismount(&mut self, reason: crate::monster_death::DismountReason) {
@@ -54,26 +42,6 @@ impl Game {
 
     pub fn monster_lightning(&mut self, dice: i32, x: i16, y: i16, dx: i16, dy: i16) {
         panic!("monster_lightning() is Phase 8.3 (combat)");
-    }
-
-    pub fn demon_talks(&mut self, demon: MonsterId) -> bool {
-        panic!("demon_talks() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn lose_guardian_angel(&mut self, angel: Option<MonsterId>) {
-        panic!("lose_guardian_angel() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn covetous_tactics(&mut self, monster: MonsterId) {
-        panic!("covetous_tactics() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn wizard_dead_or_gone(&mut self) {
-        panic!("wizard_dead_or_gone() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn monster_cusses(&mut self, monster: MonsterId) {
-        panic!("monster_cusses() is Phase 8.6 (special monsters)");
     }
 
     pub fn quest_nemesis_dies(&mut self, nemesis: MonsterId, x: i16, y: i16) {

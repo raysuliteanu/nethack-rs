@@ -2294,13 +2294,6 @@ impl Game {
     /// Frees free object `object` and everything in it (C `obfree()` with
     /// `delete_contents()`).
     pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
-        while let Some(content) = self.objects.get(object).contents {
-            self.extract_object(content);
-            self.free_object_tree(content);
-        }
-        if self.objects.get(object).timer_count != 0 {
-            self.object_stop_timers(object);
-        }
         self.delete_object(object, None);
     }
 

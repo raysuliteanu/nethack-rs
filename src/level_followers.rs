@@ -121,13 +121,21 @@ impl Game {
         }
         // Time for migrating monsters to arrive.
         self.place_migrating_monsters(false, &mut failed);
-        // Put any monsters who couldn't arrive back among the migrating ones.
+        self.failed_arrivals_wait(failed);
+    }
+
+    /// Puts any monsters who couldn't arrive back among the migrating ones;
+    /// true if there are none.
+    /// C: dog.c:losedogs()
+    fn failed_arrivals_wait(&mut self, mut failed: Vec<MonsterId>) -> bool {
+        let none = failed.is_empty();
         while let Some(monster) = failed.pop() {
             let next = self.level.monsters;
             self.monsters.get_mut(monster).next = next;
             self.level.monsters = Some(monster);
             self.monster_into_limbo(monster);
         }
+        none
     }
 
     /// Those bound for this level arrive: the ones that keep their exact place
@@ -300,6 +308,39 @@ impl Game {
         Coord { x, y }
     }
 
+    /// A `monster` taken from the migrating ones arrives near the hero: false
+    /// if there is no room, which sends it into limbo.
+    /// C: dog.c:mon_arrive()
+    pub(crate) fn monster_joins_hero(&mut self, monster: MonsterId) -> bool {
+        let mut failed = Vec::new();
+        self.monster_arrives(monster, false, &mut failed);
+        self.failed_arrivals_wait(failed)
+    }
+
+    /// Moves `monster` to (`x`, `y`), or near it if that is no good place,
+    /// after moving any monster there away; false if there is no room.
+    /// C: mon.c:mnearto()
+    pub fn move_monster_to(&mut self, monster: MonsterId, x: i16, y: i16, flags: u32) -> bool {
+        let other = self.monster_at_position(x, y);
+        if other == Some(monster) {
+            return true;
+        }
+        if let Some(other) = other {
+            // Take the other off the map; it might end up returning at once.
+            self.monster_leaving_level(other);
+            let m = self.monsters.get_mut(other);
+            (m.x, m.y) = (0, 0);
+            m.state |= crate::monster::MON_OFFMAP;
+        }
+        let moved = self.move_monster_near(monster, x, y, flags);
+        if let Some(other) = other
+            && (!moved || !self.move_monster_near(other, x, y, flags))
+        {
+            self.deal_with_overcrowding(other);
+        }
+        moved
+    }
+
     /// Moves `monster` to (`x`, `y`) or near it; false if there is no room.
     /// C: mon.c:mnearto(), leaving any monster there alone
     pub fn move_monster_near(&mut self, monster: MonsterId, x: i16, y: i16, flags: u32) -> bool {
@@ -464,7 +505,7 @@ impl Game {
     /// Monster `monster` goes back to its natural shape, or stops posing as
     /// something.
     /// C: mon.c:normal_shape()
-    fn revert_to_natural_shape(&mut self, monster: MonsterId) {
+    pub(crate) fn revert_to_natural_shape(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let natural = m.shapeshifter_species;
         if natural != NON_PM {

@@ -118,7 +118,7 @@ impl Game {
 
     /// Whether the hero is more than `n` squares away from (`x`, `y`).
     /// C: apply.c:um_dist()
-    fn hero_is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
+    pub(crate) fn hero_is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
         let hero = self.hero.position;
         (hero.x - x).abs() > n || (hero.y - y).abs() > n
     }
@@ -470,10 +470,7 @@ impl Game {
         // Ensure that the guard doesn't respawn again next turn if killed
         // immediately.
         self.hero.vault_turns += 1;
-        // If fainted, wake up.
-        if self.loop_state.after_move == Some(crate::game_loop::AfterMove::Unfaint) {
-            self.end_multi_turn(Some("You revive."));
-        }
+        self.revive_if_fainted();
         self.guard_shatters_boulders(guard);
         let spotted = self.can_spot_monster(guard);
         let m = self.monsters.get(guard);
@@ -706,8 +703,15 @@ impl Game {
                 self.verbalize("Please drop that gold and follow me.");
             } else if !blind {
                 let name = self.monster_name_never_it_upper(guard);
-                let his = self.monster_his_never_it(guard);
-                let other = self.monster_his_never_it(guard);
+                // Both may draw when hallucinating, in the C compiler's order
+                // (UB-022): bug-compatible per lane.
+                let first = self.monster_his_never_it(guard);
+                let second = self.monster_his_never_it(guard);
+                let (his, other) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    (second, first)
+                } else {
+                    (first, second)
+                };
                 self.print_message(&format!(
                     "{name} holds out {his} palm and beckons with {other} other hand."
                 ));

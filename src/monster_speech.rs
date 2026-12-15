@@ -277,7 +277,8 @@ impl Game {
                 if t.symbol != S_NYMPH
                     && self.could_seduce(Creature::Monster(monster), Creature::Hero, None) == 1
                 {
-                    panic!("doseduce() is Phase 8.3");
+                    self.monster_seduces_hero(monster);
+                    return Speech::Nothing;
                 }
                 let mood = if self.hero_form_gender() != i32::from(m.female) {
                     self.rng.below(3)

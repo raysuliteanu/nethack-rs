@@ -52,7 +52,7 @@ impl Game {
 
     /// The artifact that `object` is, if it is one.
     /// C: artifact.c:get_artifact()
-    fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
+    pub(crate) fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
         let number = self.objects.get(object).artifact as i16;
         (number > 0 && number < AFTER_LAST_ARTIFACT).then(|| self.artifacts.list[number as usize])
     }

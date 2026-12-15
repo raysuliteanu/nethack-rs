@@ -2115,15 +2115,34 @@ impl Game {
     /// What the hero still owes for stays on the bill.
     /// C: shk.c:obfree()
     pub fn delete_object(&mut self, object: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
+        let o = self.object(object);
+        let (kind, class, species) = (o.kind, o.class, o.corpse_species);
+        if kind == LEASH && species != 0 {
+            self.release_leash(object);
+        }
+        if class == FOOD_CLASS {
+            self.food_disappears(object);
+        }
+        if class == SPBOOK_CLASS {
+            self.book_disappears(object);
+        }
         if self.object(object).contents.is_some() {
             self.delete_contents(object);
         }
         // Only on a level with a shop can it be on a bill.
-        if self.level.has_shop && self.keep_for_bill(object, merge) {
-            return None;
+        let mut on_bill = false;
+        if self.level.has_shop {
+            match self.keep_for_bill(object, merge) {
+                crate::shop_goods::BillOutcome::Kept => return None,
+                crate::shop_goods::BillOutcome::Merged => on_bill = true,
+                crate::shop_goods::BillOutcome::NotOnBill => {}
+            }
         }
         let o = self.free_object(object);
         let merge = merge?;
+        if on_bill {
+            return Some(merge);
+        }
         if self.object_id_price_adjustment(&o, o.id)
             > self.object_id_price_adjustment(self.object(merge), self.object(merge).id)
         {

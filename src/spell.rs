@@ -237,10 +237,17 @@ impl Game {
     }
 
     /// The hero is no longer reading a book.
-    /// C: spell.c:book_disappears()
     fn forget_book(&mut self) {
         self.action_context.spellbook.book = None;
         self.action_context.spellbook.book_id = 0;
+    }
+
+    /// Book `book` is gone, so the hero is no longer reading it.
+    /// C: spell.c:book_disappears()
+    pub(crate) fn book_disappears(&mut self, book: ObjectId) {
+        if self.action_context.spellbook.book == Some(book) {
+            self.forget_book();
+        }
     }
 
     /// The hero cannot move for the rest of the time the book would take.

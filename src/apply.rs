@@ -25,7 +25,7 @@ use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE}
 const D_ISOPEN: u8 = 2;
 
 /// C `c_obj_colors[]`.
-const OBJ_COLORS: [&str; 16] = [
+pub(crate) const OBJ_COLORS: [&str; 16] = [
     "black",
     "red",
     "green",
@@ -312,7 +312,7 @@ impl Game {
                 self.use_tinning_kit(object);
                 ECMD_TIME
             }
-            LEASH => self.use_leash(),
+            LEASH => self.use_leash(object),
             SADDLE => panic!("saddles are Phase 9.2"),
             MAGIC_WHISTLE => {
                 self.use_magic_whistle(object);
@@ -1448,31 +1448,6 @@ impl Game {
         self.hold_another_object(can, Some(&msg), None);
     }
 
-    /// C: apply.c:use_leash()
-    /// C: cmd.c:get_adjacent_loc()
-    fn use_leash(&mut self) -> i32 {
-        if !self.get_direction(None) {
-            self.print_message("Never mind.");
-            return ECMD_OK;
-        }
-        let x = self.hero.position.x + self.hero.dx as i16;
-        let y = self.hero.position.y + self.hero.dy as i16;
-        if !crate::teleport::is_on_map(x, y) {
-            return ECMD_OK;
-        }
-        if self.hero_at(x, y) {
-            self.print_message("Leash yourself?  Very funny...");
-            return ECMD_OK;
-        }
-        assert!(
-            self.monster_at_position(x, y).is_none(),
-            "leashing pets is Phase 8.5"
-        );
-        self.print_message("There is no creature there.");
-        self.unmap_invisible(x, y);
-        ECMD_TIME
-    }
-
     /// C: apply.c:use_whistle()
     fn use_whistle(&mut self, object: ObjectId) {
         let cursed = self.objects.get(object).cursed;
@@ -1498,7 +1473,6 @@ impl Game {
     }
 
     /// C: apply.c:use_magic_whistle()
-    /// C: apply.c:magic_whistled()
     fn use_magic_whistle(&mut self, object: ObjectId) {
         let very = self.underwater();
         if self.hero.properties[STRANGLED].intrinsic != 0 {
@@ -1512,8 +1486,9 @@ impl Game {
             };
             self.you(&format!("produce a {very}high-{what}."));
             self.wake_nearby_monsters(true);
-            // C: tele_to_rnd_pet(), with no pets.
-            self.rng.below(2);
+            if self.rng.below(2) == 0 && !self.no_teleport_level_for_hero() {
+                self.teleport_to_random_pet();
+            }
         } else {
             let deaf = self.deaf();
             let how = if self.hallucination() {
@@ -1528,10 +1503,7 @@ impl Game {
             } else {
                 format!("produce a {how} whistling sound.")
             });
-            assert!(
-                self.level.monsters.is_none(),
-                "whistling for pets is Phase 8.5"
-            );
+            self.whistle_brings_pets(object);
         }
     }
 
@@ -1589,7 +1561,10 @@ impl Game {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
-        self.assert_no_monster(rx, ry);
+        if let Some(monster) = self.monster_at_position(rx, ry) {
+            self.listen_to_monster(monster, rx, ry);
+            return res;
+        }
         if self.unmap_invisible(rx, ry) {
             self.print_message_the("invisible monster must have moved.");
         }
@@ -1761,6 +1736,12 @@ impl Game {
             } else {
                 self.you(&format!("look as {visage} as ever."));
             }
+        } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            if useeit {
+                let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+                let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                self.you(&format!("reflect {whose} {stomach}."));
+            }
         } else if self.underwater() {
             if useeit {
                 self.you(if self.hallucination() {
@@ -1779,16 +1760,7 @@ impl Game {
                 self.you(&format!("reflect the {what}."));
             }
         } else {
-            // C: bhit(), for a monster to see itself.
-            let (mut x, mut y) = (hero_x + dx as i16, hero_y + dy as i16);
-            while crate::teleport::is_on_map(x, y) {
-                self.assert_no_monster(x, y);
-                if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
-                    break;
-                }
-                x += dx as i16;
-                y += dy as i16;
-            }
+            self.mirror_faces_monster(object, &mirror);
         }
         ECMD_TIME
     }
@@ -1832,6 +1804,10 @@ impl Game {
         let dz = self.hero.dz;
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.zap_yourself(object, true);
+        } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+            let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+            self.you(&format!("take a picture of {whose} {stomach}."));
         } else if dz != 0 {
             let what = if dz > 0 {
                 self.surface(hero_x, hero_y)
@@ -1842,43 +1818,9 @@ impl Game {
         } else if (self.hero.dx, self.hero.dy) == (0, 0) {
             self.zap_yourself(object, true);
         } else {
-            self.do_blinding_ray();
+            self.camera_flashes(object);
         }
         ECMD_TIME
-    }
-
-    /// The flash of a camera goes off. What it does to monsters is Phase
-    /// 8.
-    /// C: apply.c:do_blinding_ray()
-    /// C: zap.c:bhit()
-    fn do_blinding_ray(&mut self) {
-        let glyph = self.map_symbol_glyph(S_flashbeam);
-        self.temporary_glyph_at(DISP_BEAM, glyph as i16);
-        let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-        let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
-        for _ in 0..crate::level::COLNO {
-            x += dx;
-            y += dy;
-            if !crate::teleport::is_on_map(x, y) {
-                break;
-            }
-            if !self.blind() {
-                self.show_transient_light(x, y);
-            }
-            self.assert_no_monster(x, y);
-            if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
-                break;
-            }
-            let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
-            if glyph_is_invisible(mem) && self.vision.can_see_location(x, y) {
-                self.unmap_object(x, y);
-                self.update_location(x, y);
-            }
-            self.temporary_glyph_at(x, y);
-            self.window.delay_output();
-        }
-        self.temporary_glyph_at(DISP_END, 0);
-        self.transient_light_cleanup();
     }
 
     /// C: apply.c:use_bell()

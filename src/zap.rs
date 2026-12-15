@@ -1276,8 +1276,10 @@ impl Game {
         if ocl.direction == IMMEDIATE {
             // C: zapsetup()
             self.loop_state.object_zapped = false;
-            assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
-            if self.hero.dz != 0 {
+            if self.hero.swallowed {
+                let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+                self.zap_hits_monster(engulfer, object);
+            } else if self.hero.dz != 0 {
                 disclose = self.zap_up_down(object);
             } else {
                 let range = self.rng.range(8, 6);
@@ -1317,12 +1319,14 @@ impl Game {
     }
 
     /// Wand or spell `object` acts on what is along its way, for `range`
-    /// spots. Its effect on monsters is Phase 8.
+    /// spots.
     /// C: zap.c:bhit()
     fn beam_hit_wand(&mut self, dx: i32, dy: i32, range: i32, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
         let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
         let mut range = range;
+        let mut broke_shop_door = false;
+        self.projectile_position = Coord { x, y };
         while range > 0 {
             range -= 1;
             x += dx as i16;
@@ -1330,14 +1334,16 @@ impl Game {
             if !crate::teleport::is_on_map(x, y) {
                 break;
             }
+            self.projectile_position = Coord { x, y };
             self.zap_map(x, y, object);
             let terrain = self.terrain_at(x, y);
-            assert!(
-                self.monster_at_position(x, y).is_none(),
-                "zapping monsters is Phase 8"
-            );
             let mem = self.level.memory[crate::level::cell_index(x, y)].glyph;
-            if object_type == WAN_PROBING && crate::display::glyph_is_invisible(mem) {
+            if let Some(monster) = self.monster_at_position(x, y) {
+                if self.zap_hits_monster(monster, object) {
+                    return;
+                }
+                range -= 3;
+            } else if object_type == WAN_PROBING && crate::display::glyph_is_invisible(mem) {
                 self.unmap_object(x, y);
                 self.update_location(x, y);
             }
@@ -1356,14 +1362,28 @@ impl Game {
                         | SPE_FORCE_BOLT
                 )
                 && self.door_lock(object, x, y)
-                && (self.vision.can_see_location(x, y)
-                    || (object_type == WAN_STRIKING && !self.deaf()))
             {
-                self.learn_wand(object);
+                if self.vision.can_see_location(x, y)
+                    || (object_type == WAN_STRIKING && !self.deaf())
+                {
+                    self.learn_wand(object);
+                }
+                let door = self.level.cell(Coord { x, y }).expect("on the map");
+                if door.door_flags == D_BROKEN && self.shop_room_at(x, y) != 0 {
+                    broke_shop_door = true;
+                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                }
             }
             if !zap_position(terrain) || self.closed_door(x, y) {
+                self.projectile_position = Coord {
+                    x: x - dx as i16,
+                    y: y - dy as i16,
+                };
                 break;
             }
+        }
+        if broke_shop_door {
+            self.pay_for_damage("destroy", false);
         }
     }
 
@@ -2133,10 +2153,15 @@ impl Game {
             n.quantity = 1;
             n.cursed = false;
         }
-        assert!(
-            !(o.kind == LEASH && o.corpse_species != 0),
-            "unleashing pets is Phase 8.5"
-        );
+        if o.kind == LEASH && o.corpse_species != 0 {
+            if ntyp == LEASH {
+                self.objects.get_mut(new).corpse_species = o.corpse_species;
+                // So that deleting it does not release the pet.
+                self.objects.get_mut(object).corpse_species = 0;
+            } else {
+                self.release_leash(object);
+            }
+        }
         if self.objects.get(new).contents.is_some() {
             self.delete_contents(new);
         }
@@ -2400,7 +2425,26 @@ impl Game {
     fn zap_dig(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let uz = self.hero.level;
-        assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
+        if self.hero.swallowed {
+            let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+            let t = self.monster_type_of(engulfer);
+            if !t.is_whirly() {
+                if t.digests() {
+                    let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+                    let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                    self.you(&format!("pierce {whose} {stomach} wall!"));
+                }
+                let unique = t.generation_flags & G_UNIQ != 0;
+                let m = self.monsters.get_mut(engulfer);
+                m.hit_points = if unique {
+                    (m.hit_points + 1) / 2
+                } else {
+                    1 // Almost dead.
+                };
+                self.expel_hero(engulfer, !t.digests());
+            }
+            return;
+        }
         if self.hero.dz != 0 {
             let planes = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
             if planes || self.underwater() {
@@ -2408,7 +2452,9 @@ impl Game {
             }
             let stairs = self.stairway_at(hero_x, hero_y);
             if self.hero.dz > 0 && stairs.is_none() {
-                panic!("digging down is Phase 9.1");
+                self.watchman_sees_digging(None, hero_x, hero_y, true);
+                self.dig_hole(false, self.hero.position);
+                return;
             }
             let ceiling = self.ceiling(hero_x, hero_y);
             if let Some(s) = stairs {
@@ -2431,6 +2477,7 @@ impl Game {
         let maze_dig = self.level.is_maze && !self.topology.is_named(uz, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (hero_x + dx, hero_y + dy);
+        let mut shop_damage = None;
         let mut digdepth = self.rng.range(18, 8);
         let glyph = self.map_symbol_glyph(S_digbeam);
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
@@ -2443,22 +2490,22 @@ impl Game {
             let terrain = self.terrain_at(x, y);
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
-            assert!(
-                self.level
-                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
-                    .is_empty(),
-                "digging into shops is Phase 8.6"
-            );
+            let in_shop = self.shop_room_at(x, y) != 0;
             let dug = |g: &mut Game, terrain: Terrain| {
                 let cell = g.level.cell_mut(at).expect("on the map");
                 cell.terrain = terrain;
                 cell.door_flags = D_NODOOR;
             };
-            // C: watch_dig(), of Minetown's watch (Phase 8).
             if self.closed_door(x, y) || terrain == Terrain::SecretDoor {
+                if in_shop {
+                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                    shop_damage = Some("destroy");
+                }
                 if terrain != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
                     self.print_message_the("door is razed!");
                 }
+                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;
+                self.watchman_sees_digging(None, x, y, true);
                 dug(self, Terrain::Door);
                 self.recalculate_block_point(x, y);
                 digdepth -= 2;
@@ -2480,6 +2527,10 @@ impl Game {
                 const W_NONDIGGABLE: u8 = 0x08;
                 let flags = self.level.cell(at).expect("on the map").door_flags;
                 if flags & W_NONDIGGABLE == 0 {
+                    if terrain.is_wall() && in_shop {
+                        self.add_damage(x, y, crate::digging::SHOP_WALL_COST);
+                        shop_damage = shop_damage.or(Some("dig into"));
+                    }
                     dug(self, new);
                     self.unblock_point(x, y);
                 } else if !self.blind() {
@@ -2491,6 +2542,11 @@ impl Game {
                     break;
                 }
                 if terrain.is_wall() {
+                    if in_shop {
+                        self.add_damage(x, y, crate::digging::SHOP_WALL_COST);
+                        shop_damage = shop_damage.or(Some("dig into"));
+                    }
+                    self.watchman_sees_digging(None, x, y, true);
                     if self.level.is_cavernous && !self.level.in_town(at) {
                         dug(self, Terrain::Corridor);
                     } else {
@@ -2510,6 +2566,9 @@ impl Game {
             y += dy;
         }
         self.temporary_glyph_at(DISP_END, 0);
+        if let Some(how) = shop_damage {
+            self.pay_for_damage(how, false);
+        }
     }
 
     /// What a ray of type `beam_type` is called.
@@ -2993,7 +3052,12 @@ impl Game {
 
     /// C: zap.c:destroy_items()
     /// C: zap.c:destroyable()
-    fn destroy_carried_items(&mut self, carrier: Creature, dmgtyp: i32, dmg_in: i32) -> i32 {
+    pub(crate) fn destroy_carried_items(
+        &mut self,
+        carrier: Creature,
+        dmgtyp: i32,
+        dmg_in: i32,
+    ) -> i32 {
         const DMG_DESTROY_SCALE: i32 = 5;
         const MAX_ITEMS_DESTROYED: i32 = 20;
         let mut limit = dmg_in / DMG_DESTROY_SCALE;

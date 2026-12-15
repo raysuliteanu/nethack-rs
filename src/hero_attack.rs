@@ -399,7 +399,7 @@ impl Game {
     /// The hero bumps into what turns out to be a mimic.
     /// C: uhitm.c:stumble_onto_mimic()
     pub fn stumble_onto_mimic(&mut self, monster: MonsterId) {
-        self.report_mimic(monster);
+        self.report_mimic(monster, true);
         self.reveal_mimic(monster);
         let m = self.monsters.get(monster);
         let (x, y, fleeing) = (m.x, m.y, m.fleeing);
@@ -423,9 +423,9 @@ impl Game {
         }
     }
 
-    /// Says what hidden mimic `monster` is.
+    /// Says what hidden mimic `monster` is, perhaps with "Wait!" if `waits`.
     /// C: uhitm.c:that_is_a_mimic()
-    fn report_mimic(&mut self, monster: MonsterId) {
+    pub(crate) fn report_mimic(&mut self, monster: MonsterId, waits: bool) {
         let m = self.monsters.get(monster).clone();
         let shape = m.appearance_kind();
         if self.blind() {
@@ -436,7 +436,8 @@ impl Game {
             } else {
                 return;
             };
-            self.print_message(&format!("Wait!  That's {what}!"));
+            let wait = if waits { "Wait!  " } else { "" };
+            self.print_message(&format!("{wait}That's {what}!"));
             return;
         }
         let glyph = self.glyph_at(m.x, m.y);
@@ -498,6 +499,10 @@ impl Game {
             )
         } else {
             self.a_monster_name(monster)
+        };
+        let start = match start.strip_prefix("Wait!  ") {
+            Some(rest) if !waits => rest,
+            _ => &start,
         };
         self.print_message(&format!("{start} {what}!"));
     }
@@ -687,7 +692,11 @@ impl Game {
             + self.monster_armor_class(monster)
             + i32::from(self.hero.to_hit_bonus)
             + sign_of(luck) * ((luck.abs() + 2) / 3)
-            + self.hero.experience_level;
+            + if self.hero_polymorphed() {
+                i32::from(self.creature_type(Creature::Hero).level)
+            } else {
+                self.hero.experience_level
+            };
         // Some actions should occur only once during multiple attacks.
         if first {
             self.check_dishonor(monster);
@@ -745,13 +754,17 @@ impl Game {
     /// The hero hits `monster` with one weapon or two; true if it lives.
     /// C: uhitm.c:hitum()
     fn hero_strikes(&mut self, monster: MonsterId, attack: &Attack) -> bool {
-        assert!(
-            !self.wields_artifact(ART_CLEAVER)
-                || self.hero.two_weapon
-                || self.hero.swallowed
-                || self.hero.stuck_to.is_some(),
-            "Cleaver's wide swings (hitum_cleave()) are Phase 8.3"
-        );
+        // Cleaver attacks three spots, 'mon' and one on either side of 'mon';
+        // it can't be part of dual-wielding but we guard against that anyway;
+        // cleave return value reflects status of primary target ('mon').
+        if self.wields_artifact(ART_CLEAVER)
+            && !self.hero.two_weapon
+            && !self.hero.swallowed
+            && self.hero.stuck_to.is_none()
+            && self.hero.current_species != PM_GRID_BUG
+        {
+            return self.hero_cleaves(monster, attack);
+        }
         let weapon = self.worn.weapon;
         let second = if self.hero.two_weapon {
             self.worn.swap_weapon
@@ -805,6 +818,63 @@ impl Game {
         }
         self.fight_state.hand = 0;
         alive
+    }
+
+    /// The hero swings Cleaver at `target` and whoever is on either side of it;
+    /// true if it lives.
+    /// C: uhitm.c:hitum_cleave()
+    fn hero_cleaves(&mut self, target: MonsterId, attack: &Attack) -> bool {
+        let (dx, dy) = (self.hero.dx, self.hero.dy);
+        let Some(toward) = crate::command::direction_from_delta(dx, dy) else {
+            self.impossible("hitum_cleave: unknown target direction");
+            return true;
+        };
+        // Swings are delivered in alternate directions.
+        let clockwise = self.fight_state.cleaves_clockwise;
+        let step = if clockwise { 1 } else { 7 };
+        // So that the first step points next to the primary target.
+        let mut i = (toward + 2 * (8 - step)) % 8;
+        let deaths = self.hero.deaths;
+        let at = self.projectile_position;
+        let not_on_head = self.not_on_head;
+        let hero = self.hero.position;
+        // The first attack might kill the primary target.
+        for _ in 0..3 {
+            i = (i + step) % 8;
+            let (x, y) = (
+                hero.x + i16::from(crate::command::XDIR[i]),
+                hero.y + i16::from(crate::command::YDIR[i]),
+            );
+            if !crate::teleport::is_on_map(x, y) {
+                continue;
+            }
+            let Some(monster) = self.monster_at_position(x, y) else {
+                self.unmap_invisible(x, y);
+                continue;
+            };
+            let weapon = self.worn.weapon;
+            let kind = i32::from(attack.kind);
+            let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
+            self.maybe_unparalyze_monster(monster);
+            let roll = self.rng.roll(20);
+            let mut hit = needed > roll;
+            self.projectile_position = crate::level::Coord { x, y };
+            let m = self.monsters.get(monster);
+            self.not_on_head = (m.x, m.y) != (x, y);
+            self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, roll);
+            let alive = !self.monsters.get(monster).is_dead();
+            let weapon = self.worn.weapon;
+            self.monster_responds_to_hero(monster, weapon, hit, alive, AT_WEAP, weapon.is_none());
+            // Stop attacking if weapon is gone or the hero got paralyzed or
+            // killed (and then life-saved) by passive counter-attack.
+            if weapon.is_none() || self.multi_turn < 0 || self.hero.deaths > deaths {
+                break;
+            }
+        }
+        self.fight_state.cleaves_clockwise = !clockwise; // Alternate.
+        self.projectile_position = at;
+        self.not_on_head = not_on_head;
+        !self.monsters.get(target).is_dead()
     }
 
     /// Hit target with both fists if skilled enough.
@@ -964,6 +1034,8 @@ impl Game {
             outcome: None,
         };
         self.work_out_blow(monster, object, hand_to_hand, &mut blow);
+        // It may have been used up.
+        let object = object.filter(|&o| self.objects.contains(o));
         if let Some(alive) = blow.outcome {
             return alive;
         }
@@ -1362,10 +1434,28 @@ impl Game {
         {
             self.maybe_shatter_weapon(monster, object, blow);
         }
-        assert!(
-            !is_artifact,
-            "the hero's artifact hitting (artifact_hit()) is Phase 8.3"
-        );
+        if is_artifact
+            && self.artifact_hits(
+                Some(Creature::Hero),
+                creature,
+                object,
+                &mut blow.damage,
+                blow.die_roll,
+            )
+        {
+            // It does no damage itself, but might cause carried items to be
+            // destroyed and they might do so.
+            if self.monsters.get(monster).is_dead() {
+                blow.outcome = Some(false);
+                return;
+            }
+            // Perhaps the artifact tried to behead a headless monster.
+            if blow.damage == 0 {
+                blow.outcome = Some(true);
+                return;
+            }
+            blow.reported = true;
+        }
         if self.material(object) == SILVER && self.creature_hates_silver(creature) {
             blow.silver = true;
             blow.silver_object = true;
@@ -1468,21 +1558,51 @@ impl Game {
                 blow.damage = 1;
             }
             EXPENSIVE_CAMERA => {
-                panic!("hitting a monster with a camera is Phase 8.3");
+                let what = self.your_simple_name(object);
+                self.you(&format!("succeed in destroying {what}.  Congratulations!"));
+                let hero = self.hero.position;
+                let cursed = self.objects.get(object).cursed;
+                self.release_camera_demon(cursed, hero.x, hero.y);
+                self.use_up(object);
+                blow.outcome = Some(true);
             }
             CORPSE => {
-                assert!(
-                    species < 0 || !self.monster_types[species as usize].touch_petrifies(),
-                    "hitting a monster with a cockatrice corpse is Phase 8.3"
-                );
+                if species >= 0 && self.monster_types[species as usize].touch_petrifies() {
+                    blow.damage = 1;
+                    blow.reported = true;
+                    let name = self.monster_name(monster);
+                    let how = if self.objects.get(object).description_known {
+                        crate::object_names::CXN_PFX_THE
+                    } else {
+                        crate::object_names::CXN_ARTICLE
+                    };
+                    let corpse = self.corpse_name(object, None, how);
+                    self.you(&format!("hit {name} with {corpse}."));
+                    self.observe_object(object);
+                    if self.blow_petrifies(monster, blow) {
+                        return;
+                    }
+                }
                 blow.damage = 1 + if species >= 0 {
                     i32::from(self.monster_types[species as usize].size)
                 } else {
                     0
                 };
             }
-            EGG | CREAM_PIE | BLINDING_VENOM | ACID_VENOM => {
-                panic!("hitting a monster with food or venom is Phase 8.3");
+            EGG => self.strike_with_eggs(monster, object, blow),
+            CREAM_PIE | BLINDING_VENOM => self.strike_with_pie(monster, object, blow),
+            ACID_VENOM => {
+                let name = self.monster_name(monster);
+                if self.resists_acid(creature) {
+                    self.your(&format!("venom hits {name} harmlessly."));
+                    blow.damage = 0;
+                } else {
+                    self.your(&format!("venom burns {name}!"));
+                    blow.damage = self.weapon_damage(object, creature);
+                }
+                self.use_up_missile(object, blow.kind);
+                blow.reported = true;
+                blow.has_bonus = false;
             }
             CLOVE_OF_GARLIC => {
                 // No effect against demons.
@@ -1526,6 +1646,180 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// Uses up one of `object`, which hit by `kind`: all of it if it was
+    /// thrown.
+    fn use_up_missile(&mut self, object: ObjectId, kind: BlowKind) {
+        if kind == BlowKind::Melee {
+            self.use_up(object);
+        } else {
+            self.free_object_tree(object);
+        }
+    }
+
+    /// A blow with a cockatrice's corpse or egg turns `monster` to stone,
+    /// unless it can do something about it; true if the blow is then over.
+    /// C: uhitm.c:hmon_hitmon_misc_obj()
+    fn blow_petrifies(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
+        if !self.monster_cures_stoning(monster, true) {
+            self.petrify_monster(monster, true);
+        }
+        if self.resists_stoning(Creature::Monster(monster)) {
+            return false;
+        }
+        // Note: hit points may be <= 0 even if it cured itself.
+        blow.outcome = Some(!self.monsters.get(monster).is_dead());
+        true
+    }
+
+    /// The hero hits `monster` with the eggs `object`.
+    /// C: uhitm.c:hmon_hitmon_misc_obj()
+    fn strike_with_eggs(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
+        let o = self.objects.get(object);
+        let (count, species, known) = (o.quantity, o.corpse_species as i16, o.known);
+        let laid_by_hero = o.special != 0;
+        let is_species = (LOW_PM..NUMMONS).contains(&species);
+        let use_up = |g: &mut Self, kind: BlowKind| {
+            if kind == BlowKind::Melee {
+                g.use_up_all(object);
+            } else {
+                g.free_object_tree(object);
+            }
+        };
+        blow.damage = 1; // Nominal physical damage.
+        blow.has_bonus = false;
+        blow.reported = true; // Message always given.
+        // The egg is always either used up or transformed, so the next
+        // hand-to-hand attack should yield a "bashing" message.
+        if self.worn.weapon == Some(object) {
+            self.wielding_non_weapon = true;
+        }
+        if laid_by_hero && is_species {
+            self.change_luck(-(count.min(5) as i8));
+        }
+        let s = if count == 1 { "" } else { "s" };
+        let name = self.monster_name(monster);
+        if is_species && self.monster_types[species as usize].touch_petrifies() {
+            let some = if known {
+                "the"
+            } else if count > 1 {
+                "some"
+            } else {
+                "a"
+            };
+            let kind = if known {
+                self.monster_types[species as usize].names[2].unwrap_or_default()
+            } else {
+                "petrifying"
+            };
+            self.print_message(&format!(
+                "Splat!  You hit {name} with {some} {kind} egg{s}!"
+            ));
+            self.objects.get_mut(object).known = true; // Not much point...
+            use_up(self, blow.kind);
+            self.blow_petrifies(monster, blow);
+            return;
+        }
+        // Ordinary egg(s).
+        let what = if is_species && known {
+            let kind = self.monster_types[species as usize].names[2].unwrap_or_default();
+            self.the(kind)
+        } else if count > 1 {
+            "some".to_owned()
+        } else {
+            "an".to_owned()
+        };
+        self.you(&format!("hit {name} with {what} egg{s}."));
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if blow.target.touch_petrifies() && !self.is_stale_egg(object) {
+            let are = if count == 1 { "isn't" } else { "aren't" };
+            self.print_message_the(&format!("egg{s} {are} alive any more..."));
+            if self.objects.get(object).timer_count != 0 {
+                self.object_stop_timers(object);
+            }
+            let o = self.objects.get_mut(object);
+            o.kind = ROCK;
+            o.class = GEM_CLASS;
+            o.artifact = 0;
+            o.special = 0;
+            o.known = false;
+            o.description_known = false;
+            o.buc_known = false;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
+            if blow.kind != BlowKind::Melee {
+                self.place_object(object, x, y);
+            }
+        } else if species == PM_PYROLISK {
+            use_up(self, blow.kind);
+            let damage = self.rng.dice(3, 6);
+            self.explode(
+                x,
+                y,
+                -11,
+                damage,
+                crate::explosions::BlastSource::Magic,
+                crate::explosions::BlastLook::Fiery,
+                false,
+            );
+            blow.outcome = Some(!self.monsters.get(monster).is_dead());
+        } else {
+            self.print_message("Splat!");
+            use_up(self, blow.kind);
+            self.exercise(A_WIS, false);
+        }
+    }
+
+    /// The hero hits `monster` with a cream pie or blinding venom.
+    /// C: uhitm.c:hmon_hitmon_misc_obj()
+    fn strike_with_pie(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
+        let creature = Creature::Monster(monster);
+        let o = self.objects.get(object);
+        let (pie, several) = (o.kind == CREAM_PIE, o.quantity > 1);
+        self.monsters.get_mut(monster).sleeping = false;
+        let how = if pie { AT_WEAP } else { AT_SPIT };
+        let sound = if pie { "Splat!" } else { "Splash!" };
+        if self.can_blind(Some(Creature::Hero), creature, how, Some(object)) {
+            if self.blind() {
+                self.print_message(sound);
+            } else if !pie {
+                let name = self.monster_name(monster);
+                let further = if self.monsters.get(monster).can_see {
+                    ""
+                } else {
+                    " further"
+                };
+                self.print_message_the(&format!("venom blinds {name}{further}!"));
+            } else {
+                let mut whom = self.monster_name(monster);
+                let name = self.object_name(object);
+                let mut what = self.the_upper(&name);
+                if blow.kind == BlowKind::Melee && several {
+                    let one = self.singular(object, Game::object_name);
+                    what = crate::object_names::upstart_string(an(&one));
+                }
+                if blow.target.has_eyes() && blow.target.index as i16 != PM_FLOATING_EYE {
+                    let face = self.monster_body_part(monster, crate::object_names::FACE);
+                    whom = format!("{} {face}", possessive(&whom));
+                }
+                let splashes = crate::object_names::verb_tense(Some(&what), "splash");
+                self.print_message(&format!("{what} {splashes} over {whom}!"));
+            }
+            self.make_monster_angry(monster, true);
+            self.monsters.get_mut(monster).can_see = false;
+            let turns = self.rng.range(25, 21);
+            let m = self.monsters.get_mut(monster);
+            m.blinded_timeout = (i32::from(m.blinded_timeout) + turns).min(127) as _;
+        } else {
+            self.print_message(sound);
+            self.make_monster_angry(monster, true);
+        }
+        self.use_up_missile(object, blow.kind);
+        blow.reported = true;
+        blow.has_bonus = false;
+        blow.damage = 0;
     }
 
     /// C: uhitm.c:hmon_hitmon_dmg_recalc()

@@ -500,7 +500,13 @@ impl Game {
                     self.print_message("Lucky for you, it didn't work!");
                 }
             }
-            Spell::CloneWizard => panic!("cloning the Wizard (clonewiz()) is Phase 8.6"),
+            // C reports an attempt to clone him twice.
+            Spell::CloneWizard => {
+                if self.monsters.get(monster).is_wizard && self.action_context.wizard_count == 1 {
+                    self.print_message("Double Trouble...");
+                    self.clone_wizard();
+                }
+            }
             Spell::SummonMonsters => self.monster_summons_nasties(monster),
             Spell::Aggravation => {
                 self.you_feel("that monsters are aware of your presence.");
@@ -943,7 +949,11 @@ impl Game {
         let census = self.monster_census(false);
         let in_hell = self.topology.in_hell(self.hero.level);
         if self.rng.below(10) == 0 && in_hell {
-            panic!("summoning a demon prince (msummon()) is Phase 8.6");
+            // This might summon a demon prince or lord.
+            return match self.summon_kin(None) {
+                0 => 0,
+                _ => self.monster_census(false) - census,
+            };
         }
         let caster = summoner.map(|m| self.monster_type_of(m));
         let caster_class = caster.map_or(0, |t| t.symbol);

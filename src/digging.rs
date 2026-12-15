@@ -22,6 +22,8 @@ use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 const SHOP_PIT_COST: i64 = 100;
 /// C: SHOP_DOOR_COST
 pub(crate) const SHOP_DOOR_COST: i64 = 400;
+/// C: SHOP_WALL_COST
+pub(crate) const SHOP_WALL_COST: i64 = 200;
 
 /// What a digging tool can work on.
 /// C: enum dig_type

@@ -45,9 +45,9 @@ impl Game {
         }
     }
 
-    /// The dead hero's leash and pets are let go.
+    /// The hero's leashes and pets are let go.
     /// C: apply.c:unleash_all()
-    fn unleash_all(&mut self) {
+    pub(crate) fn unleash_all(&mut self) {
         for object in self.objects.object_chain(self.inventory) {
             let o = self.objects.get_mut(object);
             if o.kind == LEASH {

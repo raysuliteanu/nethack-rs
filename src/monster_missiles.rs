@@ -1243,10 +1243,9 @@ impl Game {
             self.you_hear("a loud snap!");
         }
         if damage != 0 {
-            assert!(
-                self.objects.get(missile).artifact == 0,
-                "an artifact hitting its thrower (artifact_hit()) is Phase 8.3"
-            );
+            if self.objects.get(missile).artifact != 0 {
+                self.artifact_hits(None, Creature::Monster(monster), missile, &mut damage, 0);
+            }
             let m = self.monsters.get_mut(monster);
             m.hit_points -= damage;
             if m.is_dead() {

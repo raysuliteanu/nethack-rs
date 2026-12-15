@@ -815,7 +815,23 @@ impl Game {
             return;
         }
         let Creature::Monster(d) = defender else {
-            panic!("a gremlin stealing an intrinsic (attrcurse()) is Phase 8.4");
+            if !self.deaf() {
+                if self.blind() {
+                    self.you_hear("laughter.");
+                } else {
+                    let name = self.monster_name_upper(aggressor);
+                    self.print_monster_message(Some(aggressor), &format!("{name} chuckles."));
+                }
+            }
+            if self.hero.current_species == PM_CLAY_GOLEM {
+                self.print_message("Some writing vanishes from your head!");
+                // This is okay with unchanging.
+                self.return_to_own_form();
+                return;
+            }
+            let lost = self.lose_random_intrinsic();
+            self.give_monster_property(aggressor, lost);
+            return;
         };
         self.monsters.get_mut(d).cancelled = true; // Cancelled regardless of lifesave.
         self.stop_waiting(d);
@@ -1607,7 +1623,10 @@ impl Game {
         let roll = self.rng.below(20);
         let resists = self.has_property(ANTIMAGIC);
         match roll {
-            17..=19 if !resists => panic!("the touch of death is Phase 8.4"),
+            17..=19 if !resists => {
+                self.hero_touched_by_death(aggressor);
+                result.damage = 0;
+            }
             0..=4 => {
                 if resists {
                     let hero = self.hero.position;
@@ -1794,12 +1813,22 @@ impl Game {
         result.damage += self.weapon_damage(weapon, Creature::Hero);
         result.damage += self.gauntlets_bonus(aggressor);
         result.damage = result.damage.max(1);
-        assert!(
-            !is_artifact,
-            "a monster's artifact hitting the hero (artifact_hit()) is Phase 8.3"
-        );
-        self.report_hit(aggressor, attack);
-        result.flags |= ATTACK_HIT;
+        let roll = self.fight_state.die_roll;
+        if !is_artifact
+            || !self.artifact_hits(
+                Some(Creature::Monster(aggressor)),
+                Creature::Hero,
+                weapon,
+                &mut result.damage,
+                roll,
+            )
+        {
+            self.report_hit(aggressor, attack);
+            result.flags |= ATTACK_HIT;
+        }
+        if result.damage == 0 {
+            return;
+        }
         if self.material(weapon) == SILVER && self.hero_hates_silver() {
             self.print_message_the("silver sears your flesh!");
             self.exercise(A_CON, false);
@@ -1892,10 +1921,25 @@ impl Game {
         result.damage += self.gauntlets_bonus(aggressor);
         // Is this still needed?  Dmgval() handles negative enchantment.
         result.damage = result.damage.max(1);
-        assert!(
-            self.objects.get(weapon).artifact == 0,
-            "a monster's artifact hitting another (artifact_hit()) is Phase 8.3"
-        );
+        if self.objects.get(weapon).artifact != 0 {
+            // The usual 'hit' message was left out in case this gives one.
+            let roll = result.die_roll;
+            if !self.artifact_hits(Some(a), d, weapon, &mut result.damage, roll) {
+                if self.fight_state.visible {
+                    let name = self.monster_name_upper(aggressor);
+                    let whom = self.monster_name_or_itself(defender, aggressor);
+                    self.print_monster_message(Some(aggressor), &format!("{name} hits {whom}."));
+                }
+                result.flags |= ATTACK_HIT;
+            }
+            // It does no damage itself, but might cause carried items to be
+            // destroyed and they might do so.
+            if self.monsters.get(defender).is_dead() {
+                let lives = self.grow_up_monster(aggressor, Some(defender));
+                result.finish(ATTACK_DEFENDER_DIED | if lives { 0 } else { ATTACK_AGGRESSOR_DIED });
+                return;
+            }
+        }
         if result.damage != 0 {
             self.defender_damages_weapon(d, weapon);
         }
@@ -1998,7 +2042,9 @@ impl Game {
         }
         // A cancelled nurse is just an ordinary monster, nurses don't heal
         // those that cause petrification.
-        if self.monsters.get(aggressor).cancelled {
+        let petrifies =
+            self.hero_polymorphed() && self.creature_type(Creature::Hero).touch_petrifies();
+        if self.monsters.get(aggressor).cancelled || petrifies {
             self.report_hit(aggressor, attack);
             return;
         }
@@ -2027,7 +2073,70 @@ impl Game {
             }
             return;
         }
-        panic!("a nurse healing the hero is Phase 8.3");
+        self.nurse_heals_hero(aggressor, result);
+    }
+
+    /// `nurse` heals the undressed hero.
+    /// C: uhitm.c:mhitm_ad_heal()
+    fn nurse_heals_hero(&mut self, nurse: MonsterId, result: &mut AttackResult) {
+        let name = self.monster_name_upper(nurse);
+        self.print_monster_message(
+            Some(nurse),
+            &format!("{name} hits!  (I hope you don't mind.)"),
+        );
+        let healing = self.rng.roll(7);
+        let mut leaves = false;
+        if self.hero_polymorphed() {
+            self.hero.polymorph_hit_points += healing;
+            if self.rng.below(7) == 0 {
+                // No upper limit necessary; effect is temporary.
+                self.hero.polymorph_max_hit_points += 1;
+                leaves = self.rng.below(13) == 0;
+            }
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points =
+                hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
+        } else {
+            self.hero.hit_points += healing;
+            if self.rng.below(7) == 0 {
+                // Hard upper limit via nurse care: 25 * level.
+                let level = self.hero.experience_level;
+                let limit = 5 * level + self.rng.dice(2 * level, 10);
+                let hero = &mut self.hero;
+                if hero.max_hit_points < limit {
+                    hero.max_hit_points += 1;
+                    hero.peak_hit_points = hero.peak_hit_points.max(hero.max_hit_points);
+                }
+                leaves = self.rng.below(13) == 0;
+            }
+            let hero = &mut self.hero;
+            hero.hit_points = hero.hit_points.min(hero.max_hit_points);
+        }
+        if self.rng.below(3) == 0 {
+            self.exercise(A_STR, true);
+        }
+        if self.rng.below(3) == 0 {
+            self.exercise(A_CON, true);
+        }
+        if self.hero.properties[SICK].intrinsic != 0 {
+            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+        }
+        self.display_state.update_status = true;
+        if leaves {
+            self.remove_monster(nurse);
+            result.finish(ATTACK_DEFENDER_DIED);
+            return;
+        }
+        if self.rng.below(33) == 0 {
+            if !self.teleport_restricted(nurse) {
+                self.relocate_monster_with(nurse, RLOC_MSG);
+            }
+            let turns = self.rng.dice(3, 6);
+            self.monster_flees(nurse, turns, true, false);
+            result.finish(ATTACK_HIT | ATTACK_DEFENDER_DIED);
+            return;
+        }
+        result.damage = 0;
     }
 
     /// C: uhitm.c:mhitm_ad_stun()
@@ -2238,8 +2347,9 @@ impl Game {
         // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
         if self.could_seduce(Creature::Monster(aggressor), defender, Some(attack)) == 1
             && !self.monsters.get(aggressor).cancelled
+            && self.monster_seduces_hero(aggressor)
         {
-            panic!("doseduce() is Phase 8.3");
+            result.finish(ATTACK_AGGRESSOR_DONE);
         }
     }
 
@@ -2404,7 +2514,7 @@ impl Game {
 
     /// Whether `creature` cannot be knocked back.
     /// C: uhitm.c:m_is_steadfast()
-    fn is_steadfast(&self, creature: Creature) -> bool {
+    pub(crate) fn is_steadfast(&self, creature: Creature) -> bool {
         let (weapon, airborne) = match creature {
             Creature::Hero => (self.worn.weapon, self.flying() || self.levitation()),
             Creature::Monster(m) => {

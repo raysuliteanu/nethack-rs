@@ -276,6 +276,9 @@ pub struct Hero {
     /// Turns of cream pie on the face.
     /// C: u.ucreamed
     pub creamed: u32,
+    /// Turns until the Wizard makes trouble again, after his first death.
+    /// C: u.udg_cnt
+    pub intervention_countdown: u32,
     /// C `u.usptime`, `u.uspmtime`: turns until the protection spell
     /// weakens, and the period it weakens at.
     /// C: u.usptime
