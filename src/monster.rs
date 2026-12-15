@@ -476,48 +476,41 @@ impl crate::game::Game {
     }
 
     /// Takes monster `id` off the map, which C does for every monster
-    /// leaving the level; its `mx`, `my` stay as they were. C also
-    /// releases a monster stuck to the hero and a remembered polearm
-    /// target, neither of which exists while a level is made.
+    /// leaving the level; its position stays as it was. It no longer holds
+    /// the hero.
     /// C: mon.c:mon_leaving_level()
     pub(crate) fn monster_leaving_level(&mut self, id: crate::game::MonsterId) {
         let monster = self.monsters.get(id);
         let (x, y) = (monster.x, monster.y);
+        // To prevent an infinite relobj-flooreffects-hmon-killed loop.
         self.monsters.get_mut(id).trapped = false;
-        let index = x as usize * crate::level::ROWNO + y as usize;
-        let onmap = crate::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
-        if onmap {
+        self.unstick_monster(id);
+        let index = crate::level::cell_index(x, y);
+        let on_map = crate::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
+        if on_map {
             if self.monsters.get(id).worm_number != 0 {
                 self.remove_worm(id);
             } else {
                 self.level.monster_at[index] = None;
             }
             let monster = self.monsters.get_mut(id);
-            monster.undetected = false;
-            // C: display.c:seemimic(); vision is not ported.
-            const APPEARANCE_NOTHING: u8 = 0;
-            const APPEARANCE_MONSTER: u8 = 3;
-            if monster.appearance_type != APPEARANCE_NOTHING
-                && monster.appearance_type != APPEARANCE_MONSTER
-            {
-                // C: mon.c:freemcorpsenm()
-                if let Some(x) = monster.extensions.as_mut() {
-                    x.corpse_species = i32::from(crate::tables::ids::NON_PM);
-                }
-                monster.appearance_type = APPEARANCE_NOTHING;
-                monster.appearance = 0;
+            monster.undetected = false; // For migration; doesn't matter for death.
+            // Unhide mimic in case its shape has been blocking line of sight or
+            // it is accompanying the hero to another level.
+            if !matches!(
+                monster.appearance_kind(),
+                crate::monster_creation::APPEARANCE_NOTHING
+                    | crate::monster_creation::APPEARANCE_MONSTER
+            ) {
+                self.reveal_mimic(id);
             }
-            // C's fill_pit() drops a boulder into a pit the monster held up.
-            let pit = self.t_at(crate::level::Coord { x, y }).is_some_and(|t| {
-                matches!(
-                    i32::from(self.level.traps[t].kind),
-                    crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
-                )
-            });
-            assert!(
-                !(pit && self.object_kind_at(crate::tables::ids::BOULDER, x, y)),
-                "fill_pit() is not ported yet"
-            );
+            // If it is pinned by a boulder, removing it lets boulder drop.
+            self.fill_pit(x, y);
+            self.update_location(x, y);
+        }
+        // If it is a remembered target, forget it since it isn't here anymore.
+        if self.action_context.polearm.hit_monster == Some(id) {
+            self.action_context.polearm.hit_monster = None;
         }
     }
 

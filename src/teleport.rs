@@ -868,43 +868,73 @@ impl Game {
 
 impl Game {
     /// Sets where monster `monster` believes the hero is: exactly, unless the
-    /// hero is invisible to it or displaced, when C guesses near the hero
-    /// with draws that need vision (`could_see()`, Phase 5.5.4); those cases
-    /// panic until then. The hero is never underwater yet.
+    /// hero is invisible to it, displaced or underwater, when it guesses.
     /// C: monmove.c:set_apparxy()
     pub fn set_believed_hero_position(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
         let m = self.monsters.get(monster);
-        if m.tameness != 0 || (m.believed_hero_x == hero.x && m.believed_hero_y == hero.y) {
+        let (old_x, old_y) = (m.believed_hero_x, m.believed_hero_y);
+        // Pet knows your smell; grabber still has hold of you; monsters which
+        // know where you are don't suddenly forget, if you haven't moved away.
+        if m.tameness != 0
+            || self.hero.stuck_to == Some(monster)
+            || (old_x, old_y) == (hero.x, hero.y)
+        {
             let m = self.monsters.get_mut(monster);
             (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
             return;
         }
-        let p = &self.hero.properties;
-        let invis = p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0;
-        let invis = invis && p[INVIS].blocked == 0;
-        let displaced = p[DISPLACED].intrinsic != 0 || p[DISPLACED].extrinsic != 0;
-        let data = self.monster_type_of(monster);
-        let notseen = !m.can_see || (invis && !data.perceives());
-        let notthere = displaced && data.species_index_of() != PM_DISPLACER_BEAST;
-        let displ = if notseen {
-            let umoney = self.money_count();
-            if data.species_index_of() == PM_XORN && umoney != 0 {
-                0
+        let t = self.monster_type_of(monster);
+        let unseen = !m.can_see || (self.hero_invisible() && !t.perceives());
+        let displaced =
+            self.hero_displaced() && t.index != i32::from(crate::tables::ids::PM_DISPLACER_BEAST);
+        let spread: i32 = if self.underwater() {
+            1
+        } else if unseen {
+            // Xorns can smell quantities of valuable metal like that in solid
+            // gold coins, treat as seen.
+            let smells = t.index == i32::from(PM_XORN) && self.money_count() != 0;
+            i32::from(!smells)
+        } else if displaced {
+            if self.vision.could_see(old_x, old_y) {
+                2
             } else {
                 1
             }
-        } else if notthere {
-            panic!("set_apparxy() for a displaced hero needs couldsee()");
         } else {
             0
         };
-        assert!(
-            displ == 0,
-            "set_apparxy() for a hero the monster cannot see needs couldsee()"
-        );
+        let mut guess = hero;
+        // Without something like the following, invisibility and displacement
+        // are too powerful.
+        let finds = spread == 0
+            || if unseen {
+                self.rng.below(3) == 0
+            } else {
+                displaced && self.rng.below(4) == 0
+            };
+        if !finds {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            for _ in 0..200 {
+                let gx = hero.x - spread as i16 + self.rng.below(2 * spread + 1) as i16;
+                let gy = hero.y - spread as i16 + self.rng.below(2 * spread + 1) as i16;
+                let fits = is_on_map(gx, gy)
+                    && (spread == 2 || (gx, gy) != (x, y))
+                    && ((gx, gy) == (hero.x, hero.y)
+                        || t.passes_walls()
+                        || self.accessible(gx, gy)
+                        || (self.closed_door(gx, gy)
+                            && (self.can_ooze(monster) || self.can_turn_to_fog(monster))))
+                    && self.vision.could_see(gx, gy);
+                if fits {
+                    guess = Coord { x: gx, y: gy };
+                    break;
+                } // Else, after 200 tries, it knows.
+            }
+        }
         let m = self.monsters.get_mut(monster);
-        (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+        (m.believed_hero_x, m.believed_hero_y) = (guess.x, guess.y);
     }
 
     /// The gold the hero carries.
