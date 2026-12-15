@@ -1,0 +1,689 @@
+//! Monsters that steal from the hero.
+//!
+//! C: steal.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::game_loop::AfterMove;
+use crate::monster_traits::Creature;
+use crate::object_names::FOOT;
+use crate::tables::ids::*;
+use crate::teleport::RLOC_MSG;
+
+/// C: PLNMSG_MON_TAKES_OFF_ITEM
+const PLNMSG_MON_TAKES_OFF_ITEM: i32 = 11;
+/// C: LOST_STOLEN
+const LOST_STOLEN: u8 = 3;
+
+/// What became of an attempt to steal.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Theft {
+    /// The thief died of it.
+    ThiefDied,
+    /// It failed, or is not over yet; the thief stays.
+    Stays,
+    /// The thief should run off now, with what it took, if anything.
+    Leaves(Option<String>),
+}
+
+impl Game {
+    /// How much of `gold` a thief takes.
+    /// C: steal.c:somegold()
+    fn some_gold(&mut self, gold: i64) -> i64 {
+        let gold = gold.min(i64::from(i32::MAX)) as i32;
+        let least = match gold {
+            ..50 => return i64::from(gold), // All gold.
+            50..100 => 25,
+            100..500 => 50,
+            500..1000 => 100,
+            1000..5000 => 500,
+            5000..10000 => 1000,
+            _ => 5000,
+        };
+        i64::from(self.rng.range(gold - least + 1, least))
+    }
+
+    /// Monster `monster` steals gold from the hero, or from under them.
+    /// C: steal.c:stealgold()
+    pub fn monster_steals_gold(&mut self, monster: MonsterId) {
+        let hero = self.hero.position;
+        // Look for gold on the floor.
+        let index = crate::level::cell_index(hero.x, hero.y);
+        let on_floor = self
+            .objects
+            .next_here_chain(self.level.objects_at[index])
+            .into_iter()
+            .find(|&o| self.objects.get(o).kind == GOLD_PIECE);
+        let carried = self.gold_in(self.inventory);
+        let more = |g: &Game, floor: ObjectId| match carried {
+            Some(carried) => g.objects.get(floor).quantity > g.objects.get(carried).quantity,
+            None => true,
+        };
+        if let Some(gold) = on_floor.filter(|&gold| more(self, gold) || self.rng.below(5) == 0) {
+            self.extract_object(gold);
+            self.add_to_monster_inventory(monster, gold);
+            self.update_location(hero.x, hero.y);
+            assert!(
+                self.hero.steed.is_none(),
+                "stealing from under a rider is Phase 9.4"
+            );
+            let feet = crate::item_actions::plural(self.body_part(FOOT));
+            let feet = if self.creature_type(Creature::Hero).slithy() {
+                "coils"
+            } else {
+                // Avoid "rear regions".
+                feet.strip_prefix("rear ").unwrap_or(&feet)
+            };
+            let name = self.monster_name_upper(monster);
+            let where_ = if self.levitation() || self.flying() {
+                "beneath"
+            } else {
+                "between"
+            };
+            self.print_message(&format!(
+                "{name} quickly snatches some gold from {where_} your {feet}!"
+            ));
+            if carried.is_none() || self.rng.below(5) == 0 {
+                self.thief_vanishes(monster);
+                self.monster_flees(monster, 0, false, false);
+            }
+        } else if let Some(mut gold) = carried {
+            let price = i64::from(self.object_types.types[GOLD_PIECE as usize].cost);
+            let money = self.money_count();
+            let amount = (self.some_gold(money) + price - 1) / price;
+            let quantity = self.objects.get(gold).quantity;
+            if amount < quantity {
+                gold = self.split_object(gold, amount);
+            } else {
+                self.set_not_worn(Some(gold));
+            }
+            self.remove_from_inventory(gold);
+            self.add_to_monster_inventory(monster, gold);
+            self.your("purse feels lighter.");
+            self.thief_vanishes(monster);
+            self.monster_flees(monster, 0, false, false);
+            self.display_state.update_status = true;
+        }
+    }
+
+    /// Thief `monster` teleports away, if it can here.
+    fn thief_vanishes(&mut self, monster: MonsterId) {
+        if !self.teleport_restricted(monster) {
+            self.relocate_monster_with(monster, RLOC_MSG);
+        }
+    }
+
+    /// The monster that the hero gives their armor to died.
+    /// C: steal.c:thiefdead()
+    pub fn thief_is_dead(&mut self) {
+        // Hero is busy taking off an item of armor which takes multiple
+        // turns.
+        self.loop_state.thief_id = 0;
+        if self.loop_state.after_move == Some(AfterMove::ArmorStolen) {
+            self.loop_state.after_move = Some(AfterMove::ArmorKept);
+            self.loop_state.can_move_message = None;
+        }
+    }
+
+    /// Whether the hero is out, so that one can take what they wear.
+    /// C: steal.c:unresponsive()
+    fn hero_is_unresponsive(&self) -> bool {
+        if self.multi_turn >= 0 {
+            return false;
+        }
+        self.unconscious()
+            || self.hero.hunger_state == FAINTED
+            || self
+                .loop_state
+                .multi_reason
+                .as_deref()
+                .is_some_and(|why| why.starts_with("frozen") || why.starts_with("paralyzed"))
+    }
+
+    /// The hero has taken off the armor they were to give to a thief that died.
+    /// C: steal.c:unstolenarm()
+    pub fn finish_keeping_armor(&mut self) {
+        let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
+        let found = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .find(|&o| self.objects.get(o).id == wanted);
+        if let Some(object) = found {
+            let what = self.armor_simple_name(object);
+            self.you(&format!("finish taking off your {what}."));
+        }
+    }
+
+    /// The hero has taken off armor for a thief, who takes it.
+    /// C: steal.c:stealarm()
+    pub fn finish_giving_armor(&mut self) {
+        let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
+        let thief = std::mem::take(&mut self.loop_state.thief_id);
+        if wanted == 0 || thief == 0 {
+            return;
+        }
+        let object = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .find(|&o| self.objects.get(o).id == wanted);
+        let monster = self
+            .monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&m| self.monsters.get(m).id == thief);
+        let (Some(object), Some(monster)) = (object, monster) else {
+            return;
+        };
+        let m = self.monsters.get(monster);
+        let near = self.distance_to_hero(m.x, m.y) <= 2;
+        // Maybe the thief polymorphed into something without a steal attack,
+        // or perhaps while stealing hero's suit the thief took away amulet of
+        // life saving.
+        if !near || !self.monster_type_of(monster).has_damage_type(AD_SITM) {
+            return;
+        }
+        self.take_stolen_off_bill(object);
+        self.remove_from_inventory(object);
+        let name = self.monster_name_upper(monster);
+        let what = self.full_object_name(object);
+        self.print_message(&format!("{name} steals {what}!"));
+        self.monster_pick_up(monster, object); // May free it.
+        // Implies seduction, "you gladly hand over ..." so we don't set the
+        // avenge bit here.
+        self.monster_flees(monster, 0, false, false);
+        self.thief_vanishes(monster);
+    }
+
+    /// A shop doesn't charge the hero for what a thief takes.
+    fn take_stolen_off_bill(&mut self, object: ObjectId) {
+        if self.objects.get(object).unpaid
+            && let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0])
+        {
+            self.take_off_bill(object, shopkeeper);
+        }
+    }
+
+    /// Monster `monster` takes `object` off the hero, and says so.
+    /// C: steal.c:worn_item_removal()
+    fn monster_takes_off(&mut self, monster: MonsterId, object: ObjectId) {
+        let name = self.full_object_name(object);
+        // Massage the object description, "a thing" into "your thing".
+        let mut what = name;
+        for article in ["the ", "an ", "a "] {
+            if let Some(rest) = what.strip_prefix(article) {
+                what = format!("your {rest}");
+                break;
+            }
+        }
+        // These ought to be guarded against matching user-supplied name.
+        what = what.replacen(" (being worn)", "", 1).replacen(
+            " (alternate weapon; not wielded)",
+            "",
+            1,
+        );
+        // Convert "ring (on left hand)" to "ring (from left hand)".
+        for hand in ["left ", "right "] {
+            what = what.replacen(&format!(" (on {hand}"), &format!(" (from {hand}"), 1);
+        }
+        let mask = self.objects.get(object).worn_mask;
+        let verb = if mask & W_WEAPONS != 0 {
+            "disarms"
+        } else if mask & W_ACCESSORY != 0 {
+            "removes"
+        } else {
+            "takes off"
+        };
+        let who = self.monster_name_or_someone_upper(monster);
+        self.print_message(&format!("{who} {verb} {what}."));
+        self.instance_flags.last_msg = PLNMSG_MON_TAKES_OFF_ITEM;
+        // Removal might trigger more messages (due to loss of Lev|Fly; descend
+        // happens before the theft in progress finishes).
+        self.remove_worn_item(object);
+    }
+
+    /// The hero stops putting on or taking off armor, silently if it is
+    /// `stolen` that they are taking off: how much longer that would have
+    /// taken.
+    /// C: do_wear.c:stop_donning()
+    pub fn stop_dressing(&mut self, stolen: Option<ObjectId>) -> i32 {
+        // At most one item will pass donning() test at any given time.
+        let Some(object) = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .find(|&o| self.objects.get(o).worn_mask & W_ARMOR != 0 && self.donning(o))
+        else {
+            return 0;
+        };
+        // donning() returns True when doffing too; doffing() is more specific.
+        let putting_on = !self.doffing(object);
+        // This also keeps the item's effects from coming about.
+        self.cancel_don();
+        let mut left = 0;
+        let message = if putting_on || Some(object) != stolen {
+            let what = self.the_simple_object_name(object);
+            let how = if putting_on {
+                "putting on"
+            } else {
+                "taking off"
+            };
+            format!("You stop {how} {what}.")
+        } else {
+            // Upstream bug UB-037 (docs/upstream-bugs.md): bug-compatible with
+            // C, which reads this only after cancel_don() has cleared it.
+            left = -self.multi_turn;
+            String::new()
+        };
+        self.end_multi_turn(Some(&message));
+        // While putting on, item becomes worn immediately but side-effects are
+        // deferred until the delay expires; when interrupted, make it unworn.
+        if putting_on {
+            self.remove_worn_item(object);
+        }
+        left
+    }
+
+    /// Monster `monster` finds nothing to steal.
+    /// C: steal.c:steal()
+    fn nothing_to_steal(&mut self, name: &str) -> Theft {
+        assert!(
+            self.worn.ball.is_none(),
+            "a nymph unchaining the hero is Phase 9.2"
+        );
+        // Nymphs might target uchain if hero has no other items.
+        if self.blind() {
+            self.print_message("Somebody tries to rob you, but finds nothing to steal.");
+        } else if self.inventory_count(true) > self.inventory_count(false) {
+            self.print_message(&format!(
+                "{name} tries to rob you, but isn't interested in gold."
+            ));
+        } else {
+            self.print_message(&format!(
+                "{name} tries to rob you, but there is nothing to steal!"
+            ));
+        }
+        Theft::Leaves(None) // Let her flee.
+    }
+
+    /// The thief, called `name`, cannot take `object`.
+    /// C: steal.c:steal()
+    fn gives_up_stealing(&mut self, name: &str, object: ObjectId) -> Theft {
+        const HOW: [&str; 4] = ["steal", "snatch", "grab", "take"];
+        let how = HOW[self.rng.below(4) as usize];
+        let what = if self.objects.get(object).worn_mask & W_ARMOR != 0 {
+            format!("your {}", self.armor_simple_name(object))
+        } else {
+            self.your_object_name(object)
+        };
+        self.print_message(&format!("{name} tries to {how} {what} but gives up."));
+        // The fewer items you have, the less likely the thief is going to
+        // stick around to try again (0) instead of running away (1).
+        let count = self.inventory_count(false) as i32;
+        if self.rng.below(count / 5 + 2) == 0 {
+            Theft::Leaves(None)
+        } else {
+            Theft::Stays
+        }
+    }
+
+    /// What monster thieves go for, by weight, if anything.
+    /// C: steal.c:steal()
+    fn choose_loot(&mut self) -> Option<ObjectId> {
+        let worn = self.worn;
+        let candidates: Vec<(ObjectId, i32)> = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .filter(|&o| {
+                (worn.body_armor.is_none() || Some(o) != worn.cloak)
+                    && self.objects.get(o).class != COIN_CLASS
+            })
+            .map(|o| {
+                let mask = self.objects.get(o).worn_mask;
+                let weight = if mask & (W_ARMOR | W_ACCESSORY) != 0 {
+                    5
+                } else {
+                    1
+                };
+                (o, weight)
+            })
+            .collect();
+        let total: i32 = candidates.iter().map(|c| c.1).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut pick = self.rng.below(total);
+        let mut loot = candidates
+            .into_iter()
+            .find(|&(_, weight)| {
+                pick -= weight;
+                pick < 0
+            })
+            .map(|(o, _)| o)?;
+        // Can't steal ring(s) while wearing gloves.
+        if worn.gloves.is_some() && (Some(loot) == worn.left_ring || Some(loot) == worn.right_ring)
+        {
+            loot = worn.gloves?;
+        }
+        // Can't steal gloves while wielding - so steal the wielded item.
+        // Can't steal armor while wearing cloak - so steal the cloak.
+        // Can't steal shirt while wearing cloak or suit.
+        loot = if Some(loot) == worn.gloves {
+            worn.weapon.unwrap_or(loot)
+        } else if Some(loot) == worn.body_armor {
+            worn.cloak.unwrap_or(loot)
+        } else if Some(loot) == worn.shirt {
+            worn.cloak.or(worn.body_armor).unwrap_or(loot)
+        } else {
+            loot
+        };
+        Some(loot)
+    }
+
+    /// Whether `object` is stuck to the hero, for a monkey.
+    /// C: steal.c:steal()
+    fn loot_is_stuck(&mut self, object: ObjectId) -> bool {
+        let worn = self.worn;
+        if Some(object) == worn.quiver
+            || (Some(object) == worn.swap_weapon && !self.hero.two_weapon)
+        {
+            return false; // Not really worn; curse doesn't matter.
+        }
+        let o = self.objects.get(object);
+        if o.cursed && o.worn_mask != 0 {
+            return true;
+        }
+        let Some(weapon) = worn.weapon else {
+            return false;
+        };
+        // Nymphs can steal rings from under cursed weapon but animals can't.
+        let (main, other) = if self.hero.handedness == crate::new_hero::RIGHT_HANDED {
+            (worn.right_ring, worn.left_ring)
+        } else {
+            (worn.left_ring, worn.right_ring)
+        };
+        (Some(object) == main && self.welded(weapon))
+            || (Some(object) == other && self.welded(weapon) && self.bimanual(weapon))
+    }
+
+    /// Monster `monster` steals something from the hero.
+    /// C: steal.c:steal()
+    pub fn monster_steals(&mut self, monster: MonsterId) -> Theft {
+        let monkey = self.monster_type_of(monster).is_animal();
+        let seen = self.can_spot_monster(monster);
+        let hero = self.hero.position;
+        // The following is true if successful on first of two attacks.
+        if !self.is_near_monster(monster, hero.x, hero.y) {
+            return Theft::Stays;
+        }
+        // Stealing a worn item might drop hero into water or lava where
+        // teleporting to safety could result in a previously visible thief
+        // no longer being visible; it could also be a case of a blinded hero
+        // being able to see via wearing the Eyes of the Overworld and having
+        // those stolen; remember the name as it is now.
+        let mut name = self.monster_name_or_someone_upper(monster);
+        // Food being eaten might already be used up but will not have been
+        // removed from inventory yet; we don't want to steal that.
+        if self.loop_state.occupation.is_some() {
+            self.maybe_finished_meal(false);
+        }
+        if self.inventory_count(false) == 0 {
+            return self.nothing_to_steal(&name);
+        }
+        let worn = self.worn;
+        let adorned = self.hero.properties[ADORNED].extrinsic;
+        let mut retried = false;
+        let mut object = if monkey || worn.gloves.is_some() {
+            None // Skip ring special cases.
+        } else if adorned & W_RINGL != 0 {
+            worn.left_ring
+        } else if adorned & W_RINGR != 0 {
+            worn.right_ring
+        } else {
+            None
+        };
+        let object = loop {
+            let Some(loot) = object.take().or_else(|| self.choose_loot()) else {
+                return self.nothing_to_steal(&name);
+            };
+            // Animals can't overcome curse stickiness nor unlock chains.
+            if self.objects.get(loot).id == self.loop_state.stolen_object_id {
+                return Theft::Stays; // Already being given.
+            }
+            let boulder = self.objects.get(loot).kind == BOULDER
+                && !self.monster_type_of(monster).throws_rocks();
+            if !boulder {
+                break loot;
+            }
+            if retried {
+                return self.gives_up_stealing(&name, loot);
+            }
+            retried = true;
+        };
+        if monkey && (self.loot_is_stuck(object) || self.monster_can_carry(monster, object) == 0) {
+            return self.gives_up_stealing(&name, object);
+        }
+        assert!(
+            self.objects.get(object).kind != LEASH || self.objects.get(object).corpse_species == 0,
+            "stealing a leash in use (o_unleash()) is Phase 8.5"
+        );
+        let was_doffing = self.doffing(object);
+        // Stop donning/doffing now so that afternmv won't be clobbered below;
+        // stop_occupation doesn't handle donning/doffing.
+        let old_delay = self.stop_dressing(Some(object));
+        // You're going to notice the theft...
+        self.stop_occupation();
+        let o = self.objects.get(object);
+        let (class, kind, mask) = (o.class, o.kind, o.worn_mask);
+        if mask & (W_ARMOR | W_ACCESSORY) != 0 {
+            if class != ARMOR_CLASS {
+                self.monster_takes_off(monster, object);
+            } else {
+                let mut delay = i32::from(self.object_types.types[kind as usize].delay);
+                if old_delay > 0 && old_delay < delay {
+                    delay = old_delay;
+                }
+                if monkey || self.hero_is_unresponsive() {
+                    // Animals usually don't have enough patience to take off
+                    // items which require extra time; unconscious or paralyzed
+                    // hero can't be charmed into taking off his own armor.
+                    if delay >= 1 && old_delay == 0 && self.rng.below(10) != 0 {
+                        return self.gives_up_stealing(&name, object);
+                    }
+                    self.monster_takes_off(monster, object);
+                } else if self.hero_undresses_for(monster, object, &name, seen, was_doffing, delay)
+                {
+                    return Theft::Stays;
+                } else {
+                    // C: ++named
+                    name = "She".to_owned();
+                }
+            }
+            // Hero's blindfold might have just been stolen; if so, replace
+            // cached "Someone" or "Something" with Monnam.
+            if !seen && self.can_spot_monster(monster) && name != "She" {
+                name = self.monster_name_upper(monster);
+            }
+        } else if mask != 0 {
+            // Weapon or ball&chain.
+            self.monster_takes_off(monster, object);
+        }
+        // Do this before removing it from inventory.
+        let what = self.your_object_name(object);
+        // Set mavenge bit so knights won't suffer an alignment penalty during
+        // retaliation; not applicable for removing attached iron ball.
+        if !self.has_property(CONFLICT) {
+            self.monsters.get_mut(monster).deserves_retaliation = true;
+        }
+        self.take_stolen_off_bill(object);
+        self.remove_from_inventory(object);
+        // If we just gave a message about removing a worn item and there have
+        // been no intervening messages, shorten '<mon> stole <item>' message.
+        if self.instance_flags.last_msg == PLNMSG_MON_TAKES_OFF_ITEM
+            && self.monster_type_of(monster).symbol == S_NYMPH
+        {
+            name = "She".to_owned();
+        }
+        let full = self.full_object_name(object);
+        self.urgent_message(&format!("{name} stole {full}."));
+        self.encumbrance_message();
+        let o = self.objects.get_mut(object);
+        o.how_lost = LOST_STOLEN;
+        let deadly =
+            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies();
+        self.monster_pick_up(monster, object); // May free it.
+        if deadly && self.monsters.get(monster).worn_mask & W_ARMG == 0 {
+            self.petrify_monster(monster, true);
+            return Theft::ThiefDied;
+        }
+        if self.multi_turn < 0 {
+            Theft::Stays
+        } else {
+            Theft::Leaves(Some(what))
+        }
+    }
+
+    /// A nymph, called `name`, gets the hero to take off `object`, which takes
+    /// `delay` turns: true if it is not off yet.
+    /// C: steal.c:steal()
+    fn hero_undresses_for(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        name: &str,
+        seen: bool,
+        was_doffing: bool,
+        delay: i32,
+    ) -> bool {
+        // Can't charm you without first waking you; ignoring curse.
+        let cursed = std::mem::take(&mut self.objects.get_mut(object).cursed);
+        let slowly = delay >= 1 || self.multi_turn < 0;
+        let what = self.armor_simple_name(object);
+        if self.flags.female {
+            let who = if seen { name } else { "She" };
+            let how = match (cursed, slowly, was_doffing) {
+                (true, ..) => "let her take",
+                (_, false, _) => "hand over",
+                (_, _, true) => "continue removing",
+                _ => "start removing",
+            };
+            self.urgent_message(&format!("{who} charms you.  You gladly {how} your {what}."));
+        } else {
+            let who = if seen {
+                self.monster_name_with_adjective(monster, "beautiful")
+            } else {
+                "She".to_owned()
+            };
+            let how = match (cursed, slowly, was_doffing) {
+                (true, ..) => "helps you to take",
+                (_, false, _) => "you take",
+                (_, _, true) => "you continue taking",
+                _ => "you start taking",
+            };
+            self.urgent_message(&format!("{who} seduces you and {how} off your {what}."));
+        }
+        // The following is to set multi for later on.
+        self.set_multi_turn(-delay);
+        self.loop_state.multi_reason = Some("taking off clothes".to_owned());
+        self.loop_state.can_move_message = None;
+        self.remove_worn_item(object);
+        self.objects.get_mut(object).cursed = cursed;
+        if self.multi_turn >= 0 {
+            return false;
+        }
+        // Multi will be 0 when the armor is off, and then it is stolen.
+        self.loop_state.stolen_object_id = self.objects.get(object).id;
+        self.loop_state.thief_id = self.monsters.get(monster).id;
+        self.loop_state.after_move = Some(AfterMove::ArmorStolen);
+        true
+    }
+
+    /// Monster `monster` steals the Amulet or another special item.
+    /// C: steal.c:stealamulet()
+    pub fn monster_steals_special_item(&mut self, monster: MonsterId) {
+        let items = self.hero.special_items;
+        let quest = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .any(|o| i16::from(self.objects.get(o).artifact) >= ART_ORB_OF_DETECTION);
+        if !quest && !items.amulet && !items.bell && !items.book && !items.menorah {
+            return; // You have nothing of special interest.
+        }
+        panic!("monster {monster:?} stealing the Amulet or a quest artifact is not ported yet");
+    }
+
+    /// Monster `monster`, a mimic say, may absorb `object` the hero touched it
+    /// with.
+    /// C: steal.c:maybe_absorb_item()
+    pub fn monster_may_absorb(
+        &mut self,
+        monster: MonsterId,
+        object: ObjectId,
+        chance: i32,
+        artifact_chance: i32,
+    ) {
+        if self.objects.get(object).class == ROCK_CLASS
+            || self.object_resists(object, 100 - chance, 100 - artifact_chance)
+        {
+            return;
+        }
+        assert!(
+            self.objects.get(object).artifact == 0,
+            "touch_artifact() is Phase 9.3"
+        );
+        let quantity = self.objects.get(object).quantity;
+        if self.carried(object) {
+            if self.objects.get(object).worn_mask != 0 {
+                self.remove_worn_item(object);
+            }
+            self.take_stolen_off_bill(object);
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            let what = self.your_object_name(object);
+            if self.vision.can_see_location(x, y) {
+                let name = self.monster_name_or_someone_upper(monster);
+                let them = if quantity > 1 { "them" } else { "it" };
+                self.print_message(&format!(
+                    "{name} pulls {what} away from you and absorbs {them}!"
+                ));
+            } else {
+                let mut hands = self.body_part(crate::object_names::HAND).to_owned();
+                if self.bimanual(object) {
+                    hands = crate::item_actions::plural(&hands);
+                }
+                let are = self.object_tense(object, "are");
+                let what = crate::object_names::upstart_string(what);
+                self.print_message(&format!("{what} {are} pulled from your {hands}!"));
+            }
+            self.remove_from_inventory(object);
+            self.encumbrance_message();
+        } else if self.can_spot_monster(monster) {
+            // Not carried; presumably thrown or kicked.
+            let name = self.monster_name_upper(monster);
+            let what = self.your_object_name(object);
+            self.print_message(&format!("{name} absorbs {what}!"));
+        }
+        self.monster_pick_up(monster, object);
+    }
+
+    /// `name`'s attack steals from the hero, and the thief runs off with it.
+    /// C: uhitm.c:mhitm_ad_sedu()
+    pub(crate) fn thief_runs_off(&mut self, monster: MonsterId, what: Option<String>) {
+        let t = self.monster_type_of(monster);
+        if !t.is_animal() {
+            self.thief_vanishes(monster);
+        } else if let Some(what) = what
+            && self.can_see_monster(monster)
+        {
+            let name = self.monster_name_upper(monster);
+            let run = t.locomotion("run");
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} tries to {run} away with {what}."),
+            );
+        }
+        self.monster_flees(monster, 0, false, false);
+    }
+}

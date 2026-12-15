@@ -101,10 +101,6 @@ impl Game {
         panic!("monster_casts_spell() is Phase 8.4 (items, spells and theft)");
     }
 
-    pub fn thief_is_dead(&mut self) {
-        panic!("thief_is_dead() is Phase 8.4 (items, spells and theft)");
-    }
-
     pub fn pet_begs(&mut self, monster: MonsterId) {
         panic!("pet_begs() is Phase 8.5 (pets)");
     }
@@ -208,10 +204,6 @@ impl Game {
 
     pub fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         panic!("monster_casts_ray() is Phase 8.4 (items, spells and theft)");
-    }
-
-    pub fn monster_steals_gold(&mut self, monster: MonsterId) {
-        panic!("monster_steals_gold() is Phase 8.4 (items, spells and theft)");
     }
 
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {

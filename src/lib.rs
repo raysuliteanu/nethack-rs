@@ -103,6 +103,7 @@ pub mod string_util;
 pub mod symbols;
 pub mod tables;
 pub mod teleport;
+pub mod theft;
 pub mod throw;
 pub mod timer;
 pub mod trap;

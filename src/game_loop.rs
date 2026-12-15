@@ -790,6 +790,10 @@ pub enum AfterMove {
     Unfaint,
     /// C `Armor_off()` and the like.
     ArmorOff(crate::wear::ArmorSlot),
+    /// C `stealarm()`.
+    ArmorStolen,
+    /// C `unstolenarm()`.
+    ArmorKept,
 }
 
 /// The move loop's state that C keeps in globals and statics outside
@@ -854,6 +858,9 @@ pub struct LoopState {
     pub pick_notice_time: i64,
     /// How the hero answers offers in a shop.
     pub selling: crate::shop_dealings::Selling,
+    /// The id of the armor that the hero takes off for a thief.
+    /// C: gs.stealoid
+    pub stolen_object_id: u32,
     /// Nothing has been put in the container yet.
     /// C: gs.sellobj_first
     pub first_sale: bool,

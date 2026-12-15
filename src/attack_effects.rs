@@ -152,7 +152,7 @@ impl Game {
                     self.report_hit(aggressor, attack);
                     // When the Wiz hits, 1/20 steals the amulet.
                     if self.rng.below(20) == 0 {
-                        panic!("stealamulet() is Phase 8.4");
+                        self.monster_steals_special_item(aggressor);
                     }
                 } else {
                     result.damage = 0;
@@ -2043,7 +2043,15 @@ impl Game {
                 }
                 return;
             }
-            panic!("steal() is Phase 8.4");
+            match self.monster_steals(aggressor) {
+                crate::theft::Theft::Stays => {}
+                crate::theft::Theft::ThiefDied => result.finish(ATTACK_AGGRESSOR_DIED),
+                crate::theft::Theft::Leaves(what) => {
+                    self.thief_runs_off(aggressor, what);
+                    result.finish(ATTACK_AGGRESSOR_DONE);
+                }
+            }
+            return;
         };
         if cancelled {
             return;

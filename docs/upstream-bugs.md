@@ -621,6 +621,20 @@ fix-up working.
 - **Fix:** use `u.ux0` and `u.uy0`.
 - **Port:** bug-compatible: `Game::swaps_with_pet()`.
 
+### UB-037: a nymph waits the whole delay for armor already coming off
+
+- **Where:** `src/do_wear.c`, `stop_donning()`.
+- **Bug:** for armor that the hero was already taking off, the function is to
+  return how many turns were left (`result = (int) -gm.multi`), which
+  `steal()` uses to shorten the theft. It calls `cancel_don()` before that,
+  which sets `gm.multi` to 0, so the result is always 0.
+- **Reproduction:** start to take off plate mail, and have a nymph steal it
+  when it is nearly off.
+- **Symptom:** taking it off for the nymph takes the full delay again, and
+  animals treat the armor as if the hero had not begun with it.
+- **Fix:** save `gm.multi` before calling `cancel_don()`.
+- **Port:** bug-compatible: `Game::stop_dressing()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

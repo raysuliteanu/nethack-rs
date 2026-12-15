@@ -375,6 +375,8 @@ impl Game {
             Some(AfterMove::Unfaint) => self.unfaint(),
             Some(AfterMove::ArmorOn(slot)) => self.armor_on(slot),
             Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
+            Some(AfterMove::ArmorStolen) => self.finish_giving_armor(),
+            Some(AfterMove::ArmorKept) => self.finish_keeping_armor(),
         }
     }
 
