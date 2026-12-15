@@ -535,6 +535,23 @@ impl Game {
         self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
     }
 
+    /// Priest `priest` forgets when the hero was last in the temple.
+    /// C: priest.c:forget_temple_entry()
+    pub(crate) fn forget_temple_entry(&mut self, priest: MonsterId) {
+        if let Some(memory) = self
+            .monsters
+            .get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+        {
+            memory.intone_time = 0;
+            memory.enter_time = 0;
+            memory.peaceful_time = 0;
+            memory.hostile_time = 0;
+        }
+    }
+
     /// The god of an attacked priest strikes at the hero with lightning.
     /// C: priest.c:ghod_hitsu()
     pub fn god_strikes_for_priest(&mut self, priest: MonsterId) {
@@ -605,7 +622,17 @@ impl Game {
         // A bolt of lightning cast by unspecified monster.
         let wand = self.loop_state.current_wand.take();
         let (dx, dy) = (line.0.signum(), line.1.signum());
-        self.monster_lightning(6, x, y, dx, dy);
+        self.ray_flies(crate::rays::Ray {
+            kind: -15, // A monster's lightning bolt.
+            dice: 6,
+            from: crate::level::Coord { x, y },
+            direction: (dx.into(), dy.into()),
+            report_hits: true,
+            report_misses: true,
+            misses: false,
+            shooter: None,
+            from_horn: false,
+        });
         self.loop_state.current_wand = wand;
         self.exercise(A_WIS, false);
     }

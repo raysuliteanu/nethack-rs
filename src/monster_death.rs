@@ -407,7 +407,7 @@ impl Game {
             if self.hero.swallowed {
                 self.expel_hero(monster, false);
             } else {
-                self.unstick_hero();
+                self.release_held_monster();
             }
         }
         if !self.change_shape(monster, Some(own_species), false, false) {
@@ -857,7 +857,7 @@ impl Game {
             // Dead quest nemesis or leader.
             let sound = self.monster_type_of(monster).sound;
             if sound == MS_NEMESIS {
-                self.quest_nemesis_dies(monster, x, y);
+                self.quest_nemesis_dies(x, y);
             }
             if sound == MS_LEADER {
                 self.quest_status.killed_leader = true;
@@ -898,6 +898,23 @@ impl Game {
         if monster.is_none() {
             self.hero.swallowed = false;
             self.hero.swallow_turns = 0;
+        }
+    }
+
+    /// The hero's nemesis is dead, at (`x`, `y`).
+    /// C: quest.c:nemdead()
+    fn quest_nemesis_dies(&mut self, x: i16, y: i16) {
+        if !self.quest_status.killed_nemesis {
+            self.quest_status.killed_nemesis = true;
+            self.show_role_text("killed_nemesis");
+        }
+        // Some quest texts describe the nemesis's body creating noxious fumes
+        // when killed.
+        if self.nemesis_stinks() {
+            // The hero is not responsible for the cloud.
+            let moving = std::mem::replace(&mut self.action_context.monster_moving, true);
+            self.create_gas_cloud(x, y, 5, 8);
+            self.action_context.monster_moving = moving;
         }
     }
 

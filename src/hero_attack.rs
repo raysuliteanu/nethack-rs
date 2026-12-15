@@ -243,7 +243,7 @@ impl Game {
     /// Fighting makes the hero hungry, and may exhaust them; true if they
     /// faint.
     /// C: hack.c:overexertion()
-    fn overexertion(&mut self) -> bool {
+    pub(crate) fn overexertion(&mut self) -> bool {
         const HEAVILY_ENCUMBERED: i32 = 3; // C: HVY_ENCUMBER
         self.get_hungry();
         if self.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
@@ -254,7 +254,11 @@ impl Game {
 
     /// Whether something keeps the hero from attacking `monster`.
     /// C: uhitm.c:attack_checks()
-    fn attack_is_stopped(&mut self, monster: MonsterId, weapon: Option<ObjectId>) -> bool {
+    pub(crate) fn attack_is_stopped(
+        &mut self,
+        monster: MonsterId,
+        weapon: Option<ObjectId>,
+    ) -> bool {
         // If you're close enough to attack, alert any waiting monster.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         if self.is_engulfing_hero(monster) {

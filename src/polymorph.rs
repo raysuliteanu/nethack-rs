@@ -653,7 +653,7 @@ impl Game {
     /// The monster class that `name` (a symbol, a description or a type)
     /// means, and the type if it is that exact.
     /// C: mondata.c:name_to_monclass()
-    fn name_to_monster_class(&self, name: &str) -> (Option<i8>, i16) {
+    pub(crate) fn name_to_monster_class(&self, name: &str) -> (Option<i8>, i16) {
         let mut letters = name.chars();
         let Some(first) = letters.next() else {
             return (None, NON_PM);

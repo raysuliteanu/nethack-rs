@@ -61,7 +61,7 @@ fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 
 impl Game {
     /// "the" and the name of `object`.
-    fn the_object_name(&mut self, object: ObjectId) -> String {
+    pub(crate) fn the_object_name(&mut self, object: ObjectId) -> String {
         let name = self.object_name(object);
         self.the(&name)
     }
@@ -182,10 +182,10 @@ impl Game {
         }
         self.remove_worn_item(gold);
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            self.terrain_at(x, y) != Terrain::Throne,
-            "paying taxes is Phase 9.1"
-        );
+        if self.terrain_at(x, y) == Terrain::Throne {
+            self.hero_pays_taxes(gold);
+            return true;
+        }
         self.drop_carried(gold);
         // C: g_at()
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
@@ -197,6 +197,180 @@ impl Game {
             self.print_message("Ok, now there is loot here.");
         }
         true
+    }
+
+    /// The hero, on a throne, gives `gold` to the court.
+    /// C: pickup.c:reverse_loot()
+    fn hero_pays_taxes(&mut self, gold: ObjectId) {
+        // C: T_LOOTED
+        const THRONE_LOOTED: u8 = 1;
+        // Find original coffers chest if present, otherwise use nearest.
+        let chests: Vec<ObjectId> = self
+            .objects
+            .object_chain(self.level.floor_objects)
+            .into_iter()
+            .filter(|&o| self.objects.get(o).kind == CHEST)
+            .collect();
+        let coffers = chests
+            .iter()
+            .copied()
+            .find(|&o| self.objects.get(o).special == 2)
+            .or_else(|| {
+                chests.iter().copied().min_by_key(|&o| {
+                    let o = self.objects.get(o);
+                    self.distance_to_hero(o.x, o.y)
+                })
+            });
+        if let Some(coffers) = coffers {
+            self.verbalize("Thank you for your contribution to reduce the debt.");
+            self.remove_from_inventory(gold);
+            self.add_to_container(coffers, gold);
+            let weight = self.weight(coffers) as u32;
+            let o = self.objects.get_mut(coffers);
+            o.weight = weight;
+            o.contents_known = false;
+            if !o.locked {
+                self.locks_box(coffers, true);
+            }
+            return;
+        }
+        let at = self.hero.position;
+        let looted = |g: &Self| g.level.cell(at).expect("a throne").door_flags == THRONE_LOOTED;
+        if !looted(self) {
+            let species = self.court_monster();
+            if let Some(monster) = self.make_monster(species, at.x, at.y, 0) {
+                self.remove_from_inventory(gold);
+                self.add_to_monster_inventory(monster, gold);
+                self.print_message("The exchequer accepts your contribution.");
+                if self.rng.below(10) == 0 {
+                    self.level.cell_mut(at).expect("a throne").door_flags = THRONE_LOOTED;
+                }
+                return;
+            }
+        }
+        let name = self.full_object_name(gold);
+        self.you(&format!("drop {name}."));
+        self.drop_carried(gold);
+    }
+
+    /// The hero loots a monster, or a place next to them.
+    /// C: pickup.c:doloot_core()
+    fn loot_in_direction(&mut self) -> i32 {
+        let Some(at) = self.ask_adjacent_location(
+            Some("Loot in what direction?"),
+            Some("Invalid loot location"),
+        ) else {
+            return ECMD_OK;
+        };
+        let underfoot = self.hero_at(at.x, at.y);
+        let has_container = !self.containers_at(at.x, at.y).is_empty();
+        if underfoot && has_container {
+            return self.loot_containers_here();
+        }
+        if self.hero.dz < 0 {
+            let ceiling = self.ceiling(at.x, at.y);
+            self.you(&format!("don't find anything to loot on the {ceiling}."));
+            return ECMD_TIME;
+        }
+        let monster = self.monster_at_position(at.x, at.y);
+        let (mut time, mut asked, mut looted) = (0, false, false);
+        if let Some(monster) = monster {
+            time = self.loot_monster(monster, &mut asked, &mut looted);
+        }
+        let looted_monster = time != 0;
+        // Always use a turn when choosing a direction is impaired, even if
+        // you've successfully targeted a saddled creature and then answered
+        // "no" to the "remove its saddle?" prompt.
+        if self.confusion() || self.stunned() {
+            time = 1;
+        }
+        if !looted_monster {
+            if !underfoot && has_container {
+                if let Some(monster) = monster {
+                    let other = if asked { "else " } else { "" };
+                    let name = self.monster_name(monster);
+                    self.you_cant(&format!(
+                        "loot anything {other}there with {name} in the way."
+                    ));
+                } else {
+                    self.you("have to be at a container to loot it.");
+                }
+            } else {
+                let other = if asked || looted { "else " } else { "" };
+                let there = if underfoot { "here" } else { "there" };
+                self.you(&format!("don't find anything {other}{there} to loot."));
+            }
+        }
+        if time != 0 { ECMD_TIME } else { ECMD_OK }
+    }
+
+    /// The hero takes the saddle off `monster`, or picks things up inside it:
+    /// how long that took. `asked` is set if they were asked, and `looted` if
+    /// they got something.
+    /// C: pickup.c:loot_mon()
+    fn loot_monster(
+        &mut self,
+        monster: crate::game::MonsterId,
+        asked: &mut bool,
+        looted: &mut bool,
+    ) -> i32 {
+        let mut time = 0;
+        let saddle = self
+            .which_armor(monster, W_SADDLE)
+            .filter(|_| self.hero.steed != Some(monster));
+        if let Some(saddle) = saddle {
+            *asked = true;
+            let name = |g: &mut Self| {
+                g.monster_name_with(
+                    monster,
+                    crate::monster_names::Article::The,
+                    None,
+                    crate::monster_names::SUPPRESS_SADDLE,
+                    false,
+                )
+            };
+            let whom = name(self);
+            let question = format!("Do you want to remove the saddle from {whom}?");
+            match self.yn_function(&question, "ynq", b'n', true) {
+                b'y' => {
+                    if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
+                        self.you_cant("do that without limbs.");
+                        return 0;
+                    }
+                    if self.objects.get(saddle).cursed {
+                        let whom = name(self);
+                        self.you(&format!("can't.  The saddle seems to be stuck to {whom}."));
+                        return 1; // The attempt costs you time.
+                    }
+                    self.extract_from_monster_inventory(monster, saddle, true);
+                    if self.flags.verbose {
+                        let what = self.the_simple_object_name(saddle);
+                        let whom = self.monster_name(monster);
+                        self.you(&format!("take {what} off of {whom}."));
+                    }
+                    let what = self.full_object_name(saddle);
+                    self.hold_another_object(saddle, Some(&format!("You drop {what}!")), None);
+                    time = self.rng.roll(3);
+                    *looted = true;
+                }
+                b'q' => return 0,
+                _ => {}
+            }
+        }
+        // Pick things up from engulfer's stomach.
+        if self.hero.swallowed {
+            time = self.pickup(i32::from(*asked));
+        }
+        time
+    }
+
+    /// C: pickup.c:mon_beside()
+    fn is_monster_beside(&self, x: i16, y: i16) -> bool {
+        (x - 1..=x + 1).any(|x| {
+            (y - 1..=y + 1).any(|y| {
+                crate::teleport::is_on_map(x, y) && self.monster_at_position(x, y).is_some()
+            })
+        })
     }
 
     /// C: pickup.c:doloot_core()
@@ -218,10 +392,15 @@ impl Game {
                 return ECMD_TIME;
             }
         }
-        assert!(
-            !self.instance_flags.menu_requested,
-            "looting in a direction is Phase 8"
-        );
+        if self.instance_flags.menu_requested {
+            return self.loot_in_direction();
+        }
+        self.loot_containers_here()
+    }
+
+    /// The hero loots containers on the floor, or says that there are none.
+    /// C: pickup.c:doloot_core()
+    fn loot_containers_here(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let conts = self.containers_at(x, y);
         let mut timepassed = 0;
@@ -230,7 +409,9 @@ impl Game {
             if cell.terrain == Terrain::Grave {
                 self.you("need to dig up the grave to effectively loot it...");
             }
-            // C then looks for monsters to loot (Phase 8).
+            if self.is_monster_beside(x, y) {
+                return self.loot_in_direction();
+            }
             self.you("don't find anything here to loot.");
             return ECMD_OK;
         }
@@ -251,6 +432,9 @@ impl Game {
             match picks {
                 // C says so only when nothing was picked, not cancelled.
                 Some(p) if p.is_empty() => {
+                    if self.is_monster_beside(x, y) {
+                        return self.loot_in_direction();
+                    }
                     self.you("don't find anything here to loot.");
                     return ECMD_OK;
                 }
@@ -350,7 +534,7 @@ impl Game {
         {
             if self.is_bag_of_holding_item_gone() {
                 self.extract_object(object);
-                loss += self.magic_bag_item_gone(held, object);
+                loss += self.magic_bag_item_gone(held, object, false);
             }
         }
         loss
@@ -359,8 +543,10 @@ impl Game {
     /// Destroys `item`, from inside a cursed magic bag `held` by the hero; what
     /// they owe a shop for it.
     /// C: pickup.c:mbag_item_gone()
-    fn magic_bag_item_gone(&mut self, held: bool, item: ObjectId) -> i64 {
-        if self.objects.get(item).description_known {
+    fn magic_bag_item_gone(&mut self, held: bool, item: ObjectId, silent: bool) -> i64 {
+        if silent {
+            // No message.
+        } else if self.objects.get(item).description_known {
             let name = self.full_object_name_capitalized(item);
             let have = self.object_tense(item, "have");
             self.print_message(&format!("{name} {have} vanished!"));
@@ -383,6 +569,68 @@ impl Game {
         }
         self.delete_object(item, None);
         loss
+    }
+
+    /// Scatters most of what exploding bag `bag` holds; some items vanish with
+    /// the same chance as when looting a cursed bag.
+    /// C: pickup.c:do_boh_explosion()
+    fn bag_of_holding_explodes(&mut self, bag: ObjectId, on_floor: bool) {
+        self.objects.get_mut(bag).in_use = true;
+        let hero = self.hero.position;
+        for object in self.objects.object_chain(self.objects.get(bag).contents) {
+            if self.is_bag_of_holding_item_gone() {
+                self.extract_object(object);
+                self.magic_bag_item_gone(!on_floor, object, true);
+            } else {
+                let o = self.objects.get_mut(object);
+                o.x = hero.x;
+                o.y = hero.y;
+                self.scatter(hero.x, hero.y, 4, Some(object));
+            }
+        }
+    }
+
+    /// Free `object`, put into the current container, makes it explode.
+    /// C: pickup.c:in_container()
+    fn object_blows_up_container(
+        &mut self,
+        object: ObjectId,
+        container: ObjectId,
+        on_floor: bool,
+        was_unpaid: bool,
+    ) {
+        // Explicitly mention what item is triggering the explosion.
+        let name = self.full_object_name(object);
+        self.urgent_message(&format!(
+            "As you put {name} inside, you are blasted by a magical explosion!"
+        ));
+        // Did not actually insert it yet.
+        if was_unpaid {
+            self.add_to_bill(object, false, false, true);
+        }
+        // One bag of holding into another.
+        if self.objects.get(object).kind == BAG_OF_HOLDING {
+            let lies = self.objects.get(object).location == crate::object::OBJ_FLOOR;
+            self.bag_of_holding_explodes(object, lies);
+        }
+        self.free_object_tree(object);
+        let c = self.objects.get(container);
+        let (x, y, no_charge, quantity) = (c.x, c.y, c.no_charge, c.quantity);
+        if on_floor && self.is_costly_spot(x, y) {
+            self.add_to_bill(container, false, false, false);
+            // That clears no charge; set it back so that using it up doesn't
+            // double bill.
+            self.objects.get_mut(container).no_charge = no_charge;
+        }
+        self.bag_of_holding_explodes(container, on_floor);
+        if on_floor {
+            self.use_up_count(container, quantity);
+        } else {
+            self.use_up(container);
+        }
+        let damage = self.rng.dice(6, 6);
+        self.lose_hit_points(damage, "magical explosion");
+        self.loop_state.current_container = None;
     }
 
     /// Tells what the hero owes for `loss` of a shop's goods that vanished.
@@ -462,7 +710,10 @@ impl Game {
         let hero = self.hero.position;
         let on_floor = !self.carried(cont);
         let is_gold = self.objects.get(object).class == COIN_CLASS;
+        let mut was_unpaid = false;
         if on_floor && !is_gold && self.is_costly_spot(hero.x, hero.y) {
+            // Selling will take an unpaid item off the shop bill.
+            was_unpaid = self.objects.get(object).unpaid;
             // Defer gold until after put-in message.
             if self.loop_state.first_sale {
                 // Don't sell when putting the item into your own container,
@@ -492,7 +743,9 @@ impl Game {
         } else if Self::is_magic_bag(self.objects.get(cont).kind)
             && self.magic_bag_explodes(object, 0)
         {
-            panic!("a bag of holding exploding is Phase 8.3");
+            self.object_blows_up_container(object, cont, on_floor, was_unpaid);
+            self.bot();
+            return -1;
         }
         let into = self.the_object_name(cont);
         let name = self.full_object_name(object);
@@ -565,10 +818,10 @@ impl Game {
         }
         o.age = moves - o.age;
         if o.kind == CORPSE {
-            assert!(
-                o.extensions.as_ref().is_none_or(|x| x.monster.is_none()),
-                "a monster's own corpse is Phase 8"
-            );
+            // A corpse that remembers its monster isn't cancelled by the cold.
+            if let Some(m) = o.extensions.as_mut().and_then(|x| x.monster.as_mut()) {
+                m.cancelled = false;
+            }
             // Only an ice troll's revives.
             // C `norevive`.
             o.corrosion = u8::from(o.corpse_species != i32::from(PM_ICE_TROLL));
@@ -601,11 +854,33 @@ impl Game {
             o.y = y;
         }
         if itsalive {
-            // No monster is made then, and the cat stays undecided.
-            assert!(
-                self.instance_flags.debug_mongen,
-                "a live cat in a box is Phase 8.5"
-            );
+            let o = self.objects.get(box_);
+            let (x, y, dead) = (o.x, o.y, o.contents);
+            let flags = NO_MINVENT | MM_ADJACENTOK | MM_NOMSG;
+            // Otherwise the cat stays undecided.
+            if let Some(cat) = self.make_monster(Some(PM_HOUSECAT), x, y, flags) {
+                self.monsters.get_mut(cat).peaceful = true;
+                self.set_malign(cat);
+                if self.can_spot_monster(cat) {
+                    let name = self.monster_name_upper(cat);
+                    self.print_message(&format!("{name} inside the box is still alive!"));
+                } else {
+                    let foot = self.body_part(crate::object_names::FOOT);
+                    self.you(&format!("think something brushed your {foot}."));
+                }
+                self.name_monster(cat, "Schroedinger's Cat");
+                if let Some(dead) = dead {
+                    self.extract_object(dead);
+                    self.free_object_tree(dead);
+                }
+                let weight = self.weight(box_) as u32;
+                let o = self.objects.get_mut(box_);
+                o.weight = weight;
+                o.special = 0;
+                // Give experience points for releasing live cat.
+                self.more_experienced(10, 20);
+                self.check_new_experience_level();
+            }
             return;
         }
         self.objects.get_mut(box_).special = 0;
@@ -1266,7 +1541,11 @@ impl Game {
             let are = self.object_tense(cobj, "are");
             self.print_message_the(&format!("{name} {are} securely sealed."));
         } else if Some(cobj) == self.worn.helmet {
-            panic!("tipping a hat is Phase 8");
+            return if self.hero_tips_hat() {
+                ECMD_TIME
+            } else {
+                ECMD_OK
+            };
         } else if object_type == STATUE {
             self.print_message("Nothing interesting happens.");
         } else {
@@ -1322,7 +1601,7 @@ impl Game {
             o.x = x;
             o.y = y;
         }
-        let Some(target) = self.tip_container_target(box_) else {
+        let Some(mut target) = self.tip_container_target(box_) else {
             return;
         };
         let b = self.objects.get(box_);
@@ -1381,7 +1660,7 @@ impl Game {
             if icebox {
                 self.removed_from_icebox(object);
             } else if cursed_mbag && self.is_bag_of_holding_item_gone() {
-                loss += self.magic_bag_item_gone(srcheld, object);
+                loss += self.magic_bag_item_gone(srcheld, object, false);
                 terse = false;
                 continue;
             }
@@ -1395,7 +1674,25 @@ impl Game {
                 if Self::is_magic_bag(self.objects.get(t).kind)
                     && self.magic_bag_explodes(object, 0)
                 {
-                    panic!("a bag of holding exploding is Phase 8.3");
+                    // Explicitly mention what item is triggering explosion.
+                    let name = self.full_object_name(object);
+                    let tumble = self.object_tense(object, "tumble");
+                    self.urgent_message(&format!(
+                        "As {name} {tumble} inside, you are blasted by a magical explosion!"
+                    ));
+                    // If putting one bag of holding into another, first blow
+                    // up the one going in, then the one it's going into.
+                    if self.objects.get(object).kind == BAG_OF_HOLDING {
+                        self.bag_of_holding_explodes(object, !srcheld);
+                    }
+                    self.free_object_tree(object);
+                    self.bag_of_holding_explodes(t, !dstheld);
+                    self.use_up(t);
+                    target = None; // It's gone; stop tipping.
+                    let damage = self.rng.dice(6, 6);
+                    self.lose_hit_points(damage, "magical explosion");
+                    self.instance_flags.suppress_price -= unpriced;
+                    break;
                 }
                 self.add_to_container(t, object);
                 self.instance_flags.suppress_price -= unpriced;

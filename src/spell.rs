@@ -805,7 +805,10 @@ impl Game {
                 let how = if was_sick { "no longer" } else { "not" };
                 self.you(&format!("are {how} ill."));
             }
-            SPE_CREATE_FAMILIAR => panic!("making familiars is Phase 8.5"),
+            SPE_CREATE_FAMILIAR => {
+                let at = self.hero.position;
+                self.make_familiar(None, at.x, at.y, false);
+            }
             SPE_CLAIRVOYANCE => {
                 if self.hero.properties[CLAIRVOYANT].blocked == 0 {
                     panic!("clairvoyance is Phase 9.4");

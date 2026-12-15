@@ -847,14 +847,26 @@ impl Game {
                 } else if !self.deaf() {
                     self.you_hear("a bugle playing reveille!");
                 }
-                panic!("awaken_soldiers() is Phase 8.4");
+                self.awaken_soldiers(Creature::Monster(monster));
             }
             Defense::TeleportSelf => {
                 self.monster_zaps_wand(monster, need(object), true);
                 self.monster_teleports(monster, seen, object_seen, Some(WAN_TELEPORTATION));
             }
             Defense::TeleportOther | Defense::UndeadTurning => {
-                panic!("mbhit(), a monster's beam, is Phase 8.4")
+                let wand = need(object);
+                self.fight_state.zap_seen = object_seen;
+                self.monster_zaps_wand(monster, wand, false);
+                self.fight_state.monster_uses_item = true;
+                let range = self.rng.range(8, 6);
+                self.monster_beam(monster, range, wand);
+                // It learns that teleportation isn't useful here.
+                if matches!(defense, Defense::TeleportOther) && self.no_teleport_level(monster) {
+                    self.monsters
+                        .get_mut(monster)
+                        .monster_learns_traps(TELEP_TRAP);
+                }
+                self.fight_state.monster_uses_item = false;
             }
             Defense::TeleportScroll => {
                 self.monster_reads_teleportation(monster, need(object), seen, object_seen);
@@ -1161,8 +1173,21 @@ impl Game {
             && self.topology.in_hell(self.hero.level)
             && self.monster_has_amulet(monster)
             && self.rng.below(4) == 0
+            && i32::from(self.hero.level.level)
+                < i32::from(self.topology.dungeons[self.hero.level.dungeon as usize].level_count)
+                    - 3
         {
-            panic!("the mysterious force on a monster with the Amulet is Phase 8.6");
+            if seen {
+                let name = self.monster_name(monster);
+                let him = self.monster_him(monster);
+                self.print_message(&format!(
+                    "As {name} climbs the stairs, a mysterious force momentarily surrounds {him}..."
+                ));
+            }
+            let mut below = self.hero.level;
+            below.level += 1;
+            self.migrate_to_level(monster, below, MIGR_RANDOM);
+            return true;
         }
         let (how, arrival) = match way {
             Defense::Upstairs => ("upstairs", MIGR_STAIRS_DOWN),
@@ -2003,6 +2028,97 @@ impl Game {
         }
     }
 
+    /// Cursed `potion` of gain level takes `monster` a level up, if it can.
+    /// C: muse.c:use_misc()
+    fn monster_rises_through_ceiling(&mut self, monster: MonsterId, potion: ObjectId, seen: bool) {
+        let uz = self.hero.level;
+        let above = self.topology.get_level(uz, self.topology.depth(uz) - 1);
+        if self.can_rise_up() && above != uz {
+            if seen {
+                let name = self.monster_name_upper(monster);
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                let ceiling = self.ceiling(x, y);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} rises up, through the {ceiling}!"),
+                );
+                self.try_call(potion);
+            }
+            self.monster_uses_up(monster, potion);
+            self.migrate_to_level(monster, above, MIGR_RANDOM);
+            return;
+        }
+        if seen {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} looks uneasy."));
+            self.try_call(potion);
+        }
+        self.monster_uses_up(monster, potion);
+    }
+
+    /// Noise wakes `monster`, and scares it if `scary`.
+    /// C: music.c:awaken_scare()
+    fn noise_wakes_monster(&mut self, monster: MonsterId, scary: bool) {
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get_mut(monster);
+        m.sleeping = false;
+        m.can_move = true;
+        m.frozen_timeout = 0;
+        // May scare some monsters; waiting monsters excluded.
+        if !t.unique_corpse_statue() && m.strategy & STRAT_WAITMASK != 0 {
+            m.strategy &= !STRAT_WAITMASK;
+        } else if scary
+            && !t.mindless()
+            && !self.monster_resists(monster, TOOL_CLASS, 0, false)
+            // Some monsters are immune.
+            && self.is_scary_square(0, 0, monster)
+        {
+            self.monster_flees(monster, 0, false, true);
+        }
+    }
+
+    /// The bugle of monster `bugler`, or the hero's, wakes soldiers and scares
+    /// others.
+    /// C: music.c:awaken_soldiers()
+    pub fn awaken_soldiers(&mut self, bugler: Creature) {
+        let level = match bugler {
+            Creature::Hero => self.hero.experience_level,
+            Creature::Monster(m) => i32::from(self.monster_type_of(m).level),
+        };
+        // How far off others are affected.
+        let reach = level * 30;
+        let (at_x, at_y) = self.creature_position(bugler);
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            if !self.monsters.contains(id) || self.monsters.get(id).is_dead() {
+                continue;
+            }
+            let t = self.monster_type_of(id);
+            if t.is_mercenary() && t.index != i32::from(PM_GUARD) {
+                let m = self.monsters.get_mut(id);
+                if m.tameness == 0 {
+                    m.peaceful = false;
+                }
+                m.sleeping = false;
+                m.frozen_timeout = 0;
+                m.can_move = true;
+                m.strategy &= !STRAT_WAITMASK;
+                if self.can_see_monster(id) {
+                    let name = self.monster_name_upper(id);
+                    self.print_message(&format!("{name} is now ready for battle!"));
+                } else if !self.deaf() {
+                    self.message_no_repeat("You hear the rattle of battle gear being readied.");
+                }
+                continue;
+            }
+            let m = self.monsters.get(id);
+            let distance = crate::util::distance_squared(at_x, at_y, m.x, m.y);
+            if distance < reach {
+                self.noise_wakes_monster(id, distance < reach / 3);
+            }
+        }
+    }
+
     /// Monster `monster` uses what [`Game::find_misc_item`] found; false if it
     /// still has its turn.
     /// C: muse.c:use_misc()
@@ -2026,7 +2142,8 @@ impl Game {
             MiscUse::GainLevel => {
                 self.report_quaffing(monster, item());
                 if self.objects.get(item()).cursed {
-                    panic!("a monster rising through the ceiling is Phase 8.4");
+                    self.monster_rises_through_ceiling(monster, item(), seen);
+                    return true;
                 }
                 if seen {
                     let name = self.monster_name_upper(monster);

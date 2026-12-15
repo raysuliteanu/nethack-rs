@@ -404,7 +404,7 @@ impl Game {
 
     /// The monster for a throne room square.
     /// C: mkroom.c:courtmon()
-    fn court_monster(&mut self) -> Option<i16> {
+    pub(crate) fn court_monster(&mut self) -> Option<i16> {
         let i = self.rng.below(60) + self.rng.below(3 * self.level_difficulty());
         if i > 100 {
             self.random_species_of_class(S_DRAGON, 0)

@@ -1176,7 +1176,7 @@ impl Game {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
                 (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
-                (FIG_TRANSFORM, TimerArg::Object(o)) => self.fig_transform(o),
+                (FIG_TRANSFORM, TimerArg::Object(o)) => self.fig_transform(o, curr.timeout),
                 (REVIVE_MON, TimerArg::Object(o)) => self.corpse_timer_revives(o),
                 (ZOMBIFY_MON, TimerArg::Object(o)) => self.corpse_timer_zombifies(o),
                 (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, curr.timeout),
@@ -1191,7 +1191,7 @@ impl Game {
 impl Game {
     /// Figurine `object` comes to life.
     /// C: apply.c:fig_transform()
-    fn fig_transform(&mut self, object: ObjectId) {
+    fn fig_transform(&mut self, object: ObjectId, timeout: i64) {
         let o = self.objects.get(object);
         let (carried, species) = (
             matches!(
@@ -1211,13 +1211,87 @@ impl Game {
             self.start_timer(when.into(), TIMER_OBJECT, FIG_TRANSFORM, arg);
             return;
         };
-        self.make_figurine_familiar(object, x, y, true);
+        // It may have happened while the hero was away.
+        let visible = self.vision.can_see_location(x, y) && timeout == self.moves;
+        let monster = self.make_familiar(Some(object), x, y, true);
+        let mut redraw = false;
+        if let Some(monster) = monster {
+            redraw = self.tell_of_figurine(object, monster, visible);
+        }
         if self.carried(object) {
             self.use_up(object);
         } else {
             self.extract_object(object);
             self.delete_object(object, None);
         }
+        if redraw {
+            self.update_location(x, y);
+        }
+    }
+
+    /// Says that figurine `object` became `monster`, where it is `visible`:
+    /// true if its place on the map changed.
+    /// C: apply.c:fig_transform()
+    fn tell_of_figurine(&mut self, object: ObjectId, monster: MonsterId, visible: bool) -> bool {
+        let name = crate::object_names::an(&self.monster_exact_name(monster));
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let mimic = t.symbol == crate::tables::ids::S_MIMIC;
+        let mut hidden = (m.invisible && !self.see_invisible())
+            || (mimic && m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING);
+        let shelter = self.level.objects_at[crate::level::cell_index(m.x, m.y)];
+        let mut vanishes = String::new();
+        if m.undetected {
+            if t.hides_under()
+                && let Some(shelter) = shelter
+            {
+                let how = t.locomotion("crawl");
+                let what = self.full_object_name(shelter);
+                vanishes = format!(" and {how} under {what}");
+            } else if mimic || t.symbol == crate::tables::ids::S_EEL {
+                hidden = true;
+            } else {
+                vanishes = " and vanish".to_owned();
+            }
+        }
+        let drop = t.locomotion("drop");
+        match self.objects.get(object).location {
+            crate::object::OBJ_INVENT => {
+                if self.blind() || hidden {
+                    self.you_feel(&format!("something {drop} from your pack!"));
+                } else {
+                    self.you_see(&format!("{name} {drop} out of your pack{vanishes}!"));
+                }
+            }
+            crate::object::OBJ_FLOOR if visible => {
+                if hidden {
+                    let what = crate::object_names::an(&self.object_name(object));
+                    self.print_message(&format!("{what} suddenly vanishes!"));
+                } else {
+                    self.you_see(&format!("a figurine transform into {name}{vanishes}!"));
+                }
+                return true;
+            }
+            crate::object::OBJ_MINVENT if visible && !hidden => {
+                let carrier = self.objects.get(object).carrier.expect("a carrier");
+                let c = self.monsters.get(carrier);
+                let (c_x, c_y) = (c.x, c.y);
+                // The monster carrying the figurine might be invisible.
+                let place = if self.can_see_monster(carrier)
+                    && (c.worm_number == 0 || self.vision.can_see_location(c_x, c_y))
+                {
+                    let whose = self.a_monster_name(carrier);
+                    format!("{} pack", crate::monster_death::possessive(&whose))
+                } else if self.is_pool(c_x, c_y) {
+                    "empty water".to_owned()
+                } else {
+                    "thin air".to_owned()
+                };
+                self.you_see(&format!("{name} {drop} out of {place}{vanishes}!"));
+            }
+            _ => {}
+        }
+        false
     }
 
     /// An organic object rots away; its contents are buried.

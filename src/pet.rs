@@ -114,6 +114,120 @@ impl Game {
         Some(monster)
     }
 
+    /// What kind of familiar figurine `object`, or without one the spell,
+    /// makes.
+    /// C: dog.c:pick_familiar_pm()
+    fn pick_familiar_species(&mut self, object: Option<ObjectId>, quietly: bool) -> Option<i16> {
+        if let Some(object) = object {
+            let species = self.objects.get(object).corpse_species as i16;
+            // Activating a figurine provides one way to exceed the maximum
+            // number of the target critter created, unless it has a special
+            // limit (erinys, Nazgul).
+            let extinct = u16::from(self.monster_vitals[species as usize].flags) & G_EXTINCT != 0;
+            if extinct && matches!(species, PM_NAZGUL | PM_ERINYS) {
+                if !quietly {
+                    self.print_message("... into a pile of dust.");
+                }
+                return None;
+            }
+            return Some(species);
+        }
+        if self.rng.below(3) == 0 {
+            return Some(self.pet_type());
+        }
+        let skill = self.spell_skill_type(SPE_CREATE_FAMILIAR);
+        let max = 3 * i32::from(self.p_skill(skill));
+        let species = self.random_species_adjusted(0, max);
+        if species.is_none() && !quietly {
+            self.print_message("There seems to be nothing available for a familiar.");
+        }
+        species
+    }
+
+    /// Figurine `object`, or a spell, makes a monster at (`x`, `y`) that is
+    /// probably a pet.
+    /// C: dog.c:make_familiar()
+    pub fn make_familiar(
+        &mut self,
+        object: Option<ObjectId>,
+        x: i16,
+        y: i16,
+        quietly: bool,
+    ) -> Option<MonsterId> {
+        let mut made = None;
+        for _ in 0..100 {
+            let species = self.pick_familiar_species(object, quietly)?;
+            // The same as corpses' and statues' (C `CORPSTAT_*`).
+            let gender = match object.map(|o| self.objects.get(o).special & 0x03) {
+                Some(1) => MM_FEMALE,
+                Some(2) => MM_MALE,
+                _ => 0,
+            };
+            let flags = MM_EDOG | MM_IGNOREWATER | NO_MINVENT | MM_NOMSG | gender;
+            made = self.make_monster(Some(species), x, y, flags);
+            if object.is_some() {
+                if let Some(monster) = made {
+                    // An Angel may be made as a minion of random allegiance,
+                    // which is not wanted in case it becomes a pet.
+                    self.monsters.get_mut(monster).is_minion = false;
+                } else if !quietly {
+                    // It has been genocided or the target spot is occupied.
+                    self.print_message_the("figurine writhes and then shatters into pieces!");
+                }
+                break;
+            }
+            if made.is_some() {
+                break;
+            }
+        }
+        let monster = made?;
+        let m = self.monsters.get(monster);
+        if self.is_pool(m.x, m.y) && self.monster_in_liquid(monster) {
+            return None;
+        }
+        let mut tame = true;
+        if let Some(object) = object {
+            // The resulting monster might not become a pet: 0 tame, 1
+            // peaceful, 2 hostile.
+            let mut chance = self.rng.below(10);
+            let o = self.objects.get(object);
+            let name = o.given_name().map(str::to_owned);
+            if chance > 2 {
+                chance = match (o.blessed, o.cursed) {
+                    (true, _) => 0,
+                    (_, false) => 1,
+                    _ => 2,
+                };
+            }
+            tame = chance == 0;
+            if chance == 2 {
+                if !quietly {
+                    self.you("get a bad feeling about this.");
+                }
+                self.monsters.get_mut(monster).peaceful = false;
+                self.set_malign(monster);
+            }
+            // If figurine has been named, give same name to the monster.
+            if let Some(name) = name {
+                self.name_monster(monster, &name);
+            }
+        }
+        if tame {
+            self.init_pet_memory(monster, true);
+        }
+        self.monsters.get_mut(monster).sleeping = false;
+        self.set_malign(monster); // More alignment changes.
+        let m = self.monsters.get(monster);
+        let (x, y, is_pet) = (m.x, m.y, m.tameness != 0);
+        self.update_location(x, y);
+        // Must wield weapon immediately since pets will otherwise drop it.
+        if is_pet && self.monster_type_of(monster).has_attack_type(AT_WEAP) {
+            self.monsters.get_mut(monster).weapon_check = crate::monster_movement::NEED_HTH_WEAPON;
+            self.monster_wields_item(monster);
+        }
+        Some(monster)
+    }
+
     /// Makes `monster` a tame pet; with `everything`, also resets what it
     /// has learned.
     /// C: dog.c:initedog()

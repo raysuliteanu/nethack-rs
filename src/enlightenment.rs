@@ -439,7 +439,13 @@ impl Game {
         } else {
             "left"
         };
-        self.you_were(report, &format!("{hand}-handed"));
+        // A form without hands is only normally so.
+        let normally = if self.body_part(crate::object_names::HANDED) == "handed" {
+            ""
+        } else {
+            "normally "
+        };
+        self.you_were(report, &format!("{normally}{hand}-handed"));
 
         // Where we are.
         let here = self.hero.level;

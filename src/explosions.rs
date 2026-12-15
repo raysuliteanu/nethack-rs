@@ -730,6 +730,13 @@ impl Game {
     /// break, and hit whoever is in its way.
     /// C: explode.c:scatter(), of a whole pile, with all its flags
     pub fn scatter_objects(&mut self, from_x: i16, from_y: i16, force: i32) {
+        self.scatter(from_x, from_y, force, None);
+    }
+
+    /// Scatters the pile at (`from_x`, `from_y`), or `only` that object, whose
+    /// place this is; alone, it isn't fractured.
+    /// C: explode.c:scatter()
+    pub(crate) fn scatter(&mut self, from_x: i16, from_y: i16, force: i32, only: Option<ObjectId>) {
         const DIRECTIONS: [(i16, i16); 8] = [
             (-1, 0),
             (-1, -1),
@@ -747,7 +754,12 @@ impl Game {
         let before = shopkeeper.map(|s| self.credit_snapshot(s));
         let mut fragments: Vec<Fragment> = Vec::new();
         let mut farthest = 0;
-        while let Some(object) = self.level.objects_at[index] {
+        let mut remaining = only;
+        while let Some(object) = if only.is_some() {
+            remaining
+        } else {
+            self.level.objects_at[index]
+        } {
             assert!(
                 Some(object) != self.worn.ball && Some(object) != self.worn.chain,
                 "an explosion freeing the hero from a ball (unpunish()) is Phase 9.1"
@@ -758,10 +770,11 @@ impl Game {
                 let some = self.rng.roll(some);
                 self.split_object(object, i64::from(some))
             } else {
+                remaining = None; // All used.
                 object
             };
             self.extract_object(object);
-            if self.breaks_apart(object, from_x, from_y) {
+            if self.breaks_apart(object, from_x, from_y, only.is_none()) {
                 continue;
             }
             let (dx, dy) = DIRECTIONS[self.rng.below(8) as usize];
@@ -829,11 +842,11 @@ impl Game {
     /// Whether `object`, at the middle of an explosion, breaks: rocks come from
     /// boulders and statues, and go back on the pile.
     /// C: explode.c:scatter()
-    fn breaks_apart(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+    fn breaks_apart(&mut self, object: ObjectId, x: i16, y: i16, fractures: bool) -> bool {
         let kind = self.objects.get(object).kind;
         let seen = self.vision.can_see_location(x, y);
         // 9 in 10 chance of fracturing boulders or statues.
-        if matches!(kind, BOULDER | STATUE) && self.rng.below(10) != 0 {
+        if fractures && matches!(kind, BOULDER | STATUE) && self.rng.below(10) != 0 {
             let boulder = kind == BOULDER;
             if boulder {
                 if seen {

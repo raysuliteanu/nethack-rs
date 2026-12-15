@@ -1,5 +1,4 @@
-//! Using tools (`apply.c`): the `a` command, jumping and rubbing. What
-//! tools do to monsters is Phase 8.
+//! Using tools (`apply.c`): the `a` command, jumping and rubbing.
 
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
@@ -7,7 +6,7 @@ use crate::display::{
     DISP_BEAM, DISP_END, glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol,
 };
 use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
@@ -44,6 +43,7 @@ pub(crate) const OBJ_COLORS: [&str; 16] = [
     "white",
 ];
 
+const NOT_ENOUGH_ROOM: &str = "There's not enough room here to use that.";
 const WHERE_TO_HIT: &str = "Where do you want to hit?";
 const CANT_SEE_SPOT: &str = "won't hit anything if you can't see that spot.";
 const CANT_REACH: &str = "can't reach that spot from here.";
@@ -501,14 +501,6 @@ impl Game {
         }
     }
 
-    /// There is no monster at (`x`, `y`) for a tool to act on.
-    fn assert_no_monster(&self, x: i16, y: i16) {
-        assert!(
-            self.monster_at_position(x, y).is_none() && !self.hero.swallowed,
-            "using tools on monsters is Phase 8"
-        );
-    }
-
     /// Breaks wand `object` in two.
     /// C: apply.c:do_break_wand()
     /// C: apply.c:discard_broken_wand()
@@ -793,6 +785,10 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
+        if self.hero.swallowed {
+            self.print_message("There is not enough room to flick your bullwhip.");
+            return ECMD_TIME;
+        }
         self.confused_direction(false);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
@@ -801,7 +797,7 @@ impl Game {
             self.you("miss.");
             return ECMD_OK;
         }
-        self.assert_no_monster(rx, ry);
+        let target = self.monster_at_position(rx, ry);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let dex = i32::from(self.current_attribute(A_DEX));
         let mut proficient = i32::from(self.role.species == PM_ARCHEOLOGIST);
@@ -823,10 +819,11 @@ impl Game {
             self.you(&format!("flick a bug off of the {ceiling}."));
         } else if (dz == 0 && liquid) || ((dz > 0 || (dx == 0 && dy == 0)) && here_wet) {
             self.you("cause a small splash.");
-            assert!(
-                self.terrain_at(rx, ry) != Terrain::LavaWall && !self.is_lava(hero_x, hero_y),
-                "fire_damage() is Phase 9.1"
-            );
+            if self.terrain_at(rx, ry) == Terrain::LavaWall && dz == 0 {
+                self.fire_damage(object, false, rx, ry);
+            } else if self.is_lava(hero_x, hero_y) {
+                self.fire_damage(object, false, hero_x, hero_y);
+            }
         } else if dz > 0 || (dx == 0 && dy == 0) {
             if self.levitation() || self.flying() {
                 let top = self.level.objects_at[crate::level::cell_index(hero_x, hero_y)];
@@ -868,8 +865,11 @@ impl Game {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
+        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+            return self.whip_out_of_pit(target, Coord { x: rx, y: ry }, proficient);
+        } else if let Some(monster) = target {
+            return self.whip_monster(monster, Coord { x: rx, y: ry }, proficient);
         } else {
-            assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
             let uz = self.hero.level;
             if self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water") {
                 self.you("snap your whip through thin air.");
@@ -878,6 +878,208 @@ impl Game {
             }
         }
         ECMD_TIME
+    }
+
+    /// The hero, in a pit, tries to pull themself out by what is at `at`, or
+    /// whips the `target` there.
+    /// C: apply.c:use_whip()
+    fn whip_out_of_pit(&mut self, target: Option<MonsterId>, at: Coord, proficient: i32) -> i32 {
+        let mut anchor = if self.object_kind_at(BOULDER, at.x, at.y) {
+            Some("a boulder".to_owned())
+        } else if self.terrain_at(at.x, at.y).is_furniture() {
+            Some("something".to_owned())
+        } else {
+            None
+        };
+        if let Some(monster) = target {
+            // If a big monster is known to be present, target it in preference
+            // to boulder or furniture; if any small or medium monster is
+            // present, or an unseen big one, use the boulder or furniture if
+            // available, otherwise attack.
+            if self.monster_type_of(monster).is_big() && self.can_spot_monster(monster) {
+                anchor = Some(self.monster_name(monster));
+            }
+            if anchor.is_none() {
+                return self.whip_monster(monster, at, proficient);
+            }
+        }
+        let Some(anchor) = anchor else {
+            self.print_message("Snap!");
+            return ECMD_TIME;
+        };
+        self.you(&format!("wrap your bullwhip around {anchor}."));
+        if proficient != 0 && self.rng.below(proficient + 2) != 0 {
+            let spot = if target.is_some() {
+                self.nearby_position(at.x, at.y, self.hero.current_species)
+            } else {
+                Some(at)
+            };
+            if let Some(spot) = spot {
+                self.you("yank yourself out of the pit!");
+                self.free_hero_from_trap(true);
+                self.teleport_hero_to(spot.x, spot.y, false);
+                self.vision.full_recalc = true;
+            }
+        } else {
+            self.print_message("The bullwhip slips free.");
+        }
+        if let Some(monster) = target {
+            self.wake_up(monster, true);
+        }
+        ECMD_TIME
+    }
+
+    /// The hero whips `monster`, met at `at`: disarms it, or else attacks it.
+    /// C: apply.c:use_whip()
+    fn whip_monster(&mut self, monster: MonsterId, at: Coord, proficient: i32) -> i32 {
+        // If monster is unseen, can't attempt to disarm it.
+        let mut weapon = None;
+        if self.can_spot_monster(monster) {
+            weapon = self.monsters.get(monster).weapon;
+        } else {
+            // Bring non-mimic hider out of hiding, which might expose it.
+            self.monsters.get_mut(monster).undetected = false;
+            let spotted = self.can_spot_monster(monster);
+            if spotted
+                || !glyph_is_invisible(
+                    self.level.memory[crate::level::cell_index(at.x, at.y)].glyph,
+                )
+            {
+                let who = if spotted {
+                    self.a_monster_name_upper(monster)
+                } else {
+                    "A monster".to_owned()
+                };
+                let how = if self.blind() {
+                    "hadn't noticed"
+                } else {
+                    "couldn't see"
+                };
+                self.print_message(&format!("{who} is there that you {how}."));
+                if spotted {
+                    self.update_location(at.x, at.y);
+                } else {
+                    self.map_invisible(at.x, at.y);
+                }
+            }
+        }
+        if let Some(weapon) = weapon {
+            self.whip_disarms_monster(monster, weapon, proficient);
+        } else {
+            // It isn't wielding a weapon; attack it.
+            let mut snaps = true;
+            if self.monsters.get(monster).appearance_type != 0
+                && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
+                && !self.senses_monster(monster)
+            {
+                self.stumble_onto_mimic(monster);
+                snaps = false;
+            } else {
+                let name = self.monster_name(monster);
+                self.you(&format!("flick your bullwhip towards {name}."));
+            }
+            if proficient != 0 && self.force_attack(monster) {
+                return ECMD_TIME;
+            }
+            if snaps {
+                self.print_message("Snap!");
+            }
+        }
+        // Regardless of the monster's weapon or hero's proficiency.
+        self.wake_up(monster, true);
+        ECMD_TIME
+    }
+
+    /// The hero attacks `monster` without being asked whether to.
+    /// C: uhitm.c:force_attack()
+    fn force_attack(&mut self, monster: MonsterId) -> bool {
+        let saved = self.action_context.force_fight;
+        // Always for hostiles and peacefuls, not for pets.
+        if self.monsters.get(monster).tameness == 0 {
+            self.action_context.force_fight = true;
+        }
+        let attacked = self.hero_attacks(monster);
+        self.action_context.force_fight = saved;
+        attacked
+    }
+
+    /// The hero's bullwhip is around `weapon` that `monster` wields.
+    /// C: apply.c:use_whip()
+    fn whip_disarms_monster(&mut self, monster: MonsterId, weapon: ObjectId, proficient: i32) {
+        let name = self.object_name_with_corpse(weapon);
+        let mut pulls = proficient != 0 && (!self.fumbling() || self.rng.below(10) == 0);
+        let mut hand = String::new();
+        if pulls {
+            hand = self.monster_body_part(monster, HAND).to_owned();
+            if self.bimanual(weapon) {
+                hand = plural(&hand);
+            }
+        }
+        let whose = self.your_object_name(weapon);
+        self.you(&format!("wrap your bullwhip around {whose}."));
+        if pulls && self.is_welded_to_monster(weapon) {
+            let o = self.objects.get(weapon);
+            let (one, known) = (o.quantity == 1, o.buc_known);
+            let it = if one { "It is" } else { "They are" };
+            let his = self.monster_his(monster);
+            let end = if known { '.' } else { '!' };
+            self.print_message(&format!("{it} welded to {his} {hand}{end}"));
+            self.set_buc_known(weapon, true);
+            pulls = false; // Can't pull it free.
+        }
+        if !pulls {
+            self.print_message("The bullwhip slips free.");
+            return;
+        }
+        self.extract_object(weapon);
+        self.monster_may_unwield(monster, false);
+        self.set_not_wielded(monster, Some(weapon));
+        let hero = self.hero.position;
+        match self.rng.below(proficient + 1) {
+            2 => {
+                // To floor near you.
+                let whose = self.your_object_name(weapon);
+                let floor = self.surface(hero.x, hero.y);
+                self.you(&format!("yank {whose} to the {floor}!"));
+                self.place_object(weapon, hero.x, hero.y);
+                self.stack_object(weapon);
+            }
+            3 => {
+                // Right into your inventory.
+                let whose = self.your_object_name(weapon);
+                self.you(&format!("snatch {whose}!"));
+                if self.is_petrifying_corpse(weapon)
+                    && self.worn.gloves.is_none()
+                    && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+                    && !self.stone_makes_golem()
+                {
+                    let what = if self.objects.get(weapon).quantity == 1 {
+                        an(&name)
+                    } else {
+                        name
+                    };
+                    self.print_message(&format!("Snatching {what} is a fatal mistake."));
+                    // It must be somewhere for the bones.
+                    self.place_object(weapon, hero.x, hero.y);
+                    self.petrify_hero(&what);
+                    // Life-saved; free the corpse again.
+                    self.extract_object(weapon);
+                }
+                let what = self.full_object_name(weapon);
+                self.hold_another_object(weapon, Some(&format!("You drop {what}!")), None);
+            }
+            _ => {
+                // To floor beneath it.
+                let what = self.the(&name);
+                let from = crate::monster_death::possessive(&self.monster_name(monster));
+                self.you(&format!("yank {what} from {from} {hand}!"));
+                self.object_no_longer_held(weapon);
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.place_object(weapon, x, y);
+                self.stack_object(weapon);
+            }
+        }
     }
 
     /// Wields `object` so that the hero can `verb` with it, and applies it
@@ -906,6 +1108,10 @@ impl Game {
 
     /// C: apply.c:use_grapple()
     fn use_grapple(&mut self, object: ObjectId) -> i32 {
+        if self.hero.swallowed {
+            self.print_message(NOT_ENOUGH_ROOM);
+            return ECMD_OK;
+        }
         if Some(object) != self.worn.weapon {
             return self.wield_to_apply(object, "cast");
         }
@@ -967,8 +1173,16 @@ impl Game {
                     return ECMD_TIME;
                 }
             }
-            2 => self.assert_no_monster(cc.x, cc.y),
-            3 => {
+            2 | 3 => {
+                if tohit == 2 {
+                    let Some(monster) = self.monster_at_position(cc.x, cc.y) else {
+                        self.print_message("Nothing happens.");
+                        return ECMD_TIME;
+                    };
+                    if self.grapple_monster(monster, object, cc) {
+                        return ECMD_TIME;
+                    }
+                }
                 let air = matches!(self.terrain_at(cc.x, cc.y), Terrain::Air | Terrain::Cloud);
                 if air || self.is_pool(cc.x, cc.y) {
                     self.print_message_the(&format!("hook slices through the {surface}."));
@@ -994,6 +1208,38 @@ impl Game {
         ECMD_TIME
     }
 
+    /// The grappling hook `hook` is thrown at `monster`, met at `at`; false if
+    /// the hero is pulled towards it instead.
+    /// C: apply.c:use_grapple()
+    fn grapple_monster(&mut self, monster: MonsterId, hook: ObjectId, at: Coord) -> bool {
+        self.projectile_position = at;
+        let m = self.monsters.get(monster);
+        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        let t = self.monster_type_of(monster);
+        let pulled_to = if t.is_very_small() && self.rng.below(4) == 0 {
+            let hero = self.hero.position;
+            self.nearby_position(hero.x, hero.y, NON_PM)
+        } else {
+            None
+        };
+        if pulled_to.is_none() && (t.is_big() || t.is_strong()) && self.rng.below(4) == 0 {
+            return false;
+        }
+        let confirm = std::mem::replace(&mut self.flags.confirm, false);
+        self.attack_is_stopped(monster, Some(hook));
+        self.flags.confirm = confirm;
+        self.check_dishonor(monster); // Despite fact there's no damage.
+        if let Some(to) = pulled_to {
+            let name = self.monster_name(monster);
+            self.you(&format!("pull in {name}!"));
+            self.monsters.get_mut(monster).undetected = false;
+            self.relocate_monster_to(monster, to.x, to.y);
+        } else {
+            self.hero_hits_from_afar(monster, hook);
+        }
+        true
+    }
+
     /// C: apply.c:calc_pole_range()
     fn polearm_range(&mut self) {
         // The same reach as a grappling hook's.
@@ -1013,8 +1259,16 @@ impl Game {
                 if !get_valid_polearm_position(self, x, y) {
                     continue;
                 }
-                self.assert_no_monster(x, y);
                 let glyph = self.glyph_at(x, y);
+                if !impaired
+                    && crate::display::glyph_is_monster(glyph)
+                    && self.monster_at_position(x, y).is_some_and(|m| {
+                        let m = self.monsters.get(m);
+                        m.tameness != 0 || (m.peaceful && self.flags.confirm)
+                    })
+                {
+                    continue;
+                }
                 if glyph_is_polearm_target(glyph) && (!glyph_is_statue(glyph) || impaired) {
                     if found.is_some() {
                         return None;
@@ -1028,13 +1282,32 @@ impl Game {
 
     /// C: apply.c:use_pole()
     fn use_pole(&mut self, object: ObjectId) -> i32 {
+        if self.hero.swallowed {
+            self.print_message(NOT_ENOUGH_ROOM);
+            return ECMD_OK;
+        }
         if Some(object) != self.worn.weapon {
             return self.wield_to_apply(object, "swing");
         }
         self.polearm_range();
         let (min_range, max_range) = self.loop_state.polearm_range;
         self.print_message(WHERE_TO_HIT);
-        let mut cc = self.find_polearm_target().unwrap_or(self.hero.position);
+        // Failing that, the last one hit.
+        let last = self.action_context.polearm.hit_monster.filter(|&m| {
+            self.monsters.contains(m)
+                && !self.monsters.get(m).is_dead()
+                && self.senses_monster(m)
+                && {
+                    let m = self.monsters.get(m);
+                    (min_range..=max_range).contains(&self.distance_to_hero(m.x, m.y))
+                }
+        });
+        let mut cc = self.find_polearm_target().unwrap_or_else(|| {
+            last.map_or(self.hero.position, |m| {
+                let m = self.monsters.get(m);
+                Coord { x: m.x, y: m.y }
+            })
+        });
         self.set_position_highlight(
             Some(display_polearm_positions),
             Some(get_valid_polearm_position),
@@ -1057,8 +1330,40 @@ impl Game {
             self.you(CANT_REACH);
             return ECMD_FAIL;
         }
-        self.assert_no_monster(x, y);
-        if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
+        self.action_context.polearm.hit_monster = None;
+        self.projectile_position = cc;
+        let mut free_hit = false;
+        if let Some(monster) = self.monster_at_position(x, y) {
+            if self.attack_is_stopped(monster, self.worn.weapon) {
+                return if self.action_context.hero_moved {
+                    ECMD_TIME
+                } else {
+                    ECMD_OK
+                };
+            }
+            if self.overexertion() {
+                return ECMD_TIME; // Burn nutrition; maybe pass out.
+            }
+            self.action_context.polearm.hit_monster = Some(monster);
+            let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
+            // C: snickersnee_used_dist_attk()
+            if snickersnee && self.action_context.snickersnee_turn == self.moves {
+                self.print_message_the("blade doesn't reach there!");
+                return ECMD_FAIL;
+            }
+            self.check_dishonor(monster);
+            let m = self.monsters.get(monster);
+            self.not_on_head = (m.x, m.y) != (x, y);
+            // Snickersnee allows one free hit from a distance per turn.
+            if snickersnee {
+                free_hit = true;
+                self.action_context.snickersnee_turn = self.moves;
+                if !self.deaf() {
+                    self.print_message("Shkinng!");
+                }
+            }
+            self.hero_hits_from_afar(monster, object);
+        } else if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
             let trap = self
                 .t_at(cc)
                 .filter(|&t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
@@ -1087,9 +1392,10 @@ impl Game {
             }
         }
         self.hero_wipe_engraving(2);
-        ECMD_TIME
+        if free_hit { ECMD_OK } else { ECMD_TIME }
     }
 
+    /// Makes monsters appear from bag `bag`, perhaps by `tipping` it: how many.
     /// C: makemon.c:bagotricks()
     pub fn use_bag_of_tricks(&mut self, bag: ObjectId, tipping: bool) -> i32 {
         let o = self.objects.get(bag);
@@ -1107,20 +1413,48 @@ impl Game {
             }
             return 0;
         }
-        self.consume_object_charge(bag);
+        if tipping {
+            // Without a usage fee.
+            self.objects.get_mut(bag).special -= 1;
+            if self.objects.get(bag).known {
+                self.update_inventory();
+            }
+        } else {
+            self.consume_object_charge(bag);
+        }
         let mut creatcnt = 1;
         if self.rng.below(23) == 0 {
             creatcnt += self.rng.roll(7);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let (mut made, mut seen) = (0, 0);
         for _ in 0..creatcnt {
-            let monster = self.make_monster(None, x, y, 0);
-            assert!(monster.is_none(), "monsters from a bag are Phase 8");
+            let Some(monster) = self.make_monster(None, x, y, 0) else {
+                continue;
+            };
+            made += 1;
+            let undisguised = matches!(
+                self.monsters.get(monster).appearance_kind(),
+                crate::monster_creation::APPEARANCE_NOTHING
+                    | crate::monster_creation::APPEARANCE_MONSTER
+            );
+            if (undisguised && self.can_see_monster(monster)) || self.senses_monster(monster) {
+                seen += 1;
+            }
         }
-        if !tipping {
-            self.print_message("Nothing happens.");
+        if seen != 0 {
+            if self.objects.get(bag).description_known {
+                self.make_known(BAG_OF_TRICKS);
+                self.update_inventory();
+            }
+        } else if !tipping {
+            self.print_message(if made == 0 {
+                "Nothing happens."
+            } else {
+                "Nothing seems to happen."
+            });
         }
-        0
+        made
     }
 
     /// Pours something out of horn `horn`, into `target` if `tipping`
@@ -1831,7 +2165,7 @@ impl Game {
         let name = self.object_name(object);
         let name = self.the(&name);
         self.you(&format!("ring {name}."));
-        if self.underwater() {
+        if self.underwater() || self.hero.swallowed {
             self.print_message("But the sound is muffled.");
             return;
         }
@@ -1845,8 +2179,28 @@ impl Game {
         {
             let species = self.random_species_of_class(S_NYMPH, 0);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let monster = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
-            assert!(monster.is_none(), "summoning nymphs is Phase 8");
+            let nymph = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
+            if let Some(nymph) = nymph {
+                let name = self.a_monster_name(nymph);
+                self.you(&format!("summon {name}!"));
+                if !self.object_resists(object, 93, 100) {
+                    let what = self.the_object_with_verb(object, Some("have"));
+                    self.print_message(&format!("{what} shattered!"));
+                    self.use_up(object);
+                } else {
+                    match self.rng.below(3) {
+                        1 => self.monster_changes_speed(nymph, 2, None, false),
+                        2 => {
+                            // No explanation; it just happens...
+                            self.loop_state.can_move_message = Some(String::new());
+                            self.loop_state.multi_reason = None;
+                            let turns = self.rng.roll(2);
+                            self.set_multi_turn(-turns);
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
         self.wake_nearby_monsters(true);
     }
@@ -2065,11 +2419,7 @@ impl Game {
                 if o.lit {
                     self.begin_burn(object, true);
                 }
-                // C: djinni_from_bottle()
-                let (x, y) = (self.hero.position.x, self.hero.position.y);
-                let monster = self.make_monster(Some(PM_DJINNI), x, y, MM_NOMSG);
-                assert!(monster.is_none(), "a djinni in a lamp is Phase 8");
-                self.print_message("It turns out to be empty.");
+                self.djinni_appears(object);
                 self.make_known(MAGIC_LAMP);
                 self.update_inventory();
             } else if self.rng.below(2) != 0 {
@@ -2106,20 +2456,45 @@ impl Game {
         {
             return self.spell_effects(SPE_JUMPING, false);
         }
-        assert!(
-            !self.hero_polymorphed() && self.hero.steed.is_none(),
-            "a polymorphed or riding hero is Phase 9"
-        );
-        assert!(
-            !self.hero.swallowed && self.hero.stuck_to.is_none(),
-            "held heroes are Phase 8"
-        );
+        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let uz = self.hero.level;
-        if physical && !jumping {
+        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        if physical && (t.has_no_limbs() || t.slithy()) {
+            self.you_cant("jump; you have no legs!");
+            return ECMD_OK;
+        } else if physical && !jumping {
             self.you_cant("jump very far.");
             return ECMD_OK;
+        } else if self.hero.swallowed {
+            if !physical {
+                self.you("bounce around a little.");
+                return ECMD_TIME;
+            }
+            self.print_message("You've got to be kidding!");
+            return ECMD_OK;
         } else if self.hero.underwater {
-            panic!("jumping in water is Phase 9.1");
+            if !physical {
+                self.you("swish around a little.");
+                return ECMD_TIME;
+            }
+            self.print_message("This calls for swimming, not jumping!");
+            return ECMD_OK;
+        } else if let Some(holder) = self.hero.stuck_to {
+            let m = self.monsters.get(holder);
+            let lets_go = m.tameness != 0 && !self.conflict() && !m.confused;
+            if lets_go {
+                self.set_hero_stuck_to(None);
+                let name = self.monster_name(holder);
+                self.you(&format!("pull free from {name}."));
+                return ECMD_TIME;
+            }
+            let name = self.monster_name(holder);
+            if !physical {
+                self.you(&format!("writhe a little in the grasp of {name}!"));
+                return ECMD_TIME;
+            }
+            self.you(&format!("cannot escape from {name}!"));
+            return ECMD_OK;
         } else if self.levitation()
             || self.topology.is_named(uz, "air")
             || self.topology.is_named(uz, "water")
@@ -2151,15 +2526,33 @@ impl Game {
             self.print_message(msg);
             return ECMD_FAIL;
         }
-        assert!(
-            self.hero.trap_turns == 0,
-            "jumping out of traps is Phase 9.1"
-        );
+        let was_trapped = self.hero.trap_turns != 0;
+        if was_trapped {
+            if !self.jump_out_of_trap() {
+                return ECMD_TIME;
+            }
+            if self.hero.trap_type == crate::trap::TT_LAVA {
+                cc = self.hero.position;
+            }
+            self.free_hero_from_trap(true);
+        }
         if self.hero_at(cc.x, cc.y) {
-            assert!(
-                self.t_at(cc).is_none(),
-                "triggering a trap (dotrap()) is Phase 9.1"
-            );
+            // Escaping from a trap takes precedence over jumping in place.
+            if was_trapped {
+                let hunger = self.rng.roll(10);
+                self.more_hungry(hunger);
+                return ECMD_TIME;
+            }
+            // Jumping in place on a trap will trigger it.
+            if let Some(trap) = self.t_at(cc) {
+                let how = if self.flying() { "fly" } else { "come" };
+                self.you(&format!("jump up and {how} back down."));
+                self.trigger_trap(
+                    trap,
+                    crate::monster_trap::FORCETRAP | crate::monster_trap::TOOKPLUNGE,
+                );
+                return ECMD_TIME;
+            }
             self.you(if self.hallucination() {
                 "hop up and down a bit."
             } else {
@@ -2179,6 +2572,60 @@ impl Game {
         let n = self.rng.roll(25);
         self.more_hungry(n);
         ECMD_TIME
+    }
+
+    /// The hero jumps out of the trap they are in; false if it holds.
+    /// C: apply.c:jump()
+    fn jump_out_of_trap(&mut self) -> bool {
+        use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
+        const LEFT_SIDE: i64 = W_RINGL;
+        const RIGHT_SIDE: i64 = W_RINGR;
+        let trap_type = self.hero.trap_type;
+        match trap_type {
+            TT_BEARTRAP => {
+                let side = if self.rng.below(3) != 0 {
+                    LEFT_SIDE
+                } else {
+                    RIGHT_SIDE
+                };
+                self.you("rip yourself free of the bear trap!  Ouch!");
+                let damage = self.rng.roll(10);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(
+                    damage,
+                    crate::end_of_game::Killer::By("jumping out of a bear trap"),
+                );
+                let turns = self.rng.range(1000, 500);
+                self.set_wounded_legs(side, turns);
+            }
+            TT_PIT => self.you("leap from the pit!"),
+            TT_WEB => {
+                self.you("tear the web apart as you pull yourself free!");
+                if let Some(trap) = self.t_at(self.hero.position) {
+                    self.delete_trap(trap);
+                }
+            }
+            TT_LAVA => {
+                let lava = self.hallucination_liquid("lava");
+                self.you(&format!("pull yourself above the {lava}!"));
+            }
+            TT_BURIEDBALL | TT_INFLOOR => {
+                let legs = plural(self.body_part(LEG));
+                let how = if trap_type == TT_INFLOOR {
+                    "stuck in the floor"
+                } else {
+                    "attached to the buried ball"
+                };
+                self.you(&format!("strain your {legs}, but you're still {how}."));
+                for side in [LEFT_SIDE, RIGHT_SIDE] {
+                    let turns = self.rng.range(10, 11);
+                    self.set_wounded_legs(side, turns);
+                }
+                return false;
+            }
+            _ => {}
+        }
+        true
     }
 
     /// C: do.c:legs_in_no_shape()
@@ -2389,7 +2836,7 @@ impl Game {
         };
         let supposedly = if self.blind() { "supposedly " } else { "" };
         self.you(&format!("{how} and it {supposedly}transforms."));
-        self.make_figurine_familiar(object, x, y, false);
+        self.make_familiar(Some(object), x, y, false);
         self.stop_timer(FIG_TRANSFORM, TimerArg::Object(object));
         self.use_up(object);
         if self.blind() {
@@ -2420,27 +2867,6 @@ impl Game {
             return Some("cannot fit the figurine on the boulder.");
         }
         None
-    }
-
-    /// Figurine `object` comes to life at (`x`, `y`), or would if monsters
-    /// could be made.
-    /// C: dog.c:make_familiar()
-    /// C: dog.c:pick_familiar_pm()
-    pub fn make_figurine_familiar(&mut self, object: ObjectId, x: i16, y: i16, quietly: bool) {
-        let o = self.objects.get(object);
-        // The same as corpses' and statues' (C `CORPSTAT_*`).
-        let gender = match o.special & 0x03 {
-            1 => MM_FEMALE,
-            2 => MM_MALE,
-            _ => 0,
-        };
-        let species = o.corpse_species as i16;
-        let flags = MM_EDOG | MM_IGNOREWATER | NO_MINVENT | MM_NOMSG | gender;
-        let monster = self.make_monster(Some(species), x, y, flags);
-        assert!(monster.is_none(), "familiars are Phase 8.5");
-        if !quietly {
-            self.print_message_the("figurine writhes and then shatters into pieces!");
-        }
     }
 
     /// Starts setting trap `object`.

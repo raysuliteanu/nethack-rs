@@ -613,10 +613,9 @@ impl Game {
             self.your(&format!("mind oscillates {how}."));
             let n = self.rng.below(2) + 3;
             self.make_confused(i64::from(n), false);
-            assert!(
-                self.rng.below(50) as u32 >= self.hero.alignment.abuse,
-                "summon_furies() is Phase 8"
-            );
+            if (self.rng.below(50) as u32) < self.hero.alignment.abuse {
+                self.summon_furies(0);
+            }
         } else {
             let how = if hallu {
                 "much of a muchness"
@@ -802,10 +801,31 @@ impl Game {
             }
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.worn.ball.is_none(),
-            "floating down engulfed or chained is Phase 8"
-        );
+        if let Some(holder) = self.hero.stuck_to {
+            if self.hero.swallowed {
+                let how = if self.monster_type_of(holder).digests() {
+                    "swallowed"
+                } else {
+                    "engulfed"
+                };
+                self.you(&format!("float down, but you are still {how}."));
+                self.encumbrance_message();
+                return true;
+            }
+            if !self.flying() {
+                let name = self.monster_name(holder);
+                if self
+                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .sticks()
+                {
+                    self.you(&format!("aren't able to maintain your hold on {name}."));
+                } else {
+                    self.print_message(&format!("Startled, {name} can no longer hold you!"));
+                }
+                self.set_hero_stuck_to(None);
+            }
+        }
+        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
         assert!(
             !self.is_pool(x, y) && !self.is_lava(x, y),
             "floating down into water is Phase 9.1"
@@ -1044,15 +1064,11 @@ impl Game {
             let v = &self.monster_vitals[pm as usize];
             let chance = 13 + 2 * i32::from(v.born);
             if v.flags & G_GONE == 0 && self.rng.below(chance) == 0 {
-                // C: ghost_from_bottle(), djinni_from_bottle()
-                let (x, y) = (self.hero.position.x, self.hero.position.y);
-                let monster = self.make_monster(Some(pm), x, y, MM_NOMSG);
-                assert!(monster.is_none(), "a monster in a bottle is Phase 8");
-                self.print_message(if pm == PM_GHOST {
-                    "This bottle turns out to be empty."
+                if pm == PM_GHOST {
+                    self.ghost_appears();
                 } else {
-                    "It turns out to be empty."
-                });
+                    self.djinni_appears(object);
+                }
                 self.use_up(object);
                 return ECMD_TIME;
             }
@@ -2462,14 +2478,128 @@ impl Game {
         ECMD_TIME
     }
 
+    /// A ghost comes out of a bottle.
+    /// C: potion.c:ghost_from_bottle()
+    fn ghost_appears(&mut self) {
+        let at = self.hero.position;
+        if self
+            .make_monster(Some(PM_GHOST), at.x, at.y, MM_NOMSG)
+            .is_none()
+        {
+            self.print_message("This bottle turns out to be empty.");
+            return;
+        }
+        if self.blind() {
+            self.print_message("As you open the bottle, something emerges.");
+            return;
+        }
+        let what = if self.hallucination() {
+            self.random_monster_name()
+        } else {
+            "ghost".to_owned()
+        };
+        self.print_message(&format!(
+            "As you open the bottle, an enormous {what} emerges!"
+        ));
+        if self.flags.verbose {
+            self.you("are frightened to death, and unable to move.");
+        }
+        self.set_multi_turn(-3);
+        self.loop_state.multi_reason = Some("being frightened to death".to_owned());
+        self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
+    }
+
+    /// A djinni comes out of bottle or lamp `object`.
+    /// C: potion.c:djinni_from_bottle()
+    pub(crate) fn djinni_appears(&mut self, object: ObjectId) {
+        let at = self.hero.position;
+        let Some(djinni) = self.make_monster(Some(PM_DJINNI), at.x, at.y, MM_NOMSG) else {
+            self.print_message("It turns out to be empty.");
+            return;
+        };
+        if self.blind() {
+            self.you("smell acrid fumes.");
+            self.print_message("Something speaks.");
+        } else {
+            let name = self.a_monster_name(djinni);
+            self.print_message(&format!("In a cloud of smoke, {name} emerges!"));
+            let name = self.monster_name_upper(djinni);
+            self.print_message(&format!("{name} speaks."));
+        }
+        let mut chance = self.rng.below(5);
+        let o = self.objects.get(object);
+        if o.blessed {
+            chance = if chance == 4 { self.rng.roll(4) } else { 0 };
+        } else if o.cursed {
+            chance = if chance == 0 { self.rng.below(4) } else { 4 };
+        }
+        match chance {
+            0 => {
+                self.verbalize("I am in your debt.  I will grant one wish!");
+                panic!("wishing (makewish()) is Phase 11.3");
+            }
+            1 => {
+                self.verbalize("Thank you for freeing me!");
+                self.tame_monster(djinni, None, false);
+            }
+            2 => {
+                self.verbalize("You freed me!");
+                self.monsters.get_mut(djinni).peaceful = true;
+                self.set_malign(djinni);
+            }
+            3 => {
+                self.verbalize("It is about time!");
+                if self.can_spot_monster(djinni) {
+                    let name = self.monster_name_upper(djinni);
+                    self.print_message(&format!("{name} vanishes."));
+                }
+                self.remove_monster(djinni);
+            }
+            _ => {
+                self.verbalize("You disturbed me, fool!");
+                self.monsters.get_mut(djinni).peaceful = false;
+                self.set_malign(djinni);
+            }
+        }
+    }
+
+    /// Makes `limit` Furies, or with 0 as many as there can be.
+    /// C: makemon.c:summon_furies()
+    fn summon_furies(&mut self, limit: i32) {
+        let at = self.hero.position;
+        let mut made = 0;
+        while (limit == 0 || made < limit)
+            && self.monster_vitals[PM_ERINYS as usize].flags as u32 & (G_GENOD | G_EXTINCT) as u32
+                == 0
+        {
+            self.make_monster(Some(PM_ERINYS), at.x, at.y, MM_ADJACENTOK | MM_NOWAIT);
+            made += 1;
+        }
+    }
+
     /// Fills lamp `object` from potion of oil `potion`.
     /// C: potion.c:potion_dip()
     fn fill_lamp(&mut self, object: ObjectId, potion: ObjectId) {
         let p = self.objects.get(potion);
         let (page, pdiluted, pdknown) = (p.age, p.erosion != 0, p.description_known);
         let plit = p.lit;
+        if plit || self.objects.get(object).lit {
+            self.use_up(potion);
+            let hero = self.hero.position;
+            let damage = self.rng.dice(6, 6);
+            self.explode(
+                hero.x,
+                hero.y,
+                11,
+                damage,
+                crate::explosions::BlastSource::Magic,
+                crate::explosions::BlastLook::Fiery,
+                false,
+            );
+            self.exercise(A_WIS, false);
+            return;
+        }
         let o = self.objects.get_mut(object);
-        assert!(!o.lit && !plit, "explode() is Phase 8.3");
         if o.kind == MAGIC_LAMP && o.special == 0 {
             o.kind = OIL_LAMP;
             o.age = 0;
@@ -2691,7 +2821,12 @@ impl Game {
 
     /// Dips `object` into potion of water `potion`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
-    fn water_potion_dip(&mut self, potion: ObjectId, object: ObjectId, objphrase: &str) -> bool {
+    pub(crate) fn water_potion_dip(
+        &mut self,
+        potion: ObjectId,
+        object: ObjectId,
+        objphrase: &str,
+    ) -> bool {
         let p = self.objects.get(potion);
         let (blessed, cursed, known) = (p.blessed, p.cursed, p.buc_known && p.description_known);
         let o = self.objects.get(object);

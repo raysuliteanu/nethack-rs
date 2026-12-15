@@ -730,7 +730,7 @@ impl Game {
     /// Asks which place next to the hero, saying `complaint` if it is off the
     /// map.
     /// C: cmd.c:get_adjacent_loc()
-    fn ask_adjacent_location(
+    pub(crate) fn ask_adjacent_location(
         &mut self,
         prompt: Option<&str>,
         complaint: Option<&str>,

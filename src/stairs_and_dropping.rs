@@ -578,7 +578,7 @@ impl Game {
 
         self.deliver_objects(false);
         self.place_arriving_monsters();
-        // C: kill_genocided_monsters(); no monsters yet.
+        self.kill_genocided_monsters(); // For those wiped out while in limbo.
         // Timers that went off while the hero was away.
         self.run_timers();
         let at = self.hero.position;

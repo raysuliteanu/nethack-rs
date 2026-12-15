@@ -2489,10 +2489,9 @@ impl Game {
     /// `object`, a corpse or statue, remembers the monster it was.
     /// C: mkobj.c:save_mtraits()
     fn save_monster_traits(&mut self, object: ObjectId, monster: crate::game::MonsterId) {
-        assert!(
-            !self.monsters.get(monster).is_priest,
-            "a priest's corpse (forget_temple_entry()) is Phase 8.6"
-        );
+        if self.monsters.get(monster).is_priest {
+            self.forget_temple_entry(monster);
+        }
         let mut traits = self.monsters.get(monster).clone();
         // The id is needed to know if this is a revived quest leader.
         traits.next = None;
@@ -2526,18 +2525,47 @@ impl Game {
         y: i16,
         flags: i8,
     ) -> ObjectId {
-        let corpse = self.make_corpse_or_statue(CORPSE, Some(species), x, y, flags);
         if keeps_traits {
-            self.save_monster_traits(corpse, monster);
-            // Don't give a revive timer to a cancelled troll's corpse. C marks
-            // it before starting the timer, which looks at the mark.
-            assert!(
-                !self.monsters.get(monster).cancelled
-                    || self.monster_types[species as usize].symbol != S_TROLL,
-                "the corpse of a cancelled troll is Phase 8.1"
-            );
+            self.make_remembering_remains(CORPSE, monster, species, x, y, flags)
+        } else {
+            self.make_corpse_or_statue(CORPSE, Some(species), x, y, flags)
         }
-        corpse
+    }
+
+    /// Makes a statue of `species` at (`x`, `y`) for petrified `monster`.
+    /// C: mkobj.c:mkcorpstat(), for a statue
+    pub fn make_statue_of(
+        &mut self,
+        monster: crate::game::MonsterId,
+        species: i16,
+        x: i16,
+        y: i16,
+        flags: i8,
+    ) -> ObjectId {
+        self.make_remembering_remains(STATUE, monster, species, x, y, flags)
+    }
+
+    /// Makes a corpse or statue that remembers `monster`.
+    /// C: mkobj.c:mkcorpstat()
+    fn make_remembering_remains(
+        &mut self,
+        kind: i16,
+        monster: crate::game::MonsterId,
+        species: i16,
+        x: i16,
+        y: i16,
+        flags: i8,
+    ) -> ObjectId {
+        // Don't give a revive timer to a cancelled troll's corpse.
+        let never = self.corpses_never_revive;
+        if self.monsters.get(monster).cancelled && !self.monster_types[species as usize].is_rider()
+        {
+            self.corpses_never_revive = true;
+        }
+        let remains = self.make_corpse_or_statue(kind, Some(species), x, y, flags);
+        self.corpses_never_revive = never;
+        self.save_monster_traits(remains, monster);
+        remains
     }
 
     /// Gold at (`x`, `y`): `amount` pieces, or a random amount for the

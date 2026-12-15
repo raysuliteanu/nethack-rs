@@ -68,6 +68,172 @@ impl Game {
         self.species_shown_at(m.x, m.y) == Some(PM_GECKO)
     }
 
+    /// The monster at (`x`, `y`) if it could notice the hero there.
+    /// C: sounds.c:responsive_mon_at()
+    fn responsive_monster_at(&self, x: i16, y: i16) -> Option<MonsterId> {
+        self.monster_at_position(x, y).filter(|&monster| {
+            let m = self.monsters.get(monster);
+            let t = self.monster_type_of(monster);
+            !m.is_helpless()
+                && m.can_see
+                && t.has_eyes()
+                && (!self.has_property(INVIS) || t.perceives())
+                && (m.x, m.y) == (x, y) // Not a worm's tail.
+        })
+    }
+
+    /// The hero doffs their hat at somebody; false if that took no time.
+    /// C: sounds.c:tiphat()
+    pub fn hero_tips_hat(&mut self) -> bool {
+        const BOLT_LIM: i16 = 8;
+        let Some(helmet) = self.worn.helmet else {
+            return false;
+        };
+        let learned = !self.objects.get(helmet).buc_known;
+        if self.cursed(helmet) {
+            return learned; // If learned of curse, use a move.
+        }
+        if !self.get_direction(Some("At whom? (in what direction)")) {
+            return learned;
+        }
+        let name = self.armor_simple_name(helmet);
+        self.you(&format!("briefly doff your {name}."));
+        let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+        if dx == 0 && dy == 0 {
+            match self.hero.dz {
+                0 => self.print_message_the("lout here doesn't acknowledge you..."),
+                dz => {
+                    let place = if dz < 0 { "up" } else { "down" };
+                    self.print_message(&format!("There's no one {place} there."));
+                }
+            }
+            return true;
+        }
+        let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
+        let mut monster = None;
+        let (mut visible, mut unseen, mut statue) = (false, false, false);
+        for range in 1..=BOLT_LIM + 1 {
+            x += dx;
+            y += dy;
+            if !crate::teleport::is_on_map(x, y) || (range > 1 && !self.vision.could_see(x, y)) {
+                // Switch back to the place of the previous monster.
+                x -= dx;
+                y -= dy;
+                break;
+            }
+            monster = self.monster_at_position(x, y);
+            visible = monster.is_some_and(|m| self.can_see_monster(m));
+            let glyph = self.glyph_at(x, y);
+            unseen = crate::display::glyph_is_invisible(glyph);
+            statue = crate::look::glyph_is_statue(glyph)
+                || (!visible
+                    && !unseen
+                    && self
+                        .visible_object_at(x, y)
+                        .is_some_and(|o| self.objects.get(o).kind == STATUE));
+            if visible
+                && monster.is_some_and(|m| {
+                    matches!(
+                        self.monsters.get(m).appearance_kind(),
+                        crate::monster_creation::APPEARANCE_FURNITURE
+                            | crate::monster_creation::APPEARANCE_OBJECT
+                    )
+                })
+            {
+                visible = false;
+                monster = None;
+            }
+            let answers = range == 1
+                && monster.is_some_and(|m| !self.monster_type_of(m).is_silent())
+                && self.responsive_monster_at(x, y).is_some();
+            if visible
+                || unseen
+                || (statue && self.hallucination())
+                || answers
+                || !(self.accessible(x, y)
+                    || self.terrain_at(x, y) == crate::level::Terrain::IronBars)
+            {
+                break;
+            }
+        }
+        if unseen || (statue && self.hallucination()) {
+            let what = if unseen { "unseen " } else { "" };
+            self.print_message(&format!("That {what}creature is ignoring you!"));
+            return true;
+        }
+        let Some(monster) = monster else {
+            self.print_message("Nothing happens.");
+            return true;
+        };
+        if self.responsive_monster_at(x, y).is_none() {
+            if visible {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} seems not to notice you."));
+            } else {
+                self.print_message("Nothing happens.");
+            }
+            return true;
+        }
+        // If this monster is waiting for something, prod it into action.
+        self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
+        if visible && self.monster_type_of(monster).humanoid() {
+            self.monster_answers_hat(monster);
+        } else if crate::util::chebyshev_distance(self.hero.position.x, self.hero.position.y, x, y)
+            <= 1
+            && !self.deaf()
+            && self.monster_makes_noise(monster) != 0
+        {
+            if !visible {
+                self.map_invisible(x, y);
+            }
+        } else if visible {
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} doesn't respond."));
+        } else {
+            self.print_message("Nothing happens.");
+        }
+        true
+    }
+
+    /// Humanoid `monster` sees the hero doff their hat.
+    /// C: sounds.c:tiphat()
+    fn monster_answers_hat(&mut self, monster: MonsterId) {
+        const REACTIONS: [&str; 3] = ["curses", "gestures rudely", "gestures offensively"];
+        if self.monsters.get(monster).peaceful && !self.conflict() {
+            let name = self.monster_name_upper(monster);
+            let Some(hat) = self.which_armor(monster, W_ARMH) else {
+                self.print_message(&format!("{name} waves."));
+                return;
+            };
+            let his = self.monster_his(monster);
+            let what = self.armor_simple_name(hat);
+            if self.objects.get(hat).cursed {
+                self.print_message(&format!("{name} grasps {his} {what} but can't remove it."));
+                self.objects.get_mut(hat).buc_known = true;
+            } else {
+                self.print_message(&format!("{name} tips {his} {what} in response."));
+            }
+            return;
+        }
+        let deaf = self.deaf();
+        let which = if deaf {
+            self.rng.range(2, 1)
+        } else {
+            self.rng.below(3)
+        };
+        let twice = if deaf || which > 0 || self.rng.below(3) != 0 {
+            0
+        } else {
+            self.rng.range(2, 1)
+        };
+        let name = self.monster_name_upper(monster);
+        let mut what = REACTIONS[which as usize].to_owned();
+        if twice != 0 {
+            what = format!("{what} and {}", REACTIONS[twice as usize]);
+        }
+        self.print_message(&format!("{name} {what} at you..."));
+    }
+
     /// Monster `monster` makes its noise, or speaks.
     /// C: sounds.c:domonnoise()
     pub fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {

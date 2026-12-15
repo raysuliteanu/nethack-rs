@@ -77,7 +77,7 @@ pub(crate) const FLASH_TYPES: [&str; 30] = [
 
 /// C `destroy_strings[]`: how one thing and several are destroyed, and
 /// what that kills.
-const DESTROY_STRINGS: [[&str; 3]; 7] = [
+pub(crate) const DESTROY_STRINGS: [[&str; 3]; 7] = [
     [
         "freezes and shatters",
         "freeze and shatter",
@@ -590,6 +590,12 @@ impl Game {
             WAN_OPENING | SPE_KNOCK => false,
             _ => return false,
         };
+        self.locks_box(box_, lock)
+    }
+
+    /// Locks or unlocks `box_` by magic; false if it was so already.
+    /// C: lock.c:boxlock()
+    pub(crate) fn locks_box(&mut self, box_: ObjectId, lock: bool) -> bool {
         let wizard = self.role.species == PM_WIZARD;
         let olocked = self.objects.get(box_).locked;
         if olocked == lock {

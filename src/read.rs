@@ -1101,14 +1101,7 @@ impl Game {
                 false
             }
             SCR_SCARE_MONSTER | SPE_CAUSE_FEAR => {
-                // C: seffect_scare_monster()
-                assert!(self.level.monsters.is_none(), "scaring monsters is Phase 8");
-                let sound = if confused || cursed {
-                    "sad wailing"
-                } else {
-                    "maniacal laughter"
-                };
-                self.you_hear(&format!("{sound} in the distance."));
+                self.scroll_scares_monsters(object);
                 false
             }
             SCR_BLANK_PAPER => {
@@ -1142,12 +1135,13 @@ impl Game {
             }
             SCR_ENCHANT_WEAPON => self.scroll_effect_enchant_weapon(object),
             SCR_TAMING | SPE_CHARM_MONSTER => {
-                // C: seffect_taming()
-                assert!(self.level.monsters.is_none(), "taming monsters is Phase 8");
-                self.print_message("Nothing interesting happens.");
+                self.scroll_tames_monsters(object);
                 false
             }
-            SCR_GENOCIDE => panic!("genocide is Phase 8"),
+            SCR_GENOCIDE => {
+                self.scroll_effect_genocide(object);
+                false
+            }
             SCR_LIGHT => {
                 self.scroll_effect_light(object);
                 false
@@ -1222,16 +1216,33 @@ impl Game {
         gone
     }
 
-    /// Makes `count` monsters, of type `monster_type` or any: whether the hero sees
-    /// any. That any appear is Phase 8.
+    /// Makes `count` monsters, of type `monster_type` or any: whether the hero
+    /// sees any.
     /// C: makemon.c:create_critters()
     pub fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let mut any_seen = false;
         for _ in 0..count {
-            let monster = self.make_monster(monster_type, x, y, NO_MM_FLAGS);
-            assert!(monster.is_none(), "creating monsters is Phase 8");
+            let mut at = self.hero.position;
+            // If in water, try to encourage an aquatic monster by finding and
+            // then specifying another wet location.
+            if monster_type.is_none()
+                && self.hero.underwater
+                && let Some(wet) = self.nearby_position(at.x, at.y, PM_GIANT_EEL)
+            {
+                at = wet;
+            }
+            let Some(monster) = self.make_monster(monster_type, at.x, at.y, NO_MM_FLAGS) else {
+                continue;
+            };
+            let undisguised = matches!(
+                self.monsters.get(monster).appearance_type,
+                crate::monster_creation::APPEARANCE_NOTHING
+                    | crate::monster_creation::APPEARANCE_MONSTER
+            );
+            any_seen |=
+                (undisguised && self.can_see_monster(monster)) || self.senses_monster(monster);
         }
-        false
+        any_seen
     }
 
     /// The glow or layer that confused enchanting puts on `object`, which
@@ -1811,9 +1822,25 @@ impl Game {
         }
         let numlights = self.rng.range(2, 3) + if sblessed { 2 } else { 0 };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
+        // Surround with cancelled tame lights which won't explode.
+        let mut any_seen = false;
         for _ in 0..numlights {
-            let monster = self.make_monster(Some(species), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG);
-            assert!(monster.is_none(), "taming lights is Phase 8");
+            let Some(light) =
+                self.make_monster(Some(species), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG)
+            else {
+                continue;
+            };
+            self.init_pet_memory(light, true);
+            let m = self.monsters.get_mut(light);
+            m.sleeping = false;
+            m.cancelled = true;
+            let (light_x, light_y) = (m.x, m.y);
+            any_seen |= self.can_spot_monster(light);
+            self.update_location(light_x, light_y);
+        }
+        if any_seen {
+            self.print_message("Lights appear all around you!");
+            self.loop_state.effect_known = true;
         }
     }
 
@@ -1827,28 +1854,61 @@ impl Game {
             o.class == SCROLL_CLASS && o.blessed
         });
         let uz = self.hero.level;
-        assert!(!self.hero.swallowed, "lighting an engulfer is Phase 8.3");
+        let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
-        let no_op = self.underwater() || self.topology.is_named(uz, "water");
+        let no_op = engulfer.is_some() || self.underwater() || self.topology.is_named(uz, "water");
         let blind = self.blind();
         if !on {
             let mut still_lit = false;
             for o in self.objects.object_chain(self.inventory) {
                 if self.objects.get(o).lit {
-                    self.snuff_lit(o);
+                    if self.artifact_light(o) {
+                        // Maybe lower its curse state if not already cursed.
+                        self.scroll_changes_artifact_light(o, true);
+                    } else {
+                        self.snuff_lit(o);
+                    }
                     still_lit |= self.objects.get(o).lit;
                 }
             }
             if !blind {
                 if still_lit {
                     self.print_message_the("ambient light seems dimmer.");
+                } else if engulfer.is_some() {
+                    self.print_message("It seems even darker in here than before.");
                 } else {
                     self.you("are surrounded by darkness!");
                 }
             }
-        } else if !blind {
-            let briefly = if no_op { "briefly " } else { "" };
-            self.print_message(&format!("A lit field {briefly}surrounds you!"));
+        } else {
+            if blessed {
+                for o in self.objects.object_chain(self.inventory) {
+                    if self.objects.get(o).lit && self.artifact_light(o) {
+                        self.scroll_changes_artifact_light(o, false);
+                    }
+                }
+            }
+            if blind {
+                // No feedback.
+            } else if let Some(engulfer) = engulfer {
+                let name = self.monster_name_upper(engulfer);
+                let t = self.monster_type_of(engulfer);
+                let how = if t.digests() {
+                    let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                    format!(
+                        "{} {stomach} is lit.",
+                        crate::monster_death::possessive(&name)
+                    )
+                } else if t.is_whirly() {
+                    format!("{name} shines briefly.")
+                } else {
+                    format!("{name} glistens.")
+                };
+                self.print_message(&how);
+            } else {
+                let briefly = if no_op { "briefly " } else { "" };
+                self.print_message(&format!("A lit field {briefly}surrounds you!"));
+            }
         }
         if no_op {
             return;
@@ -1859,14 +1919,14 @@ impl Game {
         );
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let range = if blessed { 9 } else { 5 };
+        let mut gremlins = Vec::new();
         self.do_clear_area(x, y, range, false, |g, x, y| {
             let cell = g.level.cell_mut(Coord { x, y }).expect("on the map");
             cell.lit = on;
             if on {
-                assert!(
+                gremlins.extend(
                     g.monster_at_position(x, y)
-                        .is_none_or(|m| { g.monsters.get(m).species != PM_GREMLIN }),
-                    "light on gremlins is Phase 8"
+                        .filter(|&m| g.monsters.get(m).species == PM_GREMLIN),
                 );
             } else {
                 g.snuff_light_source(x, y);
@@ -1876,6 +1936,39 @@ impl Game {
             self.recalculate_vision(2);
         }
         self.vision.full_recalc = true;
+        if !gremlins.is_empty() {
+            // Can't delay vision recalculation after all: monsters who are
+            // affected when hit by light can be hit by it once it is done.
+            self.recalculate_vision(0);
+            for gremlin in gremlins.into_iter().rev() {
+                let damage = self.rng.roll(5);
+                self.light_burns_gremlin(gremlin, damage);
+            }
+        }
+    }
+
+    /// A scroll of light curses (`worsen`) or blesses `object`, a lit artifact
+    /// or dragon armor, unless it resists.
+    /// C: potion.c:impact_arti_light()
+    fn scroll_changes_artifact_light(&mut self, object: ObjectId, worsen: bool) {
+        let o = self.objects.get(object);
+        // If already worst or best it can be, do nothing.
+        if (if worsen { o.cursed } else { o.blessed }) || self.object_resists(object, 25, 75) {
+            return;
+        }
+        let water = self.make_object(POT_WATER, true, false);
+        if worsen {
+            self.curse(water);
+        } else {
+            self.bless(water);
+        }
+        let glows = if self.blind() {
+            String::new()
+        } else {
+            self.your_object_with_verb_capitalized(object, Some("glow"))
+        };
+        self.water_potion_dip(water, object, &glows);
+        self.free_object_tree(water);
     }
 
     /// Puts out the light of an object at (`x`, `y`).
@@ -1963,7 +2056,9 @@ impl Game {
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let place = if sblessed { "around" } else { "above" };
-        if self.topology.in_quest(uz) {
+        if self.hero.swallowed {
+            self.you_hear("rumbling.");
+        } else if self.topology.in_quest(uz) {
             let what = if sblessed {
                 "Avalanches"
             } else {
@@ -1996,7 +2091,7 @@ impl Game {
             }
         }
         if !sblessed {
-            self.drop_boulder_on_player(confused, !scursed);
+            self.drop_boulder_on_player(confused, !scursed, false);
         } else if !dropped {
             self.print_message("But nothing else happens.");
         }
@@ -2041,14 +2136,18 @@ impl Game {
         by_hero: bool,
     ) {
         let rock = self.falling_rock(confused);
-        assert!(
-            !self.hero.swallowed,
-            "boulders falling on an engulfer are Phase 8.3"
-        );
-        let victim = self.monster_at_position(x, y).filter(|&m| {
+        let there = self.monster_at_position(x, y);
+        let engulfer = there.filter(|&m| self.is_engulfing_hero(m));
+        let victim = there.filter(|&m| {
             let t = self.monster_type_of(m);
             !t.amorphous() && !t.passes_walls() && !t.noncorporeal() && !t.unsolid()
         });
+        if victim.is_none() && engulfer.is_some() {
+            self.free_object_tree(rock);
+            // It falls through to the hero.
+            self.drop_boulder_on_player(confused, true, true);
+            return;
+        }
         if let Some(monster) = victim {
             let helmet = self.which_armor(monster, W_ARMH);
             let m = self.monsters.get(monster);
@@ -2060,6 +2159,13 @@ impl Game {
                 if invisible && !self.can_spot_monster(monster) {
                     self.map_invisible(at_x, at_y);
                 }
+            } else if engulfer.is_some() {
+                let whose = crate::monster_death::possessive(&self.monster_name(monster));
+                let stomach = self.monster_body_part(monster, crate::object_names::STOMACH);
+                let head = self.body_part(HEAD);
+                self.you_hear(&format!(
+                    "something hit {whose} {stomach} over your {head}!"
+                ));
             }
             let mut damage = self
                 .weapon_damage(rock, crate::monster_traits::Creature::Monster(monster))
@@ -2100,8 +2206,18 @@ impl Game {
     }
 
     /// A boulder falls on the hero.
+    /// It hits an engulfer instead, unless it `fell_through`.
     /// C: read.c:drop_boulder_on_player()
-    pub(crate) fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
+    pub(crate) fn drop_boulder_on_player(
+        &mut self,
+        confused: bool,
+        helmet_protects: bool,
+        fell_through: bool,
+    ) {
+        if self.hero.swallowed && !fell_through {
+            let at = self.hero.position;
+            return self.drop_boulder_on_monster(at.x, at.y, confused, true);
+        }
         let object = self.falling_rock(confused);
         let you = &self.monster_types[self.hero.current_species as usize];
         let hits = !you.amorphous()

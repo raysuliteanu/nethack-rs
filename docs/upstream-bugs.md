@@ -705,6 +705,17 @@ fix-up working.
 - **Fix:** `tailmiss = gn.notonhead`.
 - **Port:** bug-compatible: `Game::form_wraps()`.
 
+### UB-043: a monster's burning oil is drunk without a full stop
+
+- **Where:** `src/muse.c`, `muse_unslime()`, the `POT_OIL` branch.
+- **Bug:** the format is `"%s quaffs a burning %s"`, without the period that
+  every other message of this kind ends in.
+- **Reproduction:** let a green slime hit a monster that carries a potion of
+  oil, in view of the hero.
+- **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
+- **Fix:** add the period.
+- **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

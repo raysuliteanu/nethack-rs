@@ -468,6 +468,117 @@ impl Game {
         self.loop_state.erode_spot = save_spot;
     }
 
+    /// Fire burns up `object`, or erodes it, at (`x`, `y`); `force` skips the
+    /// protection that luck gives. True if it is gone.
+    /// C: trap.c:fire_damage()
+    pub fn fire_damage(&mut self, object: ObjectId, force: bool, x: i16, y: i16) -> bool {
+        // Don't care if it's lit.
+        let in_sight = !self.blind() && self.vision.could_see(x, y);
+        // Object might light in a controlled manner.
+        if self.catch_lit(object) {
+            return false;
+        }
+        let luck = self.luck() + 5;
+        let o = self.objects.get(object);
+        let (kind, class, quantity) = (o.kind, o.class, o.quantity);
+        if Self::is_container(kind) || kind == STATUE {
+            let chance = match kind {
+                STATUE | ICE_BOX => return false, // Immune.
+                CHEST => 40,
+                LARGE_BOX => 30,
+                _ => 20,
+            };
+            if !force && luck > self.rng.below(chance) {
+                return false;
+            }
+            // Container is burnt up: dump contents out.
+            if in_sight {
+                let name = self.your_object_name_capitalized(object);
+                self.print_message(&format!("{name} catches fire and burns."));
+            }
+            let contents = self.objects.get(object).contents;
+            if contents.is_some() {
+                if in_sight {
+                    self.print_message("Its contents fall out.");
+                }
+                for content in self.objects.object_chain(contents) {
+                    self.extract_object(content);
+                    if !self.floor_effects_with(content, x, y, "") {
+                        self.place_object(content, x, y);
+                    }
+                }
+            }
+            self.burn_up(object);
+            return true;
+        }
+        if !force && luck > self.rng.below(20) {
+            return false;
+        }
+        let what = match class {
+            SCROLL_CLASS | SPBOOK_CLASS => match kind {
+                SCR_FIRE | SPE_FIREBALL => return false,
+                SPE_BOOK_OF_THE_DEAD => {
+                    if in_sight {
+                        let name = self.the_object_name(object);
+                        self.print_message(&format!("Smoke rises from {name}."));
+                    }
+                    return false;
+                }
+                _ if class == SCROLL_CLASS => 3,
+                _ => 4,
+            },
+            POTION_CLASS if kind == POT_OIL => 2,
+            POTION_CLASS => 1,
+            _ => {
+                return self.erode_object(object, None, ErosionType::Burn, EF_DESTROY)
+                    == ErosionOutcome::Destroyed;
+            }
+        };
+        if in_sight {
+            let name = self.your_object_name_capitalized(object);
+            let how = crate::zap::DESTROY_STRINGS[what][usize::from(quantity > 1)];
+            self.print_message(&format!("{name} {how}."));
+        }
+        self.burn_up(object);
+        true
+    }
+
+    /// `object` is gone.
+    fn burn_up(&mut self, object: ObjectId) {
+        self.set_not_worn(Some(object));
+        self.destroy_object(object);
+    }
+
+    /// Fire burns the objects from `head` on: those lying together, if `here`,
+    /// or else a list. How many are gone.
+    /// C: trap.c:fire_damage_chain()
+    pub fn fire_damage_chain(
+        &mut self,
+        head: Option<ObjectId>,
+        force: bool,
+        here: bool,
+        x: i16,
+        y: i16,
+    ) -> i32 {
+        // Eroding relies on this if the objects aren't carried.
+        self.projectile_position = Coord { x, y };
+        let save_spot = self.loop_state.erode_spot.replace(Coord { x, y });
+        let list = if here {
+            self.objects.next_here_chain(head)
+        } else {
+            self.objects.object_chain(head)
+        };
+        let mut gone = 0;
+        for object in list {
+            gone += i32::from(self.fire_damage(object, force, x, y));
+        }
+        self.loop_state.erode_spot = save_spot;
+        if gone != 0 && self.blind() && !self.vision.could_see(x, y) {
+            self.you("smell smoke.");
+        }
+        gone
+    }
+
     /// Wet potion of acid `object` explodes; `described` if just named.
     /// C: trap.c:pot_acid_damage()
     fn pot_acid_damage(&mut self, object: ObjectId, in_invent: bool, described: bool) {

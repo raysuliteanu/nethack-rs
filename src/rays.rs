@@ -1064,10 +1064,44 @@ impl Game {
         ATTACK_HIT
     }
 
-    /// Monster `monster` plays horn `horn` at the hero.
+    /// Fire of kind `ray` and `dice` strength burns `monster`: how many hit
+    /// points that took, leaving it to the caller to kill it.
+    /// C: zap.c:zhitm()
+    pub(crate) fn fire_burns_monster(&mut self, monster: MonsterId, ray: i32, dice: i32) -> i32 {
+        let ray = Ray {
+            kind: ray,
+            dice,
+            from: self.hero.position,
+            direction: (0, 0),
+            report_hits: false,
+            report_misses: false,
+            misses: false,
+            shooter: None,
+            from_horn: false,
+        };
+        match self.ray_damages_monster(monster, &ray) {
+            RayDamage::Points(points) => points,
+            RayDamage::Armor(_) | RayDamage::Disintegrates => 0,
+        }
+    }
+
+    /// Monster `monster` plays horn `horn` at the hero, or `at_itself`.
     /// C: muse.c:mplayhorn()
-    fn monster_plays_horn(&mut self, monster: MonsterId, horn: ObjectId) {
-        if self.can_see_monster(monster) {
+    pub(crate) fn monster_plays_horn(
+        &mut self,
+        monster: MonsterId,
+        horn: ObjectId,
+        at_itself: bool,
+    ) {
+        if at_itself && self.can_see_monster(monster) {
+            self.observe_object(horn);
+            let what = format!("a {} directed at", self.object_name(horn));
+            let name = self.monster_name_upper(monster);
+            let action = self.monster_verb_itself(monster, &name, "play", Some(&what));
+            self.print_message(&format!("{action}!"));
+            let kind = self.objects.get(horn).kind;
+            self.make_known(kind);
+        } else if self.can_see_monster(monster) {
             self.observe_object(horn);
             let name = self.monster_name_upper(monster);
             let what = an(&self.object_name(horn));
@@ -1117,7 +1151,7 @@ impl Game {
         match offense {
             Offense::RayWand | Offense::Horn => {
                 let (ray, dice) = if offense == Offense::Horn {
-                    self.monster_plays_horn(monster, object);
+                    self.monster_plays_horn(monster, object, false);
                     let ray = if kind == FROST_HORN { ZT_COLD } else { ZT_FIRE };
                     (ray, self.rng.range(6, 6))
                 } else {
@@ -1194,7 +1228,7 @@ impl Game {
     /// squares.
     /// C: muse.c:mbhit()
     /// C: muse.c:fhito_loc()
-    fn monster_beam(&mut self, monster: MonsterId, range: i32, wand: ObjectId) {
+    pub(crate) fn monster_beam(&mut self, monster: MonsterId, range: i32, wand: ObjectId) {
         let kind = self.objects.get(wand).kind;
         let m = self.monsters.get(monster);
         let (mut x, mut y) = (m.x, m.y);
@@ -1458,7 +1492,7 @@ impl Game {
         // Attack the player.
         let hero = self.hero.position;
         if crate::util::chebyshev_distance(at_x, at_y, hero.x, hero.y) == 1 && !cursed {
-            self.drop_boulder_on_player(confused, true);
+            self.drop_boulder_on_player(confused, true, true);
         }
     }
 

@@ -63,6 +63,8 @@ pub struct QuestStatus {
     pub leader_id: u32,
     /// C `killed_leader`: the hero killed the quest leader.
     pub killed_leader: bool,
+    /// C `killed_nemesis`: the quest nemesis is dead.
+    pub killed_nemesis: bool,
     /// C: leader_is_dead
     pub leader_is_dead: bool,
     /// The quest nemesis is next to the hero, and able to fight.

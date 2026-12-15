@@ -30,6 +30,40 @@ impl Game {
             .expect("the quest's texts load");
     }
 
+    /// Shows the text `msgid` of the hero's role, or else the common one.
+    /// C: questpgr.c:qt_pager()
+    pub(crate) fn show_role_text(&mut self, msgid: &str) {
+        let data_dir = self.data_dir.clone();
+        let role = self.role.file_code.expect("a role");
+        let shown = self
+            .show_quest_text_core(&data_dir, role, msgid)
+            .expect("the quest's texts load");
+        if !shown {
+            self.show_common_text(msgid);
+        }
+    }
+
+    /// Whether the text of the nemesis's death tells of a noxious gas.
+    /// C: questpgr.c:stinky_nemesis()
+    /// C: quest.c:nemesis_stinks()
+    pub(crate) fn nemesis_stinks(&mut self) -> bool {
+        let data_dir = self.data_dir.clone();
+        let role = self.role.file_code.expect("a role");
+        let found = (|| {
+            let mut engine = LuaEngine::new(self)?;
+            engine.load_nethack_library(&data_dir)?;
+            engine.load_file(&data_dir.join(QTEXT_FILE))?;
+            engine.quest_text(role, "killed_nemesis")
+        })()
+        .expect("the quest's texts load");
+        let Some(found) = found else { return false };
+        let text = found.text.replace('\n', " ").to_ascii_lowercase();
+        ["noxious", "poisonous", "toxic"]
+            .iter()
+            .find_map(|word| text.find(word))
+            .is_some_and(|at| text[at..].contains(" gas") || text[at..].contains(" fumes"))
+    }
+
     /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
     /// the RNG), finds `questtext[section][msgid]` and shows it, keeping
     /// its synopsis in the message history. C reports an error and shows

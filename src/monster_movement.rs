@@ -1805,12 +1805,20 @@ impl Game {
             let should_see = self.vision.could_see(old_x, old_y)
                 && (lit(goal.x, goal.y) || !lit(old_x, old_y))
                 && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
+            // C: is_obj_mappear()
+            let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
+            let hero_mimics = |kind: i16| {
+                disguise == crate::monster_creation::APPEARANCE_OBJECT
+                    && as_what as i32 == i32::from(kind)
+            };
             if !m.can_see
                 || (should_see
                     && self.hero_invisible()
                     && !t.perceives()
                     && self.rng.below(11) != 0)
+                || hero_mimics(STRANGE_OBJECT)
                 || self.hero.undetected
+                || (hero_mimics(GOLD_PIECE) && !t.likes_gold())
                 || (m.peaceful && !m.is_shopkeeper)
                 || ((m.species == PM_STALKER || t.symbol == S_BAT || t.symbol == S_LIGHT)
                     && self.rng.below(3) == 0)
