@@ -87,16 +87,6 @@ impl Game {
         panic!("monster_lightning() is Phase 8.3 (combat)");
     }
 
-    pub fn monster_casts_spell(
-        &mut self,
-        monster: MonsterId,
-        attack: &Attack,
-        thinks_it_saw_hero: bool,
-        found_hero: bool,
-    ) -> i32 {
-        panic!("monster_casts_spell() is Phase 8.4 (items, spells and theft)");
-    }
-
     pub fn pet_begs(&mut self, monster: MonsterId) {
         panic!("pet_begs() is Phase 8.5 (pets)");
     }
@@ -151,19 +141,6 @@ impl Game {
         panic!("watchman_sees_digging() is Phase 8.6 (special monsters)");
     }
 
-    pub fn monster_breathes_at_monster(
-        &mut self,
-        monster: MonsterId,
-        attack: &Attack,
-        target: MonsterId,
-    ) -> bool {
-        panic!("monster_breathes_at_monster() is Phase 8.3 (combat)");
-    }
-
-    pub fn monster_breathes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        panic!("monster_breathes_at_hero() is Phase 8.3 (combat)");
-    }
-
     pub fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         panic!("monster_engulfs_hero() is Phase 8.3 (combat)");
     }
@@ -184,22 +161,6 @@ impl Game {
         damage: i32,
     ) -> i32 {
         panic!("monster_polymorphs_monster() is Phase 8.3 (combat)");
-    }
-
-    pub fn acid_damages(&mut self, object: ObjectId) {
-        panic!("acid_damages() is Phase 8.3 (combat)");
-    }
-
-    pub fn use_offensive_item(
-        &mut self,
-        monster: MonsterId,
-        item: (crate::monster_items::Offense, ObjectId),
-    ) -> i32 {
-        panic!("use_offensive_item() is Phase 8.4 (items, spells and theft)");
-    }
-
-    pub fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        panic!("monster_casts_ray() is Phase 8.4 (items, spells and theft)");
     }
 
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {

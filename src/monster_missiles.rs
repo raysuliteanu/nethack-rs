@@ -1247,7 +1247,7 @@ impl Game {
         let Some(object) = self.select_ranged_weapon(thrower) else {
             return false;
         };
-        if self.is_polearm(object) || !self.lined_up_with(thrower, target) {
+        if self.is_polearm(object) || !self.line_to_monster(thrower, target).is_some() {
             return false;
         }
         let (m, t) = (self.monsters.get(thrower), self.monsters.get(target));
@@ -1282,12 +1282,17 @@ impl Game {
         needs
     }
 
-    /// Whether monster `target` is in line with `monster`.
+    /// The offset from monster `monster` to monster `target`, if they are in
+    /// line.
     /// C: mthrowu.c:m_lined_up(), for a monster
-    fn lined_up_with(&mut self, monster: MonsterId, target: MonsterId) -> bool {
+    pub(crate) fn line_to_monster(
+        &mut self,
+        monster: MonsterId,
+        target: MonsterId,
+    ) -> Option<(i16, i16)> {
         let (m, t) = (self.monsters.get(monster), self.monsters.get(target));
         let (x, y, tx, ty) = (m.x, m.y, t.x, t.y);
-        self.line_to(tx, ty, x, y, 0).is_some()
+        self.line_to(tx, ty, x, y, 0)
     }
 
     /// Monster `monster` throws, shoots or applies a polearm at the hero.
@@ -1383,7 +1388,7 @@ impl Game {
             return false;
         }
         let lined_up = match target {
-            Some(target) => self.lined_up_with(monster, target),
+            Some(target) => self.line_to_monster(monster, target).is_some(),
             None => self.monster_lined_up(monster),
         };
         if !lined_up {

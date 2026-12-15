@@ -78,6 +78,9 @@ pub struct FightState {
     /// What a monster attacks the hero with.
     /// C: mon_currwep
     pub weapon: Option<ObjectId>,
+    /// The hero saw the monster whose wand does something.
+    /// C: gz.zap_oseen
+    pub zap_seen: bool,
     /// A monster is using an item, so that the hero is not to blame.
     /// C: gm.m_using
     pub monster_uses_item: bool,

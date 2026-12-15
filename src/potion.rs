@@ -1372,14 +1372,26 @@ impl Game {
         }
     }
 
-    /// The hero rouses every monster. C's is only done for nothing to
-    /// rouse: the rest is Phase 8.
+    /// The hero rouses every monster, inside the Wizard's Tower or outside as
+    /// they are.
     /// C: wizard.c:aggravate()
     pub fn aggravate(&mut self) {
-        assert!(
-            self.level.monsters.is_none(),
-            "aggravating monsters is Phase 8"
-        );
+        let hero = self.hero.position;
+        let in_tower = self.in_wizards_tower(hero.x, hero.y);
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(id);
+            if m.is_dead() || in_tower != self.in_wizards_tower(m.x, m.y) {
+                continue;
+            }
+            let m = self.monsters.get_mut(id);
+            m.strategy &= !(STRAT_WAITFORU | STRAT_APPEARMSG);
+            m.sleeping = false;
+            if !m.can_move && self.rng.below(5) == 0 {
+                let m = self.monsters.get_mut(id);
+                m.frozen_timeout = 0;
+                m.can_move = true;
+            }
+        }
     }
 
     /// The fruit's name, or its juice's.

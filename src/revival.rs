@@ -940,7 +940,7 @@ impl Game {
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_without_given(monster, Article::The);
                 self.print_message(&format!("{} is resurrected!", upstart_string(who)));
-                learn = by_hero;
+                learn = by_hero || self.fight_state.zap_seen;
             } else {
                 let name = if t.type_is_proper_name() {
                     name
@@ -962,7 +962,7 @@ impl Game {
                     };
                     self.you_hear(&format!("{name} reviving."));
                 }
-                learn = by_hero;
+                learn = by_hero || self.fight_state.zap_seen;
             }
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_upper(monster);

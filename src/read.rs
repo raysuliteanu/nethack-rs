@@ -1020,7 +1020,7 @@ impl Game {
     /// Damages or destroys some of the hero's armor: whether it did.
     /// C: do_wear.c:destroy_arm()
     /// C: do_wear.c:obj_erode_type()
-    fn destroy_arm(&mut self) -> bool {
+    pub(crate) fn destroy_arm(&mut self) -> bool {
         let hits = self.rng.below(4) + 1;
         let w = self.worn;
         let armors: Vec<ObjectId> = [
@@ -1968,18 +1968,8 @@ impl Game {
                     if !crate::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
                         continue;
                     }
-                    let terrain = self.terrain_at(x, y);
-                    if !self.closed_door(x, y)
-                        && !terrain.is_obstructed()
-                        && !matches!(terrain, Terrain::Air | Terrain::Cloud)
-                    {
-                        // C: drop_boulder_on_monster()
-                        assert!(
-                            self.monster_at_position(x, y).is_none(),
-                            "boulders falling on monsters are Phase 8"
-                        );
-                        let object = self.falling_rock(confused);
-                        self.land_falling_rock(object, x, y);
+                    if self.boulder_can_fall(x, y) {
+                        self.drop_boulder_on_monster(x, y, confused, true);
                         dropped = true;
                     }
                 }
@@ -2011,9 +2001,87 @@ impl Game {
         }
     }
 
+    /// Whether a boulder can fall at (`x`, `y`).
+    /// C: read.c:seffect_earth()
+    pub(crate) fn boulder_can_fall(&self, x: i16, y: i16) -> bool {
+        crate::teleport::is_on_map(x, y) && !self.closed_door(x, y) && {
+            let terrain = self.terrain_at(x, y);
+            !terrain.is_obstructed() && !matches!(terrain, Terrain::Air | Terrain::Cloud)
+        }
+    }
+
+    /// A boulder, or rocks if `confused`, falls at (`x`, `y`), on the monster
+    /// there if any; `by_hero` says whose doing it is.
+    /// C: read.c:drop_boulder_on_monster()
+    pub(crate) fn drop_boulder_on_monster(
+        &mut self,
+        x: i16,
+        y: i16,
+        confused: bool,
+        by_hero: bool,
+    ) {
+        let rock = self.falling_rock(confused);
+        assert!(
+            !self.hero.swallowed,
+            "boulders falling on an engulfer are Phase 8.3"
+        );
+        let victim = self.monster_at_position(x, y).filter(|&m| {
+            let t = self.monster_type_of(m);
+            !t.amorphous() && !t.passes_walls() && !t.noncorporeal() && !t.unsolid()
+        });
+        if let Some(monster) = victim {
+            let helmet = self.which_armor(monster, W_ARMH);
+            let m = self.monsters.get(monster);
+            let (at_x, at_y, invisible) = (m.x, m.y, m.invisible);
+            if self.vision.can_see_location(at_x, at_y) {
+                let name = self.monster_name_upper(monster);
+                let what = self.full_object_name(rock);
+                self.print_message(&format!("{name} is hit by {what}!"));
+                if invisible && !self.can_spot_monster(monster) {
+                    self.map_invisible(at_x, at_y);
+                }
+            }
+            let mut damage = self
+                .weapon_damage(rock, crate::monster_traits::Creature::Monster(monster))
+                * self.objects.get(rock).quantity as i32;
+            if let Some(helmet) = helmet {
+                let spotted = self.can_spot_monster(monster);
+                if self.hard_helmet(Some(helmet)) {
+                    if spotted {
+                        let name = self.monster_name(monster);
+                        self.print_message(&format!(
+                            "Fortunately, {name} is wearing a hard helmet."
+                        ));
+                    } else if !self.deaf() {
+                        self.you_hear("a clanging sound.");
+                    }
+                    damage = damage.min(2);
+                } else if spotted {
+                    let name = self.monster_name_upper(monster);
+                    let what = self.object_name(helmet);
+                    let him = self.monster_him(monster);
+                    self.print_message(&format!("{name}'s {what} does not protect {him}."));
+                }
+            }
+            self.monsters.get_mut(monster).hit_points -= damage;
+            if !self.monsters.get(monster).is_dead() {
+                self.wake_up(monster, by_hero);
+            } else if by_hero {
+                self.hero_killed(monster);
+            } else {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} is killed."));
+                self.monster_dies(monster);
+            }
+            self.wake_monsters_near(x, y, 4 * 4);
+        }
+        // Drop the rock/boulder to the floor.
+        self.land_falling_rock(rock, x, y);
+    }
+
     /// A boulder falls on the hero.
     /// C: read.c:drop_boulder_on_player()
-    fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
+    pub(crate) fn drop_boulder_on_player(&mut self, confused: bool, helmet_protects: bool) {
         let object = self.falling_rock(confused);
         assert!(
             !self.hero_polymorphed() && !self.has_property(PASSES_WALLS),
@@ -2034,8 +2102,7 @@ impl Game {
                 self.print_message(&format!("{name} does not protect you."));
             }
         }
-        // C: wake_nearto()
-        self.wake_nearby();
+        self.wake_monsters_near(self.hero.position.x, self.hero.position.y, 4 * 4);
         self.land_falling_rock(object, self.hero.position.x, self.hero.position.y);
         if dmg != 0 {
             let dmg = self.maybe_half_physical_damage(dmg);

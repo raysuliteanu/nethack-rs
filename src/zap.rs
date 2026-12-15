@@ -2,15 +2,16 @@
 //! monsters is Phase 8.
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
+use crate::display::{DISP_BEAM, DISP_END};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
+use crate::explosions::{BlastLook, BlastSource};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
-use crate::object_names::{ARM, FACE, FOOT, HEAD};
+use crate::object_names::{FACE, FOOT, HEAD};
 use crate::object_types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
@@ -22,25 +23,26 @@ const WAND_WREST_CHANCE: i32 = 121;
 
 /// C `D_*` (`rm.h`): the state of a door.
 const D_NODOOR: u8 = 0;
-const D_BROKEN: u8 = 1;
+pub(crate) const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
 const D_CLOSED: u8 = 4;
 const D_LOCKED: u8 = 8;
 const D_TRAPPED: u8 = 16;
 
 /// C `ZT_*`: kinds of ray, as remainders of a type by 10. Types 0 to 9
-/// are wands' and 10 to 19 spells'; monsters' and breath are Phase 8.
-const ZT_MAGIC_MISSILE: i32 = 0;
-const ZT_FIRE: i32 = 1;
-const ZT_POISON_GAS: i32 = 6;
-const ZT_ACID: i32 = 7;
-const ZT_COLD: i32 = 2;
-const ZT_SLEEP: i32 = 3;
-const ZT_DEATH: i32 = 4;
-const ZT_LIGHTNING: i32 = 5;
+/// are wands', 10 to 19 spells' and 20 to 29 breath.
+pub(crate) const ZT_MAGIC_MISSILE: i32 = 0;
+pub(crate) const ZT_FIRE: i32 = 1;
+pub(crate) const ZT_POISON_GAS: i32 = 6;
+pub(crate) const ZT_ACID: i32 = 7;
+pub(crate) const ZT_COLD: i32 = 2;
+pub(crate) const ZT_SLEEP: i32 = 3;
+pub(crate) const ZT_DEATH: i32 = 4;
+pub(crate) const ZT_LIGHTNING: i32 = 5;
 
-/// C `flash_types[]`, of wands and spells.
-const FLASH_TYPES: [&str; 20] = [
+/// What rays are called: wands', spells', breath.
+/// C: flash_types[]
+pub(crate) const FLASH_TYPES: [&str; 30] = [
     "magic missile",
     "bolt of fire",
     "bolt of cold",
@@ -59,6 +61,16 @@ const FLASH_TYPES: [&str; 20] = [
     "bolt of lightning",
     "",
     "",
+    "",
+    "",
+    "blast of missiles",
+    "blast of fire",
+    "blast of frost",
+    "blast of sleep gas",
+    "blast of disintegration",
+    "blast of lightning",
+    "blast of poison gas",
+    "blast of acid",
     "",
     "",
 ];
@@ -572,7 +584,7 @@ impl Game {
     /// Wand or spell `object` acts on the door at (`x`, `y`): whether that
     /// did anything.
     /// C: lock.c:doorlock()
-    fn door_lock(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+    pub(crate) fn door_lock(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
         let at = Coord { x, y };
         let o = self.objects.get(object);
         let object_type = o.kind;
@@ -733,7 +745,19 @@ impl Game {
                 let n = self.rng.roll(100);
                 self.flash_burn(i64::from(n));
             }
-            SPE_FIREBALL => panic!("explode() is Phase 9.2"),
+            SPE_FIREBALL => {
+                self.you("explode a fireball on top of yourself!");
+                let damage = self.rng.dice(6, 6);
+                self.explode(
+                    x,
+                    y,
+                    10 + ZT_FIRE,
+                    damage,
+                    BlastSource::Wand(WAN_FIRE),
+                    BlastLook::Fiery,
+                    false,
+                );
+            }
             WAN_FIRE | FIRE_HORN => {
                 let orig = self.rng.dice(12, 6);
                 if self.has_property(FIRE_RES) {
@@ -847,9 +871,7 @@ impl Game {
             WAN_TELEPORTATION | SPE_TELEPORT_AWAY => panic!("teleportation is Phase 9.2"),
             WAN_DEATH | SPE_FINGER_OF_DEATH => panic!("dying of a death ray is Phase 10.6"),
             WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => {
-                // C: unturn_you()
-                self.unturn_dead(None);
-                self.you("shudder in dread.");
+                self.hero_is_unturned();
             }
             SPE_HEALING | SPE_EXTRA_HEALING => {
                 let extra = object_type == SPE_EXTRA_HEALING;
@@ -1463,7 +1485,7 @@ impl Game {
 
     /// Wand or spell `wand` acts on `object`: 1 if it has an effect.
     /// C: zap.c:bhito()
-    fn beam_hit_object(&mut self, object: ObjectId, wand: ObjectId) -> i32 {
+    pub(crate) fn beam_hit_object(&mut self, object: ObjectId, wand: ObjectId) -> i32 {
         if object == wand {
             return 0;
         }
@@ -1541,12 +1563,13 @@ impl Game {
                         self.print_message_the("statue shatters.");
                     }
                 } else {
-                    // C: hero_breaks()
+                    // C: hero_breaks() or breaks()
+                    let by_hero = !self.action_context.monster_moving;
                     let mut broke = self.break_test(object);
                     if broke {
                         let in_view = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
-                        broke = self.break_object(object, x, y, true);
+                        broke = self.break_object(object, x, y, by_hero);
                     }
                     if broke {
                         self.update_location_forced(x, y);
@@ -2400,152 +2423,42 @@ impl Game {
 
     /// What a ray of type `beam_type` is called.
     /// C: zap.c:flash_str()
-    fn flash_text(&mut self, beam_type: i32) -> String {
+    pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {
         if self.hallucination() {
-            // C: rnd_hallublast()
-            let i = self.rng.below(HALLUBLASTS.len() as i32) as usize;
-            format!("blast of {}", HALLUBLASTS[i])
+            format!("blast of {}", self.hallucinatory_blast())
         } else {
             FLASH_TYPES[beam_type as usize].to_owned()
         }
     }
 
-    /// The hero's ray of type `beam_type`, of `nd` dice, flies and bounces
-    /// about. What it does to monsters is Phase 8.
-    /// C: zap.c:ubuzz()
-    /// C: zap.c:dobuzz()
-    pub fn hero_buzz(&mut self, beam_type: i32, nd: i32) {
-        let damgtype = beam_type % 10;
-        assert!(beam_type != 11, "explode() (fireballs) is Phase 9.2");
-        assert!(!self.hero.swallowed, "zapping an engulfer is Phase 8.3");
-        let (mut sx, mut sy) = (self.hero.position.x, self.hero.position.y);
-        let (mut dx, mut dy) = (self.hero.dx, self.hero.dy);
-        let hdmgtype = if self.hallucination() {
-            self.rng.below(6)
-        } else {
-            damgtype
-        };
-        let mut range = self.rng.range(7, 7);
-        if dx == 0 && dy == 0 {
-            range = 1;
-        }
-        let mut shop_damage = false;
-        let spot = |g: &Game, x: i16, y: i16| {
-            if crate::teleport::is_on_map(x, y) {
-                g.terrain_at(x, y)
-            } else {
-                Terrain::Stone
-            }
-        };
-        let sees = |g: &Game, x: i16, y: i16| {
-            crate::teleport::is_on_map(x, y) && g.vision.can_see_location(x, y)
-        };
-        self.temporary_glyph_at(DISP_BEAM, zap_direction_glyph(dx, dy, hdmgtype) as i16);
-        while range > 0 {
-            range -= 1;
-            let (lsx, lsy) = (sx, sy);
-            sx += dx as i16;
-            sy += dy as i16;
-            let mut bounces = spot(self, sx, sy) == Terrain::Stone;
-            if !bounces {
-                assert!(
-                    self.monster_at_position(sx, sy).is_none(),
-                    "zapping monsters is Phase 8"
-                );
-                if self.vision.can_see_location(sx, sy) {
-                    self.unmap_invisible(sx, sy);
-                    if zap_position(self.terrain_at(sx, sy)) || sees(self, lsx, lsy) {
-                        self.temporary_glyph_at(sx, sy);
-                    }
-                    self.window.delay_output();
-                }
-                range += self.zap_over_floor(sx, sy, beam_type, &mut shop_damage, false, None);
-                if self.hero_at(sx, sy) && range >= 0 {
-                    self.set_multi_turn(0);
-                    if self.zap_hit(i32::from(self.hero.armor_class)) {
-                        range -= 2;
-                        let what = self.flash_text(beam_type);
-                        let what = self.the_upper(&what);
-                        self.print_message(&format!("{what} hits you!"));
-                        if self.has_property(REFLECTING) {
-                            if self.blind() {
-                                self.print_message("For some reason you are not affected.");
-                            } else {
-                                self.hero_reflects("But it reflects from your", "!");
-                            }
-                            dx = -dx;
-                            dy = -dy;
-                            self.shield_effect(sx, sy);
-                        } else {
-                            self.zap_hit_hero(beam_type, nd);
-                        }
-                    } else if !self.blind() {
-                        let what = self.flash_text(beam_type);
-                        let what = self.the_upper(&what);
-                        self.print_message(&format!("{what} whizzes by you!"));
-                    } else if damgtype == ZT_LIGHTNING {
-                        let arm = self.body_part(ARM);
-                        self.your(&format!("{arm} tingles."));
-                    }
-                    if damgtype == ZT_LIGHTNING {
-                        let n = self.rng.dice(nd, 50);
-                        self.flash_burn(i64::from(n));
-                    }
-                    self.stop_occupation();
-                    self.set_multi_turn(0);
-                }
-                bounces = !zap_position(self.terrain_at(sx, sy))
-                    || (self.closed_door(sx, sy) && range >= 0);
-            }
-            if bounces {
-                let typ_here = spot(self, sx, sy);
-                let bchance = if typ_here == Terrain::Stone {
-                    10
-                } else if self.topology.in_mines(self.hero.level) && typ_here.is_wall() {
-                    20
-                } else {
-                    75
-                };
-                range -= 1;
-                if range > 0 && sees(self, lsx, lsy) {
-                    let what = self.flash_text(beam_type);
-                    if self.topology.is_named(self.hero.level, "air") {
-                        self.print_message_the(&format!("{what} vanishes into the aether!"));
-                        break;
-                    }
-                    self.print_message_the(&format!("{what} bounces!"));
-                }
-                (dx, dy) = self.bounce_direction(sx, sy, dx, dy, bchance);
-                self.temporary_glyph_at(DISP_CHANGE, zap_direction_glyph(dx, dy, hdmgtype) as i16);
-            }
-        }
-        self.temporary_glyph_at(DISP_END, 0);
-        if shop_damage {
-            let how = match damgtype {
-                ZT_FIRE => "burn away",
-                ZT_COLD => "shatter",
-                ZT_DEATH => "disintegrate",
-                _ => "destroy",
-            };
-            self.pay_for_damage(how, false);
-        }
+    /// What a hallucinating hero takes a ray for.
+    /// C: mthrowu.c:rnd_hallublast()
+    pub(crate) fn hallucinatory_blast(&mut self) -> &'static str {
+        HALLUBLASTS[self.rng.below(HALLUBLASTS.len() as i32) as usize]
     }
 
-    /// Whether a ray hits something with armor class `armor_class`.
+    /// Whether a ray hits something with armor class `ac`; it is that of the
+    /// hero's spell `spell`, or 0.
     /// C: zap.c:zap_hit()
-    fn zap_hit(&mut self, ac: i32) -> bool {
+    pub(crate) fn zap_hit(&mut self, ac: i32, spell: i16) -> bool {
         let chance = self.rng.below(20);
+        let bonus = if spell != 0 {
+            self.spell_to_hit_bonus(spell)
+        } else {
+            0
+        };
+        // Small chance for naked target to avoid being hit.
         if chance == 0 {
-            return self.rng.roll(10) < ac;
+            return self.rng.roll(10) < ac + bonus;
         }
         // C macro: AC_VALUE()
         let ac = if ac >= 0 { ac } else { -self.rng.roll(-ac) };
-        3 - chance < ac
+        3 - chance < ac + bonus
     }
 
     /// The direction a ray going (`dx`, `dy`) bounces off (`sx`, `sy`).
     /// C: zap.c:bounce_dir()
-    fn bounce_direction(
+    pub(crate) fn bounce_direction(
         &mut self,
         sx: i16,
         sy: i16,
@@ -2600,87 +2513,6 @@ impl Game {
             self.make_known(kind);
         }
         true
-    }
-
-    /// A ray of type `beam_type`, of `nd` dice, hits the hero.
-    /// C: zap.c:zhitu()
-    fn zap_hit_hero(&mut self, beam_type: i32, nd: i32) {
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let mut dam = 0;
-        match beam_type % 10 {
-            ZT_MAGIC_MISSILE => {
-                if self.has_property(ANTIMAGIC) {
-                    self.shield_effect(x, y);
-                    self.print_message_the("missiles bounce off!");
-                } else {
-                    dam = self.rng.dice(nd, 6);
-                    self.exercise(A_STR, false);
-                }
-            }
-            ZT_FIRE => {
-                let orig = self.rng.dice(nd, 6);
-                if self.has_property(FIRE_RES) {
-                    self.shield_effect(x, y);
-                    self.you("don't feel hot!");
-                } else {
-                    dam = orig;
-                }
-                if self.burn_armor(Creature::Hero) {
-                    if self.rng.below(3) == 0 {
-                        self.destroy_items(AD_FIRE, orig);
-                    }
-                    if self.rng.below(3) == 0 {
-                        self.ignite_items(self.inventory);
-                    }
-                }
-            }
-            ZT_COLD => {
-                let orig = self.rng.dice(nd, 6);
-                if self.has_property(COLD_RES) {
-                    self.shield_effect(x, y);
-                    self.you("don't feel cold.");
-                } else {
-                    dam = orig;
-                }
-                if self.rng.below(3) == 0 {
-                    self.destroy_items(AD_COLD, orig);
-                }
-            }
-            ZT_SLEEP => {
-                if self.has_property(SLEEP_RES) {
-                    self.shield_effect(x, y);
-                    self.you("don't feel sleepy.");
-                } else {
-                    let n = self.rng.dice(nd, 25);
-                    self.fall_asleep(-n, true);
-                }
-            }
-            ZT_DEATH => {
-                assert!(
-                    self.has_property(ANTIMAGIC),
-                    "dying of a death ray is Phase 10.6"
-                );
-                self.shield_effect(x, y);
-                self.you("aren't affected.");
-            }
-            _ => {
-                let orig = self.rng.dice(nd, 6);
-                if self.has_property(SHOCK_RES) {
-                    self.shield_effect(x, y);
-                    self.you("aren't affected.");
-                } else {
-                    dam = orig;
-                    self.exercise(A_CON, false);
-                }
-                if self.rng.below(3) == 0 {
-                    self.destroy_items(AD_ELEC, orig);
-                }
-            }
-        }
-        if dam != 0 && self.has_property(HALF_SPDAM) {
-            dam = (dam + 1) / 2;
-        }
-        self.lose_hit_points(dam, FLASH_TYPES[beam_type as usize]);
     }
 
     /// A ray or explosion of `kind` (C's beam type, negative if not the

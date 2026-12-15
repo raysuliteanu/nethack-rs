@@ -316,6 +316,45 @@ impl Game {
         }
     }
 
+    /// The hero's spell does `damage`, more or less for their intelligence.
+    /// C: zap.c:spell_damage_bonus()
+    pub fn spell_damage_with_bonus(&self, damage: i32) -> i32 {
+        let intelligence = self.current_attribute(A_INT);
+        let level = self.hero.experience_level;
+        // Punish low intelligence before low level else low intelligence gets
+        // punished only when high level.
+        match intelligence {
+            ..=9 if damage > 1 => (damage - 3).max(1),
+            ..=9 => damage,
+            10..=13 => damage,
+            _ if level < 5 => damage,
+            14..=18 => damage + 1,
+            19..=24 => damage + 2,
+            _ if level < 14 => damage + 2,
+            _ => damage + 3,
+        }
+    }
+
+    /// How much better the hero's spell `spell` hits.
+    /// C: zap.c:spell_hit_bonus()
+    pub fn spell_to_hit_bonus(&self, spell: i16) -> i32 {
+        let bonus = match self.p_skill(self.spell_skill_type(spell)) {
+            P_ISRESTRICTED | P_UNSKILLED => -4,
+            P_SKILLED => 2,
+            P_EXPERT => 3,
+            _ => 0,
+        };
+        let dexterity = i32::from(self.current_attribute(A_DEX));
+        bonus
+            + match dexterity {
+                ..4 => -3,
+                4..6 => -2,
+                6..8 => -1,
+                8..14 => 0,
+                _ => dexterity - 14,
+            }
+    }
+
     /// Whether monster `monster` resists magic of class `class` (a wand,
     /// scroll, ...), which then does half of `damage`; it may die of it.
     /// C: zap.c:resist()

@@ -100,7 +100,7 @@ pub enum MiscUse {
 /// What an item did before it could be used.
 /// C: the result of precheck()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Mishap {
+pub(crate) enum Mishap {
     /// C 0: go ahead.
     None,
     /// C 1.
@@ -121,7 +121,7 @@ impl Game {
     }
 
     /// Whether monster `monster` sounds near, for what the hero hears.
-    fn sounds_near(&self, monster: MonsterId) -> bool {
+    pub(crate) fn sounds_near(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let range = if self.vision.could_see(m.x, m.y) {
             BOLT_LIM + 1
@@ -134,7 +134,7 @@ impl Game {
     /// What happens to monster `monster` before it uses `object`: something
     /// comes out of the bottle, or the wand explodes.
     /// C: muse.c:precheck()
-    fn item_mishap(&mut self, monster: MonsterId, object: Option<ObjectId>) -> Mishap {
+    pub(crate) fn item_mishap(&mut self, monster: MonsterId, object: Option<ObjectId>) -> Mishap {
         let Some(object) = object else {
             return Mishap::None;
         };
@@ -270,7 +270,12 @@ impl Game {
     /// When a monster zaps a wand give a message, deduct a charge, and if it
     /// isn't directly seen, remove hero's memory of the number of charges.
     /// C: muse.c:mzapwand()
-    fn monster_zaps_wand(&mut self, monster: MonsterId, wand: ObjectId, at_itself: bool) {
+    pub(crate) fn monster_zaps_wand(
+        &mut self,
+        monster: MonsterId,
+        wand: ObjectId,
+        at_itself: bool,
+    ) {
         let charges = self.objects.get(wand).special;
         if charges < 1 {
             self.impossible(&format!("Mon zapping wand with {charges} charges?"));
@@ -300,7 +305,7 @@ impl Game {
 
     /// Monster `monster` reads scroll `scroll`, for the hero to see or hear.
     /// C: muse.c:mreadmsg()
-    fn report_reading(&mut self, monster: MonsterId, scroll: ObjectId) {
+    pub(crate) fn report_reading(&mut self, monster: MonsterId, scroll: ObjectId) {
         use crate::monster_names::{
             AUGMENT_IT, Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
         };
@@ -1626,6 +1631,13 @@ impl Game {
     /// C: mthrowu.c:lined_up()
     /// C: mthrowu.c:m_lined_up()
     pub fn monster_lined_up(&mut self, monster: MonsterId) -> bool {
+        self.line_to_hero(monster).is_some()
+    }
+
+    /// The offset from monster `monster` to where it thinks the hero is, if
+    /// they are in line.
+    /// C: mthrowu.c:m_lined_up()
+    pub fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
         // Hero concealment usually trumps monst awareness of being lined up.
         assert!(
             !self.hero_polymorphed(),
@@ -1636,7 +1648,6 @@ impl Game {
         let ignore_boulders = self.monster_type_of(monster).throws_rocks()
             || self.monster_carries(monster, WAN_STRIKING).is_some();
         self.line_to(tx, ty, x, y, if ignore_boulders { 1 } else { 2 })
-            .is_some()
     }
 
     /// Whether monster `monster` wields a launcher and has what it shoots.
@@ -1938,8 +1949,40 @@ impl Game {
             self.print_message(&format!("{name} suddenly appears!"));
         }
         if kind == POT_INVISIBILITY {
-            assert!(!cursed, "you_aggravate() is Phase 8.4");
+            if cursed {
+                self.hero_senses_rouser(monster);
+            }
             self.monster_uses_up(monster, item);
+        }
+    }
+
+    /// Monster `monster` drank a cursed potion of invisibility, which makes the
+    /// hero aware of it.
+    /// C: muse.c:you_aggravate()
+    fn hero_senses_rouser(&mut self, monster: MonsterId) {
+        let whose = crate::monster_death::possessive(&self.monster_name_never_it(monster));
+        self.print_message(&format!(
+            "For some reason, {whose} presence is known to you."
+        ));
+        self.clear_screen();
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.window.clip_around(x, y);
+        self.show_monster_as_is(monster);
+        self.display_self();
+        let name = self.monster_name_never_it(monster);
+        self.you_feel(&format!("aggravated at {name}."));
+        let map = self.windows.map;
+        self.window.display_window(map, true);
+        self.redraw_screen();
+        if self.unconscious() {
+            self.multi_turn = -1;
+            self.loop_state.can_move_message =
+                Some("Aggravated, you are jolted into full consciousness.".to_owned());
+        }
+        self.update_location(x, y);
+        if !self.can_spot_monster(monster) {
+            self.map_invisible(x, y);
         }
     }
 

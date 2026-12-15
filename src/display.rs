@@ -1733,6 +1733,15 @@ impl Game {
         }
     }
 
+    /// Shows monster `monster` where it is, seen or not.
+    /// C: display.h:mon_to_glyph()
+    pub(crate) fn show_monster_as_is(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
+        self.show_glyph(x, y, glyph);
+    }
+
     /// Shows `monglyph` on the monster layer, forgetting a remembered
     /// unseen monster there.
     /// C: display.c:show_mon_or_warn()
