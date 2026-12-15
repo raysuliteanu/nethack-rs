@@ -1155,7 +1155,7 @@ impl Game {
 
     /// The hero pays for the tin they opened, if it is a shop's: the one tin.
     /// C: eat.c:costly_tin()
-    fn pay_for_open_tin(&mut self) -> ObjectId {
+    fn pay_for_tin(&mut self, alteration: crate::shop_goods::Alteration) -> ObjectId {
         let mut tin = self.action_context.tin.tin.expect("a tin");
         let o = self.objects.get(tin);
         let costly = if self.carried(tin) {
@@ -1169,7 +1169,7 @@ impl Game {
                 self.action_context.tin.tin = Some(tin);
                 self.action_context.tin.tin_id = self.objects.get(tin).id;
             }
-            self.pay_for_alteration(tin, crate::shop_goods::Alteration::Open);
+            self.pay_for_alteration(tin, alteration);
         }
         tin
     }
@@ -1186,6 +1186,7 @@ impl Game {
         let (cursed, blessed, species) = (o.cursed, o.blessed, o.corpse_species);
         if o.trapped || (cursed && r != HOMEMADE_TIN && self.rng.below(8) == 0) {
             self.b_trapped("tin", false);
+            let tin = self.pay_for_tin(crate::shop_goods::Alteration::Destroy);
             self.use_up_tin(tin);
             return;
         }
@@ -1208,7 +1209,7 @@ impl Game {
                 if self.flags.verbose {
                     self.you("discard the open tin.");
                 }
-                let tin = self.pay_for_open_tin();
+                let tin = self.pay_for_tin(crate::shop_goods::Alteration::Open);
                 self.use_up_tin(tin);
                 return;
             }
@@ -1226,7 +1227,7 @@ impl Game {
                 self.print_message(&format!("This makes you feel like {who}!"));
             }
             self.gain_strength(Some(tin), 0, false);
-            let tin = self.pay_for_open_tin();
+            let tin = self.pay_for_tin(crate::shop_goods::Alteration::Open);
             let nut = if blessed {
                 600
             } else if !cursed {
@@ -1251,7 +1252,7 @@ impl Game {
             }
             self.observe_object(tin);
             self.objects.get_mut(tin).known = true;
-            let tin = self.pay_for_open_tin();
+            let tin = self.pay_for_tin(crate::shop_goods::Alteration::Open);
             self.use_up_tin(tin);
             if eats_metal {
                 self.less_hungry(5);
@@ -1284,7 +1285,7 @@ impl Game {
                 self.observe_object(tin);
                 self.objects.get_mut(tin).known = true;
             }
-            let tin = self.pay_for_open_tin();
+            let tin = self.pay_for_tin(crate::shop_goods::Alteration::Open);
             self.use_up_tin(tin);
             return;
         }
@@ -1295,7 +1296,7 @@ impl Game {
         self.observe_object(tin);
         self.objects.get_mut(tin).known = true;
         // Charge for one at pre-eating cost.
-        let tin = self.pay_for_open_tin();
+        let tin = self.pay_for_tin(crate::shop_goods::Alteration::Open);
         self.corpse_pre_effects(species);
         if self.action_context.tin.tin.is_some() {
             self.corpse_post_effects(species);
@@ -1477,11 +1478,12 @@ impl Game {
         let what = self.food_word(object);
         self.print_message(&format!("Blecch!  {how} {what}!"));
         if self.rng.below(4) == 0 {
-            self.you_feel(if self.hallucination() {
-                "rather trippy."
+            let how = if self.hallucination() {
+                "trippy"
             } else {
-                "rather light headed."
-            });
+                self.body_part(crate::object_names::LIGHT_HEADED)
+            };
+            self.you_feel(&format!("rather {how}."));
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
             self.make_confused(n, false);
         } else if self.rng.below(4) == 0 && !self.blind() {

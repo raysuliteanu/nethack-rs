@@ -54,6 +54,9 @@ pub struct CategoryFlags {
     /// `JUSTPICKED`.
     /// C: justpicked
     pub just_picked: bool,
+    /// Things used up that the hero still owes for.
+    /// C: BILLED_TYPES
+    pub billed: bool,
     pub include_venom: bool,
 }
 
@@ -190,7 +193,10 @@ impl Game {
                 }
                 Terrain::Sink => self.print_message_the("plumbing connects it to the floor."),
                 Terrain::Grave => self.you("don't need a gravestone.  Yet."),
-                Terrain::Fountain => self.you("could drink the water..."),
+                Terrain::Fountain => {
+                    let water = self.hallucination_liquid("water");
+                    self.you(&format!("could drink the {water}..."));
+                }
                 Terrain::Door if cell.door_flags & D_ISOPEN != 0 => {
                     self.print_message("It won't come off the hinges.");
                 }
@@ -694,7 +700,7 @@ impl Game {
             .flatten()
             .filter(|&c| list.iter().any(|&o| self.objects.get(o).class == c))
             .count();
-        if ccount == 1 && !unpaid && bucx.len() <= 1 {
+        if ccount == 1 && !unpaid && bucx.len() <= 1 && !flags.billed {
             return vec![(i32::from(self.objects.get(list[0]).class), 0)];
         }
         let win = self.window.create_window(WindowKind::Menu);
@@ -778,7 +784,7 @@ impl Game {
                 invlet += 1;
             }
         }
-        if unpaid || !bucx.is_empty() || !just.is_empty() {
+        if unpaid || flags.billed || !bucx.is_empty() || !just.is_empty() {
             self.add_menu_text(win, "");
             lines.push(None);
         }
@@ -790,6 +796,17 @@ impl Game {
                 b'u',
                 0,
                 "Unpaid items",
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
+        }
+        if flags.billed {
+            item(
+                self,
+                &mut lines,
+                i32::from(b'x'),
+                b'x',
+                0,
+                "Unpaid items already used up",
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
         }

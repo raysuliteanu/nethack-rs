@@ -2753,7 +2753,10 @@ impl Game {
                 }
                 let doorway = self.terrain_at(x, y) == Terrain::Door
                     && self.door_flags_at(x, y) & !(crate::monster_positions::D_BROKEN) != 0;
-                if doorway && x != ax && y != ay {
+                // For a hero's blow, C compares with gy.youmonst.mx and .my,
+                // which stay 0 (UB-045, bug-compatible with C).
+                let diagonal = aggressor.is_hero() || (x != ax && y != ay);
+                if doorway && diagonal {
                     return false;
                 }
             }

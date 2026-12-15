@@ -44,18 +44,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let trace = window_trace(&events.borrow());
         finish(game, &output, &trace, &states.borrow());
     }));
-    let mut supplies = Some(options.supplies.clone());
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         // The key asked for is the next one not yet used.
         states
             .borrow_mut()
             .push_str(&state_line(game, consumed.get()));
-        if game.program_state.in_moveloop
-            && !game.prompt_waits
-            && let Some(supplies) = supplies.take()
-        {
-            StartupOptions::supply(&supplies, game);
-        }
         if consumed.get() < script.len() {
             return;
         }

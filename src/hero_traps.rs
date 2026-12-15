@@ -626,7 +626,8 @@ impl Game {
             None // KMH -- You can't escape the Sokoban level traps.
         } else if self.levitation()
             || self.hero.stuck_to.is_some()
-            || ((self.flying() || t.is_clinger()) && !plunged)
+            || ((self.flying() || t.is_clinger() || (t.ceiling_hider() && self.hero.undetected))
+                && !plunged)
         {
             Some("don't fall in.")
         } else if t.size >= MZ_HUGE {
@@ -1010,6 +1011,7 @@ impl Game {
         if self.has_property(PASSES_WALLS) {
             // Marked as trapped so they can pick things up.
             self.you(&format!("ascend from the {pit}."));
+            self.free_hero_from_trap(false);
         } else if self.rng.below(2) == 0 && self.object_kind_at(BOULDER, hero.x, hero.y) {
             let leg = self.body_part(LEG);
             self.your(&format!("{leg} gets stuck in a crevice."));
@@ -1023,9 +1025,11 @@ impl Game {
             // deliberately enter it.
             let climb = self.hero_locomotion("climb");
             self.you(&format!("{climb} from the {pit}."));
+            self.free_hero_from_trap(false);
         } else {
             self.hero.trap_turns -= 1;
-            if self.hero.trap_turns != 0 && t.size < MZ_HUGE {
+            let easily = t.size >= MZ_HUGE || self.hero.current_species == PM_PIT_FIEND;
+            if self.hero.trap_turns != 0 && !easily {
                 if self.hero.dz != 0 || self.flags.verbose {
                     let line = if self.hallucination() && self.rng.below(5) == 0 {
                         "You've fallen, and you can't get up."
@@ -1044,7 +1048,6 @@ impl Game {
             };
             self.you(&format!("{how} to the edge of the {pit}."));
         }
-        self.free_hero_from_trap(false);
         self.fill_pit(hero.x, hero.y);
         self.vision.full_recalc = true; // Vision limits change.
     }

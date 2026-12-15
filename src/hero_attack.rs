@@ -149,10 +149,9 @@ impl Game {
             return true;
         }
         let you = self.creature_type(Creature::Hero);
-        if self.hero_polymorphed() && you.attacks.iter().all(|a| a.kind == 0) {
+        if self.hero_polymorphed() && you.has_no_attacks() {
             // Certain "pacifist" monsters don't attack.
-            let name = self.monster_name(monster);
-            self.you(&format!("have no way to attack {name} physically."));
+            self.you("have no way to attack monsters physically.");
             self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         } else if !self.check_capacity(Some("You cannot fight while so heavily loaded."))
             // Consume extra nutrition during combat; maybe pass out.

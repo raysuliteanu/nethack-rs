@@ -1520,6 +1520,13 @@ impl Game {
         o.cursed = cursed;
         let wt = self.weight(object) as u32;
         self.objects.get_mut(object).weight = wt;
+        // Using a shop's horn of plenty entails a usage fee and also confers
+        // ownership of the created item to the shopkeeper.
+        if self.objects.get(horn).unpaid {
+            self.add_to_bill(object, false, false, tipping);
+        }
+        // Its price is not to be part of its name in the next message.
+        self.instance_flags.suppress_price += 1;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if !tipping {
             let uz = self.hero.level;
@@ -1530,7 +1537,9 @@ impl Game {
                 || terrain >= Terrain::Ice;
             let name = self.object_name_with_verb(object, Some("slip"));
             let name = self.the_upper(&name);
-            let where_ = if away {
+            let where_ = if self.hero.swallowed {
+                "out of your reach"
+            } else if away {
                 "away from you"
             } else {
                 "to the floor"
@@ -1557,6 +1566,7 @@ impl Game {
             }
             self.drop_free(object, false);
         }
+        self.instance_flags.suppress_price -= 1;
         if dknown {
             self.make_known(HORN_OF_PLENTY);
         }

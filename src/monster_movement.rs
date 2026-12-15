@@ -1513,6 +1513,8 @@ impl Game {
                 _ if self.monsters.get(monster).is_off_map() => return MonsterMove::Done,
                 _ => {}
             }
+            // A vault guard who has left goes on from (0, 0), which is UB-046
+            // (docs/upstream-bugs.md), bug-compatible with C.
             // Open a door, or crash through it, if it can.
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);

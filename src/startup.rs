@@ -105,26 +105,6 @@ impl StartupOptions {
         Ok(options)
     }
 
-    /// Gives the hero of `game` what `supplies` lists; the drivers call this
-    /// when the first command is asked for.
-    pub fn supply(supplies: &str, game: &mut Game) {
-        for name in supplies.split(';').filter(|name| !name.is_empty()) {
-            if let Some(monster) = name.strip_prefix('@') {
-                let species = crate::monster_type::name_to_monster(monster, None);
-                if species != NON_PM {
-                    let at = game.hero.position;
-                    game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);
-                }
-            } else if let Wish::Object(object) = game
-                .read_object_name(Some(name.as_bytes()))
-                .expect("a supply's name is one the port can read")
-            {
-                let what = game.full_object_name(object);
-                game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
-            }
-        }
-    }
-
     /// Checks that every option in `options` is one `game()` applies.
     fn check_options(&self, options: &str) -> Result<(), String> {
         for option in options.split(',').filter(|o| !o.is_empty()) {
@@ -184,7 +164,28 @@ impl StartupOptions {
             }
         }
         game.instance_flags.debug_mongen = self.no_monsters;
+        game.supplies.clone_from(&self.supplies);
         game
+    }
+}
+
+/// Gives the hero of `game` what `supplies` lists
+/// ([`StartupOptions::supplies`]).
+pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
+    for name in supplies.split(';').filter(|name| !name.is_empty()) {
+        if let Some(monster) = name.strip_prefix('@') {
+            let species = crate::monster_type::name_to_monster(monster, None);
+            if species != NON_PM {
+                let at = game.hero.position;
+                game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);
+            }
+        } else if let Wish::Object(object) = game
+            .read_object_name(Some(name.as_bytes()))
+            .expect("a supply's name is one the port can read")
+        {
+            let what = game.full_object_name(object);
+            game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
+        }
     }
 }
 

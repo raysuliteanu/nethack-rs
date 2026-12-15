@@ -18,7 +18,7 @@ use crate::object_names::an;
 use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
-use crate::util::find_substring_ignore_case;
+use crate::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::window::TextAttribute;
 
 /// C `what_is_a_location[]`.
@@ -384,6 +384,9 @@ impl Game {
             }
             // C then notes how an invisible or hidden hero sees themself.
             self.look_at_self()
+        } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            pm = Some(self.monsters.get(engulfer).species);
+            format!("interior of {}", self.monster_name(engulfer))
         } else if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
             || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
             || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
@@ -474,11 +477,27 @@ impl Game {
         let mut firstmatch = String::new();
         let mut found = 0;
         let mut need_to_look = false;
+        let hero = self.hero.position;
         assert!(
             !self.underwater() && self.instance_flags.terrain_mode == 0,
             "farlook underwater or in #terrain is not ported yet"
         );
-        // C handles an engulfed hero here (Phase 8).
+        // An engulfed hero sees only next to themself.
+        if self.hero.swallowed && chebyshev_distance(cc.x, cc.y, hero.x, hero.y) > 1 {
+            let unreconnoitered = "unreconnoitered";
+            return (
+                1,
+                format!("{prefix}{unreconnoitered}"),
+                unreconnoitered.to_owned(),
+            );
+        }
+        let shown = &self.symbols.shown_symbols[S_sw_tl as usize..=S_sw_br as usize];
+        if shown.contains(&symbol) {
+            firstmatch = "the interior of a monster".to_owned();
+            out_str = format!("{prefix}{firstmatch}");
+            need_to_look = true; // For the specific monster type.
+            found = 1;
+        }
 
         // Monsters. With the default symbols, the symbols shown are the
         // default ones.

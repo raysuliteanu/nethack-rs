@@ -1105,6 +1105,10 @@ impl Game {
             hook(self);
             self.input_hook = Some(hook);
         }
+        if self.program_state.in_moveloop && !self.supplies.is_empty() {
+            let supplies = std::mem::take(&mut self.supplies);
+            crate::startup::give_supplies(self, &supplies);
+        }
         let symbol = self.window.poll_key();
         assert!(symbol != 0, "mouse clicks are not ported yet");
         symbol

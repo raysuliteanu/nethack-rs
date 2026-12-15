@@ -1796,6 +1796,153 @@ impl Game {
         self.window.destroy_window(window);
     }
 
+    /// The objects from `head` on that are not paid for, and those in them.
+    /// C: invent.c:find_unpaid()
+    fn all_unpaid(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
+        let mut unpaid = Vec::new();
+        for object in self.objects.object_chain(head) {
+            let o = self.objects.get(object);
+            if o.unpaid {
+                unpaid.push(object);
+            }
+            unpaid.extend(self.all_unpaid(o.contents));
+        }
+        unpaid
+    }
+
+    /// Whether `object` is in something whose contents the hero does not know.
+    /// C: invent.c:unknwn_contnr_contents()
+    fn is_in_unknown_container(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        let container = o.container.filter(|_| o.location == OBJ_CONTAINED);
+        container
+            .is_some_and(|c| !self.objects.get(c).contents_known || self.is_in_unknown_container(c))
+    }
+
+    /// The name of `object` on a bill, and its price.
+    fn unpaid_name_and_price(&mut self, object: ObjectId) -> (String, i64) {
+        let price = self.unpaid_price(object, UnpaidPrice::Stack);
+        self.instance_flags.suppress_price += 1;
+        let name = self.distant_name(object, Game::full_object_name);
+        self.instance_flags.suppress_price -= 1;
+        (name, price)
+    }
+
+    /// The `Iu` command: what the hero carries and has not paid for.
+    /// C: invent.c:dounpaid()
+    pub fn show_unpaid(&mut self) {
+        let carried = self.all_unpaid(self.inventory);
+        let on_floor = self.count_unpaid(self.level.floor_objects);
+        let buried = self.count_unpaid(self.level.buried_objects);
+        let elsewhere = on_floor + buried;
+        if let [object] = carried[..]
+            && elsewhere == 0
+            && !self.is_in_unknown_container(object)
+        {
+            let (name, price) = self.unpaid_name_and_price(object);
+            let letter = match self.objects.get(object).inventory_letter as u8 {
+                letter if self.carried(object) => char::from(letter),
+                _ => '>',
+            };
+            let line = self.bill_line(letter, &name, price);
+            self.print_message(&line);
+            return;
+        }
+        let window = self.window.create_window(WindowKind::Menu);
+        let put = |g: &mut Game, line: &str| {
+            g.window.put_string(window, TextAttribute::NONE, line);
+        };
+        let inventory = self.objects.object_chain(self.inventory);
+        let mut total = 0;
+        let mut listed = 0;
+        for class in self.class_passes(true, false).into_iter().flatten() {
+            let mut heading = false;
+            for &object in &inventory {
+                let o = self.objects.get(object);
+                if !o.unpaid || o.class != class {
+                    continue;
+                }
+                let letter = char::from(o.inventory_letter as u8);
+                if !std::mem::replace(&mut heading, true) {
+                    let text = self.let_to_name(class, true, false);
+                    put(self, &text);
+                }
+                let (name, price) = self.unpaid_name_and_price(object);
+                total += price;
+                let line = self.bill_line(letter, &name, price);
+                put(self, &line);
+                listed += 1;
+            }
+        }
+        if carried.len() > listed {
+            put(self, "Unpaid Bagged/Boxed items");
+            for &container in &inventory {
+                let o = self.objects.get(container);
+                let (known, contents) = (o.contents_known, o.contents);
+                if contents.is_none() {
+                    continue;
+                }
+                let mut price_inside = 0;
+                for object in self.all_unpaid(contents) {
+                    let price = self.unpaid_price(object, UnpaidPrice::Stack);
+                    total += price;
+                    price_inside += price;
+                    if known {
+                        self.instance_flags.suppress_price += 1;
+                        let name = self.distant_name(object, Game::full_object_name);
+                        let line = self.bill_line('>', &name, price);
+                        put(self, &line);
+                        self.instance_flags.suppress_price -= 1;
+                    }
+                }
+                if !known {
+                    // The shopkeeper knows what to charge for contents.
+                    let whose = possessive(&self.object_name(container));
+                    let text = format!("{whose} contents");
+                    // C's xprname() shows no price for a cost of 0.
+                    let line = if price_inside != 0 {
+                        self.bill_line('>', &text, price_inside)
+                    } else {
+                        format!("> - {text}.")
+                    };
+                    put(self, &line);
+                }
+            }
+        }
+        if !carried.is_empty() {
+            put(self, "");
+            let line = self.bill_line('*', "Total:", total);
+            put(self, &line);
+        }
+        if elsewhere > 0 {
+            let (are, s) = if elsewhere > 1 {
+                ("are", "s")
+            } else {
+                ("is", "")
+            };
+            let place = match (on_floor, buried) {
+                (_, 0) => "on the floor",
+                (0, _) => "under the floor",
+                _ => "on or under the floor",
+            };
+            if carried.is_empty() {
+                self.you(&format!(
+                    "aren't carrying any unpaid items but there {are} {elsewhere} {place}."
+                ));
+            } else {
+                put(self, "");
+                put(
+                    self,
+                    &format!("(There {are} {elsewhere} more unpaid object{s} {place}.)"),
+                );
+            }
+        }
+        if !carried.is_empty() {
+            self.window.display_window(window, false);
+        }
+        self.window.destroy_window(window);
+    }
+
     /// The first thing for sale at (`x`, `y`), if the shopkeeper would tell its
     /// price.
     /// C: shk.c:shop_object()

@@ -2,7 +2,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::erosion::{EF_DESTROY, ErosionOutcome, ErosionType};
+use crate::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
@@ -1088,7 +1088,7 @@ impl Game {
                 continue;
             };
             let name = self.object_name(object);
-            let r = self.erode_object(object, Some(&name), kind, EF_DESTROY);
+            let r = self.erode_object(object, Some(&name), kind, EF_PAY | EF_DESTROY);
             ret |= r != ErosionOutcome::Nothing;
             if r == ErosionOutcome::Destroyed {
                 break;
@@ -1251,7 +1251,7 @@ impl Game {
                 continue;
             };
             let undisguised = matches!(
-                self.monsters.get(monster).appearance_type,
+                self.monsters.get(monster).appearance_kind(),
                 crate::monster_creation::APPEARANCE_NOTHING
                     | crate::monster_creation::APPEARANCE_MONSTER
             );

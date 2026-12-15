@@ -1985,6 +1985,10 @@ impl Game {
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
         if is(w.right_ring) || is(w.left_ring) {
+            if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
+                self.print_message_the("ring is stuck.");
+                return;
+            }
             let main = if self.hero_right_handed() {
                 w.right_ring
             } else {

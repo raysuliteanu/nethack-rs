@@ -446,6 +446,7 @@ impl Game {
     /// C: end.c:really_done()
     fn end_game(&mut self, how: Death, killer: Killer) -> ! {
         self.program_state.gameover = true;
+        self.program_state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
         let now = LocalTime::from_epoch(self.now);
@@ -555,7 +556,9 @@ impl Game {
         }
         self.window.destroy_window(windows.message);
         let end = self.window.create_window(WindowKind::Text);
-        self.show_tombstone(end, &killer_story(how, killer), gold, &now);
+        if how != Death::Genocided {
+            self.show_tombstone(end, &killer_story(how, killer), gold, &now);
+        }
         if !stopped {
             self.show_epitaph(end, how, gold);
             self.window.display_window(end, true);

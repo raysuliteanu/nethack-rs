@@ -794,7 +794,8 @@ impl Game {
         let p = &self.hero.properties;
         let invis = (p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0) && p[INVIS].blocked == 0;
         let invisible = invis && !self.see_invisible();
-        let canseeself = self.blind() || !invisible;
+        let canseeself =
+            self.blind() || self.hero.swallowed || (!invisible && !self.hero.undetected);
         let senseself = p[TELEPAT].extrinsic != 0 || self.detect_monsters();
         canseeself || senseself
     }
@@ -2129,10 +2130,13 @@ impl Game {
         if self.suppress_map_output() {
             return;
         }
-        assert!(
-            crate::teleport::is_on_map(x, y),
-            "newsym: attempting screen update for <{x},{y}>"
-        );
+        if !crate::teleport::is_on_map(x, y) {
+            let problem = format!("newsym: attempting screen update for <{x},{y}>");
+            // Misuse of column 0 is less severe.
+            assert!(x == 0 && (0..ROWNO as i16).contains(&y), "{problem}");
+            self.impossible(&problem);
+            return;
+        }
         if self.hero.swallowed {
             if self.hero_at(x, y) {
                 self.display_self();

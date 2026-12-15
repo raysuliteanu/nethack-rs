@@ -746,12 +746,10 @@ impl Game {
         } else {
             self.make_object_at(ROCK, x, y, true, false)
         };
-        let name_for_hero = self.object_name(remains);
         self.stack_object(remains);
         remains = self
             .object_kind_id_at(if makes_statue { STATUE } else { ROCK }, x, y)
             .unwrap_or(remains);
-        let _ = remains;
         // Mondead() already does this, but we must do it before the newsym.
         let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
         if crate::display::glyph_is_invisible(remembered) {
@@ -767,9 +765,8 @@ impl Game {
         self.kill_monster(monster);
         if was_inside && t.digests() {
             let jump = self.hero_locomotion("jump");
-            self.you(&format!(
-                "{jump} through an opening in the new {name_for_hero}."
-            ));
+            let what = self.object_name(remains);
+            self.you(&format!("{jump} through an opening in the new {what}."));
         }
     }
 
@@ -1053,6 +1050,7 @@ impl Game {
                 // Spoteffects() can end up clobbering the monster's data.
                 let museum = self.monsters.get(monster).clone();
                 self.spot_effects(true);
+                self.update_location(x, y);
                 return self.after_hero_kill(&museum);
             }
             self.update_location(x, y);

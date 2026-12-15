@@ -514,6 +514,7 @@ impl Game {
         let first_found = situation.found_hero;
         let mut results = [ATTACK_MISSED; NATTK];
         let mut only_magic = false;
+        self.fight_state.attack_roll = 0;
         for index in 0..NATTK {
             // Recalc in case attack moved hero, or killed the monster.
             if self.monsters.get(monster).is_dead() {
@@ -663,6 +664,7 @@ impl Game {
                     return Some(ATTACK_MISSED);
                 }
                 let roll = self.rng.roll(20 + index as i32);
+                self.fight_state.attack_roll = roll;
                 if *to_hit <= roll {
                     self.report_miss(monster, *to_hit == roll, attack);
                     return Some(ATTACK_MISSED);
@@ -705,16 +707,18 @@ impl Game {
                     return Some(ATTACK_MISSED);
                 }
                 let waiting = self.monsters.get(monster).special_attack_timeout != 0;
-                let mut roll = 0;
                 let hits = self.hero.swallowed
                     || (!waiting && {
-                        roll = self.rng.roll(20 + index as i32);
-                        *to_hit > roll
+                        self.fight_state.attack_roll = self.rng.roll(20 + index as i32);
+                        *to_hit > self.fight_state.attack_roll
                     });
                 if hits {
                     self.flush_screen(true); // Force swallowing monster to be displayed.
                     return Some(self.monster_engulfs_hero(monster, attack));
                 }
+                // Without a roll, C compares with the one for an earlier
+                // attack.
+                let roll = self.fight_state.attack_roll;
                 self.report_miss(monster, *to_hit == roll, attack);
                 Some(ATTACK_MISSED)
             }
@@ -779,6 +783,7 @@ impl Game {
             self.report_swing_at_hero(monster, w, bash);
         }
         let roll = self.rng.roll(20 + index as i32);
+        self.fight_state.attack_roll = roll;
         self.fight_state.die_roll = roll;
         let result = if *to_hit > roll {
             self.monster_hits_hero(monster, attack)

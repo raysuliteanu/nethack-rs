@@ -196,12 +196,19 @@ impl Game {
             });
             return ECMD_OK;
         }
-        assert!(
-            !(self.topology.is_named(self.hero.level, "valley")
-                && !self.hero.events.gehennom_entered),
-            "the gate to Gehennom is Phase 9"
-        );
-        // C: next_to_u() checks leashed pets; none are ported.
+        if self.topology.is_named(self.hero.level, "valley") && !self.hero.events.gehennom_entered {
+            self.you("are standing at the gate to Gehennom.");
+            self.print_message("Unspeakable cruelty and harm lurk down there.");
+            if self.y_n("Are you sure you want to enter?") != b'y' {
+                return ECMD_OK;
+            }
+            self.print_message("So be it.");
+            self.hero.events.gehennom_entered = true; // Don't ask again.
+        }
+        if self.leashed_pet_is_away() {
+            self.you("are held back by your pet!");
+            return ECMD_OK;
+        }
         self.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_next_level(true);
         self.loop_state.at_ladder = false;
@@ -255,6 +262,10 @@ impl Game {
                 return ECMD_OK;
             }
             panic!("leaving the dungeon is Phase 10.6");
+        }
+        if self.leashed_pet_is_away() {
+            self.you("are held back by your pet!");
+            return ECMD_OK;
         }
         self.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_previous_level(true);
@@ -1748,7 +1759,9 @@ impl Game {
         }
         let o = self.objects.get_mut(object);
         if o.class != COIN_CLASS {
-            self.hero.conduct.gnostic += 1;
+            if !self.action_context.monster_moving {
+                self.hero.conduct.gnostic += 1;
+            }
         } else {
             o.blessed = false;
             o.cursed = false;

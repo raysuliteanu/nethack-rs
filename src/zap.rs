@@ -1354,7 +1354,17 @@ impl Game {
             self.beam_hit_pile(object, x, y, dz);
             self.zap_map(x, y, object);
         }
-        // C: hiding under something (Phase 9.3).
+        // A zap upward hits what the hero hides under.
+        let you = &self.monster_types[self.hero.current_species as usize];
+        if dz < 0
+            && self.hero.undetected
+            && you.hides_under()
+            && let Some(top) = self.level.objects_at[crate::level::cell_index(x, y)]
+            && self.beam_hit_object(top, object) != 0
+        {
+            self.hero_hide_under();
+            return true;
+        }
         false
     }
 
@@ -1724,8 +1734,16 @@ impl Game {
                 } else {
                     self.hero.conduct.polymorphed_objects += 1;
                     if self.object_shudders(object) {
+                        let hero = self.hero.position;
+                        let top = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+                        let you = &self.monster_types[self.hero.current_species as usize];
+                        let cover =
+                            top == Some(object) && self.hero.undetected && you.hides_under();
                         learn_it = self.vision.can_see_location(x, y);
                         self.object_shock(object);
+                        if cover {
+                            self.hero_hide_under(); // The hero's cover might have been blown.
+                        }
                     } else {
                         let new = self.polymorph_object(object, STRANGE_OBJECT);
                         let o = self.objects.get(new.expect("on the floor"));

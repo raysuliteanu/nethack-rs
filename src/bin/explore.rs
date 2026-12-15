@@ -40,7 +40,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         given: Vec::new(),
     }));
     let mut player = Player::new(options.seed, !options.supplies.is_empty());
-    let mut supplies = Some(options.supplies.clone());
     let mut game = options.game();
     game.window = Box::new(port);
 
@@ -59,11 +58,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             finish(&keys, &hook_script);
         }
         left -= 1;
-        if game.program_state.in_moveloop
-            && let Some(supplies) = supplies.take()
-        {
-            StartupOptions::supply(&supplies, game);
-        }
         keys.give(&player.command(game));
     }));
     let (end_keys, end_script) = (keys.clone(), script.clone());

@@ -311,11 +311,7 @@ impl Game {
             self.update_time_status();
             self.cursor_on_hero();
         }
-        // m_everyturn_effect() matters only for a hero who is a fog cloud.
-        assert!(
-            self.hero.current_species != crate::tables::ids::PM_FOG_CLOUD,
-            "a fog cloud's vapor is not ported yet"
-        );
+        self.monster_every_turn_effect(crate::monster_traits::Creature::Hero);
         self.action_context.hero_moved = true;
 
         if self.multi_turn >= 0 && self.loop_state.occupation.is_some() {
@@ -455,10 +451,18 @@ impl Game {
         self.regenerate_energy(wtcap);
 
         if !self.hero.invulnerable {
-            assert!(
-                !self.teleportation(),
-                "random teleports (tele()) are Phase 9.2"
-            );
+            if self.teleportation() && self.rng.below(85) == 0 {
+                let old = self.hero.position;
+                self.teleport_hero(None);
+                if self.hero.position != old {
+                    if self.leashed_pet_is_away() {
+                        self.pull_on_leashes(old.x, old.y);
+                    }
+                    // Clear the keystrokes that would be repeated.
+                    self.loop_state.canned_queue.clear();
+                    self.loop_state.repeat_queue.clear();
+                }
+            }
             // A delayed change may not be valid any more.
             if (self.loop_state.change == 1 && !self.polymorph())
                 || (self.loop_state.change == 2

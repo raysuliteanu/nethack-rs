@@ -4547,6 +4547,7 @@ pub const HEAD: usize = 8;
 pub const LEG: usize = 9;
 pub const FOOT: usize = 5;
 pub const HAND: usize = 6;
+pub const LIGHT_HEADED: usize = 10;
 pub const NECK: usize = 11;
 pub const SPINE: usize = 12;
 pub const BLOOD: usize = 15;

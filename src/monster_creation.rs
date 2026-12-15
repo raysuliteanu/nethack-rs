@@ -2067,6 +2067,9 @@ impl Game {
     /// ported yet.
     /// C: makemon.c:set_mimic_sym()
     pub fn set_mimic_appearance(&mut self, monster: MonsterId) {
+        if self.has_property(crate::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
+            return;
+        }
         let m = self.monster(monster);
         let (monster_x, monster_y) = (m.x, m.y);
         let cell = self
@@ -2263,6 +2266,11 @@ impl Game {
             self.new_corpse_species(monster).corpse_species = mask;
         } else if let Some(x) = self.monster_mut(monster).extensions.as_mut() {
             x.corpse_species = i32::from(NON_PM);
+        }
+        let m = self.monster(monster);
+        let (x, y) = (m.x, m.y);
+        if self.does_block(x, y) != 0 {
+            self.block_point(x, y);
         }
     }
 
@@ -2548,7 +2556,7 @@ impl Game {
             x = cc.x;
             y = cc.y;
         } else if byyou && !self.making_level {
-            let chosen_species = monster_type.unwrap_or(0);
+            let chosen_species = monster_type.unwrap_or(NON_PM);
             let cc = match self.nearby_position_core(
                 self.hero.position.x,
                 self.hero.position.y,
@@ -2573,7 +2581,7 @@ impl Game {
             if mmflags & MM_ADJACENTOK == 0 {
                 return None;
             }
-            let cc = self.nearby_position_core(x, y, monster_type.unwrap_or(0), gpflags)?;
+            let cc = self.nearby_position_core(x, y, monster_type.unwrap_or(NON_PM), gpflags)?;
             x = cc.x;
             y = cc.y;
         }

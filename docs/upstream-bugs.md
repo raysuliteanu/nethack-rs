@@ -728,6 +728,35 @@ fix-up working.
 - **Fix:** draw into a variable first.
 - **Port:** bug-compatible: `Game::potion_effects()`.
 
+### UB-045: a hero never knocks anything out of a doorway
+
+- **Where:** `src/uhitm.c`, `mhitm_knockback()`, the part that mirrors
+  `test_move()` for a monster that is hit.
+- **Bug:** to see whether the push is diagonal it takes the attacker's place
+  from `magr->mx` and `magr->my`. When the hero attacks, `magr` is
+  `&gy.youmonst`, whose coordinates are never set and stay 0.
+- **Reproduction:** polymorph into something large, and hit a small monster
+  that stands in a doorway with a door, from straight in front of it.
+- **Symptom:** the push counts as diagonal, so it never happens.
+- **Fix:** use `dx` and `dy`, which are right for the hero.
+- **Port:** bug-compatible: `Game::attack_knocks_back()`.
+
+### UB-046: a vault guard who leaves the map is redrawn at <0,0>
+
+- **Where:** `src/vault.c`, `gd_move_cleanup()`, and `src/monmove.c`,
+  `postmov()`.
+- **Bug:** `gd_move_cleanup()` parks the guard at <0,0> and returns 1, "guard
+  moved". `m_move()` then calls `postmov()` with `MMOVE_MOVED`, which tests
+  `mon_offmap()` to see whether the monster is still there. A parked guard has
+  no `MON_OFFMAP` flag, so `postmov()` goes on, and redraws <0,0>.
+- **Reproduction:** let a vault guard disappear while the hero is in the
+  guard's corridor or sees the place.
+- **Symptom:** "newsym: attempting screen update for <0,0>", "Program in
+  disorder!".
+- **Fix:** have `postmov()` return when `mtmp->mx` is 0.
+- **Port:** bug-compatible: `Game::after_monster_move()`, and
+  `Game::update_location()` reports the misuse like C.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

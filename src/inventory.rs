@@ -502,10 +502,6 @@ impl Game {
     /// The inventory heading for object class `let_`.
     /// C: invent.c:let_to_name()
     pub(crate) fn let_to_name(&self, let_: i8, unpaid: bool, showsym: bool) -> String {
-        assert!(
-            (1..MAXOCLASSES).contains(&let_),
-            "the contained-items heading is not ported yet"
-        );
         assert!(!showsym, "class symbols in headings are not ported yet");
         let class_name = CLASS_NAMES[let_ as usize];
         if unpaid {
@@ -1079,7 +1075,8 @@ impl Game {
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
     pub fn type_inventory_command(&mut self) -> i32 {
-        if self.inventory.is_none() {
+        let billed = self.hero.shops[0] != 0 && self.owes_for_used_up();
+        if self.inventory.is_none() && !billed {
             self.you("aren't carrying anything.");
             return ECMD_OK;
         }
@@ -1090,6 +1087,7 @@ impl Game {
         let flags = crate::pickup::CategoryFlags {
             buc_types: true,
             just_picked: true,
+            billed,
             include_venom: true,
             ..Default::default()
         };
@@ -1102,6 +1100,13 @@ impl Game {
         let Some(&(kind, _)) = picks.first() else {
             return ECMD_OK;
         };
+        if kind == i32::from(b'x') {
+            self.show_used_up_bill();
+            return ECMD_OK;
+        } else if kind == i32::from(b'u') {
+            self.show_unpaid();
+            return ECMD_OK;
+        }
         let letter = u8::try_from(kind).ok().filter(|c| b"BUCXP".contains(c));
         let title = letter.map(|c| match c {
             b'B' => "Items known to be blessed:",
@@ -1782,6 +1787,8 @@ impl Game {
             } else {
                 format!("Contents of {place}:")
             };
+            // C names the engulfer again for a title that it does not use.
+            self.monster_name_never_it_upper(engulfer);
             // In a shop, without prices.
             self.instance_flags.suppress_price += 1;
             let flags = crate::pickup::ObjectListFlags {
@@ -2226,6 +2233,10 @@ impl Game {
             }
         }
         self.destroy_object(object);
+        let you = &self.monster_types[self.hero.current_species as usize];
+        if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+            self.hero_hide_under();
+        }
     }
 
     /// Adds free `object` to the inventory, or drops it, saying `drop_msg`,

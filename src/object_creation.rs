@@ -225,7 +225,7 @@ impl Game {
     /// C `Blind || Hallucination`. The hero's intrinsics are not ported
     /// yet (Phase 5), so this is always false.
     fn blind_or_hallucinating(&self) -> bool {
-        false
+        self.blind() || self.hallucination()
     }
 
     /// C `Role_if()`.

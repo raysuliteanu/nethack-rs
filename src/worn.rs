@@ -481,9 +481,7 @@ impl Game {
         let saw_place = self.vision.can_see_location(m.x, m.y);
         let sees_invisible = self.has_property(SEE_INVIS);
         // Get a copy of monster's name before altering its visibility.
-        let name = if creation {
-            String::new() // Only used after creation.
-        } else if sees_invisible {
+        let name = if sees_invisible {
             self.monster_name_upper(monster)
         } else {
             self.monster_name(monster)

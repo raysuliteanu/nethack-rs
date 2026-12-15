@@ -248,7 +248,7 @@ build_all_levels(void)
 /* With NETHACK_ORACLE_SUPPLIES set, gives the hero what it lists, separated
    by semicolons, before the first command: things by the names that wishes
    use, and with a leading '@' monsters next to the hero.
-   Keep in sync with nethack_rs::startup::StartupOptions::supply(). */
+   Keep in sync with nethack_rs::startup::give_supplies(). */
 static void
 give_supplies(void)
 {

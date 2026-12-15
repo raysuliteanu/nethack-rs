@@ -1873,8 +1873,14 @@ impl Game {
         if !o.lit {
             return false;
         }
+        let seen = if o.location == crate::object::OBJ_MINVENT {
+            self.object_location(object)
+                .is_some_and(|(x, y)| self.vision.can_see_location(x, y))
+        } else {
+            !self.blind()
+        };
         if matches!(object_type, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL) {
-            if !self.blind() {
+            if seen {
                 let name = self.your_object_name_capitalized(object);
                 let go = self.object_tense(object, "go");
                 self.print_message(&format!("{name} {go} out!"));
@@ -1886,7 +1892,7 @@ impl Game {
         if !candle && object_type != CANDELABRUM_OF_INVOCATION {
             return false;
         }
-        if !self.blind() {
+        if seen {
             let o = self.objects.get(object);
             let many = if candle {
                 o.quantity > 1

@@ -52,10 +52,13 @@ pub struct FightState {
     /// type.
     /// C: gh.hitmsg_mid, gh.hitmsg_prev
     pub last_hit: Option<(u32, i16, Option<usize>, u8)>,
-    /// The die roll of a weapon attack on the hero.
     /// The next swing of Cleaver goes clockwise.
     /// C: uhitm.c:hitum_cleave(), clockwise
     pub cleaves_clockwise: bool,
+    /// The last die roll of the attacks that a monster is making on the hero.
+    /// C: mhitu.c:mattacku(), j
+    pub attack_roll: i32,
+    /// The die roll of a weapon attack on the hero.
     /// C: gm.mhitu_dieroll
     pub die_roll: i32,
     /// Which of its type's attacks the monster is making on the hero.

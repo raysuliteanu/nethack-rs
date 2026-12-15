@@ -289,7 +289,7 @@ impl Game {
                     (nxt, self.rng.below(4))
                 } else {
                     let nxt = seed as usize % lth;
-                    seed = seed * 31 % (BUFSZ - 1);
+                    seed = seed.wrapping_mul(31) % (BUFSZ - 1);
                     (nxt, (seed & 3) as i32)
                 };
                 let s = engr[nxt];
@@ -309,7 +309,7 @@ impl Game {
                         let j = if seed == 0 {
                             self.rng.below(to.len() as i32) as usize
                         } else {
-                            seed = seed * 31 % (BUFSZ - 1);
+                            seed = seed.wrapping_mul(31) % (BUFSZ - 1);
                             seed as usize % to.len()
                         };
                         to[j]
@@ -668,8 +668,12 @@ impl Game {
                     de.destroying = true;
                 }
             }
-            WAN_MAGIC_MISSILE if !blind => {
-                de.post_engrave_text = format!("The {surface} is riddled by bullet holes!");
+            WAN_MAGIC_MISSILE => {
+                // Like C, even for a hero who cannot reach the floor.
+                de.can_write = true;
+                if !blind {
+                    de.post_engrave_text = format!("The {surface} is riddled by bullet holes!");
+                }
             }
             WAN_SLEEP | WAN_DEATH if !blind => {
                 de.post_engrave_text = format!("The bugs on the {surface} stop moving!");
@@ -950,6 +954,17 @@ impl Game {
                 .is_none_or(|o| Some(o) != self.worn.weapon && self.objects.get(o).worn_mask == 0)
         {
             self.you("have no free hand to write with!");
+            return;
+        }
+        // Other engulfers have kept the hero from trying.
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            let name = self.monster_name(engulfer);
+            let writer = match object {
+                Some(o) => self.your_object_name(o),
+                None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
+            };
+            self.you(&format!("tickle {name} with {writer}."));
+            self.your("message dissolves...");
             return;
         }
         let mut initial_msg_given = false;

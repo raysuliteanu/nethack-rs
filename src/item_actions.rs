@@ -8,7 +8,7 @@ use crate::game::{Game, ObjectId};
 use crate::inventory::ObjectSuitability;
 use crate::level::Terrain;
 use crate::naming::{call_ok, name_ok};
-use crate::object_names::{an, make_plural};
+use crate::object_names::{HAND, an, make_plural};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
@@ -529,7 +529,8 @@ impl Game {
             let text = "Wield the tin opener to easily open tins";
             add(self, &["wield"], &[il], b'w', text);
         } else if !already_worn {
-            let text = format!("Wield this {stack} in your hands");
+            let hands = plural(self.body_part(HAND));
+            let text = format!("Wield this {stack} in your {hands}");
             add(self, &["wield"], &[il], b'w', &text);
         }
         if !already_worn && class == ARMOR_CLASS {

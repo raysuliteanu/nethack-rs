@@ -1318,7 +1318,12 @@ impl Game {
             }
         } else if at_hero {
             self.switch_terrain();
-            let stays = self.levitation() || self.flying() || self.hero.stuck_to.is_some();
+            let mut stays = self.levitation() || self.flying() || self.hero.stuck_to.is_some();
+            // A leashed pet may not be able to fall right now.
+            if !stays && self.leashed_pet_is_away() {
+                self.you("are jerked back by your pet!");
+                stays = true;
+            }
             if stays {
                 // Floor objects get a chance of falling down.
                 if new_objects.is_some() {
