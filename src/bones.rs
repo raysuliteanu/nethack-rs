@@ -13,6 +13,10 @@ use crate::tables::ids::*;
 /// C: NON_PM - 2
 pub const LEAVES_NO_CORPSE: i16 = NON_PM - 2;
 
+/// `Hero::rises_as` when the body is a statue.
+/// C: LEAVESTATUE
+pub const LEAVES_STATUE: i16 = NON_PM - 1;
+
 impl Game {
     /// Puts down a boulder that was rolling when the hero died.
     /// C: trap.c:launch_in_progress()
@@ -72,7 +76,7 @@ impl Game {
             }
         }
         // Transfer rest of the character's inventory to the shop floor.
-        self.drop_upon_death(None, at.x, at.y);
+        self.drop_upon_death(None, None, at.x, at.y);
     }
 
     /// `object` goes to a monster next to (`x`, `y`) that likes such things, or
@@ -108,10 +112,15 @@ impl Game {
     }
 
     /// The dead hero's things go to `monster`, which the hero became, or are
-    /// left at (`x`, `y`); most are cursed. C also puts them into a statue of
-    /// the hero (Phase 10.6).
+    /// left at (`x`, `y`), in `container` if any; most are cursed.
     /// C: bones.c:drop_upon_death()
-    fn drop_upon_death(&mut self, monster: Option<MonsterId>, x: i16, y: i16) {
+    fn drop_upon_death(
+        &mut self,
+        monster: Option<MonsterId>,
+        container: Option<ObjectId>,
+        x: i16,
+        y: i16,
+    ) {
         // Not all that silly (dual wielding).
         self.hero.two_weapon = false;
         while let Some(object) = self.inventory {
@@ -130,6 +139,8 @@ impl Game {
             }
             if let Some(monster) = monster {
                 self.add_to_monster_inventory(monster, object);
+            } else if let Some(container) = container {
+                self.add_to_container(container, object);
             } else if self.rng.below(8) == 0 {
                 self.give_to_nearby_monster(object, x, y);
             } else {
@@ -259,7 +270,7 @@ impl Game {
             self.making_level = false;
             let Some(monster) = monster else {
                 // Arise-type might have been genocided.
-                self.drop_upon_death(None, x, y);
+                self.drop_upon_death(None, None, x, y);
                 self.hero.rises_as = NON_PM; // In case caller cares.
                 return;
             };
@@ -267,7 +278,7 @@ impl Game {
             self.name_monster(monster, &name);
             self.update_location(x, y);
             // Turning into slime isn't rising--keep hold of the inventory.
-            self.drop_upon_death(Some(monster), x, y);
+            self.drop_upon_death(Some(monster), None, x, y);
             // `monster` may now be wearing a mummy wrapping.
             if self.monster_type_of(monster).symbol == S_MUMMY
                 && self.monster_carries(monster, MUMMY_WRAPPING).is_none()
@@ -276,9 +287,16 @@ impl Game {
             }
             self.monster_wear(monster, true);
             monster
+        } else if rises_as == LEAVES_STATUE {
+            // Embed possessions in the statue.
+            let species = self.hero.current_species;
+            let statue = self.make_corpse_or_statue(STATUE, Some(species), x, y, 0);
+            let statue = self.name_object(statue, &name, 0);
+            self.drop_upon_death(None, Some(statue), x, y);
+            return;
         } else {
             // Drop everything.
-            self.drop_upon_death(None, x, y);
+            self.drop_upon_death(None, None, x, y);
             // Trick makemon() into allowing monster creation on your location.
             self.making_level = true;
             let ghost = self.make_monster(Some(PM_GHOST), x, y, MM_NONAME);

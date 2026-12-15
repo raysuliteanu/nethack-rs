@@ -614,8 +614,7 @@ impl Game {
             };
             match killer.filter(|_| was_swallowed) {
                 Some(Creature::Hero) => {
-                    const STOMACH: usize = 18;
-                    let stomach = self.body_part(STOMACH);
+                    let stomach = self.body_part(crate::object_names::STOMACH);
                     self.there(&format!("is an explosion in your {stomach}!"));
                     let what = species_name(&t, m.female);
                     let damage = self.maybe_half_physical_damage(damage);

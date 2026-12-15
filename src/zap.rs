@@ -877,7 +877,13 @@ impl Game {
                     learn_it = false;
                 }
             }
-            WAN_TELEPORTATION | SPE_TELEPORT_AWAY => panic!("teleportation is Phase 9.2"),
+            WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {
+                self.teleport_hero(None);
+                let (x, y) = (self.hero.previous_x, self.hero.previous_y);
+                learn_it = (self.has_property(TELEPORT_CONTROL) && !self.stunned())
+                    || !self.vision.could_see(x, y)
+                    || self.distance_to_hero(x, y) >= 16;
+            }
             WAN_DEATH | SPE_FINGER_OF_DEATH => panic!("dying of a death ray is Phase 10.6"),
             WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => {
                 self.hero_is_unturned();

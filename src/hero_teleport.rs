@@ -1,0 +1,670 @@
+//! The hero's teleports, within a level and between levels.
+//!
+//! C: teleport.c
+
+use crate::dungeon::LevelAddress;
+use crate::game::{Game, ObjectId};
+use crate::level::{COLNO, Coord, ROWNO, RoomKind};
+use crate::monster_trap::{FORCETRAP, VIASITTING};
+use crate::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::tables::ids::*;
+use crate::teleport::is_on_map;
+use crate::trap::TT_BURIEDBALL;
+
+/// C: shudder_for_moment[]
+const SHUDDER: &str = "shudder for a moment.";
+
+impl Game {
+    /// Whether the hero may teleport to (`x`, `y`), onto a trap only if
+    /// `trap_ok`.
+    /// C: teleport.c:teleok()
+    fn teleport_ok(&mut self, x: i16, y: i16, trap_ok: bool) -> bool {
+        if !trap_ok && let Some(trap) = self.t_at(Coord { x, y }) {
+            let kind = i32::from(self.level.traps[trap].kind);
+            let over_hole = (crate::trap::is_pit(kind) || crate::trap::is_hole(kind))
+                && (self.levitation() || self.flying());
+            if kind != VIBRATING_SQUARE && !over_hole {
+                return false;
+            }
+        }
+        let hero = self.hero.position;
+        self.hero_good_position(x, y, false)
+            && self.tele_jump_ok(hero.x, hero.y, x, y)
+            && self.in_out_region(x, y)
+    }
+
+    /// Teleports the hero somewhere random on this level; false if there is
+    /// nowhere to go.
+    /// C: teleport.c:safe_teleds()
+    pub fn teleport_hero_safely(&mut self, teleport: bool) -> bool {
+        // Try random spots on the map.
+        for _ in 0..40 {
+            let x = self.rng.roll(COLNO as i32 - 1) as i16;
+            let y = self.rng.below(ROWNO as i32) as i16;
+            if self.teleport_ok(x, y, false) {
+                self.teleport_hero_to(x, y, teleport);
+                return true;
+            }
+        }
+        // Then look at all of them, near ones first.
+        let mut flags = CC_RING_PAIRS | CC_SKIP_MONS;
+        if !self.has_property(PASSES_WALLS) {
+            flags |= CC_SKIP_INACCS;
+        }
+        let hero = self.hero.position;
+        let mut backup = None;
+        for at in self.collect_coordinates(hero.x, hero.y, 0, flags) {
+            if self.teleport_ok(at.x, at.y, false) {
+                self.teleport_hero_to(at.x, at.y, teleport);
+                return true;
+            }
+            if backup.is_none() && self.t_at(at).is_some() && self.teleport_ok(at.x, at.y, true) {
+                backup = Some(at);
+            }
+        }
+        if let Some(at) = backup {
+            self.teleport_hero_to(at.x, at.y, teleport);
+        }
+        backup.is_some()
+    }
+
+    /// Teleports the hero into the vault, if there is one.
+    /// C: teleport.c:vault_tele()
+    fn teleport_hero_into_vault(&mut self) {
+        if let Some(vault) = self.search_special(Some(RoomKind::Vault))
+            && let Some(at) = self
+                .level
+                .random_room_free_spot_by_index(vault, &mut self.rng)
+            && self.teleport_ok(at.x, at.y, false)
+        {
+            self.teleport_hero_to(at.x, at.y, true);
+            return;
+        }
+        self.teleport_hero(None);
+    }
+
+    /// The hero teleports, by `scroll` if they read one.
+    /// C: teleport.c:tele()
+    /// C: teleport.c:scrolltele()
+    pub fn teleport_hero(&mut self, scroll: Option<ObjectId>) {
+        if self.no_teleport_level_for_hero() {
+            self.print_message("A mysterious force prevents you from teleporting!");
+            if let Some(scroll) = scroll {
+                self.learn_scroll(scroll); // This is obviously a teleport scroll.
+            }
+            return;
+        }
+        // Don't show trap if "Sorry...".
+        if self.hero.properties[BLINDED].intrinsic == 0 {
+            self.make_blinded(0, false);
+        }
+        if (self.hero.special_items.amulet || self.is_wizards_tower_level())
+            && self.rng.below(3) == 0
+        {
+            self.you_feel("disoriented for a moment.");
+            return;
+        }
+        let blessed = scroll.is_some_and(|s| self.objects.get(s).blessed);
+        if (self.has_property(TELEPORT_CONTROL) || blessed) && !self.stunned() {
+            if self.unconscious() {
+                self.print_message("Being unconscious, you cannot control your teleport.");
+            } else {
+                assert!(
+                    self.hero.steed.is_none(),
+                    "teleporting with a steed is Phase 9.4"
+                );
+                self.print_message("Where do you want to be teleported?");
+                if let Some(scroll) = scroll {
+                    self.learn_scroll(scroll);
+                }
+                let mut at = self.hero.position;
+                let travel = self.instance_flags.travel_destination;
+                if is_on_map(travel.x, travel.y) {
+                    // The player showed some interest in traveling here;
+                    // pre-suggest this coordinate.
+                    at = travel;
+                }
+                if self.get_position(&mut at, true, Some("the desired position")) < 0 {
+                    return; // Abort.
+                }
+                if self.teleport_ok(at.x, at.y, false) {
+                    self.teleport_hero_to(at.x, at.y, true);
+                    if self.hero.position == self.instance_flags.travel_destination {
+                        self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
+                    }
+                    return;
+                }
+                self.print_message("Sorry...");
+            }
+        }
+        if let Some(scroll) = scroll {
+            self.learn_scroll(scroll);
+        }
+        self.teleport_hero_safely(true);
+    }
+
+    /// The ^T command: teleports at will.
+    /// C: teleport.c:dotelecmd()
+    /// C: teleport.c:dotele()
+    pub fn teleport_command(&mut self) -> i32 {
+        use crate::command::{ECMD_OK, ECMD_TIME};
+        let hero = self.hero.position;
+        let mut trap = self.t_at(hero).filter(|&t| self.level.traps[t].seen);
+        let mut once = false;
+        if let Some(t) = trap {
+            match i32::from(self.level.traps[t].kind) {
+                LEVEL_TELEP => {
+                    if self.y_n("There is a level teleporter here. Trigger it?") == b'y' {
+                        self.level_teleporter_moves_hero(t, FORCETRAP);
+                        return ECMD_TIME;
+                    }
+                    trap = None;
+                }
+                TELEP_TRAP => {
+                    once = self.level.traps[t].once;
+                    let mut jumps = true;
+                    if once {
+                        self.print_message("This is a vault teleport, usable once only.");
+                        jumps = self.y_n("Jump in?") != b'n';
+                    }
+                    if jumps {
+                        if once {
+                            self.delete_trap(t);
+                            self.update_location(hero.x, hero.y);
+                        }
+                        let jump = self.hero_locomotion("jump");
+                        self.you(&format!("{jump} onto the teleportation trap."));
+                    } else {
+                        trap = None;
+                    }
+                }
+                _ => trap = None,
+            }
+        }
+        if trap.is_none()
+            && let Some(result) = self.prepare_teleport_at_will()
+        {
+            return result;
+        }
+        if self.leashed_pet_is_away() {
+            self.you(SHUDDER);
+            return ECMD_OK;
+        }
+        let fixed = trap
+            .filter(|_| !once)
+            .map(|t| self.level.traps[t].launch)
+            .filter(|at| is_on_map(at.x, at.y));
+        if trap.is_some() && once {
+            self.teleport_hero_into_vault();
+        } else if let Some(at) = fixed {
+            self.teleport_hero_to(at.x, at.y, true);
+        } else {
+            self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
+            self.teleport_hero(None);
+        }
+        self.leashed_pet_is_away();
+        if trap.is_none() {
+            self.more_hungry(100);
+        }
+        ECMD_TIME
+    }
+
+    /// The hero gathers what it takes to teleport at will, or to cast the
+    /// spell: the command's result if it ends there.
+    /// C: teleport.c:dotele()
+    fn prepare_teleport_at_will(&mut self) -> Option<i32> {
+        use crate::command::{ECMD_OK, ECMD_TIME};
+        const KEEN: i32 = 20000;
+        let mut casts = false;
+        let able = self.teleportation();
+        let wizard = self.role.species == PM_WIZARD;
+        let level = self.hero.experience_level;
+        let natural = self
+            .creature_type(crate::monster_traits::Creature::Hero)
+            .can_teleport();
+        if !able || (level < if wizard { 8 } else { 12 } && !natural) {
+            // Try to use the spell.
+            let spell = self.spell_index(SPE_TELEPORT_AWAY);
+            let fresh = spell.is_some_and(|i| self.spellbook[i].retention > KEEN / 10);
+            casts = fresh && !self.confusion();
+            if !casts {
+                self.you(if able {
+                    "are not able to teleport at will."
+                } else if spell.is_some() {
+                    "can't cast that spell."
+                } else {
+                    "don't know that spell."
+                });
+                return Some(ECMD_OK);
+            }
+        }
+        let spell_level = self.object_types.types[SPE_TELEPORT_AWAY as usize].spell_level();
+        let energy = 5 * i32::from(spell_level);
+        let trouble = if self.hero.nutrition <= 10 {
+            Some("are too weak from hunger")
+        } else if self.current_attribute(A_STR) < 4 {
+            Some("lack the strength")
+        } else if energy > self.hero.energy {
+            Some("lack the energy")
+        } else {
+            None
+        };
+        if let Some(trouble) = trouble {
+            let what = if casts {
+                "for a teleport spell"
+            } else {
+                "to teleport"
+            };
+            self.you(&format!("{trouble} {what}."));
+            return Some(ECMD_OK);
+        }
+        if self.check_capacity(Some("Your concentration falters from carrying so much.")) {
+            return Some(ECMD_TIME); // This counts as a move.
+        }
+        if casts {
+            // Energy cost is deducted in spelleffects().
+            self.exercise(A_WIS, true);
+            if self.spell_effects(SPE_TELEPORT_AWAY, true) & ECMD_TIME != 0 {
+                return Some(ECMD_TIME);
+            }
+            return Some(ECMD_OK);
+        }
+        // Bypassing spelleffects(); apply energy cost directly.
+        self.hero.energy -= energy;
+        self.display_state.update_status = true;
+        None
+    }
+
+    /// The depth of the level that the player calls `name`, or 0 if the hero
+    /// cannot go there.
+    /// C: dungeon.c:lev_by_name()
+    fn level_by_name(&self, name: &str) -> i32 {
+        let here = self.hero.level;
+        let named = |name: &str| self.topology.named_levels.get(name).copied();
+        let valley = named("valley").map(|l| l.dungeon);
+        let medusa = named("medusa").map(|l| l.dungeon);
+        let reachable = |to: LevelAddress| {
+            let (from, to) = (Some(here.dungeon), Some(to.dungeon));
+            from == to || (from == valley && to == medusa) || (from == medusa && to == valley)
+        };
+        let visited = |l: LevelAddress| self.seen_levels.contains_key(&(l.dungeon, l.level));
+        // Look at the player's custom level annotations first.
+        let annotated = self.seen_levels.iter().find(|(_, seen)| {
+            seen.annotation
+                .as_ref()
+                .is_some_and(|a| a.eq_ignore_ascii_case(name))
+        });
+        let mut name = name.to_owned();
+        let known = match annotated {
+            Some((&(dungeon, level), _)) => Some(LevelAddress { dungeon, level }),
+            None => {
+                // Allow strings like "the oracle level" to find "oracle".
+                if name
+                    .get(..4)
+                    .is_some_and(|s| s.eq_ignore_ascii_case("the "))
+                {
+                    name.drain(..4);
+                }
+                let lower = name.to_ascii_lowercase();
+                if lower.ends_with(" level") {
+                    name.truncate(name.len() - 6);
+                }
+                if name.eq_ignore_ascii_case("gehennom") || name.eq_ignore_ascii_case("hell") {
+                    name = if self.topology.in_v_tower(here) {
+                        " to Vlad's tower"
+                    } else {
+                        "valley"
+                    }
+                    .to_owned();
+                } else if name.eq_ignore_ascii_case("delphi") {
+                    // Oracle says "welcome to Delphi" so recognize that name.
+                    name = "oracle".to_owned();
+                }
+                self.topology
+                    .special_levels
+                    .iter()
+                    .find(|l| l.definition.name.eq_ignore_ascii_case(&name))
+                    .map(|l| l.address)
+            }
+        };
+        if let Some(level) = known {
+            return if reachable(level) && visited(level) {
+                self.topology.depth(level)
+            } else {
+                0
+            };
+        }
+        // Not a specific level; try branch names.
+        let branch = |name: &str| {
+            self.topology.connections.iter().find(|b| {
+                let dungeon = &self.topology.dungeon(b.end2).definition.name;
+                dungeon.eq_ignore_ascii_case(name)
+                    || dungeon
+                        .strip_prefix("The ")
+                        .is_some_and(|d| d.eq_ignore_ascii_case(name))
+            })
+        };
+        let found = branch(&name).or_else(|| {
+            // "<branch> to Xyzzy"
+            let at = name.to_ascii_lowercase().find(" to ")?;
+            branch(&name[at + 4..])
+        });
+        let Some(found) = found.filter(|b| visited(b.end1) && visited(b.end2)) else {
+            return 0;
+        };
+        let to = if found.end1.dungeon == here.dungeon {
+            found.end1
+        } else {
+            found.end2
+        };
+        if reachable(to) {
+            self.topology.depth(to)
+        } else {
+            0
+        }
+    }
+
+    /// Asks the player for a level: its depth, 0 for nowhere, or `None` for a
+    /// random one. `Err` if they think better of it.
+    /// C: teleport.c:level_tele()
+    fn ask_for_level(&mut self) -> Result<Option<i32>, ()> {
+        let mut query = "To what level do you want to teleport?".to_owned();
+        let mut tries = 0;
+        let depth = loop {
+            tries += 1;
+            if tries == 2 {
+                query.push_str(" [type a number or name]");
+            }
+            let answer = self.ask_line(&query);
+            if answer == "*" {
+                return Ok(None);
+            }
+            if self.confusion() {
+                let luck = self.luck();
+                if self.rng.luck_adjusted(5, luck) != 0 {
+                    self.print_message("Oops...");
+                    return Ok(None);
+                }
+            }
+            if answer == "\x1b" {
+                return Err(()); // Cancelled.
+            }
+            let mut depth = self.level_by_name(&answer);
+            if depth == 0 {
+                depth = crate::util::leading_integer(&answer);
+            }
+            let digits = answer.strip_prefix('-').unwrap_or(&answer);
+            if depth != 0 || digits.starts_with(|c: char| c.is_ascii_digit()) || tries >= 10 {
+                break depth;
+            }
+        };
+        if depth == 0 && tries >= 10 {
+            return Ok(None); // No dungeon escape via this route.
+        }
+        Ok(Some(depth))
+    }
+
+    /// The hero teleports to another level, which they choose if they can.
+    /// C: teleport.c:level_tele()
+    pub fn level_teleport_hero(&mut self) {
+        let here = self.hero.level;
+        if self.hero.special_items.amulet
+            || self.topology.in_endgame(here)
+            || self.topology.in_sokoban(here)
+        {
+            self.you_feel("very disoriented for a moment.");
+            return;
+        }
+        let mut depth = None;
+        if self.has_property(TELEPORT_CONTROL) && !self.stunned() {
+            match self.ask_for_level() {
+                Err(()) => return,
+                Ok(Some(0)) => return self.hero_goes_nowhere(),
+                Ok(Some(chosen)) => {
+                    if self.topology.is_named(here, "knox") && chosen > 0 {
+                        self.you(SHUDDER);
+                        return;
+                    }
+                    // In the quest, the player gives the level of that dungeon.
+                    let start = self.topology.dungeon(here).depth_start.unwrap_or(0);
+                    depth = Some(if self.topology.in_quest(here) && chosen > 0 {
+                        chosen + start - 1
+                    } else {
+                        chosen
+                    });
+                }
+                Ok(None) => {}
+            }
+        }
+        let mut depth = match depth {
+            Some(depth) => depth,
+            None => {
+                // Involuntary level tele.
+                let depth = self.random_teleport_level();
+                if depth == self.topology.depth(here) {
+                    self.you(SHUDDER);
+                    return;
+                }
+                depth
+            }
+        };
+        assert!(
+            !(self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL),
+            "the ball and chain are Phase 9.2"
+        );
+        if self.leashed_pet_is_away() {
+            self.you(SHUDDER);
+            return;
+        }
+        assert!(depth >= 0, "teleporting out of the dungeon is Phase 10.6");
+        let start = self.topology.dungeon(here).depth_start.unwrap_or(0);
+        let count = i32::from(self.topology.dungeon(here).level_count);
+        let named = |g: &Self, name: &str| g.topology.named_levels.get(name).copied();
+        let medusa = named(self, "medusa").map(|l| l.dungeon);
+        let to = if Some(here.dungeon) == medusa && depth >= start + count {
+            // Go straight to the Valley.
+            LevelAddress {
+                dungeon: named(self, "valley").expect("the Valley exists").dungeon,
+                level: 1,
+            }
+        } else {
+            let branch = if self.topology.in_quest(here) {
+                named(self, "x-strt")
+            } else if self.topology.in_mines(here) {
+                named(self, "minend")
+            } else {
+                named(self, "sanctum")
+            }
+            .expect("these levels exist");
+            let dungeon = self.topology.dungeon(branch);
+            let deepest = dungeon.depth_start.unwrap_or(0) + i32::from(dungeon.level_count) - 1;
+            // The way to the sanctum opens with the invocation.
+            if self.topology.in_hell(here) && !self.hero.events.invoked && depth >= deepest {
+                depth = deepest - 1;
+                self.print_message("Sorry...");
+            }
+            // No teleporting out of quest dungeon.
+            if self.topology.in_quest(here) {
+                depth = depth.max(self.topology.depth(branch));
+            }
+            // The player wants depth, not dungeon level.
+            let to = self.topology.get_level(here, depth);
+            if to == here && depth != self.topology.depth(here) {
+                let from = if depth > deepest { "anywhere" } else { "here" };
+                self.you_cant(&format!("get there from {from}."));
+                return;
+            }
+            to
+        };
+        let arrival = self
+            .flags
+            .verbose
+            .then_some("You materialize on a different level!");
+        self.schedule_level_change(to, UTOTYPE_NONE, None, arrival);
+    }
+
+    /// The hero chose level 0.
+    /// C: teleport.c:level_tele()
+    fn hero_goes_nowhere(&mut self) {
+        if self.yn_function("Go to Nowhere.  Are you sure?", "ynq", b'q', true) != b'y' {
+            return;
+        }
+        let silent = self
+            .creature_type(crate::monster_traits::Creature::Hero)
+            .is_silent();
+        let how = if silent { "writhe" } else { "scream" };
+        self.you(&format!("{how} in agony as your body begins to warp..."));
+        let messages = self.windows.message;
+        self.window.display_window(messages, false);
+        self.you("cease to exist.");
+        if self.inventory.is_some() {
+            let hero = self.hero.position;
+            let surface = self.surface(hero.x, hero.y);
+            self.your(&format!("possessions land on the {surface} with a thud."));
+        }
+        self.hero_dies(
+            crate::end_of_game::Death::Died,
+            crate::end_of_game::Killer::Plain("committed suicide"),
+        );
+        self.print_message("An energized cloud of dust begins to coalesce.");
+        let gather = if self.inventory.is_some() {
+            ", and you gather up all your possessions"
+        } else {
+            ""
+        };
+        self.your(&format!("body rematerializes{gather}."));
+    }
+
+    /// The hero enters magic portal `trap`.
+    /// C: teleport.c:domagicportal()
+    pub(crate) fn portal_moves_hero(&mut self, trap: usize) {
+        use crate::attributes::TIMEOUT;
+        assert!(
+            !(self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL),
+            "the ball and chain are Phase 9.2"
+        );
+        if self.leashed_pet_is_away() {
+            self.you(SHUDDER);
+            return;
+        }
+        // If landed from another portal, do nothing.
+        if self.hero.level != self.hero.previous_level {
+            return;
+        }
+        self.you("activated a magic portal!");
+        if self.topology.in_endgame(self.hero.level) && !self.hero.special_items.amulet {
+            self.you_feel("dizzy for a moment, but nothing happens...");
+            return;
+        }
+        let to = self.level.traps[trap].destination;
+        let dizzy = if self.stunned() {
+            "You feel dizzier."
+        } else {
+            "You feel slightly dizzy."
+        };
+        let already = self.hero.properties[STUNNED].intrinsic & TIMEOUT;
+        self.make_stunned(already + 3, false);
+        self.schedule_level_change(to, UTOTYPE_PORTAL, Some(dizzy), None);
+    }
+
+    /// Teleportation trap `trap` goes off under the hero.
+    /// C: teleport.c:tele_trap()
+    pub(crate) fn teleport_trap_moves_hero(&mut self, trap: usize) {
+        // Landing on another trap doesn't set that off.
+        if self.loop_state.in_teleport_trap {
+            return;
+        }
+        self.loop_state.in_teleport_trap = true;
+        self.teleport_trap_goes_off(trap);
+        self.loop_state.in_teleport_trap = false;
+    }
+
+    /// C: teleport.c:tele_trap()
+    fn teleport_trap_goes_off(&mut self, trap: usize) {
+        let hero = self.hero.position;
+        let protected = self.has_property(ANTIMAGIC);
+        if protected
+            || self.topology.in_endgame(self.hero.level)
+            || self.no_teleport_level_for_hero()
+        {
+            if protected {
+                self.shield_effect(hero.x, hero.y);
+            }
+            self.you_feel("a wrenching sensation.");
+            return;
+        }
+        if self.leashed_pet_is_away() {
+            self.you(SHUDDER);
+            return;
+        }
+        let t = &self.level.traps[trap];
+        let to = t.launch; // C: teledest
+        if t.once {
+            self.delete_trap(trap);
+            self.update_location(hero.x, hero.y); // Get rid of trap symbol.
+            self.teleport_hero_into_vault();
+        } else if is_on_map(to.x, to.y) {
+            self.record_hero_track();
+            if let Some(monster) = self.monster_at_position(to.x, to.y) {
+                let species = self.monsters.get(monster).species;
+                let Some(at) = self.nearby_position(to.x, to.y, species) else {
+                    self.you(SHUDDER);
+                    return;
+                };
+                self.relocate_monster_to(monster, at.x, at.y);
+            }
+            self.teleport_hero_to(to.x, to.y, true);
+        } else {
+            self.teleport_hero(None);
+        }
+    }
+
+    /// Level teleporter `trap` goes off under the hero.
+    /// C: teleport.c:level_tele_trap()
+    pub(crate) fn level_teleporter_moves_hero(&mut self, trap: usize, flags: u32) {
+        use crate::attributes::TIMEOUT;
+        let intentional = flags & (VIASITTING | FORCETRAP) != 0;
+        let how = if intentional {
+            "trigger".to_owned()
+        } else {
+            format!("{} onto", self.hero_locomotion("step"))
+        };
+        self.you(&format!("{how} a level teleport trap!"));
+        let hero = self.hero.position;
+        let protected = self.has_property(ANTIMAGIC) && !intentional;
+        if protected {
+            self.shield_effect(hero.x, hero.y);
+        }
+        if protected || self.topology.in_endgame(self.hero.level) {
+            self.you_feel("a wrenching sensation.");
+            return;
+        }
+        self.delete_trap(trap);
+        self.update_location(hero.x, hero.y); // Get rid of trap symbol.
+        self.level_teleport_hero();
+        let controls = self.has_property(TELEPORT_CONTROL);
+        if self.hallucination() || controls {
+            let how = if self.hallucination() {
+                "oriented"
+            } else {
+                "centered"
+            };
+            self.you(&format!("briefly feel {how}."));
+        } else {
+            let more = if self.confusion() { "even more " } else { "" };
+            self.you_feel(&format!("{more}disoriented."));
+        }
+        // Do this after processing the level teleportation attempt because
+        // being confused can affect the outcome ("Oops" result).
+        if !controls {
+            let already = self.hero.properties[CONFUSION].intrinsic & TIMEOUT;
+            self.make_confused(already + 3, false);
+        }
+    }
+
+    /// Whether the hero cannot teleport on this level.
+    /// C: teleport.c:noteleport_level(), for the hero
+    pub(crate) fn no_teleport_level_for_hero(&self) -> bool {
+        self.no_teleport_level_for(&self.creature_type(crate::monster_traits::Creature::Hero))
+    }
+}

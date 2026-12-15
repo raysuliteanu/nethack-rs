@@ -29,6 +29,28 @@ pub enum Killer<'a> {
     Plain(&'a str),
 }
 
+/// What will have killed the hero, once a property runs out.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DelayedKiller {
+    /// C: id
+    pub property: u8,
+    /// It is told without an article.
+    pub proper: bool,
+    pub name: String,
+}
+
+impl DelayedKiller {
+    pub fn as_killer(&self) -> Killer<'_> {
+        if self.name.is_empty() {
+            Killer::Plain("killed by petrification")
+        } else if self.proper {
+            Killer::By(&self.name)
+        } else {
+            Killer::An(&self.name)
+        }
+    }
+}
+
 impl<'a> Killer<'a> {
     /// What it is, without how it is told.
     pub fn name(self) -> &'a str {
@@ -56,12 +78,18 @@ impl<'a> From<&'a String> for Killer<'a> {
 pub enum Death {
     /// C: DIED
     Died,
+    /// C: CHOKING
+    Choked,
     /// C: POISONING
     Poisoned,
     /// C: STARVING
     Starved,
+    /// C: DROWNING
+    Drowned,
     /// C: BURNING
     Burned,
+    /// C: STONING
+    Petrified,
 }
 
 impl Death {
@@ -72,6 +100,9 @@ impl Death {
             Death::Poisoned => "poisoned by ",
             Death::Starved => "died of ",
             Death::Burned => "burned by ",
+            Death::Choked => "choked on ",
+            Death::Drowned => "drowned in ",
+            Death::Petrified => "petrified by ",
         }
     }
 
@@ -83,6 +114,9 @@ impl Death {
             Death::Poisoned => "were poisoned",
             Death::Starved => "starved",
             Death::Burned => "burned",
+            Death::Choked => "choked",
+            Death::Drowned => "drowned",
+            Death::Petrified => "turned to stone",
         }
     }
 }
@@ -249,7 +283,11 @@ impl Game {
     /// Monster `monster` has killed the hero.
     /// C: end.c:done_in_by()
     pub fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
-        self.you("die...");
+        self.you(if how == Death::Petrified {
+            "turn to stone..."
+        } else {
+            "die..."
+        });
         self.window.mark_synch(); // Flush buffered screen output.
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
@@ -333,12 +371,20 @@ impl Game {
         }
         if how == Death::Burned {
             self.hero.rises_as = crate::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
+        } else if how == Death::Petrified {
+            self.hero.rises_as = crate::bones::LEAVES_STATUE;
         }
         // C: fixup_death()
         if how == Death::Starved
             && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
         {
             self.loop_state.multi_reason = Some("fainted".to_owned());
+        } else if how == Death::Petrified
+            && self.loop_state.multi_reason.as_deref() == Some("getting stoned")
+        {
+            // It prevented any last-second recovery, but it was not the cause.
+            self.loop_state.multi_reason = None;
+            self.multi_turn = 0;
         }
         // These affect score and/or bones.
         let taken = self.settle_debts_at_death(false, false);

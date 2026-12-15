@@ -1072,7 +1072,14 @@ impl Game {
         if self.carrying_too_much() {
             return;
         }
-        assert!(!self.hero.swallowed, "moving while engulfed is Phase 8.3");
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            self.hero.dx = 0;
+            self.hero.dy = 0;
+            let m = self.monsters.get(engulfer);
+            let (x, y) = (m.x, m.y);
+            self.hero_on_new_position(x, y);
+            return self.move_hero_to(x, y, Some(engulfer));
+        }
         // C: air_turbulence()
         assert!(
             !self.topology.is_named(self.hero.level, "air"),
@@ -1117,6 +1124,14 @@ impl Game {
             }
         }
 
+        self.move_hero_to(x, y, monster);
+    }
+
+    /// The hero steps to (`x`, `y`), where `monster` is, if any; inside an
+    /// engulfer, that is where they are.
+    /// C: hack.c:domove_core()
+    fn move_hero_to(&mut self, x: i16, y: i16, monster: Option<crate::game::MonsterId>) {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = hero_x;
         self.hero.previous_y = hero_y;
         self.projectile_position = crate::level::Coord { x, y };
@@ -1455,8 +1470,7 @@ impl Game {
             let name = self.monster_name_your_upper(monster);
             self.you(&format!("stop.  {name} {why}"));
             if trapped && peaceful && why.starts_with("can't move out") {
-                const TIP_UNTRAP_MONSTER: u32 = 2;
-                self.handle_tip(TIP_UNTRAP_MONSTER);
+                self.handle_tip(crate::pick_position::TIP_UNTRAP_MONSTER);
             }
             return false;
         }
@@ -1669,10 +1683,16 @@ impl Game {
         {
             if self.action_context.no_pickup {
                 // Moving with the m prefix.
-                self.action_context.tips |= 1 << TIP_SWIM;
+                self.action_context.tips |= 1 << crate::pick_position::TIP_SWIM;
                 return false;
             } else if self.flags.paranoia_bits & PARANOID_SWIM != 0 || liquid_wall {
-                panic!("refusing to swim is not ported yet");
+                let step = self.hero_locomotion("step");
+                let step = crate::util::ing_suffix(step.as_bytes());
+                let step = String::from_utf8_lossy(&step).into_owned();
+                let what = self.water_body_name(x, y);
+                self.you(&format!("avoid {step} into the {what}."));
+                self.handle_tip(crate::pick_position::TIP_SWIM);
+                return true;
             }
         }
         false
@@ -2118,8 +2138,6 @@ impl Game {
 /// C `PARANOID_TRAP`, `PARANOID_SWIM` (`flag.h`).
 const PARANOID_TRAP: u32 = 0x0800;
 const PARANOID_SWIM: u32 = 0x0400;
-/// C `TIP_SWIM` (`flag.h`).
-const TIP_SWIM: u32 = 1;
 /// C `WT_ELF` (`weight.h`).
 const WT_ELF: i32 = 800;
 /// C `MAX_TYPE` (`rm.h`): no terrain type.
@@ -2481,20 +2499,6 @@ impl Game {
         } else {
             -1
         }
-    }
-
-    /// A falling hero touches the corpse they wield.
-    /// C: trap.c:selftouch()
-    pub fn self_touch(&self) {
-        let deadly = self.worn.weapon.is_some_and(|w| {
-            let o = self.objects.get(w);
-            o.kind == crate::tables::ids::CORPSE
-                && self.monster_types[o.corpse_species as usize].touch_petrifies()
-        });
-        assert!(
-            !deadly || self.has_property(crate::tables::ids::STONE_RES),
-            "turning to stone is Phase 10.6"
-        );
     }
 
     /// Breaking Sokoban's rules costs luck.

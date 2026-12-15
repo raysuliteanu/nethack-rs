@@ -1141,10 +1141,13 @@ impl Game {
                 }
             }
         }
-        assert!(
-            kind != EGG || self.resists_stoning(Creature::Hero),
-            "delayed stoning by a thrown egg (make_stoned()) is Phase 8.3"
-        );
+        if kind == EGG
+            && self.hero.properties[STONED].intrinsic == 0
+            && !self.resists_stoning(Creature::Hero)
+        {
+            // C names no killer.
+            self.make_stoned(5, None, Some(crate::end_of_game::Killer::By("")));
+        }
         true
     }
 

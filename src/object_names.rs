@@ -4359,6 +4359,7 @@ pub const SPINE: usize = 12;
 pub const BLOOD: usize = 15;
 pub const LUNG: usize = 16;
 pub const NOSE: usize = 17;
+pub const STOMACH: usize = 18;
 
 /// The name of body part `part` of a monster of type `t`.
 /// C: polyself.c:mbodypart()

@@ -145,6 +145,18 @@ impl Game {
                 self.see_trap(trap);
                 self.fire_trap_burns_hero(None);
             }
+            TELEP_TRAP => {
+                self.see_trap(trap);
+                self.teleport_trap_moves_hero(trap);
+            }
+            LEVEL_TELEP => {
+                self.see_trap(trap);
+                self.level_teleporter_moves_hero(trap, flags);
+            }
+            MAGIC_PORTAL => {
+                self.feel_trap(trap);
+                self.portal_moves_hero(trap);
+            }
             _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
         }
     }
@@ -620,7 +632,7 @@ impl Game {
 
     /// Whether a pet on a leash keeps the hero from going.
     /// C: apply.c:next_to_u(), negated
-    fn leashed_pet_is_away(&mut self) -> bool {
+    pub(crate) fn leashed_pet_is_away(&mut self) -> bool {
         let pets = self.monsters.monster_chain(self.level.monsters);
         assert!(
             !pets.into_iter().any(|m| self.monsters.get(m).leashed),

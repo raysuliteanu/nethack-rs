@@ -1542,8 +1542,9 @@ impl Game {
         let skip_dfeature = lookhere_flags & LOOKHERE_SKIP_DFEATURE != 0;
         let skip_objects = self.flags.pile_limit > 0 && obj_cnt >= self.flags.pile_limit;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        // C first handles a hero inside an engulfer, which nothing ported
-        // makes.
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            return self.look_inside_engulfer(engulfer);
+        }
         if !skip_objects {
             let reg = self.visible_region_at(hero_x, hero_y);
             let trap = self
@@ -1630,7 +1631,6 @@ impl Game {
             return res;
         }
         let object = object.expect("objects here");
-        self.feel_no_cockatrice(hero_x, hero_y);
         if skip_objects {
             if dfeature.is_some() && !skip_dfeature {
                 self.print_message(&fbuf);
@@ -1656,6 +1656,23 @@ impl Game {
                     if picked_some { " more" } else { "" }
                 ));
             }
+            let felt = self
+                .objects
+                .next_here_chain(Some(object))
+                .into_iter()
+                .find(|&o| self.will_feel_cockatrice(o));
+            if let Some(felt) = felt {
+                let its = if obj_cnt > 1 {
+                    "Including"
+                } else if self.objects.get(felt).quantity > 1 {
+                    "They're"
+                } else {
+                    "It's"
+                };
+                let name = self.corpse_name(felt, None, crate::object_names::CXN_ARTICLE);
+                self.print_message(&format!("{its} {name}, unfortunately."));
+                self.feel_cockatrice(felt);
+            }
         } else if self.objects.get(object).next_here.is_none() {
             if dfeature.is_some() && !skip_dfeature {
                 self.print_message(&fbuf);
@@ -1664,6 +1681,7 @@ impl Game {
             let name = self.full_object_name_with_price(object);
             self.you(&format!("{verb} here {name}."));
             self.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
+            self.feel_cockatrice(object);
         } else {
             let msgwin = self.windows.message;
             self.window.display_window(msgwin, false);
@@ -1686,7 +1704,15 @@ impl Game {
             self.window
                 .put_string(tmpwin, crate::window::TextAttribute::NONE, &buf);
             let mut o = Some(object);
+            let mut felt = None;
             while let Some(item) = o {
+                if self.will_feel_cockatrice(item) {
+                    felt = Some(item);
+                    let name = format!("{}...", self.full_object_name(item));
+                    self.window
+                        .put_string(tmpwin, crate::window::TextAttribute::NONE, &name);
+                    break;
+                }
                 let name = self.full_object_name_with_price(item);
                 self.window
                     .put_string(tmpwin, crate::window::TextAttribute::NONE, &name);
@@ -1694,26 +1720,53 @@ impl Game {
             }
             self.window.display_window(tmpwin, true);
             self.window.destroy_window(tmpwin);
+            if let Some(felt) = felt {
+                self.feel_cockatrice(felt);
+            }
             self.read_engraving_at(hero_x, hero_y);
         }
         res
     }
 
-    /// A blind hero who feels around (`x`, `y`) touches no cockatrice
-    /// corpse bare-handed. Doing so is Phase 10.6.
-    /// C: invent.c:will_feel_cockatrice()
-    /// C: invent.c:feel_cockatrice()
-    pub fn feel_no_cockatrice(&self, x: i16, y: i16) {
-        use crate::tables::ids::{CORPSE, STONE_RES};
-        if !self.blind() || self.worn.gloves.is_some() || self.has_property(STONE_RES) {
-            return;
+    /// Looks around inside `engulfer`.
+    /// C: invent.c:look_here()
+    /// C: invent.c:display_minventory()
+    fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
+        use crate::object_names::STOMACH;
+        let verb = if self.blind() { "feel" } else { "see" };
+        let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+        let stomach = self.monster_body_part(engulfer, STOMACH);
+        let place = format!("{whose} {stomach}");
+        let look = if self.blind() { "try" } else { "look around" };
+        self.you(&format!("{look} to {verb} what is lying in {place}."));
+        let inventory = self.monsters.get(engulfer).inventory;
+        if inventory.is_some() {
+            let objects = self.objects.object_chain(inventory);
+            for &object in &objects {
+                self.feel_cockatrice(object);
+            }
+            let title = if self.blind() {
+                "You feel:".to_owned()
+            } else {
+                format!("Contents of {place}:")
+            };
+            // In a shop, without prices.
+            self.instance_flags.suppress_price += 1;
+            let flags = crate::pickup::ObjectListFlags {
+                invorder_sort: true,
+                include_hero: true,
+                ..Default::default()
+            };
+            self.query_object_list(&title, &objects, flags, PICK_NONE);
+            self.instance_flags.suppress_price -= 1;
+        } else {
+            self.you(&format!("{verb} no objects here."));
         }
-        let head = self.level.objects_at[crate::level::cell_index(x, y)];
-        let touched = self.objects.next_here_chain(head).into_iter().any(|o| {
-            let o = self.objects.get(o);
-            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
-        });
-        assert!(!touched, "touching a cockatrice corpse is Phase 10.6");
+        if self.blind() {
+            crate::command::ECMD_TIME
+        } else {
+            ECMD_OK
+        }
     }
 
     /// The `:` command.

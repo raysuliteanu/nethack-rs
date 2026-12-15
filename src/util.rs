@@ -699,3 +699,21 @@ pub fn data_model(retidx: i32) -> &'static str {
         size(size_of::<*const u8>()),
     )
 }
+
+/// The whole number that `text` starts with, or 0.
+/// C: atoi()
+pub fn leading_integer(text: &str) -> i32 {
+    let text = text.trim_start();
+    let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let number = digits
+        .bytes()
+        .take_while(u8::is_ascii_digit)
+        .fold(0i32, |n, c| {
+            n.wrapping_mul(10).wrapping_add(i32::from(c - b'0'))
+        });
+    if text.starts_with('-') {
+        -number
+    } else {
+        number
+    }
+}

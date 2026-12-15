@@ -435,10 +435,15 @@ impl Game {
     pub fn surface(&self, x: i16, y: i16) -> &'static str {
         use crate::level::Terrain;
         let levtyp = self.surface_at(x, y);
-        assert!(
-            !(self.hero_at(x, y) && self.hero.swallowed),
-            "an engulfer's surface is Phase 8.3"
-        );
+        if let Some(engulfer) = self.hero.stuck_to
+            && self.hero.swallowed
+            && self.hero_at(x, y)
+        {
+            let t = self.monster_type_of(engulfer);
+            if t.is_animal() {
+                return if t.digests() { "maw" } else { "husk" };
+            }
+        }
         let uz = self.hero.level;
         if matches!(levtyp, Terrain::Air | Terrain::Cloud) {
             if self.topology.is_named(uz, "water") {

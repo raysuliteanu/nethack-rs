@@ -367,7 +367,7 @@ impl Game {
             self.update_inventory();
         }
         if slot == ArmorSlot::Suit {
-            self.dragon_armor_handling(object, true);
+            self.dragon_armor_handling(object, true, true);
         }
     }
 
@@ -490,11 +490,8 @@ impl Game {
                 if self.glib() {
                     self.make_glib(0);
                 }
-                // C: wielding_corpse()
-                let _ = on_purpose;
-                if let Some(uwep) = self.worn.weapon {
-                    self.check_not_fatal_corpse(uwep);
-                }
+                let weapon = self.worn.weapon;
+                self.wielded_corpse_petrifies(weapon, Some(object), on_purpose);
             }
             ArmorSlot::Boots => {
                 self.set_worn(None, mask);
@@ -568,7 +565,10 @@ impl Game {
             ArmorSlot::Suit => {
                 self.set_worn(None, mask);
                 self.action_context.takeoff.cancelled_donning = false;
-                self.dragon_armor_handling(object, false);
+                // C: Armor_off() or Armor_gone()
+                let on_purpose =
+                    !self.action_context.monster_moving && !self.objects.get(object).in_use;
+                self.dragon_armor_handling(object, false, on_purpose);
             }
             ArmorSlot::Shield | ArmorSlot::Shirt => self.set_worn(None, mask),
         }
@@ -586,7 +586,7 @@ impl Game {
 
     /// The second property of dragon armor `object`, going on or off.
     /// C: do_wear.c:dragon_armor_handling()
-    fn dragon_armor_handling(&mut self, object: ObjectId, puton: bool) {
+    fn dragon_armor_handling(&mut self, object: ObjectId, puton: bool, on_purpose: bool) {
         let object_type = self.objects.get(object).kind;
         let prop = match object_type {
             BLACK_DRAGON_SCALES | BLACK_DRAGON_SCALE_MAIL => DRAIN_RES,
@@ -612,11 +612,9 @@ impl Game {
             if prop == FAST && !self.very_fast() && !self.action_context.takeoff.cancelled_donning {
                 self.you("slow down.");
             }
-            if prop == STONE_RES
-                && let Some(uwep) = self.worn.weapon
-            {
-                // C: wielding_corpse()
-                self.check_not_fatal_corpse(uwep);
+            if prop == STONE_RES {
+                let weapon = self.worn.weapon;
+                self.wielded_corpse_petrifies(weapon, Some(object), on_purpose);
             }
         }
         if prop == INFRAVISION {

@@ -237,7 +237,7 @@ impl Game {
         if !self.able_to_loot(true) {
             return ECMD_OK;
         }
-        self.feel_no_cockatrice(x, y);
+        self.feel_for_cockatrice(x, y);
         let chosen = if conts.len() > 1 {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -442,7 +442,7 @@ impl Game {
         } else if Some(object) == self.worn.quiver {
             self.set_quiver(None);
         }
-        self.check_not_fatal_corpse(object);
+        self.fatal_corpse_mistake(object);
         // Boxes, boulders and big statues fit in nothing.
         let o = self.objects.get(object);
         if matches!(object_type, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
@@ -519,7 +519,7 @@ impl Game {
             self.objects.get(item).artifact == 0,
             "touch_artifact() is Phase 9.3"
         );
-        self.check_not_fatal_corpse(item);
+        self.fatal_corpse_mistake(item);
         let mut count = self.objects.get(item).quantity;
         let res = self.lift_object(item, Some(cont), &mut count, false);
         if res <= 0 {

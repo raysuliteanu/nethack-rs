@@ -436,6 +436,36 @@ impl Game {
         self.temporary_glyph_at(crate::display::DISP_END, 0); // Clear the explosion.
     }
 
+    /// An explosion of `damage_type` goes off inside monster `monster`, which
+    /// has engulfed the hero.
+    /// C: explode.c:engulfer_explosion_msg()
+    fn report_explosion_inside(
+        &mut self,
+        monster: MonsterId,
+        damage_type: i32,
+        source: BlastSource,
+    ) {
+        let name = self.monster_name_upper(monster);
+        let wand = source.resisted_class() == WAND_CLASS;
+        let digests = self.monster_type_of(monster).digests();
+        let how = match damage_type {
+            AD_FIRE if digests => "heartburn",
+            AD_FIRE => "toasted",
+            AD_COLD => "chilly",
+            AD_DISN if !wand => "perforated",
+            AD_DISN if digests => "irradiated by pure energy",
+            AD_DISN => "overwhelmed by pure energy",
+            AD_ELEC => "shocked",
+            AD_DRST if digests => "poisoned",
+            AD_DRST => "intoxicated",
+            AD_ACID if digests => "an upset stomach",
+            AD_ACID => "burned",
+            _ => "fried",
+        };
+        let slightly = if digests { "" } else { "slightly " };
+        self.print_message(&format!("{name} gets {slightly}{how}!"));
+    }
+
     /// Whose explosion a hallucinating hero takes it for, preferably without
     /// a capital letter.
     fn hallucinated_explosion(&mut self, tries: i32) -> String {
@@ -468,11 +498,9 @@ impl Game {
         let Coord { x, y } = square.at;
         let creature = Creature::Monster(monster);
         let seen = self.vision.can_see_location(x, y);
-        assert!(
-            !self.is_engulfing_hero(monster),
-            "an explosion inside a monster (engulfer_explosion_msg()) is Phase 8.3"
-        );
-        if seen {
+        if self.is_engulfing_hero(monster) {
+            self.report_explosion_inside(monster, damage_type, source);
+        } else if seen {
             if self.monsters.get(monster).appearance_type != APPEARANCE_NOTHING {
                 self.reveal_mimic(monster);
             }

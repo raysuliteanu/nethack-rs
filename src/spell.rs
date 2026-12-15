@@ -91,7 +91,7 @@ impl Game {
         match self.rng.below(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
-                panic!("teleportation is Phase 9.2");
+                self.teleport_hero(None);
             }
             1 => {
                 self.you_feel("threatened.");

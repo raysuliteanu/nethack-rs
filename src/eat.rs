@@ -6,6 +6,7 @@ use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
+use crate::monster_traits::Creature;
 use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::ids::*;
 
@@ -239,7 +240,10 @@ impl Game {
             } else {
                 self.hero.hit_points
             };
-            assert!(hp >= 1, "dying of hunger is Phase 10.6");
+            if hp < 1 {
+                self.you("die from hunger and exhaustion.");
+                self.hero_dies(Death::Starved, Killer::By("exhaustion"));
+            }
         }
     }
 
@@ -441,7 +445,28 @@ impl Game {
             self.more_hungry(n);
             self.vomit();
         } else {
-            panic!("choking to death is Phase 10.6");
+            let meal = match food {
+                Some(food) => {
+                    let word = self.food_word(food);
+                    self.you(&format!("choke over your {word}."));
+                    if self.objects.get(food).class == COIN_CLASS {
+                        None
+                    } else {
+                        Some(self.killer_object_name(food))
+                    }
+                }
+                None => {
+                    self.you("choke over it.");
+                    None
+                }
+            };
+            self.you("die...");
+            let killer = match &meal {
+                Some(meal) => Killer::By(meal),
+                None if food.is_some() => Killer::An("very rich meal"),
+                None => Killer::An("quick snack"),
+            };
+            self.hero_dies(Death::Choked, killer);
         }
     }
 
@@ -636,10 +661,17 @@ impl Game {
         self.maybe_cannibal(species, true);
         let pd = &self.monster_types[species as usize];
         let (acidic, stone) = (pd.acidic(), pd.flesh_petrifies());
-        assert!(
-            !stone || self.has_property(STONE_RES),
-            "turning to stone is Phase 10.6"
-        );
+        if stone && !self.resists_stoning(Creature::Hero) {
+            // If food was a tin, use it up early to keep it out of bones.
+            if let Some(tin) = self.action_context.tin.tin {
+                self.use_up_tin(tin);
+            }
+            let name = self.monster_types[species as usize].names[2].expect("a name");
+            self.you("turn to stone.");
+            let cause = format!("tasting {name} meat");
+            self.hero_dies(Death::Petrified, Killer::By(&cause));
+            return;
+        }
         match species {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
                 if !self.cannibal_allowed() {
@@ -676,7 +708,7 @@ impl Game {
         } else {
             "You feel limber!".to_owned()
         };
-        self.make_stoned(0, Some(&msg));
+        self.make_stoned(0, Some(&msg), None);
     }
 
     /// Whether eating a `species` can give property `prop`.
@@ -1766,22 +1798,23 @@ impl Game {
                     }
                     self.hero.hit_points = self.hero.max_hit_points;
                 } else {
-                    assert!(
-                        self.hero.hit_points > 0,
-                        "dying of royal jelly is Phase 10.6"
-                    );
+                    if self.hero.hit_points <= 0 {
+                        self.hero_dies(Death::Poisoned, Killer::An("rotten lump of royal jelly"));
+                    }
                 }
                 if !cursed {
                     self.heal_legs(0);
                 }
             }
             EGG => {
-                assert!(
-                    species < 0
-                        || !self.monster_types[species as usize].flesh_petrifies()
-                        || self.has_property(STONE_RES),
-                    "turning to stone is Phase 10.6"
-                );
+                if species >= 0
+                    && self.monster_types[species as usize].flesh_petrifies()
+                    && !self.resists_stoning(Creature::Hero)
+                    && self.hero.properties[STONED].intrinsic == 0
+                {
+                    let name = self.monster_types[species as usize].names[2].expect("a name");
+                    self.make_stoned(5, None, Some(Killer::An(&format!("{name} egg"))));
+                }
             }
             EUCALYPTUS_LEAF => {
                 if self.hero.properties[SICK].intrinsic != 0 && !cursed {
@@ -2359,10 +2392,10 @@ impl Game {
                     continue;
                 }
                 let one = self.objects.get(object).quantity == 1;
-                assert!(
-                    !(self.blind() && self.objects.get(object).kind == CORPSE),
-                    "feeling for a cockatrice corpse is Phase 10.6"
-                );
+                if self.will_feel_cockatrice(object) {
+                    self.feel_cockatrice(object);
+                    return None;
+                }
                 let are = self.object_tense(object, "are");
                 let it = if one { "it" } else { "one" };
                 let rest = format!("There {are}  here; {verb} {it}?").len();

@@ -636,6 +636,34 @@ fix-up working.
 - **Fix:** save `gm.multi` before calling `cancel_don()`.
 - **Port:** bug-compatible: `Game::stop_dressing()`.
 
+### UB-038: a cancelled Medusa never "doesn't look all that ugly"
+
+- **Where:** `src/mhitu.c`, `gazemu()`, case `AD_STON`.
+- **Bug:** the message for a gaze that fails is chosen by
+  `is_medusa && mtmp->mcan && !react`. `react` is -1 there, since nothing
+  has set it yet, so `!react` is always false and the test never succeeds.
+- **Reproduction:** cancel Medusa, then let her gaze at a hero who can see
+  her: "Medusa gazes ineffectually."
+- **Symptom:** the message "Medusa doesn't look all that ugly." never
+  appears.
+- **Fix:** test `react < 0`, or drop the test.
+- **Port:** bug-compatible. `monster_gazes_at_hero()` only has the message
+  that C can give.
+
+### UB-039: looking around inside an engulfer shows the hero as the engulfer
+
+- **Where:** `src/invent.c`, `display_minventory()`, with `src/pickup.c`,
+  `query_objlist()`.
+- **Bug:** to say "weapon in claw" and the like, `display_minventory()` sets
+  `gy.youmonst.data` to the engulfer's type while the menu is built. The
+  entry that `INCLUDE_HERO` adds for the hero takes its glyph from
+  `mon_to_glyph(&gy.youmonst)`, which then shows the engulfer.
+- **Reproduction:** get engulfed by something that has swallowed an item, and
+  use `:` with menu glyphs shown.
+- **Symptom:** the hero's line has the right name, but the engulfer's symbol.
+- **Fix:** compute the hero's glyph before changing `gy.youmonst.data`.
+- **Port:** bug-compatible: `Game::query_object_list()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

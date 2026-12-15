@@ -290,7 +290,9 @@ impl Game {
                 self.see_monsters();
                 self.see_objects();
                 self.see_traps();
-                assert!(!self.hero.swallowed, "swallowed() is Phase 8.3");
+                if self.hero.swallowed {
+                    self.swallowed(false);
+                }
             } else if self.unblind_telepathy()
                 || self.warning()
                 || self.warn_of_monster()
@@ -484,10 +486,11 @@ impl Game {
         if self.warning() {
             self.reveal_warned_monsters();
         }
-        assert!(
-            self.loop_state.lycanthropy_changes == 0,
-            "set_uasmon() is Phase 9.3"
-        );
+        if self.loop_state.lycanthropy_changes != 0 {
+            // Update innate intrinsics (mainly Drain_resistance).
+            self.set_hero_as_monster();
+            self.loop_state.lycanthropy_changes = 0;
+        }
         self.master_key_trap_warning();
         self.ambient_sounds();
         self.do_storms();
@@ -817,6 +820,9 @@ pub struct LoopState {
     /// The id of the monster that caused that, and what it was then.
     /// C: gm.multireasonbuf
     pub helpless_cause: Option<(u32, String)>,
+    /// A teleportation trap is moving the hero, who may land on another.
+    /// C: in_tele_trap
+    pub in_teleport_trap: bool,
     /// The message when the hero can move again; `None`
     /// is C's null pointer, which gives the default message.
     /// C: gn.nomovemsg
@@ -947,7 +953,7 @@ pub struct LoopState {
     /// C `maybe_cannibal()`'s `ate_brains` static.
     pub ate_brains: i64,
     /// C `svk.killer.next`: what delayed deaths are from, by property.
-    pub delayed_killers: Vec<(u8, String)>,
+    pub delayed_killers: Vec<crate::end_of_game::DelayedKiller>,
     /// C: ga.A_first_hint
     pub a_command_first_hint: i32,
     /// The spots travel has passed this time.

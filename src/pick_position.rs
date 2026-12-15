@@ -27,6 +27,10 @@ pub const LOOK_VERBOSE: i32 = 3;
 const TIP_GETPOS: u32 = 3;
 /// C `TIP_ENHANCE`.
 pub const TIP_ENHANCE: u32 = 0;
+/// C: TIP_SWIM
+pub const TIP_SWIM: u32 = 1;
+/// C: TIP_UNTRAP_MON
+pub const TIP_UNTRAP_MONSTER: u32 = 2;
 
 /// C `enum gloctypes`: what `m`, `o`, `d`, `x`, `a` and `z` jump to.
 const GLOC_MONS: usize = 0;
@@ -272,6 +276,17 @@ impl Game {
                 }
                 TIP_ENHANCE => {
                     self.print_message("(Tip: use the #enhance command to advance them.)");
+                }
+                TIP_SWIM => {
+                    let prefix = crate::command::command_function("reqmenu");
+                    let key = self.key_bindings.command_by_function(prefix);
+                    let key = crate::command::visible_control(key);
+                    self.print_message(&format!(
+                        "(Tip: use '{key}' prefix to step in if you really want to.)"
+                    ));
+                }
+                TIP_UNTRAP_MONSTER => {
+                    self.print_message("(Tip: perhaps #untrap would help?)");
                 }
                 _ => panic!("tip {tip} is not ported yet"),
             }

@@ -851,12 +851,13 @@ impl Game {
         seen && self.monster_visible(monster)
     }
 
-    /// Whether the hero senses monster `monster` other than by sight. C also
-    /// limits this while the hero is swallowed (Phase 8).
+    /// Whether the hero senses monster `monster` other than by sight.
     /// C: display.c:sensemon()
     pub fn senses_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.underwater() || (self.distance_to_hero(m.x, m.y) <= 2 && self.is_pool(m.x, m.y)))
+        (!self.hero.swallowed || self.hero.stuck_to == Some(monster))
+            && (!self.underwater()
+                || (self.distance_to_hero(m.x, m.y) <= 2 && self.is_pool(m.x, m.y)))
             && (self.detect_monsters()
                 || self.telepathy_senses_monster(monster)
                 || self.match_warn_of_monster(monster))
@@ -1442,6 +1443,11 @@ impl Game {
             m.female,
         );
         i32::from(self.what_monster(species)) + if female { female_off } else { male_off }
+    }
+
+    /// The glyph for monster `monster`'s type, whatever its gender.
+    pub(crate) fn monster_glyph_as_male(&mut self, monster: MonsterId) -> i32 {
+        self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_MALE_OFF)
     }
 
     /// The glyph object `object` shows as; hallucination shows a random

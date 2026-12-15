@@ -972,7 +972,13 @@ impl Game {
     /// C: teleport.c:m_blocks_teleporting()
     /// C: mon.c:get_iter_mons()
     pub(crate) fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
-        let monster_type = self.monster_type_of(monster);
+        self.no_teleport_level_for(&self.monster_type_of(monster))
+    }
+
+    /// Whether a creature of type `monster_type` cannot teleport on this
+    /// level.
+    /// C: teleport.c:noteleport_level()
+    pub(crate) fn no_teleport_level_for(&self, monster_type: &MonsterType) -> bool {
         // The demon court in Gehennom keeps others from teleporting.
         if self.hero_in_gehennom()
             && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())

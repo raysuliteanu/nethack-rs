@@ -252,11 +252,14 @@ impl Game {
         }
         let p = self.hero.properties;
         let timed = |prop: u8| p[prop].intrinsic & TIMEOUT != 0;
+        if p[STONED].intrinsic != 0 {
+            self.petrification_advances();
+        }
         assert!(
-            p[STONED].intrinsic == 0 && p[SLIMED].intrinsic == 0,
-            "turning to stone or slime is Phase 10.6"
+            self.hero.properties[SLIMED].intrinsic == 0,
+            "turning to slime is Phase 10.6"
         );
-        if p[VOMITING].intrinsic != 0 {
+        if self.hero.properties[VOMITING].intrinsic != 0 {
             self.vomiting_dialogue();
         }
         if p[STRANGLED].intrinsic != 0 {
@@ -332,11 +335,8 @@ impl Game {
         use crate::tables::ids::{G_UNIQ, LOW_PM, SICK};
         self.urgent_message("You die from your illness.");
         let mut cause = self
-            .loop_state
-            .delayed_killers
-            .iter()
-            .find(|k| k.0 == SICK)
-            .map(|k| k.1.clone())
+            .delayed_killer_of(SICK)
+            .map(|k| k.name)
             .unwrap_or_default();
         self.free_killer(SICK);
         let species = crate::monster_type::name_to_monster(&cause, None);
@@ -370,9 +370,30 @@ impl Game {
     /// C: timeout.c:nh_timeout()
     fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
         use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
+        use crate::end_of_game::{Death, DelayedKiller, Killer};
         use crate::tables::ids::*;
         match prop {
-            STONED | SLIMED | STRANGLED => panic!("dying of property {prop} is Phase 10.6"),
+            SLIMED => panic!("turning to slime is Phase 10.6"),
+            STONED => {
+                let killer = self.delayed_killer_of(STONED);
+                self.free_killer(STONED);
+                // Affects final disclosure.
+                self.hero.properties[STONED].intrinsic |= I_SPECIAL;
+                let killer = killer.as_ref().map_or(
+                    Killer::Plain("killed by petrification"),
+                    DelayedKiller::as_killer,
+                );
+                self.hero_dies(Death::Petrified, killer);
+            }
+            STRANGLED => {
+                let cause = if self.hero.buried {
+                    "suffocation"
+                } else {
+                    "strangulation"
+                };
+                self.hero.properties[STRANGLED].intrinsic |= I_SPECIAL;
+                self.hero_dies(Death::Died, Killer::By(cause));
+            }
             VOMITING => self.make_vomiting(0, true),
             SICK => {
                 // Only food poisoning can be survived.
@@ -493,7 +514,10 @@ impl Game {
                         "no longer feel secure from petrification."
                     });
                 }
-                // C: wielding_corpse(), of a cockatrice (Phase 10.6).
+                if prop == STONE_RES {
+                    let weapon = self.worn.weapon;
+                    self.wielded_corpse_petrifies(weapon, None, false);
+                }
             }
             FIRE_RES => {
                 if !self.has_property(FIRE_RES) {
@@ -593,14 +617,15 @@ impl Game {
             } else {
                 self.you(&format!("trip over {what}."));
             }
-            let o = self.objects.get(object);
-            assert!(
-                self.worn.boots.is_some()
-                    || o.kind != CORPSE
-                    || !self.monster_types[o.corpse_species as usize].touch_petrifies()
-                    || self.has_property(STONE_RES),
-                "turning to stone is Phase 10.6"
-            );
+            if self.worn.boots.is_none()
+                && self.is_petrifying_corpse(object)
+                && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+            {
+                let species = self.objects.get(object).corpse_species;
+                let name = self.monster_types[species as usize].names[2].expect("a name");
+                let name = crate::object_names::an(name);
+                self.petrify_hero(&format!("tripping over {name} corpse"));
+            }
             return;
         }
         let outside = self.hero.properties[FUMBLING].intrinsic & FROMOUTSIDE != 0;
@@ -698,7 +723,7 @@ impl Game {
     /// Whether the hero is opening a tin that might cure vomiting: one
     /// they do not know the contents of.
     /// C: eat.c:Popeye()
-    fn popeye_hopes(&self) -> bool {
+    pub(crate) fn popeye_hopes(&self) -> bool {
         use crate::game_loop::OccupationAction;
         if !matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
         {

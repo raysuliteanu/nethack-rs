@@ -1043,7 +1043,12 @@ impl Game {
             self.hero.experience_level -= 1;
             self.adjust_abilities(self.hero.experience_level + 1, self.hero.experience_level);
         } else {
-            assert!(drainer.is_none(), "dying of level drain is Phase 10.6");
+            if let Some(drainer) = drainer {
+                self.hero_dies(
+                    crate::end_of_game::Death::Died,
+                    crate::end_of_game::Killer::By(drainer),
+                );
+            }
             self.hero.experience = 0;
         }
         let ulevel = self.hero.experience_level;

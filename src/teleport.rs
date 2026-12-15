@@ -34,27 +34,29 @@ impl Game {
     /// Dragging or leaving a ball and chain is Phase 9.2.
     /// C: teleport.c:teleds()
     pub fn teleport_hero_to(&mut self, nux: i16, nuy: i16, teleport: bool) {
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        let rooms = self.hero.rooms;
         assert!(
-            self.worn.ball.is_none() && self.hero.trap_turns == 0,
-            "the ball and chain are Phase 9.2"
+            self.vault_occupied(&rooms) == 0
+                || !self
+                    .monsters
+                    .monster_chain(self.level.monsters)
+                    .into_iter()
+                    .any(|m| self.monsters.get(m).is_guard),
+            "leaving a vault guard (uleftvault()) is Phase 8.6"
         );
-        assert!(
-            !self.hero.swallowed && self.hero.stuck_to.is_none() && self.level.monsters.is_none(),
-            "leaving monsters is Phase 8"
-        );
+        self.free_hero_from_trap(false);
+        let was_swallowed = self.hero.swallowed;
+        self.set_hero_stuck_to(None);
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = x0;
         self.hero.previous_y = y0;
         self.hero_hide_under();
+        if was_swallowed {
+            self.redraw_screen();
+        }
         self.hero_on_new_position(nux, nuy);
-        // C: fill_pit()
-        let pit = self
-            .t_at(Coord { x: x0, y: y0 })
-            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
-        assert!(
-            !pit || !self.object_kind_at(crate::tables::ids::BOULDER, x0, y0),
-            "boulders filling pits are Phase 9.1"
-        );
+        self.fill_pit(x0, y0);
         self.update_hero_regions();
         self.update_location(x0, y0);
         self.see_monsters();
@@ -592,7 +594,7 @@ impl Game {
     /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
     /// given the level's restricted arrival areas.
     /// C: teleport.c:tele_jump_ok()
-    fn tele_jump_ok(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
+    pub(crate) fn tele_jump_ok(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
         if !is_on_map(x2, y2) {
             return false;
         }
@@ -779,11 +781,10 @@ impl Game {
             self.place_worm_tail_randomly(monster, x, y); // Now put down tail.
         }
         if self.hero.stuck_to == Some(monster) {
-            assert!(
-                !self.hero.swallowed,
-                "teleporting inside a monster is Phase 8.3"
-            );
-            if !self.monster_next_to_hero(monster) {
+            if self.hero.swallowed {
+                self.hero_on_new_position(x, y);
+                self.redraw_screen();
+            } else if !self.monster_next_to_hero(monster) {
                 self.unstick_monster(monster);
             }
         }

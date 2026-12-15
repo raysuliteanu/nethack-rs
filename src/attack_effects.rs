@@ -672,7 +672,8 @@ impl Game {
                 self.you("are not affected.");
                 return;
             }
-            panic!("a monster teleporting the hero (tele()) is Phase 9.2");
+            self.attack_teleports_hero(result);
+            return;
         };
         let m = self.monsters.get(d);
         if self.monsters.get(aggressor).cancelled
@@ -1021,7 +1022,18 @@ impl Game {
             if self.is_pool(x, y) && !breathes {
                 let name = self.monster_name_upper(aggressor);
                 self.urgent_message(&format!("{name} drowns you..."));
-                panic!("drowning in an eel's grip (done()) is Phase 10.6");
+                let moat = self.terrain_at(x, y) != Terrain::Pool
+                    && !self.is_water_wall(x, y)
+                    && !self.topology.is_named(self.hero.level, "medusa")
+                    && !self.topology.is_named(self.hero.level, "water");
+                let place = if moat { "moat" } else { "pool of water" };
+                let female = self.monsters.get(aggressor).female;
+                let by = crate::object_names::an(crate::monster_names::species_name(&t, female));
+                let killer = format!("{place} by {by}");
+                self.hero_dies(
+                    crate::end_of_game::Death::Drowned,
+                    crate::end_of_game::Killer::An(&killer),
+                );
             } else if i32::from(attack.kind) == AT_HUGS {
                 self.you("are being crushed.");
             }
@@ -1188,7 +1200,7 @@ impl Game {
                 let species = self.monster_type_of(aggressor);
                 let female = self.monsters.get(aggressor).female;
                 let killer = crate::monster_names::species_name(&species, female);
-                self.delayed_killer(SLIMED, killer);
+                self.delayed_killer(SLIMED, crate::end_of_game::Killer::An(killer));
             } else {
                 self.print_message("Yuck!");
             }
@@ -1569,10 +1581,20 @@ impl Game {
         // Weapon might wear off poison or be destroyed.
         let poisoned = o.poisoned() || self.is_permanently_poisoned(weapon);
         let is_artifact = o.artifact != 0;
-        assert!(
-            o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].touch_petrifies(),
-            "being hit with a cockatrice corpse (make_stoned()) is Phase 8.3"
-        );
+        if self.is_petrifying_corpse(weapon) {
+            result.damage = 1;
+            let name = self.monster_name_upper(aggressor);
+            let species = self.objects.get(weapon).corpse_species;
+            let what = self.monster_types[species as usize].names[2].expect("a name");
+            self.print_monster_message(
+                Some(aggressor),
+                &format!("{name} hits you with the {what} corpse."),
+            );
+            if self.monster_starts_petrifying_hero(aggressor) {
+                result.finish(ATTACK_HIT);
+                return;
+            }
+        }
         result.damage += self.weapon_damage(weapon, Creature::Hero);
         result.damage += self.gauntlets_bonus(aggressor);
         result.damage = result.damage.max(1);
@@ -1713,10 +1735,7 @@ impl Game {
             // 7/30 chance; at new moon, 1/3 chance.
             const NEW_MOON: u32 = 0;
             if self.rng.below(10) == 0 || self.flags.moon_phase == NEW_MOON {
-                assert!(
-                    self.resists_stoning(defender),
-                    "delayed stoning by a cockatrice (make_stoned()) is Phase 8.3"
-                );
+                self.monster_starts_petrifying_hero(aggressor);
             }
             return;
         };
@@ -1748,7 +1767,8 @@ impl Game {
         {
             self.urgent_message("You feel feverish.");
             self.exercise(A_CON, false);
-            panic!("catching lycanthropy (set_ulycn()) is Phase 9.3");
+            let species = self.monsters.get(aggressor).species;
+            self.set_hero_lycanthropy(species);
         }
     }
 
@@ -2198,6 +2218,36 @@ impl Game {
             || (creature.monster().is_some()
                 && creature.monster() == self.hero.steed
                 && self.carrying(LOADSTONE).is_some())
+    }
+
+    /// A quantum mechanic's touch teleports the hero, but never kills.
+    /// C: uhitm.c:mhitm_ad_tlpt()
+    fn attack_teleports_hero(&mut self, result: &mut AttackResult) {
+        if self.flags.verbose {
+            let controlled =
+                self.has_property(TELEPORT_CONTROL) && !self.stunned() && !self.unconscious();
+            let very = if controlled { "" } else { "very " };
+            self.your(&format!("position suddenly seems {very}uncertain!"));
+        }
+        self.teleport_hero(None);
+        let halved = self.has_property(HALF_PHDAM);
+        let damage = if halved {
+            (result.damage - 1) / 2
+        } else {
+            result.damage
+        };
+        let left = self.hero.hit_points;
+        if damage >= left {
+            result.damage = (left - 1) * if halved { 2 } else { 1 };
+            if result.damage < 1 {
+                result.damage = 1;
+                // This might increase current HP beyond maximum HP but it will
+                // be immediately reduced by caller.
+                if left == 1 {
+                    self.hero.hit_points += 1;
+                }
+            }
+        }
     }
 
     /// Monster `aggressor` touches monster `defender`, which changes shape.

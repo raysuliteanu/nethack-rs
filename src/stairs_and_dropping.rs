@@ -844,7 +844,25 @@ impl Game {
         }
         // C checks for a welded weapon again, which canletgo() refused.
         self.unwield_dropped(object);
-        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            // Barrier between you and the floor.
+            if self.flags.verbose {
+                let mut whom = self.monster_name(engulfer);
+                if self.monster_type_of(engulfer).digests() {
+                    let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                    whom = format!("{} {stomach}", crate::monster_death::possessive(&whom));
+                }
+                let what = if self.is_unpaid(object) {
+                    self.your_object_name(object)
+                } else {
+                    self.full_object_name(object)
+                };
+                self.you(&format!("drop {what} into {whom}."));
+            }
+            self.objects.get_mut(object).how_lost = crate::pickup::LOST_DROPPED;
+            self.drop_carried(object);
+            return ECMD_TIME;
+        }
         let terrain = self
             .level
             .cell(self.hero.position)
@@ -889,7 +907,9 @@ impl Game {
     /// C: do.c:dropx()
     pub fn drop_carried(&mut self, object: ObjectId) {
         self.remove_from_inventory(object);
-        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
+        if self.hero.swallowed {
+            return self.drop_free(object, false);
+        }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.ship_object(object, x, y) {
             return;
@@ -912,8 +932,22 @@ impl Game {
     /// C: do.c:dropy()
     pub fn drop_free(&mut self, object: ObjectId, with_impact: bool) {
         self.unwield_dropped(object);
-        assert!(!self.hero.swallowed, "dropping while engulfed is Phase 8.3");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            // It doesn't pick up the ball.
+            if Some(object) != self.worn.ball {
+                // Moving shop item into engulfer's inventory treated as theft.
+                if self.is_unpaid(object) {
+                    self.steal_from_shop(object, x, y, true, false);
+                }
+                // Add to engulfer's inventory if not immediately eaten.
+                if !self.engulfer_digests_food(engulfer, object) {
+                    self.monster_pick_up(engulfer, object);
+                }
+            }
+            self.encumbrance_message();
+            return;
+        }
         if self.floor_effects(object, x, y) {
             return;
         }

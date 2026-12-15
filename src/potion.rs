@@ -4,6 +4,7 @@
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::eat::SICK_ALL;
+use crate::end_of_game::{DelayedKiller, Killer};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
@@ -166,10 +167,13 @@ impl Game {
         }
         if changed {
             // C: eatmupdate(), for a mimicking hero (Phase 9.3).
-            assert!(!self.hero.swallowed, "swallowed() is Phase 8.3");
-            self.see_monsters();
-            self.see_objects();
-            self.see_traps();
+            if self.hero.swallowed {
+                self.swallowed(false); // Redraw swallow display.
+            } else {
+                self.see_monsters();
+                self.see_objects();
+                self.see_traps();
+            }
             self.update_inventory();
             self.display_state.update_status = true;
             if talk {
@@ -237,19 +241,33 @@ impl Game {
         }
     }
 
-    /// Remembers that delayed death `prop` would be from `name`.
+    /// Remembers that delayed death `prop` would be from `killer`.
     /// C: end.c:delayed_killer()
-    pub fn delayed_killer(&mut self, prop: u8, name: &str) {
+    pub fn delayed_killer(&mut self, prop: u8, killer: Killer) {
         self.free_killer(prop);
+        self.loop_state.delayed_killers.push(DelayedKiller {
+            property: prop,
+            proper: matches!(killer, Killer::By(_)),
+            name: killer.name().to_owned(),
+        });
+    }
+
+    /// What delayed death `prop` would be from, if known.
+    /// C: end.c:find_delayed_killer()
+    pub fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
         self.loop_state
             .delayed_killers
-            .push((prop, name.to_owned()));
+            .iter()
+            .find(|k| k.property == prop)
+            .cloned()
     }
 
     /// Forgets the killer of delayed death `prop`.
     /// C: end.c:dealloc_killer()
     pub fn free_killer(&mut self, prop: u8) {
-        self.loop_state.delayed_killers.retain(|k| k.0 != prop);
+        self.loop_state
+            .delayed_killers
+            .retain(|k| k.property != prop);
     }
 
     /// The hero is turning to slime in `turns` turns, or no longer if 0.
@@ -266,7 +284,7 @@ impl Game {
         if self.hero.properties[SLIMED].intrinsic == 0 {
             // The countdown that makes the hero look like a slime is not
             // ported, so there is no appearance to undo.
-            self.loop_state.delayed_killers.retain(|k| k.0 != SLIMED);
+            self.free_killer(SLIMED);
         }
     }
 
@@ -303,11 +321,11 @@ impl Game {
             }
             self.display_state.update_status = true;
         }
-        let known = self.loop_state.delayed_killers.iter().any(|k| k.0 == SICK);
+        let known = self.delayed_killer_of(SICK).is_some();
         if self.hero.properties[SICK].intrinsic != 0 {
             self.exercise(A_CON, false);
             if xtime != 0 || old == 0 || !known {
-                self.delayed_killer(SICK, cause.unwrap_or_default());
+                self.delayed_killer(SICK, Killer::An(cause.unwrap_or_default()));
             }
         } else {
             self.free_killer(SICK);
@@ -326,10 +344,10 @@ impl Game {
         }
     }
 
-    /// Stops the hero turning to stone (`xtime` 0), saying `msg`.
-    /// Starting to is Phase 8.
+    /// The hero turns to stone in `xtime` turns because of `killer`, or no
+    /// longer if 0, saying `msg`.
     /// C: potion.c:make_stoned()
-    pub fn make_stoned(&mut self, xtime: i64, msg: Option<&str>) {
+    pub fn make_stoned(&mut self, xtime: i64, msg: Option<&str>, killer: Option<Killer>) {
         let old = self.hero.properties[STONED].intrinsic;
         self.set_intrinsic_timeout(STONED, xtime);
         if (xtime != 0) != (old != 0) {
@@ -340,6 +358,10 @@ impl Game {
         }
         if self.hero.properties[STONED].intrinsic == 0 {
             self.free_killer(STONED);
+        } else if old == 0
+            && let Some(killer) = killer
+        {
+            self.delayed_killer(STONED, killer);
         }
     }
 
@@ -645,10 +667,19 @@ impl Game {
     pub fn float_up(&mut self) {
         self.display_state.update_status = true;
         assert!(
-            self.hero.trap_turns == 0 && !self.hero.underwater && !self.hero.swallowed,
-            "floating up from a trap, water or an engulfer is Phase 9.1"
+            self.hero.trap_turns == 0 && !self.hero.underwater,
+            "floating up from a trap or water is Phase 9.1"
         );
-        if self.hallucination() {
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            if self.monster_type_of(engulfer).is_animal() {
+                let hero = self.hero.position;
+                let surface = self.surface(hero.x, hero.y);
+                self.you(&format!("float away from the {surface}."));
+            } else {
+                let name = self.monster_name(engulfer);
+                self.you(&format!("spiral up into {name}."));
+            }
+        } else if self.hallucination() {
             self.print_message("Up, up, and awaaaay!  You're walking on air!");
         } else if self.topology.is_named(self.hero.level, "air") {
             self.you("gain control over your movements.");

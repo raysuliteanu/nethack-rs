@@ -760,18 +760,27 @@ impl Game {
             self.you_were(report, &predicament);
         }
         if let Some(monster) = self.hero.stuck_to {
-            assert!(
-                !self.hero.swallowed,
-                "an engulfed hero's enlightenment is Phase 8.3"
-            );
             let mut name = self.a_monster_name(monster);
             if name == "it" {
                 name = "an unseen creature".to_owned();
             }
-            let m = self.monsters.get(monster);
-            let (dx, dy) = (m.x - hero.x, m.y - hero.y);
-            let where_ = crate::pick_position::distance_description(dx, dy, true);
-            self.you_were(report, &format!("held by {name} ({where_})"));
+            if self.hero.swallowed {
+                let t = self.monster_type_of(monster);
+                let how = if t.digests() { "swallowed" } else { "engulfed" };
+                let digestion = if !t.has_damage_type(AD_DGST) {
+                    ""
+                } else if self.hero.swallow_turns == 0 {
+                    " and got totally digested"
+                } else {
+                    " and were being digested"
+                };
+                self.you_were(report, &format!("{how} by {name}{digestion}"));
+            } else {
+                let m = self.monsters.get(monster);
+                let (dx, dy) = (m.x - hero.x, m.y - hero.y);
+                let where_ = crate::pick_position::distance_description(dx, dy, true);
+                self.you_were(report, &format!("held by {name} ({where_})"));
+            }
         }
         let legs = self.hero.properties[WOUNDED_LEGS];
         if legs.intrinsic != 0 || legs.extrinsic != 0 {

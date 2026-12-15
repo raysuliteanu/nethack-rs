@@ -1335,7 +1335,12 @@ impl Game {
                     self.make_known(WAN_STRIKING);
                 }
             }
-            (WAN_TELEPORTATION, None) => panic!("teleporting the hero (tele()) is Phase 9.2"),
+            (WAN_TELEPORTATION, None) => {
+                self.teleport_hero(None);
+                if self.fight_state.zap_seen {
+                    self.make_known(WAN_TELEPORTATION);
+                }
+            }
             (WAN_TELEPORTATION, Some(target)) => {
                 // For consistency with zap.c, don't identify.
                 let m = self.monsters.get(target);

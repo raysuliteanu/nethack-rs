@@ -93,8 +93,7 @@ impl Game {
             self.set_weapon(None);
             return ECMD_TIME;
         };
-        // C: cant_wield_corpse()
-        self.check_not_fatal_corpse(wep);
+        self.wield_corpse_bare_handed(wep);
         if self.worn.shield.is_some() && self.bimanual(wep) {
             let what = self.two_handed_kind(wep);
             self.you(&format!(

@@ -34,6 +34,15 @@ pub fn were_form_like(species: i16) -> i16 {
 }
 
 impl Game {
+    /// The hero is a lycanthrope of type `species`, or no longer one if
+    /// `NON_PM`.
+    /// C: were.c:set_ulycn()
+    pub(crate) fn set_hero_lycanthropy(&mut self, species: i16) {
+        self.hero.lycanthropy = species;
+        // Add or remove lycanthrope's innate intrinsics (Drain_resistance).
+        self.set_hero_as_monster();
+    }
+
     /// Once a turn, werecreature `monster` may change form.
     /// C: were.c:were_change()
     pub fn maybe_change_were(&mut self, monster: MonsterId) {

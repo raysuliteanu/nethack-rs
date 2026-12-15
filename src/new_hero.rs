@@ -1157,9 +1157,11 @@ impl Game {
         }
         self.float_vs_flight();
         self.polymorph_senses();
-        // C's status_initialize(REASSESS_ONLY) rechecks which status fields
-        // show; the status line is ported in Phase 6.4.
-        self.display_state.redraw_status = true;
+        if self.status_lines.initialized {
+            self.status_initialize(true);
+        } else {
+            self.display_state.redraw_status = true;
+        }
     }
 
     /// C `Upolyd`.
@@ -1188,13 +1190,7 @@ impl Game {
         {
             return true;
         }
-        // C defended(): no weapon; worn dragon scales or an adult dragon form.
-        assert!(
-            self.worn.body_armor.is_none()
-                && !(PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species),
-            "defended() for dragon armor is not ported yet"
-        );
-        false
+        self.is_defended(crate::monster_traits::Creature::Hero, AD_DRLI)
     }
 
     /// Whether levitation blocks flying, and being stuck in the floor

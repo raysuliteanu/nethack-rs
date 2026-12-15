@@ -1012,7 +1012,10 @@ impl Game {
         if self.objects.object_chain(self.inventory).contains(&object) {
             self.use_up(object);
         }
-        // C: selftouch(), of a wielded cockatrice corpse (Phase 10.6).
+        if i == 4 {
+            // The gloves.
+            self.self_touch_as("You");
+        }
         self.stop_occupation();
         true
     }
@@ -1141,7 +1144,18 @@ impl Game {
                 self.scroll_effect_light(object);
                 false
             }
-            SCR_TELEPORTATION => panic!("teleportation is Phase 9.2"),
+            SCR_TELEPORTATION => {
+                // C: seffect_teleportation()
+                if confused || cursed {
+                    self.level_teleport_hero();
+                    // Gives "materialize on different/same level!" message,
+                    // must be a teleport scroll.
+                    self.loop_state.effect_known = true;
+                } else {
+                    self.teleport_hero(Some(object));
+                }
+                false
+            }
             SCR_GOLD_DETECTION => panic!("detecting gold and traps is Phase 9.4"),
             SCR_FOOD_DETECTION | SPE_DETECT_FOOD => panic!("detecting food is Phase 9.4"),
             SCR_IDENTIFY | SPE_IDENTIFY => self.scroll_effect_identify(object),

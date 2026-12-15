@@ -3,7 +3,6 @@
 //! the last of them is ported.
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::tables::Attack;
 
 #[allow(unused_variables)] // the parameters the ported functions will use
 impl Game {
@@ -39,14 +38,6 @@ impl Game {
 
     pub fn worm_cannot_move(&mut self, worm: MonsterId) {
         panic!("worm_cannot_move() is Phase 8.1 (mon.c)");
-    }
-
-    pub fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        panic!("monster_gazes_at_hero() is Phase 8.3 (combat)");
-    }
-
-    pub fn expel_hero(&mut self, monster: MonsterId, message: bool) {
-        panic!("expel_hero() is Phase 8.3 (combat)");
     }
 
     pub fn unstick_hero(&mut self) {
@@ -109,19 +100,6 @@ impl Game {
         at_fountain: bool,
     ) {
         panic!("watchman_sees_digging() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        panic!("monster_engulfs_hero() is Phase 8.3 (combat)");
-    }
-
-    pub fn monster_explodes_at_hero(
-        &mut self,
-        monster: MonsterId,
-        attack: &Attack,
-        found_hero: bool,
-    ) -> i32 {
-        panic!("monster_explodes_at_hero() is Phase 8.3 (combat)");
     }
 
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {

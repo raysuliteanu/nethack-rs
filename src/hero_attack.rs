@@ -1856,10 +1856,9 @@ impl Game {
                     && self.worn.gloves.is_none()
                     && self.worn.weapon.is_none()
                     && !weapon_destroyed;
-                assert!(
-                    !hit || !touches || self.resists_stoning(Creature::Hero),
-                    "turning to stone from touching a monster is Phase 10.6"
-                );
+                if hit && touches && !self.resists_stoning(Creature::Hero) {
+                    self.hero_killed_by_monster(monster, crate::end_of_game::Death::Petrified);
+                }
             }
             AD_MAGM => {
                 // Wrath of gods for attacking Oracle.

@@ -32,6 +32,8 @@ pub struct ObjectListFlags {
     pub invorder_sort: bool,
     /// `INCLUDE_VENOM`.
     pub include_venom: bool,
+    /// `INCLUDE_HERO`: also the hero, inside an engulfer.
+    pub include_hero: bool,
     /// C `gt.this_title`: a first line.
     pub title: Option<&'static str>,
 }
@@ -108,7 +110,11 @@ impl Game {
     pub fn pickup_command(&mut self) -> i32 {
         let count = self.command_count;
         self.multi_turn = 0;
-        if !self.pickup_checks() {
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            if !self.engulfer_has_things(engulfer) {
+                return ECMD_TIME;
+            }
+        } else if !self.pickup_checks() {
             return ECMD_OK;
         }
         if self.pickup(-count) != 0 {
@@ -141,13 +147,27 @@ impl Game {
         ECMD_OK
     }
 
+    /// Whether the hero can pick things up inside monster `engulfer`, saying
+    /// why not.
+    /// C: hack.c:pickup_checks()
+    fn engulfer_has_things(&mut self, engulfer: crate::game::MonsterId) -> bool {
+        if self.monsters.get(engulfer).inventory.is_some() {
+            return true;
+        }
+        if self.monster_type_of(engulfer).digests() {
+            let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+            self.you(&format!("pick up {whose} tongue."));
+            self.print_message("But it's kind of slimy, so you drop it.");
+        } else {
+            let see = if self.blind() { "feel" } else { "see" };
+            self.you(&format!("don't {see} anything in here to pick up."));
+        }
+        false
+    }
+
     /// Whether the hero can pick things up here, saying why not.
     /// C: hack.c:pickup_checks()
     fn pickup_checks(&mut self) -> bool {
-        assert!(
-            !self.hero.swallowed,
-            "picking up while engulfed is Phase 8.3"
-        );
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         assert!(
             !self.is_pool(hero_x, hero_y) && !self.is_lava(hero_x, hero_y),
@@ -258,10 +278,11 @@ impl Game {
         }
         self.loop_state.pickup_encumbrance = 0;
         let count = if what < 0 { i64::from(-what) } else { 0 };
-        assert!(
-            !self.hero.swallowed,
-            "picking up while engulfed is Phase 8.3"
-        );
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            self.loop_state.menu_classes.add(0);
+            let head = self.monsters.get(engulfer).inventory;
+            return self.pick_up_from(head, false, autopickup, count);
+        }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let index = crate::level::cell_index(hero_x, hero_y);
         let obj_here = self.level.objects_at[index].is_some();
@@ -315,9 +336,22 @@ impl Game {
             self.set_multi_turn(0);
         }
         self.loop_state.menu_classes.add(0);
-        let head = self.level.objects_at[index];
+        self.pick_up_from(self.level.objects_at[index], true, autopickup, count)
+    }
+
+    /// Picks up some of the objects at `head`, on the floor or else inside the
+    /// monster that has engulfed the hero: `count` of one thing, if not 0.
+    /// C: pickup.c:pickup()
+    fn pick_up_from(
+        &mut self,
+        head: Option<ObjectId>,
+        on_floor: bool,
+        autopickup: bool,
+        count: i64,
+    ) -> i32 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let picks: Vec<(ObjectId, i64)> = if autopickup {
-            self.autopickup_objects(head)
+            self.autopickup_objects(head, on_floor)
         } else {
             const MENU_TRADITIONAL: i8 = 0;
             assert!(
@@ -325,14 +359,14 @@ impl Game {
                 "the menustyle:traditional option is Phase 11.2"
             );
             let flags = ObjectListFlags {
-                by_nexthere: true,
+                by_nexthere: on_floor,
                 autoselect_single: true,
                 invorder_sort: self.flags.sortpack,
                 ..ObjectListFlags::default()
             };
             if count != 0 {
                 let enough: Vec<ObjectId> = self
-                    .object_list(head, true)
+                    .object_list(head, on_floor)
                     .into_iter()
                     .filter(|&o| {
                         Some(o) != self.worn.chain && self.objects.get(o).quantity >= count
@@ -346,11 +380,14 @@ impl Game {
                     .collect()
             } else {
                 let all: Vec<ObjectId> = self
-                    .object_list(head, true)
+                    .object_list(head, on_floor)
                     .into_iter()
                     .filter(|&o| Some(o) != self.worn.chain)
                     .collect();
-                self.feel_no_cockatrice(hero_x, hero_y);
+                assert!(
+                    !all.iter().any(|&o| self.will_feel_cockatrice(o)),
+                    "a menu stopped by a cockatrice corpse is Phase 10.6"
+                );
                 self.query_object_list("Pick up what?", &all, flags, PICK_ANY)
                     .unwrap_or_default()
             }
@@ -368,6 +405,11 @@ impl Game {
         }
         // C: a hero who hides under things may hide again.
         assert!(!self.hero_polymorphed(), "a hiding hero is Phase 9.3");
+        if !on_floor {
+            self.loop_state.pickup_encumbrance = 0;
+            self.loop_state.menu_classes.add(0);
+            return i32::from(!picks.is_empty());
+        }
         // The spot may need redrawing, for an invisible hero.
         if n_picked != 0 {
             self.update_location_forced(hero_x, hero_y);
@@ -441,8 +483,8 @@ impl Game {
 
     /// What autopickup takes from the pile at `head`.
     /// C: pickup.c:autopick()
-    fn autopickup_objects(&self, head: Option<ObjectId>) -> Vec<(ObjectId, i64)> {
-        self.object_list(head, true)
+    fn autopickup_objects(&self, head: Option<ObjectId>, on_floor: bool) -> Vec<(ObjectId, i64)> {
+        self.object_list(head, on_floor)
             .into_iter()
             .filter(|&o| self.autopickup_test_object(o))
             .map(|o| (o, self.objects.get(o).quantity))
@@ -459,10 +501,16 @@ impl Game {
         flags: ObjectListFlags,
         how: i32,
     ) -> Option<Vec<(ObjectId, i64)>> {
-        if objs.is_empty() {
+        if objs.is_empty() && !flags.include_hero {
             return Some(Vec::new());
         }
-        if let ([only], true) = (objs, flags.autoselect_single) {
+        let worn_by_engulfer = |g: &Self, o: ObjectId| {
+            let o = g.objects.get(o);
+            g.hero.swallowed && o.location == crate::object::OBJ_MINVENT && o.worn_mask != 0
+        };
+        if let ([only], true) = (objs, flags.autoselect_single)
+            && !worn_by_engulfer(self, *only)
+        {
             return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
         let sorted = self.sort_loot_for_menu(objs, flags.use_invlet);
@@ -520,27 +568,59 @@ impl Game {
                 first = false;
             }
         }
+        if flags.include_hero {
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero has an engulfer");
+            if flags.invorder_sort && !objs.is_empty() {
+                let how = if self.monster_type_of(engulfer).digests() {
+                    "Swallowed"
+                } else {
+                    "Engulfed"
+                };
+                self.add_menu_heading(win, &format!("{how} Creatures"));
+                lines.push(None);
+            }
+            const CONTAINED_SYM: u8 = b'>';
+            // UB-039: the hero looks like the engulfer, bug-compatible with C.
+            let glyph = self.monster_glyph_as_male(engulfer);
+            let name = crate::object_names::an(&self.look_at_self());
+            self.add_menu(
+                win,
+                glyph,
+                CONTAINED_SYM,
+                0,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                &name,
+                MENU_ITEMFLAGS_NONE,
+                true,
+            );
+            lines.push(None);
+        }
         self.window
             .end_menu(win, (!prompt.is_empty()).then_some(prompt));
         let picks = self.select_menu(win, how);
         self.window.destroy_window(win);
-        picks.map(|picks| {
-            picks
-                .into_iter()
-                .filter_map(|MenuPick { line, count }| {
-                    let object = lines[line]?;
-                    let quan = self.objects.get(object).quantity;
-                    Some((
-                        object,
-                        if count == -1 || count > quan {
-                            quan
-                        } else {
-                            count
-                        },
-                    ))
-                })
-                .collect()
-        })
+        let picks = picks?;
+        let mut chosen = Vec::new();
+        for MenuPick { line, count } in picks {
+            let Some(object) = lines[line] else { continue };
+            if worn_by_engulfer(self, object) {
+                let name = self.your_simple_name(object);
+                self.you_cant(&format!("pick {name} up."));
+                continue;
+            }
+            let quantity = self.objects.get(object).quantity;
+            let count = if count == -1 || count > quantity {
+                quantity
+            } else {
+                count
+            };
+            chosen.push((object, count));
+        }
+        Some(chosen)
     }
 
     /// The classes a menu goes through, in order: one pass for everything
@@ -819,7 +899,7 @@ impl Game {
         assert!(o.artifact == 0, "touch_artifact() is Phase 9.3");
         if o.kind == CORPSE {
             let rider = self.monster_types[o.corpse_species as usize].is_rider();
-            self.check_not_fatal_corpse(object);
+            self.fatal_corpse_mistake(object);
             assert!(!rider, "a Rider's revival is Phase 9");
         } else if o.kind == SCR_SCARE_MONSTER {
             let quan = o.quantity;
@@ -1180,22 +1260,6 @@ impl Game {
             None => self.objects.get_mut(container).contents = Some(object),
         }
         owt - nwt
-    }
-
-    /// Stops at a fatal touch of a cockatrice corpse without gloves.
-    /// C: pickup.c:fatal_corpse_mistake()
-    /// C: pickup.c:u_safe_from_fatal_corpse()
-    pub(crate) fn check_not_fatal_corpse(&self, object: ObjectId) {
-        let o = self.objects.get(object);
-        let stone = self.hero.properties[STONE_RES];
-        assert!(
-            o.kind != CORPSE
-                || self.worn.gloves.is_some()
-                || !self.monster_types[o.corpse_species as usize].touch_petrifies()
-                || stone.intrinsic != 0
-                || stone.extrinsic != 0,
-            "touching a cockatrice corpse is Phase 10.6"
-        );
     }
 
     /// How many things the hero carries.

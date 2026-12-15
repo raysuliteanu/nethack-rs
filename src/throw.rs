@@ -203,10 +203,11 @@ impl Game {
         self.make_monster_angry(monster, false);
         let w = self.worn;
         let bare = w.shirt.is_none() && w.body_armor.is_none() && w.cloak.is_none();
-        assert!(
-            !(self.monster_type_of(monster).touch_petrifies() && bare),
-            "bumping into a cockatrice (instapetrify()) is Phase 10.6"
-        );
+        let t = self.monster_type_of(monster);
+        if t.touch_petrifies() && bare {
+            let name = an(t.names[2].expect("a name"));
+            self.petrify_hero(&format!("bumping into {name}"));
+        }
         self.wake_monsters_near(x, y, 10);
     }
 
@@ -339,13 +340,23 @@ impl Game {
             self.print_message(&format!("{name} bumps into you."));
             self.stop_occupation();
             let w = self.worn;
-            assert!(
-                !self.monster_type_of(monster).touch_petrifies()
-                    || w.shirt.is_some()
-                    || w.body_armor.is_some()
-                    || w.cloak.is_some(),
-                "a cockatrice hurtling into the hero (instapetrify()) is Phase 10.6"
-            );
+            if self.monster_type_of(monster).touch_petrifies()
+                && w.shirt.is_none()
+                && w.body_armor.is_none()
+                && w.cloak.is_none()
+            {
+                use crate::monster_names::{Article, EXACT_NAME, SUPPRESS_NAME};
+                let article = if self.monsters.get(monster).tameness != 0 {
+                    Article::Your
+                } else {
+                    Article::A
+                };
+                let flags = EXACT_NAME | SUPPRESS_NAME;
+                let name = self.monster_name_with(monster, article, Some("hurtling"), flags, false);
+                self.petrify_hero(&format!("being hit by {name}"));
+                let hero = self.hero.position;
+                self.update_location(hero.x, hero.y);
+            }
         }
         false
     }

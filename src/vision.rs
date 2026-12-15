@@ -1074,9 +1074,9 @@ impl Game {
         }
         let next = self.vision.unused_could_see_table();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        // C also sees nothing while swallowed, which nothing ported does to
-        // the hero yet (Phase 8).
-        if control == 2 {
+        // The hero sees nothing, and nothing can see them, if swallowed or
+        // refreshing.
+        if self.hero.swallowed || control == 2 {
             // Nothing seen; get_unused_cs() cleared the new table.
         } else if self.blind() {
             // The could-see table still matters to monsters seeing the

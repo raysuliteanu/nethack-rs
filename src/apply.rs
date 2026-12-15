@@ -1411,13 +1411,14 @@ impl Game {
             self.you("cannot tin something which is partly eaten.");
             return;
         }
+        if self.hand_is_petrified_by(corpse) {
+            let name = an(&self.object_name_with_corpse(corpse));
+            self.print_message(&format!(
+                "Tinning {name} without wearing gloves is a fatal mistake..."
+            ));
+            self.petrify_hero(&format!("trying to tin {name} without gloves"));
+        }
         let monster_type = &self.monster_types[corpsenm as usize];
-        assert!(
-            !monster_type.touch_petrifies()
-                || self.has_property(STONE_RES)
-                || self.worn.gloves.is_some(),
-            "turning to stone is Phase 10.6"
-        );
         assert!(!monster_type.is_rider(), "the Riders are Phase 10.5");
         if monster_type.corpse_nutrition == 0 {
             self.print_message("That's too insubstantial to tin.");

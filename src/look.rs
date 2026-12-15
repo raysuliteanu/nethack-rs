@@ -83,7 +83,7 @@ pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
 impl Game {
     /// What the hero looks like to themself.
     /// C: pager.c:self_lookat()
-    fn look_at_self(&self) -> String {
+    pub(crate) fn look_at_self(&self) -> String {
         assert!(
             !self.hero_polymorphed(),
             "looking at a polymorphed self is Phase 9.3"
@@ -194,8 +194,8 @@ impl Game {
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
     fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
         assert!(
-            self.instance_flags.terrain_mode == 0 && !self.hero.swallowed,
-            "farlook in #terrain or engulfed is not ported yet"
+            self.instance_flags.terrain_mode == 0,
+            "farlook in #terrain is not ported yet"
         );
         let glyph = self.glyph_at(x, y);
         let mut pm = None;

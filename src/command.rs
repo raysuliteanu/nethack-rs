@@ -932,6 +932,7 @@ impl Game {
             "open" => self.open_command(),
             "close" => self.close_command(),
             "force" => self.force_command(),
+            "teleport" => self.teleport_command(),
             "tip" => self.tip_command(),
             "call" | "name" => self.call_command(),
             "adjust" => self.organize_command(),
